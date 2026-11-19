@@ -135,8 +135,8 @@ namespace sat {
         unsigned                m_touch_index;
         literal_vector          m_replay_assign;
         // branch variable selection:
-        svector<unsigned>       m_activity;
-        unsigned                m_activity_inc;
+        svector<double>         m_activity;
+        double                  m_activity_inc;
         svector<uint64_t>       m_last_conflict;
         svector<uint64_t>       m_last_propagation;
         svector<uint64_t>       m_participated;
@@ -163,7 +163,7 @@ namespace sat {
         unsigned                m_rephase_inc;
         backoff                 m_rephase;
         backoff                 m_reorder;
-        var_queue<unsigned_vector> m_case_split_queue;
+        var_queue<svector<double>> m_case_split_queue;
         unsigned                m_qhead;
         unsigned                m_scope_lvl;
         unsigned                m_search_lvl;
@@ -385,7 +385,7 @@ namespace sat {
         void set_has_new_best_phase(bool b) { m_new_best_phase = b; }
         bool has_new_best_phase() const { return m_new_best_phase; }
         void move_to_front(bool_var b);
-        unsigned get_activity(bool_var v) const { return m_activity[v]; }
+        double get_activity(bool_var v) const { return m_activity[v]; }
         void get_backbone_candidates(literal_vector& lits, unsigned max_num);
         unsigned scope_lvl() const { return m_scope_lvl; }
         unsigned search_lvl() const { return m_search_lvl; }
@@ -530,7 +530,7 @@ namespace sat {
         char const* get_reason_unknown() const { return m_reason_unknown.c_str(); }
         bool check_clauses(model const& m) const;
         bool is_assumption(bool_var v) const;
-        void set_activity(bool_var v, unsigned act);
+        void set_activity(bool_var v, double act);
 
         lbool  cube(bool_var_vector& vars, literal_vector& lits, unsigned backtrack_level);
         
@@ -807,10 +807,10 @@ namespace sat {
         // -----------------------
     public:
         void inc_activity(bool_var v) {
-            unsigned & act = m_activity[v];
+            double & act = m_activity[v];
             act += m_activity_inc;
             m_case_split_queue.activity_increased_eh(v);
-            if (act > (1 << 24))
+            if (act > 1e100)
                 rescale_activity();
         }
 

@@ -941,7 +941,7 @@ namespace sat {
             uint64_t age = m_stats.m_conflicts - m_canceled[v];
             if (age > 0) {
                 double decay = pow(0.95, static_cast<double>(age));
-                set_activity(v, static_cast<unsigned>(m_activity[v] * decay));
+                set_activity(v, m_activity[v] * decay);
                 // NB. MapleSAT does not update canceled.
                 m_canceled[v] = m_stats.m_conflicts;
             }
@@ -1701,7 +1701,7 @@ namespace sat {
                 next = m_case_split_queue.min_var();
                 auto age = m_stats.m_conflicts - m_canceled[next];
                 while (age > 0) {
-                    set_activity(next, static_cast<unsigned>(m_activity[next] * pow(0.95, static_cast<double>(age))));
+                    set_activity(next, m_activity[next] * pow(0.95, static_cast<double>(age)));
                     m_canceled[next] = m_stats.m_conflicts;
                     next = m_case_split_queue.min_var();
                     age = m_stats.m_conflicts - m_canceled[next];                    
@@ -1998,8 +1998,8 @@ namespace sat {
         return tracking_assumptions() && (m_assumption_set.contains(l) || m_ext_assumption_set.contains(l));
     }
 
-    void solver::set_activity(bool_var v, unsigned new_act) {
-        unsigned old_act = m_activity[v];
+    void solver::set_activity(bool_var v, double new_act) {
+        double old_act = m_activity[v];
         m_activity[v] = new_act; 
         if (!was_eliminated(v) && value(v) == l_undef && new_act != old_act) {
             m_case_split_queue.activity_changed_eh(v, new_act > old_act);
@@ -2433,8 +2433,7 @@ namespace sat {
     }
 
     void solver::update_activity(bool_var v, double p) {
-        unsigned new_act = (unsigned) (num_vars() * m_config.m_activity_scale *  p);
-        set_activity(v, new_act);
+        set_activity(v, num_vars() * m_config.m_activity_scale * p);
     }
 
     void solver::set_next_restart() {
@@ -3854,10 +3853,14 @@ namespace sat {
 
     void solver::rescale_activity() {
         SASSERT(m_config.m_branching_heuristic == BH_VSIDS);
-        for (unsigned& act : m_activity) {
-            act >>= 14;
-        }
-        m_activity_inc >>= 14;
+        // Scale all activities and the increment by the same factor; this
+        // preserves the order of the variables. Unlike a shift of integer
+        // activities it does not truncate: an activity underflows to zero
+        // only when it is below about 1e-300 of the largest one, that is,
+        // after several rescales without a bump.
+        for (double& act : m_activity)
+            act *= 1e-100;
+        m_activity_inc *= 1e-100;
     }
 
     void solver::update_chb_activity(bool is_sat, unsigned qhead) {
@@ -3869,7 +3872,7 @@ namespace sat {
             if (d == 0) d = 1;
             auto reward = multiplier / d;            
             auto activity = m_activity[v];
-            set_activity(v, static_cast<unsigned>(m_step_size * reward + ((1.0 - m_step_size) * activity)));
+            set_activity(v, m_step_size * reward + ((1.0 - m_step_size) * activity));
         }
     }
 
@@ -3879,8 +3882,9 @@ namespace sat {
         if (m_case_split_queue.empty())
             return;
         bool_var next = m_case_split_queue.min_var();
-        auto next_act = m_activity[next];
-        set_activity(b, next_act + 1);
+        double next_act = m_activity[next];
+        // next_act + 1 rounds to next_act for large activities
+        set_activity(b, std::max(next_act + 1, std::nextafter(next_act, HUGE_VAL)));
     }
 
     // -----------------------

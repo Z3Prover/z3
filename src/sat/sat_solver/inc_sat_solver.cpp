@@ -456,7 +456,7 @@ public:
     }
 
     double get_activity(sat::bool_var v) const override {
-        return v < m_solver.num_vars() ? static_cast<double>(m_solver.get_activity(v)) : 0.0;
+        return v < m_solver.num_vars() ? m_solver.get_activity(v) : 0.0;
     }
 
     bool was_eliminated(sat::bool_var v) const override {
