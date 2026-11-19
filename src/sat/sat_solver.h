@@ -806,7 +806,16 @@ namespace sat {
         //
         // -----------------------
     public:
+        // Activities and the increment are doubles; rescale_activity
+        // scales them by 1e-100 when an activity exceeds 1e100. With
+        // sat.activity.truncate they hold integers below 2^32 and are
+        // updated by the *_truncate functions with the unsigned arithmetic
+        // of earlier versions, including its rounding and wrap-around.
         void inc_activity(bool_var v) {
+            if (m_config.m_activity_truncate) {
+                inc_activity_truncate(v);
+                return;
+            }
             double & act = m_activity[v];
             act += m_activity_inc;
             m_case_split_queue.activity_increased_eh(v);
@@ -815,12 +824,22 @@ namespace sat {
         }
 
         void decay_activity() {
+            if (m_config.m_activity_truncate) {
+                decay_activity_truncate();
+                return;
+            }
             m_activity_inc *= m_config.m_variable_decay;
             m_activity_inc /= 100;
         }
 
     private:
+        void inc_activity_truncate(bool_var v);
+        void decay_activity_truncate();
         void rescale_activity();
+        double activity_value(double act) const {
+            return m_config.m_activity_truncate ? static_cast<unsigned>(act) : act;
+        }
+        void truncate_activities();
 
         void update_chb_activity(bool is_sat, unsigned qhead);
 

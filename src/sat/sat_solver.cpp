@@ -170,6 +170,10 @@ namespace sat {
             m_activity[v] = src.m_activity[v];
             m_case_split_queue.activity_changed_eh(v, false);
         }
+        // activities inherited from a solver with double activities may
+        // lie outside the integer range of the unsigned arithmetic
+        if (m_config.m_activity_truncate && !src.m_config.m_activity_truncate)
+            truncate_activities();
 
         //
         // register the extension before performing assignments.
@@ -941,7 +945,7 @@ namespace sat {
             uint64_t age = m_stats.m_conflicts - m_canceled[v];
             if (age > 0) {
                 double decay = pow(0.95, static_cast<double>(age));
-                set_activity(v, m_activity[v] * decay);
+                set_activity(v, activity_value(m_activity[v] * decay));
                 // NB. MapleSAT does not update canceled.
                 m_canceled[v] = m_stats.m_conflicts;
             }
@@ -1701,7 +1705,7 @@ namespace sat {
                 next = m_case_split_queue.min_var();
                 auto age = m_stats.m_conflicts - m_canceled[next];
                 while (age > 0) {
-                    set_activity(next, m_activity[next] * pow(0.95, static_cast<double>(age)));
+                    set_activity(next, activity_value(m_activity[next] * pow(0.95, static_cast<double>(age))));
                     m_canceled[next] = m_stats.m_conflicts;
                     next = m_case_split_queue.min_var();
                     age = m_stats.m_conflicts - m_canceled[next];                    
@@ -2433,7 +2437,7 @@ namespace sat {
     }
 
     void solver::update_activity(bool_var v, double p) {
-        set_activity(v, num_vars() * m_config.m_activity_scale * p);
+        set_activity(v, activity_value(num_vars() * m_config.m_activity_scale * p));
     }
 
     void solver::set_next_restart() {
@@ -3800,7 +3804,10 @@ namespace sat {
 
     void solver::updt_params(params_ref const & p) {
         m_params.append(p);
+        bool was_truncating = m_config.m_activity_truncate;
         m_config.updt_params(p);
+        if (m_config.m_activity_truncate && !was_truncating)
+            truncate_activities();
         m_simplifier.updt_params(p);
         m_asymm_branch.updt_params(p);
         m_probing.updt_params(p);
@@ -3851,8 +3858,26 @@ namespace sat {
     //
     // -----------------------
 
+    void solver::inc_activity_truncate(bool_var v) {
+        double & act = m_activity[v];
+        act = static_cast<unsigned>(act) + static_cast<unsigned>(m_activity_inc);
+        m_case_split_queue.activity_increased_eh(v);
+        if (act > (1 << 24))
+            rescale_activity();
+    }
+
+    void solver::decay_activity_truncate() {
+        m_activity_inc = static_cast<unsigned>(m_activity_inc) * m_config.m_variable_decay / 100;
+    }
+
     void solver::rescale_activity() {
         SASSERT(m_config.m_branching_heuristic == BH_VSIDS);
+        if (m_config.m_activity_truncate) {
+            for (double& act : m_activity)
+                act = static_cast<unsigned>(act) >> 14;
+            m_activity_inc = static_cast<unsigned>(m_activity_inc) >> 14;
+            return;
+        }
         // Scale all activities and the increment by the same factor; this
         // preserves the order of the variables. Unlike a shift of integer
         // activities it does not truncate: an activity underflows to zero
@@ -3872,7 +3897,7 @@ namespace sat {
             if (d == 0) d = 1;
             auto reward = multiplier / d;            
             auto activity = m_activity[v];
-            set_activity(v, m_step_size * reward + ((1.0 - m_step_size) * activity));
+            set_activity(v, activity_value(m_step_size * reward + ((1.0 - m_step_size) * activity)));
         }
     }
 
@@ -3883,8 +3908,24 @@ namespace sat {
             return;
         bool_var next = m_case_split_queue.min_var();
         double next_act = m_activity[next];
-        // next_act + 1 rounds to next_act for large activities
-        set_activity(b, std::max(next_act + 1, std::nextafter(next_act, HUGE_VAL)));
+        if (m_config.m_activity_truncate)
+            set_activity(b, static_cast<unsigned>(next_act) + 1u);
+        else
+            // next_act + 1 rounds to next_act for large activities
+            set_activity(b, std::max(next_act + 1, std::nextafter(next_act, HUGE_VAL)));
+    }
+
+    // Called when sat.activity.truncate is switched on: bring the
+    // activities into the integer range the unsigned arithmetic expects,
+    // preserving their order up to ties.
+    void solver::truncate_activities() {
+        double max_act = m_activity_inc;
+        for (double act : m_activity)
+            max_act = std::max(max_act, act);
+        double scale = max_act > (1 << 24) ? (1 << 24) / max_act : 1.0;
+        for (double& act : m_activity)
+            act = std::floor(act * scale);
+        m_activity_inc = std::max(1.0, std::floor(m_activity_inc * scale));
     }
 
     // -----------------------
