@@ -197,8 +197,7 @@ static void tst_defaults_unchanged() {
         "reduce-bv-size",
         "simplify ; active: :elim_and true :push_ite_bv false :blast_distinct true :som true :pull_cheap_ite true :local_ctx true :local_ctx_limit 10000000 :flat true :hoist_mul false :flat_and_or false",
         "simplify ; active: :elim_and true :push_ite_bv true :blast_distinct true :hoist_mul true :som false :flat_and_or false",
-        // bv-canonical-sums, off by default
-        "skip",
+        "bv-canonical-sums ; active: :size_guard true :size_guard_max_bits 1000000",
         "max-bv-sharing",
         "ackermannize_bv",
         "bv1-blast",
@@ -245,9 +244,9 @@ static void tst_display_default_mode() {
     ENSURE(text.find("not parseable") == std::string::npos);
     // the tactic language has no scopes: they are not shown
     ENSURE(text.find("scope") == std::string::npos);
-    // the only skip is the step that is off by default
-    size_t sk = text.find("skip");
-    ENSURE(sk != std::string::npos && text.find("skip", sk + 1) == std::string::npos);
+    // every step is on by default
+    ENSURE(text.find("skip") == std::string::npos);
+    ENSURE(text.find("bv-canonical-sums") != std::string::npos);
     // round trip: the output parses and displays as itself
     ensure_round_trip(text);
     // the annotated mode has the marks
@@ -256,8 +255,9 @@ static void tst_display_default_mode() {
         a += l + "\n";
     ENSURE(a.find("(default)") != std::string::npos);
     // and names the scopes
-    ENSURE(a.find("skip ; scope qfbv.preamble.canonical_sums disabled") != std::string::npos);
-    for (char const * sc : { "qfbv", "qfbv.preamble", "qfbv.preamble.solve_eqs", "qfbv.preamble.simp2", "qfbv.preamble.hoist" }) {
+    ENSURE(a.find("scope qfbv.preamble.canonical_sums disabled") == std::string::npos);
+    for (char const * sc : { "qfbv", "qfbv.preamble", "qfbv.preamble.solve_eqs", "qfbv.preamble.simp2", "qfbv.preamble.hoist",
+                             "qfbv.preamble.canonical_sums" }) {
         std::string h = std::string("scope ") + sc;
         bool found = false;
         for (size_t i = a.find(h); !found && i != std::string::npos; i = a.find(h, i + 1)) {
