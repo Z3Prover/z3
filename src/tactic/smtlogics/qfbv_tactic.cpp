@@ -27,6 +27,7 @@ Notes:
 #include "tactic/bv/max_bv_sharing_tactic.h"
 #include "tactic/bv/bv_size_reduction_tactic.h"
 #include "tactic/bv/bv_divrem_bounds_tactic.h"
+#include "tactic/bv/bv_canonical_sums_tactic.h"
 #include "tactic/aig/aig_tactic.h"
 #include "sat/tactic/sat_tactic.h"
 #include "sat/sat_solver/inc_sat_solver.h"
@@ -71,6 +72,10 @@ tactic * mk_qfbv_preamble(ast_manager& m, params_ref const& p) {
     hoist_p.set_default_bool("som", d::preamble_hoist_som);
     hoist_p.set_bool("flat_and_or", false);
 
+    params_ref canonical_sums_p;
+    canonical_sums_p.set_default_bool("size_guard", d::preamble_canonical_sums_size_guard);
+    canonical_sums_p.set_default_uint("size_guard_max_bits", d::preamble_canonical_sums_size_guard_max_bits);
+
     return scope_tactic("qfbv.preamble",
         and_then(
             using_params(mk_simplify_tactic(m), flat_and_or_p),
@@ -88,6 +93,13 @@ tactic * mk_qfbv_preamble(ast_manager& m, params_ref const& p) {
             // We should decide later, if we keep it or not.
             //
             scope_tactic("qfbv.preamble.hoist", using_params(mk_simplify_tactic(m), hoist_p)),
+            // Controlled by qfbv.preamble.canonical_sums.enabled. Canonical sums and
+            // balanced equalities give equal linear forms one adder; max-bv-sharing then
+            // associates the n-ary sums, and nothing rewrites them before bit-blasting.
+            // The size guard keeps the rewrite only if the blasted linear part shrinks.
+            scope_tactic("qfbv.preamble.canonical_sums",
+                         using_params(mk_bv_canonical_sums_tactic(m), canonical_sums_p),
+                         d::preamble_canonical_sums_enabled),
             mk_max_bv_sharing_tactic(m),
             if_no_proofs(if_no_unsat_cores(mk_ackermannize_bv_tactic(m,p)))
             ));

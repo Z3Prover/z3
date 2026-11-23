@@ -73,6 +73,7 @@
     X(params) \
     X(tactic_unused_params) \
     X(qfbv_default_params) \
+    X(bv_canonical_sums) \
     X(tactic_scope) \
     X(timeout) \
     X(proof_checker) \
