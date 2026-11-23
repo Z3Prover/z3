@@ -197,6 +197,8 @@ static void tst_defaults_unchanged() {
         "reduce-bv-size",
         "simplify ; active: :elim_and true :push_ite_bv false :blast_distinct true :som true :pull_cheap_ite true :local_ctx true :local_ctx_limit 10000000 :flat true :hoist_mul false :flat_and_or false",
         "simplify ; active: :elim_and true :push_ite_bv true :blast_distinct true :hoist_mul true :som false :flat_and_or false",
+        // bv-canonical-sums, off by default
+        "skip",
         "max-bv-sharing",
         "ackermannize_bv",
         "bv1-blast",
@@ -243,7 +245,9 @@ static void tst_display_default_mode() {
     ENSURE(text.find("not parseable") == std::string::npos);
     // the tactic language has no scopes: they are not shown
     ENSURE(text.find("scope") == std::string::npos);
-    ENSURE(text.find("skip") == std::string::npos);
+    // the only skip is the step that is off by default
+    size_t sk = text.find("skip");
+    ENSURE(sk != std::string::npos && text.find("skip", sk + 1) == std::string::npos);
     // round trip: the output parses and displays as itself
     ensure_round_trip(text);
     // the annotated mode has the marks
@@ -252,6 +256,7 @@ static void tst_display_default_mode() {
         a += l + "\n";
     ENSURE(a.find("(default)") != std::string::npos);
     // and names the scopes
+    ENSURE(a.find("skip ; scope qfbv.preamble.canonical_sums disabled") != std::string::npos);
     for (char const * sc : { "qfbv", "qfbv.preamble", "qfbv.preamble.solve_eqs", "qfbv.preamble.simp2", "qfbv.preamble.hoist" }) {
         std::string h = std::string("scope ") + sc;
         bool found = false;
@@ -731,6 +736,11 @@ static std::string row_step_line(std::vector<std::string> const & ls, std::strin
             if (ls[i] == s2)
                 return ls[i + 1];
     }
+    if (starts("qfbv.preamble.canonical_sums.")) {
+        for (std::string const & l : ls)
+            if (l.compare(0, 17, "bv-canonical-sums") == 0)
+                return l;
+    }
     if (starts("qfbv.preamble.solve_eqs.")) {
         key = "solve_eqs." + key;
         return solve_eqs_line(ls);
@@ -764,8 +774,26 @@ static void tst_rows_live() {
             v = std::to_string(std::stoul(def) + 1);
         }
         if (row.size() > 8 && row.compare(row.size() - 8, 8, ".enabled") == 0) {
-            ENSURE(def == "true");
             std::string path = row.substr(0, row.size() - 8), text;
+            if (def == "false") {
+                // a step that is off by default: disabled without the key, run with it
+                std::string on;
+                for (auto const & x : display_cmd_leaves("qfbv"))
+                    text += x + "\n";
+                {
+                    scoped_gparam g("tactic", row.c_str(), v.c_str());
+                    for (auto const & x : display_cmd_leaves("qfbv"))
+                        on += x + "\n";
+                }
+                bool ok = text.find("; scope " + path + " disabled") != std::string::npos &&
+                          on.find("scope " + path) != std::string::npos &&
+                          on.find("; scope " + path + " disabled") == std::string::npos;
+                if (!ok)
+                    std::cerr << "row has no effect: " << row << "\n" << on;
+                ENSURE(ok);
+                continue;
+            }
+            ENSURE(def == "true");
             {
                 scoped_gparam g("tactic", row.c_str(), v.c_str());
                 for (auto const & x : display_cmd_leaves("qfbv"))
@@ -799,13 +827,21 @@ static void tst_rows_live() {
             continue;
         }
         std::string key;
-        std::string l = row_step_line(base, row, key);
+        // the leaves of qfbv, with the step of the row on if it is off by default
+        bool cs = row.compare(0, 29, "qfbv.preamble.canonical_sums.") == 0;
+        auto row_leaves = [&]() {
+            if (!cs)
+                return qfbv_leaves();
+            scoped_gparam on("tactic", "qfbv.preamble.canonical_sums.enabled", "true");
+            return qfbv_leaves();
+        };
+        std::string l = row_step_line(cs ? row_leaves() : base, row, key);
         if (l.find(":" + key + " " + def) == std::string::npos)
             std::cerr << "default of " << row << " is not the value of the step: " << l << "\n";
         ENSURE(l.find(":" + key + " " + def) != std::string::npos);
         {
             scoped_gparam g("tactic", row.c_str(), v.c_str());
-            l = row_step_line(qfbv_leaves(), row, key);
+            l = row_step_line(row_leaves(), row, key);
         }
         if (l.find(":" + key + " " + v) == std::string::npos)
             std::cerr << "row has no effect: " << row << " " << v << ": " << l << "\n";
