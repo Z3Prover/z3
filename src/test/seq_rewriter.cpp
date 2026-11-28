@@ -1350,7 +1350,56 @@ static void tst_replacement_containment_rewrites() {
     ENSURE(m.is_true(actual));
 }
 
+static void tst_small_string_equality_ite_pruning() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+    app_ref x(m.mk_const("x", su.str.mk_string_sort()), m), y(m.mk_const("y", su.str.mk_string_sort()), m);
+    app_ref c(m.mk_const("c", m.mk_bool_sort()), m);
+    expr_ref a(su.str.mk_string("A"), m), b(su.str.mk_string("B"), m), empty(su.str.mk_string(""), m);
+    for (expr *target : {b.get(), empty.get()}) {
+        expr_ref impossible(su.str.mk_concat(x, a), m);
+        for (unsigned i = 0; i < 2; ++i) {
+            expr_ref conditional(i == 0 ? m.mk_ite(c, impossible, y) : m.mk_ite(c, y, impossible), m);
+            expr_ref actual(m.mk_eq(conditional, target), m);
+            expr_ref guard(i == 0 ? m.mk_not(c) : c.get(), m);
+            expr_ref equality(m.mk_eq(y, target), m);
+            expr_ref expected(m.mk_and(guard, equality), m);
+            rw(actual);
+            rw(expected);
+            ENSURE(actual == expected);
+        }
+    }
+    expr_ref aa(su.str.mk_string("AA"), m);
+    for (unsigned i = 0; i < 2; ++i) {
+        expr_ref too_long(i == 0 ? su.str.mk_concat(x, aa) : su.str.mk_concat(aa, x), m);
+        expr_ref conditional(m.mk_ite(c, too_long, y), m);
+        expr_ref actual(m.mk_eq(conditional, a), m);
+        expr_ref guard(m.mk_not(c), m), equality(m.mk_eq(y, a), m);
+        expr_ref expected(m.mk_and(guard, equality), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+    }
+    expr_ref unknown(m.mk_ite(c, x, y), m);
+    expr_ref retained(m.mk_eq(unknown, a), m);
+    rw(retained);
+    ENSURE(m.is_eq(retained));
+    expr_ref longer(su.str.mk_string("BA"), m), tail(su.str.mk_concat(x, a), m);
+    expr_ref conditional(m.mk_ite(c, tail, y), m);
+    expr_ref actual(m.mk_eq(conditional, longer), m);
+    rw(actual);
+    expr_safe_replace substitute(m);
+    substitute.insert(c, m.mk_true());
+    substitute.insert(x, b);
+    substitute(actual);
+    rw(actual);
+    ENSURE(m.is_true(actual));
+}
+
 void tst_seq_rewriter() {
+    tst_small_string_equality_ite_pruning();
     tst_replacement_containment_rewrites();
     tst_nested_replacement_prefix_rewrites();
     tst_regex_prefix_suffix_intersection();

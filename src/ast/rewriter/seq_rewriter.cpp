@@ -5452,6 +5452,43 @@ br_status seq_rewriter::mk_eq_core(expr * l, expr * r, expr_ref & result) {
         }
     }
     bool changed = false;
+    for (unsigned i = 0; i < 2; ++i) {
+        expr *target = i == 0 ? l : r;
+        expr *conditional = i == 0 ? r : l;
+        expr *condition = nullptr, *yes = nullptr, *no = nullptr;
+        zstring word;
+        if (!str().is_string(target, word) || word.length() > 1 || !m().is_ite(conditional, condition, yes, no))
+            continue;
+        expr_ref character(m());
+        if (!word.empty())
+            character = str().mk_char(word, 0);
+        auto impossible = [&](expr *branch) {
+            if (m().are_distinct(branch, target))
+                return true;
+            expr_ref_vector parts(m());
+            str().get_concat_units(branch, parts);
+            unsigned units = 0;
+            for (expr *part : parts) {
+                if (str().is_unit(part) && ++units > word.length())
+                    return true;
+            }
+            expr *element = nullptr;
+            return character && !parts.empty() &&
+                   ((str().is_unit(parts.get(0), element) && m().are_distinct(element, character)) ||
+                    (str().is_unit(parts.back(), element) && m().are_distinct(element, character)));
+        };
+        if (impossible(yes)) {
+            expr_ref guard(m().mk_not(condition), m());
+            expr_ref equality(m().mk_eq(no, target), m());
+            result = m().mk_and(guard, equality);
+            return BR_REWRITE_FULL;
+        }
+        if (impossible(no)) {
+            expr_ref equality(m().mk_eq(yes, target), m());
+            result = m().mk_and(condition, equality);
+            return BR_REWRITE_FULL;
+        }
+    }
     if (reduce_eq_empty(l, r, result)) 
         return BR_REWRITE_FULL;
     // s^n = s^k <=> s = "" or (n <= 0 and k <= 0) or (0 < n = k)
