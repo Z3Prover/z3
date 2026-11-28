@@ -22,6 +22,7 @@ Author:
 #include "smt/smt_justification.h"
 #include "ast/expr_substitution.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/rewriter/var_subst.h"
 #include "smt/smt_model_generator.h"
 #include "util/trail.h"
 #include "ast/ast_ll_pp.h"
@@ -825,6 +826,42 @@ namespace smt {
         bool indexed = m_seq.str.is_mapi(left, f, i, s) && m_seq.str.is_mapi(right, g, j, t);
         if (!indexed && !(m_seq.str.is_map(left, f, s) && m_seq.str.is_map(right, g, t)))
             return;
+        expr_ref normalized_f(f, m), normalized_g(g, m), offset_i(i, m), offset_j(j, m);
+        if (indexed && f != g) {
+            auto recover_offset = [&](expr_ref& function, expr_ref& offset) {
+                if (!is_lambda(function) || to_quantifier(function)->get_num_decls() != 2)
+                    return;
+                expr* body = to_quantifier(function)->get_expr();
+                if (!array_util(m).is_select(body) || to_app(body)->get_num_args() != 3)
+                    return;
+                expr* array = to_app(body)->get_arg(0);
+                expr* index = to_app(body)->get_arg(1);
+                expr* element = to_app(body)->get_arg(2);
+                expr_free_vars array_vars(array), index_vars(index);
+                if (!is_var(element) || to_var(element)->get_idx() != 0 ||
+                    array_vars.contains(0) || array_vars.contains(1) || index_vars.contains(0))
+                    return;
+                expr_ref bound_index(m.mk_var(1, m_autil.mk_int()), m);
+                expr_ref delta(m_autil.mk_sub(index, bound_index), m);
+                m_th_rewriter(delta);
+                expr_free_vars delta_vars(delta);
+                if (delta_vars.contains(0) || delta_vars.contains(1))
+                    return;
+                // Undo the index shift that seq.mapi normalization moves into its lambda.
+                expr_ref zero(m_autil.mk_int(0), m);
+                expr* args[] = {zero, zero};
+                function = var_subst(m)(array, 2, args);
+                delta = var_subst(m)(delta, 2, args);
+                offset = m_autil.mk_add(offset, delta);
+                m_th_rewriter(offset);
+            };
+            recover_offset(normalized_f, offset_i);
+            recover_offset(normalized_g, offset_j);
+            f = normalized_f;
+            g = normalized_g;
+            i = offset_i;
+            j = offset_j;
+        }
         if (f != g)
             return;
         expr_ref_vector clause(m);
