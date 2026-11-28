@@ -9,6 +9,7 @@ import Z3SeqProofs.SmartUnion
 import Z3SeqProofs.SmartIntersection
 import Z3SeqProofs.SmartComplement
 import Z3SeqProofs.SmartXor
+import Z3SeqProofs.AntimirovDerivative
 import Z3SeqProofs.SmartConcat
 import Z3SeqProofs.SmartStar
 import Z3SeqProofs.SmartDerived
