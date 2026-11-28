@@ -23,6 +23,7 @@ Authors:
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/seq_range_collapse.h"
 #include "ast/rewriter/seq_regex_witness.h"
+#include "ast/rewriter/arith_rewriter.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/ast_pp.h"
@@ -2083,6 +2084,29 @@ br_status seq_rewriter::mk_seq_index(expr* a, expr* b, expr* c, expr_ref& result
         m_autil.is_numeral(c, r2) && r2 > r1) {
         result = minus_one();
         return BR_DONE;
+    }
+
+    // Keep start-zero searches in suffix form for the existing prefix-based solver handling.
+    if (str().is_extract(a, x, y, len1) && ((isc2 && !s2.empty()) || str().is_unit(b)) &&
+        !(m_autil.is_numeral(c, r2) && r2.is_zero())) {
+        arith_rewriter arw(m());
+        expr *args[] = {y, len1};
+        expr_ref end(m());
+        arw.mk_add(2, args, end);
+        expr *base = nullptr;
+        if (str().is_length(end, base) && base == x) {
+            // A nonempty match in a suffix has the same absolute start in the original sequence.
+            expr_ref start(m_autil.mk_add(y, c), m());
+            expr_ref index(str().mk_index(x, b, start), m());
+            expr_ref relative(m_autil.mk_sub(index, y), m());
+            expr_ref missing(m_autil.mk_lt(index, zero()), m());
+            expr_ref found(m().mk_ite(missing, minus_one(), relative), m());
+            expr_ref invalid_suffix(m_autil.mk_lt(y, zero()), m());
+            expr_ref invalid_start(m_autil.mk_lt(c, zero()), m());
+            expr_ref invalid(m().mk_or(invalid_suffix, invalid_start), m());
+            result = m().mk_ite(invalid, minus_one(), found);
+            return BR_REWRITE_FULL;
+        }
     }
 
     expr_ref_vector as(m()), bs(m());

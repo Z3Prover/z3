@@ -598,6 +598,70 @@ static void tst_seq_index_empty_pattern() {
     }
 }
 
+static void tst_seq_suffix_index() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util ar(m);
+    th_rewriter rw(m);
+    app_ref x(m.mk_const("x", su.str.mk_string_sort()), m);
+    app_ref i(m.mk_const("i", ar.mk_int()), m), j(m.mk_const("j", ar.mk_int()), m);
+    expr_ref length(su.str.mk_length(x), m);
+    expr_ref remaining(ar.mk_sub(length, i), m);
+    expr_ref suffix(su.str.mk_substr(x, i, remaining), m);
+    for (char const *pattern : {"a", "ab"}) {
+        expr_ref p(su.str.mk_string(pattern), m);
+        expr_ref actual(su.str.mk_index(suffix, p, j), m);
+        rw(actual);
+        expr_ref start(ar.mk_add(i, j), m);
+        expr_ref index(su.str.mk_index(x, p, start), m);
+        expr_ref relative(ar.mk_sub(index, i), m);
+        expr_ref missing(ar.mk_lt(index, ar.mk_int(0)), m);
+        expr_ref found(m.mk_ite(missing, ar.mk_int(-1), relative), m);
+        expr_ref negative_i(ar.mk_lt(i, ar.mk_int(0)), m), negative_j(ar.mk_lt(j, ar.mk_int(0)), m);
+        expr_ref invalid(m.mk_or(negative_i, negative_j), m);
+        expr_ref expected(m.mk_ite(invalid, ar.mk_int(-1), found), m);
+        rw(expected);
+        ENSURE(actual == expected);
+        for (char const *text : {"", "a", "aba", "ababa"}) {
+            zstring word(text), needle(pattern);
+            expr_ref value(su.str.mk_string(word), m);
+            for (int offset : {-1, 0, 1, 4, 5, 6}) {
+                for (int search : {-1, 0, 1, 2, 6}) {
+                    expr_safe_replace replace(m);
+                    replace.insert(x, value);
+                    expr_ref offset_value(ar.mk_int(offset), m), search_value(ar.mk_int(search), m);
+                    replace.insert(i, offset_value);
+                    replace.insert(j, search_value);
+                    expr_ref evaluated(actual, m);
+                    replace(evaluated);
+                    rw(evaluated);
+                    int answer = -1;
+                    if (offset >= 0 && unsigned(offset) <= word.length() && search >= 0) {
+                        zstring tail = word.extract(offset, word.length() - offset);
+                        answer = tail.indexofu(needle, search);
+                    }
+                    rational result;
+                    ENSURE(ar.is_numeral(evaluated, result) && result == answer);
+                }
+            }
+        }
+    }
+    app_ref symbolic_pattern(m.mk_const("p", su.str.mk_string_sort()), m);
+    expr_ref unknown_pattern(su.str.mk_index(suffix, symbolic_pattern, j), m);
+    rw(unknown_pattern);
+    ENSURE(su.str.is_index(unknown_pattern) && su.str.is_extract(to_app(unknown_pattern)->get_arg(0)));
+    expr_ref extra(ar.mk_add(remaining, ar.mk_int(1)), m);
+    expr_ref longer(su.str.mk_substr(x, i, extra), m);
+    expr_ref literal(su.str.mk_string("ab"), m);
+    expr_ref not_suffix(su.str.mk_index(longer, literal, j), m);
+    rw(not_suffix);
+    ENSURE(su.str.is_index(not_suffix) && su.str.is_extract(to_app(not_suffix)->get_arg(0)));
+    expr_ref from_zero(su.str.mk_index(suffix, literal, ar.mk_int(0)), m);
+    rw(from_zero);
+    ENSURE(su.str.is_index(from_zero) && su.str.is_extract(to_app(from_zero)->get_arg(0)));
+}
+
 static void tst_seq_last_index() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -605,7 +669,7 @@ static void tst_seq_last_index() {
     arith_util a(m);
     th_rewriter rw(m);
 
-    auto check = [&](expr* haystack, expr* needle, expr* expected) {
+    auto check = [&](expr *haystack, expr *needle, expr *expected) {
         expr_ref result(su.str.mk_last_index(haystack, needle), m);
         expr_ref normalized(expected, m);
         rw(result);
@@ -1204,6 +1268,7 @@ void tst_seq_rewriter() {
     tst_negated_complement_membership();
     tst_seq_replace_prefix_suffix();
     tst_seq_index_empty_pattern();
+    tst_seq_suffix_index();
     tst_seq_last_index();
     tst_extract_length_products();
     tst_eq_skolem_arity();
