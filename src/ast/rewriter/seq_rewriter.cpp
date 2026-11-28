@@ -1122,6 +1122,126 @@ bool seq_rewriter::sign_is_determined(expr* e, sign& s) {
     return false;
 }
 
+bool seq_rewriter::is_semantic_ge(expr *lhs, expr *rhs, bool rhs_is_length, bool strict) {
+    if (!rhs_is_length && lhs == rhs)
+        return !strict;
+    if (is_uninterp_const(lhs) || (!rhs_is_length && is_uninterp_const(rhs)))
+        return false;
+    expr_ref_vector terms(m());
+    vector<rational> coefficients;
+    svector<bool> lengths;
+    rational constant(strict ? -1 : 0);
+    vector<std::pair<expr *, rational>> todo;
+    todo.push_back({lhs, rational(1)});
+    if (rhs_is_length) {
+        terms.push_back(rhs);
+        coefficients.push_back(rational(-1));
+        lengths.push_back(true);
+    }
+    else
+        todo.push_back({rhs, rational(-1)});
+    unsigned budget = 64;
+    while (!todo.empty()) {
+        if (budget-- == 0)
+            return false;
+        auto [e, coefficient] = todo.back();
+        todo.pop_back();
+        rational value;
+        if (coefficient.is_zero())
+            continue;
+        if (m_autil.is_numeral(e, value)) {
+            constant += coefficient * value;
+            continue;
+        }
+        if (m_autil.is_add(e) || m_autil.is_sub(e)) {
+            if (todo.size() + to_app(e)->get_num_args() > budget)
+                return false;
+            bool first = true;
+            for (expr *arg : *to_app(e)) {
+                todo.push_back({arg, m_autil.is_sub(e) && !first ? -coefficient : coefficient});
+                first = false;
+            }
+            continue;
+        }
+        if (m_autil.is_uminus(e)) {
+            todo.push_back({to_app(e)->get_arg(0), -coefficient});
+            continue;
+        }
+        expr *factor = nullptr;
+        if (m_autil.is_mul(e)) {
+            if (to_app(e)->get_num_args() > budget)
+                return false;
+            budget -= to_app(e)->get_num_args();
+            rational multiplier(1);
+            bool linear = true;
+            for (expr *arg : *to_app(e)) {
+                if (m_autil.is_numeral(arg, value))
+                    multiplier *= value;
+                else if (!factor)
+                    factor = arg;
+                else
+                    linear = false;
+            }
+            if (linear && factor) {
+                todo.push_back({factor, coefficient * multiplier});
+                continue;
+            }
+        }
+        expr *sequence = nullptr;
+        bool length_term = str().is_length(e, sequence);
+        if (length_term)
+            e = sequence;
+        unsigned i = 0;
+        for (; i < terms.size() && (terms.get(i) != e || lengths[i] != length_term); ++i) {
+        }
+        if (i == terms.size()) {
+            terms.push_back(e);
+            coefficients.push_back(coefficient);
+            lengths.push_back(length_term);
+        }
+        else
+            coefficients[i] += coefficient;
+    }
+
+    // Cancel a substring length against a correlated upper bound, rather
+    // than discarding the shared source/requested-length expression.
+    for (unsigned pass = 0; pass < terms.size(); ++pass) {
+        bool progress = false;
+        for (unsigned i = 0; i < terms.size(); ++i) {
+            expr *source = nullptr, *offset = nullptr, *length = nullptr, *requested = nullptr;
+            if (!coefficients[i].is_neg() || !lengths[i] || !str().is_extract(terms.get(i), source, offset, length))
+                continue;
+            bool nonnegative_length = str().is_length(length, requested);
+            for (unsigned j = 0; j < terms.size(); ++j) {
+                bool source_bound = lengths[j] && terms.get(j) == source;
+                if (coefficients[j] < -coefficients[i] ||
+                    (!source_bound && !(lengths[j] && terms.get(j) == requested && nonnegative_length)))
+                    continue;
+                coefficients[j] += coefficients[i];
+                coefficients[i] = rational(0);
+                progress = true;
+                break;
+            }
+        }
+        if (!progress)
+            break;
+    }
+    for (unsigned i = 0; i < terms.size(); ++i) {
+        if (coefficients[i].is_zero())
+            continue;
+        if (coefficients[i].is_neg())
+            return false;
+        if (lengths[i])
+            continue;
+        if (str().is_index(terms.get(i))) {
+            constant -= coefficients[i];
+            continue;
+        }
+        return false;
+    }
+    return !constant.is_neg();
+}
+
 expr_ref seq_rewriter::mk_len(rational const& p, expr_ref_vector const& xs) {
     expr_ref r(m_autil.mk_int(p), m());
     for (expr* e : xs)
@@ -1251,6 +1371,15 @@ br_status seq_rewriter::mk_seq_extract(expr* a, expr* b, expr* c, expr_ref& resu
 
     rational len_a;
     if (constantPos && max_length(a, len_a) && len_a <= pos) {
+        result = str().mk_empty(a_sort);
+        return BR_DONE;
+    }
+
+    if (!constantLen && is_semantic_ge(zero(), c)) {
+        result = str().mk_empty(a_sort);
+        return BR_DONE;
+    }
+    if (!constantPos && is_semantic_ge(b, a, true)) {
         result = str().mk_empty(a_sort);
         return BR_DONE;
     }
@@ -2050,7 +2179,14 @@ br_status seq_rewriter::mk_seq_index(expr* a, expr* b, expr* c, expr_ref& result
         result = minus_one();
         return BR_DONE;
     }
-    
+
+    if (!m_autil.is_numeral(c, r)) {
+        if (is_semantic_ge(minus_one(), c) || is_semantic_ge(c, a, true, true)) {
+            result = minus_one();
+            return BR_DONE;
+        }
+    }
+
     if (str().is_empty(b) && m_autil.is_numeral(c, r) && r.is_zero()) {
         result = c;
         return BR_DONE;

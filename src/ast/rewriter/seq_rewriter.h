@@ -240,6 +240,8 @@ class seq_rewriter {
     bool is_suffix(expr* s, expr* offset, expr* len);
     bool is_prefix(expr* s, expr* offset, expr* len);
     bool sign_is_determined(expr* len, sign& s);
+    // Compare integer expressions (or len(rhs)) using universal sequence bounds.
+    bool is_semantic_ge(expr *lhs, expr *rhs, bool rhs_is_length = false, bool strict = false);
 
     bool set_empty(unsigned sz, expr* const* es, bool all, expr_ref_pair_vector& eqs);
     bool reduce_non_overlap(expr_ref_vector& ls, expr_ref_vector& rs, expr_ref_pair_vector& eqs);

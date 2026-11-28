@@ -1398,7 +1398,80 @@ static void tst_small_string_equality_ite_pruning() {
     ENSURE(m.is_true(actual));
 }
 
+static void tst_semantic_length_guards() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util au(m);
+    th_rewriter rw(m);
+    app_ref s(m.mk_const("s", su.str.mk_string_sort()), m);
+    app_ref i(m.mk_const("i", au.mk_int()), m), n(m.mk_const("n", au.mk_int()), m);
+    expr_ref zero(au.mk_int(0), m), one(au.mk_int(1), m);
+    expr_ref length(su.str.mk_length(s), m);
+    expr_ref part(su.str.mk_substr(s, i, n), m);
+    expr_ref part_length(su.str.mk_length(part), m);
+    expr_ref difference(au.mk_sub(part_length, length), m);
+    expr_ref empty(su.str.mk_string(""), m);
+    expr_ref actual(su.str.mk_substr(s, zero, difference), m);
+    rw(actual);
+    ENSURE(actual == empty);
+    actual = su.str.mk_substr(part, length, n);
+    rw(actual);
+    ENSURE(actual == empty);
+    expr_ref requested(au.mk_add(length, one), m);
+    expr_ref prefix(su.str.mk_substr(s, i, requested), m);
+    actual = su.str.mk_substr(prefix, requested, n);
+    rw(actual);
+    ENSURE(actual == empty);
+    app_ref t(m.mk_const("t", su.str.mk_string_sort()), m);
+    expr_ref requested_length(su.str.mk_length(t), m);
+    prefix = su.str.mk_substr(s, i, requested_length);
+    actual = su.str.mk_substr(prefix, requested_length, n);
+    rw(actual);
+    ENSURE(actual == empty);
+    expr_ref needle(su.str.mk_string("A"), m);
+    expr_ref index(su.str.mk_index(s, needle, zero), m);
+    expr_ref nonpositive(au.mk_sub(zero, index), m);
+    nonpositive = au.mk_sub(nonpositive, one);
+    actual = su.str.mk_substr(s, zero, nonpositive);
+    rw(actual);
+    ENSURE(actual == empty);
+    expr_ref after(au.mk_add(length, one), m);
+    rational value;
+    actual = su.str.mk_index(part, needle, after);
+    rw(actual);
+    ENSURE(au.is_numeral(actual, value) && value == -1);
+    actual = su.str.mk_index(part, empty, after);
+    rw(actual);
+    ENSURE(au.is_numeral(actual, value) && value == -1);
+    expr_ref negative_start(au.mk_sub(zero, after), m);
+    actual = su.str.mk_index(s, needle, negative_start);
+    rw(actual);
+    ENSURE(au.is_numeral(actual, value) && value == -1);
+
+    // A symbolic requested length may be negative; it is not an upper bound.
+    expr_ref possibly_positive(au.mk_sub(part_length, n), m);
+    actual = su.str.mk_substr(s, zero, possibly_positive);
+    rw(actual);
+    expr_safe_replace substitute(m);
+    substitute.insert(s, needle);
+    substitute.insert(i, zero);
+    substitute.insert(n, au.mk_int(-1));
+    substitute(actual);
+    rw(actual);
+    ENSURE(actual == needle);
+    actual = su.str.mk_substr(s, zero, au.mk_add(nonpositive, one));
+    rw(actual);
+    expr_safe_replace missing(m);
+    missing.insert(s, su.str.mk_string("B"));
+    missing(actual);
+    rw(actual);
+    expr_ref b(su.str.mk_string("B"), m);
+    ENSURE(actual == b);
+}
+
 void tst_seq_rewriter() {
+    tst_semantic_length_guards();
     tst_small_string_equality_ite_pruning();
     tst_replacement_containment_rewrites();
     tst_nested_replacement_prefix_rewrites();
