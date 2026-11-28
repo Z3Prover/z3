@@ -165,6 +165,219 @@ namespace {
         ENSURE(count_seq_proofs(m, choice, symbol("test-choice")) == 1);
     }
 
+    class extract_bound_context : public seq::null_ambient_context<seq::eq_tree::dep_tracker> {
+        struct bound_entry {
+            expr_ref term;
+            bool upper;
+            rational value;
+            seq::eq_tree::dep_tracker dep;
+            expr_ref fact;
+            bound_entry(ast_manager &m, expr *e, bool upper, rational const &v, seq::eq_tree::dep_tracker dep,
+                        expr *fact)
+                : term(e, m), upper(upper), value(v), dep(dep), fact(fact, m) {}
+        };
+        seq::proof_manager &m_dm;
+        vector<bound_entry> m_bounds;
+        bool query(expr *e, bool upper, rational &value, seq::eq_tree::dep_tracker &dep) {
+            for (auto const &b : m_bounds) {
+                if (b.term != e || b.upper != upper)
+                    continue;
+                value = b.value;
+                dep = b.dep;
+                m_dm.add_premise(m.mk_hypothesis(b.fact));
+                return true;
+            }
+            return false;
+        }
+
+    public:
+        extract_bound_context(ast_manager &m, seq_util &u, trail_stack &tr, seq::proof_manager &dm)
+            : null_ambient_context(m, u, tr), m_dm(dm) {}
+        void add_bound(expr *e, bool upper, int value) {
+            arith_util a(m);
+            expr_ref numeral(a.mk_int(value), m);
+            expr_ref fact(upper ? a.mk_le(e, numeral) : a.mk_ge(e, numeral), m);
+            m_bounds.push_back(bound_entry(m, e, upper, rational(value), m_dm.mk_leaf(10 + m_bounds.size()), fact));
+        }
+        bool upper_bound(expr *e, rational &v, seq::eq_tree::dep_tracker &dep) override {
+            return query(e, true, v, dep);
+        }
+        bool lower_bound(expr *e, rational &v, seq::eq_tree::dep_tracker &dep) override {
+            return query(e, false, v, dep);
+        }
+        bool current_value(expr *, rational &v) override {
+            v = rational(0);
+            return true;
+        }
+        void clear_bounds() {
+            m_bounds.reset();
+        }
+        void check_guard_dependencies(seq::eq_tree::dep_tracker dep) {
+            vector<unsigned, false> actual;
+            m_dm.linearize(dep, actual);
+            for (auto const &b : m_bounds) {
+                vector<unsigned, false> expected;
+                m_dm.linearize(b.dep, expected);
+                for (unsigned id : expected)
+                    ENSURE(actual.contains(id));
+            }
+        }
+        void check_guard_proof(proof *root) {
+            for (auto const &b : m_bounds) {
+                ptr_vector<proof> todo;
+                obj_hashtable<proof> seen;
+                todo.push_back(root);
+                bool found = false;
+                while (!todo.empty()) {
+                    proof *pr = todo.back();
+                    todo.pop_back();
+                    if (seen.contains(pr))
+                        continue;
+                    seen.insert(pr);
+                    found |= m.is_hypothesis(pr) && m.get_fact(pr) == b.fact;
+                    for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                        todo.push_back(m.get_parent(pr, i));
+                }
+                ENSURE(found);
+            }
+        }
+    };
+
+    static void tst_asserted_extract_bounds() {
+        for (bool generic : {false, true})
+            for (unsigned scenario = 0; scenario < 7; ++scenario) {
+                ast_manager m(PGM_ENABLED);
+                reg_decl_plugins(m);
+                seq_util u(m);
+                arith_util a(m);
+                trail_stack tr;
+                seq::eq_tree tree(tr, m.limit());
+                auto *root = tree.mk_root();
+                seq::sub_solver backend(m, a, tree.dep_mgr());
+                auto eq_id = tree.register_facet<seq::eq_facet>(*root, m, u, tree.dep_mgr());
+                auto deq_id = tree.register_facet<seq::deq_facet>(*root, m, u, tree.dep_mgr());
+                auto arith_id = tree.register_facet<seq::solver_facet>(*root, m, u, backend);
+                extract_bound_context ac(m, u, tr, tree.dep_mgr());
+                ac.set_eq_id(eq_id);
+                ac.set_deq_id(deq_id);
+                ac.set_arith_id(arith_id);
+                tree.set_ambient_context(&ac);
+                auto &ef = root->facet_as<seq::eq_facet>(eq_id);
+                auto &df = root->facet_as<seq::deq_facet>(deq_id);
+                auto &sf = root->facet_as<seq::solver_facet>(arith_id);
+                sort_ref sort(generic ? u.str.mk_seq(a.mk_int()) : u.mk_string_sort(), m);
+                expr_ref s(m.mk_const("bound-s", sort), m), x(m.mk_const("bound-x", sort), m);
+                expr_ref p(m.mk_const("bound-p", a.mk_int()), m), length(m.mk_const("bound-n", a.mk_int()), m);
+                if (scenario == 6)
+                    length = u.str.mk_index(s, x, p);
+                expr_ref part(u.str.mk_substr(s, p, length), m);
+                expr_ref first(generic ? u.str.mk_unit(a.mk_int(1)) : u.str.mk_string("A"), m);
+                expr_ref second(generic ? u.str.mk_unit(a.mk_int(2)) : u.str.mk_string("B"), m);
+                expr_ref lhs(u.str.mk_concat(part, first), m), rhs(u.str.mk_concat(second, x), m);
+                ef.add_equation(lhs, rhs, tree.dep_mgr().mk_leaf(1));
+                expr_ref_vector lts(m), rts(m);
+                u.str.get_concat_units(lhs, lts);
+                u.str.get_concat_units(rhs, rts);
+                df.add_disequation(lts, rts, tree.dep_mgr().mk_leaf(3));
+                proof_ref old_eq(ef.equations()[0].m_proof, m), old_deq(df.disequations()[0].m_proof, m);
+                tr.push_scope();
+                if (scenario == 0 || scenario == 6)
+                    ac.add_bound(length, true, 0);
+                else if (scenario == 1)
+                    ac.add_bound(p, true, -1);
+                else if (scenario < 4) {
+                    ac.add_bound(p, false, scenario == 2 ? 3 : 0);
+                    ac.add_bound(u.str.mk_length(s), true, 3);
+                    if (scenario == 3) {
+                        ac.add_bound(p, true, 0);
+                        ac.add_bound(length, false, 3);
+                    }
+                }
+                else {
+                    ac.add_bound(p, false, 0);
+                    ac.add_bound(p, true, 0);
+                    expr_ref source_length(u.str.mk_length(s), m);
+                    expr_ref difference(
+                        scenario == 4 ? a.mk_sub(length, source_length) : a.mk_sub(source_length, length), m);
+                    th_rewriter rw(m);
+                    rw(difference);
+                    ac.add_bound(difference, scenario == 5, 0);
+                }
+                proof_ref_vector sources(m);
+                sources.push_back(old_eq);
+                sources.push_back(old_deq);
+                tree.dep_mgr().begin_rule(symbol("eq-propagate"), false, sources);
+                seq::eq_propagation propagation(m, u);
+                propagation.propagate(*root);
+                tree.dep_mgr().end_rule();
+                if (scenario == 6) {
+                    ENSURE(ef.substitutions().empty());
+                    tr.pop_scope(1);
+                    continue;
+                }
+                auto const &subst = ef.substitutions()[0];
+                ENSURE(subst.m_var == part);
+                ENSURE(scenario >= 3 ? subst.m_repl.size() == 1 && subst.m_repl.get(0) == s : subst.m_repl.empty());
+                vector<unsigned, false> deps;
+                tree.dep_mgr().linearize(subst.m_dep, deps);
+                ENSURE(deps.contains(1) && deps.contains(10));
+                tree.dep_mgr().linearize(df.disequations()[0].m_dep, deps);
+                ENSURE(deps.contains(3) && deps.contains(10));
+                ac.check_guard_dependencies(subst.m_dep);
+                ac.check_guard_dependencies(df.disequations()[0].m_dep);
+                ac.check_guard_proof(subst.m_proof);
+                ENSURE(!sf.constraints().empty());
+                tr.pop_scope(1);
+                ac.clear_bounds();
+                ENSURE(ef.substitutions().empty() && sf.constraints().empty());
+                ENSURE(ef.equations()[0].m_lhs == lts && df.disequations()[0].m_lhs == lts);
+                ENSURE(ef.equations()[0].m_proof == old_eq && df.disequations()[0].m_proof == old_deq);
+                propagation.propagate(*root);
+                ENSURE(ef.substitutions().empty());
+            }
+    }
+
+    static void tst_asserted_extract_backtracking() {
+        ast_manager m(PGM_ENABLED);
+        reg_decl_plugins(m);
+        seq_util u(m);
+        arith_util a(m);
+        params_ref params;
+        params.set_sym("string_solver", symbol("nseq"));
+        params.set_bool("unsat_core", true);
+        solver_ref solver = mk_smt_solver(m, params, symbol("QF_SLIA"));
+        expr_ref s(m.mk_const("slice-source", u.mk_string_sort()), m);
+        expr_ref x(m.mk_const("slice-peer", u.mk_string_sort()), m);
+        expr_ref p(m.mk_const("slice-offset", a.mk_int()), m);
+        expr_ref n(m.mk_const("slice-length", a.mk_int()), m);
+        expr_ref part(u.str.mk_substr(s, p, n), m);
+        expr_ref letter_a(u.str.mk_string("A"), m), letter_b(u.str.mk_string("B"), m);
+        expr_ref lhs(u.str.mk_concat(part, letter_a), m), rhs(u.str.mk_concat(letter_b, x), m);
+        expr_ref equation(m.mk_eq(lhs, rhs), m);
+        expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+        expr_ref guard(a.mk_le(n, zero), m);
+        expr_ref eq_label(m.mk_const("slice-equation", m.mk_bool_sort()), m);
+        expr_ref guard_label(m.mk_const("slice-guard", m.mk_bool_sort()), m);
+        solver->assert_expr(m.mk_implies(eq_label, equation));
+        solver->assert_expr(m.mk_implies(guard_label, guard));
+        expr *assumptions[] = {eq_label, guard_label};
+        ENSURE(solver->check_sat(2, assumptions) == l_false);
+        expr_ref_vector core(m);
+        solver->get_unsat_core(core);
+        ENSURE(core.contains(eq_label) && core.contains(guard_label));
+        proof_ref retained(solver->get_proof(), m);
+        ENSURE(count_seq_proofs(m, retained, symbol("seq-extract-bounds-empty")) > 0);
+        solver->push();
+        solver->assert_expr(m.mk_eq(p, zero));
+        solver->assert_expr(m.mk_eq(n, one));
+        solver->assert_expr(m.mk_eq(s, letter_b));
+        solver->assert_expr(m.mk_eq(x, letter_a));
+        ENSURE(solver->check_sat(1, assumptions) == l_true);
+        solver->pop(1);
+        ENSURE(solver->check_sat(2, assumptions) == l_false);
+        ENSURE(m.is_false(m.get_fact(retained)));
+    }
+
     static void tst_nseq_proof() {
         ast_manager m(PGM_ENABLED);
         reg_decl_plugins(m);
@@ -2739,6 +2952,8 @@ void tst_seq_proof() {
 }
 
 void tst_seq_eq_facet() {
+    tst_asserted_extract_bounds();
+    tst_asserted_extract_backtracking();
     tst_stoi_reentrant_axioms();
     tst_stoi_short_model_schedule();
     tst_stoi_concatenation_bounds();

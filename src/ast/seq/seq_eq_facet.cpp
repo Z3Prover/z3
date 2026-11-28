@@ -339,13 +339,103 @@ namespace seq {
         return changed;
     }
 
+    bool eq_propagation::propagate_extract_bounds(eq_tree::node &n) {
+        auto ac = get_ambient(n);
+        if (!ac.context().has_solver_facet(n))
+            return false;
+        auto &f = ac.eq_facet_ref();
+        arith_util &a = ac.solver_facet_ref().get_arith_util();
+        obj_hashtable<expr> visited;
+        unsigned budget = 16;
+        auto bound = [&](expr *e, bool upper, rational &value, eq_tree::dep_tracker &dep) {
+            dep = nullptr;
+            return a.is_numeral(e, value) || (upper ? ac.upper_bound(e, value, dep) : ac.lower_bound(e, value, dep));
+        };
+        for (auto const &eq : f.equations()) {
+            if (!eq.active())
+                continue;
+            expr_ref_vector tokens(eq.m_lhs);
+            tokens.append(eq.m_rhs);
+            auto equation_dep = eq.m_dep;
+            proof_ref equation_proof(eq.m_proof);
+            for (expr *token : tokens) {
+                expr *source = nullptr, *offset = nullptr, *length = nullptr;
+                if (!u.str.is_extract(token, source, offset, length) || visited.contains(token))
+                    continue;
+                visited.insert(token);
+                if (budget-- == 0)
+                    return false;
+                expr *haystack = nullptr, *needle = nullptr, *search_offset = nullptr;
+                // Direct index-result lengths are left to the index solver: eager
+                // substitution here can repeatedly restart its search refinements.
+                if (u.str.is_index(length, haystack, needle, search_offset))
+                    continue;
+                rational hi_length, hi_offset, lo_offset, hi_source, lo_length;
+                eq_tree::dep_tracker length_dep = nullptr, offset_dep = nullptr;
+                eq_tree::dep_tracker lo_offset_dep = nullptr, source_dep = nullptr;
+                bool empty = bound(length, true, hi_length, length_dep) && hi_length <= 0;
+                auto guard_dep = empty ? length_dep : nullptr;
+                bool has_hi_offset = false;
+                if (!empty) {
+                    has_hi_offset = bound(offset, true, hi_offset, offset_dep);
+                    empty = has_hi_offset && hi_offset < 0;
+                    if (empty)
+                        guard_dep = offset_dep;
+                }
+                bool whole = false;
+                if (!empty && bound(offset, false, lo_offset, lo_offset_dep)) {
+                    expr_ref source_length(u.str.mk_length(source), m);
+                    if (bound(source_length, true, hi_source, source_dep)) {
+                        empty = lo_offset >= hi_source;
+                        if (empty)
+                            guard_dep = f.dm().mk_join(lo_offset_dep, source_dep);
+                        else if (lo_offset == 0 && has_hi_offset && hi_offset == 0 &&
+                                 bound(length, false, lo_length, length_dep) && lo_length >= hi_source) {
+                            whole = true;
+                            guard_dep = f.dm().mk_join(f.dm().mk_join(lo_offset_dep, offset_dep),
+                                                       f.dm().mk_join(length_dep, source_dep));
+                        }
+                    }
+                    if (!empty && !whole && lo_offset == 0 && has_hi_offset && hi_offset == 0) {
+                        // Arithmetic may register the bound in either difference orientation.
+                        expr_ref difference(a.mk_sub(length, source_length), m);
+                        th_rewriter rw(m);
+                        rw(difference);
+                        bool covered = bound(difference, false, lo_length, length_dep) && lo_length >= 0;
+                        if (!covered) {
+                            difference = a.mk_sub(source_length, length);
+                            rw(difference);
+                            covered = bound(difference, true, hi_length, length_dep) && hi_length <= 0;
+                        }
+                        if (covered) {
+                            whole = true;
+                            guard_dep = f.dm().mk_join(f.dm().mk_join(lo_offset_dep, offset_dep), length_dep);
+                        }
+                    }
+                }
+                if (!empty && !whole)
+                    continue;
+                expr_ref_vector replacement(m);
+                if (whole)
+                    u.str.get_concat_units(source, replacement);
+                auto dep = f.dm().mk_join(equation_dep, guard_dep);
+                broadcast_subst(n, token, replacement, dep, equation_proof,
+                                symbol(empty ? "seq-extract-bounds-empty" : "seq-extract-bounds-whole"));
+                ++m_stats.m_num_guarded_extracts;
+                return true;
+            }
+        }
+        return false;
+    }
+
     stx::simplify_result eq_propagation::propagate(eq_tree::node& n) {
         auto ac = get_ambient(n);
         auto& f = ac.eq_facet_ref();
         bool conflict = false;
         eq_tree::dep_tracker conflict_dep = nullptr;
         m_stats.m_num_propagate++;
-        bool changed = f.simplify(n, ac.context(), conflict, conflict_dep);
+        bool changed = propagate_extract_bounds(n);
+        changed = f.simplify(n, ac.context(), conflict, conflict_dep) || changed;
         if (!conflict && ac.context().has_solver_facet(n)) {
             auto& sf = ac.solver_facet_ref();
             // Keep positional bounds on the leading equation.

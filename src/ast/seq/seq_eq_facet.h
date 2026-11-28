@@ -256,10 +256,12 @@ namespace seq {
     class eq_propagation : public eq_tree::propagation_plugin_i {
         ast_manager& m;
         seq_util&    u;
+        bool propagate_extract_bounds(eq_tree::node &n);
         struct stats {
             unsigned m_num_propagate = 0;
             unsigned m_num_progress  = 0;
             unsigned m_num_positional_bounds = 0;
+            unsigned m_num_guarded_extracts = 0;
             void reset() { *this = stats(); }
         };
         stats m_stats;
@@ -271,6 +273,7 @@ namespace seq {
             st.update("seq-eq-propagate num calls", m_stats.m_num_propagate);
             st.update("seq-eq-propagate num progress", m_stats.m_num_progress);
             st.update("seq-eq-propagate num positional bounds", m_stats.m_num_positional_bounds);
+            st.update("seq-eq-propagate num guarded extracts", m_stats.m_num_guarded_extracts);
         }
         void reset_statistics() override { m_stats.reset(); }
     };
