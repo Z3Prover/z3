@@ -1252,7 +1252,107 @@ static void tst_regex_prefix_suffix_intersection() {
     ENSURE(retained == original);
 }
 
+static void tst_nested_replacement_prefix_rewrites() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util ar(m);
+    th_rewriter rw(m);
+    app_ref x(m.mk_const("x", su.str.mk_string_sort()), m);
+    app_ref n(m.mk_const("n", ar.mk_int()), m);
+    expr_ref pattern(su.str.mk_string("AB"), m);
+    for (char const *text : {"", "C", "DE"}) {
+        expr_ref value(su.str.mk_string(text), m);
+        expr_ref copy(su.str.mk_replace(x, pattern, x), m);
+        expr_ref actual(su.str.mk_replace(copy, x, value), m);
+        expr_ref short_copy(su.str.mk_replace(x, pattern, value), m);
+        expr_ref expected(su.str.mk_replace(short_copy, x, value), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+    }
+    expr_ref a(su.str.mk_string("A"), m), longer(su.str.mk_string("AAA"), m);
+    expr_ref copy(su.str.mk_replace(x, a, x), m);
+    expr_ref retained(su.str.mk_replace(copy, x, longer), m);
+    rw(retained);
+    expr_safe_replace substitute(m);
+    expr_ref aa(su.str.mk_string("AA"), m);
+    substitute.insert(x, aa);
+    substitute(retained);
+    rw(retained);
+    expr_ref four(su.str.mk_string("AAAA"), m);
+    ENSURE(retained == four);
+
+    for (unsigned character : {65u, 0u, 0x3b1u, 0x1f600u}) {
+        expr_ref p = mk_str(m, su, character), value = mk_str(m, su, 66);
+        expr_ref whole(su.str.mk_replace(x, p, value), m);
+        expr_ref zero(ar.mk_int(0), m);
+        expr_ref actual(su.str.mk_substr(whole, zero, n), m);
+        expr_ref prefix(su.str.mk_substr(x, zero, n), m);
+        expr_ref expected(su.str.mk_replace(prefix, p, value), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+    }
+    expr_ref b(su.str.mk_string("B"), m), zero(ar.mk_int(0), m), one(ar.mk_int(1), m);
+    expr_ref whole(su.str.mk_replace(x, a, b), m);
+    expr_ref nonprefix(su.str.mk_substr(whole, one, n), m);
+    rw(nonprefix);
+    ENSURE(su.str.is_extract(nonprefix) && su.str.is_replace(to_app(nonprefix)->get_arg(0)));
+    expr_ref empty(su.str.mk_string(""), m);
+    expr_ref deleted(su.str.mk_replace(x, a, empty), m);
+    expr_ref not_length_preserving(su.str.mk_substr(deleted, zero, n), m);
+    rw(not_length_preserving);
+    ENSURE(su.str.is_extract(not_length_preserving) && su.str.is_replace(to_app(not_length_preserving)->get_arg(0)));
+    expr_ref bb(su.str.mk_string("BB"), m);
+    expr_ref pair_replace(su.str.mk_replace(x, aa, bb), m);
+    expr_ref boundary(su.str.mk_substr(pair_replace, zero, n), m);
+    rw(boundary);
+    ENSURE(su.str.is_extract(boundary) && su.str.is_replace(to_app(boundary)->get_arg(0)));
+}
+
+static void tst_replacement_containment_rewrites() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+    app_ref x(m.mk_const("x", su.str.mk_string_sort()), m), y(m.mk_const("y", su.str.mk_string_sort()), m);
+    expr_ref empty(su.str.mk_string(""), m);
+    for (char const *text : {"", "A", "B"}) {
+        expr_ref value(su.str.mk_string(text), m);
+        expr_ref replaced(su.str.mk_replace(x, y, value), m);
+        expr_ref actual(su.str.mk_contains(replaced, x), m);
+        expr_ref expected(su.str.mk_suffix(x, replaced), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+    }
+    for (auto const &words : {std::pair{"A", "B"}, std::pair{"B", "A"}, std::pair{"XYZ", "A"}}) {
+        expr_ref value(su.str.mk_string(words.first), m), observed(su.str.mk_string(words.second), m);
+        expr_ref replaced(su.str.mk_replace(x, y, value), m);
+        expr_ref deleted(su.str.mk_replace(x, y, empty), m);
+        expr_ref actual(su.str.mk_contains(replaced, observed), m);
+        expr_ref expected(su.str.mk_contains(deleted, observed), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+    }
+    expr_ref longer(su.str.mk_string("AB"), m);
+    expr_ref replaced(su.str.mk_replace(x, y, longer), m);
+    expr_ref actual(su.str.mk_contains(replaced, x), m);
+    rw(actual);
+    expr_safe_replace substitute(m);
+    expr_ref a(su.str.mk_string("A"), m);
+    substitute.insert(x, a);
+    substitute.insert(y, a);
+    substitute(actual);
+    rw(actual);
+    ENSURE(m.is_true(actual));
+}
+
 void tst_seq_rewriter() {
+    tst_replacement_containment_rewrites();
+    tst_nested_replacement_prefix_rewrites();
     tst_regex_prefix_suffix_intersection();
     tst_single_character_replacement_reductions();
     tst_single_character_selectors();

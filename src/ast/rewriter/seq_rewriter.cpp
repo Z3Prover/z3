@@ -1285,7 +1285,19 @@ br_status seq_rewriter::mk_seq_extract(expr* a, expr* b, expr* c, expr_ref& resu
             return BR_DONE;
         }
     }
-    
+
+    expr *replace_input = nullptr, *replace_pattern = nullptr, *replace_value = nullptr;
+    zstring pattern_word, replacement_word;
+    if (constantPos && pos.is_zero() && str().is_replace(a, replace_input, replace_pattern, replace_value) &&
+        (str().is_unit(replace_pattern) ||
+         (str().is_string(replace_pattern, pattern_word) && pattern_word.length() == 1)) &&
+        (str().is_unit(replace_value) ||
+         (str().is_string(replace_value, replacement_word) && replacement_word.length() == 1))) {
+        expr_ref prefix(str().mk_substr(replace_input, b, c), m());
+        result = str().mk_replace(prefix, replace_pattern, replace_value);
+        return BR_REWRITE_FULL;
+    }
+
     constantPos &= pos.is_unsigned();
     constantLen &= len.is_unsigned();
 
@@ -1557,6 +1569,21 @@ br_status seq_rewriter::mk_seq_contains(expr* a, expr* b, expr_ref& result) {
         !replacement_text.contains(observed)) {
         result = str().mk_contains(source, b);
         return BR_REWRITE1;
+    }
+    if (str().is_replace(a, source, needle, replacement) && source == b &&
+        (str().is_empty(replacement) || str().is_unit(replacement) ||
+         (str().is_string(replacement, replacement_text) && replacement_text.length() <= 1))) {
+        // Empty patterns prepend; nonempty patterns cannot grow the source here.
+        result = str().mk_suffix(b, a);
+        return BR_REWRITE_FULL;
+    }
+    if (str().is_replace(a, source, needle, replacement) && str().is_string(replacement, replacement_text) &&
+        !replacement_text.empty() && str().is_string(b, observed) && observed.length() == 1 &&
+        !replacement_text.contains(observed)) {
+        expr_ref empty(str().mk_empty(source->get_sort()), m());
+        expr_ref deleted(str().mk_replace(source, needle, empty), m());
+        result = str().mk_contains(deleted, b);
+        return BR_REWRITE_FULL;
     }
     expr* x = nullptr, *y, *z;
     if (str().is_extract(b, x, y, z) && x == a) {
@@ -2283,6 +2310,12 @@ br_status seq_rewriter::mk_seq_replace(expr* a, expr* b, expr* c, expr_ref& resu
     }
 
     expr *input = nullptr, *inner_pattern = nullptr, *inner_replacement = nullptr;
+    if (str().is_replace(a, input, inner_pattern, inner_replacement) && input == b && inner_replacement == b &&
+        str().is_string(inner_pattern, s2) && str().is_string(c, s3) && s2 != s3 && s2.length() >= s3.length()) {
+        expr_ref shortened(str().mk_replace(input, inner_pattern, c), m());
+        result = str().mk_replace(shortened, b, c);
+        return BR_REWRITE_FULL;
+    }
     if (str().is_empty(c) && str().is_replace(a, input, inner_pattern, inner_replacement) &&
         str().is_empty(inner_replacement) && str().is_string(b, s2) && s2.length() == 1 &&
         str().is_string(inner_pattern, s3) && s3.length() == 1 && s2[0] < s3[0]) {
