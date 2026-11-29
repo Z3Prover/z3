@@ -2088,6 +2088,51 @@ void tst_smt_context()
         "  (ite (<= p 0) 0 (+ (t (- p 1)) (ite (exists ((y Int)) (= (s y) (- p 1))) (- 1) 0))))\n"
         "(assert (= (t 1) (- 1)))\n");
 
+    // Regression: guards of recursive functions defined inside a push/pop scope
+    // must not leak past pop. Stale guards caused a spurious `unsat` when f was
+    // redefined, and a crash when the popped f was referenced as an assumption.
+    {
+        ast_manager m2;
+        reg_decl_plugins(m2);
+        cmd_context cmd(false, &m2);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::istringstream is(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 5) 42 (+ 1 (f (- n 1)))))\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (f x) 42))\n"
+            "(assert (>= (g x) 1))\n"
+            "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(cmd.cs_state() == cmd_context::css_sat);
+    }
+
+    {
+        ast_manager m2;
+        reg_decl_plugins(m2);
+        cmd_context cmd(false, &m2);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::istringstream is(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (g x) 1))\n"
+            "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(cmd.cs_state() == cmd_context::css_sat);
+    }
+
     check_sat_smt_model(
         "(declare-sort H 0)\n"
         "(declare-const h H)\n"

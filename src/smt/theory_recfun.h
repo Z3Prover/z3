@@ -41,6 +41,8 @@ namespace smt {
         expr_ref_vector          m_disabled_guards;
         expr_ref_vector          m_enabled_guards;
         obj_map<expr, expr_ref_vector*> m_guard2pending;
+        expr_ref_vector          m_guards;      // keys of m_guard2pending in insertion order
+        unsigned_vector          m_guards_lim;
         obj_map<expr, unsigned>  m_pred_depth;
         expr_ref_vector          m_preds;
         unsigned_vector          m_preds_lim;
