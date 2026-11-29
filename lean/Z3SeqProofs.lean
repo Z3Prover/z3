@@ -1,5 +1,7 @@
 import Z3SeqProofs.EBA
+import Z3SeqProofs.TotalOrder
 import Z3SeqProofs.Regex
+import Z3SeqProofs.RegexOrder
 import Z3SeqProofs.Derivatives
 import Z3SeqProofs.RangePredicate
 import Z3SeqProofs.LinearForm
@@ -20,4 +22,6 @@ import Z3SeqProofs.AntimirovDerivative
 import Z3SeqProofs.SmartConcat
 import Z3SeqProofs.SmartStar
 import Z3SeqProofs.SmartDerived
+import Z3SeqProofs.CanonicalUnion
+import Z3SeqProofs.UnionFind
 import Z3SeqProofs.Example
