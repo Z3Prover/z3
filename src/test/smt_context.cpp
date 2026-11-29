@@ -676,17 +676,16 @@ static void check_uninterpreted_lambda_arguments() {
 }
 
 static void check_lia_div_mod_branching() {
-    std::string old_seed = gparams::get_value("smt.random_seed");
-    std::string old_dio = gparams::get_value("lp.dio");
     for (bool dio : {true, false}) {
-        gparams::set("lp.dio", dio ? "true" : "false");
         for (unsigned seed = 0; seed < 30; ++seed) {
-            std::string seed_value = std::to_string(seed);
-            gparams::set("smt.random_seed", seed_value.c_str());
             ast_manager m;
             reg_decl_plugins(m);
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            p.set_bool("dio", dio);
+            scoped_ptr<solver_factory> factory(mk_smt_strategic_solver_factory());
             cmd_context cmd(false, &m);
-            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            cmd.set_solver((*factory)(m, p, false, true, false, symbol::null));
             cmd.params().set_rlimit(20000);
             std::ostringstream out;
             cmd.set_regular_stream(out);
@@ -704,8 +703,6 @@ static void check_lia_div_mod_branching() {
             ENSURE(cmd.cs_state() == cmd_context::css_sat);
         }
     }
-    gparams::set("smt.random_seed", old_seed.c_str());
-    gparams::set("lp.dio", old_dio.c_str());
 }
 
 static void check_sat_array_lambdas() {
