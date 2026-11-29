@@ -675,6 +675,39 @@ static void check_uninterpreted_lambda_arguments() {
     }
 }
 
+static void check_lia_div_mod_branching() {
+    std::string old_seed = gparams::get_value("smt.random_seed");
+    std::string old_dio = gparams::get_value("lp.dio");
+    for (bool dio : {true, false}) {
+        gparams::set("lp.dio", dio ? "true" : "false");
+        for (unsigned seed = 0; seed < 30; ++seed) {
+            std::string seed_value = std::to_string(seed);
+            gparams::set("smt.random_seed", seed_value.c_str());
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            cmd.params().set_rlimit(20000);
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::istringstream input(
+                "(declare-const s Int)(declare-const v Int)(declare-const w Int)\n"
+                "(declare-const n Int)(declare-const m Int)\n"
+                "(assert (let ((a (mod (+ w v) 4294967296)))\n"
+                "  (or (= 0 (mod s 4294967296))\n"
+                "      (not (= 0 (mod (+ w v) 2)))\n"
+                "      (= (mod s 4294967296) (mod (div a 2) 4294967296)))))\n"
+                "(assert (= (or (= n (- 4)) (= n 4)) (= m 16)))\n"
+                "(assert (=> (< 0 n) (< (- m) 0)))\n");
+            ENSURE(parse_smt2_commands(cmd, input));
+            cmd.check_sat(0, nullptr);
+            ENSURE(cmd.cs_state() == cmd_context::css_sat);
+        }
+    }
+    gparams::set("smt.random_seed", old_seed.c_str());
+    gparams::set("lp.dio", old_dio.c_str());
+}
+
 static void check_sat_array_lambdas() {
     for (char const* input : {
         "(assert (= (store (lambda ((x Int)) x) 7 0)\n"
@@ -1835,6 +1868,7 @@ void tst_smt_context()
     check_stored_lambdas();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
+    check_lia_div_mod_branching();
     check_sat_array_lambdas();
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();
