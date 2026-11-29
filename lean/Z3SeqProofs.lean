@@ -3,6 +3,11 @@ import Z3SeqProofs.Regex
 import Z3SeqProofs.Derivatives
 import Z3SeqProofs.RangePredicate
 import Z3SeqProofs.LinearForm
+import Z3SeqProofs.BisimClosure
+import Z3SeqProofs.BisimCheck
+import Z3SeqProofs.BisimReachable
+import Z3SeqProofs.BisimCheckW
+import Z3SeqProofs.BisimDecide
 import Z3SeqProofs.PathPruning
 import Z3SeqProofs.SmartUnionNary
 import Z3SeqProofs.View
