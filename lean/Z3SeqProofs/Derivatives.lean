@@ -25,6 +25,7 @@ def null : RE α → Bool
   | .concat r s => null r && null s
   | .star _     => true
   | .compl r    => !(null r)
+  | .xor r s    => xor (null r) (null s)
 
 def derivative (a : σ) : RE α → RE α
   | .eps        => .bot
@@ -37,6 +38,7 @@ def derivative (a : σ) : RE α → RE α
       else .concat (derivative a r) s
   | .star r     => .concat (derivative a r) (.star r)
   | .compl r    => .compl (derivative a r)
+  | .xor r s    => .xor (derivative a r) (derivative a s)
 
 theorem null_correct (r : RE α) : null r = true ↔ L r [] := by
   induction r with
@@ -59,6 +61,9 @@ theorem null_correct (r : RE α) : null r = true ↔ L r [] := by
   | compl r ih =>
       simp only [null, L]
       cases hnr : null r <;> simp_all
+  | xor r s ihr ihs =>
+      simp only [null, L]
+      cases hnr : null r <;> cases hns : null s <;> simp_all
 
 -- Head-decomposition lemma for `starL`, needed to invert `L (star r) (a :: w)`.
 theorem starL_cons (P : List σ → Prop) (a : σ) (w : List σ) :
@@ -151,6 +156,7 @@ theorem derivative_correct (r : RE α) (a : σ) (w : List σ) :
       · rintro ⟨w1, w2, heq, hp, hrest⟩
         exact ⟨w1, w2, heq, (ih w1).mpr hp, hrest⟩
   | compl r ih => simp only [derivative, L, ih]
+  | xor r s ihr ihs => simp only [derivative, L, ihr, ihs]
 
 /-
 A self-contained, VERIFIED decision procedure, not just individual

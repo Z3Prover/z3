@@ -4,15 +4,20 @@ import Z3SeqProofs.SmartComplement
 Correctness of the regex rewriter's xor smart constructors, modeling
 `seq_rewriter::mk_re_xor`/`mk_re_xor0` (src/ast/rewriter/seq_rewriter.cpp).
 
-Unlike union/intersection/complement, `RE` has no `xor` constructor at
-all (it deliberately matches only Z3's core `OP_RE_*` set; see the
-docstring on `Regex.lean`). Xor is therefore modeled here as a genuinely
-*derived* notion throughout: `LXor a b w` is the reference semantics
-(symmetric difference, matching how the Mathlib-based `Ere.xor` is
-specified: `xs ⊫ xor l r ↔ ((xs ⊫ l) ↔ ¬(xs ⊫ r))`), and `smartXor`
-produces an ordinary `RE` term — its "raw" fallback case constructs
-`(a ∩ ~b) ∪ (~a ∩ b)` directly, since there is no primitive xor node to
-fall back to.
+`xor` is a genuine primitive constructor on `RE` (see `Regex.lean`),
+matching Z3's own `OP_RE_XOR`. `smartXor` mirrors `mk_re_xor`'s case
+chain exactly: the equal/empty/full-seq and complement-pushing cases
+recurse as in the real rewriter, and the final fallback (when neither
+operand simplifies further) constructs the primitive `.xor a b` node
+directly — matching `mk_re_xor`'s own `BR_FAILED` path, which leaves
+the plain `OP_RE_XOR` application in place rather than encoding it via
+other operators.
+
+`LXor a b w` names the symmetric-difference semantics (`L a w ↔ ¬ L b
+w`), definitionally identical to `L (.xor a b) w` via the `L` equation
+in `Regex.lean` — kept as a separate name only for readability/
+documentation (matching the Mathlib-based `Ere.xor`'s specification
+style) and so downstream statements reading `LXor a b w` stay stable.
 
 Out of scope, same rationale as the other files: ITE-hoisting and the
 AC (expression-ID) canonicalization step (not semantically meaningful —
@@ -33,6 +38,7 @@ def RE.size : RE α → Nat
   | .concat r s => r.size + s.size + 1
   | .star r => r.size + 1
   | .compl r => r.size + 1
+  | .xor r s => r.size + s.size + 1
 
 /-- Reference semantics for xor: symmetric difference, matching the
 Mathlib-based `Ere.xor`'s specification. -/
@@ -57,8 +63,8 @@ theorem RE.size_asCompl_some {r r' : RE α} (h : r.asCompl = some r') : r'.size 
 
 /-- Models `mk_re_xor`'s case chain (minus ITE-hoisting and AC
 canonicalization; see the file docstring). The two `is_complement`
-cases recurse; the final fallback constructs the derived form directly,
-since `RE` has no xor node. -/
+cases recurse; the final fallback constructs the primitive `.xor` node,
+matching `mk_re_xor`'s own `BR_FAILED` path. -/
 def smartXor [DecidableEq α] : RE α → RE α → RE α
   | a, b =>
     if a = b then .bot
@@ -74,7 +80,7 @@ def smartXor [DecidableEq α] : RE α → RE α → RE α
       | none =>
           match _h2 : b.asCompl with
           | some rb => smartComplement (smartXor a rb)
-          | none => .union (.inter a (.compl b)) (.inter (.compl a) b)
+          | none => .xor a b
 termination_by a b => a.size + b.size
 decreasing_by
   all_goals first
@@ -130,7 +136,6 @@ theorem smartXor_correct_aux [DecidableEq α] :
       · rcases hca : a.asCompl with _ | ra
         · rcases hcb : b.asCompl with _ | rb
           · simp only [hca, hcb, LXor, L]
-            by_cases ha : L a w <;> by_cases hb : L b w <;> simp_all
           · have hsize := RE.size_asCompl_some hcb
             have hb' := RE.asCompl_eq_some_iff.mp hcb
             subst hb'

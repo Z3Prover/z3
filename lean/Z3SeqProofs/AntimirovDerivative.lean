@@ -172,6 +172,7 @@ def sderA : RE α → TTerm α σ
       if null r then t'.liftB RE.union (sderA s) else t'
   | .star r     => (sderA r).liftU (fun dr => RE.concat dr (.star r))
   | .compl r    => (sderA r).liftU RE.compl
+  | .xor r s    => (sderA r).liftB RE.xor (sderA s)
 
 theorem sderA_correct (r : RE α) (a : σ) (v : List σ) :
     L ((sderA (σ := σ) r).eval a) v ↔ L (derivative a r) v := by
@@ -213,5 +214,10 @@ theorem sderA_correct (r : RE α) (a : σ) (v : List σ) :
       show L (((sderA r).liftU RE.compl).eval a) v ↔ L (derivative a (.compl r)) v
       rw [liftU_correct, derivative]
       simp only [L, ih]
+  | xor r s ihr ihs =>
+      show L (((sderA r).liftB RE.xor (sderA s)).eval a) v ↔
+        L (derivative a (.xor r s)) v
+      rw [liftB_correct, derivative]
+      simp only [L, ihr, ihs]
 
 end Z3SeqProofs

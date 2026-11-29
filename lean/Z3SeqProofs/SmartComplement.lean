@@ -65,5 +65,8 @@ theorem smartComplement_correct [DecidableEq α] (r : RE α) (w : List σ) :
   | compl e1 _ =>
       simp only [smartComplement, L]
       by_cases h : L e1 w <;> simp_all
+  | xor e1 e2 _ _ =>
+      have h : ¬ (RE.xor e1 e2 : RE α).isFullSeq = true := by simp [RE.isFullSeq]
+      simp [smartComplement, h]
 
 end Z3SeqProofs

@@ -288,5 +288,6 @@ theorem smartStar_correct [DecidableEq α] (a : RE α) (w : List σ) :
           exact starL_concat_absorb.symm
   | star r => exact absurd rfl h1
   | compl r => rfl
+  | xor r s => rfl
 
 end Z3SeqProofs

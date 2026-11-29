@@ -67,6 +67,7 @@ def sder : RE α → TTerm α σ
       if null r then t'.liftB RE.union (sder s) else t'
   | .star r     => (sder r).liftU (fun dr => RE.concat dr (.star r))
   | .compl r    => (sder r).liftU RE.compl
+  | .xor r s    => (sder r).liftB RE.xor (sder s)
 
 theorem sder_correct (r : RE α) (a : σ) : (sder (σ := σ) r).eval a = derivative a r := by
   induction r with
@@ -94,6 +95,9 @@ theorem sder_correct (r : RE α) (a : σ) : (sder (σ := σ) r).eval a = derivat
   | compl r ih =>
       show ((sder r).liftU RE.compl).eval a = _
       rw [liftU_correct, ih, derivative]
+  | xor r s ihr ihs =>
+      show ((sder r).liftB RE.xor (sder s)).eval a = _
+      rw [liftB_correct, ihr, ihs, derivative]
 
 -- Linear form: the list of all branches `(β, ℓ)` reached by a t-term, with
 -- `β` the accumulated path condition — the standard `LF_β(leaf ℓ)` /
