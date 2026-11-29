@@ -131,7 +131,7 @@ namespace bv {
 
     // sort by leaf, merge equal leaves, reduce modulo 2^w, drop zero coefficients
     void canonical_sums::imp::normalize(form& f) {
-        std::sort(f.items.begin(), f.items.end(),
+        std::stable_sort(f.items.begin(), f.items.end(),
                   [&](item const& a, item const& b) { return leaf_lt(a.l, b.l); });
         unsigned j = 0;
         for (unsigned i = 0; i < f.items.size(); ++i) {
