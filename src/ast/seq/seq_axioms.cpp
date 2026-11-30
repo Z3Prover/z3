@@ -23,6 +23,7 @@ Revision History:
 #include "ast/ast_ll_pp.h"
 #include "ast/recfun_decl_plugin.h"
 #include "ast/rewriter/recfun_replace.h"
+#include "ast/rewriter/var_subst.h"
 #include "ast/seq/seq_axioms.h"
 
 
@@ -797,6 +798,99 @@ namespace seq {
             expr_ref nonzero = ~eq0;
             add_clause(nonzero, mk_eq(e, zs));
         }
+    }
+
+    void axioms::mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) {
+        expr* n = nullptr;
+        VERIFY(seq.str.is_itos(e, n));
+        SASSERT(value.is_int());
+        expr_ref numeral(a.mk_numeral(value, true), m);
+        expr_ref word(seq.str.mk_string(value.is_neg() ? "" : value.to_string()), m);
+        expr_ref equality(m_sk.mk_eq(e, word), m);
+        expr_ref lower(a.mk_ge(n, numeral), m), upper(a.mk_le(n, numeral), m);
+        clause.reset();
+        clause.push_back(m.mk_not(lower));
+        clause.push_back(m.mk_not(upper));
+        clause.push_back(equality);
+    }
+
+    void axioms::ho_predicate_axiom(expr* term) {
+        expr* left = to_app(term)->get_arg(0), *right = to_app(term)->get_arg(1);
+        expr* f, *g, *s, *t, *i = nullptr, *j = nullptr;
+        bool indexed = seq.str.is_mapi(left, f, i, s) && seq.str.is_mapi(right, g, j, t);
+        if (!indexed && !(seq.str.is_map(left, f, s) && seq.str.is_map(right, g, t)))
+            return;
+        expr_ref normalized_f(f, m), normalized_g(g, m), offset_i(i, m), offset_j(j, m);
+        if (indexed && f != g) {
+            auto recover_offset = [&](expr_ref& function, expr_ref& offset) {
+                if (!is_lambda(function) || to_quantifier(function)->get_num_decls() != 2)
+                    return;
+                expr* body = to_quantifier(function)->get_expr();
+                if (!array_util(m).is_select(body) || to_app(body)->get_num_args() != 3)
+                    return;
+                expr* array = to_app(body)->get_arg(0);
+                expr* index = to_app(body)->get_arg(1);
+                expr* element = to_app(body)->get_arg(2);
+                expr_free_vars array_vars(array), index_vars(index);
+                if (!is_var(element) || to_var(element)->get_idx() != 0 ||
+                    array_vars.contains(0) || array_vars.contains(1) || index_vars.contains(0))
+                    return;
+                expr_ref bound_index(m.mk_var(1, a.mk_int()), m);
+                expr_ref delta(a.mk_sub(index, bound_index), m);
+                m_rewrite(delta);
+                expr_free_vars delta_vars(delta);
+                if (delta_vars.contains(0) || delta_vars.contains(1))
+                    return;
+                // Undo the index shift that seq.mapi normalization moves into its lambda.
+                expr_ref zero(a.mk_int(0), m);
+                expr* args[] = {zero, zero};
+                function = var_subst(m)(array, 2, args);
+                delta = var_subst(m)(delta, 2, args);
+                offset = a.mk_add(offset, delta);
+                m_rewrite(offset);
+            };
+            recover_offset(normalized_f, offset_i);
+            recover_offset(normalized_g, offset_j);
+            f = normalized_f;
+            g = normalized_g;
+            i = offset_i;
+            j = offset_j;
+        }
+        if (f != g)
+            return;
+        expr_ref_vector clause(m);
+        expr_ref guard(m);
+        if (seq.str.is_prefix(term)) {
+            guard = seq.str.mk_prefix(s, t);
+            if (indexed)
+                clause.push_back(m.mk_not(m.mk_eq(i, j)));
+        }
+        else if (seq.str.is_suffix(term)) {
+            guard = seq.str.mk_suffix(s, t);
+            if (indexed) {
+                expr_ref length_s(seq.str.mk_length(s), m);
+                expr_ref length_t(seq.str.mk_length(t), m);
+                expr_ref offset(a.mk_sub(length_t, length_s), m);
+                offset = a.mk_add(j, offset);
+                clause.push_back(m.mk_not(m.mk_eq(i, offset)));
+            }
+        }
+        else if (indexed) {
+            expr_ref offset(a.mk_sub(j, i), m);
+            expr_ref length(seq.str.mk_length(t), m);
+            expr_ref end(a.mk_add(offset, length), m);
+            expr_ref source_length(seq.str.mk_length(s), m);
+            expr_ref zero(a.mk_int(0), m);
+            clause.push_back(m.mk_not(a.mk_ge(offset, zero)));
+            clause.push_back(m.mk_not(a.mk_le(end, source_length)));
+            expr_ref slice(seq.str.mk_substr(s, offset, length), m);
+            guard = m.mk_eq(t, slice);
+        }
+        else
+            guard = seq.str.mk_contains(s, t);
+        clause.push_back(m.mk_not(guard));
+        clause.push_back(term);
+        m_add_clause(clause);
     }
 
     /**

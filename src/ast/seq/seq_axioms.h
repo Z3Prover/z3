@@ -91,6 +91,8 @@ namespace seq {
         void at_axiom(expr* n);
         void nth_axiom(expr* n);
         void itos_axiom(expr* n);
+        void mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause);
+        void ho_predicate_axiom(expr* term);
         void stoi_axiom(expr* n);
         void stoi_axiom(expr* e, unsigned k);
         void stoi_axiom_re(expr* n);
