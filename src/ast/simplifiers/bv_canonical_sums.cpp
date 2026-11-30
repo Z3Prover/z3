@@ -384,8 +384,11 @@ namespace bv {
         expr* r;
         if (P.empty())
             r = m.mk_bool_val(c.is_zero());
-        else if (N.empty())
-            r = m.mk_eq(mk_chain(P, d.w), m_bv.mk_numeral(m_bv.norm(-c, d.w), d.w));
+        else if (N.empty()) {
+            expr* rhs = m_bv.mk_numeral(m_bv.norm(-c, d.w), d.w);
+            m_pinned.push_back(rhs);
+            r = m.mk_eq(mk_chain(P, d.w), rhs);
+        }
         else {
             expr* lhs = mk_chain(P, d.w);
             if (!c.is_zero()) {
