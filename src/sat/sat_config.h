@@ -183,6 +183,8 @@ namespace sat {
         branching_heuristic m_branching_heuristic;
         bool               m_anti_exploration;
         bool               m_activity_truncate;
+        double             m_activity_stale_random;
+        unsigned           m_activity_stale_bits;
         double             m_step_size_init;
         double             m_step_size_dec;
         double             m_step_size_min;

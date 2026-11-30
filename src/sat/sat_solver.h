@@ -76,6 +76,7 @@ namespace sat {
         unsigned m_elim_var_bdd;
         unsigned m_units;
         unsigned m_backtracks;
+        unsigned m_stale_random;
         unsigned m_backjumps;
         stats() { reset(); }
         void reset();
@@ -559,6 +560,7 @@ namespace sat {
         bool     m_restart_enabled = true;
         bool guess(bool_var next);
         bool decide();
+        bool_var stale_random_var();
         bool_var next_var();
         lbool bounded_search();
         lbool basic_search();

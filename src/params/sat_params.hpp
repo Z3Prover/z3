@@ -39,6 +39,8 @@ Abstract:
   SYMBOL_(inprocess_out,                    "inprocess.out",                    "",             "file to dump result of the first inprocessing step and exit") \
   SYMBOL_(branching_heuristic,              "branching.heuristic",              "vsids",        "branching heuristic vsids, chb") \
   BOOL_  (branching_anti_exploration,       "branching.anti_exploration",       false,          "apply anti-exploration heuristic for branch selection") \
+  DOUBLE_(activity_stale_random,            "activity.stale_random",            0.0,            "probability of deciding a random unassigned variable when the best one by activity is stale (activity below the increment divided by 2^activity.stale_bits); ignored with activity.truncate=true") \
+  UINT_  (activity_stale_bits,              "activity.stale_bits",              10,             "a variable is stale when its activity is below the activity increment divided by 2^activity.stale_bits; see activity.stale_random") \
   BOOL_  (activity_truncate,                "activity.truncate",                false,          "reproduce the unsigned activity arithmetic of earlier z3 versions (integer activities, shifted right by 14 bits at 2^24, which zeroes small activities), for comparison; when false, activities are doubles and are scaled by 1e-100 at 1e100, which preserves their order") \
   DOUBLE_(random_freq,                      "random_freq",                      0.01,           "frequency of random case splits") \
   UINT_  (random_seed,                      "random_seed",                      0,              "random seed") \

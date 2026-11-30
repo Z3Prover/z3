@@ -219,6 +219,8 @@ namespace sat {
 
         m_anti_exploration = p.branching_anti_exploration();
         m_activity_truncate = p.activity_truncate();
+        m_activity_stale_random = p.activity_stale_random();
+        m_activity_stale_bits = p.activity_stale_bits();
         m_step_size_init = 0.40;
         m_step_size_dec  = 0.000001;
         m_step_size_min  = 0.06;

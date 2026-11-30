@@ -1688,6 +1688,37 @@ namespace sat {
         m_par_syncing_clauses = false;
     }
 
+    // With double activities, when even the best unassigned variable has not
+    // been bumped for a while, its lead over the other stale variables only
+    // reflects how long ago they were bumped. Deciding a random unassigned
+    // variable instead (with probability activity.stale_random) recovers the
+    // diversification that the zeroing of truncated activities used to give,
+    // while the order among recently bumped variables stays exact.
+    bool_var solver::stale_random_var() {
+        while (!m_case_split_queue.empty()) {
+            bool_var v = m_case_split_queue.min_var();
+            if (value(v) == l_undef && !was_eliminated(v))
+                break;
+            m_case_split_queue.next_var();
+        }
+        if (m_case_split_queue.empty())
+            return null_bool_var;
+        bool_var top = m_case_split_queue.min_var();
+        double threshold = std::ldexp(m_activity_inc, -static_cast<int>(m_config.m_activity_stale_bits));
+        if (m_activity[top] >= threshold)
+            return null_bool_var;
+        if (m_rand() >= static_cast<int>(m_config.m_activity_stale_random * random_gen::max_value()))
+            return null_bool_var;
+        for (unsigned i = 0; i < 64; ++i) {
+            bool_var v = m_rand() % num_vars();
+            if (value(v) == l_undef && !was_eliminated(v)) {
+                ++m_stats.m_stale_random;
+                return v;
+            }
+        }
+        return null_bool_var;
+    }
+
     bool_var solver::next_var() {
         bool_var next;
 
@@ -1697,6 +1728,13 @@ namespace sat {
             next = m_rand() % num_vars();
             TRACE(random_split, tout << "next: " << next << " value(next): " << value(next) << "\n";);
             if (value(next) == l_undef && !was_eliminated(next))
+                return next;
+        }
+
+        if (m_config.m_activity_stale_random > 0 && !m_config.m_activity_truncate &&
+            m_config.m_branching_heuristic == BH_VSIDS) {
+            next = stale_random_var();
+            if (next != null_bool_var)
                 return next;
         }
 
@@ -4856,6 +4894,7 @@ namespace sat {
         st.update("sat elim bool vars bdd", m_elim_var_bdd);
         st.update("sat backjumps", m_backjumps);
         st.update("sat backtracks", m_backtracks);
+        st.update("sat stale random decisions", m_stale_random);
     }
 
     void stats::reset() {
