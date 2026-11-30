@@ -1,12 +1,15 @@
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "util/error_codes.h"
 #include "util/rational.h"
@@ -399,7 +402,9 @@ class tptp_parser {
         ptr_vector<app> order;
     };
     implicit_var_scope* m_implicit_scope = nullptr;
-    std::unordered_set<std::string> m_seen_files;
+    using name_set = std::unordered_set<std::string>;
+    name_set m_active_files;
+    std::unordered_map<std::string, std::vector<std::optional<name_set>>> m_completed_files;
 
     // Table-driven operator dispatch
     using op_builder = std::function<expr_ref(expr_ref_vector const&)>;
@@ -1240,15 +1245,6 @@ class tptp_parser {
                 continue;
             }
             next();
-        }
-    }
-
-    void skip_balanced(token_kind open_k, token_kind close_k) {
-        int depth = 1;
-        while (depth > 0 && !is(token_kind::eof_tok)) {
-            if (accept(open_k)) ++depth;
-            else if (accept(close_k)) --depth;
-            else next();
         }
     }
 
@@ -2415,21 +2411,33 @@ class tptp_parser {
     }
 
     // Grammar: <include> ::= include(<file_name><formula_selection>).
-    //          <formula_selection> ::= ,[<name_list>] | <null>
-    void parse_include(std::string const& curr_file) {
+    //          <formula_selection> ::= ,[<name_list>] | ,all | <null>
+    void parse_include(std::string const& curr_file, name_set const* selection) {
         expect(token_kind::lparen, "'('");
         std::string file = parse_name();
+        name_set names;
+        name_set const* selected = selection;
         if (accept(token_kind::comma)) {
-            if (accept(token_kind::lbrack)) {
-                skip_balanced(token_kind::lbrack, token_kind::rbrack);
+            if (is(token_kind::id) && m_curr.text == "all") {
+                next();
             }
             else {
-                skip_annotations_until_rparen();
+                expect(token_kind::lbrack, "'['");
+                if (!is(token_kind::rbrack)) {
+                    do {
+                        std::string name = parse_name();
+                        // Nested includes may narrow, but not widen, the caller's selection.
+                        if (!selection || selection->contains(name))
+                            names.insert(name);
+                    } while (accept(token_kind::comma));
+                }
+                expect(token_kind::rbrack, "']'");
+                selected = &names;
             }
         }
         expect(token_kind::rparen, "')'");
         expect(token_kind::dot, "'.'");
-        parse_file(resolve_include(curr_file, file));
+        parse_file(resolve_include(curr_file, file), selected);
     }
 
     // Grammar: <annotated_formula>  ::= <tff_annotated> | <thf_annotated> | <fof_annotated> | <cnf_annotated>
@@ -2439,14 +2447,17 @@ class tptp_parser {
     //                                   theorem | corollary | conjecture | negated_conjecture |
     //                                   plain | type | ...
     //          <annotations>        ::= ,<source><optional_info> | <null>
-    void parse_annotated() {
+    void parse_annotated(name_set const* selection) {
         expect(token_kind::lparen, "'('");
         std::string formula_name = parse_name();
         expect(token_kind::comma, "','");
         std::string role = to_lower(parse_name());
         expect(token_kind::comma, "','");
 
-        if (role == "type") {
+        if (role != "type" && selection && !selection->contains(formula_name)) {
+            skip_annotations_until_rparen();
+        }
+        else if (role == "type") {
             try {
                 parse_type_decl_formula();
             } catch (std::exception const& ex) {
@@ -2526,14 +2537,14 @@ class tptp_parser {
     // Grammar: <TPTP_file>    ::= <TPTP_input>*
     //          <TPTP_input>   ::= <annotated_formula> | <include>
     //          Dispatches to parse_annotated() or parse_include() based on keyword.
-    void parse_toplevel(std::string const& current_file) {
+    void parse_toplevel(std::string const& current_file, name_set const* selection) {
         while (!is(token_kind::eof_tok)) {
             std::string kw = to_lower(parse_name());
             if (kw == "include") {
-                parse_include(current_file);
+                parse_include(current_file, selection);
             }
             else if (kw == "fof" || kw == "cnf" || kw == "tff" || kw == "thf") {
-                parse_annotated();
+                parse_annotated(selection);
             }
             else {
                 std::ostringstream out;
@@ -2794,7 +2805,25 @@ public:
             m_pinned_exprs.push_back(c);
     }
 
-    void parse_input(std::istream& in, std::string const& current_file) {
+    void parse_input(std::istream& in, std::string const& current_file, name_set const* selection = nullptr) {
+        std::error_code ec;
+        auto canonical = std::filesystem::weakly_canonical(current_file, ec);
+        std::string path = (ec ? std::filesystem::path(current_file).lexically_normal() : canonical).string();
+        auto completed = m_completed_files.find(path);
+        if (completed != m_completed_files.end()) {
+            for (auto const& names : completed->second)
+                if (selection ? names && *names == *selection : !names)
+                    return;
+        }
+        if (!m_active_files.insert(path).second)
+            return;
+        // Break cycles independently of selection; completed requests are cached separately.
+        struct file_scope {
+            name_set& files;
+            std::string const& path;
+            ~file_scope() { files.erase(path); }
+        } scope{m_active_files, path};
+
         // Save parser state so that included files don't clobber the caller's lexer.
         std::string saved_input = std::move(m_input);
         std::unique_ptr<lexer> saved_lex = std::move(m_lex);
@@ -2803,26 +2832,27 @@ public:
         std::ostringstream buf;
         buf << in.rdbuf();
         m_input = buf.str();
-        extract_expected_status(m_input);
+        if (!selection)
+            extract_expected_status(m_input);
         m_lex = std::make_unique<lexer>(m_input);
         next();
-        parse_toplevel(current_file);
+        parse_toplevel(current_file, selection);
 
         // Restore caller's parser state.
         m_input = std::move(saved_input);
         m_lex = std::move(saved_lex);
         m_curr = saved_curr;
+        m_completed_files[path].push_back(selection ? std::optional<name_set>(*selection) : std::nullopt);
     }
 
-    void parse_file(std::string const& filename) {
-        if (!m_seen_files.insert(filename).second) return;
+    void parse_file(std::string const& filename, name_set const* selection) {
         std::ifstream in(filename);
         if (in.fail()) {
             std::ostringstream out;
             out << "failed to open file '" << filename << "'";
             throw parse_error(out.str());
         }
-        parse_input(in, filename);
+        parse_input(in, filename, selection);
     }
 
     void parse_stream(std::istream& in) {

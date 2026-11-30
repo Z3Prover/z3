@@ -173,6 +173,7 @@
     X(nlsat) \
     X(opt_bounds) \
     X(opt_nlsat) \
+    X(opt_parse) \
     X(opt_pareto) \
     X(opt_quantifiers) \
     X(opt_value) \
