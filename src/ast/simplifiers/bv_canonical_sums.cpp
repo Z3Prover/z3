@@ -21,6 +21,7 @@ Abstract:
 #include "ast/simplifiers/bv_canonical_sums.h"
 #include "ast/ast_util.h"
 #include "ast/rewriter/maximize_ac_sharing.h"
+#include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "util/statistics.h"
 #include "util/stopwatch.h"
