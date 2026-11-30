@@ -290,6 +290,38 @@ static void test_bool() {
     Z3_del_context(ctx);
 }
 
+static void test_sort_name_collision() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    Z3_sort builtins[] = { Z3_mk_bool_sort(ctx), Z3_mk_int_sort(ctx), Z3_mk_real_sort(ctx) };
+    for (Z3_sort builtin : builtins) {
+        Z3_sort user = Z3_mk_uninterpreted_sort(ctx, Z3_get_sort_name(ctx, builtin));
+        Z3_sort b = Z3_mk_bool_sort(ctx);
+        Z3_symbol p = Z3_mk_string_symbol(ctx, "p");
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), builtin);
+        Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), user);
+        Z3_func_decl p1 = Z3_mk_func_decl(ctx, p, 1, &builtin, b);
+        Z3_func_decl p2 = Z3_mk_func_decl(ctx, p, 1, &user, b);
+        Z3_ast a1 = Z3_mk_app(ctx, p1, 1, &x);
+        Z3_ast a2 = Z3_mk_app(ctx, p2, 1, &y);
+        for (bool reverse : { false, true }) {
+            Z3_ast args[] = { reverse ? a1 : a2, reverse ? a2 : a1 };
+            Z3_ast result = Z3_simplify(ctx, Z3_mk_or(ctx, 2, args));
+            ENSURE(result);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            Z3_app app = Z3_to_app(ctx, result);
+            ENSURE(Z3_get_decl_kind(ctx, Z3_get_app_decl(ctx, app)) == Z3_OP_OR);
+            ENSURE(Z3_get_app_num_args(ctx, app) == 2);
+            Z3_ast r1 = Z3_get_app_arg(ctx, app, 0);
+            Z3_ast r2 = Z3_get_app_arg(ctx, app, 1);
+            ENSURE((r1 == a1 && r2 == a2) || (r1 == a2 && r2 == a1));
+        }
+    }
+    Z3_del_context(ctx);
+}
+
 static void test_fpa() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -1416,6 +1448,7 @@ void tst_simplifier() {
     test_bv();
     test_datatypes();
     test_bool();
+    test_sort_name_collision();
     test_fpa();
     test_incremental_demodulator();
     test_recfun_finder();
