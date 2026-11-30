@@ -270,7 +270,7 @@ public:
 
         if (m_limit_exceeded)
             return true;
-        if (!checkpoint(m_nex_creator.occurences_map().size()))
+        if (!checkpoint(static_cast<unsigned>(m_nex_creator.occurences_map().size())))
             return true;
         fill_vars_from_occurences_map(vars);
         return false;

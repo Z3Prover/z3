@@ -222,6 +222,37 @@ static void tst_arithmetic_scope_exits() {
         }
 }
 
+static void tst_isolated_maximize_assumption() {
+    for (bool named : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        arith_util a(m);
+        params_ref p;
+        p.set_uint("arith.solver", 5);
+        generic_model_converter fm(m, "isolated assumption");
+        opt::opt_solver s(m, p, fm);
+        expr_ref x(m.mk_const(symbol("x"), a.mk_real()), m);
+        expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
+        expr_ref zero(a.mk_numeral(rational(0), false), m);
+        if (named)
+            s.assert_expr(m.mk_eq(x, zero), b);
+        else
+            s.assert_expr(m.mk_implies(b, m.mk_eq(x, zero)));
+        expr* assumptions[] = {b};
+        ENSURE(s.check_sat(named ? 0 : 1, assumptions) == l_true);
+        model_ref baseline;
+        s.get_model(baseline);
+        // As in optsmt::setup, register objectives at the base level.
+        {
+            solver::scoped_push scope(s);
+        }
+        s.add_objective(to_app(x));
+        expr_ref blocker(m);
+        ENSURE(s.maximize_objective_isolated(0, baseline, blocker, named ? 0 : 1, assumptions));
+        ENSURE(s.saved_objective_value(0) == opt::inf_eps(rational(0)));
+    }
+}
+
 // A branch may cap x at 1 although another branch permits x > 1. Test both
 // an inequality premise and a congruence equality x = y with y <= 1.
 // Besides x >= 0, 0 <= y <= 1, and x^2 <= 3, the four cases assert:
@@ -1859,6 +1890,41 @@ static void tst_infinity_and_epsilon() {
     }
 }
 
+// Refreshing later Lex objectives must preserve an earlier infinitesimal optimum.
+static void tst_lex_epsilon_bounds() {
+    for (bool maximize : {false, true})
+    for (bool bounded : {false, true})
+    for (bool with_soft : {false, true})
+    for (unsigned arith_solver : {2u, 6u}) {
+        opt_fixture f;
+        Z3_params p = Z3_mk_params(f.ctx);
+        Z3_params_inc_ref(f.ctx, p);
+        Z3_params_set_bool(f.ctx, p, f.symbol("smt.auto_config"), false);
+        Z3_params_set_uint(f.ctx, p, f.symbol("smt.arith.solver"), arith_solver);
+        Z3_optimize_set_params(f.ctx, f.opt, p);
+        Z3_params_dec_ref(f.ctx, p);
+        if (with_soft) {
+            Z3_ast b = Z3_mk_const(f.ctx, f.symbol("b"), Z3_mk_bool_sort(f.ctx));
+            Z3_optimize_assert_soft(f.ctx, f.opt, b, "1", nullptr);
+        }
+        Z3_ast a = f.real("a");
+        Z3_sort ints = Z3_mk_int_sort(f.ctx);
+        Z3_ast q = Z3_mk_const(f.ctx, f.symbol("q"), ints);
+        f.add(Z3_mk_gt(f.ctx, a, f.num(0)));
+        if (bounded)
+            f.add(Z3_mk_ge(f.ctx, q, Z3_mk_int(f.ctx, 0, ints)));
+        unsigned first = f.objective(maximize ? Z3_mk_unary_minus(f.ctx, a) : a, maximize);
+        Z3_ast next = f.sum(Z3_mk_int(f.ctx, 1, ints), q);
+        unsigned second = f.objective(Z3_mk_int2real(f.ctx, next), false);
+        ENSURE(f.check() == Z3_L_TRUE);
+        ensure_symbolic_bounds(f, first, 0, 0, maximize ? -1 : 1);
+        if (bounded)
+            ensure_finite_bounds(f, second, f.num(1), Z3_INT_SORT);
+        else
+            ensure_symbolic_bounds(f, second, -1, 0, 0);
+    }
+}
+
 // After an unbounded lexicographic objective, a later objective takes the
 // limit of its optima as the unbounded objective grows. With y <= 10 and
 // x >= y the limit of y is 10 and the next objective z <= y - 3 gives 7.
@@ -2496,6 +2562,36 @@ static void tst_symba_bounds() {
     // bounds. Witness selection is not changed by the value representation.
 }
 
+static void tst_symba_boolean_equality_bounds() {
+    scoped_auto_config restore_auto_config;
+    gparams::set("auto_config", "false");
+    for (char const* priority : {"box", "lex"}) {
+        for (char const* engine : {"basic", "symba"}) {
+            for (bool maximize : {false, true}) {
+                opt_fixture f(priority, 64, true, 100000, engine);
+                Z3_ast x = f.real("x"), y = f.real("y");
+                Z3_ast args[] = {Z3_mk_eq(f.ctx, x, f.num(0)),
+                                 Z3_mk_eq(f.ctx, f.num(0), y)};
+                f.add(Z3_mk_distinct(f.ctx, 2, args));
+                f.add(Z3_mk_gt(f.ctx, y, f.num(0)));
+                unsigned h = f.objective(x, maximize);
+                ENSURE(f.check() == Z3_L_TRUE);
+                ensure_finite_bounds(f, h, f.num(0), Z3_INT_SORT);
+                ensure_model_value(f, x, f.num(0));
+            }
+        }
+        opt_fixture unbounded(priority, 64, true, 100000, "symba");
+        Z3_ast x = unbounded.real("x"), y = unbounded.real("y");
+        Z3_ast args[] = {Z3_mk_eq(unbounded.ctx, x, unbounded.num(0)),
+                         Z3_mk_eq(unbounded.ctx, unbounded.num(0), y)};
+        unbounded.add(Z3_mk_distinct(unbounded.ctx, 2, args));
+        unbounded.add(Z3_mk_eq(unbounded.ctx, y, unbounded.num(0)));
+        unsigned h = unbounded.objective(x);
+        ENSURE(unbounded.check() == Z3_L_TRUE);
+        ensure_symbolic_bounds(unbounded, h, 1, 0, 0);
+    }
+}
+
 // Check unsigned BV maximum 9 and minimum 3 as Int scalar bounds,
 // with coefficient vectors [0, 9, 0] and [0, 3, 0].
 static void tst_bitvector_bounds() {
@@ -2522,6 +2618,7 @@ void tst_opt_bounds() {
     tst_maximize_result();
     std::cout << "opt_bounds: arithmetic scope exits\n";
     tst_arithmetic_scope_exits();
+    tst_isolated_maximize_assumption();
     std::cout << "opt_bounds: certified nonlinear dual bounds\n";
     tst_dual_bound_premises();
     tst_dual_bound_cancellation();
@@ -2573,6 +2670,8 @@ void tst_opt_bounds() {
     tst_nested_objective();
     tst_rational_bounds();
     tst_infinity_and_epsilon();
+    tst_lex_epsilon_bounds();
     tst_symba_bounds();
+    tst_symba_boolean_equality_bounds();
     tst_bitvector_bounds();
 }

@@ -22,6 +22,7 @@ Notes:
 #include "tactic/tactic.h"
 #include "tactic/probe.h"
 #include "util/stopwatch.h"
+#include "util/gparams.h"
 #include "model/model_v2_pp.h"
 
 
@@ -90,16 +91,37 @@ statistics_report::~statistics_report() {
 }
 
 
-void display_tactic_params(std::ostream & out, params_ref const & p, param_descrs const * descrs) {
+symbol scope_global_mark(symbol const & k) {
+    return symbol((std::string("scope:global:") + k.str()).c_str());
+}
+
+void display_tactic_params(std::ostream & out, params_ref const & p, param_descrs const * descrs, bool annotate) {
     for (unsigned i = 0; i < p.size(); ++i) {
         symbol k = p.get_key(i);
         symbol name = k;
         if (descrs && descrs->get_kind_in_module(name) == CPK_INVALID)
             continue;
         out << " :" << k << " ";
-        p.display(out, k);
-        if (p.is_default(k))
-            out << " (default)";
+        if (!p.is_default(k)) {
+            p.display(out, k);
+            if (annotate && p.contains(scope_global_mark(k)))
+                out << " (global)";
+            continue;
+        }
+        // A default yields to the value the user set in the global module of k
+        // (the getters with a fallback return it).
+        char const * module = descrs ? descrs->get_module(k) : nullptr;
+        params_ref g = module ? gparams::get_module(module) : params_ref();
+        if (g.contains(k)) {
+            g.display(out, k);
+            if (annotate)
+                out << " (global)";
+        }
+        else {
+            p.display(out, k);
+            if (annotate)
+                out << " (default)";
+        }
     }
 }
 
@@ -199,6 +221,12 @@ void tactic_display_ctx::close(std::string const & tail, std::string const & tai
     m_stack.pop_back();
     n.tail = tail;
     n.tail_comment = tail_comment;
+    // (using-params t) without parameters and comments is t: the parser reads it so
+    if (n.head == "(using-params" && tail.empty() && tail_comment.empty() && n.comment.empty() &&
+        n.children.size() == 1) {
+        m_stack.back().children.push_back(std::move(n.children[0]));
+        return;
+    }
     // (then a (then b c)) is the tactic (then a b c) builds: display it flat. A nested
     // sequence can reach here through wrappers that display their child (cleanup, lazy).
     if ((n.head == "(then" || n.head == "(par-then") && !n.children.empty()) {
@@ -211,6 +239,33 @@ void tactic_display_ctx::close(std::string const & tail, std::string const & tai
         }
     }
     m_stack.back().children.push_back(std::move(n));
+}
+
+void tactic_display_ctx::declare(param_descrs & d) {
+    descrs.copy(d);
+    for (auto & f : m_frames)
+        f->copy(d);
+}
+
+void tactic_display_ctx::push_frame() {
+    m_frames.push_back(std::make_unique<param_descrs>());
+}
+
+void tactic_display_ctx::pop_frame(param_descrs & r) {
+    SASSERT(!m_frames.empty());
+    r.copy(*m_frames.back());
+    m_frames.pop_back();
+}
+
+void tactic_display_ctx::drop_last() {
+    SASSERT(!m_stack.back().children.empty());
+    m_stack.back().children.pop_back();
+}
+
+void tactic_display_ctx::comment_last(std::string const & c) {
+    SASSERT(!m_stack.back().children.empty());
+    node & n = m_stack.back().children.back();
+    n.comment = join_comments(n.comment, c);
 }
 
 namespace {
@@ -280,20 +335,20 @@ void tactic::display_pipeline(params_ref const & p, tactic_display_ctx & ctx) {
     // collect first: some tactics only know their name once their state is created.
     collect_param_descrs(d);
     std::ostringstream ps;
-    display_tactic_params(ps, p, &d);
+    display_tactic_params(ps, p, &d, ctx.annotate);
     std::string comment = ps.str();
     if (!comment.empty())
-        comment = comment.substr(1);
+        comment = "active:" + comment; // ps starts with a space
     char const * n = display_name();
     if (n)
         ctx.leaf(n, comment);
     else
         ctx.leaf(std::string("(") + name() + ")",
                  join_comments(std::string("not parseable: no registered tactic for ") + name(), comment));
-    ctx.descrs.copy(d);
+    ctx.declare(d);
 }
 
-void display_tactic(std::ostream & out, tactic & t, params_ref const & p, svector<symbol> * unused) {
+void display_tactic(std::ostream & out, tactic & t, params_ref const & p, svector<symbol> * unused, bool annotate) {
     // First walk: collect the descriptors of the whole pipeline.
     // lazy_tactic builds its tactic when displayed, so the walk cannot be replaced
     // by collect_param_descrs.
@@ -302,6 +357,7 @@ void display_tactic(std::ostream & out, tactic & t, params_ref const & p, svecto
     tactic_display_ctx ctx;
     ctx.pipeline = &all.descrs;
     ctx.unused = unused;
+    ctx.annotate = annotate;
     t.display_pipeline(p, ctx);
     std::vector<display_line> lines;
     for (display_node const & n : ctx.roots())
@@ -326,6 +382,7 @@ class lazy_tactic : public tactic {
     ast_manager& m;
     params_ref p;
     std::function<tactic* (ast_manager& m, params_ref const& p)> m_mk_tactic;
+    std::function<void(param_descrs&)> m_collect;
     tactic* m_tactic = nullptr;
     symbol m_logic;
     void ensure_tactic() {
@@ -336,7 +393,8 @@ class lazy_tactic : public tactic {
         }
     }
 public:
-    lazy_tactic(ast_manager& m, params_ref const& p, std::function<tactic* (ast_manager&, params_ref const&)> mk_tactic) : m(m), p(p), m_mk_tactic(mk_tactic) {}
+    lazy_tactic(ast_manager& m, params_ref const& p, std::function<tactic* (ast_manager&, params_ref const&)> mk_tactic,
+                std::function<void(param_descrs&)> collect) : m(m), p(p), m_mk_tactic(mk_tactic), m_collect(collect) {}
     ~lazy_tactic() override { dealloc(m_tactic); }
     void operator()(goal_ref const& in, goal_ref_buffer& result) override {
         ensure_tactic();
@@ -345,6 +403,10 @@ public:
     void updt_params(params_ref const& p) override { 
         this->p.append(p);
         if (m_tactic) m_tactic->updt_params(p);
+    }
+    void collect_param_descrs(param_descrs & r) override {
+        if (m_collect)
+            m_collect(r);
     }
     void set_logic(symbol const& l) override {
         m_logic = l;
@@ -376,8 +438,9 @@ public:
 };
 
 
-tactic* mk_lazy_tactic(ast_manager& m, params_ref const& p, std::function<tactic*(ast_manager& m, params_ref const& p)> mkt) {
-    return alloc(lazy_tactic, m, p, mkt);
+tactic* mk_lazy_tactic(ast_manager& m, params_ref const& p, std::function<tactic*(ast_manager& m, params_ref const& p)> mkt,
+                       std::function<void(param_descrs&)> collect) {
+    return alloc(lazy_tactic, m, p, mkt, collect);
 }
 
 class fail_tactic : public tactic {
@@ -496,8 +559,11 @@ lbool check_sat(tactic & t, goal_ref & g, model_ref & md, labels_vec & labels, p
         CTRACE(tactic, pr, tout << pr << "\n";);
     }    
 
-    if (is_decided_sat(r)) {
-        model_converter_ref mc = r[0]->mc();            
+    for (goal * subgoal : r) {
+        if (!subgoal->is_decided_sat())
+            continue;
+        pr = nullptr;
+        model_converter_ref mc = subgoal->mc();
         if (mc.get()) {
             (*mc)(labels);
             model_converter2model(m, mc.get(), md);
@@ -512,7 +578,7 @@ lbool check_sat(tactic & t, goal_ref & g, model_ref & md, labels_vec & labels, p
         }
         return l_true;
     }
-    else if (is_decided_unsat(r)) {
+    if (is_decided_unsat(r)) {
         goal * final = r[0];
         SASSERT(m.is_false(final->form(0)));
         pr = final->pr(0);

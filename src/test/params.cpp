@@ -7,12 +7,17 @@ Module Name:
 
 Abstract:
 
-    Tests for default (flagged) entries of params_ref.
+    Tests for default (flagged) entries of params_ref, and for gparams::reset.
 
 --*/
 #include "util/params.h"
+#include "util/rational.h"
+#include "util/gparams.h"
 #include "util/debug.h"
 #include <cstring>
+#include <sstream>
+#include <string>
+#include <vector>
 
 static void tst_set_default() {
     params_ref p;
@@ -104,8 +109,82 @@ static void tst_fallback() {
     ENSURE(local.get_uint("max_occs", wrong_kind, 7) == 2);
 }
 
+// gparams::reset frees the names and string values of the parameters set so far.
+// The names of the registered modules must survive it: after a reset, setting
+// parameters (whose names and values are copied again) must not overwrite them.
+static void tst_gparams_reset_keeps_modules() {
+    std::ostringstream ms;
+    gparams::display_modules(ms); // registers the modules
+    std::vector<std::string> modules;
+    std::istringstream lines(ms.str());
+    for (std::string l; std::getline(lines, l); ) {
+        std::string const tag = "[module] ";
+        ENSURE(l.compare(0, tag.size(), tag) == 0);
+        modules.push_back(l.substr(tag.size(), l.find(',') == std::string::npos ? std::string::npos : l.find(',') - tag.size()));
+    }
+    ENSURE(modules.size() > 5);
+    gparams::set("smt.random_seed", "3");
+    gparams::reset();
+    bool ok = true;
+    // new copies of module names and string values, in the freed memory
+    try {
+        gparams::set("rewriter.flat", "false");
+        gparams::set("smt.qi.cost", std::string(200, 'x').c_str());
+        gparams::set("smt.mbqi.id", std::string(200, 'y').c_str());
+        gparams::set("sat.random_seed", "5");
+        ok = gparams::get_value("rewriter.flat") == "false" && gparams::get_value("sat.random_seed") == "5";
+    }
+    catch (z3_exception & ex) {
+        std::cerr << "set after reset: " << ex.what() << "\n";
+        ok = false;
+    }
+    for (std::string const & mod : modules) {
+        try {
+            std::ostringstream out;
+            gparams::display_module(out, mod.c_str());
+        }
+        catch (z3_exception & ex) {
+            std::cerr << "module " << mod << " after reset: " << ex.what() << "\n";
+            ok = false;
+        }
+    }
+    gparams::reset();
+    ENSURE(ok);
+}
+
+// copy_entry copies an entry as it is: value, kind and default flag.
+static void tst_copy_entry() {
+    params_ref src, dst;
+    src.set_default_bool("flat", true);
+    src.set_uint("max_occs", 3);
+    src.set_rat("ratio", rational(5, 2));
+    dst.set_bool("other", true);
+    dst.copy_entry(src, symbol("flat"));
+    dst.copy_entry(src, symbol("max_occs"));
+    dst.copy_entry(src, symbol("ratio"));
+    dst.copy_entry(src, symbol("missing"));
+    ENSURE(dst.is_default("flat") && dst.get_bool("flat", false));
+    ENSURE(!dst.is_default("max_occs") && dst.get_uint("max_occs", 0) == 3);
+    ENSURE(!dst.is_default("ratio") && dst.get_rat("ratio", rational(0)) == rational(5, 2));
+    ENSURE(!dst.contains("missing"));
+    ENSURE(dst.size() == 4 && dst.get_key(1) == symbol("flat") && dst.get_key(3) == symbol("ratio"));
+    // a copied default yields to a later user value, as in src
+    params_ref user;
+    user.set_bool("flat", false);
+    dst.append(user);
+    ENSURE(!dst.get_bool("flat", true));
+    // set_entry sets an unflagged entry
+    params_ref e;
+    e.set_entry(symbol("flat"), src, symbol("flat"));
+    ENSURE(!e.is_default("flat"));
+    // src is not changed
+    ENSURE(src.is_default("flat") && src.size() == 3);
+}
+
 void tst_params() {
     tst_set_default();
     tst_append();
     tst_fallback();
+    tst_copy_entry();
+    tst_gparams_reset_keeps_modules();
 }

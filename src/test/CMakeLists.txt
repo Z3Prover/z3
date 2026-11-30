@@ -34,6 +34,8 @@ add_executable(test-z3
   context_params.cpp
   params.cpp
   tactic_unused_params.cpp
+  qfbv_default_params.cpp
+  tactic_scope.cpp
   cube_clause.cpp
   datalog_parser.cpp
   ddnf.cpp
@@ -114,6 +116,7 @@ add_executable(test-z3
   old_interval.cpp
   opt_bounds.cpp
   opt_nlsat.cpp
+  opt_parse.cpp
   opt_pareto.cpp
   opt_quantifiers.cpp
   opt_value.cpp

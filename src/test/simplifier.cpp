@@ -19,6 +19,8 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/maximize_ac_sharing.h"
+#include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/simplifiers/demodulator_simplifier.h"
 #include "ast/simplifiers/bit2int.h"
@@ -42,6 +44,8 @@ Copyright (c) 2015 Microsoft Corporation
 #include "tactic/tactical.h"
 #include "tactic/smtlogics/smt_tactic.h"
 #include "tactic/dependent_expr_state_tactic.h"
+#include "tactic/core/solve_eqs_tactic.h"
+#include "ast/bv_decl_plugin.h"
 
 
 static void ev_const(Z3_context ctx, Z3_ast e) {
@@ -205,6 +209,13 @@ static void test_bv() {
         Z3_mk_eq(ctx, x16, sx),
         Z3_mk_eq(ctx, x16, nonnegative_x));
 
+    // extract indices that do not fit in a non-negative int are rejected
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_mk_extract(ctx, 3, 0xFFFFFFFF, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+    Z3_mk_extract(ctx, 0xFFFFFFFF, 0xFFFFFFFE, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+
     Z3_del_config(cfg);
     Z3_del_context(ctx);
 }
@@ -282,6 +293,38 @@ static void test_bool() {
     TRACE(simplifier, tout << Z3_ast_to_string(ctx, b) << "\n";);
 
     Z3_del_config(cfg);
+    Z3_del_context(ctx);
+}
+
+static void test_sort_name_collision() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    Z3_sort builtins[] = { Z3_mk_bool_sort(ctx), Z3_mk_int_sort(ctx), Z3_mk_real_sort(ctx) };
+    for (Z3_sort builtin : builtins) {
+        Z3_sort user = Z3_mk_uninterpreted_sort(ctx, Z3_get_sort_name(ctx, builtin));
+        Z3_sort b = Z3_mk_bool_sort(ctx);
+        Z3_symbol p = Z3_mk_string_symbol(ctx, "p");
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), builtin);
+        Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), user);
+        Z3_func_decl p1 = Z3_mk_func_decl(ctx, p, 1, &builtin, b);
+        Z3_func_decl p2 = Z3_mk_func_decl(ctx, p, 1, &user, b);
+        Z3_ast a1 = Z3_mk_app(ctx, p1, 1, &x);
+        Z3_ast a2 = Z3_mk_app(ctx, p2, 1, &y);
+        for (bool reverse : { false, true }) {
+            Z3_ast args[] = { reverse ? a1 : a2, reverse ? a2 : a1 };
+            Z3_ast result = Z3_simplify(ctx, Z3_mk_or(ctx, 2, args));
+            ENSURE(result);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            Z3_app app = Z3_to_app(ctx, result);
+            ENSURE(Z3_get_decl_kind(ctx, Z3_get_app_decl(ctx, app)) == Z3_OP_OR);
+            ENSURE(Z3_get_app_num_args(ctx, app) == 2);
+            Z3_ast r1 = Z3_get_app_arg(ctx, app, 0);
+            Z3_ast r2 = Z3_get_app_arg(ctx, app, 1);
+            ENSURE((r1 == a1 && r2 == a2) || (r1 == a2 && r2 == a1));
+        }
+    }
     Z3_del_context(ctx);
 }
 
@@ -819,6 +862,52 @@ static void test_bit2int_proofs() {
     check_simplifier_proofs(m, state, assertions);
 }
 
+static void test_bit2int_negative_numeral_product() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    bv_util bv(m);
+    expr_ref u(m.mk_const("mul-u", bv.mk_sort(3)), m);
+    expr_ref ui(bv.mk_ubv2int(u), m);
+    bit2int rewrite(m);
+    expr_ref result(m);
+    proof_ref pr(m);
+    for (int k : {-1, -2, -3, -4, -5, -7, -8, 3, 5}) {
+        expr_ref original(a.mk_mul(a.mk_int(k), ui), m);
+        rewrite(original, result, pr);
+        solver_ref check(mk_smt_solver(m, params_ref(), symbol()));
+        check->assert_expr(m.mk_not(m.mk_eq(original, result)));
+        ENSURE(check->check_sat(0, nullptr) == l_false);
+    }
+}
+
+static void test_bit2int_negative_numeral_qe() {
+    // forall R . exists x, y . 8*x + 3*y = R holds over the integers.
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    sort* integer = a.mk_int();
+    expr_ref x(m.mk_var(1, integer), m), y(m.mk_var(0, integer), m), r(m.mk_var(2, integer), m);
+    expr_ref sum(a.mk_add(a.mk_mul(a.mk_int(8), x), a.mk_mul(a.mk_int(3), y)), m);
+    expr_ref body(m.mk_eq(sum, r), m);
+    sort* xy_sorts[] = {integer, integer};
+    symbol xy_names[] = {symbol("x"), symbol("y")};
+    expr_ref inner(m.mk_exists(2, xy_sorts, xy_names, body), m);
+    symbol r_name("R");
+    expr_ref original(m.mk_forall(1, &integer, &r_name, inner), m);
+    goal_ref input = alloc(goal, m, false, true, false);
+    input->assert_expr(original);
+    tactic_ref qe = mk_qe_tactic(m);
+    tactic_ref smt = mk_smt_tactic(m);
+    tactic_ref pipeline = and_then(qe.get(), smt.get());
+    model_ref model;
+    labels_vec labels;
+    proof_ref proof(m);
+    expr_dependency_ref core(m);
+    std::string reason;
+    ENSURE(check_sat(*pipeline, input, model, labels, proof, core, reason) == l_true);
+}
+
 static void test_bit2int_zero_divisor_qe() {
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
@@ -1009,6 +1098,63 @@ static void test_solve_eqs_max_occs() {
     // Bound 2: yy (2 occurrences) is eliminated; xx (4 occurrences) is kept.
     std::string bounded = run(2);
     ENSURE(has(bounded, "xx") && !has(bounded, "yy"));
+}
+
+// A simplifier-backed tactic (dependent_expr_state_tactic) rebuilds its
+// simplifier after every application. The rebuilt simplifier must use the
+// tactic's parameters: those given to the factory, and those received by
+// updt_params before an earlier application. solve-eqs ignores the params
+// argument of its factory, so it shows the property through max_occs.
+static void test_solve_eqs_tactic_keeps_params() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    sort* s = bv.mk_sort(8);
+    expr_ref a(m.mk_const("a", s), m), b(m.mk_const("b", s), m), xx(m.mk_const("xx", s), m);
+    // xx occurs in its definition and in three other formulas; a and b occur
+    // often enough that xx is the only candidate (as in test_solve_eqs_max_occs).
+    auto mk_goal = [&]() {
+        goal_ref g = alloc(goal, m, false, false, false);
+        g->assert_expr(m.mk_eq(xx, bv.mk_bv_add(a, b)));
+        g->assert_expr(bv.mk_ult(xx, bv.mk_numeral(16, 8)));
+        g->assert_expr(bv.mk_ult(bv.mk_numeral(1, 8), xx));
+        g->assert_expr(m.mk_not(m.mk_eq(xx, b)));
+        g->assert_expr(m.mk_not(m.mk_eq(a, b)));
+        g->assert_expr(bv.mk_ult(a, bv.mk_numeral(5, 8)));
+        return g;
+    };
+    // true iff xx survives one application of t.
+    auto keeps_xx = [&](tactic& t) {
+        goal_ref_buffer result;
+        t(mk_goal(), result);
+        ENSURE(result.size() == 1);
+        goal const& r = *result[0];
+        for (unsigned i = 0; i < r.size(); ++i)
+            if (occurs(xx, r.form(i)))
+                return true;
+        return false;
+    };
+    params_ref p;
+    p.set_uint("solve_eqs_max_occs", 2);
+
+    // Without a bound xx is eliminated.
+    tactic_ref unbounded = mk_solve_eqs_tactic(m);
+    ENSURE(!keeps_xx(*unbounded));
+
+    // Params given to the factory, no updt_params.
+    tactic_ref t1 = mk_solve_eqs_tactic(m, p);
+    ENSURE(keeps_xx(*t1));
+    ENSURE(keeps_xx(*t1));
+
+    // Params given through updt_params, then two applications.
+    tactic_ref t2 = mk_solve_eqs_tactic(m);
+    t2->updt_params(p);
+    ENSURE(keeps_xx(*t2));
+    ENSURE(keeps_xx(*t2));
+
+    // A translated copy keeps the params.
+    tactic_ref t3 = t2->translate(m);
+    ENSURE(keeps_xx(*t3));
 }
 
 static void test_solve_eqs_proof_scope() {
@@ -2607,6 +2753,39 @@ static void test_max_bv_sharing() {
     Z3_del_context(ctx);
 }
 
+static void test_max_bv_sharing_families() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    bv_util bv(m);
+    maximize_bv_sharing_rw rw(m);
+    expr_ref result(m);
+    proof_ref pr(m);
+
+    expr_ref_vector bools(m), ints(m), bits(m);
+    for (char const* name : {"x", "y", "z", "w"}) {
+        bools.push_back(m.mk_const(symbol(name), m.mk_bool_sort()));
+        ints.push_back(m.mk_const(symbol(name), a.mk_int()));
+        bits.push_back(m.mk_const(symbol(name), bv.mk_sort(8)));
+    }
+
+    expr_ref disjunction(m.mk_or(bools), m);
+    expr_ref sum(a.mk_add(ints), m);
+    rw(disjunction, result, pr);
+    ENSURE(result == disjunction);
+    rw(sum, result, pr);
+    ENSURE(result == sum);
+
+    for (decl_kind kind : {OP_BADD, OP_BMUL, OP_BOR, OP_BAND}) {
+        expr_ref input(m.mk_app(bv.get_family_id(), kind, bits.size(), bits.data()), m);
+        rw(input, result, pr);
+        ENSURE(result != input);
+        ENSURE(is_app(result) && to_app(result)->get_num_args() == 2);
+        ENSURE(to_app(result)->get_decl()->get_family_id() == bv.get_family_id());
+        ENSURE(to_app(result)->get_decl_kind() == kind);
+    }
+}
+
 void tst_simplifier() {
 
     test_asserted_formula_plugins();
@@ -2620,6 +2799,8 @@ void tst_simplifier() {
     test_use_aware_replace_contains();
     test_proof_mode_simplifier_pipeline();
     test_bit2int_proofs();
+    test_bit2int_negative_numeral_product();
+    test_bit2int_negative_numeral_qe();
     test_bit2int_zero_divisor_qe();
     test_nested_symbolic_rotations();
     test_quantified_bool_literals();
@@ -2628,6 +2809,7 @@ void tst_simplifier() {
     test_bv();
     test_datatypes();
     test_bool();
+    test_sort_name_collision();
     test_fpa();
     test_incremental_demodulator();
     test_recfun_finder();
@@ -2636,6 +2818,7 @@ void tst_simplifier() {
     test_solve_eqs_macro_constants();
     test_solve_eqs_proof_scope();
     test_solve_eqs_max_occs();
+    test_solve_eqs_tactic_keeps_params();
     test_flatten_suffix_proofs();
     test_skolemize_bug();
     test_lambda_simplifier_proofs();
@@ -2643,4 +2826,5 @@ void tst_simplifier() {
     test_demodulator_simplifier_proofs();
     test_demodulator_quantified_proofs();
     test_max_bv_sharing();
+    test_max_bv_sharing_families();
 }

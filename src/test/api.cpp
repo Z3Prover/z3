@@ -402,6 +402,79 @@ static void custom_test_error_handler(Z3_context c, Z3_error_code e) {
     g_error_handler_calls++;
 }
 
+static void test_static_features_arith_eq() {
+    // Equalities whose numeral is not the second argument were not counted, so a
+    // difference-logic setup was selected for problems outside of it.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_UFIDL)\n"
+            "(declare-sort U 0)\n"
+            "(declare-const u U)\n"
+            "(declare-const v U)\n"
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (= u v))\n"
+            "(assert (and (<= x 10) (<= x 11) (<= x 12) (<= x 13) (<= x 14) (<= x 15) (<= x 16) (<= x 17) (<= x 18)\n"
+            "             (<= x 19) (<= x 20) (<= x 21) (<= x 22) (<= x 23) (<= x 24) (<= x 25) (<= x 26) (<= x 27)))\n"
+            "(assert (or (= x (- y 4294967296)) (= x (- y 8589934592))))\n"
+            "(assert (< x y))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic ALL)\n"
+            "(declare-sort U 0)(declare-const u U)(declare-const v U)(declare-const x Int)(declare-const y Int)\n"
+            "(assert (and (= u v) (<= x 10) (<= x 11) (<= x 12) (<= x 13) (<= x 14) (<= x 15) (<= x 16) (<= x 17) (<= x 18) (<= x 19) (<= x 20) (<= x 21) (<= x 22) (<= x 23) (<= x 24) (<= x 25) (<= x 26) (<= x 27) (<= x 28) (or (= x (- y 9223372036854775811)) (= y x))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+    }
+    {
+        Z3_global_param_set("rewriter.flat", "false");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-logic QF_NIA)\n"
+            "(declare-const M Int)\n"
+            "(assert (< M 0))\n"
+            "(assert (= 1 (* M (* 3 M))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+        Z3_global_param_set("rewriter.flat", "true");
+    }
+    {
+        Z3_global_param_set("rewriter.flat", "false");
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx,
+            "(set-option :model_validate true)\n"
+            "(set-logic QF_NIA)\n"
+            "(declare-const M Int)\n"
+            "(assert (< M 0))\n"
+            "(assert (= 12 (* M (* 3 M))))\n"
+            "(check-sat)\n");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "sat\n");
+        Z3_del_context(ctx);
+        Z3_global_param_set("rewriter.flat", "true");
+    }
+}
+
 static void test_error_handler() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -463,6 +536,62 @@ static void test_apply_result_subgoal_bounds() {
 
     Z3_apply_result_dec_ref(ctx, result);
     Z3_tactic_dec_ref(ctx, tactic);
+    Z3_goal_dec_ref(ctx, goal);
+    Z3_del_context(ctx);
+}
+
+static void test_apply_keep_sat_subgoals_command() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    std::string output = Z3_eval_smtlib2_string(ctx,
+        "(declare-const x Int)"
+        "(assert (or (= x 0) (= x 1)))"
+        "(apply (then split-clause solve-eqs))"
+        "(apply (then split-clause solve-eqs) :keep_sat_subgoals true)"
+        "(apply (then split-clause solve-eqs) :keep_sat_subgoals false)"
+        "(check-sat-using (then split-clause solve-eqs))");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(output.find("(error") == std::string::npos);
+    unsigned goals = 0;
+    for (size_t pos = 0; (pos = output.find("(goal\n", pos)) != std::string::npos; pos += 6)
+        ++goals;
+    ENSURE(goals == 4);
+    ENSURE(output.find("sat\n") != std::string::npos);
+    Z3_del_context(ctx);
+}
+
+static void test_apply_keep_sat_subgoals_params() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+    Z3_goal_inc_ref(ctx, goal);
+    Z3_sort ints = Z3_mk_int_sort(ctx);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), ints);
+    Z3_ast choices[] = { Z3_mk_eq(ctx, x, Z3_mk_int(ctx, 0, ints)),
+                         Z3_mk_eq(ctx, x, Z3_mk_int(ctx, 1, ints)) };
+    Z3_goal_assert(ctx, goal, Z3_mk_or(ctx, 2, choices));
+    Z3_tactic split = Z3_mk_tactic(ctx, "split-clause");
+    Z3_tactic_inc_ref(ctx, split);
+    Z3_tactic solve = Z3_mk_tactic(ctx, "solve-eqs");
+    Z3_tactic_inc_ref(ctx, solve);
+    Z3_tactic tactic = Z3_tactic_and_then(ctx, split, solve);
+    Z3_tactic_inc_ref(ctx, tactic);
+    Z3_params params = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, params);
+    Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "keep_sat_subgoals"), true);
+    for (unsigned i = 0; i < 2; ++i) {
+        Z3_apply_result result = Z3_tactic_apply_ex(ctx, tactic, goal, params);
+        Z3_apply_result_inc_ref(ctx, result);
+        ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 2);
+        Z3_apply_result_dec_ref(ctx, result);
+    }
+    Z3_apply_result result = Z3_tactic_apply(ctx, tactic, goal);
+    Z3_apply_result_inc_ref(ctx, result);
+    ENSURE(Z3_apply_result_get_num_subgoals(ctx, result) == 1);
+    Z3_apply_result_dec_ref(ctx, result);
+    Z3_params_dec_ref(ctx, params);
+    Z3_tactic_dec_ref(ctx, tactic);
+    Z3_tactic_dec_ref(ctx, solve);
+    Z3_tactic_dec_ref(ctx, split);
     Z3_goal_dec_ref(ctx, goal);
     Z3_del_context(ctx);
 }
@@ -785,6 +914,31 @@ static void test_eq2bv_recursive_definitions() {
     }
 }
 
+static void test_dt2bv_under_qf_dt() {
+    // dt2bv turns the enumeration sort into bit-vectors. The SMT core then needs
+    // a bit-vector theory although the declared logic is QF_DT.
+    for (char const* check : {"(check-sat-using (then dt2bv smt))\n",
+                              "(check-sat-using (then dt2bv simplify smt))\n",
+                              "(check-sat)\n"}) {
+        std::string input =
+            "(set-logic QF_DT)\n"
+            "(declare-datatypes ((C 0)) (((r) (g) (b))))\n"
+            "(declare-fun c1 () C)\n"
+            "(declare-fun c2 () C)\n"
+            "(declare-fun c3 () C)\n"
+            "(declare-fun c4 () C)\n"
+            "(assert (distinct c1 c2 c3 c4))\n";
+        input += check;
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == "unsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_nary_probe() {
     // (+ a b c) and (* a b c) in user-written probes must combine each argument once.
     Z3_context ctx = Z3_mk_context(nullptr);
@@ -804,11 +958,13 @@ static void test_nary_probe() {
 
 void tst_api() {
     test_eq2bv_recursive_definitions();
+    test_dt2bv_under_qf_dt();
     test_solver_model_completion();
     test_apps();
     test_mk_app_polymorphic_arity();
     test_mk_quantifier_const_loose_bound_variables();
     test_bvneg();
+    test_static_features_arith_eq();
     test_mk_distinct();
     test_optimize_translate();
     test_optimize_arith_params();
@@ -816,6 +972,8 @@ void tst_api() {
     test_strict_real_maximize_disjunction();
     test_error_handler();
     test_apply_result_subgoal_bounds();
+    test_apply_keep_sat_subgoals_command();
+    test_apply_keep_sat_subgoals_params();
     test_query_constructor_bounds();
     test_command_proof_check_callback();
     test_apply_result_nonempty_subgoal_bounds();

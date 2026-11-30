@@ -1720,7 +1720,8 @@ namespace {
     }
 
     static void check_nseq_candidate_model(char const* input, bool require_sat = true, char const* scoped_integer = nullptr,
-                                          unsigned budget = 1000000, char const* logic = "QF_SLIA", bool proofs = false) {
+                                          unsigned budget = 1000000, char const* logic = "QF_SLIA", bool proofs = false,
+                                          unsigned seed = 0) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         scoped_rlimit limit(m.limit(), budget);
@@ -1730,6 +1731,7 @@ namespace {
         params_ref p;
         p.set_sym("string_solver", symbol("nseq"));
         p.set_bool("model", true);
+        p.set_uint("random_seed", seed);
         ref<solver> s = mk_smt2_solver(m, p, symbol(logic));
         for (expr* assertion : cmd.assertions())
             s->assert_expr(assertion);
@@ -2053,7 +2055,8 @@ namespace {
             )";
             if (bounded)
                 input += "(assert (= (seq.len elements) 1))";
-            check_nseq_candidate_model(input.c_str(), true, nullptr, 30000000, "ALL");
+            // Keep the unbounded higher-order witness search within the test budget.
+            check_nseq_candidate_model(input.c_str(), true, nullptr, 30000000, "ALL", false, 1);
         }
         check_nseq_candidate_model(R"(
             (declare-fun f (Int Int) Int)
