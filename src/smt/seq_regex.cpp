@@ -1272,47 +1272,92 @@ namespace smt {
         to Σ* the intersection collapses (via the derivative's subset
         simplification) to the other, classical, operand.
 
+        The regex may mention free constants, such as the array A of
+        (re.of_pred A), and the verdict must hold for every interpretation
+        of them.  Path conditions are therefore evaluated: a target whose
+        path condition is unsatisfiable is never reached, every other
+        target is explored, and a state is certain when every path
+        condition leading to it is satisfiable under every interpretation.
+        A nullable or classical state yields l_false only when it is
+        certain; an uncertain one rules out l_true and is not explored
+        further.
+
         If the worklist is exhausted with no such state, r is empty (l_true).
-        Returns l_undef if a step bound is hit, so callers can fall back to
-        the general procedure.
+        Returns l_undef if a step bound is hit, a state has unknown
+        nullability, or a nullable or classical state is reachable only
+        along uncertain paths, so callers can fall back to the general
+        procedure.
     */
     lbool seq_regex::re_is_empty(expr* r) {
         if (re().is_empty(r))
             return l_true;
+        sort* seq_sort = nullptr, * elem_sort = nullptr;
+        VERIFY(u().is_re(r, seq_sort));
+        VERIFY(u().is_seq(seq_sort, elem_sort));
+        expr_ref v0(m.mk_var(0, elem_sort), m);
+        seq::predicate_algebra::cache guard_cache(m);
+        seq::predicate_algebra algebra(m, u(), elem_sort, v0, &guard_cache);
         expr_ref_vector pinned(m);
         obj_hashtable<expr> visited;
         ptr_vector<expr> work;
-        work.push_back(r);
-        visited.insert(r);
-        pinned.push_back(r);
+        bool_vector work_certain;
+        unsigned num_certain = 0;
+        bool uncertain = false;
+        auto push_state = [&](expr* t, bool certain) {
+            visited.insert(t);
+            pinned.push_back(t);
+            work.push_back(t);
+            work_certain.push_back(certain);
+            if (certain)
+                ++num_certain;
+        };
+        push_state(r, true);
         unsigned const bound = 100000;
         unsigned steps = 0;
+        expr_ref_vector targets(m);
+        bool_vector target_certain;
         while (!work.empty()) {
+            // Once l_true is ruled out only a certain state can still
+            // decide (l_false), and the successors of an uncertain state are
+            // uncertain.
+            if (uncertain && num_certain == 0)
+                return l_undef;
             if (++steps > bound)
                 return l_undef;
             expr* s = work.back();
+            bool certain = work_certain.back();
             work.pop_back();
+            work_certain.pop_back();
+            if (certain)
+                --num_certain;
+            else if (uncertain)
+                continue;
             auto info = re().get_info(s);
             if (!info.is_known())
                 return l_undef;
             // ε ∈ L(s) or s is a non-empty classical regex ⇒ L(r) non-empty.
-            if (info.nullable == l_true || info.classical)
-                return l_false;
+            if (info.nullable == l_true || info.classical) {
+                if (certain)
+                    return l_false;
+                uncertain = true;
+                continue;
+            }
+            if (info.nullable == l_undef)
+                return l_undef;
             // Dead state: prune (min_length == UINT_MAX means no word is
             // accepted from here).
             if (info.min_length == UINT_MAX)
                 continue;
-            expr_ref_vector targets(m);
-            get_derivative_targets(s, targets);
-            for (expr* t : targets) {
-                if (visited.contains(t))
-                    continue;
-                visited.insert(t);
-                pinned.push_back(t);
-                work.push_back(t);
+            targets.reset();
+            target_certain.reset();
+            get_derivative_targets(s, algebra, targets, target_certain);
+            for (unsigned i = 0; i < targets.size(); ++i) {
+                expr* t = targets.get(i);
+                if (!visited.contains(t))
+                    push_state(t, certain && target_certain[i]);
             }
         }
-        return l_true;
+        return uncertain ? l_undef : l_true;
     }
 
 
@@ -1330,14 +1375,29 @@ namespace smt {
 
         Without this pruning the naive ITE-tree DFS would reach infeasible
         leaves; an infeasible classical (intersection/complement-free) leaf
-        would then be misjudged as a non-empty residual.
+        would then be misjudged as a non-empty residual.  The engine prunes
+        only the path conditions it can refute on its own, so each remaining
+        one is evaluated with algebra: targets whose path condition is
+        unsatisfiable are omitted, and certain[i] records whether the path
+        condition of targets[i] is satisfiable under every interpretation of
+        the free constants (it is not, e.g., when it mentions (select A v0)
+        for the array A of a (re.of_pred A)).
     */
-    void seq_regex::get_derivative_targets(expr* r, expr_ref_vector& targets) {
+    void seq_regex::get_derivative_targets(expr* r, seq::predicate_algebra const& algebra,
+                                           expr_ref_vector& targets, bool_vector& certain) {
         expr_ref_pair_vector cofactors(m);
         seq_rw().brz_derivative_cofactors(r, cofactors);
         for (auto const& [c, t] : cofactors) {
-            if (!re().is_empty(t))
-                targets.push_back(t);
+            if (re().is_empty(t))
+                continue;
+            // A true path condition is satisfiable under every
+            // interpretation, even where algebra cannot exhibit an element
+            // (e.g. of an uninterpreted sort).
+            lbool sat = m.is_true(c) ? l_true : algebra.eval(c);
+            if (sat == l_false)
+                continue;
+            targets.push_back(t);
+            certain.push_back(sat == l_true);
         }
     }
 

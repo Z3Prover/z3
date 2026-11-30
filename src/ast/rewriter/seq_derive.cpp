@@ -499,16 +499,48 @@ namespace seq {
         return mk_ite(in_range, eps, empty);
     }
 
+    /*
+       δ(re.of_pred(p)) = ite(p[e], ε, ∅) for the element e.  select over a
+       store chain is expanded into a case split on the store indices,
+           select(store(a, i, v), e) = (e = i ∧ v) ∨ (e ≠ i ∧ select(a, e)),
+       so that a predicate array built by stores over a constant array, such
+       as (store (store ((as const (Array Unicode Bool)) false) 'a' true) 'c' true),
+       yields the condition e = 'c' ∨ e = 'a' rather than an opaque select
+       that path-condition reasoning (range pruning, guard evaluation in
+       regex_bisim and in emptiness checks) cannot evaluate.
+    */
     expr_ref derive::derive_of_pred(expr* pred, sort* seq_sort) {
         sort* re_sort = re().mk_re(seq_sort);
         expr_ref empty(re().mk_empty(re_sort), m);
         expr_ref eps = m_re.mk_to_re(u().str.mk_empty(seq_sort));
 
-        // Apply predicate to the element
-        expr* args[2] = { pred, m_ele };
+        array_util au(m);
+        ptr_buffer<app> stores;
+        expr* base = pred;
+        while (au.is_store(base) && to_app(base)->get_num_args() == 3) {
+            stores.push_back(to_app(base));
+            base = to_app(base)->get_arg(0);
+        }
+
+        // Apply the array below the stores to the element
+        expr* args[2] = { base, m_ele };
         array_rewriter arrays(m);
         expr_ref cond(m);
         arrays.mk_select(2, args, cond);
+        // and add the stores from the innermost one outwards.
+        for (unsigned i = stores.size(); i-- > 0; ) {
+            expr* val = stores[i]->get_arg(2);
+            expr_ref eq = m_br.mk_eq_rw(m_ele, stores[i]->get_arg(1));
+            if (m.is_true(val)) {
+                cond = m_br.mk_or(eq, cond);
+                continue;
+            }
+            expr_ref miss = m_br.mk_and(m_br.mk_not(eq), cond);
+            if (m.is_false(val))
+                cond = miss;
+            else
+                cond = m_br.mk_or(m_br.mk_and(eq, val), miss);
+        }
         return mk_ite(cond, eps, empty);
     }
 

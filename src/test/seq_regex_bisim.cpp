@@ -19,14 +19,23 @@
 //
 // Derivative unions must also use the rewriter's ordered, right-associated
 // normal form so equivalent operand orderings share the same residual.
+//
+// Regexes may mention free constants, and bisimulation verdicts must hold
+// for every interpretation of them, so the path conditions of derivative
+// leaves are evaluated rather than assumed satisfiable.
+#include "api/z3.h"
 #include "ast/ast.h"
 #include "ast/ast_pp.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/th_rewriter.h"
 #include <iostream>
+#include <string>
 
 static void test_a_star_neq_ab_star() {
     ast_manager m;
@@ -484,6 +493,136 @@ static void test_xor_keeps_single_complement() {
     ENSURE(u.re.is_xor(rw.mk_re_xor_simplified(rhs, lhs)));
 }
 
+// regex_bisim decides equivalence for every interpretation of the free
+// constants of its arguments.  The path condition of each derivative leaf
+// is evaluated: a leaf with an unsatisfiable path condition is never
+// reached, and a distinguishing leaf proves inequivalence only when every
+// path condition leading to it is satisfiable under every interpretation.
+static void test_guard_evaluation() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    arith_util a(m);
+    bv_util bv(m);
+    array_util ar(m);
+
+    auto check = [&](expr* p, expr* q, lbool expected) {
+        seq::regex_bisim bisim(rw);
+        lbool eq = bisim.are_equivalent(p, q);
+        if (eq != expected)
+            std::cout << "bisim(" << mk_pp(p, m) << ", " << mk_pp(q, m) << ") = " << eq
+                      << ", expected " << expected << "\n";
+        ENSURE(eq == expected);
+    };
+    auto unit_re = [&](expr* e) { return expr_ref(u.re.mk_to_re(u.str.mk_unit(e)), m); };
+    auto re_sort_of = [&](sort* elem) { return u.re.mk_re(u.str.mk_seq(elem)); };
+    auto str_re = [&](char const* s) { return expr_ref(u.re.mk_to_re(u.str.mk_string(zstring(s))), m); };
+
+    // The values of a finite element sort cover it: the leaf on the path
+    // where the element differs from every value is unreachable.
+    expr_ref bools(u.re.mk_union(unit_re(m.mk_true()), unit_re(m.mk_false())), m);
+    check(bools, u.re.mk_full_char(re_sort_of(m.mk_bool_sort())), l_true);
+    expr_ref bv1s(u.re.mk_union(unit_re(bv.mk_numeral(rational(0), 1)), unit_re(bv.mk_numeral(rational(1), 1))), m);
+    check(bv1s, u.re.mk_full_char(re_sort_of(bv.mk_sort(1))), l_true);
+    // Over Int that path is reachable.
+    expr_ref ints(u.re.mk_union(unit_re(a.mk_int(0)), unit_re(a.mk_int(1))), m);
+    check(ints, u.re.mk_full_char(re_sort_of(a.mk_int())), l_false);
+
+    // Constants of an uninterpreted sort may or may not be equal, but the
+    // element v0 = c exists under every interpretation.
+    sort* U = m.mk_uninterpreted_sort(symbol("U"));
+    expr_ref c1(m.mk_const(symbol("c1"), U), m), c2(m.mk_const(symbol("c2"), U), m);
+    check(unit_re(c1), unit_re(c2), l_undef);
+    expr_ref c1c2(u.re.mk_to_re(u.str.mk_concat(u.str.mk_unit(c1), u.str.mk_unit(c2))), m);
+    check(unit_re(c1), c1c2, l_false);
+
+    // The predicate array of re.of_pred is a free constant.
+    sort* char_re = re_sort_of(u.mk_char_sort());
+    expr_ref A(m.mk_const(symbol("A"), ar.mk_array_sort(u.mk_char_sort(), m.mk_bool_sort())), m);
+    expr_ref ofA(u.re.mk_of_pred(A), m);
+    check(ofA, str_re("a"), l_undef);
+    check(ofA, u.re.mk_empty(char_re), l_undef);
+    // Leaves behind an undecided path condition are still explored.
+    expr_ref ab_star(u.re.mk_star(u.re.mk_union(str_re("a"), str_re("b"))), m);
+    expr_ref a_star_b_star(u.re.mk_star(u.re.mk_concat(u.re.mk_star(str_re("a")), u.re.mk_star(str_re("b")))), m);
+    expr_ref lhs(u.re.mk_concat(ofA, ab_star), m), rhs(u.re.mk_concat(ofA, a_star_b_star), m);
+    check(lhs, rhs, l_true);
+    check(lhs, u.re.mk_concat(ofA, u.re.mk_star(str_re("a"))), l_undef);
+
+    // The min_length of a parametric regex is only a lower bound:
+    // to_re(x ++ "b") denotes {"ab"} for x = "a".
+    expr_ref x(m.mk_const(symbol("x"), u.str.mk_string_sort()), m);
+    expr_ref xb(u.re.mk_to_re(u.str.mk_concat(x, u.str.mk_string(zstring("b")))), m);
+    expr_ref all(u.re.mk_full_seq(char_re), m);
+    check(u.re.mk_concat(xb, all), u.re.mk_concat(str_re("ab"), all), l_undef);
+    check(u.re.mk_union(xb, str_re("zz")), u.re.mk_union(str_re("ab"), str_re("zz")), l_undef);
+
+    // A predicate array built by stores over a constant array is expanded
+    // into conditions on the element, which are evaluated exactly: AC = [ac].
+    sort* char_set = ar.mk_array_sort(u.mk_char_sort(), m.mk_bool_sort());
+    auto store = [&](expr* arr, unsigned ch, expr* val) {
+        expr* args[3] = { arr, u.mk_char(ch), val };
+        return expr_ref(ar.mk_store(3, args), m);
+    };
+    expr_ref no_chars(ar.mk_const_array(char_set, m.mk_false()), m);
+    expr_ref AC(u.re.mk_of_pred(store(store(no_chars, 'a', m.mk_true()), 'c', m.mk_true())), m);
+    check(AC, u.re.mk_union(str_re("a"), str_re("c")), l_true);
+    check(AC, str_re("a"), l_false);
+    expr_ref ACd(u.re.mk_concat(AC, str_re("d")), m);
+    expr_ref ACb(u.re.mk_inter(u.re.mk_concat(AC, all), u.re.mk_concat(str_re("b"), all)), m);
+    check(ACd, u.re.mk_union(ACd, ACb), l_true);
+    // The outermost store at an index takes precedence.
+    expr_ref overwritten(u.re.mk_of_pred(store(store(no_chars, 'a', m.mk_true()), 'a', m.mk_false())), m);
+    check(overwritten, u.re.mk_empty(char_re), l_true);
+}
+
+// The same queries end to end: the rewriter, the nseq request facet and
+// the emptiness check of the seq solver consult regex_bisim or evaluate
+// derivative path conditions in the same way.
+static void test_guard_evaluation_end_to_end() {
+    struct query {
+        char const* spec;
+        char const* result;
+        bool        expected; // whether the response must be (or must not be) result
+    };
+    query const queries[] = {
+        // {true} | {false} denotes every Bool word of length one.
+        { "(define-fun L () (RegEx (Seq Bool)) (re.union (seq.to.re (seq.unit true)) (seq.to.re (seq.unit false))))\n"
+          "(assert (not (= L (as re.allchar (RegEx (Seq Bool))))))\n", "unsat\n", true },
+        // A = (lambda c. c = 'a') is a solution.
+        { "(declare-const A (Array Unicode Bool))\n"
+          "(assert (= (re.of.pred A) (str.to_re \"a\")))\n", "unsat\n", false },
+        // x = "a" is a solution.
+        { "(declare-const x String)\n"
+          "(assert (= (re.++ (str.to_re (str.++ x \"b\")) re.all) (re.++ (str.to_re \"ab\") re.all)))\n", "unsat\n", false },
+        // (re.range x y) is empty unless x and y are single characters.
+        { "(declare-const x String)\n(declare-const y String)\n"
+          "(assert (= (str.len x) 2))\n"
+          "(assert (not (= (re.range x y) re.none)))\n", "sat\n", false },
+        // AC = [ac], so AC·Σ* ∩ "b"·Σ* is empty.
+        { "(define-fun AC () RegLan (re.of.pred (store (store ((as const (Array Unicode Bool)) false) (_ Char 97) true) (_ Char 99) true)))\n"
+          "(define-fun L () RegLan (re.++ AC (str.to_re \"d\")))\n"
+          "(assert (not (= L (re.union L (re.inter (re.++ AC re.all) (re.++ (str.to_re \"b\") re.all))))))\n", "unsat\n", true },
+        { "(define-fun AC () RegLan (re.of.pred (store (store ((as const (Array Unicode Bool)) false) (_ Char 97) true) (_ Char 99) true)))\n"
+          "(assert (= (re.inter (re.++ AC re.all) (re.++ (str.to_re \"b\") re.all)) re.none))\n", "sat\n", true },
+    };
+    for (char const* solver : { "nseq", "seq" }) {
+        for (auto const& q : queries) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string spec = std::string("(set-option :smt.string_solver ") + solver + ")\n" + q.spec + "(check-sat)\n";
+            std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+            bool ok = (response == q.result) == q.expected;
+            if (!ok)
+                std::cout << spec << "-> " << response;
+            ENSURE(ok);
+            Z3_del_context(ctx);
+        }
+    }
+}
+
 void tst_seq_regex_bisim() {
     test_a_star_neq_ab_star();
     test_derive_cache_per_ele();
@@ -495,4 +634,6 @@ void tst_seq_regex_bisim() {
     test_cofactor_smart_constructors();
     test_shared_regex_constructor_boundaries();
     test_xor_keeps_single_complement();
+    test_guard_evaluation();
+    test_guard_evaluation_end_to_end();
 }
