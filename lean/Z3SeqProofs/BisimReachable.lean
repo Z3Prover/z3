@@ -2,15 +2,20 @@ import Z3SeqProofs.LinearForm
 
 /-
 Formalizes what it means for a transition term's Linear Form to be
-*clean* — every listed `(guard, leaf)` branch has a satisfiable guard,
-matching `seq_derive.cpp`'s actual `get_cofactors_rec`, which prunes
-infeasible branches via `push`/`pop` (interval/atom-based feasibility
-reasoning over `m_path`/`m_intervals`) before a branch's leaf is ever
-emitted — `PathPruning.lean` already models the soundness half of that
-pruning abstractly. Here we need the *full* decision (both soundness and
-completeness, i.e. an actual witness-extracting satisfiability oracle),
-because we now need to build an explicit distinguishing word, not just
-discard branches safely.
+*clean*: every listed `(guard, leaf)` branch has a satisfiable guard.
+Z3 obtains a clean list in two stages. `get_cofactors_rec`
+(`seq_derive.cpp`) prunes the branches its path state refutes
+(`push`/`pop`, interval and atom reasoning over `m_path`/`m_intervals`),
+and `PathPruning.lean` models the soundness of that pruning abstractly.
+The pruning is incomplete, so the consumers of the cofactors
+(`regex_bisim::are_equivalent_core`, `seq_regex::get_derivative_targets`)
+evaluate every remaining guard with `predicate_algebra::eval` and drop
+the leaves it refutes. The oracle `wit` models that evaluation (at Z3's
+character guards it is `RangePred.wit`). It has to be a full decision
+(sound and complete) that extracts a witness, because an explicit
+distinguishing word has to be built, not just branches discarded safely.
+Guards that `eval` cannot decide (`l_undef`) are not modeled; see
+"Uncertain guards" in `RangePredicate.lean`.
 
 This is the piece `BisimCheck.lean`'s `emptyCheck` (built on the raw,
 possibly-unclean `LF`) cannot support: a branch with an unsatisfiable

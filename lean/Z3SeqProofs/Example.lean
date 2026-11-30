@@ -3,11 +3,13 @@ import Z3SeqProofs.Derivatives
 import Z3SeqProofs.View
 import Z3SeqProofs.SymbolicAutomaton
 import Z3SeqProofs.SmartConcat
+import Z3SeqProofs.BisimUF
 
 /-
 A concrete, end-to-end worked example over a toy 4-symbol alphabet
 `[0,3]`, mirroring what a c3mv proof-certificate step needs to discharge
-for `seq_mem_facet.cpp`'s ground-witness derivative loop.
+for `seq_mem_facet.cpp`'s ground-witness derivative loop. The last
+section does the same for `regex_bisim::are_equivalent_core`.
 
 Regex: `(0|1)*2` — "zero or more symbols from {0,1}, then a literal 2".
 -/
@@ -15,8 +17,8 @@ namespace Z3SeqProofs
 
 abbrev Pred3 := RangePred 3
 
-def predZeroOne : Pred3 := ⟨[(0, 1)]⟩   -- matches symbols 0 and 1
-def predTwo     : Pred3 := ⟨[(2, 2)]⟩   -- matches symbol 2 only
+def predZeroOne : Pred3 := RangePred.range 3 0 1                -- matches symbols 0 and 1
+def predTwo     : Pred3 := RangePred.singleton 3 2 (by decide)  -- matches symbol 2 only
 
 def exampleRE : RE Pred3 :=
   .concat (.star (.pred predZeroOne)) (.pred predTwo)
@@ -130,5 +132,57 @@ example :
     AutReaches exampleRE [0] (iterDerivative ([0] : List (Alphabet 3)) exampleRE) ∧
       iterDerivative ([0] : List (Alphabet 3)) exampleRE ≠ RE.bot :=
   (AutReaches_iff_ViewPred exampleRE _ [0]).mpr ⟨rfl, by decide⟩
+
+-- ===== Bisimulation at `RangePred`, concretely =====
+
+-- `are_equivalent_core` (`BisimUF.lean`) over Z3's character predicates,
+-- with `RangePred.wit` as the guard evaluation (`predicate_algebra::eval`
+-- on translated guards): an `l_true` verdict certifies equivalence, and an
+-- `l_false` verdict (with a sound `classical_distinguishing`)
+-- non-equivalence, for every `max_char`.
+theorem rangePred_equiv_of_core {maxChar : Nat} {cd : RE (RangePred maxChar) → Bool}
+    (fuel : Nat) (p q : RE (RangePred maxChar))
+    (h : areEquivalentCore (z3Leaves RangePred.wit) cd fuel p q = some true) :
+    ∀ w : List (Alphabet maxChar), L p w ↔ L q w :=
+  areEquivalentCore_z3_true RangePred.wit RangePred.wit_complete fuel p q h
+
+theorem rangePred_not_equiv_of_core {maxChar : Nat} {cd : RE (RangePred maxChar) → Bool}
+    (hcd : CdSound (σ := Alphabet maxChar) cd) (fuel : Nat) (p q : RE (RangePred maxChar))
+    (h : areEquivalentCore (z3Leaves RangePred.wit) cd fuel p q = some false) :
+    ∃ w : List (Alphabet maxChar), ¬ (L p w ↔ L q w) :=
+  areEquivalentCore_z3_false RangePred.wit RangePred.wit_sound hcd fuel p q h
+
+def predZero : Pred3 := RangePred.singleton 3 0 (by decide)
+def predOne  : Pred3 := RangePred.singleton 3 1 (by decide)
+
+-- Certificate style: the kernel runs the model of `are_equivalent_core`
+-- (`decide +kernel`, not `native_decide`, so no axiom beyond the standard
+-- ones), and the soundness theorem turns its verdict into a fact about
+-- the languages.
+
+-- `[0-1] ≡ 0|1`
+example : ∀ w : List (Alphabet 3),
+    L (.pred predZeroOne : RE Pred3) w ↔ L (.union (.pred predZero) (.pred predOne) : RE Pred3) w :=
+  rangePred_equiv_of_core (cd := fun _ => false) 5 _ _ (by decide +kernel)
+
+-- `Σ* ≡ ~∅`
+example : ∀ w : List (Alphabet 3),
+    L (.star (.pred (RangePred.topV 3)) : RE Pred3) w ↔ L (.compl .bot : RE Pred3) w :=
+  rangePred_equiv_of_core (cd := fun _ => false) 5 _ _ (by decide +kernel)
+
+-- `0* ≢ (00)*`
+example : ∃ w : List (Alphabet 3),
+    ¬ (L (.star (.pred predZero) : RE Pred3) w ↔
+      L (.star (.concat (.pred predZero) (.pred predZero)) : RE Pred3) w) :=
+  rangePred_not_equiv_of_core cdSound_never 5 _ _ (by decide +kernel)
+
+-- `sder` builds its leaves with the raw constructors, not with Z3's
+-- simplifying `mk_union`, `mk_re_append`, ... (see `z3Leaves`), under which
+-- the leaves of `0*0 ≡ 00*` stay among `0*0|ε`, `0*` and `∅`. The raw
+-- leaves never repeat, so the run exhausts its fuel (`l_undef`).
+example : areEquivalentCore (z3Leaves RangePred.wit) (fun _ => false) 3
+    (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3)
+    (.concat (.pred predZero) (.star (.pred predZero))) = none := by
+  decide +kernel
 
 end Z3SeqProofs

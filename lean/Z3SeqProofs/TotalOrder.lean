@@ -3,7 +3,9 @@ A minimal, Mathlib-free decidable total order typeclass, together with
 the handful of generic instances (`Nat`, `Sum`, lexicographic on `List`)
 needed to build a total order on `RE α` by pulling one back along an
 injective encoding, rather than re-proving totality/transitivity
-directly on the 9-constructor regex type.
+directly on the 9-constructor regex type. A lexicographic `Prod`
+instance completes the set needed to order `RangePred` range lists the
+way `seq::range_predicate::operator<` does.
 
 Mirrors how Z3's own AST nodes carry an arbitrary-but-fixed total order
 (expression IDs, used e.g. by `mk_re_xor`'s `a->get_id() > b->get_id()`
@@ -153,5 +155,44 @@ instance {β : Type} [TotalOrder β] [DecidableEq β] : TotalOrder (List β) whe
   le_antisymm := ListLe.antisymm
   le_total := ListLe.total
   decLe := ListLe.decidable
+
+/-- Lexicographic order on pairs: the first components decide unless they
+are equal, in which case the second components do. This is the
+per-range comparison inside `seq::range_predicate::operator<`. -/
+def ProdLe {β γ : Type} [TotalOrder β] [TotalOrder γ] (x y : β × γ) : Prop :=
+  (TotalOrder.le x.1 y.1 ∧ x.1 ≠ y.1) ∨ (x.1 = y.1 ∧ TotalOrder.le x.2 y.2)
+
+instance {β γ : Type} [TotalOrder β] [DecidableEq β] [TotalOrder γ] : TotalOrder (β × γ) where
+  le := ProdLe
+  le_refl a := Or.inr ⟨rfl, TotalOrder.le_refl a.2⟩
+  le_trans {a b c} hab hbc := by
+    unfold ProdLe at hab hbc ⊢
+    rcases hab with ⟨hab, hab'⟩ | ⟨hab, hab'⟩ <;> rcases hbc with ⟨hbc, hbc'⟩ | ⟨hbc, hbc'⟩
+    · refine Or.inl ⟨TotalOrder.le_trans hab hbc, fun hac => ?_⟩
+      rw [hac] at hab
+      exact hbc' (TotalOrder.le_antisymm hbc hab)
+    · rw [← hbc]
+      exact Or.inl ⟨hab, hab'⟩
+    · rw [hab]
+      exact Or.inl ⟨hbc, hbc'⟩
+    · exact Or.inr ⟨hab.trans hbc, TotalOrder.le_trans hab' hbc'⟩
+  le_antisymm {a b} hab hba := by
+    unfold ProdLe at hab hba
+    rcases hab with ⟨hab, hab'⟩ | ⟨hab, hab'⟩ <;> rcases hba with ⟨hba, hba'⟩ | ⟨hba, hba'⟩
+    · exact absurd (TotalOrder.le_antisymm hab hba) hab'
+    · exact absurd hba.symm hab'
+    · exact absurd hab.symm hba'
+    · exact Prod.ext hab (TotalOrder.le_antisymm hab' hba')
+  le_total a b := by
+    unfold ProdLe
+    by_cases h : a.1 = b.1
+    · rcases TotalOrder.le_total a.2 b.2 with h2 | h2
+      · exact Or.inl (Or.inr ⟨h, h2⟩)
+      · exact Or.inr (Or.inr ⟨h.symm, h2⟩)
+    · rcases TotalOrder.le_total a.1 b.1 with h1 | h1
+      · exact Or.inl (Or.inl ⟨h1, h⟩)
+      · exact Or.inr (Or.inl ⟨h1, fun e => h e.symm⟩)
+  decLe a b := inferInstanceAs
+    (Decidable ((TotalOrder.le a.1 b.1 ∧ a.1 ≠ b.1) ∨ (a.1 = b.1 ∧ TotalOrder.le a.2 b.2)))
 
 end Z3SeqProofs

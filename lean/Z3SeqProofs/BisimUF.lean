@@ -14,15 +14,21 @@ the functional union-find of `UnionFind.lean`:
   merge is pushed onto the worklist (`m_stack.push_back`, LIFO).
 * `bisimLoop` is the `while` loop: pop a state, answer `some false` if
   one of its leaves is nullable or flagged by `classical_distinguishing`
-  (pass 1), otherwise run pass 2. `fuel` plays the role of
+  (pass 1), otherwise run pass 2. The leaves are those that survive the
+  guard evaluation of pass 1 (see `z3Leaves`). `fuel` plays the role of
   `m_step_bound`, and `none` is `l_undef`.
 * `bisimEmpty` is everything after `r0` is built. It decides emptiness of
   an arbitrary `r0` (`some true`: `r0` is empty).
 * `areEquivalentCore` is `are_equivalent_core`: `p ≡ q` iff `smartXor p q`
   (`mk_re_xor_simplified`) is empty.
 
-The other `l_undef` exits (`is_supported`, undecided `nullability`) have
-no counterpart: `null` is total on the closed `RE` type.
+The other `l_undef` exits have no counterpart. `is_supported` cannot fail
+and `nullability` is always decided on the closed `RE` type, on which
+`null` is total. Nor do the exits of certainty tracking arise: Z3 marks a
+path uncertain where `predicate_algebra::eval` cannot decide a guard
+(`l_undef`), and a nullable or distinguishing leaf on an uncertain path
+yields `l_undef` instead of `l_false`. `z3Leaves` decides every guard
+with `wit`, so every path is certain.
 
 Unlike `decideEquiv` (`BisimDecide.lean`), which explores every
 cofactor-reachable state of `p ⊕ q` with a visited list, a state is
@@ -35,10 +41,10 @@ assumed empty. Equivalence and emptiness are one procedure. The leaf
 function and `classical_distinguishing` are abstract interfaces
 (`LeavesSound`/`LeavesComplete`, `CdSound`), so any language-preserving
 rewriting of the leaves is admitted. `z3Leaves` instantiates them with the
-cofactor leaves post-processed by `mk_xor0` (`smartXor0`), whose
-`a ⊕ ∅ ↦ a` turns an xor-leaf into a plain leaf, i.e. an equivalence
-query into an emptiness query. Z3's other leaf simplifications are not
-modeled (see `z3Leaves`).
+cofactor leaves whose guard `wit` witnesses, post-processed by `mk_xor0`
+(`smartXor0`), whose `a ⊕ ∅ ↦ a` turns an xor-leaf into a plain leaf,
+i.e. an equivalence query into an emptiness query. Z3's other leaf
+simplifications are not modeled (see `z3Leaves`).
 
 Merges are speculative: `merge_leaf` merges a pair before anything is
 known about it, so `~_U` is not language equivalence while the loop runs.
@@ -563,9 +569,11 @@ section Instances
 
 variable {α σ : Type} [EBA α σ]
 
-/-- The cofactor leaves of the symbolic derivative `sder r`, without
-their guards: the leaves of `brz_derivative_cofactors`, up to the
-simplifications noted at `z3Leaves`. -/
+/-- The cofactor leaves of the symbolic derivative `sder r` whose guard
+`wit` witnesses, without their guards: the leaves of
+`brz_derivative_cofactors` that pass 1 of `are_equivalent_core` keeps
+after evaluating their guards, up to the simplifications noted at
+`z3Leaves`. -/
 def witnessedLeafList (wit : α → Option σ) (r : RE α) : List (RE α) :=
   (witnessedLeaves wit r).map Prod.snd
 
@@ -642,10 +650,22 @@ theorem xorLeaf0_correct [DecidableEq α] (l : RE α) (w : List σ) :
     L (xorLeaf0 l) w ↔ L l w := by
   cases l <;> first | exact smartXor0_correct _ _ w | exact Iff.rfl
 
-/-- Z3's leaf function, as far as xor is concerned: the cofactor leaves,
-each simplified by `mk_xor0` (`seq::derive::mk_xor_core`). This is where
-an xor-leaf `a ⊕ ∅` becomes the plain leaf `a`, whose pair `(∅, a)` is an
-emptiness query.
+/-- Z3's leaf function, as far as guards and xor are concerned: the
+cofactor leaves whose guard `wit` witnesses, each simplified by `mk_xor0`
+(`seq::derive::mk_xor_core`). This is where an xor-leaf `a ⊕ ∅` becomes
+the plain leaf `a`, whose pair `(∅, a)` is an emptiness query.
+
+Z3 drops a leaf when `get_cofactors_rec` prunes its path or, in pass 1 of
+`are_equivalent_core`, `predicate_algebra::eval` refutes its guard. If
+`eval` decides every guard, Z3 thus keeps exactly the leaves with a
+satisfiable guard, which are the leaves kept here when `wit` is sound and
+complete. A guard that `eval` cannot decide (`l_undef`) puts its leaf on
+an uncertain path, where a nullable or distinguishing leaf yields
+`l_undef` instead of `l_false`; that is not modeled (see "Uncertain
+guards" in `RangePredicate.lean`). Z3 also skips syntactically empty
+leaves before evaluating their guards. Keeping them changes nothing: `∅`
+is not nullable, a sound `classical_distinguishing` does not flag it, and
+its pair `(∅, ∅)` never causes a merge.
 
 Z3's derivative engine also builds every leaf with its other simplifying
 constructors (`mk_union`, `mk_inter`, `mk_complement`, `mk_re_append`),

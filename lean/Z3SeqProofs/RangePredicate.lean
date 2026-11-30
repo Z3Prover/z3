@@ -1,123 +1,127 @@
 import Z3SeqProofs.EBA
+import Z3SeqProofs.TotalOrder
+import Z3SeqProofs.RangePredicate.Extensionality
 
-/-
-Concrete EBA instance matching `seq::range_predicate`'s actual
-representation (`src/ast/rewriter/seq_range_predicate.h`): a list of
-`(lo, hi)` ranges over a bounded character domain `[0, maxChar]`.
+/-!
+# `seq::range_predicate` as an effective Boolean algebra
 
-Confirms the EBA <-> `range_predicate` correspondence is formally
-checkable, not just structurally suggestive.
+`RangePred maxChar` (`RangePredicate/Basic.lean`) is the canonical range
+vector of `seq::range_predicate` (`src/ast/rewriter/seq_range_predicate.{h,cpp}`):
+sorted, disjoint, non-adjacent, non-empty ranges within `[0, maxChar]`.
+This module packages it as the `EBA` at which the generic regex,
+derivative and bisimulation development is instantiated for Z3's
+character guards.
+
+## Link to Z3
+
+`range_predicate` is Z3's canonical representation of character sets. It
+enters the regex and derivative code in three places.
+
+* `seq::predicate_algebra` (`guard_set.{h,cpp}`) is Z3's concrete EBA
+  over character guards, i.e. Boolean expressions over the derivative
+  variable `(:var 0)`. For `Char` it translates a guard into a
+  `range_predicate` (`guard_to_range_predicate` in
+  `seq_range_collapse.cpp`, mapping `not`/`and`/`or` to `~`/`&`/`|`)
+  and back (`from_ranges`). `normalize`, and with it `mk_and`, `mk_or`
+  and `mk_not`, is the round trip `from_ranges ∘ guard_to_range_predicate`,
+  so guards denoting the same character set become the same AST. `eval`
+  (and `guard_set::eval`, for a conjunction of guards) decides whether a
+  guard is satisfiable and returns a witness if it is, or returns
+  `l_undef` if the guard does not translate. The bisimulation
+  (`regex_bisim::are_equivalent_core`) and the emptiness check of the
+  sequence solver (`seq_regex::re_is_empty`) evaluate the guard of every
+  derivative leaf with `eval`; see "Leaf pruning" below.
+* `derive::mk_ite` (`seq_derive.cpp`) normalizes the condition of every
+  transition-regex `ite` in this way, so its `true`/`false` tests are
+  `p = topV` and `p = botV`.
+* The rewriter fast paths `try_collapse_re_union`, `try_collapse_re_inter`
+  and the inline one of `mk_re_diff` (`seq_rewriter.cpp`) translate both
+  operands with `regex_to_range_predicate`, combine them with `|`, `&` or
+  `-`, and materialize the result with `range_predicate_to_regex`. They
+  are the predicate-atom cases of `RE.tryCollapseUnion`,
+  `RE.tryCollapseInter` and `smartDiff`.
+
+The operations of this module are those `range_predicate` operations:
+
+* `empty`, `top`, `singleton`, `range` are `botV`, `topV`,
+  `RangePred.singleton`, `RangePred.range` (including the clipping of
+  `hi` to `max_char`).
+* `operator|`, `operator&`, `operator~` are `supV`, `infV`, `complV`,
+  which model the C++ linear sweeps step by step (`unionAux`,
+  `interAux`, `complAux`) and are proven to preserve canonical form.
+* `operator-` and `operator^` are `diffV` and `xorV`. `xorV` is literally
+  `(p | q) - (p & q)`, as in C++. `diffV` is defined as `p & ~q` rather
+  than as the C++ nested sweep. Since canonical form is unique
+  (`RangePred.ext'`), any correct implementation of `operator-` returns
+  exactly the value of `diffV`; only the correctness of the C++ sweep
+  itself is not verified here.
+* `equals` (`operator==`) is `DecidableEq`: elementwise equality of the
+  range vectors, which decides semantic equivalence by `RangePred.ext'`.
+  In particular `is_empty` and `is_top` are `p = botV` and `p = topV`,
+  complete by `RangePred.eq_botV_iff` and `RangePred.eq_topV_iff`, so the
+  smart constructors' `== EBA.top` tests are semantic at this instance.
+* `operator<` is the `TotalOrder` instance: lexicographic on the range
+  sequence, with each range compared by `lo` and then `hi`, and a proper
+  prefix ordered first. Z3 does not currently call it:
+  `predicate_algebra::less` orders normalized guards by AST id. The
+  canonical-union development needs only some fixed decidable total
+  order (`TotalOrder.lean`), and `operator<` is one that depends only on
+  the character set.
+* `predicate_algebra::eval` and `guard_set::eval` on a translated guard
+  are `RangePred.wit`: `l_false` is `none`, and the witness of `l_true`
+  is the lower bound of the first range, i.e. the least satisfying
+  character (`RangePred.wit_least`). `wit_sound` and `wit_complete` are
+  the hypotheses of the bisimulation theorems in `BisimUF.lean`.
+
+## Gaps
+
+* `contains` is a binary search; `modelsB` is a linear `List.any`. They
+  agree on canonical vectors, but the binary search is not modeled.
+* `hash`, `cardinality`, `is_singleton` and `display` are not modeled.
+* `equals` and `operator<` first compare `max_char`; here `maxChar` is a
+  type index, so both operands always share it.
+* `unionAux` and `interAux` are well-founded recursive and `complAux` is
+  structural. So closed instances of `supV` and `infV` are evaluated by
+  `#eval` and `decide +kernel`, but plain `decide` gets stuck on them,
+  because well-founded definitions are irreducible for the elaborator.
+* Materialization. `range_predicate_to_regex` returns `re.empty` for the
+  empty predicate, a single `re.range` for one range, and otherwise a
+  union of `re.range`s. The collapses `RE.tryCollapseUnion`,
+  `RE.tryCollapseInter` and `smartDiff` always return `.pred p`, so an
+  empty result is `.pred botV` here where Z3 builds `re.empty` (`.bot`).
+  Both denote the empty language; they differ as syntax, which matters
+  where states are identified syntactically, as in the bisimulation.
+* Leaf pruning. The Lean leaf enumeration (`z3Leaves` in `BisimUF.lean`)
+  keeps exactly the cofactors whose guard `wit` witnesses. Z3 cleans the
+  cofactor list in two stages. First, `derive::get_cofactors` prunes the
+  paths its own path state refutes (signed atoms and an interval set;
+  `push`, `eval_path_cond`). This is exact for conjunctions of
+  single-range literals, the only guards that derivatives of `str.to_re`
+  and literal `re.range` produce, but other guards, such as the
+  multi-range disjunctions emitted by `from_ranges`, can survive
+  unsatisfiable. Second, `are_equivalent_core` (pass 1) and
+  `seq_regex::get_derivative_targets` evaluate every remaining guard with
+  `eval` and drop the leaves it refutes. On translatable guards `eval` is
+  `wit`, so the two stages together keep exactly the leaves with a
+  satisfiable guard, as `z3Leaves` does in one filter. The mechanism of
+  the first stage is not modeled, only that pruning with any sound
+  refutation is harmless (`PathPruning.lean`).
+* Uncertain guards. A guard that does not translate, such as the `select`
+  guard of `re.of.pred` over an uninterpreted array, evaluates to
+  `l_undef`. (`derive_of_pred` expands `store` chains, so the array
+  `store(store(K(false), 'a', true), 'c', true)` still yields the
+  translatable guard `e = 'c' ∨ e = 'a'`.) Z3 keeps such a leaf but marks
+  its path uncertain: a nullable or distinguishing leaf on an uncertain
+  path rules out `l_true` without proving `l_false`, so the verdict is
+  `l_undef` unless a certain path decides `l_false`. This certainty
+  tracking is not modeled. It is vacuous here: every predicate of an
+  `RE (RangePred maxChar)` is a concrete character set, so every guard
+  translates and every path is certain.
 -/
+
 namespace Z3SeqProofs
 
-abbrev Alphabet (maxChar : Nat) := Fin (maxChar + 1)
-
-structure RangePred (maxChar : Nat) where
-  ranges : List (Nat × Nat)
-  deriving DecidableEq
-
--- Nat-indexed membership test (no `Fin` construction needed), used
--- internally so `complV` can iterate `c : Nat` directly without a
--- dependent-if.
-def RangePred.modelsNat (p : RangePred maxChar) (c : Nat) : Bool :=
-  p.ranges.any (fun r => r.1 ≤ c && c ≤ r.2)
-
-def RangePred.modelsB (p : RangePred maxChar) (c : Alphabet maxChar) : Bool :=
-  p.modelsNat c.val
-
-theorem modelsNat_iff (p : RangePred maxChar) (c : Nat) :
-    p.modelsNat c = true ↔ ∃ r ∈ p.ranges, r.1 ≤ c ∧ c ≤ r.2 := by
-  simp [RangePred.modelsNat, List.any_eq_true]
-
--- Prop-level characterization of `modelsB`, used to avoid fighting
--- Bool/List computation lemmas directly in the EBA law proofs below.
-theorem modelsB_iff (p : RangePred maxChar) (c : Alphabet maxChar) :
-    p.modelsB c = true ↔ ∃ r ∈ p.ranges, r.1 ≤ c.val ∧ c.val ≤ r.2 := modelsNat_iff p c.val
-
-def RangePred.botV (maxChar : Nat) : RangePred maxChar := ⟨[]⟩
-def RangePred.topV (maxChar : Nat) : RangePred maxChar := ⟨[(0, maxChar)]⟩
-def RangePred.supV (p q : RangePred maxChar) : RangePred maxChar := ⟨p.ranges ++ q.ranges⟩
-def RangePred.infV (p q : RangePred maxChar) : RangePred maxChar :=
-  ⟨p.ranges.flatMap (fun r1 => q.ranges.filterMap (fun r2 =>
-      let lo := max r1.1 r2.1
-      let hi := min r1.2 r2.2
-      if lo ≤ hi then some (lo, hi) else none))⟩
-def RangePred.complV (p : RangePred maxChar) : RangePred maxChar :=
-  ⟨(List.range (maxChar + 1)).filterMap (fun c =>
-      if p.modelsNat c then none else some (c, c))⟩
-
-theorem botV_correct (maxChar : Nat) (c : Alphabet maxChar) :
-    (RangePred.botV maxChar).modelsB c = false := by
-  simp [RangePred.modelsB, RangePred.modelsNat, RangePred.botV]
-
-theorem topV_correct (maxChar : Nat) (c : Alphabet maxChar) :
-    (RangePred.topV maxChar).modelsB c = true := by
-  rw [modelsB_iff]
-  exact ⟨(0, maxChar), by simp [RangePred.topV], by omega, by omega⟩
-
-theorem supV_correct (p q : RangePred maxChar) (c : Alphabet maxChar) :
-    (RangePred.supV p q).modelsB c = (p.modelsB c || q.modelsB c) := by
-  simp only [RangePred.modelsB, RangePred.modelsNat, RangePred.supV, List.any_append]
-
--- Small Bool/Prop bridging helper (no Mathlib available in this workspace).
-theorem bool_ext {a b : Bool} (h : a = true ↔ b = true) : a = b := by
-  cases a <;> cases b <;> simp_all
-
-theorem infV_correct (p q : RangePred maxChar) (c : Alphabet maxChar) :
-    (RangePred.infV p q).modelsB c = (p.modelsB c && q.modelsB c) := by
-  apply bool_ext
-  rw [Bool.and_eq_true]
-  constructor
-  · intro h
-    rw [modelsB_iff] at h
-    obtain ⟨r, hr, hlo, hhi⟩ := h
-    simp only [RangePred.infV, List.mem_flatMap, List.mem_filterMap] at hr
-    obtain ⟨r1, hr1, r2, hr2, heq⟩ := hr
-    split at heq
-    · rename_i hmm
-      injection heq with heq
-      subst heq
-      refine ⟨modelsB_iff .. |>.mpr ⟨r1, hr1, ?_, ?_⟩, modelsB_iff .. |>.mpr ⟨r2, hr2, ?_, ?_⟩⟩ <;> omega
-    · contradiction
-  · rintro ⟨hp, hq⟩
-    rw [modelsB_iff] at hp hq
-    obtain ⟨r1, hr1, hlo1, hhi1⟩ := hp
-    obtain ⟨r2, hr2, hlo2, hhi2⟩ := hq
-    rw [modelsB_iff]
-    refine ⟨(max r1.1 r2.1, min r1.2 r2.2), ?_, by omega, by omega⟩
-    simp only [RangePred.infV, List.mem_flatMap, List.mem_filterMap]
-    refine ⟨r1, hr1, r2, hr2, ?_⟩
-    have : max r1.1 r2.1 ≤ min r1.2 r2.2 := by omega
-    simp [this]
-
-theorem complV_correct (p : RangePred maxChar) (c : Alphabet maxChar) :
-    (RangePred.complV p).modelsB c = !(p.modelsB c) := by
-  have key : (RangePred.complV p).modelsB c = true ↔ ¬ (p.modelsB c = true) := by
-    rw [modelsB_iff]
-    constructor
-    · rintro ⟨⟨r1, r2⟩, hr, hlo, hhi⟩ hp
-      simp only [RangePred.complV, List.mem_filterMap, List.mem_range] at hr
-      obtain ⟨x, _, hx⟩ := hr
-      split at hx
-      · contradiction
-      · rename_i hnm
-        simp only [Option.some.injEq, Prod.mk.injEq] at hx
-        obtain ⟨hx1, hx2⟩ := hx
-        subst hx1; subst hx2
-        have hxc : x = c.val := by omega
-        rw [RangePred.modelsB, ←hxc] at hp
-        exact absurd hp (by simp [hnm])
-    · intro hnp
-      refine ⟨(c.val, c.val), ?_, by omega, by omega⟩
-      simp only [RangePred.complV, List.mem_filterMap, List.mem_range]
-      refine ⟨c.val, c.isLt, ?_⟩
-      have : p.modelsNat c.val = false := by
-        rw [RangePred.modelsB] at hnp
-        cases h : p.modelsNat c.val
-        · rfl
-        · exact absurd h hnp
-      simp [this]
-  cases h : p.modelsB c <;> simp_all
+/-! ## The `EBA` instance -/
 
 instance rangePredEBA (maxChar : Nat) : EBA (RangePred maxChar) (Alphabet maxChar) where
   models       := RangePred.modelsB
@@ -131,5 +135,140 @@ instance rangePredEBA (maxChar : Nat) : EBA (RangePred maxChar) (Alphabet maxCha
   models_compl := complV_correct
   models_inf   := infV_correct
   models_sup   := supV_correct
+
+/-! ## Equality and order -/
+
+/-- `range_predicate::equals`: elementwise equality of the range vectors. -/
+instance (maxChar : Nat) : DecidableEq (RangePred maxChar) := fun p q =>
+  decidable_of_iff (p.ranges = q.ranges) ⟨RangePred.eq_of_ranges_eq, congrArg RangePred.ranges⟩
+
+/-- `range_predicate::operator<`. -/
+instance (maxChar : Nat) : TotalOrder (RangePred maxChar) where
+  le p q := TotalOrder.le p.ranges q.ranges
+  le_refl p := TotalOrder.le_refl p.ranges
+  le_trans hpq hqr := TotalOrder.le_trans hpq hqr
+  le_antisymm hpq hqp := RangePred.eq_of_ranges_eq (TotalOrder.le_antisymm hpq hqp)
+  le_total p q := TotalOrder.le_total p.ranges q.ranges
+  decLe p q := TotalOrder.decLe p.ranges q.ranges
+
+/-- `range_predicate::is_empty` is semantically complete. -/
+theorem RangePred.eq_botV_iff {maxChar : Nat} (p : RangePred maxChar) :
+    p = RangePred.botV maxChar ↔ ∀ c, p.modelsB c = false := by
+  constructor
+  · rintro rfl c
+    exact botV_correct maxChar c
+  · intro h
+    exact RangePred.ext' _ _ fun c => by rw [h c, botV_correct]
+
+/-- `range_predicate::is_top` is semantically complete. -/
+theorem RangePred.eq_topV_iff {maxChar : Nat} (p : RangePred maxChar) :
+    p = RangePred.topV maxChar ↔ ∀ c, p.modelsB c = true := by
+  constructor
+  · rintro rfl c
+    exact topV_correct maxChar c
+  · intro h
+    exact RangePred.ext' _ _ fun c => by rw [h c, topV_correct]
+
+/-! ## Factories -/
+
+/-- `range_predicate::singleton`. -/
+def RangePred.singleton (maxChar c : Nat) (h : c ≤ maxChar) : RangePred maxChar :=
+  ⟨[(c, c)], ⟨Nat.le_refl c, h⟩⟩
+
+theorem RangePred.singleton_correct (maxChar c : Nat) (h : c ≤ maxChar) (a : Alphabet maxChar) :
+    (RangePred.singleton maxChar c h).modelsB a = true ↔ a.val = c := by
+  rw [modelsB_iff]
+  constructor
+  · rintro ⟨r, hr, h1, h2⟩
+    obtain rfl := List.mem_singleton.mp hr
+    omega
+  · intro ha
+    exact ⟨(c, c), List.mem_singleton_self _, by omega, by omega⟩
+
+/-- `range_predicate::range`: the characters in `[lo, hi]`, with `hi`
+clipped to `maxChar`, and the empty predicate if `hi < lo` or
+`maxChar < lo`. -/
+def RangePred.range (maxChar lo hi : Nat) : RangePred maxChar :=
+  if h : lo ≤ hi ∧ lo ≤ maxChar then
+    ⟨[(lo, min hi maxChar)], ⟨Nat.le_min.mpr h, Nat.min_le_right hi maxChar⟩⟩
+  else
+    RangePred.botV maxChar
+
+theorem RangePred.range_correct (maxChar lo hi : Nat) (a : Alphabet maxChar) :
+    (RangePred.range maxChar lo hi).modelsB a = true ↔ lo ≤ a.val ∧ a.val ≤ hi := by
+  have ha := a.isLt
+  unfold RangePred.range
+  split
+  next =>
+    rw [modelsB_iff]
+    constructor
+    · rintro ⟨r, hr, h1, h2⟩
+      obtain rfl := List.mem_singleton.mp hr
+      omega
+    · rintro ⟨h1, h2⟩
+      exact ⟨(lo, min hi maxChar), List.mem_singleton_self _, by omega, by omega⟩
+  next h =>
+    rw [botV_correct]
+    constructor
+    · intro hf
+      exact Bool.noConfusion hf
+    · rintro ⟨h1, h2⟩
+      exact absurd ⟨Nat.le_trans h1 h2, by omega⟩ h
+
+/-! ## Difference and symmetric difference -/
+
+/-- `range_predicate::operator-`, by value (see the module docstring). -/
+def RangePred.diffV {maxChar : Nat} (p q : RangePred maxChar) : RangePred maxChar :=
+  p.infV q.complV
+
+theorem diffV_correct {maxChar : Nat} (p q : RangePred maxChar) (c : Alphabet maxChar) :
+    (p.diffV q).modelsB c = (p.modelsB c && !(q.modelsB c)) := by
+  rw [RangePred.diffV, infV_correct, complV_correct]
+
+/-- `range_predicate::operator^`: `(p | q) - (p & q)`. -/
+def RangePred.xorV {maxChar : Nat} (p q : RangePred maxChar) : RangePred maxChar :=
+  (p.supV q).diffV (p.infV q)
+
+theorem xorV_correct {maxChar : Nat} (p q : RangePred maxChar) (c : Alphabet maxChar) :
+    (p.xorV q).modelsB c = (p.modelsB c ^^ q.modelsB c) := by
+  rw [RangePred.xorV, diffV_correct, supV_correct, infV_correct]
+  cases p.modelsB c <;> cases q.modelsB c <;> rfl
+
+/-! ## Witnesses -/
+
+/-- The witness `guard_set::eval` and `predicate_algebra::eval` extract
+from a satisfiable character guard: `ranges[0].first`, or `none` for the
+empty predicate. -/
+def RangePred.wit {maxChar : Nat} : RangePred maxChar → Option (Alphabet maxChar)
+  | ⟨[], _⟩ => none
+  | ⟨r :: _, hc⟩ => some ⟨r.1, by obtain ⟨h1, h2⟩ := hc.head; omega⟩
+
+theorem RangePred.wit_sound {maxChar : Nat} :
+    ∀ (p : RangePred maxChar) (a : Alphabet maxChar), p.wit = some a → p.modelsB a = true
+  | ⟨[], _⟩, _, h => nomatch h
+  | ⟨r :: _, hc⟩, _, h => by
+      obtain rfl := Option.some.inj h
+      obtain ⟨h1, _⟩ := hc.head
+      rw [modelsB_iff]
+      exact ⟨r, List.mem_cons_self .., Nat.le_refl _, h1⟩
+
+theorem RangePred.wit_complete {maxChar : Nat} :
+    ∀ (p : RangePred maxChar), p.wit = none → ∀ a : Alphabet maxChar, p.modelsB a = false
+  | ⟨[], _⟩, _, _ => rfl
+  | ⟨_ :: _, _⟩, h, _ => nomatch h
+
+/-- The witness is the least character satisfying the predicate. -/
+theorem RangePred.wit_least {maxChar : Nat} :
+    ∀ (p : RangePred maxChar) (a b : Alphabet maxChar), p.wit = some a → p.modelsB b = true →
+      a.val ≤ b.val
+  | ⟨[], _⟩, _, _, h, _ => nomatch h
+  | ⟨r :: _, hc⟩, _, b, h, hb => by
+      obtain rfl := Option.some.inj h
+      rw [modelsB_iff] at hb
+      obtain ⟨r', hr', h1, _⟩ := hb
+      show r.1 ≤ b.val
+      rcases List.mem_cons.mp hr' with rfl | hmem
+      · exact h1
+      · exact Nat.le_trans (IsCanonical.le_head_of_mem hc r' hmem) h1
 
 end Z3SeqProofs

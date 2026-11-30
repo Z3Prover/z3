@@ -21,6 +21,11 @@ condition as infeasible), pruning subtrees it flags as infeasible
 preserves the linear form's ∃-characterization exactly — i.e. the
 `push`/`pop` machinery's specific implementation is a performance detail
 that this correctness argument is agnostic to.
+
+The pruning is incomplete: it refutes only what its path state can, so
+the consumers of `brz_derivative_cofactors` evaluate the remaining guards
+themselves. `BisimReachable.lean` models that evaluation as the oracle
+`wit`.
 -/
 namespace Z3SeqProofs
 
