@@ -203,6 +203,13 @@ static void test_bv() {
         Z3_mk_eq(ctx, x16, sx),
         Z3_mk_eq(ctx, x16, nonnegative_x));
 
+    // extract indices that do not fit in a non-negative int are rejected
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_mk_extract(ctx, 3, 0xFFFFFFFF, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+    Z3_mk_extract(ctx, 0xFFFFFFFF, 0xFFFFFFFE, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+
     Z3_del_config(cfg);
     Z3_del_context(ctx);
 }
