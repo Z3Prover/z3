@@ -1707,10 +1707,26 @@ namespace sat {
         double threshold = std::ldexp(m_activity_inc, -static_cast<int>(m_config.m_activity_stale_bits));
         if (m_activity[top] >= threshold)
             return null_bool_var;
-        if (m_rand() >= static_cast<int>(m_config.m_activity_stale_random * random_gen::max_value()))
+        if (m_config.m_activity_stale_random < 1 &&
+            m_rand() >= static_cast<int>(m_config.m_activity_stale_random * random_gen::max_value()))
             return null_bool_var;
+        if (m_config.m_activity_stale_pick == 1) {
+            // lowest-index unassigned variable; the cursor moves back on backtracking
+            for (; m_stale_cursor < num_vars(); ++m_stale_cursor) {
+                bool_var v = m_stale_cursor;
+                if (value(v) == l_undef && !was_eliminated(v)) {
+                    ++m_stats.m_stale_random;
+                    return v;
+                }
+            }
+            return null_bool_var;
+        }
+        unsigned range = num_vars();
+        if (m_config.m_activity_stale_pick == 2)
+            range = std::max(1u, std::min(range, static_cast<unsigned>(m_config.m_activity_stale_frac * num_vars())));
+        // m_rand() has only 15 bits; draw from the whole range.
         for (unsigned i = 0; i < 64; ++i) {
-            bool_var v = m_rand() % num_vars();
+            bool_var v = m_rand.next_uint32() % range;
             if (value(v) == l_undef && !was_eliminated(v)) {
                 ++m_stats.m_stale_random;
                 return v;
@@ -3736,6 +3752,8 @@ namespace sat {
             m_assignment[(~l).index()] = l_undef;
             SASSERT(value(v) == l_undef);
             m_case_split_queue.unassign_var_eh(v);
+            if (v < m_stale_cursor)
+                m_stale_cursor = v;
             if (m_config.m_anti_exploration) {
                 m_canceled[v] = m_stats.m_conflicts;
             }

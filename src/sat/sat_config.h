@@ -185,6 +185,8 @@ namespace sat {
         bool               m_activity_truncate;
         double             m_activity_stale_random;
         unsigned           m_activity_stale_bits;
+        unsigned           m_activity_stale_pick;
+        double             m_activity_stale_frac;
         double             m_step_size_init;
         double             m_step_size_dec;
         double             m_step_size_min;

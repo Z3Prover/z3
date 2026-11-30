@@ -561,6 +561,7 @@ namespace sat {
         bool guess(bool_var next);
         bool decide();
         bool_var stale_random_var();
+        bool_var m_stale_cursor = 0;
         bool_var next_var();
         lbool bounded_search();
         lbool basic_search();

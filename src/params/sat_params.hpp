@@ -40,6 +40,8 @@ Abstract:
   SYMBOL_(branching_heuristic,              "branching.heuristic",              "vsids",        "branching heuristic vsids, chb") \
   BOOL_  (branching_anti_exploration,       "branching.anti_exploration",       false,          "apply anti-exploration heuristic for branch selection") \
   DOUBLE_(activity_stale_random,            "activity.stale_random",            0.0,            "probability of deciding a random unassigned variable when the best one by activity is stale (activity below the increment divided by 2^activity.stale_bits); ignored with activity.truncate=true") \
+  UINT_  (activity_stale_pick,              "activity.stale_pick",              0,              "measurement: variable decided when the best one is stale: 0 uniform random, 1 lowest-index unassigned, 2 random among the first activity.stale_frac of the variables") \
+  DOUBLE_(activity_stale_frac,              "activity.stale_frac",              0.15,           "measurement: fraction of variables for activity.stale_pick=2") \
   UINT_  (activity_stale_bits,              "activity.stale_bits",              10,             "a variable is stale when its activity is below the activity increment divided by 2^activity.stale_bits; see activity.stale_random") \
   BOOL_  (activity_truncate,                "activity.truncate",                false,          "reproduce the unsigned activity arithmetic of earlier z3 versions (integer activities, shifted right by 14 bits at 2^24, which zeroes small activities), for comparison; when false, activities are doubles and are scaled by 1e-100 at 1e100, which preserves their order") \
   DOUBLE_(random_freq,                      "random_freq",                      0.01,           "frequency of random case splits") \
