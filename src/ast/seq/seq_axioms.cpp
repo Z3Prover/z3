@@ -21,11 +21,8 @@ Revision History:
 
 #include "ast/ast_pp.h"
 #include "ast/ast_ll_pp.h"
-#include "ast/recfun_decl_plugin.h"
-#include "ast/rewriter/recfun_replace.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/seq/seq_axioms.h"
-
 
 namespace seq {
 
@@ -242,7 +239,6 @@ namespace seq {
         expr_ref ls_le_0   = mk_le(ls, 0);
         expr_ref le_is_0   = mk_eq(le, zero);
 
-
         // 0 <= i & i <= |s| & 0 <= l => xey = s
         // 0 <= i & i <= |s| => |x| = i
         // 0 <= i & i <= |s| & l >= 0 & |s| >= l + i => |e| = l
@@ -312,7 +308,6 @@ namespace seq {
         return false;
     }
 
-
     bool axioms::is_tail(expr* s, expr* i, expr* l) {
         rational i1;
         if (!a.is_numeral(i, i1) || !i1.is_one()) 
@@ -335,7 +330,6 @@ namespace seq {
         m_rewrite(len);
         return seq.str.is_length(len, l) && l == s;
     }
-
 
     /*
       s = ey
@@ -382,7 +376,6 @@ namespace seq {
         add_clause(i_ge_0, emp);
         add_clause(i_le_s, emp);
     }        
-    
 
     /*
       encode that s is not contained in of xs1
@@ -413,11 +406,9 @@ namespace seq {
 
       [[str.indexof]](w,w2,i) = -1  otherwise.
 
-
       let i = Index(t, s, offset):
       // index of s in t starting at offset.
 
-  
       |t| = 0 => |s| = 0 or indexof(t,s,offset) = -1
       |t| = 0 & |s| = 0 => indexof(t,s,offset) = 0
 
@@ -425,10 +416,8 @@ namespace seq {
   
       len(t) != 0 & !contains(t, s) => i = -1
 
-
       offset = 0 & len(t) != 0 & contains(t, s) => t = xsy & i = len(x)
       tightest_prefix(x, s)
-
 
       0 <= offset < len(t) => xy = t &
       len(x) = offset &
@@ -609,11 +598,9 @@ namespace seq {
         add_clause(s_eq_empty, ~cnt2);
     }
 
-
     /*
       let r = replace(u, s, t)
 
-  
       - if s is empty, the result is to prepend t to u; 
       - if s does not occur in u then the result is u.
 
@@ -731,7 +718,6 @@ namespace seq {
         add_clause(mk_le(len_e, 1));
     }
 
-
     /**
        i >= 0 i < len(s) => unit(nth_i(s, i)) = at(s, i)
        nth_i(unit(nth_i(s, i)), 0) = nth_i(s, i)
@@ -760,7 +746,6 @@ namespace seq {
             add_clause(i_lt_0, i_ge_len_s, mk_eq(lhs, rhs));
         }
     }
-
 
     void axioms::itos_axiom(expr* e) {
         expr* n = nullptr;
@@ -896,35 +881,10 @@ namespace seq {
     /**
        stoi(s) >= -1
        stoi("") = -1
-       stoi(s) >= 0 => is_digit(nth(s,0)) 
-       stoi(s) >= 0 => len(s) >= 1
-    */
-    void axioms::stoi_axiom(expr* e) {
-        TRACE(seq, tout << mk_pp(e, m) << "\n";);
-        expr_ref ge0 = mk_ge(e, 0);      
-        expr* s = nullptr;
-        VERIFY (seq.str.is_stoi(e, s));
-        add_clause(mk_ge(e, -1));
-        {
-            auto _seq717_0 = seq.str.mk_stoi(seq.str.mk_empty(s->get_sort()));
-            auto _seq717_1 = a.mk_int(-1);
-            add_clause(mk_eq(_seq717_0, _seq717_1));
-        }
-//      add_clause(~mk_eq_empty(s), mk_eq(e, a.mk_int(-1)));  // s = "" => stoi(s) = -1
-        expr_ref negative = ~ge0;
-        add_clause(negative, is_digit(mk_nth(s, 0)));         // stoi(s) >= 0 => is_digit(nth(s,0))
-        add_clause(negative, mk_ge(mk_len(s), 1));            // stoi(s) >= 0 => len(s) >= 1
-    }
-
-    /**
-       stoi(s) >= -1
-       stoi("") = -1
        stoi(s) >= 0 <=> s in re.range("0","9")+
 
-       A regex-based variant of stoi_axiom: instead of tying non-negativity to the
-       first character being a digit, it ties non-negativity to membership of the
-       whole string in [0-9]+. Both directions of the equivalence are asserted so
-       that a solver that decides membership can propagate to stoi and vice versa.
+       Both directions of the equivalence are asserted so that a solver that
+       decides membership can propagate to stoi and vice versa.
     */
     void axioms::stoi_axiom_re(expr* e) {
         TRACE(seq, tout << mk_pp(e, m) << "\n";);
@@ -960,7 +920,6 @@ namespace seq {
         }
     }
 
-
     /**
 
        len(s) <= k => stoi(s) = stoi(s, k)
@@ -971,8 +930,6 @@ namespace seq {
        0 < i, len(s) > i, stoi(s, i - 1) >= 0, is_digit(nth(s, i - 1)) => stoi(s, i) = 10*stoi(s, i - 1) + digit(nth_i(s, i - 1))   
        0 < i, len(s) > i, stoi(s, i - 1) < 0       => stoi(s, i) = -1
        0 < i, len(s) > i, ~is_digit(nth(s, i - 1)) => stoi(s, i) = -1
-
-                                
 
        Define auxiliary function with the property:
        for 0 <= i < k
@@ -1252,72 +1209,6 @@ namespace seq {
     }
 
     /**
-       e1 < e2 => prefix(e1, e2) or e1 = xcy 
-       e1 < e2 => prefix(e1, e2) or c < d 
-       e1 < e2 => prefix(e1, e2) or e2 = xdz 
-       !(e1 < e2) => prefix(e2, e1) or e2 = xdz 
-       !(e1 < e2) => prefix(e2, e1) or d < c 
-       !(e1 < e2) => prefix(e2, e1) or e1 = xcy 
-       !(e1 = e2) or !(e1 < e2) 
-
-       optional: 
-       e1 < e2 or e1 = e2 or e2 < e1 
-       !(e1 = e2) or !(e2 < e1) 
-       !(e1 < e2) or !(e2 < e1)
-
-    */
-    void axioms::lt_axiom(expr* n) {
-        expr* _e1 = nullptr, *_e2 = nullptr;
-        VERIFY(seq.str.is_lt(n, _e1, _e2));
-        auto e1 = purify(_e1);
-        auto e2 = purify(_e2);
-        sort* s = e1->get_sort();
-        sort* char_sort = nullptr;
-        VERIFY(seq.is_seq(s, char_sort));
-        expr_ref lt = expr_ref(n, m);
-        expr_ref gt = expr_ref(seq.str.mk_lex_lt(e2, e1), m);
-        expr_ref x = m_sk.mk("str.<.x", e1, e2);
-        expr_ref y = m_sk.mk("str.<.y", e1, e2);
-        expr_ref z = m_sk.mk("str.<.z", e1, e2);
-        expr_ref c = m_sk.mk("str.<.c", e1, e2, char_sort);
-        expr_ref d = m_sk.mk("str.<.d", e1, e2, char_sort);
-        expr_ref xcy = mk_concat(x, seq.str.mk_unit(c), y);
-        expr_ref xdz = mk_concat(x, seq.str.mk_unit(d), z);
-        expr_ref eq   = mk_eq(e1, e2);
-        expr_ref pref21 = expr_ref(seq.str.mk_prefix(e2, e1), m);
-        expr_ref pref12 = expr_ref(seq.str.mk_prefix(e1, e2), m);
-        expr_ref e1xcy = mk_eq(e1, xcy);
-        expr_ref e2xdz = mk_eq(e2, xdz);
-        expr_ref ltcd = expr_ref(seq.mk_lt(c, d), m);
-        expr_ref ltdc = expr_ref(seq.mk_lt(d, c), m);
-        add_clause(~lt, pref12, e2xdz);
-        add_clause(~lt, pref12, e1xcy);
-        add_clause(~lt, pref12, ltcd);
-        add_clause(lt, pref21, e1xcy);
-        add_clause(lt, pref21, ltdc);
-        add_clause(lt, pref21, e2xdz);
-        {
-            expr_ref distinct = ~eq;
-            add_clause(distinct, ~lt);
-        }
-        add_clause(eq, lt, gt); 
-    }
-
-    /**
-       e1 <= e2 <=> e1 < e2 or e1 = e2
-    */
-    void axioms::le_axiom(expr* n) {
-        expr* e1 = nullptr, *e2 = nullptr;
-        VERIFY(seq.str.is_le(n, e1, e2));
-        expr_ref lt = expr_ref(seq.str.mk_lex_lt(e1, e2), m);
-        expr_ref le = expr_ref(n, m);
-        expr_ref eq = mk_eq(e1, e2);
-        add_clause(~le, lt, eq);
-        add_clause(~eq, le);
-        add_clause(~lt, le);
-    }
-
-    /**
        is_digit(e) <=> to_code('0') <= to_code(e) <= to_code('9')
     */
     void axioms::is_digit_axiom(expr* n) {
@@ -1395,108 +1286,6 @@ namespace seq {
     }
 
     /**
-     * Assume that r has the property that if r accepts string p
-     * then r does *not* accept any suffix of p. It is conceptually easy to 
-     * convert a deterministic automaton for a regex to a suffix blocking acceptor
-     * by removing outgoing edges from accepting states and redirecting them
-     * to a sink. Alternative, introduce a different string membership predicate that is 
-     * prefix sensitive. 
-     *
-     * Let e = replace_re(s, r, t)
-     * Then a claim is that the following axioms suffice to encode str.replace_re
-     * 
-     * s = "" => e = t
-     * r = "" => e = s + t
-     * s not in .*r.* => e = t
-     * s = x + y + [z] + u & y + [z] in r & x + y not in .*r.* => e = x + t + u
-     */
-    void axioms::replace_re_axiom(expr* e) {
-        expr* s = nullptr, *r = nullptr, *t = nullptr;
-        VERIFY(seq.str.is_replace_re(e, s, r, t)); 
-        throw default_exception("no support for replace-re");
-    }
-
-    // A basic strategy for supporting replace_all and other
-    // similar functions is to use recursive relations.
-    // Then the features for recursive functions that allow expanding definitions
-    // using iterative deepening can be re-used.
-    //
-    // create recursive relation 'ra' with properties:
-    // ra(i, j, s, p, t, r) <- len(s) = i && len(r) = j
-    // ra(i, j, s, p, t, r) <- len(s) > i = 0 && p = "" && r = t + s
-    // ra(i, j, s, p, t, r) <- len(s) > i && p != "" && s = extract(s, 0, i) + p + extract(s, i + len(p), len(s)) && r = extract(r, 0, i) + t + extract(r, i + len(p), len(r)) && ra(i + len(p), j + len(t), s, p, t, r)
-    // ra(i, s, p, t, r) <- ~prefix(p, extract(s, i, len(s)) && at(s,i) = at(r,j) && ra(i + 1, j + 1, s, p, t, r)
-    // which amounts to:
-    //
-    //
-    // Then assert
-    // ra(s, p, t, replace_all(s, p, t))
-    //
-    void axioms::replace_all_axiom(expr* r) {
-        expr* s = nullptr, *p = nullptr, *t = nullptr;
-        VERIFY(seq.str.is_replace_all(r, s, p, t)); 
-        recfun::util rec(m);
-        recfun::decl::plugin& plugin = rec.get_plugin();
-        recfun_replace replace(m);
-        sort* srt = s->get_sort();
-        sort* domain[4] = { srt, srt, srt, srt };
-        auto d = plugin.ensure_def(symbol("ra"), 4, domain, m.mk_bool_sort(), true);
-        func_decl* ra = d.get_def()->get_decl();
-        (void)ra;
-        sort* isrt = a.mk_int();
-        var_ref vi(m.mk_var(5, isrt), m);
-        var_ref vj(m.mk_var(4, isrt), m);
-        var_ref vs(m.mk_var(3, srt), m);
-        var_ref vp(m.mk_var(2, srt), m);
-        var_ref vt(m.mk_var(1, srt), m);
-        var_ref vr(m.mk_var(0, srt), m);
-        var* vars[6] = { vi, vj, vs, vp, vt, vr };
-        (void)vars;
-        expr_ref len_s(seq.str.mk_length(vs), m);
-        expr_ref len_r(seq.str.mk_length(vr), m);
-        expr_ref test1(m.mk_eq(len_s, vi), m);
-        expr_ref branch1(m.mk_eq(len_r, vj), m);
-        auto _seqt0 = a.mk_gt(len_s, vi);
-        auto _seqt1 = m.mk_eq(vi, a.mk_int(0));
-        auto _seqt2 = seq.str.mk_is_empty(vp);
-        expr_ref test2(m.mk_and(_seqt0, _seqt1, _seqt2), m);
-        expr_ref branch2(m.mk_eq(vr, seq.str.mk_concat(vt, vs)), m);
-        throw default_exception("no support for replace-all");
-#if 0
-        expr_ref test3(, m);
-        expr_ref s1(m_sk.mk_prefix_inv(vp, vs), m);
-        expr_ref r1(m_sk.mk_prefix_inv(vp, vr), m);
-        expr* args1[4] = { s1, vp, vt, r1 };
-        expr_ref branch3(m.mk_and(m.mk_eq(seq.str.mk_concat(vp, s1), vs), 
-                                  m.mk_eq(seq.str.mk_concat(vr, r1), vr),
-                                  m.mk_app(ra, 4, args1)
-                                  ), m);
-        expr_ref s0(m), r0(m);
-        m_sk.decompose(vs, s0, s1);
-        m_sk.decompose(vr, r0, r1);
-        expr* args2[4] = { s1, vp, vt, r1 };
-        expr_ref branch4(m.mk_and(m.mk_eq(vs, seq.str.mk_concat(s0, s1)), 
-                                  m.mk_eq(vr, seq.str.mk_concat(s0, r1)),
-                                  m.mk_app(ra, 4, args2)), m);
-        // s = [s0] + s' && r = [s0] + r' && ra(s', p, t, r')
-
-        expr_ref body(m.mk_ite(test1, branch1, m.mk_ite(test2, branch2, m.mk_ite(test3, branch3, branch4))), m);        
-        plugin.set_definition(replace, d, true, 4, vars, body);
-        expr* args3[4] = { s, p, t, r };
-        expr_ref lit(m.mk_app(ra, 4, args3), m);
-        add_clause(lit);
-#endif
-    }
-
-    void axioms::replace_re_all_axiom(expr* e) {
-        expr* s = nullptr, *p = nullptr, *t = nullptr;
-        VERIFY(seq.str.is_replace_re_all(e, s, p, t)); 
-        throw default_exception("no support for replace-re-all");
-    }
-
-
-
-    /**
        Unit is injective:
 
        u = inv-unit(unit(u)) 
@@ -1506,68 +1295,6 @@ namespace seq {
         expr* u = nullptr;
         VERIFY(seq.str.is_unit(n, u));
         add_clause(mk_eq(u, m_sk.mk_unit_inv(n)));
-    }
-
-    /**
-       let e = s^n
-
-       n <= 0    => e = empty
-       s = empty => e = empty
-       n > 0     => len(e) = n * len(s)
-       n > 0 and s != empty => n <= len(e)
-
-       The last axiom is implied by the previous one, but it is linear and
-       therefore bounds the exponent even when len(s) is not fixed.
-       The unfolding into a concatenation is only added on demand, see power_unfold_axiom.
-    */
-    void axioms::power_axiom(expr* e) {
-        expr* s = nullptr, *n = nullptr;
-        VERIFY(seq.str.is_power(e, s, n));
-        expr_ref emp(seq.str.mk_empty(e->get_sort()), m);
-        expr_ref n_ge_1 = mk_ge(n, 1);
-        expr_ref len_e = mk_len(e);
-        add_clause(n_ge_1, mk_eq(e, emp));
-        {
-            auto lhs = ~mk_eq(s, emp);
-            auto rhs = mk_eq(e, emp);
-            add_clause(lhs, rhs);
-        }
-        {
-            expr_ref n_lt_1 = ~n_ge_1;
-            add_clause(n_lt_1, mk_eq(len_e, a.mk_mul(n, mk_len(s))));
-        }
-        {
-            expr_ref n_lt_1 = ~n_ge_1;
-            expr_ref s_empty = mk_eq(s, emp);
-            add_clause(n_lt_1, s_empty, mk_ge_e(len_e, n));
-        }
-    }
-
-    /**
-       n = j => s^n = s ++ .. ++ s (j copies), for 1 <= j <= k
-
-       The length limit of e bounds n by k, so the cases are exhaustive at
-       the current unfolding depth.
-    */
-    void axioms::power_unfold_axiom(expr* e, unsigned k) {
-        expr* s = nullptr, *n = nullptr;
-        VERIFY(seq.str.is_power(e, s, n));
-        expr_ref pow(s, m);
-        rational v;
-        // a known exponent only needs the case it matches
-        if (a.is_numeral(n, v)) {
-            if (!v.is_pos() || v > rational(k))
-                return;
-            for (unsigned j = 1; j < v.get_unsigned(); ++j)
-                pow = mk_concat(s, pow);
-            add_clause(mk_seq_eq(e, pow));
-            return;
-        }
-        for (unsigned j = 1; j <= k; ++j) {
-            expr_ref n_ne_j = ~mk_eq(n, a.mk_int(j));
-            add_clause(n_ne_j, mk_seq_eq(e, pow));
-            pow = mk_concat(s, pow);
-        }
     }
 
     /**
@@ -1710,50 +1437,5 @@ namespace seq {
             add_clause(mk_ge(n, 0));
         }
     }
-
-
-    /**
-       ~contains(a, b) => ~prefix(b, a)
-       ~contains(a, b) => ~contains(tail(a), b) 
-       a = empty => tail(a) = empty
-       ~(a = empty) => a = head + tail 
-    */
-    void axioms::unroll_not_contains(expr* e) {
-        expr_ref head(m), tail(m);
-        expr* a = nullptr, *b = nullptr;
-        VERIFY(seq.str.is_contains(e, a, b));
-        m_sk.decompose(a, head, tail);
-        expr_ref pref(seq.str.mk_prefix(b, a), m);
-        expr_ref postf(seq.str.mk_contains(tail, b), m);
-        expr_ref emp = mk_eq_empty(a);
-        expr_ref cnt = expr_ref(e, m);
-        add_clause(cnt, ~pref);
-        add_clause(cnt, emp, ~postf);
-        {
-            expr_ref non_empty = ~emp;
-            add_clause(non_empty, mk_eq_empty(tail));
-        }
-        add_clause(emp, mk_eq(a, seq.str.mk_concat(head, tail)));
-        expr* s, *idx;
-        if (m_sk.is_tail(tail, s, idx))
-            add_clause(emp, mk_ge_e(mk_len(s), idx));
-    }
-
-    expr_ref axioms::length_limit(expr* s, unsigned k) {
-        expr_ref bound_tracker = m_sk.mk_length_limit(s, k);
-        expr* s0 = nullptr, *n = nullptr;
-        // the unfolding of a power is bounded by its exponent, not by its length
-        if (seq.str.is_power(s, s0, n)) {
-            expr_ref not_bound_tracker = ~bound_tracker;
-            add_clause(not_bound_tracker, mk_le(n, k));
-            return bound_tracker;
-        }
-        if (seq.str.is_stoi(s, s0)) 
-            s = s0;
-        expr_ref not_bound_tracker = ~bound_tracker;
-        add_clause(not_bound_tracker, mk_le(mk_len(s), k));
-        return bound_tracker;
-    }
-
 
 }

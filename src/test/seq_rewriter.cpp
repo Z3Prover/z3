@@ -253,7 +253,6 @@ static void tst_nested_sequence_assumptions() {
             expr_ref empty_outer(su.str.mk_empty(seq_seq_int), m);
             smt_params sp;
             sp.m_random_seed = seed;
-            // nseq's regex backend does not support nested sequence alphabets.
             sp.m_string_solver = symbol("seq");
             smt::context ctx(m, sp);
 
@@ -497,62 +496,7 @@ static void tst_nested_extract_prefix_of_suffix() {
     }
 }
 
-static void tst_length_coherence_guards() {
-    for (unsigned hi : {2u, 3u}) {
-        ast_manager m;
-        reg_decl_plugins(m);
-        seq_util su(m);
-        arith_util a(m);
-        th_rewriter rw(m);
-        seq::skolem sk(m, rw);
-        app_ref base(m.mk_const("base", su.str.mk_string_sort()), m);
-        // Tail skolems bypass fixed-length expansion and exercise length coherence.
-        expr_ref x(sk.mk_tail(base, a.mk_int(0)));
-        expr_ref len(su.str.mk_length(x), m);
-        expr_ref low(a.mk_ge(len, a.mk_int(2)), m);
-        expr_ref high(a.mk_le(len, a.mk_int(hi)), m);
-        expr_ref tail(sk.mk_tail(base, a.mk_int(2)));
-        expr_ref empty(su.str.mk_empty(x->get_sort()), m);
-        expr_ref conclusion(m);
-        if (hi == 2)
-            conclusion = sk.mk_eq(tail, empty);
-        else {
-            expr_ref lhs(su.str.mk_length(tail), m);
-            expr_ref rhs(a.mk_int(hi - 2), m);
-            conclusion = a.mk_le(lhs, rhs);
-        }
-        expr_ref not_low(m.mk_not(low), m), not_high(m.mk_not(high), m);
-        bool found = false;
-        user_propagator::on_clause_eh_t on_clause =
-            [&](void*, expr*, unsigned, unsigned const*, unsigned n, expr* const* lits) {
-                bool has_low = false, has_high = false, has_conclusion = false;
-                for (unsigned i = 0; i < n; ++i) {
-                    has_low |= lits[i] == not_low;
-                    has_high |= lits[i] == not_high;
-                    has_conclusion |= lits[i] == conclusion;
-                }
-                // Upper tail bounds require both bounds on the original sequence.
-                if (has_high && has_conclusion) {
-                    ENSURE(has_low);
-                    found = true;
-                }
-            };
-        smt_params sp;
-        sp.m_string_solver = symbol("seq");
-        smt::context ctx(m, sp);
-        ctx.register_on_clause(nullptr, on_clause);
-        ctx.assert_expr(low);
-        ctx.assert_expr(high);
-        ENSURE(ctx.check() == l_true);
-        ENSURE(found);
-
-        ctx.push();
-        ctx.assert_expr(a.mk_lt(len, a.mk_int(2)));
-        ENSURE(ctx.check() == l_false);
-        ctx.pop(1);
-        ENSURE(ctx.check() == l_true);
-    }
-
+static void tst_incremental_length_bounds() {
     ast_manager m;
     reg_decl_plugins(m);
     seq_util su(m);
@@ -1099,7 +1043,7 @@ void tst_seq_rewriter() {
     tst_extract_length_products();
     tst_eq_skolem_arity();
     tst_nested_extract_prefix_of_suffix();
-    tst_length_coherence_guards();
+    tst_incremental_length_bounds();
     ast_manager m;
     reg_decl_plugins(m);
     th_rewriter rw(m);

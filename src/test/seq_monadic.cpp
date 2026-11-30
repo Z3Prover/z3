@@ -647,18 +647,16 @@ class seq_monadic_test {
                   << " gave-up=" << gave_up << "/60\n";
     }
 
-    lbool smt_check(expr_ref_vector const& assertions, bool enable_monadic = true) {
+    lbool smt_check(expr_ref_vector const& assertions) {
         smt_params params;
-        params.m_seq_regex_monadic = enable_monadic;
         smt::kernel solver(m, params);
         for (expr* assertion : assertions)
             solver.assert_expr(assertion);
         return solver.check();
     }
 
-    void check_smt(char const* name, expr_ref_vector const& assertions, lbool expected,
-                   bool enable_monadic = true) {
-        lbool got = smt_check(assertions, enable_monadic);
+    void check_smt(char const* name, expr_ref_vector const& assertions, lbool expected) {
+        lbool got = smt_check(assertions);
         bool ok = got == expected;
         if (!ok) ++m_fail;
         std::cout << (ok ? "  OK   " : "  FAIL ") << name
@@ -1173,7 +1171,6 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(re().mk_in_re(x, star(alt(a, b))));
             check_smt("enabled SAT membership", assertions, l_true);
-            check_smt("disabled legacy membership", assertions, l_true, false);
         }
         {
             arith_util ar2(m);
@@ -1223,7 +1220,7 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(k, rhs));
             assertions.push_back(ar2.mk_ge(u.str.mk_length(k), one));
-            check_smt("legacy nested regex ITE issue 10379", assertions, l_false, false);
+            check_smt("nested regex ITE issue 10379", assertions, l_false);
         }
         {
             expr_ref_vector assertions(m);
@@ -1242,14 +1239,14 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(x, sword("aa")));
             assertions.push_back(re().mk_in_re(x, expr_ref(re().mk_plus(a), m)));
-            check_smt("rejected witness uses legacy fallback", assertions, l_true);
+            check_smt("fixed membership witness", assertions, l_true);
         }
         {
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(x, y));
             assertions.push_back(re().mk_in_re(x, star(a)));
             assertions.push_back(re().mk_in_re(y, expr_ref(re().mk_plus(b), m)));
-            check_smt("aliased variables use legacy fallback", assertions, l_false);
+            check_smt("aliased membership variables", assertions, l_false);
         }
         {
             arith_util ar2(m);
@@ -1266,7 +1263,6 @@ public:
         }
         {
             smt_params params;
-            params.m_seq_regex_monadic = true;
             smt::kernel solver(m, params);
             expr_ref a_star(star(a), m);
             solver.assert_expr(re().mk_in_re(x, a_star));
