@@ -6,12 +6,20 @@ Correctness of the regex rewriter's xor smart constructors, modeling
 
 `xor` is a genuine primitive constructor on `RE` (see `Regex.lean`),
 matching Z3's own `OP_RE_XOR`. `smartXor` mirrors `mk_re_xor`'s case
-chain exactly: the equal/empty/full-seq and complement-pushing cases
-recurse as in the real rewriter, and the final fallback (when neither
-operand simplifies further) constructs the primitive `.xor a b` node
-directly — matching `mk_re_xor`'s own `BR_FAILED` path, which leaves
-the plain `OP_RE_XOR` application in place rather than encoding it via
-other operators.
+chain exactly: the equal/empty/full-seq cases, the cancellation of a
+complement on both sides (the only recursive case), and the final
+fallback (when neither operand simplifies further), which constructs
+the primitive `.xor a b` node directly — matching `mk_re_xor`'s own
+`BR_FAILED` path, which leaves the plain `OP_RE_XOR` application in
+place rather than encoding it via other operators.
+
+A complement on only one side is left in place, as in `mk_re_xor`:
+the rewrite `~a ⊕ b ↦ ~(a ⊕ b)` is sound but deliberately not applied.
+The bisimulation (`BisimUF.lean`) reads a non-xor state `r` as the
+pair `(⊥, r)`, i.e. as an emptiness obligation, and the derivatives of
+`~(a ⊕ b)` are again complemented, non-xor states, so lifting the
+complement would turn the union-find bisimulation of `a` against `b`
+into an emptiness check over the product of their residuals.
 
 `LXor a b w` names the symmetric-difference semantics (`L a w ↔ ¬ L b
 w`), definitionally identical to `L (.xor a b) w` via the `L` equation
@@ -28,7 +36,7 @@ namespace Z3SeqProofs
 variable {α σ : Type} [EBA α σ]
 
 /-- A coarse structural size, used only as a termination measure for
-`smartXor`'s complement-pushing recursion. -/
+`smartXor`'s complement-cancellation recursion. -/
 def RE.size : RE α → Nat
   | .eps => 1
   | .bot => 1
@@ -62,9 +70,10 @@ theorem RE.size_asCompl_some {r r' : RE α} (h : r.asCompl = some r') : r'.size 
   rw [RE.asCompl_eq_some_iff] at h; subst h; simp [RE.size]
 
 /-- Models `mk_re_xor`'s case chain (minus ITE-hoisting and AC
-canonicalization; see the file docstring). The two `is_complement`
-cases recurse; the final fallback constructs the primitive `.xor` node,
-matching `mk_re_xor`'s own `BR_FAILED` path. -/
+canonicalization; see the file docstring). Only the both-complemented
+case recurses; a single complement stays in place, and the final
+fallback constructs the primitive `.xor` node, matching `mk_re_xor`'s
+own `BR_FAILED` path. -/
 def smartXor [DecidableEq α] : RE α → RE α → RE α
   | a, b =>
     if a = b then .bot
@@ -76,17 +85,13 @@ def smartXor [DecidableEq α] : RE α → RE α → RE α
       | some ra =>
           match _h2 : b.asCompl with
           | some rb => smartXor ra rb
-          | none => smartComplement (smartXor ra b)
-      | none =>
-          match _h2 : b.asCompl with
-          | some rb => smartComplement (smartXor a rb)
           | none => .xor a b
+      | none => .xor a b
 termination_by a b => a.size + b.size
 decreasing_by
-  all_goals first
-    | (have := RE.size_asCompl_some _h1; have := RE.size_asCompl_some _h2; omega)
-    | (have := RE.size_asCompl_some _h1; omega)
-    | (have := RE.size_asCompl_some _h2; omega)
+  have := RE.size_asCompl_some _h1
+  have := RE.size_asCompl_some _h2
+  omega
 
 theorem RE.size_pos (r : RE α) : 1 ≤ r.size := by cases r <;> simp only [RE.size] <;> omega
 
@@ -134,30 +139,14 @@ theorem smartXor_correct_aux [DecidableEq α] :
         simp only [LXor, L] at *
         by_cases ha : L a w <;> simp_all
       · rcases hca : a.asCompl with _ | ra
+        · simp only [hca, LXor, L]
         · rcases hcb : b.asCompl with _ | rb
           · simp only [hca, hcb, LXor, L]
-          · have hsize := RE.size_asCompl_some hcb
+          · have hsize := RE.size_asCompl_some hca
+            have hsize2 := RE.size_asCompl_some hcb
+            have ha' := RE.asCompl_eq_some_iff.mp hca
             have hb' := RE.asCompl_eq_some_iff.mp hcb
-            subst hb'
-            simp only [hca, hcb]
-            rw [smartComplement_correct]
-            simp only [L]
-            rw [ih a rb (by omega) w]
-            simp only [LXor, L]
-            by_cases ha : L a w <;> by_cases hb : L rb w <;> simp_all
-        · have hsize := RE.size_asCompl_some hca
-          have ha' := RE.asCompl_eq_some_iff.mp hca
-          subst ha'
-          rcases hcb : b.asCompl with _ | rb
-          · simp only [hca, hcb]
-            rw [smartComplement_correct]
-            simp only [L]
-            rw [ih ra b (by omega) w]
-            simp only [LXor, L]
-            by_cases ha : L ra w <;> by_cases hb : L b w <;> simp_all
-          · have hsize2 := RE.size_asCompl_some hcb
-            have hb' := RE.asCompl_eq_some_iff.mp hcb
-            subst hb'
+            subst ha' hb'
             simp only [hca, hcb]
             rw [ih ra rb (by omega) w]
             simp only [LXor, L]
