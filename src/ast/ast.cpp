@@ -2746,7 +2746,7 @@ bool ast_manager::has_type_var(unsigned n, sort* const* domain, sort* range) con
 func_decl* ast_manager::instantiate_polymorphic(func_decl* f, unsigned arity, sort * const* domain, sort * range) {
     SASSERT(f->is_polymorphic());
     func_decl* g = mk_func_decl(f->get_name(), arity, domain, range, f->get_info());
-    m_poly_roots.insert(g, f);
+    m_poly_roots.insert(g, poly_root(f));
     // SASSERT(g->is_polymorphic());
     return g;
 }
