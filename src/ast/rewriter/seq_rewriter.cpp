@@ -4681,12 +4681,19 @@ br_status seq_rewriter::mk_re_diff(expr* a, expr* b, expr_ref& result) {
      r XOR []          = r
      [] XOR r          = r
      comp(r) XOR comp(s)  = r XOR s
-     r XOR comp(s)     = comp(r XOR s)
-     comp(r) XOR s     = comp(r XOR s)
      full_seq XOR r    = comp(r)
      r XOR full_seq    = comp(r)
    We also normalize the argument order using expression ids so that the
    structure is canonical for AC.
+
+   A single complement is deliberately not pulled out:
+     r XOR comp(s) = comp(r XOR s)
+   is valid, but regex_bisim treats a non-XOR state t as the pair
+   (empty, t), and the derivatives of comp(r XOR s) are again
+   complemented, non-XOR states.  Every reachable state would then be
+   merged into the class of empty, turning the bisimulation into an
+   emptiness check over pairs of derivatives of r and s (product
+   instead of sum of their sizes).
 */
 br_status seq_rewriter::mk_re_xor0(expr* a, expr* b, expr_ref& result) {
     // Reduction-only variant of mk_re_xor for use inside mk_der_op.
@@ -4737,16 +4744,6 @@ br_status seq_rewriter::mk_re_xor(expr* a, expr* b, expr_ref& result) {
     if (ca && cb) {
         // comp(ra) XOR comp(rb) = ra XOR rb
         result = mk_re_xor_simplified(ra, rb);
-        return BR_DONE;
-    }
-    if (ca) {
-        // comp(ra) XOR b = comp(ra XOR b)
-        result = mk_complement(mk_re_xor_simplified(ra, b));
-        return BR_DONE;
-    }
-    if (cb) {
-        // a XOR comp(rb) = comp(a XOR rb)
-        result = mk_complement(mk_re_xor_simplified(a, rb));
         return BR_DONE;
     }
     // Normalize order using expression ids (AC normalization).

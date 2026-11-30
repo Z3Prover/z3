@@ -441,6 +441,49 @@ static void test_shared_regex_constructor_boundaries() {
     }
 }
 
+// mk_re_xor must not pull a single complement out of an XOR, as in
+// r XOR comp(s) = comp(r XOR s).  regex_bisim reads a non-XOR state t as
+// the pair (empty, t), and derivatives of comp(r XOR s) are again
+// complemented, non-XOR states, so the bisimulation of comp(P_7) and
+// P_11.N used to degenerate into an emptiness check over all 7 * 11 pairs
+// of derivatives instead of merging the derivatives of the two sides.
+// P_k = (a^k)*.a{0,k-1} denotes a* with k derivatives and
+// N = (allchar \ a).all, so both sides denote the words that contain a
+// character other than 'a'.
+static void test_xor_keeps_single_complement() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    th_rewriter trw(m);
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    expr_ref a(u.re.mk_to_re(u.str.mk_string(zstring("a"))), m);
+    auto mk_P = [&](unsigned k) {
+        expr_ref cycle(u.re.mk_star(u.re.mk_loop(a, k, k)), m);
+        expr_ref tail(u.re.mk_loop(a, 0u, k - 1), m);
+        return expr_ref(u.re.mk_concat(cycle, tail), m);
+    };
+    expr_ref dot(u.re.mk_full_char(re_sort), m);
+    expr_ref not_a(u.re.mk_diff(dot, a), m);
+    expr_ref N(u.re.mk_concat(not_a, u.re.mk_full_seq(re_sort)), m);
+    expr_ref lhs(u.re.mk_complement(mk_P(7)), m);
+    expr_ref rhs(u.re.mk_concat(mk_P(11), N), m);
+    trw(lhs);
+    trw(rhs);
+    ENSURE(u.re.is_complement(lhs) && !u.re.is_complement(rhs));
+
+    // The pair (comp(P_7), P_11.N) needs fewer than 7 + 11 merges, while
+    // the product of derivative pairs needed 7 * 11 = 77 steps.
+    for (bool swap : {false, true}) {
+        seq::regex_bisim bisim(rw);
+        bisim.set_step_bound(50);
+        lbool eq = swap ? bisim.are_equivalent(rhs, lhs) : bisim.are_equivalent(lhs, rhs);
+        ENSURE(eq == l_true);
+    }
+    ENSURE(u.re.is_xor(rw.mk_re_xor_simplified(lhs, rhs)));
+    ENSURE(u.re.is_xor(rw.mk_re_xor_simplified(rhs, lhs)));
+}
+
 void tst_seq_regex_bisim() {
     test_a_star_neq_ab_star();
     test_derive_cache_per_ele();
@@ -451,4 +494,5 @@ void tst_seq_regex_bisim() {
     test_derive_reverse_smart_constructors();
     test_cofactor_smart_constructors();
     test_shared_regex_constructor_boundaries();
+    test_xor_keeps_single_complement();
 }
