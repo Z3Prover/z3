@@ -238,6 +238,36 @@ static void tst_bv_recognizers() {
     }
 }
 
+static void tst_polymorphic_roots() {
+    for (bool direct_first : { false, true }) {
+        ast_manager m;
+        sort_ref a(m.mk_type_var(symbol("A")), m);
+        sort_ref c(m.mk_type_var(symbol("C")), m);
+        sort* domain = a;
+        func_decl_ref root(m.mk_func_decl(symbol("f"), 1, &domain, a), m);
+        domain = c;
+        func_decl_ref intermediate(m.instantiate_polymorphic(root, 1, &domain, c), m);
+        ENSURE(m.poly_root(intermediate) == root);
+        func_decl_ref same(m.instantiate_polymorphic(intermediate, 1, &domain, c), m);
+        ENSURE(same == intermediate);
+        ENSURE(m.poly_root(intermediate) == root);
+
+        domain = m.mk_bool_sort();
+        func_decl_ref direct(m), chained(m);
+        if (direct_first) {
+            direct = m.instantiate_polymorphic(root, 1, &domain, domain);
+            chained = m.instantiate_polymorphic(intermediate, 1, &domain, domain);
+        }
+        else {
+            chained = m.instantiate_polymorphic(intermediate, 1, &domain, domain);
+            ENSURE(m.poly_root(chained) == root);
+            direct = m.instantiate_polymorphic(root, 1, &domain, domain);
+        }
+        ENSURE(direct == chained);
+        ENSURE(m.poly_root(chained) == root);
+    }
+}
+
 static void tst_sort_name_collision() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -274,5 +304,6 @@ void tst_ast() {
     tst_smt2_format_order("long_function_name", 2);
     tst_clause_event_arities();
     tst_bv_recognizers();
+    tst_polymorphic_roots();
     tst_sort_name_collision();
 }

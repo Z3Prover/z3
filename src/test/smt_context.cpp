@@ -229,6 +229,47 @@ static void check_recfun_output(char const* input, char const* expected) {
     VERIFY(out.str() == expected);
 }
 
+static void check_polymorphic_instance_chain() {
+    char const* decls =
+        "(declare-type-var A)\n"
+        "(declare-type-var C)\n"
+        "(declare-fun f (A) A)\n"
+        "(declare-fun g (C) Bool)\n";
+    char const* identity = "(assert (forall ((x A)) (= (f x) x)))\n";
+    char const* axiom = "(assert (forall ((u C)) (g (f u))))\n";
+    std::string prefix = std::string(decls) + identity + axiom;
+    check_recfun_output((prefix + "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((std::string(decls) + axiom + identity +
+        "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((prefix + "(assert (g true))\n(check-sat)\n").c_str(), "sat\n");
+
+    check_recfun_output(
+        "(declare-type-var A)\n"
+        "(declare-type-var B)\n"
+        "(declare-type-var C)\n"
+        "(declare-fun f (A) A)\n"
+        "(declare-fun g (B) B)\n"
+        "(declare-fun h (C) Bool)\n"
+        "(assert (forall ((x A)) (= (f x) x)))\n"
+        "(assert (forall ((x B)) (= (g x) (f x))))\n"
+        "(assert (forall ((x C)) (h (g x))))\n"
+        "(assert (not (h true)))\n"
+        "(check-sat)\n", "unsat\n");
+
+    check_recfun_output((prefix +
+        "(check-sat)\n"
+        "(push)\n"
+        "(assert (not (g true)))\n"
+        "(check-sat)\n"
+        "(pop)\n"
+        "(check-sat)\n"
+        "(push)\n"
+        "(assert (not (g false)))\n"
+        "(check-sat)\n"
+        "(pop)\n"
+        "(check-sat)\n").c_str(), "sat\nunsat\nsat\nunsat\nsat\n");
+}
+
 static void check_mbqi_division_by_zero() {
     // The model checker interprets division, modulus and remainder by a zero
     // divisor as the current model does. A free choice refutes satisfied quantifiers.
@@ -1794,6 +1835,7 @@ static void check_intblast_signed_mod() {
 
 void tst_smt_context()
 {
+    check_polymorphic_instance_chain();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
