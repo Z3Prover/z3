@@ -100,6 +100,7 @@ namespace smt {
         void setup_dl();
         void setup_seq_str(static_features const & st);
         void setup_nseq();
+        void setup_seq_empty();
         void setup_char();
         void setup_finite_set();
         void setup_card();

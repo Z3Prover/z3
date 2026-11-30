@@ -6,6 +6,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "smt/smt_context.h"
 #include "smt/smt_case_split_queue.h"
 #include "smt/theory_nseq.h"
+#include "smt/theory_seq_empty.h"
 #include "math/lp/lar_solver.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/arith_decl_plugin.h"
@@ -47,6 +48,12 @@ static void check_sequence_solver_aliases() {
             if (qf_s)
                 ENSURE(ctx.set_logic(symbol("QF_S")));
             expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+            if (!strcmp(solver, "empty")) {
+                ctx.assert_expr(seq.str.mk_contains(x, seq.str.mk_string("a")));
+                ENSURE(ctx.check() == l_undef);
+                ENSURE(dynamic_cast<smt::theory_seq_empty*>(ctx.get_theory(seq.get_family_id())));
+                continue;
+            }
             expr_ref len(seq.str.mk_length(x), m);
             ctx.assert_expr(m.mk_eq(len, arith.mk_int(2)));
             ENSURE(ctx.check() == l_true);

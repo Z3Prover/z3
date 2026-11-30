@@ -32,6 +32,7 @@ Revision History:
 #include "smt/theory_recfun.h"
 #include "smt/theory_dummy.h"
 #include "smt/theory_dl.h"
+#include "smt/theory_seq_empty.h"
 #include "smt/theory_nseq.h"
 #include "smt/theory_char.h"
 #include "smt/theory_special_relations.h"
@@ -563,13 +564,16 @@ namespace smt {
 
     void setup::setup_QF_S() {
         if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
-            m_params.m_string_solver == "auto" || m_params.m_string_solver == "empty") {
+            m_params.m_string_solver == "auto") {
             // Sequence axioms can introduce arithmetic and bit-vector terms.
             setup_unknown();
         }
         else if (m_params.m_string_solver == "char") {
             setup_QF_BV();
             setup_char();
+        }
+        else if (m_params.m_string_solver == "empty") {
+            setup_seq_empty();
         }
         else if (m_params.m_string_solver == "none") {
             // don't register any solver.
@@ -745,8 +749,11 @@ namespace smt {
     void setup::setup_seq_str(static_features const & st) {
         // check params for what to do here when it's ambiguous
         if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
-            m_params.m_string_solver == "auto" || m_params.m_string_solver == "empty") {
+            m_params.m_string_solver == "auto") {
             setup_nseq();
+        }
+        else if (m_params.m_string_solver == "empty") {
+            setup_seq_empty();
         }
         else if (m_params.m_string_solver == "none") {
             // don't register any solver.
@@ -768,6 +775,11 @@ namespace smt {
     void setup::setup_fpa() {
         setup_bv();
         m_context.register_plugin(alloc(theory_fpa, m_context));
+    }
+
+    void setup::setup_seq_empty() {
+        m_context.register_plugin(alloc(smt::theory_seq_empty, m_context));
+        setup_char();
     }
 
     void setup::setup_nseq() {
