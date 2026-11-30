@@ -104,7 +104,7 @@ namespace seq {
         cofactor_cache       m_brz_cofactor_cache;
         cofactor_cache       m_ant_cofactor_cache;
 
-        // Op cache for ITE-hoisting operations (union, inter, concat, complement)
+        // Op cache for ITE-hoisting operations (union, inter, xor, concat, complement)
         // Path-aware caches: key is (a, b, path_expr) for binary ops, (a, path_expr) for complement
         obj_triple_map<expr, expr, expr, expr *> m_aunion_cache, m_bunion_cache, m_ainter_cache, m_binter_cache, m_axor_cache, m_bxor_cache;
         obj_pair_map<expr, expr, expr*> m_aconcat_cache, m_bconcat_cache;

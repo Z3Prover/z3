@@ -67,17 +67,23 @@ namespace seq {
         m_ele = nullptr;
     }
 
-    // Reset only operation caches (union/inter/concat/complement)
+    // Reset only operation caches (union/inter/xor/concat/complement)
     // while preserving derivative caches (m_cache, m_top_cache)
     // The op cache does index on m_ele so it has to be reset if m_ele changes.
+    // Their entries are pinned only by m_trail, so reset() relies on this to
+    // clear every op cache before releasing the trail: an entry that outlives
+    // the trail holds freed keys and results, and a key AST later re-created
+    // at the same address would return a dangling result.
     void derive::reset_op_caches() {
         m_predicate_cache.reset();
         m_aunion_cache.reset();
         m_ainter_cache.reset();
+        m_axor_cache.reset();
         m_aconcat_cache.reset();
         m_acomplement_cache.reset();
         m_bunion_cache.reset();
         m_binter_cache.reset();
+        m_bxor_cache.reset();
         m_bconcat_cache.reset();
         m_bcomplement_cache.reset();
         m_ele = nullptr;
