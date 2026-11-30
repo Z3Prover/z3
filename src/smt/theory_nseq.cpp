@@ -22,7 +22,6 @@ Author:
 #include "smt/smt_justification.h"
 #include "ast/expr_substitution.h"
 #include "ast/bv_decl_plugin.h"
-#include "ast/rewriter/var_subst.h"
 #include "smt/smt_model_generator.h"
 #include "util/trail.h"
 #include "ast/ast_ll_pp.h"
@@ -547,7 +546,7 @@ namespace smt {
 
         if (m_seq.str.is_prefix(e, e1, e2)) {
             if (!is_true)
-                add_ho_predicate_axiom(e);
+                m_ax.add_ho_predicate_axiom(e);
             // True prefix constraints become e2 = e1 ++ f; false ones are
             // handled by the standard prefix axiom.
             if (is_true) {
@@ -572,7 +571,7 @@ namespace smt {
 
         if (m_seq.str.is_suffix(e, e1, e2)) {
             if (!is_true)
-                add_ho_predicate_axiom(e);
+                m_ax.add_ho_predicate_axiom(e);
             // True suffix constraints become e2 = f ++ e1; false ones are
             // handled by the standard suffix axiom.
             if (is_true) {
@@ -597,7 +596,7 @@ namespace smt {
 
         if (m_seq.str.is_contains(e, e1, e2)) {
             if (!is_true)
-                add_ho_predicate_axiom(e);
+                m_ax.add_ho_predicate_axiom(e);
             unsigned idx = mk_dep(assumption(lit));
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
             if (is_true) {
@@ -818,85 +817,6 @@ namespace smt {
             m_ax.add_str_from_code_axiom(n);
         else if (m_seq.str.is_to_code(n))
             m_ax.add_str_to_code_axiom(n);
-    }
-
-    void theory_nseq::add_ho_predicate_axiom(expr* term) {
-        expr* left = to_app(term)->get_arg(0), *right = to_app(term)->get_arg(1);
-        expr* f, *g, *s, *t, *i = nullptr, *j = nullptr;
-        bool indexed = m_seq.str.is_mapi(left, f, i, s) && m_seq.str.is_mapi(right, g, j, t);
-        if (!indexed && !(m_seq.str.is_map(left, f, s) && m_seq.str.is_map(right, g, t)))
-            return;
-        expr_ref normalized_f(f, m), normalized_g(g, m), offset_i(i, m), offset_j(j, m);
-        if (indexed && f != g) {
-            auto recover_offset = [&](expr_ref& function, expr_ref& offset) {
-                if (!is_lambda(function) || to_quantifier(function)->get_num_decls() != 2)
-                    return;
-                expr* body = to_quantifier(function)->get_expr();
-                if (!array_util(m).is_select(body) || to_app(body)->get_num_args() != 3)
-                    return;
-                expr* array = to_app(body)->get_arg(0);
-                expr* index = to_app(body)->get_arg(1);
-                expr* element = to_app(body)->get_arg(2);
-                expr_free_vars array_vars(array), index_vars(index);
-                if (!is_var(element) || to_var(element)->get_idx() != 0 ||
-                    array_vars.contains(0) || array_vars.contains(1) || index_vars.contains(0))
-                    return;
-                expr_ref bound_index(m.mk_var(1, m_autil.mk_int()), m);
-                expr_ref delta(m_autil.mk_sub(index, bound_index), m);
-                m_th_rewriter(delta);
-                expr_free_vars delta_vars(delta);
-                if (delta_vars.contains(0) || delta_vars.contains(1))
-                    return;
-                // Undo the index shift that seq.mapi normalization moves into its lambda.
-                expr_ref zero(m_autil.mk_int(0), m);
-                expr* args[] = {zero, zero};
-                function = var_subst(m)(array, 2, args);
-                delta = var_subst(m)(delta, 2, args);
-                offset = m_autil.mk_add(offset, delta);
-                m_th_rewriter(offset);
-            };
-            recover_offset(normalized_f, offset_i);
-            recover_offset(normalized_g, offset_j);
-            f = normalized_f;
-            g = normalized_g;
-            i = offset_i;
-            j = offset_j;
-        }
-        if (f != g)
-            return;
-        expr_ref_vector clause(m);
-        expr_ref guard(m);
-        if (m_seq.str.is_prefix(term)) {
-            guard = m_seq.str.mk_prefix(s, t);
-            if (indexed)
-                clause.push_back(m.mk_not(m.mk_eq(i, j)));
-        }
-        else if (m_seq.str.is_suffix(term)) {
-            guard = m_seq.str.mk_suffix(s, t);
-            if (indexed) {
-                expr_ref length_s(m_seq.str.mk_length(s), m);
-                expr_ref length_t(m_seq.str.mk_length(t), m);
-                expr_ref offset(m_autil.mk_sub(length_t, length_s), m);
-                offset = m_autil.mk_add(j, offset);
-                clause.push_back(m.mk_not(m.mk_eq(i, offset)));
-            }
-        }
-        else if (indexed) {
-            expr_ref offset(m_autil.mk_sub(j, i), m);
-            expr_ref length(m_seq.str.mk_length(t), m);
-            expr_ref end(m_autil.mk_add(offset, length), m);
-            expr_ref source_length(m_seq.str.mk_length(s), m);
-            expr_ref zero(m_autil.mk_int(0), m);
-            clause.push_back(m.mk_not(m_autil.mk_ge(offset, zero)));
-            clause.push_back(m.mk_not(m_autil.mk_le(end, source_length)));
-            expr_ref slice(m_seq.str.mk_substr(s, offset, length), m);
-            guard = m.mk_eq(t, slice);
-        }
-        else
-            guard = m_seq.str.mk_contains(s, t);
-        clause.push_back(m.mk_not(guard));
-        clause.push_back(term);
-        m_ax.add_axiom_clause(clause);
     }
 
     bool theory_nseq::add_index_suffix_axiom(expr* e) {
@@ -1875,14 +1795,13 @@ namespace smt {
             expr_ref guard(m.mk_eq(n, value), m);
             if (m_itos_guards.contains(guard))
                 continue;
-            expr_ref word(m_seq.str.mk_string(lo.is_neg() ? "" : lo.to_string()), m);
-            expr_ref equality = m_sk.mk_eq(e, word);
-            literal result = mk_literal(equality);
+            expr_ref_vector expressions(m);
+            m_ax.mk_itos_coherence_clause(e, lo, expressions);
+            literal result = mk_literal(expressions.get(2));
             if (ctx.get_assignment(result) == l_true)
                 continue;
-            expr_ref lower(m_autil.mk_ge(n, value), m), upper(m_autil.mk_le(n, value), m);
-            literal lo_lit = mk_literal(lower), hi_lit = mk_literal(upper);
-            literal clause[] = {~lo_lit, ~hi_lit, result};
+            literal lo_lit = mk_literal(expressions.get(0)), hi_lit = mk_literal(expressions.get(1));
+            literal clause[] = {lo_lit, hi_lit, result};
             ctx.mk_th_axiom(get_id(), 3, clause);
             ctx.mark_as_relevant(result);
             pin(guard);

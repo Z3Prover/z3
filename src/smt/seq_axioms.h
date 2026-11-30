@@ -77,6 +77,8 @@ namespace smt {
         void add_at_axiom(expr* n) { m_ax.at_axiom(n); }
         void add_nth_axiom(expr* n) { m_ax.nth_axiom(n); }
         void add_itos_axiom(expr* n) { m_ax.itos_axiom(n); }
+        void mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) { m_ax.mk_itos_coherence_clause(e, value, clause); }
+        void add_ho_predicate_axiom(expr* term) { m_ax.ho_predicate_axiom(term); }
         void add_stoi_axiom(expr* n) { m_ax.stoi_axiom(n); }
         void add_stoi_axiom_re(expr* n) { m_ax.stoi_axiom_re(n); }
         void add_stoi_axiom(expr* e, unsigned k) { m_ax.stoi_axiom(e, k); }
