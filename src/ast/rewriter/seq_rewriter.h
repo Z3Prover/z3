@@ -486,9 +486,11 @@ public:
     /*
     Compute the symbolic derivative of r and enumerate its reachable leaves
     in fully ITE-hoisted normal form: a list of (path_condition, target)
-    pairs where every target is free of (:var 0) (so nullability is always
-    decidable) and unions are kept intact as single states. Used by
-    regex_bisim, which consumes the targets and ignores the path conditions.
+    pairs where every target is free of (:var 0) and unions are kept intact
+    as single states. The derivative engine prunes only the path conditions
+    it can refute on its own, so a returned path condition may still be
+    unsatisfiable. Used by regex_bisim and the emptiness check of the
+    sequence solver, which evaluate the path conditions themselves.
     */
     void brz_derivative_cofactors(expr* r, expr_ref_pair_vector& result) {
         m_derive.derivative_cofactors(r, result);

@@ -201,11 +201,18 @@ namespace smt {
         // Various support for unfolding derivative expressions that are
         // returned by derivative_wrapper
         expr_ref mk_deriv_accept(expr* s, unsigned i, expr* r);
-        void get_derivative_targets(expr* r, expr_ref_vector& targets);
+        // Successor states of r in the derivative automaton. Targets whose
+        // path condition algebra proves unsatisfiable are omitted;
+        // certain[i] records whether the path condition of targets[i] is
+        // satisfiable under every interpretation of the free constants.
+        void get_derivative_targets(expr* r, seq::predicate_algebra const& algebra,
+                                    expr_ref_vector& targets, bool_vector& certain);
 
         // Decide emptiness of a ground regex by antimirov-mode NFA
         // reachability: explore derivative target states, short-circuiting to
-        // "non-empty" on the first reachable nullable or classical state.
+        // "non-empty" on the first nullable or classical state reached along
+        // a certain path (every path condition satisfiable under every
+        // interpretation of the free constants).
         // Returns l_true (empty), l_false (non-empty), l_undef (gave up).
         lbool re_is_empty(expr* r);
 
