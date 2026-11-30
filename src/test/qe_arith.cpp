@@ -58,6 +58,54 @@ static void test_issue_6946() {
     VERIFY(l_false == ctx.check());
 }
 
+static void test_issue_11882() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    smt_params params;
+    qe::expr_quant_elim qelim(m, params);
+
+    for (char const* quantifier : {"exists", "forall"}) {
+        for (int modulus : {5, 8}) {
+            for (int coefficient : {-2, -1, 1, 2}) {
+                std::ostringstream formula, expanded;
+                bool is_exists = std::string(quantifier) == "exists";
+                formula << "(" << quantifier << " ((y Int)) ("
+                        << (is_exists ? "and" : "=>")
+                        << " (and (<= 1 y) (<= y 3)) "
+                        << "(" << (is_exists ? "=" : "distinct")
+                        << " (mod (+ i (* " << coefficient << " y)) "
+                        << modulus << ") 3)))";
+                expanded << "(" << (is_exists ? "or" : "and");
+                for (int y = 1; y <= 3; ++y)
+                    expanded << " (" << (is_exists ? "=" : "distinct")
+                             << " (mod (+ i " << coefficient * y << ") "
+                             << modulus << ") 3)";
+                expanded << ")";
+
+                expr_ref fml = parse_fml(m, formula.str().c_str());
+                expr_ref expected = parse_fml(m, expanded.str().c_str());
+                expr_ref result(m);
+                qelim(m.mk_true(), fml, result);
+                VERIFY(!has_quantifiers(result));
+                smt::context ctx(m, params);
+                ctx.assert_expr(m.mk_not(m.mk_iff(result, expected)));
+                VERIFY(l_false == ctx.check());
+            }
+        }
+    }
+
+    expr_ref fml = parse_fml(m,
+        "(forall ((y Int)) (=> (and (<= 1 y) (<= y 7)) "
+        "(distinct (mod (+ i y) 8) 6)))");
+    expr_ref expected = parse_fml(m, "(= (mod i 8) 6)");
+    expr_ref result(m);
+    qelim(m.mk_true(), fml, result);
+    VERIFY(!has_quantifiers(result));
+    smt::context ctx(m, params);
+    ctx.assert_expr(m.mk_not(m.mk_iff(result, expected)));
+    VERIFY(l_false == ctx.check());
+}
+
 static char const* example1 = "(and (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example2 = "(and (<= z x) (<= x 3.0) (<= (* 3.0 x) y) (<= z y))";
 static char const* example3 = "(and (<= z x) (<= x 3.0) (< (* 3.0 x) y) (<= z y))";
@@ -614,6 +662,7 @@ static void test_project() {
 
 void tst_qe_arith() {
     test_issue_6946();
+    test_issue_11882();
     test_project();
     return;
     check_random_ineqs();
