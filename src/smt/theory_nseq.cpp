@@ -321,15 +321,7 @@ namespace smt {
                     ctx.mark_as_relevant(lit);
                 ctx.mk_th_axiom(get_id(), lits.size(), lits.data());
             };
-        std::function<literal(expr*, bool)> mk_eq_emp = [&](expr* e, bool phase) {
-            expr_ref emp(m_seq.str.mk_empty(e->get_sort()), m);
-            literal lit = mk_eq(e, emp, false);
-            ctx.force_phase(phase ? lit : ~lit);
-            ctx.mark_as_relevant(lit);
-            return lit;
-        };
         m_ax.add_axiom5 = add_ax;
-        m_ax.mk_eq_empty2 = mk_eq_emp;
     }
 
     // -----------------------------------------------------------------------

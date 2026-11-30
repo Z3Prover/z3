@@ -5,6 +5,7 @@ Copyright (c) 2015 Microsoft Corporation
 
 #include "smt/smt_context.h"
 #include "smt/smt_case_split_queue.h"
+#include "smt/theory_nseq.h"
 #include "math/lp/lar_solver.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/arith_decl_plugin.h"
@@ -32,6 +33,32 @@ Copyright (c) 2015 Microsoft Corporation
 #include "tactic/smtlogics/smt_tactic.h"
 #include <cstring>
 #include <sstream>
+
+static void check_sequence_solver_aliases() {
+    for (char const* solver : {"nseq", "seq", "auto", "empty"}) {
+        for (bool qf_s : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            seq_util seq(m);
+            arith_util arith(m);
+            smt_params params;
+            params.m_string_solver = symbol(solver);
+            smt::context ctx(m, params);
+            if (qf_s)
+                ENSURE(ctx.set_logic(symbol("QF_S")));
+            expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+            expr_ref len(seq.str.mk_length(x), m);
+            ctx.assert_expr(m.mk_eq(len, arith.mk_int(2)));
+            ENSURE(ctx.check() == l_true);
+            ENSURE(dynamic_cast<smt::theory_nseq*>(ctx.get_theory(seq.get_family_id())));
+            ctx.push();
+            ctx.assert_expr(m.mk_eq(x, seq.str.mk_string("a")));
+            ENSURE(ctx.check() == l_false);
+            ctx.pop(1);
+            ENSURE(ctx.check() == l_true);
+        }
+    }
+}
 
 static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
@@ -2182,6 +2209,7 @@ static void check_inactive_nseq() {
 
 void tst_smt_context()
 {
+    check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();
     check_nseq_ground_arithmetic_replay();

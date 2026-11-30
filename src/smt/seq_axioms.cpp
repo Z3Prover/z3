@@ -48,18 +48,6 @@ literal seq_axioms::mk_eq(expr* a, expr* b) {
     return th.mk_eq(a, b, false);
 }
 
-expr_ref seq_axioms::mk_sub(expr* x, expr* y) {
-    expr_ref result(a.mk_sub(x, y), m);
-    m_rewrite(result);
-    return result;
-}
-
-expr_ref seq_axioms::mk_len(expr* s) {
-    expr_ref result(seq.str.mk_length(s), m); 
-    m_rewrite(result);
-    return result;
-}
-
 literal seq_axioms::mk_literal(expr* _e) {
     expr_ref e(_e, m);
     if (m.is_not(_e, _e)) 

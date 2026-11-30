@@ -10,10 +10,6 @@ z3_add_component(smt
     qi_queue.cpp
     seq_axioms.cpp
     seq_solver_facet.cpp
-    seq_eq_solver.cpp
-    seq_ne_solver.cpp
-    seq_offset_eq.cpp
-    seq_regex.cpp
     smt_almost_cg_table.cpp
     smt_arith_value.cpp
     smt_case_split_queue.cpp
@@ -71,7 +67,6 @@ z3_add_component(smt
     theory_pb.cpp
     theory_recfun.cpp
     theory_nseq.cpp
-    theory_seq.cpp
     theory_sls.cpp
     theory_special_relations.cpp    
     theory_user_propagator.cpp
