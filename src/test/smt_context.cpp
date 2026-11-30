@@ -238,12 +238,12 @@ static void check_polymorphic_instance_chain() {
     char const* identity = "(assert (forall ((x A)) (= (f x) x)))\n";
     char const* axiom = "(assert (forall ((u C)) (g (f u))))\n";
     std::string prefix = std::string(decls) + identity + axiom;
-    VERIFY(check_sat_smt_result((prefix + "(assert (not (g true)))\n").c_str()) == l_false);
-    VERIFY(check_sat_smt_result((std::string(decls) + axiom + identity +
-        "(assert (not (g true)))\n").c_str()) == l_false);
-    VERIFY(check_sat_smt_result((prefix + "(assert (g true))\n").c_str()) == l_true);
+    check_recfun_output((prefix + "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((std::string(decls) + axiom + identity +
+        "(assert (not (g true)))\n(check-sat)\n").c_str(), "unsat\n");
+    check_recfun_output((prefix + "(assert (g true))\n(check-sat)\n").c_str(), "sat\n");
 
-    VERIFY(check_sat_smt_result(
+    check_recfun_output(
         "(declare-type-var A)\n"
         "(declare-type-var B)\n"
         "(declare-type-var C)\n"
@@ -253,7 +253,8 @@ static void check_polymorphic_instance_chain() {
         "(assert (forall ((x A)) (= (f x) x)))\n"
         "(assert (forall ((x B)) (= (g x) (f x))))\n"
         "(assert (forall ((x C)) (h (g x))))\n"
-        "(assert (not (h true)))\n") == l_false);
+        "(assert (not (h true)))\n"
+        "(check-sat)\n", "unsat\n");
 
     check_recfun_output((prefix +
         "(check-sat)\n"
@@ -267,7 +268,6 @@ static void check_polymorphic_instance_chain() {
         "(check-sat)\n"
         "(pop)\n"
         "(check-sat)\n").c_str(), "sat\nunsat\nsat\nunsat\nsat\n");
-
 }
 
 static void check_mbqi_division_by_zero() {
