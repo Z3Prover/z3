@@ -148,10 +148,14 @@ semantics, a concrete EBA instance matching `seq::range_predicate`'s actual
 representation, symbolic derivatives as transition-terms and their linear
 form (matching `seq_derive.h`'s ITE-tree representation and
 `light_ant_derivative_cofactors`'s split/merge behavior), and views
-(matching `seq_view_witness.cpp`/`mem_monadic_split`). It is derived
-locally rather than vendoring the external EREQ/Lean formalization it is
-modeled on, specifically so it can grow incrementally (further sequence
-operators, and eventually bisimulation-based regex equivalence) without a
+(matching `seq_view_witness.cpp`/`mem_monadic_split`). It also models
+regex equivalence: `BisimUF.lean` follows `regex_bisim::are_equivalent_core`
+(`src/ast/rewriter/seq_regex_bisim.cpp`) step by step, as a worklist over
+derivative leaves with a functional union-find of xor pairs
+(`UnionFind.lean`), and proves its `l_true` and `l_false` verdicts sound.
+The library is derived locally rather than vendoring the external EREQ/Lean
+formalization it is modeled on, specifically so it can grow incrementally
+(further sequence operators and regex algorithms) without a
 cross-repository dependency, and so it never needs to carry EREQ's
 `Existential`/quantifier constructor, which c3mv has no quantified-regex
 counterpart for.

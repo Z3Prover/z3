@@ -24,4 +24,5 @@ import Z3SeqProofs.SmartStar
 import Z3SeqProofs.SmartDerived
 import Z3SeqProofs.CanonicalUnion
 import Z3SeqProofs.UnionFind
+import Z3SeqProofs.BisimUF
 import Z3SeqProofs.Example
