@@ -115,6 +115,7 @@ add_executable(test-z3
   old_interval.cpp
   opt_bounds.cpp
   opt_nlsat.cpp
+  opt_parse.cpp
   opt_pareto.cpp
   opt_quantifiers.cpp
   opt_value.cpp
