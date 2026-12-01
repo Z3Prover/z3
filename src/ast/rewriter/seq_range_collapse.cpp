@@ -21,6 +21,18 @@ Authors:
 
 namespace seq {
 
+    // The character of a one-character string literal.  The literal is read
+    // in place, where str.is_string(e, s) would copy it.
+    static bool is_char_literal(seq_util& u, expr* e, unsigned& c) {
+        if (!u.str.is_string(e))
+            return false;
+        zstring const& s = to_app(e)->get_decl()->get_parameter(0).get_zstring();
+        if (s.length() != 1)
+            return false;
+        c = s[0];
+        return true;
+    }
+
     // Cofactor guard `guard` (a Boolean over the character variable v0 = (:var 0)) ->
     // the canonical range_predicate (union of ranges) of the characters satisfying it.
     // Returns false on a construct outside {true,false,and,or,not,=,char.<=} over v0.
@@ -89,6 +101,144 @@ namespace seq {
         return false;
     }
 
+    namespace {
+
+        // Bounds on the character classes that regex_to_range_predicate
+        // converts.  seq_rewriter tries to convert both arguments of every
+        // union and intersection it builds, and it keeps a class with n
+        // ranges as a right-nested union of depth about n.  Without a bound,
+        // each union built on top of a large class would convert the whole
+        // class again, so that building a class with n ranges one range at a
+        // time takes cubic time.  A larger class is rejected in constant time
+        // by its depth, and the node budget bounds the work on bushy or
+        // shared terms.
+        const unsigned max_class_depth = 128;
+        const unsigned max_class_nodes = 512;
+
+        class class_converter {
+            seq_util&      u;
+            unsigned const m_max_char;
+            unsigned       m_budget = max_class_nodes;
+
+            bool extract_char(expr* e, unsigned& c) const {
+                if (u.is_const_char(e, c))
+                    return true;
+                expr* inner = nullptr;
+                if (u.str.is_unit(e, inner) && u.is_const_char(inner, c))
+                    return true;
+                return is_char_literal(u, e, c);
+            }
+
+            static void append(range_predicate const& p, range_predicate::ranges_t& acc) {
+                for (auto const& rg : p.ranges())
+                    acc.push_back(rg);
+            }
+
+            bool collect_diff(expr* a, expr* b, range_predicate::ranges_t& acc) {
+                range_predicate pa(m_max_char), pb(m_max_char);
+                if (!convert(a, pa) || !convert(b, pb))
+                    return false;
+                append(pa - pb, acc);
+                return true;
+            }
+
+            // Appends the ranges of the character class r to acc, in no
+            // particular order.  Unions are flattened into acc, so that a
+            // class with n ranges is normalized by one sort instead of n
+            // pairwise unions of growing predicates.
+            bool collect(expr* r, range_predicate::ranges_t& acc) {
+                if (m_budget == 0)
+                    return false;
+                --m_budget;
+                auto& re = u.re;
+                ast_manager& m = u.get_manager();
+                if (re.is_empty(r))
+                    return true;
+                if (re.is_full_char(r)) {
+                    acc.push_back({0u, m_max_char});
+                    return true;
+                }
+                unsigned lo = 0, hi = 0;
+                // A one-character literal (str.to_re "c") is the singleton class {c}.
+                // It is also the form in which range_predicate_to_regex materializes
+                // singletons (via seq_util::rex::mk_range), so recognizing it keeps
+                // the collapse closed under its own output: no new term shape is
+                // introduced and no rewrite can cycle.  The empty string and longer
+                // literals are not character classes.
+                expr* lit = nullptr;
+                if (re.is_to_re(r, lit)) {
+                    if (!extract_char(lit, lo) || lo > m_max_char)
+                        return false;
+                    acc.push_back({lo, lo});
+                    return true;
+                }
+                expr* lo_e = nullptr;
+                expr* hi_e = nullptr;
+                if (re.is_range(r, lo_e, hi_e)) {
+                    if (!extract_char(lo_e, lo) || !extract_char(hi_e, hi))
+                        return false;
+                    // An empty/inverted range [lo > hi] is the empty class.
+                    if (lo <= hi && lo <= m_max_char)
+                        acc.push_back({lo, hi <= m_max_char ? hi : m_max_char});
+                    return true;
+                }
+                expr *a = nullptr, *b = nullptr, *c = nullptr;
+                if (re.is_union(r, a, b))
+                    return collect(a, acc) && collect(b, acc);
+                if (re.is_diff(r, a, b))
+                    return collect_diff(a, b, acc);
+                if (re.is_intersection(r, a, b) && re.is_complement(b, c))
+                    return collect_diff(a, c, acc);
+                if (re.is_intersection(r, a, b) && re.is_complement(a, c))
+                    return collect_diff(b, c, acc);
+                if (re.is_intersection(r, a, b)) {
+                    range_predicate pa(m_max_char), pb(m_max_char);
+                    if (!convert(a, pa) || !convert(b, pb))
+                        return false;
+                    append(pa & pb, acc);
+                    return true;
+                }
+                if (re.is_of_pred(r, a) && is_lambda(a)) {
+                    auto q = to_quantifier(a);
+                    if (q->get_num_decls() != 1)
+                        return false;
+                    sort* char_sort = q->get_decl_sort(0);
+                    if (u.get_char_plugin().get_family_id() != char_sort->get_family_id())
+                        return false;
+                    expr_ref var(m.mk_var(0, char_sort), m);
+                    range_predicate p(m_max_char);
+                    if (!guard_to_range_predicate(u, var, q->get_expr(), p))
+                        return false;
+                    append(p, acc);
+                    return true;
+                }
+                // NOTE: re.complement is intentionally NOT handled here.
+                //   re.complement is the SEQUENCE-level complement: its language
+                //   includes the empty string, strings of length >= 2, and any
+                //   length-1 string outside the operand.  A character-class
+                //   range_predicate can only describe a set of length-1 strings,
+                //   so collapsing re.complement(R) to ~R (character-level
+                //   complement) would change semantics whenever R is wrapped in
+                //   any sequence-level context (e.g. re.diff at the top level,
+                //   or membership tests).  De-Morgan equivalences and the
+                //   special cases re.complement(re.empty) / re.complement(re.full)
+                //   are already handled directly in seq_rewriter::mk_re_complement.
+                return false;
+            }
+
+        public:
+            class_converter(seq_util& u) : u(u), m_max_char(u.max_char()) {}
+
+            bool convert(expr* r, range_predicate& out) {
+                range_predicate::ranges_t acc;
+                if (!collect(r, acc))
+                    return false;
+                out = range_predicate::from_ranges(acc, m_max_char);
+                return true;
+            }
+        };
+    }
+
     bool regex_to_range_predicate(seq_util& u, expr* r, range_predicate& out) {
         // The range algebra only models sets of single characters over the
         // unsigned character domain [0, max_char].  Guard against any regex
@@ -100,106 +250,10 @@ namespace seq {
         sort* seq_sort = nullptr;
         if (!u.is_re(r, seq_sort) || !u.is_string(seq_sort))
             return false;
-
-        unsigned const max_char = u.max_char();
-        auto& re = u.re;
-        auto &m = u.get_manager();
-
-        if (re.is_empty(r)) {
-            out = range_predicate::empty(max_char);
-            return true;
-        }
-        if (re.is_full_char(r)) {
-            out = range_predicate::top(max_char);
-            return true;
-        }
-        unsigned lo = 0, hi = 0;
-        expr* lo_e = nullptr;
-        expr* hi_e = nullptr;
-        if (re.is_range(r, lo_e, hi_e)) {
-            auto extract_char = [&](expr* e, unsigned& c) -> bool {
-                if (u.is_const_char(e, c)) return true;
-                expr* inner = nullptr;
-                if (u.str.is_unit(e, inner) && u.is_const_char(inner, c)) return true;
-                zstring s;
-                if (u.str.is_string(e, s) && s.length() == 1) {
-                    c = s[0];
-                    return true;
-                }
-                return false;
-            };
-            if (!extract_char(lo_e, lo) || !extract_char(hi_e, hi))
-                return false;
-            // Empty/inverted range [lo > hi] is the empty regex.
-            if (lo > hi) {
-                out = range_predicate::empty(max_char);
-                return true;
-            }
-            out = range_predicate::range(lo, hi, max_char);
-            return true;
-        }
-        expr *a = nullptr, *b = nullptr, *c = nullptr;
-        if (re.is_union(r, a, b)) {
-            range_predicate pa(max_char), pb(max_char);
-            if (!regex_to_range_predicate(u, a, pa)) 
-                return false;
-            if (!regex_to_range_predicate(u, b, pb)) 
-                return false;
-            out = pa | pb;
-            return true;
-        }
-        auto mk_diff = [&](expr *a, expr *b) -> bool {
-            range_predicate pa(max_char), pb(max_char);
-            if (!regex_to_range_predicate(u, a, pa))
-                return false;
-            if (!regex_to_range_predicate(u, b, pb))
-                return false;
-            out = pa - pb;
-            return true;
-        };
-        if (re.is_diff(r, a, b))
-            return mk_diff(a, b);
-
-        if (re.is_intersection(r, a, b) && re.is_complement(b, c)) 
-            return mk_diff(a, c);
-        
-        if (re.is_intersection(r, a, b) && re.is_complement(a, c)) 
-            return mk_diff(b, c);
-        
-        if (re.is_intersection(r, a, b)) {
-            range_predicate pa(max_char), pb(max_char);
-            if (!regex_to_range_predicate(u, a, pa)) 
-                return false;
-            if (!regex_to_range_predicate(u, b, pb)) 
-                return false;
-            out = pa & pb;
-            return true;
-        }
-
-        if (re.is_of_pred(r, a) && is_lambda(a)) {
-            auto q = to_quantifier(a);
-            if (q->get_num_decls() != 1)
-                return false;
-            auto body = q->get_expr();
-            sort *char_sort = q->get_decl_sort(0);
-            expr_ref var(m.mk_var(0, char_sort), m);
-            if (u.get_char_plugin().get_family_id() == char_sort->get_family_id() && guard_to_range_predicate(u, var, body, out))
-                return true;
-        }
-
-        
-        // NOTE: re.complement is intentionally NOT handled here.
-        //   re.complement is the SEQUENCE-level complement: its language
-        //   includes the empty string, strings of length >= 2, and any
-        //   length-1 string outside the operand.  A character-class
-        //   range_predicate can only describe a set of length-1 strings,
-        //   so collapsing re.complement(R) to ~R (character-level
-        //   complement) would change semantics whenever R is wrapped in
-        //   any sequence-level context (e.g. re.diff at the top level,
-        //   or membership tests).  De-Morgan equivalences and the
-        //   special cases re.complement(re.empty) / re.complement(re.full)
-        //   are already handled directly in seq_rewriter::mk_re_complement.
-        return false;
+        if (get_depth(r) > max_class_depth)
+            return false;
+        class_converter conv(u);
+        return conv.convert(r, out);
     }
 
     static expr_ref mk_single_range_regex(seq_util& u, unsigned lo, unsigned hi, sort* re_sort) {
@@ -243,6 +297,47 @@ namespace seq {
         for (unsigned i = n - 1; i-- > 0;)
             acc = expr_ref(u.re.mk_union(ranges.get(i), acc), m);
         return acc;
+    }
+
+    // A range as range_predicate_to_regex materializes it in a union of two
+    // or more ranges: (str.to_re "c") for {c}, and (re.range "lo" "hi") for
+    // lo < hi.
+    static bool is_materialized_range(seq_util& u, expr* r, unsigned maxc) {
+        expr* lo = nullptr, * hi = nullptr;
+        unsigned l = 0, h = 0;
+        if (u.re.is_to_re(r, lo))
+            return is_char_literal(u, lo, l) && l <= maxc;
+        return u.re.is_range(r, lo, hi) && is_char_literal(u, lo, l) && is_char_literal(u, hi, h) &&
+               l < h && h <= maxc;
+    }
+
+    bool is_materialized_union(seq_util& u, expr* a, expr* b, range_predicate const& p) {
+        // The pieces along the right spine of (re.union a b) must be
+        // materialized ranges in increasing order of expression id.  As p is
+        // the union of their ranges, p has as many ranges as there are pieces
+        // exactly when no two pieces overlap or touch, and then the pieces are
+        // the materialized ranges of p.
+        //
+        // max_char is taken from p: seq_util::max_char looks up the encoding
+        // in the global parameters on each call, which would dominate the
+        // cost of this walk.
+        unsigned const maxc = p.max_char();
+        SASSERT(maxc == u.max_char());
+        if (!is_materialized_range(u, a, maxc))
+            return false;
+        unsigned n = 1;
+        expr* prev = a;
+        expr* piece = nullptr, * rest = nullptr;
+        while (u.re.is_union(b, piece, rest)) {
+            if (!is_materialized_range(u, piece, maxc) || piece->get_id() <= prev->get_id())
+                return false;
+            prev = piece;
+            b = rest;
+            ++n;
+        }
+        if (!is_materialized_range(u, b, maxc) || b->get_id() <= prev->get_id())
+            return false;
+        return n + 1 == p.num_ranges();
     }
 
     expr_ref unfold_fold(seq_rewriter &rw, expr *r) {

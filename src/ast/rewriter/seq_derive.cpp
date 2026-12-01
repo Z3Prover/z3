@@ -31,6 +31,7 @@ Authors:
 #include "ast/rewriter/bool_rewriter.h"
 #include "util/util.h"
 #include "util/z3_exception.h"
+#include "ast/rewriter/seq_range_collapse.h"
 #include <algorithm>
 
 namespace seq {
@@ -52,6 +53,7 @@ namespace seq {
         m_trail(m), 
         m_brz_cofactor_cache(m),
         m_ant_cofactor_cache(m),
+        m_class_pin(m),
         m_ele(m),
         m_path_expr(m) {
         m_br.set_flat_and_or(false);
@@ -62,6 +64,8 @@ namespace seq {
         m_bcache.reset();
         m_atop_cache.reset();
         m_btop_cache.reset();
+        m_class_cache.reset();
+        m_class_pin.reset();
         reset_op_caches();
         m_trail.reset();
         m_ele = nullptr;
@@ -1534,6 +1538,27 @@ namespace seq {
     // Cofactor enumeration over a transition regex
     // -------------------------------------------------------
 
+    bool derive::canonical_class(expr* e, expr*& result) {
+        result = nullptr;
+        if (!re().is_union(e) && !re().is_intersection(e) && !re().is_diff(e))
+            return false;
+        if (m_class_cache.find(e, result))
+            return result != nullptr;
+        if (m_class_cache.size() >= m_max_class_cache) {
+            m_class_cache.reset();
+            m_class_pin.reset();
+        }
+        range_predicate p(u().max_char());
+        if (regex_to_range_predicate(u(), e, p)) {
+            expr_ref c = range_predicate_to_regex(u(), p, seq_sort(e));
+            m_class_pin.push_back(c);
+            result = c;
+        }
+        m_class_pin.push_back(e);
+        m_class_cache.insert(e, result);
+        return result != nullptr;
+    }
+
     expr_ref derive::clean_leaf(expr* r) {
         obj_map<expr, expr*> cache;
         expr_ref_vector pinned(m), args(m);
@@ -1553,6 +1578,17 @@ namespace seq {
                 continue;
             }
             app* a = to_app(e);
+            // Rebuilding a character class node by node would re-flatten
+            // and re-fold the whole class at each of its unions, in time
+            // cubic in its size, only to reach the canonical class that the
+            // union, intersection and difference rewrites produce anyway.
+            expr* cls = nullptr;
+            if (canonical_class(e, cls)) {
+                cache.insert(e, cls);
+                pinned.push_back(cls);
+                todo.pop_back();
+                continue;
+            }
             bool ready = true;
             for (expr* arg : *a) {
                 if (!cache.contains(arg)) {

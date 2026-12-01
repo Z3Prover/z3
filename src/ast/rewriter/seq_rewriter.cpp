@@ -4505,7 +4505,14 @@ bool seq_rewriter::try_collapse_re_union(expr* a, expr* b, expr_ref& result) {
         return false;
     if (!seq::regex_to_range_predicate(u(), b, pb))
         return false;
-    result = seq::range_predicate_to_regex(u(), pa | pb, seq_sort);
+    seq::range_predicate p = pa | pb;
+    // A class that is already canonical is kept as it is.  Materializing it
+    // again would rebuild the class at each of its nested unions, on every
+    // rewrite.
+    if (seq::is_materialized_union(u(), a, b, p))
+        result = re().mk_union(a, b);
+    else
+        result = seq::range_predicate_to_regex(u(), p, seq_sort);
     return true;
 }
 
@@ -5019,6 +5026,13 @@ br_status seq_rewriter::mk_re_range(expr* lo, expr* hi, expr_ref& result) {
     if (clo > chi) {
         sort* srt = re().mk_re(lo->get_sort());
         result = re().mk_empty(srt);
+        return BR_DONE;
+    }
+
+    // Full range: re.range "\u{0}" "<max_char>" → re.allchar, as in
+    // seq_util::rex::mk_range; then, e.g., (re.* range) becomes re.all.
+    if (clo == 0 && chi == m_util.max_char()) {
+        result = re().mk_full_char(re().mk_re(lo->get_sort()));
         return BR_DONE;
     }
 

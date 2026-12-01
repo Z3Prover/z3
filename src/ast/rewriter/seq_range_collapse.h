@@ -9,8 +9,9 @@ Abstract:
 
     Recognize regexes that are boolean combinations of character-class
     primitives (re.empty, re.full_char, re.range with concrete chars,
-    and re.union/inter/comp/diff over translatable arguments), and
-    materialize a seq::range_predicate back into a canonical regex AST.
+    one-character str.to_re literals, and re.union/inter/diff over
+    translatable arguments), and materialize a seq::range_predicate
+    back into a canonical regex AST.
 
     Together with seq_rewriter integration, this lets any boolean
     combination of character-class regexes collapse to a canonical
@@ -49,9 +50,11 @@ namespace seq {
      *   re.empty                              -> empty
      *   re.full_char_set                      -> top
      *   re.range "c_lo" "c_hi"  (concrete)    -> [c_lo, c_hi]
+     *   str.to_re "c"           (one char)    -> {c}
      *   re.union r1 r2                        -> p1 | p2
      *   re.intersection r1 r2                 -> p1 & p2
      *   re.diff r1 r2                         -> p1 - p2
+     *   re.of_pred (lambda over a guard)      -> characters satisfying it
      *
      * Notably re.complement is NOT recognized: it is a SEQUENCE-level
      * complement (over all of Σ*), not a character-class complement, so
@@ -59,6 +62,12 @@ namespace seq {
      * in any non-character-class context.  Sequence-level rewrites for
      * re.complement (double-comp, deMorgan, etc.) are handled directly
      * in seq_rewriter::mk_re_complement.
+     *
+     * Only classes of bounded size are converted: a term that is too deep
+     * or has too many nodes is rejected, so that the conversions that
+     * seq_rewriter attempts on every union and intersection stay cheap
+     * (see max_class_depth in the implementation).  A union tree is
+     * converted in O(n log n) for n ranges.
      */
     bool regex_to_range_predicate(seq_util& u, expr* r, range_predicate& out);
 
@@ -69,13 +78,24 @@ namespace seq {
      *
      *   empty                  -> re.empty
      *   top                    -> re.full_char_set
+     *   singleton {c}          -> str.to_re "c"
      *   single range [lo, hi]  -> re.range "lo" "hi"
-     *   multiple ranges        -> right-associated re.union of single
-     *                              ranges, in increasing order of lo
-     *                              (matching the canonical range order
-     *                              held by range_predicate).
+     *   multiple ranges        -> right-associated re.union of the
+     *                              materialized ranges, ordered by
+     *                              expression id (the order that
+     *                              seq_rewriter::merge_regex_sets expects).
      */
     expr_ref range_predicate_to_regex(seq_util& u, range_predicate const& p, sort* seq_sort);
+
+    /**
+     * Given the range_predicate p of (re.union a b), return true if
+     * (re.union a b) is the regex that range_predicate_to_regex
+     * materializes for p.  The check builds no terms.  seq_rewriter uses
+     * it to keep a class that is already canonical: rewriting a class
+     * with n ranges visits its n nested unions, and materializing the
+     * class again at each of them builds O(n^2) terms.
+     */
+    bool is_materialized_union(seq_util& u, expr* a, expr* b, range_predicate const& p);
 
     /**
     * Unfolds and then folds the given regex expression.

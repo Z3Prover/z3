@@ -8,6 +8,7 @@ Module Name:
 --*/
 
 #include "ast/rewriter/seq_range_collapse.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/ast_pp.h"
 #include "ast/arith_decl_plugin.h"
@@ -210,6 +211,107 @@ namespace {
                   "re.full_char over (Seq Int) is NOT a char class");
         }
 
+        // A one-character literal is the singleton class {c}, whether given
+        // as a string literal or as a unit sequence.
+        {
+            range_predicate p(M);
+            expr_ref a = mk_singleton_str(u, 'a');
+            expr_ref r(u.re.mk_to_re(a), m);
+            check(regex_to_range_predicate(u, r, p) && p == range_predicate::singleton('a', M),
+                  "str.to_re a -> {a}");
+            expr_ref b(u.str.mk_unit(u.mk_char('b')), m);
+            expr_ref rb(u.re.mk_to_re(b), m);
+            check(regex_to_range_predicate(u, rb, p) && p == range_predicate::singleton('b', M),
+                  "str.to_re (seq.unit b) -> {b}");
+        }
+        // Negative: the empty string and longer literals are not char classes.
+        {
+            range_predicate p(M);
+            expr_ref eps_str(u.str.mk_string(zstring()), m);
+            expr_ref eps(u.re.mk_to_re(eps_str), m);
+            check(!regex_to_range_predicate(u, eps, p), "str.to_re \"\" is NOT a char class");
+            expr_ref ab_str(u.str.mk_string(zstring("ab")), m);
+            expr_ref ab(u.re.mk_to_re(ab_str), m);
+            check(!regex_to_range_predicate(u, ab, p), "str.to_re \"ab\" is NOT a char class");
+        }
+        // Literals combine with ranges: ({a} | [b-z]) -> [a-z], {a} & {b} -> empty.
+        {
+            range_predicate p(M);
+            expr_ref a = mk_singleton_str(u, 'a');
+            expr_ref b = mk_singleton_str(u, 'b');
+            expr_ref z = mk_singleton_str(u, 'z');
+            expr_ref ra(u.re.mk_to_re(a), m);
+            expr_ref rb(u.re.mk_to_re(b), m);
+            expr_ref bz(u.re.mk_range(b, z), m);
+            expr_ref un(u.re.mk_union(ra, bz), m);
+            check(regex_to_range_predicate(u, un, p) && p == range_predicate::range('a', 'z', M),
+                  "{a} | (b-z) -> (a-z)");
+            expr_ref ix(u.re.mk_inter(ra, rb), m);
+            check(regex_to_range_predicate(u, ix, p) && p.is_empty(), "{a} & {b} -> empty");
+        }
+        // A union tree is normalized as a whole, in any shape and order, also
+        // with overlapping, adjacent and duplicate pieces and with
+        // intersections and differences below the unions.
+        {
+            auto lit = [&](unsigned c) {
+                expr_ref s = mk_singleton_str(u, c);
+                return expr_ref(u.re.mk_to_re(s), m);
+            };
+            auto rng = [&](unsigned lo, unsigned hi) {
+                expr_ref l = mk_singleton_str(u, lo);
+                expr_ref h = mk_singleton_str(u, hi);
+                return expr_ref(u.re.mk_range(l, h), m);
+            };
+            expr_ref_vector pieces(m);
+            pieces.push_back(lit('m'));
+            pieces.push_back(rng('a', 'c'));
+            pieces.push_back(lit('x'));
+            pieces.push_back(rng('b', 'f'));
+            pieces.push_back(lit('g'));
+            pieces.push_back(rng('p', 'r'));
+            pieces.push_back(lit('z'));
+            pieces.push_back(lit('m'));
+            expr_ref sw = rng('s', 'w');
+            expr_ref lu = lit('u');
+            pieces.push_back(u.re.mk_diff(sw, lu));
+            expr_ref digits = rng('0', '9');
+            expr_ref upper = rng('5', 'z');
+            pieces.push_back(u.re.mk_inter(digits, upper));
+            range_predicate expected = range_predicate::singleton('m', M)
+                                     | range_predicate::range('a', 'c', M)
+                                     | range_predicate::singleton('x', M)
+                                     | range_predicate::range('b', 'f', M)
+                                     | range_predicate::singleton('g', M)
+                                     | range_predicate::range('p', 'r', M)
+                                     | range_predicate::singleton('z', M)
+                                     | (range_predicate::range('s', 'w', M) - range_predicate::singleton('u', M))
+                                     | (range_predicate::range('0', '9', M) & range_predicate::range('5', 'z', M));
+            unsigned const n = pieces.size();
+            expr_ref right(pieces.get(n - 1), m);
+            for (unsigned i = n - 1; i-- > 0; )
+                right = u.re.mk_union(pieces.get(i), right);
+            expr_ref left(pieces.get(0), m);
+            for (unsigned i = 1; i < n; ++i)
+                left = u.re.mk_union(left, pieces.get(i));
+            expr_ref_vector level(pieces);
+            while (level.size() > 1) {
+                expr_ref_vector next(m);
+                for (unsigned i = 0; i + 1 < level.size(); i += 2)
+                    next.push_back(u.re.mk_union(level.get(i), level.get(i + 1)));
+                if (level.size() % 2 == 1)
+                    next.push_back(level.back());
+                level.swap(next);
+            }
+            expr_ref balanced(level.get(0), m);
+            range_predicate p(M);
+            check(regex_to_range_predicate(u, right, p) && p == expected,
+                  "right-nested union tree normalizes as a whole");
+            check(regex_to_range_predicate(u, left, p) && p == expected,
+                  "left-nested union tree normalizes as a whole");
+            check(regex_to_range_predicate(u, balanced, p) && p == expected,
+                  "balanced union tree normalizes as a whole");
+        }
+
         // ---- materialization round-trip ----
 
         // empty -> re.empty
@@ -280,6 +382,113 @@ namespace {
             range_predicate p_out(M);
             check(regex_to_range_predicate(u, e, p_out), "round-trip translatable");
             check(p_in == p_out, "round-trip equal");
+        }
+        // Round trip through singleton components, which materialize as
+        // one-character literals.
+        {
+            range_predicate p_in = range_predicate::singleton('A', M)
+                                 | range_predicate::range('m', 'p', M)
+                                 | range_predicate::singleton('z', M);
+            expr_ref e = range_predicate_to_regex(u, p_in, str_sort);
+            range_predicate p_out(M);
+            check(regex_to_range_predicate(u, e, p_out) && p_in == p_out,
+                  "round-trip through singleton literals");
+        }
+
+        // ---- recognition of materialized unions ----
+        {
+            expr_ref sa = mk_singleton_str(u, 'a');
+            expr_ref sb = mk_singleton_str(u, 'b');
+            expr_ref sz = mk_singleton_str(u, 'z');
+            expr_ref la(u.re.mk_to_re(sa), m);
+            expr_ref lb(u.re.mk_to_re(sb), m);
+            expr_ref lz(u.re.mk_to_re(sz), m);
+            expr_ref aa(u.re.mk_range(sa, sa), m);
+            range_predicate p = range_predicate::singleton('A', M)
+                              | range_predicate::range('m', 'p', M)
+                              | range_predicate::singleton('z', M);
+            expr_ref e = range_predicate_to_regex(u, p, str_sort);
+            expr *x = nullptr, *rest = nullptr, *y = nullptr, *z = nullptr;
+            check(u.re.is_union(e, x, rest) && u.re.is_union(rest, y, z),
+                  "3-range class materializes as two nested unions");
+            check(seq::is_materialized_union(u, x, rest, p), "materialized class is recognized");
+            expr_ref swapped(u.re.mk_union(z, y), m);
+            check(!seq::is_materialized_union(u, x, swapped, p), "pieces out of id order are rejected");
+            expr_ref left(u.re.mk_union(x, y), m);
+            check(!seq::is_materialized_union(u, left, z, p), "left-nested union is rejected");
+            range_predicate pab = range_predicate::range('a', 'b', M);
+            check(!seq::is_materialized_union(u, la, lb, pab) && !seq::is_materialized_union(u, lb, la, pab),
+                  "touching pieces are rejected");
+            range_predicate paz = range_predicate::singleton('a', M) | range_predicate::singleton('z', M);
+            check(!seq::is_materialized_union(u, aa, lz, paz) && !seq::is_materialized_union(u, lz, aa, paz),
+                  "(re.range a a) is not a materialized piece");
+        }
+
+        // ---- seq_rewriter normalization of character classes ----
+        {
+            th_rewriter rw(m);
+            auto lit = [&](unsigned c) {
+                expr_ref s = mk_singleton_str(u, c);
+                return expr_ref(u.re.mk_to_re(s), m);
+            };
+            auto rng = [&](unsigned lo, unsigned hi) {
+                expr_ref l = mk_singleton_str(u, lo);
+                expr_ref h = mk_singleton_str(u, hi);
+                return expr_ref(u.re.mk_range(l, h), m);
+            };
+            auto denotes = [&](expr* e, range_predicate const& expected) {
+                range_predicate p(M);
+                return regex_to_range_predicate(u, e, p) && p == expected;
+            };
+
+            // The full range is re.allchar, so its star is re.all.
+            expr_ref full = rng(0, M);
+            rw(full);
+            check(u.re.is_full_char(full), "(re.range 0 max_char) -> re.allchar");
+            expr_ref full_star(u.re.mk_star(rng(0, M)), m);
+            rw(full_star);
+            check(u.re.is_full_seq(full_star), "(re.* (re.range 0 max_char)) -> re.all");
+
+            // One-character literals take part in the range collapse.
+            expr_ref la = lit('a');
+            expr_ref lb = lit('b');
+            expr_ref bz = rng('b', 'z');
+            expr_ref dot(u.re.mk_full_char(re_sort), m);
+            expr_ref un1(u.re.mk_union(la, bz), m);
+            rw(un1);
+            check(u.re.is_range(un1) && denotes(un1, range_predicate::range('a', 'z', M)),
+                  "rewrite {a} | (b-z) -> (re.range a z)");
+            expr_ref un2(u.re.mk_union(la, lb), m);
+            rw(un2);
+            check(u.re.is_range(un2) && denotes(un2, range_predicate::range('a', 'b', M)),
+                  "rewrite {a} | {b} -> (re.range a b)");
+            expr_ref un3(u.re.mk_union(la, dot), m);
+            rw(un3);
+            check(u.re.is_full_char(un3), "rewrite {a} | re.allchar -> re.allchar");
+            expr_ref ix1(u.re.mk_inter(la, lb), m);
+            rw(ix1);
+            check(u.re.is_empty(ix1), "rewrite {a} & {b} -> re.none");
+            expr_ref aa = rng('a', 'a');
+            expr_ref bb = rng('b', 'b');
+            expr_ref cc = rng('c', 'c');
+            expr_ref ix2(u.re.mk_inter(aa, bb), m);
+            rw(ix2);
+            check(u.re.is_empty(ix2), "rewrite (a-a) & (b-b) -> re.none");
+
+            // Singletons stay literals and the collapsed form is a fixpoint.
+            expr_ref un4(u.re.mk_union(aa, cc), m);
+            rw(un4);
+            check(denotes(un4, range_predicate::singleton('a', M) | range_predicate::singleton('c', M)),
+                  "rewrite (a-a) | (c-c) -> {a, c}");
+            expr* x = nullptr, *y = nullptr;
+            check(u.re.is_union(un4, x, y) && u.re.is_to_re(x) && u.re.is_to_re(y),
+                  "{a, c} materializes as a union of literals");
+            expr_ref again(un4);
+            rw(again);
+            check(again.get() == un4.get(), "collapsed union of literals is a rewrite fixpoint");
+            expr_ref swapped(u.re.mk_union(y, x), m);
+            rw(swapped);
+            check(swapped.get() == un4.get(), "union of literals out of id order is normalized");
         }
 
         std::cerr << "regex_range_collapse tests passed\n";

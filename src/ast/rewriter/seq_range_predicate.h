@@ -47,9 +47,11 @@ Authors:
 namespace seq {
 
     class range_predicate {
+    public:
         using range_t  = std::pair<unsigned, unsigned>;
         using ranges_t = svector<range_t>;
 
+    private:
         // Sorted by first; ranges are disjoint and non-adjacent;
         // every range satisfies lo <= hi <= m_max_char.
         ranges_t m_ranges;
@@ -68,6 +70,12 @@ namespace seq {
         static range_predicate top(unsigned max_char);
         static range_predicate singleton(unsigned c, unsigned max_char);
         static range_predicate range(unsigned lo, unsigned hi, unsigned max_char);
+
+        // Union of the given ranges, each with lo <= hi <= max_char, in any
+        // order and possibly overlapping or adjacent.  Sorts `ranges` in
+        // place, so the cost is O(n log n) where folding operator| over the
+        // ranges would be quadratic.
+        static range_predicate from_ranges(ranges_t& ranges, unsigned max_char);
 
         // ---------------- Observers ----------------
 

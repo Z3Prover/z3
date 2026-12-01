@@ -160,6 +160,17 @@ namespace seq {
         }
     }
 
+    range_predicate range_predicate::from_ranges(ranges_t& ranges, unsigned max_char) {
+        std::sort(ranges.begin(), ranges.end());
+        range_predicate r(max_char);
+        for (auto [lo, hi] : ranges) {
+            SASSERT(lo <= hi && hi <= max_char);
+            append_merged(r.m_ranges, lo, hi);
+        }
+        SASSERT(r.well_formed());
+        return r;
+    }
+
     range_predicate range_predicate::operator|(range_predicate const& o) const {
         SASSERT(m_max_char == o.m_max_char);
         range_predicate r(m_max_char);

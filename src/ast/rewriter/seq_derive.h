@@ -104,6 +104,15 @@ namespace seq {
         cofactor_cache       m_brz_cofactor_cache;
         cofactor_cache       m_ant_cofactor_cache;
 
+        // Canonical form of each union/intersection/difference met by
+        // clean_leaf, or nullptr when it is not a character class (see
+        // canonical_class).  The entries depend neither on the derivative
+        // element nor on the path, so they survive reset_op_caches;
+        // m_class_pin owns their keys and values.
+        obj_map<expr, expr*> m_class_cache;
+        expr_ref_vector      m_class_pin;
+        static const unsigned m_max_class_cache = 100000;
+
         // Op cache for ITE-hoisting operations (union, inter, xor, concat, complement)
         // Path-aware caches: key is (a, b, path_expr) for binary ops, (a, path_expr) for complement
         obj_triple_map<expr, expr, expr, expr *> m_aunion_cache, m_bunion_cache, m_ainter_cache, m_binter_cache, m_axor_cache, m_bxor_cache;
@@ -261,6 +270,10 @@ namespace seq {
         // decompose_ite substitutes branches without simplifying any of the
         // surrounding operators. Shared subterms are visited only once.
         expr_ref clean_leaf(expr* r);
+
+        // If the union, intersection or difference e denotes a character
+        // class, set result to the canonical regex of that class.
+        bool canonical_class(expr* e, expr*& result);
 
         sort* re_sort(expr* r) { return r->get_sort(); }
         sort* seq_sort(expr* r) { sort* s = nullptr; m_util.is_re(r, s); return s; }

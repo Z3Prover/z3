@@ -210,6 +210,45 @@ namespace {
         }
     }
 
+    // from_ranges agrees with folding operator| over its input, for inputs
+    // in any order and with overlapping, adjacent and duplicate ranges.
+    void test_from_ranges() {
+        unsigned const M = 15;
+        range_predicate::ranges_t none;
+        ENSURE(range_predicate::from_ranges(none, M).is_empty());
+
+        range_predicate::ranges_t rs;
+        rs.push_back({10, 12});
+        rs.push_back({0, 3});
+        rs.push_back({4, 4});   // adjacent to [0,3]
+        rs.push_back({11, 15}); // overlaps [10,12] and reaches max_char
+        rs.push_back({0, 3});   // duplicate
+        rs.push_back({7, 7});
+        auto p = range_predicate::from_ranges(rs, M);
+        ENSURE(p.num_ranges() == 3);
+        ENSURE(p[0] == std::make_pair(0u, 4u));
+        ENSURE(p[1] == std::make_pair(7u, 7u));
+        ENSURE(p[2] == std::make_pair(10u, 15u));
+
+        uint32_t seed = 12345;
+        auto next = [&]() {
+            seed = seed * 1103515245u + 12345u;
+            return (seed >> 16) & 0x7fffu;
+        };
+        for (unsigned iter = 0; iter < 2000; ++iter) {
+            unsigned n = next() % 8;
+            range_predicate::ranges_t in;
+            range_predicate expected = range_predicate::empty(M);
+            for (unsigned k = 0; k < n; ++k) {
+                unsigned lo = next() % (M + 1);
+                unsigned hi = lo + next() % (M + 1 - lo);
+                in.push_back({lo, hi});
+                expected = expected | range_predicate::range(lo, hi, M);
+            }
+            ENSURE(range_predicate::from_ranges(in, M) == expected);
+        }
+    }
+
     void test_total_order_strict() {
         unsigned const M = 5;
         unsigned const N = 1u << (M + 1);
@@ -254,6 +293,7 @@ void tst_range_predicate() {
     test_union_intersection_hand();
     test_complement_hand();
     test_exhaustive_laws();
+    test_from_ranges();
     test_total_order_strict();
     test_display();
     std::cout << "range_predicate unit tests passed\n";
