@@ -1751,7 +1751,7 @@ namespace sat {
                 return next;
         }
 
-        if (m_config.m_activity_stale_random > 0 && !m_config.m_activity_truncate &&
+        if (m_config.m_activity_stale_random > 0 &&
             m_config.m_branching_heuristic == BH_VSIDS) {
             next = stale_random_var();
             if (next != null_bool_var)
