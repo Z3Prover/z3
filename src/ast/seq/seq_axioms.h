@@ -32,7 +32,6 @@ namespace seq {
         arith_util      a;
         seq_util        seq;
         skolem          m_sk;
-        expr_ref_vector m_clause;
         expr_ref_vector m_trail;
         obj_map<expr, expr*> m_purified;
         std::function<void(expr_ref_vector const&)> m_add_clause;

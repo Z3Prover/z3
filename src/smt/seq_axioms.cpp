@@ -108,6 +108,16 @@ void seq_axioms::add_clause(expr_ref_vector const& clause, proof* pr) {
         add_axiom(lits[0], lits[1], lits[2], lits[3], lits[4]);
 }
 
+proof_ref seq_axioms::mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) {
+    m_ax.mk_itos_coherence_clause(e, value, clause);
+    proof_ref pr(m);
+    if (m.proofs_enabled()) {
+        expr_ref fact(mk_or(clause), m);
+        pr = seq.mk_proof(symbol("seq-itos-coherence"), 0, nullptr, fact);
+    }
+    return pr;
+}
+
 void seq_axioms::add_axiom_clause(unsigned num_lits, literal* lits, proof* pr) {
     if (m.proofs_enabled() && pr) {
         proof_ref source(pr, m);

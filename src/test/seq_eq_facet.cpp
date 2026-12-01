@@ -1824,6 +1824,51 @@ namespace {
             (assert (= (str.len s) 1))
             (assert (= (str.to_int s) 8))
         )", 1000000, {"seq-stoi-unfold", "seq-digit-to-int"});
+        check_nseq_unsat(R"(
+            (declare-const n Int)
+            (assert (str.prefixof "a" (str.from_int n)))
+        )", 1000000, {"seq-itos", "seq-itos-unfold", "seq-itos-coherence"});
+        check_nseq_unsat(R"(
+            (declare-const b (_ BitVec 8))
+            (assert (> (str.len (str.from_ubv b)) 3))
+        )", 1000000, {"seq-ubv2s-length"});
+        check_nseq_unsat(R"(
+            (declare-const b (_ BitVec 4))
+            (assert (bvule b #x1))
+            (assert (= (str.from_ubv b) "7"))
+        )", 1000000, {"seq-ubv2s", "seq-ubv2ch"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (distinct (str.len s) 1))
+            (assert (distinct (str.to_code s) (- 1)))
+        )", 1000000, {"seq-to-code"});
+        check_nseq_unsat(R"(
+            (declare-const n Int)
+            (assert (< n 0))
+            (assert (distinct (str.from_code n) ""))
+        )", 1000000, {"seq-from-code"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (str.is_digit s))
+            (assert (> (str.to_code s) 57))
+        )", 1000000, {"seq-is-digit"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (declare-const p String)
+            (declare-const n Int)
+            (assert (>= n 0))
+            (assert (= (str.substr s 0 n) p))
+            (assert (not (str.prefixof p s)))
+        )", 1000000, {"seq-extract", "seq-prefix"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (not (str.contains s "a")))
+            (assert (distinct (str.replace s "a" "b") s))
+        )", 1000000, {"seq-replace"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (> (str.len (str.replace_all s "a" "")) (str.len s)))
+        )", 1000000, {"seq-replace-all-length"});
     }
 
     static void tst_nseq_nth_models() {
@@ -2550,6 +2595,44 @@ namespace {
         )");
     }
 
+    static void tst_nseq_narrow_ubv_conversion() {
+        for (bool proofs : {false, true}) {
+            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            reg_decl_plugins(m);
+            seq_util u(m);
+            bv_util bv(m);
+            params_ref p;
+            p.set_sym("string_solver", symbol("nseq"));
+            for (unsigned width : {1u, 2u, 3u}) {
+                sort_ref domain(bv.mk_sort(width), m);
+                expr_ref b(m.mk_fresh_const("b", domain), m);
+                expr_ref converted(u.str.mk_ubv2s(b), m);
+                for (unsigned digit : {0u, (1u << width) - 1}) {
+                    scoped_rlimit limit(m.limit(), 2000000);
+                    expr_ref numeral(bv.mk_numeral(digit, width), m);
+                    expr_ref word(u.str.mk_string(std::to_string(digit).c_str()), m);
+                    ref<solver> s = mk_smt2_solver(m, p, symbol("ALL"));
+                    // Retain one alternative so the conversion must determine the value.
+                    expr_ref adjacent(bv.mk_numeral(digit == 0 ? 1 : digit - 1, width), m);
+                    s->assert_expr(digit == 0 ? bv.mk_ule(b, adjacent) : bv.mk_ule(adjacent, b));
+                    s->assert_expr(m.mk_eq(converted, word));
+                    ENSURE(s->check_sat(0, nullptr) == l_true);
+                    model_ref model;
+                    s->get_model(model);
+                    expr_ref value(m);
+                    ENSURE(model.get() && model->eval(to_app(b)->get_decl(), value) && value == numeral);
+                    s->push();
+                    s->assert_expr(m.mk_not(m.mk_eq(b, numeral)));
+                    ENSURE(s->check_sat(0, nullptr) == l_false);
+                    if (proofs)
+                        ENSURE(count_seq_proofs(m, s->get_proof(), symbol("seq-ubv2s")) > 0);
+                    s->pop(1);
+                    ENSURE(s->check_sat(0, nullptr) == l_true);
+                }
+            }
+        }
+    }
+
     static void tst_nseq_small_itos_bounds() {
         char const* inputs[] = {
             R"(
@@ -2834,6 +2917,7 @@ void tst_seq_eq_facet() {
     tst_nseq_conversion_completion_feedback();
     tst_nseq_short_stoi_bounds();
     tst_nseq_small_itos_bounds();
+    tst_nseq_narrow_ubv_conversion();
     tst_nseq_single_char_stoi_digit();
     tst_nseq_stoi_sat_reconciliation();
     std::cout << "seq_eq_facet: all tests passed\n";

@@ -57,16 +57,43 @@ namespace smt {
         // we rely on client to supply the following functions:
         std::function<void(literal l1, literal l2, literal l3, literal l4, literal l5)> add_axiom5;
 
-        void add_suffix_axiom(expr* n) { m_ax.suffix_axiom(n); }
-        void add_prefix_axiom(expr* n) { m_ax.prefix_axiom(n); }
-        void add_extract_axiom(expr* n) { m_ax.extract_axiom(n); }
-        void add_indexof_axiom(expr* n) { m_ax.indexof_axiom(n); }
-        void add_last_indexof_axiom(expr* n) { m_ax.last_indexof_axiom(n); }
-        void add_replace_axiom(expr* n) { m_ax.replace_axiom(n); }
-        void add_at_axiom(expr* n) { m_ax.at_axiom(n); }
-        void add_nth_axiom(expr* n) { m_ax.nth_axiom(n); }
-        void add_itos_axiom(expr* n) { m_ax.itos_axiom(n); }
-        void mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) { m_ax.mk_itos_coherence_clause(e, value, clause); }
+        void add_suffix_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-suffix"));
+            m_ax.suffix_axiom(n);
+        }
+        void add_prefix_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-prefix"));
+            m_ax.prefix_axiom(n);
+        }
+        void add_extract_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-extract"));
+            m_ax.extract_axiom(n);
+        }
+        void add_indexof_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-indexof"));
+            m_ax.indexof_axiom(n);
+        }
+        void add_last_indexof_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-last-indexof"));
+            m_ax.last_indexof_axiom(n);
+        }
+        void add_replace_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-replace"));
+            m_ax.replace_axiom(n);
+        }
+        void add_at_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-at"));
+            m_ax.at_axiom(n);
+        }
+        void add_nth_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-nth"));
+            m_ax.nth_axiom(n);
+        }
+        void add_itos_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-itos"));
+            m_ax.itos_axiom(n);
+        }
+        proof_ref mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause);
         void add_ho_predicate_axiom(expr* term) {
             flet<symbol> rule(m_clause_rule, symbol("seq-ho-predicate"));
             m_ax.ho_predicate_axiom(term);
@@ -79,19 +106,53 @@ namespace smt {
             flet<symbol> rule(m_clause_rule, symbol("seq-stoi-unfold"));
             m_ax.stoi_axiom(e, k);
         }
-        void add_itos_axiom(expr* s, unsigned k) { m_ax.itos_axiom(s, k); }
-        void add_ubv2s_axiom(expr* b, unsigned k) { m_ax.ubv2s_axiom(b, k); }
-        void add_ubv2s_len_axiom(expr* b, unsigned k) { m_ax.ubv2s_len_axiom(b, k); }
-        void add_ubv2s_len_axiom(expr* b) { m_ax.ubv2s_len_axiom(b); }
-        void add_ubv2ch_axioms(sort* s) { m_ax.ubv2ch_axiom(s); }
-        void add_is_digit_axiom(expr* n) { m_ax.is_digit_axiom(n); }
-        void add_str_to_code_axiom(expr* n) { m_ax.str_to_code_axiom(n); }
-        void add_str_from_code_axiom(expr* n) { m_ax.str_from_code_axiom(n); }
-        void add_unit_axiom(expr* n) { m_ax.unit_axiom(n); }
-        void add_length_axiom(expr* n) { m_ax.length_axiom(n); }
+        void add_itos_axiom(expr* s, unsigned k) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-itos-unfold"));
+            m_ax.itos_axiom(s, k);
+        }
+        void add_ubv2s_axiom(expr* b, unsigned k) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-ubv2s"));
+            m_ax.ubv2s_axiom(b, k);
+        }
+        void add_ubv2s_len_axiom(expr* b, unsigned k) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-ubv2s-length"));
+            m_ax.ubv2s_len_axiom(b, k);
+        }
+        void add_ubv2s_len_axiom(expr* b) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-ubv2s-length"));
+            m_ax.ubv2s_len_axiom(b);
+        }
+        void add_ubv2ch_axioms(sort* s) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-ubv2ch"));
+            m_ax.ubv2ch_axiom(s);
+        }
+        void add_is_digit_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-is-digit"));
+            m_ax.is_digit_axiom(n);
+        }
+        void add_str_to_code_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-to-code"));
+            m_ax.str_to_code_axiom(n);
+        }
+        void add_str_from_code_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-from-code"));
+            m_ax.str_from_code_axiom(n);
+        }
+        void add_unit_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-unit"));
+            m_ax.unit_axiom(n);
+        }
+        void add_length_axiom(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-length"));
+            m_ax.length_axiom(n);
+        }
 
         // Publish clauses while retaining their source proof when available.
         void add_axiom_clause(expr_ref_vector const& clause, proof* pr = nullptr) { add_clause(clause, pr); }
+        void add_axiom_clause(expr_ref_vector const& clause, symbol const& name) {
+            flet<symbol> rule(m_clause_rule, name);
+            add_clause(clause);
+        }
         void add_axiom_clause(unsigned num_lits, literal* lits, proof* pr = nullptr);
 
     };

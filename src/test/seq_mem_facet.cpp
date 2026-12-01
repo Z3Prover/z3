@@ -1274,6 +1274,60 @@ namespace {
         f.tree.set_ambient_context(&f.ac);
     }
 
+    static void tst_monadic_endgame_exception_recovery() {
+        fixture f;
+        struct context : fixture::ambient_context {
+            seq::eq_tree::dep_manager_t& dm;
+            mutable bool inject = true;
+            context(fixture& f) : ambient_context(f.m, f.u, f.trail), dm(f.tree.dep_mgr()) {
+                set_eq_id(f.eq_id);
+                set_deq_id(f.deq_id);
+                set_mem_id(f.mem_id);
+                set_arith_id(f.arith_id);
+                set_assumption_id(f.assumption_id);
+                params.m_seq_mem_monadic_endgame = true;
+            }
+            seq::eq_tree::dep_tracker mk_leaf_dep(unsigned idx) const override {
+                if (inject) {
+                    inject = false;
+                    throw default_exception("monadic scratch recovery");
+                }
+                return dm.mk_leaf(idx);
+            }
+        } ac(f);
+        f.tree.set_ambient_context(&ac);
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        auto& sf = f.root->facet_as<seq::solver_facet>(f.arith_id);
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref len(f.u.str.mk_length(x), f.m);
+        seq::mem_propagation propagation(f.m, f.u, f.rw);
+        for (unsigned round = 0; round < 2; ++round) {
+            f.trail.push_scope();
+            expr_ref word(f.u.str.mk_string(round == 0 ? "a" : "b"), f.m);
+            expr_ref singleton(f.u.re.mk_to_re(word), f.m);
+            expr_ref star(f.u.re.mk_star(singleton), f.m);
+            expr_ref excluded(f.u.re.mk_complement(singleton), f.m);
+            expr_ref regex(f.u.re.mk_inter(star, excluded), f.m);
+            mf.add(seq::str_mem(f.m, x, seq::view::membership(regex, f.m)));
+            expr_ref value(f.a.mk_int(round + 1), f.m);
+            sf.add_constraint(f.a.mk_ge(len, value));
+            ENSURE(f.solver.check() == l_true);
+            if (round == 0) {
+                bool threw = false;
+                try { propagation.propagate(*f.root); }
+                catch (default_exception const&) { threw = true; }
+                ENSURE(threw && !ac.inject);
+            }
+            else {
+                ENSURE(propagation.propagate(*f.root) != stx::simplify_result::conflict);
+                ENSURE(mf.witness_extracted());
+            }
+            f.trail.pop_scope(1);
+            f.root->clear_status();
+        }
+        f.tree.set_ambient_context(&f.ac);
+    }
+
     static void tst_witness_budget_not_sat() {
         fixture f;
         expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
@@ -1725,6 +1779,7 @@ void tst_seq_mem_facet() {
     tst_long_flat_ground_membership(false);
     tst_long_flat_ground_membership(true);
     tst_witness_checkpoint_accounting();
+    tst_monadic_endgame_exception_recovery();
     for (bool monadic : {false, true})
         for (bool proofs : {false, true})
             tst_model_length_conflict(monadic, proofs);

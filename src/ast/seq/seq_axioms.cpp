@@ -32,7 +32,6 @@ namespace seq {
         a(m),
         seq(m),
         m_sk(m, r),
-        m_clause(m),
         m_trail(m)
     {}
         
@@ -128,43 +127,43 @@ namespace seq {
     }
 
     void axioms::add_clause(expr_ref const& a) {
-        m_clause.reset();
-        m_clause.push_back(a);
-        m_add_clause(m_clause);
+        expr_ref_vector clause(m);
+        clause.push_back(a);
+        m_add_clause(clause);
     }
 
     void axioms::add_clause(expr_ref const& a, expr_ref const& b) {
-        m_clause.reset();
-        m_clause.push_back(a);
-        m_clause.push_back(b);
-        m_add_clause(m_clause);
+        expr_ref_vector clause(m);
+        clause.push_back(a);
+        clause.push_back(b);
+        m_add_clause(clause);
     }
 
     void axioms::add_clause(expr_ref const& a, expr_ref const& b, expr_ref const& c) {
-        m_clause.reset();
-        m_clause.push_back(a);
-        m_clause.push_back(b);
-        m_clause.push_back(c);
-        m_add_clause(m_clause);
+        expr_ref_vector clause(m);
+        clause.push_back(a);
+        clause.push_back(b);
+        clause.push_back(c);
+        m_add_clause(clause);
     }
 
     void axioms::add_clause(expr_ref const& a, expr_ref const& b, expr_ref const& c, expr_ref const & d) {
-        m_clause.reset();
-        m_clause.push_back(a);
-        m_clause.push_back(b);
-        m_clause.push_back(c);
-        m_clause.push_back(d);
-        m_add_clause(m_clause);
+        expr_ref_vector clause(m);
+        clause.push_back(a);
+        clause.push_back(b);
+        clause.push_back(c);
+        clause.push_back(d);
+        m_add_clause(clause);
     }
 
     void axioms::add_clause(expr_ref const& a, expr_ref const& b, expr_ref const& c, expr_ref const & d, expr_ref const& e) {
-        m_clause.reset();
-        m_clause.push_back(a);
-        m_clause.push_back(b);
-        m_clause.push_back(c);
-        m_clause.push_back(d);
-        m_clause.push_back(e);
-        m_add_clause(m_clause);
+        expr_ref_vector clause(m);
+        clause.push_back(a);
+        clause.push_back(b);
+        clause.push_back(c);
+        clause.push_back(d);
+        clause.push_back(e);
+        m_add_clause(clause);
     }
     
     /***
@@ -1053,7 +1052,8 @@ namespace seq {
         for (unsigned i = 0; i <= k; ++i) {
             if (p > 1)
                 bb = bv.mk_bv_udiv(b, bv.mk_numeral(p, bv_sort));
-            es.push_back(seq.str.mk_unit(m_sk.mk_ubv2ch(bv.mk_bv_urem(bb, ten))));
+            expr_ref digit(sz < 4 ? bb.get() : bv.mk_bv_urem(bb, ten), m);
+            es.push_back(seq.str.mk_unit(m_sk.mk_ubv2ch(digit)));
             p *= 10;
         }
         es.reverse();
@@ -1063,7 +1063,9 @@ namespace seq {
             eq = m.mk_eq(_seq804_0, _seq804_1);
         }
         SASSERT(pow < rational::power_of_two(sz));
-        if (k == 0)
+        if (k == 0 && sz < 4)
+            add_clause(eq);
+        else if (k == 0)
             add_clause(ge10k1, eq);
         else if (pow * 10 >= rational::power_of_two(sz))
             add_clause(~ge10k, eq);
@@ -1134,7 +1136,8 @@ namespace seq {
         bv_util bv(m);
         expr_ref eq(m);
         unsigned sz = bv.get_bv_size(bv_sort);
-        for (unsigned i = 0; i < 10; ++i) {
+        unsigned num_digits = sz < 4 ? 1u << sz : 10;
+        for (unsigned i = 0; i < num_digits; ++i) {
             {
                 auto _seq876_0 = m_sk.mk_ubv2ch(bv.mk_numeral(i, sz));
                 auto _seq876_1 = seq.mk_char('0' + i);

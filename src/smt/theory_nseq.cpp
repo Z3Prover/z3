@@ -757,7 +757,7 @@ namespace smt {
             if (rel) {
                 expr_ref_vector clause(m);
                 clause.push_back(rel);
-                m_ax.add_axiom_clause(clause);
+                m_ax.add_axiom_clause(clause, symbol("seq-replace-all-length"));
             }
         }
         else if (m_seq.str.is_replace_all(n) || m_seq.str.is_replace_re(n) || m_seq.str.is_replace_re_all(n)) {
@@ -868,11 +868,11 @@ namespace smt {
         expr_ref_vector clause(m);
         clause.push_back(m.mk_not(found));
         clause.push_back(found_eq);
-        m_ax.add_axiom_clause(clause);
+        m_ax.add_axiom_clause(clause, symbol("seq-index-suffix"));
         clause.reset();
         clause.push_back(found);
         clause.push_back(absent_eq);
-        m_ax.add_axiom_clause(clause);
+        m_ax.add_axiom_clause(clause, symbol("seq-index-suffix"));
         ++m_num_index_suffix_axioms;
         return true;
     }
@@ -1788,13 +1788,13 @@ namespace smt {
             if (m_itos_guards.contains(guard))
                 continue;
             expr_ref_vector expressions(m);
-            m_ax.mk_itos_coherence_clause(e, lo, expressions);
+            proof_ref pr = m_ax.mk_itos_coherence_clause(e, lo, expressions);
             literal result = mk_literal(expressions.get(2));
             if (ctx.get_assignment(result) == l_true)
                 continue;
             literal lo_lit = mk_literal(expressions.get(0)), hi_lit = mk_literal(expressions.get(1));
             literal clause[] = {lo_lit, hi_lit, result};
-            ctx.mk_th_axiom(get_id(), 3, clause);
+            m_ax.add_axiom_clause(3, clause, pr);
             ctx.mark_as_relevant(result);
             pin(guard);
             m_itos_guards.insert(guard);

@@ -558,6 +558,7 @@ namespace seq {
         arith_util& au = sf.get_arith_util();
         assumption_facet& asf = ac.assumption_facet_ref();
         m_mon_trail.push_scope();
+        on_scope_exit pop_scratch([&]() { m_mon_trail.pop_scope(1); });
         for (auto const& fi : fed)
             m_mon.add(fi.term, fi.regex, static_cast<void*>(fi.dep));
         for (expr* v : vars) {
@@ -591,7 +592,6 @@ namespace seq {
                         f.set_witness(&entry.get_key(), entry.get_value());
             }
         }
-        m_mon_trail.pop_scope(1);
         return result;
     }
 
@@ -1784,6 +1784,7 @@ namespace seq {
         }
 
         m_mon_trail.push_scope();
+        on_scope_exit pop_scratch([&]() { m_mon_trail.pop_scope(1); });
         for (auto const& fi : fed)
             m_mon.add(fi.term, fi.regex, fi.dep);
         m_mon.set_budget(budget);
@@ -1815,7 +1816,6 @@ namespace seq {
                     cache_insert(key, l_true, nullptr);
             }
         }
-        m_mon_trail.pop_scope(1);
         return result;
     }
 
