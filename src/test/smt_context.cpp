@@ -1299,24 +1299,6 @@ static void check_nseq_ground_arithmetic_replay() {
     }
 }
 
-// A native in-process fixture for seq_foldl_nth_model_validation.smt2
-// (the fold_left + length-coherence regression) intentionally does not
-// live here. A completely free sequence input to a higher-order
-// application (seq.map, seq.foldl, ...) can trigger an unbounded
-// interaction between the HO facet's short-length materialization and
-// the word-search tree's own tail-skolem decomposition
-// (https://github.com/Z3Prover/z3/issues/11790); that issue is
-// memory-layout/process-state sensitive, so even a *bounded-length*
-// version of this regression reproduces the open issue's hang here when
-// preceded by other tests in the shared test-z3 process (confirmed: it
-// passes in isolation, but hangs once check_arithmetic_normalization
-// and check_nseq_ground_arithmetic_replay run first), while a fresh
-// `z3 -in`/CLI process solves the real, fully-unconstrained regression
-// file reliably in a couple of seconds. The external z3test regression
-// suite (seq_foldl_nth_model_validation.smt2) is the authoritative,
-// reliable coverage for this fix; re-add a native fixture once #11790 is
-// resolved.
-
 static void check_nseq_fixed_itos() {
     for (char const* number : {"42", "123456789012345678901234567890"}) {
         ast_manager m;

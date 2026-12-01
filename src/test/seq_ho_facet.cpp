@@ -15,6 +15,7 @@ Abstract:
 #include "ast/array_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/seq_rewriter.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "ast/seq/seq_ho_facet.h"
 #include <iostream>
 
@@ -88,8 +89,75 @@ static void tst_unfolded_obligations() {
     ENSURE(structural_facet.is_satisfied());
 }
 
+// len(fold(f, b, s)) = len(b) + c * len(s) when each step adds c elements.
+static void tst_fold_length_laws() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    arith_util arith(m);
+    seq_rewriter rewriter(m);
+    th_rewriter rw(m);
+    sort* integers = arith.mk_int();
+    sort_ref sequence_sort(seq.str.mk_seq(integers), m);
+    expr_ref s(m.mk_const("s", sequence_sort), m);
+    expr_ref b(m.mk_const("b", sequence_sort), m);
+    expr_ref offset(m.mk_const("offset", integers), m);
+    expr_ref x(m.mk_var(0, integers), m);
+    expr_ref acc(m.mk_var(1, sequence_sort), m);
+    expr_ref index(m.mk_var(2, integers), m);
+    expr_ref zero(arith.mk_int(0), m);
+    expr_ref head(seq.str.mk_nth_i(acc, zero), m);
+    expr_ref sum(arith.mk_add(head, x), m);
+    expr_ref sum_unit(seq.str.mk_unit(sum), m);
+    expr_ref prepend(seq.str.mk_concat(sum_unit, acc), m);
+    expr_ref index_unit(seq.str.mk_unit(index), m);
+    expr_ref element_unit(seq.str.mk_unit(x), m);
+    expr_ref append(seq.str.mk_concat(acc, element_unit), m);
+    expr_ref surround(seq.str.mk_concat(index_unit, append), m);
+    expr_ref positive(arith.mk_gt(x, zero), m);
+    expr_ref conditional(m.mk_ite(positive, prepend, acc), m);
+    sort* sorts[] = {integers, sequence_sort, integers};
+    symbol names[] = {symbol("i"), symbol("acc"), symbol("x")};
+    auto check = [&](expr* body, bool indexed, int growth) {
+        unsigned skip = indexed ? 0 : 1;
+        expr_ref function(m.mk_lambda(indexed ? 3 : 2, sorts + skip, names + skip, body), m);
+        expr_ref fold(indexed ? seq.str.mk_foldli(function, offset, b, s) : seq.str.mk_foldl(function, b, s), m);
+        trail_stack trail;
+        expr_ref_vector lhs(m), rhs(m);
+        seq::ho_facet facet(
+            trail, m, seq, rewriter,
+            [&](expr* l, expr* r, expr* premise) {
+                ENSURE(!premise);
+                lhs.push_back(l);
+                rhs.push_back(r);
+                return true;
+            },
+            [](expr*, expr*&) { return false; });
+        facet.add_term(fold);
+        ENSURE(facet.propagate_lengths() == (growth >= 0));
+        ENSURE(lhs.size() == (growth >= 0 ? 1u : 0u));
+        if (growth < 0)
+            return;
+        expr_ref len_fold(seq.str.mk_length(fold), m);
+        ENSURE(lhs.get(0) == len_fold);
+        expr_ref len_b(seq.str.mk_length(b), m);
+        expr_ref len_s(seq.str.mk_length(s), m);
+        expr_ref c(arith.mk_int(growth), m);
+        expr_ref steps(arith.mk_mul(c, len_s), m);
+        expr_ref expected(arith.mk_add(len_b, steps), m);
+        expr_ref difference(arith.mk_sub(rhs.get(0), expected), m);
+        rw(difference);
+        ENSURE(arith.is_zero(difference));
+    };
+    check(prepend, false, 1);
+    check(surround, true, 2);
+    // Step lengths that depend on the arguments admit no affine law.
+    check(conditional, false, -1);
+}
+
 void tst_seq_ho_facet() {
     tst_unfolded_obligations();
+    tst_fold_length_laws();
     ast_manager m;
     reg_decl_plugins(m);
     trail_stack trail;
