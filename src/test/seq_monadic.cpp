@@ -171,19 +171,124 @@ class seq_monadic_test {
         bool materialized = after_pop == l_true && value;
         m_trail.pop_scope(1);
 
-        witness.set_checkpoint([]() { return seq::view_failure_reason::budget; });
+        unsigned checkpoints = 0;
+        witness.set_checkpoint([&]() {
+            return ++checkpoints > 1 ? seq::view_failure_reason::budget : seq::view_failure_reason::none;
+        });
         m_trail.push_scope();
         witness.add(x, seq::view::membership(odd, m), nullptr);
         lbool undef = witness.check();
         bool reason_ok = undef == l_undef &&
                          witness.get_failure_reason() == seq::view_failure_reason::budget;
+        witness.set_checkpoint({});
+        lbool retried = witness.check();
+        value = witness.materialize_witness(x);
+        seq::view_witness fresh(m_trail, m_rw, live, m_mode);
+        fresh.add(x, seq::view::membership(odd, m), nullptr);
+        bool retry_ok = retried == l_true && value && fresh.check() == retried;
         m_trail.pop_scope(1);
 
-        bool ok = cached && core_ok && materialized && reason_ok;
+        bool ok = cached && core_ok && materialized && reason_ok && retry_ok;
         if (!ok)
             ++m_fail;
         std::cout << (ok ? "  OK   " : "  FAIL ")
                   << "cache, trail, core, and witness\n";
+    }
+
+    void check_view_result_invalidation() {
+        trail_stack trail;
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(trail, m_rw, live, m_mode);
+        expr_ref x = var("result-x"), y = var("result-y");
+        expr_ref a = word("a"), b = word("b");
+        witness.set_enable_witness(true);
+        witness.add_untrailed(x, seq::view::membership(a, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        auto invalidated = [&](char const* change) {
+            bool ok = !witness.materialize_witness(x) && witness.core().empty();
+            if (!ok)
+                ++m_fail;
+            std::cout << (ok ? "  OK   " : "  FAIL ") << "view result after " << change << "\n";
+        };
+
+        witness.add_untrailed(y, seq::view::membership(b, m), nullptr);
+        invalidated("untrailed add");
+        ENSURE(witness.check() == l_true);
+        witness.shrink(1);
+        invalidated("shrink");
+        ENSURE(witness.check() == l_true);
+
+        trail.push_scope();
+        witness.add(y, seq::view::membership(b, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        trail.pop_scope(1);
+        invalidated("sat rollback");
+
+        unsigned dep = 1;
+        trail.push_scope();
+        witness.add(x, seq::view::membership(b, m), &dep);
+        ENSURE(witness.check() == l_false && witness.core().contains(&dep));
+        trail.pop_scope(1);
+        invalidated("conflict rollback");
+
+        witness.set_enable_witness(false);
+        ENSURE(witness.check() == l_true);
+        witness.set_enable_witness(true);
+        invalidated("enabling witnesses");
+        ENSURE(witness.check() == l_true);
+        witness.set_checkpoint([]() -> seq::view_failure_reason {
+            throw default_exception("interrupted witness check");
+        });
+        bool threw = false;
+        try {
+            witness.check();
+        }
+        catch (z3_exception const&) {
+            threw = true;
+        }
+        ENSURE(threw);
+        invalidated("exception");
+        witness.set_checkpoint({});
+        ENSURE(witness.check() == l_true && witness.materialize_witness(x));
+    }
+
+    void check_cofactor_exception_retry() {
+        expr_ref a = word("a"), b = word("b");
+        expr_ref root(b, m);
+        // Exceed the cofactor depth bound without an exponential-size regex.
+        for (unsigned i = 0; i < 501; ++i) {
+            expr_ref condition(m.mk_fresh_const("live-condition", m.mk_bool_sort()), m);
+            root = m.mk_ite(condition, a, root);
+        }
+        expr_ref target = word("");
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(m_trail, m_rw, live, m_mode);
+        expr_ref x = var("cofactor-retry-x");
+        seq::view_vector views;
+        views.push_back(seq::view::reach(root, target, m));
+        for (unsigned i = 0; i < 2; ++i) {
+            bool threw = false;
+            try {
+                witness.product_nonempty(x, views);
+            }
+            catch (z3_exception const&) {
+                threw = true;
+            }
+            ENSURE(threw);
+        }
+        for (expr* goal : { target.get(), a.get() }) {
+            auto reachable = live.reachable_live(seq::view::reach(root, goal, m));
+            for (unsigned i = 0; i < 2; ++i) {
+                bool threw = false;
+                try {
+                    reachable.is_dead();
+                }
+                catch (z3_exception const&) {
+                    threw = true;
+                }
+                ENSURE(threw);
+            }
+        }
     }
 
     void check(char const* name, expr* term, expr* R, lbool expected) {
@@ -1481,6 +1586,8 @@ public:
         check_refinement_completion("Seq Int", xi, yi, zi, int_base, re1, re2, false, false);
 
         check_view_witness();
+        check_view_result_invalidation();
+        check_cofactor_exception_retry();
         std::cout << "=== seq_monadic: " << (m_fail == 0 ? "ALL PASS" : "FAILURES") << " ("
                   << m_fail << " fail) ===\n";
         ENSURE(m_fail == 0);

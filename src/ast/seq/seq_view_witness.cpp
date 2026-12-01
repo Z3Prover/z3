@@ -37,8 +37,11 @@ namespace seq {
     }
 
     void view_witness::add(expr* x, view const& v, void* dependency) {
-        m_assertions.push_back(assertion(x, v, dependency, m));
-        m_trail.push(push_back_vector(m_assertions));
+        add_untrailed(x, v, dependency);
+        m_trail.push(assertion_trail(*this));
+    }
+
+    void view_witness::reset_result() {
         m_last_result = l_undef;
         m_core.reset();
         m_witnesses.reset();
@@ -106,8 +109,7 @@ namespace seq {
 
         unsigned max_char = u().max_char();
         result = alloc(ivl_list);
-        m_ivl_cache.insert(r, result);
-        m_ivl_pin.push_back(r);
+        scoped_ptr<ivl_list> owned(result);
 
         struct transition {
             unsigned lo, hi;
@@ -125,13 +127,13 @@ namespace seq {
                 if (!guard_to_range_predicate(u(), v0, guard, *predicate)) {
                     m_rp_cache.insert(guard, nullptr);
                     result->ok = false;
-                    return nullptr;
+                    break;
                 }
                 m_rp_cache.insert(guard, predicate);
             }
             else if (!predicate) {
                 result->ok = false;
-                return nullptr;
+                break;
             }
             m_ivl_pin.push_back(target);
             for (auto const& range : predicate->ranges()) {
@@ -141,14 +143,11 @@ namespace seq {
                     bounds.push_back(range.second + 1);
             }
         }
-        if (transitions.empty())
-            return result;
-
         std::sort(bounds.begin(), bounds.end());
         bounds.shrink(static_cast<unsigned>(std::unique(bounds.begin(), bounds.end()) - bounds.begin()));
 
         ptr_vector<expr> hits;
-        for (unsigned i = 0; i < bounds.size(); ++i) {
+        for (unsigned i = 0; result->ok && i < bounds.size(); ++i) {
             unsigned lo = bounds[i];
             unsigned hi = i + 1 < bounds.size() ? bounds[i + 1] - 1 : max_char;
             hits.reset();
@@ -172,7 +171,9 @@ namespace seq {
             result->ranges.push_back({ lo, hi, result->targets.size(), hits.size() });
             result->targets.append(hits.size(), hits.data());
         }
-        return result;
+        m_ivl_pin.push_back(r);
+        m_ivl_cache.insert(r, owned.detach());
+        return result->ok ? result : nullptr;
     }
 
     lbool view_witness::product_nonempty(expr* var, view_vector const& input, expr_ref* witness_word) {
@@ -500,9 +501,7 @@ namespace seq {
     }
 
     lbool view_witness::check() {
-        m_core.reset();
-        m_witnesses.reset();
-        m_witness_pin.reset();
+        reset_result();
         m_failure = view_failure_reason::none;
 
         obj_map<expr, unsigned> group_ids;

@@ -611,6 +611,26 @@ namespace {
         }) == stx::search_result::sat);
     }
 
+    static void tst_clone_active_memberships() {
+        fixture f;
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref a(f.u.str.mk_string("a"), f.m), b(f.u.str.mk_string("b"), f.m);
+        expr_ref re_a(f.u.re.mk_to_re(a), f.m), re_b(f.u.re.mk_to_re(b), f.m);
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_a, f.m)));
+        mf.remove(0);
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_b, f.m)));
+        trail_stack clone_trail;
+        scoped_ptr<stx::facet_i> copy(mf.clone(clone_trail));
+        auto& cloned = static_cast<seq::mem_facet&>(*copy);
+        cloned.vw().set_enable_witness(true);
+        ENSURE(cloned.vw().check() == l_true);
+        expr_ref value = cloned.vw().materialize_witness(x);
+        th_rewriter normalize(f.m);
+        normalize(value);
+        ENSURE(value == b);
+    }
+
     static void tst_two_var_monadic_sat() {
         fixture f;
         sort* s = f.u.str.mk_string_sort();
@@ -834,16 +854,23 @@ namespace {
         ENSURE(leaf_stat(leaf, "seq-mem-leaf num committed") == 2);
         ENSURE(leaf_stat(leaf, "seq-mem-leaf num cache hits") >= 3);
 
-        f.trail.push_scope();
-        term = f.u.str.mk_concat(x, y);
-        mf.add(seq::str_mem(f.m, term, seq::view::membership(re_ba, f.m), dm.mk_leaf(21)));
-        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_a, f.m), dm.mk_leaf(22)));
-        seq::eq_tree::dep_tracker dep = nullptr;
-        bool checked = false;
-        ENSURE(leaf.root_refute(mf, dep, checked) == l_false && checked);
-        ENSURE(dm.contains(dep, 21) && dm.contains(dep, 22));
-        ENSURE(leaf_stat(leaf, "seq-mem-leaf num asked") == 2);
-        f.trail.pop_scope(1);
+        for (unsigned round = 0; round < 2; ++round) {
+            f.trail.push_scope();
+            term = f.u.str.mk_concat(x, y);
+            mf.add(seq::str_mem(f.m, term, seq::view::membership(re_ba, f.m), dm.mk_leaf(10 * round + 21)));
+            mf.add(seq::str_mem(f.m, x, seq::view::membership(re_a, f.m), dm.mk_leaf(10 * round + 22)));
+            seq::eq_tree::dep_tracker dep = nullptr;
+            bool checked = false;
+            unsigned cache_hits = leaf_stat(leaf, "seq-mem-leaf num cache hits");
+            ENSURE(leaf.root_refute(mf, dep, checked) == l_false && checked);
+            ENSURE(dm.contains(dep, 10 * round + 21) && dm.contains(dep, 10 * round + 22));
+            ENSURE(leaf_stat(leaf, "seq-mem-leaf num asked") == 2);
+            if (round) {
+                ENSURE(!dm.contains(dep, 21) && !dm.contains(dep, 22));
+                ENSURE(leaf_stat(leaf, "seq-mem-leaf num cache hits") == cache_hits + 1);
+            }
+            f.trail.pop_scope(1);
+        }
     }
 
     static void tst_leaf_ground_prefix_cache(bool integers) {
@@ -1594,6 +1621,7 @@ void tst_seq_mem_facet() {
     tst_trivial_sat();
     tst_dead_unsat();
     tst_single_var_sat();
+    tst_clone_active_memberships();
     tst_two_var_monadic_sat();
     tst_symbolic_unit_reach(false);
     tst_symbolic_unit_reach(true);

@@ -44,6 +44,12 @@ namespace seq {
                 m_var(var, m), m_view(v), m_dependency(dependency) {}
         };
 
+        struct assertion_trail : public trail {
+            view_witness& m_owner;
+            assertion_trail(view_witness& owner) : m_owner(owner) {}
+            void undo() override { m_owner.shrink(m_owner.size() - 1); }
+        };
+
         struct ivl_range {
             unsigned lo, hi, first, count;
         };
@@ -99,6 +105,7 @@ namespace seq {
         expr_ref_pair_vector const& derivative_cofactors(expr* r);
         ivl_list const* interval_cofactors(expr* r, expr* v0);
         void reset_ivl_cache();
+        void reset_result();
         bool checkpoint();
         static void dedup_views(view_vector const& in, view_vector& out);
         static signature mk_signature(view_vector const& views);
@@ -111,15 +118,24 @@ namespace seq {
 
         void add(expr* x, view const& v, void* dependency);
         void add_untrailed(expr* x, view const& v, void* dependency) {
+            reset_result();
             m_assertions.push_back(assertion(x, v, dependency, m));
         }
         unsigned size() const { return m_assertions.size(); }
         // Undo add_untrailed() calls made since size() was `sz`; no add() may happen in between.
-        void shrink(unsigned sz) { m_assertions.shrink(sz); }
+        void shrink(unsigned sz) {
+            if (sz != size())
+                reset_result();
+            m_assertions.shrink(sz);
+        }
         lbool check();
         ptr_vector<void> core() const { return m_core; }
         expr_ref materialize_witness(expr* x);
-        void set_enable_witness(bool f) { m_enable_witness = f; }
+        void set_enable_witness(bool f) {
+            if (f != m_enable_witness)
+                reset_result();
+            m_enable_witness = f;
+        }
         void set_enable_witnes(bool f) { set_enable_witness(f); }
         view_failure_reason get_failure_reason() const { return m_failure; }
 

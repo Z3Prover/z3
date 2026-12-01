@@ -1659,12 +1659,13 @@ namespace seq {
         expr_ref_pair_vector *v = nullptr;
         if (cache.find(r, v))
             return *v;
-        v = alloc(expr_ref_pair_vector, m);
+        scoped_ptr<expr_ref_pair_vector> owned(alloc(expr_ref_pair_vector, m));
+        v = owned.get();
         if (mode == transition_mode::light_antimirov_tm)
             light_ant_derivative_cofactors(r, *v);
         else
             derivative_cofactors(r, *v);
-        cache.insert(r, v);  // takes ownership of v and pins the key r
+        cache.insert(r, owned.detach());  // takes ownership of v and pins the key r
         return *v;
     }
 

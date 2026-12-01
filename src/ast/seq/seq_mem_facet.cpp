@@ -372,7 +372,7 @@ namespace seq {
         // Re-register active single-variable memberships in the clone's
         // fresh `m_vw`.
         for (auto const& sm : f->m_mems)
-            if (is_single_var_plain(sm))
+            if (sm.active() && is_single_var_plain(sm))
                 f->m_vw.add_untrailed(sm.m_str.get(0), sm.m_view, sm.m_dep);
         f->m_witness_extracted = m_witness_extracted;
         f->m_witness_phase = m_witness_phase;

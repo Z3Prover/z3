@@ -148,7 +148,6 @@ namespace seq {
                 f = failure::resource;
                 return false;
             }
-            m_expanded[id] = true;
             nullable(id);
             auto const& cofactors = m_rw.get_derive().get_cached_cofactors(m_mode, m_states.get(id));
             for (auto const& [guard, target] : cofactors) {
@@ -158,6 +157,7 @@ namespace seq {
                 if (!m_successors[id].contains(target_id))
                     m_successors[id].push_back(target_id);
             }
+            m_expanded[id] = true;
             return true;
         }
 
@@ -173,7 +173,7 @@ namespace seq {
                 return;
             }
 
-            unsigned id = s.m_to_explore[s.m_explore_head++];
+            unsigned id = s.m_to_explore[s.m_explore_head];
             if (!expand_state(id, s.m_failure))
                 return;
             resize(s);
@@ -185,6 +185,7 @@ namespace seq {
                 if (s.m_live[target])
                     mark_live(s, id);
             }
+            ++s.m_explore_head;
         }
 
         bool ensure(search& s, unsigned index) {
