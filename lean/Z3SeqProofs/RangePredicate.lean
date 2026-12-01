@@ -70,8 +70,9 @@ The operations of this module are those `range_predicate` operations:
 * `predicate_algebra::eval` and `guard_set::eval` on a translated guard
   are `RangePred.wit`: `l_false` is `none`, and the witness of `l_true`
   is the lower bound of the first range, i.e. the least satisfying
-  character (`RangePred.wit_least`). `wit_sound` and `wit_complete` are
-  the hypotheses of the bisimulation theorems in `BisimUF.lean`.
+  character (`RangePred.wit_least`). By `wit_sound` and `wit_complete`,
+  `evOfWit RangePred.wit` meets `EvSat` and `EvUnsat`, the hypotheses on
+  the guard evaluation of the bisimulation theorems in `BisimUF.lean`.
 
 ## Gaps
 
@@ -91,20 +92,20 @@ The operations of this module are those `range_predicate` operations:
   empty result is `.pred botV` here where Z3 builds `re.empty` (`.bot`).
   Both denote the empty language; they differ as syntax, which matters
   where states are identified syntactically, as in the bisimulation.
-* Leaf pruning. The Lean leaf enumeration (`z3Leaves` in `BisimUF.lean`)
-  keeps exactly the cofactors whose guard `wit` witnesses. Z3 cleans the
-  cofactor list in two stages. First, `derive::get_cofactors` prunes the
-  paths its own path state refutes (signed atoms and an interval set;
-  `push`, `eval_path_cond`). This is exact for conjunctions of
-  single-range literals, the only guards that derivatives of `str.to_re`
-  and literal `re.range` produce, but other guards, such as the
-  multi-range disjunctions emitted by `from_ranges`, can survive
-  unsatisfiable. Second, `are_equivalent_core` (pass 1) and
+* Leaf pruning. Z3 cleans the cofactor list in two stages. First,
+  `derive::get_cofactors` prunes the paths its own path state refutes
+  (signed atoms and an interval set; `push`, `eval_path_cond`). This is
+  exact for conjunctions of single-range literals, the only guards that
+  derivatives of `str.to_re` and literal `re.range` produce, but other
+  guards, such as the multi-range disjunctions emitted by `from_ranges`,
+  can survive unsatisfiable. Second, `are_equivalent_core` (pass 1) and
   `seq_regex::get_derivative_targets` evaluate every remaining guard with
-  `eval` and drop the leaves it refutes. On translatable guards `eval` is
-  `wit`, so the two stages together keep exactly the leaves with a
-  satisfiable guard, as `z3Leaves` does in one filter. The mechanism of
-  the first stage is not modeled, only that pruning with any sound
+  `eval` and drop the leaves it refutes. In `BisimUF.lean` the cofactor
+  function `z3Cofs` prunes nothing, and pass 1 (`cofLive`) drops the
+  leaves the guard evaluation refutes. With `evOfWit RangePred.wit`,
+  which is `eval` on translatable guards, pass 1 keeps exactly the
+  leaves with a satisfiable guard, as Z3's two stages do. The mechanism
+  of the first stage is not modeled, only that pruning with any sound
   refutation is harmless (`PathPruning.lean`).
 * Uncertain guards. A guard that does not translate, such as the `select`
   guard of `re.of.pred` over an uninterpreted array, evaluates to
@@ -113,10 +114,13 @@ The operations of this module are those `range_predicate` operations:
   translatable guard `e = 'c' ∨ e = 'a'`.) Z3 keeps such a leaf but marks
   its path uncertain: a nullable or distinguishing leaf on an uncertain
   path rules out `l_true` without proving `l_false`, so the verdict is
-  `l_undef` unless a certain path decides `l_false`. This certainty
-  tracking is not modeled. It is vacuous here: every predicate of an
-  `RE (RangePred maxChar)` is a concrete character set, so every guard
-  translates and every path is certain.
+  `l_undef` unless a certain path decides `l_false`. `bisimLoop` in
+  `BisimUF.lean` models this tracking for any guard evaluation, but such
+  guards have no counterpart here: every predicate of an
+  `RE (RangePred maxChar)` is a concrete character set, so
+  `evOfWit RangePred.wit` decides every guard and every path is certain.
+  `Example.lean` runs the model with evaluations that decide fewer
+  guards.
 -/
 
 namespace Z3SeqProofs

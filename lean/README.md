@@ -156,8 +156,9 @@ regex equivalence: `BisimUF.lean` follows `regex_bisim::are_equivalent_core`
 (`src/ast/rewriter/seq_regex_bisim.cpp`) step by step, as a worklist over
 derivative leaves with a functional union-find of xor pairs
 (`UnionFind.lean`), and proves its `l_true` and `l_false` verdicts sound.
-Z3's tracking of guards it cannot evaluate (`l_undef`, e.g. a `select` on
-an uninterpreted array) is not modeled yet.
+This includes Z3's tracking of guards it cannot evaluate (`l_undef`, e.g. a
+`select` on an uninterpreted array): such a guard makes its path uncertain,
+and only a certain path can justify `l_false`.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).

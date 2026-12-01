@@ -14,8 +14,8 @@ the leaves it refutes. The oracle `wit` models that evaluation (at Z3's
 character guards it is `RangePred.wit`). It has to be a full decision
 (sound and complete) that extracts a witness, because an explicit
 distinguishing word has to be built, not just branches discarded safely.
-Guards that `eval` cannot decide (`l_undef`) are not modeled; see
-"Uncertain guards" in `RangePredicate.lean`.
+Guards that `eval` cannot decide (`l_undef`) are not modeled here;
+`BisimUF.lean` models how `are_equivalent_core` tracks them.
 
 This is the piece `BisimCheck.lean`'s `emptyCheck` (built on the raw,
 possibly-unclean `LF`) cannot support: a branch with an unsatisfiable

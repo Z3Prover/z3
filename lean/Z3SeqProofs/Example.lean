@@ -136,21 +136,24 @@ example :
 -- ===== Bisimulation at `RangePred`, concretely =====
 
 -- `are_equivalent_core` (`BisimUF.lean`) over Z3's character predicates,
--- with `RangePred.wit` as the guard evaluation (`predicate_algebra::eval`
--- on translated guards): an `l_true` verdict certifies equivalence, and an
--- `l_false` verdict (with a sound `classical_distinguishing`)
--- non-equivalence, for every `max_char`.
+-- with `evOfWit RangePred.wit` as the guard evaluation
+-- (`predicate_algebra::eval` on translated guards, which decides every
+-- guard): an `l_true` verdict certifies equivalence, and an `l_false`
+-- verdict (with a sound `classical_distinguishing`) non-equivalence, for
+-- every `max_char`.
 theorem rangePred_equiv_of_core {maxChar : Nat} {cd : RE (RangePred maxChar) → Bool}
     (fuel : Nat) (p q : RE (RangePred maxChar))
-    (h : areEquivalentCore (z3Leaves RangePred.wit) cd fuel p q = some true) :
+    (h : areEquivalentCore (z3Cofs (σ := Alphabet maxChar)) (evOfWit RangePred.wit) cd fuel
+      p q = some true) :
     ∀ w : List (Alphabet maxChar), L p w ↔ L q w :=
-  areEquivalentCore_z3_true RangePred.wit RangePred.wit_complete fuel p q h
+  areEquivalentCore_z3_true (evOfWit_unsat RangePred.wit RangePred.wit_complete) fuel p q h
 
 theorem rangePred_not_equiv_of_core {maxChar : Nat} {cd : RE (RangePred maxChar) → Bool}
     (hcd : CdSound (σ := Alphabet maxChar) cd) (fuel : Nat) (p q : RE (RangePred maxChar))
-    (h : areEquivalentCore (z3Leaves RangePred.wit) cd fuel p q = some false) :
+    (h : areEquivalentCore (z3Cofs (σ := Alphabet maxChar)) (evOfWit RangePred.wit) cd fuel
+      p q = some false) :
     ∃ w : List (Alphabet maxChar), ¬ (L p w ↔ L q w) :=
-  areEquivalentCore_z3_false RangePred.wit RangePred.wit_sound hcd fuel p q h
+  areEquivalentCore_z3_false (evOfWit_sat RangePred.wit RangePred.wit_sound) hcd fuel p q h
 
 def predZero : Pred3 := RangePred.singleton 3 0 (by decide)
 def predOne  : Pred3 := RangePred.singleton 3 1 (by decide)
@@ -177,12 +180,59 @@ example : ∃ w : List (Alphabet 3),
   rangePred_not_equiv_of_core cdSound_never 5 _ _ (by decide +kernel)
 
 -- `sder` builds its leaves with the raw constructors, not with Z3's
--- simplifying `mk_union`, `mk_re_append`, ... (see `z3Leaves`), under which
+-- simplifying `mk_union`, `mk_re_append`, ... (see `z3Cofs`), under which
 -- the leaves of `0*0 ≡ 00*` stay among `0*0|ε`, `0*` and `∅`. The raw
 -- leaves never repeat, so the run exhausts its fuel (`l_undef`).
-example : areEquivalentCore (z3Leaves RangePred.wit) (fun _ => false) 3
+example : areEquivalentCore (z3Cofs (σ := Alphabet 3)) (evOfWit RangePred.wit)
+    (fun _ => false) 3
     (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3)
     (.concat (.pred predZero) (.star (.pred predZero))) = none := by
+  decide +kernel
+
+-- Certainty tracking (#11907). A guard evaluation that decides nothing,
+-- like `eval` on guards built from `select` on an uninterpreted array,
+-- satisfies `EvSat` and `EvUnsat` vacuously. On `[0-1] ≡ 0|1` the first
+-- step then keeps phantom leaves such as `ε ⊕ (∅ ∪ ∅)`, of the
+-- unsatisfiable path `[0-1] ∧ ¬0 ∧ ¬1`. They are nullable but uncertain,
+-- so they only rule out `l_true`; the states pushed in that step are
+-- uncertain too, so the run gives up (`l_undef`) where an untracked run
+-- would answer a wrong `l_false`. `evOfWit RangePred.wit` refutes the
+-- phantom paths and decides `l_true` (first example above).
+example : areEquivalentCore (z3Cofs (σ := Alphabet 3)) (fun _ => none) (fun _ => false) 5
+    (.pred predZeroOne : RE Pred3) (.union (.pred predZero) (.pred predOne)) = none := by
+  decide +kernel
+
+-- `l_true` needs no certain path. An evaluation that decides only the
+-- guards `⊤` and `⊥` leaves every state of `[0-1] ≡ 0|1` past the first
+-- uncertain, but refutes the phantom paths (their guards are `⊥`), and
+-- `EvUnsat` alone certifies the verdict.
+def topBotEv {maxChar : Nat} (g : RangePred maxChar) : Option Bool :=
+  if g = RangePred.topV maxChar then some true
+  else if g = RangePred.botV maxChar then some false
+  else none
+
+theorem topBotEv_unsat {maxChar : Nat} :
+    EvUnsat (σ := Alphabet maxChar) (topBotEv (maxChar := maxChar)) := by
+  intro g hg
+  unfold topBotEv at hg
+  by_cases ht : g = RangePred.topV maxChar
+  · rw [ite_eq_left ht] at hg
+    simp at hg
+  · rw [ite_eq_right ht] at hg
+    by_cases hb : g = RangePred.botV maxChar
+    · exact (RangePred.eq_botV_iff g).mp hb
+    · rw [ite_eq_right hb] at hg
+      simp at hg
+
+example : ∀ w : List (Alphabet 3),
+    L (.pred predZeroOne : RE Pred3) w ↔ L (.union (.pred predZero) (.pred predOne) : RE Pred3) w :=
+  areEquivalentCore_z3_true topBotEv_unsat (cd := fun _ => false) 5 _ _ (by decide +kernel)
+
+-- `l_false` does: on `0* ≢ (00)*` the only live nullable leaf has the
+-- guard `0`, which `topBotEv` leaves undecided, so the run gives up.
+example : areEquivalentCore (z3Cofs (σ := Alphabet 3)) topBotEv (fun _ => false) 5
+    (.star (.pred predZero) : RE Pred3) (.star (.concat (.pred predZero) (.pred predZero))) =
+      none := by
   decide +kernel
 
 end Z3SeqProofs
