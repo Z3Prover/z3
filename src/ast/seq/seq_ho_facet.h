@@ -25,8 +25,15 @@ Abstract:
         by searching the model - retries the rewrite against that
         elaborated form, and, if it now succeeds, records the result
         conditioned on `s = elaboration` actually holding. It also asserts
-        the one structural fact that needs no unfolding at all:
-        `len(map(f,s)) = len(s)` (ditto mapi).
+        the structural length facts that need no unfolding at all:
+        `len(map(f,s)) = len(s)` (ditto mapi), and
+        `len(foldl(f,b,s)) = len(b) + c*len(s)` (ditto foldli) when every
+        step extends a sequence accumulator by the same number `c` of
+        elements. The fold law holds by induction on `s`, and no finite set
+        of length-guarded unfoldings implies it: without it, a branch that
+        commits to an impossible fold length (e.g. `len(foldl(f,b,s)) = 0`
+        for a nonempty `b`) refutes the candidate lengths of `s` one at a
+        time and never reaches a conflict.
 
       - `propagate_model()` is the fallback for when no syntactic
         elaboration is available at all. It asks the ambient arithmetic
@@ -63,6 +70,8 @@ Author:
 
 #include "ast/ast.h"
 #include "ast/ast_pp.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/for_each_expr.h"
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -88,6 +97,10 @@ namespace seq {
         find_elaboration_t m_find_elaboration;
         app_ref_vector m_terms;
         obj_hashtable<expr> m_unfolded;
+        // Fold step function -> c with len(f(acc, x)) = len(acc) + c, or -1 if
+        // there is no such c. Growth depends only on f, so it is not trail-scoped.
+        obj_map<expr, rational> m_fold_growth;
+        expr_ref_vector m_fold_growth_pinned;
         unsigned m_num_ho_unfolds = 0;
         unsigned m_num_length_axioms = 0;
 
@@ -107,6 +120,66 @@ namespace seq {
             return is_ho_map(term, f, i, s) || is_ho_fold(term, f, i, b, s);
         }
 
+        // Expand nonrecursive step bodies even when their elements are symbolic.
+        void expand_step_macros(expr_ref& e, th_rewriter& rw, unsigned max_rounds) {
+            recfun::util rec(m);
+            var_subst instantiate(m);
+            for (unsigned k = 0; k < max_rounds; ++k) {
+                expr_safe_replace macros(m);
+                bool changed = false;
+                for (expr* t : subterms_postorder::ground(e)) {
+                    if (!rec.is_defined(t) || !rec.has_def(to_app(t)->get_decl()))
+                        continue;
+                    auto const& d = rec.get_def(to_app(t)->get_decl());
+                    if (!d.is_fun_macro() || !d.get_rhs() || rec.contains_def(d.get_rhs()))
+                        continue;
+                    expr_ref body(instantiate(d.get_rhs(), to_app(t)->get_num_args(), to_app(t)->get_args()), m);
+                    macros.insert(t, body);
+                    changed = true;
+                }
+                if (!changed)
+                    break;
+                macros(e);
+                rw(e);
+            }
+        }
+
+        // Find c with len(f([i,] acc, x)) = len(acc) + c for every sequence
+        // accumulator acc. Fresh constants stand for arbitrary arguments, so a
+        // numeral difference holds for all of them. Then
+        // len(fold(f, b, s)) = len(b) + c * len(s) by induction on s.
+        bool fold_step_growth(expr* f, bool indexed, expr* b, expr* s, rational& c) {
+            if (m_fold_growth.find(f, c))
+                return !c.is_neg();
+            c = rational(-1);
+            sort* elem_sort = nullptr;
+            if (m_seq.is_seq(b) && m_seq.is_seq(s->get_sort(), elem_sort)) {
+                arith_util a(m);
+                array_util arrays(m);
+                expr_ref acc(m.mk_fresh_const("fold-acc", b->get_sort()), m);
+                expr_ref_vector args(m);
+                args.push_back(f);
+                if (indexed)
+                    args.push_back(m.mk_fresh_const("fold-index", a.mk_int()));
+                args.push_back(acc);
+                args.push_back(m.mk_fresh_const("fold-elem", elem_sort));
+                expr_ref step(arrays.mk_select(args), m);
+                th_rewriter rw(m);
+                rw(step);
+                expand_step_macros(step, rw, 4);
+                expr_ref len_step(m_seq.str.mk_length(step), m);
+                expr_ref len_acc(m_seq.str.mk_length(acc), m);
+                expr_ref growth(a.mk_sub(len_step, len_acc), m);
+                rw(growth);
+                rational v;
+                if (a.is_numeral(growth, v) && v.is_int() && !v.is_neg())
+                    c = v;
+            }
+            m_fold_growth.insert(f, c);
+            m_fold_growth_pinned.push_back(f);
+            return !c.is_neg();
+        }
+
     public:
         ho_facet(
             trail_stack& trail,
@@ -121,7 +194,8 @@ namespace seq {
             m_rewriter(rewriter),
             m_add_eq(std::move(add_eq)),
             m_find_elaboration(std::move(find_elaboration)),
-            m_terms(m) {}
+            m_terms(m),
+            m_fold_growth_pinned(m) {}
 
         ast_manager& get_manager() const { return m; }
 
@@ -146,12 +220,25 @@ namespace seq {
             bool progress = false;
             for (unsigned i = 0; i < num_terms; ++i) {
                 app* term = m_terms.get(i);
-                expr* f = nullptr, *s = nullptr, *idx = nullptr;
-                if (!is_ho_map(term, f, idx, s))
+                expr* f = nullptr, *s = nullptr, *idx = nullptr, *b = nullptr;
+                rational growth;
+                expr_ref len_term(m), len_input(m);
+                if (is_ho_map(term, f, idx, s)) {
+                    len_term = m_seq.str.mk_length(term);
+                    len_input = m_seq.str.mk_length(s);
+                }
+                else if (is_ho_fold(term, f, idx, b, s) && fold_step_growth(f, idx != nullptr, b, s, growth)) {
+                    arith_util a(m);
+                    len_term = m_seq.str.mk_length(term);
+                    expr_ref len_b(m_seq.str.mk_length(b), m);
+                    expr_ref len_s(m_seq.str.mk_length(s), m);
+                    expr_ref c(a.mk_int(growth), m);
+                    expr_ref steps(a.mk_mul(c, len_s), m);
+                    len_input = a.mk_add(len_b, steps);
+                }
+                else
                     continue;
-                expr_ref len_map(m_seq.str.mk_length(term), m);
-                expr_ref len_s(m_seq.str.mk_length(s), m);
-                if (m_add_eq(len_map, len_s, nullptr)) {
+                if (m_add_eq(len_term, len_input, nullptr)) {
                     ++m_num_length_axioms;
                     progress = true;
                 }
@@ -252,27 +339,7 @@ namespace seq {
                 args.set(args.size() - 1, shape);
                 expr_ref result(m.mk_app(term->get_decl(), args.size(), args.data()), m);
                 rw(result);
-                recfun::util rec(m);
-                var_subst instantiate(m);
-                // Expand nonrecursive step bodies even when their elements are symbolic.
-                for (unsigned k = 0; k <= n.get_unsigned(); ++k) {
-                    expr_safe_replace macros(m);
-                    bool changed = false;
-                    for (expr* t : subterms_postorder::ground(result)) {
-                        if (!rec.is_defined(t) || !rec.has_def(to_app(t)->get_decl()))
-                            continue;
-                        auto const& d = rec.get_def(to_app(t)->get_decl());
-                        if (!d.is_fun_macro() || !d.get_rhs() || rec.contains_def(d.get_rhs()))
-                            continue;
-                        expr_ref body(instantiate(d.get_rhs(), to_app(t)->get_num_args(), to_app(t)->get_args()), m);
-                        macros.insert(t, body);
-                        changed = true;
-                    }
-                    if (!changed)
-                        break;
-                    macros(result);
-                    rw(result);
-                }
+                expand_step_macros(result, rw, n.get_unsigned() + 1);
                 expr_ref numeral(sf.get_arith_util().mk_numeral(n, true), m);
                 expr_ref lower(sf.get_arith_util().mk_ge(length, numeral), m);
                 expr_ref upper(sf.get_arith_util().mk_le(length, numeral), m);

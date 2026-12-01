@@ -1766,6 +1766,24 @@ namespace {
         }
     }
 
+    static void check_nseq_unsat(char const* input, unsigned budget = 1000000) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        scoped_rlimit limit(m.limit(), budget);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        ref<solver> s = mk_smt2_solver(m, p, symbol("ALL"));
+        for (expr* assertion : cmd.assertions())
+            s->assert_expr(assertion);
+        lbool result = s->check_sat(0, nullptr);
+        if (result != l_false)
+            std::cerr << "nseq expected unsat: " << input << "\nresult " << result << " " << s->reason_unknown() << "\n";
+        ENSURE(result == l_false);
+    }
+
     static void tst_nseq_nth_models() {
         char const* cases[] = {
             R"(
@@ -2058,6 +2076,22 @@ namespace {
             // Keep the unbounded higher-order witness search within the test budget.
             check_nseq_candidate_model(input.c_str(), true, nullptr, 30000000, "ALL", false, 1);
         }
+        // Only an inductive fold length law refutes these; length-guarded
+        // unfoldings refute one candidate length of the input at a time.
+        check_nseq_unsat(R"(
+            (declare-const elements (Seq Int))
+            (define-fun step ((sums (Seq Int)) (element Int)) (Seq Int)
+                (seq.++ (seq.unit (+ (seq.nth sums 0) element)) sums))
+            (assert (= (seq.nth (seq.foldl step (seq.unit 0) elements) 0) 6))
+            (assert (<= (seq.len (seq.foldl step (seq.unit 0) elements)) 0))
+        )");
+        check_nseq_unsat(R"(
+            (declare-const elements (Seq Int))
+            (assert (distinct (seq.len (seq.foldli (lambda ((i Int) (acc (Seq Int)) (x Int))
+                                                       (seq.++ (seq.unit i) acc (seq.unit x)))
+                                                   0 (as seq.empty (Seq Int)) elements))
+                              (* 2 (seq.len elements))))
+        )");
         check_nseq_candidate_model(R"(
             (declare-fun f (Int Int) Int)
             (declare-const s (Seq Int))
