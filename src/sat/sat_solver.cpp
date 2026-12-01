@@ -1695,6 +1695,10 @@ namespace sat {
     // diversification that the zeroing of truncated activities used to give,
     // while the order among recently bumped variables stays exact.
     bool_var solver::stale_random_var() {
+        // Before the first conflict every activity is zero, so the top would
+        // count as stale; keep the heap's initial order for that first dive.
+        if (m_conflicts_since_init == 0)
+            return null_bool_var;
         while (!m_case_split_queue.empty()) {
             bool_var v = m_case_split_queue.min_var();
             if (value(v) == l_undef && !was_eliminated(v))
