@@ -309,7 +309,14 @@ namespace seq {
 
         // Variables that already have a bound membership forwarded; never
         // re-added, see class comment.
-        obj_hashtable<expr> m_done;
+        expr_mark m_done;
+
+        struct done_trail : trail {
+            expr_mark& m_done;
+            expr* m_var;
+            done_trail(expr_mark& done, expr* var) : m_done(done), m_var(var) {}
+            void undo() override { m_done.mark(m_var, false); }
+        };
 
         struct stats {
             unsigned m_num_propagate = 0;

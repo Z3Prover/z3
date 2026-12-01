@@ -1242,6 +1242,41 @@ namespace {
         }
     }
 
+    static void tst_var_bounds_mark_scopes() {
+        struct bounded_context : seq::null_ambient_context<seq::eq_tree::dep_tracker> {
+            expr* m_length;
+            bounded_context(ast_manager& m, seq_util& u, trail_stack& trail, expr* length) :
+                null_ambient_context(m, u, trail), m_length(length) {}
+            bool lower_bound(expr* e, rational& lo, seq::eq_tree::dep_tracker& dep) override {
+                if (e != m_length)
+                    return false;
+                lo = rational(2);
+                dep = nullptr;
+                return true;
+            }
+        };
+        fixture f;
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref length(f.u.str.mk_length(x), f.m);
+        bounded_context ac(f.m, f.u, f.trail, length);
+        ac.set_mem_id(f.mem_id);
+        f.tree.set_ambient_context(&ac);
+        seq::mem_var_bounds_propagation propagation(f.m, f.u, f.a, ac);
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        expr_ref regex(f.u.re.mk_full_seq(f.u.re.mk_re(x->get_sort())), f.m);
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(regex, f.m), nullptr));
+        for (unsigned i = 0; i < 2; ++i) {
+            f.trail.push_scope();
+            ENSURE(propagation.propagate(*f.root) == stx::simplify_result::proceed);
+            propagation.propagate(*f.root);
+            ENSURE(mf.memberships().size() == 2);
+            ENSURE(propagation.propagate(*f.root) == stx::simplify_result::noop);
+            f.trail.pop_scope(1);
+            ENSURE(mf.memberships().size() == 1);
+        }
+        f.tree.set_ambient_context(&f.ac);
+    }
+
     static void tst_pending_equation_membership_refutation() {
         fixture f;
         expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
@@ -1584,6 +1619,7 @@ void tst_seq_mem_facet() {
     tst_witness_budget_not_sat();
     tst_witness_waits_for_word_constraints(false);
     tst_witness_waits_for_word_constraints(true);
+    tst_var_bounds_mark_scopes();
     tst_pending_equation_membership_refutation();
     tst_regex_length_refutation(false);
     tst_regex_length_refutation(true);

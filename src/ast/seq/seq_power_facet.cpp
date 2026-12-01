@@ -259,16 +259,16 @@ namespace seq {
         auto ac = get_ambient(n);
         auto& f = ac.power_facet_ref();
         // Only a power still present in an equation needs exponent enumeration.
-        obj_hashtable<expr> present;
+        expr_fast_mark1 present;
         for (auto const& eq : ac.eq_facet_ref().equations()) {
             if (!eq.active())
                 continue;
-            for (expr* t : eq.m_lhs) present.insert(t);
-            for (expr* t : eq.m_rhs) present.insert(t);
+            for (expr* t : eq.m_lhs) present.mark(t);
+            for (expr* t : eq.m_rhs) present.mark(t);
         }
 
         for (unsigned i = 0; i < f.powers().size(); ++i) {
-            if (!f.powers()[i].active() || !present.contains(f.powers()[i].m_e.get()))
+            if (!f.powers()[i].active() || !present.is_marked(f.powers()[i].m_e.get()))
                 continue;
             str_power p = f.powers()[i]; // copy: broadcast_subst may reallocate m_pows
             rational v;
@@ -281,6 +281,7 @@ namespace seq {
             unsigned bound = f.max_unfold();
 
             // First branch: `n <= 0`, so `e := epsilon`.
+            present.reset(); // Substitution callbacks may start other fast-mark traversals.
             unfold_empty(n, f, i, dep);
 
             iterator* it = alloc(iterator, n, i, bound, dep, m, u, a);

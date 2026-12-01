@@ -687,17 +687,18 @@ lbool monadic::decide_split(membership_vec const& memberships, unsigned budget,
         return l_undef;                           // no membership was an intersection: nothing to decompose
 
     ptr_vector<expr> vars;
-    obj_hashtable<expr> seen;
+    expr_fast_mark2 seen; // parse_term's value checks may use mark1.
     for (auto const& [term, regex, d] : memberships) {
         vector<atom> atoms;
         if (!parse_term(term, atoms))
             return l_undef;
         for (auto const& a : atoms)
-            if (a.is_var && !seen.contains(a.var)) {
-                seen.insert(a.var);
+            if (a.is_var && !seen.is_marked(a.var)) {
+                seen.mark(a.var);
                 vars.push_back(a.var);
             }
     }
+    seen.reset();
 
     m_stats.m_split_calls++;
 

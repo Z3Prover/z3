@@ -88,16 +88,16 @@ namespace seq {
 
         void tally_chars(ast_manager& m, seq_util& u, expr* e, u_map<unsigned>& freq) {
             ptr_vector<expr> todo;
-            obj_hashtable<expr> seen;
+            expr_fast_mark1 seen;
             todo.push_back(e);
             while (!todo.empty()) {
                 if (!m.limit().inc())
                     throw default_exception(m.limit().get_cancel_msg());
                 expr* c = todo.back();
                 todo.pop_back();
-                if (seen.contains(c))
+                if (seen.is_marked(c))
                     continue;
-                seen.insert(c);
+                seen.mark(c);
                 zstring s;
                 unsigned ch = 0;
                 if (u.str.is_string(c, s)) {
@@ -468,7 +468,7 @@ namespace seq {
     void mem_facet::get_witness_model(obj_map<expr, expr*>& subst, expr_ref_vector& pin) const {
         subst.reset();
         pin.reset();
-        expr_mark seen;
+        expr_fast_mark1 seen;
         for (auto const& sm : m_mems) {
             if (!sm.active() || sm.m_str.size() != 1)
                 continue;                          // defensive: shouldn't happen when sat
@@ -524,7 +524,7 @@ namespace seq {
         // Pin freshly built concatenation terms for this call: `fed` stores
         // only raw expr*.
         expr_ref_vector pinned_terms(m);
-        expr_mark vars_seen;
+        expr_fast_mark2 vars_seen; // can_decide_term's value checks may use mark1.
         ptr_vector<expr> vars;
         for (str_mem const& sm : f.memberships()) {
             if (!sm.active())
@@ -552,6 +552,7 @@ namespace seq {
         if (fed.empty())
             return l_undef;
 
+        vars_seen.reset(); // Solver callbacks may start other fast-mark traversals.
         m_stats.m_num_monadic_asked++;
         auto& sf = ac.solver_facet_ref();
         arith_util& au = sf.get_arith_util();
@@ -1715,19 +1716,22 @@ namespace seq {
             changed |= head != 0;
             pin.push_back(term);
             pin.push_back(regex);
-            unsigned variables = 0, size = 0;
-            obj_hashtable<expr> distinct;
+            unsigned variables = 0, num_distinct = 0, size = 0;
             if (order) {
-                for (expr* atom : sm.m_str) {
-                    if (!u.str.is_unit(atom)) {
-                        ++variables;
-                        distinct.insert(atom);
+                {
+                    expr_fast_mark1 distinct;
+                    for (expr* atom : sm.m_str) {
+                        if (!u.str.is_unit(atom)) {
+                            ++variables;
+                            distinct.mark(atom);
+                        }
                     }
+                    num_distinct = distinct.get_level();
                 }
                 for ([[maybe_unused]] auto* e : subterms::ground(regex))
                     ++size;
             }
-            fed.push_back({term, regex, sm.m_dep, variables, distinct.size(), size, static_cast<unsigned>(fed.size())});
+            fed.push_back({term, regex, sm.m_dep, variables, num_distinct, size, static_cast<unsigned>(fed.size())});
         }
         if (fed.empty() || (normalize_prefix && !changed))
             return l_undef;
@@ -1934,7 +1938,7 @@ namespace seq {
             if (!sm.active())
                 continue;
             for (expr* var : sm.m_str) {
-                if (!ac.is_var(var) || m_done.contains(var))
+                if (!ac.is_var(var) || m_done.is_marked(var))
                     continue;
                 sort* elem_sort = nullptr;
                 if (!u.is_seq(var->get_sort(), elem_sort))
@@ -1981,8 +1985,8 @@ namespace seq {
                 // `m_done` is a plugin-local, whole-search cache (variable
                 // identity is global), so it is unwound with the shared
                 // trail.
-                m_trail.push(insert_obj_trail<expr>(m_done, var));
-                m_done.insert(var);
+                m_trail.push(done_trail(m_done, var));
+                m_done.mark(var);
                 changed = true;
                 m_stats.m_num_added++;
             }

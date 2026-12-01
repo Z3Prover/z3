@@ -69,9 +69,9 @@ void parikh::push_impl(expr_ref_vector& defs, expr* cond, expr* e) {
 
 // true the first time a symbol is seen, so that its definition is emitted once
 bool parikh::fresh(expr* key) {
-    if (m_defined.contains(key))
+    if (m_defined.is_marked(key))
         return false;
-    m_defined.insert(key);
+    m_defined.mark(key);
     m_pinned.push_back(key);
     return true;
 }

@@ -135,19 +135,19 @@ namespace seq {
     void eq_facet::eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep) const {
         out.reset();
         ptr_vector<expr> todo;
-        obj_hashtable<expr> on_stack;
+        expr_fast_mark1 on_stack;
         auto push_token = [&](expr* t) {
             todo.push_back(t);
-            on_stack.insert(t);
+            on_stack.mark(t);
         };
         for (unsigned i = in.size(); i-- > 0; )
             push_token(in.get(i));
         while (!todo.empty()) {
             expr* t = todo.back();
             todo.pop_back();
-            on_stack.remove(t);
+            on_stack.reset_mark(t);
             expr_ref_vector repl(m);
-            if (!on_stack.contains(t) && get_subst(t, repl, dep)) {
+            if (!on_stack.is_marked(t) && get_subst(t, repl, dep)) {
                 for (unsigned i = repl.size(); i-- > 0; )
                     push_token(repl.get(i));
             }
