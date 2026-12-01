@@ -125,6 +125,37 @@ static void check_nseq_ambient_literal_proof() {
     }
 }
 
+static void check_nseq_ambient_bound_dependencies() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    smt_params params;
+    params.m_string_solver = symbol("nseq");
+    smt::context ctx(m, params);
+    expr_ref s(m.mk_const("s", u.str.mk_string_sort()), m);
+    expr_ref n(m.mk_const("n", a.mk_int()), m);
+    expr_ref lower(a.mk_ge(n, a.mk_int(2)), m), upper(a.mk_le(n, a.mk_int(5)), m);
+    ctx.assert_expr(m.mk_eq(s, u.str.mk_empty(s->get_sort())));
+    ctx.assert_expr(lower);
+    ctx.assert_expr(upper);
+    ENSURE(ctx.check() == l_true);
+    auto* th = dynamic_cast<smt::theory_nseq*>(ctx.get_theory(u.get_family_id()));
+    ENSURE(th);
+    seq::theory_nseq_ambient_context ac(*th);
+    seq::eq_tree::dep_tracker dep = nullptr;
+    rational lo, hi;
+    ENSURE(ac.lower_bound(n, lo, dep, false) && lo == rational(2) && !dep);
+    ENSURE(ac.upper_bound(n, hi, dep, false) && hi == rational(5) && !dep);
+    scoped_dependency_manager<unsigned> dm;
+    expr_ref probe(m.mk_const("probe", m.mk_bool_sort()), m);
+    ENSURE(dm.contains(ac.add_conditional_dep(probe), 0));
+    ENSURE(ac.lower_bound(n, lo, dep) && dep && dm.contains(dep, 2));
+    ENSURE(ac.external_conditional_dep_expr(1) == lower);
+    ENSURE(ac.upper_bound(n, hi, dep) && dep && dm.contains(dep, 4));
+    ENSURE(ac.external_conditional_dep_expr(2) == upper);
+}
+
 static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
         for (bool proofs : {false, true}) {
@@ -2571,6 +2602,7 @@ static void check_inactive_nseq() {
 void tst_smt_context()
 {
     check_nseq_ambient_literal_proof();
+    check_nseq_ambient_bound_dependencies();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();

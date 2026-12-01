@@ -28,31 +28,35 @@ namespace seq {
         explicit theory_nseq_ambient_context(smt::theory_nseq& th)
             : ambient_context_i<eq_tree::dep_tracker>(th.get_manager(), th.m_seq), m_th(th) {}
 
-        bool lower_bound(expr* e, rational& lo, eq_tree::dep_tracker& dep) override {
+        bool lower_bound(expr* e, rational& lo, eq_tree::dep_tracker& dep, bool track = true) override {
             dep = nullptr;
             if (!m_th.lower_bound(e, lo))
                 return false;
+            if (!track)
+                return true;
             expr_ref value(m_th.m_autil.mk_int(lo), m);
             expr_ref bound(m_th.m_autil.mk_ge(e, value), m);
             if (m.proofs_enabled() && !m_th.m_proof_context.contains(bound))
                 m_th.m_proof_context.push_back(bound);
             if (m.proofs_enabled())
                 m_th.m_tree.dep_mgr().add_premise(m.mk_hypothesis(bound));
-            dep = add_conditional_dep(bound);
+            dep = add_conditional_dep(bound, true);
             return true;
         }
 
-        bool upper_bound(expr* e, rational& hi, eq_tree::dep_tracker& dep) override {
+        bool upper_bound(expr* e, rational& hi, eq_tree::dep_tracker& dep, bool track = true) override {
             dep = nullptr;
             if (!m_th.upper_bound(e, hi))
                 return false;
+            if (!track)
+                return true;
             expr_ref value(m_th.m_autil.mk_int(hi), m);
             expr_ref bound(m_th.m_autil.mk_le(e, value), m);
             if (m.proofs_enabled() && !m_th.m_proof_context.contains(bound))
                 m_th.m_proof_context.push_back(bound);
             if (m.proofs_enabled())
                 m_th.m_tree.dep_mgr().add_premise(m.mk_hypothesis(bound));
-            dep = add_conditional_dep(bound);
+            dep = add_conditional_dep(bound, true);
             return true;
         }
 

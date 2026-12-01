@@ -178,8 +178,9 @@ namespace seq {
         // value of `e` known to the ambient context (e.g. `str.len` of a
         // sequence term), together with the dependency justifying that
         // bound. Returns false if no bound is currently known.
-        virtual bool lower_bound(expr* e, rational& lo, dep_tracker_t& dep) = 0;
-        virtual bool upper_bound(expr* e, rational& hi, dep_tracker_t& dep) = 0;
+        // Heuristic-only queries do not register premises or dependencies.
+        virtual bool lower_bound(expr* e, rational& lo, dep_tracker_t& dep, bool track = true) = 0;
+        virtual bool upper_bound(expr* e, rational& hi, dep_tracker_t& dep, bool track = true) = 0;
 
         // The ambient context's current concrete value for `e`, if fully
         // determined (e.g. a model value during a final check). Returns
@@ -246,8 +247,8 @@ namespace seq {
         expr* mk_fresh_var(char const* caller, sort* s, std::initializer_list<expr*> args) const {
             return m_ac.mk_fresh_var(caller, s, args);
         }
-        bool lower_bound(expr* e, rational& lo, dep_tracker_t& dep) const { return m_ac.lower_bound(e, lo, dep); }
-        bool upper_bound(expr* e, rational& hi, dep_tracker_t& dep) const { return m_ac.upper_bound(e, hi, dep); }
+        bool lower_bound(expr* e, rational& lo, dep_tracker_t& dep, bool track = true) const { return m_ac.lower_bound(e, lo, dep, track); }
+        bool upper_bound(expr* e, rational& hi, dep_tracker_t& dep, bool track = true) const { return m_ac.upper_bound(e, hi, dep, track); }
         bool current_value(expr* e, rational& v) const { return m_ac.current_value(e, v); }
         dep_tracker_t literal_if_false(expr* e) const { return m_ac.literal_if_false(e); }
         dep_tracker_t add_conditional_dep(expr* e, bool external = false) const { return m_ac.add_conditional_dep(e, external); }
@@ -291,8 +292,8 @@ namespace seq {
         theory_seq_params m_params;
     public:
         null_ambient_context(ast_manager& m, seq_util& u, trail_stack& trail) : ambient_context_i<dep_tracker_t>(m, u), m_trail(trail) {}
-        bool lower_bound(expr*, rational&, dep_tracker_t&) override { return false; }
-        bool upper_bound(expr*, rational&, dep_tracker_t&) override { return false; }
+        bool lower_bound(expr*, rational&, dep_tracker_t&, bool = true) override { return false; }
+        bool upper_bound(expr*, rational&, dep_tracker_t&, bool = true) override { return false; }
         bool current_value(expr*, rational&) override { return false; }
         dep_tracker_t literal_if_false(expr*) override { return nullptr; }
         trail_stack& trail() override { return m_trail; }

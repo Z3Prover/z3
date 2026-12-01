@@ -47,18 +47,19 @@ namespace seq {
             expr_ref first;
             dep_tracker_t second;
             proof_ref m_proof;
-            assumption(ast_manager& m, expr* fact, dep_tracker_t dep, proof* pr) :
-                first(fact, m), second(dep), m_proof(pr, m) {}
+            bool m_external;
+            assumption(ast_manager& m, expr* fact, dep_tracker_t dep, proof* pr, bool external) :
+                first(fact, m), second(dep), m_proof(pr, m), m_external(external) {}
         };
         vector<assumption> m_assumptions;
         proof_manager* m_dm;
         bool m_model_completion_blocked = false;
 
-        void cache_assumption(expr* a, dep_tracker_t dep, proof* premise, symbol const& rule) {
+        void cache_assumption(expr* a, dep_tracker_t dep, proof* premise, symbol const& rule, bool external) {
             proof_ref pr(m);
             if (m.proofs_enabled())
                 pr = m_dm ? (premise ? m_dm->mk_proof(rule, a, {premise}) : m_dm->mk_proof(rule, a)) : m.mk_hypothesis(a);
-            m_assumptions.push_back(assumption(m, a, dep, pr));
+            m_assumptions.push_back(assumption(m, a, dep, pr, external));
             m_trail.push(push_back_vector(m_assumptions));
         }
 
@@ -72,12 +73,12 @@ namespace seq {
         dep_tracker_t add_assumption(expr* a, ambient_context_i<dep_tracker_t>& ac, proof* premise = nullptr,
                                      symbol const& rule = symbol("seq-assume"), bool external = false) {
             for (auto const& entry : m_assumptions)
-                if (entry.first == a)
+                if (entry.first == a && entry.m_external == external)
                     return entry.second;
             dep_tracker_t dep = ac.add_conditional_dep(a, external);
             if (external && !premise && m.proofs_enabled())
                 premise = m.mk_hypothesis(a);
-            cache_assumption(a, dep, premise, rule);
+            cache_assumption(a, dep, premise, rule, external);
             return dep;
         }
 

@@ -989,8 +989,9 @@ namespace smt {
         literal_vector clause;
         for (unsigned idx : idxs) {
             if ((idx & 1) == 0) {
-                expr* e = m_ambient->conditional_dep_expr(idx / 2);
-                clause.push_back(~mk_literal(e));
+                // Exhausted splits discharge their local choices.
+                if (expr* e = m_ambient->external_conditional_dep_expr(idx / 2))
+                    clause.push_back(~mk_literal(e));
                 continue;
             }
             assumption const& a = m_assumptions[idx / 2];
@@ -1760,9 +1761,9 @@ namespace smt {
             unsigned k = 0;
             for (; value >= 10; ++k)
                 value = div(value, rational(10));
+            m_ax.add_ubv2s_axiom(b, k);
             m_ubv_done.insert(e);
             ctx.push_trail(insert_obj_trail<expr>(m_ubv_done, e));
-            m_ax.add_ubv2s_axiom(b, k);
         }
         return change;
     }
