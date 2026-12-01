@@ -1037,6 +1037,7 @@ namespace seq {
     }
 
     void axioms::ubv2s_axiom(expr* b, unsigned k) {
+        scoped_suspend_rlimit suspend(m.limit());
         expr_ref ge10k(m), ge10k1(m), eq(m);
         bv_util bv(m);
         sort* bv_sort = b->get_sort();

@@ -18,6 +18,7 @@ Author:
 
 --*/
 #include "ast/ast.h"
+#include "ast/ast_translation.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
@@ -165,6 +166,73 @@ namespace {
         ENSURE(count_seq_proofs(m, choice, symbol("test-choice")) == 1);
     }
 
+    static void tst_assumption_contexts() {
+        for (bool external_first : {false, true}) {
+            ast_manager m(PGM_ENABLED);
+            reg_decl_plugins(m);
+            seq_util u(m);
+            trail_stack trail;
+            seq::eq_tree tree(trail, m.limit());
+            struct ambient : seq::null_ambient_context<seq::eq_tree::dep_tracker> {
+                seq::proof_manager& dm;
+                ambient(ast_manager& m, seq_util& u, trail_stack& trail, seq::proof_manager& dm) :
+                    null_ambient_context(m, u, trail), dm(dm) {}
+                seq::eq_tree::dep_tracker mk_leaf_dep(unsigned idx) const override { return dm.mk_leaf(idx); }
+            } ac(m, u, trail, tree.dep_mgr());
+            auto* root = tree.mk_root();
+            auto id = tree.register_facet<seq::assumption_facet>(*root, m, &tree.dep_mgr());
+            tree.set_ambient_context(&ac);
+            auto& assumptions = root->facet_as<seq::assumption_facet>(id);
+            seq::proof_tracker proofs(m, tree.dep_mgr());
+            proofs.set_context_facts([](expr_ref_vector&) {});
+            proofs.begin(*root, "assumptions");
+            expr_ref condition(m.mk_const("condition", m.mk_bool_sort()), m);
+            auto first = assumptions.add_assumption(condition, ac, nullptr, symbol("test-choice"), external_first);
+            auto second = assumptions.add_assumption(condition, ac, nullptr, symbol("test-choice"), !external_first);
+            ENSURE(first != second);
+            ENSURE(assumptions.add_assumption(condition, ac, nullptr, symbol("test-choice"), external_first) == first);
+            root->set_conflict(stx::br_plugin_base, external_first ? first : second);
+            proofs.propagate(*root, "test-conflict");
+            proofs.end(*root, stx::search_result::unsat);
+            expr_ref fact(proofs.get_fact(), m);
+            ENSURE(any_of(subterms::ground(fact), [&](expr* e) { return e == condition; }));
+        }
+    }
+
+    static void check_seq_proof_bridges(ast_manager& m, proof* root, char const* rule) {
+        seq_util u(m);
+        ptr_vector<proof> todo;
+        obj_hashtable<proof> seen;
+        todo.push_back(root);
+        unsigned checked = 0;
+        while (!todo.empty()) {
+            proof* pr = todo.back();
+            todo.pop_back();
+            if (seen.contains(pr))
+                continue;
+            seen.insert(pr);
+            for (unsigned i = 0; i < m.get_num_parents(pr); ++i)
+                todo.push_back(m.get_parent(pr, i));
+            if (!u.is_proof(pr) || pr->get_decl()->get_parameter(0).get_symbol() != symbol(rule))
+                continue;
+            expr_ref counterexample(m.mk_not(m.get_fact(pr)), m);
+            if (symbol(rule) == symbol("seq-axiom-normalize")) {
+                ENSURE(m.get_num_parents(pr) == 1);
+                counterexample = m.mk_and(m.get_fact(m.get_parent(pr, 0)), counterexample);
+            }
+            ast_manager checker;
+            ast_translation translate(m, checker);
+            scoped_rlimit limit(checker.limit(), 1000000);
+            params_ref p;
+            p.set_sym("string_solver", symbol("nseq"));
+            solver_ref s = mk_smt_solver(checker, p, symbol("ALL"));
+            s->assert_expr(translate(counterexample.get()));
+            ENSURE(s->check_sat(0, nullptr) == l_false);
+            ++checked;
+        }
+        ENSURE(checked > 0);
+    }
+
     static void tst_nseq_proof() {
         ast_manager m(PGM_ENABLED);
         reg_decl_plugins(m);
@@ -210,6 +278,7 @@ namespace {
                 todo.push_back(m.get_parent(pr, i));
         }
         ENSURE(connected_inputs);
+        check_seq_proof_bridges(m, retained, "seq-input");
         s->pop(1);
         ENSURE(s->check_sat(0, nullptr) == l_true);
         ENSURE(count_seq_proofs(m, retained, symbol("seq-conflict")) > 0);
@@ -1795,6 +1864,8 @@ namespace {
                 if (!count)
                     std::cerr << "nseq proof is missing " << rule << ": " << input << "\n";
                 ENSURE(count > 0);
+                if (!strcmp(rule, "seq-axiom-normalize"))
+                    check_seq_proof_bridges(m, pr, rule);
             }
         }
     }
@@ -2633,6 +2704,37 @@ namespace {
         }
     }
 
+    static void tst_nseq_ubv_cancellation() {
+        for (bool proofs : {false, true}) {
+            for (unsigned budget : {512u, 1024u, 2048u}) {
+                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                reg_decl_plugins(m);
+                seq_util u(m);
+                bv_util bv(m);
+                params_ref p;
+                p.set_sym("string_solver", symbol("nseq"));
+                solver_ref s = mk_smt_solver(m, p, symbol("ALL"));
+                expr_ref b(m.mk_const("b", bv.mk_sort(8)), m);
+                for (unsigned i = 0; i < 8; ++i) {
+                    expr_ref bit(bv.mk_extract(i, i, b), m);
+                    expr_ref value(bv.mk_numeral((37u >> i) & 1u, 1), m);
+                    s->assert_expr(m.mk_eq(bit, value));
+                }
+                expr_ref converted(u.str.mk_ubv2s(b), m);
+                expr_ref word(u.str.mk_string("38"), m);
+                s->assert_expr(m.mk_eq(converted, word));
+                {
+                    scoped_rlimit limit(m.limit(), budget);
+                    ENSURE(s->check_sat(0, nullptr) != l_true);
+                }
+                {
+                    scoped_rlimit limit(m.limit(), 2000000);
+                    ENSURE(s->check_sat(0, nullptr) == l_false);
+                }
+            }
+        }
+    }
+
     static void tst_nseq_small_itos_bounds() {
         char const* inputs[] = {
             R"(
@@ -2839,6 +2941,7 @@ namespace {
 void tst_seq_proof() {
     tst_seq_proof_constructor();
     tst_constraint_proofs();
+    tst_assumption_contexts();
     tst_nseq_proof();
     tst_branch_then_unsat(true);
 }
@@ -2918,6 +3021,7 @@ void tst_seq_eq_facet() {
     tst_nseq_short_stoi_bounds();
     tst_nseq_small_itos_bounds();
     tst_nseq_narrow_ubv_conversion();
+    tst_nseq_ubv_cancellation();
     tst_nseq_single_char_stoi_digit();
     tst_nseq_stoi_sat_reconciliation();
     std::cout << "seq_eq_facet: all tests passed\n";

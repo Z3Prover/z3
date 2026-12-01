@@ -68,6 +68,8 @@ void seq_axioms::set_phase(expr* e) {
 
 
 void seq_axioms::add_clause(expr_ref_vector const& clause, proof* pr) {
+    // Rewriting and internalizing a published axiom must finish together.
+    scoped_suspend_rlimit suspend(m.limit());
     proof_ref source(pr, m);
     if (m.proofs_enabled() && !source && m_clause_rule != symbol::null) {
         expr_ref fact(mk_or(clause), m);

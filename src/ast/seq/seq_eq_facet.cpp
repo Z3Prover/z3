@@ -648,9 +648,10 @@ namespace seq {
                                 hi = rational::one();
                                 return;
                             }
+                            expr_ref length(u.str.mk_length(v), m);
                             eq_tree::dep_tracker dep = nullptr;
-                            ac.lower_bound(u.str.mk_length(v), lo, dep);
-                            has_hi = ac.upper_bound(u.str.mk_length(v), hi, dep);
+                            ac.lower_bound(length, lo, dep, false);
+                            has_hi = ac.upper_bound(length, hi, dep, false);
                         };
                         rational lo1, hi1, lo2, hi2;
                         bool has_hi1, has_hi2;

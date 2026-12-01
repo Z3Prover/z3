@@ -1409,7 +1409,7 @@ namespace {
             expr* m_length;
             bounded_context(ast_manager& m, seq_util& u, trail_stack& trail, expr* length) :
                 null_ambient_context(m, u, trail), m_length(length) {}
-            bool lower_bound(expr* e, rational& lo, seq::eq_tree::dep_tracker& dep) override {
+            bool lower_bound(expr* e, rational& lo, seq::eq_tree::dep_tracker& dep, bool = true) override {
                 if (e != m_length)
                     return false;
                 lo = rational(2);
