@@ -200,7 +200,7 @@ namespace smt {
         bool add_index_suffix_axiom(expr* e);
         void add_ubv_string(expr* e);
         bool check_ubv_strings();
-        bool add_ho_eq(expr* lhs, expr* rhs, expr* premise);
+        bool add_ho_eq(expr* lhs, expr* rhs, expr* premise, proof* pr);
         bool find_ho_elaboration(expr* term, expr*& elaboration) const;
         bool is_ho_input(expr* term) const;
         bool propagate_ho_witness(expr* term);

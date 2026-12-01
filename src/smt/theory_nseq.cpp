@@ -205,7 +205,7 @@ namespace smt {
             m,
             m_seq,
             m_rewriter,
-            [this](expr* lhs, expr* rhs, expr* premise) { return add_ho_eq(lhs, rhs, premise); },
+            [this](expr* lhs, expr* rhs, expr* premise, proof* pr) { return add_ho_eq(lhs, rhs, premise, pr); },
             [this](expr* term, expr*& elaboration) { return find_ho_elaboration(term, elaboration); });
         m_ambient->stoi_facet(*m_root).set_instantiate([this](expr* e, unsigned k) { m_ax.add_stoi_axiom(e, k); });
 
@@ -1577,7 +1577,7 @@ namespace smt {
             walk_class ? ensure_length_var(lhs) : ensure_length_var_single(lhs);
     }
 
-    bool theory_nseq::add_ho_eq(expr* lhs, expr* rhs, expr* premise) {
+    bool theory_nseq::add_ho_eq(expr* lhs, expr* rhs, expr* premise, proof* pr) {
         expr_ref normalized(rhs, m);
         m_th_rewriter(normalized);
         rhs = normalized;
@@ -1613,10 +1613,10 @@ namespace smt {
                     ctx.set_true_first_flag(guard.var());
             }
             literal clause[] = {~guard, lit};
-            ctx.mk_th_axiom(get_id(), 2, clause);
+            m_ax.add_axiom_clause(2, clause, pr);
         }
         else
-            ctx.mk_th_axiom(get_id(), 1, &lit);
+            m_ax.add_axiom_clause(1, &lit, pr);
         TRACE(seq, tout << "nseq ho equality: "
                         << mk_bounded_pp(lhs, m, 3) << " = "
                         << mk_bounded_pp(rhs, m, 3) << "\n";);

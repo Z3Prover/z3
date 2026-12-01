@@ -201,7 +201,7 @@ namespace seq {
 
         // Ask the ambient context to add a standing clause directly to
         // the ambient SMT solver.
-        virtual void add_axiom(expr_ref_vector const& clause) = 0;
+        virtual void add_axiom(expr_ref_vector const& clause, proof* pr = nullptr) = 0;
 
         // Retrieve one of this node's sibling facets with its concrete
         // type. These are templates so they are only instantiated at
@@ -252,7 +252,7 @@ namespace seq {
         dep_tracker_t literal_if_false(expr* e) const { return m_ac.literal_if_false(e); }
         dep_tracker_t add_conditional_dep(expr* e, bool external = false) const { return m_ac.add_conditional_dep(e, external); }
         void add_diseq_axiom(expr* e1, expr* e2) const { m_ac.add_diseq_axiom(e1, e2); }
-        void add_axiom(expr_ref_vector const& clause) const { m_ac.add_axiom(clause); }
+        void add_axiom(expr_ref_vector const& clause, proof* pr = nullptr) const { m_ac.add_axiom(clause, pr); }
         trail_stack& trail() const { return m_ac.trail(); }
         theory_seq_params const& fparams() const { return m_ac.fparams(); }
 
@@ -298,7 +298,7 @@ namespace seq {
         trail_stack& trail() override { return m_trail; }
         theory_seq_params const& fparams() const override { return m_params; }
         void add_diseq_axiom(expr*, expr*) override {}
-        void add_axiom(expr_ref_vector const&) override {}
+        void add_axiom(expr_ref_vector const&, proof* = nullptr) override {}
     protected:
         dep_tracker_t mk_leaf_dep(unsigned) const override { return dep_tracker_t(); }
     };

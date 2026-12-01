@@ -50,7 +50,16 @@ namespace {
         sf.add_constraint(m.mk_eq(length, a.mk_int(1)));
         sf.add_constraint(m.mk_eq(folded, a.mk_int(5)));
         seq::ho_facet hf(trail, m, u, rw,
-            [](expr*, expr*, expr*) { return false; },
+            [&](expr* lhs, expr* rhs, expr* premise, proof* pr) {
+                if (proofs) {
+                    expr_ref fact(m.mk_eq(lhs, rhs), m);
+                    if (premise)
+                        fact = m.mk_implies(premise, fact);
+                    ENSURE(pr && m.get_fact(pr) == fact);
+                    ENSURE(u.is_proof(pr));
+                }
+                return false;
+            },
             [](expr*, expr*&) { return false; });
         hf.add_term(folded);
         ENSURE(hf.propagate_model(sf));

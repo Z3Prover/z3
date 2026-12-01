@@ -25,6 +25,7 @@ Revision History:
 #include "ast/seq/seq_skolem.h"
 #include "ast/seq/seq_axioms.h"
 #include "smt/smt_theory.h"
+#include "util/util.h"
 
 namespace smt {
 
@@ -37,6 +38,7 @@ namespace smt {
         seq::skolem    m_sk;
         seq::axioms    m_ax;
         bool           m_digits_initialized;
+        symbol         m_clause_rule;
 
         context& ctx() { return th.get_context(); }
         literal mk_eq(expr* a, expr* b);
@@ -45,7 +47,7 @@ namespace smt {
                        literal l4 = null_literal, literal l5 = null_literal) { add_axiom5(l1, l2, l3, l4, l5); }
 
         void ensure_digit_axiom();
-        void add_clause(expr_ref_vector const& lits);
+        void add_clause(expr_ref_vector const& lits, proof* pr = nullptr);
         void set_phase(expr* e);
 
     public:
@@ -65,9 +67,18 @@ namespace smt {
         void add_nth_axiom(expr* n) { m_ax.nth_axiom(n); }
         void add_itos_axiom(expr* n) { m_ax.itos_axiom(n); }
         void mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) { m_ax.mk_itos_coherence_clause(e, value, clause); }
-        void add_ho_predicate_axiom(expr* term) { m_ax.ho_predicate_axiom(term); }
-        void add_stoi_axiom_re(expr* n) { m_ax.stoi_axiom_re(n); }
-        void add_stoi_axiom(expr* e, unsigned k) { m_ax.stoi_axiom(e, k); }
+        void add_ho_predicate_axiom(expr* term) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-ho-predicate"));
+            m_ax.ho_predicate_axiom(term);
+        }
+        void add_stoi_axiom_re(expr* n) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-stoi-language"));
+            m_ax.stoi_axiom_re(n);
+        }
+        void add_stoi_axiom(expr* e, unsigned k) {
+            flet<symbol> rule(m_clause_rule, symbol("seq-stoi-unfold"));
+            m_ax.stoi_axiom(e, k);
+        }
         void add_itos_axiom(expr* s, unsigned k) { m_ax.itos_axiom(s, k); }
         void add_ubv2s_axiom(expr* b, unsigned k) { m_ax.ubv2s_axiom(b, k); }
         void add_ubv2s_len_axiom(expr* b, unsigned k) { m_ax.ubv2s_len_axiom(b, k); }
@@ -79,8 +90,9 @@ namespace smt {
         void add_unit_axiom(expr* n) { m_ax.unit_axiom(n); }
         void add_length_axiom(expr* n) { m_ax.length_axiom(n); }
 
-        // Expose the ordinary clause-to-theory-axiom path to external callers.
-        void add_axiom_clause(expr_ref_vector const& clause) { add_clause(clause); }
+        // Publish clauses while retaining their source proof when available.
+        void add_axiom_clause(expr_ref_vector const& clause, proof* pr = nullptr) { add_clause(clause, pr); }
+        void add_axiom_clause(unsigned num_lits, literal* lits, proof* pr = nullptr);
 
     };
 

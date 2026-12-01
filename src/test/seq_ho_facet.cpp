@@ -19,8 +19,8 @@ Abstract:
 #include "ast/seq/seq_ho_facet.h"
 #include <iostream>
 
-static void tst_unfolded_obligations() {
-    ast_manager m;
+static void tst_unfolded_obligations(bool proofs) {
+    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
     reg_decl_plugins(m);
     trail_stack trail;
     seq_util seq(m);
@@ -34,16 +34,26 @@ static void tst_unfolded_obligations() {
     expr_ref function(m.mk_fresh_const("f", function_sort), m);
     expr_ref sequence(m.mk_fresh_const("s", sequence_sort), m);
     expr_ref mapped(seq.str.mk_map(function, sequence), m);
+    sort* indexed_domains[] = {integers, integers};
+    sort_ref indexed_function_sort(arrays.mk_array_sort(2, indexed_domains, booleans), m);
+    expr_ref indexed_function(m.mk_fresh_const("fi", indexed_function_sort), m);
     expr_ref zero(arith.mk_int(0), m);
+    expr_ref indexed_map(seq.str.mk_mapi(indexed_function, zero, sequence), m);
     expr_ref unit(seq.str.mk_unit(zero), m);
     expr_ref_vector equalities(m);
     bool elaborate = false;
     seq::ho_facet facet(
         trail, m, seq, rewriter,
-        [&](expr* lhs, expr* rhs, expr* premise) {
+        [&](expr* lhs, expr* rhs, expr* premise, proof* pr) {
             expr_ref equality(m.mk_eq(lhs, rhs), m);
             if (premise)
                 equality = m.mk_implies(premise, equality);
+            if (proofs) {
+                ENSURE(pr && m.get_fact(pr) == equality);
+                ENSURE(seq.is_proof(pr));
+                ENSURE(pr->get_decl()->get_parameter(0).get_symbol() ==
+                       symbol(premise ? "seq-ho-elaborate" : "seq-ho-map-length"));
+            }
             if (equalities.contains(equality))
                 return false;
             equalities.push_back(equality);
@@ -54,6 +64,7 @@ static void tst_unfolded_obligations() {
             return output != nullptr;
         });
     facet.add_term(mapped);
+    facet.add_term(indexed_map);
     ENSURE(facet.propagate_lengths());
     ENSURE(!facet.is_satisfied());
     trail.push_scope();
@@ -79,8 +90,15 @@ static void tst_unfolded_obligations() {
     expr_ref empty_map(seq.str.mk_map(function, seq.str.mk_empty(sequence_sort)), m);
     seq::ho_facet structural_facet(
         trail, m, seq, rewriter,
-        [&](expr* lhs, expr* rhs, expr* premise) {
+        [&](expr* lhs, expr* rhs, expr* premise, proof* pr) {
             ENSURE(!premise);
+            if (proofs) {
+                expr_ref equality(m.mk_eq(lhs, rhs), m);
+                ENSURE(pr && m.get_fact(pr) == equality);
+                ENSURE(seq.is_proof(pr));
+                ENSURE(pr->get_decl()->get_parameter(0).get_symbol() ==
+                       symbol(lhs == empty_map ? "seq-ho-rewrite" : "seq-ho-map-length"));
+            }
             return true;
         },
         [](expr*, expr*&){ return false; });
@@ -90,8 +108,8 @@ static void tst_unfolded_obligations() {
 }
 
 // len(fold(f, b, s)) = len(b) + c * len(s) when each step adds c elements.
-static void tst_fold_length_laws() {
-    ast_manager m;
+static void tst_fold_length_laws(bool proofs) {
+    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
     reg_decl_plugins(m);
     seq_util seq(m);
     arith_util arith(m);
@@ -126,8 +144,13 @@ static void tst_fold_length_laws() {
         expr_ref_vector lhs(m), rhs(m);
         seq::ho_facet facet(
             trail, m, seq, rewriter,
-            [&](expr* l, expr* r, expr* premise) {
+            [&](expr* l, expr* r, expr* premise, proof* pr) {
                 ENSURE(!premise);
+                if (proofs) {
+                    expr_ref fact(m.mk_eq(l, r), m);
+                    ENSURE(pr && m.get_fact(pr) == fact);
+                    ENSURE(seq.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-ho-fold-length"));
+                }
                 lhs.push_back(l);
                 rhs.push_back(r);
                 return true;
@@ -156,8 +179,10 @@ static void tst_fold_length_laws() {
 }
 
 void tst_seq_ho_facet() {
-    tst_unfolded_obligations();
-    tst_fold_length_laws();
+    for (bool proofs : {false, true}) {
+        tst_unfolded_obligations(proofs);
+        tst_fold_length_laws(proofs);
+    }
     ast_manager m;
     reg_decl_plugins(m);
     trail_stack trail;
@@ -168,7 +193,7 @@ void tst_seq_ho_facet() {
         m,
         seq,
         rewriter,
-        [](expr*, expr*, expr*) { return false; },
+        [](expr*, expr*, expr*, proof*) { return false; },
         [](expr*, expr*&) { return false; });
     app* term = m.mk_true();
 

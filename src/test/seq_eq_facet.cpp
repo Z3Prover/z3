@@ -219,8 +219,8 @@ namespace {
         ENSURE(count_seq_proofs(m, s->get_proof(), symbol("seq-conflict")) > 0);
     }
 
-    static void tst_stoi_reentrant_axioms() {
-        ast_manager m;
+    static void tst_stoi_reentrant_axioms(bool proofs = false) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         seq_util u(m);
         arith_util a(m);
@@ -229,9 +229,13 @@ namespace {
             expr_ref_vector axioms;
             ambient(ast_manager& m, seq_util& u, trail_stack& trail) :
                 null_ambient_context(m, u, trail), axioms(m) {}
-            void add_axiom(expr_ref_vector const& clause) override {
+            void add_axiom(expr_ref_vector const& clause, proof* pr = nullptr) override {
                 ENSURE(clause.size() == 3);
                 axioms.push_back(mk_or(clause));
+                if (m.proofs_enabled()) {
+                    ENSURE(pr && m.get_fact(pr) == axioms.back());
+                    ENSURE(u.is_proof(pr) && pr->get_decl()->get_parameter(0).get_symbol() == symbol("seq-stoi-upper-bound"));
+                }
             }
         } ac(m, u, trail);
         seq::stoi_facet facet(trail, m, u, a);
@@ -1766,8 +1770,9 @@ namespace {
         }
     }
 
-    static void check_nseq_unsat(char const* input, unsigned budget = 1000000) {
-        ast_manager m;
+    static void check_nseq_unsat(char const* input, unsigned budget = 1000000,
+                                 std::initializer_list<char const*> proof_rules = {}) {
+        ast_manager m(proof_rules.size() ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         scoped_rlimit limit(m.limit(), budget);
         cmd_context cmd(false, &m);
@@ -1782,6 +1787,43 @@ namespace {
         if (result != l_false)
             std::cerr << "nseq expected unsat: " << input << "\nresult " << result << " " << s->reason_unknown() << "\n";
         ENSURE(result == l_false);
+        if (proof_rules.size()) {
+            proof_ref pr(s->get_proof(), m);
+            ENSURE(pr && m.is_false(m.get_fact(pr)));
+            for (char const* rule : proof_rules) {
+                unsigned count = count_seq_proofs(m, pr, symbol(rule));
+                if (!count)
+                    std::cerr << "nseq proof is missing " << rule << ": " << input << "\n";
+                ENSURE(count > 0);
+            }
+        }
+    }
+
+    static void tst_nseq_axiom_provenance() {
+        check_nseq_unsat(R"(
+            (declare-const s (Seq Int))
+            (declare-const p (Seq Int))
+            (declare-const f (Array Int Bool))
+            (assert (seq.prefixof p s))
+            (assert (not (seq.prefixof (seq.map f p) (seq.map f s))))
+        )", 1000000, {"seq-ho-predicate"});
+        check_nseq_unsat(R"(
+            (declare-const s (Seq Int))
+            (assert (<= (seq.len (seq.foldl
+                (lambda ((acc (Seq Int)) (x Int)) (seq.++ (seq.unit x) acc))
+                (seq.unit 0) s)) 0))
+        )", 1000000, {"seq-ho-fold-length", "seq-axiom-normalize"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (= (str.to_int s) 0))
+            (assert (not (str.in_re s (re.* (re.range "0" "9")))))
+        )", 1000000, {"seq-stoi-language"});
+        check_nseq_unsat(R"(
+            (declare-const s String)
+            (assert (str.prefixof "7" s))
+            (assert (= (str.len s) 1))
+            (assert (= (str.to_int s) 8))
+        )", 1000000, {"seq-stoi-unfold", "seq-digit-to-int"});
     }
 
     static void tst_nseq_nth_models() {
@@ -2720,6 +2762,8 @@ void tst_seq_proof() {
 
 void tst_seq_eq_facet() {
     tst_stoi_reentrant_axioms();
+    tst_stoi_reentrant_axioms(true);
+    tst_nseq_axiom_provenance();
     tst_ambient_fresh_vars();
     tst_element_equality_substitution();
     tst_word_eq_finite_priority();

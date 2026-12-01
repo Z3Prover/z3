@@ -77,8 +77,8 @@ namespace seq {
         }
 
         // Reuse seq_axioms' ordinary clause-to-theory-axiom path.
-        void add_axiom(expr_ref_vector const& clause) override {
-            m_th.m_ax.add_axiom_clause(clause);
+        void add_axiom(expr_ref_vector const& clause, proof* pr = nullptr) override {
+            m_th.m_ax.add_axiom_clause(clause, pr);
         }
 
         trail_stack& trail() override { return m_th.m_tree.trail(); }

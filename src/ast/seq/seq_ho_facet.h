@@ -87,7 +87,7 @@ namespace seq {
 
     class ho_facet : public stx::facet_i {
         // A non-null premise guards an equality obtained from an input elaboration.
-        using add_eq_t = std::function<bool(expr*, expr*, expr*)>;
+        using add_eq_t = std::function<bool(expr*, expr*, expr*, proof*)>;
         using find_elaboration_t = std::function<bool(expr*, expr*&)>;
 
         ast_manager& m;
@@ -103,6 +103,17 @@ namespace seq {
         expr_ref_vector m_fold_growth_pinned;
         unsigned m_num_ho_unfolds = 0;
         unsigned m_num_length_axioms = 0;
+
+        bool add_eq(expr* lhs, expr* rhs, expr* premise, char const* rule) {
+            proof_ref pr(m);
+            if (m.proofs_enabled()) {
+                expr_ref fact(m.mk_eq(lhs, rhs), m);
+                if (premise)
+                    fact = m.mk_implies(premise, fact);
+                pr = m_seq.mk_proof(symbol(rule), 0, nullptr, fact);
+            }
+            return m_add_eq(lhs, rhs, premise, pr);
+        }
 
         bool is_ho_map(expr* term, expr*& f, expr*& i, expr*& s) const {
             f = i = s = nullptr;
@@ -238,7 +249,7 @@ namespace seq {
                 }
                 else
                     continue;
-                if (m_add_eq(len_term, len_input, nullptr)) {
+                if (add_eq(len_term, len_input, nullptr, b ? "seq-ho-fold-length" : "seq-ho-map-length")) {
                     ++m_num_length_axioms;
                     progress = true;
                 }
@@ -263,7 +274,7 @@ namespace seq {
                     term->get_args(),
                     eager_rewritten);
                 if (eager_status != BR_FAILED) {
-                    if (m_add_eq(term, eager_rewritten, nullptr))
+                    if (add_eq(term, eager_rewritten, nullptr, "seq-ho-rewrite"))
                         ++m_num_ho_unfolds;
                     m_unfolded.insert(term);
                     m_trail.push(insert_obj_trail<expr>(m_unfolded, term));
@@ -293,7 +304,7 @@ namespace seq {
                     rewritten);
                 if (status != BR_FAILED) {
                     expr_ref premise(m.mk_eq(s, elaboration), m);
-                    if (m_add_eq(term, rewritten, premise))
+                    if (add_eq(term, rewritten, premise, "seq-ho-elaborate"))
                         ++m_num_ho_unfolds;
                     m_unfolded.insert(term);
                     m_trail.push(insert_obj_trail<expr>(m_unfolded, term));
@@ -350,7 +361,7 @@ namespace seq {
                     definition_proof = m_seq.mk_proof(symbol("seq-ho-unfold"), 0, nullptr, definition);
                 if (sf.add_constraint(definition, nullptr, definition_proof, symbol("seq-ho-unfold"))) {
                     if (publish)
-                        m_add_eq(term, result, guard);
+                        m_add_eq(term, result, guard, definition_proof);
                     progress = true;
                 }
                 expr_ref shape_axiom(m.mk_implies(guard, m.mk_eq(s, shape)), m);
@@ -359,7 +370,7 @@ namespace seq {
                     shape_proof = m_seq.mk_proof(symbol("seq-ho-input"), 0, nullptr, shape_axiom);
                 if (sf.add_constraint(shape_axiom, nullptr, shape_proof, symbol("seq-ho-input"))) {
                     if (publish)
-                        m_add_eq(s, shape, guard);
+                        m_add_eq(s, shape, guard, shape_proof);
                     progress = true;
                 }
             }

@@ -32,6 +32,7 @@ Author:
 #pragma once
 
 #include "ast/ast.h"
+#include "ast/ast_util.h"
 #include "ast/ast_pp.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
@@ -153,7 +154,12 @@ namespace seq {
                     clause.push_back(m.mk_not(len_eq_k));
                     clause.push_back(m.mk_not(ge0));
                     clause.push_back(le_max);
-                    ac.add_axiom(clause);
+                    proof_ref pr(m);
+                    if (m.proofs_enabled()) {
+                        expr_ref fact(mk_or(clause), m);
+                        pr = u.mk_proof(symbol("seq-stoi-upper-bound"), 0, nullptr, fact);
+                    }
+                    ac.add_axiom(clause, pr);
                 }
 
                 set_depth(idx, k);
