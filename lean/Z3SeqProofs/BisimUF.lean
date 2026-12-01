@@ -4,25 +4,66 @@ import Z3SeqProofs.UnionFind
 /-
 The union-find bisimulation of `regex_bisim::are_equivalent_core`
 (`src/ast/rewriter/seq_regex_bisim.cpp`), modeled step by step on top of
-the functional union-find of `UnionFind.lean`:
+the functional union-find of `UnionFind.lean`, including its tracking of
+guards that it cannot decide:
 
+* `cofs` is `brz_derivative_cofactors`: the guarded leaves `(g, ℓ)` of
+  the symbolic derivative of a state.
+* `ev` is the guard evaluation of pass 1, `m.is_true(g) ? l_true :
+  predicate_algebra::eval(g)`, with `some true`, `some false` and `none`
+  for `l_true`, `l_false` and `l_undef`.
 * `mergeLeaf` is `merge_leaf`: an xor-leaf `a ⊕ b` contributes the pair
   `(a, b)` and any other leaf `ℓ` the pair `(∅, ℓ)`; if the two sides are
   already similar nothing happens (`return false`), otherwise their
   classes are merged.
-* `pushLeaves` is pass 2 of the main loop: every leaf whose pair caused a
-  merge is pushed onto the worklist (`m_stack.push_back`, LIFO).
-* `bisimLoop` is the `while` loop: pop a state, answer `some false` if
-  one of its leaves is nullable or flagged by `classical_distinguishing`
-  (pass 1), otherwise run pass 2. `fuel` plays the role of
-  `m_step_bound`, and `none` is `l_undef`.
+* `keptLeaves` is what pass 1 of the main loop keeps: the leaves that
+  are not syntactically empty and whose guard `ev` does not refute
+  (`cofLive`), and that are neither nullable nor flagged by
+  `classical_distinguishing` (`leafDist`). A kept leaf is certain if its
+  state is and `ev` proves its guard satisfiable (`guardSure`).
+* `pushLeaves` is pass 2: every kept leaf whose pair caused a merge is
+  pushed onto the worklist with its flag (`push_work`, LIFO).
+* `bisimLoop` is the `while` loop. `fuel` plays the role of
+  `m_step_bound`, `unc` of `m_uncertain` and the flags on the worklist
+  of `m_certain`; `none` is `l_undef`. A nullable or distinguishing live
+  leaf yields `some false` on a certain path. On an uncertain one it is
+  neither merged nor explored and only sets `unc`, which rules out
+  `some true`. Once `unc` is set, uncertain states are skipped, and the
+  loop gives up when no certain state is left (`m_num_certain == 0`,
+  which Z3 checks before the step bound; both exits are `l_undef`). Z3
+  returns `l_false` at the first certain distinguishing leaf while it
+  filters; testing for one before filtering, as here, gives the same
+  verdict.
 * `bisimEmpty` is everything after `r0` is built. It decides emptiness of
   an arbitrary `r0` (`some true`: `r0` is empty).
 * `areEquivalentCore` is `are_equivalent_core`: `p ≡ q` iff `smartXor p q`
   (`mk_re_xor_simplified`) is empty.
 
-The other `l_undef` exits (`is_supported`, undecided `nullability`) have
-no counterpart: `null` is total on the closed `RE` type.
+Guards can mention free constants, e.g. `select` on an uninterpreted
+array in `re.of.pred A`, so `eval` may fail to decide a guard, and a path
+can carry a guard that is unsatisfiable without `eval` refuting it (a
+phantom leaf). The verdicts hold in every interpretation of the free
+constants. An interpretation is an `EBA` instance in which only `models`
+varies; the computation never consults `models`, so the same run is
+checked against each. Z3's `eval` and `classical_distinguishing` satisfy
+`EvSat`, `EvUnsat` and `CdSound` in every interpretation, hence:
+
+* `some true` needs only `CofsComplete` and `EvUnsat`. It is reached only
+  if no leaf was dropped as distinguishing, and then every leaf whose
+  guard `ev` does not refute is checked and merged, so the explored edges
+  over-approximate the transitions of every interpretation.
+* `some false` needs `CofsSound`, `EvSat` and `CdSound`. The deciding
+  leaf is reached along a certain path, whose guards are all satisfiable,
+  so it denotes a residual of `r0`.
+
+A state is pushed only on its first merge, so a state first reached along
+an uncertain path is never re-explored as certain. This loses
+completeness, never soundness.
+
+Not modeled: `is_supported` and an undecided `nullability` (`l_undef`),
+which cannot arise on the closed `RE` type, where `null` is total; and
+the pruning and leaf simplifications of `brz_derivative_cofactors` (see
+`z3Cofs`).
 
 Unlike `decideEquiv` (`BisimDecide.lean`), which explores every
 cofactor-reachable state of `p ⊕ q` with a visited list, a state is
@@ -31,26 +72,27 @@ iterations is bounded by the number of successful merges.
 
 Since a non-xor leaf `ℓ` is recorded as the pair `(∅, ℓ)`, the union-find
 doubles as an emptiness cache: the class of `∅` is the set of states
-assumed empty. Equivalence and emptiness are one procedure. The leaf
-function and `classical_distinguishing` are abstract interfaces
-(`LeavesSound`/`LeavesComplete`, `CdSound`), so any language-preserving
-rewriting of the leaves is admitted. `z3Leaves` instantiates them with the
-cofactor leaves post-processed by `mk_xor0` (`smartXor0`), whose
-`a ⊕ ∅ ↦ a` turns an xor-leaf into a plain leaf, i.e. an equivalence
-query into an emptiness query. Z3's other leaf simplifications are not
-modeled (see `z3Leaves`).
+assumed empty. Equivalence and emptiness are one procedure. The cofactor
+function, the guard evaluation and `classical_distinguishing` are
+abstract interfaces (`CofsSound`/`CofsComplete`, `EvSat`/`EvUnsat`,
+`CdSound`), so any language-preserving rewriting of the leaves is
+admitted. `z3Cofs` instantiates the cofactor function with the linear
+form of `sder`, its leaves post-processed by `mk_xor0` (`smartXor0`),
+whose `a ⊕ ∅ ↦ a` turns an xor-leaf into a plain leaf, i.e. an
+equivalence query into an emptiness query.
 
 Merges are speculative: `merge_leaf` merges a pair before anything is
 known about it, so `~_U` is not language equivalence while the loop runs.
 The invariant `Inv` instead tracks a ghost list `M` of the merged leaves:
 `~_U` is contained in the equivalence closure of their pairs (`joined`),
-every merged leaf is still on the worklist or has all its own pairs
-merged (`pending`), and no merged leaf is nullable (`nonnull`). Once the
-worklist is empty, the pairs of `M` form a bisimulation up to equivalence,
-so every merged leaf is empty (`Inv.empty_of_done`), `~_U` implies
-language equivalence (`Inv.similar_lang`), and the final union-find state
-is `ClassSound` (`Inv.classSound`). A `some false` verdict is justified
-separately: every worklist state is reachable from `r0`, so a nullable or
+every merged leaf is still on the worklist or has the pairs of all its
+live cofactors merged (`pending`), and no merged leaf is nullable
+(`nonnull`). Once the worklist is empty, the pairs of `M` form a
+bisimulation up to equivalence, so every merged leaf is empty
+(`Inv.empty_of_done`), `~_U` implies language equivalence
+(`Inv.similar_lang`), and the final union-find state is `ClassSound`
+(`Inv.classSound`). A `some false` verdict is justified separately: every
+certain worklist state is reachable from `r0`, so a certain nullable or
 distinguishing leaf yields a word in `L r0`.
 -/
 namespace Z3SeqProofs
@@ -96,13 +138,23 @@ theorem pairOf_correct (l : RE α) (w : List σ) :
     L l w ↔ (L (pairOf l).1 w ↔ ¬ L (pairOf l).2 w) := by
   cases l <;> first | exact Iff.rfl | exact self_iff_false_iff_not _
 
-/-- Every leaf denotes a residual of its state. -/
-def LeavesSound (leaves : RE α → List (RE α)) : Prop :=
-  ∀ r, ∀ l ∈ leaves r, ∃ c : σ, ∀ v, L l v ↔ L r (c :: v)
+/-- At every character its guard admits, a cofactor denotes the residual
+of its state. -/
+def CofsSound (cofs : RE α → List (α × RE α)) : Prop :=
+  ∀ r, ∀ c ∈ cofs r, ∀ a : σ, EBA.models c.1 a = true → ∀ v, L c.2 v ↔ L r (a :: v)
 
-/-- Every residual of a state is denoted by one of its leaves. -/
-def LeavesComplete (leaves : RE α → List (RE α)) : Prop :=
-  ∀ r (c : σ), ∃ l ∈ leaves r, ∀ v, L l v ↔ L r (c :: v)
+/-- Every residual of a state is denoted by a cofactor whose guard admits
+the character. -/
+def CofsComplete (cofs : RE α → List (α × RE α)) : Prop :=
+  ∀ r (a : σ), ∃ c ∈ cofs r, EBA.models c.1 a = true ∧ ∀ v, L c.2 v ↔ L r (a :: v)
+
+/-- `ev` answers `l_true` only on satisfiable guards. -/
+def EvSat (ev : α → Option Bool) : Prop :=
+  ∀ g, ev g = some true → ∃ a : σ, EBA.models g a = true
+
+/-- `ev` answers `l_false` only on unsatisfiable guards. -/
+def EvUnsat (ev : α → Option Bool) : Prop :=
+  ∀ g, ev g = some false → ∀ a : σ, EBA.models g a = false
 
 /-- `classical_distinguishing` only fires on non-empty leaves. -/
 def CdSound (cd : RE α → Bool) : Prop :=
@@ -130,7 +182,30 @@ end Semantics
 
 section Algorithm
 
-variable {α σ : Type} [EBA α σ] [DecidableEq α] [TotalOrder α]
+variable {α : Type}
+
+/-- A cofactor that pass 1 does not discard: its leaf is not
+syntactically empty, and `ev` does not refute its guard. -/
+def cofLive (ev : α → Option Bool) (c : α × RE α) : Bool :=
+  !c.2.isEmpty && !decide (ev c.1 = some false)
+
+/-- `ev` proves the guard satisfiable, so the path stays certain. -/
+def guardSure (ev : α → Option Bool) (g : α) : Bool :=
+  decide (ev g = some true)
+
+/-- A distinguishing leaf: nullable, or flagged by
+`classical_distinguishing`. -/
+def leafDist (cd : RE α → Bool) (l : RE α) : Bool :=
+  null l || cd l
+
+/-- The leaves pass 1 keeps for pass 2, each certain if its state is
+(`rc`) and `ev` proves its guard satisfiable. -/
+def keptLeaves (ev : α → Option Bool) (cd : RE α → Bool) (rc : Bool)
+    (cs : List (α × RE α)) : List (RE α × Bool) :=
+  (cs.filter fun c => cofLive ev c && !leafDist cd c.2).map
+    fun c => (c.2, rc && guardSure ev c.1)
+
+variable [DecidableEq α] [TotalOrder α]
 
 /-- `merge_leaf`: `none` if the leaf's pair is already similar (the C++
 `return false`), otherwise the state with the pair merged. -/
@@ -138,39 +213,51 @@ def mergeLeaf (U : UF (RE α)) (l : RE α) : Option (UF (RE α)) :=
   if Similar U (pairOf l).1 (pairOf l).2 then none
   else some (Merge U (pairOf l).1 (pairOf l).2)
 
-/-- Pass 2 of the main loop: `merge_leaf` each leaf in order, pushing
-those whose pair caused a merge. -/
-def pushLeaves : UF (RE α) → List (RE α) → List (RE α) → UF (RE α) × List (RE α)
+/-- Pass 2 of the main loop: `merge_leaf` each kept leaf in order,
+pushing those whose pair caused a merge together with their flag. -/
+def pushLeaves : UF (RE α) → List (RE α × Bool) → List (RE α × Bool) →
+    UF (RE α) × List (RE α × Bool)
   | U, S, [] => (U, S)
-  | U, S, l :: ls =>
-    match mergeLeaf U l with
-    | none => pushLeaves U S ls
-    | some U' => pushLeaves U' (l :: S) ls
+  | U, S, e :: es =>
+    match mergeLeaf U e.1 with
+    | none => pushLeaves U S es
+    | some U' => pushLeaves U' (e :: S) es
 
-/-- The main `while` loop over the worklist. -/
-def bisimLoop (leaves : RE α → List (RE α)) (cd : RE α → Bool) :
-    Nat → UF (RE α) → List (RE α) → Option Bool
-  | _, _, [] => some true
-  | 0, _, _ :: _ => none
-  | n + 1, U, r :: S =>
-    if (leaves r).any (fun l => null l || cd l) then some false
-    else bisimLoop leaves cd n (pushLeaves U S (leaves r)).1 (pushLeaves U S (leaves r)).2
+/-- The main `while` loop over the worklist of states and their certainty
+flags. -/
+def bisimLoop (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) (cd : RE α → Bool) :
+    Nat → Bool → UF (RE α) → List (RE α × Bool) → Option Bool
+  | _, unc, _, [] => if unc then none else some true
+  | 0, _, _, _ :: _ => none
+  | n + 1, unc, U, (r, rc) :: S =>
+    if unc && !(rc || S.any Prod.snd) then none
+    else if unc && !rc then bisimLoop cofs ev cd n unc U S
+    else if (cofs r).any (fun c => cofLive ev c && rc && guardSure ev c.1 && leafDist cd c.2) then
+      some false
+    else
+      bisimLoop cofs ev cd n (unc || (cofs r).any fun c => cofLive ev c && leafDist cd c.2)
+        (pushLeaves U S (keptLeaves ev cd rc (cofs r))).1
+        (pushLeaves U S (keptLeaves ev cd rc (cofs r))).2
 
 /-- `are_equivalent_core` after `r0` is built: `some true` means `r0` is
-empty, `some false` that it is not. -/
-def bisimEmpty (leaves : RE α → List (RE α)) (cd : RE α → Bool) (fuel : Nat) (r0 : RE α) :
-    Option Bool :=
+empty, `some false` that it is not. `r0` is reached along the empty
+path, which is certain. -/
+def bisimEmpty (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) (cd : RE α → Bool)
+    (fuel : Nat) (r0 : RE α) : Option Bool :=
   if r0.isEmpty then some true
   else if null r0 then some false
   else if cd r0 then some false
   else match mergeLeaf UF.init r0 with
     | none => some true
-    | some U => bisimLoop leaves cd fuel U [r0]
+    | some U => bisimLoop cofs ev cd fuel false U [(r0, true)]
+
+-- `smartXor` needs the alphabet: `isFullSeq` compares guards with `EBA.top`.
+variable {σ : Type} [EBA α σ]
 
 /-- `are_equivalent_core`: `p ≡ q` iff `p ⊕ q` is empty. -/
-def areEquivalentCore (leaves : RE α → List (RE α)) (cd : RE α → Bool) (fuel : Nat)
-    (p q : RE α) : Option Bool :=
-  if p = q then some true else bisimEmpty leaves cd fuel (smartXor p q)
+def areEquivalentCore (cofs : RE α → List (α × RE α)) (ev : α → Option Bool)
+    (cd : RE α → Bool) (fuel : Nat) (p q : RE α) : Option Bool :=
+  if p = q then some true else bisimEmpty cofs ev cd fuel (smartXor p q)
 
 end Algorithm
 
@@ -178,23 +265,26 @@ section Invariant
 
 variable {α : Type}
 
-/-- All pairs of `r`'s leaves are merged: `r` has been processed. -/
-def Settled (leaves : RE α → List (RE α)) (U : UF (RE α)) (r : RE α) : Prop :=
-  ∀ l ∈ leaves r, Similar U (pairOf l).1 (pairOf l).2
+/-- The pairs of all live cofactors of `r` are merged: `r` has been
+processed. -/
+def Settled (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) (U : UF (RE α))
+    (r : RE α) : Prop :=
+  ∀ c ∈ cofs r, cofLive ev c = true → Similar U (pairOf c.2).1 (pairOf c.2).2
 
 /-- The loop invariant, over the worklist `S` and the ghost list `M` of
-every leaf merged so far. -/
-structure Inv (leaves : RE α → List (RE α)) (U : UF (RE α)) (S M : List (RE α)) : Prop where
+every leaf merged so far. The certainty flags play no role in it. -/
+structure Inv (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) (U : UF (RE α))
+    (S : List (RE α × Bool)) (M : List (RE α)) : Prop where
   wf : UF.WF U
   /-- Every similarity was produced by merges of pairs of `M`. -/
   joined : ∀ x y, Similar U x y → Joined M x y
   /-- Every merged leaf is on the worklist or already processed. -/
-  pending : ∀ r ∈ M, r ∈ S ∨ Settled leaves U r
+  pending : ∀ r ∈ M, (∃ b, (r, b) ∈ S) ∨ Settled cofs ev U r
   /-- Pass 1 has checked every merged leaf. -/
   nonnull : ∀ r ∈ M, null r = false
 
-theorem Inv.init (leaves : RE α → List (RE α)) :
-    Inv leaves (UF.init : UF (RE α)) [] [] :=
+theorem Inv.init (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) :
+    Inv cofs ev (UF.init : UF (RE α)) [] [] :=
   ⟨UF.init_wf,
    fun x y h => by
      have hxy := (Similar.init_iff x y).mp h
@@ -203,18 +293,22 @@ theorem Inv.init (leaves : RE α → List (RE α)) :
    fun _ h => absurd h List.not_mem_nil,
    fun _ h => absurd h List.not_mem_nil⟩
 
-theorem Inv.stack_mono {leaves : RE α → List (RE α)} {U : UF (RE α)} {S S' M : List (RE α)}
-    (h : Inv leaves U S M) (hS : ∀ z ∈ S, z ∈ S') : Inv leaves U S' M :=
-  ⟨h.wf, h.joined, fun r hr => (h.pending r hr).imp_left (hS r), h.nonnull⟩
+theorem Inv.stack_mono {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {U : UF (RE α)} {S S' : List (RE α × Bool)} {M : List (RE α)}
+    (h : Inv cofs ev U S M) (hS : ∀ z ∈ S, z ∈ S') : Inv cofs ev U S' M :=
+  ⟨h.wf, h.joined, fun r hr => (h.pending r hr).imp_left (Exists.imp fun _ hb => hS _ hb),
+   h.nonnull⟩
 
 /-- Popping a state once all its pairs are merged. -/
-theorem Inv.pop {leaves : RE α → List (RE α)} {U : UF (RE α)} {r : RE α} {S M : List (RE α)}
-    (h : Inv leaves U (r :: S) M) (hr : Settled leaves U r) : Inv leaves U S M := by
+theorem Inv.pop {cofs : RE α → List (α × RE α)} {ev : α → Option Bool} {U : UF (RE α)}
+    {r : RE α} {rc : Bool} {S : List (RE α × Bool)} {M : List (RE α)}
+    (h : Inv cofs ev U ((r, rc) :: S) M) (hr : Settled cofs ev U r) : Inv cofs ev U S M := by
   refine ⟨h.wf, h.joined, fun z hz => ?_, h.nonnull⟩
-  rcases h.pending z hz with hS | hset
-  · rcases List.mem_cons.mp hS with rfl | hS
-    · exact Or.inr hr
-    · exact Or.inl hS
+  rcases h.pending z hz with ⟨b, hS⟩ | hset
+  · rcases List.mem_cons.mp hS with heq | hS
+    · cases heq
+      exact Or.inr hr
+    · exact Or.inl ⟨b, hS⟩
   · exact Or.inr hset
 
 end Invariant
@@ -241,14 +335,16 @@ theorem mergeLeaf_eq_some {U U' : UF (RE α)} {l : RE α} (h : mergeLeaf U l = s
   · rw [ite_eq_right hs] at h
     exact ⟨hs, (Option.some.inj h).symm⟩
 
-theorem Settled.merge {leaves : RE α → List (RE α)} {U : UF (RE α)} {r : RE α}
-    (h : Settled leaves U r) (x y : RE α) : Settled leaves (Merge U x y) r :=
-  fun l hl => Merge.preserves_similar U x y _ _ (h l hl)
+theorem Settled.merge {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {U : UF (RE α)} {r : RE α} (h : Settled cofs ev U r) (x y : RE α) :
+    Settled cofs ev (Merge U x y) r :=
+  fun c hc hlive => Merge.preserves_similar U x y _ _ (h c hc hlive)
 
-/-- A successful `merge_leaf` (the `push_back` branch of pass 2). -/
-theorem Inv.merge {leaves : RE α → List (RE α)} {U U' : UF (RE α)} {S M : List (RE α)}
-    {l : RE α} (h : Inv leaves U S M) (hl : null l = false) (hm : mergeLeaf U l = some U') :
-    Inv leaves U' (l :: S) (l :: M) := by
+/-- A successful `merge_leaf` (the `push_work` branch of pass 2). -/
+theorem Inv.merge {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {U U' : UF (RE α)} {S : List (RE α × Bool)} {M : List (RE α)} {l : RE α}
+    (h : Inv cofs ev U S M) (b : Bool) (hl : null l = false)
+    (hm : mergeLeaf U l = some U') : Inv cofs ev U' ((l, b) :: S) (l :: M) := by
   obtain ⟨_, rfl⟩ := mergeLeaf_eq_some hm
   have hsub : ∀ r ∈ M, r ∈ l :: M := fun r hr => List.mem_cons_of_mem l hr
   -- Everything in either merged class is joined to the first side.
@@ -263,25 +359,25 @@ theorem Inv.merge {leaves : RE α → List (RE α)} {U U' : UF (RE α)} {S M : L
     · exact (h.joined _ _ hzw).mono hsub
     · exact .trans (hto z hz) (.symm (hto w hw))
   · rcases List.mem_cons.mp hr with rfl | hr
-    · exact Or.inl List.mem_cons_self
-    · rcases h.pending r hr with hS | hset
-      · exact Or.inl (List.mem_cons_of_mem _ hS)
+    · exact Or.inl ⟨b, List.mem_cons_self⟩
+    · rcases h.pending r hr with ⟨b', hS⟩ | hset
+      · exact Or.inl ⟨b', List.mem_cons_of_mem _ hS⟩
       · exact Or.inr (hset.merge _ _)
   · rcases List.mem_cons.mp hr with rfl | hr
     · exact hl
     · exact h.nonnull r hr
 
-theorem pushLeaves_similar_mono (ls : List (RE α)) :
-    ∀ {U : UF (RE α)} {S : List (RE α)} {x y : RE α},
-      Similar U x y → Similar (pushLeaves U S ls).1 x y := by
-  induction ls with
+theorem pushLeaves_similar_mono (es : List (RE α × Bool)) :
+    ∀ {U : UF (RE α)} {S : List (RE α × Bool)} {x y : RE α},
+      Similar U x y → Similar (pushLeaves U S es).1 x y := by
+  induction es with
   | nil =>
     intro U S x y h
     simp only [pushLeaves]
     exact h
-  | cons l ls ih =>
+  | cons e es ih =>
     intro U S x y h
-    cases hm : mergeLeaf U l with
+    cases hm : mergeLeaf U e.1 with
     | none =>
       simp only [pushLeaves, hm]
       exact ih h
@@ -290,82 +386,141 @@ theorem pushLeaves_similar_mono (ls : List (RE α)) :
       obtain ⟨_, rfl⟩ := mergeLeaf_eq_some hm
       exact ih (Merge.preserves_similar U _ _ x y h)
 
-theorem pushLeaves_stack (ls : List (RE α)) :
-    ∀ {U : UF (RE α)} {S : List (RE α)} {z : RE α},
-      z ∈ (pushLeaves U S ls).2 → z ∈ S ∨ z ∈ ls := by
-  induction ls with
+theorem pushLeaves_stack (es : List (RE α × Bool)) :
+    ∀ {U : UF (RE α)} {S : List (RE α × Bool)} {z : RE α × Bool},
+      z ∈ (pushLeaves U S es).2 → z ∈ S ∨ z ∈ es := by
+  induction es with
   | nil =>
     intro U S z hz
     simp only [pushLeaves] at hz
     exact Or.inl hz
-  | cons l ls ih =>
+  | cons e es ih =>
     intro U S z hz
-    cases hm : mergeLeaf U l with
+    cases hm : mergeLeaf U e.1 with
     | none =>
       simp only [pushLeaves, hm] at hz
       rcases ih hz with h | h
       · exact Or.inl h
-      · exact Or.inr (List.mem_cons_of_mem l h)
+      · exact Or.inr (List.mem_cons_of_mem e h)
     | some U' =>
       simp only [pushLeaves, hm] at hz
       rcases ih hz with h | h
       · rcases List.mem_cons.mp h with rfl | h
         · exact Or.inr List.mem_cons_self
         · exact Or.inl h
-      · exact Or.inr (List.mem_cons_of_mem l h)
+      · exact Or.inr (List.mem_cons_of_mem e h)
 
-/-- Pass 2 preserves the invariant, with the popped state `r` still
-counted as pending, and merges the pair of every leaf in `ls`. -/
-theorem pushLeaves_inv {leaves : RE α → List (RE α)} (r : RE α) (ls : List (RE α)) :
-    ∀ {U : UF (RE α)} {S M : List (RE α)}, Inv leaves U (r :: S) M →
-      (∀ l ∈ ls, null l = false) →
+/-- Pass 2 preserves the invariant, with the popped state `cur` still
+counted as pending, and merges the pair of every leaf in `es`. -/
+theorem pushLeaves_inv {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    (cur : RE α × Bool) (es : List (RE α × Bool)) :
+    ∀ {U : UF (RE α)} {S : List (RE α × Bool)} {M : List (RE α)},
+      Inv cofs ev U (cur :: S) M → (∀ e ∈ es, null e.1 = false) →
       ∃ M', (∀ z ∈ M, z ∈ M') ∧
-        Inv leaves (pushLeaves U S ls).1 (r :: (pushLeaves U S ls).2) M' ∧
-        ∀ l ∈ ls, Similar (pushLeaves U S ls).1 (pairOf l).1 (pairOf l).2 := by
-  induction ls with
+        Inv cofs ev (pushLeaves U S es).1 (cur :: (pushLeaves U S es).2) M' ∧
+        ∀ e ∈ es, Similar (pushLeaves U S es).1 (pairOf e.1).1 (pairOf e.1).2 := by
+  induction es with
   | nil =>
     intro U S M h _
-    refine ⟨M, fun z hz => hz, ?_, fun l hl => absurd hl List.not_mem_nil⟩
+    refine ⟨M, fun z hz => hz, ?_, fun e he => absurd he List.not_mem_nil⟩
     simp only [pushLeaves]
     exact h
-  | cons l ls ih =>
+  | cons e es ih =>
     intro U S M h hnn
-    have hl : null l = false := hnn l List.mem_cons_self
-    have hnn' : ∀ l' ∈ ls, null l' = false := fun l' hl' => hnn l' (List.mem_cons_of_mem l hl')
-    cases hm : mergeLeaf U l with
+    have hl : null e.1 = false := hnn e List.mem_cons_self
+    have hnn' : ∀ e' ∈ es, null e'.1 = false :=
+      fun e' he' => hnn e' (List.mem_cons_of_mem e he')
+    cases hm : mergeLeaf U e.1 with
     | none =>
-      have hsim : Similar U (pairOf l).1 (pairOf l).2 := mergeLeaf_eq_none.mp hm
+      have hsim : Similar U (pairOf e.1).1 (pairOf e.1).2 := mergeLeaf_eq_none.mp hm
       obtain ⟨M', hMM', hI, hset⟩ := ih h hnn'
       refine ⟨M', hMM', ?_, ?_⟩
       · simp only [pushLeaves, hm]
         exact hI
-      · intro l' hl'
+      · intro e' he'
         simp only [pushLeaves, hm]
-        rcases List.mem_cons.mp hl' with rfl | hl'
-        · exact pushLeaves_similar_mono ls hsim
-        · exact hset l' hl'
+        rcases List.mem_cons.mp he' with rfl | he'
+        · exact pushLeaves_similar_mono es hsim
+        · exact hset e' he'
     | some U' =>
-      have hI0 : Inv leaves U' (l :: r :: S) (l :: M) := Inv.merge h hl hm
-      have hI1 : Inv leaves U' (r :: l :: S) (l :: M) := hI0.stack_mono fun z hz => by
+      have hI0 : Inv cofs ev U' (e :: cur :: S) (e.1 :: M) := Inv.merge h e.2 hl hm
+      have hI1 : Inv cofs ev U' (cur :: e :: S) (e.1 :: M) := hI0.stack_mono fun z hz => by
         simp only [List.mem_cons] at hz ⊢
         rcases hz with hz | hz | hz
         · exact Or.inr (Or.inl hz)
         · exact Or.inl hz
         · exact Or.inr (Or.inr hz)
-      have hsim : Similar U' (pairOf l).1 (pairOf l).2 := by
+      have hsim : Similar U' (pairOf e.1).1 (pairOf e.1).2 := by
         obtain ⟨_, rfl⟩ := mergeLeaf_eq_some hm
         exact Merge.similar U _ _
       obtain ⟨M', hMM', hI, hset⟩ := ih hI1 hnn'
-      refine ⟨M', fun z hz => hMM' z (List.mem_cons_of_mem l hz), ?_, ?_⟩
+      refine ⟨M', fun z hz => hMM' z (List.mem_cons_of_mem e.1 hz), ?_, ?_⟩
       · simp only [pushLeaves, hm]
         exact hI
-      · intro l' hl'
+      · intro e' he'
         simp only [pushLeaves, hm]
-        rcases List.mem_cons.mp hl' with rfl | hl'
-        · exact pushLeaves_similar_mono ls hsim
-        · exact hset l' hl'
+        rcases List.mem_cons.mp he' with rfl | he'
+        · exact pushLeaves_similar_mono es hsim
+        · exact hset e' he'
 
 end Preservation
+
+section Certainty
+
+variable {α σ : Type} [EBA α σ]
+
+/-- A cofactor whose guard `ev` proves satisfiable leads from a state
+reachable from `r0` to a state reachable from `r0`. -/
+theorem ReachableFrom.cofactor {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    (hsound : CofsSound (σ := σ) cofs) (hsat : EvSat (σ := σ) ev) {r0 r : RE α}
+    (hr : ReachableFrom (σ := σ) r0 r) {c : α × RE α} (hc : c ∈ cofs r)
+    (hg : guardSure ev c.1 = true) : ReachableFrom (σ := σ) r0 c.2 := by
+  obtain ⟨a, ha⟩ := hsat c.1 (of_decide_eq_true hg)
+  exact hr.residual (hsound r c hc a ha)
+
+/-- A cofactor whose guard admits a character and whose leaf accepts a
+word is live. -/
+theorem cofLive_of_lang {ev : α → Option Bool} (hev : EvUnsat (σ := σ) ev)
+    {c : α × RE α} {a : σ} (ha : EBA.models c.1 a = true) {w : List σ} (hw : L c.2 w) :
+    cofLive ev c = true := by
+  unfold cofLive
+  cases he : c.2.isEmpty with
+  | true =>
+    rw [RE.isEmpty_true_iff.mp he] at hw
+    exact (hw : False).elim
+  | false =>
+    cases hf : decide (ev c.1 = some false) with
+    | false => rfl
+    | true =>
+      rw [hev c.1 (of_decide_eq_true hf) a] at ha
+      exact absurd ha (by decide)
+
+theorem keptLeaves_nonnull {ev : α → Option Bool} {cd : RE α → Bool} {rc : Bool}
+    {cs : List (α × RE α)} : ∀ e ∈ keptLeaves ev cd rc cs, null e.1 = false := by
+  intro e he
+  simp only [keptLeaves, List.mem_map, List.mem_filter] at he
+  obtain ⟨c, ⟨_, hk⟩, rfl⟩ := he
+  show null c.2 = false
+  cases hn : null c.2
+  · rfl
+  · simp [leafDist, hn] at hk
+
+theorem mem_keptLeaves {ev : α → Option Bool} {cd : RE α → Bool} {rc : Bool}
+    {cs : List (α × RE α)} {c : α × RE α} (hc : c ∈ cs) (hlive : cofLive ev c = true)
+    (hd : leafDist cd c.2 = false) : (c.2, rc && guardSure ev c.1) ∈ keptLeaves ev cd rc cs :=
+  List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by simp [hlive, hd]⟩, rfl⟩
+
+/-- A certain kept leaf comes from a certain state along a guard that `ev`
+proves satisfiable. -/
+theorem keptLeaves_sure {ev : α → Option Bool} {cd : RE α → Bool} {rc : Bool}
+    {cs : List (α × RE α)} {e : RE α × Bool} (he : e ∈ keptLeaves ev cd rc cs)
+    (he2 : e.2 = true) : ∃ c ∈ cs, c.2 = e.1 ∧ rc = true ∧ guardSure ev c.1 = true := by
+  simp only [keptLeaves, List.mem_map, List.mem_filter] at he
+  obtain ⟨c, ⟨hc, _⟩, rfl⟩ := he
+  simp only [Bool.and_eq_true] at he2
+  exact ⟨c, hc, rfl, he2.1, he2.2⟩
+
+end Certainty
 
 section Termination
 
@@ -374,9 +529,10 @@ variable {α σ : Type} [EBA α σ]
 /-- With the worklist empty, the pairs of `M` form a bisimulation up to
 equivalence, so every merged leaf -- in particular every state assumed
 empty -- is empty. -/
-theorem Inv.empty_of_done {leaves : RE α → List (RE α)}
-    (hcomplete : LeavesComplete (σ := σ) leaves) {U : UF (RE α)} {M : List (RE α)}
-    (h : Inv leaves U [] M) : ∀ (w : List σ), ∀ r ∈ M, ¬ L r w := by
+theorem Inv.empty_of_done {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    {U : UF (RE α)} {M : List (RE α)}
+    (h : Inv cofs ev U [] M) : ∀ (w : List σ), ∀ r ∈ M, ¬ L r w := by
   intro w
   induction w with
   | nil =>
@@ -384,25 +540,31 @@ theorem Inv.empty_of_done {leaves : RE α → List (RE α)}
     have hn := (null_correct r).mpr hL
     rw [h.nonnull r hr] at hn
     exact absurd hn (by decide)
-  | cons c w ih =>
+  | cons a w ih =>
     intro r hr hL
-    obtain ⟨l, hl, hlr⟩ := hcomplete r c
-    have hset : Settled leaves U r := (h.pending r hr).resolve_left List.not_mem_nil
-    have hj : Joined M (pairOf l).1 (pairOf l).2 := h.joined _ _ (hset l hl)
-    exact not_iff_of_iff_not ((pairOf_correct l w).mp ((hlr w).mpr hL)) (hj.lang ih)
+    obtain ⟨c, hc, ha, hcr⟩ := hcomplete r a
+    have hcw : L c.2 w := (hcr w).mpr hL
+    have hset : Settled cofs ev U r :=
+      (h.pending r hr).resolve_left fun ⟨_, hb⟩ => List.not_mem_nil hb
+    have hj : Joined M (pairOf c.2).1 (pairOf c.2).2 :=
+      h.joined _ _ (hset c hc (cofLive_of_lang hev ha hcw))
+    exact not_iff_of_iff_not ((pairOf_correct c.2 w).mp hcw) (hj.lang ih)
 
 /-- With the worklist empty, similar states are language-equivalent. -/
-theorem Inv.similar_lang {leaves : RE α → List (RE α)}
-    (hcomplete : LeavesComplete (σ := σ) leaves) {U : UF (RE α)} {M : List (RE α)}
-    (h : Inv leaves U [] M) {x y : RE α} (hxy : Similar U x y) (w : List σ) :
+theorem Inv.similar_lang {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    {U : UF (RE α)} {M : List (RE α)}
+    (h : Inv cofs ev U [] M) {x y : RE α} (hxy : Similar U x y) (w : List σ) :
     L x w ↔ L y w :=
-  (h.joined x y hxy).lang (h.empty_of_done hcomplete w)
+  (h.joined x y hxy).lang (h.empty_of_done hcomplete hev w)
 
 /-- With the worklist empty, the union-find state is `ClassSound`. -/
-theorem Inv.classSound [DecidableEq α] {leaves : RE α → List (RE α)}
-    (hcomplete : LeavesComplete (σ := σ) leaves) {U : UF (RE α)} {M : List (RE α)}
-    (h : Inv leaves U [] M) : ClassSound (σ := σ) U :=
-  ClassSound.of_similar h.wf fun _ _ hxy w => h.similar_lang hcomplete hxy w
+theorem Inv.classSound [DecidableEq α] {cofs : RE α → List (α × RE α)}
+    {ev : α → Option Bool}
+    (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    {U : UF (RE α)} {M : List (RE α)}
+    (h : Inv cofs ev U [] M) : ClassSound (σ := σ) U :=
+  ClassSound.of_similar h.wf fun _ _ hxy w => h.similar_lang hcomplete hev hxy w
 
 end Termination
 
@@ -410,72 +572,118 @@ section Correctness
 
 variable {α σ : Type} [EBA α σ] [DecidableEq α] [TotalOrder α]
 
-theorem bisimLoop_true {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hcomplete : LeavesComplete (σ := σ) leaves) (n : Nat) :
-    ∀ {U : UF (RE α)} {S M : List (RE α)}, Inv leaves U S M →
-      bisimLoop leaves cd n U S = some true → ∀ (w : List σ), ∀ r ∈ M, ¬ L r w := by
+/-- Once a leaf has been dropped as distinguishing, `some true` is out of
+reach. -/
+theorem bisimLoop_unc_ne_true (cofs : RE α → List (α × RE α)) (ev : α → Option Bool)
+    (cd : RE α → Bool) (n : Nat) :
+    ∀ (U : UF (RE α)) (S : List (RE α × Bool)), bisimLoop cofs ev cd n true U S ≠ some true := by
+  induction n with
+  | zero =>
+    intro U S h
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩ <;> simp [bisimLoop] at h
+  | succ n ih =>
+    intro U S h
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · simp [bisimLoop] at h
+    · simp only [bisimLoop, Bool.true_and, Bool.true_or] at h
+      split at h
+      · simp at h
+      · split at h
+        · exact ih U S h
+        · split at h
+          · simp at h
+          · exact ih _ _ h
+
+theorem bisimLoop_true {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    (n : Nat) :
+    ∀ {U : UF (RE α)} {S : List (RE α × Bool)} {M : List (RE α)}, Inv cofs ev U S M →
+      bisimLoop cofs ev cd n false U S = some true → ∀ (w : List σ), ∀ r ∈ M, ¬ L r w := by
   induction n with
   | zero =>
     intro U S M h hrun
-    cases S with
-    | nil => exact h.empty_of_done hcomplete
-    | cons r S => simp [bisimLoop] at hrun
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · exact h.empty_of_done hcomplete hev
+    · simp [bisimLoop] at hrun
   | succ n ih =>
     intro U S M h hrun
-    cases S with
-    | nil => exact h.empty_of_done hcomplete
-    | cons r S =>
-      simp only [bisimLoop] at hrun
-      by_cases hany : (leaves r).any (fun l => null l || cd l) = true
-      · rw [ite_eq_left hany] at hrun
-        simp at hrun
-      · rw [ite_eq_right hany] at hrun
-        have hnn : ∀ l ∈ leaves r, null l = false := by
-          intro l hl
-          cases hn : null l
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · exact h.empty_of_done hcomplete hev
+    · simp only [bisimLoop, Bool.false_and, Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+        at hrun
+      split at hrun
+      · simp at hrun
+      · -- No live leaf is distinguishing, since that would rule out `some true`.
+        have hnd : (cofs r).any (fun c => cofLive ev c && leafDist cd c.2) = false := by
+          cases hd : (cofs r).any (fun c => cofLive ev c && leafDist cd c.2)
           · rfl
-          · exact (hany (List.any_eq_true.mpr ⟨l, hl, by simp [hn]⟩)).elim
-        obtain ⟨M', hMM', hI, hset⟩ := pushLeaves_inv r (leaves r) h hnn
+          · rw [hd] at hrun
+            exact (bisimLoop_unc_ne_true cofs ev cd n _ _ hrun).elim
+        rw [hnd] at hrun
+        obtain ⟨M', hMM', hI, hsim⟩ :=
+          pushLeaves_inv (r, rc) (keptLeaves ev cd rc (cofs r)) h keptLeaves_nonnull
+        have hset : Settled cofs ev (pushLeaves U S (keptLeaves ev cd rc (cofs r))).1 r := by
+          intro c hc hlive
+          have hd : leafDist cd c.2 = false := by
+            cases hd : leafDist cd c.2
+            · rfl
+            · have hany : (cofs r).any (fun c => cofLive ev c && leafDist cd c.2) = true :=
+                List.any_eq_true.mpr ⟨c, hc, by simp [hlive, hd]⟩
+              rw [hnd] at hany
+              exact absurd hany (by decide)
+          exact hsim _ (mem_keptLeaves hc hlive hd)
         intro w z hz
         exact ih (hI.pop hset) hrun w z (hMM' z hz)
 
-theorem bisimLoop_false {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hsound : LeavesSound (σ := σ) leaves) (hcd : CdSound (σ := σ) cd) (r0 : RE α) (n : Nat) :
-    ∀ {U : UF (RE α)} {S : List (RE α)}, (∀ r ∈ S, ReachableFrom (σ := σ) r0 r) →
-      bisimLoop leaves cd n U S = some false → ∃ u : List σ, L r0 u := by
+theorem bisimLoop_false {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hcd : CdSound (σ := σ) cd) (r0 : RE α) (n : Nat) :
+    ∀ {unc : Bool} {U : UF (RE α)} {S : List (RE α × Bool)},
+      (∀ e ∈ S, e.2 = true → ReachableFrom (σ := σ) r0 e.1) →
+      bisimLoop cofs ev cd n unc U S = some false → ∃ u : List σ, L r0 u := by
   induction n with
   | zero =>
-    intro U S _ hrun
-    cases S with
-    | nil => simp [bisimLoop] at hrun
-    | cons r S => simp [bisimLoop] at hrun
+    intro unc U S _ hrun
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · cases unc <;> simp [bisimLoop] at hrun
+    · simp [bisimLoop] at hrun
   | succ n ih =>
-    intro U S hreach hrun
-    cases S with
-    | nil => simp [bisimLoop] at hrun
-    | cons r S =>
+    intro unc U S hreach hrun
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · cases unc <;> simp [bisimLoop] at hrun
+    · have htail : ∀ e ∈ S, e.2 = true → ReachableFrom (σ := σ) r0 e.1 :=
+        fun e he => hreach e (List.mem_cons_of_mem _ he)
       simp only [bisimLoop] at hrun
-      by_cases hany : (leaves r).any (fun l => null l || cd l) = true
-      · obtain ⟨l, hl, hlb⟩ := List.any_eq_true.mp hany
-        obtain ⟨c, hc⟩ := hsound r l hl
-        obtain ⟨u, hu⟩ := (hreach r List.mem_cons_self).residual hc
-        cases hn : null l
-        · have hcl : cd l = true := by simpa [hn] using hlb
-          obtain ⟨v, hv⟩ := hcd l hcl
-          exact ⟨u ++ v, (hu v).mp hv⟩
-        · exact ⟨u ++ [], (hu []).mp ((null_correct l).mp hn)⟩
-      · rw [ite_eq_right hany] at hrun
-        refine ih ?_ hrun
-        intro z hz
-        rcases pushLeaves_stack (leaves r) hz with hz | hz
-        · exact hreach z (List.mem_cons_of_mem r hz)
-        · obtain ⟨c, hc⟩ := hsound r z hz
-          exact (hreach r List.mem_cons_self).residual hc
+      split at hrun
+      · simp at hrun
+      · split at hrun
+        · exact ih htail hrun
+        · split at hrun
+          · rename_i hany
+            obtain ⟨c, hc, hcb⟩ := List.any_eq_true.mp hany
+            simp only [Bool.and_eq_true] at hcb
+            obtain ⟨⟨⟨_, hrc⟩, hg⟩, hdist⟩ := hcb
+            have hr : ReachableFrom (σ := σ) r0 r := hreach (r, rc) List.mem_cons_self hrc
+            obtain ⟨u, hu⟩ := ReachableFrom.cofactor hsound hsat hr hc hg
+            cases hn : null c.2
+            · have hcl : cd c.2 = true := by simpa [leafDist, hn] using hdist
+              obtain ⟨v, hv⟩ := hcd c.2 hcl
+              exact ⟨u ++ v, (hu v).mp hv⟩
+            · exact ⟨u ++ [], (hu []).mp ((null_correct c.2).mp hn)⟩
+          · refine ih ?_ hrun
+            intro e he he2
+            rcases pushLeaves_stack (keptLeaves ev cd rc (cofs r)) he with he | he
+            · exact htail e he he2
+            · obtain ⟨c, hc, hce, hrc, hg⟩ := keptLeaves_sure he he2
+              rw [← hce]
+              exact ReachableFrom.cofactor hsound hsat (hreach (r, rc) List.mem_cons_self hrc)
+                hc hg
 
 /-- `some true` from the emptiness check means `r0` is empty. -/
-theorem bisimEmpty_true {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hcomplete : LeavesComplete (σ := σ) leaves) (fuel : Nat) (r0 : RE α)
-    (h : bisimEmpty leaves cd fuel r0 = some true) : ∀ w : List σ, ¬ L r0 w := by
+theorem bisimEmpty_true {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    (fuel : Nat) (r0 : RE α) (h : bisimEmpty cofs ev cd fuel r0 = some true) :
+    ∀ w : List σ, ¬ L r0 w := by
   intro w hw
   unfold bisimEmpty at h
   by_cases he : r0.isEmpty = true
@@ -502,13 +710,14 @@ theorem bisimEmpty_true {leaves : RE α → List (RE α)} {cd : RE α → Bool}
           exact iff_not_self hp
         | some U =>
           simp only [hm] at h
-          exact bisimLoop_true hcomplete fuel (Inv.merge (Inv.init leaves) hnn hm) h w r0
+          exact bisimLoop_true hcomplete hev fuel ((Inv.init cofs ev).merge true hnn hm) h w r0
             List.mem_cons_self hw
 
 /-- `some false` from the emptiness check means `r0` is non-empty. -/
-theorem bisimEmpty_false {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hsound : LeavesSound (σ := σ) leaves) (hcd : CdSound (σ := σ) cd) (fuel : Nat)
-    (r0 : RE α) (h : bisimEmpty leaves cd fuel r0 = some false) : ∃ w : List σ, L r0 w := by
+theorem bisimEmpty_false {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hcd : CdSound (σ := σ) cd) (fuel : Nat) (r0 : RE α)
+    (h : bisimEmpty cofs ev cd fuel r0 = some false) : ∃ w : List σ, L r0 w := by
   unfold bisimEmpty at h
   by_cases he : r0.isEmpty = true
   · rw [ite_eq_left he] at h
@@ -524,36 +733,38 @@ theorem bisimEmpty_false {leaves : RE α → List (RE α)} {cd : RE α → Bool}
         | none => simp [hm] at h
         | some U =>
           simp only [hm] at h
-          refine bisimLoop_false hsound hcd r0 fuel ?_ h
-          intro r hr
-          rw [List.mem_singleton] at hr
-          subst hr
+          refine bisimLoop_false hsound hsat hcd r0 fuel ?_ h
+          intro e hmem _
+          rw [List.mem_singleton] at hmem
+          subst hmem
           exact reachableFrom_refl _
 
 /-- Soundness of the `l_true` verdict of `are_equivalent_core`. -/
-theorem areEquivalentCore_true {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hcomplete : LeavesComplete (σ := σ) leaves) (fuel : Nat) (p q : RE α)
-    (h : areEquivalentCore leaves cd fuel p q = some true) : ∀ w : List σ, L p w ↔ L q w := by
+theorem areEquivalentCore_true {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hcomplete : CofsComplete (σ := σ) cofs) (hev : EvUnsat (σ := σ) ev)
+    (fuel : Nat) (p q : RE α) (h : areEquivalentCore cofs ev cd fuel p q = some true) :
+    ∀ w : List σ, L p w ↔ L q w := by
   intro w
   unfold areEquivalentCore at h
   by_cases hpq : p = q
   · rw [hpq]
   · rw [ite_eq_right hpq] at h
-    have h1 := bisimEmpty_true hcomplete fuel _ h w
+    have h1 := bisimEmpty_true hcomplete hev fuel _ h w
     rw [smartXor_correct] at h1
     exact iff_of_not_iff_not h1
 
 /-- Soundness of the `l_false` verdict of `are_equivalent_core`. -/
-theorem areEquivalentCore_false {leaves : RE α → List (RE α)} {cd : RE α → Bool}
-    (hsound : LeavesSound (σ := σ) leaves) (hcd : CdSound (σ := σ) cd) (fuel : Nat)
-    (p q : RE α) (h : areEquivalentCore leaves cd fuel p q = some false) :
+theorem areEquivalentCore_false {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hcd : CdSound (σ := σ) cd) (fuel : Nat) (p q : RE α)
+    (h : areEquivalentCore cofs ev cd fuel p q = some false) :
     ∃ w : List σ, ¬ (L p w ↔ L q w) := by
   unfold areEquivalentCore at h
   by_cases hpq : p = q
   · rw [ite_eq_left hpq] at h
     simp at h
   · rw [ite_eq_right hpq] at h
-    obtain ⟨w, hw⟩ := bisimEmpty_false hsound hcd fuel _ h
+    obtain ⟨w, hw⟩ := bisimEmpty_false hsound hsat hcd fuel _ h
     rw [smartXor_correct] at hw
     exact ⟨w, not_iff_of_iff_not hw⟩
 
@@ -561,50 +772,68 @@ end Correctness
 
 section Instances
 
-variable {α σ : Type} [EBA α σ]
+variable {α σ : Type}
 
-/-- The cofactor leaves of the symbolic derivative `sder r`, without
-their guards: the leaves of `brz_derivative_cofactors`, up to the
-simplifications noted at `z3Leaves`. -/
-def witnessedLeafList (wit : α → Option σ) (r : RE α) : List (RE α) :=
-  (witnessedLeaves wit r).map Prod.snd
+/-- The guard evaluation of a witness function: `l_true` when `wit`
+exhibits a character, `l_false` otherwise. It decides every guard. -/
+def evOfWit (wit : α → Option σ) (g : α) : Option Bool :=
+  some (wit g).isSome
 
-theorem witnessedLeafList_sound (wit : α → Option σ)
+variable [EBA α σ]
+
+theorem evOfWit_sat (wit : α → Option σ)
     (wit_sound : ∀ c a, wit c = some a → EBA.models c a = true) :
-    LeavesSound (σ := σ) (witnessedLeafList wit) := by
-  intro r l hl
-  simp only [witnessedLeafList, List.mem_map] at hl
-  obtain ⟨⟨a, l'⟩, hmem, hl'⟩ := hl
-  have hll : l' = l := hl'
-  refine ⟨a, fun v => ?_⟩
-  rw [← hll, witnessedLeaves_eq_eval wit wit_sound r a l' hmem, sder_correct]
+    EvSat (σ := σ) (evOfWit wit) := by
+  intro g hg
+  cases hw : wit g with
+  | none => simp [evOfWit, hw] at hg
+  | some a => exact ⟨a, wit_sound g a hw⟩
+
+theorem evOfWit_unsat (wit : α → Option σ)
+    (wit_complete : ∀ c, wit c = none → ∀ a, EBA.models c a = false) :
+    EvUnsat (σ := σ) (evOfWit wit) := by
+  intro g hg a
+  cases hw : wit g with
+  | none => exact wit_complete g hw a
+  | some _ => simp [evOfWit, hw] at hg
+
+/-- The cofactors of `r`: the linear form of its symbolic derivative
+`sder r`. -/
+def lfCofs (r : RE α) : List (α × RE α) := LF (sder (σ := σ) r)
+
+theorem lfCofs_sound : CofsSound (σ := σ) (lfCofs (σ := σ) : RE α → List (α × RE α)) := by
+  intro r c hc a ha v
+  have heq : c.2 = (sder (σ := σ) r).eval a :=
+    (LF_correct_general (sder (σ := σ) r) a (fun x => c.2 = x)).mp ⟨c, hc, ha, rfl⟩
+  rw [heq, sder_correct]
   exact derivative_correct r a v
 
-theorem witnessedLeafList_complete (wit : α → Option σ)
-    (wit_complete : ∀ c, wit c = none → ∀ a, EBA.models c a = false) :
-    LeavesComplete (σ := σ) (witnessedLeafList wit) := by
-  intro r c
-  refine ⟨(sder (σ := σ) r).eval c, eval_mem_witnessedLeaves_snd wit wit_complete r c,
-    fun v => ?_⟩
-  rw [sder_correct]
-  exact derivative_correct r c v
+theorem lfCofs_complete :
+    CofsComplete (σ := σ) (lfCofs (σ := σ) : RE α → List (α × RE α)) := by
+  intro r a
+  have h : ∃ c ∈ LF (sder (σ := σ) r), EBA.models c.1 a = true ∧
+      c.2 = (sder (σ := σ) r).eval a :=
+    (LF_correct_general (sder (σ := σ) r) a (fun x => x = (sder (σ := σ) r).eval a)).mpr rfl
+  obtain ⟨c, hc, ha, heq⟩ := h
+  refine ⟨c, hc, ha, fun v => ?_⟩
+  rw [heq, sder_correct]
+  exact derivative_correct r a v
 
-theorem LeavesSound.map {leaves : RE α → List (RE α)} (hs : LeavesSound (σ := σ) leaves)
+theorem CofsSound.map {cofs : RE α → List (α × RE α)} (hs : CofsSound (σ := σ) cofs)
     (f : RE α → RE α) (hf : ∀ l (w : List σ), L (f l) w ↔ L l w) :
-    LeavesSound (σ := σ) (fun r => (leaves r).map f) := by
-  intro r l hl
-  simp only [List.mem_map] at hl
-  obtain ⟨l', hl', rfl⟩ := hl
-  obtain ⟨c, hc⟩ := hs r l' hl'
-  exact ⟨c, fun v => (hf l' v).trans (hc v)⟩
+    CofsSound (σ := σ) (fun r => (cofs r).map fun c => (c.1, f c.2)) := by
+  intro r c hc a ha v
+  simp only [List.mem_map] at hc
+  obtain ⟨c', hc', rfl⟩ := hc
+  exact (hf c'.2 v).trans (hs r c' hc' a ha v)
 
-theorem LeavesComplete.map {leaves : RE α → List (RE α)}
-    (hc : LeavesComplete (σ := σ) leaves) (f : RE α → RE α)
+theorem CofsComplete.map {cofs : RE α → List (α × RE α)}
+    (hc : CofsComplete (σ := σ) cofs) (f : RE α → RE α)
     (hf : ∀ l (w : List σ), L (f l) w ↔ L l w) :
-    LeavesComplete (σ := σ) (fun r => (leaves r).map f) := by
-  intro r c
-  obtain ⟨l, hl, hlr⟩ := hc r c
-  exact ⟨f l, List.mem_map_of_mem hl, fun v => (hf l v).trans (hlr v)⟩
+    CofsComplete (σ := σ) (fun r => (cofs r).map fun c => (c.1, f c.2)) := by
+  intro r a
+  obtain ⟨c, hcm, ha, hcr⟩ := hc r a
+  exact ⟨(c.1, f c.2), List.mem_map.mpr ⟨c, hcm, rfl⟩, ha, fun v => (hf c.2 v).trans (hcr v)⟩
 
 /-- `mk_re_xor0`: the cheap xor simplification applied to derivative
 leaves (`mk_xor0`), as opposed to the full `mk_re_xor` (`smartXor`). -/
@@ -642,30 +871,35 @@ theorem xorLeaf0_correct [DecidableEq α] (l : RE α) (w : List σ) :
     L (xorLeaf0 l) w ↔ L l w := by
   cases l <;> first | exact smartXor0_correct _ _ w | exact Iff.rfl
 
-/-- Z3's leaf function, as far as xor is concerned: the cofactor leaves,
-each simplified by `mk_xor0` (`seq::derive::mk_xor_core`). This is where
-an xor-leaf `a ⊕ ∅` becomes the plain leaf `a`, whose pair `(∅, a)` is an
-emptiness query.
+/-- Z3's cofactor function, as far as xor is concerned: the cofactors of
+`sder r`, each leaf simplified by `mk_xor0` (`seq::derive::mk_xor_core`).
+This is where an xor-leaf `a ⊕ ∅` becomes the plain leaf `a`, whose pair
+`(∅, a)` is an emptiness query.
+
+`get_cofactors_rec` already drops the cofactors whose path condition it
+refutes on its own (stage-1 pruning). That is not modeled here, but it is
+admitted: dropping cofactors whose guard is unsatisfiable in every
+interpretation preserves `CofsSound` and `CofsComplete`. The rest of
+Z3's filtering, skipping syntactically empty leaves and evaluating every
+remaining guard, is pass 1 of `bisimLoop` (`cofLive`).
 
 Z3's derivative engine also builds every leaf with its other simplifying
 constructors (`mk_union`, `mk_inter`, `mk_complement`, `mk_re_append`),
 whereas `sder` uses the raw ones. Those simplifications preserve the
-language, so `LeavesSound.map`/`LeavesComplete.map` admit them, but they
-are not modeled here. They are what keeps the set of reachable leaves
+language, so `CofsSound.map`/`CofsComplete.map` admit them, but they are
+not modeled here. They are what keeps the set of reachable leaves
 finite: without them, already `0*0 ≡ 00*` has infinitely many reachable
 leaves, and `areEquivalentCore` runs out of fuel on it. -/
-def z3Leaves [DecidableEq α] (wit : α → Option σ) (r : RE α) : List (RE α) :=
-  (witnessedLeafList wit r).map xorLeaf0
+def z3Cofs [DecidableEq α] (r : RE α) : List (α × RE α) :=
+  (lfCofs (σ := σ) r).map fun c => (c.1, xorLeaf0 c.2)
 
-theorem z3Leaves_sound [DecidableEq α] (wit : α → Option σ)
-    (wit_sound : ∀ c a, wit c = some a → EBA.models c a = true) :
-    LeavesSound (σ := σ) (z3Leaves wit) :=
-  (witnessedLeafList_sound wit wit_sound).map xorLeaf0 xorLeaf0_correct
+theorem z3Cofs_sound [DecidableEq α] :
+    CofsSound (σ := σ) (z3Cofs (σ := σ) : RE α → List (α × RE α)) :=
+  lfCofs_sound.map xorLeaf0 xorLeaf0_correct
 
-theorem z3Leaves_complete [DecidableEq α] (wit : α → Option σ)
-    (wit_complete : ∀ c, wit c = none → ∀ a, EBA.models c a = false) :
-    LeavesComplete (σ := σ) (z3Leaves wit) :=
-  (witnessedLeafList_complete wit wit_complete).map xorLeaf0 xorLeaf0_correct
+theorem z3Cofs_complete [DecidableEq α] :
+    CofsComplete (σ := σ) (z3Cofs (σ := σ) : RE α → List (α × RE α)) :=
+  lfCofs_complete.map xorLeaf0 xorLeaf0_correct
 
 /-- A `classical_distinguishing` that never fires is trivially sound. -/
 theorem cdSound_never : CdSound (σ := σ) (fun _ : RE α => false) :=
@@ -677,24 +911,24 @@ section Z3
 
 variable {α σ : Type} [EBA α σ] [DecidableEq α] [TotalOrder α]
 
-/-- With Z3's leaf function, `l_true` from `are_equivalent_core` means
-`p` and `q` are equivalent. -/
-theorem areEquivalentCore_z3_true (wit : α → Option σ)
-    (wit_complete : ∀ c, wit c = none → ∀ a, EBA.models c a = false)
+/-- With Z3's cofactor function and a guard evaluation that refutes only
+unsatisfiable guards, `l_true` from `are_equivalent_core` means `p` and
+`q` are equivalent. -/
+theorem areEquivalentCore_z3_true {ev : α → Option Bool} (hev : EvUnsat (σ := σ) ev)
     {cd : RE α → Bool} (fuel : Nat) (p q : RE α)
-    (h : areEquivalentCore (z3Leaves wit) cd fuel p q = some true) :
+    (h : areEquivalentCore (z3Cofs (σ := σ)) ev cd fuel p q = some true) :
     ∀ w : List σ, L p w ↔ L q w :=
-  areEquivalentCore_true (z3Leaves_complete wit wit_complete) fuel p q h
+  areEquivalentCore_true z3Cofs_complete hev fuel p q h
 
-/-- With Z3's leaf function and a sound `classical_distinguishing`,
+/-- With Z3's cofactor function, a guard evaluation that proves only
+satisfiable guards satisfiable, and a sound `classical_distinguishing`,
 `l_false` from `are_equivalent_core` means `p` and `q` differ on some
 word. -/
-theorem areEquivalentCore_z3_false (wit : α → Option σ)
-    (wit_sound : ∀ c a, wit c = some a → EBA.models c a = true)
+theorem areEquivalentCore_z3_false {ev : α → Option Bool} (hsat : EvSat (σ := σ) ev)
     {cd : RE α → Bool} (hcd : CdSound (σ := σ) cd) (fuel : Nat) (p q : RE α)
-    (h : areEquivalentCore (z3Leaves wit) cd fuel p q = some false) :
+    (h : areEquivalentCore (z3Cofs (σ := σ)) ev cd fuel p q = some false) :
     ∃ w : List σ, ¬ (L p w ↔ L q w) :=
-  areEquivalentCore_false (z3Leaves_sound wit wit_sound) hcd fuel p q h
+  areEquivalentCore_false z3Cofs_sound hsat hcd fuel p q h
 
 end Z3
 

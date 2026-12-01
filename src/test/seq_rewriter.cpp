@@ -45,59 +45,10 @@ Tests:
 #include "smt/smt_context.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
-#include "smt/theory_seq.h"
 #include <iostream>
 #include <sstream>
 #include <string>
 #include <vector>
-
-namespace smt {
-    class theory_seq_test {
-    public:
-        static void eval_cache() {
-            ast_manager m;
-            reg_decl_plugins(m);
-            seq_util su(m);
-            expr_ref_vector padding(m);
-            for (unsigned i = 0; i < 1024; ++i)
-                padding.push_back(m.mk_fresh_const("padding", su.str.mk_string_sort()));
-            expr_ref key(m.mk_fresh_const("key", su.str.mk_string_sort()), m);
-            expr_ref first(su.str.mk_string("first"), m);
-            expr_ref second(su.str.mk_string("second"), m);
-            theory_seq::eval_cache cache(m);
-            theory_seq::expr_dep value;
-            cache.insert(theory_seq::expr_dep(key, first, nullptr));
-            cache.insert(theory_seq::expr_dep(first, second, nullptr));
-            cache.insert(theory_seq::expr_dep(key, second, nullptr));
-            ENSURE(cache.find(key, value) && value.e == second);
-            cache.reset();
-            ENSURE(!cache.find(key, value));
-            ENSURE(!cache.find(first, value));
-            cache.insert(theory_seq::expr_dep(key, first, nullptr));
-            ENSURE(cache.find(key, value) && value.e == first);
-            cache.reset();
-            theory_seq::dependency_manager dm;
-            theory_seq::solution_map solution(m, dm);
-            solution.add_cache(value);
-            solution.update(key, second, nullptr);
-            ENSURE(!solution.find_cache(key, value));
-            solution.push_scope();
-            solution.update(key, first, nullptr);
-            solution.add_cache(value);
-            solution.pop_scope(1);
-            ENSURE(!solution.find_cache(key, value));
-            ENSURE(solution.find(key) == second);
-            padding.reset();
-            for (unsigned i = 0; i < 64; ++i) {
-                expr_ref temporary(m.mk_fresh_const("temporary", su.str.mk_string_sort()), m);
-                ENSURE(!cache.find(temporary, value));
-                cache.insert(theory_seq::expr_dep(temporary, first, nullptr));
-                temporary = nullptr;
-                cache.reset();
-            }
-        }
-    };
-}
 
 // Build a single-char string literal expression.
 static expr_ref mk_str(ast_manager& m, seq_util& su, unsigned c) {
@@ -302,7 +253,6 @@ static void tst_nested_sequence_assumptions() {
             expr_ref empty_outer(su.str.mk_empty(seq_seq_int), m);
             smt_params sp;
             sp.m_random_seed = seed;
-            // nseq's regex backend does not support nested sequence alphabets.
             sp.m_string_solver = symbol("seq");
             smt::context ctx(m, sp);
 
@@ -546,62 +496,7 @@ static void tst_nested_extract_prefix_of_suffix() {
     }
 }
 
-static void tst_length_coherence_guards() {
-    for (unsigned hi : {2u, 3u}) {
-        ast_manager m;
-        reg_decl_plugins(m);
-        seq_util su(m);
-        arith_util a(m);
-        th_rewriter rw(m);
-        seq::skolem sk(m, rw);
-        app_ref base(m.mk_const("base", su.str.mk_string_sort()), m);
-        // Tail skolems bypass fixed-length expansion and exercise length coherence.
-        expr_ref x(sk.mk_tail(base, a.mk_int(0)));
-        expr_ref len(su.str.mk_length(x), m);
-        expr_ref low(a.mk_ge(len, a.mk_int(2)), m);
-        expr_ref high(a.mk_le(len, a.mk_int(hi)), m);
-        expr_ref tail(sk.mk_tail(base, a.mk_int(2)));
-        expr_ref empty(su.str.mk_empty(x->get_sort()), m);
-        expr_ref conclusion(m);
-        if (hi == 2)
-            conclusion = sk.mk_eq(tail, empty);
-        else {
-            expr_ref lhs(su.str.mk_length(tail), m);
-            expr_ref rhs(a.mk_int(hi - 2), m);
-            conclusion = a.mk_le(lhs, rhs);
-        }
-        expr_ref not_low(m.mk_not(low), m), not_high(m.mk_not(high), m);
-        bool found = false;
-        user_propagator::on_clause_eh_t on_clause =
-            [&](void*, expr*, unsigned, unsigned const*, unsigned n, expr* const* lits) {
-                bool has_low = false, has_high = false, has_conclusion = false;
-                for (unsigned i = 0; i < n; ++i) {
-                    has_low |= lits[i] == not_low;
-                    has_high |= lits[i] == not_high;
-                    has_conclusion |= lits[i] == conclusion;
-                }
-                // Upper tail bounds require both bounds on the original sequence.
-                if (has_high && has_conclusion) {
-                    ENSURE(has_low);
-                    found = true;
-                }
-            };
-        smt_params sp;
-        sp.m_string_solver = symbol("seq");
-        smt::context ctx(m, sp);
-        ctx.register_on_clause(nullptr, on_clause);
-        ctx.assert_expr(low);
-        ctx.assert_expr(high);
-        ENSURE(ctx.check() == l_true);
-        ENSURE(found);
-
-        ctx.push();
-        ctx.assert_expr(a.mk_lt(len, a.mk_int(2)));
-        ENSURE(ctx.check() == l_false);
-        ctx.pop(1);
-        ENSURE(ctx.check() == l_true);
-    }
-
+static void tst_incremental_length_bounds() {
     ast_manager m;
     reg_decl_plugins(m);
     seq_util su(m);
@@ -1143,13 +1038,12 @@ void tst_seq_rewriter() {
     tst_epsilon_intersection();
     tst_negated_complement_membership();
     tst_seq_replace_prefix_suffix();
-    smt::theory_seq_test::eval_cache();
     tst_seq_index_empty_pattern();
     tst_seq_last_index();
     tst_extract_length_products();
     tst_eq_skolem_arity();
     tst_nested_extract_prefix_of_suffix();
-    tst_length_coherence_guards();
+    tst_incremental_length_bounds();
     ast_manager m;
     reg_decl_plugins(m);
     th_rewriter rw(m);

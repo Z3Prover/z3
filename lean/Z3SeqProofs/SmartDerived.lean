@@ -18,12 +18,16 @@ with a smart constructor that is correct against that reference.
 throughout this development) and has no rewriting logic of its own to
 model.
 
-Each of `smartOpt`/`smartDiff` is essentially free, reusing a Tier 1
-correctness theorem directly: `mk_re_opt` always rewrites to
-`ε ∪ a`, i.e. `smartUnion`; `mk_re_diff`'s only `RE`-expressible case
-(the `range_predicate` fast path operates on a different, not-modeled
-representation) always rewrites to `a ∩ ~b`, i.e. `smartInter` composed
-with `smartComplement`. `smartPlus` needs its own small case analysis,
+`smartOpt` is essentially free: `mk_re_opt` always rewrites to `ε ∪ a`,
+i.e. `smartUnion`, so it reuses that Tier 1 correctness theorem directly.
+`smartDiff` mirrors the two cases of `mk_re_diff`. Its inline fast path,
+taken when both operands translate to `range_predicate`s, returns
+`pa - pb`; as with `RE.tryCollapseUnion`/`RE.tryCollapseInter`, it is
+modeled for operands that are predicate atoms, giving
+`.pred (EBA.inf p (EBA.compl q))` (which is `RangePred.diffV` at the
+`range_predicate` instance). Otherwise `mk_re_diff` rewrites to
+`a ∩ ~b`, i.e. `smartInter` composed with `smartComplement`.
+`smartPlus` needs its own small case analysis,
 mirroring `mk_re_plus`'s chain, plus one new general `starL` fact
 (`starL_self_concat`) for the "already a star" case.
 -/
@@ -44,20 +48,45 @@ theorem smartOpt_correct [DecidableEq α] (r : RE α) (w : List σ) :
   smartUnion_correct .eps r w
 
 /-- Reference semantics for `diff`: `a` but not `b`, matching
-`mk_re_diff`'s general-case construction `mk_inter(a, mk_complement(b))`
-(its `range_predicate` fast path operates on a separate representation,
-not modeled by `RE`; see the file docstring). -/
+`mk_re_diff`'s general-case construction `mk_inter(a, mk_complement(b))`. -/
 def Ldiff (a b : RE α) (w : List σ) : Prop := L (.inter a (.compl b) : RE α) w
 
-/-- `a \ b`, modeled as `smartInter a (smartComplement b)` — exactly
-`mk_re_diff`'s general-case fallback. -/
-def smartDiff [DecidableEq α] (a b : RE α) : RE α := smartInter a (smartComplement b)
+/-- `a \ b`, modeling `mk_re_diff`. On two predicate atoms it is the
+inline `range_predicate` fast path `pa - pb`, specialized to atoms as in
+`RE.tryCollapseInter`; otherwise it is the fallback
+`mk_inter(a, mk_complement(b))`. -/
+def smartDiff [DecidableEq α] (a b : RE α) : RE α :=
+  match a, b with
+  | .pred p, .pred q => .pred (EBA.inf p (EBA.compl q))
+  | _, _ => smartInter a (smartComplement b)
 
 theorem smartDiff_correct [DecidableEq α] (a b : RE α) (w : List σ) :
     L (smartDiff a b) w ↔ Ldiff a b w := by
   unfold smartDiff Ldiff
-  rw [smartInter_correct]
-  simp only [L, smartComplement_correct]
+  split
+  · rename_i p q
+    simp only [L]
+    constructor
+    · rintro ⟨c, hc, hm⟩
+      rw [EBA.models_inf, EBA.models_compl, Bool.and_eq_true] at hm
+      refine ⟨⟨c, hc, hm.1⟩, ?_⟩
+      rintro ⟨c', hc', hm'⟩
+      rw [hc] at hc'
+      injection hc' with hcc' _
+      subst hcc'
+      have h2 := hm.2
+      rw [hm'] at h2
+      exact absurd h2 (by decide)
+    · rintro ⟨⟨c, hc, hm1⟩, hn⟩
+      have hq : EBA.models q c = false := by
+        cases h : EBA.models q c
+        · rfl
+        · exact absurd ⟨c, hc, h⟩ hn
+      refine ⟨c, hc, ?_⟩
+      rw [EBA.models_inf, EBA.models_compl, hm1, hq]
+      rfl
+  · rw [smartInter_correct]
+    simp only [L, smartComplement_correct]
 
 /-- A word accepted by `starL P` splits (trivially) into two `starL P`
 pieces, and conversely two spliced `starL P` pieces are themselves a

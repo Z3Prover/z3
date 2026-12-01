@@ -19,21 +19,10 @@ Revision History:
 #include "util/params.h"
 
 struct theory_seq_params {
-    /*
-     * Enable splitting guided by length constraints
-     */
-    bool m_split_w_len = false;
-    bool m_seq_validate = false;
-    bool m_seq_regex_monadic = false;
     unsigned m_seq_regex_budget = 1000000;
     unsigned m_seq_regex_split = 0;
     symbol m_seq_regex_transition_mode = symbol("light-ant");
     symbol m_seq_regex_orientation = symbol("forward");
-    unsigned m_seq_max_unfolding = UINT_MAX/4;
-    unsigned m_seq_min_unfolding = 1;
-    unsigned m_seq_parikh_k = 2;
-    unsigned m_seq_parikh_n = 2;
-    unsigned m_seq_parikh_chars = 6;
     // Opt-in gate for eq_approx_split (ast/seq/seq_eq_facet.h), read via
     // ambient_context_i::fparams(). Mirrors c3's `smt.nseq.eq_approx`.
     bool m_seq_eq_approx = false;
