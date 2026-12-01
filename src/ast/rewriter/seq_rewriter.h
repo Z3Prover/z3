@@ -132,6 +132,7 @@ class seq_rewriter {
     // For replace_all(x, a, b) in R: transform R so that
     // - occurrences of b_ch are replaced by union(to_re(a_str), to_re(b_str))
     // - occurrences of a_ch are replaced by empty (replace_all never outputs a)
+    // Returns null if R contains a node that the transformation does not cover.
     expr_ref re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, expr *a_str, expr *b_str);
 
 

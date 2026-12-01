@@ -98,8 +98,10 @@ namespace seq {
        Invariant: if r is well-formed and get_info(r).classical is true,
        then L(r) is non-empty under every interpretation of the free
        constants of r. The flag is set for regexes built only from
-       str.to_re, re.all, union, concat, star, plus, opt, loop; it
-       excludes complement, intersection, diff, xor, and the empty regex.
+       str.to_re, re.all, re.allchar, re.range with concrete bounds
+       lo <= hi, union, concat, star, plus, opt, loop and ite; it excludes
+       complement, intersection, diff, xor, re.of_pred, and the empty
+       regex.
 
        A bare regex leaf l (i.e. not a XOR pair) represents the implicit
        pair (empty XOR l). If l is classical, L(l) is non-empty so the

@@ -623,6 +623,53 @@ static void test_guard_evaluation_end_to_end() {
     }
 }
 
+// re.allchar is classical, so a leaf built from it is non-empty under every
+// interpretation and decides inequivalence without being explored.
+static void test_classical_allchar() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    sort* re_sort = u.re.mk_re(u.str.mk_string_sort());
+
+    auto check = [&](expr* p0, expr* q0, unsigned step_bound, lbool expected) {
+        expr_ref p(p0, m), q(q0, m);
+        for (bool swap : { false, true }) {
+            seq::regex_bisim bisim(rw);
+            bisim.set_step_bound(step_bound);
+            lbool eq = swap ? bisim.are_equivalent(q, p) : bisim.are_equivalent(p, q);
+            if (eq != expected)
+                std::cout << "bisim(" << mk_pp(p, m) << ", " << mk_pp(q, m) << ") = " << eq
+                          << ", expected " << expected << "\n";
+            ENSURE(eq == expected);
+        }
+    };
+    auto str_re = [&](char const* s) { return expr_ref(u.re.mk_to_re(u.str.mk_string(zstring(s))), m); };
+    expr_ref dot(u.re.mk_full_char(re_sort), m);
+    expr_ref a = str_re("a"), b = str_re("b");
+    expr_ref dot_a(u.re.mk_concat(dot, a), m), dot_b(u.re.mk_concat(dot, b), m);
+
+    // Without exploration steps only the shortcuts on p XOR q can decide:
+    // the sides have shortest words of lengths 2 and 1, and .+ is non-empty.
+    check(dot_a, a, 0, l_false);
+    expr_ref dot_plus(u.re.mk_plus(dot), m);
+    expr_ref none(u.re.mk_empty(re_sort), m);
+    check(dot_plus, none, 0, l_false);
+    // The derivative of .. XOR a. for v0 != 'a' is the bare leaf re.allchar.
+    expr_ref dot_dot(u.re.mk_concat(dot, dot), m);
+    expr_ref a_dot(u.re.mk_concat(a, dot), m);
+    check(dot_dot, a_dot, 1, l_false);
+    // Equivalences are still proved.
+    expr_ref a_or_b(u.re.mk_union(a, b), m);
+    expr_ref dot_a_or_b(u.re.mk_concat(dot, a_or_b), m);
+    expr_ref dot_a_or_dot_b(u.re.mk_union(dot_a, dot_b), m);
+    check(dot_a_or_b, dot_a_or_dot_b, 50000, l_true);
+    expr_ref dot_star(u.re.mk_star(dot), m);
+    expr_ref dot_dot_star(u.re.mk_concat(dot, dot_star), m);
+    expr_ref dot_star_dot(u.re.mk_concat(dot_star, dot), m);
+    check(dot_dot_star, dot_star_dot, 50000, l_true);
+}
+
 void tst_seq_regex_bisim() {
     test_a_star_neq_ab_star();
     test_derive_cache_per_ele();
@@ -636,4 +683,5 @@ void tst_seq_regex_bisim() {
     test_xor_keeps_single_complement();
     test_guard_evaluation();
     test_guard_evaluation_end_to_end();
+    test_classical_allchar();
 }
