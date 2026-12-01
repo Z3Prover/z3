@@ -68,7 +68,7 @@ namespace seq {
             smt::literal lit = m_th.ctx.get_literal(e);
             if (m_th.ctx.get_assignment(lit) != l_false)
                 return nullptr;
-            return add_conditional_dep(m.mk_not(e));
+            return add_conditional_dep(m.mk_not(e), true);
         }
 
         void add_diseq_axiom(expr*, expr*) override {

@@ -15,10 +15,12 @@ Abstract:
 #include "ast/seq_decl_plugin.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/for_each_expr.h"
 #include "ast/datatype_decl_plugin.h"
 #include "ast/rewriter/seq_regex_witness.h"
 #include "ast/seq/seq_mem_facet.h"
 #include "ast/seq/seq_assumption_facet.h"
+#include "ast/seq/seq_proof.h"
 #include "smt/seq_solver_facet.h"
 #include "util/rlimit.h"
 #include "util/z3_exception.h"
@@ -303,7 +305,8 @@ namespace {
 
         static ast_manager& init_plugins(ast_manager& m) { reg_decl_plugins(m); return m; }
 
-        fixture(bool extract_witness = true) :
+        fixture(bool extract_witness = true, bool proofs = false) :
+            m(proofs ? PGM_ENABLED : PGM_DISABLED),
             u((init_plugins(m), m)), a(m), rw(m),
             ac(m, u, trail),
             tree(trail, m.limit()),
@@ -313,7 +316,7 @@ namespace {
             deq_id(tree.register_facet<seq::deq_facet>(*root, m, u, tree.dep_mgr())),
             mem_id(tree.register_facet<seq::mem_facet>(*root, m, u, tree.dep_mgr(), rw, ac)),
             arith_id(tree.register_facet<seq::solver_facet>(*root, m, u, solver)),
-            assumption_id(tree.register_facet<seq::assumption_facet>(*root, m))
+            assumption_id(tree.register_facet<seq::assumption_facet>(*root, m, &tree.dep_mgr()))
         {
             ac.set_eq_id(eq_id);
             ac.set_deq_id(deq_id);
@@ -583,8 +586,9 @@ namespace {
     static void tst_trivial_sat() {
         fixture f;
         expr_ref word(f.u.str.mk_string(zstring("ab")), f.m);
-        expr_ref re(f.u.re.mk_concat(f.u.re.mk_to_re(f.u.str.mk_string(zstring("a"))),
-                                      f.u.re.mk_to_re(f.u.str.mk_string(zstring("b")))), f.m);
+        expr_ref a(f.u.re.mk_to_re(f.u.str.mk_string(zstring("a"))), f.m);
+        expr_ref b(f.u.re.mk_to_re(f.u.str.mk_string(zstring("b"))), f.m);
+        expr_ref re(f.u.re.mk_concat(a, b), f.m);
         ENSURE(solve_mem(f, [&](seq::eq_tree::node* root) {
             root->facet_as<seq::mem_facet>(f.mem_id).add(seq::str_mem(f.m, word, seq::view::membership(re, f.m)));
         }) == stx::search_result::sat);
@@ -637,8 +641,9 @@ namespace {
         expr_ref X(f.m.mk_fresh_const("X", s), f.m);
         expr_ref Y(f.m.mk_fresh_const("Y", s), f.m);
         expr_ref term(f.u.str.mk_concat(X, Y), f.m);
-        expr_ref re(f.u.re.mk_concat(f.u.re.mk_star(f.u.re.mk_to_re(f.u.str.mk_string(zstring("a")))),
-                                      f.u.re.mk_star(f.u.re.mk_to_re(f.u.str.mk_string(zstring("b"))))), f.m);
+        expr_ref a(f.u.re.mk_star(f.u.re.mk_to_re(f.u.str.mk_string(zstring("a")))), f.m);
+        expr_ref b(f.u.re.mk_star(f.u.re.mk_to_re(f.u.str.mk_string(zstring("b")))), f.m);
+        expr_ref re(f.u.re.mk_concat(a, b), f.m);
         ENSURE(solve_mem(f, [&](seq::eq_tree::node* root) {
             root->facet_as<seq::mem_facet>(f.mem_id).add(seq::str_mem(f.m, term, seq::view::membership(re, f.m)));
         }, 16) == stx::search_result::sat);
@@ -1079,7 +1084,8 @@ namespace {
         expr_ref zero(f.a.mk_int(0), f.m);
         expr_ref nth(f.u.str.mk_nth_i(X, zero), f.m);
         expr_ref unit(f.u.str.mk_unit(nth), f.m);
-        expr_ref digit(f.u.re.mk_range(f.u.str.mk_string("0"), f.u.str.mk_string("9")), f.m);
+        expr_ref lo(f.u.str.mk_string("0"), f.m), hi(f.u.str.mk_string("9"), f.m);
+        expr_ref digit(f.u.re.mk_range(lo, hi), f.m);
         expr_ref digits(f.u.re.mk_plus(digit), f.m);
         ENSURE(solve_mem(f, [&](seq::eq_tree::node* root) {
             root->facet_as<seq::mem_facet>(f.mem_id).add(
@@ -1191,6 +1197,81 @@ namespace {
         vw.set_checkpoint([]() { return seq::view_failure_reason::budget; });
         ENSURE(vw.product_nonempty(x, views, &word) == l_undef);
         ENSURE(vw.get_failure_reason() == seq::view_failure_reason::budget);
+    }
+
+    static void tst_model_length_conflict(bool monadic, bool proofs) {
+        fixture f(true, proofs);
+        struct context : fixture::ambient_context {
+            seq::eq_tree::dep_manager_t& dm;
+            context(fixture& f) : ambient_context(f.m, f.u, f.trail), dm(f.tree.dep_mgr()) {}
+            seq::eq_tree::dep_tracker mk_leaf_dep(unsigned idx) const override { return dm.mk_leaf(idx); }
+        } ac(f);
+        ac.set_eq_id(f.eq_id);
+        ac.set_deq_id(f.deq_id);
+        ac.set_mem_id(f.mem_id);
+        ac.set_arith_id(f.arith_id);
+        ac.set_assumption_id(f.assumption_id);
+        ac.params.m_seq_mem_monadic_endgame = monadic;
+        f.tree.set_ambient_context(&ac);
+        auto& dm = f.tree.dep_mgr();
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        auto& sf = f.root->facet_as<seq::solver_facet>(f.arith_id);
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref a(f.u.re.mk_to_re(f.u.str.mk_string("a")), f.m);
+        expr_ref star(f.u.re.mk_star(a), f.m), not_a(f.u.re.mk_complement(a), f.m);
+        expr_ref regex(f.u.re.mk_inter(star, not_a), f.m);
+        expr_ref len(f.u.str.mk_length(x), f.m), one(f.a.mk_int(1), f.m);
+        expr_ref chosen(f.m.mk_eq(len, one), f.m);
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(regex, f.m), dm.mk_leaf(1)));
+        f.trail.push_scope();
+        sf.add_constraint(f.a.mk_ge(len, one), dm.mk_leaf(3));
+        ENSURE(f.solver.check() == l_true);
+        rational value;
+        ENSURE(sf.value(len, value) && value == rational(1));
+        seq::proof_tracker tracker(f.m, dm);
+        tracker.set_context_facts([](expr_ref_vector&) {});
+        if (proofs) {
+            tracker.begin(*f.root, "model-length");
+            tracker.start_step(*f.root, "mem-propagate", false);
+        }
+        seq::mem_propagation propagation(f.m, f.u, f.rw);
+        ENSURE(propagation.propagate(*f.root) == stx::simplify_result::conflict);
+        ENSURE(dm.contains(f.root->conflict_dep(), 0));
+        ENSURE(dm.contains(f.root->conflict_dep(), 1));
+        ENSURE(ac.conditional_dep_expr(0) == chosen);
+        if (proofs) {
+            tracker.propagate(*f.root, "mem-propagate");
+            tracker.end(*f.root, stx::search_result::unsat);
+            ENSURE(tracker.get_proof());
+            expr_ref fact(tracker.get_fact(), f.m);
+            ENSURE(any_of(subterms::ground(fact), [&](expr* e) { return e == chosen; }));
+            expr_ref pr(tracker.get_proof(), f.m);
+            ENSURE(any_of(subterms::ground(pr), [&](expr* e) {
+                return f.m.is_proof(e) && f.m.is_hypothesis(to_app(e)) && f.m.get_fact(to_app(e)) == chosen;
+            }));
+        }
+        f.trail.pop_scope(1);
+        f.root->clear_status();
+        f.trail.push_scope();
+        expr_ref two(f.a.mk_int(2), f.m);
+        sf.add_constraint(f.a.mk_ge(len, two), dm.mk_leaf(5));
+        ENSURE(f.solver.check() == l_true);
+        ENSURE(sf.value(len, value) && value == rational(2));
+        if (proofs) {
+            tracker.begin(*f.root, "model-length-retry");
+            tracker.start_step(*f.root, "mem-propagate", false);
+        }
+        ENSURE(propagation.propagate(*f.root) != stx::simplify_result::conflict);
+        ENSURE(mf.witness_extracted());
+        if (proofs) {
+            tracker.finish_step(*f.root, "mem-propagate", true);
+            tracker.end(*f.root, stx::search_result::sat);
+            ENSURE(!tracker.get_proof());
+            expr_ref fact(tracker.get_fact(), f.m);
+            ENSURE(!any_of(subterms::ground(fact), [&](expr* e) { return e == chosen; }));
+        }
+        f.trail.pop_scope(1);
+        f.tree.set_ambient_context(&f.ac);
     }
 
     static void tst_witness_budget_not_sat() {
@@ -1644,6 +1725,9 @@ void tst_seq_mem_facet() {
     tst_long_flat_ground_membership(false);
     tst_long_flat_ground_membership(true);
     tst_witness_checkpoint_accounting();
+    for (bool monadic : {false, true})
+        for (bool proofs : {false, true})
+            tst_model_length_conflict(monadic, proofs);
     tst_witness_budget_not_sat();
     tst_witness_waits_for_word_constraints(false);
     tst_witness_waits_for_word_constraints(true);

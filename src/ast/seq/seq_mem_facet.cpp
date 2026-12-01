@@ -566,7 +566,7 @@ namespace seq {
             if (!sf.value(len_expr, k) || !k.is_unsigned())
                 continue;
             expr_ref len_eq(m.mk_eq(len_expr, au.mk_int(k)), m);
-            eq_tree::dep_tracker cond_dep = asf.add_assumption(len_eq, ac.context(), nullptr, symbol("seq-mem-model-length"));
+            eq_tree::dep_tracker cond_dep = asf.add_assumption(len_eq, ac.context(), nullptr, symbol("seq-mem-model-length"), true);
             m_mon.add_len(v, k.get_unsigned(), static_cast<void*>(cond_dep));
         }
         lbool result = m_mon.check();
@@ -933,7 +933,7 @@ namespace seq {
                     return expr_ref(u.re.mk_loop_proper(full_char, req.len, req.len), m);
                 };
                 for (auto const& req : lens) {
-                    eq_tree::dep_tracker cond_dep = ac.add_conditional_dep(mk_len_eq(req));
+                    eq_tree::dep_tracker cond_dep = ac.add_conditional_dep(mk_len_eq(req), true);
                     vw.add_untrailed(req.v, view::membership(mk_exact_len(req), m), static_cast<void*>(cond_dep));
                 }
 
@@ -973,7 +973,7 @@ namespace seq {
                         vw.shrink(num_views);
                         for (auto const& req : lens) {
                             eq_tree::dep_tracker dep = ac.assumption_facet_ref().add_assumption(
-                                mk_len_eq(req), ac.context(), nullptr, symbol("seq-mem-model-length"));
+                                mk_len_eq(req), ac.context(), nullptr, symbol("seq-mem-model-length"), true);
                             vw.add(req.v, view::membership(mk_exact_len(req), m), static_cast<void*>(dep));
                         }
                         num_views = vw.size(); // drop_guesses must keep the trailed views

@@ -239,6 +239,23 @@ namespace seq {
             m_context_facts(inputs);
         else if (n.ambient())
             throw default_exception("sequence proof: ambient input facts callback is required");
+        // External premises guard the SMT conflict clause; split-local
+        // choices remain in facets and are discharged by branch closures.
+        if (n.is_conflict()) {
+            auto* ac = dynamic_cast<ambient_context_i<eq_tree::dep_tracker>*>(n.ambient());
+            if (ac) {
+                vector<unsigned, false> idxs;
+                m_dm.linearize(n.conflict_dep(), idxs);
+                for (unsigned idx : idxs) {
+                    if (idx & 1)
+                        continue;
+                    if (expr* fact = ac->external_conditional_dep_expr(idx / 2)) {
+                        inputs.push_back(fact);
+                        m_dm.add_premise(m.mk_hypothesis(fact));
+                    }
+                }
+            }
+        }
         append_context(inputs, f.m_context);
         append_context(inputs, m_context);
         m_fact = conditional_state(m_root_state, m_context);
