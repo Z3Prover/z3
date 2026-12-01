@@ -364,9 +364,22 @@ namespace seq {
         return ok;
     }
 
+    static bool has_char(seq_util& u, ast_manager& m, expr* s) {
+        expr_ref_vector toks(m);
+        u.str.get_concat_units(s, toks);
+        return any_of(toks, [&](expr* t) { expr* ch = nullptr; unsigned c; return u.str.is_unit(t, ch) && u.is_const_char(ch, c); });
+    }
+
     // The characters that may occur in base `s` (`can`; false if unbounded) and,
-    // outside nested powers, those that surely occur (`must`).
-    static bool letters(power_facet const& f, seq_util& u, ast_manager& m, expr* s, bool top, uint_set& must, uint_set& can) {
+    // outside nested powers, those that surely occur (`must`). Each nested power
+    // is expanded once (`seen`). Substitutions can close cycles through powers
+    // still being expanded (`open`). Re-entering an open power whose base has a
+    // character, e.g. `e = (a e b)^n`, adds no letters: a non-empty power is
+    // longer than the tokens nested in its base. Re-entering one whose base has
+    // none, e.g. `e = (e)^n` where `e` may be any word, is unbounded; the search
+    // re-enters every cycle through only character-free bases at one of them.
+    static bool letters(power_facet const& f, seq_util& u, ast_manager& m, expr* s, bool top,
+                        uint_set& must, uint_set& can, uint_set& seen, uint_set& open) {
         expr_ref_vector toks(m);
         u.str.get_concat_units(s, toks);
         for (expr* t : toks) {
@@ -377,8 +390,19 @@ namespace seq {
                 if (top)
                     must.insert(c);
             }
-            else if (!f.find_power(t, idx) || !letters(f, u, m, f.powers()[idx].m_s, false, must, can))
+            else if (!f.find_power(t, idx))
                 return false;
+            else if (open.contains(idx)) {
+                if (!has_char(u, m, f.powers()[idx].m_s))
+                    return false;
+            }
+            else if (!seen.contains(idx)) {
+                seen.insert(idx);
+                open.insert(idx);
+                if (!letters(f, u, m, f.powers()[idx].m_s, false, must, can, seen, open))
+                    return false;
+                open.remove(idx);
+            }
         }
         return true;
     }
@@ -449,7 +473,8 @@ namespace seq {
         uint_set must[2], can[2];
         bool bounded[2];
         for (unsigned d = 0; d < 2; ++d) {
-            bounded[d] = letters(f, u, m, bases[d], true, must[d], can[d]);
+            uint_set seen, open;
+            bounded[d] = letters(f, u, m, bases[d], true, must[d], can[d], seen, open);
         }
         bool fits[2] = { !bounded[1] || must[0].subset_of(can[1]), !bounded[0] || must[1].subset_of(can[0]) };
         for (unsigned dir = 0; dir < 2; ++dir) {
