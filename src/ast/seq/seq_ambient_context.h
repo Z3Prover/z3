@@ -65,6 +65,7 @@ namespace seq {
         seq_util&    u;
 
         expr_ref_vector m_cond_deps;
+        svector<bool> m_external_cond_deps;
         obj_map<expr, expr*> m_fresh_vars;
         expr_ref_vector m_fresh_var_refs;
 
@@ -110,13 +111,18 @@ namespace seq {
         ambient_context_i(ast_manager& m, seq_util& u) : m(m), u(u), m_cond_deps(m), m_fresh_var_refs(m) {}
         ~ambient_context_i() override = default;
 
-        dep_tracker_t add_conditional_dep(expr* e) {
+        // External guesses guard the enclosing SMT clause, unlike split-local choices.
+        dep_tracker_t add_conditional_dep(expr* e, bool external = false) {
             unsigned j = m_cond_deps.size();
             m_cond_deps.push_back(e);
+            m_external_cond_deps.push_back(external);
             return mk_leaf_dep(2 * j);
         }
 
         expr* conditional_dep_expr(unsigned j) const { return m_cond_deps.get(j); }
+        expr* external_conditional_dep_expr(unsigned j) const {
+            return j < m_cond_deps.size() && m_external_cond_deps[j] ? m_cond_deps.get(j) : nullptr;
+        }
 
         virtual trail_stack& trail() = 0;
 
@@ -244,7 +250,7 @@ namespace seq {
         bool upper_bound(expr* e, rational& hi, dep_tracker_t& dep) const { return m_ac.upper_bound(e, hi, dep); }
         bool current_value(expr* e, rational& v) const { return m_ac.current_value(e, v); }
         dep_tracker_t literal_if_false(expr* e) const { return m_ac.literal_if_false(e); }
-        dep_tracker_t add_conditional_dep(expr* e) const { return m_ac.add_conditional_dep(e); }
+        dep_tracker_t add_conditional_dep(expr* e, bool external = false) const { return m_ac.add_conditional_dep(e, external); }
         void add_diseq_axiom(expr* e1, expr* e2) const { m_ac.add_diseq_axiom(e1, e2); }
         void add_axiom(expr_ref_vector const& clause) const { m_ac.add_axiom(clause); }
         trail_stack& trail() const { return m_ac.trail(); }

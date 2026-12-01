@@ -7,11 +7,13 @@ Copyright (c) 2015 Microsoft Corporation
 #include "smt/smt_solver.h"
 #include "smt/smt_case_split_queue.h"
 #include "smt/theory_nseq.h"
+#include "smt/seq_nseq_ambient_context.h"
 #include "smt/theory_seq_empty.h"
 #include "math/lp/lar_solver.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
+#include "ast/seq/seq_proof.h"
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/converters/generic_model_converter.h"
@@ -66,6 +68,60 @@ static void check_sequence_solver_aliases() {
             ctx.pop(1);
             ENSURE(ctx.check() == l_true);
         }
+    }
+}
+
+static void check_nseq_ambient_literal_proof() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    seq_util u(m);
+    smt_params params;
+    params.m_string_solver = symbol("nseq");
+    smt::context ctx(m, params);
+    expr_ref s(m.mk_const("s", u.str.mk_string_sort()), m);
+    expr_ref empty(u.str.mk_empty(s->get_sort()), m);
+    ctx.assert_expr(m.mk_eq(s, empty));
+    ENSURE(ctx.check() == l_true);
+    auto* th = dynamic_cast<smt::theory_nseq*>(ctx.get_theory(u.get_family_id()));
+    ENSURE(th);
+    seq::theory_nseq_ambient_context ac(*th);
+    expr_ref a(m.mk_const("a", u.mk_char_sort()), m);
+    expr_ref b(m.mk_const("b", u.mk_char_sort()), m);
+    expr_ref equality(m.mk_eq(a, b), m), different(m.mk_not(equality), m);
+    for (bool positive : {true, false}) {
+        ctx.push();
+        ctx.internalize(equality, false);
+        ENSURE(!ac.literal_if_false(equality));
+        smt::literal lit = ctx.get_literal(equality);
+        ctx.assign(positive ? lit : ~lit, smt::b_justification::mk_axiom());
+        if (positive) {
+            ENSURE(!ac.literal_if_false(equality));
+        }
+        else {
+            trail_stack trail;
+            seq::eq_tree tree(trail, m.limit());
+            auto* root = tree.mk_root();
+            auto id = tree.register_facet<seq::eq_facet>(*root, m, u, tree.dep_mgr());
+            ac.set_eq_id(id);
+            tree.set_ambient_context(&ac);
+            expr_ref lhs(u.str.mk_unit(a), m), rhs(u.str.mk_unit(b), m);
+            root->facet_as<seq::eq_facet>(id).add_equation(lhs, rhs, tree.dep_mgr().mk_leaf(1));
+            seq::proof_tracker proofs(m, tree.dep_mgr());
+            proofs.set_context_facts([](expr_ref_vector&) {});
+            proofs.begin(*root, "ambient-literal");
+            proofs.start_step(*root, "eq-propagate", false);
+            seq::eq_propagation propagation(m, u);
+            ENSURE(propagation.propagate(*root) == stx::simplify_result::conflict);
+            proofs.propagate(*root, "eq-propagate");
+            proofs.end(*root, stx::search_result::unsat);
+            expr_ref fact(proofs.get_fact(), m), pr(proofs.get_proof(), m);
+            ENSURE(pr);
+            ENSURE(any_of(subterms::ground(fact), [&](expr* e) { return e == different; }));
+            ENSURE(any_of(subterms::ground(pr), [&](expr* e) {
+                return m.is_proof(e) && m.is_hypothesis(to_app(e)) && m.get_fact(to_app(e)) == different;
+            }));
+        }
+        ctx.pop(1);
     }
 }
 
@@ -2532,6 +2588,7 @@ static void check_inactive_nseq() {
 
 void tst_smt_context()
 {
+    check_nseq_ambient_literal_proof();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
     check_nseq_symbolic_ncontains();

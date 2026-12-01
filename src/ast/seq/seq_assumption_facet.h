@@ -70,11 +70,13 @@ namespace seq {
 
         // Return the cached dependency for `a`, or register and cache one.
         dep_tracker_t add_assumption(expr* a, ambient_context_i<dep_tracker_t>& ac, proof* premise = nullptr,
-                                     symbol const& rule = symbol("seq-assume")) {
+                                     symbol const& rule = symbol("seq-assume"), bool external = false) {
             for (auto const& entry : m_assumptions)
                 if (entry.first == a)
                     return entry.second;
-            dep_tracker_t dep = ac.add_conditional_dep(a);
+            dep_tracker_t dep = ac.add_conditional_dep(a, external);
+            if (external && !premise && m.proofs_enabled())
+                premise = m.mk_hypothesis(a);
             cache_assumption(a, dep, premise, rule);
             return dep;
         }
