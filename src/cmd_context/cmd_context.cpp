@@ -360,7 +360,8 @@ ast_manager * ast_context_params::mk_ast_manager() {
         return m_manager;
     ast_manager * r = alloc(ast_manager,
                             m_proof ? PGM_ENABLED : PGM_DISABLED,
-                            m_trace ? m_trace_file_name.c_str() : nullptr);
+                            m_trace ? m_trace_file_name.c_str() : nullptr,
+                            false, m_ignore_binder_names);
     if (m_smtlib2_compliant)
         r->enable_int_real_coercions(false);
     if (m_debug_ref_count)

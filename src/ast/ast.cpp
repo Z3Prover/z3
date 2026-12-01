@@ -394,7 +394,7 @@ unsigned get_node_size(ast const * n) {
     return 0;
 }
 
-bool compare_nodes(ast const * n1, ast const * n2) {
+bool compare_nodes(ast const * n1, ast const * n2, bool ignore_binder_names) {
     if (n1->get_kind() != n2->get_kind()) {
         return false;
     }
@@ -443,9 +443,9 @@ bool compare_nodes(ast const * n1, ast const * n2) {
             compare_arrays(q1->get_decl_sorts(),
                            q2->get_decl_sorts(),
                            q1->get_num_decls()) &&
-            compare_arrays(q1->get_decl_names(),
-                           q2->get_decl_names(),
-                           q1->get_num_decls()) &&
+            (ignore_binder_names || compare_arrays(q1->get_decl_names(),
+                                                  q2->get_decl_names(),
+                                                  q1->get_num_decls())) &&
             ((q1->get_qid().is_numerical() && q2->get_qid().is_numerical()) ||
              (q1->get_qid() == q2->get_qid())) && 
             compare_arrays(q1->get_patterns(),
@@ -1257,12 +1257,14 @@ decl_plugin * user_sort_plugin::mk_fresh() {
 //
 // -----------------------------------
 
-ast_manager::ast_manager(proof_gen_mode m, char const * trace_file, bool is_format_manager):
+ast_manager::ast_manager(proof_gen_mode m, char const * trace_file, bool is_format_manager, bool ignore_binder_names):
     m_alloc("ast_manager"),
     m_expr_array_manager(*this, m_alloc),
     m_expr_dependency_manager(*this, m_alloc),
     m_expr_dependency_array_manager(*this, m_alloc),
-    m_proof_mode(m) {
+    m_proof_mode(m),
+    m_ignore_binder_names(ignore_binder_names),
+    m_ast_table(ignore_binder_names) {
 
     if (trace_file) {
         m_trace_stream       = alloc(std::fstream, trace_file, std::ios_base::out);
@@ -1277,12 +1279,14 @@ ast_manager::ast_manager(proof_gen_mode m, char const * trace_file, bool is_form
     init();
 }
 
-ast_manager::ast_manager(proof_gen_mode m, std::fstream * trace_stream, bool is_format_manager):
+ast_manager::ast_manager(proof_gen_mode m, std::fstream * trace_stream, bool is_format_manager, bool ignore_binder_names):
     m_alloc("ast_manager"),
     m_expr_array_manager(*this, m_alloc),
     m_expr_dependency_manager(*this, m_alloc),
     m_expr_dependency_array_manager(*this, m_alloc),
     m_proof_mode(m),
+    m_ignore_binder_names(ignore_binder_names),
+    m_ast_table(ignore_binder_names),
     m_trace_stream(trace_stream) {
 
     if (!is_format_manager)
@@ -1298,6 +1302,8 @@ ast_manager::ast_manager(ast_manager const & src, bool disable_proofs):
     m_expr_dependency_manager(*this, m_alloc),
     m_expr_dependency_array_manager(*this, m_alloc),
     m_proof_mode(disable_proofs ? PGM_DISABLED : src.m_proof_mode),
+    m_ignore_binder_names(src.m_ignore_binder_names),
+    m_ast_table(src.m_ignore_binder_names),
     m_trace_stream(src.m_trace_stream) {
     SASSERT(!src.is_format_manager());
     m_format_manager = alloc(ast_manager, PGM_DISABLED, m_trace_stream, true);
@@ -1450,7 +1456,7 @@ void ast_manager::compact_memory() {
     m_alloc.consolidate();
     unsigned capacity = m_ast_table.capacity();
     if (capacity > 4*m_ast_table.size()) {
-        ast_table new_ast_table;
+        ast_table new_ast_table(m_ignore_binder_names);
         for (ast* curr : m_ast_table)
             new_ast_table.insert(curr);
         m_ast_table.swap(new_ast_table);
@@ -1636,7 +1642,7 @@ bool ast_manager::is_bool(expr const * n) const {
 bool ast_manager::slow_not_contains(ast const * n) {
     unsigned num = 0;
     for (ast * curr : m_ast_table) {
-        if (compare_nodes(curr, n)) {
+        if (compare_nodes(curr, n, m_ignore_binder_names)) {
             TRACE(nondet_bug,
                   tout << "id1:   " << curr->get_id() << ", id2: " << n->get_id() << "\n";
                   tout << "hash1: " << get_node_hash(curr) << ", hash2: " << get_node_hash(n) << "\n";);
