@@ -401,6 +401,12 @@ public:
         */
         bool is_unit_string(expr const* s, expr_ref& c) const;
 
+        /*
+        tests if s is a single character string(c) or a unit (c) of a character literal c,
+        and returns the code of c
+        */
+        bool is_unit_string(expr const* s, unsigned& c) const;
+
         bool is_string_term(expr const * n) const {
             return u.is_string(n->get_sort());
         }
@@ -472,7 +478,14 @@ public:
             unsigned min_length { 0 };
             /* Upper bound on the length of all accepted words, or UINT_MAX if unknown. */
             unsigned max_length { UINT_MAX };
-            /* Classical regular expression: does not use complement, intersection, diff, or the empty language (fail). */
+            /*
+              Classical regular expression: does not use complement, intersection, diff, xor,
+              re.of_pred, the empty language (fail), an empty loop, or a range that is empty
+              or has a non-concrete bound.
+              Only meaningful when is_known(). Then L(r) is non-empty under every
+              interpretation of the free constants of r and, if r is also interpreted,
+              min_length is the exact length of a shortest word of L(r).
+            */
             bool classical { true };
 
             /*

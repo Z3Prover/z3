@@ -1059,6 +1059,16 @@ bool seq_util::str::is_unit_string(expr const* s, expr_ref& c) const {
     return false;
 }
 
+bool seq_util::str::is_unit_string(expr const* s, unsigned& c) const {
+    zstring z;
+    expr* ch = nullptr;
+    if (is_string(s, z) && z.length() == 1) {
+        c = z[0];
+        return true;
+    }
+    return is_unit(s, ch) && u.is_const_char(ch, c);
+}
+
 void seq_util::str::get_concat_units(expr* e, expr_ref_vector& es) const {
     expr* e1, *e2;
     while (is_concat(e, e1, e2)) {
@@ -1774,24 +1784,20 @@ seq_util::rex::info seq_util::rex::mk_info_rec(app* e) const {
             // A bound is concrete either as a length-1 string literal, or as the
             // equivalent (seq.unit (_ Char c)) term -- the shape produced internally,
             // e.g., during derivative/complement processing.
-            auto get_char = [&](expr* b, unsigned& code) {
-                zstring s;
-                expr* unit_arg = nullptr;
-                if (u.str.is_string(b, s) && s.length() == 1) {
-                    code = s[0];
-                    return true;
-                }
-                return u.str.is_unit(b, unit_arg) && u.is_const_char(unit_arg, code);
-            };
             unsigned clo = 0, chi = 0;
-            bool interpreted = get_char(e->get_arg(0), clo) && get_char(e->get_arg(1), chi);
+            bool interpreted = u.str.is_unit_string(e->get_arg(0), clo) &&
+                               u.str.is_unit_string(e->get_arg(1), chi);
             if (interpreted && clo <= chi)
                 return info(true, l_false, 1, 1, true);
             // Symbolic bounds are not suitable for ground-regex reasoning.
             return info(interpreted, l_false, 1, 1, false);
         }
         case OP_RE_FULL_CHAR_SET:
+            // Every sort is non-empty, so re.allchar denotes a non-empty set of words of
+            // length exactly one.
+            return info(true, l_false, 1, 1, true);
         case OP_RE_OF_PRED:
+            // Not classical, as the predicate may be unsatisfiable.
             //TBD: check if the character predicate contains uninterpreted symbols or is nonground or is unsat
             return info(true, l_false, 1, 1, false);
         case OP_RE_CONCAT:

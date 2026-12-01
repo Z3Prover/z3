@@ -1025,9 +1025,109 @@ static void tst_map_nth() {
     }
 }
 
+// re.allchar is classical: it denotes a non-empty language whose shortest word has
+// length one. The rule that rewrites replace_all(x, a, b) in R to x in h^-1(R) is
+// licensed by R being ground and classical, and must give up on nodes that the
+// inverse image does not cover rather than keep them unchanged.
+static void tst_classical_allchar() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    array_util arrays(m);
+    th_rewriter rw(m);
+    seq_rewriter srw(m);
+    sort* str_sort = su.str.mk_string_sort();
+    sort* re_sort = su.re.mk_re(str_sort);
+    auto lit = [&](char const* s) { return expr_ref(su.re.mk_to_re(su.str.mk_string(s)), m); };
+    auto unit = [&](unsigned c) { return expr_ref(su.str.mk_unit(su.mk_char(c)), m); };
+
+    expr_ref dot(su.re.mk_full_char(re_sort), m);
+    expr_ref dot_plus(su.re.mk_plus(dot), m);
+    expr_ref dot_a(su.re.mk_concat(dot, lit("a")), m);
+    auto i_dot = su.re.get_info(dot);
+    ENSURE(i_dot.is_known() && i_dot.classical && i_dot.interpreted && i_dot.min_length == 1);
+    ENSURE(su.re.get_info(dot_plus).classical);
+    ENSURE(su.re.get_info(dot_a).classical);
+    // The predicate of re.of_pred may be unsatisfiable.
+    sort* char_sort = su.mk_char_sort();
+    sort* bool_sort = m.mk_bool_sort();
+    sort* pred_sort = arrays.mk_array_sort(char_sort, bool_sort);
+    expr_ref pred(m.mk_const("P", pred_sort), m);
+    expr_ref of_pred(su.re.mk_of_pred(pred), m);
+    ENSURE(!su.re.get_info(of_pred).classical);
+
+    expr_ref x(m.mk_const("x", str_sort), m);
+    expr_ref a_str(su.str.mk_string("a"), m);
+    expr_ref b_str(su.str.mk_string("b"), m);
+    expr_ref replaced(m.mk_app(su.get_family_id(), OP_SEQ_REPLACE_ALL, x, a_str, b_str), m);
+    auto mentions_replace_all = [&](expr* e) {
+        ptr_vector<expr> todo;
+        todo.push_back(e);
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            todo.pop_back();
+            if (su.str.is_replace_all(t))
+                return true;
+            if (is_app(t))
+                for (expr* arg : *to_app(t))
+                    todo.push_back(arg);
+        }
+        return false;
+    };
+    // Both sides must evaluate to the same truth value for every x over {a, b, c}
+    // of length at most 3.
+    auto agree_on_small_words = [&](expr* original, expr* rewritten) {
+        for (unsigned len = 0, count = 1; len <= 3; ++len, count *= 3) {
+            for (unsigned code = 0; code < count; ++code) {
+                zstring w;
+                for (unsigned i = 0, c = code; i < len; ++i, c /= 3)
+                    w = w + zstring('a' + c % 3);
+                expr_safe_replace subst(m);
+                subst.insert(x, su.str.mk_string(w));
+                expr_ref lhs(m), rhs(m);
+                subst(original, lhs);
+                subst(rewritten, rhs);
+                rw(lhs);
+                rw(rhs);
+                bool ok = (m.is_true(lhs) || m.is_false(lhs)) && lhs == rhs;
+                if (!ok)
+                    std::cout << "x = \"" << w << "\": " << mk_pp(lhs, m) << " vs " << mk_pp(rhs, m) << "\n";
+                ENSURE(ok);
+            }
+        }
+    };
+
+    // The rule applies to a regex that mentions re.allchar.
+    expr_ref in_dot_b(su.re.mk_in_re(replaced, su.re.mk_concat(dot, lit("b"))), m);
+    expr_ref result(in_dot_b, m);
+    rw(result);
+    std::cout << "replace_all in allchar.b: " << mk_pp(result, m) << "\n";
+    ENSURE(!mentions_replace_all(result));
+    agree_on_small_words(in_dot_b, result);
+
+    // Range bounds given as (seq.unit (_ Char c)) are concrete, so the range is
+    // classical and its inverse image must account for 'a' mapping to 'b'.
+    // The concat with an opaque to_re(seq.unit (_ Char c)) is not covered, so the
+    // rule must not fire there. Both shapes would be normalized by th_rewriter
+    // before the rule sees them, so they are given to seq_rewriter directly.
+    expr_ref unit_a = unit('a'), unit_b = unit('b');
+    expr_ref range_b(su.re.mk_range(unit_b, unit_b), m);
+    expr_ref to_re_unit_a(su.re.mk_to_re(unit_a), m);
+    expr_ref all(su.re.mk_full_seq(re_sort), m);
+    expr_ref unit_a_all(su.re.mk_concat(to_re_unit_a, all), m);
+    for (expr* r : { range_b.get(), unit_a_all.get() }) {
+        ENSURE(su.re.is_ground(r) && su.re.get_info(r).classical);
+        expr_ref in_r(su.re.mk_in_re(replaced, r), m);
+        expr_ref rewritten = srw.mk_app(to_app(in_r)->get_decl(), 2, to_app(in_r)->get_args());
+        std::cout << "replace_all in " << mk_pp(r, m) << ": " << mk_pp(rewritten, m) << "\n";
+        agree_on_small_words(in_r, rewritten);
+    }
+}
+
 void tst_seq_rewriter() {
     tst_fold_summaries();
     tst_map_nth();
+    tst_classical_allchar();
     tst_ho_structural_rewrites();
     tst_replace_contains();
     tst_extract_equal_offset_length();

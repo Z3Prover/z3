@@ -2374,12 +2374,18 @@ br_status seq_rewriter::mk_seq_replace_all(expr* a, expr* b, expr* c, expr_ref& 
 
 
 /**
+ * Inverse image of R under the letter map h with h(a) = b, i.e., the words x
+ * such that replace_all(x, "a", "b") is in R:
+ *
  * replace_char("ab", "a", b") = empty
  * replace_char("bc", "a", b") = {"a", "b"}"c"
  * replace_char(R u R', "a", "b") = replace_char(R, "a", "b") u replace_char(R', "a", "b")
  * replace_char(R n R', "a", "b") = replace_char(R, "a", "b") n replace_char(R', "a", "b")
  * replace_char(R*, "a", "b") = replace_char(R, "a", "b")*
  * replace_char(R R', "a", "b") = replace_char(R, "a", "b") replace_char(R', "a", "b")
+ * replace_char(R, "a", "b") = R for re.all, re.allchar, re.none and epsilon
+ *
+ * Returns null if R contains any other node, such as re.of_pred or a symbolic str.to_re.
  */
 expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, expr *a_str, expr *b_str) {
     expr *r1 = nullptr, *r2 = nullptr, *s = nullptr;
@@ -2414,9 +2420,8 @@ expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, ex
     }
 
     if (re().is_range(r, r1, r2)) {
-        zstring lo_s, hi_s;
-        if (str().is_string(r1, lo_s) && str().is_string(r2, hi_s) && lo_s.length() == 1 && hi_s.length() == 1) {
-            unsigned lo = lo_s[0], hi = hi_s[0];
+        unsigned lo = 0, hi = 0;
+        if (str().is_unit_string(r1, lo) && str().is_unit_string(r2, hi)) {
             // Build the transformed range:
             // - Remove a_ch from the range (impossible in output)
             // - Replace b_ch with union(a_str, b_str)
@@ -2462,45 +2467,68 @@ expr_ref seq_rewriter::re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, ex
                 result = re().mk_union(result, parts[i].get());
             return result;
         }
-        return expr_ref(r, m());
+        return expr_ref(m());
     }
 
     if (re().is_union(r, r1, r2)) {
         auto lhs = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs || !rhs)
+            return expr_ref(m());
         return expr_ref(re().mk_union(lhs, rhs), m());
     }
     if (re().is_intersection(r, r1, r2)) {
         auto lhs1 = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs1 = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs1 || !rhs1)
+            return expr_ref(m());
         return expr_ref(re().mk_inter(lhs1, rhs1), m());
     }
     if (re().is_concat(r, r1, r2)) {
         auto lhs = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
         auto rhs = re_replace_char(r2, a_ch, b_ch, a_str, b_str);
+        if (!lhs || !rhs)
+            return expr_ref(m());
         return expr_ref(re().mk_concat(lhs, rhs), m());
     }
+    expr_ref body(m());
     if (re().is_star(r, r1)) {
-        return expr_ref(re().mk_star(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_star(body);
+        return body;
     }
     if (re().is_plus(r, r1)) {
-        return expr_ref(re().mk_plus(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_plus(body);
+        return body;
     }
     if (re().is_opt(r, r1)) {
-        return expr_ref(re().mk_opt(re_replace_char(r1, a_ch, b_ch, a_str, b_str)), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_opt(body);
+        return body;
     }
     unsigned lo, hi;
     if (re().is_loop(r, r1, lo, hi)) {
-        return expr_ref(re().mk_loop(re_replace_char(r1, a_ch, b_ch, a_str, b_str), lo, hi), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_loop(body, lo, hi);
+        return body;
     }
     if (re().is_loop(r, r1, lo)) {
-        return expr_ref(re().mk_loop(re_replace_char(r1, a_ch, b_ch, a_str, b_str), lo), m());
+        body = re_replace_char(r1, a_ch, b_ch, a_str, b_str);
+        if (body)
+            body = re().mk_loop(body, lo);
+        return body;
     }
     if (re().is_complement(r)) {
         UNREACHABLE();
     }
-    // For anything else (full_seq, empty, epsilon, of_pred, etc.), return unchanged
-    return expr_ref(r, m());
+    if (re().is_full_seq(r) || re().is_full_char(r) || re().is_empty(r) || re().is_epsilon(r))
+        return expr_ref(r, m());
+    return expr_ref(m());
 }
 
 /**
@@ -4161,8 +4189,10 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
         str().is_string(ra_b, sb_val) && sb_val.length() == 1 && sa_val[0] != sb_val[0] && re().is_ground(b) &&
         re().get_info(b).classical) {
         expr_ref new_re = re_replace_char(b, sa_val[0], sb_val[0], ra_a, ra_b);
-        result = re().mk_in_re(ra_x, new_re);
-        return BR_REWRITE_FULL;
+        if (new_re) {
+            result = re().mk_in_re(ra_x, new_re);
+            return BR_REWRITE_FULL;
+        }
     }
 
     expr_ref b_s(m());
