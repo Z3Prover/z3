@@ -924,7 +924,9 @@ namespace seq {
                 }
                 arith_util& au = ac.solver_facet_ref().get_arith_util();
                 auto mk_len_eq = [&](len_req const& req) {
-                    return expr_ref(m.mk_eq(u.str.mk_length(req.v), au.mk_int(req.len)), m);
+                    expr_ref len(u.str.mk_length(req.v), m);
+                    expr_ref value(au.mk_int(req.len), m);
+                    return expr_ref(m.mk_eq(len, value), m);
                 };
                 auto mk_exact_len = [&](len_req const& req) {
                     app* full_char = u.re.mk_full_char(u.re.mk_re(req.v->get_sort()));

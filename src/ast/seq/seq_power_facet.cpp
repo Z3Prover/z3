@@ -529,17 +529,23 @@ namespace seq {
             return r;
         };
 
-        constrain(dir_u ? a.mk_le(mk_len(u, m, px.m_e), mk_len(u, m, py.m_e))
-                        : a.mk_lt(mk_len(u, m, px.m_e), mk_len(u, m, py.m_e)));
+        expr_ref len_x = mk_len(u, m, px.m_e);
+        expr_ref len_y = mk_len(u, m, py.m_e);
+        constrain(dir_u ? a.mk_le(len_x, len_y) : a.mk_lt(len_x, len_y));
 
         // Each case asserts exactly what its substitution `Y^N := X^M . z` needs.
         expr_ref_vector z(m);
         switch (b % 5) {
-        case 0:
+        case 0: {
             // X^M = epsilon
-            constrain(m.mk_or(a.mk_le(M, a.mk_int(0)), m.mk_eq(mk_len_sum(u, a, m, xs, 0, xs.size()), a.mk_int(0))));
+            expr_ref zero(a.mk_int(0), m);
+            expr_ref nonpositive(a.mk_le(M, zero), m);
+            expr_ref base_len = mk_len_sum(u, a, m, xs, 0, xs.size());
+            expr_ref empty_base(m.mk_eq(base_len, zero), m);
+            constrain(m.mk_or(nonpositive, empty_base));
             broadcast_subst(n, px.m_e, expr_ref_vector(m), dep, px.m_proof, symbol("power-trichotomy-empty"));
             return;
+        }
         case 1: {
             // Y = X^M y',  z = y' Y^(N-1)
             expr_ref y1 = fresh_str("power-trichotomy-f1-y");
@@ -572,7 +578,9 @@ namespace seq {
                 constrain(a.mk_ge(j, a.mk_int(1)));
                 ef.add_equation(ys, one(mk_pow(w, j)), dep, nullptr, symbol("power-trichotomy-long-base-period"));
             }
-            z = one(mk_pow(w, a.mk_sub(a.mk_mul(j, N), a.mk_mul(i, M))));
+            expr_ref jn(a.mk_mul(j, N), m);
+            expr_ref im(a.mk_mul(i, M), m);
+            z = one(mk_pow(w, a.mk_sub(jn, im)));
             break;
         }
         case 3: {
@@ -604,7 +612,9 @@ namespace seq {
             constrain(a.mk_le(a.mk_add(q, a.mk_int(1)), N));
             ef.add_equation(ys, cat({one(y1), one(y2)}), dep, nullptr, symbol("power-trichotomy-long-base-cut"));
             ef.add_equation(xs, cat({one(mk_pow(Y, q)), one(y1)}), dep, nullptr, symbol("power-trichotomy-short-base-cut"));
-            z = cat({one(y2), one(mk_pow(Y, a.mk_sub(a.mk_sub(N, q), a.mk_int(1))))});
+            expr_ref n_minus_q(a.mk_sub(N, q), m);
+            expr_ref one_exp(a.mk_int(1), m);
+            z = cat({one(y2), one(mk_pow(Y, a.mk_sub(n_minus_q, one_exp)))});
             break;
         }
         }
@@ -1047,7 +1057,9 @@ namespace seq {
             if (m_fwd) { repl.push_back(m_pow_e.get()); repl.push_back(vp); }
             else       { repl.push_back(vp); repl.push_back(m_pow_e.get()); }
             broadcast_subst(m_n, m_var.get(), repl, m_dep, nullptr, symbol("power-variable-extension"));
-            sf.add_constraint(a.mk_ge(u.str.mk_length(vp), a.mk_int(0)), m_dep, nullptr, symbol("power-variable-extension-length"));
+            expr_ref len(u.str.mk_length(vp), m);
+            expr_ref zero(a.mk_int(0), m);
+            sf.add_constraint(a.mk_ge(len, zero), m_dep, nullptr, symbol("power-variable-extension-length"));
             out = eq_tree::edge("power-var-decompose:extend", m_dep, false, 0);
             return true;
         }

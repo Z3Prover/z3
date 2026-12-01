@@ -279,7 +279,9 @@ namespace seq {
         else {
             expr_ref y(ac.mk_fresh_var("replace-all-copy-char", srt, { input_expr, pattern, prefix }), m);
             auto& sf = ac.solver_facet_ref();
-            sf.add_constraint(expr_ref(m.mk_eq(u.str.mk_length(y), sf.get_arith_util().mk_int(1)), m), dep,
+            expr_ref len(u.str.mk_length(y), m);
+            expr_ref one(sf.get_arith_util().mk_int(1), m);
+            sf.add_constraint(expr_ref(m.mk_eq(len, one), m), dep,
                               nullptr, symbol("replace-all-copy-character-length"));
             sort* re_sort = u.re.mk_re(srt);
             expr_ref other(u.re.mk_inter(u.re.mk_full_char(re_sort), u.re.mk_complement(u.re.mk_to_re(u.str.mk_string(zstring(p[k]))))), m);

@@ -583,10 +583,16 @@ namespace seq {
                         arith_util& a = ac.solver_facet_ref().get_arith_util();
                         // Character-sorted variables have no len() and are
                         // already non-empty.
-                        if (u.is_seq(v1->get_sort()))
-                            v1_pos = a.mk_gt(u.str.mk_length(v1), a.mk_int(0));
-                        if (u.is_seq(v2->get_sort()))
-                            v2_pos = a.mk_gt(u.str.mk_length(v2), a.mk_int(0));
+                        if (u.is_seq(v1->get_sort())) {
+                            expr_ref len(u.str.mk_length(v1), m);
+                            expr_ref zero(a.mk_int(0), m);
+                            v1_pos = a.mk_gt(len, zero);
+                        }
+                        if (u.is_seq(v2->get_sort())) {
+                            expr_ref len(u.str.mk_length(v2), m);
+                            expr_ref zero(a.mk_int(0), m);
+                            v2_pos = a.mk_gt(len, zero);
+                        }
                     }
 
                     // Pack the five standard alternatives so they can be
@@ -1149,7 +1155,11 @@ namespace seq {
             if (pf.powers()[i].m_s.get() != pf.powers()[j].m_s.get())
                 return nullptr;
             arith_util a(m);
-            auto clamp = [&](expr* e) { return m.mk_ite(a.mk_ge(e, a.mk_int(0)), e, a.mk_int(0)); };
+            auto clamp = [&](expr* e) {
+                expr_ref zero(a.mk_int(0), m);
+                expr_ref nonnegative(a.mk_ge(e, zero), m);
+                return m.mk_ite(nonnegative, e, zero);
+            };
             expr_ref base(pf.powers()[i].m_s, m);
             expr_ref e1(clamp(pf.powers()[i].m_n), m), e2(clamp(pf.powers()[j].m_n), m);
             if (e1->get_id() > e2->get_id())
