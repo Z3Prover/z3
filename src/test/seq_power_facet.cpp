@@ -25,6 +25,7 @@ Author:
 #include "ast/seq/seq_assumption_facet.h"
 #include "smt/seq_solver_facet.h"
 #include <iostream>
+#include <string>
 
 namespace {
 
@@ -513,6 +514,83 @@ namespace {
         ENSURE(fx.tree.solve() == stx::search_result::sat);
     }
 
+    // Substituting `Y := a.Y^M.b` rebases the obligation `Y^M` onto a base
+    // mentioning its own token. Trichotomy on `Y^M = ("ab")^K` scans the
+    // letters of that base and must terminate.
+    static void tst_power_trichotomy_cyclic_base() {
+        fixture fx;
+        auto& pf = fx.root->facet_as<seq::power_facet>(fx.pow_id);
+        expr_ref Y(fx.m.mk_fresh_const("Y", fx.s), fx.m);
+        expr_ref M(fx.m.mk_fresh_const("M", fx.a.mk_int()), fx.m);
+        expr_ref K(fx.m.mk_fresh_const("K", fx.a.mk_int()), fx.m);
+        expr_ref ab(fx.u.str.mk_string(zstring("ab")), fx.m);
+        expr_ref e_m(fx.u.str.mk_power(Y, M), fx.m);
+        expr_ref e_k(fx.u.str.mk_power(ab, K), fx.m);
+        pf.add_power(e_m, Y, M);
+        pf.add_power(e_k, ab, K);
+        fx.root->facet_as<seq::eq_facet>(fx.eq_id).add_equation(e_m, e_k);
+        expr_ref_vector repl(fx.m);
+        repl.push_back(fx.u.str.mk_unit(fx.u.str.mk_char('a')));
+        repl.push_back(e_m);
+        repl.push_back(fx.u.str.mk_unit(fx.u.str.mk_char('b')));
+        seq::broadcast_subst(*fx.root, Y, repl, nullptr);
+        unsigned idx;
+        ENSURE(pf.find_power(e_m, idx));
+        expr_ref_vector base(fx.m);
+        fx.u.str.get_concat_units(pf.powers()[idx].m_s.get(), base);
+        ENSURE(base.contains(e_m.get()));
+
+        seq::power_trichotomy trichotomy(fx.m, fx.u, fx.a);
+        seq::eq_tree::edge edge;
+        bool more = false, committed = false;
+        auto it = trichotomy.split(*fx.root, 0, edge, more, committed);
+        ENSURE(it && more && committed);
+    }
+
+    // After `Z := Z^K` and `X := a.Z^K.c`, `Z^K` is its own base and may be any
+    // word (`K = 1`). So `X^M.V = ("ab")^N.W` has solutions with `N >= 2`, e.g.
+    // `M = 1`, `Z^K = bab`, `X = ababc`, `W = c`. They need trichotomy's f1 with
+    // `("ab")^N` as the shorter side, a prefix of `X`.
+    static void tst_power_trichotomy_char_free_cycle() {
+        fixture fx;
+        auto& pf = fx.root->facet_as<seq::power_facet>(fx.pow_id);
+        auto var = [&](char const* name, sort* srt) { return expr_ref(fx.m.mk_fresh_const(name, srt), fx.m); };
+        expr_ref X = var("X", fx.s), Z = var("Z", fx.s), V = var("V", fx.s), W = var("W", fx.s);
+        expr_ref M = var("M", fx.a.mk_int()), N = var("N", fx.a.mk_int()), K = var("K", fx.a.mk_int());
+        expr_ref ab(fx.u.str.mk_string(zstring("ab")), fx.m);
+        expr_ref e_x(fx.u.str.mk_power(X, M), fx.m);
+        expr_ref e_ab(fx.u.str.mk_power(ab, N), fx.m);
+        expr_ref e_z(fx.u.str.mk_power(Z, K), fx.m);
+        pf.add_power(e_x, X, M);
+        pf.add_power(e_ab, ab, N);
+        pf.add_power(e_z, Z, K);
+        expr_ref lhs(fx.u.str.mk_concat(e_x, V), fx.m);
+        expr_ref rhs(fx.u.str.mk_concat(e_ab, W), fx.m);
+        fx.root->facet_as<seq::eq_facet>(fx.eq_id).add_equation(lhs, rhs);
+        expr_ref_vector repl(fx.m);
+        repl.push_back(e_z);
+        seq::broadcast_subst(*fx.root, Z, repl, nullptr);
+        repl.reset();
+        repl.push_back(fx.u.str.mk_unit(fx.u.str.mk_char('a')));
+        repl.push_back(e_z);
+        repl.push_back(fx.u.str.mk_unit(fx.u.str.mk_char('c')));
+        seq::broadcast_subst(*fx.root, X, repl, nullptr);
+
+        seq::power_trichotomy trichotomy(fx.m, fx.u, fx.a);
+        seq::eq_tree::edge edge;
+        bool more = false, committed = false, prefix = false;
+        fx.trail.push_scope();
+        auto it = trichotomy.split(*fx.root, 0, edge, more, committed);
+        ENSURE(it && committed);
+        do {
+            prefix |= std::string(edge.rule_name()) == "trichotomy:v:f1";
+            fx.trail.pop_scope(1);
+            fx.trail.push_scope();
+        } while (it->next(edge));
+        fx.trail.pop_scope(1);
+        ENSURE(prefix);
+    }
+
 void tst_seq_power_facet() {
     tst_power_known_exponent_sat();
     tst_power_known_exponent_conflict();
@@ -560,5 +638,9 @@ void tst_seq_power_facet() {
     tst_power_peel_short_var_sat();
     std::cout << "=== test6f ===\n" << std::flush;
     tst_power_decompose_far_exponent_sat();
+    std::cout << "=== test6g ===\n" << std::flush;
+    tst_power_trichotomy_cyclic_base();
+    std::cout << "=== test6h ===\n" << std::flush;
+    tst_power_trichotomy_char_free_cycle();
     std::cout << "seq_power_facet: all tests passed\n";
 }
