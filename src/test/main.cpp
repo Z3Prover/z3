@@ -219,6 +219,7 @@
     X(sorting_network) \
     X(theory_pb) \
     X(simplex) \
+    X(sat_stale_lowest) \
     X(sat_user_scope) \
     X(sat_smt_proof_scope) \
     X(smt_proof_checker) \

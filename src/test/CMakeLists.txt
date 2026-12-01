@@ -152,6 +152,7 @@ add_executable(test-z3
   sat_local_search.cpp
   sat_config.cpp
   sat_lookahead.cpp
+  sat_stale_lowest.cpp
   sat_user_scope.cpp
   sat_smt_proof_scope.cpp
   sat_unsat_core.cpp
