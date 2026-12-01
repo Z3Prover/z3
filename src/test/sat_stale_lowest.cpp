@@ -26,8 +26,11 @@ namespace {
     void add_random_clauses(random_gen& r, unsigned num_vars, unsigned num_clauses, clauses_t& out) {
         for (unsigned i = 0; i < num_clauses; ++i) {
             sat::literal_vector c;
-            for (unsigned j = 0; j < 3; ++j)
-                c.push_back(sat::literal(r(num_vars), r(2) == 0));
+            for (unsigned j = 0; j < 3; ++j) {
+                unsigned v = r(num_vars);
+                bool sign = r(2) == 0;
+                c.push_back(sat::literal(v, sign));
+            }
             out.push_back(c);
         }
     }
