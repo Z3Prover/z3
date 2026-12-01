@@ -71,9 +71,13 @@ void tst_sat_stale_lowest() {
         p_on.set_bool("branching.stale_lowest", true);
         reslimit rlim_on, rlim_off;
         sat::solver on(p_on, rlim_on), off(p_off, rlim_off);
+        // The test adds clauses after a check: use the solvers incrementally,
+        // over external variables, so that no variable is eliminated.
+        on.set_incremental(true);
+        off.set_incremental(true);
         for (unsigned v = 0; v < num_vars; ++v) {
-            on.mk_var();
-            off.mk_var();
+            on.mk_var(true);
+            off.mk_var(true);
         }
         clauses_t cls;
         // Near the 3-SAT threshold (ratio ~4.26), then two more scopes that
