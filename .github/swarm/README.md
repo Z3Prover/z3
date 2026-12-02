@@ -47,8 +47,14 @@ shards. `benchmark-selection.json` records the pinned source, original Git blob
 hashes and assigned input paths. Investigations use at most six representative
 cases from that manifest; the immutable inputs cannot be changed in a patch.
 The harness pins those cases before inference and retains their complete incremental
-baseline and diagnostics. Samples with no observed gap advance to the next cases
-in the lane's shard on the next round, rather than repeatedly checking a clean sample.
+baseline and diagnostics. A clean seed sample triggers discovery of further inputs
+from the same shard within a shared ten-minute replay budget. The first complete
+PARTIAL or rejected proof is pinned together with one clean control; a four-minute
+replay reserve must reproduce both sessions before inference starts. Incomplete
+replays cannot supply a repair case. Discovery logs are retained, and candidate
+validation replays only the final pinned selection without further discovery.
+Samples with no observed gap advance to the next cases in the lane's shard on the
+next round; a bounded clean sample is not a claim that the entire shard has no gaps.
 
 Worker rounds do not wait for an entire previous round to finish. The hosted
 coordinator queues each lane independently; an idle runner starts immediately,

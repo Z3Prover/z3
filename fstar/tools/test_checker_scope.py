@@ -643,5 +643,96 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertIn("Z3DefinitionRecognition.ml", result.stderr)
 
 
+@unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),
+                     "needs PowerShell and git on a POSIX host")
+class SwarmReplayWiringTests(unittest.TestCase):
+    def replay(self, phase="baseline", incomplete_gap=False):
+        temporary = Path(tempfile.mkdtemp(prefix="swarm-replay-"))
+        self.addCleanup(shutil.rmtree, temporary)
+        source = temporary / "source"
+        source.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=source, check=True)
+        cases = []
+        for name in ("clean", "next", "gap"):
+            path = source / f"{name}.smt2"
+            path.write_text("(check-sat)\n")
+            blob = subprocess.check_output(["git", "hash-object", path], cwd=source, text=True).strip()
+            cases.append({"git_path": path.name, "git_blob": blob, "source_path": str(path)})
+        selected = temporary / "selected-cases.json"
+        selected.write_text(json.dumps(cases[:1]))
+        assignment = temporary / "assignment.json"
+        assignment.write_text(json.dumps({"source_sha": "a" * 40, "inputs": cases}))
+        prepared = {"ready": True, "source_sha": "a" * 40, "checker_wsl": "/checker"}
+        task = {"source_sha": "a" * 40, "source_directory": str(source),
+                "output_directory": str(temporary / "output"),
+                "build_directory": str(temporary / "build"),
+                "selected_cases": str(selected), "benchmark_selection": str(assignment),
+                "benchmark_corpus": str(temporary / "inputs"),
+                "prepared_checker": prepared, "prepared_validation": prepared}
+        (temporary / "task.json").write_text(json.dumps(task))
+        (temporary / "output").mkdir()
+        (temporary / "output/handoff.json").write_text('{"has_patch": true}')
+        baseline = (ROOT.parent / ".github/scripts/pulse-swarm-baseline.ps1").read_text()
+        baseline = baseline.replace("function WslPath([string]$Value) {",
+                                    "function WslPath([string]$Value) { return $Value")
+        (temporary / "baseline.ps1").write_text(baseline)
+        wrapper = temporary / "run.ps1"
+        wrapper.write_text(textwrap.dedent(r"""
+            $ErrorActionPreference = 'Stop'
+            function global:wsl.exe {
+                $arguments = @($args)
+                $corpus = $arguments[[Array]::IndexOf($arguments, '--corpus') + 1]
+                $output = $arguments[[Array]::IndexOf($arguments, '--output') + 1]
+                $files = @(Get-ChildItem -LiteralPath $corpus -Recurse -Filter '*.smt2')
+                $partial = 'gap.smt2' -in $files.Name
+                $incomplete = $partial -and $env:INCOMPLETE_GAP -eq '1'
+                $corpus | Add-Content -LiteralPath $env:REPLAY_CALLS
+                New-Item -ItemType Directory -Force -Path (Join-Path $output 'logs') | Out-Null
+                $summary = @{sessions_completed = $(if ($incomplete) {0} else {$files.Count});
+                    proof_verdicts = $files.Count; proof_unknown = 0;
+                    proof_partial = $(if ($partial) {1} else {0});
+                    proof_accept = $files.Count - $(if ($partial) {1} else {0})}
+                $summary | ConvertTo-Json | Set-Content (Join-Path $output 'summary.json')
+                @{selected = $files.Count} | ConvertTo-Json | Set-Content (Join-Path $output 'selection.json')
+                @{outcome = $(if ($incomplete) {'TIMEOUT'} else {'COMPLETED'}); counts = $summary} |
+                    ConvertTo-Json -Compress | Set-Content (Join-Path $output 'results.jsonl')
+                $global:LASTEXITCODE = 0
+            }
+            & (Join-Path $env:SWARM_ROOT 'baseline.ps1') -Phase $env:REPLAY_PHASE
+        """))
+        result = subprocess.run([PWSH, "-NoProfile", "-File", wrapper], capture_output=True,
+                                text=True, timeout=30, env=dict(
+                                    os.environ, SWARM_ROOT=str(temporary), GITHUB_WORKSPACE=str(temporary),
+                                    GITHUB_OUTPUT=str(temporary / "github-output"), REPLAY_PHASE=phase,
+                                    REPLAY_CALLS=str(temporary / "calls"),
+                                    INCOMPLETE_GAP="1" if incomplete_gap else "0"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return temporary, json.loads((temporary / "task.json").read_text())
+
+    def test_clean_seed_discovers_and_pins_a_complete_partial_before_inference(self):
+        directory, task = self.replay()
+        selected = json.loads(Path(task["selected_cases"]).read_text())
+        self.assertEqual([case["git_path"] for case in selected], ["clean.smt2", "gap.smt2"])
+        self.assertEqual(sorted(path.name for path in Path(task["benchmark_corpus"]).glob("*.smt2")),
+                         ["clean.smt2", "gap.smt2"])
+        baseline = directory / "output/baseline"
+        self.assertEqual(json.loads((baseline / "summary.json").read_text())["proof_partial"], 1)
+        self.assertEqual(json.loads((baseline / "replay/summary.json").read_text())["proof_partial"], 1)
+        self.assertTrue((baseline / "initial-replay/summary.json").exists())
+        self.assertIn("needs-repair=true", (directory / "github-output").read_text())
+
+    def test_incomplete_partial_replay_cannot_replace_the_measured_seed(self):
+        directory, task = self.replay(incomplete_gap=True)
+        self.assertEqual(json.loads(Path(task["selected_cases"]).read_text())[0]["git_path"], "clean.smt2")
+        self.assertEqual(json.loads((directory / "output/baseline/summary.json").read_text())["proof_partial"], 0)
+        self.assertIn("needs-repair=false", (directory / "github-output").read_text())
+
+    def test_validation_replays_only_the_fixed_selection_without_discovery(self):
+        directory, task = self.replay(phase="validation")
+        self.assertEqual(len((directory / "calls").read_text().splitlines()), 1)
+        self.assertEqual(json.loads(Path(task["selected_cases"]).read_text())[0]["git_path"], "clean.smt2")
+        self.assertTrue(json.loads((directory / "output/validation/build-passed.json").read_text())["tests"])
+
+
 if __name__ == "__main__":
     unittest.main()
