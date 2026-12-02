@@ -62,6 +62,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODE: ${{ inputs.mode || 'work' }}
+          HAS_COPILOT_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
         with:
           script: |
             const fs = require('node:fs');
@@ -71,6 +72,8 @@ jobs:
               core.setOutput('matrix', JSON.stringify({include: config.lanes}));
               core.setOutput('copilot-version', config.copilot_version);
             } else {
+              if (config.authentication === 'repository-secret' && process.env.HAS_COPILOT_TOKEN !== 'true')
+                throw new Error('Workers blocked: add COPILOT_GITHUB_TOKEN to this execution repository Actions secrets. No agents were started.');
               const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
               const task = await prepare({github, context, core, config,
                 directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
@@ -149,6 +152,11 @@ jobs:
           $env:SWARM_SOURCE = "$env:GITHUB_WORKSPACE\pulse-control"
           "Runner: $env:RUNNER_NAME; CPUs: $([Environment]::ProcessorCount)"
           Get-Command cmake,ninja,python,py,wsl,pwsh,cl -ErrorAction SilentlyContinue | Select-Object Name,Source
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (Test-Path -LiteralPath $vswhere) {
+            & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          } else { 'Visual Studio C++ discovery: vswhere is not installed.' }
+          node -e "const r=require('node:child_process').spawnSync('wsl.exe',['--status'],{timeout:10000,encoding:'utf16le'}); console.log('WSL status:',r.status,r.error?.message||'',(r.stdout||'').replace(/\x00/g,''));"
           if (Test-Path C:\fstar\fstar\bin\fstar.exe) { & C:\fstar\fstar\bin\fstar.exe --version }
           node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" probe
           exit $LASTEXITCODE

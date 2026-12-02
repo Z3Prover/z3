@@ -74,6 +74,9 @@ durable backlog. Integrate or archive candidates before retention expires.
    policies still apply. The pinned CLI is extracted from its official GitHub
    release archive and SHA-256-verified in each job's temp directory; npm is not
    used. Update the pinned archive digest when changing the CLI version.
+   With `authentication: repository-secret` (the default), coordination stops
+   before worker downloads or inference if the secret is missing. To use the
+   runner accounts' local logins instead, set `authentication` to `runner-login`.
 3. After committing, testing and pushing this upstream branch, run
    `node .github/scripts/pulse-swarm-deploy.cjs` from an authenticated checkout.
    It adds only thin worker/dashboard launchers to the fork's default branch,
