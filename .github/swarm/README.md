@@ -1,9 +1,9 @@
 # Pulse checker swarm
 
 Control and task source: `Z3Prover/z3:feat/fstar-independent-proof-checker`.
-Execution backend only: the three Windows runners registered to
-`NikolajBjorner/z3`. No source changes are integrated into either repository by
-workers. The older fork source is not used as a checker baseline.
+Worker execution: three Windows runners made available to `Z3Prover/z3`.
+`NikolajBjorner/z3` hosts only the public dashboard. No source changes are
+integrated by workers. The older fork source is not used as a checker baseline.
 
 ## Dashboard
 
@@ -16,8 +16,11 @@ shown as unknown when no swarm job is active, not guessed from past jobs.
 
 ## Operation
 
-The fork's thin `pulse-swarm-workers.yml` runs hourly at :17 UTC (Actions may delay
-scheduled work). A short self-hosted coordination job resolves the upstream feature branch
+The upstream thin `pulse-swarm-workers.yml` calls the feature branch's reusable
+`pulse-swarm-execute.yml`. Manual dispatch works on the feature branch. Hourly
+operation at :17 UTC requires the thin launcher on the upstream **default branch**;
+GitHub does not schedule workflows from feature branches. Actions may delay work.
+A short self-hosted coordination job resolves the upstream feature branch
 to an immutable control SHA, loads its configuration, pins checker source, and
 selects exact retained public report attempts from `Z3Prover/z3`, and pins the
 public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
@@ -26,8 +29,8 @@ The F* build query logs are vendored in `fstar/benchmarks/fstar-build`; replay
 their incremental command streams with the checker's interactive mode.
 Every worker consumes
 that same plan, in an isolated checkout with its own build directory. This
-polling design works for a non-default upstream branch without a cross-repository
-write token. The upstream `pulse-swarm.yml` additionally validates plans on pushes
+design keeps control on the feature branch without a cross-repository write
+token. The upstream `pulse-swarm.yml` additionally validates plans on pushes
 to the feature branch and on manual dispatch; it is not the hourly trigger.
 
 | Lane | Dedicated runner label | Focus |
@@ -61,43 +64,53 @@ durable backlog. Integrate or archive candidates before retention expires.
 
 ## Setup and controls
 
-1. Register the three runners in the execution repository and assign the labels
+1. Have an upstream administrator register the three runners with `Z3Prover/z3`,
+   or grant it access through an organization runner group, and assign the labels
    in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL,
    C++20, CMake/Ninja, Python, the pinned F*/Cherry tools and OCaml switch required
    by `fstar/tools/build_ocaml_checker.ps1`; agents report missing prerequisites
    rather than modifying shared toolchains. PowerShell 7 is bootstrapped from a
    pinned, SHA-256-verified portable archive. Builds and downloads are job-local.
-2. Authenticate Copilot **as the runner service account** on each machine, or set
-   the execution repository's Actions secret `COPILOT_GITHUB_TOKEN` to a token
-   authorized for Copilot requests. A workflow `GITHUB_TOKEN` is not a substitute.
-   No inference credential is copied from the coordinator. Organizational
-   policies still apply. The pinned CLI is extracted from its official GitHub
+2. No personal Copilot token or runner login is required. Workers use
+   `permissions: copilot-requests: write` and pass their short-lived upstream
+   `${{ github.token }}` as `COPILOT_GITHUB_TOKEN` only during inference.
+   This is the existing organization-owned Actions authentication mechanism;
+   a personal-fork workflow token cannot substitute for it. GitHub App tokens
+   used for repository APIs are separate, and the existing CI App cannot
+   administer runners. Do not copy its private key or a coordinator credential.
+   Organizational policies still apply. The pinned CLI is extracted from its official GitHub
    release archive and SHA-256-verified in each job's temp directory; npm is not
    used. Update the pinned archive digest when changing the CLI version.
-   With `authentication: repository-secret` (the default), coordination stops
-   before worker downloads or inference if the secret is missing. To use the
-   runner accounts' local logins instead, set `authentication` to `runner-login`.
+   Configuration and execution must both select upstream `github-actions` mode.
+   Test the token independently with
+   `gh workflow run pulse-swarm.yml --repo Z3Prover/z3 --ref feat/fstar-independent-proof-checker -f probe_auth=true`.
 3. After committing, testing and pushing this upstream branch, run
    `node .github/scripts/pulse-swarm-deploy.cjs` from an authenticated checkout.
-   It adds only thin worker/dashboard launchers to the fork's default branch,
-   enables workers, and configures Actions-based Pages without overwriting an existing
+   It publishes only the dashboard launcher to the hosting fork's default branch
+   and configures Actions-based Pages without overwriting an existing
    differently configured Pages site. It requires fork admin access and the
    `workflow` OAuth scope. Upstream task/control code stays on this feature branch.
    Publish the site with
    `gh workflow run pulse-swarm-dashboard.yml --repo NikolajBjorner/z3`.
-   Site packaging/deployment uses a self-hosted runner, not hosted build capacity.
+   Site publication uses a hosted Ubuntu runner so moving the Windows workers
+   does not break dashboard deployment. This helper never writes upstream's default branch.
 4. Probe readiness:
-   `gh workflow run pulse-swarm-workers.yml --repo NikolajBjorner/z3 -f mode=probe`.
+   `gh workflow run pulse-swarm-workers.yml --repo Z3Prover/z3 --ref feat/fstar-independent-proof-checker -f mode=probe`.
    This makes one minimal inference request per runner and records tool availability.
    Start work with the same command using `-f mode=work`. Follow progress in the
    dashboard or GitHub Actions. For failed probes inspect the lane's probe artifact.
+5. To activate the hourly schedule, integrate only the thin
+   `.github/workflows/pulse-swarm-workers.yml` into upstream's default branch
+   through normal review. Its reusable workflow reference keeps execution code
+   on this feature branch. Do not enable the obsolete personal-fork worker schedule.
 
 Pause future rounds with
-`gh workflow disable pulse-swarm-workers.yml --repo NikolajBjorner/z3`.
+`gh workflow disable pulse-swarm-workers.yml --repo Z3Prover/z3`.
 Cancel any already-running round separately in Actions. Re-enable with
-`gh workflow enable pulse-swarm-workers.yml --repo NikolajBjorner/z3`.
+`gh workflow enable pulse-swarm-workers.yml --repo Z3Prover/z3`.
 Change task scope/limits in the upstream configuration and prompt; update the
-launcher template and redeploy if its scheduling or step timeouts change.
+upstream launcher if its schedule changes, or the feature-branch reusable workflow
+if its steps change.
 After site changes rerun deployment. No local server must stay running.
 
 Validate orchestration with `node --test .github/scripts/pulse-swarm.test.cjs`.

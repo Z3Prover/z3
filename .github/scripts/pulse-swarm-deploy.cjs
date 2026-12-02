@@ -16,7 +16,7 @@ function api(endpoint, method = 'GET', body, allowMissing = false) {
 }
 
 function publish(branch, files, parent, message) {
-    const base = `repos/${config.execution_repository}`;
+    const base = `repos/${config.dashboard_repository}`;
     const baseTree = parent ? api(`${base}/git/commits/${parent}`).tree.sha : undefined;
     const tree = api(`${base}/git/trees`, 'POST', {
         ...(baseTree ? {base_tree: baseTree} : {}),
@@ -37,28 +37,21 @@ function main() {
     const local = spawnSync('git', ['rev-parse', 'HEAD'], {cwd, encoding: 'utf8'});
     if (local.status !== 0 || local.stdout.trim() !== upstream.sha)
         throw new Error('Push the tested upstream feature-branch commit before deploying');
-    const base = `repos/${config.execution_repository}`;
+    const base = `repos/${config.dashboard_repository}`;
     const repository = api(base);
     const branch = repository.default_branch;
     const parent = api(`${base}/git/ref/heads/${branch}`).object.sha;
-    const launchers = ['pulse-swarm-workers.yml', 'pulse-swarm-dashboard.yml'].map(name =>
+    const launchers = ['pulse-swarm-dashboard.yml'].map(name =>
         [`.github/workflows/${name}`, fs.readFileSync(path.join(__dirname, '..', 'swarm', name), 'utf8')]);
-    const workerCommit = publish(branch, launchers, parent,
-        'Configure thin Pulse swarm launcher for upstream feature-branch control');
-    let workflow;
-    for (let attempt = 0; attempt < 10 && !workflow; ++attempt) {
-        workflow = api(`${base}/actions/workflows/pulse-swarm-workers.yml`, 'GET', undefined, true);
-        if (!workflow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
-    }
-    if (!workflow) throw new Error('GitHub has not indexed the worker workflow yet; rerun deployment');
-    if (workflow.state !== 'active') api(`${base}/actions/workflows/pulse-swarm-workers.yml/enable`, 'PUT');
+    const dashboardCommit = publish(branch, launchers, parent,
+        'Publish Pulse swarm dashboard independently of upstream workers');
     let pages = api(`${base}/pages`, 'GET', undefined, true);
     if (pages && pages.build_type !== 'workflow' &&
         (pages.source?.branch !== 'pulse-swarm-pages' || pages.source?.path !== '/'))
         throw new Error('Existing Pages site has a different source; refusing to replace it');
     if (!pages) pages = api(`${base}/pages`, 'POST', {build_type: 'workflow'});
     else if (pages.build_type !== 'workflow') api(`${base}/pages`, 'PUT', {build_type: 'workflow'});
-    console.log(JSON.stringify({upstream: upstream.sha, worker_commit: workerCommit,
+    console.log(JSON.stringify({upstream: upstream.sha, dashboard_commit: dashboardCommit,
         dashboard: pages.html_url}, null, 2));
 }
 

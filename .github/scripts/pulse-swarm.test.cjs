@@ -6,6 +6,16 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
 const {initialize, finalize} = require('./pulse-swarm-worker.cjs');
+const {laneJob} = require('../swarm/site/app.js');
+
+test('dashboard identifies worker lanes inside reusable workflow job names', () => {
+    const direct = {name: 'qfbv on worker-one'};
+    const nested = {name: 'swarm / qfff on worker-two'};
+    const jobs = [{name: 'swarm / resolve'}, direct, nested];
+    assert.equal(laneJob(jobs, {id: 'qfbv'}), direct);
+    assert.equal(laneJob(jobs, {id: 'qfff'}), nested);
+    assert.equal(laneJob(jobs, {id: 'general'}), undefined);
+});
 
 const sha = 'a'.repeat(40);
 const started = '2026-12-01T10:00:00Z';

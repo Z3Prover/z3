@@ -1,4 +1,4 @@
-# Install only in the execution/hosting repository. Site source stays upstream.
+# Install only in the hosting repository. Workers and site source stay upstream.
 name: Pulse checker swarm dashboard
 
 on:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   publish:
     if: github.repository == 'NikolajBjorner/z3'
-    runs-on: [self-hosted, Windows, X64, pulse-swarm-general]
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,7 +30,7 @@ jobs:
           sparse-checkout: .github/swarm
           persist-credentials: false
       - name: Package only public dashboard assets
-        shell: powershell
+        shell: pwsh
         run: |
           $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $site | Out-Null
@@ -50,7 +50,7 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Clean this publication's temporary files
         if: always()
-        shell: powershell
+        shell: pwsh
         run: |
           $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $archive = "$site.tar"

@@ -1,29 +1,21 @@
-# Install this thin launcher ONLY in NikolajBjorner/z3, as
-# .github/workflows/pulse-swarm-workers.yml. Control code remains upstream.
-name: Pulse checker swarm workers
+# Called by the upstream launcher; not installed in the hosting fork.
+name: Pulse checker swarm execution
 
 on:
-  schedule:
-    - cron: '17 * * * *'
-  workflow_dispatch:
+  workflow_call:
     inputs:
       mode:
         description: Probe runner readiness or execute the latest upstream plan
-        type: choice
-        options: [work, probe]
+        type: string
         default: work
 
 permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: pulse-swarm-workers
-  cancel-in-progress: false
-
 jobs:
   resolve:
-    if: github.repository == 'NikolajBjorner/z3'
+    if: github.repository == 'Z3Prover/z3'
     runs-on: [self-hosted, Windows, X64, pulse-swarm-general]
     timeout-minutes: 10
     outputs:
@@ -62,18 +54,18 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODE: ${{ inputs.mode || 'work' }}
-          HAS_COPILOT_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN != '' }}
         with:
           script: |
             const fs = require('node:fs');
             const path = require('node:path');
             const config = require('./.github/swarm/config.json');
+            if (!['work', 'probe'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
+                config.execution_repository !== `${context.repo.owner}/${context.repo.repo}`)
+              throw new Error('Workers require upstream execution and github-actions authentication in work or probe mode.');
             if (process.env.MODE === 'probe') {
               core.setOutput('matrix', JSON.stringify({include: config.lanes}));
               core.setOutput('copilot-version', config.copilot_version);
             } else {
-              if (config.authentication === 'repository-secret' && process.env.HAS_COPILOT_TOKEN !== 'true')
-                throw new Error('Workers blocked: add COPILOT_GITHUB_TOKEN to this execution repository Actions secrets. No agents were started.');
               const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
               const task = await prepare({github, context, core, config,
                 directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
@@ -90,6 +82,10 @@ jobs:
 
   worker:
     needs: resolve
+    permissions:
+      contents: read
+      actions: read
+      copilot-requests: write
     name: ${{ matrix.id }} on ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -147,7 +143,7 @@ jobs:
         if: inputs.mode == 'probe'
         timeout-minutes: 5
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: |
           $env:SWARM_SOURCE = "$env:GITHUB_WORKSPACE\pulse-control"
           "Runner: $env:RUNNER_NAME; CPUs: $([Environment]::ProcessorCount)"
@@ -246,7 +242,7 @@ jobs:
         if: inputs.mode != 'probe'
         timeout-minutes: 40
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" run
       - name: Export candidate patch and explicit validation status
         if: always() && steps.init.outcome == 'success'

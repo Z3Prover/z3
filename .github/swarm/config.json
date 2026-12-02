@@ -1,7 +1,8 @@
 {
   "repository": "Z3Prover/z3",
-  "execution_repository": "NikolajBjorner/z3",
-  "authentication": "repository-secret",
+  "execution_repository": "Z3Prover/z3",
+  "dashboard_repository": "NikolajBjorner/z3",
+  "authentication": "github-actions",
   "source_repository": "Z3Prover/z3",
   "source_ref": "feat/fstar-independent-proof-checker",
   "credits_per_worker": 30,

@@ -1,0 +1,31 @@
+name: Pulse checker swarm workers
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Probe runner readiness or execute the latest upstream plan
+        type: choice
+        options: [work, probe]
+        default: work
+  push:
+    branches: [feat/fstar-independent-proof-checker]
+    paths: ['.github/workflows/pulse-swarm-workers.yml']
+
+permissions:
+  contents: read
+  actions: read
+  copilot-requests: write
+
+concurrency:
+  group: pulse-swarm-workers
+  cancel-in-progress: false
+
+jobs:
+  swarm:
+    if: github.repository == 'Z3Prover/z3' && github.event_name != 'push'
+    uses: Z3Prover/z3/.github/workflows/pulse-swarm-execute.yml@feat/fstar-independent-proof-checker
+    with:
+      mode: ${{ inputs.mode || 'work' }}

@@ -24,7 +24,7 @@ function statusOf(job) {
 }
 
 function laneJob(jobs, lane) {
-    return jobs.find(job => job.name.startsWith(`${lane.id} on `));
+    return jobs.find(job => job.name.split(' / ').at(-1).startsWith(`${lane.id} on `));
 }
 
 async function api(endpoint) {
