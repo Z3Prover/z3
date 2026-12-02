@@ -444,6 +444,9 @@ namespace smt {
         for (unsigned i = 0; i < dim; ++i) {
             SASSERT(params[i].is_ast());
             sort *d = to_sort(params[i].get_ast());
+            // Uninterpreted sorts may have finite models despite their sort size.
+            if (m.is_uninterp(d))
+                continue;
             if (d->is_infinite() || d->is_very_big()) {
                 return true;
             }

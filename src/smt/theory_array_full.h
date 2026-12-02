@@ -46,6 +46,7 @@ namespace smt {
         static unsigned const m_default_as_array_fingerprint = UINT_MAX - 116;
         static unsigned const m_default_lambda_fingerprint = UINT_MAX - 117;
         static unsigned const m_choice_fingerprint = UINT_MAX - 118;
+        static unsigned const m_const_coverage_fingerprint = UINT_MAX - 119;
 
     protected:
 

@@ -258,7 +258,6 @@ namespace smt {
         for (unsigned i = 0; i < const_arrays.size(); ++i)
             reachable(const_arrays[i], all_reachable[i]);
 
-        bool has_uninterpreted = false;
         for (unsigned i = 0; i < const_arrays.size(); ++i) {
             enode* value_expr1 = const_arrays[i]->get_arg(0);
             enode* value1 = value_expr1->get_root();
@@ -332,14 +331,53 @@ namespace smt {
                 if (is_new)
                     return l_false;
 
-                // we are inconclusive towards satisfiability
-                // the domain size of uninterpreted sort is determined dynamically
-                // by number of distinct enode roots for the sort.                
-                if (has_uninterp)
-                    has_uninterpreted = true;
+                if (has_uninterp) {
+                    add_path_eqs(const_arrays[i], path1, eqs);
+                    add_path_eqs(const_arrays[j], path2, eqs);
+                    ptr_vector<enode> fingerprint;
+                    fingerprint.push_back(const_arrays[i]);
+                    fingerprint.push_back(const_arrays[j]);
+                    fingerprint.append(indices);
+                    for (auto const& [lhs, rhs] : eqs) {
+                        fingerprint.push_back(lhs);
+                        fingerprint.push_back(rhs);
+                    }
+                    if (!ctx.add_fingerprint(this, m_const_coverage_fingerprint,
+                                             fingerprint.size(), fingerprint.data()))
+                        continue;
+
+                    unsigned arity = get_array_arity(array_sort);
+                    sort_ref_vector sorts(m);
+                    svector<symbol> names;
+                    for (unsigned k = 0; k < arity; ++k) {
+                        sorts.push_back(get_array_domain(array_sort, k));
+                        names.push_back(symbol(k));
+                    }
+                    expr_ref_vector covered(m);
+                    for (enode* store : indices) {
+                        expr_ref_vector index_eqs(m);
+                        for (unsigned k = 0; k < arity; ++k)
+                            index_eqs.push_back(m.mk_eq(m.mk_var(arity - k - 1, sorts.get(k)),
+                                                       store->get_arg(k + 1)->get_expr()));
+                        covered.push_back(m.mk_and(index_eqs));
+                    }
+                    expr_ref body(m.mk_or(covered.size(), covered.data()), m);
+                    expr_ref q(m.mk_forall(arity, sorts.data(), names.data(), body), m);
+                    ctx.internalize(q, true);
+                    literal_vector clause;
+                    literal values_eq = mk_eq(value_expr1->get_expr(), value_expr2->get_expr(), true);
+                    clause.push_back(values_eq);
+                    for (auto const& [lhs, rhs] : eqs)
+                        clause.push_back(~mk_eq(lhs->get_expr(), rhs->get_expr(), true));
+                    clause.push_back(ctx.get_literal(q));
+                    for (literal lit : clause)
+                        ctx.mark_as_relevant(lit);
+                    assert_axiom(clause.size(), clause.data());
+                    return l_false;
+                }
             }
         }
-        return has_uninterpreted ? l_undef : l_true;
+        return l_true;
     }
 
     //
@@ -950,9 +988,11 @@ namespace smt {
             args3.push_back(store_app);
             args4.push_back(store_app->get_arg(0));
 
+            bool has_uninterpreted_domain = false;
             for (unsigned i = 1; i + 1 < num_args; ++i) {
                 expr* arg = store_app->get_arg(i);
                 sort* srt = arg->get_sort();
+                has_uninterpreted_domain |= m.is_uninterp(srt);
                 auto [ep, diag] = mk_epsilon(srt);
                 args1.push_back(ep);
                 args2.push_back(ep);
@@ -964,10 +1004,15 @@ namespace smt {
             sel2 = mk_select(args2);
             ctx.internalize(def1, false);
             ctx.internalize(def2, false);
-            is_new = try_assign_eq(def1, sel1) || try_assign_eq(def2, sel2);
-            sel1 = mk_select(args3);
-            sel2 = mk_select(args4);
-            is_new = try_assign_eq(sel1, sel2) || is_new;
+            is_new = try_assign_eq(def1, sel1);
+            is_new = try_assign_eq(def2, sel2) || is_new;
+            // An uninterpreted domain may be a singleton, so a diagonal
+            // index different from the store index need not exist.
+            if (!has_uninterpreted_domain) {
+                sel1 = mk_select(args3);
+                sel2 = mk_select(args4);
+                is_new = try_assign_eq(sel1, sel2) || is_new;
+            }
             
             return is_new;
         }

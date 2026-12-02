@@ -2307,6 +2307,49 @@ void tst_smt_context()
         "  (= (store ((as const (Array S (_ BitVec 8))) #x00) s #x01)\n"
         "     ((as const (Array S (_ BitVec 8))) #x01))))\n", l_true);
 
+    // Regression (issue #11927): a constructor field can equal a constant array
+    // after stores cover a constrained uninterpreted index domain.
+    check_array_domain(
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((S 0)) (((mkS (f0 (Array U Bool)) (f2 Bool)))))\n"
+        "(declare-const c U)\n"
+        "(declare-const k U)\n"
+        "(declare-const s1 S)\n"
+        "(assert (or (and (forall ((x U)) (= x c))\n"
+        "                 (= s1 (mkS (store ((as const (Array U Bool)) false) k true) false)))\n"
+        "            (= s1 (mkS ((as const (Array U Bool)) true) true))))\n"
+        "(assert (not (f2 s1)))\n", l_true);
+    check_array_domain(
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((S 0)) (((mkS (f0 (Array U Bool)) (f2 Bool)))))\n"
+        "(declare-const c U)\n"
+        "(declare-const d U)\n"
+        "(declare-const s1 S)\n"
+        "(assert (distinct c d))\n"
+        "(assert (or (and (forall ((x U)) (or (= x c) (= x d)))\n"
+        "                 (= s1 (mkS (store (store ((as const (Array U Bool)) false) c true) d true) false)))\n"
+        "            (= s1 (mkS ((as const (Array U Bool)) true) true))))\n"
+        "(assert (not (f2 s1)))\n", l_true);
+    check_array_domain(
+        "(declare-sort U 0)\n"
+        "(declare-const c U)\n"
+        "(declare-const d U)\n"
+        "(assert (distinct c d))\n"
+        "(assert (= (store ((as const (Array U Bool)) false) c true)\n"
+        "           ((as const (Array U Bool)) true)))\n", l_false);
+    check_array_domain(
+        "(declare-sort U 0)\n"
+        "(declare-const c U)\n"
+        "(assert (forall ((x U)) (= x c)))\n"
+        "(assert (= (store (store ((as const (Array U Bool Bool)) false) c false true) c true true)\n"
+        "           ((as const (Array U Bool Bool)) true)))\n", l_true);
+    check_array_domain(
+        "(declare-sort U 0)\n"
+        "(declare-const c U)\n"
+        "(assert (forall ((x U)) (= x c)))\n"
+        "(assert (= (default (store (lambda ((x U)) false) c true)) true))\n"
+        "(assert (= (default (lambda ((x U)) false)) false))\n", l_true);
+
     // Regression (issue #11156): MBQI must not give up on array model values over uninterpreted sorts.
     check_array_domain(
         "(declare-datatypes ((x5 0)) (((x3) (x4))))\n"
