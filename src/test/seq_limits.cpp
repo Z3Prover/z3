@@ -14,6 +14,32 @@ Regression tests for bounded sequence axiom expansion (issue #11271).
 #include "smt/smt_solver.h"
 #include "solver/solver.h"
 
+static void tst_ubv_preparation_cancellation() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    th_rewriter rw(m);
+    bv_util bv(m);
+    seq::axioms ax(rw);
+    expr_ref b(m.mk_fresh_const("b", bv.mk_sort(64)), m);
+    unsigned published = 0;
+    std::function<void(expr_ref_vector const&)> add_clause = [&](expr_ref_vector const&) { ++published; };
+    ax.set_add_clause(add_clause);
+    bool canceled = false;
+    {
+        scoped_rlimit limit(m.limit(), 1);
+        try {
+            ax.ubv2s_axiom(b, 19);
+        }
+        catch (z3_exception const& ex) {
+            ENSURE(std::string(ex.what()) == "max. resource limit exceeded");
+            canceled = true;
+        }
+    }
+    ENSURE(canceled && published == 0);
+    ax.ubv2s_axiom(b, 19);
+    ENSURE(published == 1);
+}
+
 static void tst_wide_conversion_axioms() {
     for (unsigned width : {32u, 64u}) {
         rational modulus = rational::power_of_two(width);
@@ -123,6 +149,7 @@ static void tst_reentrant_axiom_clauses() {
 }
 
 void tst_seq_limits() {
+    tst_ubv_preparation_cancellation();
     tst_reentrant_axiom_clauses();
     tst_wide_conversion_axioms();
     for (char const* index : {"3", "1024", "1025", "1000000000", "4294967295", "4294967296"}) {
