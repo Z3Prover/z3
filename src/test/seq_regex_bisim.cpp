@@ -34,8 +34,12 @@
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/rewriter/seq_regex_bisim.h"
 #include "ast/rewriter/th_rewriter.h"
+#include <algorithm>
+#include <array>
+#include <bitset>
 #include <iostream>
 #include <string>
+#include <vector>
 
 static void test_a_star_neq_ab_star() {
     ast_manager m;
@@ -692,6 +696,291 @@ static void test_lambda_range_predicates() {
     check(pred_loop, range_loop, l_true);
 }
 
+static void test_lambda_predicate_language_oracle() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    seq::regex_bisim bisim(rw);
+    sort* char_sort = u.mk_char_sort();
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    symbol name("ch");
+    expr_ref ch(m.mk_var(0, char_sort), m);
+
+    // These disjoint cells cover Unicode. Every generated predicate is
+    // constant on each cell, so one representative per cell is exhaustive.
+    unsigned const bounds[][2] = {
+        {0, 0}, {1, 'a' - 1}, {'a', 'a'}, {'b', 'b'}, {'b' + 1, u.max_char() - 1}, {u.max_char(), u.max_char()}
+    };
+    constexpr unsigned alphabet = 6, max_length = 3, word_count = 259;
+    using language = std::bitset<word_count>;
+    std::vector<std::vector<unsigned>> words(1);
+    words.reserve(word_count);
+    for (unsigned i = 0; i < words.size(); ++i) {
+        if (words[i].size() == max_length)
+            continue;
+        for (unsigned c = 0; c < alphabet; ++c) {
+            auto next = words[i];
+            next.push_back(c);
+            words.push_back(next);
+        }
+    }
+    ENSURE(words.size() == word_count);
+    auto index = [&](std::vector<unsigned> const& word, unsigned begin, unsigned end) {
+        unsigned result = 0;
+        for (unsigned i = begin; i < end; ++i)
+            result = 1 + alphabet * result + word[i];
+        return result;
+    };
+    std::array<std::array<unsigned, max_length + 1>, word_count> prefixes{}, suffixes{};
+    std::array<unsigned, word_count> reversed{};
+    for (unsigned i = 0; i < word_count; ++i) {
+        for (unsigned k = 0; k <= words[i].size(); ++k) {
+            prefixes[i][k] = index(words[i], 0, k);
+            suffixes[i][k] = index(words[i], k, static_cast<unsigned>(words[i].size()));
+        }
+        auto reverse = words[i];
+        std::reverse(reverse.begin(), reverse.end());
+        reversed[i] = index(reverse, 0, static_cast<unsigned>(reverse.size()));
+    }
+    auto concat = [&](language const& a, language const& b) {
+        language result;
+        for (unsigned i = 0; i < word_count; ++i)
+            for (unsigned k = 0; k <= words[i].size(); ++k)
+                if (a[prefixes[i][k]] && b[suffixes[i][k]]) {
+                    result[i] = true;
+                    break;
+                }
+        return result;
+    };
+    auto star = [&](language const& a) {
+        language result;
+        result[0] = true;
+        for (unsigned i = 1; i < word_count; ++i)
+            for (unsigned k = 1; k <= words[i].size(); ++k)
+                if (a[prefixes[i][k]] && result[suffixes[i][k]]) {
+                    result[i] = true;
+                    break;
+                }
+        return result;
+    };
+    struct test_case {
+        expr_ref regex;
+        expr_ref concrete;
+        language accepts;
+    };
+    std::vector<test_case> cases;
+    expr_ref_vector guards(m), ranges(m);
+    for (auto const& bound : bounds) {
+        expr_ref lo(u.mk_char(bound[0]), m), hi(u.mk_char(bound[1]), m);
+        expr_ref lower(u.mk_le(lo, ch), m), upper(u.mk_le(ch, hi), m);
+        guards.push_back(m.mk_and(lower, upper));
+        ranges.push_back(u.re.mk_range(re_sort, bound[0], bound[1]));
+    }
+    for (unsigned mask = 0; mask < (1u << alphabet); ++mask) {
+        language accepts;
+        expr_ref concrete(u.re.mk_empty(re_sort), m);
+        for (unsigned c = 0; c < alphabet; ++c)
+            if (mask & (1u << c)) {
+                accepts[c + 1] = true;
+                concrete = u.re.mk_union(concrete, ranges.get(c));
+            }
+        cases.push_back({concrete, concrete, accepts});
+        for (bool negated : {false, true}) {
+            expr_ref body(m.mk_false(), m);
+            for (unsigned c = 0; c < alphabet; ++c)
+                if (bool(mask & (1u << c)) != negated)
+                    body = m.mk_or(body, guards.get(c));
+            if (negated)
+                body = m.mk_not(body);
+            expr_ref lambda(m.mk_lambda(1, &char_sort, &name, body), m);
+            expr_ref regex(u.re.mk_of_pred(lambda), m);
+            cases.push_back({regex, concrete, accepts});
+        }
+    }
+    language epsilon, full;
+    epsilon[0] = true;
+    full.set();
+    expr_ref empty_word(u.str.mk_string(zstring("")), m);
+    expr_ref epsilon_regex(u.re.mk_to_re(empty_word), m), full_regex(u.re.mk_full_seq(re_sort), m);
+    cases.push_back({epsilon_regex, epsilon_regex, epsilon});
+    cases.push_back({full_regex, full_regex, full});
+
+    auto build = [&](unsigned op, expr* a, expr* b) -> expr_ref {
+        switch (op) {
+        case 0: return expr_ref(u.re.mk_union(a, b), m);
+        case 1: return expr_ref(u.re.mk_inter(a, b), m);
+        case 2: return expr_ref(u.re.mk_diff(a, b), m);
+        case 3: return expr_ref(u.re.mk_xor(a, b), m);
+        case 4: return expr_ref(u.re.mk_concat(a, b), m);
+        case 5: return expr_ref(u.re.mk_complement(a), m);
+        case 6: return expr_ref(u.re.mk_star(a), m);
+        case 7: return expr_ref(u.re.mk_plus(a), m);
+        case 8: return expr_ref(u.re.mk_opt(a), m);
+        case 9: return expr_ref(u.re.mk_loop(a, 2, 3), m);
+        case 10: return expr_ref(u.re.mk_loop(a, 1), m);
+        case 11: return expr_ref(u.re.mk_reverse(a), m);
+        default: UNREACHABLE(); return expr_ref(m);
+        }
+    };
+
+    unsigned seed = 17;
+    auto choose = [&]() {
+        seed = 1664525u * seed + 1013904223u;
+        return seed % static_cast<unsigned>(cases.size());
+    };
+    for (unsigned round = 0; round < 4; ++round) {
+        for (unsigned op = 0; op < 12; ++op) {
+            auto a = cases[choose()];
+            auto b = cases[choose()];
+            expr_ref regex = build(op, a.regex, b.regex);
+            expr_ref concrete = build(op, a.concrete, b.concrete);
+            language accepts;
+            switch (op) {
+            case 0: accepts = a.accepts | b.accepts; break;
+            case 1: accepts = a.accepts & b.accepts; break;
+            case 2: accepts = a.accepts & ~b.accepts; break;
+            case 3: accepts = a.accepts ^ b.accepts; break;
+            case 4: accepts = concat(a.accepts, b.accepts); break;
+            case 5: accepts = ~a.accepts; break;
+            case 6: accepts = star(a.accepts); break;
+            case 7: accepts = concat(a.accepts, star(a.accepts)); break;
+            case 8: accepts = a.accepts | epsilon; break;
+            case 9: {
+                language square = concat(a.accepts, a.accepts);
+                accepts = square | concat(square, a.accepts);
+                break;
+            }
+            case 10: accepts = concat(a.accepts, star(a.accepts)); break;
+            case 11:
+                for (unsigned i = 0; i < word_count; ++i)
+                    accepts[i] = a.accepts[reversed[i]];
+                break;
+            }
+            cases.push_back({regex, concrete, accepts});
+        }
+    }
+
+    // Clipping makes equality of the finite truth tables equality of the
+    // entire languages, not merely agreement on a bounded sample of words.
+    expr_ref dot(u.re.mk_full_char(re_sort), m);
+    expr_ref bound(u.re.mk_loop(dot, 0, max_length), m);
+    expr_ref_vector inputs(m);
+    unsigned unbounded_checks = 0;
+    for (auto const& c : cases) {
+        ENSURE(bisim.are_equivalent(c.regex, c.concrete) == l_true);
+        ENSURE(bisim.are_equivalent(c.concrete, c.regex) == l_true);
+        unbounded_checks += 2;
+        inputs.push_back(u.re.mk_inter(c.regex, bound));
+    }
+    unsigned checks = 0;
+    for (unsigned i = 0; i < cases.size(); ++i)
+        for (unsigned j = 0; j < cases.size(); ++j) {
+            if (i == j)
+                continue;
+            lbool expected = cases[i].accepts == cases[j].accepts ? l_true : l_false;
+            lbool actual = bisim.are_equivalent(inputs.get(i), inputs.get(j));
+            if (actual != expected)
+                std::cout << "oracle pair " << i << ", " << j << ": " << actual << " expected " << expected
+                          << "\nleft: " << mk_pp(inputs.get(i), m) << "\nright: " << mk_pp(inputs.get(j), m) << "\n";
+            ENSURE(actual == expected);
+            ++checks;
+            if (expected == l_false) {
+                // A differing truth-table entry is also a distinguishing
+                // word for the original, unbounded languages.
+                ENSURE(bisim.are_equivalent(cases[i].regex, cases[j].regex) == l_false);
+                ++unbounded_checks;
+            }
+        }
+    std::cout << "lambda predicate oracle: " << cases.size() << " regexes, " << word_count
+              << " character-class words, " << checks << " bounded and " << unbounded_checks
+              << " unbounded equivalence checks\n";
+}
+
+static void test_lambda_predicate_cycles() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    seq::regex_bisim bisim(rw);
+    sort* char_sort = u.mk_char_sort();
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    symbol name("ch");
+    expr_ref ch(m.mk_var(0, char_sort), m), a(u.mk_char('a'), m), b(u.mk_char('b'), m);
+    expr_ref is_a(m.mk_eq(a, ch), m), is_b(m.mk_eq(b, ch), m);
+    expr_ref body(m.mk_or(is_a, is_b), m);
+    expr_ref lambda(m.mk_lambda(1, &char_sort, &name, body), m);
+    expr_ref pred(u.re.mk_of_pred(lambda), m);
+    auto periodic = [&](unsigned k) {
+        expr_ref block(u.re.mk_loop(pred, k, k), m);
+        expr_ref cycle(u.re.mk_star(block), m);
+        expr_ref tail(u.re.mk_loop(pred, 0u, k - 1), m);
+        return expr_ref(u.re.mk_concat(cycle, tail), m);
+    };
+    expr_ref p7 = periodic(7), p11 = periodic(11);
+    expr_ref dot(u.re.mk_full_char(re_sort), m), full(u.re.mk_full_seq(re_sort), m);
+    expr_ref outside(u.re.mk_diff(dot, pred), m);
+    expr_ref suffix(u.re.mk_concat(outside, full), m);
+    expr_ref lhs(u.re.mk_complement(p7), m), rhs(u.re.mk_concat(p11, suffix), m);
+    bisim.set_step_bound(50);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_true);
+    ENSURE(bisim.are_equivalent(rhs, lhs) == l_true);
+    expr_ref seven(u.re.mk_loop(pred, 7, 7), m), eight(u.re.mk_loop(pred, 8, 8), m);
+    ENSURE(bisim.are_equivalent(seven, eight) == l_false);
+    ENSURE(bisim.are_equivalent(eight, seven) == l_false);
+}
+
+static void test_lambda_predicate_unknown() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    seq::regex_bisim bisim(rw);
+    sort* char_sort = u.mk_char_sort();
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    symbol name("ch");
+    expr_ref ch(m.mk_var(0, char_sort), m), a(u.mk_char('a'), m), b(u.mk_char('b'), m);
+    expr_ref lo(u.mk_le(a, ch), m), hi(u.mk_le(ch, b), m);
+    expr_ref body(m.mk_and(lo, hi), m);
+    expr_ref lambda(m.mk_lambda(1, &char_sort, &name, body), m);
+    expr_ref pred(u.re.mk_of_pred(lambda), m), range(u.re.mk_range(re_sort, 'a', 'b'), m);
+    expr_ref only_a(u.re.mk_range(re_sort, 'a', 'a'), m);
+    bisim.set_step_bound(0);
+    ENSURE(bisim.are_equivalent(pred, only_a) == l_undef);
+    bisim.set_step_bound(50000);
+    ENSURE(bisim.are_equivalent(pred, only_a) == l_false);
+
+    expr_ref x(m.mk_const(symbol("x"), u.str.mk_string_sort()), m);
+    expr_ref tail(u.re.mk_to_re(x), m), a_tail(u.re.mk_to_re(u.str.mk_string(zstring("a"))), m);
+    expr_ref lhs(u.re.mk_concat(pred, tail), m), rhs(u.re.mk_concat(range, tail), m);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_true);
+    rhs = u.re.mk_concat(range, a_tail);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_undef);
+    ENSURE(bisim.are_equivalent(rhs, lhs) == l_undef);
+
+    array_util arrays(m);
+    sort_ref char_set(arrays.mk_array_sort(char_sort, m.mk_bool_sort()), m);
+    expr_ref parameter(m.mk_const(symbol("A"), char_set), m);
+    expr_ref prefix(u.re.mk_of_pred(parameter), m);
+    lhs = u.re.mk_concat(prefix, pred);
+    rhs = u.re.mk_concat(prefix, range);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_true);
+    rhs = u.re.mk_concat(prefix, only_a);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_undef);
+    ENSURE(bisim.are_equivalent(rhs, lhs) == l_undef);
+
+    expr_ref flag(m.mk_const(symbol("flag"), m.mk_bool_sort()), m);
+    expr_ref conditional(m.mk_ite(flag, pred, only_a), m);
+    ENSURE(bisim.are_equivalent(conditional, range) == l_undef);
+
+    expr_ref opaque(m.mk_const(symbol("R"), re_sort), m);
+    expr_ref opaque_star(u.re.mk_star(opaque), m);
+    lhs = u.re.mk_concat(pred, opaque_star);
+    rhs = u.re.mk_concat(range, opaque_star);
+    ENSURE(bisim.are_equivalent(lhs, rhs) == l_true);
+    ENSURE(bisim.are_equivalent(lhs, range) == l_undef);
+}
+
 // The same queries end to end: the rewriter, the nseq request facet and
 // the emptiness check of the seq solver consult regex_bisim or evaluate
 // derivative path conditions in the same way.
@@ -702,6 +991,12 @@ static void test_guard_evaluation_end_to_end() {
         bool        expected; // whether the response must be (or must not be) result
     };
     query const queries[] = {
+        { "(define-fun P () RegLan (re.of.pred (lambda ((c Unicode)) (and (char.<= (_ Char 97) c) (char.<= c (_ Char 98))))))\n"
+          "(assert (not (= (re.* (re.++ P P)) (re.* (re.++ (re.range \"a\" \"b\") (re.range \"a\" \"b\"))))))\n", "unsat\n", true },
+        { "(define-fun P () RegLan (re.of.pred (lambda ((c Unicode)) (and (char.<= (_ Char 97) c) (char.<= c (_ Char 98))))))\n"
+          "(assert (= P (str.to_re \"a\")))\n", "unsat\n", true },
+        { "(define-fun P () RegLan (re.of.pred (lambda ((c Unicode)) (not (and (char.<= (_ Char 97) c) (char.<= c (_ Char 98)))))))\n"
+          "(assert (= P (re.comp (re.range \"a\" \"b\"))))\n", "unsat\n", true },
         // {true} | {false} denotes every Bool word of length one.
         { "(define-fun L () (RegEx (Seq Bool)) (re.union (seq.to.re (seq.unit true)) (seq.to.re (seq.unit false))))\n"
           "(assert (not (= L (as re.allchar (RegEx (Seq Bool))))))\n", "unsat\n", true },
@@ -799,6 +1094,9 @@ void tst_seq_regex_bisim() {
     test_guard_evaluation();
     test_unsupported_lambda_predicates();
     test_lambda_range_predicates();
+    test_lambda_predicate_language_oracle();
+    test_lambda_predicate_cycles();
+    test_lambda_predicate_unknown();
     test_guard_evaluation_end_to_end();
     test_classical_allchar();
 }
