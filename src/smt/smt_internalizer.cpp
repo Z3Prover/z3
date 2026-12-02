@@ -676,6 +676,8 @@ namespace smt {
             expr_ref body = var_subst(m)(q->get_expr(), skolems);
             internalize(body, true);
             mk_gate_clause(literal(v), ~get_literal(body));
+            // A false quantifier requires its witness body to be relevant.
+            add_rel_watch(~literal(v), body);
         }
     }
 
