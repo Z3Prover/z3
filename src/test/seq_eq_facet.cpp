@@ -199,7 +199,8 @@ namespace {
         }
     }
 
-    static void check_seq_proof_bridges(ast_manager& m, proof* root, char const* rule) {
+    static void check_seq_proof_bridges(ast_manager& m, proof* root, char const* rule,
+                                       char const* string_solver = "nseq") {
         seq_util u(m);
         ptr_vector<proof> todo;
         obj_hashtable<proof> seen;
@@ -224,13 +225,128 @@ namespace {
             ast_translation translate(m, checker);
             scoped_rlimit limit(checker.limit(), 1000000);
             params_ref p;
-            p.set_sym("string_solver", symbol("nseq"));
+            p.set_sym("string_solver", symbol(string_solver));
             solver_ref s = mk_smt_solver(checker, p, symbol("ALL"));
             s->assert_expr(translate(counterexample.get()));
             ENSURE(s->check_sat(0, nullptr) == l_false);
             ++checked;
         }
         ENSURE(checked > 0);
+    }
+
+    static void tst_split_coverage() {
+        for (unsigned kind = 0; kind < 5; ++kind) {
+            ast_manager m(PGM_ENABLED);
+            reg_decl_plugins(m);
+            scoped_rlimit limit(m.limit(), 1000000);
+            seq_util u(m);
+            arith_util a(m);
+            trail_stack trail;
+            seq::eq_tree tree(trail, m.limit());
+            auto* root = tree.mk_root();
+            seq::sub_solver backend(m, a, tree.dep_mgr());
+            auto eq_id = tree.register_facet<seq::eq_facet>(*root, m, u, tree.dep_mgr());
+            auto arith_id = tree.register_facet<seq::solver_facet>(*root, m, u, backend);
+            seq::null_ambient_context<seq::eq_tree::dep_tracker> ac(m, u, trail);
+            ac.set_eq_id(eq_id);
+            ac.set_arith_id(arith_id);
+            tree.set_ambient_context(&ac);
+            auto& eq = root->facet_as<seq::eq_facet>(eq_id);
+            auto& sf = root->facet_as<seq::solver_facet>(arith_id);
+            expr_ref x(m.mk_fresh_const("x", u.str.mk_string_sort()), m);
+            expr_ref y(m.mk_fresh_const("y", u.str.mk_string_sort()), m);
+            expr_ref av(u.str.mk_string("a"), m), bv(u.str.mk_string("b"), m);
+            expr_ref ab(u.str.mk_string("ab"), m);
+            expr_ref lhs(u.str.mk_concat(x, kind == 1 || kind == 3 ? ab : bv), m);
+            expr_ref rhs(u.str.mk_concat(kind < 2 ? ab : y, kind < 2 ? y : ab), m);
+            if (kind == 3)
+                rhs = u.str.mk_concat(y, bv);
+            if (kind == 4) {
+                lhs = u.str.mk_concat(av, x);
+                rhs = u.str.mk_concat(ab, y);
+            }
+            expr_ref original(m.mk_eq(lhs, rhs), m);
+            eq.add_equation(lhs, rhs);
+            seq::word_eq_split split(m, u);
+            seq::eq_tree::edge edge;
+            bool has_more = false, committed = false;
+            trail.push_scope();
+            auto iter = split.split(*root, 0, edge, has_more, committed);
+            ENSURE(committed && iter);
+            expr_ref_vector alternatives(m);
+            unsigned witnesses = 0;
+            for (;;) {
+                expr_ref_vector facts(m);
+                expr_safe_replace instantiate(m);
+                for (auto const& sub : eq.substitutions()) {
+                    expr_ref replacement(u.str.mk_concat(sub.m_repl, sub.m_var->get_sort()), m);
+                    facts.push_back(m.mk_eq(sub.m_var, replacement));
+                    for (unsigned i = 0; i < sub.m_repl.size(); ++i) {
+                        expr* fresh = sub.m_repl.get(i);
+                        if (!is_uninterp_const(fresh) || fresh == x || fresh == y)
+                            continue;
+                        expr_ref prefix(a.mk_int(0), m), suffix(a.mk_int(0), m);
+                        for (unsigned j = 0; j < sub.m_repl.size(); ++j) {
+                            if (j == i) continue;
+                            expr* token = sub.m_repl.get(j);
+                            expr_ref length(u.str.is_unit(token) ? a.mk_int(1) : u.str.mk_length(token), m);
+                            if (j < i) prefix = a.mk_add(prefix, length);
+                            else suffix = a.mk_add(suffix, length);
+                        }
+                        expr_ref length(u.str.mk_length(sub.m_var), m);
+                        expr_ref size(a.mk_sub(length, prefix), m);
+                        size = a.mk_sub(size, suffix);
+                        expr_ref witness(u.str.mk_substr(sub.m_var, prefix, size), m);
+                        instantiate.insert(fresh, witness);
+                        ++witnesses;
+                    }
+                }
+                for (auto const& e : eq.equations())
+                    if (e.active()) facts.push_back(e.fact(u));
+                sf.append_proof_facts(facts);
+                expr_ref alternative(mk_and(facts), m);
+                // Explicit substring witnesses prove existential branch coverage.
+                instantiate(alternative);
+                for (expr* e : subterms::ground(alternative))
+                    if (is_uninterp_const(e)) ENSURE(e == x || e == y);
+                alternatives.push_back(alternative);
+                trail.pop_scope(1);
+                ENSURE(eq.substitutions().empty() && sf.constraints().empty());
+                trail.push_scope();
+                if (!iter->next(edge)) {
+                    trail.pop_scope(1);
+                    break;
+                }
+            }
+            ENSURE(alternatives.size() == (kind == 0 ? 3u : kind == 1 ? 2u : 5u));
+            ENSURE(witnesses > 0);
+            params_ref p;
+            p.set_sym("string_solver", symbol("seq"));
+            solver_ref checker = mk_smt_solver(m, p, symbol("QF_SLIA"));
+            checker->assert_expr(original);
+            ENSURE(checker->check_sat(0, nullptr) == l_true);
+            expr_ref covered(mk_or(alternatives), m);
+            checker->assert_expr(m.mk_not(covered));
+            ENSURE(checker->check_sat(0, nullptr) == l_false);
+            if (kind == 0) {
+                seq::proof_tracker proofs(m, tree.dep_mgr());
+                proofs.set_context_facts([](expr_ref_vector&) {});
+                tree.set_proof_tracker(&proofs);
+                tree.add_propagation_plugin(alloc(seq::eq_propagation, m, u));
+                tree.add_propagation_plugin(alloc(seq::arith_propagation, m, u));
+                tree.add_split_plugin(alloc(seq::word_eq_split, m, u));
+                tree.set_max_search_depth(0);
+                ENSURE(tree.solve() == stx::search_result::depth_cutoff);
+                ENSURE(!proofs.get_proof());
+                tree.set_max_search_depth(12);
+                ENSURE(tree.solve() == stx::search_result::sat);
+                ENSURE(!proofs.get_proof());
+                expr_ref fact(proofs.get_fact(), m);
+                for (expr* e : subterms::ground(fact))
+                    if (is_uninterp_const(e)) ENSURE(e == x || e == y);
+                tree.set_proof_tracker(nullptr);
+            }
+        }
     }
 
     static void tst_nseq_proof() {
@@ -279,6 +395,8 @@ namespace {
         }
         ENSURE(connected_inputs);
         check_seq_proof_bridges(m, retained, "seq-input");
+        check_seq_proof_bridges(m, retained, "seq-search", "seq");
+        check_seq_proof_bridges(m, retained, "seq-split", "seq");
         s->pop(1);
         ENSURE(s->check_sat(0, nullptr) == l_true);
         ENSURE(count_seq_proofs(m, retained, symbol("seq-conflict")) > 0);
@@ -349,6 +467,44 @@ namespace {
         ENSURE(facet.check_stoi_coherence(ac, true));
         ENSURE(ac.axioms.empty());
         ENSURE(facet.terms().empty());
+    }
+
+    static void tst_stoi_scheduling_bounds() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        seq_util u(m);
+        arith_util a(m);
+        trail_stack trail;
+        struct ambient : seq::null_ambient_context<seq::eq_tree::dep_tracker> {
+            unsigned queries = 0;
+            ambient(ast_manager& m, seq_util& u, trail_stack& trail) :
+                null_ambient_context(m, u, trail) {}
+            bool lower_bound(expr*, rational& value, seq::eq_tree::dep_tracker&, bool track) override {
+                ENSURE(!track);
+                ++queries;
+                value = rational(17);
+                return true;
+            }
+            bool upper_bound(expr* e, rational& value, seq::eq_tree::dep_tracker& dep, bool track) override {
+                return lower_bound(e, value, dep, track);
+            }
+        } ac(m, u, trail);
+        seq::stoi_facet facet(trail, m, u, a);
+        expr_ref s(m.mk_fresh_const("s", u.str.mk_string_sort()), m);
+        expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+        expr_ref first(u.str.mk_at(s, zero), m), second(u.str.mk_at(s, one), m);
+        expr_ref pair(u.str.mk_concat(first, second), m);
+        expr_ref conversion(u.str.mk_stoi(pair), m);
+        unsigned instantiated = 0;
+        facet.set_instantiate([&](expr* e, unsigned depth) {
+            ENSURE(e == conversion && depth == 2);
+            ++instantiated;
+        });
+        facet.add_term(conversion);
+        ENSURE(!facet.check_stoi_coherence(ac, true));
+        ENSURE(ac.queries == 2 && instantiated == 1);
+        ENSURE(facet.check_stoi_coherence(ac, true));
+        ENSURE(instantiated == 1);
     }
 
     static void tst_ambient_fresh_vars() {
@@ -2735,6 +2891,76 @@ namespace {
         }
     }
 
+    static void tst_nseq_axiom_cancellation() {
+        char const* inputs[] = {
+            R"(
+                (declare-const s String)
+                (assert (= (str.to_int (str.at s 0)) 17))
+            )",
+            R"(
+                (declare-const s String)
+                (assert (= (str.substr s 1 2) "ab"))
+                (assert (= (str.len s) 3))
+                (assert (distinct (str.indexof s "ab" 0) 1))
+            )",
+            R"(
+                (declare-fun f (Int Int) Int)
+                (declare-const s (Seq Int))
+                (assert (= (seq.len s) 1))
+                (assert (= (seq.foldl f 0 s) 5))
+                (assert (distinct (f 0 (seq.nth s 0)) 5))
+            )"
+        };
+        for (char const* input : inputs) {
+            for (bool proofs : {false, true}) {
+                unsigned interruptions = 0;
+                for (unsigned budget : {16u, 64u, 256u, 1024u, 4096u}) {
+                    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                    reg_decl_plugins(m);
+                    cmd_context cmd(false, &m);
+                    std::istringstream is(input);
+                    ENSURE(parse_smt2_commands(cmd, is));
+                    params_ref p;
+                    p.set_sym("string_solver", symbol("nseq"));
+                    p.set_bool("seq.regular", false);
+                    solver_ref s = mk_smt_solver(m, p, symbol("ALL"));
+                    s->push();
+                    for (expr* assertion : cmd.assertions()) s->assert_expr(assertion);
+                    {
+                        scoped_rlimit limit(m.limit(), budget);
+                        try {
+                            lbool result = s->check_sat(0, nullptr);
+                            interruptions += result == l_undef;
+                            ENSURE(result != l_true);
+                        }
+                        catch (z3_exception const& ex) {
+                            ENSURE(std::string(ex.what()) == "max. resource limit exceeded" ||
+                                   std::string(ex.what()) == "canceled" ||
+                                   std::string(ex.what()) == "push canceled");
+                            ++interruptions;
+                        }
+                    }
+                    {
+                        scoped_rlimit limit(m.limit(), 2000000);
+                        lbool result = s->check_sat(0, nullptr);
+                        if (result != l_false)
+                            std::cerr << "axiom recovery: proofs=" << proofs << " budget=" << budget
+                                      << " result=" << result << '\n' << input << '\n';
+                        ENSURE(result == l_false);
+                        if (proofs) ENSURE(s->get_proof());
+                        s->pop(1);
+                        ENSURE(s->check_sat(0, nullptr) == l_true);
+                        s->push();
+                        for (expr* assertion : cmd.assertions()) s->assert_expr(assertion);
+                        ENSURE(s->check_sat(0, nullptr) == l_false);
+                        s->pop(1);
+                    }
+                }
+                ENSURE(interruptions > 0);
+            }
+        }
+    }
+
     static void tst_nseq_small_itos_bounds() {
         char const* inputs[] = {
             R"(
@@ -2942,6 +3168,7 @@ void tst_seq_proof() {
     tst_seq_proof_constructor();
     tst_constraint_proofs();
     tst_assumption_contexts();
+    tst_split_coverage();
     tst_nseq_proof();
     tst_branch_then_unsat(true);
 }
@@ -2949,6 +3176,8 @@ void tst_seq_proof() {
 void tst_seq_eq_facet() {
     tst_stoi_reentrant_axioms();
     tst_stoi_reentrant_axioms(true);
+    tst_stoi_scheduling_bounds();
+    tst_nseq_axiom_cancellation();
     tst_nseq_axiom_provenance();
     tst_ambient_fresh_vars();
     tst_element_equality_substitution();

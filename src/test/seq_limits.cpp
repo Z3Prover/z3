@@ -5,9 +5,90 @@ Regression tests for bounded sequence axiom expansion (issue #11271).
 --*/
 
 #include "ast/arith_decl_plugin.h"
+#include "ast/ast_util.h"
+#include "ast/for_each_expr.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/seq/seq_axioms.h"
+#include "smt/smt_solver.h"
+#include "solver/solver.h"
+
+static void tst_wide_conversion_axioms() {
+    for (unsigned width : {32u, 64u}) {
+        rational modulus = rational::power_of_two(width);
+        rational midpoint = rational::power_of_two(width - 1);
+        for (bool signed_conversion : {false, true}) {
+            for (rational const& value : {rational(0), rational(1), rational(9), rational(10),
+                                         rational(99), rational(100), midpoint - rational(1),
+                                         midpoint, midpoint + rational(1), modulus - rational(2),
+                                         modulus - rational(1)}) {
+                ast_manager m;
+                reg_decl_plugins(m);
+                scoped_rlimit limit(m.limit(), 1000000);
+                th_rewriter rw(m);
+                seq_util seq(m);
+                bv_util bv(m);
+                seq::axioms ax(rw);
+                expr_ref b(m.mk_fresh_const("b", bv.mk_sort(width)), m);
+                expr_ref converted(signed_conversion ? seq.str.mk_sbv2s(b) : seq.str.mk_ubv2s(b), m);
+                rw(converted);
+                expr_ref_vector inputs(m), terms(m), clauses(m);
+                for (expr* e : subterms::ground(converted)) {
+                    expr* input = nullptr;
+                    if (seq.str.is_ubv2s(e, input)) {
+                        inputs.push_back(input);
+                        terms.push_back(e);
+                    }
+                }
+                ENSURE(!inputs.empty());
+                expr_ref numeral(bv.mk_numeral(value, width), m);
+                expr_safe_replace instantiate(m);
+                instantiate.insert(b, numeral);
+                for (expr* term : terms) {
+                    expr_ref output(m.mk_fresh_const("digits", seq.str.mk_string_sort()), m);
+                    instantiate.insert(term, output);
+                }
+                std::function<void(expr_ref_vector const&)> add_clause = [&](expr_ref_vector const& lits) {
+                    expr_ref clause(mk_or(lits), m);
+                    instantiate(clause);
+                    rw(clause);
+                    clauses.push_back(clause);
+                };
+                ax.set_add_clause(add_clause);
+                ax.ubv2ch_axiom(b->get_sort());
+                for (expr* input : inputs) {
+                    expr_ref point(input, m);
+                    instantiate(point);
+                    rw(point);
+                    rational magnitude;
+                    ENSURE(bv.is_numeral(point, magnitude));
+                    unsigned digits = static_cast<unsigned>(magnitude.to_string().size());
+                    ax.ubv2s_axiom(input, digits - 1);
+                    ax.ubv2s_len_axiom(input, digits);
+                    ax.ubv2s_len_axiom(input);
+                }
+                instantiate(converted);
+                rw(converted);
+                rational decimal = signed_conversion && value >= midpoint ? value - modulus : value;
+                expr_ref expected(seq.str.mk_string(decimal.to_string().c_str()), m);
+                params_ref p;
+                p.set_sym("string_solver", symbol("seq"));
+                solver_ref checker = mk_smt_solver(m, p, symbol("ALL"));
+                for (expr* clause : clauses) checker->assert_expr(clause);
+                ENSURE(checker->check_sat(0, nullptr) == l_true);
+                model_ref model;
+                checker->get_model(model);
+                ENSURE(model->are_equal(converted, expected));
+                checker->push();
+                checker->assert_expr(m.mk_not(m.mk_eq(converted, expected)));
+                ENSURE(checker->check_sat(0, nullptr) == l_false);
+                checker->pop(1);
+                ENSURE(checker->check_sat(0, nullptr) == l_true);
+            }
+        }
+    }
+}
 
 static void tst_reentrant_axiom_clauses() {
     ast_manager m;
@@ -43,6 +124,7 @@ static void tst_reentrant_axiom_clauses() {
 
 void tst_seq_limits() {
     tst_reentrant_axiom_clauses();
+    tst_wide_conversion_axioms();
     for (char const* index : {"3", "1024", "1025", "1000000000", "4294967295", "4294967296"}) {
         ast_manager m;
         reg_decl_plugins(m);
