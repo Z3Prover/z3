@@ -160,6 +160,10 @@ final class NativeLibraryLoader {
         if (profile == null || profile.isEmpty()) {
             throw new IOException("No user.home for the native cache");
         }
+        String user = System.getProperty("user.name");
+        if (user == null || user.isEmpty()) {
+            throw new IOException("No user.name for the native cache");
+        }
         Path root = (configured == null
             ? Paths.get(profile, ".z3", "native")
             : Paths.get(configured)).toAbsolutePath().normalize();
@@ -177,8 +181,9 @@ final class NativeLibraryLoader {
             Files.createDirectories(root);
         }
         checkPath(root);
-        if (!Files.getOwner(root).equals(Files.getOwner(Paths.get(System.getProperty("user.home"))))) {
-            throw new IOException("Native cache is not owned by the profile owner: " + root);
+        if (!Files.getOwner(root).equals(
+                root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user))) {
+            throw new IOException("Native cache is not owned by the current user: " + root);
         }
         return root;
     }

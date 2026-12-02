@@ -97,7 +97,7 @@ def smoke(packages, platform, work, jar_kind='both'):
 
     run(['javac', '-source', '8', '-target', '8', '-cp', base_jar, '-d', classes,
          SCRIPTS / 'java/Smoke.java', SCRIPTS / 'java/LoaderPlatformTest.java',
-         SCRIPTS / 'java/CacheClassLoaderTest.java'])
+         SCRIPTS / 'java/CacheClassLoaderTest.java', SCRIPTS / 'java/LoaderCacheTest.java'])
     environment = dict(os.environ)
     for name in ('LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'DYLD_FALLBACK_LIBRARY_PATH',
                  'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS', 'CLASSPATH'):
@@ -147,6 +147,8 @@ def smoke(packages, platform, work, jar_kind='both'):
                                    libraries, environment, run))
         print(run(['java', '-cp', str(jar) + os.pathsep + str(classes.resolve()),
                    'com.microsoft.z3.LoaderPlatformTest'], environment).strip())
+        print(run(['java', '-cp', str(jar) + os.pathsep + str(classes.resolve()),
+                   'com.microsoft.z3.LoaderCacheTest', str(variant / 'ownership-tests')], environment).strip())
         receipts[classifier] = {'jar_name': jar.name, 'jar_sha256': sha256(jar.read_bytes()),
                                'modes': results, 'passed': True}
     receipt = {'platform': platform, 'artifacts': receipts,
