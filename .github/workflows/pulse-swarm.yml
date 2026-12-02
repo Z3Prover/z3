@@ -8,6 +8,11 @@ on:
       - '.github/scripts/pulse-swarm*'
       - '.github/workflows/pulse-swarm.yml'
   workflow_dispatch:
+    inputs:
+      probe_auth:
+        description: Test organization-billed, short-lived Copilot authentication
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,3 +49,30 @@ jobs:
           path: ${{ runner.temp }}/pulse-swarm-plan/plan.json
           if-no-files-found: error
           retention-days: 7
+
+  inference-auth:
+    if: github.repository == 'Z3Prover/z3' && github.event_name == 'workflow_dispatch' && inputs.probe_auth
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      copilot-requests: write
+    steps:
+      - name: Fetch and verify the pinned Copilot binary
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pulse-auth-probe"
+          curl --fail --silent --show-error --location \
+            https://github.com/github/copilot-cli/releases/download/v1.0.118/copilot-linux-x64.tar.gz \
+            --output "$RUNNER_TEMP/pulse-auth-probe/copilot.tar.gz"
+          printf '%s  %s\n' 71d6821a726f2ed911a5faecf5f8b26e9a288a6d31a8d6dfeae404177c3a33d7 \
+            "$RUNNER_TEMP/pulse-auth-probe/copilot.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/pulse-auth-probe/copilot.tar.gz" -C "$RUNNER_TEMP/pulse-auth-probe"
+      - name: Verify inference using only this upstream job's ephemeral token
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/pulse-auth-probe/copilot" -p 'Reply with READY. Do not use any tools.' \
+            --disable-builtin-mcps --no-custom-instructions --max-ai-credits 30 \
+            --usage-output-file "$RUNNER_TEMP/pulse-auth-probe/usage.json"
