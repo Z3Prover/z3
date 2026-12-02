@@ -20,7 +20,7 @@ The upstream thin `pulse-swarm-workers.yml` calls the feature branch's reusable
 `pulse-swarm-execute.yml`. Manual dispatch works on the feature branch. Hourly
 operation at :17 UTC requires the thin launcher on the upstream **default branch**;
 GitHub does not schedule workflows from feature branches. Actions may delay work.
-A short self-hosted coordination job resolves the upstream feature branch
+A short hosted Ubuntu coordination job resolves the upstream feature branch
 to an immutable control SHA, loads its configuration, pins checker source, and
 selects exact retained public report attempts from `Z3Prover/z3`, and pins the
 public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
@@ -50,11 +50,18 @@ The harness pins those cases before inference and retains their complete increme
 baseline and diagnostics. Samples with no observed gap advance to the next cases
 in the lane's shard on the next round, rather than repeatedly checking a clean sample.
 
-At most four jobs run concurrently, one per runner. Work jobs have a 240-minute
-limit: up to 60 minutes to build/verify the pinned native baseline without
+Worker rounds do not wait for an entire previous round to finish. The hosted
+coordinator queues each lane independently; an idle runner starts immediately,
+while work for a busy runner stays queued. Keep exactly one runner service per
+machine, with its dedicated label: GitHub's runner queue serializes jobs on that
+machine without cancelling pending work. At most four worker jobs run concurrently.
+Do not dispatch another copy of a round already queued for the same revision.
+
+Work jobs have a 120-minute overall limit: up to 60 minutes to build/verify the pinned native baseline without
 inference, up to 15 minutes for fixed-sample replay, at most 40 minutes of agent
 execution, and up to 90 minutes for fresh-cache candidate verification/tests and
-the same-query replay. Failed preparation
+the same-query replay. These step limits share the overall job limit; they are
+not additive allocations. Failed preparation
 or an unsuccessful obligation-free interactive smoke check prevents inference.
 All build, install, extraction and cache outputs stay in the job's isolated build
 directory; the agent receives the executable and reusable build arguments.

@@ -20,10 +20,6 @@ permissions:
   actions: read
   copilot-requests: write
 
-concurrency:
-  group: pulse-swarm-workers
-  cancel-in-progress: false
-
 jobs:
   swarm:
     if: github.repository == 'Z3Prover/z3' && github.event_name != 'push'
