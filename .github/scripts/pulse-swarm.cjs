@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const producers = [
-    {repository: 'Z3Prover/bench', workflow: 'pulse-checker-regressions.yml', kind: 'bench'},
+    {repository: 'Z3Prover/z3', workflow: 'pulse-checker-regressions.yml', kind: 'regressions'},
     {repository: 'Z3Prover/z3', workflow: 'pulse-checker-build.yml', kind: 'build'},
     {repository: 'Z3Prover/z3', workflow: 'pulse-checker-full.yml', kind: 'full'},
 ];
@@ -14,7 +14,8 @@ function repo(fullName) {
 }
 
 function selectReport(run, artifacts, kind) {
-    const name = kind === 'bench' ? `pulse-checker-report-${run.id}-${run.run_attempt}`
+    const name = kind === 'regressions' ? `pulse-checker-report-${run.id}-${run.run_attempt}`
+        : kind === 'cherry' ? `pulse-checker-cherry-report-${run.id}-${run.run_attempt}`
         : `pulse-checker-${kind}-report`;
     const matches = artifacts.filter(a => a.name === name && !a.expired &&
         a.size_in_bytes <= 100 * 1024 * 1024 &&
@@ -29,13 +30,20 @@ async function prepare({github, context, core, config, directory}) {
     const source = repo(config.source_repository);
     const {data: commit} = await github.rest.repos.getCommit({...source, ref: config.source_ref});
     if (!/^[a-f0-9]{40}$/.test(commit.sha)) throw new Error('Invalid source revision');
+    const {data: corpus} = await github.rest.repos.getCommit({owner: 'Z3Prover', repo: 'z3test', ref: 'master'});
+    if (!/^[a-f0-9]{40}$/.test(corpus.sha)) throw new Error('Invalid public benchmark corpus revision');
     const evidence = [];
     for (const producer of producers) {
         const target = repo(producer.repository);
-        const {data} = await github.rest.actions.listWorkflowRuns({
-            ...target, workflow_id: producer.workflow, status: 'completed', per_page: 30,
-        });
-        for (const run of data.workflow_runs.filter(r => ['success', 'failure'].includes(r.conclusion)).slice(0, 5)) {
+        const runs = [];
+        for (const status of ['success', 'failure']) {
+            const {data} = await github.rest.actions.listWorkflowRuns({
+                ...target, workflow_id: producer.workflow, status, per_page: 5,
+            });
+            runs.push(...data.workflow_runs);
+        }
+        runs.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        for (const run of runs.slice(0, 5)) {
             const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts,
                 {...target, run_id: run.id, per_page: 100});
             const artifact = selectReport(run, artifacts, producer.kind);
@@ -43,13 +51,18 @@ async function prepare({github, context, core, config, directory}) {
             evidence.push({...producer, run_id: run.id, attempt: run.run_attempt,
                 head_sha: run.head_sha, url: run.html_url, artifact_id: artifact.id,
                 artifact_name: artifact.name});
+            if (producer.kind === 'regressions') {
+                const cherry = selectReport(run, artifacts, 'cherry');
+                if (cherry) evidence.push({...producer, kind: 'cherry', run_id: run.id,
+                    attempt: run.run_attempt, head_sha: run.head_sha, url: run.html_url,
+                    artifact_id: cherry.id, artifact_name: cherry.name});
+            }
             break;
         }
     }
-    if (!evidence.some(e => e.kind === 'bench'))
-        throw new Error('No retained Pulse benchmark report; refusing evidence-free hourly agents');
     const task = {source_repository: config.source_repository, source_ref: config.source_ref,
         source_sha: commit.sha, evidence, credits: config.credits_per_worker,
+        corpus_repository: 'Z3Prover/z3test', corpus_sha: corpus.sha, sample_seed: 'pulse-swarm-v1',
         copilot_version: config.copilot_version, created_at: new Date().toISOString()};
     fs.mkdirSync(directory, {recursive: true});
     fs.writeFileSync(path.join(directory, 'plan.json'), JSON.stringify(task, null, 2));
@@ -63,7 +76,8 @@ async function prepare({github, context, core, config, directory}) {
 async function workerMatrix({github, context, core, config, task}) {
     if (`${context.repo.owner}/${context.repo.repo}` !== config.execution_repository)
         throw new Error('Workers run only in the configured execution repository');
-    if (!/^[a-f0-9]{40}$/.test(task.source_sha) || !Array.isArray(task.evidence) ||
+    if (!/^[a-f0-9]{40}$/.test(task.source_sha) || !/^[a-f0-9]{40}$/.test(task.corpus_sha) ||
+        task.corpus_repository !== 'Z3Prover/z3test' || !Array.isArray(task.evidence) ||
         task.source_repository !== config.source_repository ||
         task.credits !== config.credits_per_worker ||
         !Number.isFinite(Date.parse(task.created_at)) ||
@@ -88,8 +102,9 @@ async function workerMatrix({github, context, core, config, task}) {
     }))};
     core.setOutput('matrix', JSON.stringify(matrix));
     core.setOutput('source-sha', task.source_sha);
+    core.setOutput('corpus-sha', task.corpus_sha);
     core.setOutput('copilot-version', task.copilot_version);
-    for (const producer of producers) {
+    for (const producer of [...producers, {kind: 'cherry'}]) {
         const item = task.evidence.find(e => e.kind === producer.kind);
         core.setOutput(`${producer.kind}-run`, String(item?.run_id || ''));
         core.setOutput(`${producer.kind}-artifact`, String(item?.artifact_id || ''));

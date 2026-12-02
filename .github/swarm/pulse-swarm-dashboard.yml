@@ -1,0 +1,57 @@
+# Install only in the execution/hosting repository. Site source stays upstream.
+name: Pulse checker swarm dashboard
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['.github/workflows/pulse-swarm-dashboard.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pulse-swarm-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'NikolajBjorner/z3'
+    runs-on: [self-hosted, Windows, X64, pulse-swarm-general]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: feat/fstar-independent-proof-checker
+          path: pulse-dashboard
+          persist-credentials: false
+      - name: Package only public dashboard assets
+        shell: pwsh
+        run: |
+          $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $site | Out-Null
+          Copy-Item pulse-dashboard\.github\swarm\site\* $site
+          Copy-Item pulse-dashboard\.github\swarm\config.json $site
+          $archive = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.tar"
+          tar -C $site -cf $archive .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "PULSE_SITE_ARCHIVE=$archive" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: ${{ env.PULSE_SITE_ARCHIVE }}
+          retention-days: 1
+      - name: Deploy dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: Clean this publication's temporary files
+        if: always()
+        shell: pwsh
+        run: |
+          $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $archive = "$site.tar"
+          if (Test-Path -LiteralPath $site) { Remove-Item -LiteralPath $site -Recurse -Force }
+          if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }

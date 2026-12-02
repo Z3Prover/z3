@@ -13,17 +13,18 @@ const run = {id: 42, run_attempt: 2, run_started_at: started};
 const artifact = {id: 7, name: 'pulse-checker-report-42-2', created_at: started, size_in_bytes: 100, expired: false};
 
 test('evidence binds the exact producer attempt and rejects expired, oversized and ambiguous reports', () => {
-    assert.equal(selectReport(run, [artifact], 'bench').id, 7);
+    assert.equal(selectReport(run, [artifact], 'regressions').id, 7);
     for (const change of [{name: 'pulse-checker-report-42-1'}, {expired: true},
         {size_in_bytes: 101 * 1024 * 1024}, {created_at: '2026-12-01T09:00:00Z'}])
-        assert.equal(selectReport(run, [{...artifact, ...change}], 'bench'), undefined);
-    assert.throws(() => selectReport(run, [artifact, {...artifact, id: 8}], 'bench'), /Ambiguous/);
+        assert.equal(selectReport(run, [{...artifact, ...change}], 'regressions'), undefined);
+    assert.throws(() => selectReport(run, [artifact, {...artifact, id: 8}], 'regressions'), /Ambiguous/);
 });
 
 test('partial previous rounds retain each lane independently; stale plans never start agents', async () => {
     const config = {execution_repository: 'owner/workers', source_repository: 'Z3Prover/z3',
         credits_per_worker: 30, lanes: [{id: 'qfbv'}, {id: 'qfff'}]};
     const task = {source_sha: sha, source_repository: config.source_repository,
+        corpus_sha: sha, corpus_repository: 'Z3Prover/z3test',
         created_at: new Date().toISOString(), credits: 30, evidence: []};
     const actions = {listWorkflowRuns: async () => ({data: {workflow_runs: [{id: 3}, {id: 2}]}}),
         listWorkflowRunArtifacts: 'artifacts'};
@@ -34,15 +35,24 @@ test('partial previous rounds retain each lane independently; stale plans never 
         core: {setOutput() {}}};
     const matrix = await workerMatrix(args);
     assert.deepEqual(matrix.include.map(l => [l.previous_run, l.previous_artifact]), [[3, 30], [2, 20]]);
-    await assert.rejects(workerMatrix({...args, task: {...task, created_at: started}}), /stale/);
+    await assert.rejects(workerMatrix({...args, task: {...task,
+        created_at: new Date(Date.now() - 3 * 3600000).toISOString()}}), /stale/);
 });
 
-test('missing benchmark evidence fails closed before dispatch', async () => {
+test('expired reports fall back to a pinned public corpus without accessing any private repository', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-plan-test-'));
+    t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
     const config = {repository: 'Z3Prover/z3', source_repository: 'Z3Prover/z3', source_ref: 'feature'};
-    const github = {rest: {repos: {getCommit: async () => ({data: {sha}})},
-        actions: {listWorkflowRuns: async () => ({data: {workflow_runs: []}})}}};
-    await assert.rejects(prepare({github, config, context: {repo: {owner: 'Z3Prover', repo: 'z3'}},
-        core: {}, directory: 'unused'}), /No retained Pulse benchmark/);
+    const requests = [];
+    const getCommit = async args => { requests.push(args); return {data: {sha}}; };
+    const listWorkflowRuns = async args => { requests.push(args); return {data: {workflow_runs: []}}; };
+    const github = {rest: {repos: {getCommit}, actions: {listWorkflowRuns}}};
+    const core = {summary: {addHeading() {return this;}, addRaw() {return this;}, async write() {}}};
+    const task = await prepare({github, config, context: {repo: {owner: 'Z3Prover', repo: 'z3'}}, core, directory});
+    assert.equal(task.corpus_repository, 'Z3Prover/z3test');
+    assert.equal(task.corpus_sha, sha);
+    assert.deepEqual(task.evidence, []);
+    assert.ok(requests.every(r => r.owner === 'Z3Prover' && ['z3', 'z3test'].includes(r.repo)));
 });
 
 function fixture(t) {
@@ -56,7 +66,8 @@ function fixture(t) {
     git('add', '.');
     git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'baseline');
     const base = git('rev-parse', 'HEAD');
-    const plan = {source_sha: base, evidence: [{repository: 'Z3Prover/bench', run_id: 42, attempt: 2, artifact_id: 7}]};
+    const plan = {source_sha: base, corpus_sha: sha,
+        evidence: [{repository: 'Z3Prover/z3', run_id: 42, attempt: 2, artifact_id: 7}]};
     const args = {root, source, plan, lane: 'qfbv', runner: 'worker', focus: 'bit vectors',
         promptFile: path.join(__dirname, '..', 'swarm', 'task.md')};
     initialize(args);

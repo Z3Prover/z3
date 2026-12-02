@@ -41,8 +41,9 @@ function main() {
     const repository = api(base);
     const branch = repository.default_branch;
     const parent = api(`${base}/git/ref/heads/${branch}`).object.sha;
-    const launcher = fs.readFileSync(path.join(__dirname, '..', 'swarm', 'pulse-swarm-workers.yml'), 'utf8');
-    const workerCommit = publish(branch, [['.github/workflows/pulse-swarm-workers.yml', launcher]], parent,
+    const launchers = ['pulse-swarm-workers.yml', 'pulse-swarm-dashboard.yml'].map(name =>
+        [`.github/workflows/${name}`, fs.readFileSync(path.join(__dirname, '..', 'swarm', name), 'utf8')]);
+    const workerCommit = publish(branch, launchers, parent,
         'Configure thin Pulse swarm launcher for upstream feature-branch control');
     let workflow;
     for (let attempt = 0; attempt < 10 && !workflow; ++attempt) {
@@ -51,20 +52,14 @@ function main() {
     }
     if (!workflow) throw new Error('GitHub has not indexed the worker workflow yet; rerun deployment');
     if (workflow.state !== 'active') api(`${base}/actions/workflows/pulse-swarm-workers.yml/enable`, 'PUT');
-    const siteBranch = 'pulse-swarm-pages';
-    const existing = api(`${base}/git/ref/heads/${siteBranch}`, 'GET', undefined, true);
-    const siteRoot = path.join(__dirname, '..', 'swarm', 'site');
-    const files = ['index.html', 'style.css', 'app.js', '.nojekyll'].map(name =>
-        [name, fs.readFileSync(path.join(siteRoot, name), 'utf8')]);
-    files.push(['config.json', JSON.stringify(config, null, 2)]);
-    const siteCommit = publish(siteBranch, files, existing?.object.sha,
-        `Publish Pulse swarm dashboard from ${config.repository}@${upstream.sha}`);
     let pages = api(`${base}/pages`, 'GET', undefined, true);
-    if (pages && (pages.source?.branch !== siteBranch || pages.source?.path !== '/'))
+    if (pages && pages.build_type !== 'workflow' &&
+        (pages.source?.branch !== 'pulse-swarm-pages' || pages.source?.path !== '/'))
         throw new Error('Existing Pages site has a different source; refusing to replace it');
-    if (!pages) pages = api(`${base}/pages`, 'POST', {source: {branch: siteBranch, path: '/'}, build_type: 'legacy'});
+    if (!pages) pages = api(`${base}/pages`, 'POST', {build_type: 'workflow'});
+    else if (pages.build_type !== 'workflow') api(`${base}/pages`, 'PUT', {build_type: 'workflow'});
     console.log(JSON.stringify({upstream: upstream.sha, worker_commit: workerCommit,
-        site_commit: siteCommit, dashboard: pages.html_url}, null, 2));
+        dashboard: pages.html_url}, null, 2));
 }
 
 if (require.main === module) {

@@ -13,6 +13,7 @@ function git(cwd, args) {
 function fingerprint(task) {
     return crypto.createHash('sha256').update(JSON.stringify({
         source: task.source_sha,
+        corpus: task.corpus_sha,
         evidence: task.evidence.map(e => [e.repository, e.run_id, e.attempt, e.artifact_id]),
     })).digest('hex');
 }
@@ -33,6 +34,7 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
     const task = {...plan, lane, focus, runner, fingerprint: fingerprint(plan),
         build_jobs: Math.max(1, Math.min(24, os.availableParallelism() - 2)),
         source_directory: source, evidence_directory: path.join(root, 'evidence'),
+        corpus_directory: path.join(process.env.GITHUB_WORKSPACE || path.dirname(source), 'pulse-corpus'),
         previous_directory: path.join(root, 'previous'), output_directory: output,
         build_directory: path.join(root, 'build')};
     let previous;

@@ -24,15 +24,18 @@ concurrency:
 jobs:
   resolve:
     if: github.repository == 'NikolajBjorner/z3'
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Windows, X64, pulse-swarm-general]
     timeout-minutes: 10
     outputs:
       control-sha: ${{ steps.control.outputs.sha }}
       matrix: ${{ steps.matrix.outputs.matrix }}
       source-sha: ${{ steps.matrix.outputs.source-sha }}
+      corpus-sha: ${{ steps.matrix.outputs.corpus-sha }}
       copilot-version: ${{ steps.matrix.outputs.copilot-version }}
-      bench-run: ${{ steps.matrix.outputs.bench-run }}
-      bench-artifact: ${{ steps.matrix.outputs.bench-artifact }}
+      regressions-run: ${{ steps.matrix.outputs.regressions-run }}
+      regressions-artifact: ${{ steps.matrix.outputs.regressions-artifact }}
+      cherry-run: ${{ steps.matrix.outputs.cherry-run }}
+      cherry-artifact: ${{ steps.matrix.outputs.cherry-artifact }}
       build-run: ${{ steps.matrix.outputs.build-run }}
       build-artifact: ${{ steps.matrix.outputs.build-artifact }}
       full-run: ${{ steps.matrix.outputs.full-run }}
@@ -148,15 +151,33 @@ jobs:
           name: pulse-swarm-plan
           path: ${{ env.SWARM_ROOT }}
           github-token: ${{ github.token }}
-      - name: Download exact benchmark report and inputs as data
+      - name: Checkout the pinned public benchmark corpus
         if: inputs.mode != 'probe'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3test
+          ref: ${{ needs.resolve.outputs.corpus-sha }}
+          path: pulse-corpus
+          persist-credentials: false
+      - name: Download exact public benchmark report and inputs as data
+        if: inputs.mode != 'probe' && needs.resolve.outputs.regressions-artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          repository: Z3Prover/bench
-          run-id: ${{ needs.resolve.outputs.bench-run }}
-          artifact-ids: ${{ needs.resolve.outputs.bench-artifact }}
+          repository: Z3Prover/z3
+          run-id: ${{ needs.resolve.outputs.regressions-run }}
+          artifact-ids: ${{ needs.resolve.outputs.regressions-artifact }}
           merge-multiple: true
-          path: ${{ env.SWARM_ROOT }}\evidence\bench
+          path: ${{ env.SWARM_ROOT }}\evidence\regressions
+          github-token: ${{ github.token }}
+      - name: Download matching public Cherry report as data
+        if: inputs.mode != 'probe' && needs.resolve.outputs.cherry-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          repository: Z3Prover/z3
+          run-id: ${{ needs.resolve.outputs.cherry-run }}
+          artifact-ids: ${{ needs.resolve.outputs.cherry-artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\evidence\cherry
           github-token: ${{ github.token }}
       - name: Download upstream checker build evidence as data
         if: inputs.mode != 'probe' && needs.resolve.outputs.build-artifact != ''

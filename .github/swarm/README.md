@@ -17,10 +17,12 @@ shown as unknown when no swarm job is active, not guessed from past jobs.
 ## Operation
 
 The fork's thin `pulse-swarm-workers.yml` runs hourly at :17 UTC (Actions may delay
-scheduled work). A hosted coordination job resolves the upstream feature branch
+scheduled work). A short self-hosted coordination job resolves the upstream feature branch
 to an immutable control SHA, loads its configuration, pins checker source, and
-selects exact retained report attempts from `Z3Prover/bench` and `Z3Prover/z3`.
-It fails closed if no benchmark evidence is available. Every worker consumes
+selects exact retained public report attempts from `Z3Prover/z3`, and pins the
+public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
+private-repository credential. Missing reports require a fresh public baseline.
+Every worker consumes
 that same plan, in an isolated checkout with its own build directory. This
 polling design works for a non-default upstream branch without a cross-repository
 write token. The upstream `pulse-swarm.yml` additionally validates plans on pushes
@@ -69,10 +71,13 @@ durable backlog. Integrate or archive candidates before retention expires.
    policies still apply. The pinned CLI is installed in each job's temp directory.
 3. After committing, testing and pushing this upstream branch, run
    `node .github/scripts/pulse-swarm-deploy.cjs` from an authenticated checkout.
-   It adds only the thin launcher to the fork's default branch, enables it, and
-   publishes the static site to `pulse-swarm-pages` without overwriting an existing
+   It adds only thin worker/dashboard launchers to the fork's default branch,
+   enables workers, and configures Actions-based Pages without overwriting an existing
    differently configured Pages site. It requires fork admin access and the
    `workflow` OAuth scope. Upstream task/control code stays on this feature branch.
+   Publish the site with
+   `gh workflow run pulse-swarm-dashboard.yml --repo NikolajBjorner/z3`.
+   Site packaging/deployment uses a self-hosted runner, not hosted build capacity.
 4. Probe readiness:
    `gh workflow run pulse-swarm-workers.yml --repo NikolajBjorner/z3 -f mode=probe`.
    This makes one minimal inference request per runner and records tool availability.
