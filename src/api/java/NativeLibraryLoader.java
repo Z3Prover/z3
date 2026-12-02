@@ -88,12 +88,11 @@ final class NativeLibraryLoader {
                 + (cacheFailure == null ? "" : ". Cache attempt: " + cacheFailure)
                 + ". Bundled attempt: " + ex.getMessage()
                 + ". Check the platform classifier, native runtime dependencies and writable java.io.tmpdir.");
-            error.initCause(ex);
+            error.initCause(ex);            
             error.addSuppressed(first);
             error.addSuppressed(second);
-            if (cacheFailure != null) {
-                ex.addSuppressed(cacheFailure);
-            }
+            if (cacheFailure != null) 
+                ex.addSuppressed(cacheFailure);            
             throw error;
         }
     }
@@ -133,7 +132,7 @@ final class NativeLibraryLoader {
         StringBuilder text = new StringBuilder(64);
         for (byte value : digest.digest()) {
             text.append(Character.forDigit((value & 255) >>> 4, 16));
-            text.append(Character.forDigit(value & 15, 16));
+            text.append(Character.forDigit(value & 15, 16));            
         }
         return text.toString();
     }
