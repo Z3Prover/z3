@@ -66,8 +66,12 @@ or an unsuccessful obligation-free interactive smoke check prevents inference.
 Z3 builds disable unit-test executables and API examples, including OCaml
 build-time binding tests. Fresh F* verification, the native checker smoke check,
 benchmark replay, and candidate checker validation remain required.
-All build, install, extraction and cache outputs stay in the job's isolated build
-directory; the agent receives the executable and reusable build arguments.
+Windows build, install, extraction and F* cache outputs stay in the job's isolated
+Windows build directory. WSL C++ compilation and installation use a securely
+allocated per-job directory on WSL's native `/tmp` filesystem, not the Windows
+mount, to avoid CMake file-creation failures there. That directory is reused for
+candidate validation and removed at job cleanup; it is not a cross-round cache.
+The agent receives the executable and reusable build arguments.
 Probe and preflight jobs retain their 60-minute limit. Each session has a
 30-AI-credit **soft** limit (a response can overshoot it). This is not a shared
 account budget or a hard spending cap. Builds use at most 24 threads, reserving

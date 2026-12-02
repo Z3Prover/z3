@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
-const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress} = require('./pulse-swarm-worker.cjs');
+const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
@@ -199,8 +199,55 @@ function preparationFixture(t) {
     fs.mkdirSync(path.join(f.root, 'readiness'));
     fs.writeFileSync(path.join(f.root, 'readiness', 'readiness.json'), JSON.stringify({
         ready: true, visual_studio: 'C:\\VS', fstar: task.fstar_executable}));
-    return {...f, task};
+    return {...f, task, env: {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: task.lane,
+        SWARM_WSL_ROOT: `/tmp/pulse-swarm-42-1-${task.lane}-AbCd1234`}};
 }
+
+test('WSL build workspace is job-scoped, published once, and cleaned without forwarding credentials', t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-wsl-test-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    const env = {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: 'fstar-2',
+        GITHUB_ENV: path.join(root, 'environment'), GH_TOKEN: 'not-forwarded',
+        GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'};
+    const directory = '/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
+    const calls = [];
+    const execute = (file, args, options) => {
+        calls.push(args);
+        assert.equal(file, 'wsl.exe');
+        for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN'])
+            assert.equal(options.env[name], undefined);
+        return {status: 0, stdout: directory + '\n'};
+    };
+    assert.equal(wslWorkspace({action: 'create', env, execute}), directory);
+    assert.equal(fs.readFileSync(env.GITHUB_ENV, 'utf8'), `SWARM_WSL_ROOT=${directory}\n`);
+    const allocated = {...env, SWARM_WSL_ROOT: directory};
+    assert.equal(wslWorkspace({env: allocated, execute}), directory);
+    assert.throws(() => wslWorkspace({action: 'create', env: allocated, execute}), /fresh job/);
+    wslWorkspace({action: 'cleanup', env: allocated, execute});
+    assert.deepEqual(calls, [['--exec', 'mktemp', '-d', '/tmp/pulse-swarm-42-1-fstar-2-XXXXXXXX'],
+        ['--exec', 'rm', '-rf', '--', directory]]);
+    for (const unsafe of ['/tmp', directory + '/../', directory.replace('-42-', '-43-'),
+        directory + '\nSWARM_WSL_ROOT=/tmp', '/mnt/c/build'])
+        assert.throws(() => wslWorkspace({action: 'cleanup', env: {...env, SWARM_WSL_ROOT: unsafe},
+            execute: () => assert.fail('Unexpected deletion')}), /Unexpected WSL workspace/);
+});
+
+test('WSL workspace allocation failures block use and environment failures roll back only the allocated directory', t => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-wsl-test-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    const env = {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: 'fstar-2', GITHUB_ENV: root};
+    const directory = '/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
+    for (const result of [{status: 1, stderr: 'WSL unavailable'}, {status: 0, stdout: '/tmp'}])
+        assert.throws(() => wslWorkspace({action: 'create', env, execute: () => result}), /allocation failed/);
+    const calls = [];
+    assert.throws(() => wslWorkspace({action: 'create', env, execute: (file, args) => {
+        calls.push(args);
+        return {status: 0, stdout: directory};
+    }}));
+    assert.deepEqual(calls.at(-1), ['--exec', 'rm', '-rf', '--', directory]);
+    assert.throws(() => wslWorkspace({action: 'cleanup', env: {...env, SWARM_WSL_ROOT: directory},
+        execute: () => ({status: 1, stderr: 'cleanup unavailable'})}), /cleanup failed/);
+});
 
 function preparationExecutor(f, calls, {buildStatus = 0,
     verdict = 'unsat\n; proof-check ACCEPT\n; proof-stats solve_ms=1 marshal_ms=1 check_ms=1\n'} = {}) {
@@ -227,11 +274,12 @@ test('preparation supplies an isolated verified baseline without forwarding infe
     const f = preparationFixture(t);
     const calls = [];
     const prepared = prepareChecker({...f, execute: preparationExecutor(f, calls),
-        env: {GH_TOKEN: 'not-forwarded', GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'}});
+        env: {...f.env, GH_TOKEN: 'not-forwarded', GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'}});
     assert.equal(prepared.ready, true);
     assert.equal(prepared.source_sha, f.plan.source_sha);
     assert.equal(prepared.arguments.ExtractDir, path.join(f.task.build_directory, 'extract'));
     assert.equal(prepared.arguments.BuildJobs, f.task.build_jobs);
+    assert.equal(prepared.arguments.Z3BuildDir, `${f.env.SWARM_WSL_ROOT}/z3`);
     assert.ok(!prepared.arguments.CacheDir.startsWith(f.source + path.sep));
     for (const {options} of calls) {
         for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) assert.equal(options.env[name], undefined);
@@ -290,6 +338,7 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     assert.notEqual(validation.arguments.ExtractDir, baseline.arguments.ExtractDir);
     assert.notEqual(validation.checker_windows, baseline.checker_windows);
     assert.equal(validation.arguments.Z3WindowsBuildDir, baseline.arguments.Z3WindowsBuildDir);
+    assert.equal(validation.arguments.Z3BuildDir, baseline.arguments.Z3BuildDir);
     const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
     assert.deepEqual(task.prepared_checker, baseline);
     assert.deepEqual(task.prepared_validation, validation);

@@ -185,6 +185,37 @@ function allowedFile(name) {
         !name.split('/').some(part => part === '..' || part === '.git');
 }
 
+function wslWorkspace({action = 'check', env = process.env, execute = spawnSync} = {}) {
+    if (!['create', 'check', 'cleanup'].includes(action)) throw new Error('Invalid WSL workspace action');
+    if (action === 'cleanup' && !env.SWARM_WSL_ROOT) return;
+    if (!/^[1-9][0-9]*$/.test(env.GITHUB_RUN_ID) || !/^[1-9][0-9]*$/.test(env.GITHUB_RUN_ATTEMPT) ||
+        !/^(qfbv|qfff|general|fstar-[1-4])$/.test(env.SWARM_LANE))
+        throw new Error('Invalid WSL workspace identity');
+    const prefix = `/tmp/pulse-swarm-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}-${env.SWARM_LANE}-`;
+    const valid = value => typeof value === 'string' && value.startsWith(prefix) &&
+        /^[A-Za-z0-9]{8}$/.test(value.slice(prefix.length));
+    const childEnv = {...env};
+    for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) delete childEnv[name];
+    const options = {env: childEnv, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024};
+    const remove = directory => {
+        const result = execute('wsl.exe', ['--exec', 'rm', '-rf', '--', directory], options);
+        if (result.status !== 0) throw new Error(`WSL workspace cleanup failed: ${result.error?.message || result.stderr || result.status}`);
+    };
+    if (action === 'create') {
+        if (env.SWARM_WSL_ROOT || !env.GITHUB_ENV) throw new Error('WSL workspace requires a fresh job environment');
+        const result = execute('wsl.exe', ['--exec', 'mktemp', '-d', `${prefix}XXXXXXXX`], options);
+        const directory = String(result.stdout || '').trim();
+        if (result.status !== 0 || !valid(directory))
+            throw new Error(`WSL workspace allocation failed: ${result.error?.message || result.stderr || 'invalid native path'}`);
+        try { fs.appendFileSync(env.GITHUB_ENV, `SWARM_WSL_ROOT=${directory}\n`); }
+        catch (error) { remove(directory); throw error; }
+        return directory;
+    }
+    if (!valid(env.SWARM_WSL_ROOT)) throw new Error('Unexpected WSL workspace path');
+    if (action === 'cleanup') remove(env.SWARM_WSL_ROOT);
+    return env.SWARM_WSL_ROOT;
+}
+
 function prepareChecker({root, source, execute = spawnSync, env = process.env, validation = false}) {
     const taskFile = path.join(root, 'task.json');
     const task = JSON.parse(readSmall(taskFile));
@@ -204,6 +235,7 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
         const sourceStatus = git(source, ['status', '--porcelain']);
         if (git(source, ['rev-parse', 'HEAD']).trim() !== task.source_sha || (!validation && sourceStatus.trim()))
             throw new Error('Preparation requires the clean pinned source');
+        const nativeRoot = wslWorkspace({env});
         if (validation) {
             if (!task.prepared_checker?.ready) throw new Error('Candidate validation requires the prepared baseline');
         } else {
@@ -228,7 +260,7 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
             ExtractDir: path.join(task.build_directory, validation ? 'extract-validation' : 'extract'),
             ReportDir: path.join(output, validation ? 'validation-preparation' : 'preparation'),
             WslBuildDir: `${linux}/${validation ? 'native-validation' : 'native'}`,
-            Z3BuildDir: `${linux}/z3-wsl`, BuildJobs: task.build_jobs};
+            Z3BuildDir: `${nativeRoot}/z3`, BuildJobs: task.build_jobs};
         if (validation) {
             prepared.arguments.RunTests = true;
             if (fs.existsSync(prepared.arguments.CacheDir) || fs.existsSync(prepared.arguments.ExtractDir))
@@ -363,6 +395,8 @@ if (require.main === module) {
             if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,
                 `waiting-for-integration=${task.waiting_for_integration}\n`);
         }
+        else if (command === 'wsl-init' || command === 'wsl-clean')
+            wslWorkspace({action: command === 'wsl-init' ? 'create' : 'cleanup'});
         else if (command === 'prepare' || command === 'validate')
             prepareChecker({root, source, validation: command === 'validate'});
         else if (command === 'finish') finalize({root, source, outcome: process.env.AGENT_OUTCOME});
@@ -373,4 +407,4 @@ if (require.main === module) {
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress};
+module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace};

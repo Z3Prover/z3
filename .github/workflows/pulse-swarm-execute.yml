@@ -240,6 +240,10 @@ jobs:
         id: init
         if: inputs.mode == 'work'
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" init
+      - name: Allocate isolated WSL-native C++ build workspace
+        if: inputs.mode == 'work' && steps.init.outputs.waiting-for-integration != 'true'
+        timeout-minutes: 3
+        run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" wsl-init
       - name: Prepare verified native checker without inference
         if: inputs.mode == 'work'
         timeout-minutes: 60
@@ -302,4 +306,8 @@ jobs:
         run: |
           $expected = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
           if ($env:SWARM_ROOT -ne $expected) { throw 'Unexpected cleanup path' }
+          if ($env:SWARM_WSL_ROOT) {
+            node "$expected\pulse-swarm-worker.cjs" wsl-clean
+            if ($LASTEXITCODE -ne 0) { throw 'WSL workspace cleanup failed' }
+          }
           if (Test-Path -LiteralPath $expected) { Remove-Item -LiteralPath $expected -Recurse -Force }
