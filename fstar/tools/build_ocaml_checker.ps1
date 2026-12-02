@@ -127,13 +127,14 @@ try {
   if (-not $windowsHost) {
     $nativeOptions = @(
       "-DBUILD_SHARED_LIBS=OFF", "-DZ3_BUILD_OCAML_BINDINGS=ON",
-      "-DZ3_BUILD_TEST_EXECUTABLES=OFF", "-DZ3_INSTALL_OCAML_BINDINGS=ON",
+      "-DZ3_INSTALL_OCAML_BINDINGS=ON",
       "-DCMAKE_INSTALL_LIBDIR=lib", "-DZ3_OCAML_PACKAGE_INSTALLDIR=lib/ocaml/z3",
       "-DZ3_OCAML_STUB_INSTALLDIR=lib/ocaml/stublibs"
     )
   }
   & cmake -S $repoDir -B $Z3WindowsBuildDir -DCMAKE_BUILD_TYPE=Release `
-      "-DCMAKE_INSTALL_PREFIX=$Z3InstallDir" -DZ3_BUILD_EXECUTABLE=ON @nativeOptions
+      "-DCMAKE_INSTALL_PREFIX=$Z3InstallDir" -DZ3_BUILD_EXECUTABLE=ON `
+      -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_ENABLE_EXAMPLE_TARGETS=OFF @nativeOptions
   if ($LASTEXITCODE -ne 0) { throw "Z3 configuration failed" }
   & cmake --build $Z3WindowsBuildDir --config Release --parallel $BuildJobs
   if ($LASTEXITCODE -ne 0) { throw "Z3 build failed" }
@@ -291,7 +292,8 @@ z3_install="`$z3_build/install"
 configure_z3() {
 cmake -S "$wslFstarDir/.." -B "`$z3_build" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF -DZ3_BUILD_OCAML_BINDINGS=ON \
-  -DZ3_BUILD_EXECUTABLE=ON -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_INSTALL_OCAML_BINDINGS=ON \
+  -DZ3_BUILD_EXECUTABLE=ON -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_ENABLE_EXAMPLE_TARGETS=OFF \
+  -DZ3_INSTALL_OCAML_BINDINGS=ON \
   -DCMAKE_INSTALL_PREFIX="`$z3_install" -DCMAKE_INSTALL_LIBDIR=lib \
   -DZ3_OCAML_PACKAGE_INSTALLDIR=lib/ocaml/z3 -DZ3_OCAML_STUB_INSTALLDIR=lib/ocaml/stublibs
 }

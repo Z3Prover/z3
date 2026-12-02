@@ -264,57 +264,59 @@ add_custom_target(build_z3_ocaml_bindings
 
 # test
 
-set(z3ml_example_src ${PROJECT_SOURCE_DIR}/examples/ml/ml_example.ml)
+if (Z3_BUILD_TEST_EXECUTABLES)
+  set(z3ml_example_src ${PROJECT_SOURCE_DIR}/examples/ml/ml_example.ml)
 
-add_custom_command(
-  TARGET build_z3_ocaml_bindings POST_BUILD
-  COMMAND "${OCAMLFIND}" ocamlc
-    -cclib "-L${libz3_path}"
-    -o "${z3ml_bin}/ml_example.byte"
-    -package zarith
-    -linkpkg
-    -I "${z3ml_bin}"
-    -dllpath "${z3ml_bin}"
-    "${z3ml_bin}/z3ml.cma"
-    "${z3ml_example_src}"
-  COMMAND env DYLD_LIBRARY_PATH=${PROJECT_BINARY_DIR} ocamlrun ${z3ml_bin}/ml_example.byte > ${z3ml_bin}/ml_example.bc.log
-  COMMENT "Run OCaml bytecode example"
-  VERBATIM
-)
+  add_custom_command(
+    TARGET build_z3_ocaml_bindings POST_BUILD
+    COMMAND "${OCAMLFIND}" ocamlc
+      -cclib "-L${libz3_path}"
+      -o "${z3ml_bin}/ml_example.byte"
+      -package zarith
+      -linkpkg
+      -I "${z3ml_bin}"
+      -dllpath "${z3ml_bin}"
+      "${z3ml_bin}/z3ml.cma"
+      "${z3ml_example_src}"
+    COMMAND env DYLD_LIBRARY_PATH=${PROJECT_BINARY_DIR} ocamlrun ${z3ml_bin}/ml_example.byte > ${z3ml_bin}/ml_example.bc.log
+    COMMENT "Run OCaml bytecode example"
+    VERBATIM
+  )
 
-add_custom_command(
-  TARGET build_z3_ocaml_bindings POST_BUILD
-  COMMAND "${OCAMLFIND}" ocamlopt
-    -cclib "-L${libz3_path}"
-    -o "${z3ml_bin}/ml_example"
-    -package zarith
-    -linkpkg
-    -I "${z3ml_bin}"
-    "${z3ml_bin}/z3ml.cmxa"
-    "${z3ml_example_src}"
-  COMMAND env DYLD_LIBRARY_PATH=${PROJECT_BINARY_DIR} ${z3ml_bin}/ml_example > ${z3ml_bin}/ml_example.log
-  COMMENT "Run OCaml native example"
-  VERBATIM
-)
-
-if (OCAML_VERSION VERSION_GREATER_EQUAL "5.0")
   add_custom_command(
     TARGET build_z3_ocaml_bindings POST_BUILD
     COMMAND "${OCAMLFIND}" ocamlopt
       -cclib "-L${libz3_path}"
-      -o "${z3ml_bin}/parallel_finalizers"
+      -o "${z3ml_bin}/ml_example"
       -package zarith
       -linkpkg
       -I "${z3ml_bin}"
       "${z3ml_bin}/z3ml.cmxa"
-      "${PROJECT_SOURCE_DIR}/examples/ml/parallel_finalizers.ml"
-    COMMAND "${CMAKE_COMMAND}" -E env
-      "DYLD_LIBRARY_PATH=${libz3_path}"
-      "LD_LIBRARY_PATH=${libz3_path}"
-      "${z3ml_bin}/parallel_finalizers"
-    COMMENT "Run OCaml cross-domain finalizer regression"
+      "${z3ml_example_src}"
+    COMMAND env DYLD_LIBRARY_PATH=${PROJECT_BINARY_DIR} ${z3ml_bin}/ml_example > ${z3ml_bin}/ml_example.log
+    COMMENT "Run OCaml native example"
     VERBATIM
   )
+
+  if (OCAML_VERSION VERSION_GREATER_EQUAL "5.0")
+    add_custom_command(
+      TARGET build_z3_ocaml_bindings POST_BUILD
+      COMMAND "${OCAMLFIND}" ocamlopt
+        -cclib "-L${libz3_path}"
+        -o "${z3ml_bin}/parallel_finalizers"
+        -package zarith
+        -linkpkg
+        -I "${z3ml_bin}"
+        "${z3ml_bin}/z3ml.cmxa"
+        "${PROJECT_SOURCE_DIR}/examples/ml/parallel_finalizers.ml"
+      COMMAND "${CMAKE_COMMAND}" -E env
+        "DYLD_LIBRARY_PATH=${libz3_path}"
+        "LD_LIBRARY_PATH=${libz3_path}"
+        "${z3ml_bin}/parallel_finalizers"
+      COMMENT "Run OCaml cross-domain finalizer regression"
+      VERBATIM
+    )
+  endif()
 endif()
 
 ###############################################################################

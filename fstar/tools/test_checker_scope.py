@@ -382,6 +382,36 @@ python3() { record python3 "$@"; }
                 self.assertEqual(commands[-1].split()[0], failure)
 
 
+@unittest.skipUnless(shutil.which("cmake") and shutil.which("ninja"), "needs CMake and Ninja")
+class OCamlBuildScopeTests(unittest.TestCase):
+    def test_disabling_tests_keeps_bindings_and_install_without_test_commands(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            source.mkdir()
+            (source / "FindOCaml.cmake").write_text(
+                'set(OCAMLFIND "${CMAKE_COMMAND}")\nset(OCAML_VERSION "5.3.0")\n')
+            (source / "CMakeLists.txt").write_text(textwrap.dedent(f'''\
+                cmake_minimum_required(VERSION 3.26)
+                project(OCamlBuildScope LANGUAGES NONE)
+                list(PREPEND CMAKE_MODULE_PATH "${{CMAKE_CURRENT_SOURCE_DIR}}")
+                add_custom_target(libz3)
+                add_subdirectory("{(ROOT.parent / 'src/api/ml').as_posix()}" bindings)
+                '''))
+            for enabled in ("ON", "OFF"):
+                with self.subTest(tests=enabled):
+                    build = Path(directory) / enabled
+                    result = subprocess.run(
+                        ["cmake", "-G", "Ninja", "-S", source, "-B", build,
+                         f"-DZ3_BUILD_TEST_EXECUTABLES={enabled}"],
+                        capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    graph = (build / "build.ninja").read_text()
+                    for executable in ("ml_example.byte", "ml_example.log", "parallel_finalizers"):
+                        self.assertEqual(executable in graph, enabled == "ON", executable)
+                    self.assertIn("z3ml.cmxa", graph)
+                    self.assertIn("libz3ml.a", (build / "bindings/cmake_install.cmake").read_text())
+
+
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),
                      "needs PowerShell and git on a POSIX host")
 class PowerShellWiringTests(unittest.TestCase):
@@ -404,7 +434,7 @@ class PowerShellWiringTests(unittest.TestCase):
                         "commit", "-q", "--allow-empty", "-m", "fixture"], cwd=temporary, check=True)
         bin_dir = temporary / "bin"
         executables = {
-            bin_dir / "cmake": "#!/bin/sh\n",
+            bin_dir / "cmake": '#!/bin/sh\nprintf "%s\\n" "$*" >> "$FAKE_CMAKE_LOG"\n',
             bin_dir / "bash": '#!/bin/sh\ncp "$1" "$FAKE_NATIVE_SCRIPT"\n',
             bin_dir / "fstar.exe": FAKE_FSTAR,
             temporary / "install/bin/z3": "#!/bin/sh\necho 'Z3 version 5.4.0 - 64 bit'\n",
@@ -418,6 +448,7 @@ class PowerShellWiringTests(unittest.TestCase):
             fstar, [n for n in names if n.endswith(".fst")], [n for n in names if n.endswith(".fsti")]))
         environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                            FAKE_FSTAR_LOG=str(temporary / "fstar.log"),
+                           FAKE_CMAKE_LOG=str(temporary / "cmake.log"),
                            FAKE_DEP_OUTPUT=str(temporary / "dep.txt"),
                            FAKE_NATIVE_SCRIPT=str(temporary / "native.sh"))
         result = subprocess.run(
@@ -427,6 +458,10 @@ class PowerShellWiringTests(unittest.TestCase):
              "-WslBuildDir", temporary / "native", "-ReportDir", temporary / "report",
              "-BuildCherry", "-CherryFstarExe", bin_dir / "fstar.exe", *flags],
             env=environment, capture_output=True, text=True, timeout=300)
+        self.assertIn("-DZ3_BUILD_TEST_EXECUTABLES=OFF",
+                      (temporary / "cmake.log").read_text().splitlines()[0])
+        self.assertIn("-DZ3_ENABLE_EXAMPLE_TARGETS=OFF",
+                      (temporary / "cmake.log").read_text().splitlines()[0])
         verified, entries = [], None
         self.assertTrue((temporary / "fstar.log").is_file(), result.stdout + result.stderr)
         for line in (temporary / "fstar.log").read_text(encoding="utf-8").splitlines():

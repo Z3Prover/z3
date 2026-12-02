@@ -63,6 +63,9 @@ execution, and up to 90 minutes for fresh-cache candidate verification/tests and
 the same-query replay. These step limits share the overall job limit; they are
 not additive allocations. Failed preparation
 or an unsuccessful obligation-free interactive smoke check prevents inference.
+Z3 builds disable unit-test executables and API examples, including OCaml
+build-time binding tests. Fresh F* verification, the native checker smoke check,
+benchmark replay, and candidate checker validation remain required.
 All build, install, extraction and cache outputs stay in the job's isolated build
 directory; the agent receives the executable and reusable build arguments.
 Probe and preflight jobs retain their 60-minute limit. Each session has a
