@@ -217,9 +217,10 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
             CMAKE_GENERATOR: 'Ninja', CMAKE_BUILD_PARALLEL_LEVEL: String(task.build_jobs)});
         for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) delete buildEnv[name];
         const converted = execute('wsl.exe', ['--exec', 'wslpath', '-a', '-u', task.build_directory],
-            {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024});
+            {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024});
         const linux = String(converted.stdout || '').trim();
-        if (converted.status !== 0 || !/^\/[^\r\n\0]+$/.test(linux)) throw new Error('WSL build-path conversion failed');
+        if (converted.status !== 0 || !/^\/[^\r\n\0]+$/.test(linux))
+            throw new Error(`WSL build-path conversion failed: ${converted.error?.message || converted.stderr || `exit ${converted.status}`}`);
         prepared.arguments = {FstarExe: task.fstar_executable,
             Z3WindowsBuildDir: path.join(task.build_directory, 'z3-windows'),
             Z3InstallDir: path.join(task.build_directory, 'install'),

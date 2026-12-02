@@ -268,6 +268,15 @@ test('preparation rejects a stale source pin before invoking any build tool', t 
         /clean pinned source/);
 });
 
+test('preparation retains the actual WSL startup failure instead of inferring missing tools', t => {
+    const f = preparationFixture(t);
+    assert.throws(() => prepareChecker({...f, execute: () => ({status: null,
+        error: new Error('spawnSync wsl.exe ETIMEDOUT')})}), /WSL build-path conversion failed:.*ETIMEDOUT/);
+    const prepared = JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json'), 'utf8'));
+    assert.equal(prepared.ready, false);
+    assert.match(prepared.error, /ETIMEDOUT/);
+});
+
 test('candidate validation preserves the baseline and requires fresh caches plus the full test suite', t => {
     const f = preparationFixture(t);
     const execute = preparationExecutor(f, []);

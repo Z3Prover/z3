@@ -3,7 +3,8 @@ const path = require('node:path');
 const {spawnSync} = require('node:child_process');
 
 function checkReadiness({execute = (file, args) => spawnSync(file, args,
-    {encoding: 'utf8', timeout: 15000, maxBuffer: 256 * 1024, windowsHide: true}),
+    {encoding: 'utf8', timeout: file === 'wsl.exe' ? 120000 : 15000,
+        maxBuffer: 256 * 1024, windowsHide: true}),
     exists = fs.existsSync, env = process.env} = {}) {
     const checks = [];
     const paths = [];

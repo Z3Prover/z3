@@ -28,7 +28,7 @@ foreach ($inputCase in $cases) {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
     Copy-Item -LiteralPath $inputCase.source_path -Destination $target
 }
-$replay = WslPath (Join-Path $task.source_directory 'fstar\tools\run_independent_incremental.py')
+$replay = WslPath (Join-Path $env:GITHUB_WORKSPACE 'pulse-control\fstar\tools\run_independent_incremental.py')
 $corpus = WslPath $task.benchmark_corpus
 $output = WslPath (Join-Path $report 'replay')
 & wsl.exe --exec python3 $replay --checker $prepared.checker_wsl --corpus $corpus `
