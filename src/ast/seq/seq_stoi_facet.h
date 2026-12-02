@@ -108,8 +108,8 @@ namespace seq {
                 if (early_only && bound > 1) {
                     rational lo, hi;
                     dep_tracker_t dep = nullptr;
-                    if (bound > 2 || !ac.lower_bound(stoi_e, lo, dep) ||
-                        !ac.upper_bound(stoi_e, hi, dep) || lo != hi)
+                    if (bound > 2 || !ac.lower_bound(stoi_e, lo, dep, false) ||
+                        !ac.upper_bound(stoi_e, hi, dep, false) || lo != hi)
                         continue;
                 }
 

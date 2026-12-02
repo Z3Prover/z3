@@ -148,6 +148,100 @@ namespace {
         return root;
     }
 
+    static void tst_cancellation_dispatch() {
+        struct propagation : tree_t::propagation_plugin_i {
+            reslimit& lim;
+            unsigned& calls;
+            bool cancel;
+            propagation(reslimit& lim, unsigned& calls, bool cancel) : lim(lim), calls(calls), cancel(cancel) {}
+            char const* name() const override { return "cancellation-propagation"; }
+            stx::simplify_result propagate(tree_t::node&) override {
+                ++calls;
+                if (cancel) { cancel = false; lim.cancel(); }
+                return stx::simplify_result::noop;
+            }
+        };
+        struct cancellation_split : tree_t::split_plugin_i {
+            reslimit& lim;
+            unsigned& calls;
+            bool cancel;
+            cancellation_split(reslimit& lim, unsigned& calls, bool cancel) : lim(lim), calls(calls), cancel(cancel) {}
+            char const* name() const override { return "cancellation-split"; }
+            scoped_ptr<tree_t::split_iterator_i> split(tree_t::node&, unsigned, tree_t::edge&,
+                                                      bool& has_more, bool& committed) override {
+                ++calls;
+                has_more = committed = false;
+                if (cancel) { cancel = false; lim.cancel(); }
+                return nullptr;
+            }
+        };
+        for (unsigned phase : {0u, 1u, 2u}) {
+            counter_config cfg{1, {}};
+            trail_stack trail;
+            reslimit limit;
+            tree_t tree(trail, limit);
+            stx::facet_id id;
+            mk_root(tree, id, &cfg);
+            unsigned first = 0, later = 0;
+            if (phase == 0) {
+                tree.add_propagation_plugin(alloc(propagation, limit, first, true));
+                tree.add_propagation_plugin(alloc(propagation, limit, later, false));
+            }
+            else if (phase == 1) {
+                tree.add_split_plugin(alloc(cancellation_split, limit, first, true));
+                tree.add_split_plugin(alloc(cancellation_split, limit, later, false));
+            }
+            else {
+                tree.add_completion_plugin(alloc(cancellation_split, limit, first, true));
+                tree.add_completion_plugin(alloc(cancellation_split, limit, later, false));
+            }
+            ENSURE(tree.solve() == stx::search_result::unknown);
+            ENSURE(first == 1 && later == 0 && !tree.sat_snapshot());
+            ENSURE(trail.get_num_scopes() == 0);
+            limit.reset_cancel();
+            tree.add_split_plugin(alloc(step_split, id, &cfg));
+            ENSURE(tree.solve() == stx::search_result::sat);
+        }
+    }
+
+    static void tst_canceled_iterator_is_not_exhausted() {
+        struct cancel_on_pop : trail {
+            reslimit& lim;
+            cancel_on_pop(reslimit& lim) : lim(lim) {}
+            void undo() override { lim.cancel(); }
+        };
+        struct cancel_refutation : tree_t::propagation_plugin_i {
+            trail_stack& tr;
+            reslimit& lim;
+            stx::facet_id id;
+            bool pending = true;
+            cancel_refutation(trail_stack& tr, reslimit& lim, stx::facet_id id) : tr(tr), lim(lim), id(id) {}
+            char const* name() const override { return "cancel-refutation"; }
+            stx::simplify_result propagate(tree_t::node& n) override {
+                if (pending && n.facet_as<counter_facet>(id).total() == 1) {
+                    pending = false;
+                    tr.push(cancel_on_pop(lim));
+                    n.set_conflict(stx::br_plugin_base, nullptr);
+                    return stx::simplify_result::conflict;
+                }
+                return stx::simplify_result::noop;
+            }
+        };
+        counter_config cfg{2, {1}};
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        stx::facet_id id;
+        mk_root(tree, id, &cfg);
+        tree.add_propagation_plugin(alloc(cancel_refutation, tr, lim, id));
+        tree.add_propagation_plugin(alloc(overshoot_propagation, id, &cfg));
+        tree.add_split_plugin(alloc(step_split, id, &cfg));
+        ENSURE(tree.solve() == stx::search_result::unknown);
+        ENSURE(tr.get_num_scopes() == 0 && !tree.sat_snapshot());
+        lim.reset_cancel();
+        ENSURE(tree.solve() == stx::search_result::sat);
+    }
+
     static void tst_sat() {
         counter_config cfg{ 5, { 3 } };
         trail_stack tr;
@@ -340,6 +434,8 @@ namespace {
 } // namespace
 
 void tst_stx_search_tree() {
+    tst_cancellation_dispatch();
+    tst_canceled_iterator_is_not_exhausted();
     tst_sat();
     tst_unsat();
     tst_depth_cutoff();

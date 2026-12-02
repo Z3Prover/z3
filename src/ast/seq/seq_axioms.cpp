@@ -1037,7 +1037,6 @@ namespace seq {
     }
 
     void axioms::ubv2s_axiom(expr* b, unsigned k) {
-        scoped_suspend_rlimit suspend(m.limit());
         expr_ref ge10k(m), ge10k1(m), eq(m);
         bv_util bv(m);
         sort* bv_sort = b->get_sort();
@@ -1051,6 +1050,8 @@ namespace seq {
         expr_ref bb(b, m), ten(bv.mk_numeral(10, sz), m);
         rational p(1);
         for (unsigned i = 0; i <= k; ++i) {
+            if (!m.inc())
+                throw default_exception(m.limit().get_cancel_msg());
             if (p > 1)
                 bb = bv.mk_bv_udiv(b, bv.mk_numeral(p, bv_sort));
             expr_ref digit(sz < 4 ? bb.get() : bv.mk_bv_urem(bb, ten), m);
@@ -1064,6 +1065,9 @@ namespace seq {
             eq = m.mk_eq(_seq804_0, _seq804_1);
         }
         SASSERT(pow < rational::power_of_two(sz));
+        // Preparation may be interrupted; publication must remain atomic.
+        if (!m.inc())
+            throw default_exception(m.limit().get_cancel_msg());
         if (k == 0 && sz < 4)
             add_clause(eq);
         else if (k == 0)

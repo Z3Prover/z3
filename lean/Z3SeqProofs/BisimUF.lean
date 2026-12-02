@@ -51,7 +51,8 @@ checked against each. Z3's `eval` and `classical_distinguishing` satisfy
 * `some true` needs only `CofsComplete` and `EvUnsat`. It is reached only
   if no leaf was dropped as distinguishing, and then every leaf whose
   guard `ev` does not refute is checked and merged, so the explored edges
-  over-approximate the transitions of every interpretation.
+  over-approximate the transitions of every interpretation into non-empty
+  residuals.
 * `some false` needs `CofsSound`, `EvSat` and `CdSound`. The deciding
   leaf is reached along a certain path, whose guards are all satisfiable,
   so it denotes a residual of `r0`.
@@ -61,9 +62,9 @@ an uncertain path is never re-explored as certain. This loses
 completeness, never soundness.
 
 Not modeled: `is_supported` and an undecided `nullability` (`l_undef`),
-which cannot arise on the closed `RE` type, where `null` is total; and
-the pruning and leaf simplifications of `brz_derivative_cofactors` (see
-`z3Cofs`).
+which cannot arise on the closed `RE` type, where `null` is total. The
+pruning and leaf simplifications of `brz_derivative_cofactors` are
+modeled not by `z3Cofs` but by `z3CofsS` (`SmartDerivative.lean`).
 
 Unlike `decideEquiv` (`BisimDecide.lean`), which explores every
 cofactor-reachable state of `p ⊕ q` with a visited list, a state is
@@ -79,7 +80,9 @@ abstract interfaces (`CofsSound`/`CofsComplete`, `EvSat`/`EvUnsat`,
 admitted. `z3Cofs` instantiates the cofactor function with the linear
 form of `sder`, its leaves post-processed by `mk_xor0` (`smartXor0`),
 whose `a ⊕ ∅ ↦ a` turns an xor-leaf into a plain leaf, i.e. an
-equivalence query into an emptiness query.
+equivalence query into an emptiness query. `z3CofsS`
+(`SmartDerivative.lean`) instantiates it with a model of Z3's derivative
+engine and of `get_cofactors_rec`.
 
 Merges are speculative: `merge_leaf` merges a pair before anything is
 known about it, so `~_U` is not language equivalence while the loop runs.
@@ -143,10 +146,12 @@ of its state. -/
 def CofsSound (cofs : RE α → List (α × RE α)) : Prop :=
   ∀ r, ∀ c ∈ cofs r, ∀ a : σ, EBA.models c.1 a = true → ∀ v, L c.2 v ↔ L r (a :: v)
 
-/-- Every residual of a state is denoted by a cofactor whose guard admits
-the character. -/
+/-- Every non-empty residual of a state is denoted by a cofactor whose
+guard admits the character. A cofactor whose leaf is empty may be
+omitted, as `get_cofactors_rec` omits syntactically empty leaves. -/
 def CofsComplete (cofs : RE α → List (α × RE α)) : Prop :=
-  ∀ r (a : σ), ∃ c ∈ cofs r, EBA.models c.1 a = true ∧ ∀ v, L c.2 v ↔ L r (a :: v)
+  ∀ r (a : σ) (w : List σ), L r (a :: w) →
+    ∃ c ∈ cofs r, EBA.models c.1 a = true ∧ ∀ v, L c.2 v ↔ L r (a :: v)
 
 /-- `ev` answers `l_true` only on satisfiable guards. -/
 def EvSat (ev : α → Option Bool) : Prop :=
@@ -542,7 +547,7 @@ theorem Inv.empty_of_done {cofs : RE α → List (α × RE α)} {ev : α → Opt
     exact absurd hn (by decide)
   | cons a w ih =>
     intro r hr hL
-    obtain ⟨c, hc, ha, hcr⟩ := hcomplete r a
+    obtain ⟨c, hc, ha, hcr⟩ := hcomplete r a w hL
     have hcw : L c.2 w := (hcr w).mpr hL
     have hset : Settled cofs ev U r :=
       (h.pending r hr).resolve_left fun ⟨_, hb⟩ => List.not_mem_nil hb
@@ -810,7 +815,7 @@ theorem lfCofs_sound : CofsSound (σ := σ) (lfCofs (σ := σ) : RE α → List 
 
 theorem lfCofs_complete :
     CofsComplete (σ := σ) (lfCofs (σ := σ) : RE α → List (α × RE α)) := by
-  intro r a
+  intro r a _ _
   have h : ∃ c ∈ LF (sder (σ := σ) r), EBA.models c.1 a = true ∧
       c.2 = (sder (σ := σ) r).eval a :=
     (LF_correct_general (sder (σ := σ) r) a (fun x => x = (sder (σ := σ) r).eval a)).mpr rfl
@@ -831,8 +836,8 @@ theorem CofsComplete.map {cofs : RE α → List (α × RE α)}
     (hc : CofsComplete (σ := σ) cofs) (f : RE α → RE α)
     (hf : ∀ l (w : List σ), L (f l) w ↔ L l w) :
     CofsComplete (σ := σ) (fun r => (cofs r).map fun c => (c.1, f c.2)) := by
-  intro r a
-  obtain ⟨c, hcm, ha, hcr⟩ := hc r a
+  intro r a w hw
+  obtain ⟨c, hcm, ha, hcr⟩ := hc r a w hw
   exact ⟨(c.1, f c.2), List.mem_map.mpr ⟨c, hcm, rfl⟩, ha, fun v => (hf c.2 v).trans (hcr v)⟩
 
 /-- `mk_re_xor0`: the cheap xor simplification applied to derivative
@@ -877,19 +882,22 @@ This is where an xor-leaf `a ⊕ ∅` becomes the plain leaf `a`, whose pair
 `(∅, a)` is an emptiness query.
 
 `get_cofactors_rec` already drops the cofactors whose path condition it
-refutes on its own (stage-1 pruning). That is not modeled here, but it is
-admitted: dropping cofactors whose guard is unsatisfiable in every
-interpretation preserves `CofsSound` and `CofsComplete`. The rest of
-Z3's filtering, skipping syntactically empty leaves and evaluating every
-remaining guard, is pass 1 of `bisimLoop` (`cofLive`).
+refutes on its own (stage-1 pruning) and those whose leaf is
+syntactically empty. Neither is modeled here, but both are admitted:
+dropping cofactors whose guard is unsatisfiable in every interpretation,
+or whose leaf is empty, preserves `CofsSound` and `CofsComplete`.
+Evaluating every remaining guard is pass 1 of `bisimLoop` (`cofLive`),
+which also skips syntactically empty leaves.
 
 Z3's derivative engine also builds every leaf with its other simplifying
 constructors (`mk_union`, `mk_inter`, `mk_complement`, `mk_re_append`),
 whereas `sder` uses the raw ones. Those simplifications preserve the
 language, so `CofsSound.map`/`CofsComplete.map` admit them, but they are
-not modeled here. They are what keeps the set of reachable leaves
-finite: without them, already `0*0 ≡ 00*` has infinitely many reachable
-leaves, and `areEquivalentCore` runs out of fuel on it. -/
+not modeled here; `z3CofsS` (`SmartDerivative.lean`) models them,
+together with the pruning above. They are what keeps the set of
+reachable leaves finite: without them, already `0*0 ≡ 00*` has
+infinitely many reachable leaves, and `areEquivalentCore` runs out of
+fuel on it. -/
 def z3Cofs [DecidableEq α] (r : RE α) : List (α × RE α) :=
   (lfCofs (σ := σ) r).map fun c => (c.1, xorLeaf0 c.2)
 

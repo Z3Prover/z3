@@ -15,6 +15,10 @@ Boolean-ite term, which does not arise from this closed regex syntax),
 and `mk_regex_union_normalize`'s n-ary ACI/dedup normalization (a
 separate, list-processing concern, structurally more like the
 `range_predicate` union/intersection work than a case analysis).
+
+`mk_re_union0` has no callers in Z3. The union that Z3 builds,
+`mk_re_union` (`try_collapse_re_union`, then `mk_regex_union_normalize`),
+is modeled rule by rule by `unionR` (`SeqRewriter.lean`).
 -/
 namespace Z3SeqProofs
 
@@ -84,6 +88,14 @@ def RE.areComplements [DecidableEq α] (a b : RE α) : Bool :=
 theorem RE.areComplements_true_iff [DecidableEq α] {a b : RE α} :
     RE.areComplements a b = true ↔ a = RE.compl b ∨ b = RE.compl a := by
   simp [RE.areComplements]
+
+/-- Mirrors `seq_util::re::is_union`: the operands of a union node. -/
+def RE.asUnion : RE α → Option (RE α × RE α)
+  | .union p s => some (p, s)
+  | _ => none
+
+theorem RE.asUnion_eq_some_iff {r p s : RE α} : r.asUnion = some (p, s) ↔ r = .union p s := by
+  cases r <;> simp [RE.asUnion]
 
 /-- Mirrors `seq_rewriter::try_collapse_re_union`, specialized to the
 case both operands are already bare predicate atoms (the only shape `RE`

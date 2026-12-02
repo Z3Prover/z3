@@ -6,6 +6,10 @@ modeling `seq_rewriter::mk_re_inter0` (src/ast/rewriter/seq_rewriter.cpp).
 Same structure and scope restrictions as `SmartUnion.lean`: ITE-hoisting
 and `mk_regex_inter_normalize`'s n-ary normalization are out of scope for
 this pass.
+
+`mk_re_inter0` has no callers in Z3. The intersection that Z3 builds,
+`mk_re_inter` (`try_collapse_re_inter`, then `mk_regex_inter_normalize`),
+is modeled rule by rule by `interR` (`SeqRewriter.lean`).
 -/
 namespace Z3SeqProofs
 

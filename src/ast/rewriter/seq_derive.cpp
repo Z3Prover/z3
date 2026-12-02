@@ -50,6 +50,7 @@ namespace seq {
         m_br(m),
         m_re(re),
         m_trail(m), 
+        m_op_trail(m),
         m_brz_cofactor_cache(m),
         m_ant_cofactor_cache(m),
         m_ele(m),
@@ -70,10 +71,10 @@ namespace seq {
     // Reset only operation caches (union/inter/xor/concat/complement)
     // while preserving derivative caches (m_cache, m_top_cache)
     // The op cache does index on m_ele so it has to be reset if m_ele changes.
-    // Their entries are pinned only by m_trail, so reset() relies on this to
-    // clear every op cache before releasing the trail: an entry that outlives
-    // the trail holds freed keys and results, and a key AST later re-created
-    // at the same address would return a dangling result.
+    // Their entries are pinned only by m_op_trail, so the maps must be
+    // cleared no later than the trail: an entry that outlives its pins holds
+    // freed keys and results, and a key AST later re-created at the same
+    // address would return a dangling result.
     void derive::reset_op_caches() {
         m_predicate_cache.reset();
         m_aunion_cache.reset();
@@ -86,6 +87,7 @@ namespace seq {
         m_bxor_cache.reset();
         m_bconcat_cache.reset();
         m_bcomplement_cache.reset();
+        m_op_trail.reset();
         m_ele = nullptr;
     }
 
@@ -97,9 +99,9 @@ namespace seq {
         expr_ref ele_protect(ele, m), r_protect(r, m);
         m_derivative_kind = k;
         SASSERT(m_util.is_re(r));
-        if (m_trail.size() > 500000)
+        if (m_trail.size() > m_max_trail)
             reset();
-        else if (m_trail.size() > 100000 || ele != m_ele)
+        else if (m_op_trail.size() > m_max_op_trail || ele != m_ele)
             reset_op_caches();
         sort *seq_sort = nullptr, *ele_sort = nullptr;
         VERIFY(m_util.is_re(r, seq_sort));
@@ -781,10 +783,10 @@ namespace seq {
         }
         // Store in cache
         cache.insert(a, b, pe, result);
-        m_trail.push_back(a);
-        m_trail.push_back(b);
-        m_trail.push_back(pe);
-        m_trail.push_back(result);
+        m_op_trail.push_back(a);
+        m_op_trail.push_back(b);
+        m_op_trail.push_back(pe);
+        m_op_trail.push_back(result);
         return result;
     }
 
@@ -989,9 +991,9 @@ namespace seq {
 
         // Store in cache
         complement_cache().insert(a, pe, result);
-        m_trail.push_back(a);
-        m_trail.push_back(pe);
-        m_trail.push_back(result);
+        m_op_trail.push_back(a);
+        m_op_trail.push_back(pe);
+        m_op_trail.push_back(result);
         return result;
     }
 
@@ -1047,8 +1049,8 @@ namespace seq {
                 predicate_algebra algebra(m, u(), m_ele->get_sort(), m_ele);
                 condition = algebra.normalize(c);
                 m_predicate_cache.insert(c, condition);
-                m_trail.push_back(c);
-                m_trail.push_back(condition);
+                m_op_trail.push_back(c);
+                m_op_trail.push_back(condition);
             }
             else
                 condition = normalized;
@@ -1079,9 +1081,9 @@ namespace seq {
 
         // Store in cache
         concat_cache().insert(d, tail, result);
-        m_trail.push_back(d);
-        m_trail.push_back(tail);
-        m_trail.push_back(result);
+        m_op_trail.push_back(d);
+        m_op_trail.push_back(tail);
+        m_op_trail.push_back(result);
         return result;
     }
 
@@ -1637,11 +1639,13 @@ namespace seq {
 
     void derive::get_cofactors(expr* ele, expr* r, expr_ref_pair_vector& result) {
         SASSERT(m_util.is_re(r));
+        // Pin ele and r first: the reset below releases m_op_trail, which
+        // may be all that keeps them alive.
+        m_trail.push_back(ele);
+        m_trail.push_back(r);
         if (ele != m_ele)
             reset_op_caches();
         m_ele = ele;
-        m_trail.push_back(ele);
-        m_trail.push_back(r);
         // Initialize a fresh path/interval context for this traversal.
         m_path.reset();
         m_path_stack.reset();

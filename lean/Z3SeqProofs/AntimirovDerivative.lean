@@ -83,20 +83,6 @@ theorem distribConcat_correct (a b : RE α) (v : List σ) :
       simp only [L, ihp, ihs]
   | _ => rfl
 
-/-- Two-sided "distribute intersection over union", matching
-`mk_inter_core`'s antimirov-only rewrite: either operand may be a union.
-Matches on `a.asUnion`/`b.asUnion` (rather than on `a`/`b` directly),
-for the same reason `smartXor` matches on `asCompl` (`SmartXor.lean`):
-so hypotheses from destructuring `a.asUnion`/`b.asUnion` can drive the
-same reduction `simp` needs in the correctness proof below, without
-eliminating `a`/`b` from context. -/
-def RE.asUnion : RE α → Option (RE α × RE α)
-  | .union p s => some (p, s)
-  | _ => none
-
-theorem RE.asUnion_eq_some_iff {r p s : RE α} : r.asUnion = some (p, s) ↔ r = .union p s := by
-  cases r <;> simp [RE.asUnion]
-
 theorem RE.size_asUnion_some_left {r p s : RE α} (h : r.asUnion = some (p, s)) :
     p.size < r.size := by
   rw [RE.asUnion_eq_some_iff] at h; subst h; simp only [RE.size]; have := RE.size_pos s; omega
@@ -105,6 +91,13 @@ theorem RE.size_asUnion_some_right {r p s : RE α} (h : r.asUnion = some (p, s))
     s.size < r.size := by
   rw [RE.asUnion_eq_some_iff] at h; subst h; simp only [RE.size]; have := RE.size_pos p; omega
 
+/-- Two-sided "distribute intersection over union", matching
+`mk_inter_core`'s antimirov-only rewrite: either operand may be a union.
+Matches on `a.asUnion`/`b.asUnion` (`SmartUnion.lean`) rather than on
+`a`/`b` directly, for the same reason `smartXor` matches on `asCompl`
+(`SmartXor.lean`): so hypotheses from destructuring
+`a.asUnion`/`b.asUnion` can drive the same reduction `simp` needs in the
+correctness proof below, without eliminating `a`/`b` from context. -/
 def distribInter : RE α → RE α → RE α
   | a, b =>
       match _h1 : a.asUnion with

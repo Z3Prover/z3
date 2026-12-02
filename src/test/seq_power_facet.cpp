@@ -437,6 +437,98 @@ namespace {
         ENSURE(pf.powers()[idx].m_n.get() == N1.get());
     }
 
+    static void tst_power_rebased_conflict_dependencies() {
+        fixture fx;
+        auto& pf = fx.root->facet_as<seq::power_facet>(fx.pow_id);
+        auto& sf = fx.root->facet_as<seq::solver_facet>(fx.arith_id);
+        auto& dm = fx.tree.dep_mgr();
+        expr_ref x(fx.m.mk_fresh_const("X", fx.s), fx.m);
+        expr_ref n(fx.m.mk_fresh_const("N", fx.a.mk_int()), fx.m);
+        expr_ref power(fx.u.str.mk_power(x, n), fx.m);
+        expr_ref len(fx.u.str.mk_length(power), fx.m);
+        auto* original = dm.mk_leaf(11);
+        pf.add_power(power, x, n, original);
+        sf.add_constraint(fx.m.mk_eq(len, fx.a.mk_int(1)), original);
+        sf.add_constraint(fx.m.mk_eq(n, fx.a.mk_int(1)), original);
+        expr_ref aa(fx.u.str.mk_string("aa"), fx.m);
+        expr_ref_vector repl(fx.m);
+        fx.u.str.get_concat_units(aa, repl);
+        seq::power_propagation propagate(fx.m, fx.u, fx.a);
+        // The original constraints allow X = "a"; only the substitution conflicts.
+        for (unsigned leaf : {22u, 33u}) {
+            fx.trail.push_scope();
+            seq::broadcast_subst(*fx.root, x, repl, dm.mk_leaf(leaf));
+            propagate.propagate(*fx.root);
+            ENSURE(fx.root->is_conflict());
+            ENSURE(dm.contains(fx.root->conflict_dep(), 11));
+            ENSURE(dm.contains(fx.root->conflict_dep(), leaf));
+            fx.trail.pop_scope(1);
+            fx.root->clear_status();
+            ENSURE(pf.powers()[0].m_s == x);
+            ENSURE(pf.powers()[0].m_dep == original);
+            ENSURE(!sf.has_conflict());
+        }
+    }
+
+    static void tst_power_rebased_split_dependencies() {
+        for (unsigned kind = 0; kind < 5; ++kind) {
+            fixture fx;
+            auto& pf = fx.root->facet_as<seq::power_facet>(fx.pow_id);
+            auto& ef = fx.root->facet_as<seq::eq_facet>(fx.eq_id);
+            auto& dm = fx.tree.dep_mgr();
+            auto* original = dm.mk_leaf(11);
+            expr_ref x(fx.m.mk_fresh_const("X", fx.s), fx.m);
+            expr_ref y(fx.m.mk_fresh_const("Y", fx.s), fx.m);
+            expr_ref n(fx.m.mk_fresh_const("N", fx.a.mk_int()), fx.m);
+            expr_ref power(fx.u.str.mk_power(x, n), fx.m);
+            pf.add_power(power, x, n, original);
+            expr_ref lhs(power), rhs(fx.u.str.mk_string("b"), fx.m);
+            scoped_ptr<seq::eq_tree::split_plugin_i> split;
+            switch (kind) {
+            case 0:
+                split = alloc(seq::power_peel, fx.m, fx.u, fx.a);
+                break;
+            case 1:
+                rhs = y;
+                split = alloc(seq::power_var_decompose, fx.m, fx.u, fx.a);
+                break;
+            case 2:
+                rhs = fx.u.str.mk_string("aaaa");
+                split = alloc(seq::power_split_elim, fx.m, fx.u, fx.a);
+                break;
+            case 3: {
+                // The outer power's base is unchanged, but its nested power is rebased.
+                expr_ref a(fx.u.str.mk_string("a"), fx.m);
+                expr_ref base(fx.u.str.mk_concat(a, power), fx.m);
+                expr_ref k(fx.m.mk_fresh_const("K", fx.a.mk_int()), fx.m);
+                expr_ref j(fx.m.mk_fresh_const("J", fx.a.mk_int()), fx.m);
+                lhs = fx.u.str.mk_power(base, k);
+                rhs = fx.u.str.mk_power(a, j);
+                pf.add_power(lhs, base, k, original);
+                pf.add_power(rhs, a, j, original);
+                split = alloc(seq::power_trichotomy, fx.m, fx.u, fx.a);
+                break;
+            }
+            default:
+                lhs = fx.u.str.mk_concat(power, y);
+                rhs = y;
+                split = alloc(seq::power_gpower_intro, fx.m, fx.u, fx.a);
+                break;
+            }
+            ef.add_equation(lhs, rhs, original);
+            expr_ref aa(fx.u.str.mk_string("aa"), fx.m);
+            expr_ref_vector repl(fx.m);
+            fx.u.str.get_concat_units(aa, repl);
+            seq::broadcast_subst(*fx.root, x, repl, dm.mk_leaf(22));
+            seq::eq_tree::edge edge;
+            bool more = false, committed = false;
+            auto iterator = split->split(*fx.root, 0, edge, more, committed);
+            ENSURE(committed);
+            ENSURE(dm.contains(edge.dep(), 11));
+            ENSURE(dm.contains(edge.dep(), 22));
+        }
+    }
+
     // `("ab")^N = Y` with `len(Y) = 12` should stay satisfiable even
     // though solving requires progress beyond the initial split bound.
     static void tst_power_beyond_bound_sat() {
@@ -628,6 +720,8 @@ void tst_seq_power_facet() {
     tst_power_gpower_intro_period_compress_unsat();
     std::cout << "=== test6 ===\n" << std::flush;
     tst_power_sink_registers_and_rebases();
+    tst_power_rebased_conflict_dependencies();
+    tst_power_rebased_split_dependencies();
     std::cout << "=== test6b ===\n" << std::flush;
     tst_power_beyond_bound_sat();
     std::cout << "=== test6c ===\n" << std::flush;
