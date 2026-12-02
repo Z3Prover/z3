@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const {execFileSync} = require('node:child_process');
+const {execFileSync, spawnSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
-const {initialize, finalize} = require('./pulse-swarm-worker.cjs');
+const {initialize, finalize, trustedGitEnvironment} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
@@ -156,6 +156,38 @@ test('exports new and modified F* sources against the pinned base, without claim
     assert.equal(result.agent_outcome, 'failure');
     assert.match(fs.readFileSync(path.join(f.root, 'output', 'change.patch'), 'utf8'), /New\.fst/);
     assert.match(fs.readFileSync(path.join(f.root, 'output', 'report.md'), 'utf8'), /Incomplete/);
+});
+
+test('worker initialization handles a pinned checkout retained from the former service account', t => {
+    const f = fixture(t);
+    fs.writeFileSync(path.join(f.root, 'plan.json'), JSON.stringify(f.plan));
+    const env = {...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_COUNT: '0',
+        GIT_CONFIG_GLOBAL: path.join(f.root, 'isolated.gitconfig'), LC_ALL: 'C',
+        SWARM_ROOT: f.root, SWARM_SOURCE: f.source, SWARM_LANE: f.lane,
+        SWARM_PROMPT: f.promptFile, SWARM_FOCUS: f.focus, RUNNER_NAME: f.runner};
+    const raw = spawnSync('git', ['rev-parse', 'HEAD'], {cwd: f.source, env, encoding: 'utf8'});
+    assert.notEqual(raw.status, 0);
+    assert.match(raw.stderr, /dubious ownership/);
+    const initialized = spawnSync(process.execPath, [path.join(__dirname, 'pulse-swarm-worker.cjs'), 'init'],
+        {env, encoding: 'utf8'});
+    assert.equal(initialized.status, 0, initialized.stderr);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8')).source_sha, f.plan.source_sha);
+});
+
+test('agent Git trust is limited to its checkout and preserves inherited command configuration', t => {
+    const f = fixture(t);
+    const other = fixture(t);
+    const env = trustedGitEnvironment(f.source, {...process.env,
+        GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: path.join(f.root, 'isolated.gitconfig'), LC_ALL: 'C',
+        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'test.existing', GIT_CONFIG_VALUE_0: 'retained'});
+    const git = (cwd, args) => spawnSync('git', args, {cwd, env, encoding: 'utf8'});
+    assert.equal(git(f.source, ['rev-parse', 'HEAD']).status, 0);
+    assert.equal(git(f.source, ['config', '--get', 'test.existing']).stdout.trim(), 'retained');
+    const foreign = git(other.source, ['rev-parse', 'HEAD']);
+    assert.notEqual(foreign.status, 0);
+    assert.match(foreign.stderr, /dubious ownership/);
+    assert.equal(fs.existsSync(env.GIT_CONFIG_GLOBAL), false);
 });
 
 test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {

@@ -4,8 +4,18 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
 
+function trustedGitEnvironment(source, env = process.env) {
+    const count = Number(env.GIT_CONFIG_COUNT || 0);
+    if (!Number.isSafeInteger(count) || count < 0 || count > 100)
+        throw new Error('Invalid inherited Git configuration count');
+    return {...env, GIT_CONFIG_COUNT: String(count + 1),
+        [`GIT_CONFIG_KEY_${count}`]: 'safe.directory',
+        [`GIT_CONFIG_VALUE_${count}`]: path.resolve(source)};
+}
+
 function git(cwd, args) {
-    const result = spawnSync('git', args, {cwd, encoding: 'utf8', maxBuffer: 12 * 1024 * 1024});
+    const result = spawnSync('git', args, {cwd, env: trustedGitEnvironment(cwd),
+        encoding: 'utf8', maxBuffer: 12 * 1024 * 1024});
     if (result.status !== 0) throw new Error(`git ${args[0]} failed: ${result.stderr}`);
     return result.stdout;
 }
@@ -134,8 +144,9 @@ function run({root, source, cli, probe = false}) {
     if (probe) args.push('--no-custom-instructions');
     else args.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls',
         '--deny-tool', 'shell(git push)', '--deny-tool', 'shell(gh)', '--deny-tool', 'task');
-    const env = {...process.env, CMAKE_BUILD_PARALLEL_LEVEL: String(task?.build_jobs || 1),
-        COPILOT_TASK_WAIT_TIMEOUT_SECONDS: '60'};
+    const env = trustedGitEnvironment(source, {...process.env,
+        CMAKE_BUILD_PARALLEL_LEVEL: String(task?.build_jobs || 1),
+        COPILOT_TASK_WAIT_TIMEOUT_SECONDS: '60'});
     delete env.GH_TOKEN;
     delete env.GITHUB_TOKEN;
     // An empty Actions secret must not mask a runner account's existing Copilot login.
@@ -164,4 +175,4 @@ if (require.main === module) {
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize};
+module.exports = {allowedFile, fingerprint, initialize, finalize, trustedGitEnvironment};
