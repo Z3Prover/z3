@@ -428,7 +428,8 @@ class WslBootstrapTests(unittest.TestCase):
         bin_dir.mkdir()
         for name, member, payload in (
             ("fstar", "fstar/fstar/bin/fstar.exe", '#!/bin/sh\necho "F* 2026.10.25"\n'),
-            ("pwsh", "pwsh", '#!/bin/sh\nprintf "pwsh:%s\\n" "$@" >> "$BOOT_LOG"\n'),
+            ("pwsh", "pwsh", '#!/bin/sh\ntest "${DOTNET_SYSTEM_GLOBALIZATION_INVARIANT:-}" = 1 || exit 78\n'
+             'printf "pwsh:%s\\n" "$@" >> "$BOOT_LOG"\n'),
         ):
             with tarfile.open(root / f"{name}.tar.gz", "w:gz") as archive:
                 data = payload.encode()
@@ -454,6 +455,7 @@ cp "$FIXTURE/$archive.tar.gz" "$2"
                    FIXTURE=str(root), BOOT_LOG=str(root / "bootstrap.log"),
                    GH_TOKEN="not-forwarded", GITHUB_TOKEN="not-forwarded",
                    COPILOT_GITHUB_TOKEN="not-forwarded")
+        env.pop("DOTNET_SYSTEM_GLOBALIZATION_INVARIANT", None)
         command = ["bash", str(ROOT.parent / ".github/scripts/pulse-swarm-prepare-wsl.sh"),
                    str(workspace), str(root / "source checkout"), "-BuildJobs", "6"]
         return root, workspace, command, env
