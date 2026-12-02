@@ -413,7 +413,7 @@ namespace array {
         euf::enode* ndef1 = e_internalize(def1);
         euf::enode* ndef2 = e_internalize(def2);
 
-        if (has_uninterp_domain(store)) {
+        if (has_uninterp_domain(store->get_sort())) {
             //
             // An uninterpreted domain may be finite and covered by stores.
             // let A = store(B, i, v)
@@ -561,23 +561,18 @@ namespace array {
     }
 
     /**
-     * Return true if some index sort is uninterpreted and the remaining
-     * index sorts are finite and not very big.
+     * Return true if every index sort is uninterpreted.
      * The domain may then be finite and covered by stores.
      */
-    bool solver::has_uninterp_domain(expr* array_term) {
-        SASSERT(a.is_array(array_term));
-        sort* s = array_term->get_sort();
+    bool solver::has_uninterp_domain(sort* s) {
+        SASSERT(a.is_array(s));
         unsigned dim = get_array_arity(s);
-        bool has_uninterp = false;
         for (unsigned i = 0; i < dim; ++i) {
             sort* d = get_array_domain(s, i);
-            if (m.is_uninterp(d))
-                has_uninterp = true;
-            else if (d->is_infinite() || d->is_very_big())
+            if (!m.is_uninterp(d))
                 return false;
         }
-        return has_uninterp;
+        return dim > 0;
     }
 
     bool solver::has_large_domain(expr* array_term) {
@@ -1017,6 +1012,84 @@ namespace array {
             }
         }
         return has_uninterpreted ? l_undef : l_true;
+    }
+
+    /**
+     * A store over an uninterpreted domain whose default differs from the
+     * default of its base covers the domain. The model can then not use
+     * default values for the remaining elements of the domain, so
+     * instantiate selects for every tuple of enode roots of the index sorts.
+     */
+    lbool solver::instantiate_uninterp_domain_selects() {
+        ptr_vector<sort> sorts;
+        for (unsigned v = 0; v < get_num_vars(); ++v) {
+            euf::enode* n = var2enode(v);
+            if (!a.is_store(n->get_expr()) || !ctx.is_relevant(n))
+                continue;
+            sort* s = n->get_sort();
+            if (sorts.contains(s) || !has_uninterp_domain(s))
+                continue;
+            expr_ref d1(a.mk_default(n->get_expr()), m);
+            expr_ref d2(a.mk_default(n->get_arg(0)->get_expr()), m);
+            euf::enode* n1 = ctx.get_egraph().find(d1);
+            euf::enode* n2 = ctx.get_egraph().find(d2);
+            if (n1 && n2 && n1->get_root() != n2->get_root())
+                sorts.push_back(s);
+        }
+        if (sorts.empty())
+            return l_true;
+        unsigned const max_selects = 100000;
+        bool is_new = false;
+        for (sort* s : sorts) {
+            unsigned arity = get_array_arity(s);
+            vector<euf::enode_vector> roots(arity);
+            euf::enode_vector arrays;
+            uint64_t num_selects = 1;
+            for (euf::enode* n : ctx.get_egraph().nodes()) {
+                if (!n->is_root())
+                    continue;
+                if (n->get_sort() == s)
+                    arrays.push_back(n);
+                for (unsigned k = 0; k < arity; ++k)
+                    if (n->get_sort() == get_array_domain(s, k))
+                        roots[k].push_back(n);
+            }
+            for (unsigned k = 0; k <= arity; ++k) {
+                uint64_t sz = k < arity ? roots[k].size() : arrays.size();
+                if (sz == 0)
+                    return l_undef;
+                if (num_selects > max_selects / sz)
+                    return l_undef;
+                num_selects *= sz;
+            }
+            unsigned_vector idx(arity, 0u);
+            ptr_buffer<expr> args;
+            while (true) {
+                for (euf::enode* arr : arrays) {
+                    args.reset();
+                    args.push_back(arr->get_expr());
+                    for (unsigned k = 0; k < arity; ++k)
+                        args.push_back(roots[k][idx[k]]->get_expr());
+                    expr_ref select(a.mk_select(args.size(), args.data()), m);
+                    if (!ctx.get_egraph().find(select))
+                        is_new = true;
+                    euf::enode* select_node = e_internalize(select);
+                    if (!ctx.is_relevant(select_node)) {
+                        ctx.get_relevancy().mark_relevant(select_node);
+                        is_new = true;
+                    }
+                }
+                unsigned k = 0;
+                for (; k < arity; ++k) {
+                    if (++idx[k] < roots[k].size())
+                        break;
+                    idx[k] = 0;
+                }
+                if (k == arity)
+                    break;
+            }
+        }
+        return is_new ? l_false : l_true;
     }
 
 }

@@ -495,13 +495,13 @@ static void check_lp_cancellation_recovery() {
     }
 }
 
-static void check_array_domain(char const* input, lbool expected) {
+static void check_array_domain(char const* input, lbool expected, params_ref const& p = params_ref()) {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     std::istringstream is(input);
     VERIFY(parse_smt2_commands(cmd, is));
-    ref<solver> slv = mk_smt2_solver(m, params_ref(), symbol::null);
+    ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
     for (expr* a : cmd.assertions())
         slv->assert_expr(a);
     VERIFY(expected == slv->check_sat(0, nullptr));
@@ -2306,6 +2306,70 @@ void tst_smt_context()
         "(assert (forall ((s S))\n"
         "  (= (store ((as const (Array S (_ BitVec 8))) #x00) s #x01)\n"
         "     ((as const (Array S (_ BitVec 8))) #x01))))\n", l_true);
+
+    // Regression (issue #11926): store chains may cover a finite uninterpreted domain.
+    {
+        params_ref euf_p;
+        euf_p.set_bool("euf", true);
+        char const* store_chain =
+            "(declare-sort U 0)\n"
+            "(declare-const k1 U)\n"
+            "(declare-const k2 U)\n"
+            "(declare-const k3 U)\n"
+            "(declare-const s2 (Array U Bool))\n"
+            "(declare-const s3 (Array U Bool))\n"
+            "(declare-const f Bool)\n"
+            "(declare-const t Int)\n"
+            "(assert (= s2 (store (store ((as const (Array U Bool)) false) k1 true) k2 true)))\n"
+            "(assert (or (and (= t 0) (= s3 (store s2 k3 true)) (not f))\n"
+            "            (and (= t 1) (= s2 ((as const (Array U Bool)) true)) (= s3 s2))))\n"
+            "(assert (or f (= s3 ((as const (Array U Bool)) true))))\n";
+        std::string three = std::string(store_chain) + "(assert (distinct k1 k2 k3))\n";
+        std::string four = std::string(store_chain) +
+            "(declare-const k4 U)\n(assert (distinct k1 k2 k3 k4))\n";
+        char const* record_field =
+            "(declare-sort U 0)\n"
+            "(declare-datatypes ((S 0)) (((mkS (f (Array U Bool))))))\n"
+            "(declare-const s0 S)\n"
+            "(declare-const s1 S)\n"
+            "(declare-const s2 S)\n"
+            "(declare-const k1 U)\n"
+            "(declare-const k2 U)\n"
+            "(assert (= (f s0) ((as const (Array U Bool)) false)))\n"
+            "(assert (= (f s1) (store (f s0) k1 true)))\n"
+            "(assert (= (f s2) (store (f s1) k2 true)))\n"
+            "(assert (= (f s2) ((as const (Array U Bool)) true)))\n";
+        std::string record_three = std::string(record_field) +
+            "(declare-const k3 U)\n(assert (distinct k1 k2 k3))\n";
+        char const* disjunction =
+            "(declare-sort U 0)\n"
+            "(declare-const k1 U)\n"
+            "(declare-const k2 U)\n"
+            "(declare-const s1 (Array U Bool))\n"
+            "(declare-const s2 (Array U Bool))\n"
+            "(declare-const f Bool)\n"
+            "(assert (= s1 (store ((as const (Array U Bool)) false) k1 true)))\n"
+            "(assert (or (and (= s2 (store s1 k2 true)) (not f))\n"
+            "            (and (= s1 ((as const (Array U Bool)) true)) (= s2 s1))))\n"
+            "(assert (or f (= s2 ((as const (Array U Bool)) true))))\n";
+        char const* uncovered =
+            "(declare-sort U 0)\n"
+            "(declare-const i U)\n"
+            "(declare-const j U)\n"
+            "(declare-const A (Array U Int))\n"
+            "(assert (distinct i j))\n"
+            "(assert (= A (store ((as const (Array U Int)) 0) i 1)))\n"
+            "(assert (= A ((as const (Array U Int)) 1)))\n";
+        for (params_ref const& p : { params_ref(), euf_p }) {
+            check_array_domain(store_chain, l_true, p);
+            check_array_domain(three.c_str(), l_true, p);
+            check_array_domain(four.c_str(), l_false, p);
+            check_array_domain(record_field, l_true, p);
+            check_array_domain(record_three.c_str(), l_false, p);
+            check_array_domain(disjunction, l_true, p);
+            check_array_domain(uncovered, l_false, p);
+        }
+    }
 
     // Regression (issue #11156): MBQI must not give up on array model values over uninterpreted sorts.
     check_array_domain(

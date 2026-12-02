@@ -197,7 +197,8 @@ namespace array {
 
         bool has_unitary_domain(app* array_term);
         bool has_large_domain(expr* array_term);
-        bool has_uninterp_domain(expr* array_term);
+        bool has_uninterp_domain(sort* array_sort);
+        lbool instantiate_uninterp_domain_selects();
         std::pair<app*, func_decl*> mk_epsilon(sort* s);
         void collect_shared_vars(sbuffer<theory_var>& roots);
         bool add_interface_equalities();

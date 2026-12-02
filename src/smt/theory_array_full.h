@@ -106,6 +106,7 @@ namespace smt {
         void assign_eqs();
 
         lbool check_const_arrays();
+        lbool instantiate_uninterp_domain_selects();
 
         
     public:

@@ -72,13 +72,6 @@ namespace array {
         theory_var v = get_th_var(n);
         euf::enode* d = get_default(v);
 
-        if (a.is_const(n->get_expr())) {
-            expr* val = values.get(d->get_root_id());
-            SASSERT(val);
-            values.set(n->get_expr_id(), a.mk_const_array(n->get_sort(), val));
-            return;
-        }
-
         for (euf::enode* k : euf::enode_class(n)) {
             if (a.is_const(k->get_expr())) {
                 expr* val = values.get(k->get_arg(0)->get_root_id(), nullptr);
@@ -163,7 +156,7 @@ namespace array {
         
         else1 = get_default(v1);
         else2 = get_default(v2);
-        if (else1 && else2 && else1->get_root() != else2->get_root() && has_large_domain(e1) && !has_uninterp_domain(e1))
+        if (else1 && else2 && else1->get_root() != else2->get_root() && has_large_domain(e1) && !has_uninterp_domain(e1->get_sort()))
             return true;
 
         return false;

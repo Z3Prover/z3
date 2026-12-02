@@ -383,6 +383,85 @@ namespace smt {
     }
 
     //
+    // A store over an uninterpreted domain whose default differs from the
+    // default of its base covers the domain. The model can then not use
+    // default values for the remaining elements of the domain, so
+    // instantiate selects for every tuple of enode roots of the index sorts.
+    //
+    lbool theory_array_full::instantiate_uninterp_domain_selects() {
+        ptr_vector<sort> sorts;
+        for (theory_var v = 0; v < get_num_vars(); ++v) {
+            enode* n = get_enode(v);
+            if (!is_store(n) || !ctx.is_relevant(n))
+                continue;
+            sort* s = n->get_sort();
+            if (sorts.contains(s) || !has_uninterp_domain(s))
+                continue;
+            app_ref d1(mk_default(n->get_expr()), m);
+            app_ref d2(mk_default(n->get_arg(0)->get_expr()), m);
+            if (!ctx.e_internalized(d1) || !ctx.e_internalized(d2))
+                continue;
+            if (ctx.get_enode(d1)->get_root() != ctx.get_enode(d2)->get_root())
+                sorts.push_back(s);
+        }
+        if (sorts.empty())
+            return l_true;
+        unsigned const max_selects = 100000;
+        bool is_new = false;
+        for (sort* s : sorts) {
+            unsigned arity = get_array_arity(s);
+            vector<ptr_vector<enode>> roots(arity);
+            ptr_vector<enode> arrays;
+            uint64_t num_selects = 1;
+            for (enode* n : ctx.enodes()) {
+                if (!n->is_root())
+                    continue;
+                if (n->get_sort() == s)
+                    arrays.push_back(n);
+                for (unsigned k = 0; k < arity; ++k)
+                    if (n->get_sort() == get_array_domain(s, k))
+                        roots[k].push_back(n);
+            }
+            for (unsigned k = 0; k <= arity; ++k) {
+                uint64_t sz = k < arity ? roots[k].size() : arrays.size();
+                if (sz == 0)
+                    return l_undef;
+                if (num_selects > max_selects / sz)
+                    return l_undef;
+                num_selects *= sz;
+            }
+            unsigned_vector idx(arity, 0u);
+            ptr_buffer<expr> args;
+            while (true) {
+                for (enode* arr : arrays) {
+                    args.reset();
+                    args.push_back(arr->get_expr());
+                    for (unsigned k = 0; k < arity; ++k)
+                        args.push_back(roots[k][idx[k]]->get_expr());
+                    app* select = mk_select(args.size(), args.data());
+                    if (!ctx.e_internalized(select))
+                        is_new = true;
+                    ctx.internalize(select, false);
+                    enode* select_node = ctx.get_enode(select);
+                    if (!ctx.is_relevant(select_node)) {
+                        ctx.mark_as_relevant(select_node);
+                        is_new = true;
+                    }
+                }
+                unsigned k = 0;
+                for (; k < arity; ++k) {
+                    if (++idx[k] < roots[k].size())
+                        break;
+                    idx[k] = 0;
+                }
+                if (k == arity)
+                    break;
+            }
+        }
+        return is_new ? l_false : l_true;
+    }
+
+    //
     // call set_prop_upward on array arguments.
     // 
     void theory_array_full::set_prop_upward(enode * n) {
@@ -1091,6 +1170,13 @@ namespace smt {
         }
         if (r == FC_DONE) {
             switch (check_const_arrays()) {
+            case l_false: r = FC_CONTINUE; break;
+            case l_true: break;
+            case l_undef: r = FC_GIVEUP; break;
+            }
+        }
+        if (r == FC_DONE) {
+            switch (instantiate_uninterp_domain_selects()) {
             case l_false: r = FC_CONTINUE; break;
             case l_true: break;
             case l_undef: r = FC_GIVEUP; break;
