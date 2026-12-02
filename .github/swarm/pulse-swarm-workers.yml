@@ -1,0 +1,227 @@
+# Install this thin launcher ONLY in NikolajBjorner/z3, as
+# .github/workflows/pulse-swarm-workers.yml. Control code remains upstream.
+name: Pulse checker swarm workers
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Probe runner readiness or execute the latest upstream plan
+        type: choice
+        options: [work, probe]
+        default: work
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pulse-swarm-workers
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: github.repository == 'NikolajBjorner/z3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      control-sha: ${{ steps.control.outputs.sha }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+      source-sha: ${{ steps.matrix.outputs.source-sha }}
+      copilot-version: ${{ steps.matrix.outputs.copilot-version }}
+      bench-run: ${{ steps.matrix.outputs.bench-run }}
+      bench-artifact: ${{ steps.matrix.outputs.bench-artifact }}
+      build-run: ${{ steps.matrix.outputs.build-run }}
+      build-artifact: ${{ steps.matrix.outputs.build-artifact }}
+      full-run: ${{ steps.matrix.outputs.full-run }}
+      full-artifact: ${{ steps.matrix.outputs.full-artifact }}
+    steps:
+      - name: Resolve trusted upstream control revision
+        id: control
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const repo = {owner: 'Z3Prover', repo: 'z3'};
+            const {data} = await github.rest.repos.getCommit({...repo,
+              ref: 'feat/fstar-independent-proof-checker'});
+            core.setOutput('sha', data.sha);
+      - name: Checkout trusted control code, never worker or producer code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ steps.control.outputs.sha }}
+          persist-credentials: false
+      - name: Assign exactly one lane to each runner
+        id: matrix
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MODE: ${{ inputs.mode || 'work' }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const config = require('./.github/swarm/config.json');
+            if (process.env.MODE === 'probe') {
+              core.setOutput('matrix', JSON.stringify({include: config.lanes}));
+              core.setOutput('copilot-version', config.copilot_version);
+            } else {
+              const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
+              const task = await prepare({github, context, core, config,
+                directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
+              await require('./.github/scripts/pulse-swarm.cjs').workerMatrix({github, context, core, config, task});
+            }
+      - name: Publish the pinned upstream-defined plan for all three lanes
+        if: inputs.mode != 'probe'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-plan
+          path: ${{ runner.temp }}/pulse-swarm-plan/plan.json
+          if-no-files-found: error
+          retention-days: 7
+
+  worker:
+    needs: resolve
+    name: ${{ matrix.id }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    runs-on: [self-hosted, Windows, X64, '${{ matrix.label }}']
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SWARM_SOURCE: ${{ github.workspace }}\pulse-source
+      SWARM_LANE: ${{ matrix.id }}
+      SWARM_FOCUS: ${{ matrix.focus }}
+    steps:
+      - name: Checkout trusted upstream harness
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ needs.resolve.outputs.control-sha }}
+          path: pulse-control
+          persist-credentials: false
+      - name: Set up job-local Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Prepare isolated job tools and reports
+        env:
+          CLI_VERSION: ${{ needs.resolve.outputs.copilot-version }}
+        run: |
+          $env:SWARM_ROOT = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
+          "SWARM_ROOT=$env:SWARM_ROOT" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force -Path $env:SWARM_ROOT | Out-Null
+          Copy-Item pulse-control\.github\scripts\pulse-swarm-worker.cjs $env:SWARM_ROOT
+          npm install --prefix "$env:SWARM_ROOT\tools" --no-audit --no-fund "@github/copilot@$env:CLI_VERSION"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "SWARM_CLI=$env:SWARM_ROOT\tools\node_modules\@github\copilot\npm-loader.js" >> $env:GITHUB_ENV
+          "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" >> $env:GITHUB_ENV
+      - name: Probe tools and Copilot authentication as the runner account
+        if: inputs.mode == 'probe'
+        timeout-minutes: 5
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: |
+          $env:SWARM_SOURCE = "$env:GITHUB_WORKSPACE\pulse-control"
+          "Runner: $env:RUNNER_NAME; CPUs: $([Environment]::ProcessorCount)"
+          Get-Command cmake,ninja,python,py,wsl,pwsh,cl -ErrorAction SilentlyContinue | Select-Object Name,Source
+          if (Test-Path C:\fstar\fstar\bin\fstar.exe) { & C:\fstar\fstar\bin\fstar.exe --version }
+          node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" probe
+          exit $LASTEXITCODE
+      - name: Checkout isolated pinned checker source
+        if: inputs.mode != 'probe'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ needs.resolve.outputs.source-sha }}
+          path: pulse-source
+          persist-credentials: false
+      - name: Download pinned upstream plan
+        if: inputs.mode != 'probe'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-plan
+          path: ${{ env.SWARM_ROOT }}
+          github-token: ${{ github.token }}
+      - name: Download exact benchmark report and inputs as data
+        if: inputs.mode != 'probe'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          repository: Z3Prover/bench
+          run-id: ${{ needs.resolve.outputs.bench-run }}
+          artifact-ids: ${{ needs.resolve.outputs.bench-artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\evidence\bench
+          github-token: ${{ github.token }}
+      - name: Download upstream checker build evidence as data
+        if: inputs.mode != 'probe' && needs.resolve.outputs.build-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          repository: Z3Prover/z3
+          run-id: ${{ needs.resolve.outputs.build-run }}
+          artifact-ids: ${{ needs.resolve.outputs.build-artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\evidence\build
+          github-token: ${{ github.token }}
+      - name: Download upstream full-verification evidence as data
+        if: inputs.mode != 'probe' && needs.resolve.outputs.full-artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          repository: Z3Prover/z3
+          run-id: ${{ needs.resolve.outputs.full-run }}
+          artifact-ids: ${{ needs.resolve.outputs.full-artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\evidence\full
+          github-token: ${{ github.token }}
+      - name: Resume this lane's previous handoff
+        if: inputs.mode != 'probe' && matrix.previous_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ matrix.previous_run }}
+          artifact-ids: ${{ matrix.previous_artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\previous
+          github-token: ${{ github.token }}
+      - name: Initialize bounded lane task
+        id: init
+        if: inputs.mode != 'probe'
+        run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" init
+      - name: Improve and test the checker
+        id: agent
+        if: inputs.mode != 'probe'
+        timeout-minutes: 40
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" run
+      - name: Export candidate patch and explicit validation status
+        if: always() && steps.init.outcome == 'success'
+        env:
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+        run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" finish
+      - name: Retain this lane's patch, report, and usage
+        if: always() && steps.init.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-result-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\output
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain probe usage
+        if: always() && inputs.mode == 'probe'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-probe-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\probe
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean this job's temporary tools and build outputs
+        if: always()
+        run: |
+          $expected = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
+          if ($env:SWARM_ROOT -ne $expected) { throw 'Unexpected cleanup path' }
+          if (Test-Path -LiteralPath $expected) { Remove-Item -LiteralPath $expected -Recurse -Force }

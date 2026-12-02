@@ -1,0 +1,30 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0c1220; color: #e4ecfa; }
+* { box-sizing: border-box; }
+body { max-width: 1240px; margin: auto; padding: 32px; line-height: 1.55; }
+header { border-bottom: 1px solid #293852; padding-bottom: 28px; }
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.04em; margin: 8px 0; }
+h2 { font-size: 1.35rem; margin-top: 32px; }
+p { color: #acbbd3; }
+.eyebrow { color: #79b7ff; font-size: .9rem; font-weight: 650; }
+a { color: #8bc5ff; text-decoration: none; }
+a:hover { text-decoration: underline; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+button { background: #213f6b; border: 1px solid #4976b6; border-radius: 6px; color: white; padding: 8px 14px; cursor: pointer; }
+button:disabled { opacity: .5; cursor: wait; }
+.overview, .workers { display: grid; gap: 16px; }
+.overview { grid-template-columns: repeat(4, 1fr); margin: 24px 0; }
+.overview > div, article { background: #131f33; border: 1px solid #293852; border-radius: 12px; padding: 20px; }
+.overview strong, .overview span { display: block; }
+.overview span, .note, footer { font-size: .85rem; color: #acbbd3; }
+.workers { grid-template-columns: repeat(3, 1fr); }
+article h3 { margin: 10px 0 0; }
+.machine { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: .9rem; }
+.badge { display: inline-block; padding: 3px 9px; border-radius: 20px; background: #293852; font-size: .8rem; }
+.in_progress, .queued, .waiting, .pending, .requested { background: #69501e; color: #ffdd89; }
+.success { background: #174e42; color: #90e7bd; }
+.failure, .timed_out, .action_required { background: #682e3b; color: #ffbdc7; }
+.round { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; padding: 14px 0; border-top: 1px solid #293852; }
+.round time { margin-left: auto; color: #acbbd3; }
+footer { border-top: 1px solid #293852; padding-top: 24px; margin-top: 36px; }
+@media (max-width: 850px) { .overview { grid-template-columns: repeat(2, 1fr); } .workers { grid-template-columns: 1fr; } }
+@media (max-width: 450px) { body { padding: 18px; } .overview { grid-template-columns: 1fr; } }

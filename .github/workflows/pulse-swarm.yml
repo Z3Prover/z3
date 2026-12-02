@@ -1,0 +1,45 @@
+name: Pulse checker swarm plan validation
+
+on:
+  push:
+    branches: [feat/fstar-independent-proof-checker]
+    paths:
+      - '.github/swarm/**'
+      - '.github/scripts/pulse-swarm*'
+      - '.github/workflows/pulse-swarm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pulse-swarm-coordinator
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'Z3Prover/z3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test swarm coordination and handoff rules
+        run: node --test .github/scripts/pulse-swarm.test.cjs
+      - name: Pin source and select retained benchmark evidence
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const config = require('./.github/swarm/config.json');
+            const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
+            await prepare({github, context, core, config,
+              directory: require('node:path').join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
+      - name: Publish pinned plan for the execution backend
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-plan
+          path: ${{ runner.temp }}/pulse-swarm-plan/plan.json
+          if-no-files-found: error
+          retention-days: 7

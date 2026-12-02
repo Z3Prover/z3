@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Z3 Pulse checker swarm</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <p class="eyebrow">Z3Prover/z3 / F* independent proof checker</p>
+    <h1>Pulse checker swarm</h1>
+    <p>Three benchmark-focused workers. Soundness first. Human-reviewed integration.</p>
+    <nav><a id="source">Configuration &amp; source</a><a id="actions">Worker runs &amp; artifacts</a><button id="refresh" type="button">Refresh now</button></nav>
+  </header>
+  <main>
+    <p id="status" role="status" aria-live="polite">Loading public GitHub activity...</p>
+    <section class="overview" aria-label="Operating limits">
+      <div><strong>Hourly</strong><span>at :17 UTC; Actions may delay</span></div>
+      <div><strong>3 lanes</strong><span>one job per Windows runner</span></div>
+      <div><strong>60 min / job</strong><span>40 min agent; 30 AI credits soft cap</span></div>
+      <div><strong>No auto-merge</strong><span>patches + validation + usage artifacts</span></div>
+    </section>
+    <section aria-labelledby="workers-title"><h2 id="workers-title">Workers</h2><div id="workers" class="workers"></div></section>
+    <p class="note">Activity comes from public Actions jobs, including their active step. Idle/offline runner-service status is not exposed by GitHub's public API; "no active swarm job" does not mean online. Usage JSON, reports and patches are linked from each run's artifacts, not published here.</p>
+    <section aria-labelledby="history-title"><h2 id="history-title">Recent rounds</h2><div id="history"></div></section>
+  </main>
+  <footer>No tokens, prompts, transcripts or report contents are fetched by this site. Auto-refresh: five minutes. <span id="updated"></span></footer>
+</body>
+</html>

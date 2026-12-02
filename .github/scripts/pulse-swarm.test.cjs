@@ -1,0 +1,96 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
+const {initialize, finalize} = require('./pulse-swarm-worker.cjs');
+
+const sha = 'a'.repeat(40);
+const started = '2026-12-01T10:00:00Z';
+const run = {id: 42, run_attempt: 2, run_started_at: started};
+const artifact = {id: 7, name: 'pulse-checker-report-42-2', created_at: started, size_in_bytes: 100, expired: false};
+
+test('evidence binds the exact producer attempt and rejects expired, oversized and ambiguous reports', () => {
+    assert.equal(selectReport(run, [artifact], 'bench').id, 7);
+    for (const change of [{name: 'pulse-checker-report-42-1'}, {expired: true},
+        {size_in_bytes: 101 * 1024 * 1024}, {created_at: '2026-12-01T09:00:00Z'}])
+        assert.equal(selectReport(run, [{...artifact, ...change}], 'bench'), undefined);
+    assert.throws(() => selectReport(run, [artifact, {...artifact, id: 8}], 'bench'), /Ambiguous/);
+});
+
+test('partial previous rounds retain each lane independently; stale plans never start agents', async () => {
+    const config = {execution_repository: 'owner/workers', source_repository: 'Z3Prover/z3',
+        credits_per_worker: 30, lanes: [{id: 'qfbv'}, {id: 'qfff'}]};
+    const task = {source_sha: sha, source_repository: config.source_repository,
+        created_at: new Date().toISOString(), credits: 30, evidence: []};
+    const actions = {listWorkflowRuns: async () => ({data: {workflow_runs: [{id: 3}, {id: 2}]}}),
+        listWorkflowRunArtifacts: 'artifacts'};
+    const github = {rest: {actions}, paginate: async (_, {run_id}) => [
+        {id: run_id * 10, name: `pulse-swarm-result-${run_id === 3 ? 'qfbv' : 'qfff'}`, expired: false},
+    ]};
+    const args = {github, config, task, context: {repo: {owner: 'owner', repo: 'workers'}, runId: 4},
+        core: {setOutput() {}}};
+    const matrix = await workerMatrix(args);
+    assert.deepEqual(matrix.include.map(l => [l.previous_run, l.previous_artifact]), [[3, 30], [2, 20]]);
+    await assert.rejects(workerMatrix({...args, task: {...task, created_at: started}}), /stale/);
+});
+
+test('missing benchmark evidence fails closed before dispatch', async () => {
+    const config = {repository: 'Z3Prover/z3', source_repository: 'Z3Prover/z3', source_ref: 'feature'};
+    const github = {rest: {repos: {getCommit: async () => ({data: {sha}})},
+        actions: {listWorkflowRuns: async () => ({data: {workflow_runs: []}})}}};
+    await assert.rejects(prepare({github, config, context: {repo: {owner: 'Z3Prover', repo: 'z3'}},
+        core: {}, directory: 'unused'}), /No retained Pulse benchmark/);
+});
+
+function fixture(t) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-test-'));
+    t.after(() => fs.rmSync(root, {recursive: true, force: true}));
+    const source = path.join(root, 'source');
+    fs.mkdirSync(path.join(source, 'fstar'), {recursive: true});
+    fs.writeFileSync(path.join(source, 'fstar', 'Example.fst'), 'module Example\n');
+    const git = (...args) => execFileSync('git', args, {cwd: source, encoding: 'utf8'}).trim();
+    git('init', '--quiet');
+    git('add', '.');
+    git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'baseline');
+    const base = git('rev-parse', 'HEAD');
+    const plan = {source_sha: base, evidence: [{repository: 'Z3Prover/bench', run_id: 42, attempt: 2, artifact_id: 7}]};
+    const args = {root, source, plan, lane: 'qfbv', runner: 'worker', focus: 'bit vectors',
+        promptFile: path.join(__dirname, '..', 'swarm', 'task.md')};
+    initialize(args);
+    return {...args, git};
+}
+
+test('exports new and modified F* sources against the pinned base, without claiming verification', t => {
+    const f = fixture(t);
+    fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let x = 1\n');
+    fs.writeFileSync(path.join(f.source, 'fstar', 'New.fst'), 'module New\n');
+    const result = finalize({...f, outcome: 'failure'});
+    assert.equal(result.status, 'candidate');
+    assert.equal(result.agent_outcome, 'failure');
+    assert.match(fs.readFileSync(path.join(f.root, 'output', 'change.patch'), 'utf8'), /New\.fst/);
+    assert.match(fs.readFileSync(path.join(f.root, 'output', 'report.md'), 'utf8'), /Incomplete/);
+});
+
+test('out-of-scope edits are retained as a rejected handoff, never exported as patches', t => {
+    const f = fixture(t);
+    fs.writeFileSync(path.join(f.source, 'unsafe.yml'), 'unapproved workflow\n');
+    assert.throws(() => finalize({...f, outcome: 'success'}), /Out-of-scope/);
+    const output = path.join(f.root, 'output');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(output, 'handoff.json'))).status, 'rejected');
+    assert.equal(fs.existsSync(path.join(output, 'change.patch')), false);
+});
+
+test('an unchanged source/evidence round preserves a candidate without calling an agent', t => {
+    const f = fixture(t);
+    fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let x = 1\n');
+    finalize({...f, outcome: 'success'});
+    fs.renameSync(path.join(f.root, 'output'), path.join(f.root, 'previous'));
+    const next = initialize(f);
+    assert.equal(next.waiting_for_integration, true);
+    assert.equal(finalize({...f, outcome: 'success'}).status, 'awaiting-integration');
+    const changed = initialize({...f, plan: {...f.plan, evidence: [{...f.plan.evidence[0], attempt: 3}]}});
+    assert.equal(changed.waiting_for_integration, false);
+});
