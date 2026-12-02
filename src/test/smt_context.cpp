@@ -402,6 +402,45 @@ static bool get_uint_stat(statistics const& st, char const* key, unsigned& value
     return false;
 }
 
+static void check_legacy_arith_zero_product() {
+    for (bool reflect : {false, true}) {
+        for (unsigned flags = 0; flags < 8; ++flags) {
+            bool zero_first = flags & 1;
+            bool cancel = flags & 2;
+            ast_manager m;
+            reg_decl_plugins(m);
+            smt_params params;
+            params.m_arith_mode = arith_solver_id::AS_OLD_ARITH;
+            params.m_arith_reflect = reflect;
+            smt::context ctx(m, params);
+            ctx.push();
+            arith_util a(m);
+            expr_ref zero(a.mk_real(0), m);
+            expr_ref x(m.mk_const("x", a.mk_real()), m);
+            expr_ref y(m.mk_const("y", a.mk_real()), m);
+            expr_ref c(m.mk_const("c", m.mk_bool_sort()), m);
+            expr_ref term(flags & 4 ? m.mk_ite(c, x, y) : x.get(), m);
+            expr_ref product(zero_first ? a.mk_mul(zero, term) : a.mk_mul(term, zero), m);
+            if (cancel)
+                m.limit().cancel();
+            ctx.internalize(product, false, 0);
+            smt::enode* e = ctx.get_enode(product);
+            VERIFY(e);
+            VERIFY(e->get_num_args() == (reflect ? 2u : 0u));
+            if (reflect) {
+                VERIFY(e->get_arg(0) == ctx.get_enode(to_app(product)->get_arg(0)));
+                VERIFY(e->get_arg(1) == ctx.get_enode(to_app(product)->get_arg(1)));
+            }
+            if (cancel) {
+                VERIFY(ctx.check() == l_undef);
+                m.limit().reset_cancel();
+            }
+            ctx.assert_expr(m.mk_not(m.mk_eq(product, zero)));
+            VERIFY(ctx.check() == l_false);
+        }
+    }
+}
+
 static void check_arithmetic_propagation_cancellation() {
     struct propagation_context : smt::context {
         using smt::context::context;
@@ -1860,6 +1899,7 @@ void tst_smt_context()
     check_intblast_signed_mod();
     check_qsat_proofs();
     check_qe_rec_proofs();
+    check_legacy_arith_zero_product();
     check_arithmetic_propagation_cancellation();
     check_lp_cancellation_recovery();
     check_recfun_rlimits();
