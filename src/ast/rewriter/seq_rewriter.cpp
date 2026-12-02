@@ -4183,7 +4183,7 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
     zstring sa_val, sb_val;
     if (str().is_replace_all(a, ra_x, ra_a, ra_b) && ra_a == ra_b) {
         result = re().mk_in_re(ra_x, b);
-        return BR_REWRITE_FULL;
+        return BR_REWRITE1;
     }
     if (str().is_replace_all(a, ra_x, ra_a, ra_b) && str().is_string(ra_a, sa_val) && sa_val.length() == 1 &&
         str().is_string(ra_b, sb_val) && sb_val.length() == 1 && sa_val[0] != sb_val[0] && re().is_ground(b) &&
