@@ -99,6 +99,14 @@ namespace seq {
         obj_pair_map<expr, expr, expr*> m_acache, m_bcache;
         obj_pair_map<expr, expr, expr*> m_atop_cache, m_btop_cache; // post-simplify cache
         expr_ref_vector      m_trail;    // pin cached results
+        // Pins the keys and results of the op caches below (and of
+        // m_predicate_cache).  It is cleared together with them in
+        // reset_op_caches, which bounds their memory; a reset that kept the
+        // pins would free nothing and, once over the threshold, would empty
+        // the op caches again on every derivative call.
+        expr_ref_vector      m_op_trail;
+        static const unsigned m_max_op_trail = 100000;
+        static const unsigned m_max_trail = 500000;
         obj_map<expr, expr*>  m_predicate_cache;
        
         cofactor_cache       m_brz_cofactor_cache;
