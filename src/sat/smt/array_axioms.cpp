@@ -412,11 +412,21 @@ namespace array {
 
         euf::enode* ndef1 = e_internalize(def1);
         euf::enode* ndef2 = e_internalize(def2);
+        bool unknown_domain = false;
+        for (unsigned i = 0; i < get_array_arity(store->get_sort()); ++i) {
+            sort* s = get_array_domain(store->get_sort(), i);
+            if (m.is_uninterp(s))
+                unknown_domain = true;
+            else if (s->is_infinite()) {
+                unknown_domain = false;
+                break;
+            }
+        }
 
         if (has_unitary_domain(store)) {
             ndef2 = e_internalize(store->get_arg(num_args - 1));
         }
-        else if (!has_large_domain(store)) {
+        else if (unknown_domain || !has_large_domain(store)) {
             //
             // let A = store(B, i, v)
             // 
@@ -445,6 +455,9 @@ namespace array {
             sel2 = a.mk_select(args2);
             bool p1 = propagate_axiom(e_internalize(sel1), ndef1);
             bool p2 = propagate_axiom(e_internalize(sel2), ndef2);
+            // Unlike a known non-singleton domain, this need not have an off-store index.
+            if (unknown_domain)
+                return p1 || p2 || prop;
             sel3 = a.mk_select(args3);
             sel4 = a.mk_select(args4);
             bool p3 = propagate_axiom(e_internalize(sel3), e_internalize(sel4));
@@ -736,8 +749,9 @@ namespace array {
      *   at both K1 and K2, to enforce that no disequality between them is masked by an
      *   unprocessed index.
      * - If DS is finite, |I| >= DS, and the selects at K1, K2 for all of I already exist,
-     *   the constant arrays are consistent: conclude l_true (unless some domain was
-     *   uninterpreted and not otherwise ruled out, in which case l_undef).
+     *   the constant arrays are consistent for a known finite domain. For an
+     *   uninterpreted domain, assert that the store indices cover the domain,
+     *   guarded by the path equalities and the disequality of the constant values.
      *
      * This is a port of theory_array_full::check_const_arrays (the classic smt engine's
      * mechanism for using axioms to refine a candidate model that pairs different
@@ -854,7 +868,6 @@ namespace array {
         for (unsigned i = 0; i < const_arrays.size(); ++i)
             reachable(const_arrays[i], all_reachable[i]);
 
-        bool has_uninterpreted = false;
         for (unsigned i = 0; i < const_arrays.size(); ++i) {
             euf::enode* value_expr1 = const_arrays[i]->get_arg(0);
             euf::enode* value1 = value_expr1->get_root();
@@ -924,14 +937,42 @@ namespace array {
                 if (is_new)
                     return l_false;
 
-                // we are inconclusive towards satisfiability
-                // the domain size of uninterpreted sort is determined dynamically
-                // by number of distinct enode roots for the sort.
-                if (has_uninterp)
-                    has_uninterpreted = true;
+                if (has_uninterp) {
+                    // Outside the store indices, both constant values would be visible.
+                    unsigned arity = get_array_arity(array_sort);
+                    sort_ref_vector sorts(m);
+                    svector<symbol> names;
+                    expr_ref_vector covered(m);
+                    for (unsigned k = 0; k < arity; ++k) {
+                        sorts.push_back(get_array_domain(array_sort, k));
+                        names.push_back(symbol(k));
+                    }
+                    for (euf::enode* store : indices) {
+                        expr_ref_vector matches(m);
+                        for (unsigned k = 0; k < arity; ++k) {
+                            expr_ref x(m.mk_var(arity - k - 1, sorts.get(k)), m);
+                            matches.push_back(m.mk_eq(x, store->get_arg(k + 1)->get_expr()));
+                        }
+                        covered.push_back(m.mk_and(matches));
+                    }
+                    expr_ref q(m.mk_forall(arity, sorts.data(), names.data(), m.mk_or(covered)), m);
+                    rewrite(q);
+                    sat::literal bound = mk_literal(q);
+                    if (s().value(bound) == l_true)
+                        continue;
+                    add_path_eqs(const_arrays[i], path1, eqs);
+                    add_path_eqs(const_arrays[j], path2, eqs);
+                    sat::literal_vector clause;
+                    clause.push_back(bound);
+                    clause.push_back(eq_internalize(value_expr1->get_expr(), value_expr2->get_expr()));
+                    for (auto const& eq : eqs)
+                        clause.push_back(~eq_internalize(eq.first->get_expr(), eq.second->get_expr()));
+                    add_clause(clause);
+                    return l_false;
+                }
             }
         }
-        return has_uninterpreted ? l_undef : l_true;
+        return l_true;
     }
 
 }

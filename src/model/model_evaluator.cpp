@@ -539,9 +539,6 @@ struct evaluator_cfg : public default_rewriter_cfg {
             result = m.mk_true();
             return BR_DONE;
         }
-        if (!m_array_equalities) {
-            return m_ar_rw.mk_eq_core(a, b, result);
-        }
         TRACE(model_evaluator, tout << "mk_array_eq " << m_array_equalities << " "
             << mk_pp(a, m) << " " << mk_pp(b, m) << "\n";);
 
@@ -555,19 +552,47 @@ struct evaluator_cfg : public default_rewriter_cfg {
             // store indices already covers every domain element, the "else" (default)
             // values are never actually observed, so they need not agree.
             bool small_domain_fully_covered = false;
-            if (args_are_unique1 && args_are_unique2 && !m.are_equal(else1, else2)) {
+            if (!m.are_equal(else1, else2)) {
                 sort* asort = a->get_sort();
                 unsigned arity = get_array_arity(asort);
                 rational dom_size(1);
                 bool finite = true;
                 for (unsigned i = 0; finite && i < arity; ++i) {
                     sort* d = get_array_domain(asort, i);
-                    if (d->is_infinite() || d->is_very_big()) 
+                    if (m.is_uninterp(d)) {
+                        // Sort metadata does not describe the current model's finite universe.
+                        bool found = false;
+                        for (unsigned j = 0; j < m_model.get_num_uninterpreted_sorts(); ++j) {
+                            if (m_model.get_uninterpreted_sort(j) != d)
+                                continue;
+                            auto const& universe = m_model.get_universe(d);
+                            if (!universe.empty()) {
+                                dom_size *= rational(universe.size());
+                                found = true;
+                            }
+                            break;
+                        }
+                        finite = found;
+                    }
+                    else if (d->is_infinite() || d->is_very_big())
                         finite = false;
                     else
                         dom_size *= rational(d->get_num_elements().size(), rational::ui64());
                 }
-                if (finite && dom_size.is_unsigned() && (!stores1.empty() || !stores2.empty())) {
+                if (finite && arity == 1 && m.is_uninterp(get_array_domain(asort, 0)) &&
+                    (!m_array_equalities || !(args_are_unique1 && args_are_unique2)) &&
+                    dom_size <= rational(stores1.size() + stores2.size())) {
+                    // Symbolic store indices must be evaluated within this finite universe too.
+                    for (expr* index : m_model.get_universe(get_array_domain(asort, 0))) {
+                        expr_ref lhs(m_ar.mk_select(a, index), m);
+                        expr_ref rhs(m_ar.mk_select(b, index), m);
+                        conj.push_back(m.mk_eq(lhs, rhs));
+                    }
+                    result = mk_and(conj);
+                    return BR_REWRITE_FULL;
+                }
+                if (finite && args_are_unique1 && args_are_unique2 &&
+                    dom_size.is_unsigned() && (!stores1.empty() || !stores2.empty())) {
                     args_hash ah(arity);
                     args_eq   ae(arity);
                     args_table seen(DEFAULT_HASHTABLE_INITIAL_CAPACITY, ah, ae);
@@ -580,6 +605,8 @@ struct evaluator_cfg : public default_rewriter_cfg {
                         small_domain_fully_covered = true;
                 }
             }
+            if (!m_array_equalities)
+                return m_ar_rw.mk_eq_core(a, b, result);
             if (m.are_equal(else1, else2)) {
                 // no op
             }

@@ -546,6 +546,79 @@ static void check_array_domain(char const* input, lbool expected) {
     VERIFY(expected == slv->check_sat(0, nullptr));
 }
 
+static void check_uninterpreted_array_defaults() {
+    auto check = [](std::string const& input, char const* expected, bool euf) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        params_ref p;
+        p.set_bool("euf", euf);
+        cmd.set_solver(cmd.get_solver_factory()(m, p, false, true, false, symbol::null));
+        cmd.params().m_model_validate = true;
+        cmd.params().m_timeout = 10000;
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        if (out.str() != expected)
+            std::cerr << "euf: " << euf << '\n' << input << "expected:\n" << expected << "actual:\n" << out.str();
+        VERIFY(out.str() == expected);
+    };
+
+    // Issue #11928: datatype congruence hides a singleton-domain array equality.
+    std::string declarations =
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((O 0)) ((none (some (val U)))))\n"
+        "(declare-datatypes ((St 0)) (((mk (set (Array U Bool)) (opt O)))))\n"
+        "(declare-const c U)\n";
+    std::string state =
+        "(declare-const s St)\n"
+        "(assert (= s (mk ((as const (Array U Bool)) true) (some c))))\n";
+    std::string cardinality_check =
+        "(check-sat)\n"
+        "(push 1)\n(declare-const d U)\n(assert (distinct c d))\n(check-sat)\n"
+        "(pop 1)\n(check-sat)\n";
+    for (bool euf : {false, true}) {
+        for (bool incremental : {false, true}) {
+            std::string prefix = declarations + (incremental ? "(push 1)\n" : "") + state;
+            if (incremental || !euf)
+                check(prefix +
+                    "(assert (not (exists ((q U))\n"
+                    " (not (= (set s) (store ((as const (Array U Bool)) false) q true))))))\n" +
+                    cardinality_check, "sat\nunsat\nsat\n", euf);
+            check(prefix +
+                "(assert (= (set s) (store ((as const (Array U Bool)) false) c true)))\n"
+                "(assert (default (set s)))\n" + cardinality_check, "sat\nunsat\nsat\n", euf);
+        }
+
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Bool Bool)) (elt U))))\n"
+            "(declare-const c U)\n(push 1)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Bool Bool)) true) c)))\n"
+            "(assert (= (set s) (store (store ((as const (Array U Bool Bool)) false)\n"
+            " c false true) c true true)))\n" + cardinality_check,
+            "sat\nunsat\nsat\n", euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Int Bool)) (elt U))))\n"
+            "(declare-const c U)\n(push 1)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Int Bool)) true) c)))\n"
+            "(assert (= (set s) (store ((as const (Array U Int Bool)) false) c 0 true)))\n"
+            "(check-sat)\n", "unsat\n", euf);
+        check(declarations + "(declare-const d U)\n(assert (distinct c d))\n(push 1)\n" + state +
+            "(assert (= (set s) (store (store ((as const (Array U Bool)) false) c true) d true)))\n"
+            "(check-sat)\n(push 1)\n(declare-const e U)\n(assert (distinct c d e))\n"
+            "(check-sat)\n(pop 1)\n(check-sat)\n", "sat\nunsat\nsat\n", euf);
+        check(declarations + state +
+            "(push 1)\n"
+            "(assert (= (set s) (store ((as const (Array U Bool)) false) c true)))\n"
+            "(check-sat)\n(pop 1)\n"
+            "(declare-const d U)\n(assert (distinct c d))\n(check-sat)\n", "sat\nsat\n", euf);
+    }
+}
+
 static void check_generated_quantifiers() {
     struct {
         char const* input;
@@ -1966,6 +2039,7 @@ void tst_smt_context()
     check_array_index_dependencies();
     check_generated_quantifiers();
     check_stored_lambdas();
+    check_uninterpreted_array_defaults();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
     check_sat_array_lambdas();
