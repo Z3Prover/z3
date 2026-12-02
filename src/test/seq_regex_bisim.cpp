@@ -577,6 +577,121 @@ static void test_guard_evaluation() {
     check(overwritten, u.re.mk_empty(char_re), l_true);
 }
 
+static void test_unsupported_lambda_predicates() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    seq::regex_bisim bisim(rw);
+    sort* char_sort = u.mk_char_sort();
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    symbol name("ch");
+    expr_ref ch(m.mk_var(0, char_sort), m);
+    expr_ref literal(u.re.mk_range(re_sort, 'a', 'a'), m);
+    auto check = [&](expr* body) {
+        expr_ref pred(m.mk_lambda(1, &char_sort, &name, body), m);
+        expr_ref regex(u.re.mk_of_pred(pred), m);
+        ENSURE(bisim.are_equivalent(regex, literal) == l_undef);
+        ENSURE(bisim.are_equivalent(literal, regex) == l_undef);
+        expr_ref star(u.re.mk_star(regex), m);
+        expr_ref literal_star(u.re.mk_star(literal), m);
+        ENSURE(bisim.are_equivalent(star, literal_star) == l_undef);
+    };
+
+    func_decl_ref p(m.mk_func_decl(symbol("P"), 1, &char_sort, m.mk_bool_sort()), m);
+    expr_ref application(m.mk_app(p.get(), ch.get()), m);
+    check(application);
+    expr_ref parameter(m.mk_const(symbol("parameter"), char_sort), m);
+    expr_ref symbolic(m.mk_eq(ch, parameter), m);
+    check(symbolic);
+    expr_ref free_var(m.mk_var(1, char_sort), m);
+    expr_ref open(m.mk_eq(ch, free_var), m);
+    check(open);
+    expr_ref free_word(u.str.mk_unit(ch), m);
+    expr_ref free_regex(u.re.mk_to_re(free_word), m);
+    ENSURE(bisim.are_equivalent(free_regex, literal) == l_undef);
+}
+
+static void test_lambda_range_predicates() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter rw(m);
+    seq::regex_bisim bisim(rw);
+    sort* char_sort = u.mk_char_sort();
+    sort_ref re_sort(u.re.mk_re(u.str.mk_string_sort()), m);
+    symbol name("ch");
+    expr_ref ch(m.mk_var(0, char_sort), m);
+    auto of_pred = [&](expr* body) {
+        expr_ref pred(m.mk_lambda(1, &char_sort, &name, body), m);
+        return expr_ref(u.re.mk_of_pred(pred), m);
+    };
+    auto interval = [&](unsigned lo, unsigned hi) {
+        expr_ref lower(u.mk_char(lo), m), upper(u.mk_char(hi), m);
+        expr_ref ge(u.mk_le(lower, ch), m), le(u.mk_le(ch, upper), m);
+        return expr_ref(m.mk_and(ge, le), m);
+    };
+    auto check = [&](expr* p, expr* q, lbool expected) {
+        lbool result = bisim.are_equivalent(p, q);
+        if (result != expected)
+            std::cout << "bisim(" << mk_pp(p, m) << ", " << mk_pp(q, m) << ") = " << result
+                      << ", expected " << expected << "\n";
+        ENSURE(result == expected);
+        ENSURE(bisim.are_equivalent(q, p) == expected);
+    };
+
+    expr_ref az_body = interval('a', 'z');
+    expr_ref az = of_pred(az_body);
+    expr_ref range(u.re.mk_range(re_sort, 'a', 'z'), m);
+    expr_ref shorter(u.re.mk_range(re_sort, 'a', 'y'), m);
+    check(az, range, l_true);
+    check(az, shorter, l_false);
+    expr_ref a(u.mk_char('a'), m);
+    expr_ref singleton_body(m.mk_eq(ch, a), m);
+    expr_ref singleton = of_pred(singleton_body);
+    expr_ref singleton_range(u.re.mk_range(re_sort, 'a', 'a'), m);
+    check(singleton, singleton_range, l_true);
+
+    expr_ref empty_body = interval('z', 'a');
+    expr_ref empty = of_pred(empty_body);
+    expr_ref none(u.re.mk_empty(re_sort), m), dot(u.re.mk_full_char(re_sort), m);
+    check(empty, none, l_true);
+    expr_ref no_chars = of_pred(m.mk_false()), all_chars = of_pred(m.mk_true());
+    check(no_chars, none, l_true);
+    check(all_chars, dot, l_true);
+    for (unsigned c : {0u, u.max_char()}) {
+        expr_ref body = interval(c, c);
+        expr_ref pred = of_pred(body);
+        expr_ref expected(u.re.mk_range(re_sort, c, c), m);
+        check(pred, expected, l_true);
+    }
+
+    expr_ref af_body = interval('a', 'f'), xz_body = interval('x', 'z');
+    expr_ref union_body(m.mk_or(af_body, xz_body), m);
+    expr_ref union_pred = of_pred(union_body);
+    expr_ref af(u.re.mk_range(re_sort, 'a', 'f'), m), xz(u.re.mk_range(re_sort, 'x', 'z'), m);
+    expr_ref union_range(u.re.mk_union(af, xz), m);
+    check(union_pred, union_range, l_true);
+    expr_ref not_body(m.mk_not(az_body), m);
+    expr_ref not_pred = of_pred(not_body);
+    expr_ref difference(u.re.mk_diff(dot, range), m);
+    check(not_pred, difference, l_true);
+    expr_ref complement(u.re.mk_complement(range), m);
+    check(not_pred, complement, l_false);
+
+    expr_ref pred_star(u.re.mk_star(az), m), range_star(u.re.mk_star(range), m);
+    check(pred_star, range_star, l_true);
+    expr_ref pred_concat(u.re.mk_concat(union_pred, pred_star), m);
+    expr_ref range_concat(u.re.mk_concat(union_range, range_star), m);
+    check(pred_concat, range_concat, l_true);
+    expr_ref excluded(u.re.mk_complement(shorter), m);
+    expr_ref pred_inter(u.re.mk_inter(az, excluded), m);
+    expr_ref range_inter(u.re.mk_inter(range, excluded), m);
+    check(pred_inter, range_inter, l_true);
+    expr_ref pred_loop(u.re.mk_loop(az, 2, 4), m), range_loop(u.re.mk_loop(range, 2, 4), m);
+    check(pred_loop, range_loop, l_true);
+}
+
 // The same queries end to end: the rewriter, the nseq request facet and
 // the emptiness check of the seq solver consult regex_bisim or evaluate
 // derivative path conditions in the same way.
@@ -682,6 +797,8 @@ void tst_seq_regex_bisim() {
     test_shared_regex_constructor_boundaries();
     test_xor_keeps_single_complement();
     test_guard_evaluation();
+    test_unsupported_lambda_predicates();
+    test_lambda_range_predicates();
     test_guard_evaluation_end_to_end();
     test_classical_allchar();
 }
