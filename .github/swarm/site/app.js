@@ -27,6 +27,23 @@ function laneJob(jobs, lane) {
     return jobs.find(job => job.name.split(' / ').at(-1).startsWith(`${lane.id} on `));
 }
 
+function selectRounds(allRuns) {
+    const runs = allRuns.filter(run => run.event !== 'push');
+    const current = runs.find(run => run.status === 'in_progress') ||
+        runs.find(run => run.status !== 'completed') || runs[0];
+    const previous = runs.find(run => run.status === 'completed' && run.id !== current?.id);
+    return {runs, current, previous};
+}
+
+function jobActivity(job) {
+    const active = job.steps?.find(step => step.status === 'in_progress');
+    if (active) return `Now: ${active.name}`;
+    const failed = job.steps?.find(step => step.conclusion === 'failure');
+    if (failed) return `Failed at: ${failed.name}`;
+    return job.status === 'completed' ? 'No active swarm job; showing the last result.' :
+        'Waiting for runner or earlier steps.';
+}
+
 async function api(endpoint) {
     const response = await fetch(`https://api.github.com/${endpoint}`, {
         headers: {Accept: 'application/vnd.github+json'}, cache: 'no-store',
@@ -54,12 +71,9 @@ async function refresh() {
         document.getElementById('source').href = source;
         document.getElementById('actions').href = `https://github.com/${config.execution_repository}/actions/workflows/${workflow}`;
         const data = await api(`repos/${config.execution_repository}/actions/workflows/${workflow}/runs?per_page=10`);
-        const runs = data.workflow_runs;
+        const {runs, current, previous} = selectRounds(data.workflow_runs);
         // Two job requests plus one run request per five minutes stay below the
         // public 60-requests/hour allowance for one open dashboard tab.
-        const current = runs.find(run => run.status === 'in_progress') ||
-            runs.find(run => run.status !== 'completed') || runs[0];
-        const previous = runs.find(run => run.status === 'completed' && run.id !== current?.id);
         const results = await Promise.all([current, previous].filter(Boolean).map(async run => ({
             run, jobs: (await api(`repos/${config.execution_repository}/actions/runs/${run.id}/jobs?per_page=20&filter=latest`)).jobs,
         })));
@@ -76,9 +90,7 @@ async function refresh() {
                     lane.id === 'general' ? 'General proofs & build blockers' : lane.id.toUpperCase()),
                 node('p', lane.runner, 'machine'), node('p', lane.focus));
             if (job) {
-                const step = job.steps?.find(step => step.status === 'in_progress');
-                card.append(node('p', step ? `Now: ${step.name}` : job.status === 'completed'
-                    ? 'No active swarm job; showing the last result.' : 'Waiting for runner or earlier steps.'));
+                card.append(node('p', jobActivity(job)));
                 if (!active && fallback) card.append(node('p', 'New round has not assigned this lane yet.'));
                 card.append(link('View job, logs & results', job.html_url));
             } else card.append(node('p', 'No job assigned yet. Runner service availability is unknown.'));
@@ -92,7 +104,7 @@ async function refresh() {
             const state = statusOf(run);
             const time = node('time', new Date(run.created_at).toLocaleString());
             time.dateTime = run.created_at;
-            row.append(link(`Round #${run.run_number}, attempt ${run.run_attempt}`, run.html_url),
+            row.append(link(`${run.display_title || 'Round'} #${run.run_number}, attempt ${run.run_attempt}`, run.html_url),
                 node('span', state.replaceAll('_', ' '), `badge ${state}`),
                 link('Reports, patches & usage', `${run.html_url}#artifacts`), time);
             history.append(row);
@@ -109,4 +121,4 @@ if (typeof document !== 'undefined') {
     refresh();
     setInterval(() => { if (!document.hidden) refresh(); }, refreshInterval);
 }
-if (typeof module !== 'undefined') module.exports = {statusOf, laneJob};
+if (typeof module !== 'undefined') module.exports = {statusOf, laneJob, selectRounds, jobActivity};

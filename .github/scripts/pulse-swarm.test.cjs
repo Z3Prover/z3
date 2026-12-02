@@ -6,7 +6,7 @@ const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
 const {initialize, finalize} = require('./pulse-swarm-worker.cjs');
-const {laneJob} = require('../swarm/site/app.js');
+const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
 function readinessExecutor(overrides = {}) {
@@ -64,6 +64,20 @@ test('dashboard identifies worker lanes inside reusable workflow job names', () 
     assert.equal(laneJob(jobs, {id: 'qfbv'}), direct);
     assert.equal(laneJob(jobs, {id: 'qfff'}), nested);
     assert.equal(laneJob(jobs, {id: 'general'}), undefined);
+});
+
+test('dashboard shows the failed preflight rather than a newer skipped registration run', () => {
+    const registration = {id: 3, event: 'push', status: 'completed', conclusion: 'skipped'};
+    const preflight = {id: 2, event: 'workflow_dispatch', status: 'completed', conclusion: 'failure'};
+    const work = {id: 1, event: 'workflow_dispatch', status: 'completed', conclusion: 'success'};
+    const selection = selectRounds([registration, preflight, work]);
+    assert.equal(selection.current, preflight);
+    assert.equal(selection.previous, work);
+    assert.deepEqual(selection.runs, [preflight, work]);
+    assert.equal(jobActivity({status: 'completed', steps: [
+        {name: 'Verify actual Windows and WSL build prerequisites without inference', conclusion: 'failure'},
+        {name: 'Clean temporary files', conclusion: 'success'},
+    ]}), 'Failed at: Verify actual Windows and WSL build prerequisites without inference');
 });
 
 const sha = 'a'.repeat(40);
