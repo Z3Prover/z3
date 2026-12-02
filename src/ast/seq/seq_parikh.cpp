@@ -545,10 +545,10 @@ unsigned parikh::compute_length_stride(expr* re) {
     if (m_util.re.is_epsilon(re))
         return 0;
 
-    // to_re(concrete_string): fixed-length, no modular constraint needed.
+    // Symbolic literals need not have a fixed length across interpretations.
     if (m_util.re.is_to_re(re, s)) {
-        // min_length == max_length, covered by bounds.
-        return 0;
+        unsigned max_len = m_util.str.max_length(s);
+        return max_len != UINT_MAX && m_util.str.min_length(s) == max_len ? 0 : 1;
     }
 
     // Single character: range, full_char - fixed length 1.

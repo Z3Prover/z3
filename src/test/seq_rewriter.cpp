@@ -1124,7 +1124,36 @@ static void tst_classical_allchar() {
     }
 }
 
+static void tst_identity_replace_all_membership() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter srw(m);
+    th_rewriter rw(m);
+    expr_ref x(m.mk_const("x", u.mk_string_sort()), m);
+    expr_ref pattern(m.mk_const("p", u.mk_string_sort()), m);
+    expr_ref empty(u.str.mk_string(""), m);
+    expr_ref a(u.str.mk_string("a"), m);
+    expr_ref aa(u.str.mk_string("aa"), m);
+    expr_ref aa_re(u.re.mk_to_re(aa), m);
+    expr_ref regex(u.re.mk_star(aa_re), m);
+    expr_ref expected(u.re.mk_in_re(x, regex), m);
+    rw(expected);
+    for (expr* p : {pattern.get(), empty.get(), a.get()}) {
+        expr_ref replaced(m.mk_app(u.get_family_id(), OP_SEQ_REPLACE_ALL, x, p, p), m);
+        app_ref membership(u.re.mk_in_re(replaced, regex), m);
+        for (bool theory : {false, true}) {
+            expr_ref result = theory ? rw.mk_app(membership->get_decl(), 2, membership->get_args()) :
+                srw.mk_app(membership->get_decl(), 2, membership->get_args());
+            ENSURE(m.is_bool(result));
+            rw(result);
+            ENSURE(result == expected);
+        }
+    }
+}
+
 void tst_seq_rewriter() {
+    tst_identity_replace_all_membership();
     tst_fold_summaries();
     tst_map_nth();
     tst_classical_allchar();
