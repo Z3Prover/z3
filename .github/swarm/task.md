@@ -9,6 +9,12 @@ whether earlier patches are already incorporated before proposing them again.
 
 Use only public Z3Prover/z3 and Z3Prover/z3test inputs. Do not access or depend on
 Z3Prover/bench. The exact public z3test commit is checked out at corpus_directory.
+General F* obligations are vendored at fstar/benchmarks/fstar-build in the pinned
+source checkout, including its pulse subdirectory. These are incremental SMT-LIB
+query logs: preserve push/pop/reset/check-sat sequencing and use the native
+checker's interactive mode, not a harness that silently checks only the last
+assertion set. Limit investigation to six representative cases; do not read huge
+logs into model context. Record which UNSAT checks were replayed and compared.
 QF_BV uses regressions/smtlib-qfbv (300 inputs); QF_FF uses the trusted checkout's
 fstar/tools/prepare_checker_qfff.py with --z3test corpus_directory and the plan's
 sample_seed (25 inputs). General proofs use regressions/proofs and the sampler

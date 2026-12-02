@@ -29,7 +29,7 @@ jobs:
           path: pulse-dashboard
           persist-credentials: false
       - name: Package only public dashboard assets
-        shell: pwsh
+        shell: powershell
         run: |
           $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $site | Out-Null
@@ -38,7 +38,7 @@ jobs:
           $archive = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.tar"
           tar -C $site -cf $archive .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "PULSE_SITE_ARCHIVE=$archive" >> $env:GITHUB_ENV
+          "PULSE_SITE_ARCHIVE=$archive" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: github-pages
@@ -49,7 +49,7 @@ jobs:
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
       - name: Clean this publication's temporary files
         if: always()
-        shell: pwsh
+        shell: powershell
         run: |
           $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $archive = "$site.tar"

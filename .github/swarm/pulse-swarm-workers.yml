@@ -113,17 +113,25 @@ jobs:
         with:
           node-version: '24'
       - name: Prepare isolated job tools and reports
+        shell: powershell
         env:
           CLI_VERSION: ${{ needs.resolve.outputs.copilot-version }}
         run: |
           $env:SWARM_ROOT = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
-          "SWARM_ROOT=$env:SWARM_ROOT" >> $env:GITHUB_ENV
+          "SWARM_ROOT=$env:SWARM_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           New-Item -ItemType Directory -Force -Path $env:SWARM_ROOT | Out-Null
           Copy-Item pulse-control\.github\scripts\pulse-swarm-worker.cjs $env:SWARM_ROOT
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          $zip = Join-Path $env:SWARM_ROOT 'pwsh.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f') { throw 'PowerShell checksum mismatch' }
+          $pwsh = Join-Path $env:SWARM_ROOT 'pwsh'
+          Expand-Archive -LiteralPath $zip -DestinationPath $pwsh
+          $pwsh | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           npm install --prefix "$env:SWARM_ROOT\tools" --no-audit --no-fund "@github/copilot@$env:CLI_VERSION"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "SWARM_CLI=$env:SWARM_ROOT\tools\node_modules\@github\copilot\npm-loader.js" >> $env:GITHUB_ENV
-          "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" >> $env:GITHUB_ENV
+          "SWARM_CLI=$env:SWARM_ROOT\tools\node_modules\@github\copilot\npm-loader.js" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Probe tools and Copilot authentication as the runner account
         if: inputs.mode == 'probe'
         timeout-minutes: 5

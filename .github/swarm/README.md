@@ -22,6 +22,8 @@ to an immutable control SHA, loads its configuration, pins checker source, and
 selects exact retained public report attempts from `Z3Prover/z3`, and pins the
 public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
 private-repository credential. Missing reports require a fresh public baseline.
+The F* build query logs are vendored in `fstar/benchmarks/fstar-build`; replay
+their incremental command streams with the checker's interactive mode.
 Every worker consumes
 that same plan, in an isolated checkout with its own build directory. This
 polling design works for a non-default upstream branch without a cross-repository
@@ -63,7 +65,8 @@ durable backlog. Integrate or archive candidates before retention expires.
    in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL,
    C++20, CMake/Ninja, Python, the pinned F*/Cherry tools and OCaml switch required
    by `fstar/tools/build_ocaml_checker.ps1`; agents report missing prerequisites
-   rather than modifying shared toolchains. Builds and downloads are job-local.
+   rather than modifying shared toolchains. PowerShell 7 is bootstrapped from a
+   pinned, SHA-256-verified portable archive. Builds and downloads are job-local.
 2. Authenticate Copilot **as the runner service account** on each machine, or set
    the execution repository's Actions secret `COPILOT_GITHUB_TOKEN` to a token
    authorized for Copilot requests. A workflow `GITHUB_TOKEN` is not a substitute.
