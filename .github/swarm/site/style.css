@@ -16,7 +16,7 @@ button:disabled { opacity: .5; cursor: wait; }
 .overview > div, article { background: #131f33; border: 1px solid #293852; border-radius: 12px; padding: 20px; }
 .overview strong, .overview span { display: block; }
 .overview span, .note, footer { font-size: .85rem; color: #acbbd3; }
-.workers { grid-template-columns: repeat(3, 1fr); }
+.workers { grid-template-columns: repeat(2, 1fr); }
 article h3 { margin: 10px 0 0; }
 .machine { overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: .9rem; }
 .badge { display: inline-block; padding: 3px 9px; border-radius: 20px; background: #293852; font-size: .8rem; }

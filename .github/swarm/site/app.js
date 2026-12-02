@@ -72,7 +72,8 @@ async function refresh() {
             const card = node('article');
             const state = job ? statusOf(job) : 'not started';
             card.append(node('span', state.replaceAll('_', ' '), `badge ${state}`),
-                node('h3', lane.id === 'general' ? 'General proofs & build blockers' : lane.id.toUpperCase()),
+                node('h3', lane.id.startsWith('fstar-') ? `F* benchmarks ${lane.id.slice(6)}` :
+                    lane.id === 'general' ? 'General proofs & build blockers' : lane.id.toUpperCase()),
                 node('p', lane.runner, 'machine'), node('p', lane.focus));
             if (job) {
                 const step = job.steps?.find(step => step.status === 'in_progress');

@@ -1,7 +1,7 @@
 # Pulse checker swarm
 
 Control and task source: `Z3Prover/z3:feat/fstar-independent-proof-checker`.
-Worker execution: three Windows runners made available to `Z3Prover/z3`.
+Worker execution: all four Windows runners made available to `Z3Prover/z3`.
 `NikolajBjorner/z3` hosts only the public dashboard. No source changes are
 integrated by workers. The older fork source is not used as a checker baseline.
 
@@ -35,11 +35,19 @@ to the feature branch and on manual dispatch; it is not the hourly trigger.
 
 | Lane | Dedicated runner label | Focus |
 | --- | --- | --- |
-| qfbv | pulse-swarm-qfbv | Bit-vector certificates and 300 fixed QF_BV inputs |
-| qfff | pulse-swarm-qfff | Finite fields and 25 generated QF_FF inputs |
-| general | pulse-swarm-general | F* build obligations, other cohorts, verification blockers |
+| fstar-1 | pulse-swarm-fstar-1 | F* benchmark shard 1 on CPC-nbjor-HZLBA |
+| fstar-2 | pulse-swarm-fstar-2 | F* benchmark shard 2 on CPC-nbjor-EIJKW |
+| fstar-3 | pulse-swarm-fstar-3 | F* benchmark shard 3 on CPC-nbjor-NH19N |
+| fstar-4 | pulse-swarm-fstar-4 | F* benchmark shard 4 on CPC-nbjor-3BRFU |
 
-At most three jobs run concurrently, one per runner. Each job has a 60-minute
+Every lane improves checking coverage or performance on the vendored F* query
+logs, rather than investigating a separate QF_BV or QF_FF corpus. The harness
+sorts the tracked `.smt2` paths and assigns them round-robin to four disjoint
+shards. `benchmark-selection.json` records the pinned source, original Git blob
+hashes and assigned input paths. Investigations use at most six representative
+cases from that manifest; the immutable inputs cannot be changed in a patch.
+
+At most four jobs run concurrently, one per runner. Each job has a 60-minute
 limit, including at most 40 minutes of agent execution. Each session has a
 30-AI-credit **soft** limit (a response can overshoot it). This is not a shared
 account budget or a hard spending cap. Builds use at most 24 threads, reserving
@@ -64,7 +72,7 @@ durable backlog. Integrate or archive candidates before retention expires.
 
 ## Setup and controls
 
-1. Have an upstream administrator register the three runners with `Z3Prover/z3`,
+1. Have an upstream administrator register the four runners with `Z3Prover/z3`,
    or grant it access through an organization runner group, and assign the labels
    in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL,
    C++20, CMake/Ninja, Python, the pinned F*/Cherry tools and OCaml switch required

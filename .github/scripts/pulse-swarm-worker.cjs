@@ -26,7 +26,7 @@ function readSmall(filename, limit = 1024 * 1024) {
 }
 
 function initialize({root, source, lane, focus, runner, plan, promptFile}) {
-    if (!/^(qfbv|qfff|general)$/.test(lane)) throw new Error('Invalid worker lane');
+    if (!/^(qfbv|qfff|general|fstar-[1-4])$/.test(lane)) throw new Error('Invalid worker lane');
     if (git(source, ['rev-parse', 'HEAD']).trim() !== plan.source_sha)
         throw new Error('Worker source does not match pinned plan');
     const output = path.join(root, 'output');
@@ -37,6 +37,24 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         corpus_directory: path.join(process.env.GITHUB_WORKSPACE || path.dirname(source), 'pulse-corpus'),
         previous_directory: path.join(root, 'previous'), output_directory: output,
         build_directory: path.join(root, 'build')};
+    const shard = /^fstar-([1-4])$/.exec(lane);
+    if (shard) {
+        const files = git(source, ['ls-files', '--stage', '-z', '--', 'fstar/benchmarks/fstar-build'])
+            .split('\0').filter(line => line.endsWith('.smt2')).map(line => {
+                const match = /^100644 ([a-f0-9]{40}) 0\t(.+)$/.exec(line);
+                if (!match) throw new Error('Invalid benchmark index entry');
+                return {git_path: match[2], git_blob: match[1],
+                    source_path: path.join(source, ...match[2].split('/'))};
+            }).sort((a, b) => a.git_path < b.git_path ? -1 : a.git_path > b.git_path ? 1 : 0);
+        if (files.length < 4) throw new Error('Missing vendored F* benchmark inputs');
+        task.benchmark_shard = Number(shard[1]) - 1;
+        task.benchmark_shards = 4;
+        const inputs = files.filter((_, index) => index % 4 === task.benchmark_shard);
+        task.benchmark_input_count = inputs.length;
+        task.benchmark_selection = path.join(output, 'benchmark-selection.json');
+        fs.writeFileSync(task.benchmark_selection, JSON.stringify({source_sha: plan.source_sha,
+            shard: task.benchmark_shard, shards: 4, total_inputs: files.length, inputs}, null, 2));
+    }
     let previous;
     const previousText = readSmall(path.join(root, 'previous', 'handoff.json'));
     if (previousText) previous = JSON.parse(previousText);

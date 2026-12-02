@@ -12,14 +12,14 @@
   <header>
     <p class="eyebrow">Z3Prover/z3 / F* independent proof checker</p>
     <h1>Pulse checker swarm</h1>
-    <p>Three benchmark-focused workers. Soundness first. Human-reviewed integration.</p>
+    <p>Four workers improving F* benchmarks. Disjoint input shards. Soundness first.</p>
     <nav><a id="source">Configuration &amp; source</a><a id="actions">Worker runs &amp; artifacts</a><button id="refresh" type="button">Refresh now</button></nav>
   </header>
   <main>
     <p id="status" role="status" aria-live="polite">Loading public GitHub activity...</p>
     <section class="overview" aria-label="Operating limits">
-      <div><strong>Hourly</strong><span>at :17 UTC; Actions may delay</span></div>
-      <div><strong>3 lanes</strong><span>one job per Windows runner</span></div>
+      <div><strong>Manual rounds</strong><span>hourly launcher awaits default-branch activation</span></div>
+      <div><strong>4 F* shards</strong><span>one job per Windows runner</span></div>
       <div><strong>60 min / job</strong><span>40 min agent; 30 AI credits soft cap</span></div>
       <div><strong>No auto-merge</strong><span>patches + validation + usage artifacts</span></div>
     </section>

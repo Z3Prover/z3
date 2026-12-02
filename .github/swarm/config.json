@@ -8,8 +8,9 @@
   "credits_per_worker": 30,
   "copilot_version": "1.0.118",
   "lanes": [
-    {"id": "qfbv", "runner": "CPC-nbjor-3BRFU", "label": "pulse-swarm-qfbv", "focus": "QF_BV certificates, bit-vector proof rules, and the 300 fixed QF_BV inputs"},
-    {"id": "qfff", "runner": "CPC-nbjor-EIJKW", "label": "pulse-swarm-qfff", "focus": "QF_FF certificates, finite-field proof rules, and the 25 generated QF_FF inputs"},
-    {"id": "general", "runner": "CPC-nbjor-NH19N", "label": "pulse-swarm-general", "focus": "F* build obligations, general proof coverage, verification/build blockers, and non-QF_BV/non-QF_FF cohorts"}
+    {"id": "fstar-1", "runner": "CPC-nbjor-HZLBA", "label": "pulse-swarm-fstar-1", "focus": "Improve F* benchmark checking coverage and performance on assigned shard 1 of 4"},
+    {"id": "fstar-2", "runner": "CPC-nbjor-EIJKW", "label": "pulse-swarm-fstar-2", "focus": "Improve F* benchmark checking coverage and performance on assigned shard 2 of 4"},
+    {"id": "fstar-3", "runner": "CPC-nbjor-NH19N", "label": "pulse-swarm-fstar-3", "focus": "Improve F* benchmark checking coverage and performance on assigned shard 3 of 4"},
+    {"id": "fstar-4", "runner": "CPC-nbjor-3BRFU", "label": "pulse-swarm-fstar-4", "focus": "Improve F* benchmark checking coverage and performance on assigned shard 4 of 4"}
   ]
 }

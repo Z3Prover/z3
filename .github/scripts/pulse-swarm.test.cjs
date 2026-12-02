@@ -95,6 +95,29 @@ test('exports new and modified F* sources against the pinned base, without claim
     assert.match(fs.readFileSync(path.join(f.root, 'output', 'report.md'), 'utf8'), /Incomplete/);
 });
 
+test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {
+    const f = fixture(t);
+    const corpus = path.join(f.source, 'fstar', 'benchmarks', 'fstar-build');
+    fs.mkdirSync(corpus, {recursive: true});
+    for (let i = 0; i < 9; ++i) fs.writeFileSync(path.join(corpus, `${i}.smt2`), `(assert (= ${i} ${i}))\n`);
+    f.git('add', '.');
+    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'corpus');
+    const plan = {...f.plan, source_sha: f.git('rev-parse', 'HEAD')};
+    const selections = Array.from({length: 4}, (_, i) => {
+        const task = initialize({...f, plan, lane: `fstar-${i + 1}`});
+        const selection = JSON.parse(fs.readFileSync(task.benchmark_selection, 'utf8'));
+        assert.equal(selection.source_sha, plan.source_sha);
+        assert.equal(selection.shard, i);
+        assert.equal(task.benchmark_input_count, selection.inputs.length);
+        return selection.inputs;
+    });
+    assert.deepEqual(selections.map(inputs => inputs.length), [3, 2, 2, 2]);
+    const inputs = selections.flat();
+    assert.equal(new Set(inputs.map(input => input.git_path)).size, 9);
+    for (const input of inputs) assert.equal(input.git_blob, f.git('rev-parse', `HEAD:${input.git_path}`));
+    assert.throws(() => initialize({...f, plan, lane: 'fstar-5'}), /Invalid worker lane/);
+});
+
 test('out-of-scope edits are retained as a rejected handoff, never exported as patches', t => {
     const f = fixture(t);
     fs.writeFileSync(path.join(f.source, 'unsafe.yml'), 'unapproved workflow\n');

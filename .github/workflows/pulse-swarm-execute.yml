@@ -16,7 +16,7 @@ permissions:
 jobs:
   resolve:
     if: github.repository == 'Z3Prover/z3'
-    runs-on: [self-hosted, Windows, X64, pulse-swarm-general]
+    runs-on: [self-hosted, Windows, X64, pulse-swarm-fstar-3]
     timeout-minutes: 10
     outputs:
       control-sha: ${{ steps.control.outputs.sha }}
@@ -71,7 +71,7 @@ jobs:
                 directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
               await require('./.github/scripts/pulse-swarm.cjs').workerMatrix({github, context, core, config, task});
             }
-      - name: Publish the pinned upstream-defined plan for all three lanes
+      - name: Publish the pinned upstream-defined plan for all four lanes
         if: inputs.mode != 'probe'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -89,7 +89,7 @@ jobs:
     name: ${{ matrix.id }} on ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     runs-on: [self-hosted, Windows, X64, '${{ matrix.label }}']
     timeout-minutes: 60
