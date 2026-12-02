@@ -900,8 +900,8 @@ bool model_evaluator::are_equal(expr* s, expr* t) {
     if (m().are_equal(s, t)) return true;
     if (m().are_distinct(s, t)) return false;
     expr_ref t1(m()), t2(m());
-    eval(t, t1, true);
-    eval(s, t2, true);
+    if (!eval(t, t1, true) || !eval(s, t2, true))
+        return false;
     return m().are_equal(t1, t2);
 }
 
