@@ -18,10 +18,17 @@ Abstract:
 #include "ast/ast_pp.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "tactic/smtlogics/smt_tactic.h"
+#include "util/gparams.h"
 #include <iostream>
 #include <sstream>
 
 namespace {
+    struct scoped_model_validation {
+        std::string saved = gparams::get_value("model_validate");
+        scoped_model_validation() { gparams::set("model_validate", "true"); }
+        ~scoped_model_validation() { gparams::set("model_validate", saved.c_str()); }
+    };
+
     void check(char const* input, lbool expected, bool incremental = false) {
         ast_manager m;
         reg_decl_plugins(m);
@@ -82,6 +89,22 @@ namespace {
 }
 
 void tst_seq_sat() {
+    scoped_model_validation validation;
+    check(R"(
+        (declare-const x String)
+        (declare-const y String)
+        (assert (distinct x y))
+        (assert (= (str.len x) (str.len y)))
+    )", l_true, true);
+    check(R"(
+        (declare-const x String)
+        (declare-const y String)
+        (assert (not (str.contains x y)))
+    )", l_true);
+    check(R"(
+        (assert (forall ((x String))
+            (=> (str.contains x ":") (str.contains x "://"))))
+    )", l_false);
     check(R"(
         (declare-const x String)
         (assert (str.in_re x (re.++ (str.to_re "a") (re.* (str.to_re "b")))))
