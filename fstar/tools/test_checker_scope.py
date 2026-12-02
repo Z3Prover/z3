@@ -463,6 +463,16 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertIn("native-tests", native)
         self.assertEqual((report["mode"], report["registered_not_selected"]), ("full", []))
 
+    def test_isolated_extraction_is_used_for_copying_and_native_script_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            extraction = Path(directory) / "isolated extraction"
+            result, _, _, native, _ = self.build("-ExtractDir", str(extraction))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(f'cp "{extraction}/$module"', native)
+            self.assertNotIn("/build_extract/native/", native)
+            self.assertTrue(extraction.is_dir())
+            self.assertFalse((extraction / "build_native_tmp.sh").exists())
+
     def test_native_preparation_accepts_erased_proofs_but_requires_runtime_code(self):
         result, verified, entries, native, report = self.build(isolated_extraction=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

@@ -40,16 +40,21 @@ to the feature branch and on manual dispatch; it is not the hourly trigger.
 | fstar-3 | pulse-swarm-fstar-3 | F* benchmark shard 3 on CPC-nbjor-NH19N |
 | fstar-4 | pulse-swarm-fstar-4 | F* benchmark shard 4 on CPC-nbjor-3BRFU |
 
-Every lane improves checking coverage or performance on the vendored F* query
+Every lane targets missing semantic arguments in PARTIAL proofs from the vendored F* query
 logs, rather than investigating a separate QF_BV or QF_FF corpus. The harness
 sorts the tracked `.smt2` paths and assigns them round-robin to four disjoint
 shards. `benchmark-selection.json` records the pinned source, original Git blob
 hashes and assigned input paths. Investigations use at most six representative
 cases from that manifest; the immutable inputs cannot be changed in a patch.
+The harness pins those cases before inference and retains their complete incremental
+baseline and diagnostics. Samples with no observed gap advance to the next cases
+in the lane's shard on the next round, rather than repeatedly checking a clean sample.
 
-At most four jobs run concurrently, one per runner. Work jobs have a 120-minute
+At most four jobs run concurrently, one per runner. Work jobs have a 240-minute
 limit: up to 60 minutes to build/verify the pinned native baseline without
-inference, followed by at most 40 minutes of agent execution. Failed preparation
+inference, up to 15 minutes for fixed-sample replay, at most 40 minutes of agent
+execution, and up to 90 minutes for fresh-cache candidate verification/tests and
+the same-query replay. Failed preparation
 or an unsuccessful obligation-free interactive smoke check prevents inference.
 All build, install, extraction and cache outputs stay in the job's isolated build
 directory; the agent receives the executable and reusable build arguments.
@@ -63,7 +68,13 @@ there are no issue/comment or pull-request-head triggers.
 Each lane uploads `pulse-swarm-result-<lane>` for 30 days: a bounded `change.patch`
 when applicable, `report.md`, trusted `handoff.json`, `usage.json` when the CLI
 exits normally, and `agent.log`. Preparation metadata, logs and scope reports are
-retained alongside them. These are GitHub artifacts, not website content.
+retained alongside them, together with baseline/candidate per-query verdicts and
+`progress.json`. An agent exit or an empty patch is not a repaired gap. An improved
+candidate must reduce pending obligations or turn a query into ACCEPT, without
+changing inputs/solver verdicts or regressing an already checked query. Failed or
+incomplete replay/verification remains a failed work job. These measurements do
+not independently certify the candidate's semantics.
+These are GitHub artifacts, not website content.
 Artifacts/logs must not contain credentials. An interrupted session may have no
 usage JSON. A candidate is never labeled independently verified by the harness.
 Full fresh-cache verification may exceed a single job; that remains explicit

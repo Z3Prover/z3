@@ -28,6 +28,7 @@ class IncrementalAccountingTests(unittest.TestCase):
         self.assertEqual(result["solver_sat"], 1)
         self.assertEqual(result["solver_unsat"], 2)
         self.assertEqual(result["proof_partial"], 1)
+        self.assertEqual(result["pending_obligations"], 1)
         self.assertEqual(result["unsat_without_verdict"], 1)
         self.assertEqual(result["nnf_pos_roots"], 3)
         self.assertEqual(result["nnf_pos_pending"], 1)
@@ -39,6 +40,22 @@ class IncrementalAccountingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.summarize("unsat\n; proof-check PARTIAL 1\n"
                            "; proof-nnf nnf-pos-roots=0 nnf-pos-pending=1 nnf-neg-roots=0 nnf-neg-pending=0\n")
+
+    def test_query_ordinals_and_partial_counts_are_retained_without_masking_regressions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "stdout"
+            path.write_text("sat\nunsat\n; proof-check PARTIAL 7\nunsat\n; proof-check ACCEPT\n")
+            queries = []
+            counts = summarize_log(path, queries)
+            self.assertEqual(counts["pending_obligations"], 7)
+            self.assertEqual(queries, [
+                {"query": 1, "solver": "sat"},
+                {"query": 2, "solver": "unsat", "verdict": "PARTIAL", "pending": 7},
+                {"query": 3, "solver": "unsat", "verdict": "ACCEPT", "pending": 0}])
+        for text in ("; proof-check ACCEPT\n", "sat\n; proof-check ACCEPT\n",
+                     "unsat\n; proof-check ACCEPT\n; proof-check PARTIAL 1\n"):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                self.summarize(text)
 
     def test_phase_totals_include_every_query_and_replay_semantics(self):
         result = self.summarize(

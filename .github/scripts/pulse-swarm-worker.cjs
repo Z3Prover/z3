@@ -48,6 +48,8 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         previous_directory: path.join(root, 'previous'), output_directory: output,
         build_directory: path.join(root, 'build')};
     if (process.env.SWARM_FSTAR) task.fstar_executable = process.env.SWARM_FSTAR;
+    const previousText = readSmall(path.join(root, 'previous', 'handoff.json'));
+    const previous = previousText ? JSON.parse(previousText) : null;
     const shard = /^fstar-([1-4])$/.exec(lane);
     if (shard) {
         const files = git(source, ['ls-files', '--stage', '-z', '--', 'fstar/benchmarks/fstar-build'])
@@ -65,10 +67,27 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         task.benchmark_selection = path.join(output, 'benchmark-selection.json');
         fs.writeFileSync(task.benchmark_selection, JSON.stringify({source_sha: plan.source_sha,
             shard: task.benchmark_shard, shards: 4, total_inputs: files.length, inputs}, null, 2));
+        const previousCases = readSmall(path.join(root, 'previous', 'selected-cases.json'));
+        const priorCases = previousCases ? JSON.parse(previousCases) : [];
+        const reusable = Array.isArray(priorCases) && priorCases.length > 0 && priorCases.length <= 6 &&
+            new Set(priorCases.map(input => input.git_path)).size === priorCases.length &&
+            priorCases.every(input => inputs.some(current => current.git_path === input.git_path &&
+                current.git_blob === input.git_blob));
+        const advance = reusable && previous?.proof_progress?.status === 'no-gap-in-sample';
+        const offset = advance ? (inputs.findIndex(input => input.git_path === priorCases.at(-1).git_path) + 1) % inputs.length : 0;
+        const selected = reusable && !advance
+            ? priorCases.map(input => inputs.find(current => current.git_path === input.git_path))
+            : inputs.slice(offset, offset + 6);
+        task.selected_cases = path.join(output, 'selected-cases.json');
+        task.benchmark_corpus = path.join(task.build_directory, 'inputs');
+        task.baseline_directory = path.join(output, 'baseline');
+        task.validation_directory = path.join(output, 'validation');
+        for (const input of selected) {
+            if (git(source, ['hash-object', `--path=${input.git_path}`, '--', input.source_path]).trim() !== input.git_blob)
+                throw new Error('Assigned benchmark input differs from its pinned Git blob');
+        }
+        fs.writeFileSync(task.selected_cases, JSON.stringify(selected, null, 2));
     }
-    let previous;
-    const previousText = readSmall(path.join(root, 'previous', 'handoff.json'));
-    if (previousText) previous = JSON.parse(previousText);
     task.waiting_for_integration = previous?.lane === lane &&
         previous?.fingerprint === task.fingerprint && previous?.has_patch === true;
     fs.writeFileSync(path.join(root, 'task.json'), JSON.stringify(task, null, 2));
@@ -87,20 +106,94 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
     return task;
 }
 
+function compareReplays(before, after) {
+    let improvements = 0;
+    if (!before.length || before.length !== after.length) throw new Error('Replay input count changed');
+    for (let i = 0; i < before.length; i++) {
+        const base = before[i], candidate = after[i];
+        if (base.path !== candidate.path || base.sha256 !== candidate.sha256)
+            throw new Error('Replay inputs changed');
+        if (base.outcome !== 'COMPLETED' || candidate.outcome !== 'COMPLETED' ||
+            !base.queries?.length || base.queries.length !== candidate.queries?.length)
+            throw new Error('Incomplete or incomparable incremental replay');
+        for (let j = 0; j < base.queries.length; j++) {
+            const left = base.queries[j], right = candidate.queries[j];
+            if (left.query !== right.query || left.solver !== right.solver)
+                throw new Error('Solver verdict or query ordinal changed');
+            if (left.solver !== 'unsat') continue;
+            if (!left.verdict || !right.verdict) throw new Error('UNSAT query has no proof verdict');
+            for (const proof of [left, right]) {
+                if (['ACCEPT', 'PARTIAL'].includes(proof.verdict) &&
+                    (!Number.isSafeInteger(proof.pending) || proof.pending < 0 ||
+                     (proof.verdict === 'PARTIAL' && proof.pending === 0)))
+                    throw new Error('Invalid pending-obligation count');
+            }
+            if (right.verdict === 'REJECT' && left.verdict !== 'REJECT')
+                throw new Error('Newly rejected proof');
+            if (left.verdict === 'ACCEPT' && right.verdict !== 'ACCEPT')
+                throw new Error('Previously accepted proof regressed');
+            if (left.verdict === 'PARTIAL') {
+                if (right.verdict !== 'ACCEPT' &&
+                    (right.verdict !== 'PARTIAL' || right.pending > left.pending))
+                    throw new Error('Partial proof regressed');
+                if (right.verdict === 'ACCEPT' || right.pending < left.pending) improvements++;
+            } else if (left.verdict !== 'ACCEPT' && right.verdict === 'ACCEPT') improvements++;
+        }
+    }
+    return {improved_queries: improvements};
+}
+
+function recordProgress({root}) {
+    const task = JSON.parse(readSmall(path.join(root, 'task.json')));
+    const filename = path.join(task.output_directory, 'handoff.json');
+    const handoff = JSON.parse(readSmall(filename));
+    if (task.waiting_for_integration) return handoff;
+    const summary = readSmall(path.join(task.baseline_directory, 'summary.json'));
+    const progress = {status: 'blocked', independently_certified: false};
+    if (summary) {
+        progress.baseline = JSON.parse(summary);
+        const gaps = (progress.baseline.proof_partial || 0) + (progress.baseline.proof_reject || 0);
+        const complete = progress.baseline.proof_verdicts > 0 &&
+            !progress.baseline.proof_unknown && !progress.baseline.unsat_without_verdict &&
+            !Object.entries(progress.baseline).some(([key, value]) =>
+                key.startsWith('sessions_') && key !== 'sessions_completed' && value > 0);
+        progress.status = complete ? gaps ? 'no-repair' : 'no-gap-in-sample' : 'blocked';
+        if (handoff.has_patch) {
+            try {
+                const rows = directory => readSmall(path.join(directory, 'results.jsonl'))
+                    .trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+                const validation = readSmall(path.join(task.validation_directory, 'summary.json'));
+                if (!validation || !fs.existsSync(path.join(task.validation_directory, 'build-passed.json')))
+                    throw new Error('Fresh-cache candidate build and tests did not pass');
+                progress.validation = JSON.parse(validation);
+                Object.assign(progress, compareReplays(rows(task.baseline_directory), rows(task.validation_directory)));
+                progress.status = progress.improved_queries ? 'improved-candidate' : 'no-measured-improvement';
+            } catch (error) { progress.status = 'unvalidated-candidate'; progress.error = error.message; }
+        }
+    }
+    handoff.proof_progress = progress;
+    fs.writeFileSync(filename, JSON.stringify(handoff, null, 2));
+    fs.writeFileSync(path.join(task.output_directory, 'progress.json'), JSON.stringify(progress, null, 2));
+    if (!['improved-candidate', 'no-gap-in-sample'].includes(progress.status))
+        throw new Error(`Proof repair incomplete: ${progress.status}`);
+    return handoff;
+}
+
 function allowedFile(name) {
     return /^fstar\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:fst|fsti|ml|mli|py|ps1|json|smt2|md)$/.test(name) &&
         !name.startsWith('fstar/benchmarks/fstar-build/') &&
         !name.split('/').some(part => part === '..' || part === '.git');
 }
 
-function prepareChecker({root, source, execute = spawnSync, env = process.env}) {
+function prepareChecker({root, source, execute = spawnSync, env = process.env, validation = false}) {
     const taskFile = path.join(root, 'task.json');
     const task = JSON.parse(readSmall(taskFile));
     if (task.waiting_for_integration) return;
+    if (validation && !JSON.parse(readSmall(path.join(root, 'output', 'handoff.json'))).has_patch) return;
     const output = path.join(root, 'output');
     if (task.source_directory !== source || task.output_directory !== output ||
         task.build_directory !== path.join(root, 'build')) throw new Error('Unexpected preparation paths');
-    const manifest = path.join(output, 'preparation.json');
+    const manifest = path.join(output, validation ? 'validation-preparation.json' : 'preparation.json');
     const prepared = {ready: false, source_sha: task.source_sha, started_at: new Date().toISOString()};
     try {
         const readiness = JSON.parse(readSmall(path.join(root, 'readiness', 'readiness.json')));
@@ -108,13 +201,19 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env}) 
             throw new Error('Matching build readiness is required before preparation');
         if (!Number.isInteger(task.build_jobs) || task.build_jobs < 1 || task.build_jobs > 24)
             throw new Error('Invalid build parallelism');
-        if (git(source, ['rev-parse', 'HEAD']).trim() !== task.source_sha || git(source, ['status', '--porcelain']).trim())
+        const sourceStatus = git(source, ['status', '--porcelain']);
+        if (git(source, ['rev-parse', 'HEAD']).trim() !== task.source_sha || (!validation && sourceStatus.trim()))
             throw new Error('Preparation requires the clean pinned source');
-        if (fs.existsSync(task.build_directory)) throw new Error('Preparation requires a fresh build directory');
-        fs.mkdirSync(task.build_directory);
+        if (validation) {
+            if (!task.prepared_checker?.ready) throw new Error('Candidate validation requires the prepared baseline');
+        } else {
+            if (fs.existsSync(task.build_directory)) throw new Error('Preparation requires a fresh build directory');
+            fs.mkdirSync(task.build_directory);
+        }
         const buildEnv = trustedGitEnvironment(source, {...env, SWARM_SOURCE: source,
             SWARM_VCVARS: path.win32.join(readiness.visual_studio, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat'),
-            SWARM_BUILD_PARAMETERS: manifest, SWARM_BUILD_LOG: path.join(output, 'preparation-build.log'),
+            SWARM_BUILD_PARAMETERS: manifest,
+            SWARM_BUILD_LOG: path.join(output, validation ? 'validation-build.log' : 'preparation-build.log'),
             CMAKE_GENERATOR: 'Ninja', CMAKE_BUILD_PARALLEL_LEVEL: String(task.build_jobs)});
         for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) delete buildEnv[name];
         const converted = execute('wsl.exe', ['--exec', 'wslpath', '-a', '-u', task.build_directory],
@@ -124,11 +223,18 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env}) 
         prepared.arguments = {FstarExe: task.fstar_executable,
             Z3WindowsBuildDir: path.join(task.build_directory, 'z3-windows'),
             Z3InstallDir: path.join(task.build_directory, 'install'),
-            CacheDir: path.join(task.build_directory, 'cache'), ExtractDir: path.join(task.build_directory, 'extract'),
-            ReportDir: path.join(output, 'preparation'), WslBuildDir: `${linux}/native`,
+            CacheDir: path.join(task.build_directory, validation ? 'cache-validation' : 'cache'),
+            ExtractDir: path.join(task.build_directory, validation ? 'extract-validation' : 'extract'),
+            ReportDir: path.join(output, validation ? 'validation-preparation' : 'preparation'),
+            WslBuildDir: `${linux}/${validation ? 'native-validation' : 'native'}`,
             Z3BuildDir: `${linux}/z3-wsl`, BuildJobs: task.build_jobs};
-        prepared.checker_wsl = `${linux}/native/checker`;
-        prepared.checker_windows = path.join(task.build_directory, 'native', 'checker');
+        if (validation) {
+            prepared.arguments.RunTests = true;
+            if (fs.existsSync(prepared.arguments.CacheDir) || fs.existsSync(prepared.arguments.ExtractDir))
+                throw new Error('Candidate validation requires fresh cache and extraction directories');
+        }
+        prepared.checker_wsl = `${prepared.arguments.WslBuildDir}/checker`;
+        prepared.checker_windows = path.join(task.build_directory, validation ? 'native-validation' : 'native', 'checker');
         fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
         console.log(`Preparing the pinned native checker without inference, using ${task.build_jobs} build threads.`);
         const built = execute('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', String.raw`
@@ -150,12 +256,13 @@ try {
         const smoke = execute('wsl.exe', ['--exec', prepared.checker_wsl, '--interactive', '--diagnostics'],
             {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
                 input: '(declare-const x Bool)\n(assert x)\n(assert (not x))\n(check-sat)\n'});
-        fs.writeFileSync(path.join(output, 'preparation-smoke.log'), `${smoke.stdout || ''}\n${smoke.stderr || ''}`);
+        fs.writeFileSync(path.join(output, validation ? 'validation-smoke.log' : 'preparation-smoke.log'),
+            `${smoke.stdout || ''}\n${smoke.stderr || ''}`);
         const verdict = String(smoke.stdout || '').replace(/\r/g, '').trim().split('\n')
             .filter(line => !line.startsWith('; proof-stats ')).join('\n');
         if (smoke.status !== 0 || verdict !== 'unsat\n; proof-check ACCEPT' ||
             /^obligation\t/m.test(smoke.stderr || '')) throw new Error('Prepared checker failed the obligation-free interactive smoke test');
-        if (git(source, ['status', '--porcelain']).trim()) throw new Error('Build preparation modified the source checkout');
+        if (git(source, ['status', '--porcelain']) !== sourceStatus) throw new Error('Build preparation modified the source checkout');
         prepared.ready = true;
     } catch (error) {
         prepared.error = error.message;
@@ -164,7 +271,8 @@ try {
         throw error;
     } finally {
         prepared.finished_at = new Date().toISOString();
-        task.prepared_checker = prepared;
+        if (validation) task.prepared_validation = prepared;
+        else task.prepared_checker = prepared;
         fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
         fs.writeFileSync(taskFile, JSON.stringify(task, null, 2));
     }
@@ -247,15 +355,21 @@ if (require.main === module) {
     try {
         const {SWARM_ROOT: root, SWARM_SOURCE: source} = process.env;
         const command = process.argv[2];
-        if (command === 'init') initialize({root, source, lane: process.env.SWARM_LANE,
+        if (command === 'init') {
+            const task = initialize({root, source, lane: process.env.SWARM_LANE,
             focus: process.env.SWARM_FOCUS, runner: process.env.RUNNER_NAME,
             plan: JSON.parse(readSmall(path.join(root, 'plan.json'))), promptFile: process.env.SWARM_PROMPT});
-        else if (command === 'prepare') prepareChecker({root, source});
+            if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,
+                `waiting-for-integration=${task.waiting_for_integration}\n`);
+        }
+        else if (command === 'prepare' || command === 'validate')
+            prepareChecker({root, source, validation: command === 'validate'});
         else if (command === 'finish') finalize({root, source, outcome: process.env.AGENT_OUTCOME});
+        else if (command === 'progress') recordProgress({root});
         else if (command === 'run' || command === 'probe')
             process.exitCode = run({root, source, cli: process.env.SWARM_CLI, probe: command === 'probe'});
         else throw new Error('Unknown worker command');
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment};
+module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress};

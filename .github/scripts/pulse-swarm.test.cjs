@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
-const {initialize, finalize, prepareChecker, trustedGitEnvironment} = require('./pulse-swarm-worker.cjs');
+const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
@@ -210,13 +210,14 @@ function preparationExecutor(f, calls, {buildStatus = 0,
             return {status: 0, stdout: '/mnt/c/prepared checker\n'};
         if (file === 'pwsh') {
             if (buildStatus === 0) {
-                const native = path.join(f.task.build_directory, 'native');
-                fs.mkdirSync(native);
-                fs.writeFileSync(path.join(native, 'checker'), 'fixture native checker');
+                const prepared = JSON.parse(fs.readFileSync(options.env.SWARM_BUILD_PARAMETERS, 'utf8'));
+                fs.mkdirSync(path.dirname(prepared.checker_windows));
+                fs.writeFileSync(prepared.checker_windows, 'fixture native checker');
             }
             return {status: buildStatus};
         }
-        assert.deepEqual(args, ['--exec', '/mnt/c/prepared checker/native/checker', '--interactive', '--diagnostics']);
+        const prepared = JSON.parse(fs.readFileSync(options.env.SWARM_BUILD_PARAMETERS, 'utf8'));
+        assert.deepEqual(args, ['--exec', prepared.checker_wsl, '--interactive', '--diagnostics']);
         assert.match(options.input, /\(assert \(not x\)\)\n\(check-sat\)/);
         return {status: 0, stdout: verdict, stderr: ''};
     };
@@ -267,6 +268,26 @@ test('preparation rejects a stale source pin before invoking any build tool', t 
         /clean pinned source/);
 });
 
+test('candidate validation preserves the baseline and requires fresh caches plus the full test suite', t => {
+    const f = preparationFixture(t);
+    const execute = preparationExecutor(f, []);
+    const baseline = prepareChecker({...f, execute});
+    fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+    finalize({...f, outcome: 'success'});
+    const validation = prepareChecker({...f, execute, validation: true});
+    assert.equal(validation.ready, true);
+    assert.equal(validation.arguments.RunTests, true);
+    assert.notEqual(validation.arguments.CacheDir, baseline.arguments.CacheDir);
+    assert.notEqual(validation.arguments.ExtractDir, baseline.arguments.ExtractDir);
+    assert.notEqual(validation.checker_windows, baseline.checker_windows);
+    assert.equal(validation.arguments.Z3WindowsBuildDir, baseline.arguments.Z3WindowsBuildDir);
+    const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
+    assert.deepEqual(task.prepared_checker, baseline);
+    assert.deepEqual(task.prepared_validation, validation);
+    fs.mkdirSync(validation.arguments.CacheDir);
+    assert.throws(() => prepareChecker({...f, execute, validation: true}), /fresh cache/);
+});
+
 test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {
     const f = fixture(t);
     const corpus = path.join(f.source, 'fstar', 'benchmarks', 'fstar-build');
@@ -281,6 +302,11 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
         assert.equal(selection.source_sha, plan.source_sha);
         assert.equal(selection.shard, i);
         assert.equal(task.benchmark_input_count, selection.inputs.length);
+        const selected = JSON.parse(fs.readFileSync(task.selected_cases, 'utf8'));
+        assert.ok(selected.length > 0 && selected.length <= 6);
+        for (const input of selected) {
+            assert.ok(selection.inputs.some(entry => entry.git_blob === input.git_blob && entry.git_path === input.git_path));
+        }
         return selection.inputs;
     });
     assert.deepEqual(selections.map(inputs => inputs.length), [3, 2, 2, 2]);
@@ -288,7 +314,79 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
     assert.equal(new Set(inputs.map(input => input.git_path)).size, 9);
     for (const input of inputs) assert.equal(input.git_blob, f.git('rev-parse', `HEAD:${input.git_path}`));
     assert.throws(() => initialize({...f, plan, lane: 'fstar-5'}), /Invalid worker lane/);
+    fs.mkdirSync(path.join(f.root, 'previous'));
+    fs.writeFileSync(path.join(f.root, 'previous', 'selected-cases.json'), JSON.stringify([selections[0][0]]));
+    fs.writeFileSync(path.join(f.root, 'previous', 'handoff.json'), JSON.stringify({
+        lane: 'fstar-1', proof_progress: {status: 'no-gap-in-sample'}}));
+    const next = initialize({...f, plan, lane: 'fstar-1'});
+    assert.deepEqual(JSON.parse(fs.readFileSync(next.selected_cases, 'utf8')),
+        selections[0].slice(1));
 });
+
+function replay(verdicts) {
+        return [{path: 'case.smt2', sha256: 'a'.repeat(64), outcome: 'COMPLETED',
+            queries: verdicts.map((verdict, index) => ({query: index + 1, solver: 'unsat',
+                verdict: verdict === 0 ? 'ACCEPT' : 'PARTIAL', pending: verdict}))}];
+    }
+
+    test('proof progress compares identical query ordinals and counts remaining obligations', () => {
+        assert.deepEqual(compareReplays(replay([0, 3, 5]), replay([0, 0, 2])), {improved_queries: 2});
+        assert.deepEqual(compareReplays(replay([0, 3]), replay([0, 3])), {improved_queries: 0});
+        assert.throws(() => compareReplays(replay([0, 3]), replay([1, 0])), /regressed/);
+        assert.throws(() => compareReplays(replay([3]), replay([4])), /regressed/);
+        const changed = replay([0]);
+        changed[0].sha256 = 'b'.repeat(64);
+        assert.throws(() => compareReplays(replay([3]), changed), /inputs changed/);
+        assert.throws(() => compareReplays(replay([3]), replay([0, 0])), /incomparable/);
+        const unknown = replay([0]);
+        unknown[0].queries[0].solver = 'unknown';
+        assert.throws(() => compareReplays(replay([3]), unknown), /Solver verdict/);
+    });
+
+    test('empty handoffs and unvalidated patches cannot be counted as repaired proof gaps', t => {
+        const f = fixture(t);
+        const taskFile = path.join(f.root, 'task.json');
+        const task = JSON.parse(fs.readFileSync(taskFile, 'utf8'));
+        task.baseline_directory = path.join(f.root, 'baseline');
+        task.validation_directory = path.join(f.root, 'validation');
+        fs.writeFileSync(taskFile, JSON.stringify(task));
+        for (const directory of [task.baseline_directory, task.validation_directory]) fs.mkdirSync(directory);
+        fs.writeFileSync(path.join(task.baseline_directory, 'summary.json'), JSON.stringify({
+            proof_partial: 1, proof_verdicts: 1, pending_obligations: 3, sessions_completed: 1}));
+        fs.writeFileSync(path.join(task.baseline_directory, 'results.jsonl'), JSON.stringify(replay([3])[0]) + '\n');
+        finalize({...f, outcome: 'success'});
+        assert.throws(() => recordProgress(f), /no-repair/);
+        fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+        finalize({...f, outcome: 'success'});
+        assert.throws(() => recordProgress(f), /unvalidated-candidate/);
+        fs.writeFileSync(path.join(task.validation_directory, 'summary.json'), JSON.stringify({proof_accept: 1}));
+        fs.writeFileSync(path.join(task.validation_directory, 'results.jsonl'), JSON.stringify(replay([0])[0]) + '\n');
+        assert.throws(() => recordProgress(f), /unvalidated-candidate/);
+        fs.writeFileSync(path.join(task.validation_directory, 'build-passed.json'), '{}');
+        const result = recordProgress(f);
+        assert.equal(result.status, 'candidate');
+        assert.equal(result.proof_progress.status, 'improved-candidate');
+        assert.equal(result.proof_progress.improved_queries, 1);
+        assert.equal(result.proof_progress.independently_certified, false);
+    });
+
+    test('no-gap summaries require actual complete proof replay, not zero checks or timeouts', t => {
+        const f = fixture(t);
+        const taskFile = path.join(f.root, 'task.json');
+        const task = JSON.parse(fs.readFileSync(taskFile, 'utf8'));
+        task.baseline_directory = path.join(f.root, 'baseline');
+        fs.mkdirSync(task.baseline_directory);
+        fs.writeFileSync(taskFile, JSON.stringify(task));
+        finalize({...f, outcome: 'skipped'});
+        for (const summary of [{}, {proof_verdicts: 1, sessions_timeout: 1},
+            {proof_verdicts: 1, proof_unknown: 1}]) {
+            fs.writeFileSync(path.join(task.baseline_directory, 'summary.json'), JSON.stringify(summary));
+            assert.throws(() => recordProgress(f), /blocked/);
+        }
+        fs.writeFileSync(path.join(task.baseline_directory, 'summary.json'), JSON.stringify({
+            proof_verdicts: 1, proof_accept: 1, sessions_completed: 1}));
+        assert.equal(recordProgress(f).proof_progress.status, 'no-gap-in-sample');
+    });
 
 test('out-of-scope edits are retained as a rejected handoff, never exported as patches', t => {
     const f = fixture(t);

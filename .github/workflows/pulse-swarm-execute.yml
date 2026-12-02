@@ -92,7 +92,7 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     runs-on: [self-hosted, Windows, X64, '${{ matrix.label }}']
-    timeout-minutes: ${{ inputs.mode == 'work' && 120 || 60 }}
+    timeout-minutes: ${{ inputs.mode == 'work' && 240 || 60 }}
     defaults:
       run:
         shell: pwsh
@@ -242,18 +242,34 @@ jobs:
         if: inputs.mode == 'work'
         timeout-minutes: 60
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" prepare
+      - name: Locate partial proofs on the fixed benchmark sample before inference
+        id: baseline
+        if: inputs.mode == 'work' && steps.init.outputs.waiting-for-integration != 'true'
+        timeout-minutes: 15
+        run: '& "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-baseline.ps1"'
       - name: Improve and test the checker
         id: agent
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' && steps.baseline.outputs.needs-repair == 'true'
         timeout-minutes: 40
         env:
           COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" run
       - name: Export candidate patch and explicit validation status
+        id: export
         if: always() && steps.init.outcome == 'success'
         env:
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" finish
+      - name: Fresh-cache verification and same-query candidate replay
+        if: success() && inputs.mode == 'work' && steps.agent.outcome == 'success'
+        timeout-minutes: 90
+        run: |
+          node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" validate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-baseline.ps1" -Phase validation
+      - name: Record measured proof-gap progress rather than agent completion
+        if: always() && inputs.mode == 'work' && steps.export.outcome == 'success'
+        run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" progress
       - name: Retain this lane's patch, report, and usage
         if: always() && steps.init.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

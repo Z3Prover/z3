@@ -19,18 +19,27 @@ NNF = re.compile(
 PROOF = re.compile(r"^; proof-check (ACCEPT|PARTIAL [1-9]\d*|REJECT|UNKNOWN .+)$")
 
 
-def summarize_log(path):
+def summarize_log(path, queries=None):
     counts = Counter()
+    trace = queries if queries is not None else []
     awaiting_nnf = False
     with path.open(encoding="utf-8", errors="replace") as stream:
         for line in stream:
             line = line.rstrip("\r\n")
             if line in ("sat", "unsat", "unknown"):
                 counts["solver_" + line] += 1
+                trace.append({"query": len(trace) + 1, "solver": line})
             match = PROOF.fullmatch(line)
             if match:
+                if not trace or trace[-1]["solver"] != "unsat" or "verdict" in trace[-1]:
+                    raise ValueError("Proof verdict without a corresponding UNSAT query")
+                trace[-1]["verdict"] = match[1].split()[0]
+                if trace[-1]["verdict"] in ("ACCEPT", "PARTIAL"):
+                    trace[-1]["pending"] = int(match[1].split()[1]) if match[1].startswith("PARTIAL") else 0
                 verdict = match[1].split()[0].lower()
                 counts["proof_" + verdict] += 1
+                if verdict == "partial":
+                    counts["pending_obligations"] += int(match[1].split()[1])
                 awaiting_nnf = True
             match = NNF.fullmatch(line)
             if match:
@@ -108,7 +117,8 @@ def run(args):
                            stdout=stdout_path.relative_to(output).as_posix(),
                            stderr=stderr_path.relative_to(output).as_posix())
                 try:
-                    row["counts"] = summarize_log(stdout_path)
+                    row["queries"] = []
+                    row["counts"] = summarize_log(stdout_path, row["queries"])
                     if (row["outcome"] == "COMPLETED" and
                             row["counts"].get("solver_unsat", 0) != row["counts"]["proof_verdicts"]):
                         row["outcome"] = "PROTOCOL_ERROR"
