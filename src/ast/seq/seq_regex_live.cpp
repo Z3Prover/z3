@@ -134,9 +134,10 @@ namespace seq {
                 return false;
             }
             resize(s);
+            bool is_accepting = accepting(s, id);
             s.m_seen.insert(id);
             s.m_to_explore.push_back(id);
-            if (accepting(s, id))
+            if (is_accepting)
                 mark_live(s, id);
             return true;
         }
@@ -199,24 +200,25 @@ namespace seq {
         search* get_search(view const& v) {
             expr* root = v.m_state;
             search* s = nullptr;
-            if (v.is_reach()) {
-                if (m_reach_searches.find(root, v.m_target, s))
-                    return s;
-            }
-            else if (m_membership_searches.find(root, s))
+            if (v.is_reach() ? m_reach_searches.find(root, v.m_target, s) : m_membership_searches.find(root, s)) {
+                if (s->m_failure == failure::resource)
+                    s->m_failure = failure::none;
                 return s;
+            }
 
-            s = alloc(search);
+            scoped_ptr<search> owned = alloc(search);
+            s = owned.get();
             unsigned root_id = intern(root);
             s->m_root_id = root_id;
             if (v.is_reach()) {
                 s->m_target_id = intern(v.m_target);
-                m_reach_searches.insert(root, v.m_target, s);
             }
+            add_state(*s, root_id);
+            if (v.is_reach())
+                m_reach_searches.insert(root, v.m_target, s);
             else
                 m_membership_searches.insert(root, s);
-            add_state(*s, root_id);
-            return s;
+            return owned.detach();
         }
 
         void reset() {

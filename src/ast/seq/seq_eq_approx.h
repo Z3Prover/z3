@@ -125,8 +125,8 @@ public:
     unsigned num_terms() const { return m_views.size(); }
 
     // Read `term` as a sequence of segments, appending the constrained terms it consults
-    // to used().  False when a view constrains a part over the wrong sequence sort.  The
-    // segments stay valid until the views are reset.
+    // to used().  An empty segment marks unsupported input, including a wrong-sort
+    // view.  The segments stay valid until the views are reset.
     void to_segments(expr* term, segments& out);
 
     // Emptiness of  L(V_1)...L(V_m) & L(W_1)...L(W_n).  A view holds raw pointers, so

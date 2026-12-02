@@ -17,7 +17,6 @@ Author:
 
 #include "ast/seq/seq_eq_approx.h"
 #include "ast/ast_pp.h"
-#include <functional>
 #include <unordered_set>
 #include <vector>
 
@@ -89,26 +88,34 @@ void seq_eq_approx::add_segment(expr* r, segments& out) {
 }
 
 void seq_eq_approx::to_segments(expr* t, segments& out) {
+    sort* seq_sort = t->get_sort();
+    if (!u().is_seq(seq_sort)) {
+        out.push_back(seq::view_vector());
+        return;
+    }
+    sort_ref re_sort(re().mk_re(seq_sort), m);
+
+    seq::view_vector views;
+    if (m_views.find(t, views)) {
+        for (auto const& v : views) {
+            if (!v.m_state || v.m_state->get_sort() != re_sort ||
+                (v.m_target && v.m_target->get_sort() != re_sort)) {
+                out.push_back(seq::view_vector());
+                return;
+            }
+        }
+        if (!m_used.contains(t))
+            m_used.push_back(t);
+        out.push_back(views);
+        return;
+    }
     if (u().str.is_empty(t))
         return;
     if (u().str.is_concat(t)) {
         for (auto arg : *to_app(t))
             to_segments(arg, out);
         return;
-    }    
-    sort* seq_sort = t->get_sort();
-    VERIFY(u().is_seq(seq_sort));    
-    sort_ref re_sort(re().mk_re(seq_sort), m);
-
-    seq::view_vector views;
-    if (m_views.find(t, views)) {
-        DEBUG_CODE(all_of(views, [&](seq::view const& v) { return v.m_state && v.m_state->get_sort() == re_sort; }););
-        if (!m_used.contains(t))
-            m_used.push_back(t);
-        out.push_back(views);
-        return;
     }
-
 
     zstring s;
     if (u().str.is_string(t, s)) {
@@ -153,10 +160,13 @@ lbool seq_eq_approx::intersect_nonempty(segments const& lhs, segments const& rhs
             if (seg.empty())
                 return l_undef;
             for (auto const& v : seg) {
-                VERIFY(v.m_state);
+                if (!v.m_state || !u().is_re(v.m_state) ||
+                    (v.m_target && v.m_target->get_sort() != v.m_state->get_sort()))
+                    return l_undef;
                 if (!probe)
                     probe = v.m_state;
-                VERIFY(v.m_state->get_sort() == probe->get_sort());
+                if (v.m_state->get_sort() != probe->get_sort())
+                    return l_undef;
             }
         }
     }
@@ -203,7 +213,6 @@ lbool seq_eq_approx::intersect_nonempty(segments const& lhs, segments const& rhs
 
     ptr_vector<expr> cur_l, cur_r;
     svector<expr_ref_pair_vector const*> branches;
-    bool bail = false;
 
     for (unsigned head = 0; head < work.size(); ++head) {
         if (out_of_budget())
@@ -245,53 +254,71 @@ lbool seq_eq_approx::intersect_nonempty(segments const& lhs, segments const& rhs
         // character step: every view of both current segments advances together, over the
         // combinations of cofactor branches whose guards have a common element
         branches.reset();
-        for (expr* s : n.l_st)
+        for (expr* s : n.l_st) {
+            if (!m.inc())
+                return l_undef;
             branches.push_back(&cofactors(s));
-        for (expr* s : n.r_st)
+        }
+        for (expr* s : n.r_st) {
+            if (!m.inc())
+                return l_undef;
             branches.push_back(&cofactors(s));
+        }
         cur_l = n.l_st;
         cur_r = n.r_st;
         unsigned const num_l = n.l_st.size();
 
-        std::function<void(unsigned, guard_set const&)> rec =
-            [&](unsigned i, guard_set const& acc) {
-                if (bail)
-                    return;
-                if (i == branches.size()) {
-                    node next;
-                    next.l_seg = n.l_seg;
-                    next.r_seg = n.r_seg;
-                    next.l_st = cur_l;
-                    next.r_st = cur_r;
-                    push(next);
-                    return;
-                }
-                for (auto const& [g, t] : *branches[i]) {
+        vector<guard_set> guards;
+        guards.push_back(guard_set(m, u(), elem_sort, v0, &m_rp_cache));
+        unsigned_vector cursors;
+        cursors.resize(branches.size(), 0);
+        unsigned depth = 0, inner_steps = 0;
+        auto inner_step = [&]() { return ++inner_steps <= (1u << 16) && m.inc(); };
+        while (true) {
+            if (!inner_step())
+                return l_undef;
+            bool descended = false;
+            if (depth == branches.size()) {
+                node next;
+                next.l_seg = n.l_seg;
+                next.r_seg = n.r_seg;
+                next.l_st = cur_l;
+                next.r_st = cur_r;
+                push(next);
+            }
+            else {
+                auto const& choices = *branches[depth];
+                while (cursors[depth] < choices.size()) {
+                    if (!inner_step())
+                        return l_undef;
+                    auto const& [g, t] = choices[cursors[depth]++];
                     if (re().is_empty(t))
                         continue;
-                    guard_set joint = acc;
+                    guard_set joint = guards.back();
                     joint.conjoin(g);
                     lbool ne = joint.eval(nullptr);
-                    if (ne == l_undef) {
-                        bail = true;
-                        return;
-                    }
+                    if (ne == l_undef)
+                        return l_undef;
                     if (ne == l_false)
                         continue;
-                    if (i < num_l)
-                        cur_l[i] = t;
+                    if (depth < num_l)
+                        cur_l[depth] = t;
                     else
-                        cur_r[i - num_l] = t;
-                    rec(i + 1, joint);
-                    if (bail)
-                        return;
+                        cur_r[depth - num_l] = t;
+                    guards.push_back(joint);
+                    if (++depth < branches.size())
+                        cursors[depth] = 0;
+                    descended = true;
+                    break;
                 }
-            };
-
-        guard_set top(m, u(), elem_sort, v0, &m_rp_cache);
-        rec(0, top);
-        if (bail)
-            return l_undef;
+            }
+            if (descended)
+                continue;
+            if (depth == 0)
+                break;
+            --depth;
+            guards.pop_back();
+        }
     }
     return l_false;
 }
@@ -302,7 +329,8 @@ lbool seq_eq_approx::check(expr* lhs, expr* rhs) {
     m_used.reset();
     m_rp_cache.maybe_reset(1u << 16);
     segments l, r;
-    VERIFY(lhs->get_sort() == rhs->get_sort());
+    if (!u().is_seq(lhs->get_sort()) || lhs->get_sort() != rhs->get_sort())
+        return l_undef;
     
     to_segments(lhs, l); 
     to_segments(rhs, r);

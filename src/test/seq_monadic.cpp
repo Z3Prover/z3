@@ -23,6 +23,7 @@ Author:
 #include "ast/arith_decl_plugin.h"
 #include "ast/rewriter/rewriter_types.h"
 #include "ast/rewriter/seq_rewriter.h"
+#include "ast/rewriter/seq_regex_witness.h"
 #include "ast/seq/seq_monadic.h"
 #include "ast/seq/seq_view_witness.h"
 #include "ast/rewriter/expr_safe_replace.h"
@@ -289,6 +290,101 @@ class seq_monadic_test {
                 ENSURE(threw);
             }
         }
+    }
+
+    void check_live_resource_retry() {
+        expr_ref root = word("ab"), target = word("");
+        for (bool reach : {false, true}) {
+            seq::live_states live(m_rw, m_mode);
+            auto view = reach ? seq::view::reach(root, target, m) : seq::view::membership(root, m);
+            auto search = live.reachable_live(view);
+            m.limit().cancel();
+            ENSURE(!search.at(0));
+            ENSURE(search.failure_reason() == seq::live_states::failure::resource);
+            ENSURE(!search.is_dead());
+            m.limit().reset_cancel();
+            auto retried = live.reachable_live(view);
+            ENSURE(retried.at(0) == root && !retried.failed());
+            seq::live_states fresh(m_rw, m_mode);
+            auto expected = fresh.reachable_live(view);
+            for (unsigned i = 0; ; ++i) {
+                expr* actual = retried.at(i);
+                ENSURE(actual == expected.at(i));
+                if (!actual)
+                    break;
+            }
+        }
+    }
+
+    void check_view_inner_retry(bool generic) {
+        trail_stack trail;
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(trail, m_rw, live, m_mode);
+        sort_ref seq_sort(generic ? u.str.mk_seq(m.mk_bool_sort()) : m_str.get(), m);
+        expr_ref x(m.mk_const("inner-retry-x", seq_sort), m);
+        sort_ref re_sort(re().mk_re(seq_sort), m);
+        expr_ref any(re().mk_full_char(re_sort), m);
+        seq::view_vector views;
+        for (unsigned i = 0; i < 16; ++i) {
+            expr_ref regex = loop(any, 1, i + 2);
+            views.push_back(seq::view::membership(regex, m));
+            m_rw.get_derive().get_cached_cofactors(m_mode, regex);
+        }
+        expr_ref value(m);
+        {
+            scoped_rlimit limit(m.limit(), 32);
+            ENSURE(witness.product_nonempty(x, views, &value) == l_undef);
+            ENSURE(witness.get_failure_reason() == seq::view_failure_reason::resource);
+        }
+        ENSURE(witness.product_nonempty(x, views, &value) == l_true);
+        seq::regex_witness checker(m_rw, m_mode);
+        for (auto const& v : views)
+            ENSURE(checker.accepts(value, v.m_state) == l_true);
+        m.limit().cancel();
+        ENSURE(witness.product_nonempty(x, views, &value) == l_undef);
+        ENSURE(witness.get_failure_reason() == seq::view_failure_reason::resource);
+        m.limit().reset_cancel();
+        ENSURE(witness.product_nonempty(x, views, &value) == l_true);
+    }
+
+    void check_view_unknown_and_sorts() {
+        trail_stack trail;
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(trail, m_rw, live, m_mode);
+        expr_ref x = var("sort-x"), a = word("a");
+        expr_ref condition(m.mk_const("nullable-condition", m.mk_bool_sort()), m);
+        expr_ref epsilon = word("");
+        expr_ref none(re().mk_empty(m_re), m);
+        expr_ref uncertain(m.mk_ite(condition, epsilon, none), m);
+        auto possible = live.reachable_live(seq::view::membership(uncertain, m));
+        ENSURE(!possible.is_dead());
+        trail.push_scope();
+        witness.add(x, seq::view::membership(uncertain, m), nullptr);
+        ENSURE(witness.check() == l_undef);
+        trail.pop_scope(1);
+        trail.push_scope();
+        witness.add(x, seq::view::membership(a, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        trail.pop_scope(1);
+        sort_ref seq(u.str.mk_seq(m.mk_bool_sort()), m);
+        expr_ref xb(m.mk_const("sort-x-bool", seq), m);
+        trail.push_scope();
+        witness.add(xb, seq::view::membership(a, m), nullptr);
+        ENSURE(witness.check() == l_undef);
+        ENSURE(witness.get_failure_reason() == seq::view_failure_reason::unsupported);
+        trail.pop_scope(1);
+        expr_ref unit(u.str.mk_unit(m.mk_true()), m);
+        expr_ref regex(re().mk_to_re(unit), m);
+        trail.push_scope();
+        witness.set_enable_witness(true);
+        witness.add(xb, seq::view::membership(regex, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        expr_ref value = witness.materialize_witness(xb);
+        th_rewriter rw(m);
+        rw(value);
+        ENSURE(value == unit);
+        trail.pop_scope(1);
+        ENSURE(!witness.materialize_witness(xb));
     }
 
     void check(char const* name, expr* term, expr* R, lbool expected) {
@@ -1588,6 +1684,10 @@ public:
         check_view_witness();
         check_view_result_invalidation();
         check_cofactor_exception_retry();
+        check_live_resource_retry();
+        check_view_inner_retry(false);
+        check_view_inner_retry(true);
+        check_view_unknown_and_sorts();
         std::cout << "=== seq_monadic: " << (m_fail == 0 ? "ALL PASS" : "FAILURES") << " ("
                   << m_fail << " fail) ===\n";
         ENSURE(m_fail == 0);

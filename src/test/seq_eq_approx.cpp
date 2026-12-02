@@ -26,6 +26,7 @@ Author:
 #include "ast/rewriter/seq_regex_witness.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "util/rlimit.h"
 #include <iostream>
 #include <sstream>
 #include <random>
@@ -226,6 +227,82 @@ class seq_eq_approx_test {
             auto rhs = sword("abd");
             report("abc = abd, bound restored", m_eq.check(lhs, rhs), l_false);
         }
+    }
+
+    void check_product_cancellation() {
+        expr_ref a = word("a");
+        m_rw.get_derive().get_cached_cofactors(seq::transition_mode::light_antimirov_tm, a);
+        seq_eq_approx::segments lhs, rhs;
+        seq::view_vector views;
+        for (unsigned i = 0; i < 256; ++i)
+            views.push_back(seq::view::membership(a, m));
+        lhs.push_back(views);
+        rhs.push_back(views);
+        unsigned saved = m_eq.max_states();
+        m_eq.set_max_states(1);
+        {
+            scoped_rlimit limit(m.limit(), 2 * views.size() + 64);
+            report("inner expansion cancels", m_eq.intersect_nonempty(lhs, rhs), l_undef);
+            ENSURE(m.limit().is_canceled());
+        }
+        m_eq.set_max_states(saved);
+        report("inner expansion retries", m_eq.intersect_nonempty(lhs, rhs), l_true);
+
+        expr_ref ab = word("ab");
+        expr_ref choice = alt(a, ab);
+        views.reset();
+        for (unsigned i = 0; i < 8; ++i)
+            views.push_back(seq::view::membership(choice, m));
+        lhs[0] = views;
+        rhs[0] = views;
+        m_eq.set_max_states(UINT_MAX);
+        report("inner expansion is bounded", m_eq.intersect_nonempty(lhs, rhs), l_undef);
+        m_eq.set_max_states(saved);
+    }
+
+    void check_bool_sequences() {
+        sort_ref seq(u.str.mk_seq(m.mk_bool_sort()), m);
+        expr_ref_vector words(m);
+        words.push_back(u.str.mk_empty(seq));
+        for (unsigned i = 0; i < 3; ++i) {
+            expr_ref prefix(words.get(i), m);
+            for (bool b : {false, true}) {
+                expr_ref unit(u.str.mk_unit(m.mk_bool_val(b)), m);
+                words.push_back(u.str.mk_concat(prefix, unit));
+            }
+        }
+        for (unsigned i = 0; i < words.size(); ++i)
+            for (unsigned j = 0; j < words.size(); ++j)
+                ENSURE(m_eq.check(words.get(i), words.get(j)) == (i == j ? l_true : l_false));
+        expr_ref x(m.mk_const("bool-x", seq), m);
+        expr_ref empty(u.str.mk_empty(seq), m);
+        expr_ref compound(u.str.mk_concat(x, empty), m);
+        expr_ref literal(u.str.mk_unit(m.mk_false()), m);
+        expr_ref constraint(re().mk_to_re(literal), m);
+        m_eq.add_view(compound, seq::view::membership(constraint, m));
+        report("compound Bool view", m_eq.check(compound, words.get(2)), l_false);
+        m_eq.reset_views();
+        expr_ref symbolic(m.mk_const("bool-element", m.mk_bool_sort()), m);
+        expr_ref unit(u.str.mk_unit(symbolic), m);
+        report("symbolic Bool unit", m_eq.check(unit, words.get(1)), l_true);
+        report("symbolic Bool unit is nonempty", m_eq.check(unit, empty), l_false);
+        expr_ref string_regex = word("a");
+        m_eq.add_view(x, seq::view::membership(string_regex, m));
+        report("wrong-sort installed view", m_eq.check(x, words.get(1)), l_undef);
+        m_eq.reset_views();
+        seq_eq_approx::segments lhs, rhs;
+        seq::view_vector views;
+        views.push_back(seq::view::membership(constraint, m));
+        lhs.push_back(views);
+        views.reset();
+        views.push_back(seq::view::membership(string_regex, m));
+        rhs.push_back(views);
+        report("mixed-sort segments", m_eq.intersect_nonempty(lhs, rhs), l_undef);
+        views.reset();
+        views.push_back(seq::view::reach(constraint, string_regex, m));
+        rhs[0] = views;
+        report("wrong-sort reach target", m_eq.intersect_nonempty(lhs, rhs), l_undef);
+        report("mixed-sort equation", m_eq.check(x, sword("a")), l_undef);
     }
 
     // reach views: the runs between two states, which no regex denotes
@@ -762,6 +839,8 @@ public:
 
         std::cout << "=== seq_eq_approx: state bound ===\n";
         check_state_bound();
+        check_product_cancellation();
+        check_bool_sequences();
 
         std::cout << "=== seq_eq_approx: used terms ===\n";
         {

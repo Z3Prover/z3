@@ -105,22 +105,24 @@ namespace {
     };
 
     static void tst_ncontains_symbolic_unit_clauses() {
-        for (unsigned pos : { 0u, 1u }) {
+        for (unsigned kind : { 0u, 1u, 2u }) for (unsigned pos : { 0u, 1u }) {
             fixture fx;
+            sort* elem_sort = kind == 0 ? fx.u.mk_char_sort() : kind == 1 ? fx.a.mk_int() : fx.m.mk_bool_sort();
+            sort_ref seq_sort(fx.u.str.mk_seq(elem_sort), fx.m);
             expr_ref_vector chars(fx.m), units(fx.m);
             for (unsigned i = 0; i < 5; ++i) {
-                chars.push_back(fx.m.mk_fresh_const("c", fx.u.mk_char_sort()));
+                chars.push_back(fx.m.mk_fresh_const("c", elem_sort));
                 units.push_back(fx.u.str.mk_unit(chars.back()));
             }
-            expr_ref h(fx.u.str.mk_concat(3, units.data(), fx.s), fx.m);
-            expr_ref needle(fx.u.str.mk_concat(2, units.data() + 3, fx.s), fx.m);
+            expr_ref h(fx.u.str.mk_concat(3, units.data(), seq_sort), fx.m);
+            expr_ref needle(fx.u.str.mk_concat(2, units.data() + 3, seq_sort), fx.m);
             auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
             auto& sf = fx.root->facet_as<seq::solver_facet>(fx.arith_id);
             auto& af = fx.root->facet_as<seq::assumption_facet>(fx.assumption_id);
             auto& dm = fx.tree.dep_mgr();
             if (pos == 1) {
-                expr_ref x(fx.m.mk_fresh_const("x", fx.s), fx.m);
-                expr_ref y(fx.m.mk_fresh_const("y", fx.s), fx.m);
+                expr_ref x(fx.m.mk_fresh_const("x", seq_sort), fx.m);
+                expr_ref y(fx.m.mk_fresh_const("y", seq_sort), fx.m);
                 fx.root->facet_as<seq::eq_facet>(fx.eq_id).add_equation(x, y);
             }
             nf.add_ncontains(h, needle, dm.mk_leaf(8));
@@ -139,7 +141,8 @@ namespace {
             ENSURE(!sf.has_conflict());
             unsigned values[] = { 97, 98, 99, 97, 99 };
             for (unsigned i = 0; i < 5; ++i) {
-                expr_ref value(fx.u.str.mk_char(values[i]), fx.m);
+                expr_ref value(kind == 0 ? fx.u.str.mk_char(values[i]) :
+                    kind == 1 ? fx.a.mk_int(values[i]) : fx.m.mk_bool_val(values[i] % 2 != 0), fx.m);
                 expr_ref equal(fx.m.mk_eq(chars.get(i), value), fx.m);
                 sf.add_constraint(equal);
             }
@@ -282,13 +285,86 @@ namespace {
     }
 
     static void tst_ncontains_symbolic_length_split() {
-        for (bool integers : { false, true }) {
+        for (unsigned kind : { 0u, 1u, 2u }) for (bool empty : { false, true }) {
             fixture fx;
-            sort* s = integers ? fx.u.str.mk_seq(fx.a.mk_int()) : fx.s;
-            expr_ref h(fx.m.mk_fresh_const("h", s), fx.m);
+            sort* elem_sort = kind == 0 ? fx.u.mk_char_sort() : kind == 1 ? fx.a.mk_int() : fx.m.mk_bool_sort();
+            sort_ref s(fx.u.str.mk_seq(elem_sort), fx.m);
+            expr_ref h(empty ? fx.u.str.mk_empty(s) : fx.m.mk_fresh_const("h", s), fx.m);
             expr_ref needle(fx.m.mk_fresh_const("needle", s), fx.m);
             fx.root->facet_as<seq::ncontains_facet>(fx.nc_id).add_ncontains(h, needle);
             ENSURE(fx.tree.solve() == stx::search_result::sat);
+        }
+    }
+
+    static void tst_ncontains_generic_clone_scope() {
+        for (bool integers : { false, true }) {
+            fixture fx;
+            sort* elem_sort = integers ? fx.a.mk_int() : fx.m.mk_bool_sort();
+            sort_ref s(fx.u.str.mk_seq(elem_sort), fx.m);
+            expr_ref x(fx.m.mk_fresh_const("x", s), fx.m);
+            expr_ref elem(integers ? fx.a.mk_int(42) : fx.m.mk_true(), fx.m);
+            expr_ref unit(fx.u.str.mk_unit(elem), fx.m);
+            auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
+            nf.add_ncontains(x, unit);
+            nf.advance_qhead(nf.ncontains().size());
+            trail_stack clone_trail;
+            scoped_ptr<stx::facet_i> copy(nf.clone(clone_trail));
+            auto& clone = static_cast<seq::ncontains_facet&>(*copy);
+            th_rewriter rw(fx.m);
+            auto fact = [&](seq::ncontains_facet const& facet) {
+                for (auto const& nc : facet.ncontains()) {
+                    if (!nc.active())
+                        continue;
+                    expr_ref result = nc.fact(fx.u);
+                    rw(result);
+                    return result;
+                }
+                UNREACHABLE();
+                return expr_ref(fx.m);
+            };
+            expr_ref initial = fact(nf);
+            clone_trail.push_scope();
+            expr_ref_vector replacement(fx.m);
+            replacement.push_back(unit);
+            clone.apply_subst(x, replacement, nullptr);
+            ENSURE(fx.m.is_false(fact(clone)) && fact(nf) == initial);
+            ENSURE(clone.qhead() == 0 && nf.qhead() == 1);
+            clone_trail.pop_scope(1);
+            ENSURE(fact(clone) == initial && clone.qhead() == 1);
+            fx.trail.push_scope();
+            replacement.reset();
+            nf.apply_subst(x, replacement, nullptr);
+            ENSURE(fx.m.is_true(fact(nf)) && fact(clone) == initial);
+            fx.trail.pop_scope(1);
+            ENSURE(fact(nf) == initial && nf.qhead() == 1);
+        }
+    }
+
+    static void tst_ncontains_generic_exclusion_scope() {
+        for (bool integers : {false, true}) {
+            fixture fx;
+            sort* elem_sort = integers ? fx.a.mk_int() : fx.m.mk_bool_sort();
+            sort_ref s(fx.u.str.mk_seq(elem_sort), fx.m);
+            expr_ref x(fx.m.mk_fresh_const("x", s), fx.m);
+            expr_ref a(integers ? fx.a.mk_int(42) : fx.m.mk_true(), fx.m);
+            expr_ref b(integers ? fx.a.mk_int(43) : fx.m.mk_false(), fx.m);
+            expr_ref needle(fx.u.str.mk_unit(a), fx.m);
+            expr_ref other(fx.u.str.mk_unit(b), fx.m);
+            auto& nf = fx.root->facet_as<seq::ncontains_facet>(fx.nc_id);
+            auto& mf = fx.root->facet_as<seq::mem_facet>(fx.mem_id);
+            auto& ef = fx.root->facet_as<seq::eq_facet>(fx.eq_id);
+            nf.add_ncontains(x, needle);
+            for (bool contains : {true, false}) {
+                fx.trail.push_scope();
+                seq::ncontains_propagation propagation(fx.m, fx.u, fx.a);
+                ENSURE(propagation.propagate(*fx.root) == stx::simplify_result::satisfied);
+                ENSURE(nf.is_satisfied() && mf.memberships().size() == 1);
+                ef.add_equation(x, contains ? needle : other);
+                ENSURE(fx.tree.solve() == (contains ? stx::search_result::unsat : stx::search_result::sat));
+                fx.trail.pop_scope(1);
+                fx.root->clear_status();
+                ENSURE(!nf.is_satisfied() && mf.memberships().empty() && ef.equations().empty());
+            }
         }
     }
 
@@ -621,6 +697,8 @@ namespace {
 void tst_seq_ncontains_facet() {
     tst_ncontains_occurrences_inside_symbolic_tokens();
     tst_ncontains_symbolic_length_split();
+    tst_ncontains_generic_clone_scope();
+    tst_ncontains_generic_exclusion_scope();
     tst_ncontains_length_split_backtracking();
     tst_ncontains_symbolic_unit_clauses();
     tst_ncontains_symbolic_unit_false_clause();

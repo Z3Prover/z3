@@ -107,6 +107,8 @@ namespace seq {
         void reset_ivl_cache();
         void reset_result();
         bool checkpoint();
+        bool resource_checkpoint();
+        bool valid_views(expr* var, view_vector const& views) const;
         static void dedup_views(view_vector const& in, view_vector& out);
         static signature mk_signature(view_vector const& views);
         void minimize_core(expr* var, unsigned_vector const& indices);

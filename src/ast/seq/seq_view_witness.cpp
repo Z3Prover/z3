@@ -64,11 +64,34 @@ namespace seq {
         return sig;
     }
 
+    bool view_witness::resource_checkpoint() {
+        // Inner polls must not charge the callback's refinement-ranking budget.
+        if (!m.inc()) {
+            m_failure = view_failure_reason::resource;
+            return true;
+        }
+        return false;
+    }
+
     bool view_witness::checkpoint() {
+        if (resource_checkpoint())
+            return true;
         if (!m_checkpoint)
             return false;
         m_failure = m_checkpoint();
         return m_failure != view_failure_reason::none;
+    }
+
+    bool view_witness::valid_views(expr* var, view_vector const& views) const {
+        if (!u().is_seq(var->get_sort()))
+            return false;
+        for (auto const& v : views) {
+            sort* seq_sort = nullptr;
+            if (!v.m_state || !u().is_re(v.m_state->get_sort(), seq_sort) || seq_sort != var->get_sort() ||
+                (v.m_target && v.m_target->get_sort() != v.m_state->get_sort()))
+                return false;
+        }
+        return true;
     }
 
     lbool view_witness::nullable(expr* r) {
@@ -117,8 +140,11 @@ namespace seq {
         };
         svector<transition> transitions;
         svector<unsigned> bounds;
+        expr_ref_vector targets(m);
         bounds.push_back(0);
         for (auto const& [guard, target] : derivative_cofactors(r)) {
+            if (resource_checkpoint())
+                return nullptr;
             if (re().is_empty(target))
                 continue;
             range_predicate* predicate = nullptr;
@@ -135,7 +161,7 @@ namespace seq {
                 result->ok = false;
                 break;
             }
-            m_ivl_pin.push_back(target);
+            targets.push_back(target);
             for (auto const& range : predicate->ranges()) {
                 transitions.push_back({ range.first, range.second, target });
                 bounds.push_back(range.first);
@@ -148,6 +174,8 @@ namespace seq {
 
         ptr_vector<expr> hits;
         for (unsigned i = 0; result->ok && i < bounds.size(); ++i) {
+            if (resource_checkpoint())
+                return nullptr;
             unsigned lo = bounds[i];
             unsigned hi = i + 1 < bounds.size() ? bounds[i + 1] - 1 : max_char;
             hits.reset();
@@ -171,6 +199,7 @@ namespace seq {
             result->ranges.push_back({ lo, hi, result->targets.size(), hits.size() });
             result->targets.append(hits.size(), hits.data());
         }
+        m_ivl_pin.append(targets);
         m_ivl_pin.push_back(r);
         m_ivl_cache.insert(r, owned.detach());
         return result->ok ? result : nullptr;
@@ -180,7 +209,7 @@ namespace seq {
         m_failure = view_failure_reason::none;
         sort* elem_sort = nullptr;
         sort* seq_sort = var->get_sort();
-        if (!u().is_seq(seq_sort, elem_sort)) {
+        if (!valid_views(var, input) || !u().is_seq(seq_sort, elem_sort)) {
             m_failure = view_failure_reason::unsupported;
             return l_undef;
         }
@@ -309,6 +338,8 @@ namespace seq {
         uint64_t const inner_limit = 1u << 16;
         uint64_t inner_steps = 0;
         auto inner_step = [&]() {
+            if (resource_checkpoint())
+                return true;
             ++inner_steps;
             m_max_state_expansion = std::max(m_max_state_expansion, static_cast<unsigned>(inner_steps));
             if (inner_steps <= inner_limit)
@@ -327,9 +358,15 @@ namespace seq {
 
         auto sweep = [&]() {
             for (unsigned i = 0; i < n; ++i) {
-                sweep_lists[i] = interval_cofactors(state[i], var0);
-                if (!sweep_lists[i])
+                if (resource_checkpoint()) {
+                    bail = true;
                     return false;
+                }
+                sweep_lists[i] = interval_cofactors(state[i], var0);
+                if (!sweep_lists[i]) {
+                    bail = m_failure != view_failure_reason::none;
+                    return false;
+                }
                 if (sweep_lists[i]->ranges.empty())
                     return true;
                 sweep_cursors[i] = 0;
@@ -425,6 +462,10 @@ namespace seq {
                     return;
                 }
                 for (auto const& [guard, target] : *branches[i]) {
+                    if (inner_step()) {
+                        bail = true;
+                        return;
+                    }
                     if (re().is_empty(target))
                         continue;
                     guard_set next = accumulated;
@@ -471,8 +512,11 @@ namespace seq {
                 if (swept)
                     continue;
             }
-            for (unsigned i = 0; i < n; ++i)
+            for (unsigned i = 0; i < n; ++i) {
+                if (resource_checkpoint())
+                    return l_undef;
                 branches[i] = &derivative_cofactors(state[i]);
+            }
             guard_set top(m, u(), elem_sort, var0, &m_rp_cache);
             enumerate(0, top);
             if (bail)
@@ -523,6 +567,11 @@ namespace seq {
             view_vector views;
             for (unsigned index : groups[group])
                 views.push_back(m_assertions[index].m_view);
+            if (!valid_views(vars[group], views)) {
+                m_failure = view_failure_reason::unsupported;
+                m_last_result = l_undef;
+                return l_undef;
+            }
             signature sig = mk_signature(views);
             auto cached = m_product_cache.find(sig);
             lbool result = cached == m_product_cache.end() ? l_undef : cached->second;

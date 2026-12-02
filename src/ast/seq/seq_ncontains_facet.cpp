@@ -134,15 +134,6 @@ namespace seq {
                 out.push_back(&nc);
     }
 
-    // Build a str.++ chain expr from a token list, for querying
-    // solver_facet's length-gate (`u.str.mk_length` needs an actual
-    // sequence-sorted expr, not a token vector).
-    static expr* tokens_to_expr(seq_util& u, ast_manager& m, expr_ref_vector const& ts) {
-        if (ts.empty())
-            return u.str.mk_empty(u.str.mk_string(zstring())->get_sort());
-        return u.str.mk_concat(ts.size(), ts.data(), ts[0]->get_sort());
-    }
-
     // Compare `h`'s tokens at [pos, pos+n.size()) against `n`, token by
     // token. Returns `l_true` if every position is a resolved match
     // (either identical pointers, i.e. the same variable/constant token,
@@ -421,8 +412,9 @@ namespace seq {
             // sound proxy here because variable tokens may denote strings of
             // any length. Checked last because it calls the arithmetic
             // solver.
-            expr* h_expr = tokens_to_expr(u, m, nc.m_haystack);
-            expr* n_expr = tokens_to_expr(u, m, nc.m_needle);
+            sort* seq_sort = nc.m_needle[0]->get_sort();
+            expr_ref h_expr(u.str.mk_concat(nc.m_haystack, seq_sort), m);
+            expr_ref n_expr(u.str.mk_concat(nc.m_needle, seq_sort), m);
             expr_ref len_h(u.str.mk_length(h_expr), m);
             expr_ref len_n(u.str.mk_length(n_expr), m);
             expr_ref gate(m.mk_not(a.mk_le(len_n, len_h)), m); // len(h) < len(n)
@@ -498,8 +490,10 @@ namespace seq {
             auto const& nc = f.ncontains()[idx];
             if (!nc.active())
                 continue;
-            expr_ref haystack(tokens_to_expr(u, m, nc.m_haystack), m);
-            expr_ref needle(tokens_to_expr(u, m, nc.m_needle), m);
+            sort* seq_sort = !nc.m_haystack.empty() ? nc.m_haystack[0]->get_sort() :
+                !nc.m_needle.empty() ? nc.m_needle[0]->get_sort() : u.mk_string_sort();
+            expr_ref haystack(u.str.mk_concat(nc.m_haystack, seq_sort), m);
+            expr_ref needle(u.str.mk_concat(nc.m_needle, seq_sort), m);
             expr_ref len_h(u.str.mk_length(haystack), m);
             expr_ref len_n(u.str.mk_length(needle), m);
             expr_ref shorter(a.mk_lt(len_h, len_n), m);
