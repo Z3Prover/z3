@@ -429,7 +429,8 @@ class WslBootstrapTests(unittest.TestCase):
         for name, member, payload in (
             ("fstar", "fstar/fstar/bin/fstar.exe", '#!/bin/sh\necho "F* 2026.10.25"\n'),
             ("pwsh", "pwsh", '#!/bin/sh\ntest "${DOTNET_SYSTEM_GLOBALIZATION_INVARIANT:-}" = 1 || exit 78\n'
-             'printf "pwsh:%s\\n" "$@" >> "$BOOT_LOG"\n'),
+             'printf "pwsh:%s\\n" "$@" >> "$BOOT_LOG"\n'
+             '[ "$1" = --version ] || printf "generator:%s\\n" "$CMAKE_GENERATOR" >> "$BOOT_LOG"\n'),
         ):
             with tarfile.open(root / f"{name}.tar.gz", "w:gz") as archive:
                 data = payload.encode()
@@ -483,6 +484,19 @@ cp "$FIXTURE/$archive.tar.gz" "$2"
         self.assertNotIn("pwsh:", log)
         self.assertNotIn("opam", log)
         self.assertFalse((workspace / "tools/fstar/bin/fstar.exe").exists())
+
+    def test_existing_make_is_used_when_ninja_is_unavailable(self):
+        root, _, command, env = self.fixture()
+        bin_dir = root / "bin"
+        for tool in ("bash", "uname", "mkdir", "tar", "gzip", "chmod", "cp", "cat", "make"):
+            executable = shutil.which(tool)
+            if not executable:
+                self.skipTest(f"needs {tool}")
+            (bin_dir / tool).symlink_to(executable)
+        result = subprocess.run(command, env=dict(env, PATH=str(bin_dir)),
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("generator:Unix Makefiles", (root / "bootstrap.log").read_text())
 
 
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),

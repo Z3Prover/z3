@@ -39,7 +39,8 @@ test('build readiness requires only WSL tools, not Windows C++ or Fstar installa
     assert.equal(result.ready, true);
     assert.equal(result.build_platform, 'wsl');
     assert.deepEqual(calls.map(call => call.file), ['whoami.exe', 'wsl.exe']);
-    assert.match(calls[1].args.at(-1), /cmake ninja python3 curl tar sha256sum git/);
+    assert.match(calls[1].args.at(-1), /cmake python3 curl tar sha256sum git/);
+    assert.match(calls[1].args.at(-1), /command -v ninja \|\| command -v make/);
 });
 
 test('successful identity discovery cannot mask a WSL execution failure', () => {

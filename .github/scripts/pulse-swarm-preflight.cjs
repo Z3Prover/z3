@@ -26,7 +26,9 @@ function checkReadiness({execute = (file, args) => spawnSync(file, args,
     }
     probe('WSL OCaml build tools', 'wsl.exe', ['--exec', 'sh', '-lc',
         'set -eu; test "$(uname -m)" = x86_64; ' +
-        'for tool in bash cmake ninja python3 curl tar sha256sum git; do command -v "$tool"; done; ' +
+        'for tool in bash cmake python3 curl tar sha256sum git; do ' +
+        'command -v "$tool" || { echo "Missing required WSL tool: $tool" >&2; exit 1; }; done; ' +
+        'command -v ninja || command -v make || { echo "WSL needs Ninja or GNU Make" >&2; exit 1; }; ' +
         'printf "#include <concepts>\\nstatic_assert(std::integral<int>);\\n" | c++ -std=c++20 -x c++ -fsyntax-only -; ' +
         'test "$(opam exec --switch=fstar53 -- ocamlc -version)" = "5.3.0"; ' +
         'opam exec --switch=fstar53 -- ocamlfind query zarith']);

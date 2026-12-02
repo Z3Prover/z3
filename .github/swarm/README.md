@@ -119,7 +119,7 @@ durable backlog. Integrate or archive candidates before retention expires.
 1. Have an upstream administrator register the four runners with `Z3Prover/z3`,
    or grant it access through an organization runner group, and assign the labels
    in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL
-   with Linux C++20, CMake/Ninja, Python, Git, curl/tar/sha256sum and the OCaml 5.3.0
+   with Linux C++20, CMake, Ninja or GNU Make, Python, Git, curl/tar/sha256sum and the OCaml 5.3.0
    switch `fstar53` with Zarith required by `fstar/tools/build_ocaml_checker.ps1`;
    agents report missing prerequisites rather than modifying shared toolchains.
    PowerShell 7 and Linux F* are bootstrapped from pinned, SHA-256-verified portable

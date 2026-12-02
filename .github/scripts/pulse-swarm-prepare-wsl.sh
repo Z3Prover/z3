@@ -32,7 +32,12 @@ fi
 printf 'FSTAR_SHA256=%s\nPOWERSHELL_SHA256=%s\n' "$fstar_sha" "$pwsh_sha"
 "$tools/fstar/bin/fstar.exe" --version
 "$tools/pwsh/pwsh" --version
-export CMAKE_GENERATOR=Ninja
+if command -v ninja >/dev/null 2>&1; then
+  export CMAKE_GENERATOR=Ninja
+else
+  command -v make >/dev/null
+  export CMAKE_GENERATOR='Unix Makefiles'
+fi
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$source"
 exec opam exec --switch=fstar53 -- "$tools/pwsh/pwsh" -NoLogo -NoProfile -NonInteractive \
   -File "$source/fstar/tools/build_ocaml_checker.ps1" "$@"
