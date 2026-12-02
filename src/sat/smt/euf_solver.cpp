@@ -32,6 +32,7 @@ Author:
 #include "sat/smt/recfun_solver.h"
 #include "sat/smt/specrel_solver.h"
 #include "sat/smt/ff_solver.h"
+#include "sat/smt/seq_solver.h"
 
 namespace euf {
 
@@ -130,6 +131,8 @@ namespace euf {
             return nullptr;
         if (fid == m.get_user_sort_family_id())
             return nullptr;
+        if (fid == seq_util(m).get_char_family_id())
+            return get_solver(seq_util(m).get_family_id(), nullptr);
         pb_util pb(m);
         bv_util bvu(m);
         array_util au(m);
@@ -164,6 +167,8 @@ namespace euf {
             ext = alloc(ff_sat::solver, *this);
         else if (sp.get_family_id() == fid)
             ext = alloc(specrel::solver, *this, fid);
+        else if (seq_util(m).get_family_id() == fid)
+            ext = alloc(seq::solver, *this);
         
         if (ext) 
             add_solver(ext);        

@@ -18,9 +18,25 @@ jobs:
   benchmarks:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        configuration: [nseq, sat-smt]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      # Public regression subsets; external regexes/QF_S collections are not
+      # present in z3test. Keep this checkout pinned for reproducible selection.
+      - name: Fetch public string and regex regressions
+        if: matrix.configuration == 'sat-smt'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: z3prover/z3test
+          ref: 8c1f792bf1e692360c51c1109bf182e2da8ada6d
+          path: z3test
+          sparse-checkout: regressions/smt2
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -47,13 +63,21 @@ jobs:
           python -c "import z3; x = z3.Int('x'); s = z3.Solver(); s.add(x > 0); assert s.check() == z3.sat; print(s.model())"
 
       - name: Run checked-in string-extras corpus
-        run: python scripts/run_string_extras.py --binary build/z3 --output reports/string-extras --jobs 2
+        run: python scripts/run_string_extras.py --binary build/z3 --configuration ${{ matrix.configuration }} --output reports/string-extras --jobs 2
+
+      - name: Run public regex regressions with SAT SMT
+        if: ${{ !cancelled() && matrix.configuration == 'sat-smt' }}
+        run: python scripts/run_string_extras.py --binary build/z3 --configuration sat-smt --suite regexes --corpus z3test/regressions/smt2 --output reports/regexes --jobs 2
+
+      - name: Run public QF_S regressions with SAT SMT
+        if: ${{ !cancelled() && matrix.configuration == 'sat-smt' }}
+        run: python scripts/run_string_extras.py --binary build/z3 --configuration sat-smt --suite QF_S --corpus z3test/regressions/smt2 --output reports/QF_S --jobs 2
 
       - name: Upload results and solver statistics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: string-extras-results
-          path: reports/string-extras
+          name: string-extras-results-${{ matrix.configuration }}
+          path: reports
           if-no-files-found: warn
           retention-days: 14

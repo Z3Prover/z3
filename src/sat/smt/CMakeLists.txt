@@ -45,6 +45,7 @@ z3_add_component(sat_smt
     q_solver.cpp
     recfun_solver.cpp
     sat_th.cpp
+    seq_solver.cpp
     sls_solver.cpp
     specrel_solver.cpp
     tseitin_theory_checker.cpp
@@ -56,5 +57,6 @@ z3_add_component(sat_smt
     euf
     mbp
     params
+    smt
 )
 

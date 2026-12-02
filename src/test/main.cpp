@@ -53,6 +53,7 @@
     X(seq_eq_facet) \
     X(seq_proof) \
     X(seq_ho_facet) \
+    X(seq_sat) \
     X(seq_lex_facet) \
     X(seq_mem_facet) \
     X(seq_ncontains_facet) \
