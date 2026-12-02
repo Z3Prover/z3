@@ -55,6 +55,7 @@ jobs:
         with:
           repository: Z3Prover/z3
           ref: ${{ steps.control.outputs.sha }}
+          sparse-checkout: .github
           persist-credentials: false
       - name: Assign exactly one lane to each runner
         id: matrix
@@ -107,6 +108,7 @@ jobs:
           repository: Z3Prover/z3
           ref: ${{ needs.resolve.outputs.control-sha }}
           path: pulse-control
+          sparse-checkout: .github
           persist-credentials: false
       - name: Set up job-local Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -166,6 +168,11 @@ jobs:
           repository: Z3Prover/z3test
           ref: ${{ needs.resolve.outputs.corpus-sha }}
           path: pulse-corpus
+          sparse-checkout: |
+            regressions/proofs
+            regressions/smtlib-qfbv
+            regressions/finite_field
+            regressions/smtlib-sample
           persist-credentials: false
       - name: Download exact public benchmark report and inputs as data
         if: inputs.mode != 'probe' && needs.resolve.outputs.regressions-artifact != ''

@@ -60,6 +60,7 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
 
 function allowedFile(name) {
     return /^fstar\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.(?:fst|fsti|ml|mli|py|ps1|json|smt2|md)$/.test(name) &&
+        !name.startsWith('fstar/benchmarks/fstar-build/') &&
         !name.split('/').some(part => part === '..' || part === '.git');
 }
 

@@ -27,6 +27,7 @@ jobs:
           repository: Z3Prover/z3
           ref: feat/fstar-independent-proof-checker
           path: pulse-dashboard
+          sparse-checkout: .github/swarm
           persist-credentials: false
       - name: Package only public dashboard assets
         shell: powershell

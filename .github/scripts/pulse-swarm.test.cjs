@@ -94,6 +94,15 @@ test('out-of-scope edits are retained as a rejected handoff, never exported as p
     assert.equal(fs.existsSync(path.join(output, 'change.patch')), false);
 });
 
+test('workers cannot export edits to the immutable benchmark input corpus', t => {
+    const f = fixture(t);
+    const corpus = path.join(f.source, 'fstar', 'benchmarks', 'fstar-build');
+    fs.mkdirSync(corpus, {recursive: true});
+    fs.writeFileSync(path.join(corpus, 'case.smt2'), '(assert false)\n');
+    assert.throws(() => finalize({...f, outcome: 'success'}), /Out-of-scope/);
+    assert.equal(fs.existsSync(path.join(f.root, 'output', 'change.patch')), false);
+});
+
 test('an unchanged source/evidence round preserves a candidate without calling an agent', t => {
     const f = fixture(t);
     fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let x = 1\n');
