@@ -36,11 +36,18 @@ jobs:
       - name: Resolve trusted upstream control revision
         id: control
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MODE: ${{ inputs.mode }}
         with:
           script: |
             const repo = {owner: 'Z3Prover', repo: 'z3'};
+            const preparing = process.env.MODE === 'prepare';
+            if (preparing && (context.eventName !== 'workflow_dispatch' ||
+                context.ref !== 'refs/heads/feat/fstar-independent-proof-checker' ||
+                !/^[a-f0-9]{40}$/.test(context.sha)))
+              throw new Error('Preparation requires an immutable feature-branch dispatch');
             const {data} = await github.rest.repos.getCommit({...repo,
-              ref: 'feat/fstar-independent-proof-checker'});
+              ref: preparing ? context.sha : 'feat/fstar-independent-proof-checker'});
             core.setOutput('sha', data.sha);
       - name: Checkout trusted control code, never worker or producer code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,20 +66,20 @@ jobs:
             const fs = require('node:fs');
             const path = require('node:path');
             const config = require('./.github/swarm/config.json');
-            if (!['work', 'probe', 'preflight'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
+            if (!['work', 'prepare', 'probe', 'preflight'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
                 config.execution_repository !== `${context.repo.owner}/${context.repo.repo}`)
-              throw new Error('Workers require upstream execution and github-actions authentication in work, probe or preflight mode.');
-            if (process.env.MODE !== 'work') {
+              throw new Error('Workers require upstream execution and a supported github-actions mode.');
+            if (!['work', 'prepare'].includes(process.env.MODE)) {
               core.setOutput('matrix', JSON.stringify({include: config.lanes}));
               core.setOutput('copilot-version', config.copilot_version);
             } else {
               const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
-              const task = await prepare({github, context, core, config,
+              const task = await prepare({github, context, core, config, mode: process.env.MODE,
                 directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
               await require('./.github/scripts/pulse-swarm.cjs').workerMatrix({github, context, core, config, task});
             }
       - name: Publish the pinned upstream-defined plan for all four lanes
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-swarm-plan
@@ -92,7 +99,7 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     runs-on: [self-hosted, Windows, X64, '${{ matrix.label }}']
-    timeout-minutes: ${{ inputs.mode == 'work' && 270 || 60 }}
+    timeout-minutes: ${{ inputs.mode == 'prepare' && 120 || inputs.mode == 'work' && 270 || 60 }}
     defaults:
       run:
         shell: pwsh
@@ -101,6 +108,7 @@ jobs:
       SWARM_LANE: ${{ matrix.id }}
       SWARM_FOCUS: ${{ matrix.focus }}
       SWARM_CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
+      SWARM_MODE: ${{ inputs.mode }}
     steps:
       - name: Checkout trusted upstream harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,6 +151,8 @@ jobs:
           $pwsh = Join-Path $env:SWARM_ROOT 'pwsh'
           Expand-Archive -LiteralPath $zip -DestinationPath $pwsh
           $pwsh | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          if ($env:SWARM_MODE -eq 'prepare') { exit 0 }
           $copilotZip = Join-Path $env:SWARM_ROOT 'copilot.zip'
           Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/github/copilot-cli/releases/download/v$env:CLI_VERSION/copilot-win32-x64.zip" -OutFile $copilotZip
           if ((Get-FileHash $copilotZip -Algorithm SHA256).Hash -ne 'e4e93ea46f8d2062b5a6bc892ad8b768a4f84f203395e0e4ba314b1a37645e0b') { throw 'Copilot checksum mismatch' }
@@ -151,7 +161,6 @@ jobs:
           $cli = @(Get-ChildItem -LiteralPath $tools -Recurse -Filter copilot.exe -File)
           if ($cli.Count -ne 1) { throw 'Expected exactly one Copilot executable' }
           "SWARM_CLI=$($cli[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Probe Copilot authentication after build prerequisites pass
         if: inputs.mode == 'probe'
         timeout-minutes: 5
@@ -162,7 +171,7 @@ jobs:
           node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" probe
           exit $LASTEXITCODE
       - name: Checkout isolated pinned checker source
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Z3Prover/z3
@@ -170,14 +179,14 @@ jobs:
           path: pulse-source
           persist-credentials: false
       - name: Download pinned upstream plan
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pulse-swarm-plan
           path: ${{ env.SWARM_ROOT }}
           github-token: ${{ github.token }}
       - name: Checkout the pinned public benchmark corpus
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Z3Prover/z3test
@@ -240,15 +249,15 @@ jobs:
           github-token: ${{ github.token }}
       - name: Initialize bounded lane task
         id: init
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" init
       - name: Allocate isolated WSL-native C++ build workspace
-        if: inputs.mode == 'work' && steps.init.outputs.waiting-for-integration != 'true'
+        if: (inputs.mode == 'work' || inputs.mode == 'prepare') && steps.init.outputs.waiting-for-integration != 'true'
         timeout-minutes: 3
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" wsl-init
       - name: Prepare verified native checker without inference
-        if: inputs.mode == 'work'
-        timeout-minutes: 90
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
+        timeout-minutes: ${{ inputs.mode == 'prepare' && 60 || 90 }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" prepare
       - name: Locate partial proofs on the fixed benchmark sample before inference
         id: baseline
@@ -264,7 +273,7 @@ jobs:
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" run
       - name: Export candidate patch and explicit validation status
         id: export
-        if: always() && steps.init.outcome == 'success'
+        if: always() && inputs.mode == 'work' && steps.init.outcome == 'success'
         env:
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" finish
@@ -282,7 +291,7 @@ jobs:
         if: always() && steps.init.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pulse-swarm-result-${{ matrix.id }}
+          name: ${{ inputs.mode == 'prepare' && 'pulse-swarm-preparation' || 'pulse-swarm-result' }}-${{ matrix.id }}
           path: ${{ env.SWARM_ROOT }}\output
           if-no-files-found: error
           retention-days: 30

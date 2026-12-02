@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Check build prerequisites without inference, probe authentication, or work
+        description: Check prerequisites, prepare the checker without inference, probe authentication, or work
         type: choice
-        options: [work, probe, preflight]
+        options: [work, prepare, probe, preflight]
         default: work
   push:
     branches: [feat/fstar-independent-proof-checker]

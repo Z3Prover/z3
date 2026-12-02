@@ -148,6 +148,53 @@ function fixture(t) {
     return {...args, git};
 }
 
+test('preparation-only plans pin the dispatch revision without evidence or handoff history', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-prepare-test-'));
+    t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
+    const pinned = 'b'.repeat(40), requests = [];
+    const config = {repository: 'Z3Prover/z3', execution_repository: 'Z3Prover/z3',
+        source_repository: 'Z3Prover/z3', source_ref: 'mutable-branch', credits_per_worker: 30,
+        lanes: [1, 2, 3, 4].map(i => ({id: `fstar-${i}`}))};
+    const github = {rest: {repos: {getCommit: async args => {
+        requests.push(args);
+        return {data: {sha: args.repo === 'z3' ? pinned : sha}};
+    }}, actions: {listWorkflowRuns: () => assert.fail('Preparation must not query history')}}};
+    const context = {repo: {owner: 'Z3Prover', repo: 'z3'}, sha: pinned};
+    const core = {setOutput() {}, summary: {
+        addHeading() {return this;}, addRaw() {return this;}, async write() {},
+    }};
+    const args = {github, context, core, config, directory, mode: 'prepare'};
+    const task = await prepare(args);
+    const matrix = await workerMatrix({...args, task});
+    assert.deepEqual(requests.map(r => [r.repo, r.ref]), [['z3', pinned], ['z3test', 'master']]);
+    assert.equal(task.credits, 0);
+    assert.deepEqual(task.evidence, []);
+    assert.equal(matrix.include.length, 4);
+    assert.ok(matrix.include.every(lane => !lane.previous_run && !lane.previous_artifact));
+    await assert.rejects(prepare({...args, context: {...context, sha: 'feature'}}), /pinned dispatch revision/);
+    await assert.rejects(workerMatrix({...args, task: {...task, credits: 30}}), /Invalid or stale/);
+});
+
+test('preparation-only tasks cannot invoke work or probe inference even with a ready checker', t => {
+    const f = fixture(t);
+    const taskFile = path.join(f.root, 'task.json');
+    const task = JSON.parse(fs.readFileSync(taskFile, 'utf8'));
+    task.mode = 'prepare';
+    task.credits = 0;
+    task.prepared_checker = {ready: true, source_sha: task.source_sha,
+        checker_windows: path.join(f.source, 'fstar', 'Example.fst')};
+    fs.writeFileSync(taskFile, JSON.stringify(task));
+    for (const command of ['run', 'probe']) {
+        const result = spawnSync(process.execPath, [path.join(__dirname, 'pulse-swarm-worker.cjs'), command],
+            {encoding: 'utf8', env: {...process.env, SWARM_ROOT: f.root, SWARM_SOURCE: f.source,
+                SWARM_CLI: process.execPath}});
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /Preparation-only tasks cannot run inference/);
+        assert.equal(fs.existsSync(path.join(f.root, 'output', 'agent.log')), false);
+        assert.equal(fs.existsSync(path.join(f.root, 'probe', 'agent.log')), false);
+    }
+});
+
 test('exports new and modified F* sources against the pinned base, without claiming verification', t => {
     const f = fixture(t);
     fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let x = 1\n');

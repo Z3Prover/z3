@@ -224,7 +224,7 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
     if (task.source_directory !== source || task.output_directory !== output ||
         task.build_directory !== path.join(root, 'build')) throw new Error('Unexpected preparation paths');
     const manifest = path.join(output, validation ? 'validation-preparation.json' : 'preparation.json');
-    const prepared = {ready: false, source_sha: task.source_sha, control_sha: env.SWARM_CONTROL_SHA,
+    const prepared = {ready: false, mode: task.mode || 'work', source_sha: task.source_sha, control_sha: env.SWARM_CONTROL_SHA,
         build_platform: 'wsl', started_at: new Date().toISOString()};
     try {
         const readiness = JSON.parse(readSmall(path.join(root, 'readiness', 'readiness.json')));
@@ -355,7 +355,10 @@ function finalize({root, source, outcome}) {
 }
 
 function run({root, source, cli, probe = false}) {
-    const task = probe ? null : JSON.parse(readSmall(path.join(root, 'task.json')));
+    const savedTask = JSON.parse(readSmall(path.join(root, 'task.json')) || 'null');
+    if (savedTask?.mode === 'prepare') throw new Error('Preparation-only tasks cannot run inference');
+    const task = probe ? null : savedTask;
+    if (!probe && !task) throw new Error('Missing worker task; no inference started');
     if (task?.waiting_for_integration) return 0;
     if (task && (!task.prepared_checker?.ready || task.prepared_checker.source_sha !== task.source_sha ||
         !fs.existsSync(task.prepared_checker.checker_windows)))

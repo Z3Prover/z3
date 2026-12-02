@@ -24,16 +24,21 @@ function selectReport(run, artifacts, kind) {
     return matches[0];
 }
 
-async function prepare({github, context, core, config, directory}) {
+async function prepare({github, context, core, config, directory, mode = 'work'}) {
     if (![config.repository, config.execution_repository].includes(`${context.repo.owner}/${context.repo.repo}`))
         throw new Error('Swarm control runs only upstream or on its configured execution backend');
     const source = repo(config.source_repository);
-    const {data: commit} = await github.rest.repos.getCommit({...source, ref: config.source_ref});
-    if (!/^[a-f0-9]{40}$/.test(commit.sha)) throw new Error('Invalid source revision');
+    if (!['work', 'prepare'].includes(mode)) throw new Error('Invalid plan mode');
+    const sourceRef = mode === 'prepare' ? context.sha : config.source_ref;
+    if (mode === 'prepare' && !/^[a-f0-9]{40}$/.test(sourceRef || ''))
+        throw new Error('Preparation requires a pinned dispatch revision');
+    const {data: commit} = await github.rest.repos.getCommit({...source, ref: sourceRef});
+    if (!/^[a-f0-9]{40}$/.test(commit.sha) || (mode === 'prepare' && commit.sha !== sourceRef))
+        throw new Error('Invalid source revision');
     const {data: corpus} = await github.rest.repos.getCommit({owner: 'Z3Prover', repo: 'z3test', ref: 'master'});
     if (!/^[a-f0-9]{40}$/.test(corpus.sha)) throw new Error('Invalid public benchmark corpus revision');
     const evidence = [];
-    for (const producer of producers) {
+    for (const producer of mode === 'prepare' ? [] : producers) {
         const target = repo(producer.repository);
         const runs = [];
         for (const status of ['success', 'failure']) {
@@ -60,8 +65,8 @@ async function prepare({github, context, core, config, directory}) {
             break;
         }
     }
-    const task = {source_repository: config.source_repository, source_ref: config.source_ref,
-        source_sha: commit.sha, evidence, credits: config.credits_per_worker,
+    const task = {mode, source_repository: config.source_repository, source_ref: sourceRef,
+        source_sha: commit.sha, evidence, credits: mode === 'prepare' ? 0 : config.credits_per_worker,
         corpus_repository: 'Z3Prover/z3test', corpus_sha: corpus.sha, sample_seed: 'pulse-swarm-v1',
         copilot_version: config.copilot_version, created_at: new Date().toISOString()};
     fs.mkdirSync(directory, {recursive: true});
@@ -79,15 +84,16 @@ async function workerMatrix({github, context, core, config, task}) {
     if (!/^[a-f0-9]{40}$/.test(task.source_sha) || !/^[a-f0-9]{40}$/.test(task.corpus_sha) ||
         task.corpus_repository !== 'Z3Prover/z3test' || !Array.isArray(task.evidence) ||
         task.source_repository !== config.source_repository ||
-        task.credits !== config.credits_per_worker ||
+        !['work', 'prepare'].includes(task.mode || 'work') ||
+        task.credits !== (task.mode === 'prepare' ? 0 : config.credits_per_worker) ||
         !Number.isFinite(Date.parse(task.created_at)) ||
         Math.abs(Date.now() - Date.parse(task.created_at)) > 2 * 3600000)
         throw new Error('Invalid or stale upstream plan');
-    const {data: history} = await github.rest.actions.listWorkflowRuns({
+    const history = task.mode === 'prepare' ? [] : (await github.rest.actions.listWorkflowRuns({
         ...context.repo, workflow_id: 'pulse-swarm-workers.yml', status: 'completed', per_page: 20,
-    });
+    })).data.workflow_runs;
     const previous = new Map();
-    for (const run of history.workflow_runs.filter(r => r.id !== context.runId).slice(0, 5)) {
+    for (const run of history.filter(r => r.id !== context.runId).slice(0, 5)) {
         const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts,
             {...context.repo, run_id: run.id, per_page: 100});
         for (const lane of config.lanes) {

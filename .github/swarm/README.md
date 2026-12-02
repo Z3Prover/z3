@@ -154,12 +154,18 @@ durable backlog. Integrate or archive candidates before retention expires.
    installed. Use a regular Windows service account with its WSL distribution,
    OCaml 5.3.0 switch `fstar53` and dependencies configured. Change service logon
    through Windows administration; never put the account password in a workflow.
-   The check discovers Visual Studio's bundled CMake/Ninja and adds their
-   directories only to the job PATH. It requires Python 3 and F* 2026.10.25.
+   The check uses Linux build tools in WSL; no Windows compiler is required.
    All modes fail before inference if these checks fail, retaining a
    `pulse-swarm-readiness-<lane>` artifact and job summary instead of reporting
    successful-but-blocked work. After prerequisites pass, `-f mode=probe` makes
    one minimal authentication request per runner.
+   Use `-f mode=prepare` for a build-only validation round on this feature branch.
+   Source and control code are pinned to the dispatch commit. Each lane has a
+   60-minute preparation limit and 120-minute job limit, builds its checker once,
+   and requires an obligation-free interactive UNSAT/ACCEPT smoke result.
+   This mode does not install or run Copilot, resume handoffs, or investigate
+   benchmarks; plans have zero AI credits. Its build and smoke evidence is retained
+   as `pulse-swarm-preparation-<lane>`, separately from work-round handoffs.
    Start work with the same command using `-f mode=work`. Follow progress in the
    dashboard or GitHub Actions. For failed probes inspect the lane's probe artifact.
 5. To activate the hourly schedule, integrate only the thin
