@@ -583,6 +583,30 @@ static void check_generated_quantifiers() {
         }
     }
 
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(
+            "(declare-const p Bool)\n"
+            "(assert (forall ((x Int)) (! (or p (= x 0)) :skolemid generated)))");
+        VERIFY(parse_smt2_commands(cmd, is));
+        smt_params params;
+        params.m_relevancy_lvl = 2;
+        smt::context ctx(m, params);
+        expr* q = cmd.assertions().get(0);
+        app_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
+        for (unsigned i = 0; i < 2; ++i) {
+            ctx.push();
+            ctx.internalize(q, true);
+            ctx.mark_as_relevant(q);
+            ctx.assign(~ctx.get_literal(q), smt::b_justification::mk_axiom());
+            VERIFY(ctx.check() == l_true);
+            VERIFY(ctx.is_relevant(p.get()));
+            ctx.pop(1);
+        }
+    }
+
     for (char const* input : {
         "(assert (= ((as const (Array Int Int)) 0)"
         "           (lambda ((x Int)) (+ x 0))))",
@@ -615,6 +639,33 @@ static void check_stored_lambdas() {
         cmd.check_sat(0, nullptr);
         VERIFY(out.str() == (expected == l_false ? "unsat\n" : "sat\n"));
     };
+    // Regression for issue #11929: both lambda-defined arrays are empty.
+    char const* empty_arrays =
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n";
+    check(empty_arrays, l_false);
+    check_array_domain(empty_arrays, l_false);
+    check(
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r 0)))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n", l_true);
+    check(
+        "(declare-const p Bool)\n"
+        "(declare-const b Int)\n"
+        "(assert (not (= (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "  (ite p (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "    (lambda ((el Int)) (exists ((y Int)) (and (<= 0 y) (<= y (- 1)) (= el b))))))))\n", l_false);
     // Regression for issue #11267: stores must preserve lambda semantics.
     for (char const* input : {
         "(assert (= (store (lambda ((x Int)) x) 7 0)\n"
