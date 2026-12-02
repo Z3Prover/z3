@@ -21,6 +21,7 @@ Author:
 #include "ast/seq/seq_solver_facet_i.h"
 #include "ast/ast_pp.h"
 #include "util/uint_set.h"
+#include "util/obj_hashtable.h"
 
 namespace seq {
 
@@ -49,7 +50,7 @@ namespace seq {
         m_pows[idx].*flag = true;
     }
 
-    void power_facet::apply_subst(expr* var, expr_ref_vector const& repl, eq_tree::dep_tracker) {
+    void power_facet::apply_subst(expr* var, expr_ref_vector const& repl, eq_tree::dep_tracker subst_dep) {
         unsigned idx;
         if (find_power(var, idx))
             remove(idx, symbol("power-substitution-discharge"), m_dm.substitution_proof());
@@ -75,6 +76,10 @@ namespace seq {
             subst_in(base, var, repl);
             m_trail.push(vector_field_trail<str_power, expr_ref>(m_pows, i, &str_power::m_s));
             m_pows[i].m_s = u.str.mk_concat(base, m_pows[i].m_e->get_sort());
+            if (subst_dep) {
+                m_trail.push(vector_field_trail<str_power, eq_tree::dep_tracker>(m_pows, i, &str_power::m_dep));
+                m_pows[i].m_dep = m_dm.mk_join(m_pows[i].m_dep, subst_dep);
+            }
             if (m_dm.proofs_enabled()) {
                 m_trail.push(vector_field_trail<str_power, proof_ref>(m_pows, i, &str_power::m_proof));
                 m_pows[i].m_proof = m_dm.mk_proof(symbol("power-substitute-base"), m_pows[i].fact(u),
@@ -197,6 +202,31 @@ namespace seq {
     // Thin wrapper around `power_facet::find_power`.
     static bool is_power_token(power_facet const& f, expr* e, unsigned& idx) {
         return f.find_power(e, idx);
+    }
+
+    static eq_tree::dep_tracker power_dependencies(power_facet const& f, eq_facet::equation const& eq) {
+        eq_tree::dep_tracker dep = eq.m_dep;
+        ptr_vector<expr> todo;
+        for (expr* t : eq.m_lhs) todo.push_back(t);
+        for (expr* t : eq.m_rhs) todo.push_back(t);
+        obj_hashtable<expr> seen;
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            todo.pop_back();
+            if (seen.contains(t))
+                continue;
+            seen.insert(t);
+            unsigned idx;
+            if (f.find_power(t, idx)) {
+                auto const& p = f.powers()[idx];
+                dep = f.dm().mk_join(dep, p.m_dep);
+                todo.push_back(p.m_s);
+            }
+            else if (f.get_seq_util().str.is_concat(t)) {
+                for (expr* arg : *to_app(t)) todo.push_back(arg);
+            }
+        }
+        return dep;
     }
 
     static expr_ref mk_len(seq_util& u, ast_manager& m, expr* e) {
@@ -455,7 +485,7 @@ namespace seq {
             u.str.get_concat_units(py.m_s, ys);
             if (xs.empty() || ys.empty() || u.str.is_power(xs.get(0)) || u.str.is_power(ys.get(0)))
                 continue;
-            t = {xi, yi, eq.m_dep};
+            t = {xi, yi, power_dependencies(f, eq)};
             return true;
         }
         return false;
@@ -784,7 +814,7 @@ namespace seq {
                     t.m_pow_idx = pow_idx;
                     t.m_consumed = consumed;
                     t.m_count = count;
-                    t.m_dep = eq.m_dep;
+                    t.m_dep = power_dependencies(f, eq);
                     return true;
                 }
             }
@@ -909,7 +939,7 @@ namespace seq {
                     eq_idx = i;
                     fwd = front;
                     pow_idx = pidx;
-                    dep = eq.m_dep;
+                    dep = power_dependencies(f, eq);
                     return true;
                 }
             }
@@ -1003,7 +1033,7 @@ namespace seq {
                     pow_idx = pidx;
                     var = var_tok;
                     fwd = f2;
-                    dep = eq.m_dep;
+                    dep = power_dependencies(f, eq);
                     return true;
                 }
             }
@@ -1270,6 +1300,7 @@ namespace seq {
         eq_tree::dep_tracker dep;
         if (!find_gpower_trigger(ef, u, m, eq_idx, fwd, ground_prefix_orig, var, dep))
             return nullptr;
+        dep = power_dependencies(f, ef.equations()[eq_idx]);
 
         // Compress the ground prefix to its minimal repeating period.
         unsigned gn = ground_prefix_orig.size();
