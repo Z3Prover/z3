@@ -118,7 +118,7 @@ namespace seq {
         class class_converter {
             seq_util&      u;
             unsigned const m_max_char;
-            unsigned       m_budget = max_class_nodes;
+            unsigned       m_budget;
 
             bool extract_char(expr* e, unsigned& c) const {
                 if (u.is_const_char(e, c))
@@ -139,6 +139,31 @@ namespace seq {
                 if (!convert(a, pa) || !convert(b, pb))
                     return false;
                 append(pa - pb, acc);
+                return true;
+            }
+
+            // Collects the conjuncts of r along nested intersections: pos is
+            // the intersection of the conjuncts that are classes, neg is the
+            // union of the classes whose complements are conjuncts, and
+            // has_pos records that some conjunct is a class.
+            bool collect_conjuncts(expr* r, range_predicate& pos, range_predicate& neg, bool& has_pos) {
+                if (m_budget == 0)
+                    return false;
+                --m_budget;
+                expr *a = nullptr, *b = nullptr;
+                if (u.re.is_intersection(r, a, b))
+                    return collect_conjuncts(a, pos, neg, has_pos) && collect_conjuncts(b, pos, neg, has_pos);
+                range_predicate p(m_max_char);
+                if (u.re.is_complement(r, a)) {
+                    if (!convert(a, p))
+                        return false;
+                    neg = neg | p;
+                    return true;
+                }
+                if (!convert(r, p))
+                    return false;
+                pos = pos & p;
+                has_pos = true;
                 return true;
             }
 
@@ -182,20 +207,16 @@ namespace seq {
                         acc.push_back({lo, hi <= m_max_char ? hi : m_max_char});
                     return true;
                 }
-                expr *a = nullptr, *b = nullptr, *c = nullptr;
+                expr *a = nullptr, *b = nullptr;
                 if (re.is_union(r, a, b))
                     return collect(a, acc) && collect(b, acc);
                 if (re.is_diff(r, a, b))
                     return collect_diff(a, b, acc);
-                if (re.is_intersection(r, a, b) && re.is_complement(b, c))
-                    return collect_diff(a, c, acc);
-                if (re.is_intersection(r, a, b) && re.is_complement(a, c))
-                    return collect_diff(b, c, acc);
                 if (re.is_intersection(r, a, b)) {
-                    range_predicate pa(m_max_char), pb(m_max_char);
-                    if (!convert(a, pa) || !convert(b, pb))
+                    range_predicate p(m_max_char);
+                    if (!convert_inter(a, b, p))
                         return false;
-                    append(pa & pb, acc);
+                    append(p, acc);
                     return true;
                 }
                 if (re.is_of_pred(r, a) && is_lambda(a)) {
@@ -223,17 +244,37 @@ namespace seq {
                 //   or membership tests).  De-Morgan equivalences and the
                 //   special cases re.complement(re.empty) / re.complement(re.full)
                 //   are already handled directly in seq_rewriter::mk_re_complement.
+                //   A complement is only read as a conjunct of an intersection
+                //   with a class (see convert_inter).
                 return false;
             }
 
         public:
-            class_converter(seq_util& u) : u(u), m_max_char(u.max_char()) {}
+            class_converter(seq_util& u, unsigned budget = max_class_nodes) :
+                u(u), m_max_char(u.max_char()), m_budget(budget) {}
 
             bool convert(expr* r, range_predicate& out) {
                 range_predicate::ranges_t acc;
                 if (!collect(r, acc))
                     return false;
                 out = range_predicate::from_ranges(acc, m_max_char);
+                return true;
+            }
+
+            // (re.inter a b) is a class when its conjuncts, collected along
+            // nested intersections in any order, are classes and complements
+            // of classes, and at least one of them is a class.  A class holds
+            // sequences of length one only, so intersecting it with the
+            // complement of a class B removes B from it:
+            //   A & ~B1 & ... & ~Bn  =  A - (B1 | ... | Bn).
+            bool convert_inter(expr* a, expr* b, range_predicate& out) {
+                range_predicate pos = range_predicate::top(m_max_char);
+                range_predicate neg(m_max_char);
+                bool has_pos = false;
+                if (!collect_conjuncts(a, pos, neg, has_pos) || !collect_conjuncts(b, pos, neg, has_pos) ||
+                    !has_pos)
+                    return false;
+                out = pos - neg;
                 return true;
             }
         };
@@ -254,6 +295,18 @@ namespace seq {
             return false;
         class_converter conv(u);
         return conv.convert(r, out);
+    }
+
+    bool regex_inter_to_range_predicate(seq_util& u, expr* a, expr* b, range_predicate& out) {
+        sort* seq_sort = nullptr;
+        if (!u.is_re(a, seq_sort) || !u.is_string(seq_sort))
+            return false;
+        // The bounds of regex_to_range_predicate on (re.inter a b): its depth,
+        // and one node of the budget for the intersection itself.
+        if (std::max(get_depth(a), get_depth(b)) >= max_class_depth)
+            return false;
+        class_converter conv(u, max_class_nodes - 1);
+        return conv.convert_inter(a, b, out);
     }
 
     static expr_ref mk_single_range_regex(seq_util& u, unsigned lo, unsigned hi, sort* re_sort) {

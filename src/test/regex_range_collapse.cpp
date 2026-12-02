@@ -172,6 +172,77 @@ namespace {
             check(!regex_to_range_predicate(u, cmp, p),
                   "re.comp of range is NOT translatable (sequence-level complement)");
         }
+        // A class intersected with complements of classes is their
+        // difference, A & ~B = A - B, in any order and nesting of the
+        // conjuncts.  Without a class among the conjuncts, or with a
+        // conjunct that is not a class, it is not a class.
+        {
+            range_predicate p(M);
+            expr_ref sa = mk_singleton_str(u, 'a');
+            expr_ref sz = mk_singleton_str(u, 'z');
+            expr_ref sc = mk_singleton_str(u, 'c');
+            expr_ref sx = mk_singleton_str(u, 'x');
+            expr_ref az(u.re.mk_range(sa, sz), m);
+            expr_ref lc(u.re.mk_to_re(sc), m);
+            expr_ref lx(u.re.mk_to_re(sx), m);
+            expr_ref nc(u.re.mk_complement(lc), m);
+            expr_ref nx(u.re.mk_complement(lx), m);
+            range_predicate az_c = range_predicate::range('a', 'z', M) - range_predicate::singleton('c', M);
+            range_predicate az_cx = az_c - range_predicate::singleton('x', M);
+            expr_ref i1(u.re.mk_inter(az, nc), m);
+            expr_ref i2(u.re.mk_inter(nc, az), m);
+            check(regex_to_range_predicate(u, i1, p) && p == az_c, "(a-z) & ~{c} -> (a-z) - {c}");
+            check(regex_to_range_predicate(u, i2, p) && p == az_c, "~{c} & (a-z) -> (a-z) - {c}");
+            expr_ref ncx(u.re.mk_inter(nc, nx), m);
+            expr_ref azx(u.re.mk_inter(az, nx), m);
+            expr_ref n1(u.re.mk_inter(az, ncx), m);
+            expr_ref n2(u.re.mk_inter(nc, azx), m);
+            expr_ref n3(u.re.mk_inter(ncx, az), m);
+            check(regex_to_range_predicate(u, n1, p) && p == az_cx, "(a-z) & (~{c} & ~{x}) -> (a-z) - {c, x}");
+            check(regex_to_range_predicate(u, n2, p) && p == az_cx, "~{c} & ((a-z) & ~{x}) -> (a-z) - {c, x}");
+            check(regex_to_range_predicate(u, n3, p) && p == az_cx, "(~{c} & ~{x}) & (a-z) -> (a-z) - {c, x}");
+            check(seq::regex_inter_to_range_predicate(u, az, ncx, p) && p == az_cx,
+                  "regex_inter_to_range_predicate agrees with the built intersection");
+            check(!regex_to_range_predicate(u, ncx, p), "~{c} & ~{x} is NOT a char class");
+            check(!seq::regex_inter_to_range_predicate(u, nc, nx, p), "~{c} & ~{x} is NOT a char class (pairwise)");
+            expr_ref star(u.re.mk_star(az), m);
+            expr_ref sn(u.re.mk_inter(star, nc), m);
+            check(!regex_to_range_predicate(u, sn, p), "(a-z)* & ~{c} is NOT a char class");
+        }
+        // regex_inter_to_range_predicate(a, b) agrees with
+        // regex_to_range_predicate on (re.inter a b) also where the node
+        // budget runs out, as the class a grows past it.
+        {
+            expr_ref sb = mk_singleton_str(u, 'b');
+            expr_ref lb(u.re.mk_to_re(sb), m);
+            expr_ref nb(u.re.mk_complement(lb), m);
+            bool some_in = false, some_out = false;
+            for (unsigned n = 240; n <= 270; ++n) {
+                expr_ref_vector level(m);
+                for (unsigned i = 0; i < n; ++i) {
+                    expr_ref s = mk_singleton_str(u, 0x100 + 2 * i);
+                    level.push_back(u.re.mk_to_re(s));
+                }
+                while (level.size() > 1) {
+                    expr_ref_vector next(m);
+                    for (unsigned i = 0; i + 1 < level.size(); i += 2)
+                        next.push_back(u.re.mk_union(level.get(i), level.get(i + 1)));
+                    if (level.size() % 2 == 1)
+                        next.push_back(level.back());
+                    level.swap(next);
+                }
+                expr_ref cls(level.get(0), m);
+                expr_ref inter(u.re.mk_inter(cls, nb), m);
+                range_predicate p1(M), p2(M);
+                bool const built = regex_to_range_predicate(u, inter, p1);
+                bool const split = seq::regex_inter_to_range_predicate(u, cls, nb, p2);
+                check(built == split && (!built || p1 == p2),
+                      "regex_inter_to_range_predicate agrees with the built intersection at the node budget");
+                some_in |= built;
+                some_out |= !built;
+            }
+            check(some_in && some_out, "the classes cross the node budget");
+        }
         // Diff: (a..f) \ (c..z) -> (a..b)
         {
             range_predicate p(M);
@@ -489,6 +560,53 @@ namespace {
             expr_ref swapped(u.re.mk_union(y, x), m);
             rw(swapped);
             check(swapped.get() == un4.get(), "union of literals out of id order is normalized");
+
+            // A class intersected with complements of classes collapses to
+            // their difference: the canonical class of the term, in any
+            // order and nesting of the conjuncts.
+            auto canonical = [&](expr* e) {
+                range_predicate p(M);
+                VERIFY(regex_to_range_predicate(u, e, p));
+                return range_predicate_to_regex(u, p, str_sort);
+            };
+            expr_ref nb(u.re.mk_complement(lb), m);
+            expr_ref not_b(u.re.mk_inter(dot, nb), m);
+            expr_ref not_b_canon = canonical(not_b);
+            rw(not_b);
+            check(not_b.get() == not_b_canon.get() && denotes(not_b, ~range_predicate::singleton('b', M)),
+                  "rewrite re.allchar & ~{b} -> [^b]");
+            expr_ref not_b2(u.re.mk_inter(nb, dot), m);
+            rw(not_b2);
+            check(not_b2.get() == not_b.get(), "rewrite ~{b} & re.allchar -> [^b]");
+            // The complement of the class {a, c} is rewritten to ~{a} & ~{c} first.
+            expr_ref lc = lit('c');
+            expr_ref ac(u.re.mk_union(la, lc), m);
+            expr_ref nac(u.re.mk_complement(ac), m);
+            expr_ref not_ac(u.re.mk_inter(dot, nac), m);
+            rw(not_ac);
+            check(denotes(not_ac, ~(range_predicate::singleton('a', M) | range_predicate::singleton('c', M))),
+                  "rewrite re.allchar & ~({a} | {c}) -> [^ac]");
+            expr_ref az = rng('a', 'z');
+            expr_ref lx = lit('x');
+            expr_ref nc(u.re.mk_complement(lc), m);
+            expr_ref nx(u.re.mk_complement(lx), m);
+            expr_ref ncx(u.re.mk_inter(nc, nx), m);
+            expr_ref azx(u.re.mk_inter(az, nx), m);
+            expr_ref o1(u.re.mk_inter(az, ncx), m);
+            expr_ref o2(u.re.mk_inter(nc, azx), m);
+            expr_ref o1_canon = canonical(o1);
+            rw(o1);
+            rw(o2);
+            check(o1.get() == o1_canon.get() && o2.get() == o1.get(),
+                  "rewrite (a-z) & ~{c} & ~{x} to one class in any nesting");
+            // Without a class among the conjuncts, or with a conjunct that
+            // is not a class, the intersection is kept.
+            rw(ncx);
+            check(u.re.is_intersection(ncx), "rewrite keeps ~{c} & ~{x}");
+            expr_ref star(u.re.mk_star(az), m);
+            expr_ref sn(u.re.mk_inter(star, nc), m);
+            rw(sn);
+            check(u.re.is_intersection(sn), "rewrite keeps (a-z)* & ~{c}");
         }
 
         std::cerr << "regex_range_collapse tests passed\n";

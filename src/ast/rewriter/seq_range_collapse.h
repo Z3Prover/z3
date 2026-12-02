@@ -56,12 +56,18 @@ namespace seq {
      *   re.diff r1 r2                         -> p1 - p2
      *   re.of_pred (lambda over a guard)      -> characters satisfying it
      *
-     * Notably re.complement is NOT recognized: it is a SEQUENCE-level
-     * complement (over all of Σ*), not a character-class complement, so
-     * collapsing it would change semantics whenever the result is used
-     * in any non-character-class context.  Sequence-level rewrites for
-     * re.complement (double-comp, deMorgan, etc.) are handled directly
-     * in seq_rewriter::mk_re_complement.
+     * More generally, an re.intersection whose conjuncts, collected along
+     * nested intersections, are classes A1..Am with m >= 1 and complements
+     * (re.complement Bj) of classes B1..Bn is the class
+     *   (A1 & ... & Am) - (B1 | ... | Bn).
+     *
+     * Notably re.complement is NOT recognized on its own: it is a
+     * SEQUENCE-level complement (over all of Σ*), not a character-class
+     * complement, so collapsing it would change semantics whenever the
+     * result is used in any non-character-class context.  Only its
+     * intersection with a class is a class, as above.  Sequence-level
+     * rewrites for re.complement (double-comp, deMorgan, etc.) are handled
+     * directly in seq_rewriter::mk_re_complement.
      *
      * Only classes of bounded size are converted: a term that is too deep
      * or has too many nodes is rejected, so that the conversions that
@@ -70,6 +76,14 @@ namespace seq {
      * converted in O(n log n) for n ranges.
      */
     bool regex_to_range_predicate(seq_util& u, expr* r, range_predicate& out);
+
+    /**
+     * regex_to_range_predicate on (re.intersection a b), without building
+     * the term.  seq_rewriter uses it to collapse every intersection that
+     * regex_to_range_predicate recognizes, so that rewritten terms agree
+     * with the canonical classes computed from the same terms elsewhere.
+     */
+    bool regex_inter_to_range_predicate(seq_util& u, expr* a, expr* b, range_predicate& out);
 
     /**
      * Canonical materialization of p as a regex AST over the given

@@ -4520,12 +4520,13 @@ bool seq_rewriter::try_collapse_re_inter(expr* a, expr* b, expr_ref& result) {
     sort* seq_sort = nullptr;
     if (!u().is_re(a->get_sort(), seq_sort))
         return false;
-    seq::range_predicate pa(u().max_char()), pb(u().max_char());
-    if (!seq::regex_to_range_predicate(u(), a, pa))
+    // This also collapses a class intersected with complements of classes,
+    // A & ~B = A - B, so that every intersection that
+    // regex_to_range_predicate reads as a class is kept canonical.
+    seq::range_predicate p;
+    if (!seq::regex_inter_to_range_predicate(u(), a, b, p))
         return false;
-    if (!seq::regex_to_range_predicate(u(), b, pb))
-        return false;
-    result = seq::range_predicate_to_regex(u(), pa & pb, seq_sort);
+    result = seq::range_predicate_to_regex(u(), p, seq_sort);
     return true;
 }
 
