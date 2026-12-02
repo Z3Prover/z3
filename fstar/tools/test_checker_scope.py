@@ -462,6 +462,34 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertIn("native-tests", native)
         self.assertEqual((report["mode"], report["registered_not_selected"]), ("full", []))
 
+    def test_native_preparation_accepts_erased_proofs_but_requires_runtime_code(self):
+        result, verified, entries, native, report = self.build()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Z3Definitions.fst", verified)
+        preparation, separator, _ = native.partition("eval $(opam env ")
+        self.assertTrue(separator, "Cannot isolate native preparation from toolchain/build commands")
+        output = Path(shlex.split(next(line for line in preparation.splitlines()
+                                     if line.startswith("mkdir -p ")))[2])
+        extracted = output.parent / "fstar/build_extract/native"
+        extracted.mkdir(parents=True, exist_ok=True)
+        modules = shlex.split(preparation.split("for module in ", 1)[1].split("; do", 1)[0])
+        for module in modules:
+            if module != "Z3Definitions.ml":
+                (extracted / module).write_text("(* extracted fixture *)\nlet value = true\n")
+        (extracted / "Z3BinderScopeSyntax.ml").write_text(
+            "(* extracted fixture *)\nlet name_length = "
+            "(fun s -> BatList.init (BatUTF8.length s) (fun i -> BatUChar.code (BatUTF8.get s i)))\n")
+        result = subprocess.run(["bash", "-c", preparation], capture_output=True,
+                                text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("FStar_String.list_of_string",
+                      (output / "Z3BinderScopeSyntax.ml").read_text())
+        (extracted / "Z3DefinitionRecognition.ml").unlink()
+        result = subprocess.run(["bash", "-c", preparation], capture_output=True,
+                                text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Z3DefinitionRecognition.ml", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

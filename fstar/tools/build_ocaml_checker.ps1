@@ -162,7 +162,7 @@ try {
     "Z3BasicExprTheory.ml", "Z3BoundedBoolEquiv.ml", "Z3BooleanSyntax.ml", "Z3BooleanNormalForm.ml", "Z3BooleanRewriteSyntax.ml",
     "Z3CommutativitySyntax.ml", "Z3BooleanRewrite.ml", "Z3DistinctAst.ml", "Z3DistinctEmbed.ml", "Z3ArraySyntax.ml",
     "Z3ArrayLemma.ml", "Z3ArrayRewrite.ml", "Z3DefinitionRecognition.ml",
-    "Z3Definitions.ml", "Z3ScopedModel.ml", "Z3LinearArithmeticTheory.ml", "Z3LinearArithmeticAst.ml", "Z3PolynomialSemantics.ml", "Z3ArithmeticSyntax.ml", "Z3ArrayEqualitySyntax.ml",
+    "Z3ScopedModel.ml", "Z3LinearArithmeticTheory.ml", "Z3LinearArithmeticAst.ml", "Z3PolynomialSemantics.ml", "Z3ArithmeticSyntax.ml", "Z3ArrayEqualitySyntax.ml",
     "Z3LinearArithmeticEmbed.ml", "Z3ArithmeticRewrite.ml", "Z3IntegerRewriteSyntax.ml", "Z3ConditionalRewriteSyntax.ml",
     "Z3NlaLemma.ml", "Z3ArithmeticFactorSyntax.ml", "Z3LpCertificate.ml", "Z3LpReplaySyntax.ml", "Z3LpGomorySyntax.ml", "Z3IndependentIntegerLatticeSyntax.ml", "Z3LpIntegerCutSyntax.ml", "Z3LpIntegerCut.ml", "Z3IntegerDivisionSyntax.ml", "Z3FiniteFieldLemma.ml", "Z3FiniteFieldCertificate.ml", "Z3FiniteFieldPac.ml",
     "Z3QuantifierNnfSyntax.ml", "Z3QuantifierVacuitySyntax.ml", "Z3QuantifierPullSyntax.ml", "Z3BinderSubstitution.ml",
@@ -182,10 +182,11 @@ try {
 
   # The extracted modules and the interface the OCaml runtime implements are the checker's
   # roots; their F* dependency closure must be verified before extraction.
+  # Keep the erased definition proofs as an explicit verification root.
   $roots = @($extracted | ForEach-Object {
     $name = $_ -replace '\.ml$', ''
     if (Test-Path (Join-Path $fstarDir "$name.fst")) { "$name.fst" } else { "$name.fsti" }
-  }) + "Z3Native.fsti"
+  }) + @("Z3Definitions.fst", "Z3Native.fsti")
   $python = if ($windowsHost) { "python" } else { "python3" }
   $scopeArgs = @("--fstar", $FstarExe, "--backend", "ocaml")
   if ($RunTests) { $scopeArgs += "--full" }
@@ -318,15 +319,6 @@ for module in $extractedOrderStr; do
     sed -i '2a open Prims' "`$module"
   fi
 done
-# Custard can qualify included BooleanRewriteSyntax declarations through
-# Z3BooleanRewrite, whose OCaml module contains no runtime copies of them.
-for module in Z3Definitions.ml; do
-  sed -i 's/Z3BooleanRewrite\./Z3BooleanRewriteSyntax./g' "`$module"
-done
-if grep -n 'Z3BooleanRewrite\.' Z3Definitions.ml; then
-  echo "unexpected runtime reference to Z3BooleanRewrite" >&2
-  exit 1
-fi
 # F*'s OCaml realization of FStar.String.list_of_string (ulib FStar.String-ocaml.fst) uses
 # Batteries, which this build does not link. Its one use, the binder guard's name count
 # (Z3BinderScopeSyntax.name_length), calls the stand-in ocaml_runtime/fStar_String.ml instead, which

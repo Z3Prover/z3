@@ -61,6 +61,9 @@ jobs:
           printf '{"source_sha":"%s"}\n' "$(git rev-parse HEAD)" \
             > "$RUNNER_TEMP/pulse-checker-build-report/source.json"
 
+      - name: Test checker build scope and native preparation
+        run: python3 -m unittest discover -s fstar/tools -p 'test_checker_scope.py' -v
+
       - name: Install pinned F*, Cherry, and OCaml toolchains
         timeout-minutes: 30
         run: bash .github/scripts/install-pulse-checker-toolchains.sh
