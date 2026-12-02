@@ -13,10 +13,7 @@ function readinessExecutor(overrides = {}) {
     return (file, args) => {
         if (file in overrides) return overrides[file];
         if (file === 'whoami.exe') return {status: 0, stdout: '"worker","S-1-5-21-1-2-3-1001"'};
-        if (file.endsWith('vswhere.exe')) return {status: 0, stdout: 'C:\\VS'};
-        if (file === 'where.exe') return {status: 1};
-        if (file === 'python.exe') return {status: 0, stdout: 'Python 3.14.0'};
-        if (file.endsWith('fstar.exe')) return {status: 0, stdout: 'F* 2026.10.25'};
+        assert.equal(file, 'wsl.exe');
         return {status: 0, stdout: 'available'};
     };
 }
@@ -32,13 +29,17 @@ test('build readiness rejects LocalSystem before attempting WSL or inference', (
     assert.deepEqual(calls, ['whoami.exe']);
 });
 
-test('build readiness recovers bundled Visual Studio CMake and Ninja without host installation', () => {
-    const result = checkReadiness({execute: readinessExecutor(), exists: () => true, env: {}});
+test('build readiness requires only WSL tools, not Windows C++ or Fstar installations', () => {
+    const calls = [];
+    const execute = readinessExecutor();
+    const result = checkReadiness({execute: (file, args) => {
+        calls.push({file, args});
+        return execute(file, args);
+    }});
     assert.equal(result.ready, true);
-    assert.deepEqual(result.paths, [
-        'C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer',
-        'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin',
-        'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja']);
+    assert.equal(result.build_platform, 'wsl');
+    assert.deepEqual(calls.map(call => call.file), ['whoami.exe', 'wsl.exe']);
+    assert.match(calls[1].args.at(-1), /cmake ninja python3 curl tar sha256sum git/);
 });
 
 test('successful identity discovery cannot mask a WSL execution failure', () => {
@@ -49,13 +50,11 @@ test('successful identity discovery cannot mask a WSL execution failure', () => 
     assert.equal(result.checks.find(check => check.name === 'WSL OCaml build tools').ok, false);
 });
 
-test('build readiness rejects unavailable Python and the wrong F* version', () => {
+test('build readiness blocks when Linux prerequisites fail', () => {
     const result = checkReadiness({execute: readinessExecutor({
-        'python.exe': {status: null, error: {message: 'not found'}},
-        'C:\\fstar\\fstar\\bin\\fstar.exe': {status: 0, stdout: 'F* 2025.01.01'}}),
-        exists: () => true, env: {}});
+        'wsl.exe': {status: 1, stderr: 'ninja not found'}})});
     assert.equal(result.ready, false);
-    assert.deepEqual(result.checks.filter(check => !check.ok).map(check => check.name), ['Python', 'F* 2026.10.25']);
+    assert.deepEqual(result.checks.filter(check => !check.ok).map(check => check.name), ['WSL OCaml build tools']);
 });
 
 test('dashboard identifies worker lanes inside reusable workflow job names', () => {
@@ -194,12 +193,11 @@ test('agent Git trust is limited to its checkout and preserves inherited command
 function preparationFixture(t) {
     const f = fixture(t);
     const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
-    task.fstar_executable = path.join(f.root, 'fstar.exe');
-    fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify(task));
     fs.mkdirSync(path.join(f.root, 'readiness'));
     fs.writeFileSync(path.join(f.root, 'readiness', 'readiness.json'), JSON.stringify({
-        ready: true, visual_studio: 'C:\\VS', fstar: task.fstar_executable}));
+        ready: true, build_platform: 'wsl'}));
     return {...f, task, env: {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: task.lane,
+        SWARM_CONTROL_SHA: f.plan.source_sha,
         SWARM_WSL_ROOT: `/tmp/pulse-swarm-42-1-${task.lane}-AbCd1234`}};
 }
 
@@ -254,7 +252,7 @@ function preparationExecutor(f, calls, {buildStatus = 0,
     return (file, args, options) => {
         calls.push({file, args, options});
         if (file === 'wsl.exe' && args[1] === 'wslpath')
-            return {status: 0, stdout: '/mnt/c/prepared checker\n'};
+            return {status: 0, stdout: args.at(-1) === f.root ? '/mnt/c/prepared checker\n' : '/mnt/c/source checkout\n'};
         if (file === 'pwsh') {
             if (buildStatus === 0) {
                 const prepared = JSON.parse(fs.readFileSync(options.env.SWARM_BUILD_PARAMETERS, 'utf8'));
@@ -277,9 +275,17 @@ test('preparation supplies an isolated verified baseline without forwarding infe
         env: {...f.env, GH_TOKEN: 'not-forwarded', GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'}});
     assert.equal(prepared.ready, true);
     assert.equal(prepared.source_sha, f.plan.source_sha);
-    assert.equal(prepared.arguments.ExtractDir, path.join(f.task.build_directory, 'extract'));
+    assert.equal(prepared.control_sha, f.plan.source_sha);
+    assert.equal(prepared.arguments.ExtractDir, '/mnt/c/prepared checker/build/extract');
     assert.equal(prepared.arguments.BuildJobs, f.task.build_jobs);
-    assert.equal(prepared.arguments.Z3BuildDir, `${f.env.SWARM_WSL_ROOT}/z3`);
+    assert.equal(prepared.arguments.Z3WindowsBuildDir, `${f.env.SWARM_WSL_ROOT}/z3`);
+    assert.equal(prepared.arguments.Z3InstallDir, `${f.env.SWARM_WSL_ROOT}/z3/install`);
+    assert.equal(prepared.arguments.Z3BuildDir, undefined);
+    assert.equal(prepared.arguments.FstarExe, `${f.env.SWARM_WSL_ROOT}/tools/fstar/bin/fstar.exe`);
+    assert.deepEqual(prepared.wsl_arguments.slice(0, 5), ['--exec', 'bash',
+        '/mnt/c/prepared checker/pulse-swarm-prepare-wsl.sh', f.env.SWARM_WSL_ROOT, '/mnt/c/source checkout']);
+    assert.equal(calls.filter(call => call.file === 'pwsh').length, 1);
+    assert.doesNotMatch(calls.find(call => call.file === 'pwsh').args.at(-1), /vcvars|ComSpec|build_ocaml_checker/);
     assert.ok(!prepared.arguments.CacheDir.startsWith(f.source + path.sep));
     for (const {options} of calls) {
         for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) assert.equal(options.env[name], undefined);
@@ -299,7 +305,7 @@ for (const [failure, options] of [['native build', {buildStatus: 1}],
         const prepared = JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json'), 'utf8'));
         assert.equal(prepared.ready, false);
         assert.match(fs.readFileSync(path.join(f.root, 'output', 'report.md'), 'utf8'), /BLOCKED before inference/);
-        if (options.buildStatus) assert.equal(calls.length, 2);
+        if (options.buildStatus) assert.equal(calls.length, 3);
         const result = spawnSync(process.execPath, [path.join(__dirname, 'pulse-swarm-worker.cjs'), 'run'],
             {encoding: 'utf8', env: {...process.env, SWARM_ROOT: f.root, SWARM_SOURCE: f.source,
                 SWARM_CLI: 'must-not-start'}});
@@ -338,11 +344,12 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     assert.notEqual(validation.arguments.ExtractDir, baseline.arguments.ExtractDir);
     assert.notEqual(validation.checker_windows, baseline.checker_windows);
     assert.equal(validation.arguments.Z3WindowsBuildDir, baseline.arguments.Z3WindowsBuildDir);
-    assert.equal(validation.arguments.Z3BuildDir, baseline.arguments.Z3BuildDir);
+    assert.equal(validation.arguments.Z3InstallDir, baseline.arguments.Z3InstallDir);
+    assert.ok(validation.wsl_arguments.includes('-RunTests'));
     const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
     assert.deepEqual(task.prepared_checker, baseline);
     assert.deepEqual(task.prepared_validation, validation);
-    fs.mkdirSync(validation.arguments.CacheDir);
+    fs.mkdirSync(path.join(f.task.build_directory, 'cache-validation'));
     assert.throws(() => prepareChecker({...f, execute, validation: true}), /fresh cache/);
 });
 

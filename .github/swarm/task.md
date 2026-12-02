@@ -21,9 +21,11 @@ unchanged baseline. Pick one observed obligation family and implement its
 missing semantic argument, with focused positive and malformed certificates.
 Keep the pinned cases unchanged. If a repair is not possible, explain the exact
 unresolved condition; an empty patch is reported as no-repair, not success.
-Use task.json's fstar_executable with -FstarExe when invoking the Windows build
-harness. Its prerequisites were checked before inference; do not infer missing
-Visual Studio tools merely because cl is absent from the service's initial PATH.
+Preparation runs entirely in WSL. task.json's fstar_executable is a Linux path;
+use it only through WSL, not as a Windows executable. prepared_checker.wsl_arguments
+records the argument array for wsl.exe, including the job-local bootstrap and the
+Linux build arguments. Its single installed Z3 serves F* and native linkage;
+do not start a Windows Z3 build or look for Visual Studio prerequisites.
 Read previous/report.md and previous/change.patch if present. Continue an
 incomplete investigation; do not regenerate an unintegrated candidate. Check
 whether earlier patches are already incorporated before proposing them again.
@@ -69,8 +71,8 @@ Never modify C++ solver sources, workflows, policies, or files outside fstar/.
 Do not commit, push, create PRs/issues, merge, or spawn other agents.
 
 Discover existing tools without reading credentials or unrelated home files. These
-are Windows runners; use Windows paths and the existing Windows/WSL checker build
-instructions. Do not install system-wide tools, change shared toolchains, or kill
+are Windows runners; use Windows paths for host operations and Linux paths through
+wsl.exe for checker builds. Do not install system-wide tools, change shared toolchains, or kill
 unrelated processes. If a necessary tool or authentication is unavailable, record
 the exact blocker instead of pretending validation passed.
 

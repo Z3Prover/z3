@@ -47,7 +47,6 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         corpus_directory: path.join(process.env.GITHUB_WORKSPACE || path.dirname(source), 'pulse-corpus'),
         previous_directory: path.join(root, 'previous'), output_directory: output,
         build_directory: path.join(root, 'build')};
-    if (process.env.SWARM_FSTAR) task.fstar_executable = process.env.SWARM_FSTAR;
     const previousText = readSmall(path.join(root, 'previous', 'handoff.json'));
     const previous = previousText ? JSON.parse(previousText) : null;
     const shard = /^fstar-([1-4])$/.exec(lane);
@@ -225,10 +224,11 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
     if (task.source_directory !== source || task.output_directory !== output ||
         task.build_directory !== path.join(root, 'build')) throw new Error('Unexpected preparation paths');
     const manifest = path.join(output, validation ? 'validation-preparation.json' : 'preparation.json');
-    const prepared = {ready: false, source_sha: task.source_sha, started_at: new Date().toISOString()};
+    const prepared = {ready: false, source_sha: task.source_sha, control_sha: env.SWARM_CONTROL_SHA,
+        build_platform: 'wsl', started_at: new Date().toISOString()};
     try {
         const readiness = JSON.parse(readSmall(path.join(root, 'readiness', 'readiness.json')));
-        if (!readiness.ready || !readiness.visual_studio || readiness.fstar !== task.fstar_executable)
+        if (!readiness.ready || readiness.build_platform !== 'wsl')
             throw new Error('Matching build readiness is required before preparation');
         if (!Number.isInteger(task.build_jobs) || task.build_jobs < 1 || task.build_jobs > 24)
             throw new Error('Invalid build parallelism');
@@ -242,46 +242,47 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
             if (fs.existsSync(task.build_directory)) throw new Error('Preparation requires a fresh build directory');
             fs.mkdirSync(task.build_directory);
         }
-        const buildEnv = trustedGitEnvironment(source, {...env, SWARM_SOURCE: source,
-            SWARM_VCVARS: path.win32.join(readiness.visual_studio, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat'),
+        const buildEnv = trustedGitEnvironment(source, {...env,
             SWARM_BUILD_PARAMETERS: manifest,
             SWARM_BUILD_LOG: path.join(output, validation ? 'validation-build.log' : 'preparation-build.log'),
             CMAKE_GENERATOR: 'Ninja', CMAKE_BUILD_PARALLEL_LEVEL: String(task.build_jobs)});
         for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) delete buildEnv[name];
-        const converted = execute('wsl.exe', ['--exec', 'wslpath', '-a', '-u', task.build_directory],
-            {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024});
-        const linux = String(converted.stdout || '').trim();
-        if (converted.status !== 0 || !/^\/[^\r\n\0]+$/.test(linux))
-            throw new Error(`WSL build-path conversion failed: ${converted.error?.message || converted.stderr || `exit ${converted.status}`}`);
+        const linuxPath = value => {
+            const converted = execute('wsl.exe', ['--exec', 'wslpath', '-a', '-u', value],
+                {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024});
+            const linux = String(converted.stdout || '').trim();
+            if (converted.status !== 0 || !/^\/[^\r\n\0]+$/.test(linux))
+                throw new Error(`WSL build-path conversion failed: ${converted.error?.message || converted.stderr || `exit ${converted.status}`}`);
+            return linux;
+        };
+        const linuxRoot = linuxPath(root), linuxSource = linuxPath(source);
+        const cache = validation ? 'cache-validation' : 'cache';
+        const extract = validation ? 'extract-validation' : 'extract';
+        task.fstar_executable = `${nativeRoot}/tools/fstar/bin/fstar.exe`;
         prepared.arguments = {FstarExe: task.fstar_executable,
-            Z3WindowsBuildDir: path.join(task.build_directory, 'z3-windows'),
-            Z3InstallDir: path.join(task.build_directory, 'install'),
-            CacheDir: path.join(task.build_directory, validation ? 'cache-validation' : 'cache'),
-            ExtractDir: path.join(task.build_directory, validation ? 'extract-validation' : 'extract'),
-            ReportDir: path.join(output, validation ? 'validation-preparation' : 'preparation'),
-            WslBuildDir: `${linux}/${validation ? 'native-validation' : 'native'}`,
-            Z3BuildDir: `${nativeRoot}/z3`, BuildJobs: task.build_jobs};
+            Z3WindowsBuildDir: `${nativeRoot}/z3`, Z3InstallDir: `${nativeRoot}/z3/install`,
+            CacheDir: `${linuxRoot}/build/${cache}`, ExtractDir: `${linuxRoot}/build/${extract}`,
+            ReportDir: `${linuxRoot}/output/${validation ? 'validation-preparation' : 'preparation'}`,
+            WslBuildDir: `${linuxRoot}/build/${validation ? 'native-validation' : 'native'}`,
+            BuildJobs: task.build_jobs};
         if (validation) {
             prepared.arguments.RunTests = true;
-            if (fs.existsSync(prepared.arguments.CacheDir) || fs.existsSync(prepared.arguments.ExtractDir))
+            if (fs.existsSync(path.join(task.build_directory, cache)) || fs.existsSync(path.join(task.build_directory, extract)))
                 throw new Error('Candidate validation requires fresh cache and extraction directories');
         }
         prepared.checker_wsl = `${prepared.arguments.WslBuildDir}/checker`;
         prepared.checker_windows = path.join(task.build_directory, validation ? 'native-validation' : 'native', 'checker');
+        prepared.wsl_arguments = ['--exec', 'bash', `${linuxRoot}/pulse-swarm-prepare-wsl.sh`, nativeRoot, linuxSource,
+            ...Object.entries(prepared.arguments).flatMap(([name, value]) =>
+                typeof value === 'boolean' ? value ? [`-${name}`] : [] : [`-${name}`, String(value)])];
         fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
         console.log(`Preparing the pinned native checker without inference, using ${task.build_jobs} build threads.`);
         const built = execute('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', String.raw`
 $ErrorActionPreference = 'Stop'
 try {
-    $environment = & $env:ComSpec /d /s /c 'call "%SWARM_VCVARS%" >nul && set'
-    if ($LASTEXITCODE -ne 0) { throw 'Visual Studio environment initialization failed' }
-    foreach ($line in $environment) {
-        $equal = $line.IndexOf('=')
-        if ($equal -gt 0) { [Environment]::SetEnvironmentVariable($line.Substring(0, $equal), $line.Substring($equal + 1), 'Process') }
-    }
-    $parameters = (Get-Content -LiteralPath $env:SWARM_BUILD_PARAMETERS -Raw | ConvertFrom-Json -AsHashtable).arguments
-    & (Join-Path $env:SWARM_SOURCE 'fstar\tools\build_ocaml_checker.ps1') @parameters *>&1 |
-        Tee-Object -FilePath $env:SWARM_BUILD_LOG
+    $command = (Get-Content -LiteralPath $env:SWARM_BUILD_PARAMETERS -Raw | ConvertFrom-Json).wsl_arguments
+    & wsl.exe @command *>&1 | Tee-Object -FilePath $env:SWARM_BUILD_LOG
+    exit $LASTEXITCODE
 } catch { Write-Error $_; exit 1 }
 `], {cwd: source, env: buildEnv, stdio: 'inherit'});
         if (built.status !== 0) throw new Error('Native build preparation failed; see preparation-build.log');

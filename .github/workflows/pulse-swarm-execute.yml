@@ -100,6 +100,7 @@ jobs:
       SWARM_SOURCE: ${{ github.workspace }}\pulse-source
       SWARM_LANE: ${{ matrix.id }}
       SWARM_FOCUS: ${{ matrix.focus }}
+      SWARM_CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
     steps:
       - name: Checkout trusted upstream harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,6 +135,7 @@ jobs:
           "SWARM_ROOT=$env:SWARM_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           New-Item -ItemType Directory -Force -Path $env:SWARM_ROOT | Out-Null
           Copy-Item pulse-control\.github\scripts\pulse-swarm-worker.cjs $env:SWARM_ROOT
+          Copy-Item pulse-control\.github\scripts\pulse-swarm-prepare-wsl.sh $env:SWARM_ROOT
           [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
           $zip = Join-Path $env:SWARM_ROOT 'pwsh.zip'
           Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/PowerShell/PowerShell/releases/download/v7.7.0/PowerShell-7.7.0-win-x64.zip' -OutFile $zip

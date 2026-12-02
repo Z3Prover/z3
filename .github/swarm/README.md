@@ -66,11 +66,18 @@ or an unsuccessful obligation-free interactive smoke check prevents inference.
 Z3 builds disable unit-test executables and API examples, including OCaml
 build-time binding tests. Fresh F* verification, the native checker smoke check,
 benchmark replay, and candidate checker validation remain required.
-Windows build, install, extraction and F* cache outputs stay in the job's isolated
-Windows build directory. WSL C++ compilation and installation use a securely
-allocated per-job directory on WSL's native `/tmp` filesystem, not the Windows
-mount, to avoid CMake file-creation failures there. That directory is reused for
-candidate validation and removed at job cleanup; it is not a cross-round cache.
+Each worker builds Z3 only once, inside WSL: the installed Linux executable is
+selected explicitly for Linux F* verification/extraction, and the same installation's
+static library and OCaml bindings are linked into the checker. No Windows Z3 build
+or Windows F* installation is used. Linux F* 2026.10.25 and PowerShell 7.7.0 are
+bootstrapped from SHA-256-verified portable archives into the private job workspace.
+C++ compilation, installation and portable tools use a securely allocated per-job
+directory on WSL's native `/tmp` filesystem, not the Windows mount. That directory
+is reused for candidate validation and removed at job cleanup; it is not a
+cross-round cache. Candidate validation incrementally rebuilds the same C++ tree,
+but uses fresh F* cache/extraction and a separate checker output directory.
+F* cache, extraction, checker outputs and retained reports stay in the isolated
+Windows job directory, accessed through its WSL mount.
 The agent receives the executable and reusable build arguments.
 Probe and preflight jobs retain their 60-minute limit. Each session has a
 30-AI-credit **soft** limit (a response can overshoot it). This is not a shared
@@ -105,11 +112,12 @@ durable backlog. Integrate or archive candidates before retention expires.
 
 1. Have an upstream administrator register the four runners with `Z3Prover/z3`,
    or grant it access through an organization runner group, and assign the labels
-   in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL,
-   C++20, CMake/Ninja, Python, the pinned F*/Cherry tools and OCaml switch required
-   by `fstar/tools/build_ocaml_checker.ps1`; agents report missing prerequisites
-   rather than modifying shared toolchains. PowerShell 7 is bootstrapped from a
-   pinned, SHA-256-verified portable archive. Builds and downloads are job-local.
+   in `config.json`. Keep one runner service per machine. Preinstall Windows/WSL
+   with Linux C++20, CMake/Ninja, Python, Git, curl/tar/sha256sum and the OCaml 5.3.0
+   switch `fstar53` with Zarith required by `fstar/tools/build_ocaml_checker.ps1`;
+   agents report missing prerequisites rather than modifying shared toolchains.
+   PowerShell 7 and Linux F* are bootstrapped from pinned, SHA-256-verified portable
+   archives. Builds and downloads are job-local; Visual Studio is not required.
 2. No personal Copilot token or runner login is required. Workers use
    `permissions: copilot-requests: write` and pass their short-lived upstream
    `${{ github.token }}` as `COPILOT_GITHUB_TOKEN` only during inference.

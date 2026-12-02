@@ -1,14 +1,17 @@
 """Build-scope selection/wiring fixtures and real F* carrier-isolation checks."""
 
 import json
+import io
 import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 import tempfile
+import tarfile
 import textwrap
 import unittest
+import uuid
 from unittest import mock
 
 import checker_scope
@@ -412,6 +415,72 @@ class OCamlBuildScopeTests(unittest.TestCase):
                     self.assertIn("libz3ml.a", (build / "bindings/cmake_install.cmake").read_text())
 
 
+@unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "needs a POSIX host with bash")
+class WslBootstrapTests(unittest.TestCase):
+    def fixture(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        workspace = Path("/tmp") / ("pulse-swarm-42-1-fstar-2-" + uuid.uuid4().hex[:8])
+        workspace.mkdir(mode=0o700)
+        self.addCleanup(shutil.rmtree, workspace)
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        for name, member, payload in (
+            ("fstar", "fstar/fstar/bin/fstar.exe", '#!/bin/sh\necho "F* 2026.10.25"\n'),
+            ("pwsh", "pwsh", '#!/bin/sh\nprintf "pwsh:%s\\n" "$@" >> "$BOOT_LOG"\n'),
+        ):
+            with tarfile.open(root / f"{name}.tar.gz", "w:gz") as archive:
+                data = payload.encode()
+                info = tarfile.TarInfo(member)
+                info.size, info.mode = len(data), 0o755
+                archive.addfile(info, io.BytesIO(data))
+        commands = {
+            "curl": '''#!/bin/sh
+test -z "${GH_TOKEN+x}${GITHUB_TOKEN+x}${COPILOT_GITHUB_TOKEN+x}"
+echo curl >> "$BOOT_LOG"
+case "$*" in *FStarLang*) archive=fstar;; *) archive=pwsh;; esac
+while [ "$1" != --output ]; do shift; done
+cp "$FIXTURE/$archive.tar.gz" "$2"
+''',
+            "sha256sum": '#!/bin/sh\ncat >> "$BOOT_LOG"\nexit "${CHECKSUM_STATUS:-0}"\n',
+            "opam": '#!/bin/sh\necho opam >> "$BOOT_LOG"\nshift 3\nexec "$@"\n',
+        }
+        for name, content in commands.items():
+            executable = bin_dir / name
+            executable.write_text(content)
+            executable.chmod(0o755)
+        env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                   FIXTURE=str(root), BOOT_LOG=str(root / "bootstrap.log"),
+                   GH_TOKEN="not-forwarded", GITHUB_TOKEN="not-forwarded",
+                   COPILOT_GITHUB_TOKEN="not-forwarded")
+        command = ["bash", str(ROOT.parent / ".github/scripts/pulse-swarm-prepare-wsl.sh"),
+                   str(workspace), str(root / "source checkout"), "-BuildJobs", "6"]
+        return root, workspace, command, env
+
+    def test_bootstrap_verifies_before_execution_and_reuses_job_local_tools(self):
+        root, workspace, command, env = self.fixture()
+        for _ in range(2):
+            result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = (root / "bootstrap.log").read_text().splitlines()
+        self.assertEqual(log.count("curl"), 2)
+        self.assertEqual(log.count("opam"), 2)
+        self.assertEqual(log.count(f"pwsh:{root / 'source checkout/fstar/tools/build_ocaml_checker.ps1'}"), 2)
+        self.assertTrue((workspace / "tools/fstar/bin/fstar.exe").is_file())
+        self.assertTrue((workspace / "tools/pwsh/pwsh").is_file())
+
+    def test_bad_checksum_blocks_extraction_and_build(self):
+        root, workspace, command, env = self.fixture()
+        result = subprocess.run(command, env=dict(env, CHECKSUM_STATUS="1"),
+                                capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        log = (root / "bootstrap.log").read_text()
+        self.assertNotIn("pwsh:", log)
+        self.assertNotIn("opam", log)
+        self.assertFalse((workspace / "tools/fstar/bin/fstar.exe").exists())
+
+
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),
                      "needs PowerShell and git on a POSIX host")
 class PowerShellWiringTests(unittest.TestCase):
@@ -462,15 +531,24 @@ class PowerShellWiringTests(unittest.TestCase):
                       (temporary / "cmake.log").read_text().splitlines()[0])
         self.assertIn("-DZ3_ENABLE_EXAMPLE_TARGETS=OFF",
                       (temporary / "cmake.log").read_text().splitlines()[0])
+        commands = (temporary / "cmake.log").read_text().splitlines()
+        self.assertEqual(len(commands), 3, commands)
+        self.assertTrue(commands[1].startswith("--build "), commands)
+        self.assertTrue(commands[2].startswith("--install "), commands)
+        self.assertIn("-DZ3_BUILD_OCAML_BINDINGS=ON", commands[0])
         verified, entries = [], None
         self.assertTrue((temporary / "fstar.log").is_file(), result.stdout + result.stderr)
         for line in (temporary / "fstar.log").read_text(encoding="utf-8").splitlines():
             parts = line.split()
             if "--cache_checked_modules" in parts:
                 verified.append(parts[-1])
+                self.assertEqual(parts[parts.index("--smt") + 1], str(temporary / "install/bin/z3"))
+                self.assertEqual(parts[parts.index("--z3version") + 1], "5.4.0")
             if "--codegen" in parts:
                 entries = [parts[i + 1] for i, part in enumerate(parts) if part == "--custard_entry_module"]
         native = (temporary / "native.sh").read_text(encoding="utf-8")
+        self.assertNotIn("cmake --build", native)
+        self.assertIn(f'z3_install="{temporary / "install"}"', native)
         report = json.loads((temporary / "report/scope-ocaml.json").read_text(encoding="utf-8"))
         return result, verified, entries, native, report
 

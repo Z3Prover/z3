@@ -38,6 +38,7 @@ jobs:
             .github
             fstar/tools
             fstar/ocaml_runtime
+            src/api/ml
           persist-credentials: false
       - name: Test swarm coordination and handoff rules
         run: node --test .github/scripts/pulse-swarm.test.cjs
