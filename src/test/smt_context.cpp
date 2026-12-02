@@ -1836,6 +1836,16 @@ static void check_intblast_signed_mod() {
 void tst_smt_context()
 {
     check_polymorphic_instance_chain();
+    // Regression for issue #11929: both lambda-defined arrays are empty.
+    check_array_domain(
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n", l_false);
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"
         "(assert (<= x 4))\n"
