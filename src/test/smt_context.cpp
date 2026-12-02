@@ -546,6 +546,52 @@ static void check_array_domain(char const* input, lbool expected) {
     VERIFY(expected == slv->check_sat(0, nullptr));
 }
 
+static void check_unknown_array_domains() {
+    auto check = [](std::string const& input, bool unsat, bool euf) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("euf", euf);
+        ref<solver> slv = mk_smt2_solver(m, p);
+        slv->push();
+        for (expr* a : cmd.assertions())
+            slv->assert_expr(a);
+        scoped_rlimit limit(m.limit(), 1000000);
+        lbool result = slv->check_sat(0, nullptr);
+        VERIFY(unsat ? result == l_false : result != l_false);
+    };
+    std::string prefix =
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((O 0)) ((none (some (val U)))))\n"
+        "(declare-datatypes ((St 0)) (((mk (set (Array U Bool)) (opt O)))))\n"
+        "(declare-const c U)\n(declare-const s St)\n"
+        "(assert (= s (mk ((as const (Array U Bool)) true) (some c))))\n";
+    for (bool euf : {false, true}) {
+        // Issue #11928 and its ground reduction are satisfiable on a singleton.
+        check(prefix +
+            "(assert (not (exists ((q U))\n"
+            " (not (= (set s) (store ((as const (Array U Bool)) false) q true))))))\n", false, euf);
+        check(prefix +
+            "(assert (= (set s) (store ((as const (Array U Bool)) false) c true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Bool Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Bool Bool)) true) c)))\n"
+            "(assert (= (set s) (store (store ((as const (Array U Bool Bool)) false)\n"
+            " c false true) c true true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Int Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Int Bool)) true) c)))\n"
+            "(assert (= (set s) (store ((as const (Array U Int Bool)) false) c 0 true)))\n", true, euf);
+    }
+}
+
 static void check_generated_quantifiers() {
     struct {
         char const* input;
@@ -1966,6 +2012,7 @@ void tst_smt_context()
     check_array_index_dependencies();
     check_generated_quantifiers();
     check_stored_lambdas();
+    check_unknown_array_domains();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
     check_sat_array_lambdas();
