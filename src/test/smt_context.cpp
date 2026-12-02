@@ -563,7 +563,7 @@ static void check_generated_quantifiers() {
             ctx.mark_as_relevant(q);
             ctx.assign(~ctx.get_literal(q), smt::b_justification::mk_axiom());
             VERIFY(ctx.check() == l_true);
-            VERIFY(ctx.is_relevant(p));
+            VERIFY(ctx.is_relevant(p.get()));
             ctx.pop(1);
         }
     }
