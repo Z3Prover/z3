@@ -2,6 +2,7 @@
 set -euo pipefail
 unset GH_TOKEN GITHUB_TOKEN COPILOT_GITHUB_TOKEN
 export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
+export PATH="$HOME/bin:$PATH"
 workspace=$1
 source=$2
 shift 2

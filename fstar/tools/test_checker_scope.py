@@ -448,10 +448,12 @@ cp "$FIXTURE/$archive.tar.gz" "$2"
             "opam": '#!/bin/sh\necho opam >> "$BOOT_LOG"\nshift 3\nexec "$@"\n',
         }
         for name, content in commands.items():
-            executable = bin_dir / name
+            executable = root / "home/bin/opam" if name == "opam" else bin_dir / name
+            executable.parent.mkdir(parents=True, exist_ok=True)
             executable.write_text(content)
             executable.chmod(0o755)
         env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                   HOME=str(root / "home"),
                    FIXTURE=str(root), BOOT_LOG=str(root / "bootstrap.log"),
                    GH_TOKEN="not-forwarded", GITHUB_TOKEN="not-forwarded",
                    COPILOT_GITHUB_TOKEN="not-forwarded")
