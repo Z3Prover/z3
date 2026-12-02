@@ -421,7 +421,7 @@ class WslBootstrapTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
-        workspace = Path("/tmp") / ("pulse-swarm-42-1-fstar-2-" + uuid.uuid4().hex[:8])
+        workspace = Path("/var/tmp") / ("pulse-swarm-42-1-fstar-2-" + uuid.uuid4().hex[:8])
         workspace.mkdir(mode=0o700)
         self.addCleanup(shutil.rmtree, workspace)
         bin_dir = root / "bin"
@@ -484,6 +484,16 @@ cp "$FIXTURE/$archive.tar.gz" "$2"
         self.assertNotIn("pwsh:", log)
         self.assertNotIn("opam", log)
         self.assertFalse((workspace / "tools/fstar/bin/fstar.exe").exists())
+
+    def test_volatile_workspace_is_rejected_before_bootstrap(self):
+        root, workspace, command, env = self.fixture()
+        volatile = Path("/tmp") / workspace.name
+        volatile.mkdir(mode=0o700)
+        self.addCleanup(shutil.rmtree, volatile)
+        command[2] = str(volatile)
+        result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((root / "bootstrap.log").exists())
 
     def test_existing_make_is_used_when_ninja_is_unavailable(self):
         root, _, command, env = self.fixture()

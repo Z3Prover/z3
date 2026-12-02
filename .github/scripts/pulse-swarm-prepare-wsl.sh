@@ -6,7 +6,7 @@ export PATH="$HOME/bin:$PATH"
 workspace=$1
 source=$2
 shift 2
-[[ "$workspace" =~ ^/tmp/pulse-swarm-[1-9][0-9]*-[1-9][0-9]*-(qfbv|qfff|general|fstar-[1-4])-[a-zA-Z0-9]{8}$ ]]
+[[ "$workspace" =~ ^/var/tmp/pulse-swarm-[1-9][0-9]*-[1-9][0-9]*-(qfbv|qfff|general|fstar-[1-4])-[a-zA-Z0-9]{8}$ ]]
 test -d "$workspace" && test ! -L "$workspace"
 test "$(uname -m)" = x86_64
 

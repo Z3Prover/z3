@@ -190,7 +190,7 @@ function wslWorkspace({action = 'check', env = process.env, execute = spawnSync}
     if (!/^[1-9][0-9]*$/.test(env.GITHUB_RUN_ID) || !/^[1-9][0-9]*$/.test(env.GITHUB_RUN_ATTEMPT) ||
         !/^(qfbv|qfff|general|fstar-[1-4])$/.test(env.SWARM_LANE))
         throw new Error('Invalid WSL workspace identity');
-    const prefix = `/tmp/pulse-swarm-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}-${env.SWARM_LANE}-`;
+    const prefix = `/var/tmp/pulse-swarm-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}-${env.SWARM_LANE}-`;
     const valid = value => typeof value === 'string' && value.startsWith(prefix) &&
         /^[A-Za-z0-9]{8}$/.test(value.slice(prefix.length));
     const childEnv = {...env};

@@ -246,16 +246,16 @@ function preparationFixture(t) {
         ready: true, build_platform: 'wsl'}));
     return {...f, task, env: {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: task.lane,
         SWARM_CONTROL_SHA: f.plan.source_sha,
-        SWARM_WSL_ROOT: `/tmp/pulse-swarm-42-1-${task.lane}-AbCd1234`}};
+        SWARM_WSL_ROOT: `/var/tmp/pulse-swarm-42-1-${task.lane}-AbCd1234`}};
 }
 
-test('WSL build workspace is job-scoped, published once, and cleaned without forwarding credentials', t => {
+test('persistent WSL build workspace is job-scoped, published once, and cleaned without forwarding credentials', t => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-wsl-test-'));
     t.after(() => fs.rmSync(root, {recursive: true, force: true}));
     const env = {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: 'fstar-2',
         GITHUB_ENV: path.join(root, 'environment'), GH_TOKEN: 'not-forwarded',
         GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'};
-    const directory = '/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
+    const directory = '/var/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
     const calls = [];
     const execute = (file, args, options) => {
         calls.push(args);
@@ -270,9 +270,10 @@ test('WSL build workspace is job-scoped, published once, and cleaned without for
     assert.equal(wslWorkspace({env: allocated, execute}), directory);
     assert.throws(() => wslWorkspace({action: 'create', env: allocated, execute}), /fresh job/);
     wslWorkspace({action: 'cleanup', env: allocated, execute});
-    assert.deepEqual(calls, [['--exec', 'mktemp', '-d', '/tmp/pulse-swarm-42-1-fstar-2-XXXXXXXX'],
+    assert.deepEqual(calls, [['--exec', 'mktemp', '-d', '/var/tmp/pulse-swarm-42-1-fstar-2-XXXXXXXX'],
         ['--exec', 'rm', '-rf', '--', directory]]);
-    for (const unsafe of ['/tmp', directory + '/../', directory.replace('-42-', '-43-'),
+    for (const unsafe of ['/var/tmp', '/tmp/pulse-swarm-42-1-fstar-2-AbCd1234',
+        directory + '/../', directory.replace('-42-', '-43-'),
         directory + '\nSWARM_WSL_ROOT=/tmp', '/mnt/c/build'])
         assert.throws(() => wslWorkspace({action: 'cleanup', env: {...env, SWARM_WSL_ROOT: unsafe},
             execute: () => assert.fail('Unexpected deletion')}), /Unexpected WSL workspace/);
@@ -282,7 +283,7 @@ test('WSL workspace allocation failures block use and environment failures roll 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-wsl-test-'));
     t.after(() => fs.rmSync(root, {recursive: true, force: true}));
     const env = {GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1', SWARM_LANE: 'fstar-2', GITHUB_ENV: root};
-    const directory = '/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
+    const directory = '/var/tmp/pulse-swarm-42-1-fstar-2-AbCd1234';
     for (const result of [{status: 1, stderr: 'WSL unavailable'}, {status: 0, stdout: '/tmp'}])
         assert.throws(() => wslWorkspace({action: 'create', env, execute: () => result}), /allocation failed/);
     const calls = [];

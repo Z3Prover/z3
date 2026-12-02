@@ -78,7 +78,8 @@ static library and OCaml bindings are linked into the checker. No Windows Z3 bui
 or Windows F* installation is used. Linux F* 2026.10.25 and PowerShell 7.7.0 are
 bootstrapped from SHA-256-verified portable archives into the private job workspace.
 C++ compilation, installation and portable tools use a securely allocated per-job
-directory on WSL's native `/tmp` filesystem, not the Windows mount. That directory
+directory under WSL's native `/var/tmp`, not the Windows mount or volatile `/tmp`.
+It survives WSL idle shutdowns between preparation and agent execution. That directory
 is reused for candidate validation and removed at job cleanup; it is not a
 cross-round cache. Candidate validation incrementally rebuilds the same C++ tree,
 but uses fresh F* cache/extraction and a separate checker output directory.
