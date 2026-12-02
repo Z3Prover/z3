@@ -20,7 +20,7 @@ import run_swarm_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
-OUTSIDE_CLOSURE = ["Z3ProofTheory.fst"]
+OUTSIDE_CLOSURE = ["Z3ObservationalProof.fst"]
 
 
 def closure(*extra, without=OUTSIDE_CLOSURE):
@@ -750,7 +750,9 @@ class PowerShellWiringTests(unittest.TestCase):
                 self.assertEqual(parts[parts.index("--z3version") + 1], "5.4.0")
             if "--codegen" in parts:
                 entries = [parts[i + 1] for i, part in enumerate(parts) if part == "--custard_entry_module"]
-        native = (temporary / "native.sh").read_text(encoding="utf-8")
+        native_script = temporary / "native.sh"
+        self.assertTrue(native_script.is_file(), result.stdout + result.stderr)
+        native = native_script.read_text(encoding="utf-8")
         self.assertNotIn("cmake --build", native)
         self.assertIn(f'z3_install="{temporary / "install"}"', native)
         report = json.loads((temporary / "report/scope-ocaml.json").read_text(encoding="utf-8"))
