@@ -29,11 +29,11 @@ open FStar.Real
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module TR = Z3TypedRoot
-module R = Z3ResolutionProofTheory
-module D = Z3Definitions
+module R = Z3ClauseSyntax
+module D = Z3DefinitionSyntax
 module L = FStar.List.Tot
 module B = Z3BoundedBoolEquiv
-module DL = Z3DatatypeLemma
+module DL = Z3DatatypeSyntax
 module A = Z3LinearArithmeticAst
 
 let empty_schema : S.schema = { S.sorts = []; S.cases = [] }
@@ -1483,7 +1483,7 @@ let bv8 : sort = (SortApp (BvSymbol 8) [])
 (* n-ary distinct, op_num_int numerals, const-array, array-ext, op_oeq, n-ary =,
    bvand and "/" at Int classify as Other: their meaning is a free model
    choice until a future family migration adds and proves a law. (Int
-   div/mod, Z3IntegerDivision op_idiv = 33 and op_mod = 34, were in this list
+   div/mod, Z3IntegerDivisionSyntax op_idiv = 33 and op_mod = 34, were in this list
    until run e78cd96c; the canonical declarations now have the class of
    `int_division_classes` below.) *)
 let free_operators ()

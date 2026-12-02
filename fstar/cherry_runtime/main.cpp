@@ -705,17 +705,16 @@ static Report check_proof(z3::context& context, Options const& options, Clock::t
     auto const& doc = *reinterpret_cast<Z3DocumentSyntax_document_Mk_document_s const*>(marshaled.value.document);
     auto marshal_end = Clock::now();
     bool datatype = !cherry_is_scalar(marshaled.value.schema.cases);
-    bool sorted = datatype || options.sorted_core;
     // Without --diagnostics the document is checked once by Z3Cherry_check. With --diagnostics it is
     // checked once by Z3Cherry_diagnose and the verdict is read from that result: F* proves
-    // diagnostic_result (diagnose ...) == check ... (Z3ProofDocument.lemma_diagnose_document_using and
-    // Z3SortedProof.lemma_diagnose_document_epsilon), the fact on which the OCaml driver takes its verdict from
+    // diagnostic_result (diagnose ...) == check ... (Z3SortedProof.lemma_diagnose_document_epsilon),
+    // the fact on which the OCaml driver takes its verdict from
     // check_document_diagnosed*. A second checking pass would only repeat the work.
     std::optional<Owned<Result, checker_drop_result>> checked;
     std::optional<Owned<Z3DocumentSyntax_document_diagnostic, checker_drop_diagnostic>> diagnosed;
     Result result{};
     if (options.diagnostics) {
-        diagnosed.emplace(Z3Cherry_diagnose(sorted, marshaled.value));
+        diagnosed.emplace(Z3Cherry_diagnose(true, marshaled.value));
         auto const& value = diagnosed->value;
         if (value.tag == Z3DOCUMENTSYNTAX_DOCUMENTCHECKED) {
             result.tag = FSTAR_PERVASIVES_NATIVE_SOME__INT;
@@ -725,7 +724,7 @@ static Report check_proof(z3::context& context, Options const& options, Clock::t
             result.tag = FSTAR_PERVASIVES_NATIVE_NONE__INT;
     }
     else {
-        checked.emplace(Z3Cherry_check(sorted, marshaled.value));
+        checked.emplace(Z3Cherry_check(true, marshaled.value));
         result = checked->value;
     }
     auto check_end = Clock::now();
@@ -737,7 +736,7 @@ static Report check_proof(z3::context& context, Options const& options, Clock::t
             << " expressions=" << length<Prims_list__expr_Cons_s>(doc.expressions)
             << " declarations=" << length<Prims_list__func_decl_Cons_s>(doc.declarations)
             << " proof_nodes=" << length<Prims_list__entry_Cons_s>(doc.entries)
-            << " semantics=" << (datatype ? "sorted-datatype" : sorted ? "sorted-core" : "legacy");
+            << " semantics=" << (datatype ? "sorted-datatype" : "sorted-core");
     if (options.statistics)
         std::cerr << summary.str() << '\n';
     if (options.diagnostics) {
@@ -964,7 +963,7 @@ static char const* usage =
     "  --stats          Report phase timings and marshaled node counts\n"
     "  --diagnostics    Report typed unmet-obligation fingerprints\n"
     "  --readable       Also print bounded readable pending/rejected conditions (implies --diagnostics)\n"
-    "  --sorted-core    Use sort-indexed checking without legacy fallback\n"
+    "  --sorted-core    Compatibility option; sort-indexed checking is always enabled\n"
     "  --version        Report the embedded Z3 version\n"
     "  --timeout-ms N   Solver timeout, 0..4294967295 milliseconds (0 is unlimited)\n";
 

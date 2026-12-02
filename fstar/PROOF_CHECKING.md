@@ -21,33 +21,23 @@ only when its rewrite leaves are justified. Verified matchers discharge
 recognized leaves using theory lemmas. Partial checking retains unmatched
 leaves as explicit obligations; clausal rules classified as `Trusted`
 likewise remain obligations, not automatically proved facts. Reports state
-the assumptions and rule coverage of each path. The [arithmetic certificate
-report](ARITHMETIC_CERTIFICATE_REPORT.md) documents a remaining legacy
-semantic-model contract inhabitance gap: the conditional semantic theorems
-are not an unconditional end-to-end SMT-LIB soundness theorem. Native
-datatype documents instead use the contextual, sort-indexed kernel below;
-that path does not assume the legacy model contracts. For the default
-kernel, `Z3CoreKernel.lemma_core_check_node_sound` proves the Boolean,
-equality and congruence rules (and bounded bit-vector steps) from the
-inhabited typed contract `Z3CoreModel.core_model`. Checked quantifier
-instantiation is proved separately by `Z3QuantifierKernel` under an
-inhabited typed quantifier contract, and quantifier introduction by
-`Z3BinderKernel` for certificates of closed inputs, core rules and exact
-forall/exists introductions. The binder-certificate scope guard
-(`Z3UnifiedProof.binder_scoped`, structural theorems in `Z3BinderScope`)
-rejects certificates whose entries are not scoped at the binder depth
-where the root uses them. The remaining rules of that kernel still rest
-on the legacy `Z3UnifiedProof.model_sound`, which has no model.
+the assumptions and rule coverage of each path. Native documents use the
+contextual, sort-indexed kernel, including for non-datatype inputs. There is
+no fallback to the former restricted value domain. The independent root gate
+additionally checks coverage before reporting `RootCertified`; uncovered
+fragments report `UNKNOWN`, and unsupported steps remain `PARTIAL`.
 
 ## Modules and architecture
 
 `Z3OperatorTags.fst` owns the checker-internal operator vocabulary independently
-of semantic carriers. `Z3ValueTheory.value` is deprecated as a foundation for
-new SMT semantics: it remains available for existing unindexed interpretations
-and soundness proofs, and its `op_*` names remain compatibility aliases.
-New semantics should use `Z3DatatypeValue` with sort-indexed carriers, as in
-`Z3TypedRoot`. This separation does not yet remove legacy proof dependencies
-from the production verification closure or change checker coverage.
+of semantic carriers. `Z3DatatypeValue` supplies sort-indexed semantic values,
+with compositional carriers and inhabited root interpretations in `Z3TypedRoot`.
+The restricted `Z3ValueTheory` domain, its unindexed checker implementations,
+and the transitional bridges to that checker have been removed. Shared syntax,
+generic theory lemmas, and sort-indexed proofs remain. Older reports and benchmark
+comparisons below describe the historical implementations; they are not alternate
+checker routes in the current source. `--sorted-core` is retained as a compatibility
+option in the OCaml and Cherry frontends; sort-indexed checking is always enabled.
 
 `Z3IndependentArrayRoot` supplies datatype-free one-dimensional array
 operations over the typed root carrier and proves read-over-write,
@@ -180,67 +170,40 @@ This was an unverified temporary experiment, not a change to the checker or
 a controlled performance comparison; the existing limits remain.
 
 `Z3LpGomorySyntax` owns Gomory certificates, candidate construction and
-executable split checking independently of the legacy value carrier.
-`Z3LpGomory` retains the existing legacy semantic soundness proofs.
-`Z3FiniteFieldCertificate` provides the shared PAC certificate representation
-for the legacy and sort-indexed replayers; their replay algorithms and
-soundness proofs remain separate. `Z3SortedFiniteFieldTests` proves that
-the two replayers agree on acceptance for every shared certificate and input.
+executable split checking. `Z3FiniteFieldCertificate` provides the PAC
+certificate representation used by the sort-indexed replayers.
 `Z3UnifiedProofSyntax` owns unified judgments, rules, proof-node data,
 classification, relation matching, reachability and hypothesis bookkeeping
 as well as binder-premise replacement and Skolem-step replay without
 importing legacy values. `Z3UnifiedNode` implements the default node dispatch
 independently, parameterized by the existing rule, theory, and binder checks.
-`Z3UnifiedProof` supplies those checks and retains their legacy semantic proofs.
 `Z3RelationalReachability` proves edge/argument matching and traversal sound
 over an abstract relation (reflexive for argument matching, symmetric and
-transitive for traversal). The default,
-scoped, and sort-indexed proofs instantiate it without changing their
-executable matching or traversal.
+transitive for traversal). Sort-indexed proofs instantiate it without changing
+their executable matching or traversal.
 `Z3RelationalRuleSyntax` owns the default reflexivity, symmetry, transitivity,
 path, congruence and observational-iff recognizers. `Z3SortedRelational`
 proves their judgments sound for scoped terms in an arbitrary sort-indexed
 interpretation, including observational premises, and connects them to the
 parameterized default node dispatcher. `Z3HypothesisSemantics` proves the exact
 deduplicating premise-hypothesis union and conditional fact reasoning over
-arbitrary valuations. Both legacy and sorted proofs use its union theorem, and
+arbitrary valuations. Sort-indexed proofs use its union theorem, and
 the sorted relational dispatcher proves conditional soundness of its returned
-facts. `Z3SortedRelationalBridge` specializes
-that theorem to the actual default checker callback and still imports the
-legacy checker for that compatibility link. This proof does not add a scope
-gate to the default document checker. `Z3DocumentFactSemantics` proves premise lookup and table-update
-invariants independently of the carrier. `Z3SortedDocumentBridge` uses them to
-prove conditional soundness and table preservation for actual checked core
-entries with scoped relational conclusions; it remains a legacy-dependent
-bridge and does not establish whole-document soundness.
+facts. `Z3DocumentFactSemantics` proves premise lookup and table-update
+invariants independently of the carrier.
 `Z3DocumentReplaySemantics` proves that replay with zero pending obligations
 preserves a sound fact table given sound entry checks. `Z3SortedLeafFacts`
-proves conditional soundness for asserted and hypothesis nodes without a new
-scope gate. The transitional sorted bridge handles these leaves together with
-scoped relational core entries, assuming asserted inputs hold.
+proves conditional soundness for asserted and hypothesis nodes.
 `Z3HypothesisSemantics` also proves hypothesis discharge over explicit
-valuation laws, with a legacy adapter and an independent sort-indexed model in
+valuation laws, with a sort-indexed model in
 `Z3SortedHypothesisSemantics`. `Z3SortedLemmaFacts` uses it for the default
-lemma rule when the proposition and premise hypotheses are scoped. The
-transitional replay bridge includes that rule under these proof assumptions;
-the checker does not enforce them as additional acceptance gates.
-`Z3SortedScopedReplay` instead maintains scoped hypotheses as a fact-table
-invariant, allowing those assumptions to be derived for each checked lemma
-entry rather than postulated for every possible premise table.
+lemma rule when the proposition and premise hypotheses are scoped.
 `Z3ModusPonensSyntax` contains the production-used ordinary and observational
 modus-ponens recognizers; their parity with the former branches was proved for
 all inputs before delegation. `Z3SortedModusPonens` proves their conditional
-soundness for scoped judgments, and `Z3SortedScopedReplay` maintains scoped
-judgments as well as scoped hypotheses to handle both rules.
-`Z3SortedDefaultRoot` proves a conditional refutation theorem for the actual
-prepared-document diagnostic when it reports zero pending obligations, the
-inputs hold, and every entry meets the scoped replay assumptions. It also
-covers the input-diagnostic stage when Skolem preparation succeeds. This is
-not yet a theorem for the full preparation pipeline or for all accepted rules.
+soundness for scoped judgments.
 `Z3IndependentChecker.fsti` exposes the sort-indexed epsilon root gate and its
-conditional refutation theorem without a dependency on `Z3ValueTheory`. This
-is a prototype F* entry point; the default route and its acceptance remain
-unchanged. `Z3IndependentNative` connects this gate to the independent native
+conditional refutation theorem. `Z3IndependentNative` connects this gate to the native
 proof marshaller. `tools/build_independent_checker.py` builds a separate OCaml
 executable from that legacy-free closure. Its `ACCEPT` requires
 `RootCertified`; uncovered fragments report `UNKNOWN`, and unsupported steps
@@ -261,6 +224,13 @@ with both the original `check` verdict and `diagnose` result. Batch and
 incremental diagnostic modes reuse that pair; array replay shares the same
 base helper. Non-diagnostic checking, optional definition fallback, root
 coverage and resource limits are unchanged.
+
+## Historical development notes
+
+The following measurements, migration notes, and component inventory record
+development before the restricted value domain was removed. References to
+legacy modules and routes in this section are historical, not current build
+dependencies or supported checker options.
 
 A fresh serial `fstar-build` guard compared the preceding CLI with the new
 CLI linked to the same 106 kernel/runtime objects and static producer archive.
@@ -2630,11 +2600,11 @@ An obligation-free closed false root produces `ACCEPT`; unsupported leaves
 remain `PARTIAL`, and unsupported judgment shapes reject rather than being
 relabeled or trusted. See the [executable report](OCAML_CHECKER_REPORT.md)
 for prerequisites, exit codes, statistics, timeouts, and formal limits.
-`--sorted-core` opts non-datatype documents into the existing sort-indexed
-kernel as well. This mode has no legacy fallback: Boolean and EUF proofs
+All documents use the sort-indexed kernel; `--sorted-core` is a compatibility
+option. There is no legacy fallback: Boolean and EUF proofs
 can certify under the inhabited typed interpretation, while unsupported
 arithmetic, array, binder, and definition steps retain obligations or reject.
-It is an incremental semantic-migration path, not a complete combined
+This is not a complete combined
 SMT-LIB theory model. Statistics identify it as `semantics=sorted-core`;
 datatype documents continue to use `semantics=sorted-datatype`.
 `--interactive` instead evaluates complete stdin commands on a persistent
@@ -2694,7 +2664,7 @@ quantifiers as opaque atoms; it never read the certificate.
 **Protocol.** The existing data suffices; no producer or format change.
 `Z3NnfReplay.replay` reads a certificate only when its root entry is `nnf-neg`
 or `nnf-pos`. It classifies every entry's formula, runs the existing scope
-guard (`Z3UnifiedProof.binder_scopes`/`scope_entries_checked`: the root at
+guard (`Z3BinderScopeSyntax.binder_scopes`/`scope_entries_checked`: the root at
 `[]`, the premise of an entry with sorts `bs` used at `S` at `L.rev bs @ S`,
 `Var 0` the last binder, shared entries checked at every assigned scope) and
 then checks the local rule of every entry the root uses. A negative step's
@@ -2884,9 +2854,9 @@ checker reports one pending `nnf-neg`/`nnf-pos` obligation each.
 
 ## Typed Real certificates and ITE rewrite laws (Sorted route)
 
-The Sorted kernel (`Z3SortedProof.check_node_cached`, used by `check_document_epsilon`, i.e. by both native
-frontends whenever a query has datatype metadata or `--sorted-core` is given) checks Real arithmetic against a typed
-Real semantics and replays three sort-generic `ite` rewrite laws. The default legacy route is unchanged.
+The Sorted kernel (`Z3SortedProof.check_node_cached`, used by `check_document_epsilon` in both native
+frontends for every query) checks Real arithmetic against a typed Real semantics and replays three
+sort-generic `ite` rewrite laws.
 
 **Semantics (design A).** `T.scalar_model` keeps its Int carrier; Real is added beside it.
 [`Z3SortedReal.fst`](Z3SortedReal.fst) defines a Real carrier (an injection of the base Real values into
@@ -3047,7 +3017,7 @@ d = 1, `Z3SortedDivisionRoot.mod_minus_one`). The contract is now narrowed to SM
   (`Z3SortedDivisionExtension`, and `Z3SortedRootDocument.lemma_root_epsilon_extension` for the root laws).
 - The Sorted layers (`Z3SortedInteger`, `Z3SortedSemantics`) are unchanged and still pass `div`/`mod` to the interpretation;
   `Z3SortedIntDivision.division_laws` is a hypothesis about that interpretation, DERIVED from R2 of the same root model
-  (`Z3SortedDivisionRoot.lemma_root_division_laws`), never assumed. The legacy `Z3IntegerDivision.division_model` is not used.
+  (`Z3SortedDivisionRoot.lemma_root_division_laws`), never assumed.
 
 **Guarded Int div/mod clauses.** `SP.division_order` checks z3's arithmetic div/mod axioms for a non-numeral divisor, the
 producer's premise-free `th-lemma` clauses over two Int terms x and d, with q = `div x d` and m = `mod x d` the CANONICAL
@@ -3099,21 +3069,11 @@ mutants, the depth bound n = 4,093 / 4,094 / 200,000), Cherry `int_division_cont
 
 ## Native LP inference certificates
 
-Arithmetic equality propagation can also be checked without producer-supplied
-weights. `Z3LpReplay.fst` constructs the two non-strict bounds of the actual
-numeric equality conclusion. Bounded Fourier-Motzkin synthesis in
-`Z3LinearArithmeticAst.fst` proposes exact Farkas weights for each bound;
-the existing verified checker independently replays both certificates
-against the original premises before the equality is derived. Synthesis
-is limited to 32 literals, 16 elimination rounds, and 128 rows. Unsupported
-inputs or exhausted search retain an obligation. Integer strict-bound
-strengthening is not applied to reals, and no arithmetic hint or native
-solver verdict substitutes for either replay.
-
-Triangle-equality clauses accept either order of the opposing bounds,
-including reversed equality operands. Both orientations use the existing
-proved equality-to-bounds equivalence. These extensions retain the legacy
-numeric-model limitations described above; they do not repair that model.
+The restricted-model LP equality replayer has been removed. Shared certificate
+decoding and synthesis helpers remain in `Z3LpCertificate`, `Z3LpReplaySyntax`,
+and `Z3LinearArithmeticAst`. Certification depends on the sort-indexed replay;
+unsupported inferences remain explicit obligations rather than falling back
+to the removed numeric-model contracts.
 
 With proofs enabled, `theory_lra` exports supported
 `lp::evidence_manager::proof_expression` derivations as native proof DAGs,

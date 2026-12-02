@@ -41,7 +41,7 @@ module Z3SortedRealOrderTests
       difference polynomials and ignores their denominators, which is complete
       and sound because a denominator is a positive scalar (the proved
       invariant `o6_equation_zero_rational`, from the existing
-      Z3ArithmeticRewrite.lemma_proportional_polynomial and lemma_denotes_zero,
+      Z3ArithmeticSyntax.lemma_proportional_polynomial and lemma_denotes_zero,
       for every pair of positive denominators). The tests run the exact
       production helper on Real fractions: non-unit and mismatched
       denominators, positive and negative rational scales, both orientations
@@ -65,10 +65,10 @@ module TR = Z3TypedRoot
 module SR = Z3SortedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
@@ -389,8 +389,8 @@ let rewrite_node (a b:expr) : U.proof_node =
 let previous_equivalent (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
   ((get_sort a = LA.real_s && get_sort b = LA.real_s &&
-    (Z3ArithmeticRewrite.numeric_equivalent a b || Z3ArithmeticRewrite.commuted_product a = Some b)) ||
-   Z3ArithmeticRewrite.boolean_equivalent a b)
+    (Z3ArithmeticSyntax.numeric_equivalent a b || Z3ArithmeticSyntax.commuted_product a = Some b)) ||
+   Z3ArithmeticSyntax.boolean_equivalent a b)
 
 let rewrite_checked (l r:expr) : bool =
   LIN.real_equivalent l r && not (previous_equivalent l r) &&
@@ -906,7 +906,7 @@ let o5_instances (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
 (* The proved invariant. For EVERY pair of polynomials with ANY positive
    denominators (E.denotes p x: the numerator p stands for the rational value
    x = p / denominator), two equations whose numerators are proportional by a
-   nonzero factor (Z3ArithmeticRewrite.proportional_polynomial false, which
+   nonzero factor (Z3ArithmeticSyntax.proportional_polynomial false, which
    reads only the numerators) have the same truth: x = 0 iff y = 0. The
    existing rational polynomial theorem (lemma_proportional_polynomial) gives
    p = 0 iff q = 0 on the numerators, and lemma_denotes_zero reads the value
@@ -914,16 +914,16 @@ let o5_instances (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
    integer numerators or equal denominators. *)
 let o6_equation_zero_rational (p q:LA.poly) (x y:real) (rho:expr -> real)
   : Lemma (requires E.denotes p x rho /\ E.denotes q y rho /\
-                    Z3ArithmeticRewrite.proportional_polynomial false p q)
+                    Z3ArithmeticSyntax.proportional_polynomial false p q)
           (ensures x == 0.0R <==> y == 0.0R) =
-  Z3ArithmeticRewrite.lemma_proportional_polynomial false p q rho;
-  Z3ArithmeticRewrite.lemma_denotes_zero p x rho;
-  Z3ArithmeticRewrite.lemma_denotes_zero q y rho
+  Z3ArithmeticSyntax.lemma_proportional_polynomial false p q rho;
+  Z3ArithmeticSyntax.lemma_denotes_zero p x rho;
+  Z3ArithmeticSyntax.lemma_denotes_zero q y rho
 
 (* The helper does not read the denominators at all. *)
 let o6_denominators_irrelevant (p q:LA.poly) (dp dq:pos)
-  : Lemma (Z3ArithmeticRewrite.proportional_polynomial false p q ==
-           Z3ArithmeticRewrite.proportional_polynomial false ({ p with Z3LinearArithmeticTheory.denom = dp })
+  : Lemma (Z3ArithmeticSyntax.proportional_polynomial false p q ==
+           Z3ArithmeticSyntax.proportional_polynomial false ({ p with Z3LinearArithmeticTheory.denom = dp })
                                                               ({ q with Z3LinearArithmeticTheory.denom = dq })) = ()
 
 (* Rational equations: c/2 = 1/4 <=> 2c = 1 (the numerators 2c - 1 and 2c - 1,
@@ -951,16 +951,16 @@ let o6_rational_positives ()
 (* The denominators of the two difference polynomials do differ, and the
    check accepts anyway. *)
 let o6_denominators_differ ()
-  : Lemma (Some? (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4))) /\
-           Some? (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1))) /\
-           (Some?.v (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
-           (Some?.v (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom /\
-           Z3ArithmeticRewrite.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1))) =
-  assert_norm (Some? (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4))) /\
-               Some? (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1))));
-  assert_norm ((Some?.v (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
-               (Some?.v (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom);
-  assert_norm (Z3ArithmeticRewrite.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1)))
+  : Lemma (Some? (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4))) /\
+           Some? (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1))) /\
+           (Some?.v (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
+           (Some?.v (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom /\
+           Z3ArithmeticSyntax.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1))) =
+  assert_norm (Some? (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4))) /\
+               Some? (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1))));
+  assert_norm ((Some?.v (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
+               (Some?.v (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom);
+  assert_norm (Z3ArithmeticSyntax.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1)))
 
 (* FALSE rewrites (each claims an equivalence that fails at a rational
    point), refused: a changed constant (c = 1/4 against c = 1), the pair

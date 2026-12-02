@@ -58,20 +58,20 @@ open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3DefinitionSyntax
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module O = Z3ObservationalEquality
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module O = Z3ObservationalSyntax
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
 module PT = Z3SortedProofTests
 module RDT = Z3SortedRootDocumentTests
-module BR = Z3BooleanRewrite
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 
 (* ---------------------------------------------------------------------- *)

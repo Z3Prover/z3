@@ -15,7 +15,7 @@ module L = FStar.List.Tot
    wrapper of `binder_quantifier_step` could then certify a false equation
    between quantifiers. `binder_scoped` assigns every entry the scopes at which
    the root uses it and requires the entry's judgment to be scoped
-   (`Z3Definitions.scoped`) at each of them:
+   (`Z3DefinitionSyntax.scoped`) at each of them:
 
    * the root is an entry index and is used at the closed top-level scope `[]`;
    * an entry used at `scope` with binder sorts `bs` uses its premises at
@@ -29,10 +29,10 @@ module L = FStar.List.Tot
    forward check confirms, for every scope of every entry, that the entry's
    judgment is scoped there and that each premise is an earlier entry that was
    assigned the scope its user needs; it does not rely on the backward pass.
-   `Z3BinderScope` proves what an accepted certificate then satisfies.
+   `Z3BinderScopeIndependent` proves what an accepted certificate then satisfies.
 
    Resources. Shared entries under differently nested binders can need
-   exponentially many scopes, and `Z3Definitions.scoped` walks expressions
+   exponentially many scopes, and `Z3DefinitionSyntax.scoped` walks expressions
    and sorts as trees (shared subterms and shared sorts are walked again).
    The guard is therefore bounded, and exceeding a bound rejects the
    certificate (the node keeps a pending obligation):
@@ -63,7 +63,7 @@ module L = FStar.List.Tot
    frame is free (one pop per frame, and frames are pushed only by the
    walk's start and by charged steps); the list and name counts are loops.
    They compute exactly the results and the work left of the recursive
-   functions of 0ebb92579 (`Z3BinderScope.lemma_scope_under`,
+   functions of 0ebb92579 (`Z3BinderScopeIndependent.lemma_scope_under`,
    `lemma_scoped_same`, `lemma_sort_same`, `lemma_premise_scope_same`),
    whose recursion was as deep as the expression, the sort or the binder
    list on the Cherry backend. This is not a stack bound for the whole
@@ -98,7 +98,7 @@ let binder_entry_scope_limit : nat = 64
 let binder_demand_limit (n:nat) : nat = 4 * n + 1024
 
 (* 65536 units per entry: the expression budget the document layer allows one
-   input (`Z3ProofDocument.document_definitions`). *)
+   input (`Z3DocumentSyntax.document_definitions`). *)
 let binder_work_limit (n:nat) : nat = 65536 * (n + 1)
 
 let scope_charge (work cost:nat) : option nat =
@@ -114,7 +114,7 @@ let rec scope_length_acc (#a:Type) (work acc:nat) (l:list a)
   | _ :: rest -> if work = 0 then None else scope_length_acc (work - 1) (acc + 1) rest
 
 (* The length of `l` and the work left, one unit per element; `None` when `l`
-   is longer than `work` (`Z3BinderScope.lemma_length_acc`). *)
+   is longer than `work` (`Z3BinderScopeIndependent.lemma_length_acc`). *)
 let scope_length_within (#a:Type) (work:nat) (l:list a) : option (nat & nat) =
   scope_length_acc work 0 l
 
@@ -127,7 +127,7 @@ let rec count_cells (#a:Type) (acc:nat) (l:list a) : Tot nat (decreases l) =
   | _ :: rest -> count_cells (acc + 1) rest
 
 (* The length of a name, as `FStar.String.strlen` counts it
-   (`Z3BinderScope.lemma_name_length`): the characters of
+   (`Z3BinderScopeIndependent.lemma_name_length`): the characters of
    `FStar.String.list_of_string`. `strlen` itself is `List.Tot.length` of that
    list, which the Cherry backend compiled, at the nightly F* pin before
    2026-10-30, to a recursion as deep as the name (a native stack overflow on
@@ -137,11 +137,11 @@ let rec count_cells (#a:Type) (acc:nat) (l:list a) : Tot nat (decreases l) =
 let name_length (s:string) : nat = count_cells 0 (FStar.String.list_of_string s)
 
 (* The scope under the binder sorts `bs`, `L.rev bs @ scope` (`Var 0` is the
-   last binder; `Z3BinderScope.lemma_scope_under`), by a self tail call: the
+   last binder; `Z3BinderScopeIndependent.lemma_scope_under`), by a self tail call: the
    Cherry backend compiles it to a loop (`goto`), so it needs no stack in the
    length of `bs`, which inside an expression is bounded only by the work.
    `L.append` is a recursion as deep as `bs` on the Cherry backend. This is
-   `L.rev_acc bs scope` (`Z3BinderScope.lemma_scope_under_rev_acc`), written
+   `L.rev_acc bs scope` (`Z3BinderScopeIndependent.lemma_scope_under_rev_acc`), written
    here when the OCaml runtime stand-in (`ocaml_runtime/fStar_List_Tot_Base.ml`)
    did not provide `rev_acc`. *)
 let rec scope_under (bs scope:list sort) : Tot (list sort) (decreases bs) =
@@ -156,7 +156,7 @@ type sort_task =
   | SortListPair : list sort -> list sort -> sort_task
 
 (* The units charged before two base-sort names are compared: both names'
-   lengths, `name_length a + name_length b` (`Z3BinderScope.lemma_name_pair_units`).
+   lengths, `name_length a + name_length b` (`Z3BinderScopeIndependent.lemma_name_pair_units`).
    Equal names (a well-sorted argument against its declared domain sort, a
    variable against its scope sort) are counted once and the count doubled: on
    the Cherry backend a count decodes the name into a list of characters
@@ -175,7 +175,7 @@ let name_pair_units (a b:string) : nat =
    of the sorts. Each step charges a unit and pushes at most two tasks, so the
    worklist cells allocated are at most twice the units charged. It computes
    exactly what the recursive comparison of d50187500/0ebb92579 computed,
-   result and work left (`Z3BinderScope.lemma_sort_same`). *)
+   result and work left (`Z3BinderScopeIndependent.lemma_sort_same`). *)
 let rec sort_tasks_within (work:nat) (tasks:list sort_task)
   : Tot (option (bool & nat)) (decreases work) =
   match tasks with
@@ -265,7 +265,7 @@ let rec frame_nodes (frames:list scope_frame) : Tot nat (decreases frames) =
   | [] -> 0
   | (_, _, es) :: rest -> expr_list_nodes es + frame_nodes rest
 
-(* `Z3Definitions.scoped scope e` for every expression of every frame, in
+(* `Z3DefinitionSyntax.scoped scope e` for every expression of every frame, in
    order, for `len` the length of `scope`; the first expression that is not
    scoped, or the exhausted budget, ends the check. The pending expressions
    are an explicit worklist of frames and the function is a self tail call,
@@ -275,7 +275,7 @@ let rec frame_nodes (frames:list scope_frame) : Tot nat (decreases frames) =
    at least a unit; popping an exhausted frame allocates nothing. It computes
    exactly what the recursive walk of
    d50187500/0ebb92579 computed, result and work left
-   (`Z3BinderScope.lemma_scoped_same`). *)
+   (`Z3BinderScopeIndependent.lemma_scoped_same`). *)
 let rec scoped_frames_within (work:nat) (frames:list scope_frame)
   : Tot (option (bool & nat)) (decreases %[frame_nodes frames; L.length frames]) =
   match frames with
@@ -317,11 +317,11 @@ let rec scoped_frames_within (work:nat) (frames:list scope_frame)
               | None -> None)
            | None -> None)))
 
-(* `Z3Definitions.scoped scope e`, for `len` the length of `scope`. *)
+(* `Z3DefinitionSyntax.scoped scope e`, for `len` the length of `scope`. *)
 let scoped_within (work:nat) (scope:list sort) (len:nat) (e:expr) : option (bool & nat) =
   scoped_frames_within work [(scope, len, [e])]
 
-(* `Z3Definitions.scoped_args scope args`. *)
+(* `Z3DefinitionSyntax.scoped_args scope args`. *)
 let scoped_args_within (work:nat) (scope:list sort) (len:nat) (args:list expr) : option (bool & nat) =
   scoped_frames_within work [(scope, len, args)]
 
@@ -470,7 +470,7 @@ let rec scope_entries_checked (t:scope_demands) (cache:Z3ProofIndex.index_tree j
 (* The scopes assigned by the backward pass, starting from the root at `[]`,
    and the work left; `None` when a bound is exceeded or a premise is not an
    earlier entry. The guard counts entries with `count_cells` (a loop), which
-   is `L.length` (`Z3BinderScope.lemma_count_cells`). *)
+   is `L.length` (`Z3BinderScopeIndependent.lemma_count_cells`). *)
 let binder_scopes (count work:nat) (certificate:binder_certificate) : option (scope_demands & nat) =
   let n = count_cells 0 certificate.binder_entries in
   let root = certificate.binder_root in

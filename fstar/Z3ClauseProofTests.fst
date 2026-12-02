@@ -2,11 +2,14 @@ module Z3ClauseProofTests
 
 open Z3AstTheory
 open Z3OperatorTags
-open Z3ResolutionProofTheory
-open Z3UnifiedProof
+open Z3ClauseSyntax
+open Z3UnifiedProofSyntax
 open Z3ProofIndex
 module C = Z3ClauseProof
-module P = Z3ProofDocument
+module P = Z3DocumentSyntax
+
+let check_document (doc:P.document) : option nat =
+  Z3SortedProof.check_document_epsilon { Z3DatatypeSignature.sorts = []; cases = [] } doc
 
 let p_decl : func_decl =
   { decl_name = "p"; domain = []; range = bool_sort; interp = None; int_params = [] }
@@ -47,9 +50,9 @@ let refutation () : option P.document =
 
 let lemma_rup_refutation_is_checked ()
   : Lemma (Some? (refutation ()) /\
-           P.check_document (Some?.v (refutation ())) == Some 0)
+           check_document (Some?.v (refutation ())) == Some 0)
   = assert_norm (Some? (refutation ()) /\
-                 P.check_document (Some?.v (refutation ())) == Some 0)
+                 check_document (Some?.v (refutation ())) == Some 0)
 
 let satisfiable () : bool =
   let db, b = inputs false in
@@ -103,9 +106,9 @@ let learned_unit () : option P.document =
 
 let lemma_rup_hypotheses_are_discharged ()
   : Lemma (Some? (learned_unit ()) /\
-           P.check_document (Some?.v (learned_unit ())) == Some 0)
+           check_document (Some?.v (learned_unit ())) == Some 0)
   = assert_norm (Some? (learned_unit ()) /\
-                 P.check_document (Some?.v (learned_unit ())) == Some 0)
+                 check_document (Some?.v (learned_unit ())) == Some 0)
 
 let disjunction_literal () : option P.document =
   let db, b = C.empty { C.entries = []; C.next = 0 } in
@@ -121,9 +124,9 @@ let disjunction_literal () : option P.document =
 
 let lemma_disjunction_literals_are_not_flattened ()
   : Lemma (Some? (disjunction_literal ()) /\
-           P.check_document (Some?.v (disjunction_literal ())) == Some 0)
+           check_document (Some?.v (disjunction_literal ())) == Some 0)
   = assert_norm (Some? (disjunction_literal ()) /\
-                 P.check_document (Some?.v (disjunction_literal ())) == Some 0)
+                 check_document (Some?.v (disjunction_literal ())) == Some 0)
 
 let cached_deletion () : bool =
   let db, b = inputs false in
@@ -145,7 +148,7 @@ let aliased_literals () : bool =
   | Some (root, b) ->
     match finish b root [disjunction; np] with
     | None -> true
-    | Some doc -> P.check_document doc = None
+    | Some doc -> check_document doc <> Some 0
 
 let lemma_literal_indices_are_not_trusted ()
   : Lemma (aliased_literals ())
@@ -154,7 +157,7 @@ let lemma_literal_indices_are_not_trusted ()
 let missing_assertion () : bool =
   match refutation () with
   | None -> false
-  | Some doc -> P.check_document { doc with P.assertions = [disjunction; nq] } = None
+  | Some doc -> check_document { doc with P.assertions = [disjunction; nq] } = None
 
 let lemma_original_assertions_are_required ()
   : Lemma (missing_assertion ())

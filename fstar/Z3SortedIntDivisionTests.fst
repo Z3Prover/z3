@@ -47,10 +47,10 @@ module TR = Z3TypedRoot
 module SR = Z3SortedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
@@ -115,12 +115,12 @@ let t_decomposition_swapped (a b:expr) : expr = or2 (eq b zero) (eq (decompositi
 (* Counterfeits: the same spelling and signature, no or another tag. *)
 let fake_rem_decl : func_decl = { DV.remainder_decl with interp = None }
 let fake_quot_decl : func_decl = { DV.quotient_decl with interp = None }
-let rem_with_quotient_tag : func_decl = { DV.remainder_decl with interp = Some Z3IntegerDivision.op_idiv }
+let rem_with_quotient_tag : func_decl = { DV.remainder_decl with interp = Some Z3IntegerDivisionSyntax.op_idiv }
 let rem_twin : func_decl = { DV.remainder_decl with int_params = [1] }
 let rem_renamed : func_decl = { DV.remainder_decl with decl_name = "remainder" }
 let rem_real_tag : func_decl = { DV.remainder_decl with interp = Some op_arith_div }
 let rem_over_real : func_decl =
-  { decl_name = "mod"; domain = [real; real]; range = real; interp = Some Z3IntegerDivision.op_mod; int_params = [] }
+  { decl_name = "mod"; domain = [real; real]; range = real; interp = Some Z3IntegerDivisionSyntax.op_mod; int_params = [] }
 let fake_eq_decl : func_decl = { R.eq_decl integer with interp = None }
 let fake_zero : expr = constant "0" integer []
 let fake_m1 : expr = constant "-1" integer []

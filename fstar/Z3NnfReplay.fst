@@ -165,8 +165,8 @@
    the hnf.cpp variant whose body is not the negation of its source, ...,
    and `rewrite`/`quant-intro` under an NNF root) leaves the node PENDING.
 
-   Scopes. The existing guard (Z3UnifiedProof.binder_scopes /
-   scope_entries_checked, Z3BinderScope) assigns every entry the scopes at
+   Scopes. The existing guard (Z3BinderScopeSyntax.binder_scopes /
+   scope_entries_checked, Z3BinderScopeIndependent) assigns every entry the scopes at
    which the root uses it: the root at `[]`, the premise of an entry with
    sorts bs used at S at `L.rev bs @ S` (`Var 0` is the last binder). The
    replay runs the guard FIRST and checks the local rule of every entry that

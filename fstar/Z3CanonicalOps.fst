@@ -14,7 +14,7 @@
    list of argument sorts, and the connectives carry no parameters.
 
    Keying a contract by the name alone is not enough. A user datatype may
-   have an accessor named `and` (tag `Z3DatatypeLemma.op_accessor`), and
+   have an accessor named `and` (tag `Z3DatatypeSyntax.op_accessor`), and
    nothing in the term language stops a declaration named `=` from carrying
    a bit-vector tag. A contract keyed by name would then constrain the same
    application twice, once as a Boolean connective and once by the

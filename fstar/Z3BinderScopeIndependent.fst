@@ -97,7 +97,7 @@ let rec lemma_count_cells (#a:Type) (acc:nat) (l:list a)
 let lemma_name_length (s:string) : Lemma (name_length s == FStar.String.strlen s)
   = lemma_count_cells 0 (FStar.String.list_of_string s)
 
-(* Equal names are counted once (`Z3UnifiedProof.name_pair_units`); the units
+(* Equal names are counted once (`Z3BinderScopeSyntax.name_pair_units`); the units
    are both names' lengths. *)
 let lemma_name_pair_units (a b:string)
   : Lemma (name_pair_units a b == name_length a + name_length b)

@@ -380,7 +380,7 @@ let connective (f:func_decl) : theory_op =
   | [_; s; _] -> if f = ite_decl s then Choice s else Other
   | _ -> Other
 
-(* The canonical Int div and mod (SMT-LIB div/mod, Z3IntegerDivision): the exact
+(* The canonical Int div and mod (SMT-LIB div/mod, Z3IntegerDivisionSyntax): the exact
    name, the kind tag op_idiv (33) / op_mod (34), the domain [Int; Int], the
    range Int and no parameters, as Z3NativeProof.marshal_declaration builds
    them. A declaration that differs in any of these (a twin with another name,

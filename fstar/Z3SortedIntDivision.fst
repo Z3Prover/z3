@@ -25,8 +25,7 @@ module Z3SortedIntDivision
    Derivation: Z3SortedDivisionRoot derives `division_model` from R2 of ANY
    model of the typed root contract (TR.root_model; the root classes IntDiv
    and IntMod of Z3TypedRoot), and shows the standard root model satisfies
-   it jointly with R1-R6 and the Real laws; no legacy division_model of
-   Z3IntegerDivision is used. The model-contract change (the root class now
+   it jointly with R1-R6 and the Real laws. The model-contract change (the root class now
    fixes div/mod at a nonzero divisor) is documented in Z3TypedRoot. *)
 
 open Z3AstTheory

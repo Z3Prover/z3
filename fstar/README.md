@@ -32,6 +32,13 @@ callback and emits `; proof-check ACCEPT`, `PARTIAL n`, or `REJECT` after
 UNSAT answers. See [interactive mode](OCAML_CHECKER_REPORT.md#interactive-certifying-smt-lib-session)
 for protocol, ownership, and certification limits.
 
+The checker uses sort-indexed interpretations (`Z3DatatypeValue` and
+`Z3TypedRoot`). The former restricted `Z3ValueTheory` domain, its checker
+implementations, and compatibility proof bridges have been removed. Both native
+frontends use sort-indexed checking for all documents; `--sorted-core` remains
+a compatibility option. Historical reports may still describe the removed model.
+Steps supported only by the removed checker now remain explicit `PARTIAL` obligations.
+
 ## Shared toolchain
 
 The documented toolchain is [F*](https://github.com/FStarLang/FStar)
@@ -139,10 +146,8 @@ that is not a registered production module fails both workflows. The build
 then extracts and links both executables, packages them, and smoke-tests
 each package in a clean environment. It does **not** verify the `tests`
 list (the F*/Pulse regressions, Root and power specifications, and in-memory
-Pulse checkers), the kernel soundness modules outside the executable closure
-(`Z3CoreModel`, `Z3TypedQuantifier`, `Z3GhostStandardModel`,
-`Z3CoreKernel`, `Z3QuantifierKernel`, `Z3BinderKernel`; they remain
-registered production modules), `Z3CherryTests`, or the native bridge and
+Pulse checkers), production modules outside the executable closure,
+`Z3CherryTests`, or the native bridge and
 CLI tests. F* and enabled OCaml compiler warnings fail the build. The OCaml
 checker is extracted in one whole-program Custard run
 (`--codegen OCaml --custard_split`) with the closure's implementation modules

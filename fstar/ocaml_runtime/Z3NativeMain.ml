@@ -298,7 +298,7 @@ let result_text = function
    leaves a "<...>" marker; nothing here feeds back into checking. *)
 module Readable = struct
   module A = Z3AstTheory
-  module P = Z3ProofDocument
+  module P = Z3DocumentSyntax
   module PS = Z3DocumentSyntax
   module U = Z3UnifiedProofSyntax
 
@@ -414,9 +414,9 @@ module Readable = struct
         add state "]"
 
   let datatype_marker k =
-    if Z.equal k Z3DatatypeLemma.op_constructor then "@constructor"
-    else if Z.equal k Z3DatatypeLemma.op_recognizer then "@recognizer"
-    else if Z.equal k Z3DatatypeLemma.op_accessor then "@accessor"
+    if Z.equal k Z3DatatypeSyntax.op_constructor then "@constructor"
+    else if Z.equal k Z3DatatypeSyntax.op_recognizer then "@recognizer"
+    else if Z.equal k Z3DatatypeSyntax.op_accessor then "@accessor"
     else ""
 
   (* Sorts are equal if they are the same name or the same array of equal sorts. The comparison is bounded like the rendering (depth,
@@ -461,7 +461,7 @@ module Readable = struct
         (match decl.A.range with
          | (A.SortApp (A.IntSymbol, [])) -> ()
          | range -> add state ":"; sort state max_depth range)
-    | Some k, [width; value] when Z.equal k Z3BvLemma.op_numeral ->
+    | Some k, [width; value] when Z.equal k Z3BvSyntax.op_numeral ->
         add state ("(_ bv" ^ integer value ^ " " ^ integer width ^ ")")
     | interp, values ->
         let name = decl.A.decl_name in
@@ -630,21 +630,16 @@ module Readable = struct
     flush stderr
 end
 
-let check_proof statistics diagnostics readable query sorted_core start solved assertions proof =
+let check_proof statistics diagnostics readable query _sorted_core start solved assertions proof =
   let doc, schema = Z3NativeProof.marshal_with_datatypes assertions proof in
   let marshaled = Unix.gettimeofday () in
   let datatype = schema.Z3DatatypeSignature.cases <> [] in
-  let sorted = datatype || sorted_core in
   let result, diagnostic =
     if diagnostics then (
-      let result, diagnostic =
-        if sorted then Z3SortedProof.check_document_epsilon_diagnosed schema doc
-        else Z3ProofDocument.check_document_diagnosed_indexed assertion_hash doc in
+      let result, diagnostic = Z3SortedProof.check_document_epsilon_diagnosed schema doc in
       result, Some diagnostic)
     else (
-      let result =
-        if sorted then Z3SortedProof.check_document_epsilon schema doc
-        else Z3ProofDocument.check_document_indexed assertion_hash doc in
+      let result = Z3SortedProof.check_document_epsilon schema doc in
       result, None) in
   let checked = Unix.gettimeofday () in
   let summary = Printf.sprintf
@@ -652,7 +647,7 @@ let check_proof statistics diagnostics readable query sorted_core start solved a
       ((solved -. start) *. 1000.) ((marshaled -. solved) *. 1000.)
       ((checked -. marshaled) *. 1000.) (List.length doc.expressions)
       (List.length doc.declarations) (List.length doc.entries)
-      (if datatype then "sorted-datatype" else if sorted then "sorted-core" else "legacy") in
+      (if datatype then "sorted-datatype" else "sorted-core") in
   if statistics then Printf.eprintf "%s\n%!" summary;
   (match diagnostic with
    | None -> ()
@@ -808,7 +803,7 @@ let run args =
     "--readable", Arg.Set readable,
       " Also print bounded readable pending/rejected conditions on stderr (implies --diagnostics)";
     "--sorted-core", Arg.Set sorted_core,
-      " Use the sort-indexed kernel without legacy fallback, including for non-datatype proofs";
+      " Compatibility option; sort-indexed checking is always enabled";
     "--timeout-ms", Arg.String (fun value ->
         try
           let n = Z.of_string value in

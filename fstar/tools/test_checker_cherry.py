@@ -18,8 +18,7 @@ import package_checker
 
 MANIFEST = json.loads((Path(__file__).resolve().parents[1] / "tools/checker_modules.json")
                       .read_text(encoding="utf-8"))
-KERNEL = ["Z3CoreModel.fst", "Z3TypedQuantifier.fst", "Z3GhostStandardModel.fst",
-          "Z3CoreKernel.fst", "Z3QuantifierKernel.fst", "Z3BinderKernel.fst"]
+OUTSIDE_CLOSURE = ["Z3ProofTheory.fst"]
 
 
 class CherryBuildTests(unittest.TestCase):
@@ -48,7 +47,7 @@ class CherryBuildTests(unittest.TestCase):
         for module in modules:
             with self.subTest(module=module):
                 self.assertTrue((root / module).is_file())
-        self.assertLess(modules.index("Z3ProofDocument.fst"), modules.index("Z3NativeProof.fst"))
+        self.assertLess(modules.index("Z3DocumentSyntax.fst"), modules.index("Z3NativeProof.fst"))
         self.assertLess(modules.index("Z3SortedProof.fst"), modules.index("Z3NativeProof.fst"))
         self.assertEqual(manifest["modules"][-2:], ["Z3Native.fsti", "Z3NativeProof.fst"])
 
@@ -77,7 +76,7 @@ class CherryScopeWiringTests(unittest.TestCase):
                 Path(command[command.index("-o") + 1]).write_bytes(b"binary")
             return subprocess.CompletedProcess(command, 0, stdout, "")
 
-        closure = ({m for m in MANIFEST["modules"] + MANIFEST["cherry_modules"] if m not in KERNEL}
+        closure = ({m for m in MANIFEST["modules"] + MANIFEST["cherry_modules"] if m not in OUTSIDE_CLOSURE}
                    | {"Z3Cherry.fst"})
         args = argparse.Namespace(
             fstar=temporary / "fstar/bin/fstar.exe", z3_install=temporary / "install",
@@ -103,7 +102,7 @@ class CherryScopeWiringTests(unittest.TestCase):
 
     def test_checker_scope_verifies_the_closure_and_builds_no_tests(self):
         commands, verified, extraction, metadata, report = self.build(False)
-        self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in KERNEL]
+        self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE]
                          + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"])
         self.assertEqual(Path(extraction[-1]).name, "Z3Cherry.fst")
         self.assertNotIn("Z3CherryTests.run", extraction)

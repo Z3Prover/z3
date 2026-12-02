@@ -20,11 +20,10 @@ import run_swarm_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
-KERNEL = ["Z3CoreModel.fst", "Z3TypedQuantifier.fst", "Z3GhostStandardModel.fst",
-          "Z3CoreKernel.fst", "Z3QuantifierKernel.fst", "Z3BinderKernel.fst"]
+OUTSIDE_CLOSURE = ["Z3ProofTheory.fst"]
 
 
-def closure(*extra, without=KERNEL):
+def closure(*extra, without=OUTSIDE_CLOSURE):
     return {m for m in MANIFEST["modules"] + MANIFEST["cherry_modules"] if m not in without} | set(extra)
 
 
@@ -201,7 +200,9 @@ class CarrierDependencyTests(unittest.TestCase):
                              "Z3BinderSubstitution.fst", "Z3QuantifierPull.fst"}
                 if module in {"Z3TypedRoot.fst", "Z3SortedRootDocument.fst", "Z3SortedRealReplayTests.fst", "Z3SortedArray.fst", "Z3SortedArrayTests.fst",
                               "Z3SortedArrayEquality.fst", "Z3SortedFiniteField.fst",
-                              "Z3SortedLambdaRootTests.fst", "Z3SortedQuantifierInstantiationRootTests.fst"}:
+                              "Z3SortedLambdaRootTests.fst", "Z3SortedQuantifierInstantiationRootTests.fst",
+                              "Z3SubstitutionTests.fst", "Z3NnfReplay.fst",
+                              "Z3SortedProof.fst", "Z3SortedProofTests.fst"}:
                     forbidden.remove("Z3ArrayTheory.fst")
                 if module in {"Z3TypedRoot.fst", "Z3SortedRootDocument.fst", "Z3SortedRealReplayTests.fst", "Z3BvSyntax.fst", "Z3SortedBv.fst",
                               "Z3SortedBvTests.fst", "Z3SortedLambdaRootTests.fst",
@@ -223,7 +224,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_checker_scope_verifies_the_production_closure_in_manifest_order(self):
         modules, tests = checker_scope.select(MANIFEST, "ocaml", False, closure(), self.roots)
-        self.assertEqual(modules, [m for m in MANIFEST["modules"] if m not in KERNEL])
+        self.assertEqual(modules, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
         self.assertEqual(tests, [])
         self.assertIn("Z3SortedRealExtension.fst", modules)
         self.assertNotIn("Z3IdTable-c.cherry.fst", modules)
@@ -234,7 +235,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(tests, MANIFEST["tests"])
 
     def test_cherry_scopes_add_the_cherry_overrides_root_and_tests(self):
-        cherry = closure("Z3Cherry.fst", without=KERNEL + ["Z3BvFreshModel.fst"])
+        cherry = closure("Z3Cherry.fst")
         modules, tests = checker_scope.select(MANIFEST, "cherry", False, cherry, ["Z3Cherry.fst"])
         self.assertEqual(modules, [m for m in MANIFEST["modules"] if m in cherry]
                          + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"])
@@ -255,18 +256,18 @@ class SelectionTests(unittest.TestCase):
     def test_a_root_outside_the_closure_fails(self):
         with self.assertRaisesRegex(RuntimeError, "Z3SortedProof.fst"):
             checker_scope.select(MANIFEST, "ocaml", False,
-                                 closure(without=KERNEL + ["Z3SortedProof.fst"]), self.roots)
+                                 closure(without=OUTSIDE_CLOSURE + ["Z3SortedProof.fst"]), self.roots)
 
     def test_checker_extraction_entries_are_the_closure_implementations(self):
         entries = checker_scope.extraction_entries(MANIFEST, closure(), False)
         self.assertEqual(entries, [m for m in MANIFEST["modules"]
-                                   if m not in KERNEL and not m.endswith(".fsti")])
+                                   if m not in OUTSIDE_CLOSURE and not m.endswith(".fsti")])
         self.assertNotIn("Z3Native.fsti", entries)
 
     def test_full_extraction_entries_are_every_registered_implementation(self):
         entries = checker_scope.extraction_entries(MANIFEST, closure(), True)
         self.assertEqual(entries, [m for m in MANIFEST["modules"] if not m.endswith(".fsti")])
-        self.assertTrue(set(KERNEL) <= set(entries))
+        self.assertTrue(set(OUTSIDE_CLOSURE) <= set(entries))
 
 
 class IndependentWorkflowSelectionTests(unittest.TestCase):
@@ -758,16 +759,16 @@ class PowerShellWiringTests(unittest.TestCase):
     def test_without_run_tests_only_the_closure_is_verified_and_no_tests_are_built(self):
         result, verified, entries, native, report = self.build()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in KERNEL])
+        self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
         self.assertEqual(entries, [m[:-4] for m in MANIFEST["modules"]
-                                   if m not in KERNEL and m.endswith(".fst")])
+                                   if m not in OUTSIDE_CLOSURE and m.endswith(".fst")])
         self.assertNotIn("--run-tests", native)
         self.assertNotIn("native-tests", native)
         self.assertIn("/report/scope-cherry.json", native)
         self.assertEqual((report["mode"], report["native_tests"]), ("checker", False))
         self.assertEqual(report["selected_modules"], verified)
         self.assertEqual(sorted(report["registered_not_selected"]),
-                         sorted(KERNEL + MANIFEST["tests"]))
+                         sorted(OUTSIDE_CLOSURE + MANIFEST["tests"]))
 
     def test_run_tests_verifies_every_module_and_test_then_runs_native_tests(self):
         result, verified, entries, native, report = self.build("-RunTests")
@@ -816,10 +817,10 @@ class PowerShellWiringTests(unittest.TestCase):
                 self.assertEqual("--build" in commands, failures == 1)
                 self.assertEqual("--install" in commands, failures == 1)
 
-    def test_native_preparation_accepts_erased_proofs_but_requires_runtime_code(self):
+    def test_native_preparation_requires_runtime_code(self):
         result, verified, entries, native, report = self.build(isolated_extraction=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Z3Definitions.fst", verified)
+        self.assertIn("Z3DefinitionSyntax.fst", verified)
         preparation, separator, _ = native.partition("eval $(opam env ")
         self.assertTrue(separator, "Cannot isolate native preparation from toolchain/build commands")
         output = Path(shlex.split(next(line for line in preparation.splitlines()
@@ -829,8 +830,7 @@ class PowerShellWiringTests(unittest.TestCase):
         extracted.mkdir(parents=True, exist_ok=True)
         modules = shlex.split(preparation.split("for module in ", 1)[1].split("; do", 1)[0])
         for module in modules:
-            if module != "Z3Definitions.ml":
-                (extracted / module).write_text("(* extracted fixture *)\nlet value = true\n")
+            (extracted / module).write_text("(* extracted fixture *)\nlet value = true\n")
         (extracted / "Z3BinderScopeSyntax.ml").write_text(
             "(* extracted fixture *)\nlet name_length = "
             "(fun s -> BatList.init (BatUTF8.length s) (fun i -> BatUChar.code (BatUTF8.get s i)))\n")

@@ -1,14 +1,15 @@
 module Z3CherryTests
 
 module A = Z3AstTheory
-module P = Z3ProofDocument
-module R = Z3ResolutionProofTheory
-module U = Z3UnifiedProof
+module P = Z3DocumentSyntax
+module R = Z3ClauseSyntax
+module U = Z3UnifiedProofSyntax
 module C = Z3Cherry
-module CR = Z3ConditionalRewrite
+module CR = Z3ConditionalRewriteSyntax
 module N = Z3Native
 module NP = Z3NativeProof
 module LP = Z3LpCertificate
+module BS = Z3BinderScopeSyntax
 module L = FStar.List.Tot
 module RP = Z3SortedRealProduct
 module RL = Z3SortedReal
@@ -38,7 +39,7 @@ let large_axiom_scan () : bool =
   let last = branch (A.Var 1 A.bool_sort) in
   let entry (rule:U.rule) (formula:A.expr) : P.entry =
     { P.rule = rule; P.formula = formula; P.premise_ids = [] } in
-  P.axiom_branches
+  Z3DocumentPreparation.axiom_branches
     (entry U.DefAxiom first ::
      repeat_entries 200000 (entry U.Asserted R.false_expr) [entry U.DefAxiom last]) =
     [first; last]
@@ -50,7 +51,7 @@ let large_documents () : bool =
     good.document with
       P.entries = repeat_entries 20000 entry [];
       P.root = 19999 } } in
-  let bad = { entry with P.rule = U.Reflexivity } in
+  let bad = { entry with P.premise_ids = [20000] } in
   let rejected = { document with C.document = {
     document.document with P.entries = repeat_entries 19999 entry [bad] } } in
   C.check false document = Some 0 &&
@@ -74,18 +75,16 @@ let bounded_conditional_rewrite () : bool =
   let pair = A.App shared_decl [leaf; leaf] in
   let shared = shared_expression 24 leaf in
   let ite (c t e:A.expr) : A.expr =
-    A.App (Z3ArrayRewrite.term_ite_decl A.bool_sort) [c; t; e] in
+    A.App (Z3ArraySyntax.term_ite_decl A.bool_sort) [c; t; e] in
   A.expression_budget 3 pair = Some 0 &&
   A.expression_budget 2 pair = None &&
   not (CR.equivalent (ite guard shared R.true_expr) shared) &&
-  not (Z3TheoryNormalize.equivalent shared R.true_expr) &&
   CR.equivalent (ite guard R.true_expr R.false_expr) guard
 
 (* The binder scope guard builds scopes, walks expressions and compares sorts
-   with loops (`U.scope_under`, `U.scoped_frames_within`, `U.sort_tasks_within`).
+   with loops (`BS.scope_under`, `BS.scoped_frames_within`, `BS.sort_tasks_within`).
    Each certificate below holds a deep or wide term in a used internal entry
-   under the closed root `(= true true)`, so the document's own scope check of
-   the node formula does not walk it; unused `refl` entries give the guard its
+   under the closed root `(= true true)`; unused `refl` entries give the guard its
    work. Before the loops, the guard overflowed the native stack on all four
    (a quantifier over 200,000 binders, 200,000 nested negations, a sort nested
    50,000 deep in an array domain); the guard-free checker accepted them. Inputs
@@ -115,11 +114,8 @@ let hidden_term_pending (q:A.expr) (pad:nat) : int =
     binder_entry "iff-true" (R.mk_iff_expr eqq R.true_expr) [0] ::
     binder_entry "mp" R.true_expr [0; 1] ::
     binder_entry "iff-true" (R.mk_iff_expr R.true_expr R.true_expr) [2] :: padding pad [] in
-  let e = { P.rule = U.QuantifierIntroduction ({ U.binder_entries = entries; U.binder_root = 3 });
-            P.formula = R.mk_eq_expr R.true_expr R.true_expr; P.premise_ids = [] } in
-  match P.check_entry false true [] [] Z3ProofIndex.Empty e with
-  | Some (_, pending) -> pending
-  | None -> -1
+  if Z3NnfReplay.certificate_scoped { U.binder_entries = entries; U.binder_root = 3 }
+  then 0 else 1
 
 let binder_guard_stack () : bool =
   let deep_sort = domain_nested 50000 ((A.SortApp A.IntSymbol [])) in
@@ -140,7 +136,7 @@ let binder_guard_stack () : bool =
 let nnf_p : A.expr =
   A.App { A.decl_name = "p"; A.domain = []; A.range = A.bool_sort; A.interp = None; A.int_params = [] } []
 
-let nnf_oeq (a b:A.expr) : A.expr = Z3ObservationalEquality.mk_oeq_expr a b
+let nnf_oeq (a b:A.expr) : A.expr = Z3ObservationalSyntax.mk_oeq_expr a b
 
 let rec nnf_chain (count k:nat) (acc:list U.binder_entry) : Tot (list U.binder_entry) (decreases count) =
   if count = 0 then acc
@@ -406,16 +402,16 @@ let nnf_premise_boundary () : bool =
   C.check true (document [1]) = None &&
   C.check true (document [-1]) = None &&
   C.check true (document [7]) = None &&
-  P.diagnostic_result (C.diagnose true (document [0])) = Some 0 &&
-  P.diagnostic_result (C.diagnose true (document [7])) = None
+  Z3SortedProof.diagnostic_result (C.diagnose true (document [0])) = Some 0 &&
+  Z3SortedProof.diagnostic_result (C.diagnose true (document [7])) = None
 
 (* The verdict of a diagnosed document is the verdict of its check (Z3Cherry.lemma_diagnose_is_check),
    for accepted, pending and rejected documents. *)
 let diagnosis_is_check (force_sorted:bool) (m:C.marshaled) : bool =
-  P.diagnostic_result (C.diagnose force_sorted m) = C.check force_sorted m
+  Z3SortedProof.diagnostic_result (C.diagnose force_sorted m) = C.check force_sorted m
 
-(* The base-sort name charge of the scope guard (U.sort_tasks_within) counts
-   two equal names once and doubles the count (U.name_pair_units): a cost
+(* The base-sort name charge of the scope guard (BS.sort_tasks_within) counts
+   two equal names once and doubles the count (BS.name_pair_units): a cost
    reduction only. For every pair below the units equal the previous charge
    name_length a + name_length b, and comparing BaseSort a with BaseSort b
    returns the previous result and work left with exactly enough work, one
@@ -427,13 +423,13 @@ let diagnosis_is_check (force_sorted:bool) (m:C.marshaled) : bool =
    malformed byte strings (which cannot be written as F* literals) are
    covered by the OCaml bridge test. *)
 let sort_eq_previous (a b:string) (w:nat) : bool =
-  let units = 1 + U.name_length a + U.name_length b in
-  U.sort_eq_within w (A.BaseSort a) (A.BaseSort b) =
+  let units = 1 + BS.name_length a + BS.name_length b in
+  BS.sort_eq_within w (A.BaseSort a) (A.BaseSort b) =
     (if w < units then None else Some (a = b, w - units))
 
 let pair_units_exact (a b:string) : bool =
-  let units = 1 + U.name_length a + U.name_length b in
-  U.name_pair_units a b = U.name_length a + U.name_length b &&
+  let units = 1 + BS.name_length a + BS.name_length b in
+  BS.name_pair_units a b = BS.name_length a + BS.name_length b &&
   sort_eq_previous a b (units - 1) && sort_eq_previous a b units && sort_eq_previous a b (units + 7)
 
 let name_pair_units_scale () : bool =
@@ -527,7 +523,7 @@ let integer_product_clause_controls () : bool =
   let b = Z3SortedProof.int_ge y zero in
   let product = A.App { A.decl_name = "*"; domain = [sort; sort]; range = sort;
                        interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } [x; y] in
-  let clause bound = A.App (Z3BooleanRewrite.connective_decl Z3BooleanRewrite.Disjunction
+  let clause bound = A.App (Z3BooleanRewriteSyntax.connective_decl Z3BooleanRewriteSyntax.Disjunction
       [R.mk_not_expr a; R.mk_not_expr b; Z3SortedProof.int_ge product bound])
       [R.mk_not_expr a; R.mk_not_expr b; Z3SortedProof.int_ge product bound] in
   let check kind facts goal =
@@ -629,7 +625,7 @@ let integer_product_equality_clause_controls () : bool =
   let equality = R.mk_eq_expr (mul x y) (mul two y) in
   let lower = R.mk_not_expr (Z3SortedProof.int_ge x two) in
   let check kind lits facts =
-    let c = A.App (Z3BooleanRewrite.connective_decl Z3BooleanRewrite.Disjunction lits) lits in
+    let c = A.App (Z3BooleanRewriteSyntax.connective_decl Z3BooleanRewriteSyntax.Disjunction lits) lits in
     Z3SortedProof.check_node { Z3DatatypeSignature.sorts = []; Z3DatatypeSignature.cases = [] } []
       { U.kind = kind; U.conclusion = U.Holds c;
         U.premises = L.map (fun e -> { U.conclusion = U.Holds e; U.hypotheses = [R.true_expr] }) facts } in
@@ -660,7 +656,7 @@ let real_product_equality_clause_controls () : bool =
   let lower = R.mk_not_expr (A.App RL.real_ge_decl [x; two]) in
   let upper = R.mk_not_expr (A.App RL.real_le_decl [x; two]) in
   let check kind lits facts =
-    let c = A.App (Z3BooleanRewrite.connective_decl Z3BooleanRewrite.Disjunction lits) lits in
+    let c = A.App (Z3BooleanRewriteSyntax.connective_decl Z3BooleanRewriteSyntax.Disjunction lits) lits in
     Z3SortedProof.check_node { Z3DatatypeSignature.sorts = []; Z3DatatypeSignature.cases = [] } []
       { U.kind = kind; U.conclusion = U.Holds c;
         U.premises = L.map (fun e -> { U.conclusion = U.Holds e; U.hypotheses = [R.true_expr] }) facts } in
@@ -829,7 +825,7 @@ let real_product_clause_controls () : bool =
   let mul a b = A.App RL.real_times_decl [a; b] in
   let clause p =
     let lits = [le x RP.zero; le y RP.zero; RP.positive p] in
-    A.App (Z3BooleanRewrite.connective_decl Z3BooleanRewrite.Disjunction lits) lits in
+    A.App (Z3BooleanRewriteSyntax.connective_decl Z3BooleanRewriteSyntax.Disjunction lits) lits in
   let schema = { Z3DatatypeSignature.sorts = []; Z3DatatypeSignature.cases = [] } in
   let node kind facts goal =
     { U.kind = kind; U.conclusion = U.Holds goal;
@@ -889,9 +885,9 @@ let ite_rewrite_document (schema:Z3DatatypeSignature.schema) (l r:A.expr) : C.ma
 let direct_ite_controls () : bool =
   let core = { Z3DatatypeSignature.sorts = []; Z3DatatypeSignature.cases = [] } in
   let real_box = { A.decl_name = "real-box"; A.domain = []; A.range = real_s;
-                   A.interp = Some Z3DatatypeLemma.op_constructor; A.int_params = [0; 0; 0] } in
+                   A.interp = Some Z3DatatypeSyntax.op_constructor; A.int_params = [0; 0; 0] } in
   let is_real_box = { A.decl_name = "is-real-box"; A.domain = [real_s]; A.range = A.bool_sort;
-                      A.interp = Some Z3DatatypeLemma.op_recognizer; A.int_params = [0; 0] } in
+                      A.interp = Some Z3DatatypeSyntax.op_recognizer; A.int_params = [0; 0] } in
   let real_datatype = { Z3DatatypeSignature.sorts = [real_s];
                         Z3DatatypeSignature.cases = [{ Z3DatatypeSignature.constructor = real_box;
                                                        Z3DatatypeSignature.recognizer = is_real_box;
@@ -1272,9 +1268,9 @@ let ro_clause_document (schema:Z3DatatypeSignature.schema) (clause:A.expr) : C.m
 
 let ro_real_datatype : Z3DatatypeSignature.schema =
   let real_box = { A.decl_name = "real-box"; A.domain = []; A.range = real_s;
-                   A.interp = Some Z3DatatypeLemma.op_constructor; A.int_params = [0; 0; 0] } in
+                   A.interp = Some Z3DatatypeSyntax.op_constructor; A.int_params = [0; 0; 0] } in
   let is_real_box = { A.decl_name = "is-real-box"; A.domain = [real_s]; A.range = A.bool_sort;
-                      A.interp = Some Z3DatatypeLemma.op_recognizer; A.int_params = [0; 0] } in
+                      A.interp = Some Z3DatatypeSyntax.op_recognizer; A.int_params = [0; 0] } in
   { Z3DatatypeSignature.sorts = [real_s];
     Z3DatatypeSignature.cases = [{ Z3DatatypeSignature.constructor = real_box;
                                    Z3DatatypeSignature.recognizer = is_real_box;
@@ -1355,8 +1351,8 @@ let dv_le (a b:A.expr) : A.expr = dv_compare "<=" (Some Z3OperatorTags.op_arith_
 let dv_ge (a b:A.expr) : A.expr = dv_compare ">=" (Some Z3OperatorTags.op_arith_ge) a b
 let dv_lt (a b:A.expr) : A.expr = dv_compare "<" (Some Z3OperatorTags.op_arith_lt) a b
 
-let dv_rem (a b:A.expr) : A.expr = dv_binary "mod" Z3IntegerDivision.op_mod a b
-let dv_quot (a b:A.expr) : A.expr = dv_binary "div" Z3IntegerDivision.op_idiv a b
+let dv_rem (a b:A.expr) : A.expr = dv_binary "mod" Z3IntegerDivisionSyntax.op_mod a b
+let dv_quot (a b:A.expr) : A.expr = dv_binary "div" Z3IntegerDivisionSyntax.op_idiv a b
 
 let dv_f : A.func_decl =
   { A.decl_name = "f"; A.domain = [dv_int]; A.range = dv_int; A.interp = None; A.int_params = [] }
@@ -1421,9 +1417,9 @@ let int_division_controls () : bool =
   check (ro_or [ro_eq d zero; ro_eq x (dv_plus (dv_times d (dv_quot d x)) (dv_rem x d))]) = Some 1 &&
   check (ro_or [ro_eq d zero; ro_eq x (dv_plus (dv_times d (dv_quot x d)) (dv_times (dv_num 2) (dv_rem x d)))]) = Some 1 &&
   check (ro_eq x sum) = Some 1 &&
-  check (ro_eq (dv_quot x d) (dv_binary "div0" Z3IntegerDivision.op_idiv x d)) = Some 1 &&
+  check (ro_eq (dv_quot x d) (dv_binary "div0" Z3IntegerDivisionSyntax.op_idiv x d)) = Some 1 &&
   check (ro_or [ro_eq d zero; dv_ge (rem_decl_with (fun k -> { k with A.interp = None }) x d) zero]) = Some 1 &&
-  check (ro_or [ro_eq d zero; dv_ge (rem_decl_with (fun k -> { k with A.interp = Some Z3IntegerDivision.op_idiv }) x d) zero]) = Some 1 &&
+  check (ro_or [ro_eq d zero; dv_ge (rem_decl_with (fun k -> { k with A.interp = Some Z3IntegerDivisionSyntax.op_idiv }) x d) zero]) = Some 1 &&
   check (ro_or [ro_eq d zero; dv_ge (rem_decl_with (fun k -> { k with A.int_params = [1] }) x d) zero]) = Some 1 &&
   check (ro_or [ro_eq d zero; dv_ge (rem_decl_with (fun k -> { k with A.decl_name = "remainder" }) x d) zero]) = Some 1 &&
   check (ro_or [A.App { A.decl_name = "="; A.domain = [dv_int; dv_int]; A.range = A.bool_sort; A.interp = None;
@@ -1629,7 +1625,7 @@ let run () : bool =
   C.check true good = Some 0 &&
   C.check false bad_root = None &&
   C.check false missing_input = None &&
-  C.check false bad_rule = None &&
+  C.check false bad_rule = Some 1 &&
   C.check false pending = Some 1 &&
   C.check true pending = Some 1 &&
   diagnosis_is_check false good && diagnosis_is_check true good &&

@@ -13,7 +13,7 @@ module T = Z3OperatorTags
 module X = Z3BooleanRewriteSyntax
 module C = Z3CanonicalOps
 
-(* Transport tags and executable recognizers copied from Z3BvLemma. *)
+(* Transport tags and executable bit-vector recognizers. *)
 let op_and : decl_kind = 100
 let op_or : decl_kind = 101
 let op_xor : decl_kind = 102

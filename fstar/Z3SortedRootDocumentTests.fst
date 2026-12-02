@@ -2,7 +2,7 @@ module Z3SortedRootDocumentTests
 
 (* G2 document slice tests (PROTOTYPE, not in the default route).
 
-   The nine positive documents (B1-B9) are ACTUAL Z3ProofDocument.document
+   The nine positive documents (B1-B9) are ACTUAL Z3DocumentSyntax.document
    values run through the ACTUAL checker (Z3SortedProof.check_document, by
    normalization), gated by the root-specific
    Z3SortedRootDocument.check_root_document, and then falsified in EVERY
@@ -25,10 +25,10 @@ module D = Z3ExprScope
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SP = Z3SortedProof
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module PT = Z3SortedProofTests
 module RD = Z3SortedRootDocument
 module Tac = FStar.Tactics.V2
@@ -620,7 +620,7 @@ let no_pi : expr = Quantifier Forall_k [integer] bool_sort (R.mk_not_expr (App p
 
 let epsilon_document (assertions:list expr) (witness:expr) : P.document =
   doc assertions
-      [entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (pi_at witness)) [];
+      [entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (pi_at witness)) [];
        entry U.Asserted some_pi [];
        entry U.ModusPonens (pi_at witness) [1; 0];
        entry (U.QuantifierInstantiation [witness])
@@ -686,7 +686,7 @@ let h4_reused_witness_pending ()
    is no Skolem definition, so the would-be refutation stays open. *)
 let h5_document : P.document =
   doc [some_pi; all_pi]
-      [entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (R.mk_not_expr (pi_at sk))) [];
+      [entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (R.mk_not_expr (pi_at sk))) [];
        entry U.Asserted some_pi [];
        entry U.ModusPonens (R.mk_not_expr (pi_at sk)) [1; 0];
        entry (U.QuantifierInstantiation [sk]) (qi_clause (pi_at sk)) [];
@@ -716,10 +716,10 @@ let h6_epsilon_tables_never_read (ds:list func_decl) (es:list expr)
 let q2_decl : func_decl =
   { decl_name = "q2"; domain = [integer; integer]; range = bool_sort; interp = None; int_params = [] }
 let sk2 : expr = const "sk2" integer
-let skolem_pi : P.entry = entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (pi_at sk)) []
+let skolem_pi : P.entry = entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (pi_at sk)) []
 let skolem_q : P.entry =
   entry U.Skolemization
-    (Z3ObservationalEquality.mk_oeq_expr
+    (Z3ObservationalSyntax.mk_oeq_expr
        (Quantifier Exists_k [integer] bool_sort (App q2_decl [sk; Var 0 integer])) (App q2_decl [sk; sk2])) []
 
 let h7_later_reference_forward ()
