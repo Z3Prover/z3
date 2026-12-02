@@ -42,6 +42,7 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
     const output = path.join(root, 'output');
     fs.mkdirSync(output, {recursive: true});
     const task = {...plan, lane, focus, runner, fingerprint: fingerprint(plan),
+        workflow_run_id: process.env.GITHUB_RUN_ID || '',
         build_jobs: Math.max(1, Math.min(24, os.availableParallelism() - 2)),
         source_directory: source, evidence_directory: path.join(root, 'evidence'),
         corpus_directory: path.join(process.env.GITHUB_WORKSPACE || path.dirname(source), 'pulse-corpus'),
@@ -66,26 +67,17 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         task.benchmark_selection = path.join(output, 'benchmark-selection.json');
         fs.writeFileSync(task.benchmark_selection, JSON.stringify({source_sha: plan.source_sha,
             shard: task.benchmark_shard, shards: 4, total_inputs: files.length, inputs}, null, 2));
-        const previousCases = readSmall(path.join(root, 'previous', 'selected-cases.json'));
-        const priorCases = previousCases ? JSON.parse(previousCases) : [];
-        const reusable = Array.isArray(priorCases) && priorCases.length > 0 && priorCases.length <= 6 &&
-            new Set(priorCases.map(input => input.git_path)).size === priorCases.length &&
-            priorCases.every(input => inputs.some(current => current.git_path === input.git_path &&
-                current.git_blob === input.git_blob));
-        const advance = reusable && previous?.proof_progress?.status === 'no-gap-in-sample';
-        const offset = advance ? (inputs.findIndex(input => input.git_path === priorCases.at(-1).git_path) + 1) % inputs.length : 0;
-        const selected = reusable && !advance
-            ? priorCases.map(input => inputs.find(current => current.git_path === input.git_path))
-            : inputs.slice(offset, offset + 6);
+        const checkerSources = git(source, ['ls-tree', '-rz', 'HEAD', '--',
+            'fstar', 'src', 'cmake', 'scripts', 'CMakeLists.txt',
+            '.github/scripts/pulse-swarm-prepare-wsl.sh']).split('\0')
+            .filter(entry => entry && !entry.slice(entry.indexOf('\t') + 1)
+                .startsWith('fstar/benchmarks/fstar-build/')).join('\0');
+        task.checker_context = crypto.createHash('sha256').update(checkerSources).digest('hex');
         task.selected_cases = path.join(output, 'selected-cases.json');
         task.benchmark_corpus = path.join(task.build_directory, 'inputs');
         task.baseline_directory = path.join(output, 'baseline');
         task.validation_directory = path.join(output, 'validation');
-        for (const input of selected) {
-            if (git(source, ['hash-object', `--path=${input.git_path}`, '--', input.source_path]).trim() !== input.git_blob)
-                throw new Error('Assigned benchmark input differs from its pinned Git blob');
-        }
-        fs.writeFileSync(task.selected_cases, JSON.stringify(selected, null, 2));
+        fs.writeFileSync(task.selected_cases, '[]\n');
     }
     task.waiting_for_integration = previous?.lane === lane &&
         previous?.fingerprint === task.fingerprint && previous?.has_patch === true;
@@ -149,6 +141,13 @@ function recordProgress({root}) {
     if (task.waiting_for_integration) return handoff;
     const summary = readSmall(path.join(task.baseline_directory, 'summary.json'));
     const progress = {status: 'blocked', independently_certified: false};
+    const scope = readSmall(path.join(task.output_directory, 'scope', 'summary.json'));
+    if (scope) {
+        progress.scope = JSON.parse(scope);
+        if (!summary && !progress.scope.selected_partial)
+            progress.status = progress.scope.scope_complete && !progress.scope.fresh?.REJECT
+                ? 'no-partial-in-scope' : 'scope-incomplete';
+    }
     if (summary) {
         progress.baseline = JSON.parse(summary);
         const gaps = (progress.baseline.proof_partial || 0) + (progress.baseline.proof_reject || 0);
@@ -173,7 +172,7 @@ function recordProgress({root}) {
     handoff.proof_progress = progress;
     fs.writeFileSync(filename, JSON.stringify(handoff, null, 2));
     fs.writeFileSync(path.join(task.output_directory, 'progress.json'), JSON.stringify(progress, null, 2));
-    if (!['improved-candidate', 'no-gap-in-sample'].includes(progress.status))
+    if (!['improved-candidate', 'no-gap-in-sample', 'no-partial-in-scope'].includes(progress.status))
         throw new Error(`Proof repair incomplete: ${progress.status}`);
     return handoff;
 }

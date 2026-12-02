@@ -44,17 +44,31 @@ Every lane targets missing semantic arguments in PARTIAL proofs from the vendore
 logs, rather than investigating a separate QF_BV or QF_FF corpus. The harness
 sorts the tracked `.smt2` paths and assigns them round-robin to four disjoint
 shards. `benchmark-selection.json` records the pinned source, original Git blob
-hashes and assigned input paths. Investigations use at most six representative
-cases from that manifest; the immutable inputs cannot be changed in a patch.
-The harness pins those cases before inference and retains their complete incremental
-baseline and diagnostics. A clean seed sample triggers discovery of further inputs
-from the same shard within a shared ten-minute replay budget. The first complete
-PARTIAL or rejected proof is pinned together with one clean control; a four-minute
-replay reserve must reproduce both sessions before inference starts. Incomplete
-replays cannot supply a repair case. Discovery logs are retained, and candidate
-validation replays only the final pinned selection without further discovery.
-Samples with no observed gap advance to the next cases in the lane's shard on the
-next round; a bounded clean sample is not a claim that the entire shard has no gaps.
+hashes and assigned input paths. Every uncached input in that manifest is included
+in the scope replay, rather than stopping at the first PARTIAL proof. The existing
+ten-minute scan budget is shared fairly among the remaining inputs, with the same
+120-second per-input ceiling, 10-second solver timeout and 4-GiB memory limit.
+Timeouts, errors, unknown results and exhausted-budget inputs remain explicit;
+none can become an ACCEPT skip. `scope/summary.json` separates fresh attempts from
+historical skips. Full input command counts must match the observed query stream.
+Exactly one completed PARTIAL benchmark is selected and replayed again, preserving
+its original bytes, full interactive context, query ordinals and pending counts.
+Only a reproducible PARTIAL benchmark can authorize inference. The agent and final
+candidate validation use that one fixed benchmark, not another sample.
+
+Each worker resolves its latest `pulse-swarm-accepted-<lane>` artifact when it starts,
+so queued rounds can consume their predecessor's results. Complete ACCEPT receipts
+are archived before inference in a separate immutable artifact, never restored from
+agent-editable handoffs. They require at least one UNSAT check, every input query
+completed, every UNSAT verdict ACCEPT and no unknown results or pending obligations.
+Original inputs stay in the immutable Git corpus. Receipts retain input SHA-256/Git
+blob, checker binary/source identities, query counts and a digest of the measured row.
+Reuse requires matching bytes, tracked checker/build/replay sources and configuration,
+plus the actual F*, OCaml, Zarith and C++ driver fingerprints. Workflow-only source
+revisions do not discard matching receipts; checker/protocol/toolchain changes do.
+Each active round carries the ledger forward for another 30 days. Missing, expired
+or mismatched archives cause fresh attempts, never assumed ACCEPT results. Candidate
+results cannot enter this archive until integrated and measured as a pinned baseline.
 
 Worker rounds do not wait for an entire previous round to finish. The hosted
 coordinator queues each lane independently; an idle runner starts immediately,
@@ -64,7 +78,7 @@ machine without cancelling pending work. At most four worker jobs run concurrent
 Do not dispatch another copy of a round already queued for the same revision.
 
 Work jobs have a 270-minute overall limit: up to 90 minutes to build/verify the
-pinned native baseline without inference, up to 15 minutes for fixed-sample replay, at most 40 minutes of agent
+pinned native baseline without inference, up to 15 minutes for full-scope replay and target reproduction, at most 40 minutes of agent
 execution, and up to 90 minutes for fresh-cache candidate verification/tests and
 the same-query replay. These step limits share the overall job limit; they are
 not additive allocations. Failed preparation

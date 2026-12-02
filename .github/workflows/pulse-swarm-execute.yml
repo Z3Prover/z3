@@ -247,6 +247,26 @@ jobs:
           merge-multiple: true
           path: ${{ env.SWARM_ROOT }}\previous
           github-token: ${{ github.token }}
+      - name: Resolve this lane's latest immutable ACCEPT archive when its runner starts
+        id: accepted
+        if: inputs.mode == 'work'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const config = require('./pulse-control/.github/swarm/config.json');
+            const archive = await require('./pulse-control/.github/scripts/pulse-swarm.cjs').acceptedArchive({
+              github, context, config, lane: process.env.SWARM_LANE});
+            core.setOutput('run', String(archive.run));
+            core.setOutput('artifact', String(archive.artifact));
+      - name: Restore this lane's immutable ACCEPT archive
+        if: inputs.mode == 'work' && steps.accepted.outputs.artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ steps.accepted.outputs.run }}
+          artifact-ids: ${{ steps.accepted.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.SWARM_ROOT }}\accepted-previous
+          github-token: ${{ github.token }}
       - name: Initialize bounded lane task
         id: init
         if: inputs.mode == 'work' || inputs.mode == 'prepare'
@@ -259,11 +279,19 @@ jobs:
         if: inputs.mode == 'work' || inputs.mode == 'prepare'
         timeout-minutes: ${{ inputs.mode == 'prepare' && 60 || 90 }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" prepare
-      - name: Locate partial proofs on the fixed benchmark sample before inference
+      - name: Scan the assigned scope and pin one reproducible PARTIAL benchmark
         id: baseline
         if: inputs.mode == 'work' && steps.init.outputs.waiting-for-integration != 'true'
         timeout-minutes: 15
         run: '& "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-baseline.ps1"'
+      - name: Archive complete ACCEPT evidence before agents can modify outputs
+        if: always() && inputs.mode == 'work' && steps.init.outcome == 'success' && steps.baseline.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-accepted-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\accepted
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Improve and test the checker
         id: agent
         if: inputs.mode == 'work' && steps.baseline.outputs.needs-repair == 'true'

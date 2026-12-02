@@ -12,7 +12,10 @@ the executable, exact source SHA and reusable build arguments. Run its checker_w
 through wsl.exe --exec with --interactive. Do not rebuild the baseline or refuse
 to replay it because historical build times would consume your coding window.
 Read preparation.json and the scope report before considering the full build log.
-It also replayed the fixed cases in selected_cases. Read baseline_directory/summary.json,
+It scanned every assigned input not covered by a matching historical ACCEPT archive,
+then pinned and replayed exactly one complete, reproducible PARTIAL benchmark in
+selected_cases. Read scope/summary.json and repair-selection.json in output_directory,
+then baseline_directory/summary.json,
 results.jsonl and replay/logs: the per-query PARTIAL verdicts and diagnostic
 rule/condition fingerprints are your starting evidence, not a build to defer.
 Use prepared_checker.checker_wsl and its recorded build arguments for exploration.
@@ -41,7 +44,7 @@ worker's shard. Never modify the immutable benchmark input corpus.
 These are incremental SMT-LIB
 query logs: preserve push/pop/reset/check-sat sequencing and use the native
 checker's interactive mode, not a harness that silently checks only the last
-assertion set. Limit investigation to six representative cases; do not read huge
+assertion set. Investigate only the one pinned PARTIAL benchmark; do not read huge
 logs into model context. Record which UNSAT checks were replayed and compared.
 The public z3test checkout is available for focused regression validation when
 needed, not as a substitute for your assigned F* benchmark inputs. Pin the
@@ -57,8 +60,8 @@ never execute downloaded scripts or binaries. Record the actual checker source
 SHA from report metadata; it may differ from both producer head and patch base.
 Use the exact original input and recorded corpus SHA/seed, not a resampled case.
 
-Choose at most one related rule family from the already pinned (at most six)
-representative cases. Use the retained incremental baseline before editing.
+Choose at most one related rule family from the pinned benchmark's recorded
+PARTIAL query ordinals and pending counts. Use the retained incremental baseline before editing.
 Distinguish PARTIAL coverage debt,
 incorrect rejection, crashes, timeouts, verification failure and infrastructure
 failure. A successful producer run does not mean every proof was ACCEPT.

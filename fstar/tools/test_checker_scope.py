@@ -15,6 +15,7 @@ import uuid
 from unittest import mock
 
 import checker_scope
+import run_swarm_scope
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -509,6 +510,180 @@ cp "$FIXTURE/$archive.tar.gz" "$2"
         self.assertIn("generator:Unix Makefiles", (root / "bootstrap.log").read_text())
 
 
+class SwarmScopeTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="swarm-scope-")
+        self.addCleanup(temporary.cleanup)
+        self.directory = Path(temporary.name)
+        self.source = self.directory / "source"
+        self.source.mkdir()
+        self.names = ["accept.smt2", "partial.smt2", "later.smt2", "timeout.smt2", "empty.smt2", "unknown.smt2"]
+        for name in self.names:
+            (self.source / name).write_bytes(b"(set-logic QF_UF)" if name == "empty.smt2" else b"(check-sat)\n")
+        self.calls = []
+        self.unstable = False
+        self.partial_timeout = False
+        self.chain = {"fstar_version": "fixture", "binaries": {"ocaml": "d" * 64}}
+
+    def make_round(self, name, previous=None, sha="a" * 40, checker_context="1" * 64):
+        root = self.directory / name
+        (root / "output").mkdir(parents=True)
+        (root / "pulse-swarm-prepare-wsl.sh").write_bytes(b"fixture bootstrap")
+        for checker in ("baseline-checker", "candidate-checker"):
+            (root / checker).write_bytes(checker.encode())
+        prepared = {"ready": True, "source_sha": sha, "checker_wsl": str(root / "baseline-checker")}
+        task = {"mode": "work", "lane": "fstar-1", "source_sha": sha,
+                "checker_context": checker_context, "workflow_run_id": "42",
+                "prepared_checker": prepared,
+                "prepared_validation": {**prepared, "checker_wsl": str(root / "candidate-checker")}}
+        run_swarm_scope.write_json(root / "task.json", task)
+        inputs = [{"git_path": name, "git_blob": run_swarm_scope.input_identity(self.source / name)[0],
+                   "source_path": str(self.source / name)} for name in self.names]
+        run_swarm_scope.write_json(root / "output/benchmark-selection.json", {"source_sha": sha, "inputs": inputs})
+        if previous:
+            run_swarm_scope.write_json(root / "accepted-previous/accepted-benchmarks.json",
+                                       run_swarm_scope.read_json(previous / "accepted/accepted-benchmarks.json"))
+        return root
+
+    def fake_replay(self, args):
+        self.calls.append([path.name for path in args.inputs])
+        args.output.mkdir(parents=True)
+        rows = []
+        for path in args.inputs:
+            partial = path.name == "partial.smt2" and args.checker.name != "candidate-checker"
+            pending = 5 if self.unstable and not args.fair_share_timeout else 3
+            queries = [] if path.name == "empty.smt2" else [
+                {"query": 1, "solver": "unknown"} if path.name == "unknown.smt2" else
+                {"query": 1, "solver": "unsat", "verdict": "PARTIAL" if partial else "ACCEPT",
+                 "pending": pending if partial else 0}]
+            timeout = path.name == "timeout.smt2" or (partial and self.partial_timeout)
+            rows.append({"path": path.relative_to(args.corpus).as_posix(),
+                         "sha256": run_swarm_scope.file_sha256(path), "expected_queries": len(queries),
+                         "outcome": "TIMEOUT" if timeout else "COMPLETED", "queries": queries})
+        run_swarm_scope.write_json(args.output / "selection.json", {
+            "selected": len(rows), "checker_sha256": run_swarm_scope.file_sha256(args.checker)})
+        proofs = [q for row in rows for q in row["queries"] if q["solver"] == "unsat"]
+        run_swarm_scope.write_json(args.output / "summary.json", {
+            "sessions_completed": sum(row["outcome"] == "COMPLETED" for row in rows),
+            "proof_verdicts": len(proofs), "proof_unknown": 0,
+            "proof_partial": sum(q["verdict"] == "PARTIAL" for q in proofs),
+            "proof_accept": sum(q["verdict"] == "ACCEPT" for q in proofs)})
+        (args.output / "results.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        return 0
+
+    def execute(self, root, phase="baseline"):
+        with mock.patch.object(run_swarm_scope, "toolchain_context", return_value=self.chain):
+            run_swarm_scope.run(root, self.source, phase, replay_fn=self.fake_replay)
+
+    def test_scans_every_input_past_the_first_partial_and_archives_only_complete_accepts(self):
+        root = self.make_round("first")
+        self.execute(root)
+        self.assertEqual(self.calls, [self.names, ["partial.smt2"]])
+        ledger = run_swarm_scope.read_json(root / "accepted/accepted-benchmarks.json")
+        self.assertEqual([entry["git_path"] for entry in ledger["accepted"]], ["accept.smt2", "later.smt2"])
+        selected = run_swarm_scope.read_json(root / "output/selected-cases.json")
+        self.assertEqual([entry["git_path"] for entry in selected], ["partial.smt2"])
+        target = run_swarm_scope.read_json(root / "output/repair-selection.json")
+        self.assertTrue(target["needs_repair"])
+        self.assertEqual(target["queries"], [{"query": 1, "solver": "unsat", "verdict": "PARTIAL", "pending": 3}])
+        summary = run_swarm_scope.read_json(root / "output/scope/summary.json")
+        self.assertEqual((summary["assigned"], summary["attempted"], summary["skipped_accepted"]), (6, 6, 0))
+        self.assertEqual(summary["fresh"]["UNKNOWN"], 1)
+        self.assertEqual((self.source / "partial.smt2").read_bytes(), b"(check-sat)\n")
+
+    def test_next_round_skips_archived_accepts_across_workflow_only_source_revisions(self):
+        first = self.make_round("first")
+        self.execute(first)
+        second = self.make_round("second", first, sha="b" * 40)
+        self.calls.clear()
+        self.execute(second)
+        self.assertEqual(self.calls[0], self.names[1:2] + self.names[3:])
+        self.assertEqual(run_swarm_scope.read_json(second / "output/scope/summary.json")["skipped_accepted"], 2)
+        ledger = run_swarm_scope.read_json(second / "accepted/accepted-benchmarks.json")
+        self.assertTrue(all(entry["source_sha"] == "a" * 40 for entry in ledger["accepted"]))
+
+    def test_changed_input_checker_or_toolchain_invalidates_only_matching_historical_evidence(self):
+        first = self.make_round("first")
+        self.execute(first)
+        (self.source / "accept.smt2").write_bytes(b"; changed original input\n(check-sat)\n")
+        changed = self.make_round("input", first)
+        self.calls.clear()
+        self.execute(changed)
+        self.assertIn("accept.smt2", self.calls[0])
+        self.assertNotIn("later.smt2", self.calls[0])
+        for kind in ("checker", "toolchain"):
+            if kind == "toolchain":
+                self.chain = {"fstar_version": "changed", "binaries": {"ocaml": "e" * 64}}
+            changed = self.make_round(kind, first, checker_context="2" * 64 if kind == "checker" else "1" * 64)
+            self.calls.clear()
+            self.execute(changed)
+            self.assertEqual(self.calls[0], self.names)
+
+    def test_interrupted_partial_is_never_selected_and_unstable_reproduction_blocks_inference(self):
+        interrupted = self.make_round("interrupted")
+        self.partial_timeout = True
+        self.execute(interrupted)
+        self.assertEqual(run_swarm_scope.read_json(interrupted / "output/selected-cases.json"), [])
+        self.assertFalse(run_swarm_scope.read_json(interrupted / "output/repair-selection.json")["needs_repair"])
+        self.partial_timeout = False
+        self.unstable = True
+        unstable = self.make_round("unstable")
+        with self.assertRaisesRegex(ValueError, "did not reproduce"):
+            self.execute(unstable)
+        self.assertFalse(run_swarm_scope.read_json(unstable / "output/repair-selection.json")["needs_repair"])
+        self.assertEqual(len(run_swarm_scope.read_json(unstable / "accepted/accepted-benchmarks.json")["accepted"]), 2)
+
+    def test_candidate_replays_exactly_one_pinned_benchmark_without_promoting_candidate_accepts(self):
+        root = self.make_round("first")
+        self.execute(root)
+        archived = (root / "accepted/accepted-benchmarks.json").read_bytes()
+        self.calls.clear()
+        self.execute(root, "validation")
+        self.assertEqual(self.calls, [["partial.smt2"]])
+        self.assertEqual((root / "accepted/accepted-benchmarks.json").read_bytes(), archived)
+        self.assertTrue(run_swarm_scope.read_json(root / "output/validation/build-passed.json")["tests"])
+
+    def test_an_all_cached_scope_has_no_fresh_accept_claim_or_inference_target(self):
+        self.names = ["accept.smt2", "later.smt2"]
+        first = self.make_round("first")
+        self.execute(first)
+        second = self.make_round("second", first)
+        self.calls.clear()
+        self.execute(second)
+        self.assertEqual(self.calls, [[]])
+        summary = run_swarm_scope.read_json(second / "output/scope/summary.json")
+        self.assertEqual((summary["attempted"], summary["skipped_accepted"], summary["fresh"]), (0, 2, {}))
+        self.assertFalse(run_swarm_scope.read_json(second / "output/repair-selection.json")["needs_repair"])
+
+    @unittest.skipUnless(os.name == "posix", "WSL toolchain paths are POSIX")
+    def test_toolchain_fingerprint_tracks_actual_reported_dependencies(self):
+        root = self.make_round("chain")
+        zarith = root / "switch/lib/zarith"
+        zarith.mkdir(parents=True)
+        (root / "switch/bin").mkdir()
+        for path in (zarith / "zarith.cmxa", zarith / "libzarith.a",
+                     root / "switch/bin/ocamlopt", root / "fstar", root / "configured-cxx"):
+            path.write_bytes(b"fixture toolchain")
+        task = run_swarm_scope.read_json(root / "task.json")
+        task["fstar_executable"] = str(root / "fstar")
+        task["prepared_checker"]["arguments"] = {"Z3WindowsBuildDir": str(root / "z3")}
+        (root / "z3").mkdir()
+        cache = root / "z3/CMakeCache.txt"
+        compiler = f"CMAKE_CXX_COMPILER:FILEPATH={root / 'configured-cxx'}\n"
+        cache.write_text(compiler + "CMAKE_CXX_FLAGS:STRING=-O2\n")
+        run_swarm_scope.write_json(root / "output/preparation/scope-ocaml.json", {
+            "source_sha": task["source_sha"], "backend": "ocaml", "fstar": "fixture"})
+        run_swarm_scope.write_json(root / "readiness/readiness.json", {
+            "checks": [{"detail": str(zarith) + "\nwarning: fixture"}]})
+        before = run_swarm_scope.toolchain_context(root, task)
+        (zarith / "libzarith.a").write_bytes(b"updated dependency")
+        after = run_swarm_scope.toolchain_context(root, task)
+        self.assertNotEqual(before["binaries"]["libzarith"], after["binaries"]["libzarith"])
+        self.assertEqual(before["binaries"]["c++"], run_swarm_scope.file_sha256(root / "configured-cxx"))
+        cache.write_text(compiler + "CMAKE_CXX_FLAGS:STRING=-O3\n")
+        self.assertNotEqual(after["configuration"], run_swarm_scope.toolchain_context(root, task)["configuration"])
+
+
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),
                      "needs PowerShell and git on a POSIX host")
 class PowerShellWiringTests(unittest.TestCase):
@@ -674,29 +849,12 @@ class PowerShellWiringTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),
                      "needs PowerShell and git on a POSIX host")
 class SwarmReplayWiringTests(unittest.TestCase):
-    def replay(self, phase="baseline", incomplete_gap=False):
+    def replay(self, phase="baseline", needs_repair=True):
         temporary = Path(tempfile.mkdtemp(prefix="swarm-replay-"))
         self.addCleanup(shutil.rmtree, temporary)
         source = temporary / "source"
         source.mkdir()
-        subprocess.run(["git", "init", "-q"], cwd=source, check=True)
-        cases = []
-        for name in ("clean", "next", "gap"):
-            path = source / f"{name}.smt2"
-            path.write_text("(check-sat)\n")
-            blob = subprocess.check_output(["git", "hash-object", path], cwd=source, text=True).strip()
-            cases.append({"git_path": path.name, "git_blob": blob, "source_path": str(path)})
-        selected = temporary / "selected-cases.json"
-        selected.write_text(json.dumps(cases[:1]))
-        assignment = temporary / "assignment.json"
-        assignment.write_text(json.dumps({"source_sha": "a" * 40, "inputs": cases}))
-        prepared = {"ready": True, "source_sha": "a" * 40, "checker_wsl": "/checker"}
-        task = {"source_sha": "a" * 40, "source_directory": str(source),
-                "output_directory": str(temporary / "output"),
-                "build_directory": str(temporary / "build"),
-                "selected_cases": str(selected), "benchmark_selection": str(assignment),
-                "benchmark_corpus": str(temporary / "inputs"),
-                "prepared_checker": prepared, "prepared_validation": prepared}
+        task = {"source_directory": str(source), "output_directory": str(temporary / "output")}
         (temporary / "task.json").write_text(json.dumps(task))
         (temporary / "output").mkdir()
         (temporary / "output/handoff.json").write_text('{"has_patch": true}')
@@ -709,21 +867,11 @@ class SwarmReplayWiringTests(unittest.TestCase):
             $ErrorActionPreference = 'Stop'
             function global:wsl.exe {
                 $arguments = @($args)
-                $corpus = $arguments[[Array]::IndexOf($arguments, '--corpus') + 1]
-                $output = $arguments[[Array]::IndexOf($arguments, '--output') + 1]
-                $files = @(Get-ChildItem -LiteralPath $corpus -Recurse -Filter '*.smt2')
-                $partial = 'gap.smt2' -in $files.Name
-                $incomplete = $partial -and $env:INCOMPLETE_GAP -eq '1'
-                $corpus | Add-Content -LiteralPath $env:REPLAY_CALLS
-                New-Item -ItemType Directory -Force -Path (Join-Path $output 'logs') | Out-Null
-                $summary = @{sessions_completed = $(if ($incomplete) {0} else {$files.Count});
-                    proof_verdicts = $files.Count; proof_unknown = 0;
-                    proof_partial = $(if ($partial) {1} else {0});
-                    proof_accept = $files.Count - $(if ($partial) {1} else {0})}
-                $summary | ConvertTo-Json | Set-Content (Join-Path $output 'summary.json')
-                @{selected = $files.Count} | ConvertTo-Json | Set-Content (Join-Path $output 'selection.json')
-                @{outcome = $(if ($incomplete) {'TIMEOUT'} else {'COMPLETED'}); counts = $summary} |
-                    ConvertTo-Json -Compress | Set-Content (Join-Path $output 'results.jsonl')
+                ConvertTo-Json -InputObject $arguments | Set-Content -LiteralPath $env:REPLAY_CALLS
+                if ($env:REPLAY_PHASE -eq 'baseline') {
+                    @{needs_repair = $env:REPAIR_NEEDED -eq 'true'} | ConvertTo-Json |
+                        Set-Content (Join-Path $env:SWARM_ROOT 'output/repair-selection.json')
+                }
                 $global:LASTEXITCODE = 0
             }
             & (Join-Path $env:SWARM_ROOT 'baseline.ps1') -Phase $env:REPLAY_PHASE
@@ -733,33 +881,27 @@ class SwarmReplayWiringTests(unittest.TestCase):
                                     os.environ, SWARM_ROOT=str(temporary), GITHUB_WORKSPACE=str(temporary),
                                     GITHUB_OUTPUT=str(temporary / "github-output"), REPLAY_PHASE=phase,
                                     REPLAY_CALLS=str(temporary / "calls"),
-                                    INCOMPLETE_GAP="1" if incomplete_gap else "0"))
+                                    REPAIR_NEEDED="true" if needs_repair else "false"))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return temporary, json.loads((temporary / "task.json").read_text())
 
-    def test_clean_seed_discovers_and_pins_a_complete_partial_before_inference(self):
-        directory, task = self.replay()
-        selected = json.loads(Path(task["selected_cases"]).read_text())
-        self.assertEqual([case["git_path"] for case in selected], ["clean.smt2", "gap.smt2"])
-        self.assertEqual(sorted(path.name for path in Path(task["benchmark_corpus"]).glob("*.smt2")),
-                         ["clean.smt2", "gap.smt2"])
-        baseline = directory / "output/baseline"
-        self.assertEqual(json.loads((baseline / "summary.json").read_text())["proof_partial"], 1)
-        self.assertEqual(json.loads((baseline / "replay/summary.json").read_text())["proof_partial"], 1)
-        self.assertTrue((baseline / "initial-replay/summary.json").exists())
+    def test_baseline_invokes_the_trusted_scope_driver_and_forwards_its_repair_flag(self):
+        directory, _ = self.replay()
+        arguments = json.loads((directory / "calls").read_text())
+        self.assertEqual(arguments[:2], ["--exec", "python3"])
+        self.assertTrue(arguments[2].endswith("run_swarm_scope.py"))
+        self.assertEqual(arguments[-2:], ["--phase", "baseline"])
         self.assertIn("needs-repair=true", (directory / "github-output").read_text())
 
-    def test_incomplete_partial_replay_cannot_replace_the_measured_seed(self):
-        directory, task = self.replay(incomplete_gap=True)
-        self.assertEqual(json.loads(Path(task["selected_cases"]).read_text())[0]["git_path"], "clean.smt2")
-        self.assertEqual(json.loads((directory / "output/baseline/summary.json").read_text())["proof_partial"], 0)
+    def test_no_selected_partial_does_not_authorize_an_agent(self):
+        directory, _ = self.replay(needs_repair=False)
         self.assertIn("needs-repair=false", (directory / "github-output").read_text())
 
-    def test_validation_replays_only_the_fixed_selection_without_discovery(self):
-        directory, task = self.replay(phase="validation")
-        self.assertEqual(len((directory / "calls").read_text().splitlines()), 1)
-        self.assertEqual(json.loads(Path(task["selected_cases"]).read_text())[0]["git_path"], "clean.smt2")
-        self.assertTrue(json.loads((directory / "output/validation/build-passed.json").read_text())["tests"])
+    def test_validation_does_not_emit_a_new_inference_flag(self):
+        directory, _ = self.replay(phase="validation")
+        arguments = json.loads((directory / "calls").read_text())
+        self.assertEqual(arguments[-2:], ["--phase", "validation"])
+        self.assertFalse((directory / "github-output").exists())
 
 
 if __name__ == "__main__":

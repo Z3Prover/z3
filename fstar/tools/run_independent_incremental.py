@@ -17,6 +17,38 @@ NNF = re.compile(
     r"^; proof-nnf nnf-pos-roots=(\d+) nnf-pos-pending=(\d+) "
     r"nnf-neg-roots=(\d+) nnf-neg-pending=(\d+)$")
 PROOF = re.compile(r"^; proof-check (ACCEPT|PARTIAL [1-9]\d*|REJECT|UNKNOWN .+)$")
+TOKENS = re.compile(r';[^\r\n]*|"(?:[^\"]|\"\")*"|\|[^|]*\||[()]|[^\s();"|]+')
+
+
+def query_count(path):
+    text = path.read_text(encoding="utf-8")
+    depth, count, end, command = 0, 0, 0, None
+    for match in TOKENS.finditer(text):
+        if text[end:match.start()].strip():
+            raise ValueError("Incomplete SMT-LIB token")
+        end = match.end()
+        token = match.group()
+        if token.startswith(";"):
+            continue
+        if token == "(":
+            if depth == 0:
+                command = None
+            depth += 1
+        elif token == ")":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("Unbalanced SMT-LIB command")
+            if depth == 0:
+                if command == "exit":
+                    return count
+                count += command in ("check-sat", "check-sat-assuming", "check-sat-using")
+        elif depth == 0:
+            raise ValueError("Expected an SMT-LIB command")
+        elif depth == 1 and command is None:
+            command = token
+    if depth or text[end:].strip():
+        raise ValueError("Incomplete SMT-LIB command")
+    return count
 
 
 def summarize_log(path, queries=None):
@@ -66,7 +98,16 @@ def summarize_log(path, queries=None):
 
 def run(args):
     corpus = args.corpus.resolve()
-    paths, discovered = discover(corpus, ".", 0)
+    paths = getattr(args, "inputs", None)
+    if paths is None:
+        paths, discovered = discover(corpus, ".", 0)
+    else:
+        paths = [path.resolve() for path in paths]
+        if len(set(paths)) != len(paths) or any(
+                not path.is_relative_to(corpus) or not path.is_file() or path.suffix != ".smt2"
+                for path in paths):
+            raise ValueError("Replay inputs must be unique SMT-LIB files inside the corpus")
+        discovered = len(paths)
     if args.max_cases:
         paths = paths[:args.max_cases]
     output = args.output.resolve()
@@ -82,6 +123,7 @@ def run(args):
         "case_timeout_seconds": args.case_timeout_seconds,
         "total_timeout_seconds": args.total_timeout_seconds,
         "memory_limit_mb": args.memory_limit_mb,
+        "fair_share_timeout": getattr(args, "fair_share_timeout", False),
         "inputs": [{"path": p.relative_to(corpus).as_posix(), "sha256": file_sha256(p)}
                    for p in paths],
     }
@@ -98,6 +140,9 @@ def run(args):
                 stdout_path = logs / f"{index:06d}.stdout"
                 stderr_path = logs / f"{index:06d}.stderr"
                 start = time.monotonic()
+                budget = min(args.case_timeout_seconds, remaining)
+                if getattr(args, "fair_share_timeout", False):
+                    budget = min(budget, remaining / (len(paths) - index + 1))
                 with path.open("rb") as source, stdout_path.open("wb") as stdout, stderr_path.open("wb") as stderr:
                     try:
                         result = subprocess.run(
@@ -105,7 +150,7 @@ def run(args):
                              "--interactive", "--diagnostics",
                              "--timeout-ms", str(args.solver_timeout_ms)],
                             stdin=source, stdout=stdout, stderr=stderr,
-                            timeout=min(args.case_timeout_seconds, remaining),
+                            timeout=budget,
                             preexec_fn=(lambda: memory_limit(args.memory_limit_mb))
                             if args.memory_limit_mb else None)
                         row["returncode"] = result.returncode
@@ -119,8 +164,10 @@ def run(args):
                 try:
                     row["queries"] = []
                     row["counts"] = summarize_log(stdout_path, row["queries"])
+                    row["expected_queries"] = query_count(path)
                     if (row["outcome"] == "COMPLETED" and
-                            row["counts"].get("solver_unsat", 0) != row["counts"]["proof_verdicts"]):
+                            (len(row["queries"]) != row["expected_queries"] or
+                             row["counts"].get("solver_unsat", 0) != row["counts"]["proof_verdicts"])):
                         row["outcome"] = "PROTOCOL_ERROR"
                     totals.update(row["counts"])
                 except ValueError as exc:
@@ -147,6 +194,8 @@ def main():
     parser.add_argument("--case-timeout-seconds", type=positive_float, default=60)
     parser.add_argument("--total-timeout-seconds", type=positive_float, default=3600)
     parser.add_argument("--memory-limit-mb", type=int, default=4096)
+    parser.add_argument("--fair-share-timeout", action="store_true",
+                        help="Share remaining wall time among all remaining inputs")
     args = parser.parse_args()
     if args.max_cases < 0 or args.memory_limit_mb < 0:
         parser.error("case and memory limits must be nonnegative")

@@ -11,6 +11,9 @@ on:
       - '.github/workflows/pulse-swarm-execute.yml'
       - 'fstar/tools/build_ocaml_checker.ps1'
       - 'fstar/tools/test_checker_scope.py'
+      - 'fstar/tools/run_swarm_scope.py'
+      - 'fstar/tools/run_independent_incremental.py'
+      - 'fstar/tools/test_independent_incremental.py'
   workflow_dispatch:
     inputs:
       probe_auth:
@@ -42,8 +45,9 @@ jobs:
           persist-credentials: false
       - name: Test swarm coordination and handoff rules
         run: node --test .github/scripts/pulse-swarm.test.cjs
-      - name: Test isolated checker build preparation
-        run: python3 -m unittest discover -s fstar/tools -p 'test_checker_scope.py' -v
+      - name: Test isolated checker preparation and full-scope replay
+        working-directory: fstar/tools
+        run: python3 -m unittest test_checker_scope test_independent_incremental -v
       - name: Pin source and select retained benchmark evidence
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:

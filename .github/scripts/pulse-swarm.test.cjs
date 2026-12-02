@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
-const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
+const {selectReport, workerMatrix, prepare, acceptedArchive} = require('./pulse-swarm.cjs');
 const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
@@ -417,10 +417,7 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
         assert.equal(selection.shard, i);
         assert.equal(task.benchmark_input_count, selection.inputs.length);
         const selected = JSON.parse(fs.readFileSync(task.selected_cases, 'utf8'));
-        assert.ok(selected.length > 0 && selected.length <= 6);
-        for (const input of selected) {
-            assert.ok(selection.inputs.some(entry => entry.git_blob === input.git_blob && entry.git_path === input.git_path));
-        }
+        assert.deepEqual(selected, []);
         return selection.inputs;
     });
     assert.deepEqual(selections.map(inputs => inputs.length), [3, 2, 2, 2]);
@@ -433,8 +430,70 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
     fs.writeFileSync(path.join(f.root, 'previous', 'handoff.json'), JSON.stringify({
         lane: 'fstar-1', proof_progress: {status: 'no-gap-in-sample'}}));
     const next = initialize({...f, plan, lane: 'fstar-1'});
-    assert.deepEqual(JSON.parse(fs.readFileSync(next.selected_cases, 'utf8')),
-        selections[0].slice(1));
+    assert.deepEqual(JSON.parse(fs.readFileSync(next.selected_cases, 'utf8')), []);
+    fs.mkdirSync(path.join(f.source, '.github'));
+    fs.writeFileSync(path.join(f.source, '.github', 'workflow.yml'), 'name: unrelated workflow\n');
+    f.git('add', '.');
+    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'workflow');
+    const workflow = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
+    assert.equal(workflow.checker_context, next.checker_context);
+    fs.appendFileSync(path.join(corpus, '0.smt2'), '; original input changed\n');
+    f.git('add', '.');
+    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'input');
+    const input = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
+    assert.equal(input.checker_context, next.checker_context);
+    fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+    f.git('add', '.');
+    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'checker');
+    const checker = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
+    assert.notEqual(checker.checker_context, next.checker_context);
+});
+
+test('immutable ACCEPT archives resolve at worker start independently of handoffs and reject untrusted producers', async () => {
+    const config = {execution_repository: 'owner/workers', source_repository: 'Z3Prover/z3',
+        source_ref: 'feature', credits_per_worker: 30, lanes: [{id: 'fstar-1'}, {id: 'fstar-2'}]};
+    const requested = [];
+    const item = {id: 3, name: 'pulse-swarm-accepted-fstar-1', expired: false, size_in_bytes: 100,
+        workflow_run: {id: 30, head_branch: 'feature', repository_id: 1, head_repository_id: 1}};
+    const github = {rest: {actions: {
+        listArtifactsForRepo: async args => {
+            assert.equal(args.name, item.name);
+            return {data: {artifacts: [item, {...item, id: 8, expired: true},
+                {...item, id: 7, workflow_run: {...item.workflow_run, head_branch: 'other'}},
+                {...item, id: 6, workflow_run: {...item.workflow_run, head_repository_id: 2}},
+                {...item, id: 5, workflow_run: {...item.workflow_run, id: 50}}]}};
+        },
+        getWorkflowRun: async ({run_id}) => {
+            requested.push(run_id);
+            return {data: {id: run_id, head_branch: 'feature', event: 'workflow_dispatch',
+                path: run_id === 50 ? '.github/workflows/other.yml' : '.github/workflows/pulse-swarm-workers.yml'}};
+        },
+    }}};
+    const args = {github, config, lane: 'fstar-1', context: {repo: {owner: 'owner', repo: 'workers'}}};
+    assert.deepEqual(await acceptedArchive(args), {run: 30, artifact: 3});
+    assert.deepEqual(requested, [50, 30]);
+    await assert.rejects(acceptedArchive({...args, lane: 'fstar-5'}), /Invalid ACCEPT archive scope/);
+});
+
+test('historical ACCEPT skips are separate from fresh proof verdicts and incomplete scopes cannot pass', t => {
+    const f = fixture(t);
+    const file = path.join(f.root, 'task.json');
+    const task = JSON.parse(fs.readFileSync(file, 'utf8'));
+    task.baseline_directory = path.join(f.root, 'output', 'baseline');
+    fs.writeFileSync(file, JSON.stringify(task));
+    finalize({...f, outcome: 'skipped'});
+    const scope = path.join(f.root, 'output', 'scope');
+    fs.mkdirSync(scope);
+    const summary = {assigned: 2, attempted: 0, skipped_accepted: 2, scope_complete: true,
+        fresh: {}, selected_partial: null};
+    fs.writeFileSync(path.join(scope, 'summary.json'), JSON.stringify(summary));
+    const progress = recordProgress(f).proof_progress;
+    assert.equal(progress.status, 'no-partial-in-scope');
+    assert.equal(progress.baseline, undefined);
+    assert.equal(progress.scope.skipped_accepted, 2);
+    fs.writeFileSync(path.join(scope, 'summary.json'), JSON.stringify({...summary,
+        scope_complete: false, fresh: {TIMEOUT: 1}}));
+    assert.throws(() => recordProgress(f), /scope-incomplete/);
 });
 
 function replay(verdicts) {

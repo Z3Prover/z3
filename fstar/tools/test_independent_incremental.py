@@ -7,13 +7,56 @@ import json
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest import mock
 
-from run_independent_incremental import run, summarize_log
+from run_independent_incremental import query_count, run, summarize_log
 from run_checker_regressions import file_sha256
 
 
 class IncrementalAccountingTests(unittest.TestCase):
+    def test_query_count_ignores_comments_strings_and_quoted_symbols_and_stops_at_exit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "case.smt2"
+            path.write_text('; (check-sat)\n(echo "(check-sat) and ""quoted""")\n'
+                            '(declare-const |(check-sat);| Bool)(check-sat)'
+                            '(check-sat-assuming ())(check-sat-using smt)(exit)(check-sat)')
+            self.assertEqual(query_count(path), 3)
+            for text in ('(assert "unterminated)', '(check-sat', ')'):
+                path.write_text(text)
+                with self.assertRaises(ValueError):
+                    query_count(path)
+
+    def test_fair_scan_attempts_every_selected_input_and_rejects_successful_prefixes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / "inputs"
+            corpus.mkdir()
+            paths = [corpus / f"{i}.smt2" for i in range(2)]
+            for path in paths:
+                path.write_text('(check-sat)(check-sat)')
+            args = argparse.Namespace(corpus=corpus, corpus_commit="test", inputs=paths,
+                checker=Path(sys.executable), checker_arg=[], output=root / "results", max_cases=0,
+                solver_timeout_ms=5, case_timeout_seconds=120, total_timeout_seconds=0.6,
+                memory_limit_mb=0, fair_share_timeout=True)
+            budgets = []
+
+            def checker(command, **kwargs):
+                budgets.append(kwargs["timeout"])
+                kwargs["stdout"].write(b'unsat\n; proof-check ACCEPT\n')
+                return SimpleNamespace(returncode=0)
+
+            with mock.patch("run_independent_incremental.subprocess.run", side_effect=checker), \
+                    mock.patch("run_independent_incremental.time.monotonic", return_value=0), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run(args), 1)
+            self.assertAlmostEqual(budgets[0], 0.2)
+            self.assertAlmostEqual(budgets[1], 0.3)
+            rows = [json.loads(line) for line in (args.output / "results.jsonl").read_text().splitlines()]
+            self.assertEqual([row["outcome"] for row in rows], ["PROTOCOL_ERROR", "PROTOCOL_ERROR"])
+            self.assertEqual([row["expected_queries"] for row in rows], [2, 2])
+
     def summarize(self, text):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "stdout"

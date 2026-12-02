@@ -118,4 +118,25 @@ async function workerMatrix({github, context, core, config, task}) {
     return matrix;
 }
 
-module.exports = {prepare, workerMatrix, selectReport};
+async function acceptedArchive({github, context, config, lane}) {
+    if (`${context.repo.owner}/${context.repo.repo}` !== config.execution_repository ||
+        !config.lanes.some(item => item.id === lane)) throw new Error('Invalid ACCEPT archive scope');
+    const name = `pulse-swarm-accepted-${lane}`;
+    const {data} = await github.rest.actions.listArtifactsForRepo({...context.repo, name, per_page: 10});
+    const candidates = data.artifacts.filter(a => a.name === name && !a.expired &&
+        a.size_in_bytes <= 2 * 1024 * 1024 && Number.isSafeInteger(a.id) && a.id > 0 &&
+        a.workflow_run?.head_branch === config.source_ref &&
+        Number.isSafeInteger(a.workflow_run.repository_id) && a.workflow_run.repository_id > 0 &&
+        a.workflow_run.repository_id === a.workflow_run.head_repository_id &&
+        Number.isSafeInteger(a.workflow_run.id)).sort((a, b) => b.id - a.id);
+    for (const artifact of candidates) {
+        const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo,
+            run_id: artifact.workflow_run.id});
+        if (run.id === artifact.workflow_run.id && run.path === '.github/workflows/pulse-swarm-workers.yml' &&
+            run.head_branch === config.source_ref && ['workflow_dispatch', 'schedule'].includes(run.event))
+            return {run: run.id, artifact: artifact.id};
+    }
+    return {run: '', artifact: ''};
+}
+
+module.exports = {prepare, workerMatrix, selectReport, acceptedArchive};
