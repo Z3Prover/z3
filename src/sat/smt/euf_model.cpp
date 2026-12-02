@@ -88,10 +88,12 @@ namespace euf {
         m_values.reset();
         m_values2root.reset();
         deps_t deps;
-        user_sort us(*this, m_values, mdl);
-        collect_dependencies(us, deps);
-        deps.topological_sort();
-        dependencies2values(us, deps, mdl);
+        {
+            user_sort us(*this, m_values, mdl);
+            collect_dependencies(us, deps);
+            deps.topological_sort();
+            dependencies2values(us, deps, mdl);
+        }
         values2model(deps, mdl);
         for (auto* mb : m_solvers)
             mb->finalize_model(*mdl);

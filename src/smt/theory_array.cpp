@@ -436,6 +436,25 @@ namespace smt {
         return true;
     }
 
+    /**
+       \brief Return true if some index sort is uninterpreted and
+       the remaining index sorts are finite and not very big.
+       The domain may then be finite and covered by stores.
+    */
+    bool theory_array::has_uninterp_domain(sort *s) {
+        SASSERT(is_array_sort(s));
+        unsigned dim = get_dimension(s);
+        bool has_uninterp = false;
+        for (unsigned i = 0; i < dim; ++i) {
+            sort *d = get_array_domain(s, i);
+            if (m.is_uninterp(d))
+                has_uninterp = true;
+            else if (d->is_infinite() || d->is_very_big())
+                return false;
+        }
+        return has_uninterp;
+    }
+
     bool theory_array::has_large_domain(sort *s, rational& sz) {
         SASSERT(is_array_sort(s));
         unsigned dim = get_dimension(s);

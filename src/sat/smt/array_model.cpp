@@ -78,6 +78,16 @@ namespace array {
             values.set(n->get_expr_id(), a.mk_const_array(n->get_sort(), val));
             return;
         }
+
+        for (euf::enode* k : euf::enode_class(n)) {
+            if (a.is_const(k->get_expr())) {
+                expr* val = values.get(k->get_arg(0)->get_root_id(), nullptr);
+                if (val) {
+                    values.set(n->get_expr_id(), a.mk_const_array(n->get_sort(), val));
+                    return;
+                }
+            }
+        }
         
         unsigned arity = get_array_arity(srt);
         func_decl * f    = mk_aux_decl_for_array_sort(m, srt);
@@ -153,7 +163,7 @@ namespace array {
         
         else1 = get_default(v1);
         else2 = get_default(v2);
-        if (else1 && else2 && else1->get_root() != else2->get_root() && has_large_domain(e1))
+        if (else1 && else2 && else1->get_root() != else2->get_root() && has_large_domain(e1) && !has_uninterp_domain(e1))
             return true;
 
         return false;

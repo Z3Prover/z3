@@ -332,10 +332,50 @@ namespace smt {
                 if (is_new)
                     return l_false;
 
-                // we are inconclusive towards satisfiability
-                // the domain size of uninterpreted sort is determined dynamically
-                // by number of distinct enode roots for the sort.                
-                if (has_uninterp)
+                if (!has_uninterp)
+                    continue;
+
+                // The domain of an uninterpreted sort contains at least the
+                // distinct enode roots of the sort. Find a root that is not
+                // covered by the store indices and add selects for it.
+                unsigned arity = get_array_arity(array_sort);
+                enode* witness = nullptr;
+                unsigned witness_k = 0;
+                bool dyn_exceeds = false;
+                uint64_t dyn_size = domain_size;
+                for (unsigned k = 0; k < arity && !witness; ++k) {
+                    sort* index_sort = get_array_domain(array_sort, k);
+                    if (!m.is_uninterp(index_sort))
+                        continue;
+                    obj_hashtable<enode> covered;
+                    for (enode* store : indices)
+                        covered.insert(store->get_arg(k + 1)->get_root());
+                    for (enode* n : ctx.enodes()) {
+                        if (n->is_root() && n->get_sort() == index_sort && !covered.contains(n)) {
+                            witness = n;
+                            witness_k = k;
+                            break;
+                        }
+                    }
+                    if (dyn_size > indices.size() / covered.size())
+                        dyn_exceeds = true;
+                    else
+                        dyn_size *= covered.size();
+                }
+                if (witness) {
+                    enode* store = indices[0];
+                    ptr_buffer<expr> witness_indices;
+                    for (unsigned k = 0; k < arity; ++k)
+                        witness_indices.push_back(k == witness_k ? witness->get_expr() : store->get_arg(k + 1)->get_expr());
+                    is_new |= internalize_select(const_arrays[i], arity, witness_indices.data());
+                    is_new |= internalize_select(const_arrays[j], arity, witness_indices.data());
+                    is_new |= internalize_select(path1->m_root, arity, witness_indices.data());
+                    if (is_new)
+                        return l_false;
+                }
+                // The stores cover every element of the uninterpreted sorts
+                // that are represented by enode roots.
+                if (witness || dyn_exceeds || dyn_size > indices.size())
                     has_uninterpreted = true;
             }
         }
@@ -931,6 +971,33 @@ namespace smt {
 
         bool is_new = false;
         rational sz;
+
+        if (has_uninterp_domain(store_app->get_sort())) {
+            //
+            // An uninterpreted domain may be finite and covered by stores.
+            // let A = store(B, i, v)
+            //
+            // Add:
+            //  default(A) = A[epsilon]
+            //  default(B) = B[epsilon]
+            //
+            expr_ref_vector args1(m), args2(m);
+            args1.push_back(store_app);
+            args2.push_back(store_app->get_arg(0));
+            for (unsigned i = 1; i + 1 < num_args; ++i) {
+                auto [ep, diag] = mk_epsilon(store_app->get_arg(i)->get_sort());
+                args1.push_back(ep);
+                args2.push_back(ep);
+            }
+            app_ref sel1(m), sel2(m);
+            sel1 = mk_select(args1);
+            sel2 = mk_select(args2);
+            ctx.internalize(def1, false);
+            ctx.internalize(def2, false);
+            is_new = try_assign_eq(def1, sel1);
+            is_new = try_assign_eq(def2, sel2) || is_new;
+            return is_new;
+        }
 
         if (has_unitary_domain(store_app)) {
             def2 = store_app->get_arg(num_args - 1);

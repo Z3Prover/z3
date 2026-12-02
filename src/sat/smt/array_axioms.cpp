@@ -413,6 +413,31 @@ namespace array {
         euf::enode* ndef1 = e_internalize(def1);
         euf::enode* ndef2 = e_internalize(def2);
 
+        if (has_uninterp_domain(store)) {
+            //
+            // An uninterpreted domain may be finite and covered by stores.
+            // let A = store(B, i, v)
+            //
+            // Add:
+            //   default(A) = A[epsilon]
+            //   default(B) = B[epsilon]
+            //
+            expr_ref_vector args1(m), args2(m);
+            args1.push_back(store);
+            args2.push_back(store->get_arg(0));
+            for (unsigned i = 1; i + 1 < num_args; ++i) {
+                auto [ep, diag] = mk_epsilon(store->get_arg(i)->get_sort());
+                args1.push_back(ep);
+                args2.push_back(ep);
+            }
+            app_ref sel1(m), sel2(m);
+            sel1 = a.mk_select(args1);
+            sel2 = a.mk_select(args2);
+            bool p1 = propagate_axiom(e_internalize(sel1), ndef1);
+            bool p2 = propagate_axiom(e_internalize(sel2), ndef2);
+            return p1 || p2 || prop;
+        }
+
         if (has_unitary_domain(store)) {
             ndef2 = e_internalize(store->get_arg(num_args - 1));
         }
@@ -533,6 +558,26 @@ namespace array {
                 return false;
         }
         return true;
+    }
+
+    /**
+     * Return true if some index sort is uninterpreted and the remaining
+     * index sorts are finite and not very big.
+     * The domain may then be finite and covered by stores.
+     */
+    bool solver::has_uninterp_domain(expr* array_term) {
+        SASSERT(a.is_array(array_term));
+        sort* s = array_term->get_sort();
+        unsigned dim = get_array_arity(s);
+        bool has_uninterp = false;
+        for (unsigned i = 0; i < dim; ++i) {
+            sort* d = get_array_domain(s, i);
+            if (m.is_uninterp(d))
+                has_uninterp = true;
+            else if (d->is_infinite() || d->is_very_big())
+                return false;
+        }
+        return has_uninterp;
     }
 
     bool solver::has_large_domain(expr* array_term) {
@@ -924,10 +969,50 @@ namespace array {
                 if (is_new)
                     return l_false;
 
-                // we are inconclusive towards satisfiability
-                // the domain size of uninterpreted sort is determined dynamically
-                // by number of distinct enode roots for the sort.
-                if (has_uninterp)
+                if (!has_uninterp)
+                    continue;
+
+                // The domain of an uninterpreted sort contains at least the
+                // distinct enode roots of the sort. Find a root that is not
+                // covered by the store indices and add selects for it.
+                unsigned arity = get_array_arity(array_sort);
+                euf::enode* witness = nullptr;
+                unsigned witness_k = 0;
+                bool dyn_exceeds = false;
+                uint64_t dyn_size = domain_size;
+                for (unsigned k = 0; k < arity && !witness; ++k) {
+                    sort* index_sort = get_array_domain(array_sort, k);
+                    if (!m.is_uninterp(index_sort))
+                        continue;
+                    obj_hashtable<euf::enode> covered;
+                    for (euf::enode* store : indices)
+                        covered.insert(store->get_arg(k + 1)->get_root());
+                    for (euf::enode* n : ctx.get_egraph().nodes()) {
+                        if (n->is_root() && n->get_sort() == index_sort && !covered.contains(n)) {
+                            witness = n;
+                            witness_k = k;
+                            break;
+                        }
+                    }
+                    if (dyn_size > indices.size() / covered.size())
+                        dyn_exceeds = true;
+                    else
+                        dyn_size *= covered.size();
+                }
+                if (witness) {
+                    euf::enode* store = indices[0];
+                    ptr_buffer<expr> witness_indices;
+                    for (unsigned k = 0; k < arity; ++k)
+                        witness_indices.push_back(k == witness_k ? witness->get_expr() : store->get_arg(k + 1)->get_expr());
+                    is_new |= internalize_select(const_arrays[i], arity, witness_indices.data());
+                    is_new |= internalize_select(const_arrays[j], arity, witness_indices.data());
+                    is_new |= internalize_select(path1->m_root, arity, witness_indices.data());
+                    if (is_new)
+                        return l_false;
+                }
+                // The stores cover every element of the uninterpreted sorts
+                // that are represented by enode roots.
+                if (witness || dyn_exceeds || dyn_size > indices.size())
                     has_uninterpreted = true;
             }
         }

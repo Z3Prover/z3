@@ -533,6 +533,13 @@ struct evaluator_cfg : public default_rewriter_cfg {
         return num_steps > m_max_steps;
     }
 
+    bool has_universe(sort* s) const {
+        for (unsigned i = 0; i < m_model.get_num_uninterpreted_sorts(); ++i)
+            if (m_model.get_uninterpreted_sort(i) == s)
+                return true;
+        return false;
+    }
+
     br_status mk_array_eq(expr* a, expr* b, expr_ref& result) {
 
         if (a == b) {
@@ -562,7 +569,9 @@ struct evaluator_cfg : public default_rewriter_cfg {
                 bool finite = true;
                 for (unsigned i = 0; finite && i < arity; ++i) {
                     sort* d = get_array_domain(asort, i);
-                    if (d->is_infinite() || d->is_very_big()) 
+                    if (m.is_uninterp(d) && has_universe(d))
+                        dom_size *= rational(m_model.get_universe(d).size());
+                    else if (d->is_infinite() || d->is_very_big()) 
                         finite = false;
                     else
                         dom_size *= rational(d->get_num_elements().size(), rational::ui64());
