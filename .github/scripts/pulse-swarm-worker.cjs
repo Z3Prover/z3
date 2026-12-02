@@ -37,6 +37,7 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         corpus_directory: path.join(process.env.GITHUB_WORKSPACE || path.dirname(source), 'pulse-corpus'),
         previous_directory: path.join(root, 'previous'), output_directory: output,
         build_directory: path.join(root, 'build')};
+    if (process.env.SWARM_FSTAR) task.fstar_executable = process.env.SWARM_FSTAR;
     const shard = /^fstar-([1-4])$/.exec(lane);
     if (shard) {
         const files = git(source, ['ls-files', '--stage', '-z', '--', 'fstar/benchmarks/fstar-build'])

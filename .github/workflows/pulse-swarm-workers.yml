@@ -1,4 +1,5 @@
 name: Pulse checker swarm workers
+run-name: Pulse checker swarm - ${{ inputs.mode || 'work' }}
 
 on:
   schedule:
@@ -6,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Probe runner readiness or execute the latest upstream plan
+        description: Check build prerequisites without inference, probe authentication, or work
         type: choice
-        options: [work, probe]
+        options: [work, probe, preflight]
         default: work
   push:
     branches: [feat/fstar-independent-proof-checker]

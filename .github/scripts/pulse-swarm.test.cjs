@@ -7,6 +7,55 @@ const {execFileSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
 const {initialize, finalize} = require('./pulse-swarm-worker.cjs');
 const {laneJob} = require('../swarm/site/app.js');
+const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
+
+function readinessExecutor(overrides = {}) {
+    return (file, args) => {
+        if (file in overrides) return overrides[file];
+        if (file === 'whoami.exe') return {status: 0, stdout: '"worker","S-1-5-21-1-2-3-1001"'};
+        if (file.endsWith('vswhere.exe')) return {status: 0, stdout: 'C:\\VS'};
+        if (file === 'where.exe') return {status: 1};
+        if (file === 'python.exe') return {status: 0, stdout: 'Python 3.14.0'};
+        if (file.endsWith('fstar.exe')) return {status: 0, stdout: 'F* 2026.10.25'};
+        return {status: 0, stdout: 'available'};
+    };
+}
+
+test('build readiness rejects LocalSystem before attempting WSL or inference', () => {
+    const calls = [];
+    const result = checkReadiness({execute: (file, args) => {
+        calls.push(file);
+        return {status: 0, stdout: '"NT AUTHORITY\\SYSTEM","S-1-5-18"'};
+    }});
+    assert.equal(result.ready, false);
+    assert.match(result.checks[0].detail, /WSL cannot run as LocalSystem/);
+    assert.deepEqual(calls, ['whoami.exe']);
+});
+
+test('build readiness recovers bundled Visual Studio CMake and Ninja without host installation', () => {
+    const result = checkReadiness({execute: readinessExecutor(), exists: () => true, env: {}});
+    assert.equal(result.ready, true);
+    assert.deepEqual(result.paths, [
+        'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin',
+        'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja']);
+});
+
+test('successful identity discovery cannot mask a WSL execution failure', () => {
+    const result = checkReadiness({execute: readinessExecutor({'wsl.exe': {
+        status: 4294967295, stderr: 'W\0S\0L\0_\0E\0_\0L\0O\0C\0A\0L\0_\0S\0Y\0S\0T\0E\0M\0'}}),
+        exists: () => true, env: {}});
+    assert.equal(result.ready, false);
+    assert.equal(result.checks.find(check => check.name === 'WSL OCaml build tools').ok, false);
+});
+
+test('build readiness rejects unavailable Python and the wrong F* version', () => {
+    const result = checkReadiness({execute: readinessExecutor({
+        'python.exe': {status: null, error: {message: 'not found'}},
+        'C:\\fstar\\fstar\\bin\\fstar.exe': {status: 0, stdout: 'F* 2025.01.01'}}),
+        exists: () => true, env: {}});
+    assert.equal(result.ready, false);
+    assert.deepEqual(result.checks.filter(check => !check.ok).map(check => check.name), ['Python', 'F* 2026.10.25']);
+});
 
 test('dashboard identifies worker lanes inside reusable workflow job names', () => {
     const direct = {name: 'qfbv on worker-one'};

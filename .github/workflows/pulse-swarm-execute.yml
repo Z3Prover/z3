@@ -59,10 +59,10 @@ jobs:
             const fs = require('node:fs');
             const path = require('node:path');
             const config = require('./.github/swarm/config.json');
-            if (!['work', 'probe'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
+            if (!['work', 'probe', 'preflight'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
                 config.execution_repository !== `${context.repo.owner}/${context.repo.repo}`)
-              throw new Error('Workers require upstream execution and github-actions authentication in work or probe mode.');
-            if (process.env.MODE === 'probe') {
+              throw new Error('Workers require upstream execution and github-actions authentication in work, probe or preflight mode.');
+            if (process.env.MODE !== 'work') {
               core.setOutput('matrix', JSON.stringify({include: config.lanes}));
               core.setOutput('copilot-version', config.copilot_version);
             } else {
@@ -72,7 +72,7 @@ jobs:
               await require('./.github/scripts/pulse-swarm.cjs').workerMatrix({github, context, core, config, task});
             }
       - name: Publish the pinned upstream-defined plan for all four lanes
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-swarm-plan
@@ -113,7 +113,16 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+      - name: Verify actual Windows and WSL build prerequisites without inference
+        id: readiness
+        shell: powershell
+        run: |
+          $env:SWARM_ROOT = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
+          "SWARM_ROOT=$env:SWARM_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          node "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-preflight.cjs"
+          exit $LASTEXITCODE
       - name: Prepare isolated job tools and reports
+        if: inputs.mode != 'preflight'
         shell: powershell
         env:
           CLI_VERSION: ${{ needs.resolve.outputs.copilot-version }}
@@ -139,25 +148,17 @@ jobs:
           if ($cli.Count -ne 1) { throw 'Expected exactly one Copilot executable' }
           "SWARM_CLI=$($cli[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Probe tools and Copilot authentication as the runner account
+      - name: Probe Copilot authentication after build prerequisites pass
         if: inputs.mode == 'probe'
         timeout-minutes: 5
         env:
           COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: |
           $env:SWARM_SOURCE = "$env:GITHUB_WORKSPACE\pulse-control"
-          "Runner: $env:RUNNER_NAME; CPUs: $([Environment]::ProcessorCount)"
-          Get-Command cmake,ninja,python,py,wsl,pwsh,cl -ErrorAction SilentlyContinue | Select-Object Name,Source
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
-          if (Test-Path -LiteralPath $vswhere) {
-            & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          } else { 'Visual Studio C++ discovery: vswhere is not installed.' }
-          node -e "const r=require('node:child_process').spawnSync('wsl.exe',['--status'],{timeout:10000,encoding:'utf16le'}); console.log('WSL status:',r.status,r.error?.message||'',(r.stdout||'').replace(/\x00/g,''));"
-          if (Test-Path C:\fstar\fstar\bin\fstar.exe) { & C:\fstar\fstar\bin\fstar.exe --version }
           node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" probe
           exit $LASTEXITCODE
       - name: Checkout isolated pinned checker source
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Z3Prover/z3
@@ -165,14 +166,14 @@ jobs:
           path: pulse-source
           persist-credentials: false
       - name: Download pinned upstream plan
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pulse-swarm-plan
           path: ${{ env.SWARM_ROOT }}
           github-token: ${{ github.token }}
       - name: Checkout the pinned public benchmark corpus
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Z3Prover/z3test
@@ -185,7 +186,7 @@ jobs:
             regressions/smtlib-sample
           persist-credentials: false
       - name: Download exact public benchmark report and inputs as data
-        if: inputs.mode != 'probe' && needs.resolve.outputs.regressions-artifact != ''
+        if: inputs.mode == 'work' && needs.resolve.outputs.regressions-artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           repository: Z3Prover/z3
@@ -195,7 +196,7 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\evidence\regressions
           github-token: ${{ github.token }}
       - name: Download matching public Cherry report as data
-        if: inputs.mode != 'probe' && needs.resolve.outputs.cherry-artifact != ''
+        if: inputs.mode == 'work' && needs.resolve.outputs.cherry-artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           repository: Z3Prover/z3
@@ -205,7 +206,7 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\evidence\cherry
           github-token: ${{ github.token }}
       - name: Download upstream checker build evidence as data
-        if: inputs.mode != 'probe' && needs.resolve.outputs.build-artifact != ''
+        if: inputs.mode == 'work' && needs.resolve.outputs.build-artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           repository: Z3Prover/z3
@@ -215,7 +216,7 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\evidence\build
           github-token: ${{ github.token }}
       - name: Download upstream full-verification evidence as data
-        if: inputs.mode != 'probe' && needs.resolve.outputs.full-artifact != ''
+        if: inputs.mode == 'work' && needs.resolve.outputs.full-artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           repository: Z3Prover/z3
@@ -225,7 +226,7 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\evidence\full
           github-token: ${{ github.token }}
       - name: Resume this lane's previous handoff
-        if: inputs.mode != 'probe' && matrix.previous_artifact != ''
+        if: inputs.mode == 'work' && matrix.previous_artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           run-id: ${{ matrix.previous_run }}
@@ -235,11 +236,11 @@ jobs:
           github-token: ${{ github.token }}
       - name: Initialize bounded lane task
         id: init
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" init
       - name: Improve and test the checker
         id: agent
-        if: inputs.mode != 'probe'
+        if: inputs.mode == 'work'
         timeout-minutes: 40
         env:
           COPILOT_GITHUB_TOKEN: ${{ github.token }}
@@ -265,8 +266,16 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\probe
           if-no-files-found: ignore
           retention-days: 7
+      - name: Retain build-readiness diagnostics even when blocked
+        if: always() && env.SWARM_ROOT != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-readiness-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\readiness
+          if-no-files-found: error
+          retention-days: 7
       - name: Clean this job's temporary tools and build outputs
-        if: always()
+        if: always() && env.SWARM_ROOT != ''
         shell: powershell
         run: |
           $expected = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"

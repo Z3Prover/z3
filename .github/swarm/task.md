@@ -4,6 +4,9 @@ Improve obligation-free coverage and performance of the F*/Pulse proof checker
 on the vendored F* benchmark query logs. Work only on this lane's assigned shard.
 Read task.json first: it pins
 the source revision, producer attempts, evidence links, and your previous handoff.
+Use task.json's fstar_executable with -FstarExe when invoking the Windows build
+harness. Its prerequisites were checked before inference; do not infer missing
+Visual Studio tools merely because cl is absent from the service's initial PATH.
 Read previous/report.md and previous/change.patch if present. Continue an
 incomplete investigation; do not regenerate an unintegrated candidate. Check
 whether earlier patches are already incorporated before proposing them again.

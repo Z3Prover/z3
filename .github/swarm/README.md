@@ -103,8 +103,18 @@ durable backlog. Integrate or archive candidates before retention expires.
    Site publication uses a hosted Ubuntu runner so moving the Windows workers
    does not break dashboard deployment. This helper never writes upstream's default branch.
 4. Probe readiness:
-   `gh workflow run pulse-swarm-workers.yml --repo Z3Prover/z3 --ref feat/fstar-independent-proof-checker -f mode=probe`.
-   This makes one minimal inference request per runner and records tool availability.
+   `gh workflow run pulse-swarm-workers.yml --repo Z3Prover/z3 --ref feat/fstar-independent-proof-checker -f mode=preflight`.
+   This executes real build-prerequisite checks without inference. Windows runners
+   must not run as LocalSystem: WSL rejects that account even with Visual Studio
+   installed. Use a regular Windows service account with its WSL distribution,
+   OCaml 5.3.0 switch `fstar53` and dependencies configured. Change service logon
+   through Windows administration; never put the account password in a workflow.
+   The check discovers Visual Studio's bundled CMake/Ninja and adds their
+   directories only to the job PATH. It requires Python 3 and F* 2026.10.25.
+   All modes fail before inference if these checks fail, retaining a
+   `pulse-swarm-readiness-<lane>` artifact and job summary instead of reporting
+   successful-but-blocked work. After prerequisites pass, `-f mode=probe` makes
+   one minimal authentication request per runner.
    Start work with the same command using `-f mode=work`. Follow progress in the
    dashboard or GitHub Actions. For failed probes inspect the lane's probe artifact.
 5. To activate the hourly schedule, integrate only the thin
