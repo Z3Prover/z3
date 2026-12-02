@@ -16,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.UserPrincipal;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
@@ -160,14 +161,11 @@ final class NativeLibraryLoader {
         if (profile == null || profile.isEmpty()) {
             throw new IOException("No user.home for the native cache");
         }
-        String user = System.getProperty("user.name");
-        if (user == null || user.isEmpty()) {
-            throw new IOException("No user.name for the native cache");
-        }
         Path root = (configured == null
             ? Paths.get(profile, ".z3", "native")
             : Paths.get(configured)).toAbsolutePath().normalize();
         checkPath(root);
+        UserPrincipal owner;
         if (root.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.createDirectories(root, PosixFilePermissions.asFileAttribute(
                 PosixFilePermissions.fromString("rwx------")));
@@ -176,14 +174,19 @@ final class NativeLibraryLoader {
                     || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
                 throw new IOException("Native cache is writable by other users: " + root);
             }
+            owner = Files.getOwner(Paths.get(profile));
         } else {
             // On Windows inherit the user's profile ACL, including for .z3/native.
             Files.createDirectories(root);
+            String user = System.getProperty("user.name");
+            if (user == null || user.isEmpty()) {
+                throw new IOException("No user.name for the native cache");
+            }
+            owner = root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user);
         }
         checkPath(root);
-        if (!Files.getOwner(root).equals(
-                root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user))) {
-            throw new IOException("Native cache is not owned by the current user: " + root);
+        if (!Files.getOwner(root).equals(owner)) {
+            throw new IOException("Native cache is not owned by the expected user: " + root);
         }
         return root;
     }

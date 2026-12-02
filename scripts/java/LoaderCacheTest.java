@@ -26,26 +26,38 @@ public final class LoaderCacheTest {
         } catch (IOException expected) { }
     }
 
+    private static void accepted(Path root) throws Exception {
+        if (!cacheRoot().equals(root)) {
+            throw new AssertionError("Unexpected cache root");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Path work = Files.createDirectory(Paths.get(args[0]).toAbsolutePath());
+        boolean posix = work.getFileSystem().supportedFileAttributeViews().contains("posix");
         Path home = Files.createDirectory(work.resolve("home"));
         System.setProperty("user.home", home.toString());
         System.clearProperty("z3.nativeCacheDir");
-        if (!cacheRoot().equals(home.resolve(".z3/native"))) {
-            throw new AssertionError("Default cache path");
-        }
+        accepted(home.resolve(".z3/native"));
 
         Path custom = work.resolve("custom");
         System.setProperty("z3.nativeCacheDir", custom.toString());
-        // A custom cache does not depend on the profile directory or its owner.
+        accepted(custom);
+        // Windows profile directories can be owned by an administrator group.
         System.setProperty("user.home", work.getRoot().toString());
-        if (!cacheRoot().equals(custom) || !cacheRoot().equals(custom)) {
-            throw new AssertionError("User-owned cache with an unrelated profile owner");
+        if (posix && !Files.getOwner(work.getRoot()).equals(Files.getOwner(custom))) {
+            rejected();
+        } else {
+            accepted(custom);
+            accepted(custom);
         }
         System.setProperty("user.home", work.resolve("missing-profile").toString());
-        if (!cacheRoot().equals(custom)) {
-            throw new AssertionError("User-owned cache with an absent profile");
+        if (posix) {
+            rejected();
+        } else {
+            accepted(custom);
         }
+        System.setProperty("user.home", home.toString());
         if (!Files.getOwner(work.getRoot()).equals(Files.getOwner(custom))) {
             System.setProperty("z3.nativeCacheDir", work.getRoot().toString());
             rejected();
@@ -53,14 +65,20 @@ public final class LoaderCacheTest {
         }
 
         String user = System.getProperty("user.name");
-        System.setProperty("user.name", "z3-nonexistent-user-" + java.util.UUID.randomUUID());
-        rejected();
-        System.clearProperty("user.name");
-        rejected();
-        System.setProperty("user.name", "");
-        rejected();
+        for (String name : new String[] {"z3-nonexistent-user-" + java.util.UUID.randomUUID(), null, ""}) {
+            if (name == null) {
+                System.clearProperty("user.name");
+            } else {
+                System.setProperty("user.name", name);
+            }
+            if (posix) {
+                accepted(custom);
+            } else {
+                rejected();
+            }
+        }
         System.setProperty("user.name", user);
 
-        System.out.println("PASS cache ownership independent of profile owner");
+        System.out.println("PASS cache ownership: " + (posix ? "POSIX profile owner" : "Windows user principal"));
     }
 }
