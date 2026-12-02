@@ -76,14 +76,16 @@ namespace seq {
                     if (!premises.contains(p)) premises.push_back(p);
                 // A split chooses local facts; their hypotheses are discharged
                 // by its named branch closure, not treated as consequences.
-                if (m_branch && parents.size() == 0)
-                    premises.push_back(m->mk_hypothesis(fact));
+                if (m_branch && parents.size() == 0) {
+                    proof* hypothesis = m->mk_hypothesis(fact);
+                    premises.push_back(hypothesis);
+                    add_premise(hypothesis);
+                }
             }
             seq_util u(*m);
             proof* result = u.mk_proof(rule == symbol::null ? m_rule : rule, premises, fact);
             if (m_active) {
                 m_generated->push_back(result);
-                m_sources->push_back(result);
             }
             return result;
         }

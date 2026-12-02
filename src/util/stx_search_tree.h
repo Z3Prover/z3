@@ -994,6 +994,8 @@ namespace stx {
                     return simplify_result::proceed;
                 bool any_change = false;
                 for (auto* p : m_prop_plugins) {
+                    if (!m_limit.inc())
+                        return simplify_result::proceed;
                     m_stats.m_propagate_counts[p->name()]++;
                     if (m_proof_tracker)
                         m_proof_tracker->start_step(n, p->name(), false);
@@ -1020,6 +1022,8 @@ namespace stx {
         bool extend_node(node& n, dfs_frame& frame, edge& out) {
             auto try_completion = [&]() {
                 for (auto* sp : m_completion_plugins) {
+                    if (!m_limit.inc())
+                        return false;
                     m_stats.m_split_counts[sp->name()]++;
                     bool has_more = false;
                     bool committed = false;
@@ -1044,6 +1048,8 @@ namespace stx {
             for (unsigned cost = 0; cost <= m_max_cost; ++cost) {
                 bool any_offer = false;
                 for (auto* sp : m_split_plugins) {
+                    if (!m_limit.inc())
+                        return false;
                     if (cost < sp->min_cost()) {
                         any_offer = true; // this plugin may still offer at a higher cost
                         continue;
@@ -1076,6 +1082,8 @@ namespace stx {
         }
 
         bool advance_iter(split_iterator_i& iter, edge& out, char const* rule) {
+            if (!m_limit.inc())
+                return false;
             scoped_push guard(*this);
             m_root->clear_status();
             if (m_proof_tracker)
@@ -1115,7 +1123,7 @@ namespace stx {
             simplify_result sr = propagate_to_fixpoint(n);
 
             bool cache_hit = false;
-            if (sr != simplify_result::conflict && sr != simplify_result::satisfied &&
+            if (!m_limit.is_canceled() && sr != simplify_result::conflict && sr != simplify_result::satisfied &&
                 cache_lookup(n)) {
                 n.set_conflict(br_children_failed, nullptr);
                 sr = simplify_result::conflict;
@@ -1124,7 +1132,10 @@ namespace stx {
 
             dot_trace_snapshot(dot_id, n);
 
-            if (sr == simplify_result::conflict) {
+            if (m_limit.is_canceled()) {
+                result = search_result::unknown;
+            }
+            else if (sr == simplify_result::conflict) {
                 result = search_result::unsat;
                 pure_out = cache_eligible(n);
                 if (pure_out && !cache_hit)
@@ -1142,7 +1153,10 @@ namespace stx {
                 bool has_children = extend_node(n, frame, first_edge);
 
                 if (!has_children) {
-                    if (n.is_conflict()) {
+                    if (m_limit.is_canceled()) {
+                        result = search_result::unknown;
+                    }
+                    else if (n.is_conflict()) {
                         result = search_result::unsat;
                         pure_out = cache_eligible(n);
                         if (pure_out)
@@ -1182,7 +1196,8 @@ namespace stx {
                         have_branch = frame.m_iter && advance_iter(*frame.m_iter, cur_edge, frame.m_split_rule);
                     }
                     if (result != search_result::sat) {
-                        result = saw_depth_cutoff ? search_result::depth_cutoff
+                        result = m_limit.is_canceled() ? search_result::unknown
+                               : saw_depth_cutoff ? search_result::depth_cutoff
                                : saw_unknown       ? search_result::unknown
                                :                     search_result::unsat;
                         if (result == search_result::unsat) {
