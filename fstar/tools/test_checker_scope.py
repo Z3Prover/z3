@@ -473,6 +473,33 @@ class PowerShellWiringTests(unittest.TestCase):
             self.assertTrue(extraction.is_dir())
             self.assertFalse((extraction / "build_native_tmp.sh").exists())
 
+    def test_native_configure_retries_once_but_never_builds_after_repeated_failure(self):
+        source = (ROOT / "tools/build_ocaml_checker.ps1").read_text()
+        template = source.split('  $linkSetup = @"\n', 1)[1].split('\n"@', 1)[0]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            driver = root / "template.ps1"
+            driver.write_text('$shellZ3BuildDir="/build"; $wslFstarDir="/source/fstar"; $BuildJobs=2\n'
+                              '$script=@"\n' + template + '\n"@\n'
+                              '[IO.File]::WriteAllText($args[0], $script)\n')
+            generated = root / "native.sh"
+            subprocess.run([PWSH, "-NoProfile", "-File", driver, generated], check=True,
+                           capture_output=True, text=True, timeout=30)
+            for failures in (1, 2):
+                log = root / f"commands-{failures}"
+                stubs = ('set -eu\ncount=0\ncmake() {\n'
+                         '  printf "%s\\n" "$1" >> "$COMMAND_LOG"\n'
+                         '  if [ "$1" = -S ]; then count=$((count+1)); '
+                         'if [ "$count" -le "$FAILURES" ]; then return 7; fi; fi\n}\n')
+                result = subprocess.run(["bash", "-c", stubs + generated.read_text()],
+                                        env=dict(os.environ, COMMAND_LOG=str(log), FAILURES=str(failures)),
+                                        capture_output=True, text=True, timeout=30)
+                commands = log.read_text().splitlines()
+                self.assertEqual(commands.count("-S"), 2)
+                self.assertEqual(result.returncode, 0 if failures == 1 else 7)
+                self.assertEqual("--build" in commands, failures == 1)
+                self.assertEqual("--install" in commands, failures == 1)
+
     def test_native_preparation_accepts_erased_proofs_but_requires_runtime_code(self):
         result, verified, entries, native, report = self.build(isolated_extraction=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

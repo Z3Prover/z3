@@ -288,11 +288,18 @@ python3 "$wslFstarDir/tools/build_cherry_checker.py" \
   $linkSetup = @"
 z3_build="$shellZ3BuildDir"
 z3_install="`$z3_build/install"
+configure_z3() {
 cmake -S "$wslFstarDir/.." -B "`$z3_build" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF -DZ3_BUILD_OCAML_BINDINGS=ON \
   -DZ3_BUILD_EXECUTABLE=ON -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_INSTALL_OCAML_BINDINGS=ON \
   -DCMAKE_INSTALL_PREFIX="`$z3_install" -DCMAKE_INSTALL_LIBDIR=lib \
   -DZ3_OCAML_PACKAGE_INSTALLDIR=lib/ocaml/z3 -DZ3_OCAML_STUB_INSTALLDIR=lib/ocaml/stublibs
+}
+configure_z3 || {
+  echo "Native CMake configuration failed; retrying once before compilation" >&2
+  sleep 1
+  configure_z3
+}
 cmake --build "`$z3_build" --parallel $BuildJobs
 cmake --install "`$z3_build"
 "@
