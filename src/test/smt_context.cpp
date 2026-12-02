@@ -2349,6 +2349,37 @@ void tst_smt_context()
         "(assert (forall ((x U)) (= x c)))\n"
         "(assert (= (default (store (lambda ((x U)) false) c true)) true))\n"
         "(assert (= (default (lambda ((x U)) false)) false))\n", l_true);
+    for (bool proofs : {false, true}) {
+        ast_manager am(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(am);
+        cmd_context cmd(false, &am);
+        std::istringstream is(
+            "(declare-sort U 0)\n"
+            "(declare-datatypes ((S 0)) (((mkS (f0 (Array U Bool)) (f2 Bool)))))\n"
+            "(declare-const c U)\n(declare-const d U)\n(declare-const e U)\n"
+            "(declare-const s1 S)\n"
+            "(assert (or (and (forall ((x U)) (or (= x c) (= x d)))\n"
+            "                 (= s1 (mkS (store (store ((as const (Array U Bool)) false) c true) d true) false)))\n"
+            "            (= s1 (mkS ((as const (Array U Bool)) true) true))))\n"
+            "(assert (not (f2 s1)))\n"
+            "(assert (distinct c d e))\n"
+            "(assert (distinct c d))\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        ref<solver> slv = mk_smt2_solver(am, params_ref(), symbol::null);
+        slv->assert_expr(cmd.assertions()[0]);
+        slv->assert_expr(cmd.assertions()[1]);
+        VERIFY(l_true == slv->check_sat(0, nullptr));
+        slv->push();
+        slv->assert_expr(cmd.assertions()[2]);
+        VERIFY(l_false == slv->check_sat(0, nullptr));
+        slv->pop(1);
+        VERIFY(l_true == slv->check_sat(0, nullptr));
+        slv->push();
+        slv->assert_expr(cmd.assertions()[3]);
+        VERIFY(l_true == slv->check_sat(0, nullptr));
+        slv->pop(1);
+        VERIFY(l_true == slv->check_sat(0, nullptr));
+    }
 
     // Regression (issue #11156): MBQI must not give up on array model values over uninterpreted sorts.
     check_array_domain(

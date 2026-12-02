@@ -332,6 +332,8 @@ namespace smt {
                     return l_false;
 
                 if (has_uninterp) {
+                    // Unequal constant values require the store indices on
+                    // both paths to cover the entire index domain.
                     add_path_eqs(const_arrays[i], path1, eqs);
                     add_path_eqs(const_arrays[j], path2, eqs);
                     ptr_vector<enode> fingerprint;
