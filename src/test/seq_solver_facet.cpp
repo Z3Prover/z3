@@ -30,7 +30,7 @@ Author:
 
 namespace {
 
-    static void tst_ho_candidate_definitions(bool proofs) {
+    static void tst_ho_candidate_definitions(bool proofs, unsigned fail_at = 0, bool local_first = false) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         seq_util u(m);
@@ -49,21 +49,45 @@ namespace {
         expr_ref length(u.str.mk_length(input), m);
         sf.add_constraint(m.mk_eq(length, a.mk_int(1)));
         sf.add_constraint(m.mk_eq(folded, a.mk_int(5)));
+        unsigned calls = 0;
+        expr_ref_vector published(m);
         seq::ho_facet hf(trail, m, u, rw,
             [&](expr* lhs, expr* rhs, expr* premise, proof* pr) {
+                if (++calls == fail_at)
+                    throw default_exception("interrupted HO publication");
+                expr_ref fact(m.mk_eq(lhs, rhs), m);
+                if (premise)
+                    fact = m.mk_implies(premise, fact);
                 if (proofs) {
-                    expr_ref fact(m.mk_eq(lhs, rhs), m);
-                    if (premise)
-                        fact = m.mk_implies(premise, fact);
                     ENSURE(pr && m.get_fact(pr) == fact);
                     ENSURE(u.is_proof(pr));
                 }
-                return false;
+                ENSURE(!published.contains(fact));
+                published.push_back(fact);
+                return !local_first;
             },
             [](expr*, expr*&) { return false; });
         hf.add_term(folded);
-        ENSURE(hf.propagate_model(sf));
+        trail.push_scope();
+        if (local_first) {
+            ENSURE(hf.propagate_model(sf, false));
+            ENSURE(published.empty());
+            ENSURE(!hf.propagate_model(sf, false));
+        }
+        if (fail_at) {
+            bool interrupted = false;
+            try {
+                hf.propagate_model(sf);
+            }
+            catch (default_exception const&) {
+                interrupted = true;
+            }
+            ENSURE(interrupted);
+        }
+        ENSURE(hf.propagate_model(sf) == !local_first);
+        ENSURE(published.size() == 2);
         ENSURE(!hf.propagate_model(sf));
+        ENSURE(calls == (fail_at ? 3u : 2u));
         expr_ref element(u.str.mk_nth_i(input, a.mk_int(0)), m);
         expr_ref step(m.mk_app(f, a.mk_int(0), element), m);
         ENSURE(sf.is_satisfied());
@@ -76,6 +100,14 @@ namespace {
         rational value;
         ENSURE(static_cast<seq::solver_facet*>(snapshot.get())->value(folded, value));
         ENSURE(value == rational(5));
+        scoped_ptr<stx::facet_i> ho_snapshot(hf.clone(trail));
+        ENSURE(!static_cast<seq::ho_facet*>(ho_snapshot.get())->propagate_model(sf));
+        unsigned previous_calls = calls;
+        trail.pop_scope(1);
+        published.reset();
+        ENSURE(hf.propagate_model(sf));
+        ENSURE(published.size() == 2 && calls == previous_calls + 2);
+        ENSURE(!hf.propagate_model(sf));
     }
 
     static void tst_sub_solver_string_terms_are_abstract() {
@@ -234,6 +266,12 @@ namespace {
 void tst_seq_solver_facet() {
     tst_ho_candidate_definitions(false);
     tst_ho_candidate_definitions(true);
+    tst_ho_candidate_definitions(false, 1);
+    tst_ho_candidate_definitions(false, 2);
+    tst_ho_candidate_definitions(true, 1);
+    tst_ho_candidate_definitions(true, 2);
+    tst_ho_candidate_definitions(false, 0, true);
+    tst_ho_candidate_definitions(true, 0, true);
     tst_sub_solver_string_terms_are_abstract();
     tst_sub_solver_symbolic_division();
     tst_arith_length_conflict();

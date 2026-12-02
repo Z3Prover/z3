@@ -97,6 +97,7 @@ namespace seq {
         find_elaboration_t m_find_elaboration;
         app_ref_vector m_terms;
         obj_hashtable<expr> m_unfolded;
+        expr_ref_vector m_model_axioms;
         // Fold step function -> c with len(f(acc, x)) = len(acc) + c, or -1 if
         // there is no such c. Growth depends only on f, so it is not trail-scoped.
         obj_map<expr, rational> m_fold_growth;
@@ -113,6 +114,23 @@ namespace seq {
                 pr = m_seq.mk_proof(symbol(rule), 0, nullptr, fact);
             }
             return m_add_eq(lhs, rhs, premise, pr);
+        }
+
+        bool add_model_eq(solver_facet_i& sf, expr* lhs, expr* rhs, expr* guard,
+                          bool publish, char const* rule) {
+            expr_ref equality(m.mk_eq(lhs, rhs), m);
+            expr_ref fact(m.mk_implies(guard, equality), m);
+            proof_ref pr(m);
+            if (m.proofs_enabled())
+                pr = m_seq.mk_proof(symbol(rule), 0, nullptr, fact);
+            bool progress = false;
+            if (publish && !m_model_axioms.contains(fact)) {
+                // Commit publication separately from branch-local backend insertion.
+                progress = m_add_eq(lhs, rhs, guard, pr);
+                m_model_axioms.push_back(fact);
+                m_trail.push(push_back_vector(m_model_axioms));
+            }
+            return sf.add_constraint(fact, nullptr, pr, symbol(rule)) || progress;
         }
 
         bool is_ho_map(expr* term, expr*& f, expr*& i, expr*& s) const {
@@ -206,6 +224,7 @@ namespace seq {
             m_add_eq(std::move(add_eq)),
             m_find_elaboration(std::move(find_elaboration)),
             m_terms(m),
+            m_model_axioms(m),
             m_fold_growth_pinned(m) {}
 
         ast_manager& get_manager() const { return m; }
@@ -355,24 +374,8 @@ namespace seq {
                 expr_ref lower(sf.get_arith_util().mk_ge(length, numeral), m);
                 expr_ref upper(sf.get_arith_util().mk_le(length, numeral), m);
                 expr_ref guard(m.mk_and(lower, upper), m);
-                expr_ref definition(m.mk_implies(guard, m.mk_eq(term, result)), m);
-                proof_ref definition_proof(m);
-                if (m.proofs_enabled())
-                    definition_proof = m_seq.mk_proof(symbol("seq-ho-unfold"), 0, nullptr, definition);
-                if (sf.add_constraint(definition, nullptr, definition_proof, symbol("seq-ho-unfold"))) {
-                    if (publish)
-                        m_add_eq(term, result, guard, definition_proof);
-                    progress = true;
-                }
-                expr_ref shape_axiom(m.mk_implies(guard, m.mk_eq(s, shape)), m);
-                proof_ref shape_proof(m);
-                if (m.proofs_enabled())
-                    shape_proof = m_seq.mk_proof(symbol("seq-ho-input"), 0, nullptr, shape_axiom);
-                if (sf.add_constraint(shape_axiom, nullptr, shape_proof, symbol("seq-ho-input"))) {
-                    if (publish)
-                        m_add_eq(s, shape, guard, shape_proof);
-                    progress = true;
-                }
+                progress |= add_model_eq(sf, term, result, guard, publish, "seq-ho-unfold");
+                progress |= add_model_eq(sf, s, shape, guard, publish, "seq-ho-input");
             }
             return progress;
         }
@@ -387,6 +390,7 @@ namespace seq {
                 m_add_eq,
                 m_find_elaboration);
             f->m_terms.append(m_terms);
+            f->m_model_axioms.append(m_model_axioms);
             for (expr* term : m_unfolded)
                 f->m_unfolded.insert(term);
             f->m_num_ho_unfolds = m_num_ho_unfolds;
