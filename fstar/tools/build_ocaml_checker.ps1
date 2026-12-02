@@ -53,6 +53,10 @@
   Optional existing F* cache directory. Modules are still checked for
   source/dependency changes before extraction.
 
+.PARAMETER ExtractDir
+  Optional OCaml extraction directory, including the temporary native build script.
+  Defaults to fstar/build_extract/native. Set it to keep all outputs outside the source checkout.
+
 .PARAMETER Z3BuildDir
   WSL CMake build directory for the static Z3 library and official OCaml bindings.
   They are installed under this directory's install subdirectory before linking.
@@ -93,6 +97,7 @@ param(
   [string]$WslBuildDir = "~/z3checker",
   [string]$Z3BuildDir = "~/z3-native-ffi-build",
   [string]$CacheDir = "",
+  [string]$ExtractDir = "",
   [string]$ReportDir = "",
   [switch]$RunTests,
   [switch]$ProfileChecker,
@@ -139,7 +144,8 @@ try {
   $env:PATH = "$(Join-Path $Z3InstallDir 'bin')$([IO.Path]::PathSeparator)$originalPath"
 
   if (-not $CacheDir) { $CacheDir = Join-Path $fstarDir "build_cache" }
-  $extractDir = Join-Path (Join-Path $fstarDir "build_extract") "native"
+  if (-not $ExtractDir) { $ExtractDir = Join-Path (Join-Path $fstarDir "build_extract") "native" }
+  $extractDir = [IO.Path]::GetFullPath($ExtractDir)
   New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
   New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
 
@@ -231,9 +237,11 @@ try {
   if ($windowsHost) {
     $drive = $fstarDir.Substring(0, 1).ToLowerInvariant()
     $wslFstarDir = "/mnt/$drive/" + $fstarDir.Substring(3).Replace('\', '/')
+    $wslExtractDir = "/mnt/" + $extractDir.Substring(0, 1).ToLowerInvariant() + "/" + $extractDir.Substring(3).Replace('\', '/')
   }
   else {
     $wslFstarDir = $fstarDir
+    $wslExtractDir = $extractDir
     if ($WslBuildDir.StartsWith("~/")) { $WslBuildDir = Join-Path $HOME $WslBuildDir.Substring(2) }
     $WslBuildDir = [IO.Path]::GetFullPath($WslBuildDir)
   }
@@ -276,8 +284,9 @@ python3 "$wslFstarDir/tools/build_cherry_checker.py" \
   --build-dir "$shellBuildDir/cherry" $cherryTests $cherryReport
 "@
   }
+  $shellZ3BuildDir = if ($Z3BuildDir.StartsWith("~/")) { '$HOME/' + $Z3BuildDir.Substring(2) } else { $Z3BuildDir }
   $linkSetup = @"
-z3_build=$Z3BuildDir
+z3_build="$shellZ3BuildDir"
 z3_install="`$z3_build/install"
 cmake -S "$wslFstarDir/.." -B "`$z3_build" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF -DZ3_BUILD_OCAML_BINDINGS=ON \
@@ -308,7 +317,7 @@ for module in $orderStr; do
   if [ -f "$wslFstarDir/ocaml_runtime/`$module" ]; then
     cp "$wslFstarDir/ocaml_runtime/`$module" "$shellBuildDir/"
   else
-    cp "$wslFstarDir/build_extract/native/`$module" "$shellBuildDir/"
+    cp "$wslExtractDir/`$module" "$shellBuildDir/"
   fi
 done
 cd "$shellBuildDir"
@@ -358,7 +367,7 @@ echo BUILD_OK
   [System.IO.File]::WriteAllText($scriptPath, $unixScript, (New-Object System.Text.UTF8Encoding($false)))
   if ($windowsHost) {
     $distributionArgs = if ($WslDistribution) { @("-d", $WslDistribution) } else { @() }
-    wsl @distributionArgs -e bash "$wslFstarDir/build_extract/native/build_native_tmp.sh"
+    wsl @distributionArgs -e bash "$wslExtractDir/build_native_tmp.sh"
   }
   else { & bash $scriptPath }
   $wslExitCode = $LASTEXITCODE

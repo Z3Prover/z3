@@ -47,17 +47,23 @@ shards. `benchmark-selection.json` records the pinned source, original Git blob
 hashes and assigned input paths. Investigations use at most six representative
 cases from that manifest; the immutable inputs cannot be changed in a patch.
 
-At most four jobs run concurrently, one per runner. Each job has a 60-minute
-limit, including at most 40 minutes of agent execution. Each session has a
+At most four jobs run concurrently, one per runner. Work jobs have a 120-minute
+limit: up to 60 minutes to build/verify the pinned native baseline without
+inference, followed by at most 40 minutes of agent execution. Failed preparation
+or an unsuccessful obligation-free interactive smoke check prevents inference.
+All build, install, extraction and cache outputs stay in the job's isolated build
+directory; the agent receives the executable and reusable build arguments.
+Probe and preflight jobs retain their 60-minute limit. Each session has a
 30-AI-credit **soft** limit (a response can overshoot it). This is not a shared
 account budget or a hard spending cap. Builds use at most 24 threads, reserving
 two CPUs on smaller machines. Agents must not launch other agents or concurrent
-builds. Only trusted upstream code runs on these persistent, dedicated machines;
+builds. Only trusted upstream code runs on these persistent runners;
 there are no issue/comment or pull-request-head triggers.
 
 Each lane uploads `pulse-swarm-result-<lane>` for 30 days: a bounded `change.patch`
 when applicable, `report.md`, trusted `handoff.json`, `usage.json` when the CLI
-exits normally, and `agent.log`. These are GitHub artifacts, not website content.
+exits normally, and `agent.log`. Preparation metadata, logs and scope reports are
+retained alongside them. These are GitHub artifacts, not website content.
 Artifacts/logs must not contain credentials. An interrupted session may have no
 usage JSON. A candidate is never labeled independently verified by the harness.
 Full fresh-cache verification may exceed a single job; that remains explicit

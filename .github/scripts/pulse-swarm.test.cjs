@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare} = require('./pulse-swarm.cjs');
-const {initialize, finalize, trustedGitEnvironment} = require('./pulse-swarm-worker.cjs');
+const {initialize, finalize, prepareChecker, trustedGitEnvironment} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
@@ -36,6 +36,7 @@ test('build readiness recovers bundled Visual Studio CMake and Ninja without hos
     const result = checkReadiness({execute: readinessExecutor(), exists: () => true, env: {}});
     assert.equal(result.ready, true);
     assert.deepEqual(result.paths, [
+        'C:\\Program Files (x86)\\Microsoft Visual Studio\\Installer',
         'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin',
         'C:\\VS\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\Ninja']);
 });
@@ -188,6 +189,82 @@ test('agent Git trust is limited to its checkout and preserves inherited command
     assert.notEqual(foreign.status, 0);
     assert.match(foreign.stderr, /dubious ownership/);
     assert.equal(fs.existsSync(env.GIT_CONFIG_GLOBAL), false);
+});
+
+function preparationFixture(t) {
+    const f = fixture(t);
+    const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
+    task.fstar_executable = path.join(f.root, 'fstar.exe');
+    fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify(task));
+    fs.mkdirSync(path.join(f.root, 'readiness'));
+    fs.writeFileSync(path.join(f.root, 'readiness', 'readiness.json'), JSON.stringify({
+        ready: true, visual_studio: 'C:\\VS', fstar: task.fstar_executable}));
+    return {...f, task};
+}
+
+function preparationExecutor(f, calls, {buildStatus = 0,
+    verdict = 'unsat\n; proof-check ACCEPT\n; proof-stats solve_ms=1 marshal_ms=1 check_ms=1\n'} = {}) {
+    return (file, args, options) => {
+        calls.push({file, args, options});
+        if (file === 'wsl.exe' && args[1] === 'wslpath')
+            return {status: 0, stdout: '/mnt/c/prepared checker\n'};
+        if (file === 'pwsh') {
+            if (buildStatus === 0) {
+                const native = path.join(f.task.build_directory, 'native');
+                fs.mkdirSync(native);
+                fs.writeFileSync(path.join(native, 'checker'), 'fixture native checker');
+            }
+            return {status: buildStatus};
+        }
+        assert.deepEqual(args, ['--exec', '/mnt/c/prepared checker/native/checker', '--interactive', '--diagnostics']);
+        assert.match(options.input, /\(assert \(not x\)\)\n\(check-sat\)/);
+        return {status: 0, stdout: verdict, stderr: ''};
+    };
+}
+
+test('preparation supplies an isolated verified baseline without forwarding inference credentials', t => {
+    const f = preparationFixture(t);
+    const calls = [];
+    const prepared = prepareChecker({...f, execute: preparationExecutor(f, calls),
+        env: {GH_TOKEN: 'not-forwarded', GITHUB_TOKEN: 'not-forwarded', COPILOT_GITHUB_TOKEN: 'not-forwarded'}});
+    assert.equal(prepared.ready, true);
+    assert.equal(prepared.source_sha, f.plan.source_sha);
+    assert.equal(prepared.arguments.ExtractDir, path.join(f.task.build_directory, 'extract'));
+    assert.equal(prepared.arguments.BuildJobs, f.task.build_jobs);
+    assert.ok(!prepared.arguments.CacheDir.startsWith(f.source + path.sep));
+    for (const {options} of calls) {
+        for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) assert.equal(options.env[name], undefined);
+        assert.equal(options.env.CMAKE_GENERATOR, 'Ninja');
+    }
+    assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8')).prepared_checker.ready, true);
+    assert.equal(f.git('status', '--porcelain'), '');
+});
+
+for (const [failure, options] of [['native build', {buildStatus: 1}],
+    ['PARTIAL smoke verdict', {verdict: 'unsat\n; proof-check PARTIAL 1\n'}]]) {
+    test(`failed ${failure} blocks actual worker inference and retains the blocker`, t => {
+        const f = preparationFixture(t);
+        const calls = [];
+        assert.throws(() => prepareChecker({...f, execute: preparationExecutor(f, calls, options)}),
+            /Native build preparation failed|obligation-free interactive smoke test/);
+        const prepared = JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json'), 'utf8'));
+        assert.equal(prepared.ready, false);
+        assert.match(fs.readFileSync(path.join(f.root, 'output', 'report.md'), 'utf8'), /BLOCKED before inference/);
+        if (options.buildStatus) assert.equal(calls.length, 2);
+        const result = spawnSync(process.execPath, [path.join(__dirname, 'pulse-swarm-worker.cjs'), 'run'],
+            {encoding: 'utf8', env: {...process.env, SWARM_ROOT: f.root, SWARM_SOURCE: f.source,
+                SWARM_CLI: 'must-not-start'}});
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /preparation did not pass; no inference started/);
+        assert.equal(fs.existsSync(path.join(f.root, 'output', 'agent.log')), false);
+    });
+}
+
+test('preparation rejects a stale source pin before invoking any build tool', t => {
+    const f = preparationFixture(t);
+    fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify({...f.task, source_sha: sha}));
+    assert.throws(() => prepareChecker({...f, execute: () => assert.fail('Unexpected tool execution')}),
+        /clean pinned source/);
 });
 
 test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {

@@ -93,6 +93,84 @@ function allowedFile(name) {
         !name.split('/').some(part => part === '..' || part === '.git');
 }
 
+function prepareChecker({root, source, execute = spawnSync, env = process.env}) {
+    const taskFile = path.join(root, 'task.json');
+    const task = JSON.parse(readSmall(taskFile));
+    if (task.waiting_for_integration) return;
+    const output = path.join(root, 'output');
+    if (task.source_directory !== source || task.output_directory !== output ||
+        task.build_directory !== path.join(root, 'build')) throw new Error('Unexpected preparation paths');
+    const manifest = path.join(output, 'preparation.json');
+    const prepared = {ready: false, source_sha: task.source_sha, started_at: new Date().toISOString()};
+    try {
+        const readiness = JSON.parse(readSmall(path.join(root, 'readiness', 'readiness.json')));
+        if (!readiness.ready || !readiness.visual_studio || readiness.fstar !== task.fstar_executable)
+            throw new Error('Matching build readiness is required before preparation');
+        if (!Number.isInteger(task.build_jobs) || task.build_jobs < 1 || task.build_jobs > 24)
+            throw new Error('Invalid build parallelism');
+        if (git(source, ['rev-parse', 'HEAD']).trim() !== task.source_sha || git(source, ['status', '--porcelain']).trim())
+            throw new Error('Preparation requires the clean pinned source');
+        if (fs.existsSync(task.build_directory)) throw new Error('Preparation requires a fresh build directory');
+        fs.mkdirSync(task.build_directory);
+        const buildEnv = trustedGitEnvironment(source, {...env, SWARM_SOURCE: source,
+            SWARM_VCVARS: path.win32.join(readiness.visual_studio, 'VC', 'Auxiliary', 'Build', 'vcvars64.bat'),
+            SWARM_BUILD_PARAMETERS: manifest, SWARM_BUILD_LOG: path.join(output, 'preparation-build.log'),
+            CMAKE_GENERATOR: 'Ninja', CMAKE_BUILD_PARALLEL_LEVEL: String(task.build_jobs)});
+        for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'COPILOT_GITHUB_TOKEN']) delete buildEnv[name];
+        const converted = execute('wsl.exe', ['--exec', 'wslpath', '-a', '-u', task.build_directory],
+            {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 15000, maxBuffer: 1024 * 1024});
+        const linux = String(converted.stdout || '').trim();
+        if (converted.status !== 0 || !/^\/[^\r\n\0]+$/.test(linux)) throw new Error('WSL build-path conversion failed');
+        prepared.arguments = {FstarExe: task.fstar_executable,
+            Z3WindowsBuildDir: path.join(task.build_directory, 'z3-windows'),
+            Z3InstallDir: path.join(task.build_directory, 'install'),
+            CacheDir: path.join(task.build_directory, 'cache'), ExtractDir: path.join(task.build_directory, 'extract'),
+            ReportDir: path.join(output, 'preparation'), WslBuildDir: `${linux}/native`,
+            Z3BuildDir: `${linux}/z3-wsl`, BuildJobs: task.build_jobs};
+        prepared.checker_wsl = `${linux}/native/checker`;
+        prepared.checker_windows = path.join(task.build_directory, 'native', 'checker');
+        fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
+        console.log(`Preparing the pinned native checker without inference, using ${task.build_jobs} build threads.`);
+        const built = execute('pwsh', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', String.raw`
+$ErrorActionPreference = 'Stop'
+try {
+    $environment = & $env:ComSpec /d /s /c 'call "%SWARM_VCVARS%" >nul && set'
+    if ($LASTEXITCODE -ne 0) { throw 'Visual Studio environment initialization failed' }
+    foreach ($line in $environment) {
+        $equal = $line.IndexOf('=')
+        if ($equal -gt 0) { [Environment]::SetEnvironmentVariable($line.Substring(0, $equal), $line.Substring($equal + 1), 'Process') }
+    }
+    $parameters = (Get-Content -LiteralPath $env:SWARM_BUILD_PARAMETERS -Raw | ConvertFrom-Json -AsHashtable).arguments
+    & (Join-Path $env:SWARM_SOURCE 'fstar\tools\build_ocaml_checker.ps1') @parameters *>&1 |
+        Tee-Object -FilePath $env:SWARM_BUILD_LOG
+} catch { Write-Error $_; exit 1 }
+`], {cwd: source, env: buildEnv, stdio: 'inherit'});
+        if (built.status !== 0) throw new Error('Native build preparation failed; see preparation-build.log');
+        if (!fs.lstatSync(prepared.checker_windows).isFile()) throw new Error('Prepared checker is not a regular file');
+        const smoke = execute('wsl.exe', ['--exec', prepared.checker_wsl, '--interactive', '--diagnostics'],
+            {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
+                input: '(declare-const x Bool)\n(assert x)\n(assert (not x))\n(check-sat)\n'});
+        fs.writeFileSync(path.join(output, 'preparation-smoke.log'), `${smoke.stdout || ''}\n${smoke.stderr || ''}`);
+        const verdict = String(smoke.stdout || '').replace(/\r/g, '').trim().split('\n')
+            .filter(line => !line.startsWith('; proof-stats ')).join('\n');
+        if (smoke.status !== 0 || verdict !== 'unsat\n; proof-check ACCEPT' ||
+            /^obligation\t/m.test(smoke.stderr || '')) throw new Error('Prepared checker failed the obligation-free interactive smoke test');
+        if (git(source, ['status', '--porcelain']).trim()) throw new Error('Build preparation modified the source checkout');
+        prepared.ready = true;
+    } catch (error) {
+        prepared.error = error.message;
+        fs.writeFileSync(path.join(output, 'report.md'),
+            `BLOCKED before inference: ${error.message}\n\nSee preparation.json and preparation-build.log.\n`);
+        throw error;
+    } finally {
+        prepared.finished_at = new Date().toISOString();
+        task.prepared_checker = prepared;
+        fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
+        fs.writeFileSync(taskFile, JSON.stringify(task, null, 2));
+    }
+    return prepared;
+}
+
 function finalize({root, source, outcome}) {
     const task = JSON.parse(readSmall(path.join(root, 'task.json')));
     const output = path.join(root, 'output');
@@ -127,7 +205,8 @@ function finalize({root, source, outcome}) {
     const handoff = {lane: task.lane, runner: task.runner, source_sha: task.source_sha,
         fingerprint: task.fingerprint, has_patch: hasPatch, agent_outcome: outcome,
         status: task.waiting_for_integration ? 'awaiting-integration' : error ? 'rejected' : hasPatch ? 'candidate' : 'no-patch',
-        error, finished_at: new Date().toISOString(), evidence: task.evidence};
+        error, finished_at: new Date().toISOString(), evidence: task.evidence,
+        prepared_checker: task.prepared_checker};
     fs.writeFileSync(path.join(output, 'handoff.json'), JSON.stringify(handoff, null, 2));
     if (error) throw new Error(error);
     return handoff;
@@ -136,6 +215,9 @@ function finalize({root, source, outcome}) {
 function run({root, source, cli, probe = false}) {
     const task = probe ? null : JSON.parse(readSmall(path.join(root, 'task.json')));
     if (task?.waiting_for_integration) return 0;
+    if (task && (!task.prepared_checker?.ready || task.prepared_checker.source_sha !== task.source_sha ||
+        !fs.existsSync(task.prepared_checker.checker_windows)))
+        throw new Error('Native checker preparation did not pass; no inference started');
     const output = path.join(root, probe ? 'probe' : 'output');
     fs.mkdirSync(output, {recursive: true});
     const args = ['-p', probe ? 'Reply with READY. Do not use any tools.' : readSmall(path.join(root, 'prompt.txt')),
@@ -168,6 +250,7 @@ if (require.main === module) {
         if (command === 'init') initialize({root, source, lane: process.env.SWARM_LANE,
             focus: process.env.SWARM_FOCUS, runner: process.env.RUNNER_NAME,
             plan: JSON.parse(readSmall(path.join(root, 'plan.json'))), promptFile: process.env.SWARM_PROMPT});
+        else if (command === 'prepare') prepareChecker({root, source});
         else if (command === 'finish') finalize({root, source, outcome: process.env.AGENT_OUTCOME});
         else if (command === 'run' || command === 'probe')
             process.exitCode = run({root, source, cli: process.env.SWARM_CLI, probe: command === 'probe'});
@@ -175,4 +258,4 @@ if (require.main === module) {
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize, trustedGitEnvironment};
+module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment};

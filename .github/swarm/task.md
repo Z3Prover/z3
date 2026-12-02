@@ -4,6 +4,12 @@ Improve obligation-free coverage and performance of the F*/Pulse proof checker
 on the vendored F* benchmark query logs. Work only on this lane's assigned shard.
 Read task.json first: it pins
 the source revision, producer attempts, evidence links, and your previous handoff.
+The trusted harness already built and verified the pinned baseline before your
+40-minute agent timer started. Read prepared_checker in task.json: it records
+the executable, exact source SHA and reusable build arguments. Run its checker_wsl
+through wsl.exe --exec with --interactive. Do not rebuild the baseline or refuse
+to replay it because historical build times would consume your coding window.
+Read preparation.json and the scope report before considering the full build log.
 Use task.json's fstar_executable with -FstarExe when invoking the Windows build
 harness. Its prerequisites were checked before inference; do not infer missing
 Visual Studio tools merely because cl is absent from the service's initial PATH.
@@ -61,11 +67,17 @@ Run only one build at once, with at most task.json build_jobs threads (pass
 -BuildJobs explicitly). Prefer CMake/Ninja. Use the checkout-built installed Z3
 explicitly for F* and native linking. Use existing build_ocaml_checker.ps1 and/or
 build_independent_checker.py instructions appropriate to the selected checker.
+Reuse prepared_checker.arguments for the existing Z3 build/install directories;
+use -ExtractDir for extraction outside the source checkout, rather than a git
+archive or provenance override. For final validation use a NEW CacheDir and
+ExtractDir under the task build directory, not the baseline's F* cache.
 Use fresh F* caches for final validation. Replay the SAME selected inputs before
 and after, including negative tests and affected backend tests. Record commands,
 exit codes, versions, verdicts and unresolved obligation counts.
 
-You have at most 40 minutes of agent time within a 60-minute job. Do not start a
+You have at most 40 minutes of agent time after preparation, within a 120-minute
+job. The separate non-AI baseline preparation has its own 60-minute limit and
+does not consume your agent time or AI credits. Do not start a
 build that cannot finish in the remaining time. Reserve five minutes to write a
 handoff. A full fresh-cache build may exceed this budget: label the work incomplete
 and identify the remaining validation; never claim it is verified. For missing,

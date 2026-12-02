@@ -30,6 +30,7 @@ function checkReadiness({execute = (file, args) => spawnSync(file, args,
     }
     const vswhere = path.win32.join(env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
         'Microsoft Visual Studio', 'Installer', 'vswhere.exe');
+    if (exists(vswhere)) paths.push(path.win32.dirname(vswhere));
     const vs = execute(vswhere, ['-latest', '-products', '*', '-requires',
         'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath']);
     const installation = vs.status === 0 ? text(vs).split(/\r?\n/)[0] : '';
@@ -48,7 +49,8 @@ function checkReadiness({execute = (file, args) => spawnSync(file, args,
         'printf "#include <concepts>\\nstatic_assert(std::integral<int>);\\n" | c++ -std=c++20 -x c++ -fsyntax-only -; ' +
         'test "$(opam exec --switch=fstar53 -- ocamlc -version)" = "5.3.0"; ' +
         'opam exec --switch=fstar53 -- ocamlfind query zarith']);
-    return {ready: checks.every(check => check.ok), checks, paths: [...new Set(paths)], fstar};
+    return {ready: checks.every(check => check.ok), checks, paths: [...new Set(paths)], fstar,
+        visual_studio: installation};
 }
 
 if (require.main === module) {

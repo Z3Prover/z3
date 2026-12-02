@@ -387,9 +387,11 @@ python3() { record python3 "$@"; }
 class PowerShellWiringTests(unittest.TestCase):
     """Run build_ocaml_checker.ps1 against fake cmake, z3, F* and bash executables."""
 
-    def build(self, *flags):
+    def build(self, *flags, isolated_extraction=False):
         temporary = Path(tempfile.mkdtemp(prefix="checker-scope-"))
         self.addCleanup(shutil.rmtree, temporary)
+        if isolated_extraction:
+            flags += ("-ExtractDir", str(temporary / "extract"))
         fstar = temporary / "fstar"
         shutil.copytree(ROOT / "ocaml_runtime", fstar / "ocaml_runtime")
         (fstar / "tools").mkdir()
@@ -462,14 +464,15 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertEqual((report["mode"], report["registered_not_selected"]), ("full", []))
 
     def test_native_preparation_accepts_erased_proofs_but_requires_runtime_code(self):
-        result, verified, entries, native, report = self.build()
+        result, verified, entries, native, report = self.build(isolated_extraction=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Z3Definitions.fst", verified)
         preparation, separator, _ = native.partition("eval $(opam env ")
         self.assertTrue(separator, "Cannot isolate native preparation from toolchain/build commands")
         output = Path(shlex.split(next(line for line in preparation.splitlines()
                                      if line.startswith("mkdir -p ")))[2])
-        extracted = output.parent / "fstar/build_extract/native"
+        self.assertFalse((output.parent / "fstar/build_extract").exists())
+        extracted = output.parent / "extract"
         extracted.mkdir(parents=True, exist_ok=True)
         modules = shlex.split(preparation.split("for module in ", 1)[1].split("; do", 1)[0])
         for module in modules:
