@@ -5,13 +5,42 @@ Copyright (c) 2026 Microsoft Corporation
 
 #include "ast/ast_translation.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/simplifiers/elim_unconstrained.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
+#include "smt/smt_solver.h"
+#include "solver/simplifier_solver.h"
+#include "solver/solver.h"
 #include "tactic/core/elim_uncnstr_tactic.h"
 #include "tactic/portfolio/default_tactic.h"
 #include <sstream>
 
 namespace {
+    void check_contains_model(char const* input, lbool expected = l_true) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context ctx(false, &m);
+        std::istringstream stream(input);
+        ENSURE(parse_smt2_commands(ctx, stream));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        simplifier_factory factory = [](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+            return alloc(elim_unconstrained, m, state);
+        };
+        solver_ref s(mk_simplifier_solver(mk_smt_solver(m, p, symbol()), &factory));
+        for (expr* f : ctx.assertions())
+            s->assert_expr(f);
+        ENSURE(s->check_sat() == expected);
+        if (expected == l_true) {
+            model_ref md;
+            s->get_model(md);
+            ENSURE(md);
+            md->set_model_completion(true);
+            for (expr* f : ctx.assertions())
+                ENSURE(md->is_true(f));
+        }
+    }
+
     void check_rewrite(char const* input, bool changed, bool freeze = false, bool translate = false) {
         ast_manager m;
         ast_manager other;
@@ -78,6 +107,23 @@ namespace {
 }
 
 void tst_elim_uncnstr() {
+    check_contains_model(R"(
+        (declare-const x String)
+        (declare-const y String)
+        (assert (not (str.contains x y)))
+    )");
+    check_contains_model(R"(
+        (declare-const x String)
+        (assert (not (str.contains x "a")))
+    )");
+    check_contains_model(R"(
+        (declare-const x String)
+        (assert (not (str.contains x "")))
+    )", l_false);
+    check_contains_model(R"(
+        (declare-const x String)
+        (assert (str.contains x ""))
+    )");
     char const* definition = R"(
         (declare-const x String)
         (declare-const a String)

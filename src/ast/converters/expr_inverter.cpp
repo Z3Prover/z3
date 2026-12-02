@@ -913,7 +913,7 @@ public:
             if (uncnstr(args[0])) {
                 // x contains y -> r or y is empty
                 mk_fresh_uncnstr_var_for(f, r);
-                expr_ref emp(seq.str.mk_is_empty(args[0]), m);
+                expr_ref emp(seq.str.mk_is_empty(args[1]), m);
                 if (m_mc)
                     add_def(args[0], m.mk_ite(r, args[1], seq.str.mk_empty(args[0]->get_sort())));
                 r = m.mk_or(r, emp);
