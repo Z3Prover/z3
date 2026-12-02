@@ -57,8 +57,8 @@ machine, with its dedicated label: GitHub's runner queue serializes jobs on that
 machine without cancelling pending work. At most four worker jobs run concurrently.
 Do not dispatch another copy of a round already queued for the same revision.
 
-Work jobs have a 120-minute overall limit: up to 60 minutes to build/verify the pinned native baseline without
-inference, up to 15 minutes for fixed-sample replay, at most 40 minutes of agent
+Work jobs have a 270-minute overall limit: up to 90 minutes to build/verify the
+pinned native baseline without inference, up to 15 minutes for fixed-sample replay, at most 40 minutes of agent
 execution, and up to 90 minutes for fresh-cache candidate verification/tests and
 the same-query replay. These step limits share the overall job limit; they are
 not additive allocations. Failed preparation

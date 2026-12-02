@@ -92,7 +92,7 @@ jobs:
       max-parallel: 4
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     runs-on: [self-hosted, Windows, X64, '${{ matrix.label }}']
-    timeout-minutes: ${{ inputs.mode == 'work' && 120 || 60 }}
+    timeout-minutes: ${{ inputs.mode == 'work' && 270 || 60 }}
     defaults:
       run:
         shell: pwsh
@@ -246,7 +246,7 @@ jobs:
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" wsl-init
       - name: Prepare verified native checker without inference
         if: inputs.mode == 'work'
-        timeout-minutes: 60
+        timeout-minutes: 90
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" prepare
       - name: Locate partial proofs on the fixed benchmark sample before inference
         id: baseline
