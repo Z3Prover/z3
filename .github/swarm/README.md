@@ -71,7 +71,9 @@ durable backlog. Integrate or archive candidates before retention expires.
    the execution repository's Actions secret `COPILOT_GITHUB_TOKEN` to a token
    authorized for Copilot requests. A workflow `GITHUB_TOKEN` is not a substitute.
    No inference credential is copied from the coordinator. Organizational
-   policies still apply. The pinned CLI is installed in each job's temp directory.
+   policies still apply. The pinned CLI is extracted from its official GitHub
+   release archive and SHA-256-verified in each job's temp directory; npm is not
+   used. Update the pinned archive digest when changing the CLI version.
 3. After committing, testing and pushing this upstream branch, run
    `node .github/scripts/pulse-swarm-deploy.cjs` from an authenticated checkout.
    It adds only thin worker/dashboard launchers to the fork's default branch,

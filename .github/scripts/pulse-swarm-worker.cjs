@@ -124,7 +124,7 @@ function run({root, source, cli, probe = false}) {
     const log = fs.openSync(path.join(output, 'agent.log'), 'w');
     let result;
     try {
-        result = spawnSync(process.execPath, [cli, ...args], {cwd: source, env, stdio: ['ignore', log, log]});
+        result = spawnSync(cli, args, {cwd: source, env, stdio: ['ignore', log, log]});
     } finally { fs.closeSync(log); }
     console.log(`Copilot exited ${result.status ?? 'without a status'}; details are in the lane artifact.`);
     if (result.error) throw result.error;

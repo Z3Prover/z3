@@ -119,6 +119,7 @@ jobs:
         env:
           CLI_VERSION: ${{ needs.resolve.outputs.copilot-version }}
         run: |
+          $ProgressPreference = 'SilentlyContinue'
           $env:SWARM_ROOT = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
           "SWARM_ROOT=$env:SWARM_ROOT" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           New-Item -ItemType Directory -Force -Path $env:SWARM_ROOT | Out-Null
@@ -130,9 +131,14 @@ jobs:
           $pwsh = Join-Path $env:SWARM_ROOT 'pwsh'
           Expand-Archive -LiteralPath $zip -DestinationPath $pwsh
           $pwsh | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          npm install --prefix "$env:SWARM_ROOT\tools" --no-audit --no-fund "@github/copilot@$env:CLI_VERSION"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          "SWARM_CLI=$env:SWARM_ROOT\tools\node_modules\@github\copilot\npm-loader.js" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $copilotZip = Join-Path $env:SWARM_ROOT 'copilot.zip'
+          Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/github/copilot-cli/releases/download/v$env:CLI_VERSION/copilot-win32-x64.zip" -OutFile $copilotZip
+          if ((Get-FileHash $copilotZip -Algorithm SHA256).Hash -ne 'e4e93ea46f8d2062b5a6bc892ad8b768a4f84f203395e0e4ba314b1a37645e0b') { throw 'Copilot checksum mismatch' }
+          $tools = Join-Path $env:SWARM_ROOT 'tools'
+          Expand-Archive -LiteralPath $copilotZip -DestinationPath $tools
+          $cli = @(Get-ChildItem -LiteralPath $tools -Recurse -Filter copilot.exe -File)
+          if ($cli.Count -ne 1) { throw 'Expected exactly one Copilot executable' }
+          "SWARM_CLI=$($cli[0].FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SWARM_PROMPT=$env:GITHUB_WORKSPACE\pulse-control\.github\swarm\task.md" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Probe tools and Copilot authentication as the runner account
         if: inputs.mode == 'probe'
@@ -257,6 +263,7 @@ jobs:
           retention-days: 7
       - name: Clean this job's temporary tools and build outputs
         if: always()
+        shell: powershell
         run: |
           $expected = Join-Path $env:RUNNER_TEMP "pulse-swarm-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-$env:SWARM_LANE"
           if ($env:SWARM_ROOT -ne $expected) { throw 'Unexpected cleanup path' }
