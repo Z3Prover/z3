@@ -85,12 +85,12 @@ namespace seq {
            if (r == l_false) // p ≢ q under every interpretation
            if (r == l_undef) // cannot decide
 
-       The implementation only attempts the equivalence check on ground
-       regexes (in the AST sense: no de Bruijn variables, which also
-       excludes lambda predicates) built from the standard symbolic regex
-       constructors. Free constants are allowed; the verdict quantifies
-       over all of their interpretations. For unsupported inputs the
-       procedure conservatively returns l_undef.
+       The implementation accepts ground regexes built from the standard
+       symbolic regex constructors, and re.of_pred lambdas whose bodies
+       are Boolean combinations of concrete character ranges. Other
+       lambdas and free de Bruijn variables are unsupported. Free constants
+       are allowed; the verdict quantifies over all of their interpretations.
+       For unsupported inputs the procedure conservatively returns l_undef.
     */
     class regex_bisim {
     private:

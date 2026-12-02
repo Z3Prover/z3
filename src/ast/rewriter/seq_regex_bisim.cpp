@@ -17,6 +17,7 @@ Author:
 --*/
 
 #include "ast/rewriter/seq_regex_bisim.h"
+#include "ast/rewriter/seq_range_collapse.h"
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
@@ -75,9 +76,10 @@ namespace seq {
 
     /*
        Test whether a regex expression is a kind that the bisimulation
-       procedure can reason about. We require it to be a syntactic ground
-       term (no de Bruijn variables) and that its info reports min_length
-       info (which implies that it parses cleanly as a regex constructor).
+       procedure can reason about. Its info must report min_length info
+       (which implies that it parses cleanly as a regex constructor).
+       Non-ground terms are allowed only for re.of_pred lambdas recognized
+       as concrete character ranges by the predicate algebra.
        Free constants are allowed: path conditions mentioning them are
        handled by the guard evaluation in are_equivalent_core.
     */
@@ -86,10 +88,27 @@ namespace seq {
             return false;
         if (!m_util.re.get_info(r).is_known())
             return false;
-        // Reject regexes mentioning free variables; the symbolic
-        // derivative engine introduces (:var 0) only after we call it
-        // ourselves, so any pre-existing variable would be a free var.
-        return is_ground(r);
+        if (is_ground(r))
+            return true;
+        expr_mark visited;
+        ptr_vector<expr> todo;
+        todo.push_back(r);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (is_ground(e) || visited.is_marked(e))
+                continue;
+            visited.mark(e);
+            if (!is_app(e))
+                return false;
+            if (m_util.re.is_of_pred(e)) {
+                range_predicate ranges(m_util.max_char());
+                if (regex_to_range_predicate(m_util, e, ranges))
+                    continue;
+            }
+            todo.append(to_app(e)->get_num_args(), to_app(e)->get_args());
+        }
+        return true;
     }
 
     /*
@@ -260,8 +279,8 @@ namespace seq {
             // ITE-hoisted normal form. Every if-then-else over the input
             // character — even one that would otherwise be buried under a
             // concat or union — is hoisted to the top and infeasible
-            // minterms are pruned, so each leaf is a ground regex free of
-            // (:var 0) whose nullability is decidable unless it mentions
+            // minterms are pruned, so each leaf has no free de Bruijn
+            // variables and its nullability is decidable unless it mentions
             // free constants. Unions are kept intact as single leaves (a
             // union leaf denotes a single bisimulation state, never a split
             // into separate states). The derivative engine prunes only the
