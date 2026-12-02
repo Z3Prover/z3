@@ -20,6 +20,9 @@ needed (`starL_mono`, `starL_single`, `starL_flatten`,
 `starL_concat_absorb`, `starL_fullSeq_concat_absorb`) — each a
 standalone automata-theoretic fact about Kleene star, proved once here
 and reused across the whole case split.
+
+`starR` (`SeqRewriter.lean`) models `mk_re_star` rule by rule, in Z3's
+order, with the `starL` laws proved here.
 -/
 namespace Z3SeqProofs
 

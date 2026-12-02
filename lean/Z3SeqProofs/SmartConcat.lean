@@ -24,6 +24,9 @@ collapses to the same thing for `RE`'s simpler language), empty/epsilon
 identities, and the `r* ++ r* = r*` idempotence law (needing its own
 `starL_append` lemma, since concatenating two `star`-matches is not
 immediate from the definitions alone).
+
+`appendR` (`SeqRewriter.lean`) models `mk_re_append`, which applies
+`mk_re_concat`'s rules, rule by rule, in Z3's order.
 -/
 namespace Z3SeqProofs
 

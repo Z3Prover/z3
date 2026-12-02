@@ -39,7 +39,8 @@ enters the regex and derivative code in three places.
   operands with `regex_to_range_predicate`, combine them with `|`, `&` or
   `-`, and materialize the result with `range_predicate_to_regex`. They
   are the predicate-atom cases of `RE.tryCollapseUnion`,
-  `RE.tryCollapseInter` and `smartDiff`.
+  `RE.tryCollapseInter` and `smartDiff`, and of `tryCollapseU` and
+  `tryCollapseI` (`SeqRewriter.lean`).
 
 The operations of this module are those `range_predicate` operations:
 
@@ -92,6 +93,8 @@ The operations of this module are those `range_predicate` operations:
   empty result is `.pred botV` here where Z3 builds `re.empty` (`.bot`).
   Both denote the empty language; they differ as syntax, which matters
   where states are identified syntactically, as in the bisimulation.
+  `ofPred` (`SeqRewriter.lean`), with which `tryCollapseU` and
+  `tryCollapseI` materialize, returns `.bot` for `botV`, as Z3 does.
 * Leaf pruning. Z3 cleans the cofactor list in two stages. First,
   `derive::get_cofactors` prunes the paths its own path state refutes
   (signed atoms and an interval set; `push`, `eval_path_cond`). This is
@@ -104,9 +107,13 @@ The operations of this module are those `range_predicate` operations:
   function `z3Cofs` prunes nothing, and pass 1 (`cofLive`) drops the
   leaves the guard evaluation refutes. With `evOfWit RangePred.wit`,
   which is `eval` on translatable guards, pass 1 keeps exactly the
-  leaves with a satisfiable guard, as Z3's two stages do. The mechanism
-  of the first stage is not modeled, only that pruning with any sound
-  refutation is harmless (`PathPruning.lean`).
+  leaves with a satisfiable guard, as Z3's two stages do. The cofactor
+  function `z3CofsS` (`SmartDerivative.lean`) also models the first
+  stage, with the path state as a parameter that is assumed only to be
+  sound; the mechanism of the path state is not modeled. Its instance
+  `witCfg RangePred.wit` decides every path, and so prunes every path
+  that Z3 prunes. `PathPruning.lean` shows abstractly that pruning with
+  any sound refutation is harmless.
 * Uncertain guards. A guard that does not translate, such as the `select`
   guard of `re.of.pred` over an uninterpreted array, evaluates to
   `l_undef`. (`derive_of_pred` expands `store` chains, so the array

@@ -4,6 +4,7 @@ import Z3SeqProofs.View
 import Z3SeqProofs.SymbolicAutomaton
 import Z3SeqProofs.SmartConcat
 import Z3SeqProofs.BisimUF
+import Z3SeqProofs.SmartDerivative
 
 /-
 A concrete, end-to-end worked example over a toy 4-symbol alphabet
@@ -180,14 +181,37 @@ example : ∃ w : List (Alphabet 3),
   rangePred_not_equiv_of_core cdSound_never 5 _ _ (by decide +kernel)
 
 -- `sder` builds its leaves with the raw constructors, not with Z3's
--- simplifying `mk_union`, `mk_re_append`, ... (see `z3Cofs`), under which
--- the leaves of `0*0 ≡ 00*` stay among `0*0|ε`, `0*` and `∅`. The raw
--- leaves never repeat, so the run exhausts its fuel (`l_undef`).
+-- simplifying `mk_union`, `mk_re_append`, ... (see `z3Cofs`). On
+-- `0*0 ≡ 00*` the raw leaves never repeat, so the run exhausts its fuel
+-- (`l_undef`).
 example : areEquivalentCore (z3Cofs (σ := Alphabet 3)) (evOfWit RangePred.wit)
     (fun _ => false) 3
     (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3)
     (.concat (.pred predZero) (.star (.pred predZero))) = none := by
   decide +kernel
+
+-- `z3CofsS` (`SmartDerivative.lean`) models Z3's derivative engine, which
+-- builds its leaves with the simplifying constructors, here with exact
+-- path evaluation (`witCfg`). Since `mk_re_append` turns `0*·0` into
+-- `0·0*`, the only cofactor of `0*0 ⊕ 00*` is `(0, (ε|00*) ⊕ 0*)`, whose
+-- derivative is `∅`, and the run decides `l_true`.
+def witCfg3 : DeriveCfg Pred3 := witCfg RangePred.wit (fun _ _ => false)
+
+theorem witCfg3_sound : witCfg3.Sound (σ := Alphabet 3) :=
+  witCfg_sound RangePred.wit_complete _
+
+example : z3CofsS (σ := Alphabet 3) witCfg3
+    (.xor (.concat (.star (.pred predZero)) (.pred predZero))
+      (.concat (.pred predZero) (.star (.pred predZero)))) =
+    [(predZero, .xor (.union .eps (.concat (.pred predZero) (.star (.pred predZero))))
+      (.star (.pred predZero)))] := by
+  decide +kernel
+
+example : ∀ w : List (Alphabet 3),
+    L (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3) w ↔
+      L (.concat (.pred predZero) (.star (.pred predZero))) w :=
+  areEquivalentCore_z3S_true witCfg3_sound (evOfWit_unsat RangePred.wit RangePred.wit_complete)
+    (cd := fun _ => false) 5 _ _ (by decide +kernel)
 
 -- Certainty tracking (#11907). A guard evaluation that decides nothing,
 -- like `eval` on guards built from `select` on an uninterpreted array,
