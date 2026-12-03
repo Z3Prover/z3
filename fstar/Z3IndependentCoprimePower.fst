@@ -11,6 +11,10 @@ let lemma_gcd_lift (x:int) (n:pos)
   E.is_gcd_symmetric (x % n - 1) n 1;
   M.euclidean_division_definition x n;
   E.is_gcd_plus n (x % n - 1) (x / n) 1;
+  assert (x % n - 1 + x / n * n == x - 1)
+    by (FStar.Tactics.V2.smt_sync' 0 0);
+  assert (E.is_gcd n (x - 1) 1)
+    by (FStar.Tactics.V2.smt_sync' 0 0);
   E.is_gcd_symmetric n (x - 1) 1
 
 let coprime_power (a:int) (e:nat) (n:int{n > 1})
