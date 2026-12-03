@@ -79,7 +79,12 @@ let rec lemma_values_agreement (u:TR.uninterpreted) (sch:S.checked_schema)
 
 let lemma_distinct_classify (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires A.distinct_declaration f)
-          (ensures TR.classify (S.signature sch) f == TR.Other /\ not (TR.datatype_kind f)) = ()
+          (ensures TR.classify (S.signature sch) f ==
+                     (match f.domain with [s; _] -> TR.Distinct s | _ -> TR.Other) /\
+                   not (TR.datatype_kind f)) =
+  match f.domain with
+  | [_; _] -> ()
+  | _ -> ()
 
 let lemma_distinct_case (u:TR.uninterpreted) (sch:S.checked_schema)
                         (uf:TR.symbols u sch) (scope:list sort)
@@ -99,8 +104,13 @@ let lemma_distinct_case (u:TR.uninterpreted) (sch:S.checked_schema)
     SR.lemma_evaluate_args_agreement u sch i scope rho args f.domain;
     lemma_values_agreement u sch i scope rho args f.domain;
     let vs = V.evaluate_args (S.signature sch) i scope rho args f.domain in
-    TR.lemma_standard_application u sch symbols f vs;
-    TR.lemma_truth_boolean #u sch (distinct_values (SR.root_equality u) vs))
+    match f.domain, vs with
+    | [s; _], [x; y] ->
+      TR.law_distinct i f s x y;
+      T.lemma_equal_tree (SR.root_equality u) x y
+    | _, _ ->
+      TR.lemma_standard_application u sch symbols f vs;
+      TR.lemma_truth_boolean #u sch (distinct_values (SR.root_equality u) vs))
 
 let lemma_distinct_model (u:TR.uninterpreted) (sch:S.checked_schema)
                          (uf:TR.symbols u sch)

@@ -32,6 +32,23 @@ let standard_duplicate (u:TR.uninterpreted) (sch:S.checked_schema)
   K.lemma_duplicate_rewrite sch (TR.booleans u) (SR.root_scalars u) i
     [int_sort; int_sort] rho duplicate R.false_expr
 
+let standard_binary_duplicate (u:TR.uninterpreted) (sch:S.checked_schema)
+                              (uf:TR.symbols u sch)
+                              (rho:V.environment (TR.carrier u) (S.signature sch) [int_sort])
+  : Lemma (
+      let i = TR.standard u sch (DR.standard_symbols u sch uf) in
+      T.truth_at sch (TR.booleans u) (SR.root_scalars u) i [int_sort] rho
+        (A.mk_distinct_expr int_sort [x; x]) ==
+      T.truth_at sch (TR.booleans u) (SR.root_scalars u) i [int_sort] rho R.false_expr) =
+  let i = TR.standard u sch (DR.standard_symbols u sch uf) in
+  let binary_duplicate = A.mk_distinct_expr int_sort [x; x] in
+  assert_norm (A.duplicate_rewrite binary_duplicate R.false_expr);
+  assert_norm (D.scoped [int_sort] binary_duplicate);
+  DR.lemma_root_inhabited u sch uf;
+  DR.lemma_distinct_model u sch uf;
+  K.lemma_duplicate_rewrite sch (TR.booleans u) (SR.root_scalars u) i
+    [int_sort] rho binary_duplicate R.false_expr
+
 let lookalike_stays_free (u:TR.uninterpreted) (sch:S.checked_schema)
                          (uf:TR.symbols u sch)
                          (xs:TR.targuments u sch (A.distinct_decl int_sort 2).domain)
