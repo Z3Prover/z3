@@ -16,7 +16,8 @@ let rec find_period (a:int) (p:int{p > 1})
     let k = find_period a p n (i + 1) in
     let aux (m:nat) : Lemma
       (i <= m /\ m < k ==> F.pow a m % p <> 1) =
-      if m = i then () else () in
+      assert (i <= m /\ m < k ==> F.pow a m % p <> 1)
+        by (FStar.Tactics.V2.smt_sync' 0 0) in
     C.forall_intro aux;
     k)
 
