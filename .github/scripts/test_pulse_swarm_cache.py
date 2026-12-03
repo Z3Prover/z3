@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -44,6 +46,40 @@ class SnapshotTests(unittest.TestCase):
         self.assertTrue(cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)['restored'])
         self.assertFalse((self.next / 'build/cache').exists())
 
+    def test_snapshot_preserves_cpp_dependency_timestamps_exactly(self):
+        target = self.directory / 'z3/libz3.a'
+        for timestamp in (1690000000123456789, 1690000000123456800):
+            with self.subTest(timestamp=timestamp):
+                os.utime(target, ns=(timestamp, timestamp))
+                expected = target.stat().st_mtime_ns
+                cache.snapshot(self.directory, self.key, self.task, self.job)
+                cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)
+                self.assertEqual(target.stat().st_mtime_ns, expected)
+
+    @unittest.skipUnless(shutil.which('ninja'), 'needs Ninja')
+    def test_restored_ninja_dependency_outputs_do_not_rebuild(self):
+        build = self.directory / 'z3'
+        source = build / 'input'
+        source.write_text('source')
+        os.utime(source, ns=(1680000000000000000, 1680000000000000000))
+        command = (
+            "from pathlib import Path; import os; "
+            "Path('output').write_text('object'); "
+            "Path('output.d').write_text('output: input\\n'); "
+            "Path('executions').open('a').write('compile\\n'); "
+            "os.utime('output', ns=(1690000000123456600, 1690000000123456600))"
+        )
+        python = sys.executable.replace('$', '$$')
+        (build / 'build.ninja').write_text(
+            f'rule compile\n  command = "{python}" -c "{command}"\n'
+            '  depfile = output.d\n  deps = gcc\nbuild output: compile input\n'
+        )
+        subprocess.run(['ninja'], cwd=build, check=True, capture_output=True, text=True)
+        cache.snapshot(self.directory, self.key, self.task, self.job)
+        cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)
+        subprocess.run(['ninja'], cwd=build, check=True, capture_output=True, text=True)
+        self.assertEqual((build / 'executions').read_text().splitlines(), ['compile'])
+
     def test_cpp_only_snapshot_does_not_promote_failed_formal_verification(self):
         receipt = cache.snapshot(self.directory, self.key, self.task, self.job, cpp_only=True)
         self.assertTrue(receipt['cpp_only'])
@@ -67,6 +103,18 @@ class SnapshotTests(unittest.TestCase):
                 stream = io.BytesIO()
                 with tarfile.open(fileobj=stream, mode='w') as archive:
                     member = tarfile.TarInfo(name); member.type = kind; member.linkname = '/outside'
+                    archive.addfile(member)
+                stream.seek(0)
+                with tarfile.open(fileobj=stream) as archive, self.assertRaises(ValueError):
+                    cache.members(archive)
+
+    def test_snapshot_rejects_invalid_exact_timestamps(self):
+        for timestamp in ('-1', 'not-a-timestamp', str(1 << 63)):
+            with self.subTest(timestamp=timestamp):
+                stream = io.BytesIO()
+                with tarfile.open(fileobj=stream, mode='w') as archive:
+                    member = tarfile.TarInfo('z3/file')
+                    member.pax_headers['pulse.mtime_ns'] = timestamp
                     archive.addfile(member)
                 stream.seek(0)
                 with tarfile.open(fileobj=stream) as archive, self.assertRaises(ValueError):

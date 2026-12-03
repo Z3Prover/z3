@@ -31,6 +31,10 @@ def members(archive):
                 p.parts[0] not in ('z3', 'checked') or
                 not (entry.isfile() or entry.isdir())):
             raise ValueError('Unsafe native build snapshot')
+        timestamp = entry.pax_headers.get('pulse.mtime_ns')
+        if timestamp is not None and (not re.fullmatch(r'[0-9]{1,19}', timestamp) or
+                                      int(timestamp) >= 1 << 63):
+            raise ValueError('Invalid native build timestamp')
     return entries
 
 
@@ -73,7 +77,12 @@ def restore(directory, key, task, job, receipt, validation=False):
             shutil.rmtree(target)
     if trusted:
         with tarfile.open(snapshot) as archive:
-            archive.extractall(directory, members=members(archive))
+            entries = members(archive)
+            archive.extractall(directory, members=entries)
+            for entry in reversed(entries):
+                if 'pulse.mtime_ns' in entry.pax_headers:
+                    timestamp = int(entry.pax_headers['pulse.mtime_ns'])
+                    os.utime(directory / entry.name, ns=(timestamp, timestamp))
         checked = directory / 'checked'
         if not validation and trusted.get('checker_context') == task['checker_context'] and checked.is_dir():
             shutil.copytree(checked, job / 'build/cache')
@@ -92,10 +101,17 @@ def snapshot(directory, key, task, job, cpp_only=False):
             shutil.copy2(p, checked / p.name)
     fd, filename = tempfile.mkstemp(prefix='baseline-', suffix='.tar', dir=directory)
     os.close(fd)
+
+    def preserve_timestamp(entry):
+        if entry.isfile() or entry.isdir():
+            # Float tar mtimes can invalidate Ninja's nanosecond dependency records.
+            entry.pax_headers['pulse.mtime_ns'] = str((directory / entry.name).stat().st_mtime_ns)
+        return entry
+
     try:
         with tarfile.open(filename, 'w') as archive:
-            archive.add(directory / 'z3', arcname='z3', recursive=True)
-            archive.add(checked, arcname='checked', recursive=True)
+            archive.add(directory / 'z3', arcname='z3', recursive=True, filter=preserve_timestamp)
+            archive.add(checked, arcname='checked', recursive=True, filter=preserve_timestamp)
         with tarfile.open(filename) as archive:
             members(archive)
         os.replace(filename, directory / 'baseline.tar')
