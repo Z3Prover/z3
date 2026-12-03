@@ -16,12 +16,12 @@ shown as unknown when no swarm job is active, not guessed from past jobs.
 
 ## Operation
 
-The upstream thin `pulse-swarm-workers.yml` calls the feature branch's reusable
-`pulse-swarm-execute.yml`. Manual dispatch works on the feature branch. Hourly
-operation at :17 UTC requires the thin launcher on the upstream **default branch**;
-GitHub does not schedule workflows from feature branches. Actions may delay work.
-A short hosted Ubuntu coordination job resolves the upstream feature branch
-to an immutable control SHA, loads its configuration, pins checker source, and
+The upstream `pulse-swarm-workers.yml` calls `pulse-swarm-execute.yml` from the
+same immutable dispatch commit. Manual dispatch works on the feature branch.
+Work requires approved `expected_source_sha` and `expected_control_sha` inputs.
+Before checkout or runner assignment, the hosted coordination job rejects missing
+pins, non-manual or non-feature-branch dispatches, or a dispatch SHA different from the approved
+control SHA. It resolves checker source only by its approved immutable SHA and
 selects exact retained public report attempts from `Z3Prover/z3`, and pins the
 public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
 private-repository credential. Missing reports require a fresh public baseline.
@@ -181,12 +181,17 @@ durable backlog. Integrate or archive candidates before retention expires.
    This mode does not install or run Copilot, resume handoffs, or investigate
    benchmarks; plans have zero AI credits. Its build and smoke evidence is retained
    as `pulse-swarm-preparation-<lane>`, separately from work-round handoffs.
-   Start work with the same command using `-f mode=work`. Follow progress in the
+   Start work with the same command using `-f mode=work`,
+   `-f expected_source_sha=<approved-checker-sha>`, and
+   `-f expected_control_sha=<approved-dispatch-commit-sha>`. The checker SHA can
+   remain the previously validated revision after control-only fixes.
+   Follow progress in the
    dashboard or GitHub Actions. For failed probes inspect the lane's probe artifact.
-5. To activate the hourly schedule, integrate only the thin
-   `.github/workflows/pulse-swarm-workers.yml` into upstream's default branch
-   through normal review. Its reusable workflow reference keeps execution code
-   on this feature branch. Do not enable the obsolete personal-fork worker schedule.
+5. Hourly work remains held: scheduled events have no approval pins and fail closed.
+   Repeated operation needs a separately reviewed coordinator that dispatches approved
+   source/control pairs; merging the cron launcher alone does not activate work.
+   GitHub does not schedule workflows from feature branches. Do not enable the
+   obsolete personal-fork worker schedule.
 
 Pause future rounds with
 `gh workflow disable pulse-swarm-workers.yml --repo Z3Prover/z3`.
