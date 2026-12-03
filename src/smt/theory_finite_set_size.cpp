@@ -325,9 +325,10 @@ namespace smt {
         obj_map<expr, expr *> slack_sums;
         arith_util a(m);
         expr_ref z(a.mk_int(0), m);
-        for (auto f : m_set_size_decls) 
-            for (auto n : ctx.enodes_of(f)) 
-                slack_sums.insert(n->get_expr(), z);
+        for (auto f : m_set_size_decls)
+            for (auto n : ctx.enodes_of(f))
+                if (n2b.contains(n->get_arg(0)))
+                    slack_sums.insert(n->get_expr(), z);
                    
         while (true) {
             lbool r = m_solver->check(asms.size(), asms.data());
@@ -354,6 +355,8 @@ namespace smt {
                 }
                 for (auto f : m_set_size_decls) {
                     for (auto n : ctx.enodes_of(f)) {
+                        if (!n2b.contains(n->get_arg(0)))
+                            continue;
                         expr_ref eq(m.mk_eq(n->get_expr(), slack_sums[n->get_expr()]), m);
                         auto lit = th.mk_literal(eq);
                         literal_vector lemma(lits);
@@ -433,6 +436,8 @@ namespace smt {
             for (auto f : m_set_size_decls) {
                 for (auto n : ctx.enodes_of(f)) {
                     auto arg = n->get_arg(0);
+                    if (!n2b.contains(arg))
+                        continue;
                     auto b = n2b[arg];
                     auto b_is_true = mdl->is_true(b);
                     props.push_back(b_is_true ? b : m.mk_not(b));
