@@ -840,6 +840,13 @@ namespace seq {
         else if (m_seq.str.is_itos(n)) {
             m_ax.itos_axiom(n);
             m_ax.itos_axiom(n, 0);
+            expr_ref zero(m_autil.mk_int(0), m), one(m_autil.mk_int(1), m);
+            expr_ref length(m_seq.str.mk_length(n), m), single(m.mk_eq(length, one), m);
+            expr_ref first(m_seq.str.mk_nth_i(n, zero), m), code(m_seq.mk_char2int(first), m);
+            expr_ref offset(m_autil.mk_int('0'), m), digit(m_autil.mk_sub(code, offset), m);
+            expr_ref value(m.mk_eq(to_app(n)->get_arg(0), digit), m);
+            literal clause[] = {~mk_literal(single), mk_literal(value)};
+            add_axiom_clause(2, clause, nullptr);
         }
         else if (m_seq.str.is_stoi(n)) {
             ensure_length_var(to_app(n)->get_arg(0));
@@ -1361,20 +1368,9 @@ namespace seq {
             return sat::check_result::CR_CONTINUE;
 
         if (!m_pending_assumptions.empty()) {
-
-            if (all_of(m_pending_assumptions, [&](literal lit) { return ctx.s().value(lit) == l_true; })) {
-                if (check_stoi_coherence()) {
-                    if (branch_stoi_digit())
-                        return sat::check_result::CR_CONTINUE;
-                    return m_num_unhandled || !hf.is_satisfied() ? sat::check_result::CR_GIVEUP : sat::check_result::CR_DONE;
-                }
-                m_pending_assumptions.reset();
-                return sat::check_result::CR_CONTINUE;
-            }
-
             SASSERT(all_of(m_pending_assumptions, [&](literal lit) { return ctx.s().value(lit) != l_undef; }));
-
-            // A required hypothesis turned false; discard the snapshot.
+            // Adopting hypotheses can expose new arithmetic facts and sequence axioms.
+            // Recompute the word witness even when every hypothesis became true.
             m_pending_assumptions.reset();
         }
 
@@ -1479,6 +1475,27 @@ namespace seq {
                 }
                 for (enode* en : ctx.get_egraph().nodes()) {
                     expr* e = en->get_expr();
+                    expr* arg = nullptr;
+                    if (m_seq.str.is_itos(e, arg)) {
+                        if (!ctx.is_relevant(en))
+                            continue;
+                        expr_ref_vector word(m);
+                        m_ambient->eq_facet(node).eliminate(e, word);
+                        if (word.size() != 1 || word.get(0) != e) {
+                            expr_ref value(m_seq.str.mk_concat(word, e->get_sort()), m);
+                            assumptions.push_back(m.mk_eq(e, value));
+                            expr* ch = nullptr;
+                            if (word.size() == 1 && m_seq.str.is_unit(word.get(0), ch)) {
+                                expr_ref code(m_seq.mk_char2int(ch), m), zero(m_autil.mk_int('0'), m);
+                                expr_ref digit(m_autil.mk_sub(code, zero), m);
+                                assumptions.push_back(m.mk_eq(arg, digit));
+                            }
+                            continue;
+                        }
+                        if (get_num_value(arg, v) || m_ambient->solver_facet(node).value(arg, v))
+                            assumptions.push_back(m.mk_eq(arg, m_autil.mk_int(v)));
+                        continue;
+                    }
                     if (!m_seq.str.is_stoi(e) && !m_seq.str.is_to_code(e) && !m_seq.str.is_length(e))
                         continue;
                     expr_ref normalized(e, m);
@@ -1496,8 +1513,11 @@ namespace seq {
                         }
                     }
                 }
+                bool newly_relevant = false;
                 for (expr* a : assumptions) {
                     literal lit = mk_literal(a);
+                    newly_relevant |= !ctx.is_relevant(lit);
+                    ctx.mark_relevant(lit);
                     auto r = ctx.s().value(lit);
                     if (r == l_true)
                         continue;
@@ -1518,6 +1538,8 @@ namespace seq {
                     ctx.push(restore_vector<literal_vector>(m_pending_assumptions, 0));
                     return sat::check_result::CR_CONTINUE;
                 }
+                if (newly_relevant)
+                    return sat::check_result::CR_CONTINUE;
             }
             // Refute word/regex constraints before unfolding numeric conversions.
             if (!check_stoi_coherence())
@@ -1870,13 +1892,12 @@ namespace seq {
         if (m_autil.is_numeral(normalized, value)) return value.is_int();
         if (!m_autil.is_int(normalized)) return false;
         bool strict = false;
-        if (m_arith_value.get_bound(normalized, value, strict, lower)) {
+        bool found = m_arith_value.get_bound(normalized, value, strict, lower);
+        if (found) {
             if (strict && value.is_int())
                 value += lower ? rational(1) : rational(-1);
             value = lower ? ceil(value) : floor(value);
-            return true;
         }
-        bool found = false;
         for (unsigned i = 0; i < ctx.s().trail_size(); ++i) {
             literal lit = ctx.s().trail_literal(i);
             expr* atom = ctx.bool_var2expr(lit.var());
@@ -1975,15 +1996,27 @@ namespace seq {
             m_ax.mk_itos_coherence_clause(e, lo, expressions);
             proof_ref pr(m);
             literal result = mk_literal(expressions.get(2));
-            if (ctx.s().value(result) == l_true)
+            if (ctx.s().value(result) == l_true) {
+                expr* left = nullptr, *right = nullptr;
+                VERIFY(m_sk.is_eq(expressions.get(2), left, right));
+                unsigned idx = mk_dep(assumption(result));
+                seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
+                expr_ref_vector rhs = tokenize(dep, right);
+                expr_ref fact = seq::substitution_fact(m_seq, left, rhs);
+                pr = mk_facet_proof(expressions.get(2), fact, "seq-skolem-equality");
+                // Generic equality reduction turns itos(n) = word back into n = value.
+                // Preserve the concrete word in every facet used to build the model.
+                seq::broadcast_subst(*m_root, left, rhs, dep, pr, symbol("seq-itos-coherence"));
+                pin(guard);
+                m_itos_guards.insert(guard);
+                ctx.push(insert_obj_trail<expr>(m_itos_guards, guard));
+                m_pending_assumptions.reset();
                 continue;
+            }
             literal lo_lit = mk_literal(expressions.get(0)), hi_lit = mk_literal(expressions.get(1));
             literal clause[] = {lo_lit, hi_lit, result};
             add_axiom_clause(3, clause, pr);
             ctx.mark_relevant(result);
-            pin(guard);
-            m_itos_guards.insert(guard);
-            ctx.push(insert_obj_trail<expr>(m_itos_guards, guard));
             m_pending_assumptions.reset();
             return false;
         }

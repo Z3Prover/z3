@@ -91,6 +91,51 @@ namespace {
 void tst_seq_sat() {
     scoped_model_validation validation;
     check(R"(
+        (declare-sort Obj 0)
+        (declare-sort Pattern 0)
+        (declare-const o Obj)
+        (declare-const a Obj)
+        (declare-const b Obj)
+        (declare-fun get (Obj String) String)
+        (declare-fun typed (Obj) Bool)
+        (declare-fun fmt (Obj) String)
+        (declare-fun pattern (Obj) Pattern)
+        (declare-fun compile (String) Pattern)
+        (assert (= (typed a) (str.in_re (get o "type")
+            (re.++ (re.union (str.to_re "s") (str.to_re "S"))
+                   (re.union (str.to_re "t") (str.to_re "T"))
+                   (re.union (str.to_re "r") (str.to_re "R"))
+                   (re.union (str.to_re "i") (str.to_re "I"))
+                   (re.union (str.to_re "n") (str.to_re "N"))
+                   (re.union (str.to_re "g") (str.to_re "G"))))))
+        (assert (= (fmt a) (get o "pattern")))
+        (assert (= (pattern b) (compile (fmt a))))
+    )", l_true, true);
+    check(R"(
+        (declare-const n Int)
+        (declare-const s String)
+        (assert (and (> n 15) (< n 38)))
+        (assert (str.prefixof (str.++ "a" (str.from_int n) "b") s))
+    )", l_true, true);
+    check(R"(
+        (declare-const X Int)
+        (assert (not (str.< (str.++ (str.from_int X) "x") "3lA")))
+    )", l_true);
+    check(R"(
+        (declare-const v String)
+        (declare-const X Int)
+        (assert (and (>= X 0) (<= X 3)))
+        (assert (not (str.< (str.++ (str.from_int X) "16" v) "3lA")))
+    )", l_false);
+    check(R"(
+        (declare-const n Int)
+        (declare-const s String)
+        (assert (and (> n 15) (< n 38)))
+        (assert (str.in_re (str.from_int n)
+            (re.union (str.to_re "10") (str.to_re "20"))))
+        (assert (str.prefixof (str.++ "a" (str.from_int n) "b") s))
+    )", l_true);
+    check(R"(
         (declare-const x String)
         (assert (str.contains x "request"))
     )", l_true, false, 50000);
