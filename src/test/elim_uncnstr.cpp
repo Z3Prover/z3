@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 #include "ast/ast_translation.h"
 #include "ast/converters/expr_inverter.h"
+#include "ast/rewriter/seq_rewriter.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/simplifiers/elim_unconstrained.h"
 #include "cmd_context/cmd_context.h"
@@ -46,6 +47,19 @@ namespace {
         re = seq.re.mk_to_re(word);
         membership = seq.re.mk_in_re(x, re);
         ENSURE(inverter(membership->get_decl(), membership->get_num_args(), membership->get_args(), result));
+
+        seq_rewriter rw(m);
+        for (unsigned length : {63u, 64u}) {
+            zstring expected(std::string(length, 'a').c_str());
+            word = seq.str.mk_string(expected);
+            re = seq.re.mk_to_re(word);
+            zstring previous_witness;
+            ENSURE(rw.some_string_in_re(re, previous_witness) == l_true);
+            ENSURE(previous_witness == expected);
+            membership = seq.re.mk_in_re(x, re);
+            ENSURE(inverter(membership->get_decl(), membership->get_num_args(), membership->get_args(), result) ==
+                   (length < 64));
+        }
     }
 
     void check_contains_model(char const* input, lbool expected = l_true) {
