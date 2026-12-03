@@ -1025,6 +1025,8 @@ let lemma_concat_numeral_equality (number:expr -> GTot int) (truth:expr -> GTot 
   assert (width == c.left_width + c.right_width);
   let p = pow2 c.right_width in
   lemma_concat_numeric_result (number c.left * p + number c.right) n (number c.left) (number c.right) p;
+  assert ((number a = number b) ==
+    ((number c.right = n % p) && (number c.left = n / p)));
   lemma_div_bound c.left_width c.right_width n;
   lemma_literal number truth c.left_width (n / p);
   lemma_literal number truth c.right_width (n % p);
@@ -1037,7 +1039,12 @@ let lemma_concat_numeral_equality (number:expr -> GTot int) (truth:expr -> GTot 
   lemma_boolean_domain_map [r; l];
   lemma_boolean_app (R.and_decl [r; l]) [r; l];
   assert (result == App (R.and_decl [r; l]) [r; l]);
-  assert (truth result == (truth r && truth l))
+  calc (==) {
+    truth result;
+    == { } (truth r && truth l);
+    == { } ((number c.right = n % p) && (number c.left = n / p));
+    == { } (number a = number b);
+  }
 #pop-options
 
 let lemma_concat_equality_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool)
