@@ -8,8 +8,8 @@ Module Name:
 Abstract:
 
     Test sat.branching.stale_lowest: on random 3-SAT, with and without
-    user scopes, the solver with the option gives the same answers as the
-    solver without it, its models satisfy every clause, and the rule fires.
+    user scopes, the default solver gives the same answers as the solver
+    with the option disabled, its models satisfy every clause, and the rule fires.
 
 --*/
 
@@ -68,7 +68,7 @@ void tst_sat_stale_lowest() {
     for (unsigned seed = 0; seed < 20; ++seed) {
         random_gen r(seed);
         params_ref p_on, p_off;
-        p_on.set_bool("branching.stale_lowest", true);
+        p_off.set_bool("branching.stale_lowest", false);
         reslimit rlim_on, rlim_off;
         sat::solver on(p_on, rlim_on), off(p_off, rlim_off);
         // The test adds clauses after a check: use the solvers incrementally,

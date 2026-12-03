@@ -26,9 +26,10 @@ Version 5.4.2
   Restrict bit-vector sharing rewrites to bit-vector applications.
   https://github.com/Z3Prover/z3/pull/11737, https://github.com/Z3Prover/z3/pull/11759,
   https://github.com/Z3Prover/z3/pull/11851
-- Add opt-in `sat.branching.stale_lowest` (default: `false`): when VSIDS
+- Enable `sat.branching.stale_lowest` by default: when VSIDS
   activities are stale after a conflict, prefer the lowest-index unassigned
-  variable instead of the activity heap's tie order.
+  variable instead of the activity heap's tie order. Set the option to
+  `false` to restore the previous branching behavior.
   https://github.com/Z3Prover/z3/pull/11912
 - Revert general quantifier-polarity handling during SMT internalization
   introduced in 5.4.0. Handle both polarities specifically for generated
