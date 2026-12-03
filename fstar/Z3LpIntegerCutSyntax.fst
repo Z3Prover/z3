@@ -10,6 +10,16 @@ module GS = Z3LpGomorySyntax
 module I = Z3IntegerRewriteSyntax
 module L = FStar.List.Tot
 
+type step = {
+  bound: expr;
+  weights: list A.coefficient;
+}
+
+type certificate = {
+  steps: list step;
+  refutation: list A.coefficient;
+}
+
 (* Untrusted candidate generation. A row stands for `poly <= 0` and records, as
    `search_weights`, how it combines the premises. *)
 
