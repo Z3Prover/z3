@@ -442,6 +442,41 @@ static void tst_finite_set_size_regressions() {
     Z3_del_context(ctx);
 }
 
+static void tst_finite_set_size_relevancy() {
+    char const* cases[] = {
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(assert (=> g (= (set.size A) 3)))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Int))"
+        "(assert (or g (= (set.size A) 3)))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(assert (ite g (= (set.size A) 3) true))",
+        "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+        "(declare-const B (FiniteSet Bool))"
+        "(assert (= (set.size B) 1))"
+        "(assert (=> g (= (set.size A) 3)))",
+    };
+    for (unsigned relevancy = 0; relevancy <= 2; ++relevancy) {
+        for (auto spec : cases) {
+            Z3_config cfg = Z3_mk_config();
+            Z3_context ctx = Z3_mk_context(cfg);
+            Z3_del_config(cfg);
+            std::string input = "(set-option :smt.relevancy " + std::to_string(relevancy) + ")"
+                + spec + "(check-sat)";
+            ENSURE(std::string(Z3_eval_smtlib2_string(ctx, input.c_str())) == "sat\n");
+            Z3_del_context(ctx);
+        }
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        std::string input = "(set-option :smt.relevancy " + std::to_string(relevancy) + ")"
+            "(declare-const g Bool)(declare-const A (FiniteSet Bool))"
+            "(assert (=> g (= (set.size A) 3)))"
+            "(check-sat)(push)(assert g)(check-sat)(pop)(check-sat)";
+        ENSURE(std::string(Z3_eval_smtlib2_string(ctx, input.c_str())) == "sat\nunsat\nsat\n");
+        Z3_del_context(ctx);
+    }
+}
+
 static void tst_finite_set_quantified_membership() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -962,6 +997,7 @@ void tst_finite_set() {
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
     tst_finite_set_size_regressions();
+    tst_finite_set_size_relevancy();
     tst_finite_set_quantified_membership();
     tst_finite_set_lambda_filter();
     tst_finite_set_lambda_predicates(false);
