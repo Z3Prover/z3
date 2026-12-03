@@ -660,19 +660,12 @@ class regular_compiler {
         if (depth > 256) throw failure::budget;
         if (l.terms.size() != 1) return nullptr;
         auto [term, coefficient] = *l.terms.begin();
-        if (coefficient.is_zero() || !a.is_int(term)) return nullptr;
-        if (coefficient.is_neg())
+        if (coefficient == rational(-1))
             op = reverse_comparison(op);
-        rational bound = -l.constant / coefficient;
-        if (!bound.is_int()) {
-            switch (op) {
-            case comparison_kind::le:
-            case comparison_kind::gt: bound = floor(bound); break;
-            case comparison_kind::lt:
-            case comparison_kind::ge: bound = ceil(bound); break;
-            default: return nullptr;
-            }
-        }
+        else if (!coefficient.is_one())
+            return nullptr;
+        rational bound = -l.constant * coefficient;
+        if (!bound.is_int()) return nullptr;
         expr *source, *condition, *yes, *no;
         if (u.str.is_stoi(term, source)) {
             changed = true;

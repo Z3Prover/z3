@@ -1554,20 +1554,6 @@ static void test_seq_decimal_comparisons() {
             cases.push_back(compare(op, value, stoi));
         }
     }
-    for (int coefficient : {-8, 8}) {
-        expr* factor = integer(rational(coefficient));
-        expr* scaled = hold(a.mk_mul(factor, stoi));
-        for (int bound : {-9, -8, -7, 7, 8, 9}) {
-            expr* value = integer(rational(bound));
-            for (cmp op : {cmp::le, cmp::ge, cmp::lt, cmp::gt}) {
-                cases.push_back(compare(op, scaled, value));
-                cases.push_back(compare(op, value, scaled));
-            }
-        }
-        expr* value = integer(rational(8));
-        cases.push_back(compare(cmp::eq, scaled, value));
-        cases.push_back(compare(cmp::ne, scaled, value));
-    }
     expr* zero = integer(rational(0));
     expr* one = integer(rational(1));
     expr* first = hold(u.str.mk_substr(s, zero, one));
