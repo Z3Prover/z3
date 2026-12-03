@@ -21,6 +21,7 @@ import Z3SeqProofs.SmartXor
 import Z3SeqProofs.AntimirovDerivative
 import Z3SeqProofs.SmartConcat
 import Z3SeqProofs.SmartStar
+import Z3SeqProofs.Loops
 import Z3SeqProofs.SmartDerived
 import Z3SeqProofs.CanonicalUnion
 import Z3SeqProofs.UnionFind

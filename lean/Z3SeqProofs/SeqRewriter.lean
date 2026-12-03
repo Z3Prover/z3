@@ -6,10 +6,10 @@ The regex constructors of `seq_rewriter` (`src/ast/rewriter/seq_rewriter.cpp`,
 wrappers in `seq_rewriter.h`) that the symbolic derivative builds its
 results with. `seq_derive.cpp` holds the rewriter as `seq_rewriter& m_re`
 and calls `m_re.mk_union`, `m_re.mk_inter`, `m_re.mk_complement`,
-`m_re.mk_re_append` and `m_re.mk_star`. Each wrapper applies a rewrite
-(`mk_re_union`, `mk_re_inter`, `mk_re_complement`, `mk_re_concat`,
-`mk_re_star`) and builds the raw node on `BR_FAILED`. It takes any other
-result as is, without rewriting it again.
+`m_re.mk_re_append`, `m_re.mk_star` and `m_re.mk_loop`. Each wrapper applies
+a rewrite (`mk_re_union`, `mk_re_inter`, `mk_re_complement`, `mk_re_concat`,
+`mk_re_star`, and `mk_re_loop` through `mk_app`) and builds the raw node on
+`BR_FAILED`. It takes any other result as is, without rewriting it again.
 
   Z3               model      theorem
   `mk_union`       `unionR`   `unionR_correct`
@@ -17,6 +17,8 @@ result as is, without rewriting it again.
   `mk_complement`  `complR`   `complR_correct`
   `mk_re_append`   `appendR`  `appendR_correct`
   `mk_star`        `starR`    `starR_correct`
+  `mk_loop`        `loopR`    `loopR_correct`
+  `mk_re_power`    `powerR`   `powerR_correct`
 
 Each model applies Z3's rules in Z3's order, so that it builds the regex
 that Z3 builds, up to the differences listed below. Each theorem proves
@@ -34,6 +36,18 @@ that this regex denotes the language of the raw node.
   `(a1·a2)·b → a1·(a2·b)`, and `mk_re_star` calls `mk_star(mk_union(..))`.
   `appendR` recurses structurally. `starR` uses fuel `a.size`, and
   `starRAux_correct` holds for every fuel.
+* Between these two rules, `mk_re_concat` merges two repetitions of one
+  body (`loopMerge`): `R{l1,h1}·R{l2,h2}` and `R{l1,}·R{l2,}` (`loopPair`),
+  then a pass over `a·b` and one over `b·a` that merges a loop with a loop,
+  with `R*` or with `R` (`loopIter`). The merged loop is built by `mk_loop`.
+* `RE.loop r lo (some hi)` is `((_ re.loop lo hi) r)` and `RE.loop r lo none`
+  is the one-parameter `((_ re.loop lo) r)`, i.e. `r{lo,}`. `mk_re_loop`
+  applies five rules for empty bounds, an empty body, `{0,0}`, `{0,}` and
+  `{1,1}` (`loopHead`), then flattens a nested loop or `R⁺` by calling
+  `mk_loop` again, which `loopR` does by structural recursion.
+  `mk_re_power` turns `((_ re.^ k) r)` into `mk_loop(r, k, k)`. Z3's bounds
+  are `unsigned`; under its overflow guards against `UINT_MAX` (`uintMax`),
+  `Nat` arithmetic agrees with Z3's.
 * `RE.posLen r` is the `get_info(r).min_length > 0` of the `Σ⁺` rules of
   the normalizers. Nullability is always known on `RE`, and then the two
   agree.
@@ -60,6 +74,19 @@ with two differences.
 Both results denote the same language, so these differences concern
 faithfulness, not soundness.
 
+Emptiness. `reduceIsEmpty` models `reduce_re_is_empty`, which `reduce_re_eq`
+applies to `r = ∅`. It rewrites `r = ∅` to an `EmptyF` formula:
+
+* a union is empty when both operands are, a concatenation when one is;
+* a star, `ε` and `re.allchar` are never empty, and neither is `R{0,hi}`
+  or `R{0,}`;
+* `R{lo,}`, and `R{lo,hi}` with `1 ≤ lo ≤ hi`, are empty when `R` is;
+* an intersection with a union operand is distributed over it.
+
+`reduceIsEmpty_sound` assumes a non-empty alphabet, as the rule for
+`re.allchar` does. The rules for `re.range` with concrete bounds and for
+`to_re` of a non-empty string are not modeled; `pred` stands for both.
+
 Not modeled:
 
 * rules that cannot fire: the two `false &&` xor rules of
@@ -71,8 +98,10 @@ Not modeled:
 * `mk_re_union0` and `mk_re_inter0`, which nothing calls;
 * the `ite` rules, and `re_and(is_nullable(r2), r1)` for an unknown
   nullability;
+* loops whose bounds are terms, `(re.loop r lo)` and `(re.loop r lo hi)`,
+  which `mk_re_loop` turns into `mk_loop` when the bounds are numerals;
 * nodes that `RE` lacks: `to_re` of anything but the empty string,
-  `re.loop`, `re.opt`, `re.+` of anything but `re.allchar`, `re.diff` and
+  `re.opt`, `re.+` of anything but `re.allchar`, `re.diff` and
   `re.reverse`.
 -/
 namespace Z3SeqProofs
@@ -83,7 +112,10 @@ variable {α σ : Type} [EBA α σ]
 
 /-- `get_info(r).min_length > 0`: `r` has no empty word. `bot` has
 `min_length = UINT_MAX`, and a complement has `min_length = 1` exactly
-when its argument is nullable. -/
+when its argument is nullable. A loop with `hi < lo` has `min_length =
+UINT_MAX` (`info::loop`); otherwise its `min_length` is
+`mul_truncate(min_length(a), lo)` (`len_abs::loop`), which is positive
+exactly when `lo > 0` and `a`'s is. -/
 def RE.posLen : RE α → Bool
   | .eps => false
   | .bot => true
@@ -94,6 +126,7 @@ def RE.posLen : RE α → Bool
   | .star _ => false
   | .compl a => null a
   | .xor _ _ => false
+  | .loop a lo hi => !(hi.all (fun n => decide (lo ≤ n))) || (lo != 0 && a.posLen)
 
 /-- The words of a `posLen` regex are non-empty. -/
 theorem RE.posLen_sound {r : RE α} (h : r.posLen = true) {w : List σ} (hw : L r w) : w ≠ [] := by
@@ -124,6 +157,19 @@ theorem RE.posLen_sound {r : RE α} (h : r.posLen = true) {w : List σ} (hw : L 
     rintro rfl
     exact hw ((null_correct a).mp h)
   | xor _ _ => simp [RE.posLen] at h
+  | loop a lo hi iha =>
+    obtain ⟨k, hlo, hhi, hk⟩ := hw
+    rintro rfl
+    have hbound : ∀ n, hi = some n → lo ≤ n := fun n hn => Nat.le_trans hlo (hhi n hn)
+    have hall : hi.all (fun n => decide (lo ≤ n)) = true := by
+      cases hi with
+      | none => rfl
+      | some n => simpa using hbound n rfl
+    simp only [RE.posLen, hall, Bool.not_true, Bool.false_or, Bool.and_eq_true, bne_iff_ne,
+      ne_eq] at h
+    rcases (powL_nil_iff _ _).mp hk with rfl | hnil
+    · exact h.1 (Nat.le_zero.mp hlo)
+    · exact iha h.2 hnil rfl
 
 /-! ## Character classes -/
 
@@ -671,6 +717,7 @@ def complR : RE α → RE α
   | .pred p => .compl (.pred p)
   | .concat a b => .compl (.concat a b)
   | .xor a b => .compl (.xor a b)
+  | .loop a lo hi => .compl (.loop a lo hi)
 
 /-- `mk_complement` builds the complement. -/
 theorem complR_correct (r : RE α) (w : List σ) : L (complR r) w ↔ ¬ L r w := by
@@ -697,6 +744,7 @@ theorem complR_correct (r : RE α) (w : List σ) : L (complR r) w ↔ ¬ L r w :
   | pred _ => rw [complR]; exact Iff.rfl
   | concat _ _ _ _ => rw [complR]; exact Iff.rfl
   | xor _ _ _ _ => rw [complR]; exact Iff.rfl
+  | loop _ _ _ _ => rw [complR]; exact Iff.rfl
 
 end Normalize
 
@@ -1004,61 +1052,6 @@ theorem L_getD_iff {o : Option (RE α)} {d t : RE α}
   | none => exact hd w
   | some r => exact ho r rfl w
 
-section Append
-variable [DecidableEq α] [TotalOrder (RE α)]
-
-/-- `mk_re_append`: `mk_re_concat`'s rules, then the raw concatenation on
-`BR_FAILED`. After `appendPre`, `r*·r → r·r*` and `(a1·a2)·b → a1·(a2·b)`
-recurse into `mk_re_append`. `re.all` is not a star and `Σ⁺` is not a
-concatenation, so neither applies to them. -/
-def appendR : RE α → RE α → RE α
-  | .star a1, b => (appendPre (.star a1) b).getD
-      (if !a1.isFullChar && a1 == b then appendR a1 (.star a1) else .concat (.star a1) b)
-  | .concat a1 a2, b => (appendPre (.concat a1 a2) b).getD
-      (if a1.isFullChar && a2.isFullSeq then .concat (.concat a1 a2) b
-       else appendR a1 (appendR a2 b))
-  | a, b => (appendPre a b).getD (.concat a b)
-termination_by structural a _ => a
-
-theorem appendR_eq_getD {a b : RE α} (hs : ∀ a1, a ≠ .star a1)
-    (hc : ∀ a1 a2, a ≠ .concat a1 a2) : appendR a b = (appendPre a b).getD (.concat a b) := by
-  cases a with
-  | star a1 => exact absurd rfl (hs a1)
-  | concat a1 a2 => exact absurd rfl (hc a1 a2)
-  | _ => rfl
-
-theorem appendR_fullSeq (b : RE α) : appendR RE.fullSeq b = appendFs b := by
-  have h : (RE.fullSeq : RE α).isFullSeq = true := RE.isFullSeq_true_iff.mpr rfl
-  show (appendPre RE.fullSeq b).getD _ = _
-  rw [appendPre, ite_eq_left h, Option.getD_some]
-
-/-- `mk_re_append` builds the concatenation. -/
-theorem appendR_correct (a b : RE α) (w : List σ) :
-    L (appendR a b) w ↔ L (.concat a b) w := by
-  induction a generalizing b w with
-  | star a1 ih =>
-    rw [appendR]
-    refine L_getD_iff (fun _ h => appendPre_sound h) (fun w => ?_) w
-    split
-    · rename_i h
-      simp only [Bool.and_eq_true, beq_iff_eq] at h
-      obtain ⟨-, rfl⟩ := h
-      rw [ih]; exact L_concat_star_comm _ w
-    · exact Iff.rfl
-  | concat a1 a2 ih1 ih2 =>
-    rw [appendR]
-    refine L_getD_iff (fun _ h => appendPre_sound h) (fun w => ?_) w
-    split
-    · exact Iff.rfl
-    · rw [ih1, L_concat_congr_right (fun v => ih2 b v), L_concat_assoc]
-  | _ =>
-    rw [appendR_eq_getD]
-    · exact L_getD_iff (fun _ h => appendPre_sound h) (fun _ => Iff.rfl) w
-    · intro _ h; cases h
-    · intro _ _ h; cases h
-
-end Append
-
 /-! ## Star -/
 
 theorem L_star_congr {a b : RE α} (h : ∀ w : List σ, L a w ↔ L b w) (w : List σ) :
@@ -1197,5 +1190,515 @@ theorem starR_correct (a : RE α) (w : List σ) : L (starR a) w ↔ L (.star a) 
   starRAux_correct _ a w
 
 end Star
+
+/-! ## Loops -/
+
+/-- `UINT_MAX`. The overflow guards of `mk_re_loop` and `mk_re_concat`
+compare against it. Under the guards, `Nat` arithmetic agrees with Z3's
+`unsigned` arithmetic. -/
+def uintMax : Nat := 4294967295
+
+section Loop
+variable [DecidableEq α] [TotalOrder (RE α)]
+
+/-- The first five rules of `mk_re_loop` for `(loop body lo hi)`, as a
+partial rewrite: empty bounds, an empty body, `{0,0}`, `{0,}` and `{1,1}`.
+`hi = none` is the one-parameter loop `body{lo,}`. The parameters are read
+as `unsigned`, so the tests `hi2 < 0` and `lo2 < 0` are false. -/
+def loopHead (body : RE α) (lo : Nat) (hi : Option Nat) : Option (RE α) :=
+  if hi.any (fun n => decide (n < lo)) then some .bot
+  else if body.isEmpty then some (if lo = 0 then .eps else body)
+  else if lo = 0 ∧ hi = some 0 then some .eps
+  else if lo = 0 ∧ hi = none then some (starR body)
+  else if lo = 1 ∧ hi = some 1 then some body
+  else none
+
+theorem loopHead_sound {b r : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopHead b lo hi = some r) (w : List σ) : L r w ↔ L (.loop b lo hi) w := by
+  unfold loopHead at h
+  split at h
+  · rename_i hlt
+    cases h
+    cases hi with
+    | none => simp at hlt
+    | some n => exact ⟨False.elim, loopL_of_lt (by simpa using hlt)⟩
+  split at h
+  · rename_i hb
+    cases h
+    obtain rfl := RE.isEmpty_true_iff.mp hb
+    show _ ↔ loopL (L .bot) lo hi w
+    rw [loopL_of_empty (P := L (.bot : RE α)) (fun _ h => h)]
+    split
+    · rename_i h0
+      exact ⟨fun hw => ⟨h0, hw⟩, fun h => h.2⟩
+    · rename_i h0
+      exact ⟨False.elim, fun h => (h0 h.1).elim⟩
+  split at h
+  · rename_i h00
+    cases h
+    obtain ⟨rfl, rfl⟩ := h00
+    exact loopL_zero_zero.symm
+  split at h
+  · rename_i h0n
+    cases h
+    obtain ⟨rfl, rfl⟩ := h0n
+    exact (starR_correct b w).trans loopL_zero_none.symm
+  split at h
+  · rename_i h11
+    cases h
+    obtain ⟨rfl, rfl⟩ := h11
+    exact loopL_one_one.symm
+  · cases h
+
+/-- When no rule of `loopHead` applies, the bounds are consistent, and
+`lo = 0` only with a finite `hi ≥ 1`. -/
+theorem loopHead_eq_none {b : RE α} {lo : Nat} {hi : Option Nat}
+    (h : loopHead b lo hi = none) :
+    (∀ n, hi = some n → lo ≤ n) ∧ (lo = 0 → ∃ n, hi = some n ∧ 1 ≤ n) := by
+  unfold loopHead at h
+  split at h
+  · cases h
+  rename_i hlt
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i h00
+  split at h
+  · cases h
+  rename_i h0n
+  refine ⟨fun n hn => ?_, fun h0 => ?_⟩
+  · subst hn
+    simpa using hlt
+  · subst h0
+    cases hi with
+    | none => exact absurd ⟨rfl, rfl⟩ h0n
+    | some n =>
+      refine ⟨n, rfl, ?_⟩
+      have : n ≠ 0 := fun hn => h00 ⟨rfl, by rw [hn]⟩
+      omega
+
+theorem loopHead_getD {b d : RE α} {lo : Nat} {hi : Option Nat}
+    (hd : loopHead b lo hi = none → ∀ w : List σ, L d w ↔ L (.loop b lo hi) w) (w : List σ) :
+    L ((loopHead b lo hi).getD d) w ↔ L (.loop b lo hi) w := by
+  cases h : loopHead b lo hi with
+  | none => exact hd h w
+  | some r => exact loopHead_sound h w
+
+/-- `mk_loop`: `mk_re_loop`'s rules, then the raw loop on `BR_FAILED`. After
+`loopHead`:
+
+* `(R+){lo,hi} → R{lo,}`. Its `is_plus` matches only `re.+ re.allchar`,
+  which is `RE.dotPlus`, as `mk_re_plus` turns every other `re.+ a` into
+  `a·a*`. Its other test matches `a·a*`. On `RE`, both are
+  `.concat a (.star a)`;
+* `(R{l,}){lo,} → R{lo·l,}`;
+* `(R{l,l}){n,n} → R{n·l,n·l}`.
+
+The last two have overflow guards. `is_loop` with one `unsigned` matches
+only one-parameter loops, and with two only two-parameter loops. The
+recursive calls are `mk_loop`'s. -/
+def loopR : RE α → Nat → Option Nat → RE α
+  | .concat a (.star c), lo, hi => (loopHead (.concat a (.star c)) lo hi).getD
+      (if a = c then loopR a lo none else .loop (.concat a (.star c)) lo hi)
+  | .loop a l none, lo, hi => (loopHead (.loop a l none) lo hi).getD
+      (if hi = none ∧ (l = 0 ∨ lo ≤ uintMax / l) then loopR a (lo * l) none
+       else .loop (.loop a l none) lo hi)
+  | .loop a l (some u), lo, hi => (loopHead (.loop a l (some u)) lo hi).getD
+      (if l = u ∧ hi = some lo ∧ (l = 0 ∨ lo ≤ uintMax / l)
+       then loopR a (lo * l) (some (lo * l))
+       else .loop (.loop a l (some u)) lo hi)
+  | b, lo, hi => (loopHead b lo hi).getD (.loop b lo hi)
+termination_by structural b _ _ => b
+
+theorem loopR_eq_getD {b : RE α} {lo : Nat} {hi : Option Nat}
+    (hs : ∀ a c, b ≠ .concat a (.star c)) (hl : ∀ a l u, b ≠ .loop a l u) :
+    loopR b lo hi = (loopHead b lo hi).getD (.loop b lo hi) := by
+  cases b with
+  | concat a s =>
+    cases s with
+    | star c => exact absurd rfl (hs a c)
+    | _ => rfl
+  | loop a l u => exact absurd rfl (hl a l u)
+  | _ => rfl
+
+/-- `mk_loop` builds the loop. -/
+theorem loopR_correct (b : RE α) (lo : Nat) (hi : Option Nat) (w : List σ) :
+    L (loopR b lo hi) w ↔ L (.loop b lo hi) w := by
+  induction b generalizing lo hi w with
+  | concat a s iha _ =>
+    cases s with
+    | star c =>
+      rw [loopR]
+      refine loopHead_getD (fun hn w => ?_) w
+      split
+      · rename_i hac
+        subst hac
+        obtain ⟨hc, h0⟩ := loopHead_eq_none hn
+        rw [iha]
+        exact ((loopL_congr (L_concat_star_self _) lo hi w).trans
+          (loopL_loopL_one_none hc h0 w)).symm
+      · exact Iff.rfl
+    | _ =>
+      rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
+      exact loopHead_getD (fun _ _ => Iff.rfl) w
+  | loop a l u iha =>
+    cases u with
+    | none =>
+      rw [loopR]
+      refine loopHead_getD (fun hn w => ?_) w
+      split
+      · rename_i hg
+        obtain ⟨rfl, -⟩ := hg
+        obtain ⟨-, h0⟩ := loopHead_eq_none hn
+        have hlo : 1 ≤ lo := by
+          refine Nat.pos_of_ne_zero fun h => ?_
+          obtain ⟨n, hn', -⟩ := h0 h
+          cases hn'
+        rw [iha]
+        exact (loopL_loopL_none hlo w).symm
+      · exact Iff.rfl
+    | some u =>
+      rw [loopR]
+      refine loopHead_getD (fun _ w => ?_) w
+      split
+      · rename_i hg
+        obtain ⟨rfl, rfl, -⟩ := hg
+        rw [iha]
+        exact (loopL_loopL_exact _ _ w).symm
+      · exact Iff.rfl
+  | _ =>
+    rw [loopR_eq_getD (fun _ _ h => by cases h) (fun _ _ _ h => by cases h)]
+    exact loopHead_getD (fun _ _ => Iff.rfl) w
+
+/-- `mk_re_power`: `((_ re.^ k) a)` is `mk_loop(a, k, k)`. -/
+def powerR (a : RE α) (k : Nat) : RE α := loopR a k (some k)
+
+/-- `mk_re_power` builds the power. -/
+theorem powerR_correct (a : RE α) (k : Nat) (w : List σ) :
+    L (powerR a k) w ↔ powL (L a) k w :=
+  (loopR_correct a k (some k) w).trans loopL_exact
+
+/-- The first two loop merges of `mk_re_concat`: `R{l1,h1}·R{l2,h2} →
+R{l1+l2,h1+h2}` for consistent bounds, and `R{l1,}·R{l2,} → R{l1+l2,}`. -/
+def loopPair : RE α → RE α → Option (RE α)
+  | .loop a1 l1 (some h1), .loop b1 l2 (some h2) =>
+    if l1 ≤ h1 ∧ l2 ≤ h2 ∧ a1 = b1 ∧ h1 ≤ uintMax - h2
+    then some (loopR a1 (l1 + l2) (some (h1 + h2))) else none
+  | .loop a1 l1 none, .loop b1 l2 none =>
+    if a1 = b1 ∧ l1 ≤ uintMax - l2 then some (loopR a1 (l1 + l2) none) else none
+  | _, _ => none
+
+theorem loopPair_sound {a b r : RE α} (h : loopPair a b = some r) (w : List σ) :
+    L r w ↔ L (.concat a b) w := by
+  unfold loopPair at h
+  split at h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hl1, hl2, rfl, -⟩ := hg
+      rw [loopR_correct]
+      exact (loopL_append (some_bound hl1) (some_bound hl2) w).symm
+    · cases h
+  · split at h
+    · rename_i hg
+      cases h
+      obtain ⟨rfl, -⟩ := hg
+      rw [loopR_correct]
+      exact (loopL_append none_bound none_bound w).symm
+    · cases h
+  · cases h
+
+/-- One pass of the loop of `mk_re_concat` over `x·y`. The second pass
+swaps the factors. Its rules, in order: `R{l1,}·R{l2,h2} → R{l1+l2,}`,
+`R{l1,h1}·R* → R{l1,}`, `R{l1,}·R* → R{l1,}` and `R{l1,h1}·R →
+R{l1+1,h1+1}`, each for consistent bounds and without overflow. -/
+def loopIter (x y : RE α) : Option (RE α) :=
+  match x with
+  | .loop a1 l1 none =>
+    match y with
+    | .loop b1 l2 (some h2) =>
+      if l2 ≤ h2 ∧ a1 = b1 ∧ l1 ≤ uintMax - l2 then some (loopR a1 (l1 + l2) none) else none
+    | _ => if y.asStarZ = some a1 then some x else none
+  | .loop a1 l1 (some h1) =>
+    if l1 ≤ h1 ∧ y.asStarZ = some a1 then some (loopR a1 l1 none)
+    else if l1 ≤ h1 ∧ h1 < uintMax ∧ a1 = y then some (loopR a1 (l1 + 1) (some (h1 + 1)))
+    else none
+  | _ => none
+
+/-- Each rule of `loopIter` merges two repetitions of one language: `R*` is
+`R{0,}` and `R` is `R{1,1}`. -/
+theorem loopIter_spec {x y r : RE α} (h : loopIter x y = some r) :
+    ∃ (P : List σ → Prop) (l1 l2 : Nat) (h1 h2 : Option Nat),
+      (∀ n, h1 = some n → l1 ≤ n) ∧ (∀ n, h2 = some n → l2 ≤ n) ∧
+      (∀ w, L x w ↔ loopL P l1 h1 w) ∧ (∀ w, L y w ↔ loopL P l2 h2 w) ∧
+      (∀ w, L r w ↔ loopL P (l1 + l2) (optAdd h1 h2) w) := by
+  unfold loopIter at h
+  split at h
+  · rename_i a1 l1
+    split at h
+    · rename_i b1 l2 h2
+      split at h
+      · rename_i hg
+        cases h
+        obtain ⟨hl2, rfl, -⟩ := hg
+        exact ⟨L a1, l1, l2, none, some h2, none_bound, fun _ hn => by cases hn; exact hl2,
+          fun _ => Iff.rfl, fun _ => Iff.rfl, fun w => loopR_correct _ _ _ w⟩
+      · cases h
+    · split at h
+      · rename_i hy
+        cases h
+        obtain rfl := RE.asStarZ_eq_some hy
+        exact ⟨L a1, l1, 0, none, none, none_bound, none_bound,
+          fun _ => Iff.rfl, fun _ => loopL_zero_none.symm, fun _ => Iff.rfl⟩
+      · cases h
+  · rename_i a1 l1 h1
+    split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hl1, hy⟩ := hg
+      obtain rfl := RE.asStarZ_eq_some hy
+      exact ⟨L a1, l1, 0, some h1, none, fun _ hn => by cases hn; exact hl1, none_bound,
+        fun _ => Iff.rfl, fun _ => loopL_zero_none.symm, fun w => loopR_correct _ _ _ w⟩
+    split at h
+    · rename_i hg
+      cases h
+      obtain ⟨hl1, -, rfl⟩ := hg
+      exact ⟨L a1, l1, 1, some h1, some 1, fun _ hn => by cases hn; exact hl1,
+        fun _ hn => by cases hn; exact Nat.le_refl 1,
+        fun _ => Iff.rfl, fun _ => loopL_one_one.symm, fun w => loopR_correct _ _ _ w⟩
+    · cases h
+  · cases h
+
+/-- The loop merges of `mk_re_concat`, which follow `r*·r → r·r*`: the two
+of `loopPair`, then a pass of `loopIter` over `a·b` and one over `b·a`. -/
+def loopMerge (a b : RE α) : Option (RE α) :=
+  (loopPair a b).or ((loopIter a b).or (loopIter b a))
+
+theorem loopMerge_sound {a b r : RE α} (h : loopMerge a b = some r) (w : List σ) :
+    L r w ↔ L (.concat a b) w := by
+  unfold loopMerge at h
+  cases hp : loopPair a b with
+  | some r' =>
+    rw [hp, Option.some_or] at h
+    cases h
+    exact loopPair_sound hp w
+  | none =>
+    rw [hp, Option.none_or] at h
+    cases hi : loopIter a b with
+    | some r' =>
+      rw [hi, Option.some_or] at h
+      cases h
+      obtain ⟨P, l1, l2, h1, h2, hc1, hc2, hx, hy, hr⟩ := loopIter_spec hi
+      exact (hr w).trans ((loopL_append hc1 hc2 w).symm.trans (concatL_congr hx hy w).symm)
+    | none =>
+      rw [hi, Option.none_or] at h
+      obtain ⟨P, l1, l2, h1, h2, hc1, hc2, hx, hy, hr⟩ := loopIter_spec h
+      exact (hr w).trans
+        ((loopL_append_swap hc1 hc2 w).symm.trans (concatL_congr hy hx w).symm)
+
+end Loop
+
+section Append
+variable [DecidableEq α] [TotalOrder (RE α)]
+
+/-- `mk_re_append`: `mk_re_concat`'s rules, then the raw concatenation on
+`BR_FAILED`. After `appendPre`, `r*·r → r·r*` and `(a1·a2)·b → a1·(a2·b)`
+recurse into `mk_re_append`, and the loop merges `loopMerge` come between
+them. `re.all` is not a star and `Σ⁺` is not a concatenation, so neither
+recursive rule applies to them. -/
+def appendR : RE α → RE α → RE α
+  | .star a1, b => (appendPre (.star a1) b).getD
+      (if !a1.isFullChar && a1 == b then appendR a1 (.star a1)
+       else (loopMerge (.star a1) b).getD (.concat (.star a1) b))
+  | .concat a1 a2, b => (appendPre (.concat a1 a2) b).getD
+      ((loopMerge (.concat a1 a2) b).getD
+        (if a1.isFullChar && a2.isFullSeq then .concat (.concat a1 a2) b
+         else appendR a1 (appendR a2 b)))
+  | a, b => (appendPre a b).getD ((loopMerge a b).getD (.concat a b))
+termination_by structural a _ => a
+
+theorem appendR_eq_getD {a b : RE α} (hs : ∀ a1, a ≠ .star a1)
+    (hc : ∀ a1 a2, a ≠ .concat a1 a2) :
+    appendR a b = (appendPre a b).getD ((loopMerge a b).getD (.concat a b)) := by
+  cases a with
+  | star a1 => exact absurd rfl (hs a1)
+  | concat a1 a2 => exact absurd rfl (hc a1 a2)
+  | _ => rfl
+
+theorem appendR_fullSeq (b : RE α) : appendR RE.fullSeq b = appendFs b := by
+  have h : (RE.fullSeq : RE α).isFullSeq = true := RE.isFullSeq_true_iff.mpr rfl
+  show (appendPre RE.fullSeq b).getD _ = _
+  rw [appendPre, ite_eq_left h, Option.getD_some]
+
+/-- `mk_re_append` builds the concatenation. -/
+theorem appendR_correct (a b : RE α) (w : List σ) :
+    L (appendR a b) w ↔ L (.concat a b) w := by
+  induction a generalizing b w with
+  | star a1 ih =>
+    rw [appendR]
+    refine L_getD_iff (fun _ h => appendPre_sound h) (fun w => ?_) w
+    split
+    · rename_i h
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      obtain ⟨-, rfl⟩ := h
+      rw [ih]; exact L_concat_star_comm _ w
+    · exact L_getD_iff (fun _ h => loopMerge_sound h) (fun _ => Iff.rfl) w
+  | concat a1 a2 ih1 ih2 =>
+    rw [appendR]
+    refine L_getD_iff (fun _ h => appendPre_sound h) (fun w => ?_) w
+    refine L_getD_iff (fun _ h => loopMerge_sound h) (fun w => ?_) w
+    split
+    · exact Iff.rfl
+    · rw [ih1, L_concat_congr_right (fun v => ih2 b v), L_concat_assoc]
+  | _ =>
+    rw [appendR_eq_getD]
+    · exact L_getD_iff (fun _ h => appendPre_sound h)
+        (L_getD_iff (fun _ h => loopMerge_sound h) (fun _ => Iff.rfl)) w
+    · intro _ h; cases h
+    · intro _ _ h; cases h
+
+end Append
+
+/-! ## Emptiness -/
+
+section Emptiness
+
+/-- The formulas that `reduce_re_is_empty` rewrites `r = ∅` to: Boolean
+constants, emptiness tests `r = ∅`, conjunctions and disjunctions. -/
+inductive EmptyF (α : Type) where
+  | const : Bool → EmptyF α
+  | isEmpty : RE α → EmptyF α
+  | and : EmptyF α → EmptyF α → EmptyF α
+  | or : EmptyF α → EmptyF α → EmptyF α
+
+/-- The meaning of an `EmptyF`: `isEmpty r` holds when `r` denotes `∅`. -/
+def EmptyF.holds : EmptyF α → Prop
+  | .const b => b = true
+  | .isEmpty r => ∀ w : List σ, ¬ L r w
+  | .and f g => f.holds ∧ g.holds
+  | .or f g => f.holds ∨ g.holds
+
+variable [DecidableEq α]
+
+/-- `reduce_re_is_empty`, one rewrite step of `r = ∅`, in Z3's order of
+rules; `none` is `BR_FAILED`. -/
+def reduceIsEmpty : RE α → Option (EmptyF α)
+  | .union r1 r2 => some (.and (.isEmpty r1) (.isEmpty r2))
+  | .star _ | .eps => some (.const false)
+  | .pred p => if (RE.pred p).isFullChar then some (.const false) else none
+  | .concat r1 r2 =>
+    if r1.isFullChar && r2.isFullSeq then none else some (.or (.isEmpty r1) (.isEmpty r2))
+  | .loop r1 lo hi =>
+    if lo = 0 then some (.const false)
+    else match hi with
+      | none => some (.isEmpty r1)
+      | some hi => if lo ≤ hi then some (.isEmpty r1) else none
+  | .inter r1 r2 =>
+    match r1.asUnion, r2.asUnion with
+    | some (r3, r4), _ => some (.isEmpty (.union (.inter r3 r2) (.inter r4 r2)))
+    | none, some (r3, r4) => some (.isEmpty (.union (.inter r3 r1) (.inter r4 r1)))
+    | none, none => none
+  | .bot | .compl _ | .xor _ _ => none
+
+/-- `reduce_re_is_empty` is sound over a non-empty alphabet, which its rule
+`re.allchar ≠ ∅` needs. -/
+theorem reduceIsEmpty_sound [Nonempty σ] {r : RE α} {f : EmptyF α}
+    (h : reduceIsEmpty r = some f) : f.holds ↔ ∀ w : List σ, ¬ L r w := by
+  cases r with
+  | union r1 r2 =>
+    simp only [reduceIsEmpty, Option.some.injEq] at h
+    subst h
+    simp only [EmptyF.holds, L]
+    exact ⟨fun ⟨h1, h2⟩ w hw => hw.elim (h1 w) (h2 w),
+      fun h => ⟨fun w hw => h w (.inl hw), fun w hw => h w (.inr hw)⟩⟩
+  | star r1 =>
+    simp only [reduceIsEmpty, Option.some.injEq] at h
+    subst h
+    simp only [EmptyF.holds, L, Bool.false_eq_true, false_iff]
+    exact fun h => h [] .nil
+  | eps =>
+    simp only [reduceIsEmpty, Option.some.injEq] at h
+    subst h
+    simp only [EmptyF.holds, L, Bool.false_eq_true, false_iff]
+    exact fun h => h [] rfl
+  | pred p =>
+    simp only [reduceIsEmpty] at h
+    split at h
+    · rename_i hp
+      simp only [Option.some.injEq] at h
+      subst h
+      obtain rfl : p = EBA.top := by simpa [RE.isFullChar] using hp
+      obtain ⟨c⟩ := ‹Nonempty σ›
+      simp only [EmptyF.holds, L, Bool.false_eq_true, false_iff]
+      exact fun h => h [c] ⟨c, rfl, EBA.models_top c⟩
+    · cases h
+  | concat r1 r2 =>
+    simp only [reduceIsEmpty] at h
+    split at h
+    · cases h
+    · simp only [Option.some.injEq] at h
+      subst h
+      simp only [EmptyF.holds, L]
+      constructor
+      · rintro (h1 | h2) w ⟨w1, w2, rfl, hw1, hw2⟩
+        · exact h1 w1 hw1
+        · exact h2 w2 hw2
+      · intro hc
+        by_cases h1 : ∀ w : List σ, ¬ L r1 w
+        · exact .inl h1
+        · exact .inr fun w2 hw2 => h1 fun w1 hw1 => hc (w1 ++ w2) ⟨w1, w2, rfl, hw1, hw2⟩
+  | loop r1 lo hi =>
+    simp only [reduceIsEmpty] at h
+    split at h
+    · rename_i hlo
+      simp only [Option.some.injEq] at h
+      subst h hlo
+      simp only [EmptyF.holds, L, Bool.false_eq_true, false_iff]
+      exact fun h => h [] ⟨0, Nat.le_refl 0, fun n _ => Nat.zero_le n, rfl⟩
+    · rename_i hlo
+      rcases hi with _ | n
+      · simp only [Option.some.injEq] at h
+        subst h
+        exact (loopL_empty_iff hlo none_bound).symm
+      · simp only at h
+        split at h
+        · rename_i hb
+          simp only [Option.some.injEq] at h
+          subst h
+          exact (loopL_empty_iff hlo (some_bound hb)).symm
+        · cases h
+  | inter r1 r2 =>
+    simp only [reduceIsEmpty] at h
+    rcases hu1 : r1.asUnion with _ | ⟨r3, r4⟩
+    · rcases hu2 : r2.asUnion with _ | ⟨r3, r4⟩
+      · simp only [hu1, hu2, reduceCtorEq] at h
+      · simp only [hu1, hu2, Option.some.injEq] at h
+        subst h
+        obtain rfl := RE.asUnion_eq_some_iff.mp hu2
+        simp only [EmptyF.holds, L]
+        refine forall_congr' fun w => not_congr ⟨?_, ?_⟩
+        · rintro (⟨h3, h1⟩ | ⟨h4, h1⟩)
+          · exact ⟨h1, .inl h3⟩
+          · exact ⟨h1, .inr h4⟩
+        · rintro ⟨h1, h3 | h4⟩
+          · exact .inl ⟨h3, h1⟩
+          · exact .inr ⟨h4, h1⟩
+    · simp only [hu1, Option.some.injEq] at h
+      subst h
+      obtain rfl := RE.asUnion_eq_some_iff.mp hu1
+      simp only [EmptyF.holds, L]
+      refine forall_congr' fun w => not_congr ⟨?_, ?_⟩
+      · rintro (⟨h3, h2⟩ | ⟨h4, h2⟩)
+        · exact ⟨.inl h3, h2⟩
+        · exact ⟨.inr h4, h2⟩
+      · rintro ⟨h3 | h4, h2⟩
+        · exact .inl ⟨h3, h2⟩
+        · exact .inr ⟨h4, h2⟩
+  | bot => simp only [reduceIsEmpty, reduceCtorEq] at h
+  | compl _ => simp only [reduceIsEmpty, reduceCtorEq] at h
+  | xor _ _ => simp only [reduceIsEmpty, reduceCtorEq] at h
+
+end Emptiness
 
 end Z3SeqProofs

@@ -68,6 +68,10 @@ def sder : RE α → TTerm α σ
   | .star r     => (sder r).liftU (fun dr => RE.concat dr (.star r))
   | .compl r    => (sder r).liftU RE.compl
   | .xor r s    => (sder r).liftB RE.xor (sder s)
+  | .loop r lo none => (sder r).liftU (fun dr => RE.concat dr (.loop r (lo - 1) none))
+  | .loop r lo (some n) =>
+      if n = 0 ∨ n < lo then .leaf .bot
+      else (sder r).liftU (fun dr => RE.concat dr (.loop r (lo - 1) (some (n - 1))))
 
 theorem sder_correct (r : RE α) (a : σ) : (sder (σ := σ) r).eval a = derivative a r := by
   induction r with
@@ -98,6 +102,16 @@ theorem sder_correct (r : RE α) (a : σ) : (sder (σ := σ) r).eval a = derivat
   | xor r s ihr ihs =>
       show ((sder r).liftB RE.xor (sder s)).eval a = _
       rw [liftB_correct, ihr, ihs, derivative]
+  | loop r lo hi ih =>
+      cases hi with
+      | none =>
+          show ((sder r).liftU (fun dr => RE.concat dr (.loop r (lo - 1) none))).eval a = _
+          rw [liftU_correct, ih, derivative]
+      | some n =>
+          rw [sder, derivative]
+          by_cases hn : n = 0 ∨ n < lo
+          · rw [ite_eq_left hn, ite_eq_left hn]; rfl
+          · rw [ite_eq_right hn, ite_eq_right hn, liftU_correct, ih]
 
 -- Linear form: the list of all branches `(β, ℓ)` reached by a t-term, with
 -- `β` the accumulated path condition — the standard `LF_β(leaf ℓ)` /

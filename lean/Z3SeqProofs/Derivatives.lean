@@ -26,7 +26,11 @@ def null : RE α → Bool
   | .star _     => true
   | .compl r    => !(null r)
   | .xor r s    => xor (null r) (null s)
+  | .loop r lo hi => hi.all (fun n => decide (lo ≤ n)) && (lo == 0 || null r)
 
+/-- The loop case is `seq_derive.cpp`'s: `nothing()` once the upper bound is
+`0` or below the lower one, else `δ(r)·r{lo-1,hi-1}`, where `lo - 1`
+truncates at `0` like Z3's `lo == 0 ? 0 : lo - 1`. -/
 def derivative (a : σ) : RE α → RE α
   | .eps        => .bot
   | .bot        => .bot
@@ -39,6 +43,50 @@ def derivative (a : σ) : RE α → RE α
   | .star r     => .concat (derivative a r) (.star r)
   | .compl r    => .compl (derivative a r)
   | .xor r s    => .xor (derivative a r) (derivative a s)
+  | .loop r lo none => .concat (derivative a r) (.loop r (lo - 1) none)
+  | .loop r lo (some n) =>
+      if n = 0 ∨ n < lo then .bot
+      else .concat (derivative a r) (.loop r (lo - 1) (some (n - 1)))
+
+/-- `Pᵏ` contains the empty word iff `k = 0` or `P` does. -/
+theorem powL_nil_iff (P : List σ → Prop) (k : Nat) : powL P k [] ↔ k = 0 ∨ P [] := by
+  induction k with
+  | zero => simp [powL]
+  | succ k ih =>
+    simp only [powL, Nat.add_one_ne_zero, false_or]
+    constructor
+    · rintro ⟨w1, w2, h, hp, -⟩
+      obtain ⟨rfl, -⟩ := List.append_eq_nil_iff.mp h.symm
+      exact hp
+    · intro hp
+      exact ⟨[], [], rfl, hp, ih.mpr (Or.inr hp)⟩
+
+/-- Head decomposition of a non-empty word in `Pᵏ⁺¹`: empty leading pieces
+are dropped, and the first non-empty one starts with `a`. -/
+theorem powL_succ_cons (P : List σ → Prop) (k : Nat) (a : σ) (w : List σ) :
+    powL P (k + 1) (a :: w) ↔ ∃ u v, w = u ++ v ∧ P (a :: u) ∧ powL P k v := by
+  constructor
+  · induction k generalizing w with
+    | zero =>
+      rintro ⟨w1, w2, h, hp, rfl⟩
+      rw [List.append_nil] at h
+      subst h
+      exact ⟨w, [], (List.append_nil w).symm, hp, rfl⟩
+    | succ k ih =>
+      rintro ⟨w1, w2, h, hp, hk⟩
+      rcases w1 with _ | ⟨b, u⟩
+      · rw [List.nil_append] at h
+        subst h
+        obtain ⟨u, v, rfl, hu, hv⟩ := ih w hk
+        exact ⟨u, v, rfl, hu, [], v, rfl, hp, hv⟩
+      · rw [List.cons_append, List.cons.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨u, w2, rfl, hp, hk⟩
+  · rintro ⟨u, v, rfl, hu, hv⟩
+    exact ⟨a :: u, v, rfl, hu, hv⟩
+
+theorem powL_zero_cons (P : List σ → Prop) (a : σ) (w : List σ) : ¬ powL P 0 (a :: w) := by
+  simp [powL]
 
 theorem null_correct (r : RE α) : null r = true ↔ L r [] := by
   induction r with
@@ -64,6 +112,26 @@ theorem null_correct (r : RE α) : null r = true ↔ L r [] := by
   | xor r s ihr ihs =>
       simp only [null, L]
       cases hnr : null r <;> cases hns : null s <;> simp_all
+  | loop r lo hi ih =>
+      simp only [null, L, loopL, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq, ih,
+        powL_nil_iff]
+      constructor
+      · rintro ⟨hhi, h0 | hr⟩
+        · subst h0
+          exact ⟨0, Nat.le_refl 0, fun n _ => Nat.zero_le n, Or.inl rfl⟩
+        · refine ⟨lo, Nat.le_refl lo, fun n hn => ?_, Or.inr hr⟩
+          subst hn
+          simpa using hhi
+      · rintro ⟨k, hk, hkn, h0 | hr⟩
+        · subst h0
+          refine ⟨?_, Or.inl (Nat.le_zero.mp hk)⟩
+          cases hi with
+          | none => rfl
+          | some n => simpa using Nat.le_trans hk (hkn n rfl)
+        · refine ⟨?_, Or.inr hr⟩
+          cases hi with
+          | none => rfl
+          | some n => simpa using Nat.le_trans hk (hkn n rfl)
 
 -- Head-decomposition lemma for `starL`, needed to invert `L (star r) (a :: w)`.
 theorem starL_cons (P : List σ → Prop) (a : σ) (w : List σ) :
@@ -157,6 +225,42 @@ theorem derivative_correct (r : RE α) (a : σ) (w : List σ) :
         exact ⟨w1, w2, heq, (ih w1).mpr hp, hrest⟩
   | compl r ih => simp only [derivative, L, ih]
   | xor r s ihr ihs => simp only [derivative, L, ihr, ihs]
+  | loop r lo hi ih =>
+      cases hi with
+      | none =>
+          simp only [derivative, L, loopL]
+          constructor
+          · rintro ⟨u, v, rfl, hu, k, hk, -, hv⟩
+            exact ⟨k + 1, by omega, by simp, ((powL_succ_cons _ _ _ _).mpr
+              ⟨u, v, rfl, (ih u).mp hu, hv⟩)⟩
+          · rintro ⟨k, hk, -, hp⟩
+            cases k with
+            | zero => exact absurd hp (powL_zero_cons _ _ _)
+            | succ k =>
+              obtain ⟨u, v, rfl, hu, hv⟩ := (powL_succ_cons _ _ _ _).mp hp
+              exact ⟨u, v, rfl, (ih u).mpr hu, k, by omega, by simp, hv⟩
+      | some n =>
+          simp only [derivative]
+          split
+          · rename_i hn
+            simp only [L, loopL, false_iff, not_exists, not_and]
+            intro k hk hkn hp
+            have hkn := hkn n rfl
+            cases k with
+            | zero => exact powL_zero_cons _ _ _ hp
+            | succ k => omega
+          · rename_i hn
+            simp only [L, loopL, Option.some.injEq, forall_eq']
+            constructor
+            · rintro ⟨u, v, rfl, hu, k, hk, hkn, hv⟩
+              exact ⟨k + 1, by omega, by omega, ((powL_succ_cons _ _ _ _).mpr
+                ⟨u, v, rfl, (ih u).mp hu, hv⟩)⟩
+            · rintro ⟨k, hk, hkn, hp⟩
+              cases k with
+              | zero => exact absurd hp (powL_zero_cons _ _ _)
+              | succ k =>
+                obtain ⟨u, v, rfl, hu, hv⟩ := (powL_succ_cons _ _ _ _).mp hp
+                exact ⟨u, v, rfl, (ih u).mpr hu, k, by omega, by omega, hv⟩
 
 /-
 A self-contained, VERIFIED decision procedure, not just individual

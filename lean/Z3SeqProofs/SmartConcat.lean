@@ -8,14 +8,13 @@ modeling `seq_rewriter::mk_re_concat` (src/ast/rewriter/seq_rewriter.cpp).
 beyond the cases modeled here, it also handles string literals
 (`to_re`), bounded loops (`{lo,hi}`), `full_char`-specific `+`
 specializations, multi-level "starts/ends with Σ*" chain detection
-across arbitrary concat nesting, and ITE-hoisting. None of these have an
-`RE` analog (`RE` deliberately matches only Z3's core `OP_RE_*` set — no
-string literals, no loop, no full_char as a distinct notion from
-`pred top`) or are structurally a case-analysis concern rather than a
-presentation/associativity one (the "chain detection" helpers, and
-concat-flattening, are about recognizing `Σ*` through arbitrary levels
-of concat-grouping — not a correctness question, since concat's
-semantics is associative regardless of grouping).
+across arbitrary concat nesting, and ITE-hoisting. String literals and
+`ite` have no `RE` analog, and `RE` has no `full_char` distinct from
+`pred top`. The "chain detection" helpers and concat-flattening are
+about recognizing `Σ*` through arbitrary levels of concat-grouping, which
+is not a correctness question, since concat's semantics is associative
+regardless of grouping. The loop merges are modeled by `loopMerge` in
+`appendR` (`SeqRewriter.lean`), over the `RE.loop` constructor.
 
 What *is* modeled here are the semantically meaningful, directly
 expressible cases: full-sequence absorption/identity (using nullability

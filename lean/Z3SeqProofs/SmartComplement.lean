@@ -71,5 +71,8 @@ theorem smartComplement_correct [DecidableEq α] (r : RE α) (w : List σ) :
   | xor e1 e2 _ _ =>
       have h : ¬ (RE.xor e1 e2 : RE α).isFullSeq = true := by simp [RE.isFullSeq]
       simp [smartComplement, h]
+  | loop e1 lo hi _ =>
+      have h : ¬ (RE.loop e1 lo hi : RE α).isFullSeq = true := by simp [RE.isFullSeq]
+      simp [smartComplement, h]
 
 end Z3SeqProofs

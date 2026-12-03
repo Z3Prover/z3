@@ -150,10 +150,12 @@ theorem distribInter_correct (a b : RE α) (v : List σ) :
     L (distribInter a b) v ↔ L (.inter a b : RE α) v :=
   distribInter_correct_aux (a.size + b.size) a b (by omega) v
 
-/-- Antimirov-mode symbolic derivative: identical to `sder` except its
-`.inter`/`.concat` cases combine leaves via `distribInter`/`distribConcat`
-instead of plain `RE.inter`/`RE.concat`, exposing any union already
-present in either operand instead of merging it away. -/
+/-- Antimirov-mode symbolic derivative: identical to `sder` except that
+its `.inter` case combines leaves via `distribInter`, and every case that
+`derive_rec` routes through `mk_deriv_concat` (`.concat`, `.star`,
+`.loop`) combines via `distribConcat` instead of plain `RE.concat`,
+exposing any union already present in the head derivative instead of
+merging it away. -/
 def sderA : RE α → TTerm α σ
   | .eps        => .leaf .bot
   | .bot        => .leaf .bot
@@ -163,9 +165,13 @@ def sderA : RE α → TTerm α σ
   | .concat r s =>
       let t' := (sderA r).liftU (fun dr => distribConcat dr s)
       if null r then t'.liftB RE.union (sderA s) else t'
-  | .star r     => (sderA r).liftU (fun dr => RE.concat dr (.star r))
+  | .star r     => (sderA r).liftU (fun dr => distribConcat dr (.star r))
   | .compl r    => (sderA r).liftU RE.compl
   | .xor r s    => (sderA r).liftB RE.xor (sderA s)
+  | .loop r lo none => (sderA r).liftU (fun dr => distribConcat dr (.loop r (lo - 1) none))
+  | .loop r lo (some n) =>
+      if n = 0 ∨ n < lo then .leaf .bot
+      else (sderA r).liftU (fun dr => distribConcat dr (.loop r (lo - 1) (some (n - 1))))
 
 theorem sderA_correct (r : RE α) (a : σ) (v : List σ) :
     L ((sderA (σ := σ) r).eval a) v ↔ L (derivative a r) v := by
@@ -196,9 +202,9 @@ theorem sderA_correct (r : RE α) (a : σ) (v : List σ) :
         rw [liftU_correct]
         simp only [L, distribConcat_correct, ihr]
   | star r ih =>
-      show L (((sderA r).liftU (fun dr => RE.concat dr (.star r))).eval a) v ↔
+      show L (((sderA r).liftU (fun dr => distribConcat dr (.star r))).eval a) v ↔
         L (derivative a (.star r)) v
-      rw [liftU_correct, derivative]
+      rw [liftU_correct, distribConcat_correct, derivative]
       simp only [L]
       constructor
       · rintro ⟨w1, w2, heq, h1, h2⟩; exact ⟨w1, w2, heq, (ih w1).mp h1, h2⟩
@@ -212,5 +218,25 @@ theorem sderA_correct (r : RE α) (a : σ) (v : List σ) :
         L (derivative a (.xor r s)) v
       rw [liftB_correct, derivative]
       simp only [L, ihr, ihs]
+  | loop r lo hi ih =>
+      cases hi with
+      | none =>
+          show L (((sderA r).liftU
+              (fun dr => distribConcat dr (.loop r (lo - 1) none))).eval a) v ↔
+            L (derivative a (.loop r lo none)) v
+          rw [liftU_correct, distribConcat_correct, derivative]
+          simp only [L]
+          constructor
+          · rintro ⟨w1, w2, heq, h1, h2⟩; exact ⟨w1, w2, heq, (ih w1).mp h1, h2⟩
+          · rintro ⟨w1, w2, heq, h1, h2⟩; exact ⟨w1, w2, heq, (ih w1).mpr h1, h2⟩
+      | some n =>
+          rw [sderA, derivative]
+          by_cases hn : n = 0 ∨ n < lo
+          · rw [ite_eq_left hn, ite_eq_left hn]; rfl
+          · rw [ite_eq_right hn, ite_eq_right hn, liftU_correct, distribConcat_correct]
+            simp only [L]
+            constructor
+            · rintro ⟨w1, w2, heq, h1, h2⟩; exact ⟨w1, w2, heq, (ih w1).mp h1, h2⟩
+            · rintro ⟨w1, w2, heq, h1, h2⟩; exact ⟨w1, w2, heq, (ih w1).mpr h1, h2⟩
 
 end Z3SeqProofs

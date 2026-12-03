@@ -1,4 +1,4 @@
-import Z3SeqProofs.SmartStar
+import Z3SeqProofs.Loops
 
 /-
 The syntactic regex inclusion test `seq_subset::is_subset`
@@ -31,9 +31,12 @@ model reads them as follows.
 * `is_dot_plus` also matches `Σ*·Σ`, and so does `RE.isDotPlus`.
 * `pred` stands for `re.range`, `re.allchar` and `re.of.pred`. The range
   rules (range containment and `to_re(c) ⊆ range`) are not modeled, nor
-  are the rules for `re.loop` and `re.diff`, which have no `RE`
-  counterpart. The rule `R1+ ⊆ R2+` is dead: both sides can only be
-  `Σ⁺`, which the rule `a == b` already covers.
+  is the rule for `re.diff`, which has no `RE` counterpart. The rule
+  `R1+ ⊆ R2+` is dead: both sides can only be `Σ⁺`, which the rule
+  `a == b` already covers.
+* `RE.loop r lo (some hi)` is the two-parameter `((_ re.loop lo hi) r)`,
+  the only loop that `is_loop(a, a1, la, ua)` matches, and so the only one
+  that `RE.asLoop` matches.
 
 Dropping a rule loses inclusions, never soundness.
 -/
@@ -116,6 +119,18 @@ def RE.asInter : RE α → Option (RE α × RE α)
 theorem RE.asInter_eq_some_iff {r r1 r2 : RE α} :
     r.asInter = some (r1, r2) ↔ r = .inter r1 r2 := by
   cases r <;> simp [RE.asInter]
+
+/-- `is_loop(r, r1, lo, hi)`, which matches only two-parameter loops. -/
+def RE.asLoop : RE α → Option (RE α × Nat × Nat)
+  | .loop r lo (some hi) => some (r, lo, hi)
+  | _ => none
+
+theorem RE.asLoop_eq_some {r r1 : RE α} {lo hi : Nat} (h : r.asLoop = some (r1, lo, hi)) :
+    r = .loop r1 lo (some hi) := by
+  unfold RE.asLoop at h
+  split at h
+  · cases h; rfl
+  · cases h
 
 /-! ## Concatenation factors -/
 
@@ -236,6 +251,11 @@ def subsetStep [DecidableEq α] (rec : Nat → RE α → RE α → Bool) (d : Na
     (match b.asInter with
      | some (b1, b2) => rec (d + 1) a b1 && rec (d + 1) a b2
      | none => false) ||
+    -- R{la,ua} ⊆ R'{lb,ub} if R ⊆ R', lb ≤ la, ua ≤ ub
+    (match a.asLoop, b.asLoop with
+     | some (a1, la, ua), some (b1, lb, ub) =>
+       decide (lb ≤ la) && decide (ua ≤ ub) && rec (d + 1) a1 b1
+     | _, _ => false) ||
     -- R ⊆ Σ*·R' if R ⊆ R'; P·R' ⊆ Σ*·R'; R ⊆ R'·Σ* if R ⊆ R'
     (match b.asConcat with
      | some (b1, b2) =>
@@ -278,7 +298,7 @@ theorem subsetStep_sound [DecidableEq α] {rec : Nat → RE α → RE α → Boo
   unfold subsetStep at h
   simp only [Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, or_assoc] at h
   rcases h with rfl | h | h | ⟨h1, h2⟩ |
-    ⟨-, ⟨h1, h2⟩ | ⟨h1, h2⟩ | h | h | h | h | h | h | h | h | h | h | h | h⟩
+    ⟨-, ⟨h1, h2⟩ | ⟨h1, h2⟩ | h | h | h | h | h | h | h | h | h | h | h | h | h⟩
   · exact ha
   · rw [RE.isEmpty_true_iff] at h
     subst h
@@ -350,6 +370,14 @@ theorem subsetStep_sound [DecidableEq α] {rec : Nat → RE α → RE α → Boo
       simp only [hb, Bool.and_eq_true, Bool.false_eq_true] at h
     rw [RE.asInter_eq_some_iff.mp hb]
     exact ⟨hrec _ _ _ h.1 w ha, hrec _ _ _ h.2 w ha⟩
+  -- R{la,ua} ⊆ R'{lb,ub}
+  · rcases ha1 : a.asLoop with _ | ⟨a1, la, ua⟩ <;>
+      rcases hb1 : b.asLoop with _ | ⟨b1, lb, ub⟩ <;>
+      simp only [ha1, hb1, Bool.and_eq_true, decide_eq_true_eq, Bool.false_eq_true] at h
+    rw [RE.asLoop_eq_some ha1] at ha
+    rw [RE.asLoop_eq_some hb1]
+    obtain ⟨⟨hl, hu⟩, h⟩ := h
+    exact loopL_subset (fun v hv => hrec _ _ _ h v hv) hl hu ha
   -- R ⊆ Σ*·R', P·R' ⊆ Σ*·R', R ⊆ R'·Σ*
   · rcases hb : b.asConcat with _ | ⟨b1, b2⟩ <;>
       simp only [hb, Bool.or_eq_true, Bool.and_eq_true, Bool.false_eq_true, or_assoc] at h

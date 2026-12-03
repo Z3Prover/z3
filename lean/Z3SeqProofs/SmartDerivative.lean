@@ -64,7 +64,11 @@ Not modeled:
   fuel 512 runs out;
 * the Antimirov mode (`antimirov_t`) and `light_ant_derivative_cofactors`;
 * symbolic nullability: `null` is total on `RE`, while `is_nullable` can
-  return a Boolean term, which `derive_core` turns into an `ite`;
+  return a Boolean term, which `derive_core` turns into an `ite`.
+  `is_nullable` first returns `get_info`'s nullability when it is known,
+  as it is on `RE`, and `info::loop` agrees with `null`: a loop with
+  `hi < lo` is not nullable. The structural loop cases of `is_nullable`,
+  which ignore `hi`, are reached only when the info is unknown;
 * the guards of character classes: `δ(pred p)` is `mk_ite(p, ε, ∅)`, where
   `derive_range`, `derive_to_re` and `derive_of_pred` build the guard of a
   `re.range`, a one-character `str.to_re` or a `re.of_pred` over the
@@ -72,9 +76,10 @@ Not modeled:
   `seq_rewriter::mk_app`, whose rewrites of it are not modeled: `cleanLeaf`
   keeps `pred p`;
 * nodes that `RE` lacks, and their cases of `derive_core`: `str.to_re` of
-  more than one character, `re.loop`, `re.opt`, `re.+` of anything but
-  `re.allchar`, `re.diff`, `re.reverse`, regex `ite`s, and the unary
-  `re.union`, `re.inter`, `re.++` and `re.xor`;
+  more than one character, `re.opt`, `re.+` of anything but `re.allchar`,
+  `re.diff`, `re.reverse`, regex `ite`s, the unary `re.union`, `re.inter`,
+  `re.++` and `re.xor`, and loops whose bounds are terms, which
+  `derive_core` rebuilds with `mk_loop` when the bounds are numerals;
 * leaves that contain an `ite`. In Brzozowski mode every operation hoists
   the `ite`s of its arguments, so the derivative is an `ite` tree over
   `ite`-free leaves, which is what `TTerm` represents. The exceptions are
@@ -571,6 +576,7 @@ def flatU : RE α → List (RE α)
   | .star x => [.star x]
   | .compl x => [.compl x]
   | .xor x y => [.xor x y]
+  | .loop x lo hi => [.loop x lo hi]
 
 theorem flatU_lang (r : RE α) (w : List σ) : LAny (flatU r) w ↔ L r w := by
   induction r with
@@ -585,6 +591,7 @@ theorem flatU_lang (r : RE α) (w : List σ) : LAny (flatU r) w ↔ L r w := by
   | star _ _ => exact LAny_singleton
   | compl _ _ => exact LAny_singleton
   | xor _ _ _ _ => exact LAny_singleton
+  | loop _ _ _ _ => exact LAny_singleton
 
 /-- `set[i] = set.back(); set.pop_back()` on the members from `i` on, the
 first of which is removed. -/
@@ -838,6 +845,7 @@ def complD : RE α → RE α
   | .concat x y => complR (.concat x y)
   | .star x => complR (.star x)
   | .xor x y => complR (.xor x y)
+  | .loop x lo hi => complR (.loop x lo hi)
 
 theorem complD_correct (r : RE α) (w : List σ) : L (complD r) w ↔ ¬ L r w := by
   induction r generalizing w with
@@ -859,6 +867,7 @@ theorem complD_correct (r : RE α) (w : List σ) : L (complD r) w ↔ ¬ L r w :
   | concat _ _ _ _ => rw [complD]; exact complR_correct _ w
   | star _ _ => rw [complD]; exact complR_correct _ w
   | xor _ _ _ _ => rw [complD]; exact complR_correct _ w
+  | loop _ _ _ _ => rw [complD]; exact complR_correct _ w
 
 /-- `mk_deriv_concat_core` on a leaf, in Brzozowski mode: `∅·t → ∅`,
 `ε·t → t`, else `mk_re_append`. -/
@@ -971,7 +980,9 @@ theorem complT_correct {cfg : DeriveCfg α} (hcfg : cfg.Sound (σ := σ)) (a : �
 
 /-- The cases of `derive_core` past the base cases; `dr` is `derive_rec`.
 A concatenation whose head is a concatenation is first right-associated
-by `mk_re_append`, and derived again if that changed it. -/
+by `mk_re_append`, and derived again if that changed it. A loop derives to
+`∅` once `hi = 0` or `hi < lo`, else to `δ(r1)·mk_loop(r1, lo-1, hi-1)`,
+where `Nat`'s `lo - 1` is Z3's `lo == 0 ? 0 : lo - 1`. -/
 def deriveOp (cfg : DeriveCfg α) (dr : RE α → TTerm α σ) : RE α → TTerm α σ
   | .pred p => mkIteP cfg [] p (.leaf .eps) (.leaf .bot)
   | .concat r1 r2 =>
@@ -983,6 +994,10 @@ def deriveOp (cfg : DeriveCfg α) (dr : RE α → TTerm α σ) : RE α → TTerm
   | .inter r1 r2 => interT cfg (dr r1) (dr r2)
   | .compl r1 => complT cfg (dr r1)
   | .star r1 => derivConcatT cfg (starR r1) (dr r1)
+  | .loop r1 lo none => derivConcatT cfg (loopR r1 (lo - 1) none) (dr r1)
+  | .loop r1 lo (some hi) =>
+    if hi = 0 ∨ hi < lo then .leaf .bot
+    else derivConcatT cfg (loopR r1 (lo - 1) (some (hi - 1))) (dr r1)
   | .eps => .leaf .bot
   | .bot => .leaf .bot
 
@@ -1021,6 +1036,23 @@ theorem deriveOp_correct {cfg : DeriveCfg α} (hcfg : cfg.Sound (σ := σ))
     exact (derivConcatT_correct hcfg (starR r1) a (dr r1) v).trans
       ((L_concat_congr_right (starR_correct r1) v).trans
         ((L_concat_congr_left (hrec' r1) v).trans (derivative_correct (.star r1) a v)))
+  | loop r1 lo hi =>
+    cases hi with
+    | none =>
+      exact (derivConcatT_correct hcfg (loopR r1 (lo - 1) none) a (dr r1) v).trans
+        ((L_concat_congr_right (loopR_correct r1 (lo - 1) none) v).trans
+          ((L_concat_congr_left (hrec' r1) v).trans
+            (derivative_correct (.loop r1 lo none) a v)))
+    | some n =>
+      refine Iff.trans ?_ (derivative_correct (.loop r1 lo (some n)) a v)
+      rw [deriveOp, derivative]
+      by_cases hc : n = 0 ∨ n < lo
+      · rw [ite_eq_left hc, ite_eq_left hc]
+        exact Iff.rfl
+      · rw [ite_eq_right hc, ite_eq_right hc]
+        exact (derivConcatT_correct hcfg _ a (dr r1) v).trans
+          ((L_concat_congr_right (loopR_correct r1 (lo - 1) (some (n - 1))) v).trans
+            (L_concat_congr_left (hrec' r1) v))
   | eps => exact ⟨False.elim, fun h => absurd h (List.cons_ne_nil a v)⟩
   | bot => exact ⟨False.elim, False.elim⟩
 
@@ -1144,8 +1176,9 @@ variable [DecidableEq α] [TotalOrder (RE α)]
 /-- `clean_leaf`: rebuild a leaf bottom-up. Union, intersection, xor and
 complement go through the engine's `mk_union`, `mk_inter`, `mk_xor` and
 `mk_complement`, which on leaves are `mk_union_core`, `mk_inter_core`,
-`mk_xor0` and `mk_complement_core`; concatenation and star go through
-`seq_rewriter::mk_app`, i.e. `mk_re_append` and `mk_star`. -/
+`mk_xor0` and `mk_complement_core`; concatenation, star and loops go
+through `seq_rewriter::mk_app`, i.e. `mk_re_append`, `mk_star` and
+`mk_re_loop`. -/
 def cleanLeaf : RE α → RE α
   | .union x y => unionD (cleanLeaf x) (cleanLeaf y)
   | .inter x y => interD (cleanLeaf x) (cleanLeaf y)
@@ -1153,6 +1186,7 @@ def cleanLeaf : RE α → RE α
   | .compl x => complD (cleanLeaf x)
   | .concat x y => appendR (cleanLeaf x) (cleanLeaf y)
   | .star x => starR (cleanLeaf x)
+  | .loop x lo hi => loopR (cleanLeaf x) lo hi
   | .eps => .eps
   | .bot => .bot
   | .pred p => .pred p
@@ -1177,6 +1211,9 @@ theorem cleanLeaf_correct (r : RE α) (w : List σ) : L (cleanLeaf r) w ↔ L r 
   | star x ihx =>
     rw [cleanLeaf, starR_correct]
     exact L_star_congr ihx w
+  | loop x lo hi ihx =>
+    rw [cleanLeaf, loopR_correct]
+    exact loopL_congr ihx lo hi w
   | eps => exact Iff.rfl
   | bot => exact Iff.rfl
   | pred _ => exact Iff.rfl

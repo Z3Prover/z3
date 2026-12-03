@@ -71,6 +71,7 @@ theorem RE.isFullSeq_true_iff [DecidableEq α] {r : RE α} :
       | star _ => simp [RE.isFullSeq]
       | compl _ => simp [RE.isFullSeq]
       | xor _ _ => simp [RE.isFullSeq]
+      | loop _ _ _ => simp [RE.isFullSeq]
   | eps => simp [RE.isFullSeq]
   | bot => simp [RE.isFullSeq]
   | pred _ => simp [RE.isFullSeq]
@@ -79,6 +80,7 @@ theorem RE.isFullSeq_true_iff [DecidableEq α] {r : RE α} :
   | concat _ _ => simp [RE.isFullSeq]
   | compl _ => simp [RE.isFullSeq]
   | xor _ _ => simp [RE.isFullSeq]
+  | loop _ _ _ => simp [RE.isFullSeq]
 
 /-- Mirrors `seq_rewriter::are_complements`: one operand is syntactically
 the complement of the other. -/
@@ -128,6 +130,7 @@ theorem RE.tryCollapseUnion_eq_some_iff {a b : RE α} {r : RE α} :
         | star _ => simp [RE.tryCollapseUnion] at h
         | compl _ => simp [RE.tryCollapseUnion] at h
         | xor _ _ => simp [RE.tryCollapseUnion] at h
+        | loop _ _ _ => simp [RE.tryCollapseUnion] at h
     | eps => cases b <;> simp [RE.tryCollapseUnion] at h
     | bot => cases b <;> simp [RE.tryCollapseUnion] at h
     | union _ _ => cases b <;> simp [RE.tryCollapseUnion] at h
@@ -136,6 +139,7 @@ theorem RE.tryCollapseUnion_eq_some_iff {a b : RE α} {r : RE α} :
     | star _ => cases b <;> simp [RE.tryCollapseUnion] at h
     | compl _ => cases b <;> simp [RE.tryCollapseUnion] at h
     | xor _ _ => cases b <;> simp [RE.tryCollapseUnion] at h
+    | loop _ _ _ => cases b <;> simp [RE.tryCollapseUnion] at h
   · rintro ⟨p, q, ha, hb, hr⟩
     subst ha; subst hb; subst hr
     rfl

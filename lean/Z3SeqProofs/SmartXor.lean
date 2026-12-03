@@ -47,6 +47,7 @@ def RE.size : RE α → Nat
   | .star r => r.size + 1
   | .compl r => r.size + 1
   | .xor r s => r.size + s.size + 1
+  | .loop r _ _ => r.size + 1
 
 /-- Reference semantics for xor: symmetric difference, matching the
 Mathlib-based `Ere.xor`'s specification. -/

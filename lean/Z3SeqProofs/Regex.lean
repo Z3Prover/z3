@@ -16,6 +16,14 @@ being pre-rewritten into a union/inter/compl encoding. `OP_RE_DIFF`
 derivative immediately collapses to `inter`/`compl` of the operands'
 own derivatives) and is deliberately left out as a genuinely derived
 operator.
+
+`loop r lo hi` is Z3's parameterized `OP_RE_LOOP` node: `(_ re.loop lo hi) r`
+is `loop r lo (some hi)` and `(_ re.loop lo) r`, i.e. `r{lo,}`, is
+`loop r lo none`. `(_ re.^ k) r` is not a separate `RE` node:
+`mk_re_power` rewrites it to `(_ re.loop k k) r`. The legacy form that carries the
+bounds as integer arguments is rewritten to the parameterized one by both
+`mk_re_loop` and the derivative, so `RE` omits it. As in Z3, the bounds are
+not normalized: `r{lo,hi}` with `hi < lo` denotes the empty language.
 -/
 namespace Z3SeqProofs
 
@@ -29,6 +37,7 @@ inductive RE (α : Type) where
   | star   : RE α → RE α
   | compl  : RE α → RE α
   | xor    : RE α → RE α → RE α
+  | loop   : RE α → Nat → Option Nat → RE α
   deriving DecidableEq
 
 variable {α σ : Type} [EBA α σ]
@@ -39,6 +48,17 @@ variable {α σ : Type} [EBA α σ]
 inductive starL (P : List σ → Prop) : List σ → Prop
   | nil  : starL P []
   | step : ∀ {w1 w2}, w1 ≠ [] → P w1 → starL P w2 → starL P (w1 ++ w2)
+
+/-- The power `Pᵏ` of a word predicate: `k` consecutive pieces, each in
+`P`. Unlike in `starL`, a piece may be empty. -/
+def powL (P : List σ → Prop) : Nat → List σ → Prop
+  | 0,     w => w = []
+  | k + 1, w => ∃ w1 w2, w = w1 ++ w2 ∧ P w1 ∧ powL P k w2
+
+/-- The repetition `P{lo,hi}`: the union of the powers `Pᵏ` with
+`lo ≤ k ≤ hi`, where `hi = none` is unbounded. It is empty when `hi < lo`. -/
+def loopL (P : List σ → Prop) (lo : Nat) (hi : Option Nat) (w : List σ) : Prop :=
+  ∃ k, lo ≤ k ∧ (∀ n, hi = some n → k ≤ n) ∧ powL P k w
 
 -- Reference language semantics (independent of null/derivative; the
 -- ground truth `derivative_correct` in `Derivatives.lean` is checked
@@ -53,5 +73,6 @@ def L : RE α → List σ → Prop
   | .star r,     w => starL (L r) w
   | .compl r,    w => ¬ L r w
   | .xor r s,    w => L r w ↔ ¬ L s w
+  | .loop r lo hi, w => loopL (L r) lo hi w
 
 end Z3SeqProofs

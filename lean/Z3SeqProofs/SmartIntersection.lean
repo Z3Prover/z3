@@ -40,6 +40,7 @@ theorem RE.tryCollapseInter_eq_some_iff {a b : RE α} {r : RE α} :
         | star _ => simp [RE.tryCollapseInter] at h
         | compl _ => simp [RE.tryCollapseInter] at h
         | xor _ _ => simp [RE.tryCollapseInter] at h
+        | loop _ _ _ => simp [RE.tryCollapseInter] at h
     | eps => cases b <;> simp [RE.tryCollapseInter] at h
     | bot => cases b <;> simp [RE.tryCollapseInter] at h
     | union _ _ => cases b <;> simp [RE.tryCollapseInter] at h
@@ -48,6 +49,7 @@ theorem RE.tryCollapseInter_eq_some_iff {a b : RE α} {r : RE α} :
     | star _ => cases b <;> simp [RE.tryCollapseInter] at h
     | compl _ => cases b <;> simp [RE.tryCollapseInter] at h
     | xor _ _ => cases b <;> simp [RE.tryCollapseInter] at h
+    | loop _ _ _ => cases b <;> simp [RE.tryCollapseInter] at h
   · rintro ⟨p, q, ha, hb, hr⟩
     subst ha; subst hb; subst hr
     rfl

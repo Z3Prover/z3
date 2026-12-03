@@ -12,11 +12,9 @@ way `SmartXor.lean` modeled xor: as a *reference* notion defined directly
 in terms of the general constructors (`Lopt`/`Ldiff`/`Lplus`), together
 with a smart constructor that is correct against that reference.
 
-`mk_re_power` is out of scope: it is a one-line delegate to `mk_loop`
-(bounded repetition `r^k`), which has no `RE` analog (see
-`SmartConcat.lean`'s docstring for why bounded loops are out of scope
-throughout this development) and has no rewriting logic of its own to
-model.
+`mk_re_power` is not modeled here: it is a one-line delegate to
+`mk_loop(a, k, k)`, which `powerR` (`SeqRewriter.lean`) models over the
+`RE.loop` constructor.
 
 `smartOpt` is essentially free: `mk_re_opt` always rewrites to `ε ∪ a`,
 i.e. `smartUnion`, so it reuses that Tier 1 correctness theorem directly.
