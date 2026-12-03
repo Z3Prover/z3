@@ -284,7 +284,7 @@ try {
     exit $LASTEXITCODE
 } catch { Write-Error $_; exit 1 }
 `], {cwd: source, env: buildEnv, stdio: 'inherit'});
-        if (built.status !== 0) throw new Error('Native build preparation failed; see preparation-build.log');
+        if (built.status !== 0) throw new Error(`${validation ? 'Candidate validation' : 'Native build preparation'} failed; see ${path.basename(buildEnv.SWARM_BUILD_LOG)}`);
         if (!fs.lstatSync(prepared.checker_windows).isFile()) throw new Error('Prepared checker is not a regular file');
         const smoke = execute('wsl.exe', ['--exec', prepared.checker_wsl, '--interactive', '--diagnostics'],
             {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
@@ -299,8 +299,13 @@ try {
         prepared.ready = true;
     } catch (error) {
         prepared.error = error.message;
-        fs.writeFileSync(path.join(output, 'report.md'),
-            `BLOCKED before inference: ${error.message}\n\nSee preparation.json and preparation-build.log.\n`);
+        if (validation) {
+            fs.appendFileSync(path.join(output, 'report.md'),
+                `\n\n## Candidate validation failed after inference\n\n${error.message}\n\nSee validation-preparation.json and validation-build.log.\n`);
+        } else {
+            fs.writeFileSync(path.join(output, 'report.md'),
+                `BLOCKED before inference: ${error.message}\n\nSee preparation.json and preparation-build.log.\n`);
+        }
         throw error;
     } finally {
         prepared.finished_at = new Date().toISOString();

@@ -466,6 +466,33 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     assert.throws(() => prepareChecker({...f, execute, validation: true}), /fresh cache/);
 });
 
+for (const [failure, options, expected] of [
+    ['native build', {buildStatus: 1}, /Candidate validation failed; see validation-build\.log/],
+    ['PARTIAL smoke verdict', {verdict: 'unsat\n; proof-check PARTIAL 1\n'}, /obligation-free interactive smoke test/]
+]) {
+    test(`failed candidate ${failure} preserves the agent report and identifies validation evidence`, t => {
+        const f = preparationFixture(t);
+        const baseline = prepareChecker({...f, execute: preparationExecutor(f, [])});
+        fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+        finalize({...f, outcome: 'success'});
+        const report = path.join(f.root, 'output', 'report.md');
+        const agentReport = '# Candidate repair\n\nAgent evidence, not independent certification.\n';
+        fs.writeFileSync(report, agentReport);
+        assert.throws(() => prepareChecker({...f, validation: true,
+            execute: preparationExecutor(f, [], options)}), expected);
+        const retained = fs.readFileSync(report, 'utf8');
+        assert.ok(retained.startsWith(agentReport));
+        assert.match(retained, /Candidate validation failed after inference/);
+        assert.match(retained, /validation-preparation\.json and validation-build\.log/);
+        assert.doesNotMatch(retained, /BLOCKED before inference/);
+        const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json'), 'utf8'));
+        assert.deepEqual(task.prepared_checker, baseline);
+        assert.equal(task.prepared_validation.ready, false);
+        assert.equal(task.prepared_validation.arguments.RunTests, true);
+        assert.match(task.prepared_validation.error, expected);
+    });
+}
+
 test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {
     const f = fixture(t);
     const corpus = path.join(f.source, 'fstar', 'benchmarks', 'fstar-build');
