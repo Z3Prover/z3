@@ -31,7 +31,73 @@ val lemma_check (#base:sort -> Type0) (s:S.checked_schema)
   : Lemma (requires T.truth s bc model other premise /\ check premise left right)
           (ensures T.truth s bc model other (R.mk_eq_expr left right))
 
-val ite_definition_axiom (formula:expr) : bool
+type ite_branch = {
+  condition: expr;
+  choice: expr;
+  then_value: expr;
+  else_value: expr;
+  positive: bool;
+  guard: expr;
+  equation: expr;
+  left: expr;
+  right: expr;
+}
+
+let branch_equation (condition:expr) (positive:bool) (guard equation:expr)
+  : option ite_branch =
+  match A.equality_parts equation with
+  | Some (left, right) ->
+    let matches (choice other:expr) : option (expr & expr & expr) =
+      match A.ite_parts choice with
+      | Some (c, t, u) ->
+        if c = condition && other = (if positive then t else u)
+        then Some (c, t, u)
+        else None
+      | _ -> None
+    in
+    (match matches left right with
+     | Some (c, t, u) ->
+       Some { condition = c; choice = left; then_value = t; else_value = u;
+              positive = positive; guard = guard; equation = equation;
+              left = left; right = right }
+     | None ->
+       (match matches right left with
+        | Some (c, t, u) ->
+          Some { condition = c; choice = right; then_value = t; else_value = u;
+                 positive = positive; guard = guard; equation = equation;
+                 left = left; right = right }
+        | None -> None))
+  | None -> None
+
+let branch_of (formula:expr) : option ite_branch =
+  if not (D.scoped [] formula) then None
+  else
+    match formula with
+    | App f [guard; equation] ->
+      if f <> R.or_decl [guard; equation] then None
+      else
+        (match guard with
+         | App n [condition] ->
+           if n = R.not_decl then
+             (match branch_equation condition true guard equation with
+              | Some branch -> Some branch
+              | None -> branch_equation guard false guard equation)
+           else branch_equation guard false guard equation
+         | _ -> branch_equation guard false guard equation)
+    | _ -> None
+
+let branch_choice_scoped (formula:expr) : bool =
+  match branch_of formula with
+  | Some branch -> D.scoped [] branch.choice
+  | None -> false
+
+let ite_definition_axiom (formula:expr) : bool =
+  D.scoped [] formula &&
+  (match formula with
+   | App f [first; second] ->
+     f = R.and_decl [first; second] &&
+     branch_choice_scoped first && branch_choice_scoped second
+   | _ -> false)
 
 val lemma_ite_definition_axiom (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (model:T.scalar_model base)
