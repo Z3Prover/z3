@@ -31,6 +31,11 @@ group/other-writable POSIX cache roots. Newly created POSIX directories use
 owner-only permissions; Windows uses inherited profile ACLs. A custom root must
 also have trusted parent directories and ACLs. This does not isolate mutually
 untrusted programs running as the same OS user.
+On Windows, ownership is checked against either the user principal resolved from
+`user.name` or the profile directory's owner. This supports user-owned caches
+under group-owned profiles and elevated processes that create administrator-owned
+caches. Missing or unresolvable usernames still use private extraction. POSIX
+retains the profile-owner check without requiring a username lookup.
 
 An unavailable cache, unsupported locking/atomic moves, damaged files that cannot
 be replaced, or a library already associated with another ClassLoader falls
