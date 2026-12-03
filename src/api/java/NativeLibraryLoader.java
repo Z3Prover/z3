@@ -184,7 +184,10 @@ final class NativeLibraryLoader {
             owner = root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user);
         }
         checkPath(root);
-        if (!Files.getOwner(root).equals(owner)) {
+        UserPrincipal cacheOwner = Files.getOwner(root);
+        if (!cacheOwner.equals(owner)
+                && (root.getFileSystem().supportedFileAttributeViews().contains("posix")
+                    || !cacheOwner.equals(Files.getOwner(Paths.get(profile))))) {
             throw new IOException("Native cache is not owned by the expected user: " + root);
         }
         return root;

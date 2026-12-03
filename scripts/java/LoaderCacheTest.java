@@ -65,6 +65,15 @@ public final class LoaderCacheTest {
         }
 
         String user = System.getProperty("user.name");
+        if (!posix && !Files.getOwner(work.getRoot()).equals(Files.getOwner(custom))) {
+            // Exercise the profile-owner fallback without requiring an elevated JVM.
+            System.setProperty("user.name", Files.getOwner(work.getRoot()).getName());
+            accepted(custom);
+            System.setProperty("user.home", work.getRoot().toString());
+            rejected();
+            System.setProperty("user.home", home.toString());
+            System.setProperty("user.name", user);
+        }
         for (String name : new String[] {"z3-nonexistent-user-" + java.util.UUID.randomUUID(), null, ""}) {
             if (name == null) {
                 System.clearProperty("user.name");
