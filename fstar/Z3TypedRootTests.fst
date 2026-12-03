@@ -675,6 +675,9 @@ let plus_zero_is_identity (u:TR.uninterpreted) (i:model u) (scope:list sort) (rh
       assert_norm (ev u i (int_s :: scope) rho' x0 == v);
       ev_inum u i (int_s :: scope) rho' 0;
       ev_iadd u i (int_s :: scope) rho' x0 zero;
+      assert_norm (zero == inum 0);
+      assert (int_v (ev u i (int_s :: scope) rho' (iadd x0 zero)) == int_v v)
+        by (FStar.Tactics.V2.smt_sync' 0 0);
       int_ext (ev u i (int_s :: scope) rho' (iadd x0 zero)) v
     | _ -> () in
   FStar.Classical.forall_intro pointwise;
