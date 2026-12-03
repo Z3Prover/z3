@@ -996,8 +996,8 @@ void tst_finite_set() {
     tst_finite_set_size_members();
     tst_finite_set_size_three_members();
     tst_finite_set_size_union_singletons();
-    tst_finite_set_size_regressions();
     tst_finite_set_size_relevancy();
+    tst_finite_set_size_regressions();
     tst_finite_set_quantified_membership();
     tst_finite_set_lambda_filter();
     tst_finite_set_lambda_predicates(false);
