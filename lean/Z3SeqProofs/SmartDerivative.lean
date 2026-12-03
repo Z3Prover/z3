@@ -1332,6 +1332,29 @@ theorem areEquivalentCore_z3S_false {cfg : DeriveCfg α} (hcfg : cfg.Sound (σ :
     ∃ w : List σ, ¬ (L p w ↔ L q w) :=
   areEquivalentCore_false (z3CofsS_sound hcfg) hsat hcd fuel p q h
 
+/-- Completeness with Z3's cofactor function: on a list `C` of states that contains `p ⊕ q`
+and is closed under cofactors, and on whose guards `ev` is decisive, a run with fuel
+`2 * C.length` answers, and its answer is exact. What is left to show is that such a `C`
+exists, i.e. that the cofactor closure of `smartXor p q` is finite. -/
+theorem areEquivalentCore_z3S_complete {cfg : DeriveCfg α} (hcfg : cfg.Sound (σ := σ))
+    {ev : α → Option Bool} (hsat : EvSat (σ := σ) ev) (hev : EvUnsat (σ := σ) ev)
+    {cd : RE α → Bool} (hcd : CdSound (σ := σ) cd) {C : List (RE α)}
+    (hC : CofsClosed (z3CofsS (σ := σ) cfg) C) (hdec : EvDecides (z3CofsS (σ := σ) cfg) ev C)
+    {p q : RE α} (hr0 : smartXor p q ∈ C) {fuel : Nat} (hfuel : 2 * C.length ≤ fuel) :
+    (areEquivalentCore (z3CofsS (σ := σ) cfg) ev cd fuel p q = some true ↔
+        ∀ w : List σ, L p w ↔ L q w) ∧
+      (areEquivalentCore (z3CofsS (σ := σ) cfg) ev cd fuel p q = some false ↔
+        ∃ w : List σ, ¬ (L p w ↔ L q w)) := by
+  have hE : ∀ l ∈ C, (pairOf l).1 ∈ pairSides C ∧ (pairOf l).2 ∈ pairSides C :=
+    fun _ hl => mem_pairSides hl
+  have hfuel' : (pairSides C).length ≤ fuel := by
+    rw [pairSides_length]
+    exact hfuel
+  exact ⟨areEquivalentCore_eq_true_iff (z3CofsS_sound hcfg) (z3CofsS_complete hcfg) hsat hev
+      hcd hC hdec hE hr0 hfuel',
+    areEquivalentCore_eq_false_iff (z3CofsS_sound hcfg) (z3CofsS_complete hcfg) hsat hev
+      hcd hC hdec hE hr0 hfuel'⟩
+
 end Z3S
 
 end Z3SeqProofs

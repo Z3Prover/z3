@@ -22,6 +22,12 @@ same class), holds initially (`UF.init_wf`) and is preserved by `Merge`
 specification of a merge: the old relation, plus the two merged classes
 glued together. `BisimUF.lean` uses this layer as the union-find of
 `regex_bisim::merge_leaf`.
+
+`nonLeaders U E` is `E.length` minus the number of classes that the list
+`E` meets. Every merge of two classes that meet `E` increases it, and it
+never exceeds `E.length`, so `E.length - nonLeaders U E` bounds how many
+such merges are left; `BisimUF.lean` uses this to bound the iterations of
+the bisimulation.
 -/
 namespace Z3SeqProofs
 
@@ -161,6 +167,100 @@ theorem Merge.similar_iff {U : UF β} (hU : UF.WF U) (x y z w : β) :
       · exact (hz h).elim
 
 end Merge
+
+section Count
+
+variable {β : Type} [DecidableEq β]
+
+/-- The number of elements of `E` that are `U`-similar to a later element of `E`. Of the
+members of a class in `E`, only the last one is not counted, so this is `E.length` minus the
+number of classes that `E` meets, and a merge of two of them increases it (`nonLeaders_merge`).
+Its distance to `E.length` bounds the merges the bisimulation can still make (`BisimUF.lean`). -/
+def nonLeaders (U : UF β) : List β → Nat
+  | [] => 0
+  | x :: xs => (if xs.any (fun y => decide (Similar U x y)) then 1 else 0) + nonLeaders U xs
+
+theorem nonLeaders_le (U : UF β) : ∀ E : List β, nonLeaders U E ≤ E.length
+  | [] => Nat.le_refl 0
+  | x :: xs => by
+    have := nonLeaders_le U xs
+    simp only [nonLeaders, List.length_cons]
+    split <;> omega
+
+theorem nonLeaders_mono {U U' : UF β} (h : ∀ x y, Similar U x y → Similar U' x y) :
+    ∀ E : List β, nonLeaders U E ≤ nonLeaders U' E
+  | [] => Nat.le_refl 0
+  | x :: xs => by
+    have ih := nonLeaders_mono h xs
+    have hany : xs.any (fun y => decide (Similar U x y)) = true →
+        xs.any (fun y => decide (Similar U' x y)) = true := by
+      intro hx
+      obtain ⟨y, hy, hxy⟩ := List.any_eq_true.mp hx
+      exact List.any_eq_true.mpr ⟨y, hy, decide_eq_true (h x y (of_decide_eq_true hxy))⟩
+    simp only [nonLeaders]
+    cases h1 : xs.any (fun y => decide (Similar U x y))
+    · cases xs.any (fun y => decide (Similar U' x y)) <;> simp <;> omega
+    · rw [hany h1]
+      simp only [ite_true]
+      omega
+
+/-- Making two dissimilar members of `E` similar, while keeping every similarity, adds to
+`nonLeaders _ E`. -/
+theorem nonLeaders_lt {U U' : UF β} (h : ∀ x y, Similar U x y → Similar U' x y) :
+    ∀ (E : List β) {x y : β}, x ∈ E → y ∈ E → ¬ Similar U x y → Similar U' x y →
+      nonLeaders U E < nonLeaders U' E := by
+  intro E
+  induction E with
+  | nil => intro x y hx; exact absurd hx List.not_mem_nil
+  | cons z zs ih =>
+    intro x y hx hy hn hs
+    have hmono := nonLeaders_mono h zs
+    have hany : zs.any (fun w => decide (Similar U z w)) = true →
+        zs.any (fun w => decide (Similar U' z w)) = true := by
+      intro hz
+      obtain ⟨w, hw, hzw⟩ := List.any_eq_true.mp hz
+      exact List.any_eq_true.mpr ⟨w, hw, decide_eq_true (h z w (of_decide_eq_true hzw))⟩
+    -- The head `z` is one of the two: it is counted under `U'`, and if it already was under
+    -- `U`, the later element it was similar to is one of two newly similar elements of `zs`.
+    have key : ∀ w0 ∈ zs, ¬ Similar U z w0 → Similar U' z w0 →
+        nonLeaders U (z :: zs) < nonLeaders U' (z :: zs) := by
+      intro w0 hw0 hn0 hs0
+      have h' : zs.any (fun w => decide (Similar U' z w)) = true :=
+        List.any_eq_true.mpr ⟨w0, hw0, decide_eq_true hs0⟩
+      simp only [nonLeaders, h', ite_true]
+      cases hz : zs.any (fun w => decide (Similar U z w))
+      · simp only [Bool.false_eq_true, ite_false]
+        omega
+      · obtain ⟨w, hw, hzw⟩ := List.any_eq_true.mp hz
+        have hzw : Similar U z w := of_decide_eq_true hzw
+        have := ih hw hw0 (fun hww0 => hn0 (hzw.trans hww0)) ((h z w hzw).symm.trans hs0)
+        simp only [ite_true]
+        omega
+    by_cases hxs : x ∈ zs
+    · by_cases hys : y ∈ zs
+      · have := ih hxs hys hn hs
+        simp only [nonLeaders]
+        cases h1 : zs.any (fun w => decide (Similar U z w))
+        · cases zs.any (fun w => decide (Similar U' z w)) <;> simp <;> omega
+        · rw [hany h1]
+          simp only [ite_true]
+          omega
+      · have hyz : y = z := (List.mem_cons.mp hy).resolve_right hys
+        subst hyz
+        exact key x hxs (fun h' => hn h'.symm) hs.symm
+    · have hxz : x = z := (List.mem_cons.mp hx).resolve_right hxs
+      subst hxz
+      have hys : y ∈ zs := (List.mem_cons.mp hy).resolve_left fun hyx => hn (by
+        rw [hyx]
+        exact Similar.refl U _)
+      exact key y hys hn hs
+
+/-- A merge of two classes that both meet `E` adds to `nonLeaders _ E`. -/
+theorem nonLeaders_merge [TotalOrder β] {U : UF β} {x y : β} {E : List β} (hx : x ∈ E)
+    (hy : y ∈ E) (hn : ¬ Similar U x y) : nonLeaders U E < nonLeaders (Merge U x y) E :=
+  nonLeaders_lt (Merge.preserves_similar U x y) E hx hy hn (Merge.similar U x y)
+
+end Count
 
 section Semantics
 

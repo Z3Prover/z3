@@ -71,6 +71,20 @@ cofactor-reachable state of `p ⊕ q` with a visited list, a state is
 explored here only if its pair caused a merge, so the number of loop
 iterations is bounded by the number of successful merges.
 
+The same bound gives completeness relative to a finite closure
+(`section Completeness`). Let `C` be a list of states that contains `r0`
+and is closed under `cofs` (`CofsClosed`, decidable for a concrete `C`),
+and let `ev` decide the guard of every cofactor of a state in `C`
+(`EvDecides`; on a guard it cannot decide, the run may give up by
+design). Then every path stays certain, and every merge joins two
+classes that meet the list `E` of the pair sides of the states in `C`,
+so fuel `E.length`, i.e. `2 * C.length` for `E = pairSides C`, suffices
+for a verdict (`bisimEmpty_ne_none`), which the soundness theorems make
+exact (`areEquivalentCore_eq_true_iff`, `areEquivalentCore_eq_false_iff`).
+For Z3's derivative engine it remains to show that such a `C` exists,
+i.e. that the cofactor closure of `smartXor p q` under `z3CofsS` is
+finite.
+
 Since a non-xor leaf `ℓ` is recorded as the pair `(∅, ℓ)`, the union-find
 doubles as an emptiness cache: the class of `∅` is the set of states
 assumed empty. Equivalence and emptiness are one procedure. The cofactor
@@ -775,6 +789,263 @@ theorem areEquivalentCore_false {cofs : RE α → List (α × RE α)} {ev : α �
 
 end Correctness
 
+section Completeness
+
+variable {α : Type}
+
+/-- `C` is closed under cofactors: every leaf of a state in `C` is in `C`. -/
+def CofsClosed (cofs : RE α → List (α × RE α)) (C : List (RE α)) : Prop :=
+  ∀ r ∈ C, ∀ c ∈ cofs r, c.2 ∈ C
+
+instance [DecidableEq α] (cofs : RE α → List (α × RE α)) (C : List (RE α)) :
+    Decidable (CofsClosed cofs C) :=
+  inferInstanceAs (Decidable (∀ r ∈ C, ∀ c ∈ cofs r, c.2 ∈ C))
+
+/-- `ev` decides the guard of every cofactor of a state in `C`. A guard it leaves undecided
+makes its path uncertain, and on an uncertain path the run may give up by design. -/
+def EvDecides (cofs : RE α → List (α × RE α)) (ev : α → Option Bool) (C : List (RE α)) :
+    Prop :=
+  ∀ r ∈ C, ∀ c ∈ cofs r, ev c.1 ≠ none
+
+/-- The two sides of the pair of each leaf in `C`. -/
+def pairSides : List (RE α) → List (RE α)
+  | [] => []
+  | l :: C => (pairOf l).1 :: (pairOf l).2 :: pairSides C
+
+theorem pairSides_length : ∀ C : List (RE α), (pairSides C).length = 2 * C.length
+  | [] => rfl
+  | _ :: C => by
+    simp only [pairSides, List.length_cons, pairSides_length C]
+    omega
+
+theorem mem_pairSides {C : List (RE α)} {l : RE α} (hl : l ∈ C) :
+    (pairOf l).1 ∈ pairSides C ∧ (pairOf l).2 ∈ pairSides C := by
+  induction C with
+  | nil => exact absurd hl List.not_mem_nil
+  | cons l' C ih =>
+    rcases List.mem_cons.mp hl with rfl | hl
+    · exact ⟨List.mem_cons_self, List.mem_cons_of_mem _ List.mem_cons_self⟩
+    · obtain ⟨h1, h2⟩ := ih hl
+      exact ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h1),
+        List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h2)⟩
+
+variable [DecidableEq α] [TotalOrder α]
+
+/-- Pass 2 pushes a leaf only when its pair merges two classes. If the sides of all these
+pairs are in `E`, each push therefore adds to `nonLeaders _ E`. -/
+theorem pushLeaves_count {E : List (RE α)} (es : List (RE α × Bool)) :
+    ∀ (U : UF (RE α)) (S : List (RE α × Bool)),
+      (∀ e ∈ es, (pairOf e.1).1 ∈ E ∧ (pairOf e.1).2 ∈ E) →
+      (pushLeaves U S es).2.length + nonLeaders U E ≤
+        S.length + nonLeaders (pushLeaves U S es).1 E := by
+  induction es with
+  | nil =>
+    intro U S _
+    simp only [pushLeaves]
+    omega
+  | cons e es ih =>
+    intro U S hes
+    have hes' : ∀ e' ∈ es, (pairOf e'.1).1 ∈ E ∧ (pairOf e'.1).2 ∈ E :=
+      fun e' he' => hes e' (List.mem_cons_of_mem e he')
+    cases hm : mergeLeaf U e.1 with
+    | none =>
+      simp only [pushLeaves, hm]
+      exact ih U S hes'
+    | some U' =>
+      simp only [pushLeaves, hm]
+      obtain ⟨hn, rfl⟩ := mergeLeaf_eq_some hm
+      have hlt := nonLeaders_merge (hes e List.mem_cons_self).1 (hes e List.mem_cons_self).2 hn
+      have := ih (Merge U (pairOf e.1).1 (pairOf e.1).2) (e :: S) hes'
+      simp only [List.length_cons] at this ⊢
+      omega
+
+/-- The fuel bound of the loop. On a worklist of certain states in a cofactor-closed `C`, on
+whose guards `ev` is decisive, every path stays certain, so `unc` stays unset and the loop
+gives up only when it runs out of fuel. Each iteration pops a state and pushes one state per
+merge, of two classes that meet `E`. Every such merge adds to `nonLeaders _ E`, which is at
+most `E.length`, so fuel for the worklist plus `E.length - nonLeaders U E` suffices. -/
+theorem bisimLoop_ne_none {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} {C E : List (RE α)} (hC : CofsClosed cofs C)
+    (hdec : EvDecides cofs ev C) (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E)
+    (n : Nat) :
+    ∀ (U : UF (RE α)) (S : List (RE α × Bool)), (∀ e ∈ S, e.1 ∈ C ∧ e.2 = true) →
+      S.length + E.length ≤ n + nonLeaders U E → bisimLoop cofs ev cd n false U S ≠ none := by
+  induction n with
+  | zero =>
+    intro U S _ hlen
+    have := nonLeaders_le U E
+    rcases S with _ | ⟨e, S⟩
+    · simp [bisimLoop]
+    · simp only [List.length_cons] at hlen
+      omega
+  | succ n ih =>
+    intro U S hS hlen
+    rcases S with _ | ⟨⟨r, rc⟩, S⟩
+    · simp [bisimLoop]
+    · obtain ⟨hr, hrc⟩ := hS (r, rc) List.mem_cons_self
+      simp only at hr hrc
+      subst hrc
+      -- `ev` decides the guard of a live cofactor without refuting it, so it proves it.
+      have hsure : ∀ c ∈ cofs r, cofLive ev c = true → guardSure ev c.1 = true := by
+        intro c hc hlive
+        have hne := hdec r hr c hc
+        simp only [cofLive, Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not]
+          at hlive
+        cases hev : ev c.1 with
+        | none => exact absurd hev hne
+        | some b =>
+          cases b
+          · exact absurd hev hlive.2
+          · simp [guardSure, hev]
+      simp only [bisimLoop, Bool.false_and, Bool.false_or, Bool.false_eq_true, ↓reduceIte,
+        Bool.and_true]
+      split
+      · simp
+      · rename_i hnone
+        have hnd : (cofs r).any (fun c => cofLive ev c && leafDist cd c.2) = false := by
+          cases hd : (cofs r).any (fun c => cofLive ev c && leafDist cd c.2)
+          · rfl
+          · obtain ⟨c, hc, hcd⟩ := List.any_eq_true.mp hd
+            simp only [Bool.and_eq_true] at hcd
+            exact absurd (List.any_eq_true.mpr ⟨c, hc, by simp [hcd.1, hcd.2, hsure c hc hcd.1]⟩)
+              hnone
+        rw [hnd]
+        have hes : ∀ e ∈ keptLeaves ev cd true (cofs r),
+            (pairOf e.1).1 ∈ E ∧ (pairOf e.1).2 ∈ E := by
+          intro e he
+          simp only [keptLeaves, List.mem_map, List.mem_filter] at he
+          obtain ⟨c, ⟨hc, _⟩, rfl⟩ := he
+          exact hE c.2 (hC r hr c hc)
+        refine ih _ _ ?_ ?_
+        · intro e he
+          rcases pushLeaves_stack _ he with he | he
+          · exact hS e (List.mem_cons_of_mem _ he)
+          · simp only [keptLeaves, List.mem_map, List.mem_filter, Bool.and_eq_true] at he
+            obtain ⟨c, ⟨hc, hlive, _⟩, rfl⟩ := he
+            exact ⟨hC r hr c hc, by simp [hsure c hc hlive]⟩
+        · have := pushLeaves_count _ U S hes
+          simp only [List.length_cons] at hlen
+          omega
+
+/-- Termination of the emptiness check: if `r0` lies in a cofactor-closed list `C`, on whose
+guards `ev` is decisive, a run with fuel at least the number of pair sides `E` answers. The
+initial merge already joins two classes that meet `E`. With `E = pairSides C`, fuel
+`2 * C.length` suffices. -/
+theorem bisimEmpty_ne_none {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} {C E : List (RE α)} (hC : CofsClosed cofs C)
+    (hdec : EvDecides cofs ev C) (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E)
+    {r0 : RE α} (hr0 : r0 ∈ C) {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    bisimEmpty cofs ev cd fuel r0 ≠ none := by
+  unfold bisimEmpty
+  split
+  · simp
+  split
+  · simp
+  split
+  · simp
+  cases hm : mergeLeaf UF.init r0 with
+  | none => simp
+  | some U =>
+    simp only
+    obtain ⟨hn, rfl⟩ := mergeLeaf_eq_some hm
+    have hlt := nonLeaders_merge (hE r0 hr0).1 (hE r0 hr0).2 hn
+    refine bisimLoop_ne_none hC hdec hE fuel _ _ ?_ ?_
+    · intro e he
+      rw [List.mem_singleton] at he
+      subst he
+      exact ⟨hr0, rfl⟩
+    · simp only [List.length_singleton]
+      omega
+
+variable {σ : Type} [EBA α σ]
+
+/-- Termination of `are_equivalent_core`, for a cofactor-closed `C` containing `p ⊕ q`. -/
+theorem areEquivalentCore_ne_none {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} {C E : List (RE α)} (hC : CofsClosed cofs C)
+    (hdec : EvDecides cofs ev C) (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E)
+    {p q : RE α} (hr0 : smartXor p q ∈ C) {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    areEquivalentCore cofs ev cd fuel p q ≠ none := by
+  unfold areEquivalentCore
+  split
+  · simp
+  · exact bisimEmpty_ne_none hC hdec hE hr0 hfuel
+
+/-- Completeness of the emptiness check: under the hypotheses of the soundness theorems, a
+run that terminates by `bisimEmpty_ne_none` answers `some true` exactly on an empty `r0`. -/
+theorem bisimEmpty_eq_true_iff {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs)
+    (hcomplete : CofsComplete (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hev : EvUnsat (σ := σ) ev) (hcd : CdSound (σ := σ) cd) {C E : List (RE α)}
+    (hC : CofsClosed cofs C) (hdec : EvDecides cofs ev C)
+    (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E) {r0 : RE α} (hr0 : r0 ∈ C)
+    {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    bisimEmpty cofs ev cd fuel r0 = some true ↔ ∀ w : List σ, ¬ L r0 w := by
+  refine ⟨bisimEmpty_true hcomplete hev fuel r0, fun hempty => ?_⟩
+  cases h : bisimEmpty cofs ev cd fuel r0 with
+  | none => exact absurd h (bisimEmpty_ne_none hC hdec hE hr0 hfuel)
+  | some b =>
+    cases b
+    · obtain ⟨w, hw⟩ := bisimEmpty_false hsound hsat hcd fuel r0 h
+      exact absurd hw (hempty w)
+    · rfl
+
+/-- Completeness of the emptiness check: such a run answers `some false` exactly on a
+non-empty `r0`. -/
+theorem bisimEmpty_eq_false_iff {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs)
+    (hcomplete : CofsComplete (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hev : EvUnsat (σ := σ) ev) (hcd : CdSound (σ := σ) cd) {C E : List (RE α)}
+    (hC : CofsClosed cofs C) (hdec : EvDecides cofs ev C)
+    (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E) {r0 : RE α} (hr0 : r0 ∈ C)
+    {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    bisimEmpty cofs ev cd fuel r0 = some false ↔ ∃ w : List σ, L r0 w := by
+  refine ⟨bisimEmpty_false hsound hsat hcd fuel r0, fun ⟨w, hw⟩ => ?_⟩
+  cases h : bisimEmpty cofs ev cd fuel r0 with
+  | none => exact absurd h (bisimEmpty_ne_none hC hdec hE hr0 hfuel)
+  | some b =>
+    cases b
+    · rfl
+    · exact absurd hw (bisimEmpty_true hcomplete hev fuel r0 h w)
+
+/-- Completeness of `are_equivalent_core`: a run that terminates by
+`areEquivalentCore_ne_none` answers `some true` exactly when `p ≡ q`. -/
+theorem areEquivalentCore_eq_true_iff {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs)
+    (hcomplete : CofsComplete (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hev : EvUnsat (σ := σ) ev) (hcd : CdSound (σ := σ) cd) {C E : List (RE α)}
+    (hC : CofsClosed cofs C) (hdec : EvDecides cofs ev C)
+    (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E) {p q : RE α}
+    (hr0 : smartXor p q ∈ C) {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    areEquivalentCore cofs ev cd fuel p q = some true ↔ ∀ w : List σ, L p w ↔ L q w := by
+  refine ⟨areEquivalentCore_true hcomplete hev fuel p q, fun heq => ?_⟩
+  cases h : areEquivalentCore cofs ev cd fuel p q with
+  | none => exact absurd h (areEquivalentCore_ne_none hC hdec hE hr0 hfuel)
+  | some b =>
+    cases b
+    · obtain ⟨w, hw⟩ := areEquivalentCore_false hsound hsat hcd fuel p q h
+      exact absurd (heq w) hw
+    · rfl
+
+/-- Completeness of `are_equivalent_core`: such a run answers `some false` exactly when
+`p ≢ q`. -/
+theorem areEquivalentCore_eq_false_iff {cofs : RE α → List (α × RE α)} {ev : α → Option Bool}
+    {cd : RE α → Bool} (hsound : CofsSound (σ := σ) cofs)
+    (hcomplete : CofsComplete (σ := σ) cofs) (hsat : EvSat (σ := σ) ev)
+    (hev : EvUnsat (σ := σ) ev) (hcd : CdSound (σ := σ) cd) {C E : List (RE α)}
+    (hC : CofsClosed cofs C) (hdec : EvDecides cofs ev C)
+    (hE : ∀ l ∈ C, (pairOf l).1 ∈ E ∧ (pairOf l).2 ∈ E) {p q : RE α}
+    (hr0 : smartXor p q ∈ C) {fuel : Nat} (hfuel : E.length ≤ fuel) :
+    areEquivalentCore cofs ev cd fuel p q = some false ↔ ∃ w : List σ, ¬ (L p w ↔ L q w) := by
+  refine ⟨areEquivalentCore_false hsound hsat hcd fuel p q, fun ⟨w, hw⟩ => ?_⟩
+  cases h : areEquivalentCore cofs ev cd fuel p q with
+  | none => exact absurd h (areEquivalentCore_ne_none hC hdec hE hr0 hfuel)
+  | some b =>
+    cases b
+    · rfl
+    · exact absurd (areEquivalentCore_true hcomplete hev fuel p q h w) hw
+
+end Completeness
+
 section Instances
 
 variable {α σ : Type}
@@ -783,6 +1054,10 @@ variable {α σ : Type}
 exhibits a character, `l_false` otherwise. It decides every guard. -/
 def evOfWit (wit : α → Option σ) (g : α) : Option Bool :=
   some (wit g).isSome
+
+theorem evOfWit_decides (wit : α → Option σ) (cofs : RE α → List (α × RE α))
+    (C : List (RE α)) : EvDecides cofs (evOfWit wit) C :=
+  fun _ _ _ _ => Option.some_ne_none _
 
 variable [EBA α σ]
 

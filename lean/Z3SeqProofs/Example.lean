@@ -207,11 +207,34 @@ example : z3CofsS (σ := Alphabet 3) witCfg3
       (.star (.pred predZero)))] := by
   decide +kernel
 
-example : ∀ w : List (Alphabet 3),
+theorem zeroStarZero_equiv : ∀ w : List (Alphabet 3),
     L (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3) w ↔
       L (.concat (.pred predZero) (.star (.pred predZero))) w :=
   areEquivalentCore_z3S_true witCfg3_sound (evOfWit_unsat RangePred.wit RangePred.wit_complete)
     (cd := fun _ => false) 5 _ _ (by decide +kernel)
+
+-- Completeness (`areEquivalentCore_z3S_complete`) is not vacuous: the two
+-- states `0*0 ⊕ 00*` and `(ε|00*) ⊕ 0*` form a cofactor-closed list, which
+-- the kernel checks, so every run with fuel at least `4` decides `l_true`.
+def zeroStarZeroClosure : List (RE Pred3) :=
+  [.xor (.concat (.star (.pred predZero)) (.pred predZero))
+      (.concat (.pred predZero) (.star (.pred predZero))),
+    .xor (.union .eps (.concat (.pred predZero) (.star (.pred predZero))))
+      (.star (.pred predZero))]
+
+theorem zeroStarZeroClosure_closed :
+    CofsClosed (z3CofsS (σ := Alphabet 3) witCfg3) zeroStarZeroClosure := by
+  decide +kernel
+
+example {fuel : Nat} (hfuel : 4 ≤ fuel) :
+    areEquivalentCore (z3CofsS (σ := Alphabet 3) witCfg3) (evOfWit RangePred.wit)
+      (fun _ => false) fuel
+      (.concat (.star (.pred predZero)) (.pred predZero) : RE Pred3)
+      (.concat (.pred predZero) (.star (.pred predZero))) = some true :=
+  (areEquivalentCore_z3S_complete witCfg3_sound (evOfWit_sat RangePred.wit RangePred.wit_sound)
+    (evOfWit_unsat RangePred.wit RangePred.wit_complete) cdSound_never
+    zeroStarZeroClosure_closed (evOfWit_decides _ _ _) (by decide +kernel)
+    (Nat.le_trans (by decide) hfuel)).1.mpr zeroStarZero_equiv
 
 -- Certainty tracking (#11907). A guard evaluation that decides nothing,
 -- like `eval` on guards built from `select` on an uninterpreted array,

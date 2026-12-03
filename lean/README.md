@@ -159,6 +159,11 @@ derivative leaves with a functional union-find of xor pairs
 This includes Z3's tracking of guards it cannot evaluate (`l_undef`, e.g. a
 `select` on an uninterpreted array): such a guard makes its path uncertain,
 and only a certain path can justify `l_false`.
+Completeness is proved relative to a finite closure: if a cofactor-closed
+list `C` of states contains `p ⊕ q` and the guard evaluation decides all its
+guards, a run with fuel `2 * |C|` always answers, and its answer is exact.
+For Z3's derivative engine (`SmartDerivative.lean`) it remains to prove that
+such a `C` exists, i.e. that the cofactor closure is finite.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).
