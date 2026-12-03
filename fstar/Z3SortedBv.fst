@@ -1004,12 +1004,13 @@ let lemma_div_bound (m n:pos) (x:nat{x < pow2 (m + n)})
   : Lemma (0 <= x / pow2 n /\ x / pow2 n < pow2 m) =
   M.pow2_plus m n;
   M.lemma_div_mod x (pow2 n)
-#pop-options
 
 let lemma_concat_numeric_result (v n x y p:int)
   : Lemma (requires p > 0 /\ 0 <= y /\ y < p /\ v == x * p + y)
-          (ensures (v == n) <==> (x == n / p /\ y == n % p)) =
+          (ensures ((v == n) <==> (x == n / p /\ y == n % p)) /\
+                   ((v = n) == ((y = n % p) && (x = n / p)))) =
   lemma_split_numeral x y n p
+#pop-options
 
 #push-options "--fuel 4 --ifuel 2 --z3rlimit 40"
 let lemma_concat_numeral_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
