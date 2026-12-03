@@ -349,6 +349,83 @@ static void check_datatype_commands(char const* input, char const* expected) {
     Z3_del_context(ctx);
 }
 
+static void test_scoped_sort_alias_datatype() {
+    check_datatype_commands(
+        "(declare-datatypes ((Option 1)) ((par (X) ((none) (some (val X))))))\n"
+        "(define-sort OO () (Option (Option Bool)))\n"
+        "(push 1)\n(declare-const y OO)\n(pop 1)\n"
+        "(assert (distinct (as none OO) (as none OO)))\n"
+        "(check-sat)\n", "unsat\n");
+    check_datatype_commands(
+        "(declare-datatype Lst (par (T) ((nil) (cons (head T) (tail (Lst T))))))\n"
+        "(define-sort LI () (Lst Int))\n"
+        "(push)\n(declare-const x LI)\n(pop)\n"
+        "(assert (distinct (as nil LI) (as nil LI)))\n"
+        "(check-sat)\n", "unsat\n");
+    check_datatype_commands(
+        "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
+        "(define-sort OP (T) (Option T))\n"
+        "(define-sort Wrapped (T) (Array Int (OP T)))\n"
+        "(push)\n(declare-const x (Wrapped Int))\n"
+        "(push)\n(declare-const y (OP Bool))\n(pop 2)\n"
+        "(push)\n(declare-const z (Wrapped Int))\n(pop)\n"
+        "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n"
+        "(check-sat)\n", "unsat\n");
+    {
+        cmd_context ctx;
+        ctx.set_global_decls(true);
+        std::istringstream input(
+            "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
+            "(define-sort OP (T) (Option T))\n"
+            "(push)\n(declare-const x (OP Int))\n(pop)\n"
+            "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n");
+        ENSURE(parse_smt2_commands(ctx, input));
+        smt_params params;
+        smt::context smt_ctx(ctx.m(), params);
+        for (expr* a : ctx.assertions())
+            smt_ctx.assert_expr(a);
+        ENSURE(l_false == smt_ctx.check());
+    }
+    check_datatype_commands(
+        "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
+        "(define-sort OP (T) (Option T))\n"
+        "(push)\n(declare-const x (OP Int))\n"
+        "(declare-const y (OP Bool))\n(check-sat)\n", "sat\n");
+    check_datatype_commands(
+        "(declare-datatype Pair (par (A B) ((empty) (pair (first A) (second B)))))\n"
+        "(define-sort P (A B) (Pair A B))\n"
+        "(declare-const before (P Int Bool))\n"
+        "(push)\n(declare-const x (P Bool Int))\n"
+        "(declare-const y (P Int Int))\n"
+        "(push)\n(declare-const z (P Bool Bool))\n(pop)\n"
+        "(assert (= (as empty (P Bool Bool)) (as empty (P Bool Bool))))\n"
+        "(pop)\n"
+        "(assert (= before (pair 1 true)))\n"
+        "(assert (= (first before) 1))\n"
+        "(assert (distinct (as empty (P Bool Int)) (as empty (P Bool Int))))\n"
+        "(check-sat)\n", "unsat\n");
+    {
+        cmd_context ctx;
+        std::ostringstream out;
+        ctx.set_regular_stream(out);
+        std::istringstream input(
+            "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
+            "(push)\n(define-sort OP (T) (Option T))\n"
+            "(declare-const x (OP Int))\n(pop)\n");
+        ENSURE(parse_smt2_commands(ctx, input));
+        ENSURE(!ctx.find_psort_decl(symbol("OP")));
+        std::istringstream retry(
+            "(define-sort OP (T) (Option T))\n"
+            "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n");
+        ENSURE(parse_smt2_commands(ctx, retry));
+        smt_params params;
+        smt::context smt_ctx(ctx.m(), params);
+        for (expr* a : ctx.assertions())
+            smt_ctx.assert_expr(a);
+        ENSURE(l_false == smt_ctx.check());
+    }
+}
+
 static void test_inferred_match_constructor() {
     check_datatype_commands(
         "(declare-datatype O (par (X) ((none) (some (val X)))))\n"
@@ -635,6 +712,7 @@ static void test_non_recursive_recognizer_phases() {
 
 void tst_parametric_datatype() {
     test_failed_datatype_declarations();
+    test_scoped_sort_alias_datatype();
     test_non_recursive_recognizer_phases();
     test_inferred_match_constructor();
     test_sequence_field_occurs_check();
