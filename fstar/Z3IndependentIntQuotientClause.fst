@@ -14,23 +14,6 @@ module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module V = Z3DatatypeValue
 
-let guarded (high low result:expr) : bool =
-  match high, low, result with
-  | App _ [x; d], App n [App g [x'; z]], App eq [z'; App div [x''; d']] ->
-    A.comparison high = Some (A.Ge, x, d) && get_sort x = A.int_s &&
-    T.classify n = T.Negation &&
-    A.comparison (App g [x'; z]) = Some (A.Ge, x', z) &&
-    AR.int_numeral 0 z && AR.int_numeral 0 z' &&
-    eq = R.eq_decl A.int_s && DV.classify div = DV.Quotient &&
-    x = x' && x = x'' && d = d'
-  | _, _, _ -> false
-
-let check (conclusion:expr) : bool =
-  match conclusion with
-  | App f [high; low; result] ->
-    T.classify f = T.Nary B.Or && guarded high low result
-  | _ -> false
-
 let rec lemma_literals_scoped (es:list expr) (e:expr)
   : Lemma (requires D.scoped_args [] es /\ L.mem e es)
           (ensures D.scoped [] e) (decreases es) =
