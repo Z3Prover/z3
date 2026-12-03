@@ -492,6 +492,11 @@ let rec lemma_add_sufficient_aux (fuel steps width:nat) (a b:compact)
     (match choose_metered (fuel - 1) a b with
      | None -> ()
      | Some (_, ar, br, work) ->
+       Math.lemma_mult_le_left 2 (compact_weight a + compact_weight b + 1) (width + 1);
+       Math.distributivity_sub_left steps 1 (3 + 2 * width);
+       assert (1 + work <= 3 + 2 * width);
+       assert (fuel - 1 - work >= 1 + (steps - 1) * (3 + 2 * width))
+         by (FStar.Tactics.V2.smt_sync' 0 0);
        lemma_add_sufficient_aux (fuel - 1 - work) (steps - 1) width ar br)
 
 let lemma_add_metered_sufficient (fuel:nat) (a b:compact)
