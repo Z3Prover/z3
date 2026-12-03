@@ -8,6 +8,14 @@ on:
         description: Probe runner readiness or execute the latest upstream plan
         type: string
         default: work
+      expected_source_sha:
+        description: Approved immutable checker revision for work
+        type: string
+        default: ''
+      expected_control_sha:
+        description: Approved immutable dispatch/control revision for work
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -38,16 +46,26 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODE: ${{ inputs.mode }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
+          EXPECTED_CONTROL_SHA: ${{ inputs.expected_control_sha }}
         with:
           script: |
             const repo = {owner: 'Z3Prover', repo: 'z3'};
-            const preparing = process.env.MODE === 'prepare';
-            if (preparing && (context.eventName !== 'workflow_dispatch' ||
+            const mode = process.env.MODE || 'work';
+            const preparing = mode === 'prepare';
+            const working = mode === 'work';
+            const pinned = preparing || working;
+            if (pinned && (context.eventName !== 'workflow_dispatch' ||
                 context.ref !== 'refs/heads/feat/fstar-independent-proof-checker' ||
                 !/^[a-f0-9]{40}$/.test(context.sha)))
-              throw new Error('Preparation requires an immutable feature-branch dispatch');
+              throw new Error('Pinned execution requires an immutable feature-branch dispatch');
+            if (working && (!/^[a-f0-9]{40}$/.test(process.env.EXPECTED_SOURCE_SHA || '') ||
+                process.env.EXPECTED_CONTROL_SHA !== context.sha))
+              throw new Error('Work requires approved immutable source and control revisions');
             const {data} = await github.rest.repos.getCommit({...repo,
-              ref: preparing ? context.sha : 'feat/fstar-independent-proof-checker'});
+              ref: pinned ? context.sha : 'feat/fstar-independent-proof-checker'});
+            if (pinned && data.sha !== context.sha)
+              throw new Error('Resolved control revision does not match the dispatch');
             core.setOutput('sha', data.sha);
       - name: Checkout trusted control code, never worker or producer code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,6 +79,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODE: ${{ inputs.mode || 'work' }}
+          EXPECTED_SOURCE_SHA: ${{ inputs.expected_source_sha }}
         with:
           script: |
             const fs = require('node:fs');
@@ -75,6 +94,7 @@ jobs:
             } else {
               const {prepare} = require('./.github/scripts/pulse-swarm.cjs');
               const task = await prepare({github, context, core, config, mode: process.env.MODE,
+                sourceSha: process.env.MODE === 'work' ? process.env.EXPECTED_SOURCE_SHA : undefined,
                 directory: path.join(process.env.RUNNER_TEMP, 'pulse-swarm-plan')});
               await require('./.github/scripts/pulse-swarm.cjs').workerMatrix({github, context, core, config, task});
             }

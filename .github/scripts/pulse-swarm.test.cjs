@@ -175,6 +175,70 @@ test('preparation-only plans pin the dispatch revision without evidence or hando
     await assert.rejects(workerMatrix({...args, task: {...task, credits: 30}}), /Invalid or stale/);
 });
 
+test('work control rejects missing approvals and dispatch drift before any checkout or worker', async () => {
+    const workflow = fs.readFileSync(path.join(__dirname, '..', 'workflows', 'pulse-swarm-execute.yml'), 'utf8');
+    const section = workflow.split('- name: Resolve trusted upstream control revision')[1]
+        .split('- name: Checkout trusted control code')[0];
+    const script = section.split('script: |')[1].trim().split(/\r?\n/)
+        .map(line => line.trimStart()).join('\n');
+    const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+    const resolve = new AsyncFunction('github', 'context', 'core', 'process', script);
+    const control = 'c'.repeat(40), source = 'b'.repeat(40);
+    const context = {eventName: 'workflow_dispatch',
+        ref: 'refs/heads/feat/fstar-independent-proof-checker', sha: control};
+    const env = {MODE: 'work', EXPECTED_SOURCE_SHA: source, EXPECTED_CONTROL_SHA: control};
+    const requests = [], outputs = {};
+    const github = {rest: {repos: {getCommit: async args => {
+        requests.push(args.ref);
+        return {data: {sha: args.ref === control ? control : sha}};
+    }}}};
+    const core = {setOutput(name, value) {outputs[name] = value;}};
+    await resolve(github, context, core, {env});
+    assert.deepEqual(requests, [control]);
+    assert.equal(outputs.sha, control);
+    await resolve(github, context, core, {env: {MODE: 'prepare'}});
+    assert.equal(outputs.sha, control);
+    for (const change of [
+        {env: {MODE: ''}},
+        {env: {...env, EXPECTED_SOURCE_SHA: ''}},
+        {env: {...env, EXPECTED_SOURCE_SHA: 'mutable-branch'}},
+        {env: {...env, EXPECTED_CONTROL_SHA: ''}},
+        {context: {...context, sha}},
+        {context: {...context, eventName: 'schedule'}},
+        {context: {...context, ref: 'refs/heads/master'}},
+    ]) {
+        const blocked = {rest: {repos: {getCommit() {assert.fail('Unapproved execution queried control code');}}}};
+        await assert.rejects(resolve(blocked, change.context || context, core,
+            {env: change.env || env}), /requires/);
+    }
+    await assert.rejects(resolve({rest: {repos: {getCommit: async () => ({data: {sha}})}}},
+        context, core, {env}), /does not match the dispatch/);
+});
+
+test('work planning uses only the approved source SHA even when the branch has advanced', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-swarm-pinned-work-test-'));
+    t.after(() => fs.rmSync(directory, {recursive: true, force: true}));
+    const pinned = 'b'.repeat(40), requests = [];
+    const config = {repository: 'Z3Prover/z3', source_repository: 'Z3Prover/z3',
+        source_ref: 'mutable-branch', credits_per_worker: 30};
+    const github = {rest: {repos: {getCommit: async args => {
+        requests.push(args.ref);
+        return {data: {sha: args.repo === 'z3' && args.ref === pinned ? pinned : sha}};
+    }}, actions: {listWorkflowRuns: async () => ({data: {workflow_runs: []}})}}};
+    const core = {summary: {addHeading() {return this;}, addRaw() {return this;}, async write() {}}};
+    const args = {github, core, config, directory, sourceSha: pinned,
+        context: {repo: {owner: 'Z3Prover', repo: 'z3'}, sha}};
+    const task = await prepare(args);
+    assert.deepEqual(requests, [pinned, 'master']);
+    assert.equal(task.source_ref, pinned);
+    assert.equal(task.source_sha, pinned);
+    assert.equal(task.credits, 30);
+    for (const sourceSha of ['', 'mutable-branch'])
+        await assert.rejects(prepare({...args, sourceSha}), /requires an immutable revision/);
+    github.rest.repos.getCommit = async () => ({data: {sha}});
+    await assert.rejects(prepare(args), /Invalid source revision/);
+});
+
 test('preparation-only tasks cannot invoke work or probe inference even with a ready checker', t => {
     const f = fixture(t);
     const taskFile = path.join(f.root, 'task.json');

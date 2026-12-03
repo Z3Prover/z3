@@ -11,6 +11,12 @@ on:
         type: choice
         options: [work, prepare, probe, preflight]
         default: work
+      expected_source_sha:
+        description: Approved immutable checker revision (required for work)
+        type: string
+      expected_control_sha:
+        description: Approved immutable dispatch/control revision (required for work)
+        type: string
   push:
     branches: [feat/fstar-independent-proof-checker]
     paths: ['.github/workflows/pulse-swarm-workers.yml']
@@ -23,6 +29,8 @@ permissions:
 jobs:
   swarm:
     if: github.repository == 'Z3Prover/z3' && github.event_name != 'push'
-    uses: Z3Prover/z3/.github/workflows/pulse-swarm-execute.yml@feat/fstar-independent-proof-checker
+    uses: ./.github/workflows/pulse-swarm-execute.yml
     with:
       mode: ${{ inputs.mode || 'work' }}
+      expected_source_sha: ${{ inputs.expected_source_sha || '' }}
+      expected_control_sha: ${{ inputs.expected_control_sha || '' }}

@@ -24,16 +24,19 @@ function selectReport(run, artifacts, kind) {
     return matches[0];
 }
 
-async function prepare({github, context, core, config, directory, mode = 'work'}) {
+async function prepare({github, context, core, config, directory, mode = 'work', sourceSha}) {
     if (![config.repository, config.execution_repository].includes(`${context.repo.owner}/${context.repo.repo}`))
         throw new Error('Swarm control runs only upstream or on its configured execution backend');
     const source = repo(config.source_repository);
     if (!['work', 'prepare'].includes(mode)) throw new Error('Invalid plan mode');
-    const sourceRef = mode === 'prepare' ? context.sha : config.source_ref;
+    if (sourceSha !== undefined && !/^[a-f0-9]{40}$/.test(sourceSha))
+        throw new Error('Authorized work source requires an immutable revision');
+    const sourceRef = mode === 'prepare' ? context.sha : sourceSha ?? config.source_ref;
     if (mode === 'prepare' && !/^[a-f0-9]{40}$/.test(sourceRef || ''))
         throw new Error('Preparation requires a pinned dispatch revision');
     const {data: commit} = await github.rest.repos.getCommit({...source, ref: sourceRef});
-    if (!/^[a-f0-9]{40}$/.test(commit.sha) || (mode === 'prepare' && commit.sha !== sourceRef))
+    if (!/^[a-f0-9]{40}$/.test(commit.sha) ||
+        ((mode === 'prepare' || sourceSha !== undefined) && commit.sha !== sourceRef))
         throw new Error('Invalid source revision');
     const {data: corpus} = await github.rest.repos.getCommit({owner: 'Z3Prover', repo: 'z3test', ref: 'master'});
     if (!/^[a-f0-9]{40}$/.test(corpus.sha)) throw new Error('Invalid public benchmark corpus revision');
