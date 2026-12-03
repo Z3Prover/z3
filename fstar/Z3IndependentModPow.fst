@@ -3,10 +3,23 @@ module Z3IndependentModPow
 module F = FStar.Math.Fermat
 module M = FStar.Math.Lemmas
 
+#push-options "--fuel 1 --ifuel 0"
 let rec lemma_pow_plus (a:int) (n m:nat)
   : Lemma (F.pow a (n + m) == F.pow a n * F.pow a m)
           (decreases n) =
-  if n > 0 then lemma_pow_plus a (n - 1) m
+  if n > 0 then
+    calc (==) {
+      F.pow a (n + m);
+      == { }
+      a * F.pow a ((n + m) - 1);
+      == { lemma_pow_plus a (n - 1) m }
+      a * (F.pow a (n - 1) * F.pow a m);
+      == { }
+      (a * F.pow a (n - 1)) * F.pow a m;
+      == { }
+      F.pow a n * F.pow a m;
+    }
+#pop-options
 
 let rec pow_mod (a:int) (e:nat) (p:pos)
   : Tot (r:int{0 <= r /\ r < p /\ r == F.pow a e % p})
