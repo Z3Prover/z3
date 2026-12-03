@@ -27,6 +27,12 @@ Hence the cofactor targets of a loop-free regex are loop-free and in the
 normal form `RE.NF`, concat-locally stable with sorted chains
 (`cofTargets_loopFree`, `cofTargets_NF`), and on such a concatenation
 `derivLeavesOp` never re-associates (`derivLeavesOp_concat_of_CLS`).
+
+So on a concat-locally stable regex the derivative engine descends only into
+operands, its fuel only has to cover the depth `RE.depth` of the regex
+(`derivLeaves_fuel`), and up to Z3's depth limit of 512 the cofactor targets
+are the cleaned leaves of the structural recursion `derivLeavesS`
+(`derivLeavesS_eq`, `cofTargets_eq_S`).
 -/
 namespace Z3SeqProofs
 
@@ -1445,5 +1451,110 @@ theorem derivLeavesOp_concat_of_CLS (lam : RE α → List (RE α)) {r1 r2 : RE �
   rw [derivLeavesOp, ite_eq_right hn]
 
 end Closed
+
+/-! ## Fuel
+
+`deriveRec` spends one unit of fuel per node on its way down, and on a
+concat-locally stable regex it descends only into operands
+(`derivLeavesOp_concat_of_CLS`). So the fuel `RE.depth r` suffices, and
+every larger fuel gives the same leaves (`derivLeaves_fuel`): the leaves of a
+concat-locally stable regex of depth at most 512 are those of the structural
+recursion `derivLeavesS` (`derivLeavesS_eq`, `cofTargets_eq_S`). This is also
+when Z3's `derive_rec`, which returns a stuck derivative once `m_depth`
+reaches `m_max_depth = 512`, never gets stuck. -/
+
+/-- The depth of a regex; atoms have depth 1. -/
+def RE.depth : RE α → Nat
+  | .eps | .bot | .pred _ => 1
+  | .union x y | .inter x y | .xor x y | .concat x y => max x.depth y.depth + 1
+  | .star x | .compl x => x.depth + 1
+  | .loop x _ _ => x.depth + 1
+
+theorem RE.depth_pos (r : RE α) : 0 < r.depth := by
+  cases r <;> exact Nat.succ_pos _
+
+section Fuel
+variable [DecidableEq α] [TotalOrder (RE α)]
+
+/-- On a concat-locally stable regex, `derivLeavesOp` reads `lam` only on
+operands. -/
+theorem derivLeavesOp_congr {lam1 lam2 : RE α → List (RE α)} {r : RE α} (hr : r.CLS)
+    (h : ∀ s : RE α, s.CLS → s.depth < r.depth → lam1 s = lam2 s) :
+    derivLeavesOp lam1 r = derivLeavesOp lam2 r := by
+  have hl : ∀ x y : RE α, x.depth < max x.depth y.depth + 1 :=
+    fun _ _ => Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hr' : ∀ x y : RE α, y.depth < max x.depth y.depth + 1 :=
+    fun _ _ => Nat.lt_succ_of_le (Nat.le_max_right _ _)
+  cases r with
+  | concat r1 r2 =>
+    have hc : appendR r1 r2 = .concat r1 r2 ∧ r1.CLS ∧ r2.CLS := hr
+    rw [derivLeavesOp_concat_of_CLS lam1 hr, derivLeavesOp_concat_of_CLS lam2 hr,
+      h r1 hc.2.1 (hl r1 r2), h r2 hc.2.2 (hr' r1 r2)]
+  | union r1 r2 =>
+    have hc : r1.CLS ∧ r2.CLS := hr
+    rw [derivLeavesOp, derivLeavesOp, h r1 hc.1 (hl r1 r2), h r2 hc.2 (hr' r1 r2)]
+  | inter r1 r2 =>
+    have hc : r1.CLS ∧ r2.CLS := hr
+    rw [derivLeavesOp, derivLeavesOp, h r1 hc.1 (hl r1 r2), h r2 hc.2 (hr' r1 r2)]
+  | xor r1 r2 =>
+    have hc : r1.CLS ∧ r2.CLS := hr
+    rw [derivLeavesOp, derivLeavesOp, h r1 hc.1 (hl r1 r2), h r2 hc.2 (hr' r1 r2)]
+  | star r1 => rw [derivLeavesOp, derivLeavesOp, h r1 hr (Nat.lt_succ_self _)]
+  | compl r1 => rw [derivLeavesOp, derivLeavesOp, h r1 hr (Nat.lt_succ_self _)]
+  | loop _ _ _ => exact (hr : False).elim
+  | pred _ => rfl
+  | eps => rfl
+  | bot => rfl
+
+theorem derivLeavesCore_congr {lam1 lam2 : RE α → List (RE α)} {r : RE α} (hr : r.CLS)
+    (h : ∀ s : RE α, s.CLS → s.depth < r.depth → lam1 s = lam2 s) :
+    derivLeavesCore lam1 r = derivLeavesCore lam2 r := by
+  unfold derivLeavesCore
+  rw [derivLeavesOp_congr hr h]
+
+/-- On a concat-locally stable regex, every fuel from its depth on gives the
+same leaves. -/
+theorem derivLeaves_fuel : ∀ (d : Nat) {r : RE α} {n : Nat}, r.CLS → r.depth ≤ d →
+    r.depth ≤ n → derivLeaves n r = derivLeaves r.depth r := by
+  intro d
+  induction d with
+  | zero =>
+    intro r _ _ hd _
+    exact absurd hd (Nat.not_le_of_gt r.depth_pos)
+  | succ d ih =>
+    intro r n hr hd hn
+    have hp := r.depth_pos
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    obtain ⟨e, he⟩ : ∃ e, r.depth = e + 1 := ⟨r.depth - 1, by omega⟩
+    rw [he, derivLeaves, derivLeaves]
+    refine derivLeavesCore_congr hr fun s hs hsd => ?_
+    exact (ih (n := m) hs (by omega) (by omega)).trans
+      (ih (n := e) hs (by omega) (by omega)).symm
+
+/-- The leaves of the derivative with just enough fuel. -/
+def derivLeavesS (r : RE α) : List (RE α) := derivLeaves r.depth r
+
+theorem derivLeaves_eq_S {r : RE α} (hr : r.CLS) {n : Nat} (hn : r.depth ≤ n) :
+    derivLeaves n r = derivLeavesS r :=
+  derivLeaves_fuel r.depth hr (Nat.le_refl _) hn
+
+/-- On a concat-locally stable regex, `derivLeavesS` unfolds as a structural
+recursion: one step of the derivative engine over `derivLeavesS` of the
+operands. -/
+theorem derivLeavesS_eq {r : RE α} (hr : r.CLS) :
+    derivLeavesS r = derivLeavesCore derivLeavesS r := by
+  have hp := r.depth_pos
+  obtain ⟨e, he⟩ : ∃ e, r.depth = e + 1 := ⟨r.depth - 1, by omega⟩
+  rw [derivLeavesS, he, derivLeaves]
+  refine derivLeavesCore_congr hr fun s hs hsd => ?_
+  exact derivLeaves_eq_S hs (by omega)
+
+/-- The cofactor targets of a concat-locally stable regex of depth at most
+512 are the cleaned leaves of `derivLeavesS`, other than `∅`. -/
+theorem cofTargets_eq_S {r : RE α} (hr : r.CLS) (hd : r.depth ≤ 512) :
+    cofTargets r = ((derivLeavesS r).map cleanLeaf).filter fun s => !s.isEmpty := by
+  rw [cofTargets, derivLeaves_eq_S hr hd]
+
+end Fuel
 
 end Z3SeqProofs
