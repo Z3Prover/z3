@@ -16,29 +16,6 @@ module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module V = Z3DatatypeValue
 
-let product (s:S.checked_schema) (facts:list expr) (p:expr) : bool =
-  match p with
-  | App f [x; y] ->
-    RL.classify f = RL.Calculate A.Mul && D.scoped [] p &&
-    ((LIN.refutes s facts (RP.bound true x) && LIN.refutes s facts (RP.bound true y)) ||
-     (LIN.refutes s facts (RP.bound false x) && LIN.refutes s facts (RP.bound false y))) &&
-    LIN.refutes s (RP.bound true p :: facts) R.false_expr
-  | _ -> false
-
-let rec candidate (s:S.checked_schema) (facts:list expr) (fuel:nat) (rest:list expr)
-  : Tot (p:option expr{Some? p ==> product s facts (Some?.v p)}) (decreases fuel) =
-  if fuel = 0 then None
-  else match rest with
-  | [] -> None
-  | p :: tail -> if product s facts p then Some p else candidate s facts (fuel - 1) tail
-
-let witness (s:S.checked_schema) (facts:list expr) : option expr =
-  candidate s facts 32 (L.concatMap (RP.products 16) facts)
-
-let check (s:S.checked_schema) (facts:list expr) : bool =
-  RL.real_primitive s && L.length facts <= 30 &&
-  Some? (arguments_budget 4096 facts) && Some? (witness s facts)
-
 #push-options "--using_facts_from 'Prims FStar.Real' --fuel 0 --ifuel 0"
 let lemma_multiply (x y:real)
   : Lemma (requires (x >=. 0.0R /\ y >=. 0.0R) \/ (x <=. 0.0R /\ y <=. 0.0R))
