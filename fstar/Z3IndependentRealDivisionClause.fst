@@ -12,20 +12,6 @@ module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module V = Z3DatatypeValue
 
-let guarded (guard body:expr) : bool =
-  match guard, body with
-  | App eg [App z []; d], App eb [x; App mul [d'; App div [x'; d'']]] ->
-    eg = R.eq_decl A.real_s && eb = R.eq_decl A.real_s &&
-    RL.classify z = RL.Numeral 0 1 &&
-    RL.classify mul = RL.Calculate A.Mul && RL.classify div = RL.Divide &&
-    d = d' && d = d'' && x = x'
-  | _, _ -> false
-
-let check (conclusion:expr) : bool =
-  match DT.literals conclusion with
-  | [guard; body] -> guarded guard body || guarded body guard
-  | _ -> false
-
 let rec lemma_literals_scoped (es:list expr) (e:expr)
   : Lemma (requires D.scoped_args [] es /\ L.mem e es)
           (ensures D.scoped [] e) (decreases es) =

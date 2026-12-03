@@ -1,12 +1,27 @@
 module Z3IndependentRealDivisionClause
 
 open Z3AstTheory
+module A = Z3LinearArithmeticAst
+module DT = Z3SortedDatatype
+module R = Z3ClauseSyntax
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module V = Z3DatatypeValue
 module RL = Z3SortedReal
 
-val check (conclusion:expr) : bool
+let guarded (guard body:expr) : bool =
+  match guard, body with
+  | App eg [App z []; d], App eb [x; App mul [d'; App div [x'; d'']]] ->
+    eg = R.eq_decl A.real_s && eb = R.eq_decl A.real_s &&
+    RL.classify z = RL.Numeral 0 1 &&
+    RL.classify mul = RL.Calculate A.Mul && RL.classify div = RL.Divide &&
+    d = d' && d = d'' && x = x'
+  | _, _ -> false
+
+let check (conclusion:expr) : bool =
+  match DT.literals conclusion with
+  | [guard; body] -> guarded guard body || guarded body guard
+  | _ -> false
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
   (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
