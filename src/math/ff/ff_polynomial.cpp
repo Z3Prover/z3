@@ -138,7 +138,7 @@ namespace ff {
                 constant_deps[f.begin()->first[0]] = f.dependencies;
             }
         }
-        unsigned before_bounds = eqs.size();
+        size_t before_bounds = eqs.size();
         if (bit_bounds) {
             std::vector<polynomial> facts;
             for (auto const &f : eqs) {
@@ -186,7 +186,7 @@ namespace ff {
             }
             eqs.insert(eqs.end(), facts.begin(), facts.end());
         }
-        unsigned original = eqs.size();
+        size_t original = eqs.size();
         // If r + B = 0 and the same r + C = 0 occur, subtraction gives
         // B = C. Here B,C are linear combinations of known Boolean digits;
         // r may be a nonlinear circuit expression. Normalize by a nonzero
@@ -218,7 +218,7 @@ namespace ff {
                 if (!fresh)
                     differences.push_back(scale(add(std::move(digits), it->second, rational(-1)), leading));
             }
-        for (unsigned j = 0; j < original + differences.size(); ++j) {
+        for (size_t j = 0; j < original + differences.size(); ++j) {
             tick();
             auto const &candidate = j < original ? eqs[j] : differences[j - original];
             auto premises = candidate.dependencies;
@@ -270,7 +270,7 @@ namespace ff {
                 // sum lies in [0,2^n-1]. Requiring 2^n <= p keeps that
                 // entire interval in [0,p-1], where reduction is injective.
                 return side.empty() ||
-                       (side.rbegin()->first + 1 == side.size() && rational::power_of_two(side.size()) <= prime);
+                       (side.rbegin()->first + 1 == side.size() && rational::power_of_two(static_cast<unsigned>(side.size())) <= prime);
             };
             if (!valid || !contiguous(positive) || !contiguous(negative))
                 continue;
@@ -283,13 +283,13 @@ namespace ff {
             }
             if (positive.empty())
                 continue;
-            unsigned first = eqs.size();
+            size_t first = eqs.size();
             if (negative.empty()) {
                 // The unique canonical target must lie in the n-bit range.
                 // Outside it there is no solution; inside it uniqueness of
                 // binary expansion fixes every bit to the target's digit.
                 rational value = mod(-offset, prime);
-                if (value >= rational::power_of_two(positive.size()))
+                if (value >= rational::power_of_two(static_cast<unsigned>(positive.size())))
                     eqs.push_back(constant(rational(1)));
                 else
                     for (auto const &[position, v] : positive) {
@@ -309,10 +309,10 @@ namespace ff {
             }
             // The equation, used pins and participating digit domains suffice
             // for the no-wrap deduction. Unrelated equations are not premises.
-            for (unsigned i = first; i < eqs.size(); ++i)
+            for (size_t i = first; i < eqs.size(); ++i)
                 eqs[i].dependencies.insert(premises.begin(), premises.end());
         }
-        unsigned added = eqs.size() - before_bounds;
+        unsigned added = static_cast<unsigned>(eqs.size() - before_bounds);
         m_bit_facts += added;
         if (added)
             ++m_bit_rounds;
@@ -412,7 +412,7 @@ namespace ff {
     bool engine::small_quotient(std::vector<polynomial> const &bs, std::set<unsigned> &vars) {
         if (bs.size() > 128) return false;
         std::set<unsigned> bounded;
-        unsigned terms = 0;
+        size_t terms = 0;
         for (auto const &f : bs) {
             tick();
             if (f.empty()) continue;
@@ -489,7 +489,7 @@ namespace ff {
         // dependencies are retained even when intermediate terms cancel.
         bs.insert(bs.end(), facts.begin(), facts.end());
         basis(bs);
-        m_quotient_facts += facts.size();
+        m_quotient_facts += static_cast<unsigned>(facts.size());
         return true;
     }
 
@@ -680,7 +680,7 @@ namespace ff {
         // polynomial evaluation's substitution law, valid for both =0 and !=0.
         // The substituted definition carries its premise dependencies with it.
         ++m_substitutions;
-        m_substituted_terms += f.size();
+        m_substituted_terms += static_cast<unsigned>(f.size());
         polynomial out;
         out.dependencies = f.dependencies;
         for (auto const &[mon, coeff] : f) {
@@ -943,7 +943,7 @@ namespace ff {
             monomial mon = *pending.begin();
             pending.erase(pending.begin());
             uint64_t mask = div_masks ? support_mask(mon) : 0;
-            unsigned count = sparse_matrix_reducers ? reducer_order.size() : bs.size();
+            size_t count = sparse_matrix_reducers ? reducer_order.size() : bs.size();
             for (unsigned k = 0; k < count; ++k) {
                 unsigned j = sparse_matrix_reducers ? reducer_order[k] : k;
                 if (sparse_matrix_reducers) tick();
@@ -1019,7 +1019,7 @@ namespace ff {
         std::map<monomial, unsigned, monomial_order> indices;
         std::vector<monomial> monomials;
         for (auto const &mon : columns) {
-            indices.emplace(mon, monomials.size());
+            indices.emplace(mon, static_cast<unsigned>(monomials.size()));
             monomials.push_back(mon);
         }
         auto column_index = [&](monomial const &mon, monomial const *factor) {
@@ -1384,16 +1384,16 @@ namespace ff {
                     }
                     if (skip) { ++m_gm_skips; continue; }
                     if (gm_pairs) {
-                        auto [it, inserted] = live_pairs.emplace(pair_key(j, bs.size()), lcm);
+                        auto [it, inserted] = live_pairs.emplace(pair_key(j, static_cast<unsigned>(bs.size())), lcm);
                         if (adaptive_basis && inserted) live_pair_payload += it->second.capacity() * sizeof(unsigned);
                     }
                     if (ordered) {
                         unsigned rank = sugar_pairs ? std::max(
                             bs[j].sugar + static_cast<unsigned>(lcm.size() - bs[j].begin()->first.size()),
-                            f.sugar + static_cast<unsigned>(lcm.size() - right.size())) : lcm.size();
-                        ranked.emplace(rank, j, bs.size());
+                            f.sugar + static_cast<unsigned>(lcm.size() - right.size())) : static_cast<unsigned>(lcm.size());
+                        ranked.emplace(rank, j, static_cast<unsigned>(bs.size()));
                     }
-                    else pairs.emplace_back(j, bs.size());
+                    else pairs.emplace_back(j, static_cast<unsigned>(bs.size()));
                     check_pair_storage();
                 }
                 if (adaptive_basis) {
@@ -1583,7 +1583,7 @@ namespace ff {
         return r;
     }
     void engine::split_roots(polynomial const &f, unsigned v, std::vector<rational> &out) {
-        unsigned degree = f.begin()->first.size();
+        size_t degree = f.begin()->first.size();
         if (degree == 0)
             return;
         if (degree == 1) {
@@ -1726,7 +1726,7 @@ namespace ff {
                             size_t degree_cap = std::max(size_t(8), 2 * g.begin()->first.size());
                             for (auto const &[m, c] : g) {
                                 tick();
-                                unsigned power = std::count(m.begin(), m.end(), v);
+                                auto power = std::count(m.begin(), m.end(), v);
                                 size_t expansion = 1;
                                 if (m.size() + power * (def.begin()->first.size() - 1) > degree_cap) return true;
                                 for (unsigned k = 0; k < power; ++k) {
@@ -1780,7 +1780,7 @@ namespace ff {
             // and an interval smaller than the field. The original tactic did this
             // only before elimination, missing later circuit layers.
             if (observer) break;
-            unsigned first = eqs.size();
+            unsigned first = static_cast<unsigned>(eqs.size());
             if (!bit_propagation || !propagate_bits(eqs))
                 break;
             revision.resize(eqs.size(), 0);
@@ -2038,7 +2038,7 @@ namespace ff {
             auto augmented = eqs;
             if (propagate_bits(augmented)) {
                 bool fresh = false;
-                for (unsigned i = eqs.size(); i < augmented.size(); ++i)
+                for (size_t i = eqs.size(); i < augmented.size(); ++i)
                     fresh |= std::find(eqs.begin(), eqs.end(), augmented[i]) == eqs.end();
                 if (fresh) {
                     lbool result = solve_core(std::move(augmented), neqs, values, depth + 1);
@@ -2150,7 +2150,7 @@ namespace ff {
             // Keep this conflict check separate from model search: these fresh
             // variables do not belong to the caller's assignment vector.
             auto augmented = eqs;
-            unsigned fresh = values.size();
+            unsigned fresh = static_cast<unsigned>(values.size());
             for (auto const &f : neqs) {
                 if (f.begin()->first.empty())
                     continue;

@@ -18,6 +18,8 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/for_each_expr.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/maximize_ac_sharing.h"
+#include "ast/rewriter/rewriter_def.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/simplifiers/demodulator_simplifier.h"
 #include "ast/simplifiers/bit2int.h"
@@ -201,6 +203,13 @@ static void test_bv() {
         Z3_mk_eq(ctx, x16, sx),
         Z3_mk_eq(ctx, x16, nonnegative_x));
 
+    // extract indices that do not fit in a non-negative int are rejected
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_mk_extract(ctx, 3, 0xFFFFFFFF, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+    Z3_mk_extract(ctx, 0xFFFFFFFF, 0xFFFFFFFE, x8);
+    ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+
     Z3_del_config(cfg);
     Z3_del_context(ctx);
 }
@@ -278,6 +287,38 @@ static void test_bool() {
     TRACE(simplifier, tout << Z3_ast_to_string(ctx, b) << "\n";);
 
     Z3_del_config(cfg);
+    Z3_del_context(ctx);
+}
+
+static void test_sort_name_collision() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    Z3_sort builtins[] = { Z3_mk_bool_sort(ctx), Z3_mk_int_sort(ctx), Z3_mk_real_sort(ctx) };
+    for (Z3_sort builtin : builtins) {
+        Z3_sort user = Z3_mk_uninterpreted_sort(ctx, Z3_get_sort_name(ctx, builtin));
+        Z3_sort b = Z3_mk_bool_sort(ctx);
+        Z3_symbol p = Z3_mk_string_symbol(ctx, "p");
+        Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), builtin);
+        Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), user);
+        Z3_func_decl p1 = Z3_mk_func_decl(ctx, p, 1, &builtin, b);
+        Z3_func_decl p2 = Z3_mk_func_decl(ctx, p, 1, &user, b);
+        Z3_ast a1 = Z3_mk_app(ctx, p1, 1, &x);
+        Z3_ast a2 = Z3_mk_app(ctx, p2, 1, &y);
+        for (bool reverse : { false, true }) {
+            Z3_ast args[] = { reverse ? a1 : a2, reverse ? a2 : a1 };
+            Z3_ast result = Z3_simplify(ctx, Z3_mk_or(ctx, 2, args));
+            ENSURE(result);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            Z3_app app = Z3_to_app(ctx, result);
+            ENSURE(Z3_get_decl_kind(ctx, Z3_get_app_decl(ctx, app)) == Z3_OP_OR);
+            ENSURE(Z3_get_app_num_args(ctx, app) == 2);
+            Z3_ast r1 = Z3_get_app_arg(ctx, app, 0);
+            Z3_ast r2 = Z3_get_app_arg(ctx, app, 1);
+            ENSURE((r1 == a1 && r2 == a2) || (r1 == a2 && r2 == a1));
+        }
+    }
     Z3_del_context(ctx);
 }
 
@@ -1360,6 +1401,39 @@ static void test_max_bv_sharing() {
     Z3_del_context(ctx);
 }
 
+static void test_max_bv_sharing_families() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    bv_util bv(m);
+    maximize_bv_sharing_rw rw(m);
+    expr_ref result(m);
+    proof_ref pr(m);
+
+    expr_ref_vector bools(m), ints(m), bits(m);
+    for (char const* name : {"x", "y", "z", "w"}) {
+        bools.push_back(m.mk_const(symbol(name), m.mk_bool_sort()));
+        ints.push_back(m.mk_const(symbol(name), a.mk_int()));
+        bits.push_back(m.mk_const(symbol(name), bv.mk_sort(8)));
+    }
+
+    expr_ref disjunction(m.mk_or(bools), m);
+    expr_ref sum(a.mk_add(ints), m);
+    rw(disjunction, result, pr);
+    ENSURE(result == disjunction);
+    rw(sum, result, pr);
+    ENSURE(result == sum);
+
+    for (decl_kind kind : {OP_BADD, OP_BMUL, OP_BOR, OP_BAND}) {
+        expr_ref input(m.mk_app(bv.get_family_id(), kind, bits.size(), bits.data()), m);
+        rw(input, result, pr);
+        ENSURE(result != input);
+        ENSURE(is_app(result) && to_app(result)->get_num_args() == 2);
+        ENSURE(to_app(result)->get_decl()->get_family_id() == bv.get_family_id());
+        ENSURE(to_app(result)->get_decl_kind() == kind);
+    }
+}
+
 void tst_simplifier() {
 
     test_proof_mode_simplifier_pipeline();
@@ -1374,6 +1448,7 @@ void tst_simplifier() {
     test_bv();
     test_datatypes();
     test_bool();
+    test_sort_name_collision();
     test_fpa();
     test_incremental_demodulator();
     test_recfun_finder();
@@ -1390,4 +1465,5 @@ void tst_simplifier() {
     test_demodulator_simplifier_proofs();
     test_demodulator_quantified_proofs();
     test_max_bv_sharing();
+    test_max_bv_sharing_families();
 }

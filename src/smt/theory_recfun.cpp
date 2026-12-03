@@ -34,6 +34,7 @@ namespace smt {
           m_util(m_plugin.u()), 
           m_disabled_guards(m),
           m_enabled_guards(m),
+          m_guards(m),
           m_preds(m) {
         }
 
@@ -92,6 +93,8 @@ namespace smt {
         for (auto & kv : m_guard2pending) 
             dealloc(kv.m_value);
         m_guard2pending.reset();
+        m_guards.reset();
+        m_guards_lim.reset();
     }
 
     /*
@@ -109,10 +112,33 @@ namespace smt {
     void theory_recfun::push_scope_eh() {
         theory::push_scope_eh();
         m_preds_lim.push_back(m_preds.size());
+        m_guards_lim.push_back(m_guards.size());
     }
 
     void theory_recfun::pop_scope_eh(unsigned num_scopes) {
         theory::pop_scope_eh(num_scopes);
+
+        // Guards persist across backtracking during search, since they are
+        // consulted after search returns to compute the next round.
+        // When user scopes are popped, guards introduced within those scopes
+        // are stale: their case axioms are gone and the recursive definitions
+        // they refer to may have been removed or redefined.
+        unsigned new_lvl = ctx.get_scope_level() - num_scopes;
+        if (new_lvl < ctx.get_base_level()) {
+            unsigned start = m_guards_lim[new_lvl];
+            for (unsigned i = start; i < m_guards.size(); ++i) {
+                expr* g = m_guards.get(i);
+                m_disabled_guards.erase(g);
+                m_enabled_guards.erase(g);
+                expr_ref_vector* pending = nullptr;
+                if (m_guard2pending.find(g, pending)) {
+                    dealloc(pending);
+                    m_guard2pending.erase(g);
+                }
+            }
+            m_guards.shrink(start);
+        }
+        m_guards_lim.shrink(m_guards_lim.size() - num_scopes);
         
         // restore depth book-keeping
         unsigned new_lim = m_preds_lim.size()-num_scopes;
@@ -167,6 +193,7 @@ namespace smt {
         core.push_back(guard);
         if (!m_guard2pending.contains(guard)) {
             m_disabled_guards.push_back(guard);
+            m_guards.push_back(guard);
             m_guard2pending.insert(guard, alloc(expr_ref_vector, guards));
         }
         TRACEFN("add core: " << core);

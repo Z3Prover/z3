@@ -472,19 +472,18 @@ void grobner::normalize_coeff(ptr_vector<monomial> & monomials) {
     rational c  = monomials[0]->m_coeff;
     if (c.is_one())
         return;
-    if (c.is_minus_one()) {
-        for (unsigned i = 0; i < sz && m_manager.inc(); ++i) 
-            monomials[i]->m_coeff.neg();        
-        return;
+    if (!c.is_minus_one()) {
+        for (monomial const* m : monomials)
+            if (m->m_coeff.bitsize() > 1000)
+                return;
     }
-    if (c.bitsize() > 1000)
+    if (!m_manager.inc(sz))
         return;
-        
-    for (unsigned i = 0; i < sz && m_manager.inc(); ++i) {
-        if (monomials[i]->m_coeff.bitsize() > 1000)
-            continue;
-        monomials[i]->m_coeff /= c;
-    }
+    for (monomial* m : monomials)
+        if (c.is_minus_one())
+            m->m_coeff.neg();
+        else
+            m->m_coeff /= c;
 }
 
 /**

@@ -1,4 +1,7 @@
 #include <string>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <vector>
 #include <iostream>
 #include <sstream>
@@ -37,9 +40,118 @@ static std::string run_tptp(char const* input) {
 extern bool g_display_statistics;
 extern bool g_display_model;
 
+static void tst_tptp_include() {
+    namespace fs = std::filesystem;
+    struct test_files {
+        fs::path dir;
+        test_files() {
+            auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+            for (unsigned i = 0; ; ++i) {
+                dir = fs::current_path() / ("tptp-test-" + std::to_string(stamp) + "-" + std::to_string(i));
+                if (fs::create_directory(dir))
+                    break;
+            }
+        }
+        ~test_files() {
+            std::error_code ec;
+            fs::remove_all(dir, ec);
+        }
+        void write(char const* name, char const* contents) {
+            std::ofstream file(dir / name);
+            file << contents;
+            ENSURE(file.good());
+        }
+        std::string include(char const* name, char const* selection = "") {
+            std::string path;
+            for (char c : (dir / name).generic_string()) {
+                if (c == '\\' || c == '\'')
+                    path += '\\';
+                path += c;
+            }
+            return "include('" + path + "'" + selection + ").\n";
+        }
+    } files;
+
+    files.write("axioms.ax",
+R"(fof(positive,axiom,p).
+cnf(negative,axiom,~p).
+fof('quoted name',axiom,q).
+fof(123,axiom,~q).)");
+    files.write("unsupported.ax",
+R"(fof(keep,axiom,p).
+fof(unselected_conjecture,conjecture,$false).
+tff(unsupported,axiom,$less(1/0,1)).
+thf(modal,logic,$modal == [$modalities == $modal_system_S5]).)");
+    files.write("types.ax",
+R"(tff(p_type,type,p: $int > $o).
+tff(n_type,type,n: $int).
+tff(positive,axiom,p(1)).
+tff(negative,axiom,~p(1)).)");
+    files.write("issue.ax",
+R"(fof(positive,axiom,p).
+fof(other,axiom,q).)");
+    files.write("annotated.ax",
+R"(% Status : Unsatisfiable
+fof(positive,axiom,p).
+fof(negative,axiom,~p).)");
+
+    auto check = [&](std::string const& input, char const* status) {
+        std::string out, err;
+        ENSURE(run_tptp(input.c_str(), out, err) == 0);
+        ENSURE(err.empty());
+        ENSURE(out.find(status) != std::string::npos);
+        ENSURE(out.find("BUG") == std::string::npos);
+    };
+    check(files.include("axioms.ax", ",[positive]"), "% SZS status Satisfiable");
+    check(files.include("axioms.ax", ",[]") + "fof(local,axiom,$true).",
+          "% SZS status Satisfiable");
+    check(files.include("axioms.ax"), "% SZS status Unsatisfiable");
+    check(files.include("axioms.ax", ",all"), "% SZS status Unsatisfiable");
+    check(files.include("annotated.ax", ",[positive]"), "% SZS status Satisfiable");
+    check(files.include("annotated.ax", ",[]"), "% SZS status Satisfiable");
+    check(files.include("annotated.ax"), "% SZS status Unsatisfiable");
+    check(files.include("axioms.ax", ",[positive]") + files.include("axioms.ax", ",[negative]"),
+          "% SZS status Unsatisfiable");
+    check(files.include("axioms.ax", ",[]") + files.include("axioms.ax"),
+          "% SZS status Unsatisfiable");
+    check(files.include("axioms.ax", ",['quoted name',123]"), "% SZS status Unsatisfiable");
+    check(files.include("unsupported.ax", ",[keep]"), "% SZS status Satisfiable");
+    check(files.include("unsupported.ax", ",[]"), "% SZS status Satisfiable");
+    check(files.include("types.ax", ",[positive]") + "tff(local,axiom,~p(1)).",
+          "% SZS status Unsatisfiable");
+    check(files.include("types.ax", ",[]") + "tff(local,axiom,p(1)).",
+          "% SZS status Satisfiable");
+    check(files.include("types.ax", ",[]") + "tff(local,conjecture,$lesseq(n,n)).",
+          "% SZS status Theorem");
+    check(files.include("issue.ax", ",[positive]") + "fof(goal,conjecture,q).",
+          "% SZS status CounterSatisfiable");
+    check(files.include("issue.ax", ",[]") + "fof(goal,conjecture,q).",
+          "% SZS status CounterSatisfiable");
+    check(files.include("issue.ax", ",[other]") + "fof(goal,conjecture,q).",
+          "% SZS status Theorem");
+    check(files.include("issue.ax") + "fof(goal,conjecture,q).",
+          "% SZS status Theorem");
+
+    files.write("nested.ax",
+R"(include('axioms.ax').
+include('axioms.ax',all).
+include('axioms.ax',[negative]).
+fof(local,axiom,$false).)");
+    check(files.include("nested.ax", ",[positive]"), "% SZS status Satisfiable");
+    check(files.include("nested.ax", ",[]"), "% SZS status Satisfiable");
+    check(files.include("nested.ax"), "% SZS status Unsatisfiable");
+    files.write("cycle.ax",
+R"(include('./cycle.ax').
+include('axioms.ax').
+fof(local,axiom,$false).)");
+    check(files.include("cycle.ax", ",[positive]"), "% SZS status Satisfiable");
+    std::cout << "TPTP include selection tests passed\n";
+}
+
 void tst_tptp() {
     g_display_statistics = false;
     g_display_model = false;
+    tst_tptp_include();
     std::vector<tptp_case> cases = {
         {"agatha-butler",
 R"(fof(ax1,axiom, lives(agatha)).
