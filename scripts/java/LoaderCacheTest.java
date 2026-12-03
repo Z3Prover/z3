@@ -43,6 +43,15 @@ public final class LoaderCacheTest {
         Path custom = work.resolve("custom");
         System.setProperty("z3.nativeCacheDir", custom.toString());
         accepted(custom);
+        if (!posix) {
+            // Elevated Windows processes otherwise create group-owned fixtures.
+            java.nio.file.attribute.UserPrincipal owner = custom.getFileSystem()
+                .getUserPrincipalLookupService().lookupPrincipalByName(System.getProperty("user.name"));
+            if (!Files.getOwner(custom).equals(owner)) {
+                Files.setOwner(custom, owner);
+            }
+            accepted(custom);
+        }
         // Windows profile directories can be owned by an administrator group.
         System.setProperty("user.home", work.getRoot().toString());
         if (posix && !Files.getOwner(work.getRoot()).equals(Files.getOwner(custom))) {
@@ -68,6 +77,7 @@ public final class LoaderCacheTest {
         if (!posix && !Files.getOwner(work.getRoot()).equals(Files.getOwner(custom))) {
             // Exercise the profile-owner fallback without requiring an elevated JVM.
             System.setProperty("user.name", Files.getOwner(work.getRoot()).getName());
+            System.setProperty("user.home", custom.toString());
             accepted(custom);
             System.setProperty("user.home", work.getRoot().toString());
             rejected();
