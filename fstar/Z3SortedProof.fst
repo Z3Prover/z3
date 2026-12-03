@@ -472,8 +472,15 @@ let rec lemma_congruent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean
         T.lemma_cut_with_boundaries_at s bc eq other scope rho [] 64 c;
         T.lemma_cut_with_boundaries_at s bc eq other scope rho [] 64 d;
         lemma_propositional_g (T.truth_at s bc eq other scope rho) arithmetic true c d;
+        assert_norm (T.cut 64 c == T.cut_with_boundaries [] 64 c /\
+                     T.cut 64 d == T.cut_with_boundaries [] 64 d);
+        assert_norm (B.geval (T.truth_at s bc eq other scope rho)
+                       (B.Eq (B.Not (T.cut 64 c)) (T.cut 64 d)) ==
+                     (not (B.geval (T.truth_at s bc eq other scope rho) (T.cut 64 c)) =
+                      B.geval (T.truth_at s bc eq other scope rho) (T.cut 64 d)));
         assert (T.truth_at s bc eq other scope rho c <>
-                T.truth_at s bc eq other scope rho d);
+                T.truth_at s bc eq other scope rho d)
+          by (FStar.Tactics.V2.smt_sync' 0 0);
         T.lemma_evaluate_core_at s bc eq other scope rho f xs;
         T.lemma_evaluate_core_at s bc eq other scope rho f ys;
         assert_norm (T.evaluate_arguments_at s bc eq other scope rho [c; x; y]
