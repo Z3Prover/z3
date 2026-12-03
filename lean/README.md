@@ -182,6 +182,21 @@ extension is tracked as follow-up work; `OP_SEQ_PROOF`'s actual rule names
 and premise structure (not this library's own naming guesses) are now the
 right starting point for designing it.
 
+### Character classes
+
+`pred p` stands for a character class, which Z3 spells as a term:
+`re.range` with constant bounds, `re.allchar`, `str.to_re` of a
+one-character string, and unions, intersections and differences of these.
+`ClassSpelling.lean` proves that a spelling denotes the language of its
+normal form, one canonical `RangePred`, and that two spellings normalize
+to the same predicate exactly when they denote the same language. The
+model normalizes every spelling. Z3's `regex_to_range_predicate`
+normalizes only the spellings without a `str.to_re`, and its
+`range_predicate_to_regex` spells a one-character range as a `str.to_re`,
+so Z3 decodes a class it has materialized only if the class has no
+one-character range. Both normalizations are sound; they differ in the
+shape of the regexes they build.
+
 ### Loops
 
 `RE.loop r lo hi` is Z3's `re.loop`, with `hi = none` for `r{lo,}`.

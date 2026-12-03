@@ -6,7 +6,8 @@ language semantics `L`.
 
 No quantifier/existential constructor: matches the "n = 0" instance of
 EREQ's `RE`/`RE_norm` and Z3's `OP_RE_*` core directly (UNION/INTERSECT/
-CONCAT/STAR/COMPLEMENT/XOR/RANGE(=pred)/EMPTY_SET/epsilon). `xor` is a
+CONCAT/STAR/COMPLEMENT/XOR/EMPTY_SET/epsilon, and character classes as
+`pred`). `xor` is a
 genuine primitive here, not a derived notion: Z3's `seq_decl_plugin`
 has its own `OP_RE_XOR` node (`re.xor`), with its own direct symbolic
 derivative and nullability laws in `seq_derive.cpp` (`δ(r xor s) =
@@ -24,6 +25,13 @@ is `loop r lo (some hi)` and `(_ re.loop lo) r`, i.e. `r{lo,}`, is
 bounds as integer arguments is rewritten to the parameterized one by both
 `mk_re_loop` and the derivative, so `RE` omits it. As in Z3, the bounds are
 not normalized: `r{lo,hi}` with `hi < lo` denotes the empty language.
+
+`pred p` is a character class: the one-character words whose character
+satisfies `p`. Z3 has no single node for a class. It spells one as
+`re.range` with constant bounds, `re.allchar`, `str.to_re` of a
+one-character string, `re.of_pred`, or a union, intersection or
+difference of these. `ClassSpelling.lean` relates these spellings to
+`pred`.
 -/
 namespace Z3SeqProofs
 

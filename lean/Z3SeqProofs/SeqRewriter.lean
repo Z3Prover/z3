@@ -72,7 +72,8 @@ with two differences.
   `RE.rangeOf?` accepts every `pred`.
 
 Both results denote the same language, so these differences concern
-faithfulness, not soundness.
+faithfulness, not soundness. `ClassSpelling.lean` models Z3's side of
+both differences and proves this.
 
 Emptiness. `reduceIsEmpty` models `reduce_re_is_empty`, which `reduce_re_eq`
 applies to `r = ∅`. It rewrites `r = ∅` to an `EmptyF` formula:

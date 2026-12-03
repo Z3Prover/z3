@@ -87,8 +87,10 @@ The operations of this module are those `range_predicate` operations:
   `#eval` and `decide +kernel`, but plain `decide` gets stuck on them,
   because well-founded definitions are irreducible for the elaborator.
 * Materialization. `range_predicate_to_regex` returns `re.empty` for the
-  empty predicate, a single `re.range` for one range, and otherwise a
-  union of `re.range`s. The collapses `RE.tryCollapseUnion`,
+  empty predicate, and otherwise the union of `mk_range` of its ranges:
+  `re.allchar` for the full range, `to_re "c"` for a one-character range,
+  and a `re.range` for any other (`ClassTerm.materialize` in
+  `ClassSpelling.lean`). The collapses `RE.tryCollapseUnion`,
   `RE.tryCollapseInter` and `smartDiff` always return `.pred p`, so an
   empty result is `.pred botV` here where Z3 builds `re.empty` (`.bot`).
   Both denote the empty language; they differ as syntax, which matters
