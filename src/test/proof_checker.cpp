@@ -261,7 +261,31 @@ static void tst_demodulation() {
     }
 }
 
+static void tst_unit_resolution_repeated_premises() {
+    ast_manager m(PGM_ENABLED);
+    expr_ref a(m.mk_const(symbol("a"), m.mk_bool_sort()), m);
+    expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
+    expr_ref c(m.mk_const(symbol("c"), m.mk_bool_sort()), m);
+    proof_ref not_a(m.mk_hypothesis(m.mk_not(a)), m);
+    proof_ref not_b(m.mk_hypothesis(m.mk_not(b)), m);
+    proof_checker checker(m);
+    expr_ref_vector side_conditions(m);
+
+    for (bool repeated_literal : { false, true }) {
+        expr_ref clause(m);
+        if (repeated_literal)
+            clause = m.mk_or(a, a, b, c);
+        else
+            clause = m.mk_or(a, b, c);
+        proof_ref premise(m.mk_hypothesis(clause), m);
+        proof_ref result(m.mk_unit_resolution({ premise, not_a, not_b, not_a }), m);
+        ENSURE(m.get_fact(result) == c);
+        ENSURE(checker.check(result, side_conditions));
+    }
+}
+
 void tst_proof_checker() {
+    tst_unit_resolution_repeated_premises();
     tst_checker1();
     tst_initializer_list_overloads();
     tst_euf_negation();

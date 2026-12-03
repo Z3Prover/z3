@@ -35,6 +35,7 @@ add_executable(test-z3
   params.cpp
   tactic_unused_params.cpp
   qfbv_default_params.cpp
+  bv_canonical_sums.cpp
   tactic_scope.cpp
   cube_clause.cpp
   datalog_parser.cpp
@@ -153,6 +154,7 @@ add_executable(test-z3
   sat_local_search.cpp
   sat_config.cpp
   sat_lookahead.cpp
+  sat_stale_lowest.cpp
   sat_user_scope.cpp
   sat_smt_proof_scope.cpp
   sat_unsat_core.cpp

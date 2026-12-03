@@ -83,6 +83,7 @@
     X(params) \
     X(tactic_unused_params) \
     X(qfbv_default_params) \
+    X(bv_canonical_sums) \
     X(tactic_scope) \
     X(timeout) \
     X(proof_checker) \
@@ -153,6 +154,7 @@
     X(smt_context) \
     X(sat_config) \
     X(sat_unsat_core) \
+    X(sat_stale_lowest) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \

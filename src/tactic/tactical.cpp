@@ -1393,6 +1393,7 @@ tactic * annotate_tactic(char const* name, tactic * t) {
 // See scope_tactic in tactical.h.
 class scope_tactical : public unary_tactical {
     std::string m_path;
+    bool        m_default_enabled;
     bool        m_enabled = true;
 
     enum class source { none, local, global };
@@ -1423,7 +1424,7 @@ class scope_tactical : public unary_tactical {
     // routed, if not null, receives the keys <rest> that were set.
     bool route(params_ref const & p, params_ref & new_p, source & enabled_src, svector<symbol> * routed = nullptr) const {
         new_p.copy(p);
-        bool enabled = true;
+        bool enabled = m_default_enabled;
         enabled_src = source::none;
         std::string rest;
         bool prefixed;
@@ -1483,7 +1484,7 @@ class scope_tactical : public unary_tactical {
     }
 
 public:
-    scope_tactical(char const * path, tactic * t) : unary_tactical(t), m_path(path) {
+    scope_tactical(char const * path, tactic * t, bool enabled) : unary_tactical(t), m_path(path), m_default_enabled(enabled) {
         // the global settings until the first updt_params
         params_ref new_p;
         source src;
@@ -1571,14 +1572,14 @@ public:
 
     tactic * translate(ast_manager & m) override {
         tactic * new_t = m_t->translate(m);
-        scope_tactical * r = alloc(scope_tactical, m_path.c_str(), new_t);
+        scope_tactical * r = alloc(scope_tactical, m_path.c_str(), new_t, m_default_enabled);
         r->m_enabled = m_enabled;
         return r;
     }
 };
 
-tactic * scope_tactic(char const * path, tactic * t) {
-    return alloc(scope_tactical, path, t);
+tactic * scope_tactic(char const * path, tactic * t, bool enabled) {
+    return alloc(scope_tactical, path, t, enabled);
 }
 
 class cond_tactical : public binary_tactical {

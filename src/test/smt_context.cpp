@@ -603,6 +603,45 @@ static bool get_uint_stat(statistics const& st, char const* key, unsigned& value
     return false;
 }
 
+static void check_legacy_arith_zero_product() {
+    for (bool reflect : {false, true}) {
+        for (unsigned flags = 0; flags < 8; ++flags) {
+            bool zero_first = flags & 1;
+            bool cancel = flags & 2;
+            ast_manager m;
+            reg_decl_plugins(m);
+            smt_params params;
+            params.m_arith_mode = arith_solver_id::AS_OLD_ARITH;
+            params.m_arith_reflect = reflect;
+            smt::context ctx(m, params);
+            ctx.push();
+            arith_util a(m);
+            expr_ref zero(a.mk_real(0), m);
+            expr_ref x(m.mk_const("x", a.mk_real()), m);
+            expr_ref y(m.mk_const("y", a.mk_real()), m);
+            expr_ref c(m.mk_const("c", m.mk_bool_sort()), m);
+            expr_ref term(flags & 4 ? m.mk_ite(c, x, y) : x.get(), m);
+            expr_ref product(zero_first ? a.mk_mul(zero, term) : a.mk_mul(term, zero), m);
+            if (cancel)
+                m.limit().cancel();
+            ctx.internalize(product, false, 0);
+            smt::enode* e = ctx.get_enode(product);
+            VERIFY(e);
+            VERIFY(e->get_num_args() == (reflect ? 2u : 0u));
+            if (reflect) {
+                VERIFY(e->get_arg(0) == ctx.get_enode(to_app(product)->get_arg(0)));
+                VERIFY(e->get_arg(1) == ctx.get_enode(to_app(product)->get_arg(1)));
+            }
+            if (cancel) {
+                VERIFY(ctx.check() == l_undef);
+                m.limit().reset_cancel();
+            }
+            ctx.assert_expr(m.mk_not(m.mk_eq(product, zero)));
+            VERIFY(ctx.check() == l_false);
+        }
+    }
+}
+
 static void check_arithmetic_propagation_cancellation() {
     struct propagation_context : smt::context {
         using smt::context::context;
@@ -708,6 +747,52 @@ static void check_array_domain(char const* input, lbool expected) {
     VERIFY(expected == slv->check_sat(0, nullptr));
 }
 
+static void check_unknown_array_domains() {
+    auto check = [](std::string const& input, bool unsat, bool euf) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        VERIFY(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("euf", euf);
+        ref<solver> slv = mk_smt2_solver(m, p);
+        slv->push();
+        for (expr* a : cmd.assertions())
+            slv->assert_expr(a);
+        scoped_rlimit limit(m.limit(), 1000000);
+        lbool result = slv->check_sat(0, nullptr);
+        VERIFY(unsat ? result == l_false : result != l_false);
+    };
+    std::string prefix =
+        "(declare-sort U 0)\n"
+        "(declare-datatypes ((O 0)) ((none (some (val U)))))\n"
+        "(declare-datatypes ((St 0)) (((mk (set (Array U Bool)) (opt O)))))\n"
+        "(declare-const c U)\n(declare-const s St)\n"
+        "(assert (= s (mk ((as const (Array U Bool)) true) (some c))))\n";
+    for (bool euf : {false, true}) {
+        // Issue #11928 and its ground reduction are satisfiable on a singleton.
+        check(prefix +
+            "(assert (not (exists ((q U))\n"
+            " (not (= (set s) (store ((as const (Array U Bool)) false) q true))))))\n", false, euf);
+        check(prefix +
+            "(assert (= (set s) (store ((as const (Array U Bool)) false) c true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Bool Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Bool Bool)) true) c)))\n"
+            "(assert (= (set s) (store (store ((as const (Array U Bool Bool)) false)\n"
+            " c false true) c true true)))\n", false, euf);
+        check(
+            "(declare-sort U 0)\n"
+            "(declare-datatype St ((mk (set (Array U Int Bool)) (elt U))))\n"
+            "(declare-const c U)\n(declare-const s St)\n"
+            "(assert (= s (mk ((as const (Array U Int Bool)) true) c)))\n"
+            "(assert (= (set s) (store ((as const (Array U Int Bool)) false) c 0 true)))\n", true, euf);
+    }
+}
+
 static void check_generated_quantifiers() {
     struct {
         char const* input;
@@ -745,6 +830,30 @@ static void check_generated_quantifiers() {
         }
     }
 
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(
+            "(declare-const p Bool)\n"
+            "(assert (forall ((x Int)) (! (or p (= x 0)) :skolemid generated)))");
+        VERIFY(parse_smt2_commands(cmd, is));
+        smt_params params;
+        params.m_relevancy_lvl = 2;
+        smt::context ctx(m, params);
+        expr* q = cmd.assertions().get(0);
+        app_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
+        for (unsigned i = 0; i < 2; ++i) {
+            ctx.push();
+            ctx.internalize(q, true);
+            ctx.mark_as_relevant(q);
+            ctx.assign(~ctx.get_literal(q), smt::b_justification::mk_axiom());
+            VERIFY(ctx.check() == l_true);
+            VERIFY(ctx.is_relevant(p.get()));
+            ctx.pop(1);
+        }
+    }
+
     for (char const* input : {
         "(assert (= ((as const (Array Int Int)) 0)"
         "           (lambda ((x Int)) (+ x 0))))",
@@ -777,6 +886,33 @@ static void check_stored_lambdas() {
         cmd.check_sat(0, nullptr);
         VERIFY(out.str() == (expected == l_false ? "unsat\n" : "sat\n"));
     };
+    // Regression for issue #11929: both lambda-defined arrays are empty.
+    char const* empty_arrays =
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n";
+    check(empty_arrays, l_false);
+    check_array_domain(empty_arrays, l_false);
+    check(
+        "(declare-const s (Array Int Bool))\n"
+        "(declare-const t (Array Int Bool))\n"
+        "(declare-const b Int)\n"
+        "(declare-const c Int)\n"
+        "(assert (= s (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))))\n"
+        "(assert (= t (lambda ((r Int)) (and (<= 0 r) (<= r 0)))))\n"
+        "(assert (exists ((q Int)) (not (= s (ite (= q c) s\n"
+        "  (lambda ((el Int)) (exists ((y Int)) (and (select t y) (= el b)))))))))\n", l_true);
+    check(
+        "(declare-const p Bool)\n"
+        "(declare-const b Int)\n"
+        "(assert (not (= (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "  (ite p (lambda ((r Int)) (and (<= 0 r) (<= r (- 1))))\n"
+        "    (lambda ((el Int)) (exists ((y Int)) (and (<= 0 y) (<= y (- 1)) (= el b))))))))\n", l_false);
     // Regression for issue #11267: stores must preserve lambda semantics.
     for (char const* input : {
         "(assert (= (store (lambda ((x Int)) x) 7 0)\n"
@@ -2635,6 +2771,7 @@ void tst_smt_context()
     check_intblast_signed_mod();
     check_qsat_proofs();
     check_qe_rec_proofs();
+    check_legacy_arith_zero_product();
     check_arithmetic_propagation_cancellation();
     check_lp_cancellation_recovery();
     check_recfun_rlimits();
@@ -2655,6 +2792,7 @@ void tst_smt_context()
     check_array_index_dependencies();
     check_generated_quantifiers();
     check_stored_lambdas();
+    check_unknown_array_domains();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
     check_sat_array_lambdas();

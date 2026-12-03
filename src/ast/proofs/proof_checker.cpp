@@ -691,10 +691,14 @@ bool proof_checker::check1_basic(proof* p, expr_ref_vector& side_conditions) {
             proofs.size() > 1 &&
             match_fact(proofs.get(0), fml) &&
             match_or(fml, terms1)) {
+            ast_mark resolved;
             for (unsigned i = 1; i < proofs.size(); ++i) {
                 if (!match_fact(proofs.get(i), fml2)) {
                     return false;
                 }
+                // Repeated unit premises can occur after hypothesis reduction.
+                if (resolved.is_marked(fml2))
+                    continue;
                 // The clause may contain repeated literals (e.g. theory lemmas
                 // whose antecedents share a literal): remove all occurrences,
                 // as ast_manager::mk_unit_resolution does.
@@ -727,6 +731,7 @@ bool proof_checker::check1_basic(proof* p, expr_ref_vector& side_conditions) {
                     UNREACHABLE();
                     return false;
                 }
+                resolved.mark(fml2, true);
             }
             // the remaining literals are merged in the conclusion
             {

@@ -674,8 +674,11 @@ namespace smt {
             for (unsigned i = 0; i < q->get_num_decls(); ++i)
                 skolems.push_back(m.mk_fresh_const(q->get_decl_name(i), q->get_decl_sort(i)));
             expr_ref body = var_subst(m)(q->get_expr(), skolems);
+            get_rewriter()(body);
             internalize(body, true);
             mk_gate_clause(literal(v), ~get_literal(body));
+            // A false quantifier requires its witness body to be relevant.
+            add_rel_watch(~literal(v), bool_var2expr(get_literal(body).var()));
         }
     }
 
