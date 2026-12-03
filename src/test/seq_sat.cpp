@@ -29,10 +29,10 @@ namespace {
         ~scoped_model_validation() { gparams::set("model_validate", saved.c_str()); }
     };
 
-    void check(char const* input, lbool expected, bool incremental = false) {
+    void check(char const* input, lbool expected, bool incremental = false, unsigned budget = 4000000) {
         ast_manager m;
         reg_decl_plugins(m);
-        scoped_rlimit limit(m.limit(), 4000000);
+        scoped_rlimit limit(m.limit(), budget);
         cmd_context cmd(false, &m);
         std::istringstream stream(input);
         ENSURE(parse_smt2_commands(cmd, stream));
@@ -90,6 +90,28 @@ namespace {
 
 void tst_seq_sat() {
     scoped_model_validation validation;
+    check(R"(
+        (declare-const x String)
+        (assert (str.contains x "request"))
+    )", l_true, false, 50000);
+    check(R"(
+        (declare-const x String)
+        (declare-const y String)
+        (assert (= (str.len x) 1))
+        (assert (str.in_re y (re.* (re.range "a" "z"))))
+        (assert (str.in_re (str.++ x y)
+            (re.++ (re.range "a" "c") (re.+ (re.range "d" "f")))))
+    )", l_true, true, 100000);
+    check(R"(
+        (declare-const x String)
+        (declare-const n Int)
+        (declare-const alias Int)
+        (assert (= n alias))
+        (assert (>= (* 10 alias) 120))
+        (assert (<= (* 10 alias) 120))
+        (assert (= x (str.from_int n)))
+        (assert (= (str.to_int x) n))
+    )", l_true, true, 50000);
     check(R"(
         (declare-const x String)
         (declare-const y String)

@@ -37,6 +37,7 @@ namespace arith {
     public:
         arith_value(euf::solver& s);
         bool get_value(expr* e, rational& value);
+        bool get_bound(expr* e, rational& value, bool& strict, bool lower);
 
 #if 0
         bool get_lo_equiv(expr* e, rational& lo, bool& strict);

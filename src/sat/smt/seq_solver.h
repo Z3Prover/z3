@@ -131,6 +131,7 @@ namespace seq {
         // Assumptions required by the current SAT snapshot but not yet
         // assigned true in the ambient context.
         literal_vector m_pending_assumptions;
+        literal_vector m_preferred;
 
         unsigned m_num_conflicts = 0;
         unsigned m_num_final_checks = 0;
@@ -151,6 +152,7 @@ namespace seq {
         sat::check_result check() override;
         bool unit_propagate() override;
         bool can_propagate() override;
+        bool get_case_split(bool_var& var, lbool& phase) override;
         void init_search() override;
         euf::th_solver* clone(euf::solver& ctx) override;
         literal internalize(expr* e, bool sign, bool root) override;
@@ -188,7 +190,11 @@ namespace seq {
         enode* ensure_enode(expr* e) { return e_internalize(e); }
         enode* get_enode(theory_var v) const { return var2enode(v); }
         expr* get_expr(theory_var v) const { return var2expr(v); }
-        literal mk_eq(expr* a, expr* b, bool) { return eq_internalize(a, b); }
+        literal mk_eq(expr* a, expr* b, bool) {
+            // Conflict premises must retain their SAT atoms, even for distinct values.
+            expr_ref eq(m.mk_eq(a, b), m);
+            return mk_literal(eq);
+        }
         void add_axiom_clause(expr_ref_vector const& clause, proof* pr = nullptr);
         void add_axiom_clause(expr_ref_vector const& clause, symbol const&);
         void add_axiom_clause(unsigned n, literal const* clause, proof* pr);

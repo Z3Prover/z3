@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 
 #include "ast/ast_translation.h"
+#include "ast/converters/expr_inverter.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/simplifiers/elim_unconstrained.h"
 #include "cmd_context/cmd_context.h"
@@ -16,6 +17,37 @@ Copyright (c) 2026 Microsoft Corporation
 #include <sstream>
 
 namespace {
+    void check_regex_budget() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        seq_util seq(m);
+        expr_ref x(m.mk_const(symbol("x"), seq.str.mk_string_sort()), m);
+        expr_ref re(seq.re.mk_full_seq(seq.re.mk_re(x->get_sort())), m);
+        for (char const* letter : {"a", "b", "c", "d", "e", "f", "g"}) {
+            expr_ref word(seq.str.mk_string(zstring(letter)), m);
+            expr_ref part(seq.re.mk_to_re(word), m);
+            expr_ref any(seq.re.mk_full_seq(re->get_sort()), m);
+            part = seq.re.mk_concat(any, part);
+            part = seq.re.mk_concat(part, any);
+            re = seq.re.mk_inter(re, part);
+        }
+        expr_inverter inverter(m);
+        std::function<bool(expr*)> is_var = [&](expr* e) { return e == x; };
+        inverter.set_is_var(is_var);
+        app_ref membership(seq.re.mk_in_re(x, re), m);
+        expr_ref result(m);
+        ENSURE(!inverter(membership->get_decl(), membership->get_num_args(), membership->get_args(), result));
+
+        re = seq.re.mk_complement(re);
+        membership = seq.re.mk_in_re(x, re);
+        ENSURE(!inverter(membership->get_decl(), membership->get_num_args(), membership->get_args(), result));
+
+        expr_ref word(seq.str.mk_string(zstring("a")), m);
+        re = seq.re.mk_to_re(word);
+        membership = seq.re.mk_in_re(x, re);
+        ENSURE(inverter(membership->get_decl(), membership->get_num_args(), membership->get_args(), result));
+    }
+
     void check_contains_model(char const* input, lbool expected = l_true) {
         ast_manager m;
         reg_decl_plugins(m);
@@ -107,6 +139,15 @@ namespace {
 }
 
 void tst_elim_uncnstr() {
+    check_regex_budget();
+    check_contains_model(R"(
+        (declare-const x String)
+        (assert (str.in_re x (str.to_re "a")))
+    )");
+    check_contains_model(R"(
+        (declare-const x String)
+        (assert (not (str.in_re x (str.to_re "a"))))
+    )");
     check_contains_model(R"(
         (declare-const x String)
         (declare-const y String)

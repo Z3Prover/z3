@@ -1800,6 +1800,23 @@ namespace seq {
     void solver::prefer(literal lit) {
         ctx.mark_relevant(lit);
         ctx.s().set_phase(lit);
+        if (ctx.s().value(lit) == l_undef && !m_preferred.contains(lit)) {
+            m_preferred.push_back(lit);
+            ctx.push(push_back_vector(m_preferred));
+        }
+    }
+
+    bool solver::get_case_split(bool_var& var, lbool& phase) {
+        // Snapshot choices take precedence over another theory's model-based phase.
+        for (unsigned i = m_preferred.size(); i-- > 0;) {
+            literal lit = m_preferred[i];
+            if (ctx.s().value(lit) != l_undef)
+                continue;
+            var = lit.var();
+            phase = lit.sign() ? l_false : l_true;
+            return true;
+        }
+        return false;
     }
 
     void solver::ensure_digits() {
@@ -1852,6 +1869,13 @@ namespace seq {
         m_th_rewriter(normalized);
         if (m_autil.is_numeral(normalized, value)) return value.is_int();
         if (!m_autil.is_int(normalized)) return false;
+        bool strict = false;
+        if (m_arith_value.get_bound(normalized, value, strict, lower)) {
+            if (strict && value.is_int())
+                value += lower ? rational(1) : rational(-1);
+            value = lower ? ceil(value) : floor(value);
+            return true;
+        }
         bool found = false;
         for (unsigned i = 0; i < ctx.s().trail_size(); ++i) {
             literal lit = ctx.s().trail_literal(i);
