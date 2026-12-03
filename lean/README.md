@@ -164,6 +164,12 @@ list `C` of states contains `p ⊕ q` and the guard evaluation decides all its
 guards, a run with fuel `2 * |C|` always answers, and its answer is exact.
 For Z3's derivative engine (`SmartDerivative.lean`) it remains to prove that
 such a `C` exists, i.e. that the cofactor closure is finite.
+`CofactorTargets.lean` reduces this to a question without paths or
+configurations: `cofTargets r` lists every leaf the derivative of `r` can
+have under any path (`hoist_ite` combines leaves of its arguments in either
+order, `mk_complement` complements them, `mk_deriv_concat` appends the
+tail), and a list closed under `cofTargets` is closed under Z3's cofactors
+for every configuration (`cofsClosed_of_cofTargets`).
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).

@@ -31,4 +31,5 @@ import Z3SeqProofs.SeqRewriter
 import Z3SeqProofs.ClassSpelling
 import Z3SeqProofs.LoopRules
 import Z3SeqProofs.SmartDerivative
+import Z3SeqProofs.CofactorTargets
 import Z3SeqProofs.Example
