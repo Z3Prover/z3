@@ -77,6 +77,9 @@ void context_params::set(char const * param, char const * value) {
     else if (p == "auto_config") {
         set_bool(m_auto_config, param, value);
     }
+    else if (p == "ignore_binder_names") {
+        set_bool(m_ignore_binder_names, param, value);
+    }
     else if (p == "proof") {
         set_bool(m_proof, param, value);
     }
@@ -142,6 +145,7 @@ void context_params::updt_params(params_ref const & p) {
     m_rlimit            = p.get_uint("rlimit", m_rlimit);
     m_well_sorted_check = p.get_bool("type_check", p.get_bool("well_sorted_check", m_well_sorted_check));
     m_auto_config       = p.get_bool("auto_config", m_auto_config);
+    m_ignore_binder_names = p.get_bool("ignore_binder_names", m_ignore_binder_names);
     m_proof             = p.get_bool("proof", m_proof);
     m_model             = p.get_bool("model", m_model);
     m_model_validate    = p.get_bool("model_validate", m_model_validate);
@@ -163,6 +167,7 @@ void context_params::collect_param_descrs(param_descrs & d) {
     d.insert("well_sorted_check", CPK_BOOL, "type checker", "false");
     d.insert("type_check", CPK_BOOL, "type checker (alias for well_sorted_check)", "true");
     d.insert("auto_config", CPK_BOOL, "use heuristics to automatically select solver and configure it", "true");
+    d.insert("ignore_binder_names", CPK_BOOL, "hash-cons alpha-equivalent quantifiers and lambdas, retaining the first binder names; must be set before creating the context", "false");
     d.insert("model_validate", CPK_BOOL, "validate models produced by solvers", "false");
     d.insert("dump_models", CPK_BOOL, "dump models whenever check-sat returns sat", "false");
     d.insert("trace", CPK_BOOL, "trace generation for VCC", "false");

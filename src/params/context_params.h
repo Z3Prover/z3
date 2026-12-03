@@ -34,6 +34,7 @@ public:
     std::string      m_dot_proof_file;
     std::string      m_trace_file_name;
     bool             m_auto_config { true };
+    bool             m_ignore_binder_names { false };
     bool             m_proof { false };
     bool             m_debug_ref_count { false };
     bool             m_trace { false };
