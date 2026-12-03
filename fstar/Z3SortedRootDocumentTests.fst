@@ -780,7 +780,8 @@ let i2_certified () : Lemma (RD.check_root_document PT.core_schema i2_document =
   assert_norm (RD.check_root_document PT.core_schema i2_document == RD.RootCertified)
 
 let i3_certified () : Lemma (RD.check_root_document PT.core_schema i3_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema i3_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema i3_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let i4_certified () : Lemma (RD.check_root_document PT.core_schema i4_document == RD.RootCertified) =
   assert_norm (RD.check_root_document PT.core_schema i4_document == RD.RootCertified)
