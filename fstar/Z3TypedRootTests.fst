@@ -676,9 +676,17 @@ let plus_zero_is_identity (u:TR.uninterpreted) (i:model u) (scope:list sort) (rh
       ev_inum u i (int_s :: scope) rho' 0;
       ev_iadd u i (int_s :: scope) rho' x0 zero;
       assert_norm (zero == inum 0);
-      assert (int_v (ev u i (int_s :: scope) rho' (iadd x0 zero)) == int_v v)
-        by (FStar.Tactics.V2.smt_sync' 0 0);
-      int_ext (ev u i (int_s :: scope) rho' (iadd x0 zero)) v
+      let ex = ev u i (int_s :: scope) rho' x0 in
+      let ez = ev u i (int_s :: scope) rho' zero in
+      let es = ev u i (int_s :: scope) rho' (iadd x0 zero) in
+      calc (==) {
+        int_v es;
+        == { } int_v ex + int_v ez;
+        == { } int_v v + int_v ez;
+        == { } int_v v + 0;
+        == { } int_v v;
+      };
+      int_ext es v
     | _ -> () in
   FStar.Classical.forall_intro pointwise;
   TR.law_array_extensionality i [int_s] int_s (ev u i scope rho plus_zero) (ev u i scope rho ident);
