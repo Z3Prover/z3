@@ -15,7 +15,11 @@ Copyright (c) 2026 Microsoft Corporation
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
 #include "solver/solver.h"
+#include "sat/sat_solver.h"
 #include "sat/smt/arith_solver.h"
+#include "sat/smt/arith_value.h"
+#include "sat/smt/euf_solver.h"
+#include "sat/tactic/goal2sat.h"
 #include <sstream>
 #include <tuple>
 
@@ -1047,6 +1051,44 @@ namespace {
         }
     }
 
+    void test_native_equivalent_bounds(bool equal_bounds) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        scoped_rlimit limit(m.limit(), 1000000);
+        arith_util a(m);
+        params_ref params;
+        params.set_bool("smt", true);
+        atom2bool_var atoms(m);
+        goal2sat::dep2asm_map dependencies;
+        goal2sat internalize;
+        sat::solver core(params, m.limit());
+        goal_ref g = alloc(goal, m);
+        expr_ref x(m.mk_const("x", a.mk_real()), m), y(m.mk_const("y", a.mk_real()), m);
+        expr_ref lo(a.mk_real(equal_bounds ? 2 : 1), m), hi(a.mk_real(equal_bounds ? 4 : 5), m);
+        expr_ref two(a.mk_real(2), m), four(a.mk_real(4), m);
+        expr_ref y_le_two(a.mk_le(y, two), m), y_ge_four(a.mk_ge(y, four), m);
+        g->assert_expr(a.mk_ge(x, lo));
+        g->assert_expr(a.mk_le(x, hi));
+        g->assert_expr(m.mk_not(y_le_two));
+        g->assert_expr(m.mk_not(y_ge_four));
+        internalize(*g, params, core, atoms, dependencies);
+        ENSURE(core.check() == l_true);
+        auto* ctx = internalize.ensure_euf();
+        arith::arith_value values(*ctx);
+        expr_ref missing(m.mk_const("missing", a.mk_real()), m);
+        rational value;
+        bool strict;
+        ENSURE(!values.get_bound(missing, value, strict, true));
+        // Query before arithmetic has propagated the e-graph merge to the LP.
+        ctx->get_egraph().merge(ctx->get_enode(x), ctx->get_enode(y), nullptr);
+        for (expr* e : {x.get(), y.get()}) {
+            ENSURE(values.get_bound(e, value, strict, true));
+            ENSURE(value == rational(2) && strict);
+            ENSURE(values.get_bound(e, value, strict, false));
+            ENSURE(value == rational(4) && strict);
+        }
+    }
+
     void test_native_arithmetic(char const *assertions, lbool expected_result, char const *expected = nullptr,
                                 bool nlsat = false) {
         ast_manager m(PGM_ENABLED);
@@ -1105,6 +1147,8 @@ namespace {
 }  // namespace
 
 void tst_lp_evidence() {
+    test_native_equivalent_bounds(false);
+    test_native_equivalent_bounds(true);
     test_open_export();
     test_annotations();
     test_erasure();

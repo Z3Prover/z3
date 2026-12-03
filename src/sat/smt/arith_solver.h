@@ -544,6 +544,7 @@ namespace arith {
         bool column_is_interesting(unsigned vi) const;
 
         bool get_value(euf::enode* n, expr_ref& val);
+        bool get_bound(euf::enode* n, rational& value, bool& strict, bool lower) const;
     };
 
 
