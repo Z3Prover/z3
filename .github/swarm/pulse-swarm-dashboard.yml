@@ -34,7 +34,7 @@ jobs:
         run: |
           $site = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $site | Out-Null
-          Copy-Item pulse-dashboard\.github\swarm\site\* $site
+          Copy-Item pulse-dashboard\.github\swarm\site\* $site -Recurse
           Copy-Item pulse-dashboard\.github\swarm\config.json $site
           $archive = Join-Path $env:RUNNER_TEMP "pulse-site-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT.tar"
           tar -C $site -cf $archive .

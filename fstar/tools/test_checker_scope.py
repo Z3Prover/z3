@@ -524,6 +524,8 @@ class SwarmScopeTests(unittest.TestCase):
         self.calls = []
         self.unstable = False
         self.partial_timeout = False
+        self.partial_names = {"partial.smt2"}
+        self.checker_args = []
         self.chain = {"fstar_version": "fixture", "binaries": {"ocaml": "d" * 64}}
 
     def make_round(self, name, previous=None, sha="a" * 40, checker_context="1" * 64):
@@ -548,10 +550,11 @@ class SwarmScopeTests(unittest.TestCase):
 
     def fake_replay(self, args):
         self.calls.append([path.name for path in args.inputs])
+        self.checker_args.append(list(args.checker_arg))
         args.output.mkdir(parents=True)
         rows = []
         for path in args.inputs:
-            partial = path.name == "partial.smt2" and args.checker.name != "candidate-checker"
+            partial = path.name in self.partial_names and args.checker.name != "candidate-checker"
             pending = 5 if self.unstable and not args.fair_share_timeout else 3
             queries = [] if path.name == "empty.smt2" else [
                 {"query": 1, "solver": "unknown"} if path.name == "unknown.smt2" else
@@ -580,6 +583,7 @@ class SwarmScopeTests(unittest.TestCase):
         root = self.make_round("first")
         self.execute(root)
         self.assertEqual(self.calls, [self.names, ["partial.smt2"]])
+        self.assertEqual(self.checker_args, [[], ["--readable"]])
         ledger = run_swarm_scope.read_json(root / "accepted/accepted-benchmarks.json")
         self.assertEqual([entry["git_path"] for entry in ledger["accepted"]], ["accept.smt2", "later.smt2"])
         selected = run_swarm_scope.read_json(root / "output/selected-cases.json")
@@ -591,6 +595,16 @@ class SwarmScopeTests(unittest.TestCase):
         self.assertEqual((summary["assigned"], summary["attempted"], summary["skipped_accepted"]), (6, 6, 0))
         self.assertEqual(summary["fresh"]["UNKNOWN"], 1)
         self.assertEqual((self.source / "partial.smt2").read_bytes(), b"(check-sat)\n")
+
+    def test_next_round_rotates_to_another_reproducible_partial(self):
+        self.partial_names.add('later.smt2')
+        root = self.make_round('rotated')
+        task = run_swarm_scope.read_json(root / 'task.json')
+        task['previous_target'] = 'partial.smt2'
+        run_swarm_scope.write_json(root / 'task.json', task)
+        self.execute(root)
+        selected = run_swarm_scope.read_json(root / 'output/selected-cases.json')
+        self.assertEqual(selected[0]['git_path'], 'later.smt2')
 
     def test_next_round_skips_archived_accepts_across_workflow_only_source_revisions(self):
         first = self.make_round("first")

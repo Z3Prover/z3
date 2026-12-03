@@ -50,6 +50,7 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         build_directory: path.join(root, 'build')};
     const previousText = readSmall(path.join(root, 'previous', 'handoff.json'));
     const previous = previousText ? JSON.parse(previousText) : null;
+    if (previous?.source_sha === task.source_sha) task.previous_target = previous.repair_target?.git_path;
     const shard = /^fstar-([1-4])$/.exec(lane);
     if (shard) {
         const files = git(source, ['ls-files', '--stage', '-z', '--', 'fstar/benchmarks/fstar-build'])
@@ -73,6 +74,8 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
             .filter(entry => entry && !entry.slice(entry.indexOf('\t') + 1)
                 .startsWith('fstar/benchmarks/fstar-build/')).join('\0');
         task.checker_context = crypto.createHash('sha256').update(checkerSources).digest('hex');
+        task.cpp_context = crypto.createHash('sha256').update(git(source, ['ls-tree', '-rz', 'HEAD', '--',
+            'src', 'cmake', 'scripts', 'CMakeLists.txt', 'fstar/tools/build_ocaml_checker.ps1'])).digest('hex');
         task.selected_cases = path.join(output, 'selected-cases.json');
         task.benchmark_corpus = path.join(task.build_directory, 'inputs');
         task.baseline_directory = path.join(output, 'baseline');
@@ -80,7 +83,8 @@ function initialize({root, source, lane, focus, runner, plan, promptFile}) {
         fs.writeFileSync(task.selected_cases, '[]\n');
     }
     task.waiting_for_integration = previous?.lane === lane &&
-        previous?.fingerprint === task.fingerprint && previous?.has_patch === true;
+        previous?.fingerprint === task.fingerprint && previous?.has_patch === true &&
+        previous?.proof_progress?.status === 'improved-candidate';
     fs.writeFileSync(path.join(root, 'task.json'), JSON.stringify(task, null, 2));
     const prompt = `${fs.readFileSync(promptFile, 'utf8')}\n\n` +
         `Task file: ${path.join(root, 'task.json')}\nLane: ${lane}: ${focus}\n` +
@@ -255,15 +259,26 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
             return linux;
         };
         const linuxRoot = linuxPath(root), linuxSource = linuxPath(source);
+        const buildCache = (action, extra = []) => {
+            const result = execute('wsl.exe', ['--exec', 'bash', '-c',
+                'export PATH="$HOME/bin:$PATH"; exec opam exec --switch=fstar53 -- "$@"', 'pulse-cache',
+                'python3', linuxPath(env.SWARM_CACHE_HELPER), action, '--root', linuxRoot, '--source', linuxSource,
+                ...(validation ? ['--validation'] : []), ...extra],
+                {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 300000, maxBuffer: 1024 * 1024});
+            if (result.status !== 0) throw new Error(`Build snapshot ${action} failed: ${result.stderr || result.error?.message}`);
+            return JSON.parse(result.stdout);
+        };
+        const cached = env.SWARM_CACHE_HELPER && task.cpp_context ? buildCache('restore') : null;
+        if (cached) prepared.build_cache = cached;
         const cache = validation ? 'cache-validation' : 'cache';
         const extract = validation ? 'extract-validation' : 'extract';
         task.fstar_executable = `${nativeRoot}/tools/fstar/bin/fstar.exe`;
         prepared.arguments = {FstarExe: task.fstar_executable,
-            Z3WindowsBuildDir: `${nativeRoot}/z3`, Z3InstallDir: `${nativeRoot}/z3/install`,
+            Z3WindowsBuildDir: cached?.z3 || `${nativeRoot}/z3`, Z3InstallDir: `${cached?.z3 || `${nativeRoot}/z3`}/install`,
             CacheDir: `${linuxRoot}/build/${cache}`, ExtractDir: `${linuxRoot}/build/${extract}`,
             ReportDir: `${linuxRoot}/output/${validation ? 'validation-preparation' : 'preparation'}`,
             WslBuildDir: `${linuxRoot}/build/${validation ? 'native-validation' : 'native'}`,
-            BuildJobs: task.build_jobs};
+            BuildJobs: task.build_jobs, RunTests: true};
         if (validation) {
             prepared.arguments.RunTests = true;
             if (fs.existsSync(path.join(task.build_directory, cache)) || fs.existsSync(path.join(task.build_directory, extract)))
@@ -284,7 +299,18 @@ try {
     exit $LASTEXITCODE
 } catch { Write-Error $_; exit 1 }
 `], {cwd: source, env: buildEnv, stdio: 'inherit'});
-        if (built.status !== 0) throw new Error(`${validation ? 'Candidate validation' : 'Native build preparation'} failed; see ${path.basename(buildEnv.SWARM_BUILD_LOG)}`);
+        if (built.status !== 0) {
+            if (cached && !validation && git(source, ['status', '--porcelain']) === sourceStatus) {
+                const cppSmoke = execute('wsl.exe', ['--exec', `${prepared.arguments.Z3InstallDir}/bin/z3`, '-in'],
+                    {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
+                        input: '(assert false)\n(check-sat)\n'});
+                if (cppSmoke.status === 0 && String(cppSmoke.stdout).trim() === 'unsat') {
+                    buildCache('snapshot', ['--cpp-only']);
+                    console.log('Preserved smoke-tested C++ build only; full checker verification remains failed.');
+                }
+            }
+            throw new Error(`${validation ? 'Candidate validation' : 'Native build preparation'} failed; see ${path.basename(buildEnv.SWARM_BUILD_LOG)}`);
+        }
         if (!fs.lstatSync(prepared.checker_windows).isFile()) throw new Error('Prepared checker is not a regular file');
         const smoke = execute('wsl.exe', ['--exec', prepared.checker_wsl, '--interactive', '--diagnostics'],
             {cwd: source, env: buildEnv, encoding: 'utf8', timeout: 30000, maxBuffer: 1024 * 1024,
@@ -296,6 +322,11 @@ try {
         if (smoke.status !== 0 || verdict !== 'unsat\n; proof-check ACCEPT' ||
             /^obligation\t/m.test(smoke.stderr || '')) throw new Error('Prepared checker failed the obligation-free interactive smoke test');
         if (git(source, ['status', '--porcelain']) !== sourceStatus) throw new Error('Build preparation modified the source checkout');
+        if (cached) {
+            prepared.build_cache = cached;
+            console.log(`Native baseline snapshot ${cached.restored ? 'restored from immutable receipt' : 'miss; cold build saved for later rounds'}.`);
+            if (!validation) buildCache('snapshot');
+        }
         prepared.ready = true;
     } catch (error) {
         prepared.error = error.message;
@@ -349,7 +380,7 @@ function finalize({root, source, outcome}) {
         fs.writeFileSync(path.join(output, 'report.md'), `Incomplete: agent step ${outcome}; no handoff was produced.\n`);
     // Agent claims are deliberately not promoted to an independently verified verdict.
     const handoff = {lane: task.lane, runner: task.runner, source_sha: task.source_sha,
-        fingerprint: task.fingerprint, has_patch: hasPatch, agent_outcome: outcome,
+        fingerprint: task.fingerprint, has_patch: hasPatch, agent_outcome: outcome, repair_target: task.repair_target,
         status: task.waiting_for_integration ? 'awaiting-integration' : error ? 'rejected' : hasPatch ? 'candidate' : 'no-patch',
         error, finished_at: new Date().toISOString(), evidence: task.evidence,
         prepared_checker: task.prepared_checker};
@@ -358,7 +389,7 @@ function finalize({root, source, outcome}) {
     return handoff;
 }
 
-function run({root, source, cli, probe = false}) {
+function run({root, source, cli, probe = false, execute = spawnSync}) {
     const savedTask = JSON.parse(readSmall(path.join(root, 'task.json')) || 'null');
     if (savedTask?.mode === 'prepare') throw new Error('Preparation-only tasks cannot run inference');
     const task = probe ? null : savedTask;
@@ -369,11 +400,9 @@ function run({root, source, cli, probe = false}) {
         throw new Error('Native checker preparation did not pass; no inference started');
     const output = path.join(root, probe ? 'probe' : 'output');
     fs.mkdirSync(output, {recursive: true});
-    const args = ['-p', probe ? 'Reply with READY. Do not use any tools.' : readSmall(path.join(root, 'prompt.txt')),
-        '--disable-builtin-mcps', '--max-ai-credits', String(task?.credits || 30),
-        '--usage-output-file', path.join(output, 'usage.json')];
-    if (probe) args.push('--no-custom-instructions');
-    else args.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls',
+    const flags = ['--disable-builtin-mcps'];
+    if (probe) flags.push('--no-custom-instructions');
+    else flags.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls',
         '--deny-tool', 'shell(git push)', '--deny-tool', 'shell(gh)', '--deny-tool', 'task');
     const env = trustedGitEnvironment(source, {...process.env,
         CMAKE_BUILD_PARALLEL_LEVEL: String(task?.build_jobs || 1),
@@ -382,14 +411,45 @@ function run({root, source, cli, probe = false}) {
     delete env.GITHUB_TOKEN;
     // An empty Actions secret must not mask a runner account's existing Copilot login.
     if (!env.COPILOT_GITHUB_TOKEN) delete env.COPILOT_GITHUB_TOKEN;
-    const log = fs.openSync(path.join(output, 'agent.log'), 'w');
-    let result;
-    try {
-        result = spawnSync(cli, args, {cwd: source, env, stdio: ['ignore', log, log]});
-    } finally { fs.closeSync(log); }
-    console.log(`Copilot exited ${result.status ?? 'without a status'}; details are in the lane artifact.`);
-    if (result.error) throw result.error;
-    return result.status ?? 1;
+    const started = Date.now(), limit = task?.credits || 30;
+    const attempts = [], deadline = started + (probe ? 5 : 40) * 60000;
+    let spent = 0;
+    for (let number = 1; number <= (probe ? 1 : 3); number++) {
+        const remaining = limit - spent, milliseconds = deadline - Date.now();
+        if (remaining < 1 || milliseconds < 60000) break;
+        const directory = probe ? output : path.join(output, 'attempts', String(number));
+        fs.mkdirSync(directory, {recursive: true});
+        const prompt = probe ? 'Reply with READY. Do not use any tools.' : readSmall(path.join(root, 'prompt.txt')) +
+            `\nThis is attempt ${number}, with at most ${Math.min(10, remaining)} AI credits and ` +
+            `${Math.floor(milliseconds / 60000)} minutes remaining in the SHARED round budget. ` +
+            (number > 1 ? `Read ${path.join(output, 'attempts', String(number - 1), 'report.md')} first. ` +
+                'Do not repeat an unsuccessful approach. Try another observed pending family or a materially different proof strategy on the SAME pinned benchmark.\n' : '');
+        const args = ['-p', prompt, ...flags, '--max-ai-credits', String(probe ? limit : Math.min(10, remaining)),
+            '--usage-output-file', path.join(directory, 'usage.json')];
+        const log = fs.openSync(path.join(directory, 'agent.log'), 'w');
+        let result;
+        try { result = execute(cli, args, {cwd: source, env, timeout: milliseconds, stdio: ['ignore', log, log]}); }
+        finally { fs.closeSync(log); }
+        for (const name of ['report.md', 'rule-investigation.json', 'investigation.md']) {
+            const text = readSmall(path.join(output, name));
+            if (text) fs.writeFileSync(path.join(directory, name), text);
+        }
+        if (probe) return result.status ?? 1;
+        const usage = JSON.parse(readSmall(path.join(directory, 'usage.json')) || 'null');
+        if (usage?.aiCreditsStatus !== 'complete' || !Number.isSafeInteger(usage.totalNanoAiu) || usage.totalNanoAiu < 0)
+            throw new Error('Missing complete actual AI usage; refusing further attempts');
+        spent += usage.totalNanoAiu / 1e9;
+        attempts.push({number, credits: usage.totalNanoAiu / 1e9, exit_code: result.status,
+            elapsed_seconds: Math.round((Date.now() - started) / 1000)});
+        fs.writeFileSync(path.join(output, 'aggregate-usage.json'), JSON.stringify({credits: spent, soft_limit: limit, attempts}, null, 2));
+        fs.copyFileSync(path.join(directory, 'usage.json'), path.join(output, 'usage.json'));
+        console.log(`Repair attempt ${number}: exit ${result.status}; aggregate ${spent.toFixed(5)}/${limit} AI credits.`);
+        if (result.error) throw result.error;
+        if (result.status !== 0) return result.status ?? 1;
+        if (git(source, ['diff', '--name-only', task.source_sha]).trim() ||
+            git(source, ['ls-files', '--others', '--exclude-standard']).trim()) return 0;
+    }
+    return 0;
 }
 
 if (require.main === module) {
@@ -415,4 +475,4 @@ if (require.main === module) {
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace};
+module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace, run};

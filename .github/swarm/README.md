@@ -9,10 +9,62 @@ integrated by workers. The older fork source is not used as a checker baseline.
 
 Open **https://nikolajbjorner.github.io/z3/** after deployment. It polls public
 Actions metadata every five minutes and shows worker jobs, active steps, recent
-rounds and links to artifacts. It never fetches tokens, prompts, transcripts or
-report contents. Public API limits are shared by clients on the same IP address.
+rounds and links to artifacts. It also reads sanitized machine analysis from the
+upstream data-only `pulse-swarm-reports` branch, without browser authentication.
+It never fetches tokens, prompts, transcripts or raw agent reports.
+Public API limits are shared by clients on the same IP address.
 Runner service online/offline state requires an admin API and is deliberately
 shown as unknown when no swarm job is active, not guessed from past jobs.
+
+### Failure and rule analysis
+
+The outcome cards distinguish no patch, failed full verification and measured
+candidate improvement. F* failures include the allowlisted module/line and a
+failure category; links show the pinned base, not an uncommitted candidate.
+Filter the unchecked-obligation section by family, benchmark or judgement shape.
+Expand a family and then an example for its query ordinal, representative
+document-node index, occurrence count, input SHA-256 and source link.
+`obligation` diagnostics encode family, **occurrence count**, first node and lossy
+judgement fingerprint; the count is not a query ordinal. Attribution requires
+complete query accounting, matching UNSAT diagnostic blocks and pending totals.
+Timeouts/unknowns and missing diagnostics are explicit, not treated as ACCEPT.
+Wrappers such as `nnf-neg` may depend on the same underlying gap: family counts
+are neither counts of missing implementations nor independent root causes.
+
+For a thorough investigation, download the run artifact and use the exact source
+SHA and original benchmark bytes. Inspect `scope/replay/results.jsonl` and the
+corresponding `logs/*.stderr`, then the selected benchmark's `baseline/replay`
+and `validation/replay`. Compare identical query ordinals and pending groups;
+inspect native translation, semantic checker guards, binder/sort side conditions
+and resource limits before concluding that a new rule is needed. Derive a
+semantic lemma/certificate and add positive plus malformed/negative tests.
+Agent obstacle categories and next steps are explicitly unverified hypotheses;
+the detailed conditions, commands and experiments remain in `report.md` and logs.
+An experimental ACCEPT is not a validated improvement. A rule-family improvement
+requires fresh full verification/tests, same-input non-regressing replay, fewer
+pending obligations and a matching reduction in that family's diagnostics.
+Successful candidates are still proposals, not independently certified changes.
+
+Before inference, trusted control code captures `baseline-analysis.json` inside
+the immutable `pulse-swarm-accepted-<lane>` artifact. After validation it creates
+the constrained `pulse-swarm-analysis-<lane>` artifact. A hosted non-AI job reads
+only these artifacts, rejects unexpected files/pins/lanes/attempts, cross-checks
+successful validation steps and publishes JSON to `pulse-swarm-reports` with a
+non-force update. Only this publisher receives `contents: write`; resolve and
+self-hosted worker jobs explicitly retain `contents: read`. The reusable caller
+delegates that maximum permission, but no write token reaches agent inference.
+The publisher's token is repository-wide: trusted code enforces the data-branch
+restriction. No new secret, inference call, worker dispatch or source integration
+is involved. Reporting failures do not relax any checker gate.
+
+`latest.json` never moves backwards to an older run/attempt. `index.json` lists
+the most recent 20 analyses; per-attempt `runs/<run>-<attempt>.json` files remain
+available. Data identifies source, control and report-generator commits.
+Historical backfills are labeled: their baseline analysis was reconstructed from
+retained artifacts, not archived before inference. The page labels a snapshot
+from a different activity round, and reporting outages do not block live activity.
+Sanitized data does not replace the full patches/logs: their 30-day artifact
+retention still applies, so archive candidates needed for longer investigations.
 
 ## Operation
 
@@ -77,6 +129,17 @@ machine, with its dedicated label: GitHub's runner queue serializes jobs on that
 machine without cancelling pending work. At most four worker jobs run concurrently.
 Do not dispatch another copy of a round already queued for the same revision.
 
+An explicitly approved manual dispatch can set `repeat_until_complete=true`.
+The hosted continuation job reads the projected immutable round report and actual
+Jobs gates, then dispatches one successor with the SAME source/control pins.
+Its separate token has Actions write only, not Contents write or inference access.
+It pauses for missing evidence, preparation/reproduction/inference failure,
+changed control HEAD, another active/queued round, or a verified candidate awaiting
+integration. Routine no-patch attempts rotate targets and continue. Zero observed
+PARTIAL results is not completion if UNKNOWN, TIMEOUT, REJECT or incomplete traces
+remain. The CLI monitor corrects confirmed pauses; it is not needed for routine
+continuation and never grants itself wider bounds or automatic integration.
+
 Work jobs have a 270-minute overall limit: up to 90 minutes to build/verify the
 pinned native baseline without inference, up to 15 minutes for full-scope replay and target reproduction, at most 40 minutes of agent
 execution, and up to 90 minutes for fresh-cache candidate verification/tests and
@@ -91,17 +154,30 @@ selected explicitly for Linux F* verification/extraction, and the same installat
 static library and OCaml bindings are linked into the checker. No Windows Z3 build
 or Windows F* installation is used. Linux F* 2026.10.25 and PowerShell 7.7.0 are
 bootstrapped from SHA-256-verified portable archives into the private job workspace.
-C++ compilation, installation and portable tools use a securely allocated per-job
-directory under WSL's native `/var/tmp`, not the Windows mount or volatile `/tmp`.
-It survives WSL idle shutdowns between preparation and agent execution. That directory
-is reused for candidate validation and removed at job cleanup; it is not a
-cross-round cache. Candidate validation incrementally rebuilds the same C++ tree,
-but uses fresh F* cache/extraction and a separate checker output directory.
-F* cache, extraction, checker outputs and retained reports stay in the isolated
-Windows job directory, accessed through its WSL mount.
+Portable tools use a securely allocated per-job directory under WSL's native
+`/var/tmp`, not volatile `/tmp`. It survives WSL idle shutdowns and is removed at
+job cleanup. F* extraction, checker outputs and retained reports stay in the
+isolated Windows job directory, accessed through its WSL mount.
+Portable tools remain job-local, but C++ build/install state now persists under
+`/var/tmp/pulse-swarm-cache-v1/<lane>/<context>/z3` at a stable absolute path.
+A frozen pre-agent snapshot is restored only when its SHA-256 matches the immutable
+ACCEPT artifact's build receipt. Source/build-script/toolchain/path changes change
+the key; missing or changed snapshots force a cold build. Post-agent active build
+files are never trusted across rounds. Keep at most two native contexts per lane.
+Verified baseline F* checked files can be reused only for an identical checker
+context; final candidate F* caches/extraction remain fresh. If full baseline proof
+verification fails after C++ succeeds, a source-unchanged native Z3 UNSAT smoke
+test may preserve a C++-only snapshot with no F* checked files. It does not mark
+checker verification successful or permit inference. Full baseline tests now run
+before inference too, so unrelated full-proof failures block agent spending.
 The agent receives the executable and reusable build arguments.
 Probe and preflight jobs retain their 60-minute limit. Each session has a
-30-AI-credit **soft** limit (a response can overshoot it). This is not a shared
+30-AI-credit **soft** limit across at most three follow-on calls (a response can
+overshoot it), requesting at most ten credits per call. Actual `totalNanoAiu`
+usage is accumulated; missing/incomplete usage stops further calls. All calls
+share the same 40-minute deadline. No-patch attempts preserve their reports and
+try another observed family/strategy on the same input; the first patch proceeds
+to the unchanged full candidate gate. This is not a shared
 account budget or a hard spending cap. Builds use at most 24 threads, reserving
 two CPUs on smaller machines. Agents must not launch other agents or concurrent
 builds. Only trusted upstream code runs on these persistent runners;
@@ -124,7 +200,9 @@ in the handoff. Humans review and apply patches to the recorded upstream base.
 
 The most recent available handoff for each lane is restored independently, even
 after partial-round failures. An unchanged source/evidence fingerprint with a
-pending patch skips inference and carries that candidate forward. Updated input
+verified improved patch skips inference and carries that candidate forward.
+Unvalidated patches do not permanently disable a lane; subsequent rounds rotate
+to the next reproducible PARTIAL input after the prior target. Updated input
 evidence or source permits a new bounded investigation using the old handoff.
 History beyond the five recent rounds / artifact retention window is not a
 durable backlog. Integrate or archive candidates before retention expires.

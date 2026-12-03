@@ -1,5 +1,28 @@
 # Improve F* benchmark checking
 
+If no repair succeeds, also write investigation.md in output_directory. Explain
+the exact transformation and polarity, its semantic side conditions, an informal
+correctness/equisatisfiability proof, and a concrete F* proof strategy. Compare
+each step with the pinned checker implementation (files, symbols and lines).
+Identify the smallest observed failing certificate step, distinguishing a missing
+lemma from unsupported shape, scope/Skolem context, translation, resource limits,
+and unrelated full-build failures. Cite input hashes, query/node IDs and commands.
+Separate demonstrated causes from hypotheses and state the experiment that would
+distinguish them. Include positive and malformed/negative regression designs.
+Never invent a root cause from a wrapper rule's name. These detailed reports are
+retained for coordinator review and publication; no raw agent text is auto-posted.
+
+Alongside report.md, write rule-investigation.json in output_directory, e.g.
+{"rules":[{"family":"quant-intro","obstacle":"binder-scope","next_step":"check-binder-scope"}]}.
+Use only observed baseline families. Allowed obstacle values: unresolved,
+missing-semantic-lemma, unsupported-shape, binder-scope, sort-side-condition,
+resource-budget, certificate-translation, external-verification.
+Allowed next_step values: investigate, derive-semantic-lemma, extend-certificate,
+check-binder-scope, check-sort-conditions, reduce-repeated-work,
+repair-full-verification, add-negative-tests. These public categories are
+unverified hypotheses. Keep detailed evidence and remaining work in report.md;
+never put free text, credentials, local paths or transcripts in this JSON.
+
 Find PARTIAL proofs and fill the corresponding semantic gaps in the F*/Pulse
 proof checker on the vendored F* benchmark query logs. Reducing unchecked
 obligations, not generic performance work or producing a handoff, is the goal.
@@ -30,7 +53,7 @@ records the argument array for wsl.exe, including the job-local bootstrap and th
 Linux build arguments. Its single installed Z3 serves F* and native linkage;
 do not start a Windows Z3 build or look for Visual Studio prerequisites.
 Read previous/report.md and previous/change.patch if present. Continue an
-incomplete investigation; do not regenerate an unintegrated candidate. Check
+incomplete investigation; do not regenerate a verified unintegrated candidate. Check
 whether earlier patches are already incorporated before proposing them again.
 
 Use only public Z3Prover/z3 and Z3Prover/z3test inputs. Do not access or depend on

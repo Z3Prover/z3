@@ -16,6 +16,10 @@ on:
         description: Approved immutable dispatch/control revision for work
         type: string
         default: ''
+      repeat_until_complete:
+        description: Advance the explicitly authorized repair campaign
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,6 +28,9 @@ permissions:
 jobs:
   resolve:
     if: github.repository == 'Z3Prover/z3'
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -129,6 +136,7 @@ jobs:
       SWARM_FOCUS: ${{ matrix.focus }}
       SWARM_CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
       SWARM_MODE: ${{ inputs.mode }}
+      SWARM_CACHE_HELPER: ${{ github.workspace }}\pulse-control\.github\scripts\pulse-swarm-cache.py
     steps:
       - name: Checkout trusted upstream harness
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -269,7 +277,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Resolve this lane's latest immutable ACCEPT archive when its runner starts
         id: accepted
-        if: inputs.mode == 'work'
+        if: inputs.mode == 'work' || inputs.mode == 'prepare'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -279,7 +287,7 @@ jobs:
             core.setOutput('run', String(archive.run));
             core.setOutput('artifact', String(archive.artifact));
       - name: Restore this lane's immutable ACCEPT archive
-        if: inputs.mode == 'work' && steps.accepted.outputs.artifact != ''
+        if: (inputs.mode == 'work' || inputs.mode == 'prepare') && steps.accepted.outputs.artifact != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           run-id: ${{ steps.accepted.outputs.run }}
@@ -304,8 +312,12 @@ jobs:
         if: inputs.mode == 'work' && steps.init.outputs.waiting-for-integration != 'true'
         timeout-minutes: 15
         run: '& "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-baseline.ps1"'
-      - name: Archive complete ACCEPT evidence before agents can modify outputs
+      - name: Capture immutable per-rule baseline analysis before inference
         if: always() && inputs.mode == 'work' && steps.init.outcome == 'success' && steps.baseline.outcome != 'skipped'
+        continue-on-error: true
+        run: node "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-report.cjs" baseline
+      - name: Archive complete ACCEPT evidence before agents can modify outputs
+        if: always() && steps.init.outcome == 'success' && (inputs.mode == 'work' || inputs.mode == 'prepare')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pulse-swarm-accepted-${{ matrix.id }}
@@ -325,6 +337,12 @@ jobs:
         env:
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" finish
+      - name: Restore immutable pre-agent native build receipt for candidate verification
+        if: success() && inputs.mode == 'work' && steps.agent.outcome == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-accepted-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\accepted-trusted
       - name: Fresh-cache verification and same-query candidate replay
         if: success() && inputs.mode == 'work' && steps.agent.outcome == 'success'
         timeout-minutes: 90
@@ -335,6 +353,19 @@ jobs:
       - name: Record measured proof-gap progress rather than agent completion
         if: always() && inputs.mode == 'work' && steps.export.outcome == 'success'
         run: node "$env:SWARM_ROOT\pulse-swarm-worker.cjs" progress
+      - name: Summarize failure phase and measured rule improvements without transcripts
+        id: analysis
+        if: always() && inputs.mode == 'work' && steps.init.outcome == 'success'
+        continue-on-error: true
+        run: node "$env:GITHUB_WORKSPACE\pulse-control\.github\scripts\pulse-swarm-report.cjs" outcome
+      - name: Retain sanitized outcome separately from agent reports
+        if: always() && steps.analysis.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-analysis-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\public-analysis\outcome.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Retain this lane's patch, report, and usage
         if: always() && steps.init.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -370,3 +401,97 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'WSL workspace cleanup failed' }
           }
           if (Test-Path -LiteralPath $expected) { Remove-Item -LiteralPath $expected -Recurse -Force }
+
+  publish-analysis:
+    needs: [resolve, worker]
+    if: always() && inputs.mode == 'work' && needs.resolve.result == 'success' && github.repository == 'Z3Prover/z3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: pulse-swarm-reports
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Checkout only approved reporting code, never candidate code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ needs.resolve.outputs.control-sha }}
+          sparse-checkout: |
+            .github
+            fstar/tools
+          persist-credentials: false
+      - name: Download immutable pre-agent analysis and ACCEPT receipts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulse-swarm-accepted-fstar-*
+          path: ${{ runner.temp }}/swarm-baselines
+      - name: Download machine outcome summaries, not raw reports or transcripts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulse-swarm-analysis-fstar-*
+          path: ${{ runner.temp }}/swarm-outcomes
+      - name: Publish validated JSON only to the data-only reports branch
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SOURCE_SHA: ${{ needs.resolve.outputs.source-sha }}
+          CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
+        with:
+          script: |
+            const path = require('node:path');
+            const {readArtifacts, roundReport, publishReport, verifyJobEvidence} = require('./.github/scripts/pulse-swarm-report.cjs');
+            const expected = {runId: context.runId, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+              sourceSha: process.env.SOURCE_SHA, controlSha: process.env.CONTROL_SHA};
+            const baselines = readArtifacts(path.join(process.env.RUNNER_TEMP, 'swarm-baselines'), 'baseline', expected);
+            const outcomes = readArtifacts(path.join(process.env.RUNNER_TEMP, 'swarm-outcomes'), 'outcome', expected);
+            const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...context.repo,
+              run_id: context.runId, attempt_number: expected.attempt, per_page: 100});
+            verifyJobEvidence(outcomes, data.jobs);
+            const report = roundReport({...expected, baselines, outcomes, generatorSha: context.sha});
+            const commit = await publishReport({github, report});
+            core.notice(`Published sanitized analysis at pulse-swarm-reports:${commit}`);
+
+  continue-campaign:
+    needs: [resolve, worker, publish-analysis]
+    if: always() && inputs.repeat_until_complete && needs.resolve.result == 'success' && needs.publish-analysis.result == 'success' && github.repository == 'Z3Prover/z3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: pulse-swarm-campaign
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout only approved campaign control code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ needs.resolve.outputs.control-sha }}
+          sparse-checkout: |
+            .github
+            fstar/tools
+          persist-credentials: false
+      - name: Advance or explicitly pause the approved pinned campaign
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SOURCE_SHA: ${{ needs.resolve.outputs.source-sha }}
+        with:
+          script: |
+            const {roundReport} = require('./.github/scripts/pulse-swarm-report.cjs');
+            const {advanceCampaign} = require('./.github/scripts/pulse-swarm-campaign.cjs');
+            const {data: file} = await github.rest.repos.getContent({...context.repo,
+              path: `runs/${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}.json`, ref: 'pulse-swarm-reports'});
+            if (file.type !== 'file' || file.size > 8 * 1024 * 1024 || file.encoding !== 'base64')
+              throw new Error('Invalid campaign report');
+            const raw = JSON.parse(Buffer.from(file.content, 'base64').toString('utf8'));
+            const report = roundReport({runId: raw.run_id, attempt: raw.attempt, sourceSha: raw.source_sha,
+              controlSha: raw.control_sha, generatorSha: raw.generator_sha,
+              baselines: raw.lanes.map(l => l.baseline).filter(Boolean), outcomes: raw.lanes.map(l => l.outcome).filter(Boolean)});
+            const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...context.repo,
+              run_id: context.runId, attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT), per_page: 100});
+            const result = await advanceCampaign({github, context, report, jobs: data.jobs, sourceSha: process.env.SOURCE_SHA});
+            await core.summary.addHeading('Repair campaign').addCodeBlock(JSON.stringify(result, null, 2), 'json').write();
+            core.notice(JSON.stringify(result));

@@ -441,21 +441,26 @@ let lemma_concat_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool)
   : Lemma (requires word_model number truth /\ D.scoped [] e /\
                     B.concat_rewrite e == Some result)
           (ensures D.scoped [] result /\ get_sort e == get_sort result /\ number e == number result) =
-  let c = Some?.v (B.concat_parts e) in
-  let _, xs = Some?.v (B.parts c.left) in
-  let _, ys = Some?.v (B.parts c.right) in
-  lemma_concat_parts number truth e c;
-  lemma_parts number truth c.left c.left_width xs;
-  lemma_parts number truth c.right c.right_width ys;
-  lemma_append_args truth ys xs;
-  lemma_bit_values_length truth ys;
-  lemma_append_number (bit_values truth ys) (bit_values truth xs);
-  assert (B.bits_number (bit_values truth (ys @ xs)) ==
-    B.bits_number (bit_values truth xs) * pow2 c.right_width +
-    B.bits_number (bit_values truth ys));
-  assert (number e == B.bits_number (bit_values truth (ys @ xs)));
-  lemma_word_shape (ys @ xs);
-  lemma_parts number truth result (c.left_width + c.right_width) (ys @ xs)
+  match B.concat_parts e with
+  | None -> ()
+  | Some c ->
+    (match B.parts c.left, B.parts c.right with
+     | Some (lw, xs), Some (rw, ys) ->
+       assert (lw == c.left_width /\ rw == c.right_width);
+       assert (result == B.word (ys @ xs));
+       lemma_concat_parts number truth e c;
+       lemma_parts number truth c.left c.left_width xs;
+       lemma_parts number truth c.right c.right_width ys;
+       lemma_append_args truth ys xs;
+       lemma_bit_values_length truth ys;
+       lemma_append_number (bit_values truth ys) (bit_values truth xs);
+       assert (B.bits_number (bit_values truth (ys @ xs)) ==
+         B.bits_number (bit_values truth xs) * pow2 c.right_width +
+         B.bits_number (bit_values truth ys));
+       assert (number e == B.bits_number (bit_values truth (ys @ xs)));
+       lemma_word_shape (ys @ xs);
+       lemma_parts number truth result (c.left_width + c.right_width) (ys @ xs)
+     | _, _ -> ())
 
 #push-options "--fuel 4 --ifuel 2"
 let lemma_boolean_app (f:func_decl) (args:list expr)

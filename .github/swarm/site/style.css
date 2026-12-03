@@ -26,5 +26,11 @@ article h3 { margin: 10px 0 0; }
 .round { display: flex; flex-wrap: wrap; align-items: center; gap: 15px; padding: 14px 0; border-top: 1px solid #293852; }
 .round time { margin-left: auto; color: #acbbd3; }
 footer { border-top: 1px solid #293852; padding-top: 24px; margin-top: 36px; }
+input { display: block; width: 100%; padding: 10px; margin: 8px 0 16px; border: 1px solid #4976b6; border-radius: 6px; background: #131f33; color: #e4ecfa; }
+details { border: 1px solid #293852; border-radius: 8px; padding: 12px; margin: 10px 0; min-width: 0; }
+summary { cursor: pointer; overflow-wrap: anywhere; }
+.rule-cases { max-height: 650px; overflow: auto; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; color: #c8d7f0; }
+.evidence-links { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 850px) { .overview { grid-template-columns: repeat(2, 1fr); } .workers { grid-template-columns: 1fr; } }
 @media (max-width: 450px) { body { padding: 18px; } .overview { grid-template-columns: 1fr; } }

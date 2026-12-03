@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {execFileSync, spawnSync} = require('node:child_process');
 const {selectReport, workerMatrix, prepare, acceptedArchive} = require('./pulse-swarm.cjs');
-const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace} = require('./pulse-swarm-worker.cjs');
+const {initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace, run: runWorker} = require('./pulse-swarm-worker.cjs');
 const {laneJob, selectRounds, jobActivity} = require('../swarm/site/app.js');
 const {checkReadiness} = require('./pulse-swarm-preflight.cjs');
 
@@ -391,6 +391,7 @@ test('preparation supplies an isolated verified baseline without forwarding infe
     assert.equal(prepared.control_sha, f.plan.source_sha);
     assert.equal(prepared.arguments.ExtractDir, '/mnt/c/prepared checker/build/extract');
     assert.equal(prepared.arguments.BuildJobs, f.task.build_jobs);
+    assert.equal(prepared.arguments.RunTests, true);
     assert.equal(prepared.arguments.Z3WindowsBuildDir, `${f.env.SWARM_WSL_ROOT}/z3`);
     assert.equal(prepared.arguments.Z3InstallDir, `${f.env.SWARM_WSL_ROOT}/z3/install`);
     assert.equal(prepared.arguments.Z3BuildDir, undefined);
@@ -443,6 +444,34 @@ test('preparation retains the actual WSL startup failure instead of inferring mi
     assert.equal(prepared.ready, false);
     assert.match(prepared.error, /ETIMEDOUT/);
 });
+
+for (const mode of ['preserve', 'dirty-source', 'failed-smoke']) {
+    test(`failed full verification retains C++ only with a clean source and passing smoke: ${mode}`, t => {
+        const f = preparationFixture(t), original = preparationExecutor(f, [], {buildStatus: 1});
+        f.task.cpp_context = 'a'.repeat(64);
+        fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify(f.task));
+        const actions = [];
+        const execute = (file, args, options) => {
+            if (file === 'wsl.exe' && args[1] === 'wslpath')
+                return {status: 0, stdout: args.at(-1) === f.root ? '/mnt/c/prepared checker' : '/mnt/c/source checkout'};
+            if (file === 'wsl.exe' && args.includes('pulse-cache')) {
+                const action = args.includes('snapshot') ? 'snapshot' : 'restore'; actions.push(action);
+                if (action === 'snapshot') assert.ok(args.includes('--cpp-only'));
+                return {status: 0, stdout: JSON.stringify({z3: '/var/tmp/fixture/z3', key: 'b'.repeat(64), restored: false})};
+            }
+            if (file === 'pwsh' && mode === 'dirty-source')
+                fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let untrusted = 1\n');
+            if (file === 'wsl.exe' && args.at(-1) === '-in') {
+                assert.equal(options.input, '(assert false)\n(check-sat)\n');
+                return {status: 0, stdout: mode === 'failed-smoke' ? 'unknown' : 'unsat'};
+            }
+            return original(file, args, options);
+        };
+        assert.throws(() => prepareChecker({...f, env: {...f.env, SWARM_CACHE_HELPER: 'fixture-cache.py'}, execute}), /Native build preparation failed/);
+        assert.deepEqual(actions, mode === 'preserve' ? ['restore', 'snapshot'] : ['restore']);
+        assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json'))).ready, false);
+    });
+}
 
 test('candidate validation preserves the baseline and requires fresh caches plus the full test suite', t => {
     const f = preparationFixture(t);
@@ -674,10 +703,37 @@ test('an unchanged source/evidence round preserves a candidate without calling a
     const f = fixture(t);
     fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let x = 1\n');
     finalize({...f, outcome: 'success'});
+    const handoffFile = path.join(f.root, 'output', 'handoff.json');
+    const handoff = JSON.parse(fs.readFileSync(handoffFile));
+    handoff.proof_progress = {status: 'improved-candidate'};
+    fs.writeFileSync(handoffFile, JSON.stringify(handoff));
     fs.renameSync(path.join(f.root, 'output'), path.join(f.root, 'previous'));
     const next = initialize(f);
     assert.equal(next.waiting_for_integration, true);
     assert.equal(finalize({...f, outcome: 'success'}).status, 'awaiting-integration');
     const changed = initialize({...f, plan: {...f.plan, evidence: [{...f.plan.evidence[0], attempt: 3}]}});
     assert.equal(changed.waiting_for_integration, false);
+});
+
+test('repair follow-ons share actual credits and preserve each failed investigation', t => {
+    const f = fixture(t), taskFile = path.join(f.root, 'task.json');
+    const task = JSON.parse(fs.readFileSync(taskFile));
+    const checker = path.join(f.root, 'checker'); fs.writeFileSync(checker, 'fixture');
+    task.prepared_checker = {ready: true, source_sha: task.source_sha, checker_windows: checker};
+    task.credits = 30; fs.writeFileSync(taskFile, JSON.stringify(task));
+    const limits = [];
+    assert.equal(runWorker({...f, cli: 'mock-copilot', execute(file, args) {
+        limits.push(Number(args[args.indexOf('--max-ai-credits') + 1]));
+        fs.writeFileSync(args[args.indexOf('--usage-output-file') + 1], JSON.stringify({aiCreditsStatus: 'complete', totalNanoAiu: 10e9}));
+        fs.writeFileSync(path.join(f.root, 'output', 'report.md'), `investigation ${limits.length}`);
+        return {status: 0};
+    }}), 0);
+    assert.deepEqual(limits, [10, 10, 10]);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'aggregate-usage.json'))).credits, 30);
+    assert.equal(fs.readFileSync(path.join(f.root, 'output', 'attempts', '1', 'report.md'), 'utf8'), 'investigation 1');
+    let calls = 0;
+    assert.throws(() => runWorker({...f, cli: 'mock-copilot', execute(file, args) {
+        calls++; fs.writeFileSync(args[args.indexOf('--usage-output-file') + 1], '{}'); return {status: 0};
+    }}), /Missing complete actual AI usage/);
+    assert.equal(calls, 1);
 });

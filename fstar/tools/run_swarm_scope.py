@@ -125,7 +125,7 @@ def accepted_receipts(path, context, lane, inputs):
 
 def measure(checker, source, paths, output, commit, *, fair=False, replay_fn=replay):
     args = SimpleNamespace(checker=checker, corpus=source, inputs=paths,
-                           corpus_commit=commit, output=output, max_cases=0, checker_arg=[],
+                           corpus_commit=commit, output=output, max_cases=0, checker_arg=[] if fair else ['--readable'],
                            solver_timeout_ms=10000, case_timeout_seconds=120,
                            total_timeout_seconds=600 if fair else 120,
                            memory_limit_mb=4096, fair_share_timeout=fair)
@@ -205,8 +205,10 @@ def run(root, source, phase="baseline", *, replay_fn=replay):
                     "run_id": task.get("workflow_run_id", ""), "outcome": "COMPLETED",
                     "queries": len(row["queries"]), "unsat": unsat, "accept": unsat, "pending": 0,
                     "result_sha256": hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()}
-            elif kind == "PARTIAL" and target is None:
-                target = row
+        partials = [row for row in rows if classification(row) == 'PARTIAL']
+        if partials:
+            previous = next((i for i, row in enumerate(partials) if row['path'] == task.get('previous_target')), -1)
+            target = partials[(previous + 1) % len(partials)]
         ledger["accepted"] = list(accepted.values())
         write_json(archive, ledger)
         write_json(output / "scope/summary.json", summary)

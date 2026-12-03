@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>NNF proof-rule investigation | Z3 Pulse swarm</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body><main>
+  <p><a href="../">Back to swarm status</a></p>
+  <h1>Why can nnf-pos / nnf-neg remain PARTIAL?</h1>
+  <p><strong>Status: investigated; no new repair certified.</strong> This is a source-based analysis,
+    not a claim that every remaining certificate has the same cause.</p>
+  <h2>Measured evidence and limits</h2>
+  <p><a href="https://github.com/Z3Prover/z3/actions/runs/47005064264">Round 47005064264, attempt 1</a>
+    used checker <code>322d35f6cd02da41381ace91e4d2e04ad89d202f</code>.
+    Its complete traces contain 14 pending nnf-neg occurrences in 14 UNSAT queries across 13 inputs.
+    There are no attributed nnf-pos occurrences in those complete traces; its discussion below is
+    semantic/source analysis, not an observed new nnf-pos failure. Timeout and unknown traces are
+    excluded. The status page's expanded nnf-neg group supplies the exact inputs, hashes, queries,
+    document nodes and lossy judgement fingerprints.</p>
+  <p>The retained diagnostics identify an outer pending node, not the first failing inner certificate
+    check. They do <em>not</em> establish which local condition failed for each of the 14 occurrences.
+    Claiming that all require a new Boolean law would be unsupported. Readable conditions and the
+    discriminating experiments below are needed for that attribution.</p>
+  <h2>1. What transformation is being justified?</h2>
+  <p>Let N+(F) and N-(F) convert F under positive and negative polarity. With no fresh symbols,
+    the desired theorem is stronger than equisatisfiability: for every typed model M and environment r,</p>
+  <pre>M,r |= N+(F)  iff  M,r |= F
+M,r |= N-(F)  iff  M,r |= not F</pre>
+  <p>The negative rule does not assert that F and N-(F) are equisatisfiable. For example,
+    F=true is satisfiable while N-(F)=false is not. Its certificate concludes an equivalence
+    between <code>not F</code> and the transformed target.</p>
+  <table><thead><tr><th>Source F</th><th>N+(F)</th><th>N-(F)</th></tr></thead><tbody>
+    <tr><td>atom A</td><td>A</td><td>not A</td></tr>
+    <tr><td>not A</td><td>N-(A)</td><td>N+(A)</td></tr>
+    <tr><td>A and B</td><td>N+(A) and N+(B)</td><td>N-(A) or N-(B)</td></tr>
+    <tr><td>A or B</td><td>N+(A) or N+(B)</td><td>N-(A) and N-(B)</td></tr>
+    <tr><td>A implies B</td><td>N-(A) or N+(B)</td><td>N+(A) and N-(B)</td></tr>
+    <tr><td>forall x. A</td><td>forall x. N+(A)</td><td>exists x. N-(A)</td></tr>
+    <tr><td>exists x. A</td><td>exists x. N+(A)</td><td>forall x. N-(A)</td></tr>
+  </tbody></table>
+  <p>Boolean equality uses the two implications: positive equality is
+    (not A or B) and (A or not B); negative equality is
+    (A or B) and (not A or not B). XOR swaps those polarities.
+    Boolean if-then-else becomes (not C or Np(A)) and (C or Np(B)),
+    where p is the requested polarity. The producer's actual connective grouping,
+    child order and simplifications must also match the certificate.</p>
+  <h2>2. Informal proof of correctness and equisatisfiability</h2>
+  <p>Prove both polarity statements simultaneously by structural induction. The atom and constant
+    cases follow from their meanings. Negation switches the induction hypothesis. For and/or,
+    substitute the child hypotheses and apply De Morgan's laws. For implication use
+    A implies B iff not A or B; its negation is A and not B. The equality/XOR cases follow
+    by the four truth assignments; the conditional case splits on C.</p>
+  <p>For a quantifier, fix an arbitrary environment for all free variables. Under positive polarity,
+    apply the body hypothesis separately for every value of the bound variable. Under negative
+    polarity, use classical quantifier duality, not-forall iff exists-not and not-exists iff forall-not,
+    then apply the negative body hypothesis. Multiple binders require the same argument under the
+    correctly extended typed environment. This gives pointwise logical equivalence and therefore
+    equisatisfiability of the appropriate source (F or not F) and target.</p>
+  <h2>3. Where Skolemization changes the proof obligation</h2>
+  <p>NNF certificates can contain Skolem steps. Replacing exists x. P(x,y) by P(f(y),y)
+    is not an equivalence for an arbitrary existing interpretation of f. For example P(x)=(x=0)
+    is satisfiable, but the replacement is false if f()=1. The proof needs a fresh, correctly typed
+    witness function and a certified model extension choosing witnesses for the relevant dependency
+    values. Conversely, a model of the replacement yields a model of the existential formula by
+    forgetting the fresh function. Thus the relevant claim is satisfiability preservation under an
+    existentially chosen extension of the signature, not unrestricted equality in the old model.</p>
+  <p>Freshness, polarity, dependency order, capture-free substitution and binder sorts are essential.
+    A dependent witness cannot be replaced by a single global constant. Joint/relational witness
+    constraints may require a joint choice, rather than choosing each component independently.
+    Original assertions must remain true under the extension; a witness equation cannot simply be
+    added as an unchecked assumption to a refutation.</p>
+  <h2>4. Comparison with this checker</h2>
+  <p>All source links below are pinned to the measured checker. The inspected NNF replay file has
+    the same Git blob at that pin and at the reporting implementation's base.</p>
+  <table><thead><tr><th>Proof obligation</th><th>Existing implementation</th><th>What can still prevent replay?</th></tr></thead><tbody>
+    <tr><td>Polarity and local Boolean/quantifier laws</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L130-L151">Documented calculus</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L374-L385">quantifier_ok / nnf_ok</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L3752-L3790">lemma_entry_at</a></td><td>Wrong child polarity/order, missing premises, noncanonical declaration, or unsupported target shape. The core laws are not missing wholesale.</td></tr>
+    <tr><td>Scope and certificate dependency discipline</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1154-L1253">well_indexed, steps_ok, replay_with</a></td><td>Forward/invalid premise IDs, untyped or conflicting demanded scopes, a mismatched root judgement, or exhausted work. Malformed IDs are rejected, not a coverage success.</td></tr>
+    <tr><td>Supported nested steps depend on the certificate root</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1070-L1120">entry_ok</a></td><td>rewrite, elim-unused, der and pull-quant require the scoped mode of a quant-intro root. Their existence elsewhere in the checker does not mean they are admitted under an NNF root.</td></tr>
+    <tr><td>Skolem equations and typed dependencies</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L1107-L1125">sk / all_typed gates</a>;
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfSkolemTests.fst#L1-L57">existing dependent-Skolem and countermodel tests</a></td><td>Absent certified closure, witness freshness/cycle failure, or dependency indices interpreted at the wrong sorts. Existing fixtures already cover several such cases; they do not prove the current residuals have the same cause.</td></tr>
+    <tr><td>Outer pending classification</td><td><a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3SortedProof.fst#L3275-L3330">nnf_verdict / check_node_cached</a></td><td>Unreplayed falls through to other semantic checks; if none succeeds, this outer node adds a pending obligation. A nested failure can therefore surface as nnf-neg.</td></tr>
+  </tbody></table>
+  <h2>5. A concrete proof and repair method</h2>
+  <ol>
+    <li>Replay one immutable complete PARTIAL input with the pinned checker, preserving all incremental
+      checks. Record SHA-256, actual check ordinal, outer document node, certificate root and entries,
+      exact left/right formulas, binder sorts, premises and readable condition. Native readable callback
+      numbers count UNSAT proofs; map them back to check ordinals.</li>
+    <li>Run the same guards in their original order and identify the first failing inner step or work
+      counter: indexing, root judgement, scope propagation, typed entries, then local step/Skolem check.
+      A diagnostic should distinguish these without changing the accepting predicate or its budgets.
+      Existing outer-family fingerprints alone cannot do this.</li>
+    <li>If it is a shape gap, extend the smallest local recognizer and prove its pointwise typed semantic
+      lemma. Reuse lemma_boolean_ok / lemma_quantifier_ok and the entry-index induction in
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplay.fst#L3968-L4008">lemma_replay_with</a>.
+      Quantifiers must quantify over every extended environment; a closed-body fact is insufficient.</li>
+    <li>If it is a witness-context gap, prove the fresh dependent model-extension theorem and typed
+      substitution/closure bridge before enabling the equation. If it is work exhaustion, measure
+      repeated traversals and replace them with a proved equivalent sharing/indexing strategy; do not
+      accept on a rule name or increase global proof budgets.</li>
+    <li>Add the captured positive certificate and mutants for wrong sign, swapped/missing/duplicate
+      premises, captured indices, incorrect binder sorts and nonfresh/cyclic witnesses. Existing
+      <a href="https://github.com/Z3Prover/z3/blob/322d35f6cd02da41381ace91e4d2e04ad89d202f/fstar/Z3NnfReplayTests.fst">NNF tests</a>
+      and Skolem tests provide patterns. Require full fresh-cache verification/tests, then fewer pending
+      obligations on the identical query trace without ACCEPT regressions.</li>
+  </ol>
+  <h2>6. Why no successful repair is claimed for this round</h2>
+  <p>Workers 1 and 4 exported no patch. Workers 2 and 3 exported candidates, but both failed
+    full fresh-cache verification at <code>Z3SortedBv.fst:456, lemma_concat_rewrite</code> with an
+    SMT resource timeout. That is a measured build-validation blocker in an unchanged bit-vector
+    lemma, not evidence that an NNF transformation is false, nor a certified NNF improvement.
+    The dashboard retains those distinct outcomes and their raw artifact links.</p>
+  <p><strong>Remaining uncertainty:</strong> the exact first inner reason for each current NNF residual
+    still requires the certificate-level reproduction above. This report establishes the semantic
+    contract, existing implementation, concrete possible blocking gates and a falsifiable repair plan;
+    it deliberately does not relabel an unmeasured hypothesis as a root cause.</p>
+</main></body></html>

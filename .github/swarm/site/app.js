@@ -3,6 +3,168 @@
 const workflow = 'pulse-swarm-workers.yml';
 const refreshInterval = 5 * 60 * 1000;
 let lastRefresh = 0;
+let liveRunId;
+let analysisReport;
+let analysisUnavailable = false;
+const reportRoot = 'https://raw.githubusercontent.com/Z3Prover/z3/pulse-swarm-reports';
+const ruleGuidance = {
+    'quant-intro': {files: ['Z3SortedQuantifier.fst', 'Z3NnfReplay.fst', 'Z3BinderScopeSyntax.fst'],
+        note: 'Inspect binder scopes, nested replay and cumulative work limits. A quantifier rule can already exist but reject this certificate shape or exhaust its work budget.'},
+    'th-lemma': {files: ['Z3SortedProof.fst', 'Z3SortedReal.fst', 'Z3IndependentRealDivisionClause.fst'],
+        note: 'This is a broad theory dispatcher, not a single missing rule. Identify the arithmetic or other theory condition from the judgement, then determine whether translation, side conditions or a semantic lemma is missing.'},
+    'assumed:nlsat': {files: ['Z3NlaLemma.fst', 'Z3SortedProof.fst', 'Z3LpReplaySyntax.fst'],
+        note: 'Determine which nonlinear certificate the native translation retained and whether an existing semantic checker can replay it. The external solver result itself is not a justification.'},
+    'nnf-neg': {files: ['Z3NnfReplay.fst', 'Z3SkolemSyntax.fst'],
+        note: 'Inspect the nested obligation before adding another wrapper rule. Skolem or binder conditions can leave the enclosing NNF obligation pending too.'},
+    'sk': {files: ['Z3SortedSkolem.fst', 'Z3SortedDependentSkolem.fst', 'Z3SkolemSyntax.fst'],
+        note: 'Check witness semantics, freshness, substitution, binder scope and sorts. The diagnostic family alone does not establish which condition failed.'},
+    'arith/lp-monomial-interval': {files: ['Z3SortedRealProduct.fst', 'Z3LpReplaySyntax.fst'],
+        note: 'Inspect nested product structure and interval/sign side conditions. Any extension needs a semantic argument and malformed/negative certificate tests.'},
+};
+
+function aggregateRules(report, filter = '') {
+    const families = new Map(), needle = filter.toLowerCase();
+    for (const lane of report.lanes) for (const benchmark of lane.baseline?.cases || []) {
+        for (const group of benchmark.groups) {
+            if (needle && !`${group.family} ${benchmark.path} ${group.shape}`.toLowerCase().includes(needle)) continue;
+            if (!families.has(group.family)) families.set(group.family, {family: group.family, count: 0, examples: [], queries: new Set(), inputs: new Set()});
+            const family = families.get(group.family);
+            family.count += group.count;
+            family.queries.add(`${benchmark.path}:${group.query}`);
+            family.inputs.add(benchmark.path);
+            family.examples.push({...group, path: benchmark.path, sha256: benchmark.sha256, lane: lane.id});
+        }
+    }
+    return [...families.values()].sort((a, b) => b.count - a.count || a.family.localeCompare(b.family));
+}
+
+function sourceLink(report, filename, line) {
+    if (!/^[a-f0-9]{40}$/.test(report.source_sha) || !/^fstar\/[\w./-]+$/.test(filename) || filename.split('/').includes('..'))
+        throw new Error('Invalid source reference');
+    return `https://github.com/Z3Prover/z3/blob/${report.source_sha}/${filename.split('/').map(encodeURIComponent).join('/')}${line ? `#L${Number(line)}` : ''}`;
+}
+
+function markAnalysis() {
+    if (!analysisReport || analysisUnavailable) return;
+    document.getElementById('analysis-status').textContent =
+        `Analysis of run ${analysisReport.run_id}, attempt ${analysisReport.attempt}. ` +
+        (liveRunId && liveRunId !== analysisReport.run_id ? 'Historical snapshot: the displayed activity is a different round. ' : '') +
+        `Checker source ${analysisReport.source_sha.slice(0, 12)}; generated ${new Date(analysisReport.generated_at).toLocaleString()}. ` +
+        (analysisReport.lanes.some(l => l.baseline?.origin === 'historical-backfill')
+            ? 'Backfilled from retained artifacts; this round predates immutable pre-agent analysis capture.'
+            : 'Baseline analysis was archived before inference.');
+}
+
+function renderRules() {
+    if (!analysisReport) return;
+    const root = document.getElementById('rule-analysis');
+    root.replaceChildren();
+    const families = aggregateRules(analysisReport, document.getElementById('rule-filter').value);
+    if (!families.length) root.append(node('p', 'No matching attributed obligations. Missing diagnostics do not imply full rule coverage.'));
+    for (const family of families) {
+        const detail = node('details');
+        detail.append(node('summary', `${family.family}: ${family.count} pending occurrences; ${family.queries.size} queries; ${family.inputs.size} inputs`));
+        const guidance = ruleGuidance[family.family];
+        detail.append(node('p', guidance?.note || 'No specific cause has been established. Inspect the judgement, native translation, semantic checker guards and resource limits.'));
+        const files = node('p', undefined, 'evidence-links');
+        for (const file of guidance?.files || ['Z3SortedProof.fst']) files.append(link(file, sourceLink(analysisReport, `fstar/${file}`)));
+        detail.append(files);
+        const cases = node('div', undefined, 'rule-cases');
+        for (const example of family.examples) {
+            const item = node('details');
+            item.append(node('summary', `${example.path.split('/').at(-1)} / query ${example.query} / node ${example.first_node} / ${example.count} pending (${example.lane})`),
+                link('Pinned benchmark source', sourceLink(analysisReport, example.path)),
+                node('p', `SHA-256: ${example.sha256}`, 'machine'), node('pre', example.shape));
+            if (example.shape_truncated) item.append(node('p', 'Excerpt truncated; full diagnostic remains in the retained run artifact.'));
+            cases.append(item);
+        }
+        detail.append(cases);
+        root.append(detail);
+    }
+}
+
+function renderAnalysis(report) {
+    if (report.schema_version !== 1 || report.repository !== 'Z3Prover/z3' || !Number.isSafeInteger(report.run_id) ||
+        !Number.isSafeInteger(report.attempt) || !/^[a-f0-9]{40}$/.test(report.source_sha) || report.lanes?.length !== 4)
+        throw new Error('Unsupported proof analysis');
+    analysisReport = report;
+    const summary = document.getElementById('analysis-summary');
+    summary.replaceChildren();
+    const counts = report.totals;
+    summary.append(node('p', `Known scope: ${counts.attempted} attempted of ${counts.assigned} assigned; ${counts.skipped_accepted} historical ACCEPT skips. ` +
+        ['ACCEPT', 'PARTIAL', 'TIMEOUT', 'UNKNOWN', 'REJECT', 'INCOMPLETE', 'ERROR', 'CRASH', 'PROTOCOL_ERROR', 'NOT_RUN', 'NO_UNSAT']
+            .filter(k => counts[k]).map(k => `${counts[k]} ${k}`).join(' / ')),
+        node('p', `${report.lanes.filter(l => l.outcome?.validation_passed).length} measured improved candidates; none automatically integrated or independently certified.`));
+    const missing = report.lanes.reduce((n, l) => n + (l.baseline?.cases.filter(c => c.status === 'PARTIAL' && !c.diagnostics_complete).length || 0), 0);
+    if (missing) summary.append(node('p', `${missing} complete PARTIAL inputs have missing or inconsistent diagnostic blocks and are not attributed to rules.`));
+    const unavailable = report.lanes.filter(l => !l.baseline).length;
+    if (unavailable) summary.append(node('p', `${unavailable} lanes have no baseline evidence; their coverage is not included in the counts.`));
+    const incomplete = report.lanes.flatMap(l => l.baseline?.cases || []).filter(c => !['ACCEPT', 'PARTIAL', 'REJECT', 'NO_UNSAT'].includes(c.status));
+    if (incomplete.length) {
+        const detail = node('details');
+        detail.append(node('summary', `${incomplete.length} incomplete or unknown inputs: attribution is unavailable`));
+        const list = node('div', undefined, 'rule-cases');
+        for (const c of incomplete) {
+            const p = node('p', `${c.status}, ${c.observed_queries}/${c.expected_queries ?? '?'} queries: `);
+            p.append(link(c.path.split('/').at(-1), sourceLink(report, c.path)));
+            list.append(p);
+        }
+        detail.append(list);
+        summary.append(detail);
+    }
+    const runUrl = `https://github.com/Z3Prover/z3/actions/runs/${report.run_id}/attempts/${report.attempt}`;
+    const links = node('p', undefined, 'evidence-links');
+    links.append(link('Exact run attempt & full retained artifacts', runUrl),
+        link('Machine evidence JSON', `https://github.com/Z3Prover/z3/blob/pulse-swarm-reports/runs/${report.run_id}-${report.attempt}.json`),
+        link('Analysis archive', 'https://github.com/Z3Prover/z3/blob/pulse-swarm-reports/index.json'));
+    summary.append(links);
+    const outcomes = document.getElementById('outcomes');
+    outcomes.replaceChildren();
+    for (const lane of report.lanes) {
+        const card = node('article'), result = lane.outcome;
+        card.append(node('h3', lane.id));
+        if (!result) card.append(node('p', 'Outcome evidence unavailable. No improvement can be claimed.'));
+        else {
+            card.append(node('p', result.status.replaceAll('-', ' ')),
+                node('p', result.has_patch ? 'Candidate patch retained for review; not integrated.' : 'No source patch delivered.'));
+            if (result.failure) {
+                const reason = {
+                    'fstar-resource-timeout': 'F* verification exhausted its SMT resource budget. The candidate is not validated.',
+                    'fstar-verification-failed': 'F* verification failed. The candidate is not validated.',
+                    'build-or-smoke-failed': 'Build or native proof smoke gate failed; inspect retained build diagnostics.',
+                    'no-source-patch': 'Investigation ended without a checker repair.',
+                }[result.failure.code] || result.failure.code.replaceAll('-', ' ');
+                card.append(node('p', `${result.failure.phase.replaceAll('-', ' ')}: ${reason}`));
+                if (result.failure.module) card.append(link(`Base source ${result.failure.module}:${result.failure.line}`,
+                    sourceLink(report, result.failure.module, result.failure.line)));
+            }
+            for (const rule of result.improved_rules) card.append(node('p', `Measured rule improvement: ${rule.family}, query ${rule.query}: ${rule.before} to ${rule.after} pending.`));
+            if (result.validation_passed && !result.improved_rules.length)
+                card.append(node('p', 'Query improvement measured, but diagnostic evidence cannot attribute it to a rule family.'));
+            for (const note of result.investigations) card.append(node('p', `${note.family}: ${note.obstacle.replaceAll('-', ' ')}; next: ${note.next_step.replaceAll('-', ' ')}. Agent-reported hypothesis, not a verified cause.`));
+        }
+        if (lane.baseline?.target) card.append(link(`Repair target: ${lane.baseline.target.path.split('/').at(-1)}`, sourceLink(report, lane.baseline.target.path)));
+        if (!lane.baseline) card.append(node('p', 'Baseline evidence unavailable; scope coverage is unknown.'));
+        else if (!lane.baseline.scope_complete) card.append(node('p', 'Scope remains incomplete; timeouts, unknowns or unattempted inputs require further analysis.'));
+        outcomes.append(card);
+    }
+    markAnalysis();
+    renderRules();
+}
+
+async function refreshAnalysis() {
+    try {
+        const response = await fetch(`${reportRoot}/latest.json`, {cache: 'no-store'});
+        if (!response.ok) throw new Error(`Analysis HTTP ${response.status}`);
+        const text = await response.text();
+        if (text.length > 8 * 1024 * 1024) throw new Error('Oversized proof analysis');
+        analysisUnavailable = false;
+        renderAnalysis(JSON.parse(text));
+    } catch (error) {
+        analysisUnavailable = true;
+        document.getElementById('analysis-status').textContent = `${error.message}. Analysis unavailable or stale; live activity is fetched independently.`;
+    }
+}
 
 function node(tag, text, className) {
     const item = document.createElement(tag);
@@ -62,6 +224,7 @@ async function refresh() {
     lastRefresh = Date.now();
     const button = document.getElementById('refresh');
     button.disabled = true;
+    const analysis = refreshAnalysis();
     try {
         const response = await fetch('config.json', {cache: 'no-store'});
         if (!response.ok) throw new Error('Dashboard configuration unavailable');
@@ -72,6 +235,8 @@ async function refresh() {
         document.getElementById('actions').href = `https://github.com/${config.execution_repository}/actions/workflows/${workflow}`;
         const data = await api(`repos/${config.execution_repository}/actions/workflows/${workflow}/runs?per_page=10`);
         const {runs, current, previous} = selectRounds(data.workflow_runs);
+        liveRunId = current?.id;
+        markAnalysis();
         // Two job requests plus one run request per five minutes stay below the
         // public 60-requests/hour allowance for one open dashboard tab.
         const results = await Promise.all([current, previous].filter(Boolean).map(async run => ({
@@ -113,12 +278,13 @@ async function refresh() {
         document.getElementById('updated').textContent = `Updated ${new Date().toLocaleTimeString()}.`;
     } catch (error) {
         document.getElementById('status').textContent = `${error.message} Last successful data may be stale.`;
-    } finally { button.disabled = false; }
+    } finally { await analysis; button.disabled = false; }
 }
 
 if (typeof document !== 'undefined') {
     document.getElementById('refresh').addEventListener('click', refresh);
+    document.getElementById('rule-filter').addEventListener('input', renderRules);
     refresh();
     setInterval(() => { if (!document.hidden) refresh(); }, refreshInterval);
 }
-if (typeof module !== 'undefined') module.exports = {statusOf, laneJob, selectRounds, jobActivity};
+if (typeof module !== 'undefined') module.exports = {statusOf, laneJob, selectRounds, jobActivity, aggregateRules, sourceLink};

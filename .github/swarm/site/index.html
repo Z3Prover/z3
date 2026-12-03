@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
   <title>Z3 Pulse checker swarm</title>
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
@@ -18,15 +18,29 @@
   <main>
     <p id="status" role="status" aria-live="polite">Loading public GitHub activity...</p>
     <section class="overview" aria-label="Operating limits">
-      <div><strong>Manual rounds</strong><span>hourly launcher awaits default-branch activation</span></div>
+      <div><strong>Repeated repair campaign</strong><span>coordinator advances reviewed feature-branch rounds</span></div>
       <div><strong>4 F* shards</strong><span>one job per Windows runner</span></div>
-      <div><strong>60 min / job</strong><span>40 min agent; 30 AI credits soft cap</span></div>
+      <div><strong>270 min / work job</strong><span>40 min agent; 30 AI credits soft cap</span></div>
       <div><strong>No auto-merge</strong><span>patches + validation + usage artifacts</span></div>
     </section>
     <section aria-labelledby="workers-title"><h2 id="workers-title">Workers</h2><div id="workers" class="workers"></div></section>
-    <p class="note">Activity comes from public Actions jobs, including their active step. Idle/offline runner-service status is not exposed by GitHub's public API; "no active swarm job" does not mean online. Usage JSON, reports and patches are linked from each run's artifacts, not published here.</p>
+    <p class="note">Activity comes from public Actions jobs, including their active step. Idle/offline runner-service status is not exposed by GitHub's public API; "no active swarm job" does not mean online. Full reports, patches and usage remain linked artifacts.</p>
+    <section aria-labelledby="analysis-title">
+      <h2 id="analysis-title">Proof improvement outcomes</h2>
+      <p id="analysis-status" role="status">Loading sanitized proof analysis...</p>
+      <div id="analysis-summary"></div>
+      <div id="outcomes" class="workers"></div>
+      <h2>Rule investigation reports</h2>
+      <p><a href="investigations/nnf.html">nnf-pos / nnf-neg: semantics, informal correctness proof, checker comparison and repair plan</a></p>
+      <p class="note">Reviewed source-based investigations are separate from agent-reported hypotheses. Reports distinguish demonstrated blockers from causes that still need certificate-level reproduction.</p>
+      <h2>Unchecked proof obligations</h2>
+      <p class="note">Counts are pending occurrences in complete native traces, not a count of missing implementations. Wrapper obligations can depend on the same underlying gap. Timeouts and unknown results are excluded from rule attribution. Fingerprints are lossy; use original inputs, source and full artifacts before designing a rule.</p>
+      <label for="rule-filter">Filter by rule, benchmark, or judgement shape</label>
+      <input id="rule-filter" type="search" placeholder="e.g. quant-intro, nlsat, Pulse.Checker">
+      <div id="rule-analysis"></div>
+    </section>
     <section aria-labelledby="history-title"><h2 id="history-title">Recent rounds</h2><div id="history"></div></section>
   </main>
-  <footer>No tokens, prompts, transcripts or report contents are fetched by this site. Auto-refresh: five minutes. <span id="updated"></span></footer>
+  <footer>Only public Actions metadata and sanitized machine analysis are fetched. No browser token, prompts, transcripts or raw agent reports. Auto-refresh: five minutes. <span id="updated"></span></footer>
 </body>
 </html>

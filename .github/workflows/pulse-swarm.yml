@@ -44,10 +44,12 @@ jobs:
             src/api/ml
           persist-credentials: false
       - name: Test swarm coordination and handoff rules
-        run: node --test .github/scripts/pulse-swarm.test.cjs
+        run: node --test .github/scripts/pulse-swarm.test.cjs .github/scripts/pulse-swarm-report.test.cjs .github/scripts/pulse-swarm-campaign.test.cjs
       - name: Test isolated checker preparation and full-scope replay
         working-directory: fstar/tools
         run: python3 -m unittest test_checker_scope test_independent_incremental -v
+      - name: Test immutable pre-agent native build snapshots
+        run: python3 -m unittest discover -s .github/scripts -p test_pulse_swarm_cache.py -v
       - name: Pin source and select retained benchmark evidence
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
