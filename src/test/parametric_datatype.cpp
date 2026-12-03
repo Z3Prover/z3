@@ -371,13 +371,21 @@ static void test_scoped_sort_alias_datatype() {
         "(push)\n(declare-const z (Wrapped Int))\n(pop)\n"
         "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n"
         "(check-sat)\n", "unsat\n");
-    check_datatype_commands(
-        "(set-option :global-decls true)\n"
-        "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
-        "(define-sort OP (T) (Option T))\n"
-        "(push)\n(declare-const x (OP Int))\n(pop)\n"
-        "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n"
-        "(check-sat)\n", "unsat\n");
+    {
+        cmd_context ctx;
+        ctx.set_global_decls(true);
+        std::istringstream input(
+            "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
+            "(define-sort OP (T) (Option T))\n"
+            "(push)\n(declare-const x (OP Int))\n(pop)\n"
+            "(assert (distinct (as none (OP Int)) (as none (OP Int))))\n");
+        ENSURE(parse_smt2_commands(ctx, input));
+        smt_params params;
+        smt::context smt_ctx(ctx.m(), params);
+        for (expr* a : ctx.assertions())
+            smt_ctx.assert_expr(a);
+        ENSURE(l_false == smt_ctx.check());
+    }
     check_datatype_commands(
         "(declare-datatype Option (par (T) ((none) (some (val T)))))\n"
         "(define-sort OP (T) (Option T))\n"
