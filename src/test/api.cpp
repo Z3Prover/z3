@@ -984,8 +984,77 @@ static void test_intblast_final_check_term_lifetime() {
     Z3_del_context(ctx);
 }
 
+// Regression for #11957: repeated (then simplify solve-eqs (using-params smt :bv.solver 2))
+// checks on one reference-counted context used to corrupt reference counts of terms created
+// by the intblast final check and crash in theory_lra's internalize state destructor.
+static void test_intblast_repeated_tactic_checks() {
+    char const* spec =
+        "(declare-fun a0 () (_ BitVec 256))"
+        "(declare-fun b1 () (_ BitVec 160))"
+        "(declare-fun b2 () (_ BitVec 160))"
+        "(declare-fun s1 () (_ BitVec 160))"
+        "(declare-fun s2 () (_ BitVec 160))"
+        "(declare-fun op () (_ BitVec 160))"
+        "(declare-fun avs () (_ BitVec 160))"
+        "(declare-fun salt () (_ BitVec 256))"
+        "(declare-fun i2 () Int)"
+        "(declare-fun h ((_ BitVec 256) (_ BitVec 160) (_ BitVec 160) (_ BitVec 256) Int) (_ BitVec 256))"
+        "(declare-fun inv0 ((_ BitVec 256)) (_ BitVec 256))"
+        "(declare-fun inv1 ((_ BitVec 256)) (_ BitVec 160))"
+        "(declare-fun inv2 ((_ BitVec 256)) (_ BitVec 160))"
+        "(declare-fun inv3 ((_ BitVec 256)) (_ BitVec 256))"
+        "(assert (or (= b1 #x0000000000000000000000000000000000000000)"
+        " (and (bvugt b1 #x0000000000000000000000000000000000000011)"
+        " (not (= b1 #x0000000000000000000000000000000000000100)))))"
+        "(assert (or (= b2 #x0000000000000000000000000000000000000000)"
+        " (and (bvugt b2 #x0000000000000000000000000000000000000011)"
+        " (not (= b2 #x0000000000000000000000000000000000000100)))))"
+        "(assert (not (= s1 #x0000000000000000000000000000000000000000)))"
+        "(assert (not (= s2 b2)))"
+        "(assert (= avs s2))"
+        "(assert (<= i2 115792089237316195423570985008687907853269984665640564039457584007913129639935))"
+        "(assert (= (inv0 (h a0 op avs salt i2)) a0))"
+        "(assert (= (inv1 (h a0 op avs salt i2)) op))"
+        "(assert (= (inv2 (h a0 op avs salt i2)) avs))"
+        "(assert (= (inv3 (h a0 op avs salt i2)) salt))";
+
+    Z3_context ctx = Z3_mk_context_rc(nullptr);
+    Z3_params p = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, p);
+    Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "smt.bv.solver"), 2);
+    for (unsigned i = 0; i < 5; ++i) {
+        Z3_tactic simp = Z3_mk_tactic(ctx, "simplify");
+        Z3_tactic_inc_ref(ctx, simp);
+        Z3_tactic solve_eqs = Z3_mk_tactic(ctx, "solve-eqs");
+        Z3_tactic_inc_ref(ctx, solve_eqs);
+        Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
+        Z3_tactic_inc_ref(ctx, smt);
+        Z3_tactic configured = Z3_tactic_using_params(ctx, smt, p);
+        Z3_tactic_inc_ref(ctx, configured);
+        Z3_tactic t1 = Z3_tactic_and_then(ctx, solve_eqs, configured);
+        Z3_tactic_inc_ref(ctx, t1);
+        Z3_tactic t = Z3_tactic_and_then(ctx, simp, t1);
+        Z3_tactic_inc_ref(ctx, t);
+        Z3_solver solver = Z3_mk_solver_from_tactic(ctx, t);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_tactic_dec_ref(ctx, t);
+        Z3_tactic_dec_ref(ctx, t1);
+        Z3_tactic_dec_ref(ctx, configured);
+        Z3_tactic_dec_ref(ctx, smt);
+        Z3_tactic_dec_ref(ctx, solve_eqs);
+        Z3_tactic_dec_ref(ctx, simp);
+    }
+    Z3_params_dec_ref(ctx, p);
+    Z3_del_context(ctx);
+}
+
 void tst_api() {
     test_intblast_final_check_term_lifetime();
+    test_intblast_repeated_tactic_checks();
     test_eq2bv_recursive_definitions();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
