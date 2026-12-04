@@ -1969,6 +1969,33 @@ static void check_intblast_signed_mod() {
     }
 }
 
+static void check_intblast_constant_multiple_index() {
+    for (char const* assertion : {
+             "(assert (= i (select (store a #x00 i) (bvmul i #x02))))",
+             "(assert (= (f i) (g (bvmul i #x02))))",
+             "(assert (= (f (select a (bvmul i #x02))) (h a)))"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream input(
+            std::string("(declare-const a (Array (_ BitVec 8) (_ BitVec 8)))\n"
+                        "(declare-const i (_ BitVec 8))\n"
+                        "(declare-fun f ((_ BitVec 8)) (_ BitVec 8))\n"
+                        "(declare-fun g ((_ BitVec 8)) (_ BitVec 8))\n"
+                        "(declare-fun h ((Array (_ BitVec 8) (_ BitVec 8))) (_ BitVec 8))\n") +
+            assertion);
+        ENSURE(parse_smt2_commands(cmd, input));
+        params_ref p;
+        p.set_bool("smt", true);
+        p.set_uint("bv.solver", 2);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* a : cmd.assertions())
+            slv->assert_expr(a);
+        scoped_rlimit limit(m.limit(), 100000);
+        ENSURE(l_true == slv->check_sat(0, nullptr));
+    }
+}
+
 void tst_smt_context()
 {
     check_polymorphic_instance_chain();
@@ -1994,6 +2021,7 @@ void tst_smt_context()
     check_integer_power(true);
     check_case_split_relevant_first();
     check_intblast_signed_mod();
+    check_intblast_constant_multiple_index();
     check_qsat_proofs();
     check_qe_rec_proofs();
     check_legacy_arith_zero_product();
