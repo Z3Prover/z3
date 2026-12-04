@@ -196,6 +196,10 @@ let lemma_b1_rhs (u:TR.uninterpreted)
   lemma_model u named; classified (); scopes ();
   let r1 = V.extend sigma [] (L.rev [QT.term]) (wterm u) empty in
   let r2 = V.extend sigma (L.rev [QT.term] @ []) (L.rev [QT.term]) (wterm u) r1 in
+  assert_norm (QT.w_in_r == App (BR.connective_decl BR.Disjunction [QT.t0; QT.t0])
+    [QT.q_ QT.t1 QT.t0; QT.r_ QT.t0]);
+  assert_norm (QT.w_out_r == App (BR.connective_decl BR.Disjunction [QT.t0; QT.t0])
+    [QT.neg (QT.p_ QT.t0); QT.w_all_r]);
   lemma_atom u named (L.rev [QT.term] @ (L.rev [QT.term] @ [])) r2 QT.qd [QT.t1; QT.t0];
   lemma_atom u named (L.rev [QT.term] @ (L.rev [QT.term] @ [])) r2 QT.rd [QT.t0];
   NR.lemma_truth_or2 PT.core_schema (TR.booleans u) (SR.root_scalars u) i
@@ -685,8 +689,8 @@ let d9_dropped_extra_wrong (u:TR.uninterpreted)
            st9 u ["g3"] (fst QT.b14_wrong_atom) == true /\ st9 u ["g3"] (snd QT.b14_wrong_atom) == false) =
   let n = ["g3"] in
   let p = among n in
-  b14_facts (); lemma_gs u n;
   assert_norm (L.mem "g1" n == false /\ L.mem "g2" n == false /\ L.mem "g3" n == true /\ L.mem "g4" n == false);
+  b14_facts (); lemma_gs u n;
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; g2; g3]) [g1; g2; g3] B.Or;
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; g2]) [g1; g2] B.Or;
   lemma_node u p (BR.connective_decl BR.Disjunction [QT.mk_or [g1; g2]]) [QT.mk_or [g1; g2]] B.Or;
@@ -698,9 +702,9 @@ let d9_swapped_counterfeit (u:TR.uninterpreted)
            st9 u ["g1"] (fst QT.b14_counterfeit) == true /\ st9 u ["g1"] (snd QT.b14_counterfeit) == false) =
   let n = ["g1"] in
   let p = among n in
-  b14_facts (); lemma_gs u n; g_classified ();
   assert_norm (L.mem "g1" n == true /\ L.mem "g2" n == false /\ L.mem "g3" n == false /\ L.mem "g4" n == false);
   assert_norm (among n QT.fake_or == false);
+  b14_facts (); lemma_gs u n; g_classified ();
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; g2; g3; g4]) [g1; g2; g3; g4] B.Or;
   assert (st9 u n (QT.mk_or [g1; g2; g3; g4]) == true);
   lemma_node u p (BR.connective_decl BR.Conjunction [g1; g2]) [g1; g2] B.And;
@@ -721,8 +725,8 @@ let d9_xor (u:TR.uninterpreted)
   let n = ["g1"; "g2"] in
   let p = among n in
   let t = T.truth_at PT.core_schema (TR.booleans u) (SR.root_scalars u) (model u p) leaf_scope (leaf_env u) in
-  b14_facts (); lemma_gs u n; g_classified ();
   assert_norm (L.mem "g1" n == true /\ L.mem "g2" n == true /\ L.mem "g3" n == false);
+  b14_facts (); lemma_gs u n; g_classified ();
   assert (t g1 == true /\ t g2 == true /\ t g3 == false);
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; g2; g3]) [g1; g2; g3] B.Or;
   assert (st9 u n (QT.mk_or [g1; g2; g3]) == true);
@@ -731,14 +735,17 @@ let d9_xor (u:TR.uninterpreted)
   assert (NR.fold_truth t B.Xor [g1; g2] == false);
   lemma_node u p QT.xor_d [g1; g2] B.Xor;
   assert (st9 u n (App QT.xor_d [g1; g2]) == false);
+  assert (NR.fold_truth t B.Or [] == false);
+  assert (NR.fold_truth t B.Or [g3] == false);
+  assert (NR.fold_truth t B.Or [App QT.xor_d [g1; g2]; g3] == false);
   lemma_node u p (BR.connective_decl BR.Disjunction [App QT.xor_d [g1; g2]; g3]) [App QT.xor_d [g1; g2]; g3] B.Or
 
 let d9_polarity (u:TR.uninterpreted)
   : Lemma (st9 u ["g2"] (fst QT.b14_polarity) == true /\ st9 u ["g2"] (snd QT.b14_polarity) == false) =
   let n = ["g2"] in
   let p = among n in
-  b14_facts (); lemma_gs u n;
   assert_norm (L.mem "g1" n == false /\ L.mem "g2" n == true /\ L.mem "g3" n == false);
+  b14_facts (); lemma_gs u n;
   NR.lemma_truth_not PT.core_schema (TR.booleans u) (SR.root_scalars u) (model u p) leaf_scope (leaf_env u) R.not_decl g2;
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; g2; g3]) [g1; g2; g3] B.Or;
   lemma_node u p (BR.connective_decl BR.Disjunction [g1; QT.neg g2]) [g1; QT.neg g2] B.Or;

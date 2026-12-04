@@ -14,8 +14,8 @@
     and direct native marshaler, caching a `.checked` file per module
     (fstar.exe's OCaml-extraction backend requires every module --
     including the one being extracted, not just its dependencies -- to
-    already have a `.checked` file on disk, so this is done bottom-up,
-    one module at a time). Then re-invoke
+    already have a `.checked` file on disk, so F*'s batch dependency engine
+    checks and caches them bottom-up). Then re-invoke
     fstar.exe with `--codegen OCaml` against those caches to produce a
     plain `.ml` file per module under `--odir`.
 
@@ -204,23 +204,19 @@ try {
   $scopeName = if ($RunTests) { "full" } else { "checker-only" }
   Write-Host "Verification scope ${scopeName}: $($modules.Count) modules, $(@($scope.tests).Count) tests"
 
-  # Dependencies must be cached before their dependents are extracted.
+  # Keep opaque implementations separate from their clients when batching dependencies.
   Write-Host "=== Phase 1a: type-check + cache ==="
   # The pinned F* profiler cannot report timings in GitHub's auto-selected message format.
-  foreach ($f in $modules) {
-    Write-Host "Verifying $f"
-    & $FstarExe --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir --smt $Z3Exe --z3version $z3Version $f 2>&1 |
+  $sources = $modules + @($scope.tests)
+  foreach ($batch in $scope.batches) {
+    $batchOptions = @()
+    if ($batch.Count -gt 1) { $batchOptions = @("--ext", "fly_deps=0") }
+    & $FstarExe @batchOptions --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir --smt $Z3Exe --z3version $z3Version @batch 2>&1 |
       ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "F* verification failed: $f" }
+    if ($LASTEXITCODE -ne 0) { throw "F* verification failed: $($batch -join ', ')" }
   }
-  $missing = $modules | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
+  $missing = $sources | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
   if ($missing) { throw "Failed to cache: $($missing -join ', ')" }
-  foreach ($testModule in $scope.tests) {
-    Write-Host "Verifying $testModule"
-    & $FstarExe --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir `
-        --smt $Z3Exe --z3version $z3Version $testModule
-    if ($LASTEXITCODE -ne 0) { throw "F*/Pulse regressions failed: $testModule" }
-  }
 
   Write-Host "=== Phase 1b: extract to OCaml ==="
   # Custard extracts the whole program in one run. Every module of the checker's dependency

@@ -75,8 +75,9 @@ def build(args):
     if args.report:
         checker_scope.write_report(args.report, manifest, "cherry", args.run_tests, fstar_version,
                                    ["Z3Cherry.fst"], modules, tests)
-    for module in modules + tests:
-        run(common + ["--cache_checked_modules", ROOT / module])
+    for group in checker_scope.verification_batches(modules + tests):
+        batch = ["--ext", "fly_deps=0"] if len(group) > 1 else []
+        run(common + batch + ["--cache_checked_modules", *[ROOT / module for module in group]])
     entries = ["Z3Cherry.marshal", "Z3Cherry.check", "Z3Cherry.diagnose",
                "Z3Cherry.constructor_op", "Z3Cherry.recognizer_op",
                "Z3Cherry.accessor_op", "Z3Cherry.rational_op"]

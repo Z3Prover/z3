@@ -64,6 +64,13 @@ extracted checker modules, extracts and links the checker, and builds no test
 code. `-ReportDir <dir>` writes `scope-ocaml.json` and `scope-cherry.json`
 with the source revision, scope, and selected modules.
 
+Verification batches the selected files using F*'s dependency-ordered engine
+while keeping opaque implementations separate from their clients,
+avoiding repeated compiler startup and dependency loading. F* still validates
+checked caches against source and dependency changes; strict warnings and SMT
+resource limits are unchanged. Cherry's alternate implementations are verified
+separately from their default implementations.
+
 The Windows installation is local to the build directory. The native
 OCaml producer is separately built and installed in WSL, then linked
 from that installation. See [build options and prerequisites](OCAML_CHECKER_REPORT.md#build-status-and-trust-boundary).

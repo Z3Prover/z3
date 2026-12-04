@@ -71,6 +71,22 @@ def extraction_entries(manifest, closure, full):
             if (full or module in closure) and not module.endswith(".fsti")]
 
 
+def verification_batches(modules, directory=ROOT):
+    """Batch adjacent files without exposing interfaces or combining alternate implementations."""
+    batch = []
+    for module in modules:
+        path = Path(directory) / module
+        if path.suffix == ".fsti" or path.with_suffix(".fsti").is_file() or module.endswith(".cherry.fst"):
+            if batch:
+                yield batch
+                batch = []
+            yield [module]
+        else:
+            batch.append(module)
+    if batch:
+        yield batch
+
+
 def write_report(path, manifest, backend, full, fstar_version, roots, modules, tests):
     production, all_tests = backend_lists(manifest, backend)
     selected = modules + tests
@@ -112,6 +128,7 @@ def main():
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"ERROR {error}\n")
     print(json.dumps({"modules": modules, "tests": tests,
+                      "batches": list(verification_batches(modules + tests)),
                       "entries": extraction_entries(manifest, closure, args.full)}))
 
 

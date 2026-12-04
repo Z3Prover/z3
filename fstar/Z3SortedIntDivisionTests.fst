@@ -188,7 +188,8 @@ let positives : list expr = [
 ]
 
 let d1_positives () : Lemma (L.for_all checked_clause positives) =
-  assert_norm (L.for_all checked_clause positives)
+  assert (L.for_all checked_clause positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* FALSE clauses (each is false in some root model, see D4): refused. *)
 let mutants : list expr = [
@@ -231,7 +232,8 @@ let mutants : list expr = [
 ]
 
 let d1_mutants () : Lemma (L.for_all refused_clause mutants) =
-  assert_norm (L.for_all refused_clause mutants)
+  assert (L.for_all refused_clause mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* VALID clauses in an unsupported shape: SHAPE-refusal controls, not false
    mutants (each statement holds in every root model). *)
@@ -248,7 +250,8 @@ let unsupported : list expr = [
 ]
 
 let d1_unsupported () : Lemma (L.for_all refused_clause unsupported) =
-  assert_norm (L.for_all refused_clause unsupported)
+  assert (L.for_all refused_clause unsupported) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Not an Int clause, a leaf, a lemma-rule node, and the equation conclusions. *)
 let d1_node_guards ()

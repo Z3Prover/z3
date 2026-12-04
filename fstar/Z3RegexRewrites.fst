@@ -626,6 +626,8 @@ let rec lemma_reverse_pow (#a:eqtype) (l:lang a) (n:nat)
       Classical.forall_intro proof
     end else begin
       lemma_reverse_pow l (n - 1);
+      lemma_concat_unit_r (re_reverse l);
+      assert (equiv (re_reverse l) (re_pow (re_reverse l) 1));
       let fwd (w:seq a) : Lemma (requires mem w (re_reverse (re_pow l n)))
                                 (ensures mem w (re_pow (re_reverse l) n)) =
         elim_concat l (re_pow l (n - 1)) (reverse w) (mem w (re_pow (re_reverse l) n))
@@ -636,14 +638,12 @@ let rec lemma_reverse_pow (#a:eqtype) (l:lang a) (n:nat)
             lemma_reverse_reverse w2;
             intro_concat (re_pow (re_reverse l) (n - 1)) (re_reverse l) w (reverse w2) (reverse w1);
             lemma_pow_add (re_reverse l) (n - 1) 1;
-            lemma_concat_unit_r (re_reverse l);
             lemma_concat_congr (re_pow (re_reverse l) (n - 1)) (re_reverse l)
                                 (re_pow (re_reverse l) (n - 1)) (re_pow (re_reverse l) 1))
       in
       let bwd (w:seq a) : Lemma (requires mem w (re_pow (re_reverse l) n))
                                 (ensures mem w (re_reverse (re_pow l n))) =
         lemma_pow_add (re_reverse l) (n - 1) 1;
-        lemma_concat_unit_r (re_reverse l);
         lemma_concat_congr (re_pow (re_reverse l) (n - 1)) (re_reverse l)
                             (re_pow (re_reverse l) (n - 1)) (re_pow (re_reverse l) 1);
         elim_concat (re_pow (re_reverse l) (n - 1)) (re_reverse l) w (mem w (re_reverse (re_pow l n)))

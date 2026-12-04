@@ -199,7 +199,8 @@ let positives : list expr = [
 ]
 
 let o1_positives () : Lemma (L.for_all checked_clause positives) =
-  assert_norm (L.for_all checked_clause positives)
+  assert (L.for_all checked_clause positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The Int clauses keep their own kernel, and the Real check does not read them. *)
 let int_clause : expr = or2 (neg (int_eq i j)) (int_le i j)
@@ -246,7 +247,8 @@ let mutants : list expr = [
 ]
 
 let o1_mutants () : Lemma (L.for_all refused_clause mutants) =
-  assert_norm (L.for_all refused_clause mutants)
+  assert (L.for_all refused_clause mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* SHAPE-refusal controls. The Real `-` and `c <= d + 0` are not the
    producer's x + (-1)*y; a strict literal is no bound; four
@@ -262,7 +264,8 @@ let unsupported : list expr = [
 ]
 
 let o1_unsupported () : Lemma (L.for_all refused_clause unsupported) =
-  assert_norm (L.for_all refused_clause unsupported)
+  assert (L.for_all refused_clause unsupported) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The Real order kernel refuses these shapes, but the product fallback
    independently reconstructs their linear contradictions. *)
@@ -461,8 +464,8 @@ let eq_mutants : list (expr & expr) = [
 let o3_mutants () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants) =
   assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants)
 
-(* Int equations are outside the Real check (the Int path is a separate
-   decision): neither real_equivalent nor real_rewrite reads them. *)
+(* Int equations are outside real_equivalent. The rewrite wrapper also
+   tries the general arithmetic rules, which accept these controls. *)
 let int_equation_controls : list (expr & expr) = [
   (eq i j, eq (iplus i (itimes (inum (-1)) j)) (inum 0));
   (eq (inum 2) (inum 0), R.false_expr)
@@ -470,10 +473,10 @@ let int_equation_controls : list (expr & expr) = [
 
 let o3_int_outside ()
   : Lemma (L.for_all (fun (lr:expr & expr) ->
-             not (LIN.real_equivalent (fst lr) (snd lr)) && not (SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr))))
+             not (LIN.real_equivalent (fst lr) (snd lr)) && SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr)))
              int_equation_controls) =
   assert_norm (L.for_all (fun (lr:expr & expr) ->
-                 not (LIN.real_equivalent (fst lr) (snd lr)) && not (SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr))))
+                 not (LIN.real_equivalent (fst lr) (snd lr)) && SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr)))
                  int_equation_controls)
 
 (* Valid rewrites outside the fragment (a negated equation, a to_real

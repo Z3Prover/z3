@@ -35,12 +35,14 @@ case " $* " in
   *" --version "*) echo "F* fake" ;;
   *" --dep "*) cat "$FAKE_DEP_OUTPUT" ;;
   *" --cache_checked_modules "*)
-    previous=; cache=; module=
+    previous=; cache=
     for arg in "$@"; do
       [ "$previous" = --cache_dir ] && cache=$arg
-      previous=$arg; module=$arg
+      previous=$arg
     done
-    touch "$cache/$(basename "$module").checked" ;;
+    for arg in "$@"; do
+      case "$arg" in *.fst|*.fsti) touch "$cache/$(basename "$arg").checked" ;; esac
+    done ;;
 esac
 """
 
@@ -268,6 +270,21 @@ class SelectionTests(unittest.TestCase):
         entries = checker_scope.extraction_entries(MANIFEST, closure(), True)
         self.assertEqual(entries, [m for m in MANIFEST["modules"] if not m.endswith(".fsti")])
         self.assertTrue(set(OUTSIDE_CLOSURE) <= set(entries))
+
+
+class VerificationBatchTests(unittest.TestCase):
+    def test_interfaces_and_alternate_implementations_are_isolated_from_clients(self):
+        modules = ["Base.fst", "Abstract.fsti", "Abstract.fst", "Client.fst", "Leaf.fst",
+                   "Abstract-c.cherry.fst", "Last.fst"]
+        with tempfile.TemporaryDirectory() as directory:
+            for module in modules:
+                (Path(directory) / module).touch()
+            self.assertEqual(list(checker_scope.verification_batches(modules, directory)),
+                             [["Base.fst"], ["Abstract.fsti"], ["Abstract.fst"],
+                              ["Client.fst", "Leaf.fst"], ["Abstract-c.cherry.fst"], ["Last.fst"]])
+
+    def test_empty_scope_does_not_invoke_the_compiler(self):
+        self.assertEqual(list(checker_scope.verification_batches([])), [])
 
 
 class IndependentWorkflowSelectionTests(unittest.TestCase):
@@ -755,15 +772,25 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertTrue(commands[2].startswith("--install "), commands)
         self.assertIn("-DZ3_BUILD_OCAML_BINDINGS=ON", commands[0])
         verified, entries = [], None
+        verification_commands = []
         self.assertTrue((temporary / "fstar.log").is_file(), result.stdout + result.stderr)
         for line in (temporary / "fstar.log").read_text(encoding="utf-8").splitlines():
             parts = line.split()
             if "--cache_checked_modules" in parts:
-                verified.append(parts[-1])
+                verification_commands.append(parts)
+                verified.extend(part for part in parts if part.endswith((".fst", ".fsti")))
+                sources = [part for part in parts if part.endswith((".fst", ".fsti"))]
+                if len(sources) > 1:
+                    self.assertEqual(parts[parts.index("--ext") + 1], "fly_deps=0")
+                for module in sources:
+                    if module.endswith(".fsti") or (ROOT / module).with_suffix(".fsti").is_file():
+                        self.assertEqual(len(sources), 1)
+                self.assertEqual(parts[parts.index("--warn_error") + 1], "@1..999")
                 self.assertEqual(parts[parts.index("--smt") + 1], str(temporary / "install/bin/z3"))
                 self.assertEqual(parts[parts.index("--z3version") + 1], "5.4.0")
             if "--codegen" in parts:
                 entries = [parts[i + 1] for i, part in enumerate(parts) if part == "--custard_entry_module"]
+        self.assertLess(len(verification_commands), len(verified))
         native_script = temporary / "native.sh"
         self.assertTrue(native_script.is_file(), result.stdout + result.stderr)
         native = native_script.read_text(encoding="utf-8")

@@ -291,6 +291,8 @@ let rec refute_rows (fuel work:nat) (rows:list A.search_row)
          let next = prune (zero @ produced) [] in
          if small next then refute_rows (fuel - 1) (work - pairs) next else None
        | None -> None)
+(* Normalize concrete searches without expanding untrusted search in SMT proofs. *)
+[@@"opaque_to_smt"]
 let synthesize (conclusion:expr) (facts:list expr) : option certificate =
   if conclusion <> false_expr || length facts > max_premises then None
   else

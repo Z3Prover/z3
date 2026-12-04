@@ -93,7 +93,8 @@ class CherryScopeWiringTests(unittest.TestCase):
         self.dependency_command = [str(arg) for arg in dependencies.call_args.args[0]]
         self.assertIn("--dep", self.dependency_command)
         self.assertEqual(Path(self.dependency_command[-1]).name, "Z3Cherry.fst")
-        verified = [Path(c[-1]).name for c in commands if "--cache_checked_modules" in c]
+        verified = [Path(arg).name for c in commands if "--cache_checked_modules" in c
+                    for arg in c if arg.endswith((".fst", ".fsti"))]
         extraction = next(c for c in commands if "--codegen" in c)
         metadata = json.loads((output / "build.json").read_text(encoding="utf-8"))
         report = json.loads(args.report.read_text(encoding="utf-8"))
@@ -119,9 +120,18 @@ class CherryScopeWiringTests(unittest.TestCase):
                              "--include", "--smt", "--z3version", "--timing"):
                     self.assertNotIn(flag, self.dependency_command)
                 verification = [c for c in commands if "--cache_checked_modules" in c]
-                self.assertEqual(len(verification), len(verified))
+                self.assertLess(len(verification), len(verified))
                 for command in verification:
                     self.assertEqual(command[command.index("--warn_error") + 1], "@1..999")
+                    sources = [arg for arg in command if arg.endswith((".fst", ".fsti"))]
+                    if len(sources) > 1:
+                        self.assertEqual(command[command.index("--ext") + 1], "fly_deps=0")
+                    for module in MANIFEST["cherry_modules"]:
+                        if any(Path(arg).name == module for arg in sources):
+                            self.assertEqual(len(sources), 1)
+                    for source in sources:
+                        if source.endswith(".fsti") or Path(source).with_suffix(".fsti").is_file():
+                            self.assertEqual(len(sources), 1)
 
     def test_build_metadata_keeps_the_compiler_version(self):
         for run_tests in (False, True):
