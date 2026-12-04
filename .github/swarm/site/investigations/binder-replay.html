@@ -10,20 +10,78 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
-  <p><strong>Latest evidence:</strong> <a href="#candidate-validation">agent-added test failure and validation build cost</a>;
+  <p><strong>Latest evidence:</strong> <a href="#validated-ite-candidate">complementary ITE candidate passes full validation; integration review pending</a>;
+    <a href="#candidate-validation">earlier agent-added test failure and validation build cost</a>;
     <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
     <a href="#updated-measurements">earlier ITE, scope-work and NNF choice-equation measurements</a>.
-    These findings refine the earlier unresolved causes below; none is a certified repair.</p>
-  <p><strong>2026-12-04: investigations, not certified repairs.</strong>
+    These findings refine the earlier unresolved causes below; no automatic integration or independent certification is claimed.</p>
+  <p><strong>Earlier investigations, 2026-12-04.</strong>
     <a href="https://github.com/Z3Prover/z3/actions/runs/47334635404">Round 47334635404, attempt 1</a>
     used checker and control <code>9d66945c5d883927065ece1ba318d96e8c9b0c4d</code>.
     Three workers passed full native baseline preparation, including the 85 CLI tests, then
     investigated unchanged incremental inputs. None produced a source patch or reduced a pending count.</p>
-  <p>This coordinator-written report checks the source gates and retained baseline/probe output;
-    it is not an automatic republication of agent text. Diagnostic copies of the generated native
-    driver were used by two workers. Their probes were not independently rebuilt here and are
-    diagnostic evidence, not F* verification of a new accepting path.</p>
-  <h2 id="candidate-validation">Candidate validation failed in an agent-added test</h2>
+  <p>This coordinator-written report checks source gates and retained evidence; it is not an
+    automatic republication of agent text. Historical diagnostic probes were not independently
+    rebuilt here and do not establish F* verification. The new candidate below separately records
+    the trusted harness's fresh full validation, not independent integration certification.</p>
+  <h2 id="validated-ite-candidate">Complementary ITE merge: full validation passed, integration review pending</h2>
+  <p>In <a href="https://github.com/Z3Prover/z3/actions/runs/47395922344/job/145261513436">round 47395922344, EIJKW</a>,
+    the trusted harness validated a three-file candidate against source/control
+    <code>9254e58bc84bd04295a742b6437a574225462881</code>. The retained patch SHA-256 is
+    <code>949a0d852015d213a647270faa88b7be8a563992089fc429a8a981f64eff870a</code>.
+    The outcome is <code>improved-candidate</code>, with <code>validation_passed=true</code> but
+    <code>independently_certified=false</code>. The patch has not been integrated.</p>
+  <p><strong>Measured rule improvement:</strong> on the unchanged
+    <code>fstar/benchmarks/fstar-build/pulse/queries-Pulse.Checker.Prover.RewritesTo.smt2</code>
+    (SHA-256 <code>0aba00acb53eab816e8c2393ec6c90b884d8a58fcaf738571cff8a87166aed27</code>),
+    original UNSAT query 2 changes from PARTIAL 1 at <code>quant-intro</code> node 227 to ACCEPT.
+    Queries 1, 3, 4 and 5 remain ACCEPT. All five original callbacks are replayed in order:
+    four ACCEPTs plus one PARTIAL become five ACCEPTs, with no missing UNSAT verdict.</p>
+  <h3>The missing leaf and its informal proof</h3>
+  <p>The obstacle was an unsupported rewrite inside the quantified certificate, not an unsound
+    quantifier or a generic failure of <code>quant-intro</code>. The added value equality is
+    <code>ite(C, ite(E, X, Y), X) = ite(and(C, not(E)), Y, X)</code>.
+    If C is false, both sides select X. If C and E are true, both select X. If C is true and E
+    false, both select Y. Equality therefore holds in every unchanged typed environment and in
+    either polarity; congruence and pointwise quantifier closure lift it through the certificate.
+    This is stronger than equisatisfiability and requires no fresh witness or Skolem extension.</p>
+  <p><strong>Side conditions:</strong> all ITEs must have the same canonical declaration, Boolean
+    guards and a common branch sort. Both complete sides must be well scoped in the same ordered
+    binder context. The guard join must be canonical AND with canonical NOT, preserving every
+    conjunct. Equal printed operator names or a guessed binder shape are insufficient.</p>
+  <h3>Comparison with the checker and regression protection</h3>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3NnfReplay.fst#L497-L547">ITE recognizer</a>
+    covers other shared-branch merges but lacks this complemented guard and swapped-branch case.
+    The patch adds <code>ite_merged_else_complement</code> and
+    <code>lemma_ite_merged_else_complement_at</code> in <code>Z3NnfReplay.fst</code>.
+    The scope-polymorphic proof instantiates existing ITE value, NOT truth and joined-AND lemmas,
+    then concludes the same typed value with <code>lemma_same_at</code>. Replay dispatch uses the
+    proved case without removing declaration, scope, certificate-index or work-limit gates.</p>
+  <p><code>Z3QuantIntroReplayTests.fst</code> adds 12 binary/flattened-guard certificates across
+    six result sorts. Wrong guard polarity, unswapped branches, a changed shared branch and a
+    forged inner declaration remain refused. Heterogeneous binders test correct-order replay,
+    reversed-order refusal and malformed forward premises. The native regression matrix moves
+    this formerly unsupported valid law into its positive cases, adds its quantified form, and
+    retains satisfiable wrong-guard/branch mutants in both batch and interactive modes. This is
+    a proved coverage extension, not blanket replacement of PARTIAL expectations.</p>
+  <h3>Fresh validation and remaining limits</h3>
+  <p>The trusted post-agent build ran from 20:24:46 to 21:39:21 UTC on 2026-12-04, about 74 minutes
+    35 seconds. Its full-scope report selects all 374 registered production/test sources with
+    none excluded; <code>RunTests=true</code>, F* verification, native compilation and all 85 CLI
+    tests pass. Checked-cache, extraction and native output directories are separate validation
+    directories. The unchanged C++ build is reused: <code>ninja: no work to do.</code>
+    The subsequent same-input replay supplies the measured five-query comparison above.</p>
+  <p><strong>Evidence:</strong> the immutable result artifact
+    <code>pulse-swarm-result-fstar-2</code> (ID <code>15890853497</code>) retains the patch,
+    <code>validation-build.log</code>, <code>validation-preparation.json</code>, full scope report
+    and baseline/validation replay summaries. Analysis artifact <code>15891827707</code> records
+    query 2's pending count 1 to 0 and the <code>quant-intro</code> attribution.</p>
+  <p><strong>Integration review remains required.</strong> Neither source integration nor an
+    independent certification is claimed. This one-benchmark result does not establish that
+    other quant-intro cases, the other worker's nnf-neg/sk obligations, or the whole shard are
+    repaired. TIMEOUT and UNKNOWN traces remain unresolved. No performance gain, Cherry candidate
+    verification or whole-corpus completion is inferred from this result.</p>
+  <h2 id="candidate-validation">Historical failure in an agent-added test</h2>
   <p><a href="https://github.com/Z3Prover/z3/actions/runs/47370231751/job/145171038194">3BRFU validation in round 47370231751</a>
     failed at 17:41 UTC on 2026-12-04, after 55 minutes 8 seconds of candidate verification.
     The pinned baseline <code>8e020a50da624a3ad53494292f74f24d616d22c9</code> had passed the full
