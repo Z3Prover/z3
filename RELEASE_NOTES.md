@@ -8,6 +8,28 @@ removes the legacy `theory_seq`. The new solver uses a generic, plugin-based
 search-tree engine, with separate constraint modules called facets. This
 development spans 419 commits from 8 contributors.
 
+The new string solver is a significant departure from z3's previous string solver.
+While we expect the release to be disruptive, the new string solver is also significantly
+faster than the old solver on data-sets we have been able to measure it on.
+The solver integrates advances from several developments:
+
+* On Solving String Equations via Powers and Parikh Images
+  C Eisenhofer, T Seiser, N Bjørner, L Kovács
+  International Conference on Automated Reasoning with Analytic Tableaux ...
+* Regex Decision Procedures in Extended
+  Ian Erik Varatalu and Margus Veanes and Ekaterina Zhuchko and Juhan Ernits
+  CAV 2025
+* New algorithms for checking equivalence of regular expressions
+  Ian Erik Varatalu and Margus Veanes and Ekaterina Zhuchko and Juhan Ernits
+* New algorithms for computing split-sets of regular expressions
+  C Eisenhofer, N Bjørner, L Kovács, Margus Veanes  
+
+The solver is developed in collaboration with Clemens Eisenhofer and Laura Kovács at TU Wien.
+
+Part of the solver development includes a significant, though still partial, formalization and resulting "Neuro-Formal Verification" in Lean.
+It is based on Ekaterina Zhuchko's formalization results and adapted to z3's data-structures. The formalization can be found in the lean/Z3SeqProofs 
+folder. 
+
 ### Algorithmic advances
 
 - **Search-tree engine:** introduce the domain-independent
