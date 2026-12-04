@@ -39,4 +39,6 @@ import Z3SeqProofs.StrFuns
 import Z3SeqProofs.Reverse
 import Z3SeqProofs.SeqRegular.Basic
 import Z3SeqProofs.SeqRegular.Preimage
+import Z3SeqProofs.SeqRegular.ZRE
+import Z3SeqProofs.SeqRegular.Replace
 import Z3SeqProofs.Example

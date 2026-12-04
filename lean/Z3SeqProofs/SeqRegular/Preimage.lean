@@ -42,7 +42,7 @@ What the model leaves out:
   `foldl_derivative_correct` lifts any correct one-letter derivative to words,
   so a model of `derivative_char` can take its place.
 * `str.replace s "n" "m"` (lines 925–931) goes through `replace_preimage`,
-  which is not modeled here.
+  which `Replace.lean` models (`replacePre_correct`).
 
 `lit(c)` is the class `.pred (cls c)` of the single letter `c`, and
 `avoiding(c)` is `avoid (cls c)` (see `Basic.lean`).
