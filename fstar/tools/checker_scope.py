@@ -42,6 +42,19 @@ def dependency_closure(command, directory=ROOT):
     return dependency_files(result.stdout, directory)
 
 
+def verification_closure(command, directory=ROOT):
+    """Verify local implementations too, even when clients only import their interfaces."""
+    command = list(command)
+    while True:
+        closure = dependency_closure(command, directory)
+        implementations = sorted(module[:-1] for module in closure
+                                 if module.endswith('.fsti') and module[:-1] not in closure
+                                 and (Path(directory) / module[:-1]).is_file())
+        if not implementations:
+            return closure
+        command.extend(implementations)
+
+
 def backend_lists(manifest, backend):
     if backend == "cherry":
         return (manifest["modules"] + manifest["cherry_modules"] + ["Z3Cherry.fst"],
@@ -128,7 +141,7 @@ def main():
     args = parser.parse_args()
     try:
         manifest = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
-        closure = dependency_closure(dependency_command(args.fstar, args.roots))
+        closure = verification_closure(dependency_command(args.fstar, args.roots))
         modules, tests = select(manifest, args.backend, args.full, closure, args.roots)
         priority_roots = [test for test in tests if test in args.prioritize]
         priority_closure = (dependency_closure(dependency_command(args.fstar, priority_roots))

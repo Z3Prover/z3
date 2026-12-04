@@ -91,6 +91,10 @@
   Maximum parallel C++ build jobs. On Linux the same Z3 installation is
   used for verification and native linking; WslBuildDir is a local output
   directory and Z3BuildDir is unused.
+
+.PARAMETER VerificationJobs
+  Maximum concurrent F* verification processes (default: 4). Set to 1 for
+  serial interface-safe batching or on memory-constrained machines.
 #>
 param(
   [string]$FstarExe = "C:\fstar\fstar\bin\fstar.exe",
@@ -108,6 +112,8 @@ param(
   [switch]$ProfileChecker,
   [switch]$BuildCherry,
   [string]$CherryFstarExe = "",
+  [ValidateRange(1, 256)]
+  [int]$VerificationJobs = 4,
   [ValidateRange(1, 256)]
   [int]$BuildJobs = 16
 )
@@ -218,17 +224,11 @@ try {
     Write-Host "Candidate-first test roots: $($scope.priority_tests -join ', ')"
   }
 
-  # Keep opaque implementations separate from their clients when batching dependencies.
   Write-Host "=== Phase 1a: type-check + cache ==="
-  # The pinned F* profiler cannot report timings in GitHub's auto-selected message format.
   $sources = $modules + @($scope.tests)
-  foreach ($batch in $scope.batches) {
-    $batchOptions = @()
-    if ($batch.Count -gt 1) { $batchOptions = @("--ext", "fly_deps=0") }
-    & $FstarExe @batchOptions --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir --smt $Z3Exe --z3version $z3Version @batch 2>&1 |
-      ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "F* verification failed: $($batch -join ', ')" }
-  }
+  & $python (Join-Path $PSScriptRoot "verify_checker.py") --fstar $FstarExe `
+      --cache-dir $CacheDir --smt $Z3Exe --z3version $z3Version --jobs $VerificationJobs @sources
+  if ($LASTEXITCODE -ne 0) { throw "F* verification failed" }
   $missing = $sources | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
   if ($missing) { throw "Failed to cache: $($missing -join ', ')" }
 
@@ -290,7 +290,7 @@ Z3_FSTAR_PROFILE=1 ./profile-tests
     }
     $cherryScript = @"
 python3 "$wslFstarDir/tools/build_cherry_checker.py" \
-  --fstar "$CherryFstarExe" --z3-install "`$z3_install" \
+  --fstar "$CherryFstarExe" --z3-install "`$z3_install" --verification-jobs $VerificationJobs \
   --build-dir "$shellBuildDir/cherry" $cherryTests $cherryReport
 "@
   }

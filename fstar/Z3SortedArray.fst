@@ -11,41 +11,6 @@ module FE = FStar.FunctionalExtensionality
 module ID = FStar.IndefiniteDescription
 module BR = Z3SortedBooleanRewrite
 
-noeq type algebra (index element array:Type0) = {
-  read: array -> index -> GTot element;
-  write: array -> index -> element -> GTot array;
-  constant: element -> GTot array;
-  difference: array -> array -> GTot index;
-  extensional: a:array -> b:array ->
-    Lemma (requires (forall (k:index). read a k == read b k)) (ensures a == b);
-  laws: u:unit{
-    (forall (a:array) (j k:index) (v:element).
-      read (write a j v) k == (if ID.strong_excluded_middle (j == k) then v else read a k)) /\
-    (forall (v:element) (k:index). read (constant v) k == v) /\
-    (forall (a b:array).
-      a == b \/ ~(read a (difference a b) == read b (difference a b)))};
-}
-
-let functional (#index #element:Type0) (fallback:index)
-  : GTot (algebra index element (F.semantic_arr index element)) =
-  let read = F.semantic_select #index #element in
-  let write = F.semantic_store #index #element in
-  let constant = fun (v:element) -> F.semantic_lambda (fun (_:index) -> v) in
-  let difference (a b:F.semantic_arr index element)
-    : GTot (k:index{a == b \/ ~(read a k == read b k)}) =
-    if ID.strong_excluded_middle (a == b) then fallback
-    else (
-      F.lemma_semantic_extensionality a b;
-      ID.indefinite_description_ghost index (fun k -> ~(read a k == read b k))) in
-  let extensional (a b:F.semantic_arr index element)
-    : Lemma (requires (forall (k:index). read a k == read b k)) (ensures a == b) =
-    F.lemma_semantic_extensionality a b in
-  let witness (a b:F.semantic_arr index element)
-    : Lemma (a == b \/ ~(read a (difference a b) == read b (difference a b))) = () in
-  FStar.Classical.forall_intro_2 witness;
-  { read = read; write = write; constant = constant; difference = difference;
-    extensional = extensional; laws = () }
-
 let lemma_overwrite (#index #element #array:Type0) (m:algebra index element array)
                     (a:array) (k:index) (v w:element)
   : Lemma (m.write (m.write a k v) k w == m.write a k w) =
@@ -65,64 +30,6 @@ let lemma_redundant (#index #element #array:Type0) (m:algebra index element arra
     : Lemma (m.read (m.write a k (m.read a k)) j == m.read a j) = () in
   FStar.Classical.forall_intro pointwise;
   m.extensional (m.write a k (m.read a k)) a
-
-type array_value (base:sort -> Type0) (sigma:V.signature) (index element:sort) =
-  V.value base sigma (ArraySort [index] element)
-
-let select_decl (index element:sort) : func_decl = {
-  decl_name = "select"; domain = [ArraySort [index] element; index]; range = element;
-  interp = Some Z3OperatorTags.op_select; int_params = [];
-}
-
-let store_decl (index element:sort) : func_decl = {
-  decl_name = "store"; domain = [ArraySort [index] element; index; element];
-  range = ArraySort [index] element;
-  interp = Some Z3OperatorTags.op_store; int_params = [];
-}
-
-let ext_decl (index element:sort) : func_decl = {
-  decl_name = "array-ext"; domain = [ArraySort [index] element; ArraySort [index] element];
-  range = index;
-  interp = Some Z3OperatorTags.op_array_ext; int_params = [];
-}
-
-noeq type family (base:sort -> Type0) (sigma:V.signature) = {
-  supports: sort -> sort -> bool;
-  arrays: index:sort -> element:sort{supports index element} ->
-    GTot (algebra (V.value base sigma index) (V.value base sigma element)
-      (array_value base sigma index element));
-}
-
-let rec supported (#base:sort -> Type0) (#sigma:V.signature)
-                  (m:family base sigma) (e:expr) : Tot bool (decreases e) =
-  (match get_sort e with ArraySort [index] element -> m.supports index element | _ -> true) &&
-  (match e with
-   | App _ args -> supported_args m args
-   | Quantifier _ _ _ body -> supported m body
-   | _ -> true)
-
-and supported_args (#base:sort -> Type0) (#sigma:V.signature)
-                   (m:family base sigma) (args:list expr) : Tot bool (decreases args) =
-  match args with [] -> true | a :: rest -> supported m a && supported_args m rest
-
-let model (#base:sort -> Type0) (s:S.checked_schema)
-          (bc:S.boolean_carrier base) (core:T.scalar_model base)
-          (other:V.interpretation base (S.signature s))
-          (m:family base (S.signature s)) : prop =
-  (forall (index:sort) (element:sort{m.supports index element})
-          (a:array_value base (S.signature s) index element)
-          (k:V.value base (S.signature s) index).
-    T.application s bc core other (select_decl index element) [a; k] ==
-    (m.arrays index element).read a k) /\
-  (forall (index:sort) (element:sort{m.supports index element})
-          (a:array_value base (S.signature s) index element)
-          (k:V.value base (S.signature s) index) (v:V.value base (S.signature s) element).
-    T.application s bc core other (store_decl index element) [a; k; v] ==
-    (m.arrays index element).write a k v) /\
-  (forall (index:sort) (element:sort{m.supports index element})
-          (a b:array_value base (S.signature s) index element).
-    T.application s bc core other (ext_decl index element) [a; b] ==
-    (m.arrays index element).difference a b)
 
 let lemma_scope_select (scope:list sort) (index element:sort) (a k:expr)
   : Lemma (requires D.scoped scope a /\ D.scoped scope k /\

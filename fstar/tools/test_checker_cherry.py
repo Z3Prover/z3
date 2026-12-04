@@ -81,8 +81,17 @@ class CherryScopeWiringTests(unittest.TestCase):
         args = argparse.Namespace(
             fstar=temporary / "fstar/bin/fstar.exe", z3_install=temporary / "install",
             build_dir=output, cache_dir=None, cc="gcc-15", cxx="g++-15",
-            run_tests=run_tests, sanitize=False, report=temporary / "scope-cherry.json")
+            run_tests=run_tests, sanitize=False, report=temporary / "scope-cherry.json",
+            verification_jobs=1)
+        def verify(sources, fstar, cache, smt, version, jobs):
+            self.assertEqual(jobs, args.verification_jobs)
+            for batch in build_cherry_checker.checker_scope.verification_batches(sources):
+                options = ['--ext', 'fly_deps=0'] if len(batch) > 1 else []
+                run([fstar, '--warn_error', '@1..999', '--cache_checked_modules',
+                     *options, *[build_cherry_checker.ROOT / name for name in batch]])
+
         with patch.object(build_cherry_checker, "run", side_effect=run), \
+             patch.object(build_cherry_checker.verify_checker, "verify", side_effect=verify), \
              patch.object(build_cherry_checker.checker_scope, "dependency_closure",
                           return_value=closure) as dependencies, \
              patch.object(build_cherry_checker.checker_scope.subprocess, "check_output",

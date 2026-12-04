@@ -50,7 +50,12 @@ esac
 
 
 def dep_output(directory, files, interfaces):
-    lines = ["Z3List.fst.checked: \\", "\tZ3List.fst", "", "ALL_FST_FILES= \\"]
+    lines = []
+    for source in files + interfaces:
+        interface = source + 'i'
+        dependency = f' {interface}.checked' if interface in interfaces else ''
+        lines += [f'{source}.checked: {source}{dependency}', '']
+    lines += ["ALL_FST_FILES= \\"]
     lines += [f"\t{name} \\" for name in files[:-1]] + [f"\t{files[-1]}", "", "ALL_FSTI_FILES= \\"]
     lines += [f"\t{name} \\" for name in interfaces[:-1]] + [f"\t{interfaces[-1]}", ""]
     lines += ["ALL_CHECKED_FILES= \\", f"\t{directory / 'Z3Unlisted.fst.checked'}", ""]
@@ -58,6 +63,18 @@ def dep_output(directory, files, interfaces):
 
 
 class DependencyOutputTests(unittest.TestCase):
+    def test_verification_closure_includes_hidden_implementations_and_their_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ('Api.fst', 'Helper.fst'):
+                (Path(directory) / name).touch()
+            closure = {'Root.fst', 'Api.fsti', 'Foreign.fsti'}
+            with mock.patch.object(checker_scope, 'dependency_closure', side_effect=[
+                    closure, closure | {'Api.fst', 'Helper.fsti'},
+                    closure | {'Api.fst', 'Helper.fsti', 'Helper.fst'}]) as discover:
+                result = checker_scope.verification_closure(['fstar', '--dep', 'full', 'Root.fst'], directory)
+            self.assertEqual(result, closure | {'Api.fst', 'Helper.fsti', 'Helper.fst'})
+            self.assertEqual(discover.call_args.args[0][-2:], ['Api.fst', 'Helper.fst'])
+
     def test_reads_only_this_directorys_sources_from_the_file_lists(self):
         output = dep_output(
             ROOT,
@@ -355,31 +372,17 @@ class IndependentWorkflowSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Z3IndependentUnregistered.fst"):
             self.select(["Z3IndependentUnregistered.fst"])
 
-    def test_verification_uses_fstars_dependency_rules_without_relaxing_checks(self):
+    def test_verification_uses_the_shared_dependency_scheduler(self):
         selection, modules = self.select()
         workflow = (ROOT.parent / ".github/workflows/pulse-checker-build.yml").read_text()
         script = workflow.split("roots, modules, tests)\n", 1)[1]
         script = textwrap.dedent(script.split(
             '          subprocess.run([\n'
             '              sys.executable, "fstar/tools/build_independent_checker.py"', 1)[0])
-        runner = mock.Mock()
-        dependencies = "cache/Z3IndependentNative.fst.checked: cache/Z3IndependentModel.fsti.checked\n"
-        with tempfile.TemporaryDirectory() as directory:
-            exec(script, {**selection, "subprocess": runner, "fstar": "fstar",
-                          "cache": "cache", "z3": "z3", "version": "5.4.1",
-                          "Path": Path, "shlex": shlex, "dependencies": dependencies,
-                          "os": mock.Mock(environ={"REPORT_DIR": directory})})
-            makefile = Path(directory) / "verify-independent.mk"
-            runner.run.assert_called_once_with(
-                ["make", "--no-builtin-rules", "-f", str(makefile), "verify-independent"],
-                cwd="fstar", check=True)
-            script = makefile.read_text()
-            self.assertTrue(script.startswith(dependencies))
-            targets = script.split("\nverify-independent: ", 1)[1].splitlines()[0].split()
-            self.assertEqual(targets, [str(Path("cache") / (module + ".checked")) for module in modules])
-            self.assertIn("--warn_error @1..999", script)
-            self.assertIn(' "$<"', script)
-            self.assertNotIn("--expose_interfaces", script)
+        verifier = mock.Mock()
+        exec(script, {**selection, "verify_checker": verifier, "fstar": "fstar",
+                      "cache": "cache", "z3": "z3", "version": "5.4.1"})
+        verifier.verify.assert_called_once_with(modules, "fstar", "cache", "z3", "5.4.1")
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("bash"), "needs a POSIX shell")

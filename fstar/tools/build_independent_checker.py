@@ -88,7 +88,7 @@ def build(args):
     extract = output / "extract"
     extract.mkdir()
     manifest = json.loads((ROOT / "tools" / "checker_modules.json").read_text())
-    closure = checker_scope.dependency_closure(
+    closure = checker_scope.verification_closure(
         checker_scope.dependency_command(
             args.fstar, ["Z3IndependentNative.fst"]))
     if "Z3ValueTheory.fst" in closure or "Z3UnifiedProof.fst" in closure:

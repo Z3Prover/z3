@@ -64,12 +64,16 @@ extracted checker modules, extracts and links the checker, and builds no test
 code. `-ReportDir <dir>` writes `scope-ocaml.json` and `scope-cherry.json`
 with the source revision, scope, and selected modules.
 
-Verification batches the selected files using F*'s dependency-ordered engine
-while keeping opaque implementations separate from their clients,
-avoiding repeated compiler startup and dependency loading. F* still validates
-checked caches against source and dependency changes; strict warnings and SMT
-resource limits are unchanged. Cherry's alternate implementations are verified
-separately from their default implementations.
+Verification schedules the selected files from F*'s checked dependency graph,
+with at most four concurrent F* processes. Clients can use a checked interface
+while its implementation is verified independently; all required local
+implementations must pass before extraction. Definitions used by concrete
+normalization remain transparent in interfaces, with soundness proofs in the
+implementations. Set `-VerificationJobs 1` (Cherry: `--verification-jobs 1`)
+for serial interface-safe batching, or lower the worker count on machines with
+limited memory. F* still validates checked caches against source and dependency
+changes; strict warnings and SMT resource limits are unchanged. Cherry's
+alternate implementations are verified separately from their defaults.
 
 The Windows installation is local to the build directory. The native
 OCaml producer is separately built and installed in WSL, then linked
