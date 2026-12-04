@@ -426,9 +426,9 @@ namespace euf {
                 erase_from_table(n);
             
             m_expr2enode[e->get_id()] = nullptr;
-            n->~enode();
             if (is_app(e) && n->num_args() > 0)
                m_decl2enodes[to_app(e)->get_decl()->get_small_id()].pop_back();
+            n->~enode();
             m_nodes.pop_back();
             m_exprs.pop_back();
         };

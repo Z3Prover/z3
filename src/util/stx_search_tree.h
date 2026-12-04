@@ -1,0 +1,1466 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+Module Name:
+
+    stx_search_tree.h
+
+Abstract:
+
+    Domain-agnostic plugin-based search tree (namespace `stx`).
+
+    The two extension points are:
+      - `propagation_plugin_i`: deterministic, non-branching simplification.
+        Mutations MUST register with the trail; must NEVER call
+        `push_scope()` itself (that is the DFS driver's job, via
+        `scoped_push`).
+      - `split_plugin_i`: nondeterministic branching (search) rules,
+        selected lowest-cost-first. `split()` materializes the first
+        available branch immediately and returns a `split_iterator_i` for
+        resuming the remaining branches on backtrack.
+
+    Everything domain-specific (string equalities, regex memberships,
+    arithmetic constraints, ...) is expected to live *outside* this file, in
+    facet/plugin implementations that only interact with the engine through
+    `facet_i`, `propagation_plugin_i`, and `split_plugin_i`.
+
+Author:
+
+    Nikolaj Bjorner (nbjorner) 2026
+    Clemens Eisenhofer 2026
+    Margus Veanes 2026
+
+--*/
+#pragma once
+
+#include "util/util.h"
+#include "util/vector.h"
+#include "util/dependency.h"
+#include "util/trail.h"
+#include "util/statistics.h"
+#include "util/scoped_ptr_vector.h"
+#include "util/hashtable.h"
+#include "util/rlimit.h"
+#include <string>
+#include <memory>
+#include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
+#include <climits>
+#include <ostream>
+#include <sstream>
+#include <fstream>
+#include <chrono>
+
+namespace stx {
+
+    // Result of a deterministic propagation pass. `noop` means this call
+    // made no change to the node's facets (used by propagate_to_fixpoint()
+    // to detect a fixed point without a structural fingerprint); `proceed`
+    // means it made some change but reached neither a conflict nor a
+    // satisfied state.
+    enum class simplify_result { noop, proceed, conflict, satisfied };
+
+    // Result of solve()/dfs(). `unknown` means propagation reached an
+    // unsatisfied leaf that no split plugin could reduce. `depth_cutoff`
+    // means the configured depth bound truncated at least one subtree.
+    // solve() preserves the distinction after iterative deepening.
+    enum class search_result { sat, unsat, unknown, depth_cutoff };
+
+    // A stable per-plugin handle into a node's facet array.
+    using facet_id = unsigned;
+
+    // Reason a node/subtree was closed. Plugin-defined, engine-opaque; the
+    // core reserves 0 for "unevaluated" and a small value for its own
+    // generic reason (children all failed); plugins should use values
+    // >= br_plugin_base.
+    using backtrack_reason = unsigned;
+    const backtrack_reason br_unevaluated     = 0;
+    const backtrack_reason br_children_failed = 2;
+    const backtrack_reason br_plugin_base     = 3; // first value free for plugin use
+
+    // Salted starting point for the FNV-1a-style accumulator used by
+    // stx_hash_fact()/stx_hash_mix()/stx_hash_ids(): a facet-specific tag
+    // so identically-shaped encodings from different constraint kinds
+    // never collide.
+    inline uint64_t stx_hash_tag(uint64_t tag) {
+        return 1469598103934665603ull ^ (tag * 1099511628211ull);
+    }
+
+    // Mix a single 64-bit value into an FNV-1a-style hash accumulator -
+    // exposed separately so a constraint_i::hash() implementation can mix
+    // in a few extra scalar ids (e.g. a view's own state/target term)
+    // around a stx_hash_ids() call below without first collecting
+    // everything into an intermediate vector<uint64_t>.
+    inline uint64_t stx_hash_mix(uint64_t h, uint64_t v) {
+        h ^= v;
+        h *= 1099511628211ull;
+        return h;
+    }
+
+
+    inline uint64_t stx_hash_fact(uint64_t tag, vector<uint64_t> const& enc) {
+        uint64_t h = stx_hash_tag(tag);
+        for (uint64_t v : enc)
+            h = stx_hash_mix(h, v);
+        return h;
+    }
+
+    template <typename RefVec>
+    inline uint64_t stx_hash_ids(uint64_t h, RefVec const& v) {
+        h = stx_hash_mix(h, v.size());
+        for (auto* t : v)
+            h = stx_hash_mix(h, static_cast<uint64_t>(t->get_id()));
+        return h;
+    }
+
+    /**
+     * Domain-opaque handle for one atomic fact a facet contributes to the
+     * unsat cache.
+     */
+    class constraint_i {
+        unsigned m_store_id = UINT_MAX; // index assigned by constraint_store::intern(), once interned
+    public:
+        virtual ~constraint_i() = default;
+        virtual uint64_t hash() const = 0;
+        virtual bool equals(constraint_i const& other) const = 0;
+        virtual constraint_i* clone() const = 0;
+
+        unsigned store_id() const { return m_store_id; }
+        void set_store_id(unsigned id) { m_store_id = id; }
+
+        // Opaque pointer to this live fact's justification object
+        virtual void* dep_handle() const { return nullptr; }
+    };
+
+    /**
+     * Domain-opaque base class for an ambient-context handle stored on a
+     * `search_tree::node`. The concrete, method-bearing interface lives in
+     * the domain layer; this header keeps only an opaque base pointer to
+     * remain domain-agnostic.
+     */
+    class ambient_context_base {
+    public:
+        virtual ~ambient_context_base() = default;
+    };
+
+    /**
+     * One constituent of a node's state. Plugins define concrete subclasses
+     * (e.g. an `eq_facet`, a `solver_facet`); the engine interacts only
+     * through this interface, and never inspects a facet's contents.
+     *
+     * Every concrete facet is constructed with a reference to the shared
+     * `trail_stack`, so that its own destructive mutator methods (defined
+     * by the plugin, not by this interface) can register undo objects
+     * (`m_trail.push(some_trail_object)`) instead of allocating a fresh
+     * clone per mutation. `push_scope()`/`pop_scope()` themselves are never
+     * called by a facet or plugin - only the DFS driver (via `scoped_push`)
+     * owns scope boundaries.
+     */
+    class facet_i {
+    protected:
+        trail_stack& m_trail;
+    public:
+        explicit facet_i(trail_stack& trail) : m_trail(trail) {}
+        virtual ~facet_i() = default;
+
+        // Cold-path deep-clone, e.g. for a hot-restart snapshot of a SAT
+        // leaf's facets (taken outside the live trail before it unwinds).
+        // NOT used on the DFS hot path.
+        virtual facet_i* clone(trail_stack& trail) const = 0;
+
+        virtual void push() {}
+        virtual void pop() {}
+
+        // Is this facet's constraint set trivially/vacuously satisfied
+        // (e.g. no equations left, or an empty membership set)?
+        virtual bool is_satisfied() const = 0;
+
+        virtual std::ostream& display(std::ostream& out) const { return out; }
+
+        // --- unsat-cache signature (see search_tree::m_unsat_cache) ---
+        //
+        // Whether this facet contributes to the cache signature. Default
+        // false: a non-contributing facet with live content makes the node
+        // ineligible for caching, which preserves soundness by treating the
+        // facet as "unknown to the cache" instead of risking a false hit.
+        virtual bool contributes_to_signature() const { return false; }
+
+        virtual void append_constraints(vector<constraint_i const*>& out) const {}
+    };
+
+    /**
+     * Domain-agnostic plugin-based search tree.
+     *
+     */
+    template <typename dep_source_t, typename dependency_manager_t = scoped_dependency_manager<dep_source_t>>
+    class search_tree {
+    public:
+        using dep_manager_t = dependency_manager_t;
+        using dep_tracker   = typename dep_manager_t::dependency*;
+
+        class node;
+
+        // Domain-owned proof state is separate from dependency cores. Callbacks
+        // see intermediate facts before the trail restores a branch's state.
+        class proof_tracker_i {
+        public:
+            virtual ~proof_tracker_i() = default;
+            virtual void reset() = 0;
+            virtual void begin(node const& n, char const* rule) = 0;
+            virtual void start_step(node const& n, char const* rule, bool branch) {}
+            virtual void finish_step(node const& n, char const* rule, bool committed) {
+                if (n.is_conflict()) propagate(n, rule);
+            }
+            virtual void propagate(node const& n, char const* rule) = 0;
+            virtual void end(node const& n, search_result result) = 0;
+        };
+
+        // A pure value type describing one transformation: its rule name,
+        // justification, progress flag, and iterative-deepening cost. With
+        // only one live node, it records how the current state was reached
+        // for diagnostics/explanation.
+        class edge {
+            const char*       m_rule_name = "";
+            dep_tracker       m_dep = nullptr;
+            bool              m_is_progress = true;
+            unsigned          m_cost = 0;
+        public:
+            edge() = default;
+            edge(char const* rule_name, dep_tracker dep, bool is_progress, unsigned cost = 0) :
+                m_rule_name(rule_name), m_dep(dep), m_is_progress(is_progress), m_cost(cost) {}
+            char const* rule_name() const { return m_rule_name; }
+            dep_tracker dep() const { return m_dep; }
+            bool is_progress() const { return m_is_progress; }
+            unsigned cost() const { return m_cost; }
+        };
+
+        // Resumable iterator over the remaining branches of a split that
+        // has already materialized (and the driver has since backtracked
+        // out of) its first branch. The driver pushes exactly one trail
+        // scope immediately before every `next()` call (popping it again
+        // if `next()` returns false), so `next()` itself must NEVER call
+        // push_scope()/pop_scope() - only the scope-owning driver does
+        // that. `next()`:
+        //   - on success: destructively mutates the live node via the
+        //     owning facet's own mutator method(s), registering trail undo
+        //     objects as it goes, fills `out`, and returns true.
+        //   - on failure (no more branches): must not touch the node, and
+        //     returns false (the driver undoes the scope it pre-pushed for
+        //     this call).
+        class split_iterator_i {
+        public:
+            virtual ~split_iterator_i() = default;
+            virtual bool next(edge& out) = 0;
+        };
+
+        // Deterministic, non-branching simplification. Must be confluent:
+        // repeated application (in any order, interleaved with other
+        // propagation plugins) converges to the same fixed point. May touch
+        // only the facet kind(s) it was registered against, and any
+        // mutation must register a trail undo object (never call
+        // push_scope()/pop_scope() itself).
+        class propagation_plugin_i {
+        public:
+            virtual ~propagation_plugin_i() = default;
+            virtual char const* name() const = 0;
+            // Run one pass over `n`. Return `conflict` if `n` is now
+            // provably unsatisfiable (call `n.set_conflict(reason, dep)`
+            // first), `satisfied` if `n` is now trivially satisfied,
+            // `noop` if this pass made no change to `n` at all, and
+            // `proceed` if it made some change but reached neither of the
+            // above. The engine's propagate_to_fixpoint() relies on every
+            // plugin reporting `noop` accurately to detect the fixed
+            // point (a round where every plugin reports `noop`) - a
+            // plugin that mutates `n` must never report `noop`.
+            virtual simplify_result propagate(node& n) = 0;
+
+            // Add this plugin's own use counters (e.g. "times invoked",
+            // "times it made a change") to `st`, keyed by name() (or a
+            // more specific sub-key); a subclass overrides this to expose
+            // whatever counters it maintains in its own `stats` struct.
+            // Default: no-op (a plugin need not track anything).
+            virtual void collect_statistics(::statistics& st) const {}
+            // Reset this plugin's own internal `stats` struct to zero.
+            // Default: no-op.
+            virtual void reset_statistics() {}
+        };
+
+        // Nondeterministic branching (search) rule. Unlike
+        // `propagation_plugin_i`, a split rule has no fixed priority of its
+        // own: the driver assigns a `cost` (an iterative-deepening bound
+        // over branch expense, not tree depth) and repeatedly asks whether
+        // the plugin has a split available at exactly that cost, starting
+        // at 0 and increasing. The driver pushes exactly one trail scope
+        // immediately before every `split()` call (popping it again if the
+        // call declines to commit a branch), so `split()` itself must
+        // NEVER call push_scope()/pop_scope() - only the scope-owning
+        // driver does that; all scope management for both `split()` and
+        // `split_iterator_i::next()` happens in one place in the engine.
+        class split_plugin_i {
+            unsigned m_min_cost = 0;
+        public:
+            virtual ~split_plugin_i() = default;
+            virtual char const* name() const = 0;
+
+            // Cheapest cost at which this plugin might ever offer a
+            // split (a static lower bound, set once via set_min_cost()
+            // - typically at construction). extend_node() consults this
+            // before calling split() at all, so a plugin whose splits
+            // only ever appear at cost >= k need not itself re-check
+            // `cost < k` in every split() override; the engine already
+            // skips those calls entirely. Default: 0 (no lower bound;
+            // split() is tried starting at cost 0).
+            virtual unsigned min_cost() const { return m_min_cost; }
+            void set_min_cost(unsigned c) { m_min_cost = c; }
+
+            // - The node is inconsistent: call n.set_conflict(), leave
+            //   committed false, and return nullptr. The driver stops
+            //   dispatch and unwinds this call's scope.
+            // - A split exists at exactly `cost`: materialize the FIRST
+            //   branch immediately (mutate `n`'s own facet(s) via their
+            //   mutator methods, registering trail undo objects - but do
+            //   NOT push a scope), fill `out`, and return a (possibly
+            //   null, if there is only one branch) `split_iterator_i` for
+            //   the remaining branches. The driver has already pushed the
+            //   scope this branch's mutations land in; it detects "did
+            //   this plugin commit a branch" via a separate `committed`
+            //   out-flag rather than by inspecting the trail's scope
+            //   count (which no longer changes here).
+            // - No split at `cost` but one exists at a higher cost: leave
+            //   `n`/the trail untouched, set `has_more = true`, and return
+            //   nullptr.
+            // - Nothing left to offer `n` at any cost: leave `n`/the trail
+            //   untouched, set `has_more = false`, and return nullptr.
+            // `committed` must be set to true iff a branch was
+            // materialized in `n` (the always-fresh, pre-pushed scope for
+            // this call), regardless of whether the returned iterator is
+            // null (single-branch case) or non-null.
+            virtual scoped_ptr<split_iterator_i> split(node& n, unsigned cost, edge& out, bool& has_more, bool& committed) = 0;
+
+            // Add this plugin's own use counters to `st`, keyed by
+            // name() (or a more specific sub-key); a subclass overrides
+            // this to expose whatever counters it maintains in its own
+            // `stats` struct. Default: no-op.
+            virtual void collect_statistics(::statistics& st) const {}
+            // Reset this plugin's own internal `stats` struct to zero.
+            // Default: no-op.
+            virtual void reset_statistics() {}
+        };
+
+        enum class node_status { unevaluated, satisfied, conflict };
+
+        // The single mutable node. Holds one facet_i* per registered
+        // facet_id (installed once, at root-construction time, and
+        // thereafter mutated in place by plugins through trail-registered
+        // undo objects - never replaced/re-`set_facet`'d mid-search).
+        class node {
+            friend class search_tree;
+
+            ptr_vector<facet_i>  m_facets;          // indexed by facet_id
+            node_status          m_status = node_status::unevaluated;
+            backtrack_reason     m_reason = br_unevaluated;
+            dep_tracker          m_conflict_dep = nullptr;
+            // Every dependency that contributed to an unsat verdict
+            // anywhere in the current solve() call, in the order
+            // discovered. Only cleared by solve() itself before a new
+            // search begins - never by clear_status() - since dfs()
+            // revisits this same node at every depth/branch and each
+            // contributing dependency must survive across all of them.
+            // No joining happens during search; a caller that needs a
+            // single combined justification joins over this vector once,
+            // after solve() returns unsat.
+            vector<dep_tracker>  m_conflict_deps;
+
+            // Not owned; set once (search_tree::set_ambient_context(),
+            // typically right after mk_root()) and thereafter reachable
+            // from every facet registered against this node via
+            // `ambient()`. See `ambient_context_base`'s comment above for
+            // why this is stored as an opaque, method-free base pointer
+            // here rather than the domain's own `ambient_context_i`.
+            ambient_context_base* m_ambient = nullptr;
+
+            explicit node(unsigned num_facets) {
+                m_facets.resize(num_facets, nullptr);
+            }
+
+        public:
+            ~node() {
+                for (auto* f : m_facets) dealloc(f);
+            }
+
+            // Opaque ambient-context handle, or nullptr if none was ever
+            // set. Facets/plugins that need the domain's own method-
+            // bearing interface `static_cast` this down to it (see e.g.
+            // `seq::eq_facet::ambient()`).
+            ambient_context_base* ambient() const { return m_ambient; }
+            void set_ambient(ambient_context_base* ac) { m_ambient = ac; }
+
+            unsigned num_facets() const { return m_facets.size(); }
+
+            facet_i& facet(facet_id id) { SASSERT(m_facets[id]); return *m_facets[id]; }
+            facet_i const& facet(facet_id id) const { SASSERT(m_facets[id]); return *m_facets[id]; }
+            bool has_facet(facet_id id) const { return id < m_facets.size() && m_facets[id] != nullptr; }
+
+            template <typename T> T& facet_as(facet_id id) { return static_cast<T&>(facet(id)); }
+            template <typename T> T const& facet_as(facet_id id) const { return static_cast<T const&>(facet(id)); }
+
+            // Install the facet at `id` (root-construction time only).
+            // Takes ownership. NOT for mid-search mutation - facets mutate
+            // themselves in place via their own mutator methods.
+            void install_facet(facet_id id, facet_i* f) {
+                SASSERT(!m_facets[id]);
+                m_facets[id] = f;
+            }
+
+            // AND over all installed facets' is_satisfied().
+            bool is_satisfied() const {
+                for (auto* f : m_facets)
+                    if (f && !f->is_satisfied())
+                        return false;
+                return true;
+            }
+
+            // Scope-boundary fan-out to every installed facet, called by
+            // the engine's scoped_push/pop() in lockstep with the shared
+            // trail's push_scope()/pop_scope().
+            void push_facets() {
+                for (auto* f : m_facets)
+                    if (f) f->push();
+            }
+            void pop_facets() {
+                for (auto* f : m_facets)
+                    if (f) f->pop();
+            }
+
+            node_status status() const { return m_status; }
+            bool is_conflict() const { return m_status == node_status::conflict; }
+
+            void set_conflict(backtrack_reason r, dep_tracker dep) {
+                m_status = node_status::conflict;
+                m_reason = r;
+                m_conflict_dep = dep;
+                // Leaf conflicts (reported by a propagation plugin) carry
+                // a real dependency and are recorded here. Aggregate
+                // conflicts (all branches of a split failed) have no
+                // dependency of their own - each contributing branch
+                // already recorded its own dependency when it hit its
+                // conflict - so there is nothing new to add to the vector.
+                if (dep)
+                    m_conflict_deps.push_back(dep);
+            }
+            void set_satisfied() { m_status = node_status::satisfied; }
+            void clear_status() { m_status = node_status::unevaluated; m_reason = br_unevaluated; m_conflict_dep = nullptr; }
+
+            // Called once by solve() before a new search begins; NOT by
+            // clear_status(), which runs on every dfs() re-visit of this
+            // same node throughout the search.
+            void clear_conflict_deps() { m_conflict_deps.reset(); }
+
+            backtrack_reason reason() const { return m_reason; }
+            dep_tracker conflict_dep() const { return m_conflict_dep; }
+            vector<dep_tracker> const& conflict_deps() const { return m_conflict_deps; }
+
+            // Cold-path: snapshot every installed facet into a standalone
+            // node not tied to any live trail scope (used by hot restart to
+            // preserve a SAT leaf's facet state across the trail unwinding
+            // back to root).
+            node* clone(trail_stack& trail) const {
+                node* n = alloc(node, m_facets.size());
+                for (facet_id id = 0; id < m_facets.size(); ++id)
+                    if (m_facets[id])
+                        n->m_facets[id] = m_facets[id]->clone(trail);
+                n->m_status = m_status;
+                n->m_reason = m_reason;
+                n->m_conflict_dep = m_conflict_dep;
+                n->m_ambient = m_ambient;
+                return n;
+            }
+        };
+
+        // RAII guard around one DFS branch descent: pushes a trail scope
+        // and fans out node::push_facets() on construction; pops both
+        // (unwinding every trail object registered since, and calling
+        // node::pop_facets()) on destruction - including through an
+        // exception, so a plugin/facet throwing mid-mutation cannot leave
+        // the shared node and trail in a mismatched state relative to the
+        // DFS call stack. Internal to search_tree; use search_tree::pop()
+        // for a one-shot trail+node pop outside of a scoped_push. Always
+        // operates on the single live node (m_tree.m_root) - there is only
+        // ever one.
+        class scoped_push {
+            search_tree& m_tree;
+            bool         m_active = true;
+        public:
+            explicit scoped_push(search_tree& tree) : m_tree(tree) {
+                m_tree.m_trail.push_scope();
+                m_tree.m_root->push_facets();
+            }
+            ~scoped_push() { if (m_active) m_tree.pop(); }
+            scoped_push(scoped_push const&) = delete;
+            scoped_push& operator=(scoped_push const&) = delete;
+            // Release without popping (ownership of the scope has been
+            // transferred elsewhere, e.g. to a surviving split_iterator_i).
+            void release() { m_active = false; }
+        };
+
+        struct stats {
+            unsigned m_num_solve_calls  = 0;
+            unsigned m_num_dfs_nodes    = 0;
+            unsigned m_num_sat          = 0;
+            unsigned m_num_unsat        = 0;
+            unsigned m_num_unknown      = 0;
+            unsigned m_num_depth_cutoff = 0;
+            unsigned m_max_depth        = 0;
+            unsigned m_num_cache_hits   = 0;
+            std::unordered_map<std::string, unsigned> m_propagate_counts;
+            std::unordered_map<std::string, unsigned> m_split_counts;
+            void reset() { *this = stats(); }
+        };
+
+    private:
+        // Per-depth bookkeeping for the recursive DFS driver.
+        struct dfs_frame {
+            scoped_ptr<split_iterator_i>           m_iter;                // resumable remaining branches, if any
+            edge                                   m_last_edge;
+            char const*                            m_split_rule = nullptr;
+        };
+
+        unsigned                              m_next_facet_id = 0;
+        scoped_ptr_vector<propagation_plugin_i> m_prop_plugins;  // owned
+        scoped_ptr_vector<split_plugin_i>       m_split_plugins; // owned
+        scoped_ptr_vector<split_plugin_i>       m_completion_plugins; // owned, tried only after ordinary splits are exhausted
+        scoped_ptr<node>                      m_root;
+        trail_stack&                            m_trail;
+        reslimit&                               m_limit;
+        unsigned                               m_max_search_depth = 1000;
+        unsigned                               m_depth_bound = 0; // current iterative-deepening bound, set by solve()
+        unsigned                               m_max_cost = 1000;
+        unsigned                               m_max_nodes = 0; // 0 == unlimited
+        // Physical dfs() call depth. Unlike the logical iterative-
+        // deepening `depth`, this counts every recursive call, including
+        // "free" progress edges. It is a stack-safety backstop: if a long
+        // chain of such edges recurses too deeply, we degrade to
+        // `depth_cutoff` instead of overflowing the native stack.
+        unsigned                               m_raw_dfs_depth = 0;
+        static const unsigned                  m_max_raw_dfs_depth = 3000;
+        // Starting bound for solve()'s doubling loop. This is a
+        // performance floor only; deeper retries still happen normally on
+        // `depth_cutoff`.
+        unsigned                               m_min_search_depth = 1;
+
+        // Iterative deepening doubles the bound, clamped so the maximum is
+        // still tried.
+        unsigned next_depth_bound(unsigned d) const { return d >= m_max_search_depth ? m_max_search_depth + 1 : std::min(2 * d, m_max_search_depth); }
+        dep_manager_t                          m_dep_mgr;
+        proof_tracker_i*                       m_proof_tracker = nullptr;
+        stats                                  m_stats;
+
+        // --- unsat cache (watch-list based unsat-core memo) ---
+        //
+        // Each cache entry is an owned vector of constraint_store ids - an
+        // over-approximate unsat core (no minimization pass), captured from
+        // the active, non-vacuous, signature-contributing content of a node
+        // that just closed unsat.
+        //
+        // Lookup is a *subset* check via one-watched-literal bookkeeping
+        // (mirroring SAT's two-watched-literal scheme, but detecting a set
+        // becoming fully ACTIVE rather than a clause becoming fully FALSE):
+        // each core watches one literal currently absent from the node's
+        // active set; when that literal becomes active, try_rewatch() looks
+        // for another absent literal to move the watch to, and if none
+        // exists every literal is active, so the core (hence the node) is
+        // unsat. Backtracking only shrinks the active set, so an absent
+        // watch stays absent across pop() - no undo bookkeeping needed.
+        //
+        // The watch list is indexed by the small dense id constraint_store
+        // (below) assigns each distinct constraint, so m_watch_list is a
+        // plain `vector<vector<unsigned>>` rather than a hash map.
+        bool                                    m_unsat_cache_enabled = true;
+
+        // Maps a fact (any `constraint_i`) to a small, dense,
+        // monotonically-assigned id (stored directly on the interned
+        // clone, see `constraint_i::store_id()`), so `m_watch_list` (and
+        // `unsat_core_entry::lits`) can be plain vectors indexed by id.
+        // `hash()` only selects the bucket; `equals()` always confirms.
+        // The store owns a permanent `clone()` of every interned
+        // constraint (never a borrowed pointer into a facet's live,
+        // about-to-be-backtracked container). `solve()` reseeds this
+        // fresh on every call with the root node's constraints (`init()`);
+        // later facts are interned lazily by `cache_insert()`.
+        // `cache_lookup()` only ever queries (`find()`), never interns.
+        class constraint_store {
+            // Dispatch through the pointee's own hash()/equals(), so
+            // lookups keyed by a transient, facet-owned pointer match
+            // buckets keyed by this store's own permanent clones.
+            struct ptr_hash {
+                unsigned operator()(constraint_i* c) const { return static_cast<unsigned>(c->hash()); }
+            };
+            struct ptr_eq {
+                bool operator()(constraint_i* a, constraint_i* b) const { return a == b || a->equals(*b); }
+            };
+            hashtable<constraint_i*, ptr_hash, ptr_eq> m_ids;
+            scoped_ptr_vector<constraint_i>            m_owned; // id -> owned canonical clone
+        public:
+            void clear() { m_ids.reset(); m_owned.reset(); }
+            void init(vector<constraint_i const*> const& cs) {
+                for (constraint_i const* c : cs)
+                    intern(*c);
+            }
+            bool find(constraint_i const& c, unsigned& id) const {
+                constraint_i* key = const_cast<constraint_i*>(&c);
+                constraint_i* found = nullptr;
+                if (!m_ids.find(key, found))
+                    return false;
+                id = found->store_id();
+                return true;
+            }
+            unsigned intern(constraint_i const& c) {
+                unsigned id;
+                if (find(c, id))
+                    return id;
+                constraint_i* owned = c.clone();
+                id = m_owned.size();
+                owned->set_store_id(id);
+                m_owned.push_back(owned);
+                m_ids.insert(owned);
+                return id;
+            }
+            constraint_i const* operator[](unsigned id) const {
+                return m_owned[id];
+            }
+            unsigned size() const { return m_owned.size(); }
+        };
+        constraint_store                       m_constraint_store;
+
+        struct unsat_core_entry {
+            vector<unsigned> lits;   // over-approximate unsat core, as constraint-store ids
+            unsigned         watch;  // index into lits currently registered in m_watch_list
+        };
+        vector<unsat_core_entry>                          m_unsat_cores;
+        // constraint-store id -> indices (into m_unsat_cores) of cores
+        // currently watching it. Grown (via watch()) on demand as new ids
+        // are interned; an id past the current size simply has no cores
+        // watching it yet.
+        vector<vector<unsigned>>                          m_watch_list;
+
+        // True iff every facet NOT contributing to the signature currently
+        // holds no live content (is_satisfied()). This is the soundness
+        // gate: if some excluded facet (e.g. the arithmetic backend) has
+        // live, non-vacuous state, this node's UNSAT-ness (if any) might
+        // depend on that excluded state, so it must not be cached or used
+        // to prune via the cache - the node simply opts out, forfeiting
+        // its own caching benefit without risking an unsound hit elsewhere.
+        bool cache_eligible(node const& n) const {
+            for (facet_id id = 0; id < n.num_facets(); ++id) {
+                if (!n.has_facet(id))
+                    continue;
+                facet_i const& f = n.facet(id);
+                if (!f.contributes_to_signature() && !f.is_satisfied())
+                    return false;
+            }
+            return true;
+        }
+
+        // Canonical constraint list: concatenate every contributing
+        // facet's own append_constraints() output (borrowed pointers into
+        // the facet's own live, active elements), in ascending facet_id
+        // order.
+        static vector<constraint_i const*> compute_constraints(node const& n) {
+            vector<constraint_i const*> cs;
+            for (facet_id id = 0; id < n.num_facets(); ++id)
+                if (n.has_facet(id) && n.facet(id).contributes_to_signature())
+                    n.facet(id).append_constraints(cs);
+            return cs;
+        }
+
+        // Register `core_idx` as watching constraint-store id `id`,
+        // growing `m_watch_list` on demand (ids are assigned densely from
+        // 0 by `constraint_store`, so a plain resize-then-index keeps this
+        // O(1) amortized, same as `vector::push_back`).
+        void watch(unsigned id, unsigned core_idx) {
+            if (id >= m_watch_list.size())
+                m_watch_list.resize(id + 1);
+            m_watch_list[id].push_back(core_idx);
+        }
+
+        // Remove one occurrence of `core_idx` from the watch bucket for
+        // `id` (the core's watch is always moved away from `id` right
+        // before this is called, so the bucket is left consistent).
+        void unwatch(unsigned id, unsigned core_idx) {
+            if (id >= m_watch_list.size())
+                return;
+            auto& bucket = m_watch_list[id];
+            auto pos = std::find(bucket.begin(), bucket.end(), core_idx);
+            if (pos != bucket.end())
+                bucket.erase(pos);
+        }
+
+        // Precondition: m_unsat_cores[core_idx]'s watch literal is
+        // currently `active` (that's the only reason cache_lookup() is
+        // inspecting it at all). Looks for another of the core's literals
+        // that is NOT active and moves the watch there.
+        // Returns true  - watch moved, core has not fired (still some
+        //                 absent literal, just a different one now).
+        // Returns false - no absent literal exists anywhere in the core:
+        //                 every one of its literals is active right now,
+        //                 so the core is fully contained in the current
+        //                 node, which is therefore unsat.
+        bool try_rewatch(unsigned core_idx, vector<constraint_i const*> const& active) {
+            unsat_core_entry& e = m_unsat_cores[core_idx];
+            unsigned old_id = e.lits[e.watch];
+            for (unsigned i = 0; i < e.lits.size(); ++i) {
+                if (i == e.watch)
+                    continue;
+                auto c = m_constraint_store[e.lits[i]];
+                if (!active.contains(c)) {             
+                    unwatch(old_id, core_idx);
+                    e.watch = i;
+                    watch(e.lits[i], core_idx);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Lookup: true iff this node's current (post-propagation) active
+        // constraint set fully contains (as a superset) some previously-
+        // cached unsat core - not merely an exact match against a past
+        // node's full constraint set (see the watch-list comment above
+        // `m_unsat_cache_enabled`). Ineligible/trivial (empty) nodes never
+        // hit.
+        bool cache_lookup(node const& n) {
+            if (!m_unsat_cache_enabled || m_proof_tracker || !cache_eligible(n))
+                return false;
+            vector<constraint_i const*> cs = compute_constraints(n);
+            if (cs.empty())
+                return false;
+            // Only constraints the store already knows about (i.e. that
+            // some previously-inserted core actually mentions) can
+            // possibly be contained in any cached core - every core's own
+            // literals are themselves store-assigned ids - so this is a
+            // pure query (find(), never intern()): a brand-new fact this
+            // node happens to hold never grows the store on its own.
+            unsigned id;
+            for (constraint_i const* c : cs) {
+                if (!m_constraint_store.find(*c, id))
+                    continue;
+                if (id >= m_watch_list.size())
+                    continue;
+                for (unsigned j = 0; j < m_watch_list[id].size(); ++j) {
+                    auto core_idx = m_watch_list[id][j];
+                    if (!try_rewatch(core_idx, cs)) {
+                        ++m_stats.m_num_cache_hits;
+                        return true;
+                    }
+                }                
+            }
+            return false;
+        }
+
+        // Narrow `cs` (the node's full active, signature-contributing set,
+        // as gathered by compute_constraints()) down to just the facts
+        // that could actually have contributed to deriving THIS
+        // conflict - a cheap, sound alternative to full minimal-unsat-
+        // core extraction, using dependency information the engine
+        // already tracks for its own conflict-explanation purposes at
+        // zero extra propagation cost. `conflict_dep` is the closing
+        // node's own `conflict_dep()` (already set by the caller before
+        // cache_insert() runs - see dfs()'s three call sites).
+        //
+        // Soundness: every `node::set_conflict()` call site builds its
+        // dependency purely by joining (via `dep_manager_t::mk_join()`,
+        // which forms a leaf-value join-tree without ever inventing new
+        // leaves) the `m_dep`/`dep_handle()` of exactly the fact(s) that
+        // participated in that specific conflict/derivation (see e.g.
+        // `eq_facet::simplify_equation`'s `conflict_dep = eq.m_dep` /
+        // `mk_join(parent_dep, false_dep)`), so a fact that genuinely
+        // participated always has its own leaf set as a SUBSET of
+        // `conflict_dep`'s leaf set. A fact whose own leaf set is NOT a
+        // subset - it depends on at least one leaf this conflict's
+        // derivation never needed - provably did not contribute to
+        // producing THIS conflict via THIS derivation path, so dropping
+        // it cannot make the recorded core insufficient (any future node
+        // containing the remaining, smaller set still deterministically
+        // reaches the same conflict the same way).
+        //
+        // Not a minimal core: multiple still-included facts may share
+        // enough overlapping leaves that, on closer (unattempted) proof-
+        // theoretic inspection, some of them would also turn out to be
+        // unnecessary - this only ever removes facts that are PROVABLY
+        // irrelevant by the subset test above, nothing more.
+        //
+        // A fact with no dependency handle (`dep_handle() == nullptr` -
+        // the default; e.g. a purely definitional/derived fact with no
+        // independent leaf justification of its own, or `conflict_dep`
+        // itself being null, which should not normally happen for a real
+        // conflict) is always kept: there is no dependency information
+        // available to safely rule it out.
+        void filter_by_conflict_dep(vector<constraint_i const*>& cs, dep_tracker conflict_dep) {
+            if (!conflict_dep)
+                return;
+            vector<constraint_i const*> kept;
+            vector<dep_source_t, false> fact_leaves;
+            for (constraint_i const* c : cs) {
+                dep_tracker fd = static_cast<dep_tracker>(c->dep_handle());
+                if (!fd) {
+                    kept.push_back(c);
+                    continue;
+                }
+                fact_leaves.reset();
+                m_dep_mgr.linearize(fd, fact_leaves);
+                bool all_contained = true;
+                for (auto const& v : fact_leaves) {
+                    if (!m_dep_mgr.contains(conflict_dep, v)) {
+                        all_contained = false;
+                        break;
+                    }
+                }
+                if (all_contained)
+                    kept.push_back(c);
+            }
+            cs = std::move(kept);
+        }
+
+        // Insert: memoize this node's current state as an (over-
+        // approximate) unsat core, and register it in the watch list.
+        // Only called at closure points the caller has already determined
+        // are a pure function of the signature-contributing facets (see
+        // dfs()); cache_eligible() is re-checked here regardless, as a
+        // second, cheap safety net.
+        //
+        // The initial watch is picked arbitrarily (lits[0]): the "watch is
+        // absent" invariant need not hold yet - this very node's active set
+        // is exactly (a superset of) the core being inserted, so every
+        // literal is present right now. It self-repairs the first time
+        // cache_lookup() visits some other node containing lits[0]: if
+        // every other literal is also active there, the core fires
+        // immediately (correctly - that node is unsat too); otherwise
+        // try_rewatch() moves the watch to a literal that is genuinely
+        // absent there, restoring the invariant for future checks.
+        void cache_insert(node const& n) {
+            if (!m_unsat_cache_enabled || m_proof_tracker || !cache_eligible(n))
+                return;
+            vector<constraint_i const*> cs = compute_constraints(n);
+            if (cs.empty())
+                return;
+            // Narrow the over-approximate active set down to just the
+            // facts that could have contributed to THIS conflict (see
+            // filter_by_conflict_dep()'s comment) before interning
+            // anything: a smaller recorded core matches (as a subset)
+            // more future nodes, so this only ever helps the cache's hit
+            // rate, never hurts its soundness.
+            filter_by_conflict_dep(cs, n.conflict_dep());
+            if (cs.empty())
+                return;
+            vector<unsigned> ids;
+            for (constraint_i const* c : cs)
+                ids.push_back(m_constraint_store.intern(*c));
+            unsigned idx = m_unsat_cores.size();
+            unsigned watch_id = ids[0];
+            m_unsat_cores.push_back({ std::move(ids), 0 });
+            watch(watch_id, idx);
+        }
+
+        unsigned unsat_cache_size() const {
+            return m_unsat_cores.size();
+        }
+
+        static char const* intern_stat_name(std::string&& s) {
+            static std::unordered_set<std::string> pool;
+            return pool.insert(std::move(s)).first->c_str();
+        }
+
+        // Snapshot of the SAT leaf found by the most recent `solve()`,
+        // taken before the DFS unwind restores the live node to its
+        // pre-solve state.
+        scoped_ptr<node>                       m_sat_snapshot;
+
+        // --- Optional DOT-trace instrumentation (diagnostics only) ---
+        //
+        // The engine keeps only one live node, so tracing records one
+        // `dot_node` per recursive `dfs()` call: parent id, incoming edge,
+        // a post-propagation facet snapshot, and the final result/status.
+        // `to_dot()` renders these records as a graphviz digraph.
+        //
+        // Iterative deepening re-runs `dfs(0)` from scratch, so the trace
+        // is cleared at the start of each round and `to_dot()` shows only
+        // the last round.
+        struct dot_node {
+            unsigned      id = 0;
+            int           parent_id = -1;
+            std::string   edge_label;
+            std::string   state_label;
+            search_result result = search_result::unknown;
+            node_status   status = node_status::unevaluated;
+            backtrack_reason reason = br_unevaluated;
+        };
+        bool                 m_dot_trace_enabled = false;
+        unsigned             m_max_dot_nodes = 200000; // cap to bound memory/file size
+        vector<dot_node>     m_dot_nodes;
+        vector<unsigned>     m_dot_stack; // current root-to-here path, by dot_node id
+        // Optional "live" dump: if set, dfs() periodically overwrites this
+        // file with the current to_dot() rendering as the search
+        // progresses
+        std::string          m_dot_live_path;
+        std::chrono::steady_clock::time_point m_dot_live_last_write{};
+
+        static std::string dot_escape(std::string const& s) {
+            std::string out;
+            out.reserve(s.size());
+            for (char c : s) {
+                switch (c) {
+                case '"':  out += "\\\""; break;
+                case '\\': out += "\\\\"; break;
+                case '\n': out += "\\n"; break;
+                default:   out += c; break;
+                }
+            }
+            return out;
+        }
+
+        // --- dot trace: open this call's record, linked to the current
+        // path via m_dot_stack, before any children recurse. Returns the
+        // new record's id (index into m_dot_nodes), or -1 if tracing is
+        // disabled or the node cap has been reached (in which case dfs()
+        // must not touch m_dot_nodes/m_dot_stack for this call at all -
+        // every other dot_trace_* method below is a no-op given dot_id
+        // < 0, mirroring that same convention).
+        int dot_trace_open(edge const* in_edge) {
+            if (!m_dot_trace_enabled || m_dot_nodes.size() >= m_max_dot_nodes)
+                return -1;
+            int dot_id = static_cast<int>(m_dot_nodes.size());
+            m_dot_nodes.push_back(dot_node());
+            dot_node& rec = m_dot_nodes.back();
+            rec.id = static_cast<unsigned>(dot_id);
+            rec.parent_id = m_dot_stack.empty() ? -1 : static_cast<int>(m_dot_stack.back());
+            if (in_edge) {
+                std::ostringstream es;
+                es << in_edge->rule_name();
+                if (in_edge->cost())
+                    es << " (cost " << in_edge->cost() << ")";
+                rec.edge_label = es.str();
+            }
+            m_dot_stack.push_back(static_cast<unsigned>(dot_id));
+            if (!m_dot_live_path.empty()) {
+                auto now = std::chrono::steady_clock::now();
+                if (m_dot_live_last_write.time_since_epoch().count() == 0 ||
+                    now - m_dot_live_last_write >= std::chrono::milliseconds(200)) {
+                    m_dot_live_last_write = now;
+                    std::ofstream live_out(m_dot_live_path);
+                    if (live_out)
+                        to_dot(live_out);
+                }
+            }
+            return dot_id;
+        }
+
+        // --- dot trace: pop `dot_id`'s entry off m_dot_stack. Called from
+        // dfs()'s on_scope_exit guard, so it runs on every exit path
+        // (normal return, exception, early return alike).
+        void dot_trace_pop(int dot_id) {
+            if (dot_id >= 0)
+                m_dot_stack.pop_back();
+        }
+
+        // --- dot trace: snapshot this call's own facet state now -
+        // before any child branch further mutates the (single, live)
+        // node in place.
+        void dot_trace_snapshot(int dot_id, node const& n) {
+            if (dot_id < 0)
+                return;
+            std::ostringstream ss;
+            for (facet_id id = 0; id < n.num_facets(); ++id)
+                if (n.has_facet(id))
+                    n.facet(id).display(ss) << "\n";
+            m_dot_nodes[dot_id].state_label = ss.str();
+        }
+
+        // --- dot trace: record this call's final result/status/reason,
+        // once known, right before dfs() returns.
+        void dot_trace_close(int dot_id, search_result result, node const& n) {
+            if (dot_id < 0)
+                return;
+            dot_node& rec = m_dot_nodes[dot_id];
+            rec.result = result;
+            rec.status = n.status();
+            rec.reason = n.reason();
+        }
+
+        simplify_result propagate_to_fixpoint(node& n) {
+            unsigned max_rounds = (m_prop_plugins.size() + n.num_facets() + 1) * 4 + 8;
+            for (unsigned round = 0; round < max_rounds; ++round) {
+                if (!m_limit.inc())
+                    return simplify_result::proceed;
+                bool any_change = false;
+                for (auto* p : m_prop_plugins) {
+                    if (!m_limit.inc())
+                        return simplify_result::proceed;
+                    m_stats.m_propagate_counts[p->name()]++;
+                    if (m_proof_tracker)
+                        m_proof_tracker->start_step(n, p->name(), false);
+                    simplify_result r = p->propagate(n);
+                    if (m_proof_tracker)
+                        m_proof_tracker->propagate(n, p->name());
+                    if (r == simplify_result::conflict)
+                        return r;
+                    if (r != simplify_result::noop)
+                        any_change = true;
+                }
+                if (!any_change)
+                    break;
+            }
+            return n.is_satisfied() ? simplify_result::satisfied : simplify_result::proceed;
+        }
+
+
+        void pop() {
+            m_trail.pop_scope(1);
+            m_root->pop_facets();
+        }
+
+        bool extend_node(node& n, dfs_frame& frame, edge& out) {
+            auto try_completion = [&]() {
+                for (auto* sp : m_completion_plugins) {
+                    if (!m_limit.inc())
+                        return false;
+                    m_stats.m_split_counts[sp->name()]++;
+                    bool has_more = false;
+                    bool committed = false;
+                    scoped_push guard(*this);
+                    if (m_proof_tracker)
+                        m_proof_tracker->start_step(n, sp->name(), true);
+                    auto it = sp->split(n, 0, out, has_more, committed);
+                    if (m_proof_tracker)
+                        m_proof_tracker->finish_step(n, sp->name(), committed);
+                    if (n.is_conflict()) {
+                        return false;
+                    }
+                    if (committed) {
+                        guard.release();
+                        frame.m_iter = std::move(it);
+                        frame.m_split_rule = sp->name();
+                        return true;
+                    }
+                }
+                return false;
+            };
+            for (unsigned cost = 0; cost <= m_max_cost; ++cost) {
+                bool any_offer = false;
+                for (auto* sp : m_split_plugins) {
+                    if (!m_limit.inc())
+                        return false;
+                    if (cost < sp->min_cost()) {
+                        any_offer = true; // this plugin may still offer at a higher cost
+                        continue;
+                    }
+                    m_stats.m_split_counts[sp->name()]++;
+                    bool has_more = false;
+                    bool committed = false;
+                    scoped_push guard(*this);
+                    if (m_proof_tracker)
+                        m_proof_tracker->start_step(n, sp->name(), true);
+                    auto it = sp->split(n, cost, out, has_more, committed);
+                    if (m_proof_tracker)
+                        m_proof_tracker->finish_step(n, sp->name(), committed);
+                    if (n.is_conflict()) {
+                        return false;
+                    }
+                    if (committed) {
+                        guard.release();
+                        frame.m_iter = std::move(it);
+                        frame.m_split_rule = sp->name();
+                        return true;
+                    }
+                    if (has_more)
+                        any_offer = true;
+                }
+                if (!any_offer)
+                    return try_completion();
+            }
+            return try_completion();
+        }
+
+        bool advance_iter(split_iterator_i& iter, edge& out, char const* rule) {
+            if (!m_limit.inc())
+                return false;
+            scoped_push guard(*this);
+            m_root->clear_status();
+            if (m_proof_tracker)
+                m_proof_tracker->start_step(*m_root, rule, true);
+            bool committed = iter.next(out);
+            if (m_proof_tracker)
+                m_proof_tracker->finish_step(*m_root, rule, committed);
+            if (committed) {
+                guard.release();
+                return true;
+            }
+            return false;
+        }
+
+        search_result dfs(unsigned depth, edge const* in_edge, bool& pure_out) {
+            node& n = *m_root;
+            m_stats.m_num_dfs_nodes++;
+            if (m_max_nodes && m_stats.m_num_dfs_nodes > m_max_nodes)
+                return search_result::unknown;
+            if (!m_limit.inc())
+                return search_result::unknown;
+            if (m_raw_dfs_depth >= m_max_raw_dfs_depth)
+                return search_result::depth_cutoff;
+            flet<unsigned> _scoped_raw_depth(m_raw_dfs_depth, m_raw_dfs_depth + 1);
+
+            dfs_frame frame;
+            if (m_proof_tracker)
+                m_proof_tracker->begin(n, in_edge ? in_edge->rule_name() : nullptr);
+
+            // --- dot trace: open this node's record, linked to the
+            // current path via m_dot_stack, before any children recurse.
+            int dot_id = dot_trace_open(in_edge);
+            on_scope_exit dot_pop([&]() { dot_trace_pop(dot_id); });
+
+            search_result result;
+            n.clear_status();
+            simplify_result sr = propagate_to_fixpoint(n);
+
+            bool cache_hit = false;
+            if (!m_limit.is_canceled() && sr != simplify_result::conflict && sr != simplify_result::satisfied &&
+                cache_lookup(n)) {
+                n.set_conflict(br_children_failed, nullptr);
+                sr = simplify_result::conflict;
+                cache_hit = true;
+            }
+
+            dot_trace_snapshot(dot_id, n);
+
+            if (m_limit.is_canceled()) {
+                result = search_result::unknown;
+            }
+            else if (sr == simplify_result::conflict) {
+                result = search_result::unsat;
+                pure_out = cache_eligible(n);
+                if (pure_out && !cache_hit)
+                    cache_insert(n);
+            }
+            else if (sr == simplify_result::satisfied) {
+                result = search_result::sat;
+                m_sat_snapshot = n.clone(m_trail);
+            }
+            else if (depth >= m_depth_bound) {
+                result = search_result::depth_cutoff;
+            }
+            else {
+                edge first_edge;
+                bool has_children = extend_node(n, frame, first_edge);
+
+                if (!has_children) {
+                    if (m_limit.is_canceled()) {
+                        result = search_result::unknown;
+                    }
+                    else if (n.is_conflict()) {
+                        result = search_result::unsat;
+                        pure_out = cache_eligible(n);
+                        if (pure_out)
+                            cache_insert(n);
+                    }
+                    else if (n.is_satisfied()) {
+                        result = search_result::sat;
+                        m_sat_snapshot = n.clone(m_trail);
+                    }
+                    else
+                        result = search_result::unknown;
+                }
+                else {
+                    bool saw_unknown = false;
+                    bool saw_depth_cutoff = false;
+                    bool all_children_pure = true; // AND-reduced across every UNSAT child
+                    result = search_result::unsat;
+                    edge cur_edge = first_edge;
+                    bool have_branch = true;
+                    while (have_branch) {
+                        search_result cr;
+                        bool child_pure = false;
+                        // progress edges (a variable eliminated, an arithmetic decision) are
+                        // free; only edges introducing fresh variables count towards the bound
+                        cr = dfs(depth + (cur_edge.is_progress() ? 0 : 1), &cur_edge, child_pure);
+                        pop(); // matches the scope the split committed for this branch
+                        if (cr == search_result::sat) {
+                            result = search_result::sat;
+                            break;
+                        }
+                        if (cr == search_result::unsat && !child_pure)
+                            all_children_pure = false;
+                        if (cr == search_result::depth_cutoff)
+                            saw_depth_cutoff = true;
+                        else if (cr == search_result::unknown)
+                            saw_unknown = true;
+                        have_branch = frame.m_iter && advance_iter(*frame.m_iter, cur_edge, frame.m_split_rule);
+                    }
+                    if (result != search_result::sat) {
+                        result = m_limit.is_canceled() ? search_result::unknown
+                               : saw_depth_cutoff ? search_result::depth_cutoff
+                               : saw_unknown       ? search_result::unknown
+                               :                     search_result::unsat;
+                        if (result == search_result::unsat) {
+                            dep_tracker joined = nullptr;
+                            for (dep_tracker d : n.conflict_deps())
+                                joined = m_dep_mgr.mk_join(joined, d);
+                            n.set_conflict(br_children_failed, joined);
+                            pure_out = all_children_pure && cache_eligible(n);
+                            if (pure_out)
+                                cache_insert(n);
+                        }
+                    }
+                }
+            }
+            dot_trace_close(dot_id, result, n);
+            if (m_proof_tracker)
+                m_proof_tracker->end(n, result);
+            return result;
+        }
+
+    public:
+        search_tree(trail_stack& trail, reslimit& lim) : m_trail(trail), m_limit(lim) {}
+        ~search_tree() = default;
+
+
+        dep_manager_t& dep_mgr() { return m_dep_mgr; }
+        void set_proof_tracker(proof_tracker_i* tracker) { m_proof_tracker = tracker; }
+        trail_stack& trail() { return m_trail; }
+
+        // Set the (opaque, not-owned) ambient-context handle on the root
+        // node, so every facet registered against it can reach it via
+        // `node::ambient()`. Typically called once, right after
+        // `mk_root()`, before any facets are registered.
+        void set_ambient_context(ambient_context_base* ac) { m_root->set_ambient(ac); }
+
+        // Reserve a new facet slot; returns its stable id.
+        facet_id register_facet() { return m_next_facet_id++; }
+
+        // Reserve a new facet slot and construct+install `T` (forwarding
+        // the shared trail_stack plus any extra constructor args) into `n`
+        // (typically the root node, returned by a prior `mk_root()` call).
+        template <typename T, typename... Args>
+        facet_id register_facet(node& n, Args&&... args) {
+            facet_id id = m_next_facet_id++;
+            n.m_facets.resize(m_next_facet_id, nullptr);
+            n.install_facet(id, alloc(T, m_trail, std::forward<Args>(args)...));
+            return id;
+        }
+
+        template <typename T, typename Binder, typename... Args>
+        facet_id register_facet_bound(node& n, Binder&& bind, Args&&... args) {
+            facet_id id = register_facet<T>(n, std::forward<Args>(args)...);
+            bind(id);
+            return id;
+        }
+
+        void add_propagation_plugin(propagation_plugin_i* p) { m_prop_plugins.push_back(p); }
+        void add_split_plugin(split_plugin_i* p) { m_split_plugins.push_back(p); }
+        void add_completion_plugin(split_plugin_i* p) { m_completion_plugins.push_back(p); }
+
+        void set_max_search_depth(unsigned d) { m_max_search_depth = d; }
+        void set_max_cost(unsigned c) { m_max_cost = c; }
+        void set_max_nodes(unsigned n) { m_max_nodes = n; }
+        // Sets the floor for solve()'s iterative-deepening loop (default 1).
+        // Useful when the caller already knows shallower rounds cannot
+        // reach all top-level constraints. Clamped to m_max_search_depth.
+        void set_min_search_depth(unsigned d) { m_min_search_depth = std::max(1u, std::min(d, m_max_search_depth)); }
+
+        // Enable/disable the unsat cache.
+        void set_unsat_cache_enabled(bool b) { m_unsat_cache_enabled = b; }
+        bool unsat_cache_enabled() const { return m_unsat_cache_enabled; }
+
+        // Create the single root node (all facet slots initially null;
+        // fill them in via the templated `register_facet<T>(node&, ...)`
+        // overload above, or `node::install_facet` directly).
+        node* mk_root() { SASSERT(!m_root); m_root = alloc(node, m_next_facet_id); return m_root.get(); }
+        node* root() const { return m_root.get(); }
+
+        void push_facets() { m_root->push_facets(); }
+        void pop_facets() { m_root->pop_facets(); }
+
+        // Non-null only immediately after a `solve()` call returned `sat`;
+        // a standalone (trail-independent) snapshot of the satisfying
+        // facet state. Overwritten/cleared by the next `solve()` call.
+        node const* sat_snapshot() const { return m_sat_snapshot.get(); }
+
+        stats const& get_stats() const { return m_stats; }
+        void reset_stats() { m_stats.reset(); }
+
+        void collect_statistics(::statistics& st) const {
+            st.update("seq-stx num solve calls", m_stats.m_num_solve_calls);
+            st.update("seq-stx num dfs nodes", m_stats.m_num_dfs_nodes);
+            st.update("seq-stx num sat", m_stats.m_num_sat);
+            st.update("seq-stx num unsat", m_stats.m_num_unsat);
+            st.update("seq-stx num unknown", m_stats.m_num_unknown);
+            st.update("seq-stx num depth cutoff", m_stats.m_num_depth_cutoff);
+            st.update("seq-stx max depth", m_stats.m_max_depth);
+            st.update("seq-stx unsat-cache size", unsat_cache_size());
+            st.update("seq-stx unsat-cache hits", m_stats.m_num_cache_hits);
+            st.update("seq-stx constraint-store size", m_constraint_store.size());
+            for (auto const& [k, v] : m_stats.m_propagate_counts)
+                st.update(intern_stat_name(std::string("seq-stx propagate ") + k), v);
+            for (auto const& [k, v] : m_stats.m_split_counts)
+                st.update(intern_stat_name(std::string("seq-stx split ") + k), v);
+            for (auto* p : m_prop_plugins)
+                p->collect_statistics(st);
+            for (auto* sp : m_split_plugins)
+                sp->collect_statistics(st);
+            for (auto* sp : m_completion_plugins)
+                sp->collect_statistics(st);
+        }
+
+        // Reset both the engine's own stats struct and every registered
+        // plugin's own internal stats struct.
+        void reset_statistics() {
+            m_stats.reset();
+            for (auto* p : m_prop_plugins)
+                p->reset_statistics();
+            for (auto* sp : m_split_plugins)
+                sp->reset_statistics();
+            for (auto* sp : m_completion_plugins)
+                sp->reset_statistics();
+        }
+
+        // Turn dot-trace recording on/off (default off: recording a
+        // facet-state snapshot at every DFS node is not free). Disabling
+        // also discards whatever was recorded so far.
+        void enable_dot_trace(bool b = true) {
+            m_dot_trace_enabled = b;
+            if (!b) {
+                m_dot_nodes.clear();
+                m_dot_stack.clear();
+            }
+        }
+        bool dot_trace_enabled() const { return m_dot_trace_enabled; }
+        void set_max_dot_nodes(unsigned n) { m_max_dot_nodes = n; }
+
+        // Optional "live" dump path: if set, dfs() periodically
+        // overwrites this file with the current to_dot() rendering
+        // (throttled to roughly once every 200ms), so a trace survives
+        // an abrupt process teardown - e.g. the shell's -T: timeout
+        // handler calls _Exit() directly on a background thread once
+        // the deadline elapses, which never unwinds back to a normal
+        // post-solve() dump point.
+        void set_dot_live_file(std::string path) {
+            m_dot_live_path = std::move(path);
+            m_dot_live_last_write = std::chrono::steady_clock::time_point();
+        }
+
+        std::ostream& to_dot(std::ostream& out) const {
+            out << "digraph G {\n";
+            out << "  node [shape=box, fontname=\"monospace\", fontsize=10];\n";
+            for (auto const& rec : m_dot_nodes) {
+                out << "  n" << rec.id << " [label=\"" << rec.id;
+                if (!rec.state_label.empty())
+                    out << ": " << dot_escape(rec.state_label);
+                out << "\"";
+                switch (rec.result) {
+                case search_result::sat:          out << ", color=green, penwidth=2"; break;
+                case search_result::unsat:         out << ", color=red"; break;
+                case search_result::depth_cutoff:  out << ", color=orange"; break;
+                case search_result::unknown:       out << ", color=gray"; break;
+                }
+                out << "];\n";
+            }
+            for (auto const& rec : m_dot_nodes) {
+                if (rec.parent_id < 0)
+                    continue;
+                out << "  n" << rec.parent_id << " -> n" << rec.id << " [label=\"" << dot_escape(rec.edge_label) << "\"";
+                if (rec.result == search_result::sat)
+                    out << ", color=green, penwidth=2";
+                else if (rec.result == search_result::unsat)
+                    out << ", color=red";
+                out << "];\n";
+            }
+            out << "}\n";
+            return out;
+        }
+        std::string to_dot() const {
+            std::ostringstream ss;
+            to_dot(ss);
+            return ss.str();
+        }
+
+        // Print the live node's installed facets (one per registered
+        // facet_id), via each facet's own facet_i::display() override.
+        // Diagnostics only; the engine itself never parses this output.
+        std::ostream& display(std::ostream& out) const {
+            if (!m_root)
+                return out;
+            for (facet_id id = 0; id < m_root->num_facets(); ++id)
+                if (m_root->has_facet(id))
+                    m_root->facet(id).display(out) << "\n";
+            return out;
+        }
+
+        // Iterative-deepening DFS over the single live node (m_root).
+        // Trail scopes opened during the search are always fully popped
+        // back to their level on entry before `solve()` returns,
+        // regardless of verdict, so the node's facet state is restored to
+        // what it was on entry. On sat, callers inspect the satisfying
+        // state via `sat_snapshot()` (a cold-path clone taken where the
+        // leaf was found) rather than the live node.
+        search_result solve() {
+            SASSERT(m_root);
+            if (m_proof_tracker)
+                m_proof_tracker->reset();
+            bool completed = false;
+            on_scope_exit clear_incomplete_proof([&]() {
+                if (m_proof_tracker && !completed)
+                    m_proof_tracker->reset();
+            });
+            m_stats.m_num_solve_calls++;
+            m_unsat_cores.clear();
+            m_watch_list.clear();
+            m_constraint_store.clear();
+            m_constraint_store.init(compute_constraints(*m_root));
+            unsigned base_scopes = m_trail.get_num_scopes();
+            on_scope_exit rewind([&]() {
+                while (m_trail.get_num_scopes() > base_scopes)
+                    pop();
+            });
+            m_sat_snapshot = nullptr;
+            m_root->clear_conflict_deps();
+            search_result res = search_result::depth_cutoff;
+            for (unsigned depth_bound = m_min_search_depth; depth_bound <= m_max_search_depth && res == search_result::depth_cutoff; depth_bound = next_depth_bound(depth_bound)) {
+                if (!m_limit.inc()) {
+                    res = search_result::unknown;
+                    break;
+                }
+                m_depth_bound = depth_bound;
+                m_stats.m_max_depth = std::max(m_stats.m_max_depth, depth_bound);
+                // Each iterative-deepening round re-explores from the
+                // root; keeping only the latest round's dot-trace (rather
+                // than appending across rounds) is what makes to_dot()
+                // useful - see the m_dot_nodes comment above.
+                if (m_dot_trace_enabled) {
+                    m_dot_nodes.clear();
+                    m_dot_stack.clear();
+                }
+                bool root_pure = false; // unused by solve(); every call must supply a binding
+                if (m_proof_tracker)
+                    m_proof_tracker->reset();
+                res = dfs(0, nullptr, root_pure);
+                if (res == search_result::sat) { m_stats.m_num_sat++; }
+                if (res == search_result::unsat) { m_stats.m_num_unsat++; }
+                // res == search_result::unknown: genuinely stuck (no
+                // facets changed and no split available at any depth) -
+                // retrying with a larger depth bound will not help, so
+                // the loop condition below stops deepening.
+                // res == search_result::depth_cutoff: retrying with a
+                // larger depth bound may still resolve this subtree, so
+                // the loop condition keeps deepening until the
+                // search-depth budget is exhausted.
+            }
+            if (res == search_result::unknown)
+                m_stats.m_num_unknown++;
+            else if (res == search_result::depth_cutoff)
+                m_stats.m_num_depth_cutoff++;
+            completed = true;
+            return res;
+        }
+
+    };
+
+} // namespace stx

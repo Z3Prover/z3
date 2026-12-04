@@ -9,10 +9,7 @@ z3_add_component(smt
     old_interval.cpp
     qi_queue.cpp
     seq_axioms.cpp
-    seq_eq_solver.cpp
-    seq_ne_solver.cpp
-    seq_offset_eq.cpp
-    seq_regex.cpp
+    seq_solver_facet.cpp
     smt_almost_cg_table.cpp
     smt_arith_value.cpp
     smt_case_split_queue.cpp
@@ -69,7 +66,7 @@ z3_add_component(smt
     theory_opt.cpp
     theory_pb.cpp
     theory_recfun.cpp
-    theory_seq.cpp
+    theory_nseq.cpp
     theory_sls.cpp
     theory_special_relations.cpp    
     theory_user_propagator.cpp
@@ -78,7 +75,6 @@ z3_add_component(smt
     uses_theory.cpp
     watch_list.cpp
   COMPONENT_DEPENDENCIES
-    seq
     solver_assertions
     bit_blaster
     cmd_context
@@ -97,6 +93,7 @@ z3_add_component(smt
     proto_model
     simplex
     substitution
+    ast_seq
 )
 
 add_subdirectory(proto_model)

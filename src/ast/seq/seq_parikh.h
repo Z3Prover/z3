@@ -43,7 +43,6 @@ Author:
 
 #include "ast/arith_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
-#include "util/obj_hashtable.h"
 
 namespace seq {
 
@@ -73,7 +72,7 @@ private:
     arith_util        m_autil;
     config            m_config;
 
-    obj_hashtable<expr> m_defined;
+    expr_mark           m_defined;
     expr_ref_vector     m_pinned;
 
     unsigned            m_p = 0;   // size of the projected alphabet
@@ -81,7 +80,7 @@ private:
     unsigned_vector     m_chars;   // projected characters, index m_chars.size() is the rest
 
     expr_ref mk_sk(char const* name, std::initializer_list<expr*> args, sort* range);
-    expr_ref num(int i);
+    expr_ref num(unsigned i);
     expr_ref sum(expr_ref_vector const& args);
     expr_ref conj(expr_ref_vector const& args);
     void     push_impl(expr_ref_vector& defs, expr* cond, expr* e);

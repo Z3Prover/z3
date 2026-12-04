@@ -1,5 +1,161 @@
 RELEASE NOTES
 
+Version 5.5.0
+==============
+
+This release makes `theory_nseq` the default sequence and string solver and
+removes the legacy `theory_seq`. The new solver uses a generic, plugin-based
+search-tree engine, with separate constraint modules called facets. This
+development spans 419 commits from 8 contributors.
+
+The new string solver is a significant departure from z3's previous string solver.
+While we expect the release to be disruptive, the new string solver is also significantly
+faster than the old solver on data-sets we have been able to measure it on.
+The solver integrates advances from several developments:
+
+* On Solving String Equations via Powers and Parikh Images
+  C Eisenhofer, T Seiser, N Bjørner, L Kovács
+  International Conference on Automated Reasoning with Analytic Tableaux ...
+* Regex Decision Procedures in Extended
+  Ian Erik Varatalu and Margus Veanes and Ekaterina Zhuchko and Juhan Ernits
+  CAV 2025
+* New algorithms for checking equivalence of regular expressions
+  Ian Erik Varatalu and Margus Veanes and Ekaterina Zhuchko and Juhan Ernits
+* New algorithms for computing split-sets of regular expressions
+  C Eisenhofer, N Bjørner, L Kovács, Margus Veanes  
+
+The solver is developed in collaboration with Clemens Eisenhofer and Laura Kovács at TU Wien.
+
+Part of the solver development includes a significant, though still partial, formalization and resulting "Neuro-Formal Verification" in Lean.
+It is based on Ekaterina Zhuchko's formalization results and adapted to z3's data-structures. The formalization can be found in the lean/Z3SeqProofs 
+folder. 
+
+### Algorithmic advances
+
+- **Search-tree engine:** introduce the domain-independent
+  `stx::search_tree` in `src/util/stx_search_tree.h`. Facets (`facet_i`),
+  propagation plugins, and split plugins cooperate to propagate to a
+  fixpoint, then choose the lowest-cost split. Iterative-deepening
+  depth-first search uses sibling cuts and caches previously reached
+  UNSAT positions.
+- Backtrack mutable nodes in place through `trail_stack` instead of
+  cloning nodes at every edge. Resumable splits construct their first
+  branch immediately and return a `split_iterator_i` for remaining
+  branches. Fine-grained `vector_erase_trail`, `vector_field_trail`, and
+  `push_back_trail` undo records replace whole-vector snapshots, so
+  substitutions pay only for constraints they change.
+- Preserve the winning branch after `sat` for model extraction. Return
+  to the base level when the next `solve()` call begins.
+- **Word equations and disequalities:** `eq_facet` applies Nielsen
+  transformations directly to `expr_ref`/`seq_util` terms, stripping
+  common prefixes, making forced substitutions, and detecting symbol
+  clashes. A separate split plugin makes Nielsen choices. `deq_facet`
+  consumes broadcast substitutions to discharge disequalities or detect
+  conflicts without branching itself. Token-list facets share the
+  `subst_sink_i` substitution interface.
+- **Length arithmetic:** connect the length-arithmetic facet
+  (`solver_facet`) to an incremental SMT solver, synchronizing push/pop
+  with trail backtracking. Its `implies()` queries leave permanent
+  constraints unchanged. Run the arithmetic subsolver under `ALL` logic.
+  https://github.com/Z3Prover/z3/pull/11812
+- **Regex membership:** `mem_facet` propagates dead states and splits
+  positive memberships through monadic decompositions implemented by
+  `seq_view`, `seq_monadic`, and `seq_regex_live`.
+- **Negated containment:** `ncontains_facet` combines arithmetic length
+  gates with deterministic prefix unrolling. Re-derive constraints after
+  substitutions and correct pruning across variable-width tokens.
+  https://github.com/Z3Prover/z3/pull/11788
+- **Higher-order sequences:** summarize symbolic higher-order operations,
+  add an inductive length law for folds, propagate map-result lengths
+  before model unfolding, and add structural rewrites addressing the
+  remaining sequence higher-order timeouts.
+  https://github.com/Z3Prover/z3/pull/11855, https://github.com/Z3Prover/z3/pull/11911,
+  https://github.com/Z3Prover/z3/pull/11850, https://github.com/Z3Prover/z3/pull/11853
+
+### Regular expressions and QF_SLIA performance
+
+- Extend regex bisimulation to range lambda predicates. Evaluate
+  derivative guards during both bisimulation and emptiness checks.
+  https://github.com/Z3Prover/z3/pull/11925, https://github.com/Z3Prover/z3/pull/11907
+- Bound regex witness search, normalize scaled sequence comparisons, and
+  prevent derivative blowups on medium-length witnesses.
+  https://github.com/Z3Prover/z3/pull/11950, https://github.com/Z3Prover/z3/pull/11709
+- Treat `re.allchar` as a classical character class, harden
+  `re_replace_char`, and preserve single complements in `re.xor`.
+  https://github.com/Z3Prover/z3/pull/11910, https://github.com/Z3Prover/z3/pull/11904
+- Move local regular-language rules into `seq_rewriter` and translate
+  ground `str.contains` into regex membership in QF_SLIA.
+  https://github.com/Z3Prover/z3/pull/11828, https://github.com/Z3Prover/z3/pull/11688
+- Improve QF_SLIA regex and word-equation performance. Synchronize
+  replacement equalities to address 500 PCP-style string timeouts.
+  https://github.com/Z3Prover/z3/pull/11873, https://github.com/Z3Prover/z3/pull/11872
+- Guard length expansion and delimiter-position cuts, reuse indexof-tail
+  fragments, align terms using proved lengths, and improve witness
+  completion and length selection.
+  https://github.com/Z3Prover/z3/pull/11577, https://github.com/Z3Prover/z3/pull/11572,
+  https://github.com/Z3Prover/z3/pull/11565, https://github.com/Z3Prover/z3/pull/11560
+- Avoid symbolic heads for literal exclusions and futile regex retries.
+  https://github.com/Z3Prover/z3/pull/11555
+
+### Proofs and preprocessing
+
+- Expose `theory_nseq` search derivations as sequence proof objects and
+  correct conflict-proof premises.
+  https://github.com/Z3Prover/z3/pull/11816, https://github.com/Z3Prover/z3/pull/11914
+- Generalize asserted-formula preprocessing through simplifier plugins.
+  Move replace/contains simplification into the sequence rewriter.
+  https://github.com/Z3Prover/z3/pull/11815, https://github.com/Z3Prover/z3/pull/11810
+
+### Compatibility and implementation changes
+
+- **Legacy solver removal:** remove `theory_seq`, its private equation,
+  disequality, regex, and offset solvers, and legacy-only parameters,
+  axiom entry points, and Skolem helpers. `smt.string_solver=seq` remains
+  an alias for `nseq`; `smt.string_solver=empty` continues to select
+  `theory_seq_empty`.
+  https://github.com/Z3Prover/z3/pull/11908
+- Remove fallback to the legacy sequence solver for QF_BVRE and correct
+  default string-solver selection.
+  https://github.com/Z3Prover/z3/pull/11827, https://github.com/Z3Prover/z3/pull/11753
+- Share nseq axiom builders through `seq::axioms`. Disable sequence
+  character coalescing unconditionally and remove nseq-specific
+  normalization of arithmetic equalities.
+  https://github.com/Z3Prover/z3/pull/11903, https://github.com/Z3Prover/z3/pull/11821,
+  https://github.com/Z3Prover/z3/pull/11817
+- Pin sequence and regex derivative operation caches in their own trail
+  and clear XOR operation caches on reset.
+  https://github.com/Z3Prover/z3/pull/11917, https://github.com/Z3Prover/z3/pull/11907
+
+### Fixes
+
+- **Models:** fix stale `m_values` caches, invalid map/mapi models,
+  array-select lengths, context-independent beta-redex recognition,
+  unbounded model-evaluator fallback, and a datatype model-construction
+  crash.
+  https://github.com/Z3Prover/z3/pull/11844, https://github.com/Z3Prover/z3/pull/11826,
+  https://github.com/Z3Prover/z3/pull/11846, https://github.com/Z3Prover/z3/pull/11845,
+  https://github.com/Z3Prover/z3/pull/11837, https://github.com/Z3Prover/z3/pull/11889
+- **Cancellation and robustness:** correct cancellation recovery,
+  dispatch, conflict dependencies, product cancellation, cache-retry
+  safety, and power dependencies. Prevent stack overflow on cyclic power
+  bases, unsigned overflow in `replace_all_split`, and incorrect regex
+  loop bounds.
+  https://github.com/Z3Prover/z3/pull/11919, https://github.com/Z3Prover/z3/pull/11923,
+  https://github.com/Z3Prover/z3/pull/11943, https://github.com/Z3Prover/z3/pull/11938,
+  https://github.com/Z3Prover/z3/pull/11913, https://github.com/Z3Prover/z3/pull/11804,
+  https://github.com/Z3Prover/z3/pull/11914
+- Address map/mapi/fold/foldi regressions, z3test and CI regressions,
+  timeout regressions without reintroducing #11790, fuzzer findings,
+  audit edge cases, and GCC warnings.
+  https://github.com/Z3Prover/z3/pull/11814, https://github.com/Z3Prover/z3/pull/11791,
+  https://github.com/Z3Prover/z3/pull/11797, https://github.com/Z3Prover/z3/pull/11798,
+  https://github.com/Z3Prover/z3/pull/11757, https://github.com/Z3Prover/z3/pull/11787,
+  https://github.com/Z3Prover/z3/pull/11874
+- Cache fresh variables in the ambient context. Correct `str.to_int`
+  root substitution and sequence-model length evaluation.
+  https://github.com/Z3Prover/z3/pull/11724, https://github.com/Z3Prover/z3/pull/11128,
+  https://github.com/Z3Prover/z3/pull/11130
+
 Version 5.4.2
 ==============
 

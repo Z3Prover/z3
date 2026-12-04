@@ -171,19 +171,124 @@ class seq_monadic_test {
         bool materialized = after_pop == l_true && value;
         m_trail.pop_scope(1);
 
-        witness.set_checkpoint([]() { return seq::view_failure_reason::budget; });
+        unsigned checkpoints = 0;
+        witness.set_checkpoint([&]() {
+            return ++checkpoints > 1 ? seq::view_failure_reason::budget : seq::view_failure_reason::none;
+        });
         m_trail.push_scope();
         witness.add(x, seq::view::membership(odd, m), nullptr);
         lbool undef = witness.check();
         bool reason_ok = undef == l_undef &&
                          witness.get_failure_reason() == seq::view_failure_reason::budget;
+        witness.set_checkpoint({});
+        lbool retried = witness.check();
+        value = witness.materialize_witness(x);
+        seq::view_witness fresh(m_trail, m_rw, live, m_mode);
+        fresh.add(x, seq::view::membership(odd, m), nullptr);
+        bool retry_ok = retried == l_true && value && fresh.check() == retried;
         m_trail.pop_scope(1);
 
-        bool ok = cached && core_ok && materialized && reason_ok;
+        bool ok = cached && core_ok && materialized && reason_ok && retry_ok;
         if (!ok)
             ++m_fail;
         std::cout << (ok ? "  OK   " : "  FAIL ")
                   << "cache, trail, core, and witness\n";
+    }
+
+    void check_view_result_invalidation() {
+        trail_stack trail;
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(trail, m_rw, live, m_mode);
+        expr_ref x = var("result-x"), y = var("result-y");
+        expr_ref a = word("a"), b = word("b");
+        witness.set_enable_witness(true);
+        witness.add_untrailed(x, seq::view::membership(a, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        auto invalidated = [&](char const* change) {
+            bool ok = !witness.materialize_witness(x) && witness.core().empty();
+            if (!ok)
+                ++m_fail;
+            std::cout << (ok ? "  OK   " : "  FAIL ") << "view result after " << change << "\n";
+        };
+
+        witness.add_untrailed(y, seq::view::membership(b, m), nullptr);
+        invalidated("untrailed add");
+        ENSURE(witness.check() == l_true);
+        witness.shrink(1);
+        invalidated("shrink");
+        ENSURE(witness.check() == l_true);
+
+        trail.push_scope();
+        witness.add(y, seq::view::membership(b, m), nullptr);
+        ENSURE(witness.check() == l_true);
+        trail.pop_scope(1);
+        invalidated("sat rollback");
+
+        unsigned dep = 1;
+        trail.push_scope();
+        witness.add(x, seq::view::membership(b, m), &dep);
+        ENSURE(witness.check() == l_false && witness.core().contains(&dep));
+        trail.pop_scope(1);
+        invalidated("conflict rollback");
+
+        witness.set_enable_witness(false);
+        ENSURE(witness.check() == l_true);
+        witness.set_enable_witness(true);
+        invalidated("enabling witnesses");
+        ENSURE(witness.check() == l_true);
+        witness.set_checkpoint([]() -> seq::view_failure_reason {
+            throw default_exception("interrupted witness check");
+        });
+        bool threw = false;
+        try {
+            witness.check();
+        }
+        catch (z3_exception const&) {
+            threw = true;
+        }
+        ENSURE(threw);
+        invalidated("exception");
+        witness.set_checkpoint({});
+        ENSURE(witness.check() == l_true && witness.materialize_witness(x));
+    }
+
+    void check_cofactor_exception_retry() {
+        expr_ref a = word("a"), b = word("b");
+        expr_ref root(b, m);
+        // Exceed the cofactor depth bound without an exponential-size regex.
+        for (unsigned i = 0; i < 501; ++i) {
+            expr_ref condition(m.mk_fresh_const("live-condition", m.mk_bool_sort()), m);
+            root = m.mk_ite(condition, a, root);
+        }
+        expr_ref target = word("");
+        seq::live_states live(m_rw, m_mode);
+        seq::view_witness witness(m_trail, m_rw, live, m_mode);
+        expr_ref x = var("cofactor-retry-x");
+        seq::view_vector views;
+        views.push_back(seq::view::reach(root, target, m));
+        for (unsigned i = 0; i < 2; ++i) {
+            bool threw = false;
+            try {
+                witness.product_nonempty(x, views);
+            }
+            catch (z3_exception const&) {
+                threw = true;
+            }
+            ENSURE(threw);
+        }
+        for (expr* goal : { target.get(), a.get() }) {
+            auto reachable = live.reachable_live(seq::view::reach(root, goal, m));
+            for (unsigned i = 0; i < 2; ++i) {
+                bool threw = false;
+                try {
+                    reachable.is_dead();
+                }
+                catch (z3_exception const&) {
+                    threw = true;
+                }
+                ENSURE(threw);
+            }
+        }
     }
 
     void check(char const* name, expr* term, expr* R, lbool expected) {
@@ -255,6 +360,84 @@ class seq_monadic_test {
         if (!ok) ++m_fail;
         std::cout << (ok ? "  OK   " : "  FAIL ") << name
                   << "  got=" << s(got) << " expected=" << s(expected) << "\n";
+    }
+
+    void check_refinement_completion(char const* name, expr* x, expr* y, expr* unrelated,
+                                     expr* base, expr* left, expr* right, bool reversed,
+                                     bool default_empty = true) {
+        seq::monadic mon(m_rw, m_trail, m_mode);
+        mon.set_budget(128000);
+        mon.set_split_rounds(default_empty ? 2 : 4);
+        mon.set_orientation(reversed ? seq::monadic::orientation::reversed :
+                                       seq::monadic::orientation::forward);
+        expr_ref body(re().mk_to_re(base), m);
+        expr_ref exact(loop(body, 600, 600), m);
+        expr_ref not_left(comp(left), m);
+        expr_ref rx(inter(exact, not_left), m);
+        expr_ref left_star(star(left), m);
+        expr_ref right_star(star(right), m);
+        expr_ref y_constraint(left_star, m);
+        if (!default_empty)
+            y_constraint = cat(right, right_star);
+        expr_ref ry(inter(y_constraint, right_star), m);
+        ptr_vector<expr> base_elems;
+        flatten_seq(base, base_elems);
+        auto verify_model = [&]() {
+            expr_substitution model(m);
+            expr* wx = nullptr, *wy = nullptr;
+            if (mon.materialize_all(model) != l_true || model.sub().size() != 2 ||
+                !model.sub().find(x, wx) || !model.sub().find(y, wy))
+                return false;
+            ptr_vector<expr> xs, ys;
+            flatten_seq(wx, xs);
+            flatten_seq(wy, ys);
+            if (ys.empty() != default_empty || xs.size() != 600 * base_elems.size())
+                return false;
+            for (unsigned i = 0; i < xs.size(); ++i)
+                if (xs[i] != base_elems[i % base_elems.size()])
+                    return false;
+            if (!word_in_re(xs, rx) || !word_in_re(ys, ry))
+                return false;
+            for (auto const& [v, views] : mon.solution()) {
+                expr* word = nullptr;
+                expr* original = mon.unwrap_solution_var(v);
+                if ((original != x && original != y) || views.size() != 1 ||
+                    !views[0].is_membership() || !re().is_to_re(views[0].m_state, word))
+                    return false;
+            }
+            return true;
+        };
+
+        bool ok = true;
+        for (unsigned repeat = 0; repeat < 2; ++repeat) {
+            m_trail.push_scope();
+            mon.add(x, rx, nullptr);
+            mon.add(y, ry, nullptr);
+            unsigned decided = mon.stats().m_split_decided;
+            ok &= mon.check() == l_true;
+            ok &= mon.stats().m_split_decided > decided && verify_model();
+            auto it = mon.iterate(2);
+            obj_map<expr, seq::view_vector> solution;
+            ok &= it.next(solution) && solution.size() == 2 && verify_model();
+            ok &= !it.next(solution) && it.gave_up() && it.count() == 1;
+            mon.set_gen_solution(false);
+            decided = mon.stats().m_split_decided;
+            ok &= mon.check() == l_true && mon.stats().m_split_decided > decided;
+            expr_substitution disabled_model(m);
+            ok &= mon.solution().empty() && mon.materialize_all(disabled_model) == l_undef;
+            mon.set_gen_solution(true);
+            m_trail.pop_scope(1);
+        }
+        ok &= mon.solve(unrelated, left) == l_true;
+        expr_substitution fresh_model(m);
+        ok &= mon.materialize_all(fresh_model) == l_true &&
+              fresh_model.sub().size() == 1 && fresh_model.sub().contains(unrelated);
+        if (!ok)
+            ++m_fail;
+        std::cout << (ok ? "  OK   " : "  FAIL ") << name
+                  << (reversed ? " reversed" : " forward")
+                  << (default_empty ? " empty-default" : " nonempty-refinement")
+                  << " complete refinement witness\n";
     }
 
     // flatten a ground sequence term into its element values.
@@ -569,18 +752,16 @@ class seq_monadic_test {
                   << " gave-up=" << gave_up << "/60\n";
     }
 
-    lbool smt_check(expr_ref_vector const& assertions, bool enable_monadic = true) {
+    lbool smt_check(expr_ref_vector const& assertions) {
         smt_params params;
-        params.m_seq_regex_monadic = enable_monadic;
         smt::kernel solver(m, params);
         for (expr* assertion : assertions)
             solver.assert_expr(assertion);
         return solver.check();
     }
 
-    void check_smt(char const* name, expr_ref_vector const& assertions, lbool expected,
-                   bool enable_monadic = true) {
-        lbool got = smt_check(assertions, enable_monadic);
+    void check_smt(char const* name, expr_ref_vector const& assertions, lbool expected) {
+        lbool got = smt_check(assertions);
         bool ok = got == expected;
         if (!ok) ++m_fail;
         std::cout << (ok ? "  OK   " : "  FAIL ") << name
@@ -1095,7 +1276,6 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(re().mk_in_re(x, star(alt(a, b))));
             check_smt("enabled SAT membership", assertions, l_true);
-            check_smt("disabled legacy membership", assertions, l_true, false);
         }
         {
             arith_util ar2(m);
@@ -1145,7 +1325,7 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(k, rhs));
             assertions.push_back(ar2.mk_ge(u.str.mk_length(k), one));
-            check_smt("legacy nested regex ITE issue 10379", assertions, l_false, false);
+            check_smt("nested regex ITE issue 10379", assertions, l_false);
         }
         {
             expr_ref_vector assertions(m);
@@ -1164,14 +1344,14 @@ public:
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(x, sword("aa")));
             assertions.push_back(re().mk_in_re(x, expr_ref(re().mk_plus(a), m)));
-            check_smt("rejected witness uses legacy fallback", assertions, l_true);
+            check_smt("fixed membership witness", assertions, l_true);
         }
         {
             expr_ref_vector assertions(m);
             assertions.push_back(m.mk_eq(x, y));
             assertions.push_back(re().mk_in_re(x, star(a)));
             assertions.push_back(re().mk_in_re(y, expr_ref(re().mk_plus(b), m)));
-            check_smt("aliased variables use legacy fallback", assertions, l_false);
+            check_smt("aliased membership variables", assertions, l_false);
         }
         {
             arith_util ar2(m);
@@ -1188,7 +1368,6 @@ public:
         }
         {
             smt_params params;
-            params.m_seq_regex_monadic = true;
             smt::kernel solver(m, params);
             expr_ref a_star(star(a), m);
             solver.assert_expr(re().mk_in_re(x, a_star));
@@ -1394,7 +1573,21 @@ public:
             m_mon.set_budget(saved_budget);
         }
 
+        std::cout << "=== seq_monadic: completed refinement candidates ===\n";
+        expr_ref z = var("completion-unrelated");
+        check_refinement_completion("String", x, y, z, sword("ab"), a, b, false);
+        check_refinement_completion("String", x, y, z, sword("ab"), a, b, true);
+        check_refinement_completion("String", x, y, z, sword("ab"), a, b, false, false);
+        expr_ref zi(m.mk_const("completion-unrelated-int", seqI), m);
+        expr_ref two_seq(u.str.mk_unit(i2), m);
+        expr_ref int_base(sconcat(one_seq, two_seq), m);
+        check_refinement_completion("Seq Int", xi, yi, zi, int_base, re1, re2, false);
+        check_refinement_completion("Seq Int", xi, yi, zi, int_base, re1, re2, true);
+        check_refinement_completion("Seq Int", xi, yi, zi, int_base, re1, re2, false, false);
+
         check_view_witness();
+        check_view_result_invalidation();
+        check_cofactor_exception_retry();
         std::cout << "=== seq_monadic: " << (m_fail == 0 ? "ALL PASS" : "FAILURES") << " ("
                   << m_fail << " fail) ===\n";
         ENSURE(m_fail == 0);

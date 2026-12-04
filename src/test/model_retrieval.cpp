@@ -97,10 +97,38 @@ static void test_array_datatype_model() {
     }
 }
 
+static void test_irrelevant_datatype_value() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(R"(
+        (declare-datatypes () ((Value (Text (text String)))))
+        (declare-const ignored String)
+        (assert (= (text (Text "value")) ignored))
+    )");
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    params.m_string_solver = symbol("none");
+    smt::context ctx(m, params);
+    ctx.push();
+    expr* equality = cmd.assertions().get(0);
+    expr* accessor = to_app(equality)->get_arg(0);
+    expr* constructor = to_app(accessor)->get_arg(0);
+    ctx.internalize(equality, false);
+    expr* field = to_app(constructor)->get_arg(0);
+    ctx.add_eq(ctx.get_enode(field), ctx.get_enode(accessor), smt::eq_justification::mk_axiom());
+    ENSURE(ctx.check() == l_true);
+    ENSURE(!ctx.is_relevant(constructor));
+    model_ref md;
+    ctx.get_model(md);
+    ENSURE(md);
+}
+
 void tst_model_retrieval()
 {          
     memory::initialize(0);
     test_array_datatype_model();
+    test_irrelevant_datatype_value();
     smt_params params;
     params.m_model = true;
 
