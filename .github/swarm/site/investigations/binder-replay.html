@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Binder replay obstacles | Z3 Pulse swarm</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body><main>
+  <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
+  <h1>Measured obstacles in Skolem and quantifier replay</h1>
+  <p><strong>2026-12-04: investigations, not certified repairs.</strong>
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47334635404">Round 47334635404, attempt 1</a>
+    used checker and control <code>9d66945c5d883927065ece1ba318d96e8c9b0c4d</code>.
+    Three workers passed full native baseline preparation, including the 85 CLI tests, then
+    investigated unchanged incremental inputs. None produced a source patch or reduced a pending count.</p>
+  <p>This coordinator-written report checks the source gates and retained baseline/probe output;
+    it is not an automatic republication of agent text. Diagnostic copies of the generated native
+    driver were used by two workers. Their probes were not independently rebuilt here and are
+    diagnostic evidence, not F* verification of a new accepting path.</p>
+  <h2>1. Reproducible cases and evidence</h2>
+  <p>Inputs below are under <code>fstar/benchmarks/fstar-build/pulse/</code> at the pinned checker
+    revision. All reported native replays completed with exit 3, meaning PARTIAL, not a crash.
+    Query ordinals count the complete incremental command stream, not just UNSAT callbacks.</p>
+  <table><thead><tr><th>Input</th><th>Observed result</th><th>SHA-256 of replayed bytes</th></tr></thead><tbody>
+    <tr><td>queries-Pulse.Checker-1.smt2</td><td>Query 1: PARTIAL 2; sk node 783 and nnf-neg node 784</td>
+      <td><code>3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842</code></td></tr>
+    <tr><td>queries-Pulse.Checker.Prover.RewritesTo.smt2</td><td>Query 2: PARTIAL 1, quant-intro node 227; queries 1, 3, 4, 5 ACCEPT</td>
+      <td><code>0aba00acb53eab816e8c2393ec6c90b884d8a58fcaf738571cff8a87166aed27</code></td></tr>
+    <tr><td>queries-Pulse.Checker.Abs-10.smt2</td><td>Query 1: PARTIAL 6; investigated quant-intro representatives 128 and 661</td>
+      <td><code>fdcc67500b4850189bb7796d6014b4abbdaefb59e3cda7b1300230f9797bacf3</code></td></tr>
+  </tbody></table>
+  <p>Retained <code>pulse-swarm-result-fstar-4</code>, <code>-2</code> and <code>-3</code> artifacts
+    contain the respective baseline logs, reports, investigations and complete usage records.
+    In lane 4, inspect <code>probe.stderr</code>; in lane 2, <code>diagnostic.stderr</code>.
+    Native fingerprints and readable formulas are lossy: matching printed prefixes do not establish
+    exact expression equality. Hashes above identify the actual replayed bytes; do not substitute
+    a differently filtered checkout or a later benchmark sample.</p>
+  <h2>2. Skolem node 783: an immediate resource gate, not a missing choice theorem</h2>
+  <p>The retained probe reports <code>budget=false, epsilon=false, syntax=true, sorted=true</code>
+    for node 783, with 119 other collected closed definitions. This distinguishes the immediate
+    gate from merely guessing from the <code>sk</code> label. The source agrees:
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4225-L4230">epsilon_definition</a>
+    checks <code>expression_budget 4096</code> before calling the sorted definition recognizer.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3AstTheory.fst#L193-L209">expression_budget</a>
+    counts expanded expression occurrences, not distinct shared DAG nodes. Its failure is not
+    a wall-clock timeout or a proof that the underlying transformation is invalid.</p>
+  <h3>Semantic statement and informal correctness proof</h3>
+  <p>The observed shape is a negative universal over two Term binders,
+    <code>not (forall x,y. B(x,y))</code>, with a simultaneous instance
+    <code>not B(c0,c1)</code> using closed witness constants. These are <em>not</em> equivalent for
+    an arbitrary fixed interpretation of the constants: B can hold at that tuple and fail elsewhere.</p>
+  <p>The sound claim is fresh-model extension. If the negative universal holds, choose one whole
+    typed tuple where B is false and assign the fresh constants that tuple. If it does not hold,
+    B holds at every tuple, so both negative expressions are false for any chosen tuple.
+    Conversely, a model of <code>not B(c0,c1)</code> refutes the universal after forgetting the fresh
+    constants. Thus the original and witness formulas are equisatisfiable in a context that does
+    not already constrain those fresh symbols. Joint choice matters when coordinates are coupled.</p>
+  <p>Correct binder ordering, capture-free simultaneous substitution and index lowering, witness
+    sorts, freshness in original assertions, and coherent ordering of multiple definitions are
+    essential. An outer dependency cannot be silently replaced by a global constant.</p>
+  <h3>Existing proof machinery and remaining obstacle</h3>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L19-L49">constant_safe, eligible and definition_of</a>
+    already check closed, sorted, dependency-free definitions and substitution agreement.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L52-L95">Ghost choice</a>
+    selects a whole typed tuple using the existing library API; substitution and negative-universal
+    semantic lemmas are already present in the same module. There is no demonstrated missing
+    semantic theorem at this local step.</p>
+  <p>Before changing acceptance, measure both expanded-occurrence and distinct-node counts on this
+    exact equation. A bounded sharing-aware certificate/recognizer path is a possible proof task,
+    not a finished optimization. It must preserve the typed substitution and model-extension
+    theorems while bounding actual work. Then test
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4257-L4271">global ordering and input freshness</a>
+    and downstream replay. Those global gates were not tested with the excluded definition added.
+    Simply increasing 4096 is not the proposed repair.</p>
+  <p><strong>Separate unresolved obligation:</strong> node 784's nnf-neg failure was not isolated
+    internally. Clearing node 783 is not evidence that node 784 would clear too.</p>
+  <h2>3. RewritesTo: a failing rewrite leaf inside quant-intro</h2>
+  <p>The retained lane-2 diagnostic enumerates six binder entries for document node 227.
+    Rewrite entry 0 passes <code>rewrite_ok</code>; rewrite entry 2 fails it. The intervening and
+    later entries are monotonicity, transitivity and quantifier introduction. Calling
+    <code>rewrite_ok</code> on those other rule kinds is not a test of their own accepting predicates.</p>
+  <p>The bounded view of entry 2 has Term-valued shape
+    <code>ite(C, ite(E, X, Y), X) = ite(C', Y', X)</code> under a Term binder.
+    C' and Y' must not be assumed equal to simpler displayed terms: the complete operands have
+    not been reconstructed. A failing rewrite recognizer is observed; an unsupported shape or
+    missing decomposition is a hypothesis, not a fully identified semantic law.</p>
+  <h3>A narrower valid law and proof route</h3>
+  <pre>ite(C, ite(E, X, Y), X) = ite(C and not E, Y, X)</pre>
+  <p>For Boolean guards and equally sorted branches, case analysis proves this equality in every
+    typed environment: C false gives X; C true and E true gives X; C true and E false gives Y.
+    Pointwise equality survives surrounding term contexts and universal closure, so it preserves
+    satisfaction in both directions. This law alone does <em>not</em> explain the observed C' or Y'.</p>
+  <p>The pinned checker already has
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L502-L541">several exact ITE laws</a>.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L858-L912">rewrite_ok and conditional replay</a>
+    show two important limits: the general propositional fallback requires Boolean results, and
+    conditional folding/replacement uses explicit closed-scope checks. Neither justifies
+    arbitrary Term-valued branch equality under an open binder.</p>
+  <p>The next experiment must export complete interned entry-2 operands and demanded scopes,
+    compare every changed guard and branch, and reduce that exact certificate. If conditional
+    replacement is needed, prove it at an arbitrary typed scope/environment, with no capture,
+    before extending the closed API. Reuse typed evaluation congruence and the existing ITE
+    lemmas. Also check earlier scope/work gates: this leaf failure does not establish that it is
+    the only unsuccessful gate in the full replay.</p>
+  <h2>4. Abs-10: the exact internal cause is still unknown</h2>
+  <p>The unchanged session reproduces PARTIAL 6. Quant-intro has two fingerprint groups of count 2
+    each, represented by nodes 128 and 661; nnf-neg and sk contribute one each. Group counts do
+    not identify four distinct quant-intro document IDs. The smallest displayed representative,
+    128, is not a demonstrated minimal internal failing step.</p>
+  <p>One visible quantified-body exchange resembles Boolean disjunction commutativity. Under
+    identical binder sorts and genuinely identical operands, both bodies agree in every extended
+    environment; quantifying over the same domain preserves equivalence. But bounded renderings
+    do not establish those premises, and Boolean regrouping is already implemented. Adding a
+    duplicate commutativity lemma without finding the internal failure would be speculative.</p>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L1232-L1249">replay_with</a>
+    can return Unreplayed for classification, root/judgment, scope, typing, local-rule or work
+    failures. Retain the actual marshaled certificate and identify the first unsuccessful gate,
+    its entry, scope and remaining work before proposing a semantic patch. No particular missing
+    lemma, translation defect, scope error or exhausted budget is established for this case.</p>
+  <h2>5. Required regression and validation work</h2>
+  <p>Positive fixtures should preserve the isolated real certificate, binder sorts and exact input
+    identity. Negative fixtures must include wrong guard polarity or branch, distinct same-sort
+    declarations, swapped witness coordinates, captured indices, incorrect sorts, nonfresh or
+    cyclic witnesses, and malformed premise references. A fixed-model counterexample must prevent
+    treating Skolemization as unrestricted equality. Resource tests must retain safe failure when
+    the actual bounded work is exhausted.</p>
+  <p>Any candidate still needs fresh-cache full F* verification, backend/negative tests and the same
+    incremental query replay without regressions. None of those candidate checks ran because no
+    source patch was produced. Two sessions reached the unchanged 30-credit soft allowance;
+    all three retained complete usage records and substantive investigations. Agent success alone
+    was correctly rejected as proof progress. No credit limit, proof budget or accepting predicate
+    was relaxed.</p>
+</main></body></html>
