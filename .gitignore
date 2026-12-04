@@ -151,3 +151,5 @@ fstar/rewrite_rule_bench/
 # (regenerated from source every time; see fstar/OCAML_CHECKER_REPORT.md)
 fstar/build_cache/
 fstar/build_extract/
+
+/.github/cao/dashboard/
