@@ -73,6 +73,7 @@ module PT = Z3SortedProofTests
 module RDT = Z3SortedRootDocumentTests
 module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
+module Tac = FStar.Tactics
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -568,14 +569,16 @@ let c2_node ()
    certificate, ordered after the top-level one whose witness its source
    mentions) and certifies the document. *)
 let c2_plain_pending () : Lemma (SP.check_document PT.core_schema i2_document == Some 2) =
-  assert_norm (SP.check_document PT.core_schema i2_document == Some 2)
+  assert (SP.check_document PT.core_schema i2_document == Some 2) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let c2_context () : Lemma (L.length (SP.epsilon_context PT.core_schema i2_document) == 2) =
   assert_norm (L.length (SP.epsilon_context PT.core_schema i2_document) == 2)
 
 let c2_epsilon_certified ()
   : Lemma (RD.check_root_document_epsilon PT.core_schema i2_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document_epsilon PT.core_schema i2_document == RD.RootCertified)
+  assert (RD.check_root_document_epsilon PT.core_schema i2_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let c2_falsified (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
   : Lemma (requires TR.root_model u PT.core_schema i)

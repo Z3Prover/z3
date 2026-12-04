@@ -29,6 +29,7 @@ module SS = Z3SortedSemantics
 module BR = Z3BooleanRewriteSyntax
 module V = Z3DatatypeValue
 module D = Z3ExprScope
+module Tac = FStar.Tactics
 
 let real : sort = TR.real_s
 let integer : sort = TR.int_s
@@ -96,11 +97,16 @@ let product_clause_read_view ()
            RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_clause_document false)) == RD.RootCertified /\
            SP.needs_real_semantics PT.core_schema (product_clause_document false).P.entries /\
            SP.needs_real_semantics PT.core_schema (RD.read_view (product_clause_document false)).P.entries) =
-  assert_norm (SP.check_document_epsilon PT.core_schema (product_clause_document false) == Some 0);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_clause_document false) == RD.RootCertified);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_clause_document false)) == RD.RootCertified);
-  assert_norm (SP.needs_real_semantics PT.core_schema (product_clause_document false).P.entries);
-  assert_norm (SP.needs_real_semantics PT.core_schema (RD.read_view (product_clause_document false)).P.entries)
+  assert (SP.check_document_epsilon PT.core_schema (product_clause_document false) == Some 0) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (product_clause_document false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_clause_document false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (product_clause_document false).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (RD.read_view (product_clause_document false)).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let product_clause_mutants ()
   : Lemma (RD.check_root_document_epsilon PT.core_schema (product_clause_document true) == RD.RootPending 1 /\
@@ -129,12 +135,18 @@ let constant_product_read_view ()
            SP.needs_real_semantics PT.core_schema (RD.read_view (constant_product_document false)).P.entries /\
            RD.check_root_document_epsilon PT.core_schema (constant_product_document true) == RD.RootPending 1 /\
            not (SP.needs_real_semantics RR.real_datatype_schema (constant_product_document false).P.entries)) =
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (constant_product_document false) == RD.RootCertified);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (RD.read_view (constant_product_document false)) == RD.RootCertified);
-  assert_norm (SP.needs_real_semantics PT.core_schema (constant_product_document false).P.entries);
-  assert_norm (SP.needs_real_semantics PT.core_schema (RD.read_view (constant_product_document false)).P.entries);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (constant_product_document true) == RD.RootPending 1);
-  assert_norm (not (SP.needs_real_semantics RR.real_datatype_schema (constant_product_document false).P.entries))
+  assert (RD.check_root_document_epsilon PT.core_schema (constant_product_document false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (RD.read_view (constant_product_document false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (constant_product_document false).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (RD.read_view (constant_product_document false)).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (constant_product_document true) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (not (SP.needs_real_semantics RR.real_datatype_schema (constant_product_document false).P.entries)) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let product_equality_document (wrong_factor:bool) : P.document =
   let two = App (RL.real_numeral_decl 2 1) [] in
@@ -157,14 +169,21 @@ let product_equality_read_view ()
            SP.check_document_epsilon PT.core_schema
              { (product_equality_document false) with P.assertions = [] } == None /\
            not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_document false).P.entries)) =
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_equality_document false) == RD.RootCertified);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_equality_document false)) == RD.RootCertified);
-  assert_norm (SP.needs_real_semantics PT.core_schema (product_equality_document false).P.entries);
-  assert_norm (SP.needs_real_semantics PT.core_schema (RD.read_view (product_equality_document false)).P.entries);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_equality_document true) == RD.RootPending 1);
-  assert_norm (SP.check_document_epsilon PT.core_schema
-    { (product_equality_document false) with P.assertions = [] } == None);
-  assert_norm (not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_document false).P.entries))
+  assert (RD.check_root_document_epsilon PT.core_schema (product_equality_document false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_equality_document false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (product_equality_document false).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (RD.read_view (product_equality_document false)).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (product_equality_document true) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.check_document_epsilon PT.core_schema
+    { (product_equality_document false) with P.assertions = [] } == None) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_document false).P.entries)) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let product_equality_clause_document (wrong_factor wrong_bound:bool) : P.document =
   let two = App (RL.real_numeral_decl 2 1) [] in
@@ -188,15 +207,23 @@ let product_equality_clause_read_view ()
            SP.check_document_epsilon PT.core_schema
              { (product_equality_clause_document false false) with P.assertions = [] } == None /\
            not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_clause_document false false).P.entries)) =
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document false false) == RD.RootCertified);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_equality_clause_document false false)) == RD.RootCertified);
-  assert_norm (SP.needs_real_semantics PT.core_schema (product_equality_clause_document false false).P.entries);
-  assert_norm (SP.needs_real_semantics PT.core_schema (RD.read_view (product_equality_clause_document false false)).P.entries);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document true false) == RD.RootPending 1);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document false true) == RD.RootPending 1);
-  assert_norm (SP.check_document_epsilon PT.core_schema
-    { (product_equality_clause_document false false) with P.assertions = [] } == None);
-  assert_norm (not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_clause_document false false).P.entries))
+  assert (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document false false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (RD.read_view (product_equality_clause_document false false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (product_equality_clause_document false false).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.needs_real_semantics PT.core_schema (RD.read_view (product_equality_clause_document false false)).P.entries) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document true false) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (product_equality_clause_document false true) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.check_document_epsilon PT.core_schema
+    { (product_equality_clause_document false false) with P.assertions = [] } == None) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (not (SP.needs_real_semantics RR.real_datatype_schema (product_equality_clause_document false false).P.entries)) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let nonpositive_product_document : P.document =
   let a = App RL.real_ge_decl [c; rzero] in
@@ -561,10 +588,14 @@ let r6_certified ()
            L.for_all (certified PT.schema) box_positives /\
            L.for_all (certified_epsilon PT.core_schema) (at_sort usort) /\
            L.for_all (certified_epsilon PT.schema) box_positives) =
-  assert_norm (L.for_all (certified PT.core_schema) core_positives);
-  assert_norm (L.for_all (certified PT.schema) box_positives);
-  assert_norm (L.for_all (certified_epsilon PT.core_schema) (at_sort usort));
-  assert_norm (L.for_all (certified_epsilon PT.schema) box_positives)
+  assert (L.for_all (certified PT.core_schema) core_positives) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (L.for_all (certified PT.schema) box_positives) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (L.for_all (certified_epsilon PT.core_schema) (at_sort usort)) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (L.for_all (certified_epsilon PT.schema) box_positives) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let rec lemma_for_all_memP (#a:Type) (f:a -> Tot bool) (l:list a) (x:a)
   : Lemma (requires L.for_all f l /\ L.memP x l) (ensures f x) (decreases l) =
@@ -617,8 +648,10 @@ let document_open (lr:expr & expr) : bool =
 
 let r6_mutants_open ()
   : Lemma (L.for_all node_open mutants /\ L.for_all document_open mutants) =
-  assert_norm (L.for_all node_open mutants);
-  assert_norm (L.for_all document_open mutants)
+  assert (L.for_all node_open mutants) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (L.for_all document_open mutants) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 (* The direct path reads closed equations with no premises and the
    RewriteRule label only: an open side, a premise or another rule label is
