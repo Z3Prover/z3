@@ -1744,7 +1744,7 @@ br_status arith_rewriter::mk_mod_core(expr * arg1, expr * arg2, expr_ref & resul
             auto _seq1520_1 = m_util.mk_mod(y, m_util.mk_int(v2 / v1));
             result = m_util.mk_mul(_seq1520_0, _seq1520_1);
         }
-        return BR_REWRITE1;
+        return BR_REWRITE2;
     }
 
     // mod x -y = mod x y
