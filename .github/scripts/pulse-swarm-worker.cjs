@@ -281,6 +281,10 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
             BuildJobs: task.build_jobs, RunTests: true};
         if (validation) {
             prepared.arguments.RunTests = true;
+            const changedModules = git(source, ['diff', '--name-only', '-z', task.source_sha, '--', 'fstar'])
+                .split('\0').filter(name => /^fstar\/[A-Za-z][A-Za-z0-9_.-]*\.fsti?$/.test(name) &&
+                    fs.existsSync(path.join(source, name))).map(name => name.slice('fstar/'.length));
+            if (changedModules.length) prepared.arguments.PriorityModules = changedModules.join(',');
             if (fs.existsSync(path.join(task.build_directory, cache)) || fs.existsSync(path.join(task.build_directory, extract)))
                 throw new Error('Candidate validation requires fresh cache and extraction directories');
         }

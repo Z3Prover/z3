@@ -87,6 +87,14 @@ def verification_batches(modules, directory=ROOT):
         yield batch
 
 
+def verification_plan(modules, tests, priority_closure, directory=ROOT):
+    priority = [test for test in tests if test in priority_closure]
+    remaining = [test for test in tests if test not in priority_closure]
+    groups = (modules, priority, remaining) if priority else (modules + tests,)
+    batches = [batch for group in groups for batch in verification_batches(group, directory)]
+    return priority + remaining, batches
+
+
 def write_report(path, manifest, backend, full, fstar_version, roots, modules, tests):
     production, all_tests = backend_lists(manifest, backend)
     selected = modules + tests
@@ -114,6 +122,7 @@ def main():
     parser.add_argument("--fstar", type=Path, required=True)
     parser.add_argument("--backend", choices=("ocaml", "cherry"), required=True)
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--prioritize", action="append", default=[])
     parser.add_argument("--report", type=Path)
     parser.add_argument("roots", nargs="+")
     args = parser.parse_args()
@@ -121,6 +130,16 @@ def main():
         manifest = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
         closure = dependency_closure(dependency_command(args.fstar, args.roots))
         modules, tests = select(manifest, args.backend, args.full, closure, args.roots)
+        priority_roots = [test for test in tests if test in args.prioritize]
+        priority_closure = (dependency_closure(dependency_command(args.fstar, priority_roots))
+                            if priority_roots else set())
+        if not set(priority_roots) <= priority_closure:
+            raise RuntimeError("Prioritized tests are outside their F* dependency closure")
+        unknown = priority_closure - set(modules + tests + manifest["cherry_modules"])
+        if unknown:
+            raise RuntimeError("Prioritized test dependencies are outside the verification scope: "
+                               + ", ".join(sorted(unknown)))
+        tests, batches = verification_plan(modules, tests, priority_closure)
         if args.report:
             version = subprocess.check_output([str(args.fstar), "--version"], text=True)
             write_report(args.report, manifest, args.backend, args.full, version,
@@ -128,7 +147,7 @@ def main():
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"ERROR {error}\n")
     print(json.dumps({"modules": modules, "tests": tests,
-                      "batches": list(verification_batches(modules + tests)),
+                      "batches": batches, "priority_tests": priority_roots,
                       "entries": extraction_entries(manifest, closure, args.full)}))
 
 

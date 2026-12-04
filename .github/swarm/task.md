@@ -55,6 +55,9 @@ Use prepared_checker.checker_wsl and its recorded build arguments for exploratio
 Do not spend the agent budget rebuilding an
 unchanged baseline. Pick one observed obligation family and implement its
 missing semantic argument, with focused positive and malformed certificates.
+During coding, use incremental F* dependency checking for changed modules and
+focused tests; do not duplicate the full -RunTests build inside the agent session.
+The trusted harness runs the complete fresh-cache build and tests after handoff.
 Keep the pinned cases unchanged. If a repair is not possible, explain the exact
 unresolved condition; an empty patch is reported as no-repair, not success.
 Preparation runs entirely in WSL. task.json's fstar_executable is a Linux path;

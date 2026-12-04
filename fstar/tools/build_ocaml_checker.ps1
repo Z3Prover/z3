@@ -71,6 +71,10 @@
   Optional directory for scope-ocaml.json and scope-cherry.json, which record
   the source revision, scope, and selected modules of this build.
 
+.PARAMETER PriorityModules
+  Comma-separated changed F* module names. With RunTests, verify changed tests
+  and their test dependencies before unrelated tests, without reducing scope.
+
 .PARAMETER ProfileChecker
   Instrument copied OCaml sources for per-rule/function time, allocation,
   and recursive expression-visit counts. Set Z3_FSTAR_PROFILE=1 at runtime
@@ -99,6 +103,7 @@ param(
   [string]$CacheDir = "",
   [string]$ExtractDir = "",
   [string]$ReportDir = "",
+  [string]$PriorityModules = "",
   [switch]$RunTests,
   [switch]$ProfileChecker,
   [switch]$BuildCherry,
@@ -196,6 +201,12 @@ try {
   $python = if ($windowsHost) { "python" } else { "python3" }
   $scopeArgs = @("--fstar", $FstarExe, "--backend", "ocaml")
   if ($RunTests) { $scopeArgs += "--full" }
+  if ($PriorityModules) {
+    foreach ($module in ($PriorityModules -split ',')) {
+      if ($module -notmatch '^[A-Za-z][A-Za-z0-9_.-]*\.fsti?$') { throw "Invalid priority module" }
+      $scopeArgs += @("--prioritize", $module)
+    }
+  }
   if ($ReportDir) { $scopeArgs += @("--report", (Join-Path $ReportDir "scope-ocaml.json")) }
   $scopeOutput = & $python (Join-Path $PSScriptRoot "checker_scope.py") @scopeArgs @roots
   if ($LASTEXITCODE -ne 0) { throw "Checker module selection failed" }
@@ -203,6 +214,9 @@ try {
   $modules = @($scope.modules)
   $scopeName = if ($RunTests) { "full" } else { "checker-only" }
   Write-Host "Verification scope ${scopeName}: $($modules.Count) modules, $(@($scope.tests).Count) tests"
+  if ($scope.priority_tests.Count) {
+    Write-Host "Candidate-first test roots: $($scope.priority_tests -join ', ')"
+  }
 
   # Keep opaque implementations separate from their clients when batching dependencies.
   Write-Host "=== Phase 1a: type-check + cache ==="
@@ -250,7 +264,7 @@ try {
 cp "$wslFstarDir/tools/test_native_bridge.ml" .
 ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install/lib/ocaml/z3" \
   -ccopt "-L`$z3_install/lib" \
-  z3ml.cmxa `$test_order test_native_bridge.ml -o native-tests
+  z3ml.cmxa `$test_objects test_native_bridge.ml -o native-tests
 ./native-tests
 "@
     if ($ProfileChecker) {
@@ -258,7 +272,7 @@ ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install
 
 cp "$wslFstarDir/tools/test_ocaml_profile.ml" .
 ocamlfind ocamlopt -warn-error +a -package unix -linkpkg \
-  Z3Profile.ml test_ocaml_profile.ml -o profile-tests
+  Z3Profile.cmx test_ocaml_profile.ml -o profile-tests
 Z3_FSTAR_PROFILE=1 ./profile-tests
 "@
     }
@@ -359,9 +373,13 @@ $profileScript
 # dependency order rather than in the order of the list above.
 link_order=`$(ocamlfind ocamldep -sort $orderStr)
 test_order=`$(echo "`$link_order" | sed 's/ main\.ml//')
+link_objects=`$(echo "`$link_order" | sed 's/\.ml/.cmx/g')
+test_objects=`$(echo "`$test_order" | sed 's/\.ml/.cmx/g')
+ocamlfind ocamlopt -warn-error +a -package zarith,unix -I "`$z3_install/lib/ocaml/z3" \
+  -c `$link_order
 ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install/lib/ocaml/z3" \
   -ccopt "-L`$z3_install/lib" \
-  z3ml.cmxa `$link_order -o checker
+  z3ml.cmxa `$link_objects -o checker
 $testScript
 $cherryScript
 echo BUILD_OK

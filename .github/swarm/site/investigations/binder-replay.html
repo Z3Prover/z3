@@ -10,7 +10,8 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
-  <p><strong>Latest evidence:</strong> <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
+  <p><strong>Latest evidence:</strong> <a href="#candidate-validation">agent-added test failure and validation build cost</a>;
+    <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
     <a href="#updated-measurements">earlier ITE, scope-work and NNF choice-equation measurements</a>.
     These findings refine the earlier unresolved causes below; none is a certified repair.</p>
   <p><strong>2026-12-04: investigations, not certified repairs.</strong>
@@ -22,6 +23,39 @@
     it is not an automatic republication of agent text. Diagnostic copies of the generated native
     driver were used by two workers. Their probes were not independently rebuilt here and are
     diagnostic evidence, not F* verification of a new accepting path.</p>
+  <h2 id="candidate-validation">Candidate validation failed in an agent-added test</h2>
+  <p><a href="https://github.com/Z3Prover/z3/actions/runs/47370231751/job/145171038194">3BRFU validation in round 47370231751</a>
+    failed at 17:41 UTC on 2026-12-04, after 55 minutes 8 seconds of candidate verification.
+    The pinned baseline <code>8e020a50da624a3ad53494292f74f24d616d22c9</code> had passed the full
+    native build and tests in 10 minutes 30 seconds with its matching checked cache. The candidate
+    used a separate fresh F* cache. Both used the same installed Z3; the validation log explicitly
+    reports <code>ninja: no work to do.</code> This was not a second C++ compilation.</p>
+  <p><strong>Attribution:</strong> the retained patch changes <code>Z3SortedProof.fst</code> and adds
+    <code>sharing_guard_regression</code> to <code>Z3NnfSkolemTests.fst</code>. F* Error 19 is at
+    candidate line 142, inside that new test: an expected <code>Z3SortedSkolem.definition sch</code>
+    is compared with the raw <code>Z3SkolemSyntax.definition</code> value <code>da_def</code> without
+    establishing <code>Z3SortedSkolem.eligible sch da_def</code>. The required
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedSkolem.fst#L41-L48">schema-indexed refinement</a>
+    already exists in the baseline. The failing assertion does not. This specific failure is
+    agent-introduced, not a pre-existing branch test failure; no baseline proof was changed to hide it.</p>
+  <p><strong>Repair obligation:</strong> first construct a separately verified schema-indexed expected
+    witness, or compare the returned witness after erasing its refinement, rather than injecting an
+    unproved raw definition into the refined option type. Then verify the sharing-boundary,
+    wrong-polarity and forbidden-premise tests and the entire fresh-cache suite. A local type repair
+    alone would not establish the proposed collection guard's performance or benchmark improvement.</p>
+  <p><strong>No measured improvement:</strong> the agent exported a patch and exited successfully,
+    but supplied no report. Both retained experimental benchmark outputs still say PARTIAL 2;
+    fresh full validation stopped before the trusted post-change replay. The proposal therefore
+    remains an unvalidated candidate, not an improved proof rule or an ACCEPT result.</p>
+  <p><strong>Build optimization:</strong> declaration profiles account for about 582 seconds in
+    <code>Z3SortedRealDocumentTests</code> and 228 seconds in <code>Z3NnfReplayTests</code> before the
+    failure. The actual F* dependency graph does not require either module for the edited regression.
+    Candidate validation now schedules changed tests and their test dependencies before unrelated
+    tests, while retaining every registered module and test, strict checking and separate fresh
+    final caches. Native OCaml production modules are compiled once and their objects linked into
+    both executables. Agents are directed to run focused incremental checks rather than duplicate
+    the harness's full build. These changes avoid unnecessary repeated work; the successful full
+    F* verification gate is not skipped, and a new end-to-end speedup has not yet been measured.</p>
   <h2 id="match-scope">Match-3 and cache recovery: round 47370231751</h2>
   <p>At 17:30 UTC on 2026-12-04,
     <a href="https://github.com/Z3Prover/z3/actions/runs/47370231751">round 47370231751</a>

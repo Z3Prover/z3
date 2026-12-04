@@ -512,10 +512,14 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     const execute = preparationExecutor(f, []);
     const baseline = prepareChecker({...f, execute});
     fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+    fs.writeFileSync(path.join(f.source, 'fstar', 'ExampleTests.fst'), 'module ExampleTests\n');
     finalize({...f, outcome: 'success'});
     const validation = prepareChecker({...f, execute, validation: true});
     assert.equal(validation.ready, true);
     assert.equal(validation.arguments.RunTests, true);
+    assert.equal(baseline.arguments.PriorityModules, undefined);
+    assert.equal(validation.arguments.PriorityModules, 'Example.fst,ExampleTests.fst');
+    assert.ok(validation.wsl_arguments.includes('-PriorityModules'));
     assert.notEqual(validation.arguments.CacheDir, baseline.arguments.CacheDir);
     assert.notEqual(validation.arguments.ExtractDir, baseline.arguments.ExtractDir);
     assert.notEqual(validation.checker_windows, baseline.checker_windows);

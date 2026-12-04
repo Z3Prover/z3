@@ -2,11 +2,13 @@
 
 import json
 import io
+from contextlib import redirect_stdout
 import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import tarfile
 import textwrap
@@ -285,6 +287,44 @@ class VerificationBatchTests(unittest.TestCase):
 
     def test_empty_scope_does_not_invoke_the_compiler(self):
         self.assertEqual(list(checker_scope.verification_batches([])), [])
+
+    def test_changed_tests_and_their_dependencies_precede_unrelated_tests_without_skipping(self):
+        modules = ["Base.fst", "Other.fst"]
+        tests = ["Helper.fst", "Slow.fst", "Changed.fst", "Last.fst"]
+        with tempfile.TemporaryDirectory() as directory:
+            selected, batches = checker_scope.verification_plan(
+                modules, tests, {"Base.fst", "Helper.fst", "Changed.fst"}, directory)
+        self.assertEqual(selected, ["Helper.fst", "Changed.fst", "Slow.fst", "Last.fst"])
+        self.assertEqual(batches, [modules, ["Helper.fst", "Changed.fst"], ["Slow.fst", "Last.fst"]])
+        self.assertCountEqual([module for batch in batches for module in batch], modules + tests)
+
+    def test_no_changed_tests_preserves_the_original_verification_batches(self):
+        modules, tests = ["Base.fst"], ["Test.fst"]
+        selected, batches = checker_scope.verification_plan(modules, tests, {"Base.fst"})
+        self.assertEqual(selected, tests)
+        self.assertEqual(batches, list(checker_scope.verification_batches(modules + tests)))
+
+    def test_priority_cli_discovers_test_dependencies_without_changing_full_scope(self):
+        roots = ["Z3SortedProof.fst", "Z3Native.fsti", "Z3NativeProof.fst"]
+        changed, helper = "Z3NnfSkolemTests.fst", "Z3SortedProofTests.fst"
+        output = io.StringIO()
+        arguments = ["checker_scope.py", "--fstar", "fake-fstar", "--backend", "ocaml",
+                     "--full", "--prioritize", "Z3SortedProof.fst", "--prioritize", changed, *roots]
+        with mock.patch.object(sys, "argv", arguments), redirect_stdout(output), \
+             mock.patch.object(checker_scope, "dependency_closure",
+                               side_effect=[closure(), closure(helper, changed)]) as discover:
+            checker_scope.main()
+        selected = json.loads(output.getvalue())
+        self.assertEqual(discover.call_args_list[1].args[0],
+                         [Path("fake-fstar"), "--dep", "full", changed])
+        self.assertEqual(selected["priority_tests"], [changed])
+        self.assertCountEqual(selected["modules"] + selected["tests"],
+                              MANIFEST["modules"] + MANIFEST["tests"])
+        priority_batches = [batch for batch in selected["batches"] if changed in batch]
+        self.assertEqual(len(priority_batches), 1)
+        self.assertCountEqual(priority_batches[0], [helper, changed])
+        self.assertLess(selected["tests"].index(changed),
+                        selected["tests"].index("Z3SortedRealDocumentTests.fst"))
 
 
 class IndependentWorkflowSelectionTests(unittest.TestCase):
@@ -822,6 +862,42 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertIn("--run-tests", native)
         self.assertIn("native-tests", native)
         self.assertEqual((report["mode"], report["registered_not_selected"]), ("full", []))
+
+    def test_checker_and_native_tests_reuse_compiled_production_objects(self):
+        _, _, _, native, _ = self.build("-RunTests")
+        commands = native[native.index("link_order=$("):native.index("./native-tests") + len("./native-tests")]
+        bridge = Path(shlex.split(next(line for line in commands.splitlines()
+                                      if line.startswith("cp ")))[1])
+        bridge.write_text("(* native test fixture *)\n")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            compiler = root / "ocamlfind"
+            compiler.write_text(textwrap.dedent('''\
+                #!/usr/bin/env python3
+                import json, os, pathlib, sys
+                if sys.argv[1] == "ocamldep":
+                    print("Shared.ml main.ml")
+                else:
+                    args = sys.argv[2:]
+                    with open(os.environ["COMPILE_LOG"], "a") as log:
+                        log.write(json.dumps(args) + "\\n")
+                    if "-o" in args:
+                        target = pathlib.Path(args[args.index("-o") + 1])
+                        target.write_text("#!/bin/sh\\nexit 0\\n")
+                        target.chmod(0o755)
+                '''))
+            compiler.chmod(0o755)
+            log = root / "compile.jsonl"
+            result = subprocess.run(["bash", "-c", 'z3_install=/fixture\n' + commands], cwd=root,
+                                    env=dict(os.environ, PATH=f"{root}{os.pathsep}{os.environ['PATH']}",
+                                             COMPILE_LOG=str(log)), capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            calls = [json.loads(line) for line in log.read_text().splitlines()]
+            self.assertEqual([arg for call in calls for arg in call if arg.endswith(".ml")],
+                             ["Shared.ml", "main.ml", "test_native_bridge.ml"])
+            self.assertTrue(any("Shared.cmx" in call and "main.cmx" in call for call in calls))
+            self.assertTrue(any("Shared.cmx" in call and "test_native_bridge.ml" in call and
+                                "main.cmx" not in call for call in calls))
 
     def test_isolated_extraction_is_used_for_copying_and_native_script_execution(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -171,6 +171,9 @@ test may preserve a C++-only snapshot with no F* checked files. It does not mark
 checker verification successful or permit inference. Full baseline tests now run
 before inference too, so unrelated full-proof failures block agent spending.
 The agent receives the executable and reusable build arguments.
+Candidate validation verifies changed F* tests and their dependencies before
+unrelated tests, retaining the complete fresh-cache verification scope. Extracted
+OCaml modules are compiled once, then linked into both the checker and native tests.
 Probe and preflight jobs retain their 60-minute limit, and authentication probes
 retain their 30-AI-credit allowance. Each repair worker has a 600-AI-credit
 **soft** limit per round (2,400 across four workers; a response can overshoot it).

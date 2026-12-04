@@ -20,7 +20,7 @@
     <section class="overview" aria-label="Operating limits">
       <div><strong>Repeated repair campaign</strong><span>coordinator advances reviewed feature-branch rounds</span></div>
       <div><strong>4 F* shards</strong><span>one job per Windows runner</span></div>
-      <div><strong>270 min / work job</strong><span>40 min agent; 30 AI credits soft cap</span></div>
+      <div><strong>270 min / work job</strong><span>40 min agent; 600 AI credits per worker, soft cap</span></div>
       <div><strong>No auto-merge</strong><span>patches + validation + usage artifacts</span></div>
     </section>
     <section aria-labelledby="workers-title"><h2 id="workers-title">Workers</h2><div id="workers" class="workers"></div></section>
@@ -31,7 +31,8 @@
       <div id="analysis-summary"></div>
       <div id="outcomes" class="workers"></div>
       <h2>Rule investigation reports</h2>
-      <p><a href="investigations/binder-replay.html#match-scope">2026-12-04 latest: Match-3 forward-scope obstacle and full-baseline cache recovery</a></p>
+      <p><a href="investigations/binder-replay.html#candidate-validation">2026-12-04 latest: agent-added test failure, build cost, and validation optimization</a></p>
+      <p><a href="investigations/binder-replay.html#match-scope">Match-3 forward-scope obstacle and full-baseline cache recovery</a></p>
       <p><a href="investigations/binder-replay.html#updated-measurements">Earlier measurements: exact ITE merge, quant-intro scope-work exhaustion, and unavailable NNF choice equations</a></p>
       <p><a href="investigations/nnf.html">nnf-pos / nnf-neg: semantics, informal correctness proof, checker comparison and repair plan</a></p>
       <p class="note">Reviewed source-based investigations are separate from agent-reported hypotheses. Reports distinguish demonstrated blockers from causes that still need certificate-level reproduction.</p>
