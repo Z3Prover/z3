@@ -12,6 +12,16 @@ distinguish them. Include positive and malformed/negative regression designs.
 Never invent a root cause from a wrapper rule's name. These detailed reports are
 retained for coordinator review and publication; no raw agent text is auto-posted.
 
+Retain diagnostic probe sources and their build/replay scripts under
+output_directory/diagnostics, alongside their raw stdout/stderr. Temporary build
+directories are not uploaded; naming a path in report.md does not preserve it.
+Copy only the small handwritten sources/scripts, not generated builds or caches.
+Cite artifact-relative paths, exact commands, input hashes and source SHA, and
+distinguish diagnostic-only results from production-checker results. Check that
+the cited files exist before handoff. If a probe's driver cannot be retained,
+mark its measurements as incomplete evidence, not an independently verified
+finding. Never describe files outside output_directory as retained evidence.
+
 Alongside report.md, write rule-investigation.json in output_directory, e.g.
 {"rules":[{"family":"quant-intro","obstacle":"binder-scope","next_step":"check-binder-scope"}]}.
 Use only observed baseline families. Allowed obstacle values: unresolved,
