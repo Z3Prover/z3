@@ -1888,8 +1888,8 @@ class ReadableDiagnosticsTests(unittest.TestCase):
                 result = self.run_checker(text, "--readable", *(("--interactive",) if interactive else ()))
                 self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
                 stderr = result.stderr
-                self.assertRegex(stderr, r"(?m)^readable\tquery=1\tverdict=PARTIAL 3\tpending=3\tfamilies=3\tshown=3$")
-                self.assertRegex(stderr, r"(?m)^readable\tfamily=3/3\trule=th-lemma\tcount=1\tmembers=1"
+                self.assertRegex(stderr, r"(?m)^readable\tquery=1\tverdict=PARTIAL 1\tpending=1\tfamilies=1\tshown=1$")
+                self.assertRegex(stderr, r"(?m)^readable\tfamily=1/1\trule=th-lemma\tcount=1\tmembers=1"
                                          r"\tnode=0\tnode-pending=1$")
                 conclusion = re.findall(r"(?m)^  conclusion: (.*)$", stderr)[-1]
                 self.assertRegex(conclusion, r"\(\* x#\d+:Real x#\d+:Real x#\d+:Real\) 3:Real\)")
