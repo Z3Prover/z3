@@ -59,6 +59,9 @@ What the model leaves out:
 * `derivative` (lines 786–791) folds `derivative_char` (lines 739–785) over
   `v`. The model takes `derivative_char` as a function `dchar` that may fail,
   with the hypothesis `hdchar` that each result it gives is the derivative.
+  `Derivative.lean` builds `derivative_char` as `ZRE.dchar` and proves the
+  hypothesis for it (`ZRE.dchar_correct`); `replacePre_dchar_correct` is
+  `replacePre_correct` with it.
 * `range_predicate::singleton(a)` is a class `single a`, with
   `hsingle : models (single c) d ↔ d = c` (see `Basic.lean`), and
   `range_predicate_to_regex` (`seq_range_collapse.cpp`, lines 210–246) builds

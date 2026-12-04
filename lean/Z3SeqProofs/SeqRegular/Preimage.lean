@@ -36,11 +36,14 @@ What the model leaves out:
   every `k` and `n`.
 * `nullable` (lines 720–725) asks `seq_rewriter::is_nullable` and gives up
   unless the answer is `true` or `false`. The model uses `null`
-  (`null_correct`).
+  (`null_correct`), and `Derivative.lean` gives `ZRE.nullable`
+  (`ZRE.nullable_iff`) for the regexes of `ZRE`.
 * `derivative` (lines 786–791) folds `derivative_char` (lines 739–785) over the
   word, where the model folds the `derivative` of `Derivatives.lean`.
   `foldl_derivative_correct` lifts any correct one-letter derivative to words,
-  so a model of `derivative_char` can take its place.
+  so a model of `derivative_char` can take its place. `Derivative.lean` gives
+  one on `ZRE` (`ZRE.dchar_correct`), and proves the cases `u ++ s` and
+  `s ++ u` with it (`prePrepend_correct` and `preAppend_correct`).
 * `str.replace s "n" "m"` (lines 925–931) goes through `replace_preimage`,
   which `Replace.lean` models (`replacePre_correct`).
 

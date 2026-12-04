@@ -41,4 +41,5 @@ import Z3SeqProofs.SeqRegular.Basic
 import Z3SeqProofs.SeqRegular.Preimage
 import Z3SeqProofs.SeqRegular.ZRE
 import Z3SeqProofs.SeqRegular.Replace
+import Z3SeqProofs.SeqRegular.Derivative
 import Z3SeqProofs.Example
