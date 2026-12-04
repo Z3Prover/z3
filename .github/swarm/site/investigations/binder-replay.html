@@ -10,8 +10,8 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
-  <p><strong>Latest evidence:</strong> <a href="#updated-measurements">the next round identifies the exact ITE merge,
-    scope-validation work exhaustion, and four missing inner NNF choice equations</a>.
+  <p><strong>Latest evidence:</strong> <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
+    <a href="#updated-measurements">earlier ITE, scope-work and NNF choice-equation measurements</a>.
     These findings refine the earlier unresolved causes below; none is a certified repair.</p>
   <p><strong>2026-12-04: investigations, not certified repairs.</strong>
     <a href="https://github.com/Z3Prover/z3/actions/runs/47334635404">Round 47334635404, attempt 1</a>
@@ -22,6 +22,58 @@
     it is not an automatic republication of agent text. Diagnostic copies of the generated native
     driver were used by two workers. Their probes were not independently rebuilt here and are
     diagnostic evidence, not F* verification of a new accepting path.</p>
+  <h2 id="match-scope">Match-3 and cache recovery: round 47370231751</h2>
+  <p>At 17:30 UTC on 2026-12-04,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47370231751">round 47370231751</a>
+    was still active on source/control <code>8e020a50da624a3ad53494292f74f24d616d22c9</code>.
+    HZLBA's first full native baseline passed in 80 minutes 21 seconds, within the unchanged
+    preparation limit. Its metadata confirms cache restoration; its new receipt covers F* checked
+    files as well as C++, unlike the previous C++-only receipt. Future reuse still requires matching
+    context and receipt validation. Its 146-input scan archived 80 fully ACCEPT benchmarks; 20 were
+    PARTIAL, 33 TIMEOUT and 13 UNKNOWN, so the scope remains incomplete. The repair produced no patch.
+    Two other lanes were validating potential candidates; neither had a certified improvement yet.</p>
+  <h3>Match-3, query 1: a failing forward-scope guard, not a demonstrated missing rewrite</h3>
+  <p>The retained input is <code>pulse/queries-Pulse.Checker.Match-3.smt2</code> under
+    <code>fstar/benchmarks/fstar-build/</code>, Git blob
+    <code>5e73b94fe7e0b8960c86ac7607586ef3b3c5ef2a</code>, SHA-256
+    <code>533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3</code>.
+    Original incremental query 1 remains PARTIAL 1 at quant-intro node 80; query 2 remains ACCEPT.</p>
+  <p>The readable root preserves eight outer Term binders and shows implication elimination in
+    nested quantified bodies: schematically <code>forall xs. (A =&gt; B)</code> becomes
+    <code>forall xs. (not A or B')</code>, with corresponding rewrites inside B. Deep subterms are
+    abbreviated, so this is not a reconstruction of every operand. The root is positive equivalence.
+    At each fixed well-sorted environment, material implication equals disjunction with a negated
+    antecedent; connective congruence and pointwise quantifier congruence lift the equality.
+    Negations must not be pushed across inner quantifiers without the corresponding duality proof.
+    Matching ordered binder sorts, capture-free indices and premises valid in every demanded scope
+    remain essential. No fresh witness or Skolem model extension is needed for implication elimination.</p>
+  <p>The coordinator inspected the retained diagnostic source and output: the 137-entry certificate
+    has root 136 and valid earlier-premise indexing. Backward scope assignment succeeds, but
+    <code>scope_entries_checked</code> returns None. Every demanded entry passes the probe's individual
+    <code>entry_ok false true</code> call using original document assertions. This is not a passing
+    aggregate <code>steps_ok</code> result: its work charges and separate Skolem-scope checks were not
+    exercised by that loop. The diagnostic executable was not independently rebuilt.</p>
+  <p>The production
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3NnfReplay.fst#L1232-L1249">replay gate</a>
+    requires forward scope validation before acceptance. Its
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope-entry checker</a>
+    returns None for several distinct causes: judgment typing failure, premise-scope disagreement
+    or exhausted work. Unlike the Abs-10 measurements, this probe has not distinguished them.
+    It uses the raw marshaled document, not the extended assertion context of
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedProof.fst#L4450-L4505">epsilon elaboration</a>;
+    the quant-intro certificate is unchanged by that elaboration, but local probe success must not
+    be presented as complete production acceptance.</p>
+  <p><strong>Next proof task:</strong> instrument the first failed forward entry in production replay,
+    retaining its exact demanded scope, remaining work and failed subcall. Distinguish a None budget
+    result from a completed false typing result, then inspect premise-scope propagation. If repeated
+    work is established, prove scope-indexed positive memoization implies the original scopedness
+    predicate, including lookup charges; do not increase budgets. If scope disagreement is real,
+    preserve rejection and repair elaboration only after demonstrating a valid source proof.</p>
+  <p><strong>Required regressions, not yet implemented:</strong> replay both exact incremental queries,
+    preserving query 2's ACCEPT; test shared leaves at different binder depths, changed indices or
+    sorts, wrong implication polarity, incompatible reuse scopes and forward/self premises. A future
+    repair needs full fresh-cache verification and same-query replay without regressions. None of
+    these tests or a new accepting path is claimed here.</p>
   <h2 id="updated-measurements">Updated measurements: round 47352580447</h2>
   <p>At 14:52 UTC on 2026-12-04,
     <a href="https://github.com/Z3Prover/z3/actions/runs/47352580447">round 47352580447</a>
