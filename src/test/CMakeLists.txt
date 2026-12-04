@@ -170,6 +170,7 @@ add_executable(test-z3
   seq_solver_facet.cpp
   seq_eq_facet.cpp
   seq_ho_facet.cpp
+  seq_sat.cpp
   seq_lex_facet.cpp
   seq_mem_facet.cpp
   seq_ncontains_facet.cpp

@@ -49,7 +49,7 @@ class TestStringExtras(unittest.TestCase):
                                      ("model-validation-failure", True))
 
     def test_corpus_rejects_modified_and_unlisted_inputs(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             corpus = Path(directory)
             data = b"(check-sat)\n"
             (corpus / "a.smt2").write_bytes(data)
@@ -64,14 +64,45 @@ class TestStringExtras(unittest.TestCase):
                 runner.load_corpus(corpus)
 
     def test_empty_corpus_cannot_pass(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             corpus = Path(directory)
             (corpus / "manifest.json").write_text('{"benchmarks": []}')
             with self.assertRaisesRegex(ValueError, "exactly once"):
                 runner.load_corpus(corpus)
 
+    def test_public_regression_selection_and_incremental_answers(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
+            corpus = Path(directory)
+            (corpus / "regex.smt2").write_text('(assert (str.in_re x (str.to_re "a")))\n')
+            (corpus / "regex.expected.out").write_text("unsat\nsat\n")
+            (corpus / "strings.smt2").write_text("(set-logic QF_S)\n(check-sat)\n")
+            (corpus / "strings.expected.out").write_text("sat\n")
+            (corpus / "other.smt2").write_text("; (set-logic QF_S)\n(check-sat)\n")
+            (corpus / "non-utf8.smt2").write_bytes(b';\xff\n(check-sat)\n')
+            (corpus / "simplify.smt2").write_text('(simplify (str.to_re "a"))\n')
+            (corpus / "simplify.expected.out").write_text('(str.to_re "a")\n')
+            regexes = runner.load_regressions(corpus, "regexes")["benchmarks"]
+            self.assertEqual([entry["file"] for entry in regexes], ["regex.smt2"])
+            strings = runner.load_regressions(corpus, "QF_S")["benchmarks"]
+            self.assertEqual([entry["file"] for entry in strings], ["strings.smt2"])
+            for stdout, failed in [("unsat\nsat\n", False), ("sat\nsat\n", True),
+                                   ("sat\n", True), ("timeout\n", False)]:
+                with self.subTest(stdout=stdout), patch.object(
+                        runner.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, stdout, "")):
+                    result = runner.run_case(Path("z3"), corpus, regexes[0], [], corpus)
+                    self.assertEqual(result["failed"], failed)
+
+    def test_missing_regression_inputs_and_expectations_fail_closed(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
+            corpus = Path(directory)
+            with self.assertRaisesRegex(ValueError, "no solving"):
+                runner.load_regressions(corpus, "regexes")
+            (corpus / "a.smt2").write_text("(set-logic QF_S)\n(check-sat)\n")
+            with self.assertRaisesRegex(ValueError, "missing expected"):
+                runner.load_regressions(corpus, "QF_S")
+
     def test_external_timeout_preserves_partial_output(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             output = Path(directory)
             error = subprocess.TimeoutExpired("z3", 15, output=b"partial", stderr=b"diagnostic")
             entry = {"file": "failures/a.smt2", "baseline": "error-1"}
@@ -82,7 +113,7 @@ class TestStringExtras(unittest.TestCase):
             self.assertIn("partial", (output / "failures/a.log").read_text())
 
     def test_external_timeout_does_not_hide_model_validation_failure(self):
-        with tempfile.TemporaryDirectory() as directory:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
             output = Path(directory)
             error = subprocess.TimeoutExpired(
                 "z3", 15, output=b'sat\n(error "an invalid model was generated")')
@@ -96,14 +127,16 @@ class TestStringExtras(unittest.TestCase):
         corpus = Path(__file__).resolve().parents[2] / "benchmarks" / "string-extras"
         manifest = runner.load_corpus(corpus)
         manifest["benchmarks"] = manifest["benchmarks"][:2]
-        for invalid_model in (False, True):
-            with self.subTest(invalid_model=invalid_model), tempfile.TemporaryDirectory() as directory:
+        for invalid_model, configuration in ((False, "nseq"), (True, "nseq"), (False, "sat-smt")):
+            with self.subTest(invalid_model=invalid_model, configuration=configuration), \
+                    tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2]) as directory:
                 output = Path(directory)
                 step_summary = output / "step-summary.md"
                 answers = [subprocess.CompletedProcess([], 0, "timeout\n", ""),
                            subprocess.CompletedProcess([], 0,
                                '(error "an invalid model was generated")\n' if invalid_model else "sat\n", "")]
                 with patch("sys.argv", ["run_string_extras.py", "--binary", "z3",
+                                        "--configuration", configuration,
                                         "--output", directory, "--jobs", "1"]), \
                         patch.object(runner, "load_corpus", return_value=manifest), \
                         patch.object(runner.subprocess, "check_output", return_value="Z3 test"), \
@@ -112,6 +145,13 @@ class TestStringExtras(unittest.TestCase):
                     self.assertEqual(runner.main(), invalid_model)
                 for call in run.call_args_list:
                     self.assertIn("model_validate=true", call.args[0])
+                    self.assertIn("-T:5", call.args[0])
+                    if configuration == "sat-smt":
+                        self.assertIn("sat.smt=true", call.args[0])
+                        self.assertNotIn("smt.string_solver=nseq", call.args[0])
+                    else:
+                        self.assertIn("smt.string_solver=nseq", call.args[0])
+                        self.assertNotIn("sat.smt=true", call.args[0])
                 report = json.loads((output / "results.json").read_text())
                 self.assertFalse(report["results"][0]["failed"])
                 self.assertEqual(report["results"][1]["failed"], invalid_model)

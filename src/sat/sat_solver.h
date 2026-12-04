@@ -261,7 +261,7 @@ namespace sat {
            
            \pre the model converter of src and this must be empty
         */
-        void copy(solver const & src, bool copy_learned = false);
+        void copy(solver const & src, bool copy_learned = false, bool copy_extension = true);
         
         // -----------------------
         //

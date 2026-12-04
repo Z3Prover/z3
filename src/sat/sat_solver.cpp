@@ -115,7 +115,7 @@ namespace sat {
         }
     }
 
-    void solver::copy(solver const & src, bool copy_learned) {
+    void solver::copy(solver const & src, bool copy_learned, bool copy_extension) {
         pop_to_base_level();
         del_clauses(m_clauses);
         del_clauses(m_learned);
@@ -175,7 +175,7 @@ namespace sat {
         // register the extension before performing assignments.
         // the assignments may call back into the extension.
         //
-        if (src.get_extension()) {
+        if (copy_extension && src.get_extension()) {
             m_ext = src.get_extension()->copy(this);
         }
 
@@ -1280,10 +1280,9 @@ namespace sat {
         flet<bool> _searching(m_searching, true);
         m_clone = nullptr;
         if (m_mc.empty() && gparams::get_ref().get_bool("model_validate", false)) {
-            
             m_clone = alloc(solver, m_no_drat_params, m_rlimit);
-            m_clone->copy(*this);
-            m_clone->set_extension(nullptr);
+            // This snapshot validates propositional clauses, not theory extensions.
+            m_clone->copy(*this, false, false);
         }
         try {
             init_search();
