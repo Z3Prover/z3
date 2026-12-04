@@ -288,6 +288,7 @@ namespace smt {
 
         m_tree.set_max_search_depth(100);
 
+#if 0
         // NSEQ_UNSAT_CACHE=0 disables the UNSAT-node cache; =1 enables it.
         if (const char* cache_flag = getenv("NSEQ_UNSAT_CACHE"))
             m_tree.set_unsat_cache_enabled(atoi(cache_flag) != 0);
@@ -299,6 +300,7 @@ namespace smt {
             if (const char* max_nodes = getenv("NSEQ_DOT_MAX_NODES"))
                 m_tree.set_max_dot_nodes(static_cast<unsigned>(atoi(max_nodes)));
         }
+#endif
     }
 
     void theory_nseq::init() {
@@ -1382,6 +1384,7 @@ namespace smt {
         }
         catch (const std::exception&) {
             m_tree.set_max_nodes(0);
+#if 0
             // Preserve any partial dot trace on cancellation.
             if (m_tree.dot_trace_enabled()) {
                 if (char const* path = getenv("NSEQ_DOT_FILE")) {
@@ -1390,8 +1393,10 @@ namespace smt {
                         m_tree.to_dot(dot);
                 }
             }
+#endif
             throw;
         }
+#if 0
         if (m_tree.dot_trace_enabled()) {
             if (char const* path = getenv("NSEQ_DOT_FILE")) {
                 std::ofstream dot(path);
@@ -1399,6 +1404,7 @@ namespace smt {
                     m_tree.to_dot(dot);
             }
         }
+#endif
         switch (res) {
         case stx::search_result::sat: {
             if (m_tree.get_stats().m_num_sat >= m_stoi_sat_head_start + 64) {
@@ -1483,12 +1489,14 @@ namespace smt {
             // Reconcile digits only after word search stalls, not at its preliminary node budget.
             if (conversions && branch_stoi_digit(true))
                 return FC_CONTINUE;
+#if 0
             if (getenv("NSEQ_DUMP_UNKNOWN")) {
                 std::cerr << "theory_nseq: giving up (" << (res == stx::search_result::unknown ? "unknown" : "depth_cutoff") << ")\n";
                 for (unsigned id = 0; id < m_root->num_facets(); ++id)
                     if (m_root->has_facet(id))
                         m_root->facet(id).display(std::cerr) << "\n";
             }
+#endif
             return FC_GIVEUP;
         }
     }

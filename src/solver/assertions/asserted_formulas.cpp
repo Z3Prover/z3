@@ -68,10 +68,12 @@ asserted_formulas::asserted_formulas(ast_manager & m, smt_params & sp, params_re
     m_flatten_clauses(*this),
     m_lazy_scopes(0) {
 
-    m_macro_finder = alloc(macro_finder, m, m_macro_manager);
-    register_simplifier([](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
-        return alloc(seq_regular_simplifier, m, p, state, true);
-    });
+    m_macro_finder = alloc(macro_finder, m, m_macro_manager);    
+    if (seq_util(m).has_seq()) {
+        register_simplifier([](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+            return alloc(seq_regular_simplifier, m, p, state, true);
+        });
+    }
 
     m_elim_and = true;
     set_eliminate_and(false);
@@ -182,8 +184,10 @@ void asserted_formulas::assert_expr(expr * e, proof * _in_pr) {
     }
 
     m_has_quantifiers |= ::has_quantifiers(e_ref);
-    m_simplifier_inputs.push_back(justified_expr(m, e_ref, in_pr));
-    m_simplifier_pending = true;
+    if (!m_simplifier_factories.empty()) {
+        m_simplifier_inputs.push_back(justified_expr(m, e_ref, in_pr));
+        m_simplifier_pending = true;
+    }
 
     push_assertion(r, pr, m_formulas);
     m_reduce_pending = true;
@@ -283,7 +287,7 @@ bool asserted_formulas::check_well_sorted() const {
 
 bool asserted_formulas::simplify() {
     bool changed = false;
-    if (m_simplifier_complete) {
+    if (m_simplifier_complete && !m_simplifier_inputs.empty()) {
         base_dependent_expr_state state(m);
         for (auto const& input : m_simplifier_inputs)
             state.add(dependent_expr(m, input.fml(), input.pr(), nullptr));
