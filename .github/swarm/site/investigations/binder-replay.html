@@ -10,7 +10,8 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
-  <p><strong>Latest evidence:</strong> <a href="#validated-ite-candidate">complementary ITE candidate passes full validation; integration review pending</a>;
+  <p><strong>Latest evidence:</strong> <a href="#validated-scope-candidate">scope-evidence reuse reduces Match-5 pending obligations from 4 to 3</a>;
+    <a href="#validated-ite-candidate">complementary ITE candidate reduces RewritesTo pending obligations from 1 to 0</a>;
     <a href="#candidate-validation">earlier agent-added test failure and validation build cost</a>;
     <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
     <a href="#updated-measurements">earlier ITE, scope-work and NNF choice-equation measurements</a>.
@@ -22,8 +23,73 @@
     investigated unchanged incremental inputs. None produced a source patch or reduced a pending count.</p>
   <p>This coordinator-written report checks source gates and retained evidence; it is not an
     automatic republication of agent text. Historical diagnostic probes were not independently
-    rebuilt here and do not establish F* verification. The new candidate below separately records
-    the trusted harness's fresh full validation, not independent integration certification.</p>
+    rebuilt here and do not establish F* verification. The two new candidates below separately record
+    the trusted harness's fresh full validations, not independent integration certification.</p>
+  <h2 id="validated-scope-candidate">Reusing proved scope evidence: full validation passed, Match-5 remains PARTIAL</h2>
+  <p>In <a href="https://github.com/Z3Prover/z3/actions/runs/47395922344/job/145261513452">round 47395922344, NH19N</a>,
+    a second candidate passes the trusted harness's full fresh validation against source/control
+    <code>9254e58bc84bd04295a742b6437a574225462881</code>. Its patch SHA-256 is
+    <code>68fa6070e5dae8a3ab13e58738865ff2f63337450ac8a739a7ea22ed6cf3b926</code>.
+    On the unchanged <code>fstar/benchmarks/fstar-build/pulse/queries-Pulse.Checker.Match-5.smt2</code>
+    (SHA-256 <code>95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9</code>),
+    the sole original UNSAT query changes from PARTIAL 4 to PARTIAL 3. Quant-intro node 59 is
+    discharged: its family's pending count falls from 2 to 1. Quant-intro node 227, sk node 66
+    and nnf-neg node 67 remain pending. The solver verdict and number of checked queries are unchanged.</p>
+  <h3>Demonstrated obstacle and informal correctness</h3>
+  <p>Retained baseline diagnostics separate local semantic checks from scope checks. Local steps
+    pass, but node 59's certificate first exhausts cumulative scope work at internal transitivity
+    entry 508 of 510 entries. At its seven-sort scope, 184,472 units remain before the entry charge;
+    its two endpoints individually pass at costs 103,148 and 103,743. Their sum already exceeds
+    the remaining allowance. This is measured redundant traversal, not evidence that the equality
+    is false or that a quantifier rule may simply be trusted.</p>
+  <p>For a binary equality or observational judgment, write <code>Scoped(s, a ~ b)</code> for
+    both endpoints being scoped in the complete ordered context s. From
+    <code>Scoped(s, a ~ b)</code> and <code>Scoped(s, b ~ c)</code>, take a's evidence from the
+    first premise and c's from the second. Symmetry exchanges the two endpoints. These inferences
+    prove scoping only; the existing semantic pass must still prove each equality and its enclosing
+    quantifier congruence. Equality in every typed environment implies equisatisfiability, but this
+    repair introduces neither a Skolem witness nor a new rule for nnf-neg.</p>
+  <h3>Comparison with the implementation and regression guards</h3>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope pass</a>
+    retraverses judgment endpoints. The candidate adds refined <code>scope_reuse_item</code>
+    evidence and an inductively proved <code>scope_entries_reusing</code> alternative in
+    <code>Z3NnfReplay.fst</code>. Its result establishes the same <code>BS.entries_scoped</code>
+    specification consumed by the existing semantic replay theorem; coverage and replay use the
+    same proved gate. The original traversal remains the first alternative, with reuse enabled
+    only for quant-intro roots. The fallback can perform additional bounded work after the first
+    traversal fails; unchanged numeric limits do not establish a runtime speedup.</p>
+  <p>Evidence is usable only from previously checked entries at the identical complete scope,
+    not merely a scope with the same length or printed sort names. Exact endpoint/middle-term
+    identities, premise arity, payload restrictions and backward scope demands remain checked.
+    The evidence table starts empty for each certificate. Local semantic and Skolem checks remain
+    separate and unchanged. New <code>Z3QuantIntroReplayTests.fst</code> cases distinguish fixed-budget
+    recovery from zero-work refusal, reject a different same-length scope and wrong endpoints,
+    and classify a self premise as malformed. Neither test expectations nor budgets are relaxed.</p>
+  <h3>Fresh validation, remaining obstacles and integration boundary</h3>
+  <p>The trusted post-agent build ran from 20:26:39 to 21:43:44 UTC on 2026-12-04, about 77 minutes
+    5 seconds. Full F* verification selects all 374 registered production/test sources, excludes
+    none, and passes with <code>RunTests=true</code>; native compilation and all 85 CLI tests also
+    pass. Checked-cache, extraction and native output use separate validation directories. The
+    unchanged C++ build is reused: <code>ninja: no work to do.</code> The trusted same-input replay
+    then measures pending obligations 4 to 3. Earlier agent reports describing full validation as
+    incomplete predate this later harness result.</p>
+  <p><strong>Evidence:</strong> result artifact <code>pulse-swarm-result-fstar-3</code>
+    (ID <code>15892858366</code>) retains the patch, scope-work diagnostic, tests, validation log,
+    full scope report and before/after replay. Analysis artifact <code>15892798250</code> records
+    <code>validation_passed=true</code>, <code>improved-candidate</code> and
+    <code>independently_certified=false</code>. The remaining node 227's new first failing condition
+    was not instrumented. Next, measure its first failed entry, remaining work and individual
+    scope results under the same budget, then separate scope failure from local semantic failure;
+    do not extrapolate node 59's diagnosis to it or to the remaining nnf-neg/sk obligations.</p>
+  <p><strong>Round and integration status:</strong> both candidates modify
+    <code>Z3NnfReplay.fst</code> and <code>Z3QuantIntroReplayTests.fst</code>. They were validated
+    separately against the same pinned base, not together or rebased onto the latest branch.
+    Neither patch is integrated or independently certified. Two other workers timed out during
+    baseline preparation, so the overall round failed despite these two successful validations.
+    Continuation paused with <code>missing-analysis-evidence</code>. The campaign remains paused
+    for integration review; no follow-on repair round is claimed. Both prepared lanes attempted
+    all 292 assigned inputs: 177 ACCEPT, 18 PARTIAL, 60 TIMEOUT and 37 UNKNOWN. These are baseline
+    scan totals, not post-candidate whole-shard results or a completed corpus.</p>
   <h2 id="validated-ite-candidate">Complementary ITE merge: full validation passed, integration review pending</h2>
   <p>In <a href="https://github.com/Z3Prover/z3/actions/runs/47395922344/job/145261513436">round 47395922344, EIJKW</a>,
     the trusted harness validated a three-file candidate against source/control
