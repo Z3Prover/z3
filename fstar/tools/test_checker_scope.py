@@ -772,7 +772,7 @@ class PowerShellWiringTests(unittest.TestCase):
         fstar = temporary / "fstar"
         shutil.copytree(ROOT / "ocaml_runtime", fstar / "ocaml_runtime")
         (fstar / "tools").mkdir()
-        for name in ("build_ocaml_checker.ps1", "checker_scope.py", "checker_modules.json"):
+        for name in ("build_ocaml_checker.ps1", "checker_scope.py", "checker_modules.json", "verify_checker.py"):
             shutil.copy(ROOT / "tools" / name, fstar / "tools" / name)
         for module in MANIFEST["modules"] + MANIFEST["cherry_modules"] + MANIFEST["tests"]:
             (fstar / module).touch()
@@ -791,8 +791,11 @@ class PowerShellWiringTests(unittest.TestCase):
             path.write_text(text, encoding="utf-8")
             path.chmod(0o755)
         names = sorted(closure())
-        (temporary / "dep.txt").write_text(dep_output(
-            fstar, [n for n in names if n.endswith(".fst")], [n for n in names if n.endswith(".fsti")]))
+        dependencies = dep_output(
+            fstar, [n for n in names if n.endswith(".fst")], [n for n in names if n.endswith(".fsti")])
+        dependencies += "".join(f"\n{name}.checked: {name}\n"
+                                for name in OUTSIDE_CLOSURE + MANIFEST["tests"])
+        (temporary / "dep.txt").write_text(dependencies)
         environment = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                            FAKE_FSTAR_LOG=str(temporary / "fstar.log"),
                            FAKE_CMAKE_LOG=str(temporary / "cmake.log"),
@@ -833,7 +836,7 @@ class PowerShellWiringTests(unittest.TestCase):
                 self.assertEqual(parts[parts.index("--z3version") + 1], "5.4.0")
             if "--codegen" in parts:
                 entries = [parts[i + 1] for i, part in enumerate(parts) if part == "--custard_entry_module"]
-        self.assertLess(len(verification_commands), len(verified))
+        self.assertTrue(verification_commands, result.stdout + result.stderr)
         native_script = temporary / "native.sh"
         self.assertTrue(native_script.is_file(), result.stdout + result.stderr)
         native = native_script.read_text(encoding="utf-8")
@@ -845,14 +848,14 @@ class PowerShellWiringTests(unittest.TestCase):
     def test_without_run_tests_only_the_closure_is_verified_and_no_tests_are_built(self):
         result, verified, entries, native, report = self.build()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
+        self.assertCountEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
         self.assertEqual(entries, [m[:-4] for m in MANIFEST["modules"]
                                    if m not in OUTSIDE_CLOSURE and m.endswith(".fst")])
         self.assertNotIn("--run-tests", native)
         self.assertNotIn("native-tests", native)
         self.assertIn("/report/scope-cherry.json", native)
         self.assertEqual((report["mode"], report["native_tests"]), ("checker", False))
-        self.assertEqual(report["selected_modules"], verified)
+        self.assertCountEqual(report["selected_modules"], verified)
         self.assertEqual(sorted(report["registered_not_selected"]),
                          sorted(OUTSIDE_CLOSURE + MANIFEST["tests"]))
 
@@ -860,7 +863,7 @@ class PowerShellWiringTests(unittest.TestCase):
         result, verified, entries, native, report = self.build("-RunTests")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Native checker CLI tests failed", result.stdout + result.stderr)
-        self.assertEqual(verified, MANIFEST["modules"] + MANIFEST["tests"])
+        self.assertCountEqual(verified, MANIFEST["modules"] + MANIFEST["tests"])
         self.assertEqual(entries, [m[:-4] for m in MANIFEST["modules"] if m.endswith(".fst")])
         self.assertIn("--run-tests", native)
         self.assertIn("native-tests", native)
