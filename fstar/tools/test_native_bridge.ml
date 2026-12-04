@@ -1593,7 +1593,7 @@ let sorted_integer_product_clauses () =
     "(>= (* x y) 0)";
   check false (US.Unverified "unrecognized-product") header "(assert (>= x 0))"
     "(>= (* x y) 0)";
-  check false (US.Unverified "th-lemma") "(declare-const x Real)(declare-const y Real)" ""
+  check ~int_kernel_refuses:true true (US.Unverified "th-lemma") "(declare-const x Real)(declare-const y Real)" ""
     "(or (not (>= x 0.0)) (not (>= y 0.0)) (>= (* x y) 0.0))"
 
 let sorted_integer_zero_products () =
@@ -2217,7 +2217,8 @@ let sorted_int_division_clauses () =
    other side) or decide an equation of constants ((= 2 0) is false) are certified on the Sorted route
    (check_document_epsilon) and each equation node is checked by Z3SortedProof.real_rewrite. On parsed
    native expressions the same, opposite and proportional difference forms and the constant equations
-   are accepted; a wrong sign, offset or target, a wrong constant and an Int equation are refused. A
+   are accepted; a wrong sign, offset or target and a wrong constant are refused. Int equations are
+   outside the Real-only decision but can use the arithmetic fallback. A
    quant-intro leaf with a Real equation under two binders replays with the Real gate and stays
    pending without it. *)
 let sorted_real_equation_rewrites () =
@@ -2280,8 +2281,10 @@ let sorted_real_equation_rewrites () =
      two_zero, truth, "wrong constant (2 = 0 is not true)";
      two_two, falsity, "wrong constant (2 = 2 is not false)";
      eq_xy, truth, "an open equation is not true"];
-  require (not (LIN.real_equivalent int_eq int_diff) && not (K.real_rewrite schema (node int_eq int_diff)))
-    "the Real equation check read an Int equation";
+  require (not (LIN.real_equivalent int_eq int_diff))
+    "the Real-only equation check read an Int equation";
+  require (K.real_rewrite schema (node int_eq int_diff) && Z.equal (pending schema int_eq int_diff) Z.zero)
+    "the arithmetic fallback did not check an Int equation";
   let real_sort = A.SortApp (A.RealSymbol, []) in
   let real_box = { A.decl_name = "real-box"; domain = []; range = real_sort;
                    interp = Some Z3DatatypeSyntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
@@ -2840,8 +2843,8 @@ let sorted_int_factor_permutation () =
    as premise-free closed `rewrite` nodes under a congruence (the first two sources below), and a
    product leaf inside a quant-intro certificate (the third: the body of a universal over Int
    binders). Each refutation is certified on the Sorted route (check_document_epsilon); every
-   closed product rewrite node is checked by Z3SortedProof.product_rewrite and by no other kernel
-   of check_node_cached; on the marshalled node, x*y ~ x*x, a twin factor and a look-alike `*`
+   closed product rewrite node is checked directly by Z3SortedProof.product_rewrite; arithmetic
+   rewrites may also accept it. On the marshalled node, x*y ~ x*x, a twin factor and a look-alike `*`
    stay pending. *)
 let sorted_direct_product_rewrites () =
   let module K = Z3SortedProof in
@@ -2873,9 +2876,9 @@ let sorted_direct_product_rewrites () =
   List.iter (fun (l, r) ->
       let n = node l r in
       require (K.product_rewrite n) "a producer product rewrite node was refused";
-      require (not (K.ite_rewrite n) && not (K.real_rewrite schema n) &&
+      require (not (K.ite_rewrite n) &&
                not (K.consequence schema [] (K.proposition n.US.conclusion)))
-        "a producer product rewrite node was already checked by another kernel";
+        "a producer product rewrite node was already checked by an unrelated kernel";
       match K.check_node schema [] n with
       | Some (_, pending) -> require (Z.equal pending Z.zero) "a producer product rewrite node stayed open"
       | None -> failwith "a producer product rewrite node was rejected")
