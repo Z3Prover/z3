@@ -105,6 +105,32 @@ theorem infix_cons_iff' (t : List σ) (a : σ) (w : List σ) :
     · exact prefix_infix h
     · exact ⟨a :: s, u, by simp [h]⟩
 
+theorem singleton_infix_iff (c : σ) (w : List σ) : [c] <:+: w ↔ c ∈ w := by
+  constructor
+  · rintro ⟨s, u, rfl⟩
+    simp
+  · intro hc
+    obtain ⟨x, y, rfl⟩ := List.append_of_mem hc
+    exact ⟨x, y, by simp⟩
+
+/-- A word of length at most 1 is an infix of `u` when it is ε or one of the
+letters of `u`. -/
+theorem infix_of_length_le_one {v : List σ} (u : List σ) (h : v.length ≤ 1) :
+    v <:+: u ↔ v = [] ∨ ∃ c ∈ u, v = [c] := by
+  match v, h with
+  | [], _ => exact ⟨fun _ => Or.inl rfl, fun _ => List.nil_infix⟩
+  | [c], _ =>
+    rw [singleton_infix_iff]
+    constructor
+    · intro hc
+      exact Or.inr ⟨c, hc, rfl⟩
+    · rintro (h | ⟨d, hd, h⟩)
+      · cases h
+      · simp only [List.cons.injEq, and_true] at h
+        subst h
+        exact hd
+  | _ :: _ :: _, h => simp at h
+
 section Occurrence
 
 variable [DecidableEq σ]
@@ -320,6 +346,37 @@ theorem indexOf_single_cases (c : σ) (s : List σ) :
   | some j =>
     obtain ⟨x, y, hs, hx, rfl⟩ := (firstIdx_single_eq_some_iff c s j).mp h
     exact Or.inr ⟨x, y, hs, hx, rfl⟩
+
+/-- `str.indexof w t 0` is `-1` when `t` does not occur in `w`, and a position
+`≥ 0` when it does. -/
+theorem indexOf_zero_cases (w t : List σ) :
+    (¬ t <:+: w ∧ indexOf w t 0 = -1) ∨ (t <:+: w ∧ 0 ≤ indexOf w t 0) := by
+  rw [indexOf_zero]
+  cases h : firstIdx t w with
+  | none => exact Or.inl ⟨(firstIdx_eq_none_iff t w).mp h, rfl⟩
+  | some j =>
+    obtain ⟨⟨x, y, hxy, -⟩, -⟩ := (firstIdx_eq_some_iff t w j).mp h
+    exact Or.inr ⟨⟨x, y, hxy.symm⟩, Int.natCast_nonneg j⟩
+
+theorem indexOf_zero_nonneg_iff (w t : List σ) : 0 ≤ indexOf w t 0 ↔ t <:+: w := by
+  rcases indexOf_zero_cases w t with ⟨h1, h2⟩ | ⟨h1, h2⟩
+  · constructor
+    · intro h
+      omega
+    · intro h
+      exact absurd h h1
+  · exact ⟨fun _ => h1, fun _ => h2⟩
+
+theorem neg_one_le_indexOf_zero (w t : List σ) : -1 ≤ indexOf w t 0 := by
+  rcases indexOf_zero_cases w t with ⟨-, h⟩ | ⟨-, h⟩ <;> omega
+
+/-- A letter found in `s` is found at a position before `|s|`. -/
+theorem indexOf_single_lt_length (c : σ) (s : List σ) : indexOf s [c] 0 < s.length := by
+  rcases indexOf_single_cases c s with ⟨-, h⟩ | ⟨x, y, rfl, -, h⟩
+  · omega
+  · rw [h]
+    simp only [List.length_append, List.length_cons]
+    omega
 
 end Occurrence
 
