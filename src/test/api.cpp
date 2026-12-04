@@ -956,7 +956,36 @@ static void test_nary_probe() {
     Z3_del_context(ctx);
 }
 
+static void test_intblast_final_check_term_lifetime() {
+    Z3_context ctx = Z3_mk_context_rc(nullptr);
+    Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
+    Z3_tactic_inc_ref(ctx, smt);
+    Z3_params p = Z3_mk_params(ctx);
+    Z3_params_inc_ref(ctx, p);
+    Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "bv.solver"), 2);
+    Z3_tactic configured = Z3_tactic_using_params(ctx, smt, p);
+    Z3_tactic_inc_ref(ctx, configured);
+    Z3_solver solver = Z3_mk_solver_from_tactic(ctx, configured);
+    Z3_solver_inc_ref(ctx, solver);
+    Z3_solver_from_string(ctx, solver,
+        "(declare-fun f32.to_real ((_ BitVec 32)) Real)"
+        "(declare-fun pia_0 () (Array (_ BitVec 68) (_ BitVec 32)))"
+        "(declare-fun pia_4 () (_ BitVec 32))"
+        "(assert (= (ite true (bvneg (select pia_0 #x00000000000000000)) #x7fffffff) #x00000000))"
+        "(assert (=> (= pia_4 #x7f800000) (and true true (bvslt pia_4 #x00000000)"
+        " (= (= (ite (bvuge pia_4 #x80000000) (bvneg (bvand pia_4 #x7fffffff))"
+        " (bvand pia_4 #x7fffffff)) #x00000000) (= (f32.to_real pia_4) 0.0)))))");
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+    Z3_solver_dec_ref(ctx, solver);
+    Z3_tactic_dec_ref(ctx, configured);
+    Z3_params_dec_ref(ctx, p);
+    Z3_tactic_dec_ref(ctx, smt);
+    Z3_del_context(ctx);
+}
+
 void tst_api() {
+    test_intblast_final_check_term_lifetime();
     test_eq2bv_recursive_definitions();
     test_dt2bv_under_qf_dt();
     test_solver_model_completion();
