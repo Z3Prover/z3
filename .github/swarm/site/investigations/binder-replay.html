@@ -10,6 +10,9 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
+  <p><strong>Latest evidence:</strong> <a href="#updated-measurements">the next round identifies the exact ITE merge,
+    scope-validation work exhaustion, and four missing inner NNF choice equations</a>.
+    These findings refine the earlier unresolved causes below; none is a certified repair.</p>
   <p><strong>2026-12-04: investigations, not certified repairs.</strong>
     <a href="https://github.com/Z3Prover/z3/actions/runs/47334635404">Round 47334635404, attempt 1</a>
     used checker and control <code>9d66945c5d883927065ece1ba318d96e8c9b0c4d</code>.
@@ -19,7 +22,85 @@
     it is not an automatic republication of agent text. Diagnostic copies of the generated native
     driver were used by two workers. Their probes were not independently rebuilt here and are
     diagnostic evidence, not F* verification of a new accepting path.</p>
-  <h2>1. Reproducible cases and evidence</h2>
+  <h2 id="updated-measurements">Updated measurements: round 47352580447</h2>
+  <p>At 14:52 UTC on 2026-12-04,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47352580447">round 47352580447</a>
+    was still active on source/control <code>ed26e60ad9d04f898ebaa7063d9606fda09ddbb7</code>.
+    EIJKW, NH19N and 3BRFU passed full native baselines in 604, 650 and 627 seconds. Their repair sessions produced
+    no patches; independently recorded query results remain PARTIAL 1, 6 and 2 respectively.
+    The fourth baseline was still preparing. The same three input SHA-256 identities listed below
+    were retained. This is diagnostic progress, not increased checked coverage.</p>
+  <h3>RewritesTo, query 2: the ITE operands are now identified</h3>
+  <p>Lane 2's complete application-DAG dump identifies document node 227, binder entry 2, equation
+    root 212, left 207 and right 211. Shared operand IDs show that the Y branch is unchanged and
+    the right guard is the flattened conjunction of C and not E:</p>
+  <pre>C = and(n145,n149,n154,n160,n163,n169,n172,n178,n182,n186)
+E = (n196 = BoxBool(true))
+X = n200; Y = n204
+n207 = ite(C, ite(E,X,Y), X)
+n210 = and(n145,n149,n154,n160,n163,n169,n172,n178,n182,n186,not(E))
+n211 = ite(n210,Y,X)</pre>
+  <p>This establishes the previously only illustrative law
+    <code>ite(C,ite(E,X,Y),X) = ite(C and not E,Y,X)</code> for this leaf's operands.
+    The three-case proof in section 3 applies under the same typed environment.
+    The outer result is Term-valued, not a Boolean implication.</p>
+  <p>The existing
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L490-L545">joined and ITE recognizers</a>
+    support the flattened conjunction but not this complementary branch arrangement:
+    <code>ite_merged_else</code> requires the inner else branch to equal the outer else branch;
+    here the inner then branch equals it. A narrow complementary-merge predicate and a
+    scope-polymorphic value-equality theorem are the concrete next proof task. Reuse
+    <code>lemma_value_ite</code>, <code>lemma_truth_not</code> and <code>lemma_joined</code>,
+    then dispatch from <code>lemma_ite_rewritten_at</code>. Test the exact six-entry chain and
+    all five original queries, plus wrong polarity, changed branch, noncanonical declaration,
+    wrong-sort and capture mutants. Shallow/work gates and the complete replay still need testing;
+    adding the law alone is not demonstrated to clear the obligation.</p>
+  <h3>Abs-10, query 1: the unsuccessful gate is scope-validation work</h3>
+  <p>Lane 3's probe reports successful scope-demand construction and local steps for both inspected
+    quant-intro certificates, but unsuccessful cumulative typed validation. For outer node 128,
+    root 44 has 45 entries; the first failing typed entry is rewrite 24, with one demanded scope
+    and 82,968 work before charging the entry. For outer 661, root 195 has 196 entries; the first
+    failing typed entry is trans 93 with one scope and 579,120 pre-charge work.
+    Direct judgment validation reports the budget-exhaustion branch, not a successful traversal
+    returning false for a malformed index or sort.</p>
+  <p><a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L280-L335">Bounded scoped traversal</a>
+    meters endpoints, sorts and binder work;
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope_entries_checked</a>
+    spends that work cumulatively. Thus a new disjunction-commutativity lemma is not the measured
+    missing piece. The local-steps probe used empty assertions and is not production acceptance;
+    the complete typed gate remains mandatory.</p>
+  <p>Measure unique versus repeated visits keyed by exact expression and demanded sort environment.
+    If reuse dominates, prove a bounded memo invariant: each reused positive result implies
+    <code>Z3DefinitionSyntax.scoped scope expression</code> at that same environment. Prove lookup,
+    insertion and judgment lifting before using the existing replay soundness theorem.
+    Reusing evidence across different environments, wrong indices or binder sorts must fail.
+    Sharing as the cause of the excess remains a hypothesis; no memo or larger budget was added.</p>
+  <h3>Checker-1, query 1: nnf-neg node 784 has four unavailable choice equations</h3>
+  <p>Lane 4's retained probe uses the production <code>elaborate_full</code> assertion context.
+    Its 792-entry certificate is well indexed and passes scope-demand and typed checks, but local
+    replay fails at inner sk entries 1, 7, 13 and 79. All four report
+    <code>budget=false, closed=true, context=true, syntax=true, sorted=true, collected=false</code>.
+    The production
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3SortedProof.fst#L4278-L4285">inner_definition</a>
+    excludes them at its 4096 expanded-occurrence guard;
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L1110-L1136">local sk replay</a>
+    consequently cannot find the required equation or closure among elaborated assertions.</p>
+  <p>This refines the earlier unresolved node-784 diagnosis. The root combines De Morgan and
+    negative-universal choice; the exact tuple and polarity of every inner equation were not
+    separately rendered. Their local recognizers succeed, so no missing choice theorem is
+    demonstrated. Use the fresh, jointly chosen typed-tuple model-extension argument in section 2,
+    not equality under arbitrary fixed witnesses. A bounded sharing-aware collection path must
+    imply the same eligible-definition predicates and preserve global freshness, ordering and
+    original assertions. Those global checks with the excluded definitions added remain untested.
+    Then replay this same certificate: do not assume collecting four equations clears node 784
+    or the separate outer sk node 783.</p>
+  <p><strong>Evidence limits:</strong> the coordinator inspected retained DAG/probe output and the
+    cited source, but did not independently rebuild the diagnostic drivers. Probes are not verified
+    accepting code. No new lemma, regression fixture, candidate verification or pending-count
+    improvement is claimed. Full fresh-cache verification and positive/malformed same-input replay
+    remain required. The following numbered sections retain the earlier round's observations and
+    broader semantic arguments; the new measurements above supersede their corresponding unknowns.</p>
+  <h2>1. Reproducible cases and earlier evidence</h2>
   <p>Inputs below are under <code>fstar/benchmarks/fstar-build/pulse/</code> at the pinned checker
     revision. All reported native replays completed with exit 3, meaning PARTIAL, not a crash.
     Query ordinals count the complete incremental command stream, not just UNSAT callbacks.</p>
