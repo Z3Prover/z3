@@ -171,11 +171,14 @@ test may preserve a C++-only snapshot with no F* checked files. It does not mark
 checker verification successful or permit inference. Full baseline tests now run
 before inference too, so unrelated full-proof failures block agent spending.
 The agent receives the executable and reusable build arguments.
-Probe and preflight jobs retain their 60-minute limit. Each session has a
-30-AI-credit **soft** limit across at most three follow-on calls (a response can
-overshoot it), requesting at most ten credits per call. Actual `totalNanoAiu`
-usage is accumulated; missing/incomplete usage stops further calls. All calls
-share the same 40-minute deadline. No-patch attempts preserve their reports and
+Probe and preflight jobs retain their 60-minute limit, and authentication probes
+retain their 30-AI-credit allowance. Each repair worker has a 600-AI-credit
+**soft** limit per round (2,400 across four workers; a response can overshoot it).
+One session shares that allowance across at most three repair strategies and
+two autopilot continuations. Actual `totalNanoAiu` usage is recorded;
+missing/incomplete usage stops further attempts. All strategies share the same
+40-minute deadline. Already-running rounds retain their pinned configuration.
+No-patch attempts preserve their reports and
 try another observed family/strategy on the same input; the first patch proceeds
 to the unchanged full candidate gate. This is not a shared
 account budget or a hard spending cap. Builds use at most 24 threads, reserving
