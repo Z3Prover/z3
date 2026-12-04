@@ -34,4 +34,5 @@ import Z3SeqProofs.SmartDerivative
 import Z3SeqProofs.CofactorTargets
 import Z3SeqProofs.ClosureFinite
 import Z3SeqProofs.NormalForm
+import Z3SeqProofs.Frames
 import Z3SeqProofs.Example
