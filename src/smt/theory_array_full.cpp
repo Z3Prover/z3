@@ -931,11 +931,21 @@ namespace smt {
 
         bool is_new = false;
         rational sz;
+        bool unknown_domain = false;
+        for (unsigned i = 0; i < get_array_arity(store_app->get_sort()); ++i) {
+            sort* s = get_array_domain(store_app->get_sort(), i);
+            if (m.is_uninterp(s))
+                unknown_domain = true;
+            else if (s->is_infinite()) {
+                unknown_domain = false;
+                break;
+            }
+        }
 
         if (has_unitary_domain(store_app)) {
             def2 = store_app->get_arg(num_args - 1);
         }        
-        else if (!has_large_domain(store_app->get_sort(), sz)) {
+        else if (unknown_domain || !has_large_domain(store_app->get_sort(), sz)) {
             //
             // let A = store(B, i, v)
             // 
@@ -964,7 +974,11 @@ namespace smt {
             sel2 = mk_select(args2);
             ctx.internalize(def1, false);
             ctx.internalize(def2, false);
-            is_new = try_assign_eq(def1, sel1) || try_assign_eq(def2, sel2);
+            is_new = try_assign_eq(def1, sel1);
+            is_new = try_assign_eq(def2, sel2) || is_new;
+            // A domain of unknown cardinality need not have an off-store index.
+            if (unknown_domain)
+                return is_new;
             sel1 = mk_select(args3);
             sel2 = mk_select(args4);
             is_new = try_assign_eq(sel1, sel2) || is_new;

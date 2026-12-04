@@ -33,6 +33,9 @@ Abstract:
   BOOL_(preamble_hoist_enabled,      "qfbv.preamble.hoist.enabled",      true,  "run the hoist_mul simplify pass of the QF_BV preamble") \
   BOOL_(preamble_hoist_hoist_mul,    "qfbv.preamble.hoist.hoist_mul",    true,  "hoist_mul in the hoist simplify pass of the QF_BV preamble") \
   BOOL_(preamble_hoist_som,          "qfbv.preamble.hoist.som",          false, "som in the hoist simplify pass of the QF_BV preamble") \
+  BOOL_(preamble_canonical_sums_enabled, "qfbv.preamble.canonical_sums.enabled", true,  "run bv-canonical-sums before max-bv-sharing in the QF_BV preamble: write linear sums in a canonical form and balance linear equalities") \
+  BOOL_(preamble_canonical_sums_size_guard, "qfbv.preamble.canonical_sums.size_guard", true, "keep the rewrite of bv-canonical-sums in the QF_BV preamble only if it shrinks the bit-blasted sums and their context") \
+  UINT_(preamble_canonical_sums_size_guard_max_bits, "qfbv.preamble.canonical_sums.size_guard_max_bits", 1000000, "skip bv-canonical-sums in the QF_BV preamble if its size guard would blast more bits than this") \
   /* read by mk_param_probe("aig.max_memory"), routed by the scope qfbv */ \
   UINT_(aig_max_memory,              "qfbv.aig.max_memory",              300,   "run the steps after bit-blasting (simplify, solve-eqs, aig) only while the process has allocated fewer than this many megabytes") \
   BOOL_(postblast_simp_enabled,      "qfbv.postblast.simp.enabled",      true,  "run the simplify pass after bit-blasting") \

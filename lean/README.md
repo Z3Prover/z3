@@ -136,6 +136,112 @@ Parsing and SMT-to-Lean statement translation remain trusted frontend components
 See [the exporter documentation](../examples/python/README) for the exact scope
 and trust boundary.
 
+## Sequence and regex semantics (Z3SeqProofs)
+
+The `Z3SeqProofs` library is a separate, growing Lean development providing
+the semantic backing for c3mv's sequence/regex engine (`src/ast/rewriter/
+seq_derive.*`, `src/ast/seq/seq_mem_facet.*`, `src/ast/rewriter/
+seq_range_predicate.*`): an `EffectiveBooleanAlgebra` (EBA) typeclass, a
+closed regex type `RE` with reference language semantics, Brzozowski
+derivatives (`null`/`derivative`) proved sound and complete against that
+semantics, a concrete EBA instance modeling `seq::range_predicate`
+(`RangePredicate.lean`: canonical range vectors whose Boolean operations
+follow the C++ linear sweeps and provably preserve canonical form, so
+equality of range vectors is equality of the character sets), symbolic
+derivatives as transition-terms and their linear
+form (matching `seq_derive.h`'s ITE-tree representation and
+`light_ant_derivative_cofactors`'s split/merge behavior), and views
+(matching `seq_view_witness.cpp`/`mem_monadic_split`). It also models
+regex equivalence: `BisimUF.lean` follows `regex_bisim::are_equivalent_core`
+(`src/ast/rewriter/seq_regex_bisim.cpp`) step by step, as a worklist over
+derivative leaves with a functional union-find of xor pairs
+(`UnionFind.lean`), and proves its `l_true` and `l_false` verdicts sound.
+This includes Z3's tracking of guards it cannot evaluate (`l_undef`, e.g. a
+`select` on an uninterpreted array): such a guard makes its path uncertain,
+and only a certain path can justify `l_false`.
+Completeness is proved relative to a finite closure: if a cofactor-closed
+list `C` of states contains `p ⊕ q` and the guard evaluation decides all its
+guards, a run with fuel `2 * |C|` always answers, and its answer is exact.
+For Z3's derivative engine (`SmartDerivative.lean`) it remains to prove that
+such a `C` exists, i.e. that the cofactor closure is finite.
+`CofactorTargets.lean` reduces this to a question without paths or
+configurations: `cofTargets r` lists every leaf the derivative of `r` can
+have under any path (`hoist_ite` combines leaves of its arguments in either
+order, `mk_complement` complements them, `mk_deriv_concat` appends the
+tail), and a list closed under `cofTargets` is closed under Z3's cofactors
+for every configuration (`cofsClosed_of_cofTargets`).
+At the `RangePred` instance the kernel runs this model on concrete regexes
+(`decide +kernel`), which turns a verdict into a checked proof of
+equivalence or non-equivalence (`Example.lean`).
+The library is derived locally rather than vendoring the external EREQ/Lean
+formalization it is modeled on, specifically so it can grow incrementally
+(further sequence operators and regex algorithms) without a
+cross-repository dependency, and so it never needs to carry EREQ's
+`Existential`/quantifier constructor, which c3mv has no quantified-regex
+counterpart for.
+
+This library is **not yet wired into the proof-certificate exporter**
+above: `theory_nseq` now builds a real proof DAG for its search derivations
+(`OP_SEQ_PROOF` via `seq_util::mk_proof`, landed in #11816 - a
+`proof_tracker_i` callback hooked into the search engine itself, with
+fact-level derivations named per rule across essentially every facet, e.g.
+`"seq-mem-derivative"` and `"seq-mem-nullable"` for the two conflict kinds
+this library's `Derivatives.lean` models). But `examples/python/
+proof_to_lean.py` does not yet recognize a `Seq` fragment or generate
+certificates that invoke `Z3SeqProofs`'s theorems against that DAG. That
+extension is tracked as follow-up work; `OP_SEQ_PROOF`'s actual rule names
+and premise structure (not this library's own naming guesses) are now the
+right starting point for designing it.
+
+### Character classes
+
+`pred p` stands for a character class, which Z3 spells as a term:
+`re.range` with constant bounds, `re.allchar`, `str.to_re` of a
+one-character string, and unions, intersections and differences of these.
+`ClassSpelling.lean` proves that a spelling denotes the language of its
+normal form, one canonical `RangePred`, and that two spellings normalize
+to the same predicate exactly when they denote the same language. The
+model normalizes every spelling. Z3's `regex_to_range_predicate`
+normalizes only the spellings without a `str.to_re`, and its
+`range_predicate_to_regex` spells a one-character range as a `str.to_re`,
+so Z3 decodes a class it has materialized only if the class has no
+one-character range. Both normalizations are sound; they differ in the
+shape of the regexes they build.
+
+### Loops
+
+`RE.loop r lo hi` is Z3's `re.loop`, with `hi = none` for `r{lo,}`.
+`Loops.lean` proves the algebra of loop languages, by which the models of
+`mk_re_loop`, `mk_re_power`, the loop merges of `mk_re_concat`,
+`reduce_re_is_empty`, `is_subset` and the derivative are sound.
+`LoopRules.lean` relates loops to the loop-free operators: `RE.unloop`
+rewrites `r{m,n}` to `rᵐ·(ε ∪ r)ⁿ⁻ᵐ`, `r{m,}` to `rᵐ·r*` and `r{m,n}` with
+`n < m` to `∅`, so loops add succinctness, not expressiveness. It also
+proves the loop rules below, which Z3 does not apply yet.
+
+### Z3 TODO: loop rules proved in Lean
+
+Each rule is a partial function on `RE` that checks its own side conditions,
+with a soundness theorem (`loopFlat_sound` and so on). To adopt a rule, add
+it to the C++ site and call it at the same position in the Lean model of
+that constructor (`loopR`, `starR`, `unionR` or `interR` in
+`SeqRewriter.lean`), so that the constructor's `_correct` theorem covers it.
+
+| C++ site | Lean rule | Rewrite |
+| --- | --- | --- |
+| `mk_re_loop` | `loopFlat` | `(r{a,b}){lo,h} → r{lo·a,h·b}` and `(r{a,b}){lo,} → r{lo·a,}` when the intervals `[j·a, j·b]`, `lo ≤ j`, leave no gap; `(r{a,}){lo,hi} → r{lo·a,}` for `hi ≠ 0` when `lo ≥ 1` or `a ≤ 1`; `(r*){lo,hi} → r*` for `hi ≠ 0` |
+| `mk_re_loop` | `loopNull` | `ε{lo,hi} → ε`; `(ε ∪ s){lo,hi} → s{0,hi}`; `r{lo,hi} → r{0,hi}` for nullable `r` |
+| `mk_re_star` | `starLoop` | `(r{a,hi})* → r*` for `a ≤ 1 ≤ hi` |
+| `mk_re_union` | `loopUnion` | `r{a,ha} ∪ r{c,hc} → r{min a c, max ha hc}` when the intervals touch or overlap, reading `r*`, `ε` and `r` as `r{0,}`, `r{0,0}` and `r{1,1}` |
+| `mk_re_inter` | `loopInter` | `p{a,ha} ∩ q{c,hc} → (p ⊓ q){max a c, min ha hc}` for character classes `p` and `q` |
+
+Today `mk_re_loop` flattens only `(r·r*){lo,hi}`, `(r{l,}){lo,}` and
+`(r{l,l}){n,n}`, and `mk_re_union` and `mk_re_inter` merge two loops only
+when `is_subset` includes one in the other. `merge_regex_sets` has a TODO
+for a related case, `A{0,l}·B` against `A*·B`. Z3's bounds are `unsigned`,
+so the products and sums in these rules need the `UINT_MAX` guards of the
+existing `mk_re_loop` rules.
+
 ## Audit preprocessing
 
 The opt-in harness distinguishes real preprocessing from a pass skipped in

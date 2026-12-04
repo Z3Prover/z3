@@ -49,6 +49,16 @@
     X(symbol_table) \
     X(region) \
     X(symbol) \
+    X(stx_search_tree) \
+    X(seq_eq_facet) \
+    X(seq_proof) \
+    X(seq_ho_facet) \
+    X(seq_lex_facet) \
+    X(seq_mem_facet) \
+    X(seq_ncontains_facet) \
+    X(seq_power_facet) \
+    X(seq_replace_all_facet) \
+    X(seq_solver_facet) \
     X(heap) \
     X(min_cut) \
     X(hashtable) \
@@ -73,11 +83,13 @@
     X(params) \
     X(tactic_unused_params) \
     X(qfbv_default_params) \
+    X(bv_canonical_sums) \
     X(tactic_scope) \
     X(timeout) \
     X(proof_checker) \
     X(proof_replay) \
     X(simplifier) \
+    X(elim_uncnstr) \
     X(bit_blaster) \
     X(var_subst) \
     X(simple_parser) \
@@ -142,6 +154,7 @@
     X(smt_context) \
     X(sat_config) \
     X(sat_unsat_core) \
+    X(sat_stale_lowest) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \
@@ -173,6 +186,7 @@
     X(nlsat) \
     X(opt_bounds) \
     X(opt_nlsat) \
+    X(opt_parse) \
     X(opt_pareto) \
     X(opt_quantifiers) \
     X(opt_value) \

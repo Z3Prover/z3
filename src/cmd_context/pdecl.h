@@ -306,6 +306,8 @@ class pdecl_manager {
     obj_hashtable<sort>          m_notified;
     ptr_vector<sort>             m_notified_trail;
     unsigned_vector              m_notified_lim;
+    ptr_vector<pdecl>            m_cache_trail;
+    unsigned_vector              m_cache_lim;
     svector<symbol>              m_datatypes_trail;
     unsigned_vector              m_datatypes_lim;
 
@@ -340,6 +342,7 @@ public:
     sort * instantiate(psort * s, unsigned num, sort * const * args);
     void notify_datatype(sort *r, psort_decl* p, unsigned n, sort* const* s);
     void notify_mk_datatype(symbol const& name);
+    void trail_cache(pdecl * p);
     void push();
     void pop(unsigned n);
 

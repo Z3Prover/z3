@@ -124,12 +124,15 @@ class seq_rewriter {
     expr_ref mk_seq_butlast(expr* s);
 
     bool try_get_unit_values(expr* s, expr_ref_vector& result);
+    br_status mk_seq_fold_summary(expr* f, expr* i, expr* b, expr* s, expr_ref& result);
+    bool is_fold_prefix_suffix(expr* seed, expr* term, bool prefix);
     //replace b in a by c into result
     void replace_all_subvectors(expr_ref_vector const& as, expr_ref_vector const& bs, expr* c, expr_ref_vector& result);
 
     // For replace_all(x, a, b) in R: transform R so that
     // - occurrences of b_ch are replaced by union(to_re(a_str), to_re(b_str))
     // - occurrences of a_ch are replaced by empty (replace_all never outputs a)
+    // Returns null if R contains a node that the transformation does not cover.
     expr_ref re_replace_char(expr *r, unsigned a_ch, unsigned b_ch, expr *a_str, expr *b_str);
 
 
@@ -147,6 +150,8 @@ class seq_rewriter {
     bool is_subset(expr* r1, expr* r2) const;
 
     br_status mk_seq_unit(expr* e, expr_ref& result);
+    bool normalize_seq_function(expr* f, expr_ref& result);
+    expr_ref compose_seq_functions(expr* f, expr* g);
     br_status mk_seq_concat(expr* a, expr* b, expr_ref& result);
     br_status mk_seq_length(expr* a, expr_ref& result);
     br_status mk_seq_power(expr* a, expr* b, expr_ref& result);
@@ -418,6 +423,10 @@ public:
      */
     bool mk_seq_reverse(expr* s, expr_ref& result);
 
+    bool get_ground_seq_length(expr* s, rational& length);
+    bool slice_ground_seq(expr* s, rational const& offset, rational const& length, expr_ref& result);
+    lbool compare_ground_seqs(expr* a, expr* b);
+
     /**
      * check if regular expression is of the form all ++ s ++ all ++ t + u ++ all, where, s, t, u are sequences
      */
@@ -478,9 +487,11 @@ public:
     /*
     Compute the symbolic derivative of r and enumerate its reachable leaves
     in fully ITE-hoisted normal form: a list of (path_condition, target)
-    pairs where every target is free of (:var 0) (so nullability is always
-    decidable) and unions are kept intact as single states. Used by
-    regex_bisim, which consumes the targets and ignores the path conditions.
+    pairs where every target is free of (:var 0) and unions are kept intact
+    as single states. The derivative engine prunes only the path conditions
+    it can refute on its own, so a returned path condition may still be
+    unsatisfiable. Used by regex_bisim and the emptiness check of the
+    sequence solver, which evaluate the path conditions themselves.
     */
     void brz_derivative_cofactors(expr* r, expr_ref_pair_vector& result) {
         m_derive.derivative_cofactors(r, result);

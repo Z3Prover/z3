@@ -99,11 +99,20 @@ namespace seq {
         obj_pair_map<expr, expr, expr*> m_acache, m_bcache;
         obj_pair_map<expr, expr, expr*> m_atop_cache, m_btop_cache; // post-simplify cache
         expr_ref_vector      m_trail;    // pin cached results
+        // Pins the keys and results of the op caches below (and of
+        // m_predicate_cache).  It is cleared together with them in
+        // reset_op_caches, which bounds their memory; a reset that kept the
+        // pins would free nothing and, once over the threshold, would empty
+        // the op caches again on every derivative call.
+        expr_ref_vector      m_op_trail;
+        static const unsigned m_max_op_trail = 100000;
+        static const unsigned m_max_trail = 500000;
+        obj_map<expr, expr*>  m_predicate_cache;
        
         cofactor_cache       m_brz_cofactor_cache;
         cofactor_cache       m_ant_cofactor_cache;
 
-        // Op cache for ITE-hoisting operations (union, inter, concat, complement)
+        // Op cache for ITE-hoisting operations (union, inter, xor, concat, complement)
         // Path-aware caches: key is (a, b, path_expr) for binary ops, (a, path_expr) for complement
         obj_triple_map<expr, expr, expr, expr *> m_aunion_cache, m_bunion_cache, m_ainter_cache, m_binter_cache, m_axor_cache, m_bxor_cache;
         obj_pair_map<expr, expr, expr*> m_aconcat_cache, m_bconcat_cache;
@@ -112,6 +121,26 @@ namespace seq {
         // Depth limiting
         unsigned m_depth { 0 };
         static const unsigned m_max_depth = 512;
+
+        // Recursion-depth guard for the mutually recursive smart-constructor
+        // family (mk_union/mk_inter/mk_complement/mk_xor <-> mk_core <->
+        // hoist_ite <-> apply_ite). Unlike m_depth/m_max_depth (which only
+        // bounds the outer derive_rec unfolding), this family can recurse
+        // structurally through however many ITE/union/intersection layers a
+        // single already-built transition regex contains, which grows with
+        // every derivative step. mk_union_core/add_union_elem were already
+        // hardened into iterative form for the same reason; this guards the
+        // remaining recursive members of the family against stack overflow
+        // on deeply nested transition regexes.
+        unsigned m_op_depth { 0 };
+        static const unsigned m_max_op_depth = 2000;
+
+        // Guards get_cofactors_rec against exponential ITE-tree blowup; see
+        // its comment for why a stack-depth bound alone is insufficient and a
+        // leaf-count bound is also needed.
+        unsigned m_cofactor_rec_depth { 0 };
+        static const unsigned m_max_cofactor_depth = 500;
+        static const unsigned m_max_cofactor_leaves = 200000;
 
         seq_util::rex& re() { return m_util.re; }
         seq_util& u() { return m_util; }
