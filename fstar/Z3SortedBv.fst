@@ -812,8 +812,9 @@ let lemma_order_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
     lemma_unsigned_shape c.width B.op_ule c.rhs c.lhs;
     lemma_unsigned_parts number truth (B.unsigned c.width B.op_ule c.rhs c.lhs)
       { B.width = c.width; B.relation = B.op_ule; B.lhs = c.rhs; B.rhs = c.lhs };
-    if c.relation = B.op_ult then
-      assert (result == R.mk_not_expr (B.unsigned c.width B.op_ule c.rhs c.lhs))
+    if c.relation = B.op_ult then (
+      lemma_boolean_app R.not_decl [B.unsigned c.width B.op_ule c.rhs c.lhs];
+      assert (result == R.mk_not_expr (B.unsigned c.width B.op_ule c.rhs c.lhs)))
     else assert (result == B.unsigned c.width B.op_ule c.rhs c.lhs))
   else if B.numeral c.lhs = Some (c.width, 0) then ()
   else if Some? (B.parts c.lhs) && Some? (B.parts c.rhs) then (
