@@ -40,11 +40,33 @@ class SnapshotTests(unittest.TestCase):
         result = cache.restore(self.directory, self.key, self.task, self.next, self.receipt)
         self.assertTrue(result['restored'])
         self.assertEqual((self.directory / 'z3/libz3.a').read_text(), 'trusted baseline fixture')
-        self.assertEqual((self.next / 'build/cache/Z3Example.checked').read_text(), 'checked fixture')
+        self.assertEqual((Path(result['checked']) / 'Z3Example.checked').read_text(), 'checked fixture')
+        self.assertFalse((self.next / 'build/cache').exists())
 
     def test_validation_never_restores_fstar_checked_cache(self):
-        self.assertTrue(cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)['restored'])
+        result = cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)
+        self.assertTrue(result['restored'])
+        self.assertEqual(list(Path(result['checked']).iterdir()), [])
         self.assertFalse((self.next / 'build/cache').exists())
+
+    def test_native_checked_cache_is_receipt_gated_and_snapshotted(self):
+        result = cache.restore(self.directory, self.key, self.task, self.next, self.receipt)
+        active = Path(result['checked'])
+        (active / 'Z3Later.checked').write_text('later verified fixture')
+        cache.snapshot(self.directory, self.key, self.task, self.job)
+        (active / 'Z3Later.checked').write_text('untrusted change')
+        (active / 'Untrusted.checked').write_text('must not survive restore')
+        cache.restore(self.directory, self.key, self.task, self.next, self.receipt)
+        self.assertEqual((active / 'Z3Later.checked').read_text(), 'later verified fixture')
+        self.assertFalse((active / 'Untrusted.checked').exists())
+
+    def test_validation_clears_preexisting_native_cache_without_reusing_it(self):
+        active = self.directory / 'fstar-validation'
+        active.mkdir()
+        (active / 'Untrusted.checked').write_text('candidate cache')
+        result = cache.restore(self.directory, self.key, self.task, self.next, self.receipt, True)
+        self.assertEqual(Path(result['checked']), active)
+        self.assertEqual(list(active.iterdir()), [])
 
     def test_snapshot_preserves_cpp_dependency_timestamps_exactly(self):
         target = self.directory / 'z3/libz3.a'
@@ -83,12 +105,14 @@ class SnapshotTests(unittest.TestCase):
     def test_cpp_only_snapshot_does_not_promote_failed_formal_verification(self):
         receipt = cache.snapshot(self.directory, self.key, self.task, self.job, cpp_only=True)
         self.assertTrue(receipt['cpp_only'])
-        self.assertTrue(cache.restore(self.directory, self.key, self.task, self.next, self.receipt)['restored'])
-        self.assertEqual(list((self.next / 'build/cache').glob('*.checked')), [])
+        result = cache.restore(self.directory, self.key, self.task, self.next, self.receipt)
+        self.assertTrue(result['restored'])
+        self.assertEqual(list(Path(result['checked']).iterdir()), [])
 
     def test_checker_changes_keep_cpp_but_not_old_fstar_cache(self):
         result = cache.restore(self.directory, self.key, {**self.task, 'checker_context': 'd' * 64}, self.next, self.receipt)
         self.assertTrue(result['restored'])
+        self.assertEqual(list(Path(result['checked']).iterdir()), [])
         self.assertFalse((self.next / 'build/cache').exists())
 
     def test_modified_snapshot_or_missing_receipt_forces_cold_rebuild(self):

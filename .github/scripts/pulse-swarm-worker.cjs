@@ -275,7 +275,7 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
         task.fstar_executable = `${nativeRoot}/tools/fstar/bin/fstar.exe`;
         prepared.arguments = {FstarExe: task.fstar_executable,
             Z3WindowsBuildDir: cached?.z3 || `${nativeRoot}/z3`, Z3InstallDir: `${cached?.z3 || `${nativeRoot}/z3`}/install`,
-            CacheDir: `${linuxRoot}/build/${cache}`, ExtractDir: `${linuxRoot}/build/${extract}`,
+            CacheDir: cached?.checked || `${linuxRoot}/build/${cache}`, ExtractDir: `${linuxRoot}/build/${extract}`,
             ReportDir: `${linuxRoot}/output/${validation ? 'validation-preparation' : 'preparation'}`,
             WslBuildDir: `${linuxRoot}/build/${validation ? 'native-validation' : 'native'}`,
             BuildJobs: task.build_jobs, RunTests: true};

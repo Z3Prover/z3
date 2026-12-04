@@ -69,12 +69,13 @@ def restore(directory, key, task, job, receipt, validation=False):
         if (document.get('key') == key and snapshot.is_file() and not snapshot.is_symlink()
                 and digest(snapshot) == document.get('sha256')):
             trusted = document
-    for name in ('z3', 'checked'):
+    for name in ('z3', 'checked', 'fstar', 'fstar-validation'):
         target = directory / name
         if target.is_symlink():
             raise ValueError('Active cache directory must not be a symlink')
         if target.exists():
             shutil.rmtree(target)
+    active = directory / ('fstar-validation' if validation else 'fstar')
     if trusted:
         with tarfile.open(snapshot) as archive:
             entries = members(archive)
@@ -85,18 +86,24 @@ def restore(directory, key, task, job, receipt, validation=False):
                     os.utime(directory / entry.name, ns=(timestamp, timestamp))
         checked = directory / 'checked'
         if not validation and trusted.get('checker_context') == task['checker_context'] and checked.is_dir():
-            shutil.copytree(checked, job / 'build/cache')
-    return {'z3': str(directory / 'z3'), 'key': key, 'restored': bool(trusted)}
+            shutil.copytree(checked, active)
+    active.mkdir(exist_ok=True)
+    return {'z3': str(directory / 'z3'), 'checked': str(active), 'key': key, 'restored': bool(trusted)}
 
 
 def snapshot(directory, key, task, job, cpp_only=False):
     checked = directory / 'checked'
+    active = directory / 'fstar'
+    if active.is_symlink():
+        raise ValueError('Active checked cache must not be a symlink')
+    if not active.exists():
+        active = job / 'build/cache'
     if checked.is_symlink():
         raise ValueError('Checked cache must not be a symlink')
     if checked.exists():
         shutil.rmtree(checked)
     checked.mkdir()
-    for p in ([] if cpp_only else (job / 'build/cache').glob('*.checked')):
+    for p in ([] if cpp_only else active.glob('*.checked')):
         if p.is_file() and not p.is_symlink():
             shutil.copy2(p, checked / p.name)
     fd, filename = tempfile.mkstemp(prefix='baseline-', suffix='.tar', dir=directory)

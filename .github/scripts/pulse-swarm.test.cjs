@@ -473,6 +473,29 @@ for (const mode of ['preserve', 'dirty-source', 'failed-smoke']) {
     });
 }
 
+test('preparation and candidate validation use separate native checked caches', t => {
+    const f = preparationFixture(t), original = preparationExecutor(f, []);
+    f.task.cpp_context = 'a'.repeat(64);
+    fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify(f.task));
+    const env = {...f.env, SWARM_CACHE_HELPER: 'fixture-cache.py'};
+    const execute = (file, args, options) => {
+        if (file === 'wsl.exe' && args[1] === 'wslpath')
+            return {status: 0, stdout: args.at(-1) === f.root ? '/mnt/c/prepared checker' : '/mnt/c/source checkout'};
+        if (file === 'wsl.exe' && args.includes('pulse-cache'))
+            return {status: 0, stdout: JSON.stringify({z3: '/var/tmp/fixture/z3',
+                checked: `/var/tmp/fixture/${args.includes('--validation') ? 'fstar-validation' : 'fstar'}`,
+                key: 'b'.repeat(64), restored: false})};
+        return original(file, args, options);
+    };
+    const baseline = prepareChecker({...f, env, execute});
+    assert.equal(baseline.arguments.CacheDir, '/var/tmp/fixture/fstar');
+    fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
+    finalize({...f, outcome: 'success'});
+    const validation = prepareChecker({...f, env, execute, validation: true});
+    assert.equal(validation.arguments.CacheDir, '/var/tmp/fixture/fstar-validation');
+    assert.equal(validation.arguments.RunTests, true);
+});
+
 test('candidate validation preserves the baseline and requires fresh caches plus the full test suite', t => {
     const f = preparationFixture(t);
     const execute = preparationExecutor(f, []);
