@@ -19,6 +19,8 @@ let factor_list_primality () : Lemma (ensures True) =
     let gcd_member (q:int) : Lemma
       (L.mem q [2] /\ E.is_prime q ==>
        E.is_gcd (F.pow 2 (2 / q) - 1) 3 1) =
-      if q > 1 then () in
+      if L.mem q [2] then (
+        assert (q == 2);
+        assert (2 / q == 1)) in
     C.forall_intro gcd_member;
     P.lemma_factor_lucas 3 2 [2])
