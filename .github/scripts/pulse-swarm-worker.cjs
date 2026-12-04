@@ -402,7 +402,8 @@ function run({root, source, cli, probe = false, execute = spawnSync}) {
     fs.mkdirSync(output, {recursive: true});
     const flags = ['--disable-builtin-mcps'];
     if (probe) flags.push('--no-custom-instructions');
-    else flags.push('--allow-all-tools', '--allow-all-paths', '--allow-all-urls',
+    else flags.push('--autopilot', '--max-autopilot-continues', '2',
+        '--allow-all-tools', '--allow-all-paths', '--allow-all-urls',
         '--deny-tool', 'shell(git push)', '--deny-tool', 'shell(gh)', '--deny-tool', 'task');
     const env = trustedGitEnvironment(source, {...process.env,
         CMAKE_BUILD_PARALLEL_LEVEL: String(task?.build_jobs || 1),
@@ -412,44 +413,36 @@ function run({root, source, cli, probe = false, execute = spawnSync}) {
     // An empty Actions secret must not mask a runner account's existing Copilot login.
     if (!env.COPILOT_GITHUB_TOKEN) delete env.COPILOT_GITHUB_TOKEN;
     const started = Date.now(), limit = task?.credits || 30;
-    const attempts = [], deadline = started + (probe ? 5 : 40) * 60000;
-    let spent = 0;
-    for (let number = 1; number <= (probe ? 1 : 3); number++) {
-        const remaining = limit - spent, milliseconds = deadline - Date.now();
-        if (remaining < 1 || milliseconds < 60000) break;
-        const directory = probe ? output : path.join(output, 'attempts', String(number));
-        fs.mkdirSync(directory, {recursive: true});
-        const prompt = probe ? 'Reply with READY. Do not use any tools.' : readSmall(path.join(root, 'prompt.txt')) +
-            `\nThis is attempt ${number}, with at most ${Math.min(10, remaining)} AI credits and ` +
-            `${Math.floor(milliseconds / 60000)} minutes remaining in the SHARED round budget. ` +
-            (number > 1 ? `Read ${path.join(output, 'attempts', String(number - 1), 'report.md')} first. ` +
-                'Do not repeat an unsuccessful approach. Try another observed pending family or a materially different proof strategy on the SAME pinned benchmark.\n' : '');
-        const args = ['-p', prompt, ...flags, '--max-ai-credits', String(probe ? limit : Math.min(10, remaining)),
-            '--usage-output-file', path.join(directory, 'usage.json')];
-        const log = fs.openSync(path.join(directory, 'agent.log'), 'w');
-        let result;
-        try { result = execute(cli, args, {cwd: source, env, timeout: milliseconds, stdio: ['ignore', log, log]}); }
-        finally { fs.closeSync(log); }
-        for (const name of ['report.md', 'rule-investigation.json', 'investigation.md']) {
-            const text = readSmall(path.join(output, name));
-            if (text) fs.writeFileSync(path.join(directory, name), text);
-        }
-        if (probe) return result.status ?? 1;
-        const usage = JSON.parse(readSmall(path.join(directory, 'usage.json')) || 'null');
-        if (usage?.aiCreditsStatus !== 'complete' || !Number.isSafeInteger(usage.totalNanoAiu) || usage.totalNanoAiu < 0)
-            throw new Error('Missing complete actual AI usage; refusing further attempts');
-        spent += usage.totalNanoAiu / 1e9;
-        attempts.push({number, credits: usage.totalNanoAiu / 1e9, exit_code: result.status,
-            elapsed_seconds: Math.round((Date.now() - started) / 1000)});
-        fs.writeFileSync(path.join(output, 'aggregate-usage.json'), JSON.stringify({credits: spent, soft_limit: limit, attempts}, null, 2));
-        fs.copyFileSync(path.join(directory, 'usage.json'), path.join(output, 'usage.json'));
-        console.log(`Repair attempt ${number}: exit ${result.status}; aggregate ${spent.toFixed(5)}/${limit} AI credits.`);
-        if (result.error) throw result.error;
-        if (result.status !== 0) return result.status ?? 1;
-        if (git(source, ['diff', '--name-only', task.source_sha]).trim() ||
-            git(source, ['ls-files', '--others', '--exclude-standard']).trim()) return 0;
+    const milliseconds = (probe ? 5 : 40) * 60000;
+    const directory = probe ? output : path.join(output, 'attempts', '1');
+    fs.mkdirSync(directory, {recursive: true});
+    const prompt = probe ? 'Reply with READY. Do not use any tools.' : readSmall(path.join(root, 'prompt.txt')) +
+        `\nUse one session with at most ${limit} AI credits and 40 minutes SHARED across all repair strategies and autopilot continuations. ` +
+        'If the first strategy produces no candidate, try up to two follow-on strategies on the SAME pinned benchmark within the remaining budget. ' +
+        'Do not repeat an unsuccessful approach. Preserve each strategy, evidence, and outcome in report.md and investigation.md. ' +
+        'Stop when a candidate is ready for independent validation, three strategies are exhausted, or only five minutes remain for the handoff.\n';
+    const args = ['-p', prompt, ...flags, '--max-ai-credits', String(limit),
+        '--usage-output-file', path.join(directory, 'usage.json')];
+    const log = fs.openSync(path.join(directory, 'agent.log'), 'w');
+    let result;
+    try { result = execute(cli, args, {cwd: source, env, timeout: milliseconds, stdio: ['ignore', log, log]}); }
+    finally { fs.closeSync(log); }
+    for (const name of ['report.md', 'rule-investigation.json', 'investigation.md']) {
+        const text = readSmall(path.join(output, name));
+        if (text) fs.writeFileSync(path.join(directory, name), text);
     }
-    return 0;
+    if (probe) return result.status ?? 1;
+    const usage = JSON.parse(readSmall(path.join(directory, 'usage.json')) || 'null');
+    if (usage?.aiCreditsStatus !== 'complete' || !Number.isSafeInteger(usage.totalNanoAiu) || usage.totalNanoAiu < 0)
+        throw new Error('Missing complete actual AI usage; refusing further attempts');
+    const spent = usage.totalNanoAiu / 1e9;
+    const attempts = [{number: 1, credits: spent, exit_code: result.status,
+        elapsed_seconds: Math.round((Date.now() - started) / 1000)}];
+    fs.writeFileSync(path.join(output, 'aggregate-usage.json'), JSON.stringify({credits: spent, soft_limit: limit, attempts}, null, 2));
+    fs.copyFileSync(path.join(directory, 'usage.json'), path.join(output, 'usage.json'));
+    console.log(`Repair session: exit ${result.status}; aggregate ${spent.toFixed(5)}/${limit} AI credits.`);
+    if (result.error) throw result.error;
+    return result.status ?? 1;
 }
 
 if (require.main === module) {

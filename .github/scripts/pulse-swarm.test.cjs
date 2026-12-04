@@ -738,22 +738,30 @@ test('an unchanged source/evidence round preserves a candidate without calling a
     assert.equal(changed.waiting_for_integration, false);
 });
 
-test('repair follow-ons share actual credits and preserve each failed investigation', t => {
+test('repair follow-ons share one minimum-30-credit session and preserve actual usage', t => {
     const f = fixture(t), taskFile = path.join(f.root, 'task.json');
     const task = JSON.parse(fs.readFileSync(taskFile));
     const checker = path.join(f.root, 'checker'); fs.writeFileSync(checker, 'fixture');
     task.prepared_checker = {ready: true, source_sha: task.source_sha, checker_windows: checker};
     task.credits = 30; fs.writeFileSync(taskFile, JSON.stringify(task));
     const limits = [];
-    assert.equal(runWorker({...f, cli: 'mock-copilot', execute(file, args) {
+    assert.equal(runWorker({...f, cli: 'mock-copilot', execute(file, args, options) {
         limits.push(Number(args[args.indexOf('--max-ai-credits') + 1]));
-        fs.writeFileSync(args[args.indexOf('--usage-output-file') + 1], JSON.stringify({aiCreditsStatus: 'complete', totalNanoAiu: 10e9}));
-        fs.writeFileSync(path.join(f.root, 'output', 'report.md'), `investigation ${limits.length}`);
+        assert.equal(limits.at(-1), 30);
+        assert.ok(args.includes('--autopilot'));
+        assert.equal(args[args.indexOf('--max-autopilot-continues') + 1], '2');
+        assert.match(args[args.indexOf('-p') + 1], /up to two follow-on strategies on the SAME pinned benchmark/);
+        assert.equal(options.timeout, 40 * 60000);
+        fs.writeFileSync(args[args.indexOf('--usage-output-file') + 1], JSON.stringify({aiCreditsStatus: 'complete', totalNanoAiu: 9e9}));
+        fs.writeFileSync(path.join(f.root, 'output', 'report.md'), 'three strategy investigations');
         return {status: 0};
     }}), 0);
-    assert.deepEqual(limits, [10, 10, 10]);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'aggregate-usage.json'))).credits, 30);
-    assert.equal(fs.readFileSync(path.join(f.root, 'output', 'attempts', '1', 'report.md'), 'utf8'), 'investigation 1');
+    assert.deepEqual(limits, [30]);
+    const usage = JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'aggregate-usage.json')));
+    assert.equal(usage.credits, 9);
+    assert.equal(usage.soft_limit, 30);
+    assert.equal(usage.attempts.length, 1);
+    assert.equal(fs.readFileSync(path.join(f.root, 'output', 'attempts', '1', 'report.md'), 'utf8'), 'three strategy investigations');
     let calls = 0;
     assert.throws(() => runWorker({...f, cli: 'mock-copilot', execute(file, args) {
         calls++; fs.writeFileSync(args[args.indexOf('--usage-output-file') + 1], '{}'); return {status: 0};
