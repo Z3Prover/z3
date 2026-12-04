@@ -286,7 +286,10 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
         }
         prepared.checker_wsl = `${prepared.arguments.WslBuildDir}/checker`;
         prepared.checker_windows = path.join(task.build_directory, validation ? 'native-validation' : 'native', 'checker');
-        prepared.wsl_arguments = ['--exec', 'bash', `${linuxRoot}/pulse-swarm-prepare-wsl.sh`, nativeRoot, linuxSource,
+        // Return before the Actions deadline so a failed build can retain its C++-only receipt.
+        prepared.build_timeout_seconds = (task.mode === 'prepare' ? 55 : 85) * 60;
+        prepared.wsl_arguments = ['--exec', 'timeout', '--kill-after=30s', `${prepared.build_timeout_seconds}s`,
+            'bash', `${linuxRoot}/pulse-swarm-prepare-wsl.sh`, nativeRoot, linuxSource,
             ...Object.entries(prepared.arguments).flatMap(([name, value]) =>
                 typeof value === 'boolean' ? value ? [`-${name}`] : [] : [`-${name}`, String(value)])];
         fs.writeFileSync(manifest, JSON.stringify(prepared, null, 2));
@@ -299,6 +302,7 @@ try {
     exit $LASTEXITCODE
 } catch { Write-Error $_; exit 1 }
 `], {cwd: source, env: buildEnv, stdio: 'inherit'});
+        prepared.build_exit_code = built.status;
         if (built.status !== 0) {
             if (cached && !validation && git(source, ['status', '--porcelain']) === sourceStatus) {
                 const cppSmoke = execute('wsl.exe', ['--exec', `${prepared.arguments.Z3InstallDir}/bin/z3`, '-in'],

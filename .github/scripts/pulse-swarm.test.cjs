@@ -396,7 +396,7 @@ test('preparation supplies an isolated verified baseline without forwarding infe
     assert.equal(prepared.arguments.Z3InstallDir, `${f.env.SWARM_WSL_ROOT}/z3/install`);
     assert.equal(prepared.arguments.Z3BuildDir, undefined);
     assert.equal(prepared.arguments.FstarExe, `${f.env.SWARM_WSL_ROOT}/tools/fstar/bin/fstar.exe`);
-    assert.deepEqual(prepared.wsl_arguments.slice(0, 5), ['--exec', 'bash',
+    assert.deepEqual(prepared.wsl_arguments.slice(0, 8), ['--exec', 'timeout', '--kill-after=30s', '5100s', 'bash',
         '/mnt/c/prepared checker/pulse-swarm-prepare-wsl.sh', f.env.SWARM_WSL_ROOT, '/mnt/c/source checkout']);
     assert.equal(calls.filter(call => call.file === 'pwsh').length, 1);
     assert.doesNotMatch(calls.find(call => call.file === 'pwsh').args.at(-1), /vcvars|ComSpec|build_ocaml_checker/);
@@ -409,7 +409,16 @@ test('preparation supplies an isolated verified baseline without forwarding infe
     assert.equal(f.git('status', '--porcelain'), '');
 });
 
+test('preparation-only mode reserves cache handoff time inside its shorter Actions limit', t => {
+    const f = preparationFixture(t);
+    fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify({...f.task, mode: 'prepare'}));
+    const prepared = prepareChecker({...f, execute: preparationExecutor(f, [])});
+    assert.deepEqual(prepared.wsl_arguments.slice(0, 5), ['--exec', 'timeout', '--kill-after=30s', '3300s', 'bash']);
+    assert.equal(prepared.arguments.RunTests, true);
+});
+
 for (const [failure, options] of [['native build', {buildStatus: 1}],
+    ['bounded build timeout', {buildStatus: 124}],
     ['PARTIAL smoke verdict', {verdict: 'unsat\n; proof-check PARTIAL 1\n'}]]) {
     test(`failed ${failure} blocks actual worker inference and retains the blocker`, t => {
         const f = preparationFixture(t);
@@ -445,9 +454,9 @@ test('preparation retains the actual WSL startup failure instead of inferring mi
     assert.match(prepared.error, /ETIMEDOUT/);
 });
 
-for (const mode of ['preserve', 'dirty-source', 'failed-smoke']) {
+for (const mode of ['preserve', 'timeout', 'dirty-source', 'failed-smoke']) {
     test(`failed full verification retains C++ only with a clean source and passing smoke: ${mode}`, t => {
-        const f = preparationFixture(t), original = preparationExecutor(f, [], {buildStatus: 1});
+        const f = preparationFixture(t), original = preparationExecutor(f, [], {buildStatus: mode === 'timeout' ? 124 : 1});
         f.task.cpp_context = 'a'.repeat(64);
         fs.writeFileSync(path.join(f.root, 'task.json'), JSON.stringify(f.task));
         const actions = [];
@@ -468,8 +477,10 @@ for (const mode of ['preserve', 'dirty-source', 'failed-smoke']) {
             return original(file, args, options);
         };
         assert.throws(() => prepareChecker({...f, env: {...f.env, SWARM_CACHE_HELPER: 'fixture-cache.py'}, execute}), /Native build preparation failed/);
-        assert.deepEqual(actions, mode === 'preserve' ? ['restore', 'snapshot'] : ['restore']);
-        assert.equal(JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json'))).ready, false);
+        assert.deepEqual(actions, ['preserve', 'timeout'].includes(mode) ? ['restore', 'snapshot'] : ['restore']);
+        const prepared = JSON.parse(fs.readFileSync(path.join(f.root, 'output', 'preparation.json')));
+        assert.equal(prepared.ready, false);
+        assert.equal(prepared.build_exit_code, mode === 'timeout' ? 124 : 1);
     });
 }
 
