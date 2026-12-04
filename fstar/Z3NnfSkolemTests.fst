@@ -355,7 +355,8 @@ let b1_context ()
   assert_norm (L.mem n92_closure (SP.elaborate_full sch n92_document).P.assertions)
 
 let b1_plain_pending () : Lemma (SP.check_document sch n92_document == Some 1) =
-  assert_norm (SP.check_document sch n92_document == Some 1)
+  assert (SP.check_document sch n92_document == Some 1) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let b1_certified () : Lemma (RD.check_root_document_epsilon sch n92_document == RD.RootCertified) =
   assert_norm (RD.check_root_document_epsilon sch n92_document == RD.RootCertified)
@@ -608,10 +609,14 @@ let cap_def (n:nat) : SK.definition =
 let c11_scope_cap ()
   : Lemma (L.length (DS.closure_binders (cap_def 4095)) == 4096 /\ DS.eligible sch (cap_def 4095) /\
            DS.closure_binders (cap_def 4096) == [] /\ not (DS.eligible sch (cap_def 4096))) =
-  assert_norm (L.length (DS.closure_binders (cap_def 4095)) == 4096);
-  assert_norm (DS.eligible sch (cap_def 4095));
-  assert_norm (DS.closure_binders (cap_def 4096) == []);
-  assert_norm (not (DS.eligible sch (cap_def 4096)))
+  assert (L.length (DS.closure_binders (cap_def 4095)) == 4096) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (DS.eligible sch (cap_def 4095)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (DS.closure_binders (cap_def 4096) == []) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (DS.eligible sch (cap_def 4096))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* C12 a referenced variable is never reinterpreted: the body reads the
    dependency #0 as Term and also (ill-typed) as Universe; the Skolem

@@ -281,7 +281,8 @@ let product_checked (clause:expr) : bool =
   pending_of PT.core_schema (th_node clause) = Some 0
 
 let o1_product_reconstructed () : Lemma (L.for_all product_checked product_reconstructed) =
-  assert_norm (L.for_all product_checked product_reconstructed)
+  assert (L.for_all product_checked product_reconstructed) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Three literals are accepted and four are refused; a conclusion that is
    not an or-clause is no clause. *)
@@ -434,7 +435,8 @@ let eq_positives : list (expr & expr) = [
 ]
 
 let o3_positives () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Wrong sign, offset, target, coefficient and constant, a different
    relation, a nonlinear atom dropped, a counterfeit `=` and a twin atom, and
@@ -462,7 +464,8 @@ let eq_mutants : list (expr & expr) = [
 ]
 
 let o3_mutants () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Int equations are outside real_equivalent. The rewrite wrapper also
    tries the general arithmetic rules, which accept these controls. *)
@@ -948,8 +951,10 @@ let rational_pairs : list (expr & expr) = [
 let o6_rational_positives ()
   : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs /\
            L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs);
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The denominators of the two difference polynomials do differ, and the
    check accepts anyway. *)
@@ -985,7 +990,8 @@ let rational_mutants : list (expr & expr) = [
 ]
 
 let o6_rational_mutants () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The VALID inequality rewrites with a rational scale keep their strictness
    on the old comparison path (a strict stays strict) and are decided by

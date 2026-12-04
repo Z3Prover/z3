@@ -341,11 +341,16 @@ let a6_regrouped ()
   : Lemma (not (Z3SortedArithmetic.equivalent a6_l a6_r) /\ not (NR.propositional_at 2 a6_l a6_r) /\
            NR.regrouped a6_l a6_r /\ NR.rewrite_ok a6_l a6_r /\
            replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r)) =
-  assert_norm (not (Z3SortedArithmetic.equivalent a6_l a6_r));
-  assert_norm (not (NR.propositional_at 2 a6_l a6_r));
-  assert_norm (NR.regrouped a6_l a6_r);
-  assert_norm (NR.rewrite_ok a6_l a6_r);
-  assert_norm (replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r))
+  assert (not (Z3SortedArithmetic.equivalent a6_l a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.propositional_at 2 a6_l a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (NR.regrouped a6_l a6_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (NR.rewrite_ok a6_l a6_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let a6_shapes : list (expr & expr) = [
   mk_or [g_ "g1"; g_ "g2"; g_ "g3"; g_ "g4"], mk_or [mk_or [g_ "g1"; g_ "g2"]; mk_or [g_ "g3"; g_ "g4"]];
@@ -444,8 +449,10 @@ let b15_shape (k:nat) : expr & expr =
 let b15_depth_admission ()
   : Lemma (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094)) /\
            not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095)))) =
-  assert_norm (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094)));
-  assert_norm (not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095))))
+  assert (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095)))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* A7 the ITE laws of bool_rewriter::mk_ite_core (NR.ite_rewritten) at every
    result sort. First the captured term-ITE leaves of the 9af capture,
@@ -1113,8 +1120,10 @@ let a7_captured_n3021 ()
 let a7_captured_n3010 ()
   : Lemma (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs /\
            ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs) =
-  assert_norm (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs);
-  assert_norm (ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs)
+  assert (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let a7_captured_n447 ()
   : Lemma (NR.ite_rewritten n447_lhs n447_rhs /\ NR.rewrite_ok n447_lhs n447_rhs /\
@@ -1746,13 +1755,18 @@ let c5_ite_node ()
            RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified /\
            RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
              RD.RootPending 1) =
-  assert_norm (not (old_paths (qi_node n447_cert n447_root_l n447_root_r)));
-  assert_norm (SP.check_node PT.core_schema [] (qi_node n447_cert n447_root_l n447_root_r) ==
-               checked n447_root_l n447_root_r);
-  assert_norm (RD.certificate_covered (S.signature PT.core_schema) (U.QuantifierIntroduction n447_cert));
-  assert_norm (RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
-               RD.RootPending 1)
+  assert (not (old_paths (qi_node n447_cert n447_root_l n447_root_r))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [] (qi_node n447_cert n447_root_l n447_root_r) ==
+               checked n447_root_l n447_root_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.certificate_covered (S.signature PT.core_schema) (U.QuantifierIntroduction n447_cert)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
+               RD.RootPending 1) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let c5_valid (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
   : Lemma (requires TR.root_model u PT.core_schema i)

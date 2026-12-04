@@ -343,11 +343,15 @@ let d2_mutant_documents ()
            is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1)))) /\
            is_pending (RD.check_root_document PT.core_schema
                          (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d))))))) =
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (lower_document (or2 (eq x zero) (ge (rem x d) zero)))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (lower_document (ge (rem x d) zero))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1)))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema
-                             (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d)))))))
+  assert (is_pending (RD.check_root_document PT.core_schema (lower_document (or2 (eq x zero) (ge (rem x d) zero))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema (lower_document (ge (rem x d) zero)))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema
+                             (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d))))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* ---------------------------------------------------------------------- *)
 (* D3. The clause theorem in every root model                                *)

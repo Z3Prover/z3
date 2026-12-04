@@ -558,11 +558,14 @@ let c2_node ()
              Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1) /\
            SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
              Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0)) =
-  assert_norm (not (old_paths i2_node));
-  assert_norm (SP.check_node PT.core_schema [] i2_node ==
-               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1));
-  assert_norm (SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
-               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0))
+  assert (not (old_paths i2_node)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [] i2_node ==
+               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
+               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The plain route leaves the top-level Skolem step and the certificate
    open; the epsilon route collects BOTH definitions (the inner one from the

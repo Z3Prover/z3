@@ -181,13 +181,18 @@ let sorted_boolean_search_rewrite_checked ()
            (match K.check_node_cached schema [] boolean_search_node with
             | Some (_, pending) -> pending == 0
             | None -> false)) =
-  assert_norm (BR.boolean_search boolean_search_wrapped_lhs boolean_search_wrapped_rhs);
-  assert_norm (not (NR.rewrite_ok boolean_search_wrapped_lhs boolean_search_wrapped_rhs));
-  assert_norm (not (NR.conditional_rewrite_ok boolean_search_wrapped_lhs boolean_search_wrapped_rhs));
-  assert_norm (K.sorted_rewrite boolean_search_node);
-  assert_norm (match K.check_node_cached schema [] boolean_search_node with
+  assert (BR.boolean_search boolean_search_wrapped_lhs boolean_search_wrapped_rhs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.rewrite_ok boolean_search_wrapped_lhs boolean_search_wrapped_rhs)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.conditional_rewrite_ok boolean_search_wrapped_lhs boolean_search_wrapped_rhs)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (K.sorted_rewrite boolean_search_node) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (match K.check_node_cached schema [] boolean_search_node with
                | Some (_, pending) -> pending == 0
-               | None -> false);
+               | None -> false) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
   K.lemma_sorted_rewrite schema booleans equality model boolean_search_node
 
 let boolean_search_definition_formula =
