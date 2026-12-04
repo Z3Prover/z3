@@ -93,9 +93,14 @@ class TestStringExtras(unittest.TestCase):
             self.assertEqual(result["status"], "model-validation-failure")
 
     def test_run_reports_model_validation_failures_but_not_timeouts_as_failures(self):
-        corpus = Path(__file__).resolve().parents[2] / "benchmarks" / "string-extras"
-        manifest = runner.load_corpus(corpus)
-        manifest["benchmarks"] = manifest["benchmarks"][:2]
+        manifest = {
+            "options": ["model_validate=true"],
+            "revision": "test-revision",
+            "benchmarks": [
+                {"file": "timeout.smt2", "baseline": "sat", "source": "timeout.smt2"},
+                {"file": "model.smt2", "baseline": "sat", "source": "model.smt2"},
+            ],
+        }
         for invalid_model in (False, True):
             with self.subTest(invalid_model=invalid_model), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
