@@ -94,11 +94,11 @@ class TestStringExtras(unittest.TestCase):
 
     def test_run_reports_model_validation_failures_but_not_timeouts_as_failures(self):
         manifest = {
-            "revision": "test",
             "options": ["model_validate=true"],
+            "revision": "test-revision",
             "benchmarks": [
-                {"file": "timeout.smt2", "source": "timeout.smt2", "baseline": "sat"},
-                {"file": "model.smt2", "source": "model.smt2", "baseline": "sat"},
+                {"file": "timeout.smt2", "baseline": "sat", "source": "timeout.smt2"},
+                {"file": "model.smt2", "baseline": "sat", "source": "model.smt2"},
             ],
         }
         for invalid_model in (False, True):

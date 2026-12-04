@@ -1173,12 +1173,21 @@ class regular_compiler {
         }
         return false;
     }
+    // `translate()` can also meet memberships that `atom()` never checked:
+    // `neg()` turns `(= (not X) true)` and `(= X false)` into `X`. Only
+    // memberships of strings are merged and pulled back, since the regex
+    // DSL and `preimage()` build string languages. Others stay opaque, and
+    // `compile()` rejects a result that still contains one.
+    bool is_string_membership(expr* e, expr*& s, expr*& r) {
+        return u.str.is_in_re(e, s, r) && u.is_string(s->get_sort());
+    }
     // Combines sibling membership facts that share one subject term before
     // falling back to a generic Boolean reconstruction: `s in R1 /\ s in R2`
     // becomes `s in (R1 /\ R2)` (meet, conjunction) and `s in R1 \/ s in R2`
     // becomes `s in (R1 \/ R2)` (join, disjunction) - a `not (s in R)` arg
-    // contributes its complement. If the args do not all share one subject,
-    // falls back to `boolean()` (an ordinary and/or/not reconstruction).
+    // contributes its complement. If the args are not all memberships of one
+    // string subject, falls back to `boolean()` (an ordinary and/or/not
+    // reconstruction).
     // This is what lets `translate()` below group e.g. the ten digit-value
     // alternatives of a decimal comparison into one combined language
     // before `preimage()` is asked to pull it back onto its root variable,
@@ -1194,7 +1203,7 @@ class regular_compiler {
             }
             expr *s, *r, *child;
             bool negative = m.is_not(arg, child);
-            if (!u.str.is_in_re(negative ? child : arg, s, r) || (subject && subject != s))
+            if (!is_string_membership(negative ? child : arg, s, r) || (subject && subject != s))
                 return boolean(conjunction, args);
             subject = s;
             languages.push_back(negative ? complement(r) : r);
@@ -1258,7 +1267,7 @@ class regular_compiler {
                     continue;
                 }
                 expr *s, *r;
-                if (u.str.is_in_re(child, s, r)) {
+                if (is_string_membership(child, s, r)) {
                     auto it = groups.find(s);
                     groups[s] = it == groups.end() ? r :
                         conjunction ? meet(it->second, r) : join(it->second, r);
@@ -1335,7 +1344,7 @@ class regular_compiler {
         }
         if (m.is_not(e, child)) {
             expr* result = translate(child, true, depth + 1);
-            if (u.str.is_in_re(result, source, language)) {
+            if (is_string_membership(result, source, language)) {
                 language = complement(language);
                 if (!defer) {
                     expr *parent, *inverse;

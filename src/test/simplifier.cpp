@@ -2637,6 +2637,40 @@ static void test_seq_regular() {
         ENSURE(state[0].fml() == mixed);
     }
     {
+        // neg() turns (= (not X) true) and (= X false) into X, so translate()
+        // meets memberships that atom() never checked. A membership of a
+        // non-string sequence must stay opaque: preimage() builds string regexes.
+        sort* int_seq = u.str.mk_seq(a.mk_int());
+        expr_ref z(m.mk_const("regular-int-z", int_seq), m);
+        expr_ref unit(u.str.mk_unit(one), m);
+        expr_ref unit_re(u.re.mk_to_re(unit), m);
+        expr_ref first(u.str.mk_at(z, zero), m);
+        expr_ref observed(u.re.mk_in_re(first, unit_re), m);
+        expr* yes = m.mk_true();
+        expr* no = m.mk_false();
+        expr_ref negated(m.mk_not(observed), m);
+        expr_ref guard(m.mk_eq(negated, yes), m);
+        expr_ref refuted(m.mk_eq(observed, no), m);
+        expr_ref unwrapped(m.mk_ite(refuted, no, yes), m);
+        expr_ref full(u.re.mk_full_seq(colon_re->get_sort()), m);
+        expr_ref anything(u.re.mk_in_re(s, full), m);
+        expr_ref both(m.mk_and(anything, guard), m);
+        expr_ref collapsed(m.mk_not(both), m);
+        expr_ref q_re(u.re.mk_to_re(text("q")), m);
+        expr_ref other(u.re.mk_in_re(s, q_re), m);
+        // An and/or group, an ite guard and a negation each read X.
+        expr_ref grouped(m.mk_or(collapsed, other), m);
+        expr_ref branched(m.mk_or(unwrapped, other), m);
+        expr_ref complemented(m.mk_not(unwrapped), m);
+        for (expr* formula : {grouped.get(), branched.get(), complemented.get()}) {
+            base_dependent_expr_state state(m);
+            state.add(dependent_expr(m, formula, nullptr, nullptr));
+            seq_regular_simplifier simp(m, params_ref(), state);
+            simp.reduce();
+            ENSURE(state[0].fml() == formula);
+        }
+    }
+    {
         expr_ref upper(a.mk_le(len, integer(8)), m);
         expr_ref shifted(a.mk_sub(len, integer(2)), m);
         expr_ref lower(a.mk_le(shifted, integer(7)), m);
