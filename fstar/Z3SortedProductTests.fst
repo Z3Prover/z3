@@ -248,17 +248,21 @@ let node_checked (lr:expr & expr) : bool =
   rewrite_pending (fst lr) (snd lr) = Some 0
 
 let p4_nodes () : Lemma (L.for_all node_checked closed_positives) =
-  assert_norm (L.for_all node_checked closed_positives)
+  assert (L.for_all node_checked closed_positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let p4_certified ()
   : Lemma (RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified /\
            RD.check_root_document_epsilon PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified /\
            RD.check_root_document PT.core_schema
              (rewrite_document (mul (num 2) (mul x y)) (mul y (mul x (num 2)))) == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified);
-  assert_norm (RD.check_root_document_epsilon PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema
-                 (rewrite_document (mul (num 2) (mul x y)) (mul y (mul x (num 2)))) == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document_epsilon PT.core_schema (rewrite_document (mul x y) (mul y x)) == RD.RootCertified) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema
+            (rewrite_document (mul (num 2) (mul x y)) (mul y (mul x (num 2)))) == RD.RootCertified) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let p4_valid (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
   : Lemma (requires TR.root_model u PT.core_schema i)
@@ -286,12 +290,18 @@ let p4_mutants ()
            node_open (mul x y, mul y x_param) /\
            node_open (mul_param x y, mul_param y x) /\
            RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul x x)) == RD.RootPending 1) =
-  assert_norm (node_open (mul x y, mul x x));
-  assert_norm (node_open (mul (mul x x) y, mul (mul x y) y));
-  assert_norm (node_open (mul (num 2) (mul x y), mul (num 3) (mul y x)));
-  assert_norm (node_open (mul x y, mul y x_param));
-  assert_norm (node_open (mul_param x y, mul_param y x));
-  assert_norm (RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul x x)) == RD.RootPending 1)
+  assert (node_open (mul x y, mul x x)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (node_open (mul (mul x x) y, mul (mul x y) y)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (node_open (mul (num 2) (mul x y), mul (num 3) (mul y x))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (node_open (mul x y, mul y x_param)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (node_open (mul_param x y, mul_param y x)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema (rewrite_document (mul x y) (mul x x)) == RD.RootPending 1) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The direct path reads closed premise-free RewriteRule equations only. *)
 let p4_shape_guards ()
