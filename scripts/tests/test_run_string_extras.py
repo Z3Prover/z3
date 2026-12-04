@@ -93,9 +93,14 @@ class TestStringExtras(unittest.TestCase):
             self.assertEqual(result["status"], "model-validation-failure")
 
     def test_run_reports_model_validation_failures_but_not_timeouts_as_failures(self):
-        corpus = Path(__file__).resolve().parents[2] / "benchmarks" / "string-extras"
-        manifest = runner.load_corpus(corpus)
-        manifest["benchmarks"] = manifest["benchmarks"][:2]
+        manifest = {
+            "revision": "test",
+            "options": ["model_validate=true"],
+            "benchmarks": [
+                {"file": "timeout.smt2", "source": "timeout.smt2", "baseline": "sat"},
+                {"file": "model.smt2", "source": "model.smt2", "baseline": "sat"},
+            ],
+        }
         for invalid_model in (False, True):
             with self.subTest(invalid_model=invalid_model), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
@@ -104,7 +109,7 @@ class TestStringExtras(unittest.TestCase):
                            subprocess.CompletedProcess([], 0,
                                '(error "an invalid model was generated")\n' if invalid_model else "sat\n", "")]
                 with patch("sys.argv", ["run_string_extras.py", "--binary", "z3",
-                                        "--output", directory, "--jobs", "1"]), \
+                                        "--corpus", directory, "--output", directory, "--jobs", "1"]), \
                         patch.object(runner, "load_corpus", return_value=manifest), \
                         patch.object(runner.subprocess, "check_output", return_value="Z3 test"), \
                         patch.object(runner.subprocess, "run", side_effect=answers) as run, \

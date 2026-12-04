@@ -43,6 +43,7 @@ Abstract:
 #include <string>
 #include <vector>
 
+#if 0
 namespace {
 
 char const* verdict_str(lbool l) {
@@ -481,7 +482,6 @@ void display_row(
 }
 
 void tst_seq_monadic_bench() {
-#if 0
     namespace fs = std::filesystem;
     std::error_code ec;
     theory_seq_params params(gparams::get_module("smt"));
@@ -557,5 +557,7 @@ void tst_seq_monadic_bench() {
               << " incomplete=" << incomplete
               << " incomplete_sat=" << incomplete_sat
               << " total_solve_ms=" << total_ms << "\n";
-#endif
 }
+#else
+void tst_seq_monadic_bench() {}
+#endif

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Microsoft Corporation
 # SPDX-License-Identifier: MIT
-"""Run the checked-in string benchmark sample with model validation."""
+"""Run a supplied string benchmark corpus with model validation."""
 
 import argparse
 from collections import Counter
@@ -69,8 +69,7 @@ def run_case(binary, corpus, entry, options, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
-    parser.add_argument("--corpus", type=Path,
-                        default=Path(__file__).resolve().parents[1] / "benchmarks" / "string-extras")
+    parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=min(4, os.cpu_count() or 1))
     args = parser.parse_args()
