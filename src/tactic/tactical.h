@@ -74,7 +74,9 @@ tactic * annotate_tactic(char const* name, tactic * t);
      <rest> is present.
    The scoped keys stay in the parameters, so nested scopes are more specific. The
    key <path>.enabled, local before global, is read and not passed on: if it is false,
-   the scope passes the goal through unchanged, like skip.
+   the scope passes the goal through unchanged, like skip. Without a value for it, the
+   step runs if \c enabled is true; a step that is off by default declares its row
+   <path>.enabled with default false and passes false here.
 
    The resulting precedence for a key at a step is: forced value of the author (set_*),
    local scoped, local unscoped, global scoped, global unscoped, author default
@@ -95,7 +97,7 @@ tactic * annotate_tactic(char const* name, tactic * t);
    explicit using-params keys. Run without the scoped settings, the output does what
    the pipeline does with them.
 */
-tactic * scope_tactic(char const * path, tactic * t);
+tactic * scope_tactic(char const * path, tactic * t, bool enabled = true);
 
 // Create a tactic that fails if the result returned by probe p is true.
 tactic * fail_if(probe * p);

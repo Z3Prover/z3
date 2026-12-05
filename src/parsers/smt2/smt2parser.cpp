@@ -3260,6 +3260,7 @@ namespace smt2 {
 			m_bv_util = nullptr;
 			m_arith_util = nullptr;
 			m_seq_util = nullptr;
+			m_datatype_util = nullptr;
 			m_pattern_validator = nullptr;
 			m_var_shifter = nullptr;
             m_symbol_stack      .reset();

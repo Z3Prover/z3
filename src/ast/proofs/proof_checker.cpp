@@ -7,8 +7,10 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/ff/ff_evidence.h"
 #include "ast/ast_ll_pp.h"
 #include "ast/ast_pp.h"
+#include "ast/ast_util.h"
 #include "ast/ast_smt_pp.h"
 #include "ast/arith_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/rewriter/expr_safe_replace.h"
@@ -18,6 +20,18 @@ Copyright (c) 2015 Microsoft Corporation
 #define IS_EQUIV(_e_) m.is_eq(_e_)
 
 #define SAME_OP(_d1_, _d2_) ((_d1_ == _d2_) || (IS_EQUIV(_d1_) && IS_EQUIV(_d2_)))
+
+static bool is_seq_proof(ast_manager& m, proof* p) {
+    return p->get_family_id() != null_family_id &&
+        p->get_family_id() == m.get_family_id("seq") && p->get_decl_kind() == OP_SEQ_PROOF;
+}
+
+static bool is_seq_closure(ast_manager& m, proof* p) {
+    if (!is_seq_proof(m, p))
+        return false;
+    symbol rule = p->get_decl()->get_parameter(0).get_symbol();
+    return rule == symbol("seq-search") || rule == symbol("seq-split");
+}
 
 proof_checker::hyp_decl_plugin::hyp_decl_plugin() :
     m_cons(nullptr),
@@ -127,12 +141,37 @@ bool proof_checker::check1(proof* p, expr_ref_vector& side_conditions) {
     if (p->get_family_id() == m.get_basic_family_id()) {
         return check1_basic(p, side_conditions);
     }
+    if (is_seq_proof(m, p))
+        return check1_seq(p, side_conditions);
 #if 0
     if (p->get_family_id() == m_spc_fid) {
         return check1_spc(p, side_conditions);
     }
 #endif
     return false;
+}
+
+bool proof_checker::check1_seq(proof* p, expr_ref_vector& side_conditions) {
+    expr* fact = m.get_fact(p);
+    expr_ref_vector premises(m);
+    for (unsigned i = 0; i < m.get_num_parents(p); ++i) {
+        proof* parent = m.get_parent(p, i);
+        add_premise(parent);
+        premises.push_back(m.get_fact(parent));
+    }
+    if (is_seq_closure(m, p)) {
+        expr* initial = nullptr, *conclusion = nullptr;
+        if (!m.is_implies(fact, initial, conclusion) || !m.is_false(conclusion))
+            return false;
+        // Closures discharge local hypotheses, so their facts must hold
+        // independently of their parents, not just follow from them.
+        side_conditions.push_back(fact);
+    }
+    else {
+        expr_ref antecedent(mk_and(premises), m);
+        side_conditions.push_back(m.mk_implies(antecedent, fact));
+    }
+    return true;
 }
 
 bool proof_checker::check1_spc(proof* p, expr_ref_vector& side_conditions) {
@@ -1209,7 +1248,7 @@ void proof_checker::get_hypotheses(proof* p, expr_ref_vector& ante) {
             continue;
         }
         // in this system all hypotheses get bound by lemmas.
-        if (m.is_lemma(p)) {
+        if (m.is_lemma(p) || is_seq_closure(m, p)) {
             m_hypotheses.insert(p, mk_nil());
             stack.pop_back();
             continue;

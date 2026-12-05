@@ -38,6 +38,7 @@ Abstract:
   UINT_  (inprocess_max,                    "inprocess.max",                    UINT_MAX,       "maximal number of inprocessing passes") \
   SYMBOL_(inprocess_out,                    "inprocess.out",                    "",             "file to dump result of the first inprocessing step and exit") \
   SYMBOL_(branching_heuristic,              "branching.heuristic",              "vsids",        "branching heuristic vsids, chb") \
+  BOOL_  (branching_stale_lowest,           "branching.stale_lowest",           true,           "vsids only: once there has been a conflict, when the best variable by activity is stale (activity below the activity increment divided by 2^10), decide the lowest-index unassigned variable instead") \
   BOOL_  (branching_anti_exploration,       "branching.anti_exploration",       false,          "apply anti-exploration heuristic for branch selection") \
   DOUBLE_(random_freq,                      "random_freq",                      0.01,           "frequency of random case splits") \
   UINT_  (random_seed,                      "random_seed",                      0,              "random seed") \

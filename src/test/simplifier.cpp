@@ -9,6 +9,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include <algorithm>
 #include <cstring>
 #include <iostream>
+#include <iterator>
 #include <string>
 #include <vector>
 #include "util/util.h"
@@ -24,6 +25,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/simplifiers/demodulator_simplifier.h"
 #include "ast/simplifiers/bit2int.h"
 #include "ast/simplifiers/recfun_finder.h"
+#include "ast/simplifiers/seq_regular_simplifier.h"
 #include "ast/occurs.h"
 #include "ast/simplifiers/solve_eqs.h"
 #include "ast/simplifiers/pull_nested_quantifiers.h"
@@ -32,12 +34,16 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/simplifiers/rewriter_simplifier.h"
 #include "ast/simplifiers/then_simplifier.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "smt/smt_solver.h"
+#include "smt/smt_context.h"
 #include "solver/solver.h"
 #include "solver/simplifier_solver.h"
+#include "solver/assertions/asserted_formulas.h"
 #include "qe/qe_tactic.h"
 #include "tactic/tactical.h"
 #include "tactic/smtlogics/smt_tactic.h"
+#include "tactic/dependent_expr_state_tactic.h"
 #include "tactic/core/solve_eqs_tactic.h"
 #include "ast/bv_decl_plugin.h"
 
@@ -648,6 +654,139 @@ static void test_proof_mode_simplifier_pipeline() {
                 expr_ref_vector assertions(m);
                 assertions.push_back(positive);
                 assertions.push_back(negative);
+                check_simplifier_proofs(m, result, assertions);
+            }
+        }
+    }
+}
+
+class assertion_test_simplifier : public dependent_expr_simplifier {
+    std::function<void(dependent_expr_state&)> m_reduce;
+public:
+    assertion_test_simplifier(ast_manager& m, dependent_expr_state& state,
+                             std::function<void(dependent_expr_state&)> reduce):
+        dependent_expr_simplifier(m, state), m_reduce(reduce) {}
+    char const* name() const override { return "assertion-test"; }
+    void reduce() override { m_reduce(m_fmls); }
+};
+
+static void test_asserted_formula_plugins() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        expr_ref atom(m.mk_const("assertion-plugin-p", m.mk_bool_sort()), m);
+        expr_ref negated(m.mk_not(atom), m);
+        expr_ref original(m.mk_not(negated), m);
+        params_ref p;
+        p.set_bool("preprocess", false);
+        smt_params params(p);
+        asserted_formulas formulas(m, params, p);
+        unsigned calls = 0;
+        formulas.register_simplifier([&](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+            return alloc(assertion_test_simplifier, m, state, [&](dependent_expr_state& state) {
+                ENSURE(calls++ == 0 && state[0].fml() == original);
+                state.update(0, dependent_expr(m, atom, nullptr, nullptr));
+            });
+        });
+        formulas.register_simplifier([&](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+            return alloc(assertion_test_simplifier, m, state, [&](dependent_expr_state& state) {
+                ENSURE(calls++ == 1 && state[0].fml() == atom);
+                state.reset_updated();
+            });
+        });
+        formulas.assert_expr(original);
+        formulas.reduce();
+        ENSURE(calls == 2 && formulas.get_num_formulas() == 1);
+        ENSURE(formulas.get_formula(0) == atom);
+    }
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        expr_ref first(m.mk_const("assertion-plugin-first", m.mk_bool_sort()), m);
+        expr_ref second(m.mk_const("assertion-plugin-second", m.mk_bool_sort()), m);
+        expr_ref input(m), atom(m);
+        params_ref p;
+        p.set_bool("preprocess", false);
+        smt_params params(p);
+        asserted_formulas formulas(m, params, p);
+        unsigned calls = 0;
+        formulas.register_simplifier([&](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+            return alloc(assertion_test_simplifier, m, state, [&](dependent_expr_state& state) {
+                ENSURE(calls++ % 2 == 0 && state.qtail() == 1 && state[0].fml() == input);
+                state.update(0, dependent_expr(m, atom, nullptr, nullptr));
+            });
+        });
+        formulas.register_simplifier([&](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+            return alloc(assertion_test_simplifier, m, state, [&](dependent_expr_state& state) {
+                ENSURE(calls++ % 2 == 1 && state[0].fml() == atom);
+                state.update(0, dependent_expr(m, input, nullptr, nullptr));
+            });
+        });
+        auto add = [&](expr* a) {
+            atom = a;
+            expr_ref negated(m.mk_not(atom), m);
+            input = m.mk_not(negated);
+            formulas.assert_expr(input);
+            formulas.reduce();
+            ENSURE(formulas.get_formula(formulas.get_num_formulas() - 1) == input);
+        };
+        add(first);
+        formulas.commit();
+        formulas.push_scope();
+        add(second);
+        ENSURE(formulas.get_qhead() == 1 && formulas.get_num_formulas() == 2);
+        formulas.pop_scope(1);
+        ENSURE(formulas.get_num_formulas() == 1);
+        formulas.reset();
+        add(second);
+        ENSURE(calls == 6);
+    }
+    for (bool proofs : {false, true}) {
+        for (bool quantified : {false, true}) {
+            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            reg_decl_plugins(m);
+            arith_util a(m);
+            sort* integer = a.mk_int();
+            func_decl_ref f(m.mk_func_decl(symbol("assertion-plugin-f"), integer, integer), m);
+            expr_ref x(m);
+            if (quantified)
+                x = m.mk_var(0, integer);
+            else
+                x = m.mk_const("assertion-plugin-x", integer);
+            expr_ref zero(a.mk_int(0), m), sum(a.mk_add(x, zero), m);
+            expr_ref fx(m.mk_app(f, x.get()), m);
+            expr_ref original(m.mk_eq(fx, sum), m);
+            if (quantified) {
+                symbol name("x");
+                original = m.mk_forall(1, &integer, &name, original);
+            }
+            params_ref p;
+            p.set_bool("preprocess", false);
+            p.set_bool("seq.regular", false);
+            p.set_sym("string_solver", symbol("seq"));
+            smt_params params(p);
+            asserted_formulas formulas(m, params, p);
+            unsigned calls = 0;
+            formulas.register_simplifier([&](ast_manager& m, params_ref const&, dependent_expr_state& state) {
+                return alloc(assertion_test_simplifier, m, state, [&](dependent_expr_state& state) {
+                    ++calls;
+                    ENSURE(state[0].fml() == original);
+                    ENSURE(state.proofs_enabled() == proofs && state.has_quantifiers() == quantified);
+                    ENSURE((state[0].pr() != nullptr) == proofs);
+                });
+            });
+            formulas.register_simplifier([](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+                return alloc(rewriter_simplifier, m, p, state);
+            });
+            formulas.assert_expr(original);
+            formulas.reduce();
+            ENSURE(calls == 1);
+            if (proofs) {
+                base_dependent_expr_state result(m);
+                for (unsigned i = 0; i < formulas.get_num_formulas(); ++i)
+                    result.add(dependent_expr(m, formulas.get_formula(i), formulas.get_formula_proof(i), nullptr));
+                expr_ref_vector assertions(m);
+                assertions.push_back(original);
                 check_simplifier_proofs(m, result, assertions);
             }
         }
@@ -1347,6 +1486,1267 @@ static void test_nested_symbolic_rotations() {
     Z3_del_context(ctx);
 }
 
+static void test_use_aware_replace_contains() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    th_rewriter rw(m);
+
+    expr_ref source(m.mk_fresh_const("source", seq.str.mk_string_sort()), m);
+    expr_ref needle(seq.str.mk_string("T"), m);
+    expr_ref replacement(seq.str.mk_string("t"), m);
+    expr_ref observed(seq.str.mk_string("Y"), m);
+    expr_ref replaced(seq.str.mk_replace(source, needle, replacement), m);
+
+    expr_ref contains(seq.str.mk_contains(replaced, observed), m);
+    expr_ref expected(seq.str.mk_contains(source, observed), m);
+    rw(contains);
+    ENSURE(contains == expected);
+
+    expr_ref needle_contains(seq.str.mk_contains(replaced, needle), m);
+    rw(needle_contains);
+    ENSURE(needle_contains != seq.str.mk_contains(source, needle));
+
+    expr_ref replacement_contains(seq.str.mk_contains(replaced, replacement), m);
+    rw(replacement_contains);
+    ENSURE(replacement_contains != seq.str.mk_contains(source, replacement));
+
+    expr_ref multi(seq.str.mk_string("YY"), m);
+    expr_ref multi_contains(seq.str.mk_contains(replaced, multi), m);
+    rw(multi_contains);
+    ENSURE(multi_contains != seq.str.mk_contains(source, multi));
+}
+
+static void test_seq_decimal_comparisons() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref_vector pin(m), cases(m);
+    auto hold = [&](expr* e) { pin.push_back(e); return e; };
+    auto integer = [&](rational const& n) { return hold(a.mk_numeral(n, true)); };
+    expr_ref s(m.mk_const("decimal-s", u.str.mk_string_sort()), m);
+    expr_ref n(m.mk_const("decimal-n", a.mk_int()), m);
+    expr* stoi = hold(u.str.mk_stoi(s));
+    enum class cmp { eq, ne, le, ge, lt, gt };
+    auto compare = [&](cmp op, expr* x, expr* y) -> expr* {
+        switch (op) {
+        case cmp::eq: return hold(m.mk_eq(x, y));
+        case cmp::ne: {
+            expr* args[] = {x, y};
+            return hold(m.mk_distinct(2, args));
+        }
+        case cmp::le: return hold(a.mk_le(x, y));
+        case cmp::ge: return hold(a.mk_ge(x, y));
+        case cmp::lt: return hold(a.mk_lt(x, y));
+        case cmp::gt: return hold(a.mk_gt(x, y));
+        default: UNREACHABLE(); return nullptr;
+        }
+    };
+    for (char const* text : {"-2", "-1", "0", "9", "10", "255", "1000",
+                            "123456789012345678901234567890"}) {
+        expr* value = integer(rational(text));
+        for (cmp op : {cmp::eq, cmp::ne, cmp::le, cmp::ge, cmp::lt, cmp::gt}) {
+            expr* formula = compare(op, stoi, value);
+            cases.push_back(formula);
+            cases.push_back(hold(m.mk_not(formula)));
+            cases.push_back(compare(op, value, stoi));
+        }
+    }
+    for (int coefficient : {-8, 8}) {
+        expr* factor = integer(rational(coefficient));
+        expr* scaled = hold(a.mk_mul(factor, stoi));
+        for (int bound : {-9, -8, -7, 7, 8, 9}) {
+            expr* value = integer(rational(bound));
+            for (cmp op : {cmp::le, cmp::ge, cmp::lt, cmp::gt}) {
+                cases.push_back(compare(op, scaled, value));
+                cases.push_back(compare(op, value, scaled));
+            }
+        }
+        expr* value = integer(rational(8));
+        cases.push_back(compare(cmp::eq, scaled, value));
+        cases.push_back(compare(cmp::ne, scaled, value));
+    }
+    expr* zero = integer(rational(0));
+    expr* one = integer(rational(1));
+    expr* first = hold(u.str.mk_substr(s, zero, one));
+    expr* minus = hold(u.str.mk_string(zstring("-")));
+    expr* negative = hold(m.mk_eq(first, minus));
+    expr* len = hold(u.str.mk_length(s));
+    expr* rest_len = hold(a.mk_sub(len, one));
+    expr* rest = hold(u.str.mk_substr(s, one, rest_len));
+    expr* rest_value = hold(u.str.mk_stoi(rest));
+    expr* negated = hold(a.mk_uminus(rest_value));
+    expr* signed_value = hold(m.mk_ite(negative, negated, stoi));
+    expr* minus_one = integer(rational(-1));
+    expr* reflected = hold(a.mk_mul(minus_one, signed_value));
+    expr* five = integer(rational(5));
+    expr* affine = hold(a.mk_add(reflected, five));
+    expr* partial = hold(m.mk_ite(negative, n, stoi));
+    for (int bound : {-1, 0, 1, 255}) {
+        expr* value = integer(rational(bound));
+        cases.push_back(compare(cmp::gt, signed_value, value));
+        cases.push_back(compare(cmp::le, affine, value));
+        cases.push_back(compare(cmp::eq, signed_value, value));
+        cases.push_back(compare(cmp::ge, partial, value));
+    }
+
+    std::vector<zstring> words{zstring()};
+    for (unsigned length = 1, begin = 0, end = 1; length <= 3; ++length) {
+        unsigned next = static_cast<unsigned>(words.size());
+        for (unsigned j = begin; j < end; ++j)
+            for (unsigned ch : {'0', '2', '9', 'a'})
+                words.push_back(words[j] + zstring(ch));
+        begin = end;
+        end = static_cast<unsigned>(words.size());
+        ENSURE(next == begin);
+    }
+    for (char const* text : {"255", "256", "270", "299", "400", "999", "1000", "1001",
+                            "0255", "00256", "0001000", "-12", "-a", "-", "0xff", "FF",
+                            "123456789012345678901234567889",
+                            "123456789012345678901234567890",
+                            "123456789012345678901234567891",
+                            "0123456789012345678901234567890",
+                            "9999999999999999999999999999999"})
+        words.push_back(zstring(text));
+    words.push_back(zstring(0x0661u));
+    words.push_back(zstring(0x1f600u));
+    for (expr* formula : cases) {
+        base_dependent_expr_state state(m);
+        expr_ref label(m.mk_const("decimal-label", m.mk_bool_sort()), m);
+        expr_dependency* dep = m.mk_leaf(label);
+        state.add(dependent_expr(m, formula, nullptr, dep));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != formula && state[0].dep() == dep);
+        expr_ref rewritten(state[0].fml(), m);
+        for (zstring const& word : words) {
+            expr_ref value(u.str.mk_string(word), m);
+            expr_safe_replace sub(m);
+            sub.insert(s, value);
+            sub.insert(n, five);
+            expr_ref original(m), result(m);
+            sub(formula, original);
+            sub(rewritten, result);
+            rw(original);
+            rw(result);
+            ENSURE(m.is_true(original) || m.is_false(original));
+            ENSURE(original == result);
+        }
+    }
+    {
+        expr_ref t(m.mk_const("decimal-t", u.str.mk_string_sort()), m);
+        expr* other = hold(u.str.mk_stoi(t));
+        expr* sum = hold(a.mk_add(stoi, other));
+        expr* relational = compare(cmp::eq, sum, n);
+        expr* bound = integer(rational(255));
+        expr* bounded = compare(cmp::gt, stoi, bound);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, bounded, nullptr, nullptr));
+        state.add(dependent_expr(m, relational, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != bounded && state[1].fml() == relational);
+        expr_ref_vector conjuncts(m);
+        flatten_and(state[0].fml(), conjuncts);
+        ENSURE(conjuncts.contains(bounded));
+        statistics st;
+        simp.collect_statistics(st);
+        bool rewritten = false;
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (!strcmp(st.get_key(i), "seq-regular-stoi-rewritten"))
+                rewritten = st.get_uint_value(i) == 1;
+        ENSURE(rewritten);
+        expr* valid = compare(cmp::ge, stoi, zero);
+        base_dependent_expr_state coupled(m);
+        coupled.add(dependent_expr(m, valid, nullptr, nullptr));
+        coupled.add(dependent_expr(m, relational, nullptr, nullptr));
+        seq_regular_simplifier keep_numeric(m, params_ref(), coupled);
+        keep_numeric.reduce();
+        ENSURE(coupled[0].fml() == valid && coupled[1].fml() == relational);
+    }
+    {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, cases.get(0), nullptr, nullptr));
+        params_ref p;
+        p.set_uint("seq_regular.max_steps", 1);
+        seq_regular_simplifier simp(m, p, state);
+        simp.reduce();
+        ENSURE(state[0].fml() == cases.get(0));
+    }
+}
+
+static void test_seq_bounded_conversions() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref s(m.mk_const("bounded-s", u.str.mk_string_sort()), m);
+    expr_ref i(m.mk_const("bounded-i", a.mk_int()), m);
+    expr_ref n(m.mk_const("bounded-n", a.mk_int()), m);
+    expr_ref c(m.mk_const("bounded-c", m.mk_bool_sort()), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m), minus_one(a.mk_int(-1), m);
+    expr_ref at(u.str.mk_at(s, i), m);
+    expr_ref x(u.str.mk_stoi(at), m);
+    expr_ref relation(m.mk_eq(x, n), m);
+    expr_ref lo(u.str.mk_string(zstring("0")), m), hi(u.str.mk_string(zstring("1")), m);
+    expr_ref digit(u.re.mk_range(lo, hi), m);
+    expr_ref binary(u.re.mk_plus(digit), m);
+    expr_ref membership(u.re.mk_in_re(s, binary), m);
+    expr_ref_vector cases(m), pin(m);
+    auto hold = [&](expr* e) { pin.push_back(e); return e; };
+    auto add = [&](expr* e) { cases.push_back(m.mk_and(relation, e)); };
+    add(m.mk_true());
+    add(membership);
+    add(hold(m.mk_not(membership)));
+    add(hold(m.mk_or(c, membership)));
+    expr_ref literal(u.str.mk_string(zstring("27")), m);
+    expr_ref exact(u.re.mk_to_re(literal), m);
+    add(hold(u.re.mk_in_re(s, exact)));
+    expr_ref repeated(u.re.mk_star(digit), m);
+    add(hold(u.re.mk_in_re(s, repeated)));
+    expr_ref excluded(u.re.mk_complement(binary), m);
+    add(hold(u.re.mk_in_re(s, excluded)));
+    expr_ref wide_hi(u.str.mk_string(zstring("9")), m);
+    expr_ref decimal_digit(u.re.mk_range(lo, wide_hi), m);
+    expr_ref decimal(u.re.mk_plus(decimal_digit), m);
+    expr_ref intersection(u.re.mk_inter(decimal, binary), m);
+    add(hold(u.re.mk_in_re(s, intersection)));
+    expr_ref branch(a.mk_uminus(x), m);
+    expr_ref signed_value(m.mk_ite(c, branch, x), m);
+    expr_ref positive(a.mk_gt(signed_value, zero), m);
+    expr_ref valid(m.mk_not(m.mk_eq(x, minus_one)), m);
+    add(positive);
+    expr_ref checked(m.mk_and(positive, valid), m);
+    add(checked);
+    expr_ref len(u.str.mk_length(s), m);
+    expr_ref order(a.mk_lt(len, n), m);
+    expr_ref minimum(m.mk_ite(order, len, n), m);
+    expr_ref maximum(m.mk_ite(order, n, len), m);
+    for (expr* term : {minimum.get(), maximum.get()}) {
+        add(hold(a.mk_ge(term, one)));
+        add(hold(a.mk_le(term, one)));
+    }
+    expr_ref part(u.str.mk_substr(s, i, one), m);
+    expr_ref converted(u.str.mk_stoi(part), m);
+    cases.push_back(m.mk_eq(converted, n));
+    vector<zstring> words;
+    for (char const* text : {"", "0", "1", "2", "5", "7", "9", "x", "-", "-1", "10", "27", "009"})
+        words.push_back(zstring(text));
+    words.push_back(zstring(0x0661u));
+    words.push_back(zstring(0x1f600u));
+    for (expr* formula : cases) {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, formula, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != formula);
+        expr_ref rewritten(state[0].fml(), m);
+        ptr_vector<expr> todo;
+        obj_hashtable<expr> seen;
+        todo.push_back(rewritten);
+        while (!todo.empty()) {
+            expr* e = todo.back();
+            todo.pop_back();
+            if (seen.contains(e)) continue;
+            seen.insert(e);
+            ENSURE(!u.str.is_stoi(e));
+            if (is_app(e)) for (expr* arg : *to_app(e)) todo.push_back(arg);
+        }
+        for (auto const& word : words) {
+            for (int offset : {-1, 0, 1, 3}) {
+                for (int value = -2; value <= 10; ++value) {
+                    for (bool choice : {false, true}) {
+                        expr_ref text(u.str.mk_string(word), m);
+                        expr_ref position(a.mk_int(offset), m), number(a.mk_int(value), m);
+                        expr_safe_replace sub(m);
+                        sub.insert(s, text);
+                        sub.insert(i, position);
+                        sub.insert(n, number);
+                        sub.insert(c, choice ? m.mk_true() : m.mk_false());
+                        expr_ref original(m), result(m);
+                        sub(formula, original);
+                        sub(rewritten, result);
+                        rw(original);
+                        rw(result);
+                        ENSURE(m.is_true(original) || m.is_false(original));
+                        ENSURE(original == result);
+                    }
+                }
+            }
+        }
+    }
+    {
+        expr_ref t(m.mk_const("bounded-t", u.str.mk_string_sort()), m);
+        expr_ref minus(u.str.mk_string(zstring("-")), m);
+        expr_ref_vector inputs(m), outputs(m);
+        inputs.push_back(relation);
+        for (expr* source : {s.get(), t.get()}) {
+            expr* length = hold(u.str.mk_length(source));
+            expr* tail_length = hold(a.mk_sub(length, one));
+            expr* tail = hold(u.str.mk_substr(source, one, tail_length));
+            expr* tail_value = hold(u.str.mk_stoi(tail));
+            expr* unsigned_value = hold(u.str.mk_stoi(source));
+            expr* prefix = hold(u.str.mk_prefix(minus, source));
+            expr* negative = hold(a.mk_uminus(tail_value));
+            expr* signed_value = hold(m.mk_ite(prefix, negative, unsigned_value));
+            inputs.push_back(a.mk_gt(signed_value, zero));
+            expr* tail_invalid = hold(m.mk_eq(minus_one, tail_value));
+            expr* tail_valid = hold(m.mk_ite(tail_invalid, m.mk_false(), m.mk_true()));
+            expr* long_enough = hold(a.mk_gt(length, one));
+            expr* negative_valid = hold(m.mk_and(tail_valid, long_enough));
+            expr* unsigned_invalid = hold(m.mk_eq(minus_one, unsigned_value));
+            expr* unsigned_valid = hold(m.mk_ite(unsigned_invalid, m.mk_false(), m.mk_true()));
+            inputs.push_back(m.mk_ite(prefix, negative_valid, unsigned_valid));
+        }
+        base_dependent_expr_state state(m);
+        for (expr* input : inputs) state.add(dependent_expr(m, input, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        for (unsigned j = 0; j < state.qtail(); ++j) outputs.push_back(state[j].fml());
+        expr_ref original(mk_and(inputs), m), rewritten(mk_and(outputs), m);
+        for (auto const& left : words) {
+            for (auto const& right : words) {
+                expr_ref l(u.str.mk_string(left), m), r(u.str.mk_string(right), m);
+                expr_ref nine(a.mk_int(9), m);
+                expr_safe_replace sub(m);
+                sub.insert(s, l);
+                sub.insert(t, r);
+                sub.insert(i, zero);
+                sub.insert(n, nine);
+                expr_ref before(m), after(m);
+                sub(original, before);
+                sub(rewritten, after);
+                rw(before);
+                rw(after);
+                ENSURE(m.is_true(before) || m.is_false(before));
+                ENSURE(before == after);
+            }
+        }
+    }
+    {
+        expr_ref domain_label(m.mk_const("bounded-domain", m.mk_bool_sort()), m);
+        expr_ref value_label(m.mk_const("bounded-value", m.mk_bool_sort()), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, membership, nullptr, m.mk_leaf(domain_label)));
+        state.add(dependent_expr(m, relation, nullptr, m.mk_leaf(value_label)));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ptr_vector<expr> premises;
+        m.linearize(state[1].dep(), premises);
+        ENSURE(premises.contains(domain_label) && premises.contains(value_label));
+    }
+    {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, relation, nullptr, nullptr));
+        params_ref p;
+        p.set_uint("seq_regular.max_steps", 1);
+        seq_regular_simplifier simp(m, p, state);
+        simp.reduce();
+        ENSURE(state[0].fml() == relation);
+    }
+    {
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        simplifier_factory factory = [](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+            return alloc(seq_regular_simplifier, m, p, state);
+        };
+        solver_ref solver(mk_simplifier_solver(mk_smt_solver(m, p, symbol()), &factory));
+        expr_ref two(a.mk_int(2), m);
+        expr_ref value(m.mk_eq(x, two), m);
+        solver->assert_expr(value);
+        ENSURE(solver->check_sat() == l_true);
+        solver->push();
+        solver->assert_expr(membership);
+        ENSURE(solver->check_sat() == l_false);
+        solver->pop(1);
+        ENSURE(solver->check_sat() == l_true);
+    }
+}
+
+static void test_seq_conversion_ranges() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref s(m.mk_const("range-s", u.str.mk_string_sort()), m);
+    expr_ref choice(m.mk_const("range-choice", m.mk_bool_sort()), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m), two(a.mk_int(2), m);
+    expr_ref part(u.str.mk_substr(s, zero, two), m);
+    expr_ref value(u.str.mk_stoi(part), m);
+    expr_ref unbounded(u.str.mk_stoi(s), m);
+    expr_ref negative(a.mk_uminus(unbounded), m);
+    expr_ref signed_value(m.mk_ite(choice, negative, value), m);
+    expr_ref threshold(a.mk_int(255), m);
+    expr_ref impossible(a.mk_gt(signed_value, threshold), m);
+    expr_ref label(m.mk_const("range-label", m.mk_bool_sort()), m);
+    {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, impossible, nullptr, m.mk_leaf(label)));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state.inconsistent());
+        ptr_vector<expr> premises;
+        m.linearize(state[0].dep(), premises);
+        ENSURE(premises.size() == 1 && premises[0] == label);
+    }
+    expr_ref_vector cases(m), pin(m);
+    auto hold = [&](expr* e) { pin.push_back(e); return e; };
+    for (int bound : {-2, -1, 0, 1, 98, 99, 100, 255}) {
+        expr* number = hold(a.mk_int(bound));
+        cases.push_back(a.mk_le(value, number));
+        cases.push_back(a.mk_gt(value, number));
+        cases.push_back(m.mk_eq(signed_value, number));
+        cases.push_back(a.mk_le(signed_value, number));
+    }
+    expr* twice = hold(a.mk_mul(hold(a.mk_int(-2)), value));
+    expr* shifted = hold(a.mk_add(twice, hold(a.mk_int(7))));
+    cases.push_back(a.mk_lt(shifted, hold(a.mk_int(-191))));
+    expr* length = hold(u.str.mk_length(part));
+    cases.push_back(a.mk_gt(length, two));
+    for (expr* formula : cases) {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, formula, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        expr_ref rewritten(state[0].fml(), m);
+        for (char const* text : {"", "0", "00", "01", "09", "98", "99", "100", "999",
+                                 "1000", "-", "-1", "x", "x9"}) {
+            for (bool sign : {false, true}) {
+                expr_ref word(u.str.mk_string(text), m);
+                expr_safe_replace sub(m);
+                sub.insert(s, word);
+                sub.insert(choice, sign ? m.mk_true() : m.mk_false());
+                expr_ref original(m), result(m);
+                sub(formula, original);
+                sub(rewritten, result);
+                rw(original);
+                rw(result);
+                ENSURE(m.is_true(original) || m.is_false(original));
+                ENSURE(original == result);
+            }
+        }
+    }
+    {
+        expr_ref disjunction(m.mk_or(choice, impossible), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, disjunction, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == choice);
+    }
+    {
+        expr_ref count(a.mk_add(one, one), m);
+        expr_ref inner(u.str.mk_substr(s, zero, count), m);
+        expr_ref len(u.str.mk_length(inner), m);
+        expr_ref remaining(a.mk_sub(len, one), m);
+        expr_ref suffix(u.str.mk_substr(inner, one, remaining), m);
+        expr_ref positive(u.str.mk_stoi(inner), m);
+        expr_ref parsed(u.str.mk_stoi(suffix), m);
+        expr_ref negated(a.mk_uminus(parsed), m);
+        expr_ref signed_part(m.mk_ite(choice, negated, positive), m);
+        expr_ref too_large(a.mk_gt(signed_part, threshold), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, too_large, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state.inconsistent());
+    }
+    {
+        expr_ref first(u.str.mk_at(s, zero), m), second(u.str.mk_at(s, one), m);
+        expr_ref d0(u.str.mk_stoi(first), m), d1(u.str.mk_stoi(second), m);
+        expr_ref valid0(a.mk_ge(d0, zero), m), valid1(a.mk_ge(d1, zero), m);
+        expr_ref guarded(m.mk_ite(choice, one, d0), m);
+        expr_ref sixteen(a.mk_int(16), m);
+        expr_ref scaled(a.mk_mul(sixteen, guarded), m);
+        expr_ref sum(a.mk_add(scaled, d1), m);
+        expr_ref nonnegative(a.mk_ge(sum, zero), m);
+        expr_ref difference(a.mk_sub(d0, d1), m), nine(a.mk_int(9), m);
+        expr_ref bounded(a.mk_le(difference, nine), m);
+        expr_ref ordered(a.mk_ge(difference, zero), m);
+        for (expr* comparison : {nonnegative.get(), bounded.get(), ordered.get()}) {
+            expr_ref_vector inputs(m);
+            inputs.push_back(valid0);
+            inputs.push_back(valid1);
+            inputs.push_back(comparison);
+            base_dependent_expr_state state(m);
+            for (expr* input : inputs)
+                state.add(dependent_expr(m, input, nullptr, nullptr));
+            seq_regular_simplifier simp(m, params_ref(), state);
+            simp.reduce();
+            expr_ref original(mk_and(inputs), m);
+            expr_ref_vector results(m);
+            for (unsigned i = 0; i < state.qtail(); ++i)
+                results.push_back(state[i].fml());
+            expr_ref rewritten(mk_and(results), m);
+            if (comparison != ordered) {
+                expr *source, *language;
+                ENSURE(u.str.is_in_re(state[0].fml(), source, language) && source == s);
+            }
+            for (char const* text : {"", "0", "9", "x", "90", "09", "99", "01", "123", "x9"}) {
+                for (bool sign : {false, true}) {
+                    expr_ref word(u.str.mk_string(text), m);
+                    expr_safe_replace sub(m);
+                    sub.insert(s, word);
+                    sub.insert(choice, sign ? m.mk_true() : m.mk_false());
+                    expr_ref expected(m), actual(m);
+                    sub(original, expected);
+                    sub(rewritten, actual);
+                    rw(expected);
+                    rw(actual);
+                    ENSURE(m.is_true(expected) || m.is_false(expected));
+                    ENSURE(actual == expected);
+                }
+            }
+        }
+    }
+}
+
+static void test_seq_regular_replacement_equality() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    th_rewriter rw(m);
+    expr_ref s(m.mk_const("replacement-source", u.str.mk_string_sort()), m);
+    expr_ref t(m.mk_const("replacement-other", s->get_sort()), m);
+    expr_ref_vector pin(m);
+    auto replace = [&](expr* source, char const* pattern, char const* replacement) {
+        expr_ref p(u.str.mk_string(pattern), m), r(u.str.mk_string(replacement), m);
+        expr* args[] = {source, p, r};
+        pin.push_back(m.mk_app(u.get_family_id(), OP_SEQ_REPLACE_ALL, 3, args));
+        return pin.back();
+    };
+    auto check = [&](expr* left, expr* right, bool supported) {
+        expr_ref formula(m.mk_eq(left, right), m);
+        for (bool positive : {false, true}) {
+            expr_ref input(positive ? formula.get() : m.mk_not(formula), m);
+            base_dependent_expr_state state(m);
+            state.add(dependent_expr(m, input, nullptr, nullptr));
+            seq_regular_simplifier simp(m, params_ref(), state);
+            simp.reduce();
+            expr_ref output(state[0].fml(), m);
+            ENSURE((output != input) == supported);
+            for (char const* text : {"", "a", "b", "ab", "ba", "aab", "abc", "cba", "cc", "\xc3\xa9"}) {
+                expr_ref value(u.str.mk_string(text), m);
+                expr_safe_replace sub(m);
+                sub.insert(s, value);
+                sub.insert(t, value);
+                expr_ref expected(m), actual(m);
+                sub(input, expected);
+                sub(output, actual);
+                rw(expected);
+                rw(actual);
+                ENSURE(m.is_true(expected) || m.is_false(expected));
+                ENSURE(actual == expected);
+            }
+        }
+    };
+    expr* left = replace(s, "a", "01");
+    expr* right = replace(s, "a", "10");
+    check(left, right, true);
+    left = replace(left, "b", "111");
+    right = replace(right, "b", "111");
+    check(left, right, true);
+    left = replace(s, "a", "b");
+    left = replace(left, "b", "00");
+    right = replace(s, "b", "00");
+    right = replace(right, "a", "00");
+    check(left, right, true);
+    left = replace(left, "c", "");
+    right = replace(right, "c", "");
+    check(left, right, true);
+    left = replace(s, "a", "");
+    right = replace(s, "b", "");
+    right = replace(right, "a", "b");
+    check(left, right, false);
+    left = replace(s, "ab", "00");
+    right = replace(s, "ab", "11");
+    check(left, right, false);
+    left = replace(s, "a", "01");
+    right = replace(t, "a", "10");
+    check(left, right, false);
+    {
+        expr_ref alias(m.mk_const("replacement-alias", s->get_sort()), m);
+        expr_ref output(m.mk_const("replacement-output", s->get_sort()), m);
+        expr_ref block(m.mk_const("replacement-block", s->get_sort()), m);
+        expr_ref literal(u.str.mk_string("01"), m);
+        expr* args[] = {alias, u.str.mk_string("a"), block};
+        expr_ref transformed(m.mk_app(u.get_family_id(), OP_SEQ_REPLACE_ALL, 3, args), m);
+        expr_ref_vector inputs(m);
+        inputs.push_back(m.mk_eq(alias, s));
+        inputs.push_back(m.mk_eq(block, literal));
+        inputs.push_back(m.mk_eq(output, transformed));
+        right = replace(s, "a", "10");
+        inputs.push_back(m.mk_eq(output, right));
+        expr_ref original(mk_and(inputs), m);
+        base_dependent_expr_state state(m);
+        for (expr* input : inputs) state.add(dependent_expr(m, input, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != inputs[0]);
+        expr_ref_vector conjuncts(m);
+        flatten_and(state[0].fml(), conjuncts);
+        ENSURE(any_of(conjuncts, [&](expr* e) {
+            expr *source, *language;
+            return u.str.is_in_re(e, source, language) && source == s;
+        }));
+        for (char const* text : {"", "a", "b", "ab", "ba"}) {
+            expr_ref value(u.str.mk_string(text), m);
+            for (char const* result : {"", "01", "10", "b"}) {
+                expr_ref output_value(u.str.mk_string(result), m);
+                expr_safe_replace sub(m);
+                sub.insert(s, value);
+                sub.insert(alias, value);
+                sub.insert(block, literal);
+                sub.insert(output, output_value);
+                expr_ref expected(m), actual(m);
+                sub(original, expected);
+                sub(state[0].fml(), actual);
+                rw(expected);
+                rw(actual);
+                ENSURE(m.is_true(expected) || m.is_false(expected));
+                ENSURE(actual == expected);
+            }
+        }
+    }
+}
+
+static void test_seq_regular_definitions() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref s(m.mk_const("defined-s", u.str.mk_string_sort()), m);
+    expr_ref h(m.mk_const("defined-head", s->get_sort()), m);
+    expr_ref t(m.mk_const("defined-tail", s->get_sort()), m);
+    expr_ref c(m.mk_const("defined-character", s->get_sort()), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+    expr_ref colon(u.str.mk_string(":"), m), alphabet(u.str.mk_string("aX"), m);
+    expr_ref dot(u.str.mk_string("."), m);
+    expr_ref index(u.str.mk_index(s, colon, zero), m);
+    expr_ref after(a.mk_add(index, one), m);
+    expr_ref len(u.str.mk_length(s), m);
+    expr_ref rest(a.mk_sub(len, after), m);
+    expr_ref head(u.str.mk_substr(s, zero, index), m);
+    expr_ref tail(u.str.mk_substr(s, after, rest), m);
+    expr_ref character(u.str.mk_at(h, zero), m);
+    expr_ref_vector definitions(m), inputs(m), pin(m);
+    definitions.push_back(m.mk_eq(h, head));
+    definitions.push_back(m.mk_eq(t, tail));
+    definitions.push_back(m.mk_eq(c, character));
+    inputs.append(definitions);
+    inputs.push_back(u.str.mk_contains(alphabet, c));
+    pin.push_back(u.str.mk_length(h));
+    inputs.push_back(m.mk_eq(pin.back(), one));
+    pin.push_back(u.str.mk_length(t));
+    inputs.push_back(a.mk_gt(pin.back(), zero));
+    pin.push_back(u.str.mk_contains(t, dot));
+    inputs.push_back(m.mk_not(pin.back()));
+    expr_ref original(mk_and(inputs), m);
+    for (bool labeled : {false, true}) {
+        base_dependent_expr_state state(m);
+        for (expr* input : inputs) {
+            expr_ref label(m.mk_fresh_const("definition-label", m.mk_bool_sort()), m);
+            pin.push_back(label);
+            state.add(dependent_expr(m, input, nullptr, labeled ? m.mk_leaf(label) : nullptr));
+        }
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        expr_ref rewritten(state[0].fml(), m);
+        ENSURE(rewritten != inputs[0]);
+        expr_ref_vector conjuncts(m);
+        flatten_and(rewritten, conjuncts);
+        for (expr* definition : definitions) ENSURE(conjuncts.contains(definition));
+        bool membership = false;
+        for (expr* conjunct : conjuncts) {
+            expr *source, *language;
+            membership |= u.str.is_in_re(conjunct, source, language) && source == s;
+        }
+        ENSURE(membership);
+        if (labeled) {
+            ptr_vector<expr> premises;
+            m.linearize(state[0].dep(), premises);
+            ENSURE(premises.size() == inputs.size());
+        }
+        for (char const* text : {"", "a", "a:", ":a", "a:b", "X:q", "a:b.c",
+                                 "a:b:c", "b:q", "aa:b"}) {
+            for (bool wrong_character : {false, true}) {
+                expr_ref word(u.str.mk_string(text), m);
+                expr_safe_replace sub(m);
+                sub.insert(s, word);
+                for (expr* definition : definitions) {
+                    app* eq = to_app(definition);
+                    expr_ref value(m);
+                    sub(eq->get_arg(1), value);
+                    rw(value);
+                    if (wrong_character && eq->get_arg(0) == c)
+                        value = u.str.mk_string("z");
+                    sub.insert(eq->get_arg(0), value);
+                }
+                expr_ref expected(m), actual(m);
+                sub(original, expected);
+                sub(rewritten, actual);
+                rw(expected);
+                rw(actual);
+                ENSURE(m.is_true(expected) || m.is_false(expected));
+                ENSURE(actual == expected);
+            }
+        }
+    }
+    {
+        expr_ref other(m.mk_const("defined-other", s->get_sort()), m);
+        expr_ref relation(m.mk_eq(s, other), m);
+        base_dependent_expr_state state(m);
+        for (expr* input : inputs)
+            state.add(dependent_expr(m, input, nullptr, nullptr));
+        state.add(dependent_expr(m, relation, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        for (unsigned i = 0; i < inputs.size(); ++i)
+            ENSURE(state[i].fml() == inputs[i]);
+        ENSURE(state[inputs.size()].fml() == relation);
+    }
+    {
+        expr_ref recursive(u.str.mk_at(h, zero), m);
+        expr_ref definition(m.mk_eq(h, recursive), m);
+        expr_ref observation(u.str.mk_contains(alphabet, h), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, definition, nullptr, nullptr));
+        state.add(dependent_expr(m, observation, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == definition && state[1].fml() == observation);
+    }
+    {
+        expr_ref flag(m.mk_const("conditional-definition", m.mk_bool_sort()), m);
+        expr_ref conditional(m.mk_or(flag, definitions.get(0)), m);
+        expr_ref observation(u.str.mk_contains(alphabet, character), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, conditional, nullptr, nullptr));
+        state.add(dependent_expr(m, observation, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == conditional && state[1].fml() == observation);
+    }
+}
+
+static void test_seq_regular_group_order() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    expr_ref needle(u.str.mk_string("a"), m);
+    expr_ref_vector observations(m);
+    for (char const* name : {"regular-order-x", "regular-order-y", "regular-order-z"}) {
+        expr_ref subject(m.mk_const(name, u.str.mk_string_sort()), m);
+        observations.push_back(u.str.mk_contains(subject, needle));
+    }
+    for (bool conjunction : {false, true}) {
+        unsigned order[] = {0, 1, 2};
+        expr_ref expected(m);
+        do {
+            expr_ref_vector args(m);
+            for (unsigned i : order)
+                args.push_back(observations.get(i));
+            expr_ref input(conjunction ? m.mk_and(args) : m.mk_or(args), m);
+            base_dependent_expr_state state(m);
+            state.add(dependent_expr(m, input, nullptr, nullptr));
+            seq_regular_simplifier simp(m, params_ref(), state);
+            simp.reduce();
+            ENSURE(state[0].fml() != input);
+            if (!expected)
+                expected = state[0].fml();
+            else
+                ENSURE(state[0].fml() == expected);
+        }
+        while (std::next_permutation(std::begin(order), std::end(order)));
+    }
+}
+
+static void test_seq_regular() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    arith_util a(m);
+    {
+        expr_ref shared(m.mk_const("regular-shared", m.mk_bool_sort()), m);
+        for (unsigned i = 0; i < 40; ++i) {
+            expr_ref negated(m.mk_not(shared), m);
+            shared = m.mk_or(shared, negated);
+        }
+        scoped_rlimit limit(m.limit(), 200);
+        ENSURE(!seq_regular_simplifier::has_string_terms(m, shared));
+        ENSURE(m.inc());
+    }
+    expr_ref_vector pin(m), cases(m);
+    auto hold = [&](expr* e) { pin.push_back(e); return e; };
+    auto text = [&](char const* s) { return hold(u.str.mk_string(zstring(s))); };
+    auto integer = [&](int n) { return hold(a.mk_int(n)); };
+    auto contains = [&](expr* s, char const* t) { return hold(u.str.mk_contains(s, text(t))); };
+    auto eq = [&](expr* s, char const* t) { return hold(m.mk_eq(s, text(t))); };
+    expr_ref s(m.mk_const("regular-s", u.str.mk_string_sort()), m);
+    expr* a_word = text("a");
+    expr* b_word = text("b");
+    expr* colon = text(":");
+    expr* empty = text("");
+    expr* zero = integer(0);
+    expr* one = integer(1);
+    expr* len = hold(u.str.mk_length(s));
+    expr* index = hold(u.str.mk_index(s, colon, zero));
+    expr* after = hold(a.mk_add(index, one));
+    expr* tail_len = hold(a.mk_sub(len, after));
+    expr* prefix = hold(u.str.mk_substr(s, zero, index));
+    expr* through_len = hold(a.mk_add(index, one));
+    expr* through = hold(u.str.mk_substr(s, zero, through_len));
+    expr* tail = hold(u.str.mk_substr(s, after, tail_len));
+    expr* from_len = hold(a.mk_sub(len, index));
+    expr* from = hold(u.str.mk_substr(s, index, from_len));
+    expr* last_pos = hold(a.mk_sub(len, one));
+    expr* last = hold(u.str.mk_at(s, last_pos));
+    expr* first = hold(u.str.mk_at(s, zero));
+    expr* trim = hold(u.str.mk_substr(s, zero, last_pos));
+    expr* fixed = hold(u.str.mk_substr(s, one, integer(2)));
+    expr* drop_len = hold(a.mk_sub(len, one));
+    expr* drop = hold(u.str.mk_substr(s, one, drop_len));
+    expr* replaced = hold(u.str.mk_replace(s, a_word, b_word));
+    expr* twice = hold(u.str.mk_replace(replaced, a_word, b_word));
+    for (expr* part : {prefix, through, tail, from, last, first, trim, fixed, drop}) {
+        cases.push_back(contains(part, "a"));
+        expr* no_a = hold(m.mk_not(contains(part, "a")));
+        expr* no_b = hold(m.mk_not(contains(part, "b")));
+        cases.push_back(m.mk_and(no_a, no_b));
+        cases.push_back(eq(part, ""));
+    }
+    cases.push_back(hold(m.mk_not(contains(twice, "a"))));
+    cases.push_back(contains(replaced, "a"));
+    cases.push_back(eq(replaced, "b"));
+    cases.push_back(eq(replaced, "ab"));
+    cases.push_back(eq(replaced, "ba"));
+    cases.push_back(eq(replaced, ""));
+    expr* replaced_index = hold(u.str.mk_index(replaced, colon, zero));
+    expr* replaced_after = hold(a.mk_add(replaced_index, one));
+    expr* replaced_len = hold(u.str.mk_length(replaced));
+    expr* replaced_tail_len = hold(a.mk_sub(replaced_len, replaced_after));
+    expr* replaced_tail = hold(u.str.mk_substr(replaced, replaced_after, replaced_tail_len));
+    cases.push_back(contains(replaced_tail, ":"));
+    expr* a_range = hold(u.re.mk_range(a_word, a_word));
+    expr* b_range = hold(u.re.mk_range(b_word, b_word));
+    expr* ab_range = hold(u.re.mk_union(a_range, b_range));
+    expr* ab_loop = hold(u.re.mk_loop(ab_range, 1, 2));
+    expr* colon_re = hold(u.re.mk_to_re(colon));
+    expr* ab_suffix = hold(u.re.mk_concat(ab_loop, colon_re));
+    expr* surrounded = hold(u.re.mk_concat(colon_re, ab_suffix));
+    cases.push_back(hold(u.re.mk_in_re(replaced, surrounded)));
+    expr* erase = hold(u.str.mk_replace(s, text("aa"), empty));
+    cases.push_back(eq(erase, "b"));
+    expr* prepend = hold(u.str.mk_replace(s, empty, a_word));
+    cases.push_back(eq(prepend, "ab"));
+    expr* constant_prefix = hold(u.str.mk_concat(text("a"), s));
+    expr* constant_suffix = hold(u.str.mk_concat(s, text("a")));
+    cases.push_back(eq(constant_prefix, "ab"));
+    cases.push_back(eq(constant_suffix, "ba"));
+    cases.push_back(hold(a.mk_ge(index, integer(-1))));
+    expr* remaining = hold(a.mk_sub(len, index));
+    cases.push_back(hold(a.mk_ge(remaining, one)));
+    expr* prefix_a = contains(prefix, "a");
+    expr* last_empty = eq(last, "");
+    cases.push_back(hold(m.mk_or(prefix_a, last_empty)));
+    expr* tail_b = contains(tail, "b");
+    expr* both_parts = hold(m.mk_and(prefix_a, tail_b));
+    cases.push_back(hold(m.mk_not(both_parts)));
+    expr* conditional = hold(m.mk_ite(prefix_a, tail_b, last_empty));
+    cases.push_back(conditional);
+    cases.push_back(hold(m.mk_not(conditional)));
+    expr* first_a = contains(first, "a");
+    expr* first_b = eq(first, "b");
+    cases.push_back(hold(u.str.mk_contains(text("aX"), first)));
+    cases.push_back(hold(u.str.mk_contains(empty, first)));
+    expr* first_either = hold(m.mk_or(first_a, first_b));
+    cases.push_back(first_either);
+    cases.push_back(hold(m.mk_and(first_either, prefix_a)));
+    expr* impossible_first = hold(m.mk_and(first_a, first_b));
+    cases.push_back(hold(m.mk_or(impossible_first, tail_b)));
+    expr* fixed_b = eq(fixed, "b");
+    cases.push_back(hold(m.mk_ite(first_a, conditional, fixed_b)));
+    cases.push_back(hold(a.mk_lt(len, integer(2))));
+    cases.push_back(hold(a.mk_ge(len, integer(3))));
+    cases.push_back(contains(constant_prefix, "b"));
+    cases.push_back(hold(m.mk_not(contains(constant_suffix, "b"))));
+    expr* reinsert = hold(u.str.mk_replace(s, a_word, text("aa")));
+    expr* delete_a = hold(u.str.mk_replace(s, a_word, empty));
+    cases.push_back(hold(m.mk_not(contains(reinsert, "a"))));
+    cases.push_back(hold(m.mk_not(contains(delete_a, "a"))));
+    expr* split_rejoin = hold(u.str.mk_replace(through, colon, b_word));
+    split_rejoin = hold(u.str.mk_concat(split_rejoin, tail));
+    cases.push_back(eq(split_rejoin, "ab"));
+
+    std::vector<zstring> words{zstring()};
+    for (unsigned length = 1, begin = 0, end = 1; length <= 4; ++length) {
+        unsigned next = static_cast<unsigned>(words.size());
+        for (unsigned j = begin; j < end; ++j)
+            for (unsigned ch : {97u, 98u, 58u, 10u, 0x1f600u})
+                words.push_back(words[j] + zstring(ch));
+        begin = end; end = static_cast<unsigned>(words.size());
+        ENSURE(next == begin);
+    }
+    th_rewriter rw(m);
+    for (int width : {2, 3}) {
+        expr* bounded = hold(u.str.mk_substr(s, zero, integer(width)));
+        expr* bounded_length = hold(u.str.mk_length(bounded));
+        expr_ref remaining(a.mk_sub(bounded_length, one), m);
+        rw(remaining);
+        expr* bounded_tail = hold(u.str.mk_substr(bounded, one, remaining));
+        cases.push_back(contains(bounded_tail, "a"));
+        cases.push_back(eq(bounded_tail, ""));
+    }
+    {
+        expr* expanded = hold(u.str.mk_replace(s, a_word, text("bb")));
+        expr* character = hold(u.re.mk_full_char(colon_re->get_sort()));
+        expr* two_chars = hold(u.re.mk_loop(character, 2, 2));
+        expr* formula = hold(u.re.mk_in_re(expanded, two_chars));
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, formula, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == formula);
+    }
+    for (expr* formula : cases) {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, formula, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        if (state[0].fml() == formula)
+            std::cerr << "regularization did not apply: " << mk_pp(formula, m) << "\n";
+        ENSURE(state[0].fml() != formula);
+        expr_ref rewritten(state[0].fml(), m);
+        for (auto const& word : words) {
+            expr_ref value(u.str.mk_string(word), m);
+            expr_safe_replace sub(m);
+            sub.insert(s, value);
+            expr_ref original(m), result(m);
+            sub(formula, original);
+            sub(rewritten, result);
+            rw(original);
+            rw(result);
+            ENSURE(m.is_true(original) || m.is_false(original));
+            ENSURE(original == result);
+        }
+    }
+    {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, conditional, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        expr *source, *language;
+        ENSURE(u.str.is_in_re(state[0].fml(), source, language) && source == s);
+    }
+    {
+        base_dependent_expr_state state(m);
+        expr_ref no_a(m.mk_not(contains(prefix, "a")), m);
+        expr_ref no_b(m.mk_not(contains(prefix, "b")), m);
+        state.add(dependent_expr(m, no_a, nullptr, nullptr));
+        state.add(dependent_expr(m, no_b, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != no_a && m.is_true(state[1].fml()));
+        expr* root;
+        expr* language;
+        ENSURE(u.str.is_in_re(state[0].fml(), root, language) && root == s);
+    }
+    {
+        expr_ref binding(eq(s, "ab:"), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, binding, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == binding);
+
+        state.add(dependent_expr(m, contains(prefix, "a"), nullptr, nullptr));
+        simp.reduce();
+        expr_ref_vector conjuncts(m);
+        flatten_and(state[0].fml(), conjuncts);
+        bool retained = false;
+        for (expr* conjunct : conjuncts)
+            retained |= conjunct == binding;
+        ENSURE(retained);
+    }
+    {
+        expr_ref symbolic_range(u.re.mk_range(s, s), m);
+        expr_ref membership(u.re.mk_in_re(s, symbolic_range), m);
+        expr_ref length(m.mk_eq(len, one), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, membership, nullptr, nullptr));
+        state.add(dependent_expr(m, length, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == membership && state[1].fml() == length);
+    }
+    {
+        expr_ref t(m.mk_const("regular-goal-t", u.str.mk_string_sort()), m);
+        expr_ref t_first(u.str.mk_at(t, zero), m);
+        goal_ref goal = alloc(::goal, m, false, false, false);
+        goal->assert_expr(contains(prefix, "a"));
+        goal->assert_expr(contains(t_first, "b"));
+        tactic_ref tactic = alloc(dependent_expr_state_tactic, m, params_ref(),
+            [](ast_manager& m, params_ref const& p, dependent_expr_state& state) -> dependent_expr_simplifier* {
+                return alloc(seq_regular_simplifier, m, p, state);
+            });
+        goal_ref_buffer result;
+        (*tactic)(goal, result);
+        ENSURE(result.size() == 1 && result[0]->size() == 2);
+        for (unsigned i = 0; i < result[0]->size(); ++i) {
+            expr* root;
+            expr* language;
+            ENSURE(u.str.is_in_re(result[0]->form(i), root, language));
+            ENSURE(root == s || root == t);
+        }
+    }
+    struct {
+        bool enabled;
+        char const* solver;
+        bool preprocess;
+    } configurations[] = {{false, "nseq", true}, {true, "nseq", true}, {true, "seq", false}};
+    for (auto const& config : configurations) {
+        params_ref p;
+        p.set_sym("string_solver", symbol(config.solver));
+        p.set_bool("preprocess", config.preprocess);
+        p.set_bool("seq.regular", config.enabled);
+        smt_params params(p);
+        asserted_formulas formulas(m, params, p);
+        expr_ref no_a(m.mk_not(contains(prefix, "a")), m);
+        expr_ref no_b(m.mk_not(contains(prefix, "b")), m);
+        formulas.assert_expr(no_a);
+        formulas.assert_expr(no_b);
+        formulas.reduce();
+        statistics st;
+        formulas.collect_statistics(st);
+        bool rewritten = false;
+        for (unsigned i = 0; i < st.size(); ++i)
+            rewritten |= std::strcmp(st.get_key(i), "seq-regular-rewritten") == 0;
+        ENSURE(rewritten == config.enabled);
+        if (config.enabled) {
+            expr* root;
+            expr* language;
+            ENSURE(formulas.get_num_formulas() == 1);
+            ENSURE(u.str.is_in_re(formulas.get_formula(0), root, language) && root == s);
+        }
+
+        solver_ref solver(mk_smt_solver(m, p, symbol()));
+        solver->assert_expr(eq(s, "ab:"));
+        ENSURE(solver->check_sat() == l_true);
+        solver->push();
+        solver->assert_expr(no_a);
+        ENSURE(solver->check_sat() == l_false);
+        solver->pop(1);
+        ENSURE(solver->check_sat() == l_true);
+    }
+    {
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        smt_params params(p);
+        asserted_formulas formulas(m, params, p);
+        formulas.assert_expr(cases.get(0));
+        p.set_bool("seq.regular", false);
+        formulas.updt_params(p);
+        formulas.reduce();
+        statistics st;
+        formulas.collect_statistics(st);
+        ENSURE(st.size() == 0);
+    }
+    {
+        solver_ref solver(mk_smt_solver(m, params_ref(), symbol()));
+        solver->assert_expr(hold(a.mk_ge(len, integer(2))));
+        ENSURE(solver->check_sat() == l_true);
+        solver->assert_expr(hold(a.mk_gt(len, integer(2))));
+        ENSURE(solver->check_sat() == l_true);
+        statistics st;
+        solver->collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            ENSURE(std::strcmp(st.get_key(i), "seq-regular-rewritten") != 0);
+    }
+    {
+        base_dependent_expr_state state(m);
+        expr_ref label(m.mk_const("regular-label", m.mk_bool_sort()), m);
+        expr_dependency* dep = m.mk_leaf(label);
+        state.add(dependent_expr(m, cases.get(0), nullptr, dep));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() != cases.get(0) && state[0].dep() == dep);
+    }
+    {
+        base_dependent_expr_state state(m);
+        sort* sorts[] = {u.str.mk_string_sort()};
+        symbol names[] = {symbol("x")};
+        expr_ref quantified(m.mk_forall(1, sorts, names, m.mk_true()), m);
+        state.add(dependent_expr(m, cases.get(0), nullptr, nullptr));
+        state.add(dependent_expr(m, quantified, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == cases.get(0) && state[1].fml() == quantified);
+    }
+    {
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        simplifier_factory factory = [](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+            return alloc(seq_regular_simplifier, m, p, state);
+        };
+        solver_ref solver(mk_simplifier_solver(mk_smt_solver(m, p, symbol()), &factory));
+        solver->assert_expr(eq(s, "a:"));
+        ENSURE(solver->check_sat() == l_true);
+        model_ref model;
+        solver->get_model(model);
+        expr_ref value(m);
+        ENSURE(model.get() && model->eval(to_app(s)->get_decl(), value) && value == text("a:"));
+        solver->push();
+        solver->assert_expr(hold(m.mk_not(contains(s, "a"))));
+        ENSURE(solver->check_sat() == l_false);
+        solver->pop(1);
+        ENSURE(solver->check_sat() == l_true);
+        expr_ref assumption(eq(s, "b"), m);
+        expr* assumptions[] = {assumption};
+        ENSURE(solver->check_sat(1, assumptions) == l_false);
+        ENSURE(solver->check_sat() == l_true);
+        expr_ref label(m.mk_const("regular-conflict", m.mk_bool_sort()), m);
+        solver->assert_expr(eq(s, "b"), label);
+        ENSURE(solver->check_sat() == l_false);
+        expr_ref_vector core(m);
+        solver->get_unsat_core(core);
+        ENSURE(core.size() == 1 && core.get(0) == label);
+    }
+    {
+        base_dependent_expr_state state(m);
+        expr_ref t(m.mk_const("regular-t", u.str.mk_string_sort()), m);
+        expr_ref relational(m.mk_eq(s, t), m);
+        state.add(dependent_expr(m, cases.get(0), nullptr, nullptr));
+        state.add(dependent_expr(m, relational, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == cases.get(0) && state[1].fml() == relational);
+    }
+    {
+        base_dependent_expr_state state(m);
+        expr_ref t(m.mk_const("regular-ite-t", u.str.mk_string_sort()), m);
+        expr_ref relational(m.mk_eq(s, t), m);
+        expr_ref mixed(m.mk_ite(prefix_a, tail_b, relational), m);
+        state.add(dependent_expr(m, mixed, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == mixed);
+    }
+    {
+        // neg() turns (= (not X) true) and (= X false) into X, so translate()
+        // meets memberships that atom() never checked. A membership of a
+        // non-string sequence must stay opaque: preimage() builds string regexes.
+        sort* int_seq = u.str.mk_seq(a.mk_int());
+        expr_ref z(m.mk_const("regular-int-z", int_seq), m);
+        expr_ref unit(u.str.mk_unit(one), m);
+        expr_ref unit_re(u.re.mk_to_re(unit), m);
+        expr_ref first(u.str.mk_at(z, zero), m);
+        expr_ref observed(u.re.mk_in_re(first, unit_re), m);
+        expr* yes = m.mk_true();
+        expr* no = m.mk_false();
+        expr_ref negated(m.mk_not(observed), m);
+        expr_ref guard(m.mk_eq(negated, yes), m);
+        expr_ref refuted(m.mk_eq(observed, no), m);
+        expr_ref unwrapped(m.mk_ite(refuted, no, yes), m);
+        expr_ref full(u.re.mk_full_seq(colon_re->get_sort()), m);
+        expr_ref anything(u.re.mk_in_re(s, full), m);
+        expr_ref both(m.mk_and(anything, guard), m);
+        expr_ref collapsed(m.mk_not(both), m);
+        expr_ref q_re(u.re.mk_to_re(text("q")), m);
+        expr_ref other(u.re.mk_in_re(s, q_re), m);
+        // An and/or group, an ite guard and a negation each read X.
+        expr_ref grouped(m.mk_or(collapsed, other), m);
+        expr_ref branched(m.mk_or(unwrapped, other), m);
+        expr_ref complemented(m.mk_not(unwrapped), m);
+        for (expr* formula : {grouped.get(), branched.get(), complemented.get()}) {
+            base_dependent_expr_state state(m);
+            state.add(dependent_expr(m, formula, nullptr, nullptr));
+            seq_regular_simplifier simp(m, params_ref(), state);
+            simp.reduce();
+            ENSURE(state[0].fml() == formula);
+        }
+    }
+    {
+        expr_ref upper(a.mk_le(len, integer(8)), m);
+        expr_ref shifted(a.mk_sub(len, integer(2)), m);
+        expr_ref lower(a.mk_le(shifted, integer(7)), m);
+        lower = m.mk_not(lower);
+        expr_ref nested(m.mk_and(upper, m.mk_true()), m);
+        expr_ref t(m.mk_const("regular-bound-t", u.str.mk_string_sort()), m);
+        expr_ref relational(m.mk_eq(s, t), m);
+        expr_ref hi_label(m.mk_const("regular-upper", m.mk_bool_sort()), m);
+        expr_ref lo_label(m.mk_const("regular-lower", m.mk_bool_sort()), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, nested, nullptr, m.mk_leaf(hi_label)));
+        state.add(dependent_expr(m, lower, nullptr, m.mk_leaf(lo_label)));
+        state.add(dependent_expr(m, relational, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state.inconsistent() && m.is_false(state[0].fml()));
+        ptr_vector<expr> premises;
+        m.linearize(state[0].dep(), premises);
+        ENSURE(premises.size() == 2 && premises.contains(hi_label) && premises.contains(lo_label));
+    }
+    for (bool guarded : {false, true}) {
+        expr_ref upper(a.mk_le(len, integer(8)), m);
+        expr_ref lower(a.mk_gt(len, integer(guarded ? 9 : 7)), m);
+        if (guarded) {
+            expr_ref boundary(m.mk_eq(len, integer(8)), m);
+            lower = m.mk_or(lower, boundary);
+        }
+        expr_ref t(m.mk_const("regular-sat-bound-t", u.str.mk_string_sort()), m);
+        expr_ref relational(m.mk_eq(s, t), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, upper, nullptr, nullptr));
+        state.add(dependent_expr(m, lower, nullptr, nullptr));
+        state.add(dependent_expr(m, relational, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(!state.inconsistent());
+        ENSURE(state[0].fml() == upper && state[1].fml() == lower && state[2].fml() == relational);
+    }
+    for (int coefficient : {2, -2}) {
+        expr_ref twice(a.mk_mul(integer(coefficient), len), m);
+        expr_ref upper(a.mk_lt(twice, integer(coefficient > 0 ? 16 : -15)), m);
+        expr_ref lower(a.mk_gt(twice, integer(coefficient > 0 ? 15 : -16)), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, upper, nullptr, nullptr));
+        state.add(dependent_expr(m, lower, nullptr, nullptr));
+        seq_regular_simplifier simp(m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state.inconsistent());
+    }
+    {
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, cases.get(0), nullptr, nullptr));
+        params_ref p;
+        p.set_uint("seq_regular.max_steps", 1);
+        seq_regular_simplifier simp(m, p, state);
+        params_ref unrelated;
+        unrelated.set_bool("model", true);
+        simp.updt_params(unrelated);
+        simp.reduce();
+        ENSURE(state[0].fml() == cases.get(0));
+    }
+    {
+        ast_manager proof_m(PGM_ENABLED);
+        reg_decl_plugins(proof_m);
+        seq_util proof_u(proof_m);
+        expr_ref x(proof_m.mk_const("regular-proof-x", proof_u.str.mk_string_sort()), proof_m);
+        expr_ref needle(proof_u.str.mk_string(zstring("a")), proof_m);
+        expr_ref formula(proof_u.str.mk_contains(x, needle), proof_m);
+        base_dependent_expr_state state(proof_m);
+        state.add(dependent_expr(proof_m, formula, nullptr, nullptr));
+        seq_regular_simplifier simp(proof_m, params_ref(), state);
+        simp.reduce();
+        ENSURE(state[0].fml() == formula);
+    }
+}
+
 // max-bv-sharing must rewrite n-ary bvadd into binary trees that reuse
 // common pairs. It does so without a preceding push: the operator kinds it
 // handles are registered when it first rewrites a term.
@@ -1436,6 +2836,15 @@ static void test_max_bv_sharing_families() {
 
 void tst_simplifier() {
 
+    test_asserted_formula_plugins();
+    test_seq_regular_group_order();
+    test_seq_decimal_comparisons();
+    test_seq_bounded_conversions();
+    test_seq_conversion_ranges();
+    test_seq_regular_replacement_equality();
+    test_seq_regular_definitions();
+    test_seq_regular();
+    test_use_aware_replace_contains();
     test_proof_mode_simplifier_pipeline();
     test_bit2int_proofs();
     test_bit2int_negative_numeral_product();

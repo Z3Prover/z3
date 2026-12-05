@@ -40,7 +40,7 @@ expr_ref parikh::mk_sk(char const* name, std::initializer_list<expr*> args, sort
     return expr_ref(m_util.mk_skolem(symbol(name), static_cast<unsigned>(args.size()), args.begin(), range), m);
 }
 
-expr_ref parikh::num(int i) {
+expr_ref parikh::num(unsigned i) {
     return expr_ref(m_autil.mk_int(i), m);
 }
 
@@ -69,9 +69,9 @@ void parikh::push_impl(expr_ref_vector& defs, expr* cond, expr* e) {
 
 // true the first time a symbol is seen, so that its definition is emitted once
 bool parikh::fresh(expr* key) {
-    if (m_defined.contains(key))
+    if (m_defined.is_marked(key))
         return false;
-    m_defined.insert(key);
+    m_defined.mark(key);
     m_pinned.push_back(key);
     return true;
 }
@@ -545,10 +545,10 @@ unsigned parikh::compute_length_stride(expr* re) {
     if (m_util.re.is_epsilon(re))
         return 0;
 
-    // to_re(concrete_string): fixed-length, no modular constraint needed.
+    // Symbolic literals need not have a fixed length across interpretations.
     if (m_util.re.is_to_re(re, s)) {
-        // min_length == max_length, covered by bounds.
-        return 0;
+        unsigned max_len = m_util.str.max_length(s);
+        return max_len != UINT_MAX && m_util.str.min_length(s) == max_len ? 0 : 1;
     }
 
     // Single character: range, full_char - fixed length 1.

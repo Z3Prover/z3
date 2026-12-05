@@ -26,7 +26,10 @@ Revision History:
 #include "ast/pattern/pattern_inference.h"
 #include "ast/macros/quasi_macros.h"
 #include "ast/occurs.h"
+#include "ast/arith_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
+#include "ast/simplifiers/seq_regular_simplifier.h"
 #include "solver/assertions/asserted_formulas.h"
 
 
@@ -65,7 +68,12 @@ asserted_formulas::asserted_formulas(ast_manager & m, smt_params & sp, params_re
     m_flatten_clauses(*this),
     m_lazy_scopes(0) {
 
-    m_macro_finder = alloc(macro_finder, m, m_macro_manager);
+    m_macro_finder = alloc(macro_finder, m, m_macro_manager);    
+    if (seq_util(m).has_seq()) {
+        register_simplifier([](ast_manager& m, params_ref const& p, dependent_expr_state& state) {
+            return alloc(seq_regular_simplifier, m, p, state, true);
+        });
+    }
 
     m_elim_and = true;
     set_eliminate_and(false);
@@ -140,8 +148,7 @@ void asserted_formulas::set_eliminate_and(bool flag) {
     m_params.set_bool("expand_select_store", true);
     //m_params.set_bool("expand_nested_stores", true);
     m_params.set_bool("bv_sort_ac", true);
-    // seq theory solver keeps terms in normal form and has to interact with side-effect of rewriting
-    m_params.set_bool("coalesce_chars", m_smt_params.m_string_solver != symbol("seq"));
+    m_params.set_bool("coalesce_chars", true);
     m_params.set_bool("som", true);
     if (m_smt_params.m_arith_mode == arith_solver_id::AS_OLD_ARITH)
         m_params.set_bool("flat", true);
@@ -177,6 +184,10 @@ void asserted_formulas::assert_expr(expr * e, proof * _in_pr) {
     }
 
     m_has_quantifiers |= ::has_quantifiers(e_ref);
+    if (!m_simplifier_factories.empty()) {
+        m_simplifier_inputs.push_back(justified_expr(m, e_ref, in_pr));
+        m_simplifier_pending = true;
+    }
 
     push_assertion(r, pr, m_formulas);
     m_reduce_pending = true;
@@ -240,6 +251,9 @@ void asserted_formulas::pop_scope(unsigned num_scopes) {
     m_scoped_substitution.pop(num_scopes);
     m_formulas.shrink(s.m_formulas_lim);
     m_qhead    = s.m_formulas_lim;
+    m_simplifier_pending = false;
+    m_simplifier_inputs.reset();
+    m_simplifier_complete = true;
     m_scopes.shrink(new_lvl);
     flush_cache();
     TRACE(asserted_formulas_scopes, tout << "after pop " << num_scopes << "\n";);
@@ -253,6 +267,10 @@ void asserted_formulas::reset() {
     m_bv_sharing.reset();
     m_rewriter.reset();
     m_inconsistent = false;
+    m_simplifier_pending = false;
+    m_simplifier_inputs.reset();
+    m_simplifier_complete = true;
+    m_simplifier_statistics.reset();
 }
 
 void asserted_formulas::finalize() {
@@ -267,12 +285,45 @@ bool asserted_formulas::check_well_sorted() const {
     return true;
 }
 
+bool asserted_formulas::simplify() {
+    bool changed = false;
+    if (m_simplifier_complete && !m_simplifier_inputs.empty()) {
+        base_dependent_expr_state state(m);
+        for (auto const& input : m_simplifier_inputs)
+            state.add(dependent_expr(m, input.fml(), input.pr(), nullptr));
+        state.reset_updated();
+        for (auto const& factory : m_simplifier_factories) {
+            if (canceled() || state.inconsistent())
+                break;
+            scoped_ptr<dependent_expr_simplifier> simp = factory(m, m_params, state);
+            simp->reduce();
+            simp->collect_statistics(m_simplifier_statistics);
+        }
+        changed = state.qtail() != m_simplifier_inputs.size();
+        for (unsigned i = 0; !changed && i < state.qtail(); ++i)
+            changed = state[i].fml() != m_simplifier_inputs[i].fml() ||
+                state[i].pr() != m_simplifier_inputs[i].pr();
+        if (changed) {
+            vector<justified_expr> result;
+            for (unsigned i = 0; i < state.qtail(); ++i)
+                push_assertion(state[i].fml(), state[i].pr(), result);
+            swap_asserted_formulas(result);
+        }
+    }
+    m_simplifier_pending = false;
+    m_simplifier_inputs.reset();
+    m_simplifier_complete = false;
+    return changed ? invoke(m_reduce_asserted_formulas) : !canceled();
+}
+
 void asserted_formulas::reduce() {
     if (inconsistent())
         return;
     if (canceled())
         return;
     if (m_qhead == m_formulas.size())
+        return;
+    if (m_simplifier_pending && !simplify())
         return;
     if (!m_has_quantifiers && !m_smt_params.m_preprocess)
         return;
@@ -369,6 +420,7 @@ void asserted_formulas::display_ll(std::ostream & out, ast_mark & pp_visited) co
 }
 
 void asserted_formulas::collect_statistics(statistics & st) const {
+    st.copy(m_simplifier_statistics);
 }
 
 
@@ -574,6 +626,9 @@ void asserted_formulas::commit(unsigned new_qhead) {
         update_substitution(j.fml(), j.pr());
     }
     m_qhead = new_qhead;
+    m_simplifier_inputs.reset();
+    m_simplifier_pending = false;
+    m_simplifier_complete = m_qhead == m_formulas.size();
 }
 
 void asserted_formulas::propagate_values() {

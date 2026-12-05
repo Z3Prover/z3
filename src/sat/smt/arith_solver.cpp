@@ -896,6 +896,18 @@ namespace arith {
         return v != euf::null_theory_var && lp().external_is_used(v);
     }
 
+    bool solver::get_bound(enode* n, rational& value, bool& strict, bool lower) const {
+        strict = false;
+        if (a.is_numeral(n->get_expr(), value))
+            return true;
+        theory_var v = n->get_th_var(get_id());
+        if (!is_registered_var(v))
+            return false;
+        u_dependency* dep = nullptr;
+        return lower ? lp().has_lower_bound(get_column(v), dep, value, strict)
+                     : lp().has_upper_bound(get_column(v), dep, value, strict);
+    }
+
     lp::lpvar solver::ensure_column(theory_var v) {
         if (a.is_complex(var2expr(v)))
             return lp::null_lpvar;

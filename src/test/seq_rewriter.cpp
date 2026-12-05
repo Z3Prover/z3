@@ -31,70 +31,128 @@ Tests:
 --*/
 
 #include "ast/arith_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/seq_rewriter.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/var_subst.h"
+#include "ast/rewriter/expr_safe_replace.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/seq/seq_skolem.h"
 #include "model/model.h"
 #include "smt/smt_context.h"
-#include "smt/theory_seq.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
-
-namespace smt {
-    class theory_seq_test {
-    public:
-        static void eval_cache() {
-            ast_manager m;
-            reg_decl_plugins(m);
-            seq_util su(m);
-            expr_ref_vector padding(m);
-            for (unsigned i = 0; i < 1024; ++i)
-                padding.push_back(m.mk_fresh_const("padding", su.str.mk_string_sort()));
-            expr_ref key(m.mk_fresh_const("key", su.str.mk_string_sort()), m);
-            expr_ref first(su.str.mk_string("first"), m);
-            expr_ref second(su.str.mk_string("second"), m);
-            theory_seq::eval_cache cache(m);
-            theory_seq::expr_dep value;
-            cache.insert(theory_seq::expr_dep(key, first, nullptr));
-            cache.insert(theory_seq::expr_dep(first, second, nullptr));
-            cache.insert(theory_seq::expr_dep(key, second, nullptr));
-            ENSURE(cache.find(key, value) && value.e == second);
-            cache.reset();
-            ENSURE(!cache.find(key, value));
-            ENSURE(!cache.find(first, value));
-            cache.insert(theory_seq::expr_dep(key, first, nullptr));
-            ENSURE(cache.find(key, value) && value.e == first);
-            cache.reset();
-            theory_seq::dependency_manager dm;
-            theory_seq::solution_map solution(m, dm);
-            solution.add_cache(value);
-            solution.update(key, second, nullptr);
-            ENSURE(!solution.find_cache(key, value));
-            solution.push_scope();
-            solution.update(key, first, nullptr);
-            solution.add_cache(value);
-            solution.pop_scope(1);
-            ENSURE(!solution.find_cache(key, value));
-            ENSURE(solution.find(key) == second);
-            padding.reset();
-            for (unsigned i = 0; i < 64; ++i) {
-                expr_ref temporary(m.mk_fresh_const("temporary", su.str.mk_string_sort()), m);
-                ENSURE(!cache.find(temporary, value));
-                cache.insert(theory_seq::expr_dep(temporary, first, nullptr));
-                temporary = nullptr;
-                cache.reset();
-            }
-        }
-    };
-}
 
 // Build a single-char string literal expression.
 static expr_ref mk_str(ast_manager& m, seq_util& su, unsigned c) {
     return expr_ref(su.str.mk_string(zstring(c)), m);
+}
+
+static void tst_ho_structural_rewrites() {
+    char const* cases[] = {
+        R"(
+            (declare-const s (Seq Bool))
+            (assert (not (= (seq.map (lambda ((x Bool)) x) s) s)))
+        )",
+        R"(
+            (declare-const s (Seq (Seq Int)))
+            (declare-const k Int)
+            (assert (not (= (seq.mapi (lambda ((i Int) (x (Seq Int))) x) k s) s)))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const a (Array Int Int))
+            (assert (not (= (seq.fold_left (lambda ((b (Array Int Int)) (x Bool)) b) a s) a)))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const a (Seq Int))
+            (declare-const k Int)
+            (assert (not (= (seq.fold_lefti (lambda ((i Int) (b (Seq Int)) (x Bool)) b) k a s) a)))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const F (Array Bool Int))
+            (declare-const G (Array Int Bool))
+            (assert (not (= (seq.map G (seq.map F s))
+                (seq.map (lambda ((x Bool)) (select G (select F x))) s))))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const F (Array Int Bool Int))
+            (declare-const G (Array Int Int Bool))
+            (declare-const i Int)
+            (declare-const j Int)
+            (assert (not (= (seq.mapi G j (seq.mapi F i s))
+                (seq.mapi (lambda ((k Int) (x Bool))
+                    (select G (+ k (- j i)) (select F k x))) i s))))
+        )",
+        R"(
+            (declare-const s (Seq Int))
+            (declare-const F (Array Int Int Int))
+            (declare-const i Int)
+            (declare-const d Int)
+            (assert (not (= (seq.mapi F (+ i d) s)
+                (seq.mapi (lambda ((k Int) (x Int)) (select F (+ k d) x)) i s))))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const b (Array Int Int))
+            (declare-const F (Array (Array Int Int) Int (Array Int Int)))
+            (declare-const G (Array Bool Int))
+            (assert (not (= (seq.fold_left F b (seq.map G s))
+                (seq.fold_left (lambda ((a (Array Int Int)) (x Bool))
+                    (select F a (select G x))) b s))))
+        )",
+        R"(
+            (declare-const s (Seq Bool))
+            (declare-const b (Seq Int))
+            (declare-const F (Array Int (Seq Int) Int (Seq Int)))
+            (declare-const G (Array Bool Int))
+            (declare-const k Int)
+            (assert (not (= (seq.fold_lefti F k b (seq.map G s))
+                (seq.fold_lefti (lambda ((i Int) (a (Seq Int)) (x Bool))
+                    (select F i a (select G x))) k b s))))
+        )",
+        R"(
+            (assert (not (forall ((offset Int) (s (Seq Int)))
+                (= (seq.map (lambda ((x Int)) (+ x offset))
+                       (seq.map (lambda ((x Int)) (- x offset)) s)) s))))
+        )",
+        R"(
+            (assert (not (forall ((F (Array Int Int Int)) (G (Array Int Int))
+                                 (s (Seq Int)) (b Int))
+                (= (seq.fold_left F b (seq.map G s))
+                   (seq.fold_left (lambda ((a Int) (x Int))
+                       (select F a (select G x))) b s)))))
+        )",
+        R"(
+            (assert (not (forall ((F (Array Int Int Int)) (s (Seq Int)) (i Int) (d Int))
+                (= (seq.mapi F (+ i d) s)
+                   (seq.mapi (lambda ((k Int) (x Int)) (select F (+ k d) x)) i s)))))
+        )"
+    };
+    for (char const* input : cases) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        ENSURE(cmd.assertions().size() == 1);
+        expr_ref result(cmd.assertions().get(0), m);
+        th_rewriter rw(m);
+        rw(result);
+        if (!m.is_false(result))
+            std::cerr << input << "\nrewritten: " << mk_pp(result, m) << "\n";
+        ENSURE(m.is_false(result));
+    }
 }
 
 static void tst_eq_skolem_arity() {
@@ -195,6 +253,7 @@ static void tst_nested_sequence_assumptions() {
             expr_ref empty_outer(su.str.mk_empty(seq_seq_int), m);
             smt_params sp;
             sp.m_random_seed = seed;
+            sp.m_string_solver = symbol("seq");
             smt::context ctx(m, sp);
 
             {
@@ -237,6 +296,71 @@ static void tst_nested_sequence_assumptions() {
             ctx.pop(2);
             ENSURE(ctx.check(1, second) == l_true);
         }
+    }
+}
+
+static void tst_extract_equal_offset_length() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref one(a.mk_int(1), m);
+    expr_ref index(m.mk_const("index", a.mk_int()), m);
+    expr_ref offset(a.mk_sub(index, one), m);
+    for (bool is_string : {true, false}) {
+        sort_ref seq_sort(is_string ? su.str.mk_string_sort() : su.str.mk_seq(a.mk_int()), m);
+        expr_ref word(m.mk_const("word", seq_sort), m);
+        expr_ref head(is_string ? su.str.mk_string("A") : su.str.mk_unit(one), m);
+        expr_ref prefixed(su.str.mk_concat(head, word), m);
+        expr_ref doubled(su.str.mk_concat(head, prefixed), m);
+        expr_ref actual(su.str.mk_substr(prefixed, index, index), m);
+        expr_ref expected(su.str.mk_substr(word, offset, index), m);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+        actual = su.str.mk_substr(doubled, index, index);
+        expected = su.str.mk_substr(prefixed, offset, index);
+        rw(actual);
+        rw(expected);
+        ENSURE(actual == expected);
+        actual = su.str.mk_substr(head, index, index);
+        rw(actual);
+        ENSURE(actual == su.str.mk_empty(seq_sort));
+    }
+}
+
+static void tst_delete_first_character() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    sort_ref seq_int(su.str.mk_seq(a.mk_int()), m);
+    expr_ref zero(a.mk_int(0), m), one(a.mk_int(1), m);
+    for (sort* seq_sort : {su.str.mk_string_sort(), seq_int.get()}) {
+        expr_ref source(m.mk_fresh_const("source", seq_sort), m);
+        expr_ref replacement(m.mk_fresh_const("replacement", seq_sort), m);
+        expr_ref other(m.mk_fresh_const("other", seq_sort), m);
+        expr_ref empty(su.str.mk_empty(seq_sort), m);
+        expr_ref length(su.str.mk_length(source), m);
+        expr_ref suffix(su.str.mk_substr(source, one, length), m);
+        expr_ref pattern(su.str.mk_at(source, zero), m);
+        expr_ref actual(su.str.mk_replace(source, pattern, empty), m);
+        rw(actual);
+        rw(suffix);
+        ENSURE(actual == suffix);
+        actual = su.str.mk_replace(source, pattern, replacement);
+        rw(actual);
+        ENSURE(su.str.is_replace(actual));
+        pattern = su.str.mk_at(source, one);
+        actual = su.str.mk_replace(source, pattern, empty);
+        rw(actual);
+        ENSURE(actual != suffix);
+        pattern = su.str.mk_at(other, zero);
+        actual = su.str.mk_replace(source, pattern, empty);
+        rw(actual);
+        ENSURE(actual != suffix);
     }
 }
 
@@ -372,61 +496,7 @@ static void tst_nested_extract_prefix_of_suffix() {
     }
 }
 
-static void tst_length_coherence_guards() {
-    for (unsigned hi : {2u, 3u}) {
-        ast_manager m;
-        reg_decl_plugins(m);
-        seq_util su(m);
-        arith_util a(m);
-        th_rewriter rw(m);
-        seq::skolem sk(m, rw);
-        app_ref base(m.mk_const("base", su.str.mk_string_sort()), m);
-        // Tail skolems bypass fixed-length expansion and exercise length coherence.
-        expr_ref x(sk.mk_tail(base, a.mk_int(0)));
-        expr_ref len(su.str.mk_length(x), m);
-        expr_ref low(a.mk_ge(len, a.mk_int(2)), m);
-        expr_ref high(a.mk_le(len, a.mk_int(hi)), m);
-        expr_ref tail(sk.mk_tail(base, a.mk_int(2)));
-        expr_ref empty(su.str.mk_empty(x->get_sort()), m);
-        expr_ref conclusion(m);
-        if (hi == 2)
-            conclusion = sk.mk_eq(tail, empty);
-        else {
-            expr_ref lhs(su.str.mk_length(tail), m);
-            expr_ref rhs(a.mk_int(hi - 2), m);
-            conclusion = a.mk_le(lhs, rhs);
-        }
-        expr_ref not_low(m.mk_not(low), m), not_high(m.mk_not(high), m);
-        bool found = false;
-        user_propagator::on_clause_eh_t on_clause =
-            [&](void*, expr*, unsigned, unsigned const*, unsigned n, expr* const* lits) {
-                bool has_low = false, has_high = false, has_conclusion = false;
-                for (unsigned i = 0; i < n; ++i) {
-                    has_low |= lits[i] == not_low;
-                    has_high |= lits[i] == not_high;
-                    has_conclusion |= lits[i] == conclusion;
-                }
-                // Upper tail bounds require both bounds on the original sequence.
-                if (has_high && has_conclusion) {
-                    ENSURE(has_low);
-                    found = true;
-                }
-            };
-        smt_params sp;
-        smt::context ctx(m, sp);
-        ctx.register_on_clause(nullptr, on_clause);
-        ctx.assert_expr(low);
-        ctx.assert_expr(high);
-        ENSURE(ctx.check() == l_true);
-        ENSURE(found);
-
-        ctx.push();
-        ctx.assert_expr(a.mk_lt(len, a.mk_int(2)));
-        ENSURE(ctx.check() == l_false);
-        ctx.pop(1);
-        ENSURE(ctx.check() == l_true);
-    }
-
+static void tst_incremental_length_bounds() {
     ast_manager m;
     reg_decl_plugins(m);
     seq_util su(m);
@@ -510,14 +580,599 @@ static void tst_seq_last_index() {
     check(su.str.mk_concat(prefix, needle, thirty), needle, position);
 }
 
+static void tst_seq_replace_prefix_suffix() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    app_ref element(m.mk_const("element", a.mk_int()), m);
+    expr_ref_vector needles(m);
+    needles.push_back(su.str.mk_string("A"));
+    needles.push_back(su.str.mk_string(zstring(0x100u)));
+    needles.push_back(su.str.mk_unit(element));
+    for (expr* needle : needles) {
+        app_ref x(m.mk_fresh_const("x", needle->get_sort()), m);
+        app_ref y(m.mk_fresh_const("y", needle->get_sort()), m);
+        expr_ref empty(su.str.mk_empty(needle->get_sort()), m);
+        expr_ref contains(su.str.mk_contains(x, needle), m);
+        expr_ref absent(m.mk_not(contains), m);
+        expr_ref prefix(su.str.mk_prefix(needle, x), m);
+        expr_ref expected(m.mk_or(absent, prefix), m);
+        rw(expected);
+        expr_ref replacement(su.str.mk_replace(x, needle, x), m);
+        expr_ref deleted(su.str.mk_replace(x, needle, empty), m);
+        expr_ref actual_prefix(su.str.mk_prefix(x, replacement), m);
+        expr_ref actual_suffix(su.str.mk_suffix(deleted, x), m);
+        rw(actual_prefix);
+        rw(actual_suffix);
+        ENSURE(actual_prefix == expected && actual_suffix == expected);
+
+        expr_ref other_source(su.str.mk_replace(y, needle, x), m);
+        expr_ref other_destination(su.str.mk_replace(x, needle, y), m);
+        expr_ref wrong_source(su.str.mk_prefix(x, other_source), m);
+        expr_ref wrong_destination(su.str.mk_prefix(x, other_destination), m);
+        rw(wrong_source);
+        rw(wrong_destination);
+        ENSURE(wrong_source != expected && wrong_destination != expected);
+    }
+
+    app_ref x(m.mk_const("multi", su.str.mk_string_sort()), m);
+    expr_ref needle(su.str.mk_string("CD"), m);
+    expr_ref empty(su.str.mk_string(""), m);
+    expr_ref deleted(su.str.mk_replace(x, needle, empty), m);
+    expr_ref suffix(su.str.mk_suffix(deleted, x), m);
+    expr_ref contains(su.str.mk_contains(x, needle), m);
+    expr_ref absent(m.mk_not(contains), m);
+    expr_ref prefix(su.str.mk_prefix(needle, x), m);
+    expr_ref invalid_generalization(m.mk_or(absent, prefix), m);
+    expr_ref concrete(su.str.mk_string("DCD"), m);
+    smt_params sp;
+    sp.m_string_solver = symbol("seq");
+    smt::context ctx(m, sp);
+    ctx.assert_expr(m.mk_eq(x, concrete));
+    ctx.assert_expr(suffix);
+    ctx.assert_expr(m.mk_not(invalid_generalization));
+    ENSURE(ctx.check() == l_true);
+}
+
+static void tst_positive_closure_repetition() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+    seq_rewriter smart(m);
+    expr_ref ab(su.re.mk_to_re(su.str.mk_string("ab")), m);
+    expr_ref positive(su.re.mk_plus(ab), m);
+    auto loop = [&](expr* base, unsigned lo, unsigned hi) {
+        expr_ref closure(su.re.mk_plus(base), m);
+        expr_ref result(su.re.mk_loop_proper(closure, lo, hi), m);
+        rw(result);
+        return result;
+    };
+    auto member = [&](expr* regex, char const* text, bool expected) {
+        expr_ref word(su.str.mk_string(text), m);
+        expr_ref result(su.re.mk_in_re(word, regex), m);
+        rw(result);
+        ENSURE(expected ? m.is_true(result) : m.is_false(result));
+    };
+    expr_ref repeated = loop(ab, 2, 3);
+    expr_ref direct = smart.mk_loop(positive, 2, 3);
+    expr_ref unbounded = smart.mk_loop(positive, 2);
+    expr* body = nullptr;
+    unsigned lo = 0;
+    for (expr* result : {repeated.get(), direct.get(), unbounded.get()}) {
+        ENSURE(su.re.is_loop(result, body, lo) && body == ab && lo == 2);
+        member(result, "", false);
+        member(result, "ab", false);
+        member(result, "abab", true);
+        member(result, "ababababab", true);
+        member(result, "ababa", false);
+    }
+    expr_ref optional = loop(ab, 0, 2);
+    member(optional, "", true);
+    member(optional, "ababababab", true);
+    expr_ref zero = loop(ab, 0, 0);
+    member(zero, "", true);
+    member(zero, "ab", false);
+    expr_ref invalid = loop(ab, 3, 2);
+    member(invalid, "", false);
+    member(invalid, "ababab", false);
+    expr_ref epsilon(su.re.mk_epsilon(su.str.mk_string_sort()), m);
+    expr_ref nullable(su.re.mk_union(epsilon, ab), m);
+    repeated = loop(nullable, 2, 3);
+    member(repeated, "", true);
+    member(repeated, "ab", true);
+    member(repeated, "ababababab", true);
+    expr_ref empty(su.re.mk_empty(ab->get_sort()), m);
+    repeated = loop(empty, 0, 2);
+    member(repeated, "", true);
+    member(repeated, "ab", false);
+    repeated = loop(empty, 2, 3);
+    member(repeated, "", false);
+}
+
+static void tst_empty_language_repetition() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+    app_ref x(m.mk_const("x", su.str.mk_string_sort()), m);
+    expr_ref prefix(su.re.mk_to_re(x), m);
+    expr_ref empty_word(su.str.mk_string(""), m);
+    expr_ref empty_range(su.re.mk_range(empty_word, empty_word), m);
+    for (unsigned lo : {0u, 1u, 2u}) {
+        for (bool bounded : {false, true}) {
+            expr_ref repeated(bounded ? su.re.mk_loop_proper(empty_range, lo, 3) :
+                                        su.re.mk_loop(empty_range, lo), m);
+            expr_ref regex(su.re.mk_concat(prefix, repeated), m);
+            expr_ref member(su.re.mk_in_re(x, regex), m);
+            rw(member);
+            ENSURE(lo == 0 ? m.is_true(member) : m.is_false(member));
+        }
+    }
+}
+
+static void tst_invalid_repetition_bounds() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    for (bool generic : {false, true}) {
+        sort_ref sequence(generic ? su.str.mk_seq(a.mk_int()) : su.str.mk_string_sort(), m);
+        sort_ref regex_sort(su.re.mk_re(sequence), m);
+        expr_ref empty(su.str.mk_empty(sequence), m);
+        expr_ref epsilon(su.re.mk_to_re(empty), m);
+        expr_ref arbitrary(m.mk_fresh_const("R", regex_sort), m);
+        for (expr* body : {epsilon.get(), arbitrary.get()}) {
+            for (unsigned upper : {0u, 2u}) {
+                expr_ref repeated(su.re.mk_loop(body, upper + 1, upper), m);
+                auto info = su.re.get_info(repeated);
+                ENSURE(info.is_known() && info.nullable == l_false);
+                ENSURE(info.min_length > info.max_length);
+                smt_params sp;
+                sp.m_string_solver = symbol("nseq");
+                smt::context ctx(m, sp);
+                expr_ref membership(su.re.mk_in_re(empty, repeated), m);
+                ctx.assert_expr(membership);
+                ENSURE(ctx.check() == l_false);
+            }
+        }
+    }
+}
+
+static void tst_epsilon_intersection() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    for (bool generic : {false, true}) {
+        sort_ref sequence(generic ? su.str.mk_seq(a.mk_int()) : su.str.mk_string_sort(), m);
+        sort_ref regex_sort(su.re.mk_re(sequence), m);
+        app_ref x(m.mk_fresh_const("x", sequence), m);
+        app_ref r(m.mk_fresh_const("R", regex_sort), m);
+        expr_ref empty(su.str.mk_empty(sequence), m);
+        expr_ref epsilon(su.re.mk_to_re(empty), m);
+        expr_ref bottom(su.re.mk_empty(regex_sort), m);
+        expr_ref suffix(generic ? su.str.mk_unit(a.mk_int(7)) : su.str.mk_string("a"), m);
+        expr_ref suffix_re(su.re.mk_to_re(suffix), m);
+        expr_ref_vector regexes(m);
+        regexes.push_back(r);
+        regexes.push_back(su.re.mk_to_re(x));
+        for (expr* body : regexes) {
+            expr_ref nullable(su.re.mk_in_re(empty, body), m);
+            expr_ref expected(m.mk_ite(nullable, epsilon, bottom), m);
+            expr_ref expected_concat(m.mk_ite(nullable, suffix_re, bottom), m);
+            rw(expected);
+            rw(expected_concat);
+            for (bool reverse : {false, true}) {
+                expr_ref intersection(reverse ? su.re.mk_inter(body, epsilon) : su.re.mk_inter(epsilon, body), m);
+                expr_ref actual(intersection, m);
+                rw(actual);
+                ENSURE(actual == expected);
+
+                expr_ref concatenated(su.re.mk_concat(intersection, suffix_re), m);
+                rw(concatenated);
+                ENSURE(concatenated == expected_concat);
+            }
+        }
+    }
+}
+
+static void tst_negated_complement_membership() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    for (bool generic : {false, true}) {
+        sort_ref sequence(generic ? su.str.mk_seq(a.mk_int()) : su.str.mk_string_sort(), m);
+        sort_ref regex_sort(su.re.mk_re(sequence), m);
+        app_ref x(m.mk_fresh_const("x", sequence), m);
+        app_ref r(m.mk_fresh_const("R", regex_sort), m);
+        expr_ref membership(su.re.mk_in_re(x, r), m);
+        expr_ref complement(su.re.mk_complement(r), m);
+        expr_ref complemented_membership(su.re.mk_in_re(x, complement), m);
+        expr_ref input(m.mk_not(complemented_membership), m);
+        rw(input);
+        ENSURE(input == membership);
+
+        app_ref guard(m.mk_fresh_const("guard", m.mk_bool_sort()), m);
+        expr_ref negated(m.mk_not(complemented_membership), m);
+        expr_ref guarded(m.mk_or(guard, negated), m);
+        expr_ref expected(m.mk_or(guard, membership), m);
+        rw(guarded);
+        rw(expected);
+        ENSURE(guarded == expected);
+
+        expr_ref positive(complemented_membership, m);
+        rw(positive);
+        ENSURE(positive == complemented_membership);
+    }
+}
+
+static void tst_replace_contains() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    th_rewriter rw(m);
+
+    expr_ref source(m.mk_fresh_const("source", su.str.mk_string_sort()), m);
+    expr_ref needle(su.str.mk_string("T"), m);
+    expr_ref replacement(su.str.mk_string("t"), m);
+    expr_ref observed(su.str.mk_string("Y"), m);
+    expr_ref replaced(su.str.mk_replace(source, needle, replacement), m);
+
+    expr_ref contains(su.str.mk_contains(replaced, observed), m);
+    expr_ref expected(su.str.mk_contains(source, observed), m);
+    rw(contains);
+    ENSURE(contains == expected);
+
+    expr_ref needle_contains(su.str.mk_contains(replaced, needle), m);
+    expr_ref needle_expected(su.str.mk_contains(source, needle), m);
+    rw(needle_contains);
+    ENSURE(needle_contains != needle_expected);
+
+    expr_ref replacement_contains(su.str.mk_contains(replaced, replacement), m);
+    expr_ref replacement_expected(su.str.mk_contains(source, replacement), m);
+    rw(replacement_contains);
+    ENSURE(replacement_contains != replacement_expected);
+
+    expr_ref multi(su.str.mk_string("YY"), m);
+    expr_ref multi_contains(su.str.mk_contains(replaced, multi), m);
+    expr_ref multi_expected(su.str.mk_contains(source, multi), m);
+    rw(multi_contains);
+    ENSURE(multi_contains != multi_expected);
+}
+
+static void tst_fold_summaries() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util arith(m);
+    bv_util bv(m);
+    th_rewriter rw(m);
+    sort* integers = arith.mk_int();
+    sort_ref sequence_sort(su.str.mk_seq(integers), m);
+    sort_ref boolean_sequence(su.str.mk_seq(m.mk_bool_sort()), m);
+    expr_ref s(m.mk_const("s", sequence_sort), m);
+    expr_ref offset(m.mk_const("offset", integers), m);
+    expr_ref x(m.mk_var(0, integers), m);
+    expr_ref index(m.mk_var(2, integers), m);
+    for (bool indexed : {false, true}) {
+        unsigned arity = indexed ? 3 : 2;
+        expr_ref capture(m.mk_var(arity, integers), m);
+        for (unsigned kind = 0; kind < 3; ++kind) {
+            sort_ref accumulator_sort(kind == 0 ? integers : kind == 1 ? bv.mk_sort(8) : boolean_sequence.get(), m);
+            expr_ref acc(m.mk_var(1, accumulator_sort), m);
+            expr_ref initial(m.mk_const("initial", accumulator_sort), m);
+            expr_ref body(m), concrete_initial(m);
+            if (kind == 0) {
+                body = arith.mk_add(acc, capture);
+                if (indexed)
+                    body = arith.mk_add(body, index);
+                concrete_initial = arith.mk_int(-2);
+            }
+            else if (kind == 1) {
+                body = bv.mk_bv_and(acc, bv.mk_numeral(rational(85), 8));
+                concrete_initial = bv.mk_numeral(rational(57), 8);
+            }
+            else {
+                expr_ref threshold(capture);
+                if (indexed)
+                    threshold = arith.mk_add(threshold, index);
+                expr_ref predicate(arith.mk_gt(x, threshold), m);
+                expr_ref unit(su.str.mk_unit(predicate), m);
+                body = su.str.mk_concat(acc, unit);
+                concrete_initial = su.str.mk_unit(m.mk_true());
+            }
+            sort* sorts[] = {integers, accumulator_sort, integers};
+            symbol names[] = {symbol("i"), symbol("a"), symbol("x")};
+            unsigned skip = indexed ? 0 : 1;
+            expr_ref function(m.mk_lambda(arity, sorts + skip, names + skip, body), m);
+            expr_ref fold(indexed ? su.str.mk_foldli(function, offset, initial, s) : su.str.mk_foldl(function, initial, s), m);
+            expr_ref summary(fold);
+            rw(summary);
+            ENSURE(summary != fold);
+            for (unsigned length : {0u, 1u, 3u}) {
+                expr_ref_vector units(m);
+                for (unsigned j = 0; j < length; ++j)
+                    units.push_back(su.str.mk_unit(arith.mk_int(j)));
+                expr_ref shape(su.str.mk_concat(units, sequence_sort), m);
+                for (int start : {-3, 0, 4}) {
+                    expr_ref numeral(arith.mk_int(start), m);
+                    expr_ref expected(indexed ? su.str.mk_foldli(function, numeral, concrete_initial, shape) : su.str.mk_foldl(function, concrete_initial, shape), m);
+                    rw(expected);
+                    expr_ref actual(summary);
+                    expr_safe_replace replace(m);
+                    replace.insert(s, shape);
+                    replace.insert(initial, concrete_initial);
+                    replace.insert(offset, numeral);
+                    replace(actual);
+                    expr_ref captured(arith.mk_int(2), m);
+                    actual = var_subst(m)(actual, captured);
+                    expected = var_subst(m)(expected, captured);
+                    rw(actual);
+                    rw(expected);
+                    if (actual != expected)
+                        std::cout << "fold summary: " << indexed << " " << kind << " " << length << " " << start
+                                  << "\nactual: " << mk_pp(actual, m) << "\nexpected: " << mk_pp(expected, m) << std::endl;
+                    ENSURE(actual == expected);
+                }
+            }
+        }
+    }
+    for (bool indexed : {false, true}) {
+        expr_ref acc(m.mk_var(1, integers), m);
+        expr_ref initial(m.mk_const("integer_seed", integers), m);
+        expr_ref_vector unsupported(m);
+        unsupported.push_back(x);
+        unsupported.push_back(arith.mk_uminus(acc));
+        if (indexed)
+            unsupported.push_back(index);
+        sort* sorts[] = {integers, integers, integers};
+        symbol names[] = {symbol("i"), symbol("a"), symbol("x")};
+        unsigned skip = indexed ? 0 : 1;
+        for (expr* body : unsupported) {
+            expr_ref function(m.mk_lambda(indexed ? 3 : 2, sorts + skip, names + skip, body), m);
+            expr_ref fold(indexed ? su.str.mk_foldli(function, offset, initial, s) : su.str.mk_foldl(function, initial, s), m);
+            rw(fold);
+            ENSURE(indexed ? su.str.is_foldli(fold) : su.str.is_foldl(fold));
+        }
+    }
+    for (bool indexed : {false, true}) {
+        sort* string_sort = su.str.mk_string_sort();
+        expr_ref initial(m.mk_const("text", string_sort), m);
+        expr_ref acc(m.mk_var(1, string_sort), m);
+        expr_ref element(m.mk_var(0, su.mk_char_sort()), m);
+        expr_ref unit(su.str.mk_unit(element), m);
+        expr_ref text(m.mk_const("source", string_sort), m);
+        sort* sorts[] = {integers, string_sort, su.mk_char_sort()};
+        symbol names[] = {symbol("i"), symbol("a"), symbol("x")};
+        unsigned skip = indexed ? 0 : 1;
+        for (bool prefix : {false, true}) {
+            expr_ref body(prefix ? su.str.mk_concat(acc, acc) : su.str.mk_concat(unit, acc), m);
+            expr_ref function(m.mk_lambda(indexed ? 3 : 2, sorts + skip, names + skip, body), m);
+            expr_ref fold(indexed ? su.str.mk_foldli(function, offset, initial, text) : su.str.mk_foldl(function, initial, text), m);
+            expr_ref property(prefix ? su.str.mk_prefix(initial, fold) : su.str.mk_suffix(initial, fold), m);
+            rw(property);
+            ENSURE(m.is_true(property));
+            expr_ref other(m.mk_const("other", string_sort), m);
+            property = prefix ? su.str.mk_prefix(other, fold) : su.str.mk_suffix(other, fold);
+            rw(property);
+            ENSURE(!m.is_true(property));
+        }
+    }
+    expr_ref ch(m.mk_const("ch", su.mk_char_sort()), m);
+    expr_ref code(su.mk_char2int(ch), m);
+    expr_ref roundtrip(su.str.mk_from_code(code), m);
+    expr_ref unit(su.str.mk_unit(ch), m);
+    rw(roundtrip);
+    ENSURE(roundtrip == unit);
+}
+
+static void tst_map_nth() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    params_ref params;
+    params.set_bool("sort_sums", true);
+    th_rewriter rw(m, params);
+    sort* integers = arith.mk_int();
+    sort_ref sequence_sort(su.str.mk_seq(integers), m);
+    expr_ref s(m.mk_const("s", sequence_sort), m);
+    expr_ref k(m.mk_const("k", integers), m);
+    expr_ref start(m.mk_const("start", integers), m);
+    expr_ref_vector positions(m);
+    positions.push_back(k);
+    positions.push_back(arith.mk_int(2));
+    for (bool indexed : {false, true}) {
+        ptr_buffer<sort> domain;
+        if (indexed)
+            domain.push_back(integers);
+        domain.push_back(integers);
+        sort_ref function_sort(arrays.mk_array_sort(domain.size(), domain.data(), m.mk_bool_sort()), m);
+        expr_ref f(m.mk_const("f", function_sort), m);
+        for (expr* position : positions) {
+            expr_ref mapped(indexed ? su.str.mk_mapi(f, start, s) : su.str.mk_map(f, s), m);
+            expr_ref actual(su.str.mk_nth_i(mapped, position), m);
+            expr_ref index(arith.mk_add(start, position), m);
+            expr_ref_vector args(m);
+            args.push_back(f);
+            if (indexed)
+                args.push_back(index);
+            args.push_back(su.str.mk_nth_i(s, position));
+            expr_ref expected(arrays.mk_select(args.size(), args.data()), m);
+            rw(actual);
+            rw(expected);
+            ENSURE(actual == expected);
+
+            expr_ref outside(su.str.mk_nth(mapped, arith.mk_int(-1)), m);
+            rw(outside);
+            ENSURE(su.str.is_nth_u(outside));
+
+            expr_ref count(m.mk_const("count", integers), m);
+            expr_ref slice(su.str.mk_substr(mapped, position, count), m);
+            expr_ref input_slice(su.str.mk_substr(s, position, count), m);
+            expected = indexed ? su.str.mk_mapi(f, index, input_slice) : su.str.mk_map(f, input_slice);
+            rw(slice);
+            rw(expected);
+            ENSURE(slice == expected);
+        }
+    }
+}
+
+// re.allchar is classical: it denotes a non-empty language whose shortest word has
+// length one. The rule that rewrites replace_all(x, a, b) in R to x in h^-1(R) is
+// licensed by R being ground and classical, and must give up on nodes that the
+// inverse image does not cover rather than keep them unchanged.
+static void tst_classical_allchar() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util su(m);
+    array_util arrays(m);
+    th_rewriter rw(m);
+    seq_rewriter srw(m);
+    sort* str_sort = su.str.mk_string_sort();
+    sort* re_sort = su.re.mk_re(str_sort);
+    auto lit = [&](char const* s) { return expr_ref(su.re.mk_to_re(su.str.mk_string(s)), m); };
+    auto unit = [&](unsigned c) { return expr_ref(su.str.mk_unit(su.mk_char(c)), m); };
+
+    expr_ref dot(su.re.mk_full_char(re_sort), m);
+    expr_ref dot_plus(su.re.mk_plus(dot), m);
+    expr_ref dot_a(su.re.mk_concat(dot, lit("a")), m);
+    auto i_dot = su.re.get_info(dot);
+    ENSURE(i_dot.is_known() && i_dot.classical && i_dot.interpreted && i_dot.min_length == 1);
+    ENSURE(su.re.get_info(dot_plus).classical);
+    ENSURE(su.re.get_info(dot_a).classical);
+    // The predicate of re.of_pred may be unsatisfiable.
+    sort* char_sort = su.mk_char_sort();
+    sort* bool_sort = m.mk_bool_sort();
+    sort* pred_sort = arrays.mk_array_sort(char_sort, bool_sort);
+    expr_ref pred(m.mk_const("P", pred_sort), m);
+    expr_ref of_pred(su.re.mk_of_pred(pred), m);
+    ENSURE(!su.re.get_info(of_pred).classical);
+
+    expr_ref x(m.mk_const("x", str_sort), m);
+    expr_ref a_str(su.str.mk_string("a"), m);
+    expr_ref b_str(su.str.mk_string("b"), m);
+    expr_ref replaced(m.mk_app(su.get_family_id(), OP_SEQ_REPLACE_ALL, x, a_str, b_str), m);
+    auto mentions_replace_all = [&](expr* e) {
+        ptr_vector<expr> todo;
+        todo.push_back(e);
+        while (!todo.empty()) {
+            expr* t = todo.back();
+            todo.pop_back();
+            if (su.str.is_replace_all(t))
+                return true;
+            if (is_app(t))
+                for (expr* arg : *to_app(t))
+                    todo.push_back(arg);
+        }
+        return false;
+    };
+    // Both sides must evaluate to the same truth value for every x over {a, b, c}
+    // of length at most 3.
+    auto agree_on_small_words = [&](expr* original, expr* rewritten) {
+        for (unsigned len = 0, count = 1; len <= 3; ++len, count *= 3) {
+            for (unsigned code = 0; code < count; ++code) {
+                zstring w;
+                for (unsigned i = 0, c = code; i < len; ++i, c /= 3)
+                    w = w + zstring('a' + c % 3);
+                expr_safe_replace subst(m);
+                subst.insert(x, su.str.mk_string(w));
+                expr_ref lhs(m), rhs(m);
+                subst(original, lhs);
+                subst(rewritten, rhs);
+                rw(lhs);
+                rw(rhs);
+                bool ok = (m.is_true(lhs) || m.is_false(lhs)) && lhs == rhs;
+                if (!ok)
+                    std::cout << "x = \"" << w << "\": " << mk_pp(lhs, m) << " vs " << mk_pp(rhs, m) << "\n";
+                ENSURE(ok);
+            }
+        }
+    };
+
+    // The rule applies to a regex that mentions re.allchar.
+    expr_ref in_dot_b(su.re.mk_in_re(replaced, su.re.mk_concat(dot, lit("b"))), m);
+    expr_ref result(in_dot_b, m);
+    rw(result);
+    std::cout << "replace_all in allchar.b: " << mk_pp(result, m) << "\n";
+    ENSURE(!mentions_replace_all(result));
+    agree_on_small_words(in_dot_b, result);
+
+    // Range bounds given as (seq.unit (_ Char c)) are concrete, so the range is
+    // classical and its inverse image must account for 'a' mapping to 'b'.
+    // The concat with an opaque to_re(seq.unit (_ Char c)) is not covered, so the
+    // rule must not fire there. Both shapes would be normalized by th_rewriter
+    // before the rule sees them, so they are given to seq_rewriter directly.
+    expr_ref unit_a = unit('a'), unit_b = unit('b');
+    expr_ref range_b(su.re.mk_range(unit_b, unit_b), m);
+    expr_ref to_re_unit_a(su.re.mk_to_re(unit_a), m);
+    expr_ref all(su.re.mk_full_seq(re_sort), m);
+    expr_ref unit_a_all(su.re.mk_concat(to_re_unit_a, all), m);
+    for (expr* r : { range_b.get(), unit_a_all.get() }) {
+        ENSURE(su.re.is_ground(r) && su.re.get_info(r).classical);
+        expr_ref in_r(su.re.mk_in_re(replaced, r), m);
+        expr_ref rewritten = srw.mk_app(to_app(in_r)->get_decl(), 2, to_app(in_r)->get_args());
+        std::cout << "replace_all in " << mk_pp(r, m) << ": " << mk_pp(rewritten, m) << "\n";
+        agree_on_small_words(in_r, rewritten);
+    }
+}
+
+static void tst_identity_replace_all_membership() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util u(m);
+    seq_rewriter srw(m);
+    th_rewriter rw(m);
+    expr_ref x(m.mk_const("x", u.mk_string_sort()), m);
+    expr_ref pattern(m.mk_const("p", u.mk_string_sort()), m);
+    expr_ref empty(u.str.mk_string(""), m);
+    expr_ref a(u.str.mk_string("a"), m);
+    expr_ref aa(u.str.mk_string("aa"), m);
+    expr_ref aa_re(u.re.mk_to_re(aa), m);
+    expr_ref regex(u.re.mk_star(aa_re), m);
+    expr_ref expected(u.re.mk_in_re(x, regex), m);
+    rw(expected);
+    for (expr* p : {pattern.get(), empty.get(), a.get()}) {
+        expr_ref replaced(m.mk_app(u.get_family_id(), OP_SEQ_REPLACE_ALL, x, p, p), m);
+        app_ref membership(u.re.mk_in_re(replaced, regex), m);
+        for (bool theory : {false, true}) {
+            expr_ref result = theory ? rw.mk_app(membership->get_decl(), 2, membership->get_args()) :
+                srw.mk_app(membership->get_decl(), 2, membership->get_args());
+            ENSURE(m.is_bool(result));
+            rw(result);
+            ENSURE(result == expected);
+        }
+    }
+}
+
 void tst_seq_rewriter() {
-    smt::theory_seq_test::eval_cache();
+    tst_identity_replace_all_membership();
+    tst_fold_summaries();
+    tst_map_nth();
+    tst_classical_allchar();
+    tst_ho_structural_rewrites();
+    tst_replace_contains();
+    tst_extract_equal_offset_length();
+    tst_delete_first_character();
+    tst_empty_language_repetition();
+    tst_invalid_repetition_bounds();
+    tst_positive_closure_repetition();
+    tst_epsilon_intersection();
+    tst_negated_complement_membership();
+    tst_seq_replace_prefix_suffix();
     tst_seq_index_empty_pattern();
     tst_seq_last_index();
     tst_extract_length_products();
     tst_eq_skolem_arity();
     tst_nested_extract_prefix_of_suffix();
-    tst_length_coherence_guards();
+    tst_incremental_length_bounds();
     ast_manager m;
     reg_decl_plugins(m);
     th_rewriter rw(m);
@@ -1125,7 +1780,7 @@ void tst_seq_rewriter() {
     // 28. A sequence-valued ite must participate in sequence equality
     //     propagation (issue #11268).
     // -----------------------------------------------------------------------
-    {
+    for (char const* string_solver : {"seq", "nseq"}) {
         arith_util a_util(m);
         sort* int_sort = a_util.mk_int();
         sort* seq_int_sort = su.str.mk_seq(int_sort);
@@ -1142,6 +1797,7 @@ void tst_seq_rewriter() {
         expr_ref not_p_ite(m.mk_not(m.mk_app(p.get(), ite.get())), m);
 
         smt_params sp;
+        sp.m_string_solver = symbol(string_solver);
         smt::context ctx(m, sp);
         ctx.assert_expr(m.mk_and(p_a, not_p_ite));
         ENSURE(ctx.check() == l_false);

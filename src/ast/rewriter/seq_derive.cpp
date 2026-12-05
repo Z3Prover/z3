@@ -23,11 +23,14 @@ Authors:
 
 #include "ast/rewriter/seq_derive.h"
 #include "ast/rewriter/seq_rewriter.h"
+#include "ast/rewriter/guard_set.h"
+#include "ast/rewriter/array_rewriter.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/ast_pp.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "util/util.h"
+#include "util/z3_exception.h"
 #include <algorithm>
 
 namespace seq {
@@ -47,6 +50,7 @@ namespace seq {
         m_br(m),
         m_re(re),
         m_trail(m), 
+        m_op_trail(m),
         m_brz_cofactor_cache(m),
         m_ant_cofactor_cache(m),
         m_ele(m),
@@ -64,27 +68,40 @@ namespace seq {
         m_ele = nullptr;
     }
 
-    // Reset only operation caches (union/inter/concat/complement)
+    // Reset only operation caches (union/inter/xor/concat/complement)
     // while preserving derivative caches (m_cache, m_top_cache)
     // The op cache does index on m_ele so it has to be reset if m_ele changes.
+    // Their entries are pinned only by m_op_trail, so the maps must be
+    // cleared no later than the trail: an entry that outlives its pins holds
+    // freed keys and results, and a key AST later re-created at the same
+    // address would return a dangling result.
     void derive::reset_op_caches() {
+        m_predicate_cache.reset();
         m_aunion_cache.reset();
         m_ainter_cache.reset();
+        m_axor_cache.reset();
         m_aconcat_cache.reset();
         m_acomplement_cache.reset();
         m_bunion_cache.reset();
         m_binter_cache.reset();
+        m_bxor_cache.reset();
         m_bconcat_cache.reset();
         m_bcomplement_cache.reset();
+        m_op_trail.reset();
         m_ele = nullptr;
     }
 
     expr_ref derive::operator()(derivative_kind k, expr* ele, expr* r) {
+        // Protect ele/r before any cache reset: they may be alive only via
+        // the previous call's m_trail/m_ele entries, which reset() below
+        // can drop. Without this, reset() could free ele/r out from under
+        // this very call (use-after-free) before they get re-pinned.
+        expr_ref ele_protect(ele, m), r_protect(r, m);
         m_derivative_kind = k;
         SASSERT(m_util.is_re(r));
-        if (m_trail.size() > 500000)
+        if (m_trail.size() > m_max_trail)
             reset();
-        else if (m_trail.size() > 100000 || ele != m_ele)
+        else if (m_op_trail.size() > m_max_op_trail || ele != m_ele)
             reset_op_caches();
         sort *seq_sort = nullptr, *ele_sort = nullptr;
         VERIFY(m_util.is_re(r, seq_sort));
@@ -484,15 +501,48 @@ namespace seq {
         return mk_ite(in_range, eps, empty);
     }
 
+    /*
+       δ(re.of_pred(p)) = ite(p[e], ε, ∅) for the element e.  select over a
+       store chain is expanded into a case split on the store indices,
+           select(store(a, i, v), e) = (e = i ∧ v) ∨ (e ≠ i ∧ select(a, e)),
+       so that a predicate array built by stores over a constant array, such
+       as (store (store ((as const (Array Unicode Bool)) false) 'a' true) 'c' true),
+       yields the condition e = 'c' ∨ e = 'a' rather than an opaque select
+       that path-condition reasoning (range pruning, guard evaluation in
+       regex_bisim and in emptiness checks) cannot evaluate.
+    */
     expr_ref derive::derive_of_pred(expr* pred, sort* seq_sort) {
         sort* re_sort = re().mk_re(seq_sort);
         expr_ref empty(re().mk_empty(re_sort), m);
         expr_ref eps = m_re.mk_to_re(u().str.mk_empty(seq_sort));
 
-        // Apply predicate to the element
-        array_util autil(m);
-        expr* args[2] = { pred, m_ele };
-        expr_ref cond(autil.mk_select(2, args), m);
+        array_util au(m);
+        ptr_buffer<app> stores;
+        expr* base = pred;
+        while (au.is_store(base) && to_app(base)->get_num_args() == 3) {
+            stores.push_back(to_app(base));
+            base = to_app(base)->get_arg(0);
+        }
+
+        // Apply the array below the stores to the element
+        expr* args[2] = { base, m_ele };
+        array_rewriter arrays(m);
+        expr_ref cond(m);
+        arrays.mk_select(2, args, cond);
+        // and add the stores from the innermost one outwards.
+        for (unsigned i = stores.size(); i-- > 0; ) {
+            expr* val = stores[i]->get_arg(2);
+            expr_ref eq = m_br.mk_eq_rw(m_ele, stores[i]->get_arg(1));
+            if (m.is_true(val)) {
+                cond = m_br.mk_or(eq, cond);
+                continue;
+            }
+            expr_ref miss = m_br.mk_and(m_br.mk_not(eq), cond);
+            if (m.is_false(val))
+                cond = miss;
+            else
+                cond = m_br.mk_or(m_br.mk_and(eq, val), miss);
+        }
         return mk_ite(cond, eps, empty);
     }
 
@@ -688,6 +738,9 @@ namespace seq {
     }
 
     expr_ref derive::mk_xor(expr *a, expr *b) {
+        if (m_op_depth >= m_max_op_depth)
+            return expr_ref(m_re.mk_xor0(a, b), m);
+        flet<unsigned> _scoped_op_depth(m_op_depth, m_op_depth + 1);
         return mk_core(OP_RE_XOR, a, b);
     }
 
@@ -730,14 +783,20 @@ namespace seq {
         }
         // Store in cache
         cache.insert(a, b, pe, result);
-        m_trail.push_back(a);
-        m_trail.push_back(b);
-        m_trail.push_back(pe);
-        m_trail.push_back(result);
+        m_op_trail.push_back(a);
+        m_op_trail.push_back(b);
+        m_op_trail.push_back(pe);
+        m_op_trail.push_back(result);
         return result;
     }
 
     expr_ref derive::mk_union(expr* a, expr* b) {
+        // Bail out to the raw (unsimplified) constructor once the mutually
+        // recursive union/inter/complement/hoist_ite family gets too deep,
+        // rather than risking a stack overflow. See m_op_depth's comment.
+        if (m_op_depth >= m_max_op_depth)
+            return expr_ref(m_re.mk_union(a, b), m);
+        flet<unsigned> _scoped_op_depth(m_op_depth, m_op_depth + 1);
         return mk_core(OP_RE_UNION, a, b);
     }
 
@@ -845,21 +904,20 @@ namespace seq {
                     changed = true;
                     break;
                 }
-                // NB: a `p·x ∪ p·y → p·(x ∪ y)` prefix-factoring rule used to
-                // live here.  It is semantically valid but harmful: factoring a
-                // common nullable-star prefix (e.g. (a|b)*) produces nested
-                // `S·(… ∪ …)` leaves that never stabilise to a bounded state
-                // family, so the bisimulation/emptiness closure keys ever-larger
-                // distinct expressions and fails to dedup.  Leaving the union in
-                // distributed form keeps each disjunct a "position" state, which
-                // matches the classical Brzozowski derivative and lets bisim
-                // close in a bounded number of steps on flat-vs-loop equivalence.
+                // Do not prefix-factor here: with a common nullable-star
+                // prefix such as `(a|b)*`, `p·x ∪ p·y -> p·(x ∪ y)` creates
+                // nested `S·(… ∪ …)` leaves that keep growing and defeat
+                // state deduplication. Leaving the union distributed keeps
+                // each disjunct in a bounded "position" form.
             }
         }
         set.push_back(e);
     }
 
     expr_ref derive::mk_inter(expr* a, expr* b) {
+        if (m_op_depth >= m_max_op_depth)
+            return expr_ref(m_re.mk_inter(a, b), m);
+        flet<unsigned> _scoped_op_depth(m_op_depth, m_op_depth + 1);
         return mk_core(OP_RE_INTERSECT, a, b);
     }
 
@@ -922,13 +980,20 @@ namespace seq {
         if (complement_cache().find(a, pe, cached))
             return expr_ref(cached, m);
 
+        // Bail out to the raw (unsimplified) constructor once the mutually
+        // recursive union/inter/complement/hoist_ite family gets too deep,
+        // rather than risking a stack overflow. See m_op_depth's comment.
+        if (m_op_depth >= m_max_op_depth)
+            return expr_ref(m_re.mk_complement(a), m);
+        flet<unsigned> _scoped_op_depth(m_op_depth, m_op_depth + 1);
+
         expr_ref result = mk_complement_core(a);
 
         // Store in cache
         complement_cache().insert(a, pe, result);
-        m_trail.push_back(a);
-        m_trail.push_back(pe);
-        m_trail.push_back(result);
+        m_op_trail.push_back(a);
+        m_op_trail.push_back(pe);
+        m_op_trail.push_back(result);
         return result;
     }
 
@@ -977,6 +1042,20 @@ namespace seq {
     }
 
     expr_ref derive::mk_ite(expr* c, expr* t, expr* e) {
+        expr_ref condition(c, m);
+        if (is_var(m_ele)) {
+            expr* normalized = nullptr;
+            if (!m_predicate_cache.find(c, normalized)) {
+                predicate_algebra algebra(m, u(), m_ele->get_sort(), m_ele);
+                condition = algebra.normalize(c);
+                m_predicate_cache.insert(c, condition);
+                m_op_trail.push_back(c);
+                m_op_trail.push_back(condition);
+            }
+            else
+                condition = normalized;
+            c = condition;
+        }
         if (m.is_true(c) || t == e)
             return expr_ref(t, m);
         if (m.is_false(c))
@@ -1002,9 +1081,9 @@ namespace seq {
 
         // Store in cache
         concat_cache().insert(d, tail, result);
-        m_trail.push_back(d);
-        m_trail.push_back(tail);
-        m_trail.push_back(result);
+        m_op_trail.push_back(d);
+        m_op_trail.push_back(tail);
+        m_op_trail.push_back(result);
         return result;
     }
 
@@ -1098,6 +1177,22 @@ namespace seq {
         m_path_stack.pop_back();
     }
 
+    // The apply_ite family is the classical BDD "apply with path pruning"
+    // operation. Algebraically it is just Shannon expansion on c:
+    //     op(ite(c, t, e), r) = ite(c, op(t, r), op(e, r))
+    // but naively building both branches would reintroduce conditions this
+    // path already decided and construct branches that can never be taken.
+    // `push(c, sign)`/`pop()` consult and extend the path accumulated so far
+    // (m_path/m_intervals - see their own comments): l_true means the path
+    // already implies this branch, so only that branch's `apply_op` is
+    // computed and no ite node is built at all; l_false means the path
+    // already excludes it, so it is skipped outright; l_undef means neither
+    // is known yet, so the path is extended for the recursive `apply_op`
+    // call and popped back afterwards. The three overloads below only
+    // differ in how many ITE operands are being merged at once (one, or two
+    // sharing the same condition c - the "same-condition merge" overload -
+    // or zero/one for a unary op).
+
     // Binary apply_ite: hoist ite(c, t, e) op r with path pruning
     expr_ref derive::apply_ite(expr* c, expr* t, expr* e, expr* r, std::function<expr_ref(expr*, expr*)> apply_op) {
         expr_ref then_br(m), else_br(m);
@@ -1155,11 +1250,18 @@ namespace seq {
         return expr_ref(nullptr, m);
     }
 
-    // Common ITE dispatch for binary ops (union/inter).
-    // Returns nullptr if neither a nor b is ITE.
+    // Common ITE dispatch for binary ops (union/inter): this is where
+    // mk_union/mk_inter/mk_xor actually apply Shannon expansion (see the
+    // apply_ite family's comment above) to get at an argument hidden under
+    // an ite. If both a and b are themselves ITEs, the one with the
+    // structurally smaller condition (predicate_algebra::less) is hoisted
+    // first, so repeatedly hoisting through nested ITEs converges on one
+    // canonical nesting order instead of depending on argument order.
+    // Returns nullptr if neither a nor b is ITE; the caller (mk_core) then
+    // falls back to its own, non-ITE construction of the operator.
     expr_ref derive::hoist_ite(expr* a, expr* b, std::function<expr_ref(expr*, expr*)> apply_op) {
         expr *c1, *t1, *e1, *c2, *t2, *e2;
-        if (m.is_ite(a, c1, t1, e1) && m.is_ite(b, c2, t2, e2) && c1->get_id() > c2->get_id()) 
+        if (m.is_ite(a, c1, t1, e1) && m.is_ite(b, c2, t2, e2) && predicate_algebra::less(c2, c1))
             std::swap(a, b);
         if (m.is_ite(a, c1, t1, e1) && m.is_ite(b, c2, t2, e2)) {
             expr_ref r(m);
@@ -1492,6 +1594,24 @@ namespace seq {
         // Hoist the (first) if-then-else condition to the top of r, splitting it
         // into the equivalent ite(c, th, el); when r contains no ite it is a
         // leaf of the transition regex.
+        //
+        // This recursion follows the nesting of *distinct* character-range
+        // conditions accumulated in the ITE-tree of r, which is not bounded by
+        // derive_rec's own m_max_depth: a transition regex built by combining
+        // several derivative steps over multiple (possibly negated/looped)
+        // membership constraints can carry an ITE-tree whose condition-nesting
+        // and total leaf count blow up combinatorially. Two independent
+        // recursive calls are made per node (then/else branch), so total work
+        // is exponential in that nesting depth while the *stack* depth needed
+        // to reach the deepest single path grows only logarithmically with the
+        // total work performed - which is why throwing more stack budget at
+        // this barely postpones a crash: reaching a handful of extra ITE
+        // levels costs orders of magnitude more total enumeration time. Bail
+        // out with a normal (catchable) resource exception rather than
+        // exhausting the native stack.
+        if (result.size() > m_max_cofactor_leaves || m_cofactor_rec_depth >= m_max_cofactor_depth)
+            throw default_exception("seq derivative: transition regex too large to enumerate cofactors");
+        flet<unsigned> _scoped_cofactor_depth(m_cofactor_rec_depth, m_cofactor_rec_depth + 1);
         expr_ref c(m), th(m), el(m);
         if (!m_br.decompose_ite(r, c, th, el)) {
             expr_ref cr = clean_leaf(r);
@@ -1519,11 +1639,13 @@ namespace seq {
 
     void derive::get_cofactors(expr* ele, expr* r, expr_ref_pair_vector& result) {
         SASSERT(m_util.is_re(r));
+        // Pin ele and r first: the reset below releases m_op_trail, which
+        // may be all that keeps them alive.
+        m_trail.push_back(ele);
+        m_trail.push_back(r);
         if (ele != m_ele)
             reset_op_caches();
         m_ele = ele;
-        m_trail.push_back(ele);
-        m_trail.push_back(r);
         // Initialize a fresh path/interval context for this traversal.
         m_path.reset();
         m_path_stack.reset();
@@ -1541,12 +1663,13 @@ namespace seq {
         expr_ref_pair_vector *v = nullptr;
         if (cache.find(r, v))
             return *v;
-        v = alloc(expr_ref_pair_vector, m);
+        scoped_ptr<expr_ref_pair_vector> owned(alloc(expr_ref_pair_vector, m));
+        v = owned.get();
         if (mode == transition_mode::light_antimirov_tm)
             light_ant_derivative_cofactors(r, *v);
         else
             derivative_cofactors(r, *v);
-        cache.insert(r, v);  // takes ownership of v and pins the key r
+        cache.insert(r, owned.detach());  // takes ownership of v and pins the key r
         return *v;
     }
 
