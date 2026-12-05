@@ -61,7 +61,9 @@ class asserted_formulas {
     bool                        m_inconsistent;
     bool                        m_has_quantifiers;
     bool                        m_reduce_pending = true; // some formula may not be in normal form w.r.t. the current rewriter configuration
-    vector<simplifier_factory>  m_simplifier_factories;
+    // std::function can be 16-byte aligned (libc++ on x86-64), which z3's vector
+    // does not support (see the static_assert in util/vector.h).
+    std::vector<simplifier_factory> m_simplifier_factories;
     bool                        m_simplifier_pending = false;
     bool                        m_simplifier_complete = true;
     vector<justified_expr>      m_simplifier_inputs;
