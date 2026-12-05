@@ -25,6 +25,8 @@ import unittest
 
 _EXAMPLES = Path(__file__).resolve().parent
 sys.path.insert(0, str(_EXAMPLES))
+import z3
+
 import proof_certificate
 import lean_test_support
 import proof_to_lean
@@ -92,7 +94,8 @@ class TestCongruenceDerivations(unittest.TestCase):
         self.assertGreaterEqual(len(large), minimum_large, lemmas)
         text = proof_to_lean.reconstruct(source, certificate)
         checked = without_grind(text, large)
-        self.assertNotEqual(checked, text, "the large euf lemmas call no grind to disable")
+        # (A lemma proved by its derivation alone has no grind to disable;
+        # without_grind still requires every large lemma to be in the text.)
         _, report = lean_test_support.check(self, source, certificate, text=checked)
         self.assertIn(_STANDARD_AXIOMS, report)
 
@@ -115,6 +118,73 @@ class TestCongruenceDerivations(unittest.TestCase):
         source = (_EXAMPLES / "data" / "QF_AUFLIA_storecomm_t2_np_sf_ni_00030_007.smt2").read_text()
         self.check_derived(source, "qf_uflia", 30)
 
+
+
+def _term_equality_lemmas(source, certificate):
+    """The euf lemma nodes whose literals are all equalities between terms, or their negations."""
+    graph = proof_to_lean._validate_graph(source, certificate)
+
+    def term_equality(formula):
+        return (graph.kind(formula) == z3.Z3_OP_EQ and len(graph.arguments(formula)) == 2
+                and all(graph.is_term(side) for side in graph.arguments(formula)))
+
+    nodes = []
+    for node in _euf_lemmas(source, certificate):
+        literals = graph.clause(graph.conclusion(node))
+        if all(term_equality(graph.arguments(literal)[0] if graph.kind(literal) == z3.Z3_OP_NOT else literal)
+               for literal in literals):
+            nodes.append(node)
+    return sorted(nodes)
+
+
+def _lemma_text(text, node):
+    start = text.index("private theorem th_lemma_%d " % node)
+    end = text.find("\n\n", start)
+    return text[start:] if end < 0 else text[start:end]
+
+
+@unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+class TestDerivationsWithoutGrind(unittest.TestCase):
+    """Every euf lemma over term equalities is proved by its derivation, and only by it.
+
+    Lemmas of at most 20 literals went to grind with the definitions of
+    every store below their terms stated as facts: on z3test's QF_AX
+    storecomm_t1_np_nf_ai_00030_006, 335 lemmas of 3 to 20 literals, each
+    with about 90 store facts and grind, took 738 s of CPU (1 to 3.6 s each
+    for a transitivity of two equalities), and Lean 18.2 s for the
+    certificate. Derived, they take 19 s of CPU. A derived lemma kept
+    grind over the unfolded literals as its fallback under `first`, which
+    Lean parses but never runs: on that input the fallbacks are 2.6 of the
+    4.5 MB of Lean, and dropping them takes the check from 12.3 s to 9.5 s.
+    """
+
+    def test_small_transitivity_lemma_is_derived_without_grind(self):
+        # One euf lemma of 4 literals: x0 = x1 = x2 = x3, then (f x0) = (f x3).
+        source = congruence_chain(3, "chain")
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        lemmas = _term_equality_lemmas(source, certificate)
+        self.assertEqual(len(lemmas), 1)
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertNotIn("grind", _lemma_text(text, lemmas[0]))
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertIn(_STANDARD_AXIOMS, report)
+
+    def test_store_chain_euf_lemmas_are_derived_without_grind(self):
+        # SMT-LIB QF_AX storecomm/storecomm_t1_np_nf_ai_00030_006 (z3test
+        # smtlib-sample, 14.6 kB; z3 0.02 s; the boundary probe's "Lean
+        # checking timed out"): 366 euf lemmas, all over term equalities.
+        source = (_EXAMPLES / "data" / "QF_AX_storecomm_t1_np_nf_ai_00030_006.smt2").read_text()
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        lemmas = _term_equality_lemmas(source, certificate)
+        self.assertGreater(len(lemmas), 300)
+        text = proof_to_lean.reconstruct(source, certificate)
+        with_grind = [node for node in lemmas if "grind" in _lemma_text(text, node)]
+        self.assertEqual(len(with_grind), 0, "%d of %d euf lemmas over term equalities call grind"
+                         % (len(with_grind), len(lemmas)))
+        # 4.1 MB with grind in every euf lemma, 1.9 MB with derivations alone.
+        self.assertLess(len(text), 2600000)
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertIn(_STANDARD_AXIOMS, report)
 
 if __name__ == "__main__":
     unittest.main()
