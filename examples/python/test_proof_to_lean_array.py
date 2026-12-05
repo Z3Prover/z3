@@ -4301,7 +4301,10 @@ class TestArrayValidation(unittest.TestCase):
         source = register_file_instance(8)
         certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
-        text = proof_to_lean.reconstruct(source, certificate)
+        # The grind proof of an euf lemma, which a lemma its congruence
+        # derivation does not prove keeps (test_proof_to_lean_congruence).
+        with mock.patch.object(proof_to_lean, "_congruence_derivation", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, certificate)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
         hints = {int(node): graph.decl(int(node)).parameters[0] for node in lemmas}
         congruences = [node for node, hint in hints.items() if hint == "euf"]
@@ -5144,7 +5147,10 @@ class TestArrayLeanIntegration(unittest.TestCase):
     def test_application_facts_are_needed(self):
         """Without the _t facts of applications into arrays grind cannot compare them by their arguments."""
         source = ARRAY_INPUTS["function_into_arrays"]
-        text = proof_to_lean.reconstruct(source, _export(source))
+        # The facts grind needs: an euf lemma its congruence derivation
+        # proves needs none (test_proof_to_lean_congruence).
+        with mock.patch.object(proof_to_lean, "_congruence_derivation", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, _export(source))
         application = re.compile(r"^\s*have _t\d+ : \(term_\d+ [^)]*\) = _m\.arrs_funs ")
         lines = text.split("\n")
         self.assertTrue(any(map(application.match, lines)), text)
