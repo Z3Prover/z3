@@ -67,6 +67,8 @@ module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module Q = Z3SortedQuantifier
 module N = Z3BooleanNormalForm
+module BG = Z3BinderScopeSyntax
+module I = Z3ProofIndex
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -1780,3 +1782,69 @@ let c5_standard (u:TR.uninterpreted) (uf:TR.symbols u PT.core_schema)
   : Lemma (RD.root_holds u PT.core_schema (TR.standard u PT.core_schema uf) (eq n447_root_l n447_root_r)) =
   TR.lemma_standard_root u PT.core_schema uf;
   c5_valid u (TR.standard u PT.core_schema uf)
+
+let qscope_f : func_decl = symbol "qscope-f" [term] term
+let qscope_t : expr =
+  App qscope_f [App qscope_f [App qscope_f [App qscope_f [
+    App qscope_f [App qscope_f [App qscope_f [App qscope_f [t0]]]]]]]]
+let qscope_body : expr = p_ qscope_t
+let qscope_q : expr = forall_ [term] qscope_body
+let qscope_qq : expr = exists_ [term] qscope_q
+let qscope_e : U.binder_entry = bq "quant-intro" [term] (eq qscope_q qscope_q) [0]
+let qscope_item : NR.quantified_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [term] (U.Equal qscope_body qscope_body));
+  U.Equal qscope_body qscope_body, [[term]]
+let qscope_known = I.index_put I.Empty 0 qscope_item
+let qscope_entries : list U.binder_entry = [
+  be "refl" (eq qscope_body qscope_body) [];
+  qscope_e;
+  bq "quant-intro" [term] (eq qscope_qq qscope_qq) [1]]
+let qscope_demands : BG.scope_demands =
+  I.index_put (I.index_put (I.index_put I.Empty 0 [[term;term]]) 1 [[term]]) 2 [[]]
+let qscope_cache : I.index_tree U.judgment =
+  I.index_put (I.index_put (I.index_put I.Empty 0 (U.Equal qscope_body qscope_body))
+    1 (U.Equal qscope_q qscope_q)) 2 (U.Equal qscope_qq qscope_qq)
+
+let qscope_budget ()
+  : Lemma (None? (BG.scope_entries_checked qscope_demands qscope_cache 0 qscope_entries 650) /\
+           Some? (NR.scope_entries_checked true qscope_demands qscope_cache qscope_entries 650) /\
+           None? (NR.scope_entries_checked false qscope_demands qscope_cache qscope_entries 650)) =
+  assert_norm (None? (BG.scope_entries_checked qscope_demands qscope_cache 0 qscope_entries 650));
+  assert_norm (Some? (NR.scope_entries_checked true qscope_demands qscope_cache qscope_entries 650));
+  assert_norm (None? (NR.scope_entries_checked false qscope_demands qscope_cache qscope_entries 650))
+
+let qscope_non_boolean : expr = forall_ [term] qscope_t
+let qscope_non_boolean_item : NR.quantified_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [term] (U.Equal qscope_t qscope_t));
+  U.Equal qscope_t qscope_t, [[term]]
+let qscope_non_boolean_known = I.index_put I.Empty 0 qscope_non_boolean_item
+let qscope_closed_item : NR.quantified_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [integer] (U.Equal cc cc));
+  U.Equal cc cc, [[integer]]
+let qscope_closed_known = I.index_put I.Empty 0 qscope_closed_item
+let qscope_closed : expr = forall_ [term] cc
+
+let qscope_rejects ()
+  : Lemma (None? (NR.quantified_scope_at qscope_non_boolean_known qscope_e
+                    (U.Equal qscope_non_boolean qscope_non_boolean) [] 500) /\
+           None? (NR.quantified_scope_at qscope_closed_known
+                    (bq "quant-intro" [term] (eq qscope_closed qscope_closed) [0])
+                    (U.Equal qscope_closed qscope_closed) [] 500) /\
+           None? (NR.quantified_scope_at qscope_known qscope_e
+                    (U.Equal (forall_ [integer] qscope_body) (forall_ [integer] qscope_body)) [] 500) /\
+           None? (NR.quantified_scope_at qscope_known qscope_e
+                    (U.Equal qscope_q (forall_ [term] (p_ t0))) [] 500) /\
+           malformed (cert [bq "quant-intro" [term] (eq qscope_q qscope_q) [0]] 0) qscope_q qscope_q) =
+  assert_norm (None? (NR.quantified_scope_at qscope_non_boolean_known qscope_e
+                       (U.Equal qscope_non_boolean qscope_non_boolean) [] 500));
+  assert_norm (None? (NR.quantified_scope_at qscope_closed_known
+                       (bq "quant-intro" [term] (eq qscope_closed qscope_closed) [0])
+                       (U.Equal qscope_closed qscope_closed) [] 500));
+  assert_norm (None? (NR.quantified_scope_at qscope_known qscope_e
+                       (U.Equal (forall_ [integer] qscope_body) (forall_ [integer] qscope_body)) [] 500));
+  assert_norm (None? (NR.quantified_scope_at qscope_known qscope_e
+                       (U.Equal qscope_q (forall_ [term] (p_ t0))) [] 500));
+  assert_norm (malformed (cert [bq "quant-intro" [term] (eq qscope_q qscope_q) [0]] 0) qscope_q qscope_q)
+
+let qscope_positive () : Lemma (replays (cert qscope_entries 2) qscope_qq qscope_qq) =
+  assert_norm (replays (cert qscope_entries 2) qscope_qq qscope_qq)

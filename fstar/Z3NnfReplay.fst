@@ -1229,6 +1229,140 @@ type verdict =
   | Unreplayed   (* not a consumed certificate, outside the calculus, or over budget: PENDING *)
   | Malformed    (* a premise id is not an earlier entry: a rejected proof entry *)
 
+type quantified_scope_fact =
+  item:(U.judgment & list (list sort)){
+    forall sc. L.mem sc (snd item) ==> BS.binder_judgment_scoped sc (fst item)}
+
+let lemma_boolean_quantifier_scope (k:quantifier_kind) (bs sc:list sort) (a:expr)
+  : Lemma (requires (k = Forall_k \/ k = Exists_k) /\ get_sort a = bool_sort /\
+                    D.scoped (L.append (L.rev bs) sc) a)
+          (ensures D.scoped sc (Quantifier k bs bool_sort a)) =
+  match k with
+  | Forall_k | Exists_k ->
+    assert_norm (D.scoped sc (Quantifier k bs bool_sort a) ==
+      (get_sort a = bool_sort && D.scoped (L.append (L.rev bs) sc) a))
+  | Lambda_k -> ()
+
+let quantified_bodies_boolean (lhs rhs:expr) : bool =
+  match lhs, rhs with
+  | Quantifier _ _ _ a, Quantifier _ _ _ b ->
+    get_sort a = bool_sort && get_sort b = bool_sort
+  | _, _ -> false
+
+let lemma_quantified_scope (bs sc:list sort) (lhs rhs:expr) (body:U.judgment)
+  : Lemma (requires quantifier_ok true bs lhs rhs [body] /\
+                    quantified_bodies_boolean lhs rhs /\
+                    BS.binder_judgment_scoped (L.append (L.rev bs) sc) body)
+          (ensures D.scoped sc lhs /\ D.scoped sc rhs) =
+  match lhs, rhs, body with
+  | Quantifier k _ _ a, Quantifier k' _ _ b, U.Equal _ _
+  | Quantifier k _ _ a, Quantifier k' _ _ b, U.Observational _ _ ->
+    assert (D.scoped (L.append (L.rev bs) sc) a);
+    assert (D.scoped (L.append (L.rev bs) sc) b);
+    lemma_boolean_quantifier_scope k bs sc a;
+    lemma_boolean_quantifier_scope k' bs sc b
+  | _, _, _ -> ()
+
+let quantified_scope_at (known:I.index_tree quantified_scope_fact) (e:U.binder_entry)
+                        (j:U.judgment) (sc:list sort) (work:nat)
+  : r:option nat{Some? r ==> BS.binder_judgment_scoped sc j} =
+  match e.U.binder_name, e.U.binder_sorts, e.U.binder_premises with
+  | "quant-intro", Some bs, [p] ->
+    (match I.index_find known p, edge j with
+     | Some item, Some (lhs, rhs) ->
+       (match nodes_within work [e.U.binder_formula] with
+        | None -> None
+        | Some w ->
+          if not (quantifier_ok true bs lhs rhs [fst item] &&
+                  quantified_bodies_boolean lhs rhs) then None
+          else match BG.scope_length_within w sc with
+          | None -> None
+          | Some (len, w1) ->
+            (match BG.binder_premise_scope_within w1 e sc len with
+             | None -> None
+             | Some (sc', _, w2) ->
+               (match BG.scope_mem_within w2 sc' (snd item) with
+                | Some (true, w3) ->
+                  BS.lemma_length_within w sc;
+                  BS.lemma_premise_scope_within w1 e sc len;
+                  BS.lemma_mem_within w2 sc' (snd item);
+                  assert (BS.binder_judgment_scoped sc' (fst item));
+                  lemma_quantified_scope bs sc lhs rhs (fst item);
+                  Some w3
+                | _ -> None)))
+     | _, _ -> None)
+  | _, _, _ -> None
+
+let rec quantified_scope_entry (known:I.index_tree quantified_scope_fact) (t:BG.scope_demands)
+                              (k:int) (e:U.binder_entry) (j:U.judgment)
+                              (scopes:list (list sort)) (work:nat)
+  : Tot (r:option nat{Some? r ==> BS.entry_scoped t k e j scopes}) (decreases scopes) =
+  match scopes with
+  | [] -> Some work
+  | sc :: rest ->
+    let checked : r:option nat{Some? r ==> BS.binder_judgment_scoped sc j} =
+      match quantified_scope_at known e j sc work with
+      | Some w -> Some w
+      | None ->
+        (match BG.scope_length_within work sc with
+         | Some (len, w) ->
+           (match BG.judgment_scoped_within w sc len j with
+            | Some (true, w') ->
+              BS.lemma_length_within work sc;
+              BS.lemma_judgment_scoped_within w sc len j;
+              Some w'
+            | _ -> None)
+         | None -> None) in
+    match checked with
+    | None -> None
+    | Some w ->
+      (match BG.scope_length_within w sc with
+       | Some (len, w1) ->
+         (match BG.binder_premise_scope_within w1 e sc len with
+          | Some (sc', _, w2) ->
+            (match BG.scope_premises_demanded t k e.U.binder_premises sc' w2 with
+             | Some w3 ->
+               BS.lemma_length_within w sc;
+               BS.lemma_premise_scope_within w1 e sc len;
+               BS.lemma_premises_within t k e.U.binder_premises sc' w2;
+               quantified_scope_entry known t k e j rest w3
+             | None -> None)
+          | None -> None)
+       | None -> None)
+
+let rec lemma_quantified_scope_fact (t:BG.scope_demands) (k:int) (e:U.binder_entry)
+                                   (j:U.judgment) (scopes:list (list sort))
+  : Lemma (requires BS.entry_scoped t k e j scopes)
+          (ensures forall sc. L.mem sc scopes ==> BS.binder_judgment_scoped sc j)
+          (decreases scopes) =
+  match scopes with
+  | [] -> ()
+  | _ :: rest -> lemma_quantified_scope_fact t k e j rest
+
+let rec quantified_scope_entries (known:I.index_tree quantified_scope_fact) (t:BG.scope_demands)
+                                (cache:I.index_tree U.judgment) (k:nat)
+                                (entries:list U.binder_entry) (work:nat)
+  : Tot (r:option nat{Some? r ==> BS.entries_scoped t cache k entries}) (decreases entries) =
+  match entries with
+  | [] -> Some work
+  | e :: rest ->
+    match BG.scope_charge work 1, I.index_find cache k with
+    | Some w, Some j ->
+      (match quantified_scope_entry known t k e j (BG.scope_demanded t k) w with
+       | Some w' ->
+         lemma_quantified_scope_fact t k e j (BG.scope_demanded t k);
+         let item : quantified_scope_fact = j, BG.scope_demanded t k in
+         quantified_scope_entries (I.index_put known k item) t cache (k + 1) rest w'
+       | None -> None)
+    | _, _ -> None
+
+let scope_entries_checked (quantified:bool) (t:BG.scope_demands) (cache:I.index_tree U.judgment)
+                          (entries:list U.binder_entry) (work:nat)
+  : r:option nat{Some? r ==> BS.entries_scoped t cache 0 entries} =
+  match BG.scope_entries_checked t cache 0 entries work with
+  | Some w -> BS.lemma_entries_checked t cache 0 entries work; Some w
+  | None -> if quantified then quantified_scope_entries I.Empty t cache 0 entries work else None
+
 let replay_with (real:bool) (assertions:list expr) (c:U.binder_certificate) (concl:U.judgment) : verdict =
   if not (consumed_root c) then Unreplayed
   else if not (well_indexed c.U.binder_entries 0) then Malformed
@@ -1243,7 +1377,7 @@ let replay_with (real:bool) (assertions:list expr) (c:U.binder_certificate) (con
       | None -> Unreplayed
       | Some (t, w) ->
         if L.mem [] (BG.scope_demanded t root) &&
-           Some? (BG.scope_entries_checked t cache 0 c.U.binder_entries w) &&
+           Some? (scope_entries_checked (quant_intro_root c) t cache c.U.binder_entries w) &&
            steps_ok real (quant_intro_root c) assertions (BG.count_cells 0 assertions) t cache I.Empty 0
              c.U.binder_entries (BG.binder_work_limit n)
         then Replayed else Unreplayed
@@ -1255,8 +1389,16 @@ let replay (assertions:list expr) (c:U.binder_certificate) (concl:U.judgment) : 
 (* The scope guard alone, on the classified certificate (used by the root
    coverage gate). *)
 let certificate_scoped (c:U.binder_certificate) : bool =
+  let n = BG.count_cells 0 c.U.binder_entries in
+  let root = c.U.binder_root in
   match judgments_of c.U.binder_entries I.Empty 0 with
-  | Some cache -> BG.binder_scoped c cache
+  | Some cache ->
+    0 <= root && root < n &&
+    (match BG.binder_scopes (BG.binder_demand_limit n) (BG.binder_work_limit n) c with
+     | Some (t, w) ->
+       L.mem [] (BG.scope_demanded t root) &&
+       Some? (scope_entries_checked (quant_intro_root c) t cache c.U.binder_entries w)
+     | None -> false)
   | None -> false
 
 (* ---------------------------------------------------------------------- *)
@@ -3982,9 +4124,9 @@ let lemma_replay_with (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
     (match BG.binder_scopes (BG.binder_demand_limit n) (BG.binder_work_limit n) c with
      | None -> ()
      | Some (t, w) ->
-       assert (BG.binder_scoped_within (BG.binder_demand_limit n) (BG.binder_work_limit n) c cache);
-       BS.lemma_guard (BG.binder_demand_limit n) (BG.binder_work_limit n) c cache;
+       assert (BS.entries_scoped t cache 0 entries);
        BS.lemma_count_cells 0 entries;
+       FStar.List.Tot.Properties.mem_memP [] (BG.scope_demanded t root);
        lemma_steps s bc eq other real (quant_intro_root c) assertions (BG.count_cells 0 assertions) t cache I.Empty 0
          entries (BG.binder_work_limit n);
        let key : nat = root in
