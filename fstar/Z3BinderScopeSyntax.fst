@@ -89,8 +89,18 @@ module L = FStar.List.Tot
    constant factors. Comparing two names costs at most four units per
    charged character. Linear passes over the entry list itself (its length
    and reversal), and `check_binder_entries`, which runs before the guard,
-   are not charged; the budget bounds the guard's own work. The guard only
-   rejects certificates; it accepts nothing new. *)
+   are not charged; the budget bounds the guard's own work.    The guard accepts only scoped certificates. Its forward pass retains at
+   most eight successful expression checks, including the exact environment,
+   its length and the original successful bounded-check result. Reuse requires
+   exact expression and environment equality and costs no more shared work
+   than the stored check. Thus a cache hit cannot consume a larger budget
+   than rechecking the expression. Cache probes have their own fixed bounds:
+   at most eight comparisons, each with at most 65536 expression, sort and
+   list tasks, tree depth and list length at most 512. Declaration-name
+   comparisons additionally read the names' bytes, as elsewhere in the
+   checker; these bytes are not charged by the structural-task count.
+   Unsuccessful probes fall back to the original check with its original
+   budget. No cached failure or unchecked body fact is reused. *)
 let binder_scope_limit : nat = 1024
 
 let binder_entry_scope_limit : nat = 64
@@ -325,6 +335,123 @@ let scoped_within (work:nat) (scope:list sort) (len:nat) (e:expr) : option (bool
 let scoped_args_within (work:nat) (scope:list sort) (len:nat) (args:list expr) : option (bool & nat) =
   scoped_frames_within work [(scope, len, args)]
 
+noeq
+type checked_scope = {
+  checked_expression: expr;
+  checked_environment: list sort;
+  checked_length: nat;
+  checked_work: nat;
+  checked_remaining: remaining:nat{
+    scoped_within checked_work checked_environment checked_length checked_expression ==
+      Some (true, remaining)};
+}
+
+type comparison_task =
+  | CompareExpression : expr -> nat -> comparison_task
+  | CompareSort : sort -> nat -> comparison_task
+  | CompareExpressions : list expr -> nat -> nat -> comparison_task
+  | CompareSorts : list sort -> nat -> nat -> comparison_task
+  | CompareParameters : list int -> nat -> comparison_task
+
+(* Bound the trees and lists that structural cache equality traverses. *)
+let rec comparison_size (fuel:nat) (pending:list comparison_task) (size:nat)
+  : Tot (option nat) (decreases fuel) =
+  match pending with
+  | [] -> Some size
+  | task :: rest ->
+    if fuel = 0 then None
+    else
+      let more = match task with
+      | CompareExpression e depth ->
+        if depth > 512 then None
+        else (match e with
+          | Var _ s -> Some (CompareSort s 0 :: rest)
+          | App f args -> Some (CompareSort f.range 0 :: CompareSorts f.domain 0 512 ::
+                                CompareParameters f.int_params 512 :: CompareExpressions args (depth + 1) 512 :: rest)
+          | Quantifier _ bs s b -> Some (CompareSort s 0 :: CompareSorts bs 0 512 ::
+                                         CompareExpression b (depth + 1) :: rest))
+      | CompareSort s depth ->
+        if depth > 512 then None
+        else (match s with
+          | BaseSort _ -> Some rest
+          | ArraySort ds r -> Some (CompareSorts ds (depth + 1) 512 :: CompareSort r (depth + 1) :: rest)
+          | SortApp _ args -> Some (CompareSorts args (depth + 1) 512 :: rest))
+      | CompareExpressions es depth room ->
+        (match es with
+         | [] -> Some rest
+         | e :: tail -> if room = 0 then None else Some (CompareExpression e depth ::
+                                                       CompareExpressions tail depth (room - 1) :: rest))
+      | CompareSorts ss depth room ->
+        (match ss with
+         | [] -> Some rest
+         | s :: tail -> if room = 0 then None else Some (CompareSort s depth ::
+                                                       CompareSorts tail depth (room - 1) :: rest))
+      | CompareParameters ps room ->
+        (match ps with
+         | [] -> Some rest
+         | _ :: tail -> if room = 0 then None else Some (CompareParameters tail (room - 1) :: rest)) in
+      match more with
+      | Some next -> comparison_size (fuel - 1) next (size + 1)
+      | None -> None
+
+let cache_size (e:expr) : option nat = comparison_size 65536 [CompareExpression e 0] 0
+
+let rec find_checked_scope (scope:list sort) (len:nat) (e:expr) (size work:nat)
+                          (cache:list checked_scope)
+  : Tot (option (checked_scope & nat)) (decreases cache) =
+  match cache with
+  | [] -> None
+  | c :: rest ->
+    if c.checked_length <> len then find_checked_scope scope len e size work rest
+    else match sort_list_eq_within work scope c.checked_environment with
+    | Some (true, w) ->
+      (match cache_size c.checked_expression with
+       | Some other_size ->
+         (match scope_charge w (size + other_size) with
+          | Some w' ->
+            if e = c.checked_expression then Some (c, w')
+            else find_checked_scope scope len e size w' rest
+          | None -> None)
+       | None -> find_checked_scope scope len e size w rest)
+    | Some (false, w) -> find_checked_scope scope len e size w rest
+    | None -> None
+
+let rec recent_scopes (room:nat) (cache:list checked_scope)
+  : Tot (list checked_scope) (decreases cache) =
+  match cache with
+  | [] -> []
+  | c :: rest -> if room = 0 then [] else c :: recent_scopes (room - 1) rest
+
+let scoped_cached (work:nat) (scope:list sort) (len:nat) (e:expr) (cache:list checked_scope)
+  : option (bool & nat) & list checked_scope =
+  let hit = match cache_size e with
+    | Some size -> find_checked_scope scope len e size work cache
+    | None -> None in
+  let hit = match hit with
+    | Some (c, w) -> if work - w <= c.checked_work - c.checked_remaining then hit else None
+    | None -> None in
+  match hit with
+  | Some (_, w) -> Some (true, w), cache
+  | None ->
+    let result = scoped_within work scope len e in
+    match result with
+    | Some (true, w) ->
+      let c = { checked_expression = e; checked_environment = scope; checked_length = len;
+                checked_work = work; checked_remaining = w } in
+      result, c :: recent_scopes 7 cache
+    | _ -> result, cache
+
+let judgment_scoped_cached (work:nat) (scope:list sort) (len:nat) (j:judgment)
+                           (cache:list checked_scope)
+  : option (bool & nat) & list checked_scope =
+  match j with
+  | Holds e -> scoped_cached work scope len e cache
+  | Equal a b | Observational a b ->
+    let result, cache = scoped_cached work scope len a cache in
+    match result with
+    | Some (true, w) -> scoped_cached w scope len b cache
+    | _ -> result, cache
+
 let judgment_scoped_within (work:nat) (scope:list sort) (len:nat) (j:judgment)
   : option (bool & nat) =
   match j with
@@ -432,27 +559,32 @@ let rec scope_premises_demanded (t:scope_demands) (k:int) (ps:list int) (scope:l
        | None -> None)
     else None
 
-let rec scope_entry_checked (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
-                            (scopes:list (list sort)) (work:nat)
-  : Tot (option nat) (decreases scopes) =
+let rec scope_entry_cached (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
+                           (scopes:list (list sort)) (work:nat) (cache:list checked_scope)
+  : Tot (option nat & list checked_scope) (decreases scopes) =
   match scopes with
-  | [] -> Some work
+  | [] -> Some work, cache
   | s :: rest ->
     (match scope_length_within work s with
      | Some (len, w) ->
-       (match judgment_scoped_within w s len j with
+       let result, cache = judgment_scoped_cached w s len j cache in
+       (match result with
         | Some (true, w1) ->
           (match binder_premise_scope_within w1 e s len with
            | Some (s', _, w2) ->
              (match scope_premises_demanded t k e.binder_premises s' w2 with
-              | Some w3 -> scope_entry_checked t k e j rest w3
-              | None -> None)
-           | None -> None)
-        | _ -> None)
-     | None -> None)
+              | Some w3 -> scope_entry_cached t k e j rest w3 cache
+              | None -> None, cache)
+           | None -> None, cache)
+        | _ -> None, cache)
+     | None -> None, cache)
 
-let rec scope_entries_checked (t:scope_demands) (cache:Z3ProofIndex.index_tree judgment) (k:nat)
-                              (entries:list binder_entry) (work:nat)
+let scope_entry_checked (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
+                        (scopes:list (list sort)) (work:nat) : option nat =
+  fst (scope_entry_cached t k e j scopes work [])
+
+let rec scope_entries_cached (t:scope_demands) (cache:Z3ProofIndex.index_tree judgment) (k:nat)
+                             (entries:list binder_entry) (work:nat) (checked:list checked_scope)
   : Tot (option nat) (decreases entries) =
   match entries with
   | [] -> Some work
@@ -461,11 +593,16 @@ let rec scope_entries_checked (t:scope_demands) (cache:Z3ProofIndex.index_tree j
      | Some w ->
        (match Z3ProofIndex.index_find cache k with
         | Some j ->
-          (match scope_entry_checked t k e j (scope_demanded t k) w with
-           | Some w' -> scope_entries_checked t cache (k + 1) rest w'
+          let result, checked = scope_entry_cached t k e j (scope_demanded t k) w checked in
+          (match result with
+           | Some w' -> scope_entries_cached t cache (k + 1) rest w' checked
            | None -> None)
         | None -> None)
      | None -> None)
+
+let scope_entries_checked (t:scope_demands) (cache:Z3ProofIndex.index_tree judgment) (k:nat)
+                          (entries:list binder_entry) (work:nat) : option nat =
+  scope_entries_cached t cache k entries work []
 
 (* The scopes assigned by the backward pass, starting from the root at `[]`,
    and the work left; `None` when a bound is exceeded or a premise is not an

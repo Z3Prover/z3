@@ -147,6 +147,38 @@ let a1_cert : U.binder_certificate = cert a1_entries 5
 let a1_breakvc_shape () : Lemma (replays a1_cert a1_lhs a1_rhs) =
   assert_norm (replays a1_cert a1_lhs a1_rhs)
 
+module BG = Z3BinderScopeSyntax
+
+let scope_wide_at (arg:expr) : expr =
+  App (symbol "scope-wide" [term; term; term; term; term; term; term; term] bool_sort)
+      [arg; arg; arg; arg; arg; arg; arg; arg]
+
+let scope_wide : expr = scope_wide_at t0
+
+let a1_cached_scope_evidence ()
+  : Lemma (
+      let _, cache = BG.scoped_cached 1024 [term] 1 scope_wide [] in
+      BG.scoped_within 120 [term] 1 scope_wide == None /\
+      (match fst (BG.scoped_cached 120 [term] 1 scope_wide cache) with
+       | Some (true, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [integer] 1 scope_wide cache) with
+       | Some (false, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [term] 1 (scope_wide_at t1) cache) with
+       | Some (false, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [term] 1 (scope_wide_at (Var 0 integer)) cache) with
+       | Some (false, _) -> true | _ -> false)) =
+  assert_norm (
+      let _, cache = BG.scoped_cached 1024 [term] 1 scope_wide [] in
+      BG.scoped_within 120 [term] 1 scope_wide == None /\
+      (match fst (BG.scoped_cached 120 [term] 1 scope_wide cache) with
+       | Some (true, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [integer] 1 scope_wide cache) with
+       | Some (false, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [term] 1 (scope_wide_at t1) cache) with
+       | Some (false, _) -> true | _ -> false) /\
+      (match fst (BG.scoped_cached 1024 [term] 1 (scope_wide_at (Var 0 integer)) cache) with
+       | Some (false, _) -> true | _ -> false))
+
 (* A2, the Int shape. Outer binder x, inner binder y (both Int): at the
    inner body scope Var 1 is x and Var 0 is y.
      forall x. forall y. ((x > y) => pi x)

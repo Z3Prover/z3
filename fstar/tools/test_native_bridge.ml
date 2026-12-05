@@ -3888,11 +3888,58 @@ let structured_sorts () =
           | _ -> failwith "non-Unicode characters were assigned the Unicode carrier")
         ["ascii"; "bmp"])
 
+let cached_binder_scope_evidence () =
+  let module NR = Z3NnfReplay in
+  let term = A.BaseSort "Term" in
+  let integer = A.SortApp (A.IntSymbol, []) in
+  let pred = { A.decl_name = "scope-P"; domain = [term]; range = A.bool_sort;
+               interp = None; int_params = [] } in
+  let p x = A.App (pred, [x]) in
+  let x = A.Var (Z.zero, term) in
+  let wide_at arg = A.App ({ pred with A.domain = List.init 8 (fun _ -> term) },
+                          List.init 8 (fun _ -> arg)) in
+  let wide = wide_at x in
+  let _, cache = BS.scoped_cached (Z.of_int 1024) [term] Z.one wide [] in
+  require (BS.scoped_within (Z.of_int 120) [term] Z.one wide = None)
+    "scope probe must need more work than the replay budget";
+  let successful = function Some (true, _) -> true | _ -> false in
+  require (successful (fst (BS.scoped_cached (Z.of_int 120) [term] Z.one wide cache)))
+    "checked scope evidence was not reused";
+  List.iter (fun (scope, value) ->
+    require (not (successful (fst (BS.scoped_cached (Z.of_int 1024) scope Z.one value cache))))
+      "scope evidence crossed a binder or expression boundary")
+    [[integer], wide; [term], wide_at (A.Var (Z.one, term));
+     [term], wide_at (A.Var (Z.zero, integer))];
+  let lhs = A.App (SP.implies_decl, [p x; p x]) in
+  let rhs = A.App ({ A.decl_name = "or"; domain = [A.bool_sort; A.bool_sort];
+                    range = A.bool_sort; interp = Some Z3OperatorTags.op_or; int_params = [] },
+                  [R.mk_not_expr (p x); p x]) in
+  let forall body = A.Quantifier (A.Forall_k, [term], A.bool_sort, body) in
+  let root = U.Equal (forall lhs, forall rhs) in
+  let leaf formula = { U.binder_name = "rewrite"; binder_formula = formula;
+                       binder_premises = []; binder_sorts = None } in
+  let top sorts premise = { U.binder_name = "quant-intro";
+                           binder_formula = R.mk_eq_expr (forall lhs) (forall rhs);
+                           binder_premises = [premise]; binder_sorts = Some sorts } in
+  let cert leaf sorts premise = { U.binder_entries = [leaf; top sorts premise];
+                                 binder_root = Z.one } in
+  let good = leaf (R.mk_eq_expr lhs rhs) in
+  require (NR.replay [] (cert good [term] Z.zero) root = NR.Replayed)
+    "positive scoped implication certificate failed";
+  require (NR.replay [] (cert good [integer] Z.zero) root = NR.Unreplayed)
+    "wrong binder sort certificate replayed";
+  require (NR.replay [] (cert good [term] Z.one) root = NR.Malformed)
+    "self-referential certificate was not malformed";
+  let bad = leaf (R.mk_eq_expr lhs (R.mk_not_expr rhs)) in
+  require (NR.replay [] (cert bad [term] Z.zero) root = NR.Unreplayed)
+    "wrong-polarity certificate replayed"
+
 let () =
   ignore (N.version ());
   List.iter (fun (name, test) ->
       test (); Printf.printf "PASS %s\n%!" name)
-    ["structured-sort-identity", structured_sorts;
+    ["cached-binder-scope-evidence", cached_binder_scope_evidence;
+     "structured-sort-identity", structured_sorts;
      "shared-expression-identity", shared_expressions;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;

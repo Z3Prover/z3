@@ -528,9 +528,63 @@ let rec lemma_premises_within (t:scope_demands) (k:int) (ps:list int) (scope:lis
        | Some (true, w') -> lemma_premises_within t k rest scope w'
        | _ -> ())
 
-let rec lemma_entry_checked (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
-                            (scopes:list (list sort)) (work:nat)
-  : Lemma (requires Some? (scope_entry_checked t k e j scopes work))
+let rec lemma_find_checked_scope (scope:list sort) (len:nat) (e:expr) (size work:nat)
+                                (cache:list checked_scope)
+  : Lemma (requires Some? (find_checked_scope scope len e size work cache))
+          (ensures (let c, _ = Some?.v (find_checked_scope scope len e size work cache) in
+                    c.checked_environment == scope /\ c.checked_length == len /\ c.checked_expression == e))
+          (decreases cache) =
+  match cache with
+  | [] -> ()
+  | c :: rest ->
+    if c.checked_length <> len then lemma_find_checked_scope scope len e size work rest
+    else (
+      lemma_sort_list_eq_within work scope c.checked_environment;
+      DV.lemma_sort_list_eq scope c.checked_environment;
+      match sort_list_eq_within work scope c.checked_environment with
+      | Some (true, w) ->
+        (match cache_size c.checked_expression with
+         | Some other_size ->
+           (match scope_charge w (size + other_size) with
+            | Some w' -> if e <> c.checked_expression then lemma_find_checked_scope scope len e size w' rest
+            | None -> ())
+         | None -> lemma_find_checked_scope scope len e size w rest)
+      | Some (false, w) -> lemma_find_checked_scope scope len e size w rest
+      | None -> ())
+
+let lemma_scoped_cached (work:nat) (scope:list sort) (len:nat) (e:expr) (cache:list checked_scope)
+  : Lemma (requires len == L.length scope /\
+                    Some? (fst (scoped_cached work scope len e cache)) /\
+                    fst (Some?.v (fst (scoped_cached work scope len e cache))) == true)
+          (ensures D.scoped scope e) =
+  let hit = match cache_size e with
+    | Some size -> find_checked_scope scope len e size work cache
+    | None -> None in
+  match hit with
+  | Some (c, _) ->
+    let size = Some?.v (cache_size e) in
+    lemma_find_checked_scope scope len e size work cache;
+    lemma_scoped_within c.checked_work c.checked_environment c.checked_length c.checked_expression
+  | None -> lemma_scoped_within work scope len e
+
+let lemma_judgment_scoped_cached (work:nat) (scope:list sort) (len:nat) (j:judgment)
+                                 (cache:list checked_scope)
+  : Lemma (requires len == L.length scope /\
+                    Some? (fst (judgment_scoped_cached work scope len j cache)) /\
+                    fst (Some?.v (fst (judgment_scoped_cached work scope len j cache))) == true)
+          (ensures binder_judgment_scoped scope j) =
+  match j with
+  | Holds e -> lemma_scoped_cached work scope len e cache
+  | Equal a b | Observational a b ->
+    let result, cache' = scoped_cached work scope len a cache in
+    lemma_scoped_cached work scope len a cache;
+    match result with
+    | Some (true, w) -> lemma_scoped_cached w scope len b cache'
+    | _ -> ()
+
+let rec lemma_entry_cached (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
+                           (scopes:list (list sort)) (work:nat) (cache:list checked_scope)
+  : Lemma (requires Some? (fst (scope_entry_cached t k e j scopes work cache)))
           (ensures entry_scoped t k e j scopes)
           (decreases scopes)
   = match scopes with
@@ -538,16 +592,23 @@ let rec lemma_entry_checked (t:scope_demands) (k:int) (e:binder_entry) (j:judgme
     | s :: rest ->
       let len, w = Some?.v (scope_length_within work s) in
       lemma_length_within work s;
-      let w1 = snd (Some?.v (judgment_scoped_within w s len j)) in
-      lemma_judgment_scoped_within w s len j;
+      let result, cache' = judgment_scoped_cached w s len j cache in
+      let w1 = snd (Some?.v result) in
+      lemma_judgment_scoped_cached w s len j cache;
       let s', _, w2 = Some?.v (binder_premise_scope_within w1 e s len) in
       lemma_premise_scope_within w1 e s len;
       lemma_premises_within t k e.binder_premises s' w2;
-      lemma_entry_checked t k e j rest (Some?.v (scope_premises_demanded t k e.binder_premises s' w2))
+      lemma_entry_cached t k e j rest (Some?.v (scope_premises_demanded t k e.binder_premises s' w2)) cache'
 
-let rec lemma_entries_checked (t:scope_demands) (cache:I.index_tree judgment) (k:nat)
-                              (entries:list binder_entry) (work:nat)
-  : Lemma (requires Some? (scope_entries_checked t cache k entries work))
+let lemma_entry_checked (t:scope_demands) (k:int) (e:binder_entry) (j:judgment)
+                        (scopes:list (list sort)) (work:nat)
+  : Lemma (requires Some? (scope_entry_checked t k e j scopes work))
+          (ensures entry_scoped t k e j scopes) =
+  lemma_entry_cached t k e j scopes work []
+
+let rec lemma_entries_cached (t:scope_demands) (cache:I.index_tree judgment) (k:nat)
+                             (entries:list binder_entry) (work:nat) (checked:list checked_scope)
+  : Lemma (requires Some? (scope_entries_cached t cache k entries work checked))
           (ensures entries_scoped t cache k entries)
           (decreases entries)
   = match entries with
@@ -555,9 +616,15 @@ let rec lemma_entries_checked (t:scope_demands) (cache:I.index_tree judgment) (k
     | e :: rest ->
       let w = work - 1 in
       let j = Some?.v (I.index_find cache k) in
-      lemma_entry_checked t k e j (scope_demanded t k) w;
-      lemma_entries_checked t cache (k + 1) rest
-        (Some?.v (scope_entry_checked t k e j (scope_demanded t k) w))
+      lemma_entry_cached t k e j (scope_demanded t k) w checked;
+      let result, checked' = scope_entry_cached t k e j (scope_demanded t k) w checked in
+      lemma_entries_cached t cache (k + 1) rest (Some?.v result) checked'
+
+let lemma_entries_checked (t:scope_demands) (cache:I.index_tree judgment) (k:nat)
+                          (entries:list binder_entry) (work:nat)
+  : Lemma (requires Some? (scope_entries_checked t cache k entries work))
+          (ensures entries_scoped t cache k entries) =
+  lemma_entries_cached t cache k entries work []
 
 (* --- Reading the specification -------------------------------------------------- *)
 
