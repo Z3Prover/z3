@@ -1,0 +1,149 @@
+############################################
+# Copyright (c) 2026 Microsoft Corporation
+#
+# Tests for Boolean gates shared by several parents in the Lean
+# reconstruction: circuit benchmarks bind every gate with let and read it in
+# several places, so an assertion of a few kilobytes is a DAG whose
+# expansion as a tree is exponential in its depth. The reconstruction must
+# take time in the size of the DAG, not of the tree.
+############################################
+import json
+from pathlib import Path
+import subprocess
+import sys
+import textwrap
+import unittest
+
+_EXAMPLES = Path(__file__).resolve().parent
+sys.path.insert(0, str(_EXAMPLES))
+import proof_certificate
+import lean_test_support
+from test_proof_to_lean_uf import _z3_available
+
+_STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
+
+# Seconds a reconstruction may take in its own process. Every input below
+# reconstructs in well under a second when the shared gates cost once each.
+_RECONSTRUCTION_SECONDS = 60
+
+# A gate of each chain reads the gate below it, b, twice or three times
+# once Boolean ites and xors are expanded as proof_to_lean reads them
+# (_boolean_connective): (ite c t e) is (or (and c t) (and (not c) e)).
+GATES = {
+    # b in both branches.
+    "ite": "(ite p{k} (or b{k} q{k}) (and b{k} r{k}))",
+    # b as the condition and in a branch: three readings.
+    "ite_condition": "(ite b{k} p{k} (and b{k} q{k}))",
+    # b under both polarities of a conjunction of clauses.
+    "clauses": "(and (or b{k} q{k}) (or (not b{k}) r{k} p{k}))",
+    # (xor b p) reads b twice, the conjunction once more.
+    "xor": "(or (xor b{k} p{k}) (and b{k} q{k}))",
+}
+
+
+def shared_gate_chain(gate, depth):
+    """One assertion of depth let-bound gates over (<= x y), each reading the one below it more than once.
+
+    With every p true and every q false each gate is equivalent to the one
+    below it (or to its negation, for xor, so depth is even), and (> x y)
+    refutes the chain. Z3 logs the asserted chain as an assumption it
+    clausified, which the exporter ties to the assertion with a cnf lemma
+    over the chain's Boolean structure.
+    """
+    lines = ["(set-logic QF_LIA)", "(declare-const x Int)", "(declare-const y Int)"]
+    for k in range(depth):
+        lines += ["(declare-const p%d Bool)" % k, "(declare-const q%d Bool)" % k, "(declare-const r%d Bool)" % k]
+    body = "(<= x y)"
+    for k in range(depth):
+        body = "(let ((b%d %s)) %s)" % (k, body, GATES[gate].format(k=k))
+    lines.append("(assert %s)" % body)
+    for k in range(depth):
+        lines += ["(assert p%d)" % k, "(assert (not q%d))" % k]
+    lines += ["(assert (> x y))", "(check-sat)"]
+    return "\n".join(lines) + "\n"
+
+
+_CHILD = textwrap.dedent("""\
+    import json, sys
+    sys.path.insert(0, sys.argv[1])
+    import proof_to_lean
+    job = json.load(sys.stdin)
+    sys.stdout.write(proof_to_lean.reconstruct(job["source"], job["certificate"]))
+""")
+
+
+def reconstruct_within(test, source, certificate, seconds=_RECONSTRUCTION_SECONDS):
+    """proof_to_lean.reconstruct in a process of its own, failing the test if it takes more than seconds.
+
+    The reconstruction runs elsewhere because a computation that expands
+    the sharing (hashing or comparing a nested tuple per tree node) runs in
+    C and is not interrupted by a signal: in the test's own process it
+    would hang the test, and the CI shard with it, instead of failing.
+    """
+    job = json.dumps({"source": source, "certificate": certificate})
+    try:
+        result = subprocess.run([sys.executable, "-c", _CHILD, str(_EXAMPLES)], input=job, text=True,
+                                capture_output=True, timeout=seconds)
+    except subprocess.TimeoutExpired:
+        raise test.failureException("the reconstruction did not finish within %d s" % seconds) from None
+    if result.returncode != 0:
+        raise test.failureException("the reconstruction failed:\n%s" % result.stderr[-3000:])
+    return result.stdout
+
+
+def _cnf_lemmas(certificate):
+    declarations = certificate["declarations"]
+    return [index for index, node in enumerate(certificate["nodes"])
+            if declarations[node["declaration"]]["name"] == "th-lemma"
+            and declarations[node["declaration"]]["parameters"] == ["cnf"]]
+
+
+@unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+class TestSharedGateChains(unittest.TestCase):
+    """Chains of 40 gates: 2**40 or 3**40 nodes as trees, a few hundred as DAGs."""
+
+    DEPTH = 40
+
+    def check_chain(self, gate):
+        source = shared_gate_chain(gate, self.DEPTH)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], "qf_lia")
+        self.assertEqual(len(_cnf_lemmas(certificate)), 1)  # over the whole chain
+        text = reconstruct_within(self, source, certificate)
+        # Every gate is defined once and named where it is read: the text
+        # grows with the depth, not with the tree.
+        self.assertLess(len(text), 20000 * self.DEPTH)
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertIn(_STANDARD_AXIOMS, report)
+
+    def test_ite_chain_verifies(self):
+        self.check_chain("ite")
+
+    def test_ite_condition_chain_verifies(self):
+        self.check_chain("ite_condition")
+
+    def test_clause_chain_verifies(self):
+        self.check_chain("clauses")
+
+    def test_xor_chain_verifies(self):
+        self.check_chain("xor")
+
+
+@unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+class TestSharedCircuit(unittest.TestCase):
+    def test_ten_frame_circuit_reconstructs_in_time(self):
+        # SMT-LIB QF_IDL RTCL/b13_tf_10/ckt_PROP1_tf_10: the cnf lemma's
+        # Boolean structure has 3,664 distinct nodes and 2.7e11 as a tree.
+        # The two test_proof_to_lean_lia tests of this input
+        # (test_circuit_cnf_lemma_*) ran for more than 100 minutes in
+        # _structure_names, hashing the structures, under Python 3.12,
+        # which does not cache the hash of a tuple; with the hashes cached
+        # the reconstruction takes about a second.
+        source = (_EXAMPLES / "data" / "QF_IDL_ckt_PROP1_tf_10.smt2").read_text()
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        text = reconstruct_within(self, source, certificate, seconds=120)
+        self.assertIn("private theorem th_lemma_", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
