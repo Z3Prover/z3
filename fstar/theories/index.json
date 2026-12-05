@@ -1,5 +1,14 @@
 [
   {
+    "module": "Z3LawArrayReadAfterWriteSameIndex",
+    "theory": "array",
+    "name": "ReadAfterWriteSameIndex",
+    "law": "For all index sorts I, element sorts E, arrays A : Array(I,E), indices i : I, and values v : E, the array model satisfies v = select(store(A, i, v), i).",
+    "lemma": "lemma_array_read_after_write_same_index",
+    "statement": "For every supported index and element sort pair in an array model, all well-sorted scoped expressions A, i, and v satisfy v = select(store(A, i, v), i) in every environment.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawFiniteFieldNegAsMinusOneMul",
     "theory": "finitefield",
     "name": "NegAsMinusOneMul",
