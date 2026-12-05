@@ -1,0 +1,9 @@
+{
+  "name": "junco-lean",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "link": "J=${JUNCO:-$HOME/git/junco}; mkdir -p node_modules/@earendil-works && ln -sfn \"$J\" node_modules/junco && for p in dataflow-engine dataflow-profile junco-frontend; do ln -sfn \"$J/packages/$p\" node_modules/$p || exit; done && for p in typebox typescript @types; do ln -sfn \"$J/node_modules/$p\" node_modules/$p || exit; done && for p in pi-agent-core pi-ai pi-coding-agent; do ln -sfn \"$J/node_modules/@earendil-works/$p\" node_modules/@earendil-works/$p || exit; done",
+    "check": "node_modules/typescript/bin/tsc --noEmit --strict --module esnext --moduleResolution bundler --target esnext --allowImportingTsExtensions --types bun --skipLibCheck wf.ts wf.test.ts && bun test wf.test.ts"
+  }
+}
