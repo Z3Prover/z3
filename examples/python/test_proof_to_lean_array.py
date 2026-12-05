@@ -4302,6 +4302,15 @@ class TestArrayValidation(unittest.TestCase):
         certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
+        # Some euf lemmas (35 of 206) are a congruence path first, over the
+        # folded names: no ite, fact, or tactic. The checks below are of the
+        # grind proofs, as _grind_lemma writes them without a path.
+        paths = re.findall(r"\n    \| \(exact (\(classical_[^\n]*)\)\n", text)
+        self.assertGreater(len(paths), 20)
+        for path in paths:
+            self.assertNotRegex(path, r"\b(ite|unfold|grind|omega|have)\b")
+        whole = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
+        text = _without_congruence_paths(text)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
         hints = {int(node): graph.decl(int(node)).parameters[0] for node in lemmas}
         congruences = [node for node, hint in hints.items() if hint == "euf"]
@@ -4340,7 +4349,10 @@ class TestArrayValidation(unittest.TestCase):
         # the euf lemmas were 686,685 characters (3,592 _t facts), without
         # them 451,324 (1,817).
         self.assertGreater(hidden, 100)
+        # The bound holds on the grind proofs alone (230,284 characters on
+        # 2026-12-05) and on the lemmas as written, paths included (381,722).
         self.assertLess(sum(len(lemmas[str(node)]) for node in congruences), 550000)
+        self.assertLess(sum(len(whole[str(node)]) for node in congruences), 550000)
         # The array lemmas state their read facts, but no gates
         # (test_array_lemmas_keep_their_ites_folded).
         others = "".join(lemma for node, lemma in lemmas.items() if hints[int(node)] != "euf")
@@ -4889,6 +4901,23 @@ def _without_facts(text, matches):
     return "\n".join(kept)
 
 
+# An euf lemma's congruence path (proof_to_lean._congruence_proof), the first
+# alternative of its first, and the grind proof's alternatives after it.
+_CONGRUENCE_PATH = re.compile(
+    r"\n  first\n    \| \(exact \((?:classical_(?:or_intro|not_intro|by_contradiction|not_last) |congruence_\d+_p0 )"
+    r"[^\n]*\)\n((?:    \| [^\n]*\n(?:       [^\n]*\n)*)+)")
+
+
+def _without_congruence_paths(text):
+    """The text with each euf lemma's grind proof alone, as _grind_lemma writes it without a path."""
+    def grind_alone(match):
+        alternatives = match.group(1)
+        if "\n    | " in alternatives:
+            return "\n  first\n" + alternatives
+        return "\n  " + alternatives[len("    | ("):-len(")\n")].replace("\n       ", "\n  ") + "\n"
+    return _CONGRUENCE_PATH.sub(grind_alone, text)
+
+
 def _check_in_lean(test, source, fragment, options=()):
     """Export through the clause log, reconstruct, and kernel-check; return the certificate."""
     certificate = _export(source, options)
@@ -5148,7 +5177,10 @@ class TestArrayLeanIntegration(unittest.TestCase):
         application = re.compile(r"^\s*have _t\d+ : \(term_\d+ [^)]*\) = _m\.arrs_funs ")
         lines = text.split("\n")
         self.assertTrue(any(map(application.match, lines)), text)
-        stripped = _without_facts(text, application.match)
+        # The euf lemma's congruence path compares them by congrArg, no fact;
+        # the facts are its grind proof's, checked without the path.
+        self.assertRegex(text, _CONGRUENCE_PATH)
+        stripped = _without_facts(_without_congruence_paths(text), application.match)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "stripped.lean"
             output.write_text(stripped)

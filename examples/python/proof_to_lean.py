@@ -3675,6 +3675,192 @@ def _gcd(left, right):
     return left
 
 
+# An euf lemma's congruence proof (_congruence_proof) nests congruences at most
+# _CONGRUENCE_DEPTH deep and has at most _CONGRUENCE_CHARS characters a literal
+# of its clause: a path repeats the path of an argument at every congruence
+# over it, which may grow exponentially with the nesting. Over the limits the
+# lemma is proved by grind alone.
+_CONGRUENCE_DEPTH = 64
+_CONGRUENCE_CHARS = 1000
+
+
+class _CongruenceLimit(Exception):
+    """An euf lemma's congruence proof would pass _CONGRUENCE_DEPTH or _CONGRUENCE_CHARS (_congruence_proof)."""
+
+
+def _congruence_application(graph, term):
+    """Whether _congruence_proof relates a term argument by argument: a read, a store, a function application,
+    a sum, difference, or product (each rendered by _term_body from its arguments in order)."""
+    return graph.kind(term) in (z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_MUL) or (
+        graph.kind(term) == z3.Z3_OP_UNINTERPRETED and bool(graph.arguments(term)))
+
+
+def _congruence_proof(graph, node, variable_indices):
+    """An euf lemma's clause proved as the congruence closure of its refuted equalities explains it.
+
+    An euf th-lemma is a conflict of Z3's egraph: its clause negates the
+    equalities the egraph merged and states one equality whose disequality
+    they refute. grind proves it, its definitions unfolded, in heartbeats
+    about the square of the clause's literals (QF_AX, a chain of n stores
+    between two reads: 5,000 thousand at 83 literals, 50,000 at 243, more
+    than the lemma's 1,000,000 at 963). Here the closure is computed in
+    Python: a union-find over the literals' terms and the arguments of their
+    applications (_congruence_application), the refuted equalities
+    merged first and then every two applications of one function whose
+    arguments are merged, each merge an edge of a proof forest. When a
+    positive equality's sides are merged, its proof is the forest's path
+    between them, Eq.trans over the edges: a refuted equality is its binder
+    `_hK`, a congruence one congrArg per argument the two applications
+    differ in, over an explicit function of that argument (congr against
+    the folded type misunifies, see _term_equality_congruence), ascribed
+    with their folded names, and the argument's own path. The clause is the
+    chain of _cases_lemma over the function of the refutations of its
+    literals (in pieces above _CHUNKED_OPERANDS literals), which binds a
+    refuted equality it uses as the equality (_CLASSICAL_NEGATION, where
+    `(classical_by_contradiction _nK)` at every use was a quarter of the
+    proofs' text over the sample's swap files) and applies the positive
+    literal's refutation to the path; no definition is unfolded but by
+    unification.
+    Lean checks the proof like any other and the grind proof stays the
+    fallback (_grind_lemma), taken when there is no such equality (a
+    conflict over Booleans, a distinct, or values; an ite is a leaf, as in
+    the egraph), or over the limits, or when Lean rejects the attempt.
+    Returns the declarations to write before the lemma (the pieces) and
+    the attempt's tactic lines, or ([], None).
+    """
+    if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
+        return [], None
+    literals = graph.clause(graph.conclusion(node))
+    refuted, targets = {}, []
+    for position, literal in enumerate(literals):
+        negated = graph.kind(literal) == z3.Z3_OP_NOT
+        atom = graph.arguments(literal)[0] if negated else literal
+        sides = tuple(graph.arguments(atom))
+        if graph.kind(atom) == z3.Z3_OP_EQ and len(sides) == 2 and graph.is_term(sides[0]):
+            if negated:
+                refuted[position] = sides
+            else:
+                targets.append((position,) + sides)
+    if not targets:
+        return [], None
+    universe, pending = set(), [side for sides in list(refuted.values()) + [target[1:] for target in targets]
+                                for side in sides]
+    while pending:
+        term = pending.pop()
+        if term not in universe:
+            universe.add(term)
+            if _congruence_application(graph, term):
+                pending.extend(argument for argument in graph.arguments(term) if graph.is_term(argument))
+    classes, forest = {term: term for term in universe}, {}  # forest: term -> (its parent, the edge's reason)
+
+    def find(term):
+        while classes[term] != term:
+            classes[term] = classes[classes[term]]
+            term = classes[term]
+        return term
+
+    def merge(left, right, reason):
+        # left becomes the root of its tree, then a child of right.
+        child, link = left, forest.pop(left, None)
+        while link is not None:
+            parent, why = link
+            link = forest.pop(parent, None)
+            forest[parent] = (child, why)
+            child = parent
+        forest[left] = (right, reason)
+        classes[find(left)] = find(right)
+
+    for position, (left, right) in refuted.items():
+        if find(left) != find(right):
+            merge(left, right, position)
+    applications = sorted(term for term in universe if _congruence_application(graph, term))
+    changed = True
+    while changed:
+        changed, table = False, {}
+        for term in applications:
+            signature = (graph.nodes[term].declaration,) + tuple(
+                find(argument) if graph.is_term(argument) else (argument,) for argument in graph.arguments(term))
+            other = table.setdefault(signature, term)
+            if find(other) != find(term):
+                merge(other, term, None)
+                changed = True
+    target = next((target for target in targets if find(target[1]) == find(target[2])), None)
+    if target is None:
+        return [], None
+
+    def path(source, destination):
+        """The forest's edges from source to destination, each (from, to, reason)."""
+        ancestors, steps, term = {}, [], source
+        while term not in ancestors:
+            ancestors[term] = len(steps)
+            if term in forest:
+                steps.append((term,) + forest[term])
+                term = forest[term][0]
+        down, term = [], destination
+        while term not in ancestors:
+            parent, reason = forest[term]
+            down.append((parent, term, reason))
+            term = parent
+        return steps[:ancestors[term]] + down[::-1]
+
+    used, size = set(), [0]  # the refuted equalities the proof uses
+
+    def equality(source, destination, depth):
+        """The proof of source = destination."""
+        if depth > _CONGRUENCE_DEPTH:
+            raise _CongruenceLimit()
+        proofs = [edge(*step, depth) for step in path(source, destination)]
+        if not proofs:
+            return "rfl"
+        while len(proofs) > 1:  # balanced, as _transitivity
+            proofs = ["(Eq.trans %s %s)" % (proofs[index], proofs[index + 1]) if index + 1 < len(proofs)
+                      else proofs[index] for index in range(0, len(proofs), 2)]
+        return proofs[0]
+
+    def edge(source, destination, reason, depth):
+        if reason is not None:
+            used.add(reason)
+            proof = "_h%d" % reason if refuted[reason] == (source, destination) else "(Eq.symm _h%d)" % reason
+            own = len(proof)
+        else:
+            before, after = graph.arguments(source), graph.arguments(destination)
+            parts, own = [], 0
+            for index, (left, right) in enumerate(zip(before, after)):
+                if left == right:
+                    continue
+                # The arguments before this one are the destination's, those after it the source's.
+                rendered = [_term(graph, argument) if graph.is_term(argument) else _formula(graph, argument)
+                            for argument in tuple(after[:index]) + tuple(before[index + 1:])]
+                rendered.insert(index, "_x")
+                supplied = iter(rendered)
+                function = _term_body(graph, source, variable_indices, term=lambda _: next(supplied),
+                                      formula=lambda _: next(supplied))
+                inner = equality(left, right, depth + 1)
+                parts.append("(congrArg (fun (_x : %s) => %s) %s)" % (graph.lean_type(left), function, inner))
+                own -= len(inner)
+            proof = "(%s : %s = %s)" % (_fold("Eq.trans", parts, "rfl"), _term(graph, source),
+                                        _term(graph, destination))
+            own += len(proof)
+        size[0] += own
+        if size[0] > _CONGRUENCE_CHARS * len(literals):
+            raise _CongruenceLimit()
+        return proof
+
+    try:
+        proof = equality(target[1], target[2], 0)
+    except _CongruenceLimit:
+        return [], None
+    # A refuted equality's binder is the equality itself (_CLASSICAL_NEGATION),
+    # the positive literal's its refutation.
+    refutation = "(fun %s => (_n%d %s))" % (
+        " ".join("_h%d" % position if position in used else "_n%d" % position if position == target[0] else "_"
+                 for position in range(len(literals))), target[0], proof)
+    if len(literals) > _CHUNKED_OPERANDS:
+        declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation, used)
+        return declarations, ["exact " + term]
+    return [], ["exact " + _classical_chain(len(literals), refutation, used)]
+
+
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
     """Prove a conclusion over theory atoms with grind after unfolding its definitions.
 
@@ -3731,7 +3917,8 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     # are (below): the _t body of a store only a folded ite reaches cannot
     # meet the goal. dlx-regfile's euf lemmas stated 8,139 _t facts (1.75 MB),
     # 1,122 now (0.72 MB); its theory lemmas without the cnf one took 27 s
-    # and 2.2 GB of Lean, 19 s and 1.6 GB now.
+    # and 2.2 GB of Lean, 19 s and 1.6 GB now. (The proof below is the
+    # fallback of the path of the egraph's merges, _congruence_proof.)
     congruence = prefix == "th_lemma" and graph.decl(node).parameters[:1] == ("euf",)
     # An array lemma is one instance of an array axiom, built over the terms
     # of its literals (array::solver::assert_select_store_axiom reads the
@@ -11339,11 +11526,21 @@ def _cases_lemma(premise, count, discharges):
     sample had 154 literals on 2026-11-17, and 146 in the texts saved on
     2026-12-04.
     """
-    refuted = _cases_refutation(premise, count, discharges)
+    return _classical_chain(count, _cases_refutation(premise, count, discharges))
+
+
+def _classical_chain(count, refuted, negations=()):
+    """A clause of count literals from refuted, the function from their refutations to False (_cases_lemma).
+
+    A literal at a position of negations is a negation (Not p) that refuted
+    takes as p itself (_CLASSICAL_NEGATION), not as the refutation Not (Not p).
+    """
+    levels = "".join("(%s " % (_CLASSICAL_NEGATION if position in negations else _CLASSICAL_DISJUNCT)
+                     for position in range(count - 1))
+    inner = _CLASSICAL_NEGATED_LAST if count - 1 in negations else _CLASSICAL_CONTRADICTION
     if count == 1:
-        return "(%s %s)" % (_CLASSICAL_CONTRADICTION, refuted)
-    return "%s%s%s %s)" % (("(%s " % _CLASSICAL_DISJUNCT) * (count - 1), _CLASSICAL_CONTRADICTION,
-                           ")" * (count - 2), refuted)
+        return "(%s %s)" % (inner, refuted)
+    return "%s%s%s %s)" % (levels, inner, ")" * (count - 2), refuted)
 
 
 def _cases_refutation(premise, count, discharges):
@@ -11382,30 +11579,45 @@ def _cases_lemma_pieces(graph, node, premise, literals, discharges):
     2.54 GB (20.2 and 134.8 s at 3.06 and 5.79 GB as chains). Returns the
     declarations and the step's term.
     """
+    return _classical_pieces(graph, "clause_%d" % node, literals,
+                             _cases_refutation(premise, len(literals), discharges))
+
+
+def _classical_pieces(graph, name, literals, refuted, negations=()):
+    """The clause of literals from refuted in pieces named after name (_cases_lemma_pieces): declarations, term.
+
+    A literal at a position of negations is a negation refuted takes as its
+    argument (_classical_chain).
+    """
     binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
     applied = " _atoms" + graph.valuation
     rendered = [_formula(graph, literal) for literal in literals]
+    refutations = [_formula(graph, graph.arguments(literal)[0]) if position in negations else "(Not %s)" % part
+                   for position, (literal, part) in enumerate(zip(literals, rendered))]
     pieces = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
     lines = []
     for piece in reversed(range(pieces)):  # each piece names the next one
-        parts = rendered[piece * _AND_ELIM_STRIDE:(piece + 1) * _AND_ELIM_STRIDE]
+        start = piece * _AND_ELIM_STRIDE
+        parts = rendered[start:start + _AND_ELIM_STRIDE]
         if piece + 1 < pieces:
-            refutation, tail, inner = ("(clause_%d_%s%d%s)" % (node, kind, piece + 1, applied) for kind in "rtp")
+            refutation, tail, inner = ("(%s_%s%d%s)" % (name, kind, piece + 1, applied) for kind in "rtp")
             disjuncts = parts + [tail]
         else:
-            refutation, disjuncts, inner = "False", parts, _CLASSICAL_CONTRADICTION
+            refutation, disjuncts = "False", parts
+            inner = _CLASSICAL_NEGATED_LAST if len(rendered) - 1 in negations else _CLASSICAL_CONTRADICTION
         levels = len(disjuncts) - 1
         lines.extend([
             "",
-            "private def clause_%d_r%d %s : Prop :=" % (node, piece, binder),
-            "  %s" % " -> ".join(["(Not %s)" % part for part in parts] + [refutation]),
-            "private def clause_%d_t%d %s : Prop :=" % (node, piece, binder),
+            "private def %s_r%d %s : Prop :=" % (name, piece, binder),
+            "  %s" % " -> ".join(refutations[start:start + _AND_ELIM_STRIDE] + [refutation]),
+            "private def %s_t%d %s : Prop :=" % (name, piece, binder),
             "  %s" % _fold("Or", disjuncts, "False"),
-            "private theorem clause_%d_p%d %s" % (node, piece, binder),
-            "    : (clause_%d_r%d%s) -> (clause_%d_t%d%s) :=" % (node, piece, applied, node, piece, applied),
-            "  %s%s%s" % (("(%s " % _CLASSICAL_DISJUNCT) * levels, inner, ")" * levels),
+            "private theorem %s_p%d %s" % (name, piece, binder),
+            "    : (%s_r%d%s) -> (%s_t%d%s) :=" % (name, piece, applied, name, piece, applied),
+            "  %s%s%s" % ("".join("(%s " % (_CLASSICAL_NEGATION if start + level in negations else _CLASSICAL_DISJUNCT)
+                                  for level in range(levels)), inner, ")" * levels),
         ])
-    return lines, "(clause_%d_p0%s %s)" % (node, applied, _cases_refutation(premise, len(rendered), discharges))
+    return lines, "(%s_p0%s %s)" % (name, applied, refuted)
 
 
 def _outline_weight(graph, node):
@@ -11587,6 +11799,21 @@ _CLASSICAL_DISJUNCT_LEMMA = [
     "private theorem %s {p q r : Prop} (g : r -> q) (f : Not p -> r) : p \\/ q :=" % _CLASSICAL_DISJUNCT,
     "  @Decidable.byCases p (p \\/ q) (Classical.propDecidable p) (fun _p => Or.inl _p) (fun _n => Or.inr (g (f _n)))",
 ]
+# The same for a literal Not p whose refutation is taken as p itself (an euf
+# lemma's refuted equality, _congruence_proof), and the last such literal of a
+# clause: the refutation is the literal.
+_CLASSICAL_NEGATION = "classical_not_intro"
+_CLASSICAL_NEGATION_LEMMA = [
+    "",
+    "private theorem %s {p q r : Prop} (g : r -> q) (f : p -> r) : (Not p) \\/ q :=" % _CLASSICAL_NEGATION,
+    "  @Decidable.byCases p ((Not p) \\/ q) (Classical.propDecidable p) (fun _p => Or.inr (g (f _p)))"
+    " (fun _n => Or.inl _n)",
+]
+_CLASSICAL_NEGATED_LAST = "classical_not_last"
+_CLASSICAL_NEGATED_LAST_LEMMA = [
+    "",
+    "private theorem %s {p : Prop} (f : p -> False) : Not p := f" % _CLASSICAL_NEGATED_LAST,
+]
 
 
 def _classical_contradictions(graph, lines):
@@ -11717,7 +11944,6 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
     declarations = declarations or {}
     classical = bool(graph.arithmetic or graph.uninterpreted)
     lines = _input_definitions(graph, signature)
-    head = len(lines)
     # The interpretation is implicit in each lemma, determined by the type of
     # _inputs: a lemma is imported as `proof_step_N _inputs`.
     implicit = re.sub(r"\((_\w+ : [^()]*)\)", r"{\1}", signature)
@@ -11782,10 +12008,6 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
             lines.extend(_tail_lets(node, needed.get(node, 0)))
         lines.extend(body)
         lines.extend(conclusion)
-    if classical and any(_CLASSICAL_DISJUNCT in line for line in lines):
-        lines[head:head] = _CLASSICAL_DISJUNCT_LEMMA
-    if classical and any(_CLASSICAL_CONTRADICTION in line for line in lines):
-        lines[head:head] = _CLASSICAL_CONTRADICTION_LEMMA
     return lines, ([] if classical else witnesses[graph.proof])
 
 
@@ -11980,11 +12202,14 @@ def reconstruct(source, certificate):
             elif graph.decl(node).parameters[0] == "pb":
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
             else:
+                pieces, congruence = _congruence_proof(graph, node, variable_indices)
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(_farkas_combination(graph, node)
+                                           structural=(congruence
+                                                       or _farkas_combination(graph, node)
                                                        or _product_combination(graph, node)
                                                        or _split_combination(graph, node)))
+                lemma = pieces + lemma
             lines.extend(lemma)
             th_lemmas[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
@@ -12114,6 +12339,14 @@ def reconstruct(source, certificate):
     # The propositional prover's lemmas may name it, wherever they are written.
     if any("(%s " % _RESOLVE_SECOND in line for line in lines[lemmas:]):
         lines[lemmas:lemmas] = _RESOLVE_SECOND_LEMMA
+    # So may the outlined lemmas' clauses (_cases_lemma) and the euf lemmas'
+    # congruence proofs (_congruence_proof), the classical helpers.
+    for name, lemma in ((_CLASSICAL_NEGATED_LAST, _CLASSICAL_NEGATED_LAST_LEMMA),
+                        (_CLASSICAL_NEGATION, _CLASSICAL_NEGATION_LEMMA),
+                        (_CLASSICAL_DISJUNCT, _CLASSICAL_DISJUNCT_LEMMA),
+                        (_CLASSICAL_CONTRADICTION, _CLASSICAL_CONTRADICTION_LEMMA)):
+        if any(name in line for line in lines[lemmas:]):
+            lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:

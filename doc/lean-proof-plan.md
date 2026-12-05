@@ -1750,6 +1750,47 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### An euf lemma is proved by the path of its congruence closure (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of a conflict. An euf
+th-lemma is a conflict of Z3's egraph (its clause negates the equalities
+the egraph merged and states one equality they imply), and `_grind_lemma`
+proved it by `unfold` of everything the clause reaches, a `_t` fact per
+store, and `grind`, in heartbeats about the square of its literals (a chain
+of n stores between two reads, `store_chain_source(n)`: 5,000 thousand at 83
+literals, 50,000 at 243, beyond the lemma's 1,000,000 at 963). Now
+`_congruence_proof` computes the congruence closure in Python first: a
+union-find with a proof forest over the clause's terms and the arguments of
+their reads, stores, function applications, sums, differences, and
+products, the refuted equalities merged, then every two applications of one
+function whose arguments are merged. When a positive equality's sides end
+in one class, the lemma's first alternative is the forest's path between
+them: `Eq.trans` over the edges, a refuted equality its binder, a
+congruence one `congrArg` per changed argument over an explicit function of
+it (binder typed), ascribed with the two folded names. The clause is the
+`classical_or_intro` chain of the `lemma` steps (in pieces above 256
+literals, `congruence_N_*`), where a refuted equality is bound as the
+equality (`classical_not_intro`, by cases on the classical witness, so the
+same axioms). Nothing is unfolded but by unification, and the grind proof
+stays the fallback: it is taken when there is no such equality (a conflict
+over Booleans, a distinct, or two values; 2,090 of the 22,345 euf lemmas of
+the 84 sample texts up to 15 MB, QF_AX, QF_AUFLIA, QF_UF, QF_UFLIA) or when
+the path passes 64 nested congruences or 1,000 characters a literal (none in
+the sample: at most 9 and 308). Lean accepts all 20,255 attempts of those
+texts with their fallbacks removed. The text grows (168.8 -> 187.6 MB over
+the 84 files, the attempts next to the kept fallbacks), Lean's time falls:
+`store_chain_source(480)` 1.46 MB failing after 200 s -> 1.64 MB in 4.4 s
+at 1.20 GB; storecomm_t3_pp_sf_ai_00060_005 49.9 s at 3.60 GB -> 20.9 s at
+2.37 GB; swap_t1_pp_sf_ai_00010_008 385.7 s at 2.66 GB -> 184.7 s at 0.80
+GB (42.7 -> 57.4 MB); storecomm_t2_np_nf_ai_00050_007 122.6 -> 35.4 s; the
+QF_UF and QF_UFLIA texts 15 to 22% (iso_brn043 22.5 -> 17.5 s). Dropping
+the fallback where an attempt is written would take the 84 texts to 141.6
+MB. Tests: `test_proof_to_lean_congruence.py` (`TestWideCongruenceLemmas`:
+the 243- and 963-literal chains and the storecomm file's widest lemmas
+within 40 thousand heartbeats a literal; `TestCongruenceProofs`: nested,
+Int, and Boolean-argument congruences accepted without the fallback, and
+the conflicts left to grind).
+
 ### A wide false disjunction's refutations are written in their use (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of a clause. The
