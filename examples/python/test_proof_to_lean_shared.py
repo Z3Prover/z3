@@ -154,6 +154,10 @@ class TestSharedCircuit(unittest.TestCase):
 ATOM_GATES = {
     "ite": "(ite (< x{k} y{k}) (or b{k} (< y{k} z{k})) (and b{k} (< z{k} x{k})))",
     "iff": "(or (= b{k} (< x{k} y{k})) (and b{k} (< y{k} z{k})))",
+    # An iff whose sides both read the gate below: the legacy rewriter
+    # pushes the negation of each comparison out of the iff, ((= (not X) Y)
+    # to (not (= X Y))), over X and Y that both sides share.
+    "iff_gate": "(= b{k} (or (< x{k} y{k}) (and b{k} (< y{k} z{k}))))",
 }
 
 
@@ -242,6 +246,45 @@ class TestSharedCircuitRewrites(unittest.TestCase):
         self.assertLess(len(text), 4000000)
         _, report = lean_test_support.check(self, source, certificate, text=text)
         self.assertIn(_STANDARD_AXIOMS, report)
+
+
+class TestSharedGatesAsLeaves(unittest.TestCase):
+    """Legacy rewrites whose two sides read the same gates: those gates are leaves of the proof.
+
+    Over the iff chain (ATOM_GATES["iff_gate"]) the legacy core logs, per
+    level, a rewrite (= (not X) Y) to (not (= X Y)) over gates X and Y that
+    both sides read, each the root of the whole chain below. The structural
+    proof (_leaf_equivalence) read X and Y down to the comparisons, so it
+    split on every leaf below: rewrite_N grew about 2.7 times per level (62,
+    172, 468 kB, then 1.27 MB at depth 8). Past that the prover gave up,
+    and the rewrite went to the normalized rewrite, whose propositional
+    lemma states both sides as one tree and is proved by grind: 9.3 MB for
+    one statement at depth 16. Read as leaves, the shared gates leave a
+    three-leaf equivalence per level.
+
+    Measured on the current build, against a prototype that makes the
+    compound gates both sides reach leaves (not the negations): depth 8,
+    2.2 MB and 16 s of Lean against 162 kB and 1.9 s; depth 16, 21 MB
+    against 358 kB and 3.8 s.
+    """
+
+    # Characters of Lean per level: about 22 kB in the prototype.
+    CHARS_PER_LEVEL = 40000
+
+    def check_chain(self, depth):
+        source = shared_atom_chain("iff_gate", depth)
+        certificate = proof_certificate.export_certificate(source)
+        self.assertEqual(certificate["fragment"], "qf_lia")
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertLess(len(text), self.CHARS_PER_LEVEL * depth)
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertIn(_STANDARD_AXIOMS, report)
+
+    def test_legacy_iff_gate_chain_verifies(self):
+        self.check_chain(8)
+
+    def test_deep_legacy_iff_gate_chain_verifies(self):
+        self.check_chain(16)
 
 if __name__ == "__main__":
     unittest.main()
