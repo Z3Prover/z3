@@ -1750,6 +1750,22 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Gates both sides of a rewrite share are leaves of its structural proof (2026-12-05)
+
+Scale, not breadth. `_leaf_equivalence` read both sides of a rewrite down
+to their theory atoms, so a compound gate both sides read was searched
+through. Consider a legacy chain of iff gates that each read the one below
+twice, `(= b (or (< x y) (and b (< y z))))`. Each level's rewrite of
+`(= (not X) Y)` into `(not (= X Y))` is a three-leaf tautology over X and
+Y, but its proof grew 2.7 times per level. From depth 10 the prover gave up
+and the normalized rewrite wrote both sides as trees: 2.2 MB of Lean at
+depth 8, 21 MB at depth 16. The compound gates both sides read, other than
+the sides themselves, are now opaque leaves named by their definitions in
+a first attempt. Negations stay structural. The full structure is the
+retry, for regroupings that flatten through shared conjunctions
+(QG-classification). Depth 8 now gives 162 kB, depth 16 358 kB, and depth
+24 570 kB. Tests: `TestSharedGatesAsLeaves` in `test_proof_to_lean_shared.py`.
+
 ### Array axiom instances are applied, not grinded (2026-12-05)
 
 Scale, not breadth. A clause-log `array` th-lemma is one instance of an

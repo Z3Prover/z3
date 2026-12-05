@@ -9830,6 +9830,20 @@ def _leaf_equivalence(graph, left, right, atom_indices, any_size=False):
     BinarySearch_safe_bgmc002: 16.5 MB of Lean, rejected on kernel memory).
     The shared gates are one structure each (memo), so the prover reads
     them once.
+
+    The compound gates both sides read (_COMPOUND_GATES over formulas,
+    other than the sides themselves) are first opaque leaves, named by
+    their definitions: the rewrite then holds by its structure above them.
+    Read down to their atoms they cost a search over everything below:
+    on a chain of iff gates each reading the one below twice (= b (or (< x
+    y) (and b (< y z)))), each level's rewrite of (= (not X) Y) into (not
+    (= X Y)) is a three-leaf tautology over X and Y, but its proof grew
+    2.7 times per level (1.27 MB at depth 8), and from depth 10 the prover
+    gave up and the normalized rewrite stated both sides as trees (21 MB of
+    Lean at depth 16). A negation stays structural, so that a leaf meets
+    its complement. When the proof needs what a shared gate is (the
+    QG-classification regroupings flatten through shared conjunctions), the
+    search is repeated over the full structure.
     """
     leaves, memo = {}, {}
     try:
@@ -9838,6 +9852,24 @@ def _leaf_equivalence(graph, left, right, atom_indices, any_size=False):
         return None
     if len(leaves) <= _NORMALIZED_REWRITE_ATOMS and not any_size:
         return None
+    shared = [formula for formula in _reachable(graph, left)[0] & _reachable(graph, right)[0]
+              if formula not in (left, right) and graph.kind(formula) in _COMPOUND_GATES
+              and not graph.is_term(formula) and graph.arguments(formula)
+              and not graph.is_term(graph.arguments(formula)[-1])]
+    if shared:
+        opaque, opaque_leaves = {formula: _structure("leaf", formula, _formula(graph, formula))
+                                 for formula in shared}, {}
+        try:
+            opaque_sides = [_boolean_structure(graph, side, atom_indices, opaque, opaque_leaves)
+                            for side in (left, right)]
+        except ReconstructionError:
+            opaque_sides = None
+        if opaque_sides is not None:
+            prover = _PropositionalProver(*opaque_sides, classical=True, **_structure_names(graph, opaque),
+                                          links=True)
+            proof = prover.equivalence(*opaque_sides)
+            if proof is not None:
+                return proof
     prover = _PropositionalProver(*sides, classical=True, **_structure_names(graph, memo), links=True)
     return prover.equivalence(*sides)
 
