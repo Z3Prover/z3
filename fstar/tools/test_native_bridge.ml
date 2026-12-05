@@ -3262,6 +3262,78 @@ let sorted_epsilon_skolemization () =
         { conflicting with Z3SkolemSyntax.dependencies = [Z.zero, (A.SortApp (A.IntSymbol, []))] }))
         "typed epsilon admitted a dependency-bearing certificate"))
     cases;
+  let schema, doc, _, a, b = fixture
+    "(exists ((x Int)) (p x x))" "(p c c)" in
+  let module NR = Z3NnfReplay in
+  let padded negative count target =
+    let bound, body = match a with
+      | A.Quantifier (A.Exists_k, bound, _, body) -> bound, body
+      | _ -> failwith "expected an existential block" in
+    let extend e =
+      let args = e :: List.init count (fun _ -> R.true_expr) in
+      A.App (R.and_decl args, args) in
+    let left = A.Quantifier
+      ((if negative then A.Forall_k else A.Exists_k), bound, A.bool_sort, extend body) in
+    if negative then R.mk_not_expr left, R.mk_not_expr (extend target)
+    else left, extend target in
+  let certificate negative left right =
+    let inner = { US.binder_name = "sk";
+      binder_formula = Z3ObservationalSyntax.mk_oeq_expr left right;
+      binder_premises = []; binder_sorts = None } in
+    let root_left = if negative then left else R.mk_not_expr (R.mk_not_expr left) in
+    let root = { US.binder_name = (if negative then "nnf-pos" else "nnf-neg");
+      binder_formula = Z3ObservationalSyntax.mk_oeq_expr root_left right;
+      binder_premises = [Z.zero]; binder_sorts = None } in
+    let cert = { US.binder_entries = [inner; root]; binder_root = Z.one } in
+    let entry = { PS.rule = US.QuantifierIntroduction cert;
+      formula = root.US.binder_formula; premise_ids = [] } in
+    inner, cert, { doc with PS.entries = entry :: List.tl doc.PS.entries } in
+  List.iter (fun negative ->
+    let count = if negative then 4090 else 4091 in
+    let left, right = padded negative count b in
+    let inner, cert, large_doc = certificate negative left right in
+    require (A.expression_budget (Z.of_int 4096) left = Some Z.zero &&
+             A.expression_budget (Z.of_int 4096) right <> None &&
+             A.expression_budget (Z.of_int 4096) inner.US.binder_formula = None)
+      "inner Skolem operand-budget fixture missed its boundary";
+    let ds = K.epsilon_context schema large_doc in
+    require (K.inner_entry schema ds inner &&
+             NR.replay large_doc.PS.assertions cert
+               (Option.get (US.classify_fact (List.hd large_doc.PS.entries).PS.formula)) = NR.Unreplayed &&
+             K.check_document_epsilon schema large_doc = Some Z.zero)
+      "bounded inner Skolem choice did not discharge its NNF certificate";
+    let over_left, over_right = padded negative (count + 1) b in
+    let over, _, over_doc = certificate negative over_left over_right in
+    require (K.inner_definition schema over = None &&
+             K.check_document_epsilon schema over_doc = Some Z.one)
+      "oversized inner Skolem source was admitted";
+    let malformed_target = match b with
+      | A.App (f, [x; _]) ->
+        let other = match x with
+          | A.App (g, []) -> A.App ({ g with A.decl_name = g.A.decl_name ^ ":other" }, [])
+          | _ -> failwith "expected a witness constant" in
+        A.App (f, [x; other])
+      | _ -> failwith "expected a binary predicate" in
+    let bad_left, bad_right = padded negative count malformed_target in
+    let malformed, _, malformed_doc = certificate negative bad_left bad_right in
+    require (K.inner_definition schema malformed = None &&
+             K.check_document_epsilon schema malformed_doc = Some Z.one)
+      "inconsistent inner Skolem witnesses were admitted";
+    require (K.inner_definition schema { inner with US.binder_premises = [Z.zero] } = None &&
+             K.inner_definition schema { inner with US.binder_sorts = Some [] } = None &&
+             K.inner_definition schema { inner with US.binder_formula = R.mk_eq_expr left right } = None)
+      "inner Skolem certificate bypassed its shape gates";
+    require (K.epsilon_context schema
+      { large_doc with PS.assertions = right :: large_doc.PS.assertions } = [])
+      "inner Skolem witness occurred in original assertions";
+    let future = { cert with US.binder_entries =
+      { inner with US.binder_premises = [Z.one] } :: List.tl cert.US.binder_entries } in
+    let first = List.hd large_doc.PS.entries in
+    require (K.check_document_epsilon schema
+      { large_doc with PS.entries = { first with PS.rule = US.QuantifierIntroduction future } ::
+                                   List.tl large_doc.PS.entries } = None)
+      "malformed inner NNF certificate was not rejected")
+    [false; true];
   let schema, doc, entry, _, _ = fixture
     "(exists ((x Int)) (p x x))" "(p c c)" in
   let _, _, conflict, _, _ = fixture

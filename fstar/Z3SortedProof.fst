@@ -4276,11 +4276,12 @@ let certified_context (s:S.checked_schema) (doc:P.document) (collected:option (l
    functions and open steps are never collected), and a formula in the
    schema context, which the elaborated assertions require. *)
 let inner_definition (s:S.checked_schema) (b:U.binder_entry) : option (E.definition s) =
-  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts ||
-     not (Some? (expression_budget 4096 b.U.binder_formula)) ||
-     not (D.scoped [] b.U.binder_formula && in_context s b.U.binder_formula) then None
+  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts then None
   else match U.classify_fact b.U.binder_formula with
-  | Some (U.Observational x y) -> E.definition_of s x y
+  | Some (U.Observational x y) ->
+    if Some? (expression_budget 4096 x) && Some? (expression_budget 4096 y) &&
+       D.scoped [] b.U.binder_formula && in_context s b.U.binder_formula
+    then E.definition_of s x y else None
   | _ -> None
 
 let rec collect_inner (s:S.checked_schema) (defs:list SK.definition) (bs:list U.binder_entry)
