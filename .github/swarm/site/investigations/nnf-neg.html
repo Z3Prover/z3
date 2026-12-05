@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>nnf-neg: measured blockers and next probes | Z3 Pulse swarm</title><link rel="stylesheet" href="../style.css"></head>
+<body><main>
+  <p><a href="../">Dashboard and proof ticker</a> | <a href="nnf-pos.html">nnf-pos</a> | <a href="quant-intro.html">quant-intro</a></p>
+  <h1>nnf-neg: inspect the failed inner entry, not the wrapper name</h1>
+  <p><strong>Evidence:</strong> round 47557796945, source
+    <code>2330c93b7647feac4955824644114c0920fba521</code>. Complete diagnosed baseline traces attribute
+    16 pending nnf-neg occurrences. The localized case below explains one outer node, not all 16.</p>
+  <h2>The easy theorem and the nontrivial extra condition</h2>
+  <p>Negative NNF preserves the truth of <em>not</em> its source: De Morgan dualizes and/or,
+    implication negation becomes a conjunction, and not-forall becomes exists-not. These laws are
+    already proved in the structural checker. By contrast,
+    <code>not(forall z.B(z)) ~ not B(c)</code> is not true for every preexisting c. It requires a
+    fresh, correctly typed witness chosen in a model extension. Forgetting the fresh symbol preserves
+    the originals; adding its equation unchecked would be unsound.</p>
+  <h2>Demonstrated case: Checker-1, query 1, outer 784</h2>
+  <p>Input SHA-256: <code>3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842</code>.
+    The 792-entry certificate passes scope/context gates. Its first failing used local entry is
+    sk 1; entries 7, 13 and 79 fail too. The full equation sizes are 4,698, 4,652, 4,626 and 4,206
+    occurrences. The whole-equation 4,096 admission test fails, although each operand fits 4,096
+    and the existing definition/substitution/semantic checks succeed. This is measured admission
+    failure, not a missing De Morgan proof or a demonstrated failed Skolem theorem.</p>
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L4278-L4284"><code>inner_definition</code></a>
+    runs before the equation becomes available to inner replay.
+    <a href="https://github.com/Z3Prover/z3/commit/86079b36cd5dd691e9a44d21271665b30847a490">Candidate 86079b36</a>
+    checks 4,096 per operand, allowing up to 8,193 occurrences including the wrapper. This is an
+    intentional bounded admission expansion; other work, freshness and semantic gates remain.
+    Individually verified production replay changes PARTIAL 2 to 1 and removes 784; sk 783 remains.
+    Fresh 381-source F* verification, native tests and 85 CLI tests passed. Combined integration
+    and independent certification are not established.</p>
+  <h2>Still unexplained: Match-5 outer 67</h2>
+  <p>Input SHA-256: <code>95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9</code>,
+    query 1. After the separately validated quantifier repair, sk 66 and nnf-neg 67 remain.
+    The retained worker-3 scope probe examines 59 and 227 only. It cannot establish 67's cause.</p>
+  <ol>
+    <li>Extend the retained native marshaling driver to capture 66 and all of 67's inner entries;
+      preserve complete input sequencing and map UNSAT callback IDs to actual query ordinals.</li>
+    <li>Trace <code>replay_with</code> in its original order, then the first failing used
+      <code>entry_ok</code>, <code>skolem_scopes_ok</code> or metered scope/local-replay charge.
+      Save exact endpoints, ordered scopes, premise IDs and pre/post work.</li>
+    <li>For an inner sk failure, test exact equation/closure membership after normal certified
+      elaboration. If absent, split operand/wrapper admission, syntactic definition, typed eligibility,
+      substitution, freshness, dependency scopes and ordered/disjoint context checks.</li>
+    <li>Competing predictions: an admission-only change should expose an already eligible proved
+      equation; a freshness/context failure should remain ineligible regardless of size. If local
+      semantics all pass but forward scope work fails, use the scope-sharing analysis instead.
+      Neither prediction has yet been tested at 67.</li>
+  </ol>
+  <h2>Negative tests that make the next repair meaningful</h2>
+  <p>Use a wrong-polarity instance, inconsistent witness substitutions, wrong witness range,
+    dependency at a wrong ordered scope, a nonfresh witness in an original assertion, a cycle,
+    unexpected premises/binder payload, a false ordinary-equality lookalike and a future premise.
+    Keep the operand boundary refusal test. Do not accept solely because an entry is named sk or
+    its parent is nnf-neg.</p>
+  <p><a href="binder-replay.html#round-47557796945">Pinned evidence, candidate hashes and retained diagnostic artifacts</a> |
+    <a href="nnf.html#structural-blockers">Complete guard-by-guard procedure</a> |
+    <a href="proof-timing.html">Timeouts are not rule attribution</a></p>
+</main></body></html>

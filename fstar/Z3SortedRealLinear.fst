@@ -3,21 +3,21 @@ module Z3SortedRealLinear
 #set-options "--smtencoding.elim_box true --smtencoding.nl_arith_repr native"
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 open FStar.Real
 module A = Z3LinearArithmeticAst
 module P = Z3LinearArithmeticTheory
-module E = Z3LinearArithmeticEmbed
+module E = Z3PolynomialSemantics
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module I = Z3SortedInteger
 module AR = Z3SortedArithmetic
-module R = Z3ResolutionProofTheory
-module D = Z3Definitions
+module R = Z3ClauseSyntax
+module D = Z3ExprScope
 module L = FStar.List.Tot
 module RL = Z3SortedReal
-module RW = Z3ArithmeticRewrite
+module RW = Z3ArithmeticSyntax
 module B = Z3BoundedBoolEquiv
 
 (* ---------------------------------------------------------------------- *)
@@ -371,7 +371,7 @@ let lemma_prepare_literal (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boole
       (RL.numeric_valuation s bc model other reals scope rho)
 
 (* ---------------------------------------------------------------------- *)
-(* Real rewrite equivalence with the existing Z3ArithmeticRewrite checks    *)
+(* Real rewrite equivalence with the existing Z3ArithmeticSyntax checks    *)
 (* (constraint_of, boolean_equivalent, numeric_equivalent, commuted_product)*)
 (* ---------------------------------------------------------------------- *)
 
@@ -434,10 +434,10 @@ let real_equation (e:expr) : option (expr & expr) =
   | _ -> None
 
 (* Two Real equations whose difference polynomials are the same, opposite or
-   proportional by a nonzero factor (Z3ArithmeticRewrite.equation_equivalent,
+   proportional by a nonzero factor (Z3ArithmeticSyntax.equation_equivalent,
    read only on Real equations; atoms stay opaque, products of non-constants
    included), and a Real equation of constants decided as true or false
-   (Z3ArithmeticRewrite.constant_equation). *)
+   (Z3ArithmeticSyntax.constant_equation). *)
 let real_equation_equivalent (a b:expr) : bool =
   Some? (real_equation a) && Some? (real_equation b) && RW.equation_equivalent a b
 

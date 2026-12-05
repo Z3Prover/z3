@@ -6,7 +6,7 @@ This directory contains three related activities:
 |---|---|---|
 | **1. Formalization of SMT theories** | Define abstract, value-level semantics and mechanically prove theory laws in F*. | [Formalization](FORMALIZATION.md) |
 | **2. Neuro-Formal audits of Z3 source code** | Examine selected C++ implementations against the formalized semantics, verify their semantic obligations, and document findings and scope limits. | [Source audits](SOURCE_AUDITS.md) |
-| **3. Proof checking of Z3 proofs** | Build verified checkers that validate proof steps and certificates using the formalized semantics and lemmas. | [Proof checking](PROOF_CHECKING.md); [technical report](TECHNICAL_CHECKER_REPORT.md) ([LaTeX source](TECHNICAL_CHECKER_REPORT.tex), [PDF](TECHNICAL_CHECKER_REPORT.pdf)) |
+| **3. Proof checking of Z3 proofs** | Build verified checkers that validate proof steps and certificates using the formalized semantics and lemmas. | [Proof checking](PROOF_CHECKING.md); [technical report](TECHNICAL_CHECKER_REPORT.md) ([LaTeX](TECHNICAL_CHECKER_REPORT.tex), [PDF](TECHNICAL_CHECKER_REPORT.pdf)); independent checker architecture ([LaTeX](INDEPENDENT_CHECKER_REPORT.tex), [PDF](INDEPENDENT_CHECKER_REPORT.pdf)) |
 
 The formalization is the shared foundation. **Source audits and proof
 checking are independent activities**: both depend on the formalization,
@@ -32,6 +32,13 @@ callback and emits `; proof-check ACCEPT`, `PARTIAL n`, or `REJECT` after
 UNSAT answers. See [interactive mode](OCAML_CHECKER_REPORT.md#interactive-certifying-smt-lib-session)
 for protocol, ownership, and certification limits.
 
+The checker uses sort-indexed interpretations (`Z3DatatypeValue` and
+`Z3TypedRoot`). The former restricted `Z3ValueTheory` domain, its checker
+implementations, and compatibility proof bridges have been removed. Both native
+frontends use sort-indexed checking for all documents; `--sorted-core` remains
+a compatibility option. Historical reports may still describe the removed model.
+Steps supported only by the removed checker now remain explicit `PARTIAL` obligations.
+
 ## Shared toolchain
 
 The documented toolchain is [F*](https://github.com/FStarLang/FStar)
@@ -56,6 +63,17 @@ the registered production modules in F*'s `--dep full` closure of the
 extracted checker modules, extracts and links the checker, and builds no test
 code. `-ReportDir <dir>` writes `scope-ocaml.json` and `scope-cherry.json`
 with the source revision, scope, and selected modules.
+
+Verification schedules the selected files from F*'s checked dependency graph,
+with at most four concurrent F* processes. Clients can use a checked interface
+while its implementation is verified independently; all required local
+implementations must pass before extraction. Definitions used by concrete
+normalization remain transparent in interfaces, with soundness proofs in the
+implementations. Set `-VerificationJobs 1` (Cherry: `--verification-jobs 1`)
+for serial interface-safe batching, or lower the worker count on machines with
+limited memory. F* still validates checked caches against source and dependency
+changes; strict warnings and SMT resource limits are unchanged. Cherry's
+alternate implementations are verified separately from their defaults.
 
 The Windows installation is local to the build directory. The native
 OCaml producer is separately built and installed in WSL, then linked
@@ -139,10 +157,8 @@ that is not a registered production module fails both workflows. The build
 then extracts and links both executables, packages them, and smoke-tests
 each package in a clean environment. It does **not** verify the `tests`
 list (the F*/Pulse regressions, Root and power specifications, and in-memory
-Pulse checkers), the kernel soundness modules outside the executable closure
-(`Z3CoreModel`, `Z3TypedQuantifier`, `Z3GhostStandardModel`,
-`Z3CoreKernel`, `Z3QuantifierKernel`, `Z3BinderKernel`; they remain
-registered production modules), `Z3CherryTests`, or the native bridge and
+Pulse checkers), production modules outside the executable closure,
+`Z3CherryTests`, or the native bridge and
 CLI tests. F* and enabled OCaml compiler warnings fail the build. The OCaml
 checker is extracted in one whole-program Custard run
 (`--codegen OCaml --custard_split`) with the closure's implementation modules

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>rewrite: integer self-division and its zero branch</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="th-lemma.html">Theory and extension boundaries</a></p>
+<h1>rewrite: split the exact typed shape before proving a new law</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+two attributed pending occurrences. A pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/queries-FStar.Int-2.smt2">FStar.Int-2</a>,
+query 5, node 852. Its diagnostic shape is integer <code>div(x,x)</code> rewritten to
+<code>if x=0 then div(0,0) else 1</code>. This is a lossy fingerprint, not a retained complete AST.</p>
+<h2>The small semantic argument</h2>
+<p>For nonzero integer x, x divided by itself is one. For x=0, both selected sides are the same
+zero-denominator term. Thus a typed recognizer should split on x=0 and preserve the original
+division-by-zero semantics, rather than silently making every self-division one.</p>
+<h2>What still needs localization</h2>
+<p>Capture actual operator declarations, sorts, parameter lists, repeated argument identities,
+ambient scope and premise IDs. Trace the rewrite dispatcher in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>
+and integer division semantics in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedIntDivision.fst">Z3SortedIntDivision</a>.
+First determine whether an existing recognizer misses this grouping/declaration or a premise,
+scope or work gate fails earlier. The complete proof has not yet been probed at its first failing gate.</p>
+<h2>Tests for a proposed extension</h2>
+<p>Include x=0, positive and negative nonzero x; wrong branch order, wrong zero branch, div(x,y)
+with different x/y, real-division and wrong-sort lookalikes, unexpected parameters and forward
+premises. Add a semantic lemma only if the existing path genuinely lacks the law, then replay
+the complete original incremental input and preserve its previous ACCEPT queries.</p>
+<p><a href="proof-timing.html">A local rewrite is not a complete-proof ACCEPT until all pending nodes clear</a></p>
+</main></body></html>

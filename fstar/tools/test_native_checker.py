@@ -192,25 +192,29 @@ RULE_EXTENSION_CASES = (
      "(assert (forall ((x Int)) (and (p x) (q x))))(assert (not (p 0)))"),
     ("der-forall", "(declare-fun p (Int) Bool)"
      "(assert (forall ((x Int)) (or (not (= x 3)) (p x))))(assert (not (p 3)))"),
+    ("datatype-injectivity", "(declare-datatype T ((C (field Int)) (D (other Int))))"
+     "(declare-const a Int)(declare-const b Int)"
+     "(assert (= (C a) (C b)))(assert (not (= a b)))"),
+    ("datatype-selector", "(declare-datatype T ((C (field Int))))"
+     "(declare-const a Int)(assert (not (= (field (C a)) a)))"),
+)
+
+PENDING_RULE_EXTENSION_CASES = (
     ("der-exists", "(declare-fun p (Int) Bool)"
      "(assert (exists ((x Int)) (and (= x 3) (p x))))(assert (not (p 3)))"),
     ("lambda-constant", "(assert (not (= ((as const (Array Int Int)) 3)"
      " (lambda ((x Int)) 3))))"),
     ("lambda-beta", "(assert (not (= (select (lambda ((x Int)) (+ x 1)) 5) 6)))"),
     ("constant-read", "(assert (not (= (select ((as const (Array Int Int)) 3) 5) 3)))"),
-    ("datatype-injectivity", "(declare-datatype T ((C (field Int)) (D (other Int))))"
-     "(declare-const a Int)(declare-const b Int)"
-     "(assert (= (C a) (C b)))(assert (not (= a b)))"),
-    ("datatype-selector", "(declare-datatype T ((C (field Int))))"
-     "(declare-const a Int)(assert (not (= (field (C a)) a)))"),
+    ("read-over-write", "(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)"
+     "(assert (not (= (select (store a i v) i) v)))"),
     ("bv-idempotence", "(declare-const v (_ BitVec 8))"
      "(assert (not (= (bvand v v) v)))"),
     ("bv-wrap", "(assert (not (= (bvadd #xff #x01) #x00)))"),
 )
 
 # Rewrite steps of the Pulse QF_FF certificates (z3test generator, seed 40244844124).
-# Their proofs contain only `rewrite` steps decided by polynomial arithmetic modulo p, or by
-# comparing an ite with a numeral.
+# Their finite-field rewrites remain pending in the contextual frontend.
 def finite_field(prime, assertion):
     return (f"(set-logic QF_FF)(define-sort F () (_ FiniteField {prime}))"
             f"(declare-const x F)(declare-const y F)(assert {assertion})")
@@ -259,10 +263,9 @@ FINITE_FIELD_CASES = (
      "(and (= (ff.bitsum (as ff2 F) (ff.neg y)) (ff.neg (ff.bitsum y y)))"
      " (= (ite (= x y) (ff.neg (as ff9 F)) (as ff-13 F)) (as ff-4 F)))")),
 )
-RULE_EXTENSION_CASES += FINITE_FIELD_CASES
+PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_CASES
 
-# The remaining Pulse QF_FF certificates, verbatim: their `th-lemma` steps are decided by
-# evaluating the clause under every assignment of residues to its leaves (at most 4096).
+# The remaining Pulse QF_FF certificates, whose theory lemmas also remain pending.
 FINITE_FIELD_THEORY_LEMMA_CASES = (
     ("ff-17-case-02", finite_field(17,
      "(and (= (ff.add (ff.bitsum x (as ff19 F)) (as ff-26 F)) (ff.add (ff.mul (as ff-11 F) x) y))"
@@ -300,7 +303,7 @@ FINITE_FIELD_THEORY_LEMMA_CASES = (
      "(and (= (ff.add (ff.add (as ff-8 F) (as ff-9 F)) (ff.neg x)) (ite (= x y) (ff.neg (as ff-8 F)) x))"
      " (= (ff.add (ff.neg (as ff-7 F)) (ff.bitsum y y)) (ff.bitsum (ff.mul x x) (as ff-6 F))))")),
 )
-RULE_EXTENSION_CASES += FINITE_FIELD_THEORY_LEMMA_CASES
+PENDING_RULE_EXTENSION_CASES += FINITE_FIELD_THEORY_LEMMA_CASES
 
 
 # x*y = 1 and x*(y+1) = x+2 have no common root; Z3 refutes them with a `th-lemma`.
@@ -417,6 +420,8 @@ SORTED_REAL_CASES = (
     ("strict-pair", "(declare-const x Real)(declare-const y Real)(assert (< x y))(assert (<= y x))"),
     ("sum-of-positives", "(declare-const x Real)(declare-const y Real)"
      "(assert (<= (+ x y) 0))(assert (> x 0))(assert (> y 0))"),
+    ("equal-bounds", "(declare-const x Real)(declare-const y Real)"
+     "(assert (<= x y))(assert (<= y x))(assert (not (= x y)))"),
     ("datatype-field", "(declare-datatype T ((C (field Real))))(declare-const t T)"
      "(assert (> (field t) 0.0))(assert (<= (field t) 0.0))"),
     ("reconstructed-equality", "(set-option :auto_config false)(set-option :smt.arith.solver 6)"
@@ -476,8 +481,7 @@ SORTED_INTEGER_PRODUCT_CASES = (
 # (ite c (ite d x y) y) = (ite (and c d) x y) and (ite c x (ite d x y)) = (ite (or c d) x y) (the direct
 # path Z3SortedProof.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
 # uninterpreted sort, Int, Real and a datatype (whose metadata selects the sorted-datatype semantics on
-# the default route). The satisfiable mutants (`or` for `and` and back) stay SAT, and a valid merge
-# with a negated inner guard (not one of the laws) leaves its rewrite step pending.
+# the default route). The satisfiable mutants stay SAT.
 ITE_HEADER = "(declare-const c Bool)(declare-const d Bool)"
 ITE_UNINTERPRETED = "(declare-sort U 0)" + ITE_HEADER + "(declare-const x U)(declare-const y U)"
 ITE_DATATYPE = "(declare-datatypes ((B 0)) (((mk (f Int)))))" + ITE_HEADER
@@ -497,6 +501,11 @@ SORTED_DIRECT_ITE_CASES = (
      "(assert (forall ((z U)) (P (ite c z (ite d z y)))))(assert (not (forall ((z U)) (P (ite (or c d) z y)))))"),
     ("datatype-quant-intro-else-merge", ITE_DATATYPE + "(declare-const y B)(declare-fun P (B) Bool)"
      "(assert (forall ((z B)) (P (ite c (ite d z y) y))))(assert (not (forall ((z B)) (P (ite (and c d) z y)))))"),
+    ("complement-merge", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) y x))))"),
+    ("quant-intro-complement-merge", ITE_UNINTERPRETED + "(declare-fun P (U) Bool)"
+     "(assert (forall ((z U)) (P (ite c (ite d z y) z))))"
+     "(assert (not (forall ((z U)) (P (ite (and c (not d)) y z)))))"),
 )
 SORTED_DIRECT_ITE_SATISFIABLE_CASES = (
     ("else-merge-by-or", ITE_UNINTERPRETED + "(assert (not (= (ite c (ite d x y) y) (ite (or c d) x y))))"),
@@ -505,9 +514,11 @@ SORTED_DIRECT_ITE_SATISFIABLE_CASES = (
      "(assert (not (= (ite c (ite d x y) y) (ite (or c d) x y))))"),
     ("datatype-quant-intro-else-merge-by-or", ITE_DATATYPE + "(declare-const y B)(declare-fun P (B) Bool)"
      "(assert (forall ((z B)) (P (ite c (ite d z y) y))))(assert (not (forall ((z B)) (P (ite (or c d) z y)))))"),
+    ("complement-merge-missing-not", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c d) y x))))"),
+    ("complement-merge-unswapped", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) x y))))"),
 )
-SORTED_ITE_NEGATED_GUARD_MERGE = (ITE_UNINTERPRETED +
-                                  "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) y x))))")
 
 # Term if-then-else definition axioms in the shapes of Pulse.Lib.Raise q5 (a Universe choice
 # under an Int bound), Pulse.C.Types.Fields q1 (a Term choice under a Boolean-box equation) and
@@ -645,7 +656,14 @@ class DirectCheckerTests(unittest.TestCase):
                    if os.name == "nt" else [os.path.expanduser(checker), *args])
         return subprocess.run(command, input=source, text=True, capture_output=True, timeout=30)
 
-    def test_zero_extension_refutations_and_counterexamples(self):
+    def assert_partial(self, result, interactive=False):
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        if interactive:
+            self.assertRegex(result.stdout, r"unsat\n; proof-check PARTIAL [1-9][0-9]*\n")
+        else:
+            self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+
+    def test_zero_extension_proofs_remain_pending_and_counterexamples_are_sat(self):
         for width, extra in ((1, 0), (1, 1), (8, 24), (65, 65), (1, 4095)):
             declarations = f"(declare-const x (_ BitVec {width}))"
             extension = f"((_ zero_extend {extra}) x)"
@@ -657,15 +675,13 @@ class DirectCheckerTests(unittest.TestCase):
                     if interactive:
                         args.append("--interactive")
                     result = self.run_checker(source + ("(check-sat)" if interactive else ""), *args)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn("; proof-check ACCEPT" if interactive else "ACCEPT", result.stdout)
-                    self.assertNotIn("obligation\t", result.stderr)
+                    self.assert_partial(result, interactive)
+                    self.assertIn("obligation\t", result.stderr)
         for assertion in (
                 "(not (= ((_ zero_extend 24) #xff) #x000000ff))",
                 "(= ((_ zero_extend 24) #xff) #xffffffff)"):
             result = self.run_checker(f"(assert {assertion})", "--diagnostics")
-            self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
-                             result.stdout + result.stderr)
+            self.assert_partial(result)
         for source in (
                 "(declare-const x (_ BitVec 8))"
                 "(assert (not (= ((_ zero_extend 24) x) (concat (_ bv1 24) x))))",
@@ -675,16 +691,14 @@ class DirectCheckerTests(unittest.TestCase):
             self.assertEqual((result.returncode, result.stdout.strip()), (4, "SAT"),
                              result.stdout + result.stderr)
 
-    def test_checked_boolean_equality_and_array_refutations(self):
+    def test_checked_boolean_and_equality_refutations(self):
         for source in (
                 "(assert false)",
                 "(declare-const p Bool)(assert p)(assert (not p))",
                 "(declare-sort U 0)(declare-const x U)(declare-const y U)"
                 "(declare-fun f (U) U)(assert (= x y))(assert (not (= (f x) (f y))))",
                 "(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)"
-                "(assert (or (and p q) r))(assert (not p))(assert (not r))",
-                "(declare-const a (Array Int Int))(declare-const i Int)(declare-const v Int)"
-                "(assert (not (= (select (store a i v) i) v)))"):
+                "(assert (or (and p q) r))(assert (not p))(assert (not r))"):
             with self.subTest(source=source):
                 result = self.run_checker(source, "--stats")
                 self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
@@ -692,7 +706,7 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertRegex(result.stderr, r"marshal_ms=\d+\.\d+")
                 self.assertRegex(result.stderr, r"expressions=\d+")
 
-    def test_unsigned_bv_reflexivity_in_both_modes(self):
+    def test_unsigned_bv_reflexivity_remains_pending_in_both_modes(self):
         for comparison, negated in (("bvule", True), ("bvuge", True),
                                     ("bvult", False)):
             term = f"({comparison} x x)"
@@ -704,11 +718,7 @@ class DirectCheckerTests(unittest.TestCase):
                     result = self.run_checker(
                         source + ("(check-sat)" if interactive else ""),
                         *(["--interactive"] if interactive else []))
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    if interactive:
-                        self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
-                    else:
-                        self.assertEqual(result.stdout.strip(), "ACCEPT", result.stderr)
+                    self.assert_partial(result, interactive)
 
     def test_uf_allows_a_user_sort_named_set_in_both_modes(self):
         source = ("(set-logic UF)(declare-sort Set 0)(declare-const x Set)"
@@ -727,7 +737,7 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
                          result.stderr)
 
-    def test_integer_rounding_certifies_qf_lia_ring_benchmarks(self):
+    def test_integer_rounding_reports_unsupported_ring_steps(self):
         # SMT-LIB 2025 QF_LIA ring benchmarks (Alberto Griggio), verbatim. Their carry lemmas hold over
         # the integers but not over the rationals, and z3 labels them `arith unsupported`: each lemma
         # needs rounding a row whose coefficients share a factor (after fixed variables are
@@ -737,67 +747,61 @@ class DirectCheckerTests(unittest.TestCase):
             source = (repair / name).read_text()
             with self.subTest(name=name, interactive=False):
                 result = self.run_checker(source, "--diagnostics")
-                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
-                                 result.stdout + result.stderr)
-                self.assertNotIn("obligation\t", result.stderr)
+                if name == "ring_2exp4_6vars_3ite_unsat.smt2":
+                    self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
+                    self.assertNotIn("obligation\t", result.stderr)
+                else:
+                    self.assert_partial(result)
             with self.subTest(name=name, interactive=True):
                 result = self.run_checker(source, "--interactive")
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
+                if name == "ring_2exp4_6vars_3ite_unsat.smt2":
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
+                else:
+                    self.assert_partial(result, True)
 
-    def test_bounded_bv_evaluation_certifies_qf_abv_egt_benchmarks(self):
+    def test_bv_benchmarks_remain_pending_without_legacy_evaluation(self):
         # SMT-LIB QF_ABV/egt/egt-0160.smt2, egt-0218.smt2 and egt-4297.smt2 (Vijay Ganesh, Clark Barrett),
-        # verbatim. Their pending rewrites and bit-vector theory lemmas range over one 8-bit leaf
-        # (select packet #x000000f1) and are decided by evaluating them under all 256 values of the leaf.
+        # verbatim. Bit-vector rewrites and theory lemmas are not discharged by the sorted frontend.
         repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
         for name in ("egt-0160.smt2", "egt-0218.smt2", "egt-4297.smt2"):
             source = (repair / name).read_text()
             with self.subTest(name=name, interactive=False):
                 result = self.run_checker(source, "--diagnostics")
-                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
-                                 result.stdout + result.stderr)
-                self.assertNotIn("obligation\t", result.stderr)
+                self.assert_partial(result)
+                self.assertIn("obligation\t", result.stderr)
             with self.subTest(name=name, interactive=True):
                 result = self.run_checker(source, "--interactive")
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
+                self.assert_partial(result, True)
         source = (repair / "egt-0160.smt2").read_text()
         # A satisfiable variant (bound 400 instead of 547) has no proof to certify.
         satisfiable = source.replace("(bvule ?v_0 (_ bv547 32))", "(bvule ?v_0 (_ bv400 32))")
         self.assertNotEqual(satisfiable, source)
         result = self.run_checker(satisfiable, "--diagnostics")
         self.assertEqual((result.returncode, result.stdout.strip()), (4, "SAT"), result.stdout + result.stderr)
-        # egt-6871's only lemma needs signed `bvsle` and `bit2bool`, which the native bridge leaves opaque.
+        # Signed `bvsle` and `bit2bool` also remain opaque.
         source = (repair / "egt-6871.smt2").read_text()
         result = self.run_checker(source, "--diagnostics")
-        self.assertEqual((result.returncode, result.stdout.strip()), (3, "PARTIAL 1"),
-                         result.stdout + result.stderr)
+        self.assert_partial(result)
         self.assertIn("obligation\tth-lemma\t1\t", result.stderr)
 
-    def test_bv_sum_normalization_removes_pending_qf_abv_rewrites(self):
+    def test_bv_reassociation_remains_pending(self):
         # SMT-LIB QF_ABV benchmarks of the pulse reports, verbatim: egt-1341, egt-1513 and egt-4119
         # (Vijay Ganesh, Clark Barrett; bench run 40723098000) and try4_difret_functions_disjunctions_mv.hash_pjw
         # (Ivan Jager; z3 run 40718873785). Their rewrite steps bvadd(bvadd(c1, t), c2) = bvadd(c3, t) (c3 =
         # c1 + c2 modulo 2^32, over an uninterpreted constant or an 8-bit read zero-extended to 32 bits), the
         # same with a bare t when the numerals cancel, and the n-ary forms bvadd(bvadd(c1, t0, t1), c2) =
         # bvadd(c3, t0, t1), bvadd(bvadd(c1, t0), bvadd(c2, t1)) = bvadd(c3, t0, t1) and bvadd(c1, bvadd(c2, t0,
-        # t1)) = bvadd(c3, t0, t1) are decided by the modular normalization of Z3BvAddNormalize. None of the four
-        # is a full ACCEPT: the other rewrites and the bit-vector theory lemmas stay pending, so the checks are the
-        # exact number of pending steps and the absence of the re-association fingerprints.
+        # t1)) = bvadd(c3, t0, t1) remain pending without the legacy modular normalizer.
         repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
         reassociation = "eq(bvadd:BV32(bvadd:BV32("
-        for name, pending, families in (
-                ("egt-1513.smt2", 4, 4),
-                ("egt-4119.smt2", 3, 3),
-                ("egt-1341.smt2", 4, 4),
-                ("try4_difret_functions_disjunctions_mv.hash_pjw.il.disjunctions_0.smt2", 39, 25)):
+        for name in ("egt-1513.smt2", "egt-4119.smt2", "egt-1341.smt2",
+                     "try4_difret_functions_disjunctions_mv.hash_pjw.il.disjunctions_0.smt2"):
             with self.subTest(name=name):
                 source = (repair / name).read_text()
                 result = self.run_checker(source, "--diagnostics")
-                self.assertEqual((result.returncode, result.stdout.strip()), (3, f"PARTIAL {pending}"),
-                                 result.stdout + result.stderr)
-                self.assertIn(f"diagnostic\tchecked\tpending={pending}\tfamilies={families}\n", result.stderr)
-                self.assertNotIn(reassociation, result.stderr)
+                self.assert_partial(result)
+                self.assertIn(reassociation, result.stderr)
         # The bound 300 instead of 547 makes egt-1513 satisfiable: there is no proof to certify.
         source = (repair / "egt-1513.smt2").read_text()
         satisfiable = source.replace("(_ bv547 32)", "(_ bv300 32)")
@@ -851,9 +855,9 @@ class DirectCheckerTests(unittest.TestCase):
                 result = run(6, third, interactive)
                 self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
                 if interactive:
-                    self.assertIn("unsat\n; proof-check PARTIAL 1\n", result.stdout)
+                    self.assertRegex(result.stdout, partial_interactive)
                 else:
-                    self.assertEqual(result.stdout.strip(), "PARTIAL 1")
+                    self.assertRegex(result.stdout.strip(), partial_batch)
                 self.assertRegex(result.stderr, r"obligation\trewrite\t1\t[0-9]+\t" + rewrite + "\n")
                 self.assertNotIn("stage=open-root", result.stderr)
 
@@ -931,17 +935,18 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertIn("unsat\n; proof-check ACCEPT", interactive.stdout)
                 self.assertIn("semantics=sorted-datatype", interactive.stdout)
 
-    def test_sorted_core_does_not_fall_back_to_legacy_arithmetic(self):
-        # The former input here, x + y <= 0 with x > 0 and y > 0, is now certified by the typed Real
-        # kernel of the Sorted route itself (SORTED_REAL_CASES "sum-of-positives"). This input keeps a
-        # Real step outside the Sorted fragment, the equation (x = y) = (x <= y and x >= y), so the
-        # sorted core still reports it as pending instead of falling back to the legacy arithmetic.
-        source = ("(declare-const x Real)(declare-const y Real)"
-                  "(assert (<= x y))(assert (<= y x))(assert (not (= x y)))")
+    def test_default_checker_uses_sorted_core_without_a_fallback(self):
+        source = ("(declare-const a (Array Int Int))(declare-const x Int)"
+                  "(assert (> (select a x) 0))(assert (< (select a x) 0))")
+        default = self.run_checker(source, "--diagnostics", "--stats")
         result = self.run_checker(source, "--sorted-core", "--diagnostics", "--stats")
         self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
         self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
         self.assertIn("semantics=sorted-core", result.stderr)
+        self.assertIn("obligation\tintro-def\t", result.stderr)
+        self.assertEqual((default.returncode, default.stdout), (result.returncode, result.stdout))
+        self.assertIn("semantics=sorted-core", default.stderr)
+        self.assertIn("obligation\tintro-def\t", default.stderr)
         interactive = self.run_checker(source + "(check-sat)", "--interactive", "--sorted-core")
         self.assertEqual(interactive.returncode, 3, interactive.stdout + interactive.stderr)
         self.assertIn("; proof-check PARTIAL ", interactive.stdout)
@@ -1169,9 +1174,6 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertIn("sat\n", interactive.stdout)
                     self.assertNotIn("unsat", interactive.stdout)
                     self.assertNotIn("proof-check", interactive.stdout)
-        result = self.run_checker(SORTED_ITE_NEGATED_GUARD_MERGE, "--sorted-core", "--diagnostics", "--stats")
-        self.assertEqual((result.returncode, result.stdout.strip()), (3, "PARTIAL 1"), result.stderr)
-        self.assertIn("obligation\trewrite\t", result.stderr)
 
     def test_sorted_term_choice_definition_axioms_in_both_modes(self):
         for name, source in SORTED_CHOICE_CASES:
@@ -1283,21 +1285,16 @@ class DirectCheckerTests(unittest.TestCase):
                                  result.stdout + result.stderr)
 
     def test_long_sort_names_in_binder_certificates(self):
-        # The binder scope guard charges sort names by their length before comparing them. A
-        # 300,000-character name exceeds the guard's budget and stays pending; the Cherry checker
-        # counted it with a recursion as deep as the name and overflowed its native stack.
-        for length, expected in ((1000, "ACCEPT"), (300_000, "PARTIAL")):
+        # Sorted replay discharges this rewrite without the general binder guard. Large sort names
+        # must neither change its verdict nor overflow the native stack.
+        for length in (1000, 300_000):
             name = "S" * length
             source = (f"(declare-sort {name} 0)(declare-fun p ({name}) Bool)(declare-const c {name})"
                       f"(assert (forall ((x {name})) (and (p x) true)))(assert (not (p c)))")
             with self.subTest(length=length):
                 result = self.run_checker(source, "--diagnostics")
-                if expected == "ACCEPT":
-                    self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
-                                     result.stdout + result.stderr)
-                else:
-                    self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-                    self.assertRegex(result.stdout.strip(), r"^PARTIAL [1-9][0-9]*$")
+                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
+                                 result.stdout + result.stderr)
 
     def test_rule_extensions_in_batch_and_interactive_modes(self):
         for name, source in RULE_EXTENSION_CASES:
@@ -1310,26 +1307,31 @@ class DirectCheckerTests(unittest.TestCase):
                                  interactive.stdout + interactive.stderr)
                 self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
 
-    def test_finite_field_theory_lemmas_are_checked_within_the_bound(self):
-        # 17^2 assignments are evaluated. Over a 31-bit prime the same refutation has more
-        # than 4096; its `th-lemma` step is checked by replaying the recorded ideal certificate.
-        result = self.run_checker(unit_ideal(17), "--diagnostics")
-        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
-        for prime in (2147483647, 2305843009213693951, 170141183460469231731687303715884105727):
+    def test_unsupported_rule_extensions_remain_partial_in_both_modes(self):
+        for name, source in PENDING_RULE_EXTENSION_CASES:
+            for interactive in (False, True):
+                with self.subTest(case=name, interactive=interactive):
+                    result = self.run_checker(
+                        source + ("(check-sat)" if interactive else ""), "--diagnostics",
+                        *(("--interactive",) if interactive else ()))
+                    self.assert_partial(result, interactive)
+                    self.assertIn("obligation\t", result.stderr)
+
+    def test_finite_field_ideal_certificates_remain_pending(self):
+        for prime in (17, 2147483647, 2305843009213693951, 170141183460469231731687303715884105727):
             with self.subTest(prime=prime):
                 source = unit_ideal(prime)
                 result = self.run_checker(source, "--diagnostics")
-                self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"),
-                                 result.stderr)
+                self.assert_partial(result)
+                self.assertRegex(result.stderr, r"obligation\tth-lemma\t")
                 interactive = self.run_checker(source + "(check-sat)", "--interactive")
-                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
+                self.assert_partial(interactive, True)
 
     def test_finite_field_inverse_witnesses_remain_unchecked(self):
-        # A certificate that uses the inverse witness of a disequality needs a prime modulus;
-        # its `th-lemma` step stays an unmet obligation, alone or next to a checked one.
+        # Inverse-witness and ideal steps both stay explicit obligations in this frontend.
         for assertions, pending in (
                 ("(assert (= (ff.mul x x) (as ff0 F)))(assert (not (= x (as ff0 F))))", 1),
-                ("(assert (= (ff.mul x y) (as ff1 F)))(assert (= (ff.mul x x) (as ff0 F)))", 1)):
+                ("(assert (= (ff.mul x y) (as ff1 F)))(assert (= (ff.mul x x) (as ff0 F)))", 2)):
             with self.subTest(assertions=assertions):
                 source = ("(set-logic QF_FF)(define-sort F () (_ FiniteField 2147483647))"
                           "(declare-const x F)(declare-const y F)" + assertions)
@@ -1425,17 +1427,21 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertNotIn("obligation	nnf-neg	", result.stderr)
                     self.assertNotIn("obligation	nnf-pos	", result.stderr)
 
-    def test_nested_quantifier_pulling_is_certified(self):
+    def test_nested_quantifier_pulling_reports_unsupported_existentials(self):
         for name, source in PULL_QUANT_CASES:
             with self.subTest(name=name):
                 result = self.run_checker(source, "--diagnostics")
-                self.assertEqual((result.returncode, result.stdout.strip()),
-                                 (0, "ACCEPT"), result.stderr)
-                self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
+                if name == "nested-forall":
+                    self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
+                    self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
+                else:
+                    self.assert_partial(result)
                 interactive = self.run_checker(source + "(check-sat)", "--interactive")
-                self.assertEqual(interactive.returncode, 0,
-                                 interactive.stdout + interactive.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT", interactive.stdout)
+                if name == "nested-forall":
+                    self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
+                    self.assertIn("unsat\n; proof-check ACCEPT", interactive.stdout)
+                else:
+                    self.assert_partial(interactive, True)
 
     def test_quantifier_push_through_demorgan_body(self):
         result = self.run_checker(
@@ -1443,29 +1449,28 @@ class DirectCheckerTests(unittest.TestCase):
             " (and (>= (+ a b) 0.0) (<= b 0.0)))))"
             "(check-sat-using bv)(check-sat-using smt)(check-sat)",
             "--interactive", "--diagnostics")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
         self.assertEqual(result.stdout.splitlines().count("unsat"), 3)
-        self.assertEqual(result.stdout.count("; proof-check ACCEPT"), 3)
-        self.assertEqual(result.stderr.count("diagnostic\tchecked\tpending=0"), 3)
+        self.assertEqual(result.stdout.count("; proof-check ACCEPT"), 2)
+        self.assertEqual(result.stdout.count("; proof-check PARTIAL 1"), 1)
+        self.assertEqual(result.stderr.count("diagnostic\tchecked\tpending=0"), 2)
 
-    def test_unused_skolem_block_is_certified(self):
+    def test_unused_skolem_blocks_remain_pending(self):
         for name, source in UNUSED_SKOLEM_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(source, "--interactive", "--diagnostics")
-                self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
-                self.assertNotIn("obligation\t", interactive.stderr)
+                self.assert_partial(interactive, True)
+                self.assertIn("obligation\t", interactive.stderr)
                 if name == "under-binder":
                     self.assertRegex(interactive.stdout, r"binder_nodes=[1-9]\d*")
 
-    def test_factored_sign_rewrites_are_certified(self):
+    def test_factored_sign_rewrites_remain_pending(self):
         for name, source in FACTOR_SIGN_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(
                     source + "(check-sat)", "--interactive", "--diagnostics")
-                self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
-                self.assertNotIn("obligation\t", interactive.stderr)
+                self.assert_partial(interactive, True)
+                self.assertIn("obligation\t", interactive.stderr)
         satisfiable = self.run_checker(
             "(declare-const x Real)(assert (and (< 1.0 x) (< x (* x x))))(check-sat)",
             "--interactive")
@@ -1487,14 +1492,13 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual(satisfiable.returncode, 0, satisfiable.stdout + satisfiable.stderr)
         self.assertEqual(satisfiable.stdout.strip(), "sat")
 
-    def test_bv_extract_rewrites_are_certified(self):
+    def test_bv_extract_rewrites_remain_pending(self):
         for name, source in BV_EXTRACT_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(
                     source + "(check-sat)", "--interactive", "--diagnostics")
-                self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
-                self.assertNotIn("obligation\t", interactive.stderr)
+                self.assert_partial(interactive, True)
+                self.assertIn("obligation\t", interactive.stderr)
         # Bits above the lowest are not a sum of the extracted bits (carries).
         satisfiable = self.run_checker(
             "(declare-const x (_ BitVec 8))(declare-const y (_ BitVec 8))"
@@ -1504,14 +1508,13 @@ class DirectCheckerTests(unittest.TestCase):
         self.assertEqual(satisfiable.returncode, 0, satisfiable.stdout + satisfiable.stderr)
         self.assertEqual(satisfiable.stdout.strip(), "sat")
 
-    def test_bv_extract_concat_rewrites_are_certified(self):
+    def test_bv_extract_concat_rewrites_remain_pending(self):
         for name, source in BV_EXTRACT_CONCAT_CASES:
             with self.subTest(case=name):
                 interactive = self.run_checker(
                     source + "(check-sat)", "--interactive", "--diagnostics")
-                self.assertEqual(interactive.returncode, 0, interactive.stdout + interactive.stderr)
-                self.assertIn("unsat\n; proof-check ACCEPT\n", interactive.stdout)
-                self.assertNotIn("obligation\t", interactive.stderr)
+                self.assert_partial(interactive, True)
+                self.assertIn("obligation\t", interactive.stderr)
         # Bits of x offset by one, and the two parts in the other order, are other bits.
         for name, source in (
                 ("offset", "(assert (not (= ((_ extract 14 9) (concat x y)) ((_ extract 7 2) x))))"),
@@ -1649,12 +1652,17 @@ class DirectCheckerTests(unittest.TestCase):
             for flags in ((), ("--sorted-core",)) if source == sources[0] else ((),):
                 with self.subTest(source=source, flags=flags):
                     result = self.run_checker(source, "--clause-proofs", *flags)
-                    self.assertEqual((result.returncode, result.stdout.strip()),
-                                     (0, "ACCEPT"), result.stderr)
+                    if source in sources[3:]:
+                        self.assert_partial(result)
+                    else:
+                        self.assertEqual((result.returncode, result.stdout.strip()), (0, "ACCEPT"), result.stderr)
                     result = self.run_checker(source + "(check-sat)",
                                               "--interactive", "--clause-proofs", *flags)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
+                    if source in sources[3:]:
+                        self.assert_partial(result, True)
+                    else:
+                        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                        self.assertIn("unsat\n; proof-check ACCEPT", result.stdout)
 
     def test_clause_proofs_across_scopes_assumptions_and_resets(self):
         result = self.run_checker(
@@ -1776,6 +1784,25 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertGreaterEqual(float(row[key]), 0)
         self.assertEqual(result.stderr, "")
 
+    def test_interactive_phase_markers_follow_actual_queries_including_sat_and_reset(self):
+        result = self.run_checker('(check-sat)(assert false)(check-sat)(reset)(check-sat)',
+                                  '--interactive', '--diagnostics', '--phase-timing')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        markers = re.findall(r'^proof-phase\tquery=(\d+)\tphase=([a-z]+)\tstarted=(\d+\.\d+)$',
+                             result.stderr, re.MULTILINE)
+        self.assertEqual([(int(q), phase) for q, phase, _ in markers],
+                         [(1, 'solve'), (1, 'complete'),
+                          (2, 'solve'), (2, 'marshal'), (2, 'check'), (2, 'diagnostics'), (2, 'complete'),
+                          (3, 'solve'), (3, 'complete')])
+        times = [float(started) for _, _, started in markers]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual([line for line in result.stdout.splitlines()
+                          if line in ('sat', 'unsat')], ['sat', 'unsat', 'sat'])
+        self.assertEqual(result.stdout.count('; proof-check ACCEPT'), 1)
+        result = self.run_checker('(assert false)', '--phase-timing')
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn('--phase-timing requires --interactive', result.stderr)
+
     def test_interactive_errors_do_not_disable_certification(self):
         result = self.run_checker(
             "(set-option :produce-proofs false)"
@@ -1883,10 +1910,15 @@ class ReadableDiagnosticsTests(unittest.TestCase):
                 result = self.run_checker(text, "--readable", *(("--interactive",) if interactive else ()))
                 self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
                 stderr = result.stderr
-                self.assertRegex(stderr, r"(?m)^readable\tquery=1\tverdict=PARTIAL 1\tpending=1\tfamilies=1\tshown=1$")
-                self.assertRegex(stderr, r"(?m)^readable\tfamily=1/1\trule=th-lemma\tcount=1\tmembers=1"
+                # The producer's proof shape can change; rendered counts must match its machine diagnostics.
+                counts = re.search(r"(?m)^diagnostic\tchecked\tpending=([1-9]\d*)\tfamilies=([1-9]\d*)$", stderr)
+                self.assertIsNotNone(counts, stderr)
+                pending, families = counts.groups()
+                self.assertRegex(stderr, rf"(?m)^readable\tquery=1\tverdict=PARTIAL {pending}\tpending={pending}"
+                                         rf"\tfamilies={families}\tshown={families}$")
+                self.assertRegex(stderr, rf"(?m)^readable\tfamily={families}/{families}\trule=th-lemma\tcount=1\tmembers=1"
                                          r"\tnode=0\tnode-pending=1$")
-                conclusion = self.conclusion(stderr)
+                conclusion = re.findall(r"(?m)^  conclusion: (.*)$", stderr)[-1]
                 self.assertRegex(conclusion, r"\(\* x#\d+:Real x#\d+:Real x#\d+:Real\) 3:Real\)")
                 self.assertRegex(conclusion, r"\(\* x#\d+:Real x#\d+:Real\) 2:Real\)")
                 self.assertIn("\n  source formula: same as conclusion\n", stderr)
@@ -1894,15 +1926,15 @@ class ReadableDiagnosticsTests(unittest.TestCase):
 
     def test_bit_vector_values_widths_and_array_sorts_are_kept(self):
         result = self.run_checker((self.REPAIR / "egt-6871.smt2").read_text(), "--readable")
-        self.assertEqual((result.returncode, result.stdout.strip()), (3, "PARTIAL 1"), result.stderr)
-        conclusion = self.conclusion(result.stderr)
+        self.assertEqual((result.returncode, result.stdout.strip()), (3, "PARTIAL 3"), result.stderr)
+        conclusion = re.findall(r"(?m)^  conclusion: (.*)$", result.stderr)[-1]
         for expected in ("(_ bv308 32)", "(_ bv241 32)", "concat[24,8]:BV32", "bvadd[32]", "(Array BV32 BV8)"):
             self.assertIn(expected, conclusion)
         self.assertRegex(conclusion, r"\(bvsle#\d+:Bool \(_ bv308 32\)")
         self.assertRegex(conclusion, r"\(bit2bool#\d+:Bool \(select:BV8 packet#\d+:\(Array BV32 BV8\) \(_ bv241 32\)\)\)")
         machine = [line for line in result.stderr.splitlines() if line.startswith("obligation\t")]
-        self.assertEqual(len(machine), 1)
-        self.assertNotIn("308", machine[0])
+        self.assertEqual(len(machine), 3)
+        self.assertNotIn("308", machine[-1])
 
     def test_multi_index_arrays_and_same_named_functions_stay_distinguishable(self):
         arrays = ("(declare-const a (Array Int Int Real))(assert (= (* (select a 1 2) (select a 1 2)) 2))"
@@ -2140,16 +2172,16 @@ class ReadableTagTests(unittest.TestCase):
         # The extracted Cherry checker exports the datatype and rational tags, not this one.
         root = Path(__file__).resolve().parent.parent
         tag = re.search(r"let op_numeral : decl_kind = (\d+)",
-                        (root / "Z3BvLemma.fst").read_text(encoding="utf-8")).group(1)
+                        (root / "Z3BvSyntax.fst").read_text(encoding="utf-8")).group(1)
         header = (root / "cherry_runtime" / "readable.h").read_text(encoding="utf-8")
         self.assertRegex(header, r"bv_numeral_op\(\) \{ return CHERRY_INT_SMALL\(%s\); \}" % tag)
 
     def test_cherry_expression_rows_use_the_operator_tags_of_the_f_star_source(self):
         # Pretty in the Cherry driver mirrors Z3NativeMain.pretty_judgment for the `expression` rows; the extracted checker does not
-        # export these Z3ValueTheory tags. The printer never references a checking or marshaling entry point.
+        # export these Z3OperatorTags tags. The printer never references a checking or marshaling entry point.
         root = Path(__file__).resolve().parent.parent
         values = dict(re.findall(r"let (op_\w+) : decl_kind = (\d+)",
-                                 (root / "Z3ValueTheory.fst").read_text(encoding="utf-8")))
+                                 (root / "Z3OperatorTags.fst").read_text(encoding="utf-8")))
         main = (root / "cherry_runtime" / "main.cpp").read_text(encoding="utf-8")
         pretty = main[main.index("class Pretty {"):main.index("static std::string rule_name(")]
         tags = re.findall(r"static constexpr int64_t (op_\w+) = (\d+);", pretty)
@@ -2173,8 +2205,7 @@ class ReadableTagTests(unittest.TestCase):
         ocaml = (root / "ocaml_runtime" / "Z3NativeMain.ml").read_text(encoding="utf-8")
         printer = ocaml[ocaml.index("module Readable = struct"):ocaml.index("let check_proof ")]
         self.assertNotRegex(printer, r"check_document|diagnose_document|check_proof|Z3SortedProof|Z3NativeProof")
-        # The sorted route's one call site is the epsilon entry point, the legacy route's the indexed one.
-        self.assertEqual(len(re.findall(r"check_document(?:_epsilon)?_diagnosed", ocaml)), 2)
+        self.assertEqual(len(re.findall(r"check_document(?:_epsilon)?_diagnosed", ocaml)), 1)
         self.assertEqual(len(re.findall(r"Z3SortedProof\.check_document_epsilon_diagnosed\b", ocaml)), 1)
         self.assertEqual(len(re.findall(r"Readable\.report\b", ocaml)), 1)
 

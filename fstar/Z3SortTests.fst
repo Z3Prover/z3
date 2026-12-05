@@ -1,7 +1,7 @@
 module Z3SortTests
 
 open Z3AstTheory
-module U = Z3UnifiedProof
+module B = Z3BinderScopeSyntax
 module A = Z3ArrayTheory
 module S = Z3SeqTheory
 
@@ -33,13 +33,13 @@ let malformed_shapes ()
 
 let bounded_structural_comparison ()
   : Lemma (
-    U.sort_eq_within 1 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == None /\
-    U.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == Some (true, 3) /\
-    U.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [character]) == Some (false, 5))
+    B.sort_eq_within 1 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == None /\
+    B.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == Some (true, 3) /\
+    B.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [character]) == Some (false, 5))
   = assert_norm (
-    U.sort_eq_within 1 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == None /\
-    U.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == Some (true, 3) /\
-    U.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [character]) == Some (false, 5))
+    B.sort_eq_within 1 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == None /\
+    B.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [integer]) == Some (true, 3) /\
+    B.sort_eq_within 8 (SortApp SeqSymbol [integer]) (SortApp SeqSymbol [character]) == Some (false, 5))
 
 let nested_array_values (outer:A.arr int (A.arr int int)) (inner:A.arr int int) (i j x:int)
   : Lemma (A.select (A.select (A.store outer i (A.store inner j x)) i) j == x) =

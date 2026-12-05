@@ -41,7 +41,7 @@ module Z3SortedRealOrderTests
       difference polynomials and ignores their denominators, which is complete
       and sound because a denominator is a positive scalar (the proved
       invariant `o6_equation_zero_rational`, from the existing
-      Z3ArithmeticRewrite.lemma_proportional_polynomial and lemma_denotes_zero,
+      Z3ArithmeticSyntax.lemma_proportional_polynomial and lemma_denotes_zero,
       for every pair of positive denominators). The tests run the exact
       production helper on Real fractions: non-unit and mismatched
       denominators, positive and negative rational scales, both orientations
@@ -54,21 +54,21 @@ module Z3SortedRealOrderTests
    Deep and large inputs run natively (test_native_bridge.ml, Z3CherryTests.fst). *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 open FStar.Real
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3ExprScope
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SR = Z3SortedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
@@ -78,7 +78,7 @@ module RR = Z3SortedRealRoot
 module LIN = Z3SortedRealLinear
 module RO = Z3SortedRealOrder
 module LA = Z3LinearArithmeticAst
-module E = Z3LinearArithmeticEmbed
+module E = Z3PolynomialSemantics
 module RPT = Z3SortedRealReplayTests
 
 (* ---------------------------------------------------------------------- *)
@@ -199,7 +199,8 @@ let positives : list expr = [
 ]
 
 let o1_positives () : Lemma (L.for_all checked_clause positives) =
-  assert_norm (L.for_all checked_clause positives)
+  assert (L.for_all checked_clause positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The Int clauses keep their own kernel, and the Real check does not read them. *)
 let int_clause : expr = or2 (neg (int_eq i j)) (int_le i j)
@@ -246,7 +247,8 @@ let mutants : list expr = [
 ]
 
 let o1_mutants () : Lemma (L.for_all refused_clause mutants) =
-  assert_norm (L.for_all refused_clause mutants)
+  assert (L.for_all refused_clause mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* SHAPE-refusal controls. The Real `-` and `c <= d + 0` are not the
    producer's x + (-1)*y; a strict literal is no bound; four
@@ -262,7 +264,8 @@ let unsupported : list expr = [
 ]
 
 let o1_unsupported () : Lemma (L.for_all refused_clause unsupported) =
-  assert_norm (L.for_all refused_clause unsupported)
+  assert (L.for_all refused_clause unsupported) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The Real order kernel refuses these shapes, but the product fallback
    independently reconstructs their linear contradictions. *)
@@ -278,7 +281,8 @@ let product_checked (clause:expr) : bool =
   pending_of PT.core_schema (th_node clause) = Some 0
 
 let o1_product_reconstructed () : Lemma (L.for_all product_checked product_reconstructed) =
-  assert_norm (L.for_all product_checked product_reconstructed)
+  assert (L.for_all product_checked product_reconstructed) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Three literals are accepted and four are refused; a conclusion that is
    not an or-clause is no clause. *)
@@ -389,8 +393,8 @@ let rewrite_node (a b:expr) : U.proof_node =
 let previous_equivalent (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
   ((get_sort a = LA.real_s && get_sort b = LA.real_s &&
-    (Z3ArithmeticRewrite.numeric_equivalent a b || Z3ArithmeticRewrite.commuted_product a = Some b)) ||
-   Z3ArithmeticRewrite.boolean_equivalent a b)
+    (Z3ArithmeticSyntax.numeric_equivalent a b || Z3ArithmeticSyntax.commuted_product a = Some b)) ||
+   Z3ArithmeticSyntax.boolean_equivalent a b)
 
 let rewrite_checked (l r:expr) : bool =
   LIN.real_equivalent l r && not (previous_equivalent l r) &&
@@ -431,7 +435,8 @@ let eq_positives : list (expr & expr) = [
 ]
 
 let o3_positives () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) eq_positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Wrong sign, offset, target, coefficient and constant, a different
    relation, a nonlinear atom dropped, a counterfeit `=` and a twin atom, and
@@ -459,10 +464,11 @@ let eq_mutants : list (expr & expr) = [
 ]
 
 let o3_mutants () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) eq_mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
-(* Int equations are outside the Real check (the Int path is a separate
-   decision): neither real_equivalent nor real_rewrite reads them. *)
+(* Int equations are outside real_equivalent. The rewrite wrapper also
+   tries the general arithmetic rules, which accept these controls. *)
 let int_equation_controls : list (expr & expr) = [
   (eq i j, eq (iplus i (itimes (inum (-1)) j)) (inum 0));
   (eq (inum 2) (inum 0), R.false_expr)
@@ -470,10 +476,10 @@ let int_equation_controls : list (expr & expr) = [
 
 let o3_int_outside ()
   : Lemma (L.for_all (fun (lr:expr & expr) ->
-             not (LIN.real_equivalent (fst lr) (snd lr)) && not (SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr))))
+             not (LIN.real_equivalent (fst lr) (snd lr)) && SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr)))
              int_equation_controls) =
   assert_norm (L.for_all (fun (lr:expr & expr) ->
-                 not (LIN.real_equivalent (fst lr) (snd lr)) && not (SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr))))
+                 not (LIN.real_equivalent (fst lr) (snd lr)) && SP.real_rewrite PT.core_schema (rewrite_node (fst lr) (snd lr)))
                  int_equation_controls)
 
 (* Valid rewrites outside the fragment (a negated equation, a to_real
@@ -906,7 +912,7 @@ let o5_instances (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
 (* The proved invariant. For EVERY pair of polynomials with ANY positive
    denominators (E.denotes p x: the numerator p stands for the rational value
    x = p / denominator), two equations whose numerators are proportional by a
-   nonzero factor (Z3ArithmeticRewrite.proportional_polynomial false, which
+   nonzero factor (Z3ArithmeticSyntax.proportional_polynomial false, which
    reads only the numerators) have the same truth: x = 0 iff y = 0. The
    existing rational polynomial theorem (lemma_proportional_polynomial) gives
    p = 0 iff q = 0 on the numerators, and lemma_denotes_zero reads the value
@@ -914,16 +920,16 @@ let o5_instances (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
    integer numerators or equal denominators. *)
 let o6_equation_zero_rational (p q:LA.poly) (x y:real) (rho:expr -> real)
   : Lemma (requires E.denotes p x rho /\ E.denotes q y rho /\
-                    Z3ArithmeticRewrite.proportional_polynomial false p q)
+                    Z3ArithmeticSyntax.proportional_polynomial false p q)
           (ensures x == 0.0R <==> y == 0.0R) =
-  Z3ArithmeticRewrite.lemma_proportional_polynomial false p q rho;
-  Z3ArithmeticRewrite.lemma_denotes_zero p x rho;
-  Z3ArithmeticRewrite.lemma_denotes_zero q y rho
+  Z3ArithmeticSyntax.lemma_proportional_polynomial false p q rho;
+  Z3ArithmeticSyntax.lemma_denotes_zero p x rho;
+  Z3ArithmeticSyntax.lemma_denotes_zero q y rho
 
 (* The helper does not read the denominators at all. *)
 let o6_denominators_irrelevant (p q:LA.poly) (dp dq:pos)
-  : Lemma (Z3ArithmeticRewrite.proportional_polynomial false p q ==
-           Z3ArithmeticRewrite.proportional_polynomial false ({ p with Z3LinearArithmeticTheory.denom = dp })
+  : Lemma (Z3ArithmeticSyntax.proportional_polynomial false p q ==
+           Z3ArithmeticSyntax.proportional_polynomial false ({ p with Z3LinearArithmeticTheory.denom = dp })
                                                               ({ q with Z3LinearArithmeticTheory.denom = dq })) = ()
 
 (* Rational equations: c/2 = 1/4 <=> 2c = 1 (the numerators 2c - 1 and 2c - 1,
@@ -945,22 +951,24 @@ let rational_pairs : list (expr & expr) = [
 let o6_rational_positives ()
   : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs /\
            L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs);
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (fst lr) (snd lr)) rational_pairs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_checked (snd lr) (fst lr)) rational_pairs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The denominators of the two difference polynomials do differ, and the
    check accepts anyway. *)
 let o6_denominators_differ ()
-  : Lemma (Some? (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4))) /\
-           Some? (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1))) /\
-           (Some?.v (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
-           (Some?.v (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom /\
-           Z3ArithmeticRewrite.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1))) =
-  assert_norm (Some? (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4))) /\
-               Some? (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1))));
-  assert_norm ((Some?.v (Z3ArithmeticRewrite.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
-               (Some?.v (Z3ArithmeticRewrite.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom);
-  assert_norm (Z3ArithmeticRewrite.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1)))
+  : Lemma (Some? (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4))) /\
+           Some? (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1))) /\
+           (Some?.v (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
+           (Some?.v (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom /\
+           Z3ArithmeticSyntax.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1))) =
+  assert_norm (Some? (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4))) /\
+               Some? (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1))));
+  assert_norm ((Some?.v (Z3ArithmeticSyntax.equation_of (eq half_c (rat 1 4)))).Z3LinearArithmeticTheory.denom <>
+               (Some?.v (Z3ArithmeticSyntax.equation_of (eq (times two c) (num 1)))).Z3LinearArithmeticTheory.denom);
+  assert_norm (Z3ArithmeticSyntax.equation_equivalent (eq half_c (rat 1 4)) (eq (times two c) (num 1)))
 
 (* FALSE rewrites (each claims an equivalence that fails at a rational
    point), refused: a changed constant (c = 1/4 against c = 1), the pair
@@ -982,7 +990,8 @@ let rational_mutants : list (expr & expr) = [
 ]
 
 let o6_rational_mutants () : Lemma (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants) =
-  assert_norm (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants)
+  assert (L.for_all (fun (lr:expr & expr) -> rewrite_refused (fst lr) (snd lr)) rational_mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The VALID inequality rewrites with a rational scale keep their strictness
    on the old comparison path (a strict stays strict) and are decided by

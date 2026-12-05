@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>sk: witness and model-extension obligations</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="nnf-neg.html">Related inner Skolem admission case</a></p>
+<h1>sk: a witness equation needs a model extension</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+18 attributed pending occurrences. One pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/pulse/queries-Pulse.ElimGoto.smt2">ElimGoto</a>,
+query 4, node 1258. No first failed predicate is established for that example.</p>
+<h2>Semantic requirement</h2>
+<p>Negated forall admits a fresh typed counterexample witness; an existential admits a witness when
+true. The chosen symbols may depend on the exact surrounding binder environment. Establishing
+the equation in a jointly extended model, while preserving all original assertions, is different
+from claiming equality for arbitrary existing interpretations of those symbols.</p>
+<h2>Discriminating probe</h2>
+<p>Capture the complete equation and ordered environment. Trace collection and closure admission,
+typed witness eligibility, substitution, freshness, cycles, dependency scopes and semantic extension
+in order. Record the first used predicate that fails, rather than only the root label. Inspect
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>,
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedDependentSkolem.fst">Z3SortedDependentSkolem</a>
+and the native declaration/substitution metadata. Separate operand-size admission from a failed
+semantic condition. The measured inner 4096-size fix does not establish a top-level cause at
+Checker-1 node 783, Match-5 node 66 or ElimGoto node 1258.</p>
+<h2>Repair criterion and negatives</h2>
+<p>A missing admitted equation needs the existing typed extension lemma's hypotheses reconstructed,
+not an unconditional equality axiom. Test a nonfresh witness in an original assertion, wrong range,
+capture, wrong/reordered dependency scope, cycles, inconsistent substitutions and unrelated equality
+lookalikes. Reproduce the identical complete incremental session and preserve every earlier ACCEPT.</p>
+<p><a href="nnf.html#structural-blockers">Full guard protocol and current candidate boundaries</a> |
+<a href="proof-timing.html">Timeouts remain separate from rule attribution</a></p>
+</main></body></html>
