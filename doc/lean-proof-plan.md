@@ -5315,6 +5315,23 @@ binary successfully with the remaining checks unrun.
 
 ## Arithmetic proof infrastructure
 
+### The legacy export reads only the hint of the LP context (2026-12-05)
+
+Scale, not breadth. Every legacy LP step (`lp-input`, `lp-linear`, ...)
+cites one `lp-context` th-lemma as its first premise, whose parameters
+encode the LP's columns (about 8 per column). `_proof_arguments` recognized
+the context with `FuncDeclRef.params()`, reading every parameter at every
+visit of a citing step: BART-PT-002 RF-00 read a context of 10,283
+parameters 299 times, and the export took 14 s for an input Z3 solves in
+0.05 s (the probe's "native certificate production timed out"). It now
+reads the theory and hint symbols alone (`_leading_symbols`). Legacy
+export, before and after: RF-00 15.6 to 1.6 s, BART-PT-040 RC-14 80 to
+16 s, bofill ex11200_2600_100 51 to 6 s, Wisa xs-11-18-3-3-4-1 91 to 9 s;
+the certificates of the 46 QF_LIA and QF_UFLIA smtlib-sample files that
+export within 120 s are the same byte for byte. Most of these still take
+10 to 28 s of Lean, above the probe's limit. Tests:
+`test_proof_to_lean_lp_context.py`.
+
 ### The rewriter's sign split of a factored product (2026-11-13)
 
 Z3's rewriter decides a comparison of a polynomial with zero by the signs

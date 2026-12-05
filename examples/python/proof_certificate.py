@@ -1396,20 +1396,47 @@ def _integer_coefficients_certify(step, hint, coefficients):
     return linear_combination_refutes(constraints) or (hint == "bound" and bound_combination_refutes(constraints))
 
 
+def _leading_symbols(decl, count):
+    """The first count parameters of decl, each the string of a string symbol or None, read one at a time.
+
+    FuncDeclRef.params reads every parameter. The lp-context th-lemma
+    encodes the LP's columns in its parameters, about 8 per column, and is
+    the first premise of every LP step citing it, so reading all its
+    parameters per citing step made the legacy export cost the citing steps
+    times the columns (BART-PT-002 RF-00: a context of 10,283 parameters
+    read 299 times, 14 s for an input Z3 solves in 0.05 s). The theory and
+    the hint are the first two parameters.
+    """
+    ctx, ast = decl.ctx_ref(), decl.as_ast()
+    symbols = []
+    for index in range(min(count, z3.Z3_get_decl_num_parameters(ctx, ast))):
+        symbol = None
+        if z3.Z3_get_decl_parameter_kind(ctx, ast, index) == z3.Z3_PARAMETER_SYMBOL:
+            symbol = z3.Z3_get_decl_symbol_parameter(ctx, ast, index)
+            symbol = (z3.Z3_get_symbol_string(ctx, symbol)
+                      if z3.Z3_get_symbol_kind(ctx, symbol) == z3.Z3_STRING_SYMBOL else None)
+        symbols.append(symbol)
+    return symbols
+
+
 def _proof_arguments(expr):
-    """Remove the nonlogical LP context; Lean re-proves every remaining inference."""
+    """Remove the nonlogical LP context; Lean re-proves every remaining inference.
+
+    Only the theory and hint parameters of the step and of its context are
+    read (_leading_symbols), never the context's columns.
+    """
     arguments = expr.children()
     if expr.decl().kind() != z3.Z3_OP_PR_TH_LEMMA:
         return arguments
-    parameters = expr.decl().params()
+    parameters = _leading_symbols(expr.decl(), 2)
     if (len(parameters) < 2 or parameters[0] != "arith"
-            or not isinstance(parameters[1], str) or not parameters[1].startswith("lp-")):
+            or parameters[1] is None or not parameters[1].startswith("lp-")):
         return arguments
     if len(arguments) < 2:
         raise ProofExportError("missing LP context")
     context = arguments[0]
     if (context.decl().kind() != z3.Z3_OP_PR_TH_LEMMA
-            or context.decl().params()[:2] != ["arith", "lp-context"]
+            or _leading_symbols(context.decl(), 2) != ["arith", "lp-context"]
             or context.num_args() != 1 or not z3.is_true(context.arg(0))):
         raise ProofExportError("invalid LP context")
     return arguments[1:]
