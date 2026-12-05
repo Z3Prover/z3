@@ -110,7 +110,15 @@ test('successful attribution needs full tests, identical replay inputs and immut
     candidate.queries[1].pending = 1;
     f.write('validation/results.jsonl', JSON.stringify(candidate) + '\n');
     f.write('validation/replay/logs/000000.stderr', f.log.replace('pending=3', 'pending=1').replace('intro\t3', 'intro\t1'));
+    assert.throws(f.outcome, /ENOENT/);
+    f.write('change.patch', 'verified patch\n');
+    const patchHash = require('node:crypto').createHash('sha256').update('verified patch\n').digest('hex');
+    f.write('validation-preparation.json', {ready: true, source_sha: f.meta.source_sha, patch_sha256: patchHash});
     const outcome = f.outcome();
+    assert.equal(f.round(f.baseline(), outcome).lanes[0].outcome.patch_sha256, patchHash);
+    f.write('change.patch', 'different patch\n');
+    assert.throws(f.outcome, /exact verified patch/);
+    f.write('change.patch', 'verified patch\n');
     assert.equal(outcome.validation_passed, true);
     assert.deepEqual(outcome.improved_rules.map(r => [r.family, r.query, r.before, r.after]), [['quant-intro', 2, 3, 1]]);
     assert.equal(f.round(f.baseline(), outcome).lanes[0].outcome.validation_passed, true);

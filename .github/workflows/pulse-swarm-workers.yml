@@ -36,6 +36,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+      pull-requests: write
       copilot-requests: write
     uses: ./.github/workflows/pulse-swarm-execute.yml
     with:

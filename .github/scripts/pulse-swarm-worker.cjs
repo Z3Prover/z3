@@ -187,6 +187,11 @@ function allowedFile(name) {
         !name.split('/').some(part => part === '..' || part === '.git');
 }
 
+function candidateDigest(source, sourceSha) {
+    if (!/^[a-f0-9]{40}$/.test(sourceSha)) throw new Error('Invalid candidate base');
+    return crypto.createHash('sha256').update(git(source, ['diff', '--binary', sourceSha, '--', 'fstar'])).digest('hex');
+}
+
 function wslWorkspace({action = 'check', env = process.env, execute = spawnSync} = {}) {
     if (!['create', 'check', 'cleanup'].includes(action)) throw new Error('Invalid WSL workspace action');
     if (action === 'cleanup' && !env.SWARM_WSL_ROOT) return;
@@ -241,6 +246,10 @@ function prepareChecker({root, source, execute = spawnSync, env = process.env, v
         const nativeRoot = wslWorkspace({env});
         if (validation) {
             if (!task.prepared_checker?.ready) throw new Error('Candidate validation requires the prepared baseline');
+            const patch = readSmall(path.join(output, 'change.patch'), 3 * 1024 * 1024);
+            prepared.patch_sha256 = crypto.createHash('sha256').update(patch).digest('hex');
+            if (!patch || prepared.patch_sha256 !== candidateDigest(source, task.source_sha))
+                throw new Error('Exported patch does not match candidate source');
         } else {
             if (fs.existsSync(task.build_directory)) throw new Error('Preparation requires a fresh build directory');
             fs.mkdirSync(task.build_directory);
@@ -330,6 +339,8 @@ try {
         if (smoke.status !== 0 || verdict !== 'unsat\n; proof-check ACCEPT' ||
             /^obligation\t/m.test(smoke.stderr || '')) throw new Error('Prepared checker failed the obligation-free interactive smoke test');
         if (git(source, ['status', '--porcelain']) !== sourceStatus) throw new Error('Build preparation modified the source checkout');
+        if (validation && prepared.patch_sha256 !== candidateDigest(source, task.source_sha))
+            throw new Error('Candidate changed during verification');
         if (cached) {
             prepared.build_cache = cached;
             console.log(`Native baseline snapshot ${cached.restored ? 'restored from immutable receipt' : 'miss; cold build saved for later rounds'}.`);
@@ -476,4 +487,4 @@ if (require.main === module) {
     } catch (error) { console.error(error.message); process.exitCode = 1; }
 }
 
-module.exports = {allowedFile, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace, run};
+module.exports = {allowedFile, candidateDigest, fingerprint, initialize, finalize, prepareChecker, trustedGitEnvironment, compareReplays, recordProgress, wslWorkspace, run};

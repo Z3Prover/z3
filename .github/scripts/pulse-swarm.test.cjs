@@ -516,6 +516,8 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     finalize({...f, outcome: 'success'});
     const validation = prepareChecker({...f, execute, validation: true});
     assert.equal(validation.ready, true);
+    assert.equal(validation.patch_sha256, require('node:crypto').createHash('sha256')
+        .update(fs.readFileSync(path.join(f.root, 'output', 'change.patch'))).digest('hex'));
     assert.equal(validation.arguments.RunTests, true);
     assert.equal(baseline.arguments.PriorityModules, undefined);
     assert.equal(validation.arguments.PriorityModules, 'Example.fst,ExampleTests.fst');
@@ -531,6 +533,23 @@ test('candidate validation preserves the baseline and requires fresh caches plus
     assert.deepEqual(task.prepared_validation, validation);
     fs.mkdirSync(path.join(f.task.build_directory, 'cache-validation'));
     assert.throws(() => prepareChecker({...f, execute, validation: true}), /fresh cache/);
+});
+
+test('candidate verification rejects patch drift before and during the build', t => {
+    const f = preparationFixture(t);
+    const execute = preparationExecutor(f, []);
+    prepareChecker({...f, execute});
+    const filename = path.join(f.source, 'fstar', 'Example.fst');
+    fs.appendFileSync(filename, 'let repair = 1\n');
+    finalize({...f, outcome: 'success'});
+    fs.appendFileSync(filename, 'let unverified = 2\n');
+    assert.throws(() => prepareChecker({...f, execute, validation: true}), /does not match candidate/);
+    finalize({...f, outcome: 'success'});
+    assert.throws(() => prepareChecker({...f, validation: true, execute: (file, args, options) => {
+        const result = execute(file, args, options);
+        if (file === 'pwsh') fs.appendFileSync(filename, 'let changed_during_build = 3\n');
+        return result;
+    }}), /changed during verification/);
 });
 
 for (const [failure, options, expected] of [

@@ -108,6 +108,10 @@ PARTIAL as ACCEPT, or globally increased proof budgets. Reuse semantic lemmas.
 Add focused positive and malformed/negative certificate tests for changed behavior.
 Never modify C++ solver sources, workflows, policies, or files outside fstar/.
 Do not commit, push, create PRs/issues, merge, or spawn other agents.
+The trusted publisher, not the agent, opens a separate PR into the pinned source
+branch only after fresh full verification/tests and a measured replay improvement.
+It does not update that source branch or merge the PR. Record the exact rule and
+query improvements for review; do not describe PR creation as integration.
 
 Discover existing tools without reading credentials or unrelated home files. These
 are Windows runners; use Windows paths for host operations and Linux paths through

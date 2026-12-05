@@ -366,6 +366,14 @@ jobs:
           path: ${{ env.SWARM_ROOT }}\public-analysis\outcome.json
           if-no-files-found: error
           retention-days: 30
+      - name: Retain verified candidate patch for pull request
+        if: always() && steps.analysis.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-candidate-${{ matrix.id }}
+          path: ${{ env.SWARM_ROOT }}\pull-request-candidate\change.patch
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Retain this lane's patch, report, and usage
         if: always() && steps.init.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -453,8 +461,69 @@ jobs:
             const commit = await publishReport({github, report});
             core.notice(`Published sanitized analysis at pulse-swarm-reports:${commit}`);
 
+  publish-candidates:
+    needs: [resolve, worker]
+    if: always() && inputs.mode == 'work' && needs.resolve.result == 'success' && github.repository == 'Z3Prover/z3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: pulse-swarm-pull-requests
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Checkout approved publication code, never candidate code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3
+          ref: ${{ needs.resolve.outputs.control-sha }}
+          sparse-checkout: |
+            .github
+            fstar/tools
+          persist-credentials: false
+      - name: Download immutable pre-agent evidence for candidate review
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulse-swarm-accepted-fstar-*
+          path: ${{ runner.temp }}/pr-baselines
+      - name: Download sanitized candidate outcomes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulse-swarm-analysis-fstar-*
+          path: ${{ runner.temp }}/pr-outcomes
+      - name: Download only verified candidate patches, not agent reports or scripts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: pulse-swarm-candidate-fstar-*
+          path: ${{ runner.temp }}/pr-candidates
+      - name: Open bounded candidate PRs into their pinned source branch without merging
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SOURCE_SHA: ${{ needs.resolve.outputs.source-sha }}
+          CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
+        with:
+          script: |
+            const path = require('node:path');
+            const {readArtifacts, roundReport} = require('./.github/scripts/pulse-swarm-report.cjs');
+            const {publishCandidates} = require('./.github/scripts/pulse-swarm-pr.cjs');
+            const expected = {runId: context.runId, attempt: Number(process.env.GITHUB_RUN_ATTEMPT),
+              sourceSha: process.env.SOURCE_SHA, controlSha: process.env.CONTROL_SHA};
+            const baselines = readArtifacts(path.join(process.env.RUNNER_TEMP, 'pr-baselines'), 'baseline', expected);
+            const outcomes = readArtifacts(path.join(process.env.RUNNER_TEMP, 'pr-outcomes'), 'outcome', expected);
+            const report = roundReport({...expected, baselines, outcomes, generatorSha: context.sha});
+            const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...context.repo,
+              run_id: context.runId, attempt_number: expected.attempt, per_page: 100});
+            const results = await publishCandidates({github, report, jobs: data.jobs,
+              directory: path.join(process.env.RUNNER_TEMP, 'pr-candidates')});
+            await core.summary.addHeading('Validated candidate pull requests')
+              .addCodeBlock(JSON.stringify(results, null, 2), 'json').write();
+            for (const result of results) if (result.url) core.notice(`${result.lane}: ${result.url}`);
+            if (results.some(r => r.status === 'failed')) core.setFailed('Candidate PR publication failed; see job summary');
+
   continue-campaign:
-    needs: [resolve, worker, publish-analysis]
+    needs: [resolve, worker, publish-analysis, publish-candidates]
     if: always() && inputs.repeat_until_complete && needs.resolve.result == 'success' && needs.publish-analysis.result == 'success' && github.repository == 'Z3Prover/z3'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

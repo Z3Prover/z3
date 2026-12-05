@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const {compareReplays} = require('./pulse-swarm-worker.cjs');
+const crypto = require('node:crypto');
+const {compareReplays, candidateDigest} = require('./pulse-swarm-worker.cjs');
 const modules = new Set(require('../../fstar/tools/checker_modules.json').modules);
 
 const repository = 'Z3Prover/z3';
@@ -158,6 +159,11 @@ function outcomeReport({output, meta, validationDirectory = path.join(output, 'v
             passed?.source_sha !== meta.source_sha || passed?.phase !== 'validation' || passed?.tests !== true ||
             !before.every(complete) || !after.every(complete) || !compareReplays(before, after).improved_queries)
             throw new Error('Improvement lacks complete fresh-cache validation');
+        const patch = read(path.join(output, 'change.patch'));
+        if (!patch || Buffer.byteLength(patch) > 3 * 1024 * 1024 || !hash(validation.patch_sha256) ||
+            crypto.createHash('sha256').update(patch).digest('hex') !== validation.patch_sha256)
+            throw new Error('Improvement lacks the exact verified patch');
+        result.patch_sha256 = validation.patch_sha256;
         result.validation_passed = true;
         delete result.failure;
         for (let i = 0; i < before.length; i++) {
@@ -290,6 +296,10 @@ function normalizeOutcome(o) {
         investigations: o.investigations.slice(0, 20).filter(n => family(n.family) && obstacles.includes(n.obstacle) && nextSteps.includes(n.next_step))
             .map(n => ({family: n.family, obstacle: n.obstacle, next_step: n.next_step,
                 attribution: 'agent-reported hypothesis; not a verified cause'}))};
+    if (o.patch_sha256 !== undefined) {
+        requireCondition(o.validation_passed && hash(o.patch_sha256));
+        result.patch_sha256 = o.patch_sha256;
+    }
     if (o.failure) {
         requireCondition(['preparation', 'scope-replay', 'investigation', 'candidate-verification', 'candidate-replay'].includes(o.failure.phase) &&
             ['fstar-resource-timeout', 'fstar-verification-failed', 'build-or-smoke-failed', 'no-source-patch', ...statuses].includes(o.failure.code));
@@ -398,6 +408,13 @@ if (require.main === module) {
         if (!baseline && process.argv[2] !== 'outcome') throw new Error('Unknown report command');
         const data = baseline ? baselineReport({output: task.output_directory, meta}) :
             outcomeReport({output: task.output_directory, validationDirectory: task.validation_directory, meta});
+        if (data.validation_passed) {
+            if (candidateDigest(process.env.SWARM_SOURCE, meta.source_sha) !== data.patch_sha256)
+                throw new Error('Candidate changed after verification or replay');
+            const candidate = path.join(root, 'pull-request-candidate', 'change.patch');
+            fs.mkdirSync(path.dirname(candidate), {recursive: true});
+            fs.writeFileSync(candidate, read(path.join(task.output_directory, 'change.patch')));
+        }
         const filename = path.join(root, baseline ? 'accepted' : 'public-analysis', baseline ? 'baseline-analysis.json' : 'outcome.json');
         fs.mkdirSync(path.dirname(filename), {recursive: true});
         fs.writeFileSync(filename, JSON.stringify(data));
