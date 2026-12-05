@@ -419,10 +419,10 @@ namespace intblast {
         for (auto e : m_translator.int2bv()) {
             auto n = expr2enode(e);
             auto x = n->get_arg(0)->get_expr();
-            auto bv2int = bv.mk_ubv2int(e);
+            expr_ref bv2int(bv.mk_ubv2int(e), m);
             ctx.internalize(bv2int);
             auto N = rational::power_of_two(bv.get_bv_size(e));
-            auto xModN = a.mk_mod(x, a.mk_int(N));
+            expr_ref xModN(a.mk_mod(x, a.mk_int(N)), m);
             ctx.internalize(xModN);
             auto nBv2int = ctx.get_enode(bv2int);
             auto nxModN = ctx.get_enode(xModN);
