@@ -9409,7 +9409,14 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
                  if graph.kind(formula) in _ARITH_PREDICATE_NAMES.keys() | {z3.Z3_OP_EQ}
                  and graph.arguments(formula) and graph.is_arith(graph.arguments(formula)[0])]
         distinct = any(graph.kind(formula) == z3.Z3_OP_DISTINCT for formula in reachable)
-        if (len(atoms) > _NORMALIZED_REWRITE_ATOMS and not distinct
+        # Two sides reading the same gates below the one rewritten (the
+        # legacy core's rewrites of a let-shared circuit) are related by
+        # their structure first, at any size: the theory tactic unfolds the
+        # shared gates and the normalized rewrite states the sides as trees,
+        # both exponential in the depth of the sharing.
+        shared = _shared_gates(graph, left, right)
+        leaf_proof = _leaf_equivalence(graph, left, right, atom_indices, any_size=True) if shared else None
+        if (leaf_proof is None and len(atoms) > _NORMALIZED_REWRITE_ATOMS and not distinct
                 and _normalizable_rewrite(graph, node, outside, atoms)):
             lines, term = _normalized_rewrite(graph, node, outside, atoms, atom_indices, variable_indices)
         else:
@@ -9418,8 +9425,9 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             # theory atoms: by the structure of the two sides.
             lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
                                        opaque_tactic=_opaque_rewrite_tactic(graph),
-                                       structural=(_sign_split(graph, node, rewrite=True)
-                                                   or _leaf_equivalence(graph, left, right, atom_indices)))
+                                       structural=(_sign_split(graph, node, rewrite=True) or leaf_proof
+                                                   or (None if shared
+                                                       else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term
     proof, atoms = _structural_equivalence(graph, left, right, atom_indices)
     if proof is None:
@@ -9448,7 +9456,37 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
     return lines, atoms, term
 
 
-def _leaf_equivalence(graph, left, right, atom_indices):
+def _shared_gates(graph, left, right):
+    """Whether the sides of a rewrite share a compound gate that one of them reads in two places.
+
+    A compound gate is a Boolean and, or, iff, xor, implies, or ite: a
+    formula over formulas, not an ite term or an equality between terms.
+    Read by two connectives of one side (a negation included), the gate's
+    expansion as a tree doubles at every such level, as in the legacy
+    core's rewrites of a let-shared circuit (see _leaf_equivalence). A gate
+    the two sides share but each reads once (the regrouped clauses of QF_UF
+    QG-classification, the reshaped ites of the spider QF_LRA rewrites)
+    costs its size once per side, and such rewrites keep their proofs.
+    """
+    def gate(formula):
+        arguments = graph.arguments(formula)
+        return (bool(arguments) and graph.kind(formula) in _COMPOUND_GATES + (z3.Z3_OP_NOT,)
+                and not graph.is_term(formula) and not graph.is_term(arguments[-1]))
+
+    sides = [_reachable(graph, side)[0] for side in (left, right)]
+    for reachable in sides:
+        parents = Counter(argument for formula in reachable if gate(formula)
+                          for argument in set(graph.arguments(formula)))
+        if any(count > 1 and formula in sides[0] and formula in sides[1] and gate(formula)
+               and graph.kind(formula) != z3.Z3_OP_NOT for formula, count in parents.items()):
+            return True
+    return False
+
+
+_COMPOUND_GATES = (z3.Z3_OP_AND, z3.Z3_OP_OR, z3.Z3_OP_IFF, z3.Z3_OP_EQ, z3.Z3_OP_XOR, z3.Z3_OP_IMPLIES, z3.Z3_OP_ITE)
+
+
+def _leaf_equivalence(graph, left, right, atom_indices, any_size=False):
     """Tactic lines proving a rewrite between two formulas by their Boolean structure alone, or None.
 
     Every theory atom (an equality or a distinct over terms, a comparison,
@@ -9467,17 +9505,28 @@ def _leaf_equivalence(graph, left, right, atom_indices):
 
     Only for a rewrite over more than _NORMALIZED_REWRITE_ATOMS leaves, the
     size from which the rewrites over arithmetic atoms leave grind too
-    (_normalized_rewrite), and only when the prover finds the proof: a
-    rewrite that rests on what an atom denotes (an equality reoriented or
-    decided) gets none here and goes to the theory tactic as before, which
-    is the fallback of this attempt as well.
+    (_normalized_rewrite), unless any_size (the sides share gates,
+    _shared_gates), and only when the prover finds the proof: a rewrite
+    that rests on what an atom denotes (an equality reoriented or decided)
+    gets none here and goes to the theory tactic as before, which is the
+    fallback of this attempt as well.
+
+    With any_size, a rewrite whose two sides read the same gates below the
+    one rewritten: the legacy core logs one per gate of a let-shared
+    circuit when its rewriter normalizes the comparisons and reshapes the
+    ites inside. Below the threshold the theory tactic unfolded the shared
+    gates and ran out of heartbeats on a five-level chain; above it the
+    normalized rewrite stated both sides as trees (QF_IDL
+    BinarySearch_safe_bgmc002: 16.5 MB of Lean, rejected on kernel memory).
+    The shared gates are one structure each (memo), so the prover reads
+    them once.
     """
     leaves, memo = {}, {}
     try:
         sides = [_boolean_structure(graph, side, atom_indices, memo, leaves) for side in (left, right)]
     except ReconstructionError:
         return None
-    if len(leaves) <= _NORMALIZED_REWRITE_ATOMS:
+    if len(leaves) <= _NORMALIZED_REWRITE_ATOMS and not any_size:
         return None
     prover = _PropositionalProver(*sides, classical=True, **_structure_names(graph, memo), links=True)
     return prover.equivalence(*sides)

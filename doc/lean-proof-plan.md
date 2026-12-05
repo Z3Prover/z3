@@ -1750,6 +1750,31 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Legacy rewrites over shared gates are proved by their structure first (2026-12-05)
+
+Scale, not breadth. The legacy core logs one `rewrite` per gate of a
+let-shared circuit when its rewriter normalizes the comparisons and
+reshapes the ites inside, and the two sides read the same gates below the
+rewritten one, each several times. Over at most 16 theory atoms such a
+rewrite went to the unfolded theory tactic, which unfolds the shared gates
+(a five-level chain ran out of heartbeats). Above that it went to the
+normalized rewrite, whose statement `_render_structure` writes as a tree:
+QF_IDL `BinarySearch_safe_bgmc002` (7.5 kB) gave 16.5 MB of Lean, which Lean
+rejected on kernel memory after 671 s. Now a rewrite whose sides share a
+compound gate that one side reads in two places (`_shared_gates`) tries
+`_leaf_equivalence` first, at any size. Its proof keeps the goal folded and
+reads each shared gate once, and the theory tactic stays the fallback.
+BinarySearch now gives 1.45 MB and 16-level ite and iff chains 428 and
+329 kB (59.7 and 17.5 MB before). Rewrites whose shared gates each side reads
+once keep their proofs: QG regroupings and the reshaped-ite normalized
+rewrites. The clause-log texts of the sample files are byte for byte the
+same. Of their legacy texts, those of FISCHER6-4, plan-21, qlock-4-10-8,
+the tta_startup pair and the gensys pair change. FISCHER6-4 and
+gensys_icl1228 were checked in Lean. `normalized_rewrite_N` statements are
+still trees for rewrites that reach them without such sharing. Tests:
+`test_proof_to_lean_shared.py` (`TestSharedGateRewrites`,
+`TestSharedCircuitRewrites`).
+
 ### Shared gates hash once: structures and gate keys are interned (2026-12-05)
 
 Scale, not breadth. A gate read by several parents is one shared child of
