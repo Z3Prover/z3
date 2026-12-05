@@ -27,6 +27,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvZeroExtendAsConcat",
+    "theory": "bitvector",
+    "name": "ZeroExtendAsConcat",
+    "law": "For all positive widths w and k and every x : BV(w), zero_extend[w,k](x) = concat[k,w](bv(0,k), x), where bv(0,k) is the k-bit zero.",
+    "lemma": "lemma_bv_zero_extend_as_concat",
+    "statement": "For all positive widths w and k and every w-bit vector x, zero-extending x by k bits equals concatenating the k-bit zero as the high operand with x as the low operand.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawFiniteFieldMulZeroLeft",
     "theory": "finitefield",
     "name": "MulZeroLeft",
