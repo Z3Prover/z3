@@ -173,7 +173,7 @@ function renderAnalysis(report) {
         if (!result) card.append(node('p', 'Outcome evidence unavailable. No improvement can be claimed.'));
         else {
             card.append(node('p', result.status.replaceAll('-', ' ')),
-                node('p', result.has_patch ? 'Candidate patch retained for review; not integrated.' : 'No source patch delivered.'));
+                node('p', result.has_patch ? 'Candidate patch retained. See the combined integration job and feature history for current integration status.' : 'No source patch delivered.'));
             if (result.failure) {
                 const reason = {
                     'fstar-resource-timeout': 'F* verification exhausted its SMT resource budget. The candidate is not validated.',

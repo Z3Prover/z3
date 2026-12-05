@@ -1,0 +1,230 @@
+name: Pulse checker combined integration
+
+on:
+  workflow_call:
+    inputs:
+      candidate_run_id:
+        type: string
+        required: true
+      candidate_attempt:
+        type: string
+        default: '1'
+      expected_base_sha:
+        type: string
+        required: true
+      repeat_until_complete:
+        type: boolean
+        default: false
+    outputs:
+      integrated-sha:
+        value: ${{ jobs.publish.outputs.sha }}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: pulse-swarm-integration
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      active: ${{ steps.plan.outputs.active }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pulse-control
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.expected_base_sha }}
+          path: pulse-source
+          persist-credentials: false
+      - name: Download immutable baselines
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          pattern: pulse-swarm-accepted-fstar-*
+          path: ${{ runner.temp }}/integration/baselines
+      - name: Download sanitized outcomes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          pattern: pulse-swarm-analysis-fstar-*
+          path: ${{ runner.temp }}/integration/outcomes
+      - name: Download verified patches as data only
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          pattern: pulse-swarm-candidate-fstar-*
+          path: ${{ runner.temp }}/integration/candidates
+      - name: Assemble eligible patches without running candidate code
+        id: plan
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CANDIDATE_RUN: ${{ inputs.candidate_run_id }}
+          CANDIDATE_ATTEMPT: ${{ inputs.candidate_attempt }}
+          BASE_SHA: ${{ inputs.expected_base_sha }}
+        with:
+          script: |
+            const path = require('node:path');
+            const result = await require('./pulse-control/.github/scripts/pulse-swarm-integrate.cjs').prepareIntegration({
+              github, context, runId: Number(process.env.CANDIDATE_RUN), attempt: Number(process.env.CANDIDATE_ATTEMPT),
+              baseSha: process.env.BASE_SHA, directory: path.join(process.env.RUNNER_TEMP, 'integration'),
+              source: path.join(process.env.GITHUB_WORKSPACE, 'pulse-source')});
+            core.setOutput('active', result.status === 'planned' ? 'true' : 'false');
+            core.notice(result.status);
+      - name: Retain the immutable combined plan
+        if: steps.plan.outputs.active == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-plan
+          path: |
+            ${{ runner.temp }}/integration/integration.json
+            ${{ runner.temp }}/integration/integration.patch
+          if-no-files-found: error
+          retention-days: 30
+
+  validate:
+    needs: plan
+    if: needs.plan.outputs.active == 'true'
+    name: combined integration on disposable Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      SWARM_SOURCE: ${{ github.workspace }}/pulse-source
+      SWARM_ROOT: ${{ runner.temp }}/pulse-integration-${{ github.run_id }}-${{ github.run_attempt }}
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pulse-control
+          sparse-checkout: |
+            .github
+            fstar/tools
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.expected_base_sha }}
+          path: pulse-source
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-integration-plan
+          path: ${{ env.SWARM_ROOT }}/integration
+      - name: Build the job-local immutable validator image without candidate code
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          docker pull ubuntu:24.04
+          base="$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')"
+          docker build --build-arg "BASE_IMAGE=$base" --iidfile "$SWARM_ROOT/image-id" pulse-control/.github/swarm/integration
+      - name: Initialize isolated validation without an agent
+        run: node pulse-control/.github/scripts/pulse-swarm-integrate.cjs init
+      - name: Prepare verified native checker without inference
+        timeout-minutes: 90
+        run: python3 pulse-control/.github/scripts/pulse-swarm-integrate.py --root "$SWARM_ROOT" --source "$SWARM_SOURCE" --phase baseline
+      - name: Verify the current base and replay every selected input
+        run: test -s "$SWARM_ROOT/output/integration-baseline.json"
+      - name: Apply only the hosted combined patch
+        run: node pulse-control/.github/scripts/pulse-swarm-integrate.cjs apply
+      - name: Fresh-cache combined verification, tests and identical-input replay
+        timeout-minutes: 90
+        run: |
+          set -euo pipefail
+          python3 pulse-control/.github/scripts/pulse-swarm-integrate.py --root "$SWARM_ROOT" --source "$SWARM_SOURCE" --phase validation
+          node pulse-control/.github/scripts/pulse-swarm-integrate.cjs certify
+      - name: Retain the combined validation receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-receipt
+          path: |
+            ${{ env.SWARM_ROOT }}/output/integration-receipt.json
+            ${{ env.SWARM_ROOT }}/output/integration-baseline.json
+            ${{ env.SWARM_ROOT }}/output/integration-validation.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain verification and replay diagnostics on failure as well
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-diagnostics
+          path: ${{ env.SWARM_ROOT }}/output
+          if-no-files-found: ignore
+          retention-days: 30
+
+  publish:
+    needs: [plan, validate]
+    if: needs.validate.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    outputs:
+      sha: ${{ steps.publish.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-integration-plan
+          path: ${{ runner.temp }}/integration
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-integration-receipt
+          path: ${{ runner.temp }}/receipt
+      - name: Reconstruct verified tree and fast-forward only the feature branch
+        id: publish
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const path = require('node:path');
+            const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...context.repo,
+              run_id: context.runId, attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT), per_page: 100});
+            const matches = data.jobs.filter(j => j.name.endsWith('combined integration on disposable Linux'));
+            if (data.jobs.length >= 100 || matches.length !== 1) throw new Error('Ambiguous validation job');
+            const sha = await require('./.github/scripts/pulse-swarm-integrate.cjs').publishIntegration({github, context,
+              directory: path.join(process.env.RUNNER_TEMP, 'integration'),
+              receiptDirectory: path.join(process.env.RUNNER_TEMP, 'receipt'), jobs: data.jobs, validationJobId: matches[0].id});
+            core.setOutput('sha', sha);
+            require('node:fs').writeFileSync(path.join(process.env.RUNNER_TEMP, 'integration', 'integrated-sha.txt'), sha);
+            await core.summary.addHeading('Combined checker integrated').addCodeBlock(sha).addRaw(
+              '\nIsolated full verification/tests, a fresh post-test production rebuild and all selected-input query gates passed. Not independent certification or a whole-corpus regression claim.\n').write();
+      - name: Reserve this manual integration's single successor dispatch
+        if: inputs.repeat_until_complete
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-successor-reservation
+          path: ${{ runner.temp }}/integration/integrated-sha.txt
+          if-no-files-found: error
+          retention-days: 30
+      - name: Continue the manually resumed campaign from the integrated revision
+        if: inputs.repeat_until_complete
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          INTEGRATED_SHA: ${{ steps.publish.outputs.sha }}
+        with:
+          script: |
+            const sha = process.env.INTEGRATED_SHA;
+            if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Missing integrated revision');
+            const branch = 'feat/fstar-independent-proof-checker';
+            if ((await github.rest.repos.getCommit({...context.repo, ref: branch})).data.sha !== sha)
+              throw new Error('Integrated branch moved before continuation');
+            await require('./.github/scripts/pulse-swarm-integrate.cjs').noOtherRound(github, context.runId);
+            await github.rest.actions.createWorkflowDispatch({...context.repo, workflow_id: 'pulse-swarm-workers.yml', ref: branch,
+              inputs: {mode: 'work', expected_source_sha: sha, expected_control_sha: sha, repeat_until_complete: 'true'}});

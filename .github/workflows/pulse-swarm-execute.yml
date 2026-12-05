@@ -35,6 +35,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       control-sha: ${{ steps.control.outputs.sha }}
+      integrate: ${{ steps.matrix.outputs.integrate }}
       matrix: ${{ steps.matrix.outputs.matrix }}
       source-sha: ${{ steps.matrix.outputs.source-sha }}
       corpus-sha: ${{ steps.matrix.outputs.corpus-sha }}
@@ -92,6 +93,7 @@ jobs:
             const fs = require('node:fs');
             const path = require('node:path');
             const config = require('./.github/swarm/config.json');
+            core.setOutput('integrate', config.integrate_improvements === true ? 'true' : 'false');
             if (!['work', 'prepare', 'probe', 'preflight'].includes(process.env.MODE) || config.authentication !== 'github-actions' ||
                 config.execution_repository !== `${context.repo.owner}/${context.repo.repo}`)
               throw new Error('Workers require upstream execution and a supported github-actions mode.');
@@ -463,7 +465,7 @@ jobs:
 
   publish-candidates:
     needs: [resolve, worker]
-    if: always() && inputs.mode == 'work' && needs.resolve.result == 'success' && github.repository == 'Z3Prover/z3'
+    if: always() && inputs.mode == 'work' && needs.resolve.result == 'success' && needs.resolve.outputs.integrate != 'true' && github.repository == 'Z3Prover/z3'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -522,8 +524,20 @@ jobs:
             for (const result of results) if (result.url) core.notice(`${result.lane}: ${result.url}`);
             if (results.some(r => r.status === 'failed')) core.setFailed('Candidate PR publication failed; see job summary');
 
+  integrate:
+    needs: [resolve, worker, publish-analysis]
+    if: always() && inputs.mode == 'work' && needs.resolve.result == 'success' && needs.publish-analysis.result == 'success' && needs.resolve.outputs.integrate == 'true' && github.repository == 'Z3Prover/z3'
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/pulse-swarm-integrate.yml
+    with:
+      candidate_run_id: ${{ format('{0}', github.run_id) }}
+      candidate_attempt: ${{ format('{0}', github.run_attempt) }}
+      expected_base_sha: ${{ needs.resolve.outputs.control-sha }}
+
   continue-campaign:
-    needs: [resolve, worker, publish-analysis, publish-candidates]
+    needs: [resolve, worker, publish-analysis, publish-candidates, integrate]
     if: always() && inputs.repeat_until_complete && needs.resolve.result == 'success' && needs.publish-analysis.result == 'success' && github.repository == 'Z3Prover/z3'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -547,6 +561,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE_SHA: ${{ needs.resolve.outputs.source-sha }}
+          INTEGRATED_SHA: ${{ needs.integrate.result == 'success' && needs.integrate.outputs.integrated-sha || '' }}
         with:
           script: |
             const {roundReport} = require('./.github/scripts/pulse-swarm-report.cjs');
@@ -561,6 +576,7 @@ jobs:
               baselines: raw.lanes.map(l => l.baseline).filter(Boolean), outcomes: raw.lanes.map(l => l.outcome).filter(Boolean)});
             const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...context.repo,
               run_id: context.runId, attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT), per_page: 100});
-            const result = await advanceCampaign({github, context, report, jobs: data.jobs, sourceSha: process.env.SOURCE_SHA});
+            const result = await advanceCampaign({github, context, report, jobs: data.jobs, sourceSha: process.env.SOURCE_SHA,
+              integratedSha: process.env.INTEGRATED_SHA});
             await core.summary.addHeading('Repair campaign').addCodeBlock(JSON.stringify(result, null, 2), 'json').write();
             core.notice(JSON.stringify(result));

@@ -57,3 +57,18 @@ test('campaign refuses ref drift, duplicate rounds and changed control heads', a
     const changed = fixture(); changed.github.rest.repos.getCommit = async () => ({data: {sha: 'b'.repeat(40)}});
     assert.equal((await advanceCampaign(changed)).reason, 'control-revision-changed');
 });
+
+test('a successfully integrated candidate advances both pins, but drift or an unrelated integration cannot resume', async () => {
+    const f = fixture();
+    f.report.lanes[0].outcome.validation_passed = true;
+    f.integratedSha = 'b'.repeat(40);
+    f.github.rest.repos.getCommit = async () => ({data: {sha: f.integratedSha}});
+    assert.equal((await advanceCampaign(f)).status, 'queued-next-round');
+    assert.equal(f.calls[0].inputs.expected_source_sha, f.integratedSha);
+    assert.equal(f.calls[0].inputs.expected_control_sha, f.integratedSha);
+    f.github.rest.repos.getCommit = async () => ({data: {sha: 'c'.repeat(40)}});
+    assert.equal((await advanceCampaign(f)).reason, 'control-revision-changed');
+    assert.equal(f.calls.length, 1);
+    f.report.lanes[0].outcome.validation_passed = false;
+    await assert.rejects(advanceCampaign(f), /Unexpected integration/);
+});

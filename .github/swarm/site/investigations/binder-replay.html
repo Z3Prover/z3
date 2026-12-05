@@ -146,7 +146,8 @@
     Full result artifacts 15952734838, 15953244067 and 15952794613 retain investigation
     drivers, raw diagnostic streams and official build/replay receipts. Agent hypotheses,
     diagnostic probes and trusted production validation are distinct evidence levels.
-    Combined patches still require integration review and fresh combined-base validation.</p>
+    At round completion these patches had not been combined. Automatic integration requires fresh
+    combined-base verification, tests and identical-input replay; see the latest workflow and feature history.</p>
   <h2 id="round-47455795384">2026-12-05: integrated ITE repair and new, separate candidates</h2>
   <p><strong>Integration:</strong> the historical ITE patch below was applied as
     <a href="https://github.com/Z3Prover/z3/commit/3c86c4f8e267743c87498a33b108a91c527c8996"><code>3c86c4f8e</code></a>,
@@ -163,7 +164,7 @@
     <a href="https://github.com/Z3Prover/z3/actions/runs/47455795384">round 47455795384</a>
     started earlier at source/control <code>5e63059c0fb3281523599e03acf42585260933f5</code>.
     Workers 1, 3 and 4 each passed the trusted fresh-cache 376-source verification and 85 CLI tests,
-    followed by same-input, per-query improvement checks. These three patches are not integrated,
+    followed by same-input, per-query improvement checks. At round completion these three patches were not integrated,
     not independently certified, and not validated together with the ITE patch or merged master.
     The source count and validation context must not be confused with the newer 381-source branch.
     Worker 2 returned no repair because its selected gap already had the historical validated

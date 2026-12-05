@@ -12,6 +12,30 @@ distinguish them. Include positive and malformed/negative regression designs.
 Never invent a root cause from a wrapper rule's name. These detailed reports are
 retained for coordinator review and publication; no raw agent text is auto-posted.
 
+For nnf-pos, nnf-neg and quant-intro, explain why the structural rule should
+follow from its child judgments before proposing another Boolean lemma. Trace
+the actual certificate, not just its root label: first check indexing and
+demanded scopes, then the earliest failing used inner entry, local replay,
+endpoint sorts/scopes, and available contextual equations. Record the full
+ordered binder-sort environment, premise indices and polarity at that entry.
+Separate proof of a structural equality from a Skolem model-extension argument.
+Measure remaining work and isolated predicate cost before calling it a resource
+failure. Distinguish shared traversal cost from an admission-size threshold.
+State whether the original recognizer rejects the exact shape, or whether an
+already proved fact is unavailable at the point of use. Preserve complete
+small diagnostic ASTs; for large terms retain a machine-readable exact subtree
+and a bounded human rendering, not an ellipsis presented as the exact formula.
+
+For each still-pending node in the selected query, give a concrete next action:
+the first unestablished predicate, the file/symbol to instrument, an executable
+discriminating probe, its expected outcomes under competing explanations, and
+the exact lemma or certificate evidence needed if the hypothesis is confirmed.
+Mark unexecuted experiments and unlocalized nodes explicitly. Prioritize a
+minimal positive certificate plus a false/malformed near-neighbor that the
+proposed repair must refuse. A family label or 'investigate scope' is not an
+actionable explanation. Do not attempt unrelated repairs outside this one input
+or exceed the existing shared time/credit allowance to fill this report.
+
 Retain diagnostic probe sources and their build/replay scripts under
 output_directory/diagnostics, alongside their raw stdout/stderr. Temporary build
 directories are not uploaded; naming a path in report.md does not preserve it.
@@ -108,10 +132,12 @@ PARTIAL as ACCEPT, or globally increased proof budgets. Reuse semantic lemmas.
 Add focused positive and malformed/negative certificate tests for changed behavior.
 Never modify C++ solver sources, workflows, policies, or files outside fstar/.
 Do not commit, push, create PRs/issues, merge, or spawn other agents.
-The trusted publisher, not the agent, opens a separate PR into the pinned source
-branch only after fresh full verification/tests and a measured replay improvement.
-It does not update that source branch or merge the PR. Record the exact rule and
-query improvements for review; do not describe PR creation as integration.
+The trusted integration pipeline, not the agent, combines eligible verified
+patches, verifies/tests the combined checker, and replays the same pinned inputs
+before advancing only the feature branch. Conflicts, regressions, missing
+evidence or a moved branch stop integration. Agents never receive write tokens.
+Record exact rule/query improvements; separate individual validation from
+combined integration and never claim independent certification.
 
 Discover existing tools without reading credentials or unrelated home files. These
 are Windows runners; use Windows paths for host operations and Linux paths through
@@ -150,5 +176,5 @@ outcome (candidate/incomplete/blocked/no-change), hypothesis and changed semanti
 exact benchmark paths/hashes, source/base mismatch, before/after results, commands
 and exit codes, validation scope and failures, remaining work, and prior approaches
 not worth repeating. Do not include credentials. The trusted harness exports a
-bounded patch and usage statistics. Patches are proposals for human integration,
+bounded patch and usage statistics. Patches are proposals for gated integration,
 never independently certified fixes. Leave no background builds running.
