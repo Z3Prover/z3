@@ -18,6 +18,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvExtractWithinConcatLow",
+    "theory": "bitvector",
+    "name": "ExtractWithinConcatLow",
+    "law": "For positive widths m and n, x : BV(m), y : BV(n), and bit indices 0 ≤ lo ≤ hi < n, extract[m+n,hi,lo](concat[m,n](x,y)) = extract[n,hi,lo](y).",
+    "lemma": "lemma_bv_extract_within_concat_low",
+    "statement": "For all positive widths m and n, x : BV(m), y : BV(n), and indices 0 ≤ lo ≤ hi < n, extracting bits hi through lo from concat(x,y) yields the same bitvector as extracting them from y.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawFiniteFieldNegAsMinusOneMul",
     "theory": "finitefield",
     "name": "NegAsMinusOneMul",
