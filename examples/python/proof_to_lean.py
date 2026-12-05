@@ -9664,10 +9664,22 @@ def _negated_distinct_rewrite(graph, node, left, right):
     a3) ... (= an-1 an)), the pairs in the order _formula_body renders the
     distinct's conjuncts (Not (ai = aj)). The proof peels one conjunct and
     one disjunct per step, De Morgan and a double negation (an equality
-    written (= aj ai) also takes eq_comm), so it is linear in the number of
-    pairs: grind over the unfolded sides ran out of heartbeats on the 780
-    pairs of a 40-term distinct over Int. None for any other shape, which
-    goes to grind as before.
+    written (= aj ai) also takes eq_comm): grind over the unfolded sides ran
+    out of heartbeats on the 780 pairs of a 40-term distinct over Int. None
+    for any other shape, which goes to grind as before.
+
+    Each step works on what is left of the goal, so in one tactic block over
+    every pair Lean's cost is the square of the pairs: 23,000 thousand
+    heartbeats at the 780 pairs of 40 terms, past the default 200,000 at the
+    3,160 of 80 (iter-148). Over a distinct defined in chunks
+    (graph.wide_conjunctions) the steps of chunk K are a theorem of their
+    own, rewrite_N_pK: (Not chunk K) iff rewrite_N_dK, the disjunction from
+    the same pair on, defined in the same chunks (each ending in the next
+    one's name), and proved from rewrite_N_p(K+1) after the chunk's steps,
+    so that no step sees more than a chunk of either side. Unfolded,
+    rewrite_N_d0 is the disjunction written out, the right side's own
+    definition: rewrite_N is rewrite_N_p0 by definitional unfolding. A
+    distinct of at most _CHUNKED_OPERANDS pairs keeps the one block.
     """
     if graph.kind(left) != z3.Z3_OP_NOT:
         return None
@@ -9692,13 +9704,37 @@ def _negated_distinct_rewrite(graph, node, left, right):
         else:
             return None
     conclusion = graph.conclusion(node)
-    lines = ["", "private theorem rewrite_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
-             "    : %s := by" % _formula(graph, conclusion),
-             "  unfold %s" % " ".join(name for formula in (conclusion, left, distinct, right)
-                                      for name in _formula_names(graph, formula))]
-    lines.extend("  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr %s ?_)" % congruence
-                 for congruence in congruences[:-1])
-    lines.append("  exact %s" % congruences[-1])
+    binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
+    step = "  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr %s ?_)"
+    chunks = _formula_names(graph, distinct)
+    if len(chunks) == 1:
+        lines = ["", "private theorem rewrite_%d %s" % (node, binder), "    : %s := by" % _formula(graph, conclusion),
+                 "  unfold %s" % " ".join(name for formula in (conclusion, left, distinct, right)
+                                          for name in _formula_names(graph, formula))]
+        lines.extend(step % congruence for congruence in congruences[:-1])
+        lines.append("  exact %s" % congruences[-1])
+        return lines
+    applied = " _atoms" + graph.valuation
+    tails = ["rewrite_%d_d%d" % (node, chunk) for chunk in range(len(chunks))]
+    rendered = [_formula(graph, disjunct) for disjunct in disjuncts]
+    lines = [""]
+    for chunk in reversed(range(len(chunks))):  # a tail's definition names the next one
+        parts = rendered[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE]
+        parts += ["(%s%s)" % (tail, applied) for tail in tails[chunk + 1:chunk + 2]]
+        lines.append("private def %s %s : Prop := %s" % (tails[chunk], binder, _fold("Or", parts, "False")))
+    for chunk in reversed(range(len(chunks))):
+        mine = congruences[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE]
+        lines.extend(["", "private theorem rewrite_%d_p%d %s" % (node, chunk, binder),
+                      "    : (Iff (Not (%s%s)) (%s%s)) := by" % (chunks[chunk], applied, tails[chunk], applied),
+                      "  unfold %s %s" % (chunks[chunk], tails[chunk])])
+        if chunk + 1 < len(chunks):
+            lines.extend(step % congruence for congruence in mine)
+            lines.append("  exact (rewrite_%d_p%d%s)" % (node, chunk + 1, applied))
+        else:
+            lines.extend(step % congruence for congruence in mine[:-1])
+            lines.append("  exact %s" % mine[-1])
+    lines.extend(["", "private theorem rewrite_%d %s" % (node, binder), "    : %s :=" % _formula(graph, conclusion),
+                  "  (rewrite_%d_p0%s)" % (node, applied)])
     return lines
 
 

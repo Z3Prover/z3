@@ -1750,6 +1750,31 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The De Morgan rewrite of a negated distinct, one theorem per chunk (2026-12-04)
+
+Scale, not breadth. The rewrite of `(not (distinct x0 ... xn-1))` into the
+disjunction of its pairs (`_negated_distinct_rewrite`) was one tactic block,
+one `refine` per pair, each over the rest of the unfolded goal: linear text,
+but Lean's cost was the square of the pairs, and at 80 terms (3,160 pairs)
+it ran out of the default 200,000 heartbeats, the only error of the
+certificate. Over a distinct defined in chunks (more than 256 pairs) the
+disjunction's tails are now defined at the same pairs (`rewrite_N_dK`, each
+ending in the next one's name) and each chunk's steps are a theorem of their
+own, `rewrite_N_pK : (Not chunk K) iff rewrite_N_dK`, proved from the next
+one; `rewrite_N` is `rewrite_N_p0`, as `rewrite_N_d0` unfolds to the right
+side's own flat definition. Narrower distincts keep the single block.
+`pinned_negated_distinct_source(n)`, the rewrite cut out with the
+definitions it names (`declaration_closure`): its own declarations need 231
+to 239 thousand heartbeats at 40 terms (about 23,000 before) and 631 to 662
+at 80 (the definitional unfolding of `rewrite_N`); the costliest
+declaration of the cut is now the right side's flat definition (1,056 to
+1,094 at 40 terms, 4,184 to 4,300 at 80). The whole 80-term certificate
+(5.58 MB, was 5.45) verifies in 128.1 s at 5.79 GB (failed after 131.9 s at
+5.77 GB). No sample text has a negated-distinct rewrite. Tests
+(`test_proof_to_lean_lia.py`): `test_negated_distinct_rewrite_stays_within_a_linear_heartbeat_budget`,
+`test_negated_distinct_rewrite_with_a_one_pair_last_chunk_verifies`,
+`test_a_negated_eighty_term_distinct_verifies` (slow tier).
+
 ### A wide unit resolution keeps its literals where they are (2026-11-17)
 
 Scale, not breadth: a cost that grew with the square of a clause's width. A
@@ -1992,8 +2017,9 @@ rejected for memory inside one declaration, after two minutes. That is not
 a regression in what verifies: through the negated clause a step ran out
 of heartbeats between 780 and 1,539 literals, after seconds (the 80-term
 distinct fails with both exporters, after 110 s at 5.75 GB now against 53
-s at 2.49 GB). The widest clause of a `lemma` step in the sample has 154
-literals (QF_IDL `PO4-10-PO4`). Where the time and the memory go was not
+s at 2.49 GB; since 2026-12-04 it verifies, see "The De Morgan rewrite of a
+negated distinct, one theorem per chunk"). The widest clause of a `lemma`
+step in the sample has 154 literals (QF_IDL `PO4-10-PO4`). Where the time and the memory go was not
 traced, beyond that the memory is the kernel's; a chain in pieces of 32
 literals, each over the tail of the clause, would bound both, and is not
 done.
