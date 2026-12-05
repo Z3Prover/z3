@@ -1750,6 +1750,51 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A wide false disjunction's refutations are written in their use (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of a clause. The
+propositional prover refuted every disjunct of a false disjunction by a
+`have` of its own, from a tail bound every 32 disjuncts by up to 31 steps of
+`mt (@Or.inr _ _)` (`_refuted_tails`, the false-`or` branch of
+`_PropositionalProver._consequences`). A tactic block's `have` is checked
+under all those before it: on `wide_clause_under_a_unit(n)`, whose cnf
+lemma refutes the n + 2 disjuncts of its negated clause and takes b out of
+the true clause against them (see "A wide true disjunction is cut
+point-free" below), the lemma bound 1.07 names a bound (1,704 at 1,600
+bounds, 39 of the certificate's 44 s), and past about 2,450 bounds its
+structural proof exceeded `_STRUCTURAL_REWRITE_CHARS` and the grind
+fallback failed. Over more than `_AND_ELIM_STRIDE` disjuncts a tail is now
+bound every `_REFUTED_STRIDE` (8) disjuncts, and each disjunct's refutation
+(at most 8 steps of mt) is written in its use when the proof uses it once
+(`_needed_lines`, which already dropped the unused steps); a refutation
+used twice, or by a branch of a case split, keeps its `have`. The
+point-free cuts of `_resolve_disjunct` take a `have` every 16 applications
+when their refutations are written in place. The lemma binds 0.19 names a
+bound and is 155 bytes a bound (was 400). Narrower disjunctions are
+unchanged. Measured 2026-12-05, base and new texts one after the other
+(`state/iter-146/scratch/run_slice.py`, one file, `--memory=8192`; the base
+rows at 2,400 and 3,200 bounds are the test generator's of the same day):
+
+| bounds | 400 | 800 | 1,600 | 2,400 | 3,200 |
+| --- | --- | --- | --- | --- | --- |
+| Lean text, before -> after | 0.72 -> 0.62 MB | 1.46 -> 1.26 MB | 2.94 -> 2.54 MB | 4.44 -> 3.83 MB | 4.70 -> 5.12 MB |
+| cnf lemma's names, before -> after | 429 -> 77 | 854 -> 152 | 1,704 -> 302 | 2,554 -> 452 | grind alone -> 602 |
+| Lean, before | 4.3 s, 0.95 GB | 11.6 s, 1.68 GB | 45.4 s, 3.63 GB | 102.5 s, 6.25 GB | FAILS after 100.0 s, 8.01 GB |
+| Lean, after | 2.7 s, 0.73 GB | 5.1 s, 1.12 GB | 11.6 s, 2.04 GB | 21.4 s, 3.05 GB | 51.3 s, 2.97 GB |
+
+Seven of the 152 sample texts change, each a little shorter (QF_LRA
+clocksynchro_3clocks and _8clocks, simple_startup_15nodes; QF_UF iso_brn043;
+QF_IDL PO4-10-PO4, qlock-4-10-8 and -9: one to 29 rewrites, cnf lemmas, or
+sweep links each, the largest change 171 kB of PO4-10-PO4's 20.9 MB); each
+verifies as before with the grind fallbacks of its changed declarations
+dropped, in the same time and memory as the base text. Tests:
+`TestWideClauseRefutation` in
+`test_proof_to_lean_wide.py` (at most a name for every two bounds at 100 and
+400 bounds, the 100-bound lemma checked without its fallback; 3,200 bounds
+verify, slow tier), `test_disjuncts_of_a_wide_false_disjunction_are_refuted_from_tails`
+in `test_proof_to_lean_arith.py`, and the `_needed_lines` cases of
+`test_prover_drops_splits_and_steps_the_proof_does_not_use`.
+
 ### A wide `lemma` step's clause is proved in pieces of 32 literals (2026-12-05)
 
 Scale, not breadth: a cost that grew faster than the clause. A `lemma` step

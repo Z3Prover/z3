@@ -1151,7 +1151,10 @@ class TestNormalizedRewriteLinks(unittest.TestCase):
 
     def test_disjuncts_of_a_wide_false_disjunction_are_refuted_from_tails(self):
         # Refuting disjunct i from the disjunction itself took i steps of
-        # mt Or.inr; from the tail bound a stride before it, at most a stride.
+        # mt Or.inr; from the tail bound a stride before it, at most a stride
+        # (_REFUTED_STRIDE, the disjunction being wider than
+        # _AND_ELIM_STRIDE). Only the tails are bound: the two refutations
+        # used are written in their one use.
         width = 4 * proof_to_lean._AND_ELIM_STRIDE + 3
         leaves = [("leaf", index, "_atom%d" % index) for index in range(width)]
         # The last two disjuncts, assumed, are refuted from the negated disjunction.
@@ -1160,8 +1163,10 @@ class TestNormalizedRewriteLinks(unittest.TestCase):
         lines = prover.refutation(last, [(negation, "_h")])
         self.assertIsNotNone(lines)
         depths = [line.count("(mt (@Or.inr _ _)") for line in lines]
-        self.assertEqual(depths.count(proof_to_lean._AND_ELIM_STRIDE), 4)  # the tails
-        self.assertLessEqual(max(depths), proof_to_lean._AND_ELIM_STRIDE)
+        tails = width // proof_to_lean._REFUTED_STRIDE
+        self.assertEqual(depths.count(proof_to_lean._REFUTED_STRIDE), tails)
+        self.assertLessEqual(max(depths), proof_to_lean._REFUTED_STRIDE)
+        self.assertEqual(sum(line.startswith("have ") for line in lines), tails)
         source = ["theorem refuted (_atoms : Nat -> Prop)%s" % "".join(" (%s : Prop)" % name for _, _, name in leaves),
                   "    (_h : %s) : Not %s := by" % tuple(proof_to_lean._render_structure(structure)
                                                       for structure in (negation, last))]

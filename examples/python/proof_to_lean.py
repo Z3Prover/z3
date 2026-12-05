@@ -165,6 +165,15 @@ _INPUT_CHUNK = 32
 # from the nearest such tail. (A conjunction above _CHUNKED_OPERANDS has
 # theorems for its tails, and nothing is bound: _and_elim.)
 _AND_ELIM_STRIDE = 32
+# The propositional prover refutes the disjuncts of a false disjunction of more
+# than _AND_ELIM_STRIDE disjuncts from a tail bound every _REFUTED_STRIDE of
+# them, and writes a refutation used once in its use instead of a `have`
+# (_PropositionalProver._refuted_tails, _needed_lines). With a `have` per
+# disjunct off a tail every _AND_ELIM_STRIDE, the cnf lemma of a clause of
+# 1,600 refuted bounds under a unit (wide_clause_under_a_unit) was 1,704
+# nested `have` steps, 39 of the certificate's 44 s in Lean at 3.2 GB, and at
+# 3,200 bounds over the prover's character budget.
+_REFUTED_STRIDE = 8
 # A conjunction of more operands than this (an and, the pairs of a distinct)
 # is defined in chunks of _AND_ELIM_STRIDE operands, each chunk a definition
 # ending in the next one's name, with a theorem per chunk that projects it
@@ -7642,7 +7651,7 @@ _PROVER_NAME = re.compile(r"\b_f\d+\b")
 _PROVER_HAVE = re.compile(r"have (_f\d+)\b")
 
 
-def _needed_lines(lines, rest=((), ())):
+def _needed_lines(lines, rest=((), ()), inline=frozenset()):
     """Drop the `have` steps of lines that neither a later line nor the rest needs.
 
     lines are a _PropositionalProver proof's own lines, the `have` steps
@@ -7651,19 +7660,44 @@ def _needed_lines(lines, rest=((), ())):
     define). Returns the kept lines followed by rest's lines, and the
     prover names the result uses but does not define. The prover's names
     (_f followed by digits) are fresh per prover, so a name is defined once.
+
+    The `have _fK := proof` steps whose names are in inline and that one
+    later line of lines uses once, the rest not at all, are not kept: their
+    proof is written in that use, where Lean elaborates it against the type
+    the use expects. Every `have` is checked under all the ones before it,
+    so a block of n of them costs Lean about n squared (the refutations of
+    a wide false disjunction's disjuncts, _consequences). The proof is
+    copied as text, so it may land under a binder of its use (the `fun _g`
+    of a contradiction): an inline proof must be parenthesized or a name,
+    and use no name other than block-level ones (prover names, hypotheses),
+    which no binder of a line rebinds.
     """
     needed = set(rest[1])
+    uses = {}  # a name of inline: [how often the kept lines use it, the index in kept of the last that does]
     kept = []
     for line in reversed(lines):
         match = _PROVER_HAVE.match(line)
         if match is None:
-            needed.update(_PROVER_NAME.findall(line))
-        elif match.group(1) in needed:
-            needed.discard(match.group(1))
-            needed.update(_PROVER_NAME.findall(line, match.end()))
-        else:
+            start, index = 0, len(kept)
+            kept.append(line)
+        elif match.group(1) not in needed:
             continue
-        kept.append(line)
+        else:
+            name = match.group(1)
+            needed.discard(name)
+            use = uses.get(name)
+            if use is not None and use[0] == 1 and name not in rest[1] and line.startswith(" := ", match.end()):
+                start, index = match.end() + len(" := "), use[1]
+                found = next(found for found in _PROVER_NAME.finditer(kept[index]) if found.group() == name)
+                kept[index] = kept[index][:found.start()] + line[start:] + kept[index][found.end():]
+            else:
+                start, index = match.end(), len(kept)
+                kept.append(line)
+        for used in _PROVER_NAME.findall(line, start):
+            needed.add(used)
+            if used in inline:
+                use = uses.setdefault(used, [0, index])
+                use[0] += 1
     kept.reverse()
     return kept + list(rest[0]), needed
 
@@ -7814,6 +7848,7 @@ class _PropositionalProver:
         self.bound = []  # the named structures bound by a tactic `let`, in order
         self.needed = set()
         self.names = set()
+        self.inline = set()  # the `have` names whose proof is written in their use if there is one (_needed_lines)
         self.fresh = 0
         self.steps = 0
         self.chars = 0
@@ -8649,12 +8684,12 @@ class _PropositionalProver:
             elif result is None:
                 return None  # a branch not proved fails the whole proof
             else:
-                proof = _needed_lines(result)  # (lines, the names they use but do not define)
+                proof = _needed_lines(result, inline=self.inline)  # (lines, the names they use but do not define)
                 while splits:
                     lines, branch_facts, state, header, names, branches = splits[-1]
                     if names[len(branches)] not in proof[1]:
                         splits.pop()  # backjump: the branch holds without its hypothesis
-                        proof = _needed_lines(lines, proof)
+                        proof = _needed_lines(lines, proof, self.inline)
                         continue
                     branches.append(proof)
                     if len(branches) < len(branch_facts):
@@ -8662,7 +8697,7 @@ class _PropositionalProver:
                     splits.pop()
                     used = set().union(*(branch[1] for branch in branches))
                     proof = _needed_lines(lines + [header(names)],
-                                          (_bullets([branch[0] for branch in branches]), used))
+                                          (_bullets([branch[0] for branch in branches]), used), self.inline)
                     proof = proof[0], proof[1] - set(names)  # the header binds the branches' hypotheses
                 if not splits:
                     return proof[0]
@@ -8746,13 +8781,15 @@ class _PropositionalProver:
                 best = ((unknown, position), structure, value[1])
         return None if best is None else best[1:]
 
-    def _assign(self, state, lines, pending, structure, truth, proof, decides=None, typed=True):
+    def _assign(self, state, lines, pending, structure, truth, proof, decides=None, typed=True, inline=False):
         """Record a truth value with its proof; return a proof of False if it contradicts the state.
 
         A value already recorded with the same truth is left alone and its
         proof is dropped; `decides` names the atom whose decidability the
         proof uses, recorded as needed only when the proof is kept; a proof
-        whose type Lean infers (typed False) gets a `have` without one.
+        whose type Lean infers (typed False) gets a `have` without one, and
+        with inline, that `have` is written in its use if it has only one
+        (_needed_lines).
         """
         if structure in state and state[structure][0] == truth:
             return None
@@ -8769,6 +8806,8 @@ class _PropositionalProver:
                 line = "have %s : %s := %s" % (name, rendered if truth else "(Not %s)" % rendered, proof)
             else:
                 line = "have %s := %s" % (name, proof)
+                if inline:
+                    self.inline.add(name)
             self.chars += len(line)
             lines.append(line)
             proof = name
@@ -8785,8 +8824,8 @@ class _PropositionalProver:
             if self._exhausted():
                 return None
             structure = pending.pop()
-            for target, truth, proof, decides, typed in self._consequences(state, structure, lines):
-                conflict = self._assign(state, lines, pending, target, truth, proof, decides, typed)
+            for target, truth, proof, decides, typed, inline in self._consequences(state, structure, lines):
+                conflict = self._assign(state, lines, pending, target, truth, proof, decides, typed, inline)
                 if conflict is not None:
                     return conflict
         return None
@@ -8815,20 +8854,19 @@ class _PropositionalProver:
             lines.append(line)
         return tails
 
-    def _refuted_tails(self, lines, proof, last):
-        """Bind the refutations of a false disjunction's tails from every _AND_ELIM_STRIDE-th operand on.
+    def _refuted_tails(self, lines, proof, last, stride=_AND_ELIM_STRIDE):
+        """Bind the refutations of a false disjunction's tails from every stride-th operand on.
 
         The mirror of _tails: each tail is refuted from the one before by
-        _AND_ELIM_STRIDE steps of mt Or.inr, so refuting every disjunct is
-        linear in the width; from the refutation itself, disjunct i took i
-        steps, and the 165 disjuncts of a flattened clock synchronization
-        rewrite took 270,000 characters. Returns the tail names by base.
+        stride steps of mt Or.inr, so refuting every disjunct is linear in
+        the width; from the refutation itself, disjunct i took i steps, and
+        the 165 disjuncts of a flattened clock synchronization rewrite took
+        270,000 characters. Returns the tail names by base.
         """
         tails = {0: proof}
-        for base in range(_AND_ELIM_STRIDE, last + 1, _AND_ELIM_STRIDE):
+        for base in range(stride, last + 1, stride):
             tails[base] = self.name()
-            line = "have %s := %s" % (tails[base], _reject_disjunct(_AND_ELIM_STRIDE, _AND_ELIM_STRIDE + 1,
-                                                                     tails[base - _AND_ELIM_STRIDE]))
+            line = "have %s := %s" % (tails[base], _reject_disjunct(stride, stride + 1, tails[base - stride]))
             self.chars += len(line)
             lines.append(line)
         return tails
@@ -8849,16 +8887,20 @@ class _PropositionalProver:
         (wide_clause_under_a_unit) took Lean 34.9 s at n = 800 and 357 s at
         n = 1,600; with the applications in one term, 90.5 s at 1,600 (their
         implicit arguments are the tails left), and in pieces, as here,
-        11.0 and 42.9 s.
+        11.0 and 42.9 s. Refutations to be written in their use (inline,
+        those of a wide false disjunction's disjuncts, each up to
+        _REFUTED_STRIDE steps of mt) are longer than names, and a piece holds
+        half as many applications then.
         """
         count = len(refutations)
         steps = [("(Or.resolve_left %s %s)", i) for i in range(position)]
         steps.extend(("(%s %%s %%s)" % _RESOLVE_SECOND, i) for i in range(position + 1, count - 1))
         if position < count - 1:
             steps.append(("(Or.resolve_right %s %s)", count - 1))
+        stride = _AND_ELIM_STRIDE // 2 if self.inline.intersection(refutations) else _AND_ELIM_STRIDE
         term = proof
         for index, (form, i) in enumerate(steps):
-            if index and index % _AND_ELIM_STRIDE == 0:
+            if index and index % stride == 0:
                 name = self.name()
                 line = "have %s := %s" % (name, term)
                 self.chars += len(line)
@@ -8870,11 +8912,13 @@ class _PropositionalProver:
     def _consequences(self, state, structure, lines):
         """The truth values one gate determines from its own value and its operands' values.
 
-        Each consequence is (structure, truth, proof, decides, typed) where
-        decides is the atom whose Decidable instance the proof uses, or
-        None, and typed is whether the proof's `have` must state its type.
-        The `have` lines binding the tails of a wide true conjunction go
-        to lines, ahead of the consequences that project from them.
+        Each consequence is (structure, truth, proof, decides, typed, inline)
+        where decides is the atom whose Decidable instance the proof uses,
+        or None, typed is whether the proof's `have` must state its type,
+        and inline whether it is written in its use if it has one only
+        (_assign). The `have` lines binding the tails of a wide true
+        conjunction go to lines, ahead of the consequences that project from
+        them.
         """
         kind = structure[0]
         if kind in ("not", "and", "or", "implies", "iff") and not self._relevant(structure):
@@ -8887,8 +8931,8 @@ class _PropositionalProver:
         count = len(children)
         out = []
 
-        def add(target, truth, proof, decides=None, typed=True):
-            out.append((target, truth, proof, decides, typed))
+        def add(target, truth, proof, decides=None, typed=True, inline=False):
+            out.append((target, truth, proof, decides, typed, inline))
 
         if kind == "not":
             (child,), (truth,), (proof,) = children, truths, proofs
@@ -8932,10 +8976,15 @@ class _PropositionalProver:
         elif kind == "or":
             if value is not None and not value[0]:
                 positions = [i for i in range(count) if truths[i] is not False]  # as for a true conjunction
-                tails = self._refuted_tails(lines, value[1], positions[-1]) if positions else {}
+                # Wide, a tail every _REFUTED_STRIDE disjuncts, and each
+                # refutation written in its use if it has only one.
+                wide = count > _AND_ELIM_STRIDE
+                stride = _REFUTED_STRIDE if wide else _AND_ELIM_STRIDE
+                tails = self._refuted_tails(lines, value[1], positions[-1], stride) if positions else {}
                 for i in positions:
-                    base = i // _AND_ELIM_STRIDE * _AND_ELIM_STRIDE
-                    add(children[i], False, _reject_disjunct(i - base, count - base, tails[base]), typed=False)
+                    base = i // stride * stride
+                    add(children[i], False, _reject_disjunct(i - base, count - base, tails[base]), typed=False,
+                        inline=wide)
             if value is not None and value[0] and truths.count(None) == 1 and True not in truths:
                 position = truths.index(None)
                 if count > _AND_ELIM_STRIDE:
@@ -8948,7 +8997,9 @@ class _PropositionalProver:
             if True in truths:
                 position = truths.index(True)
                 add(structure, True, _inject(position, count, proofs[position]))  # typed: the operands follow
-            elif None not in truths:
+            elif None not in truths and (value is None or value[0]):
+                # Not when already false: _assign would drop it, and a false disjunction
+                # of n disjuncts is visited once for each disjunct refuted (quadratic).
                 add(structure, False, _reject_disjunction(proofs), typed=False)
         elif kind == "implies":
             (antecedent, consequent), (truth_a, truth_b), (proof_a, proof_b) = children, truths, proofs

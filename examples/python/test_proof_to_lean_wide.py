@@ -1277,5 +1277,120 @@ class TestWideDisjunctionElimination(_WideLeanIntegration):
         self.assertNotIn("resolve_second", text)
 
 
+# The grind fallback of a cnf lemma's structural proof (`first | (...) | (unfold ...; grind)`).
+_CNF_FALLBACK = re.compile(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)")
+
+
+def binders(lemma):
+    """The names a lemma's proof binds one inside the other: its `have` and `let` steps.
+
+    Each step's value and the rest of the proof are checked under every name
+    bound before it, so a proof of n such steps is n binders deep.
+    """
+    return len(re.findall(r"\b(?:have|let) _", lemma))
+
+
+class TestWideClauseRefutation(_WideLeanIntegration):
+    """The cnf lemma that refutes every disjunct of a wide negated clause, and its cost.
+
+    The cnf lemma of wide_clause_under_a_unit(n) states the clause `not (the
+    assertion) \\/ not (b \\/ 1 <= x0 \\/ ...) \\/ 1 <= x0 \\/ ... \\/ 1 <= x(n-1)`
+    and proves it by contradiction: the prover refutes each of the n + 2
+    disjuncts of the negated clause (_PropositionalProver._refuted_tails, a
+    tail every _AND_ELIM_STRIDE disjuncts, disjunct i from its stride's tail
+    by i mod 32 steps of `mt (@Or.inr _ _)`), takes b out of the true wide
+    disjunction against those refutations (_resolve_disjunct), and refutes
+    `not b`. Each refutation is a `have` of its own, so the proof is a
+    tactic block of about one `have` a bound, each checked under all the
+    ones before it, and about 400 characters a bound (2026-12-05, build of
+    a47c2550d, one Lean at a time, --memory=8192):
+
+        bounds                       800       1,600     2,400     3,200
+        cnf lemma                    324 kB    650 kB    977 kB    73 kB, grind alone
+        its `have` steps             854       1,704     2,554     none
+        lemma and definitions        9.4 s     39.3 s    95.8 s
+          peak                       1.47 GB   3.18 GB   5.50 GB
+        definitions alone            1.8 s     3.2 s               7.5 s
+        whole certificate                      44.4 s    102.5 s   FAILS
+          peak                                 3.61 GB   6.25 GB   8.01 GB
+
+    Time and memory grow with the square of the bounds. Past about 2,450
+    bounds the structural proof exceeds the prover's
+    _STRUCTURAL_REWRITE_CHARS (1,000,000) and is not written: the lemma is
+    left to its fallback, grind over the unfolded clause, and the 3,200-bound
+    certificate fails after 100 s at 8.0 GB (the lemma out of 1,000,000
+    heartbeats at `transform`, then kernel memory). Shorter text alone does
+    not help: a scratch exporter that binds a tail per disjunct (143
+    characters a bound, 3,254 `have` steps at 1,600 bounds) keeps the
+    structural proof at 3,200 bounds, whose lemma then runs the kernel out of
+    memory (8.30 GB after 170 s); with each refutation written in its one use
+    instead of a `have` (the base text, 102 `have` steps at 3,200 bounds),
+    the lemma and the definitions verify in 4.3, 9.3, and 24.5 s at 800,
+    1,600, and 3,200 bounds (1.09, 1.85, 2.86 GB), but that text is still
+    over the prover's budget at 3,200 bounds (1.14 MB).
+    """
+
+    # One name bound for every this many bounds at most, where the lemma binds
+    # 1.07 a bound today (111 at 100 bounds, 429 at 400). A scratch exporter
+    # that binds a tail every 8 refuted disjuncts and writes each refutation
+    # where it is used binds 18 and 65 (0.16 a bound, 502 at 3,200 bounds),
+    # and its 3,200-bound certificate verifies in 50.5 s at 2.92 GB.
+    BOUNDS_A_BINDER = 2
+
+    def lemma(self, text, count):
+        """The certificate's one cnf lemma, which must keep its structural proof."""
+        lemmas = lemma_texts(text)
+        self.assertEqual(len(lemmas), 1, count)
+        if "refine Classical.byContradiction" not in lemmas[0]:
+            self.fail("the cnf lemma of %d bounds is its grind fallback alone (%d characters): %s ..."
+                      % (count, len(lemmas[0]), lemmas[0][:200]))
+        return lemmas[0]
+
+    def structural(self, text):
+        """The text with the cnf lemma's grind fallback dropped, so that Lean checks the structural proof alone."""
+        text, dropped = _CNF_FALLBACK.subn("", text)
+        self.assertEqual(dropped, 1)
+        return text
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_refutations_of_a_wide_negated_clause_are_not_a_binder_each(self):
+        # Lean checks the 100-bound certificate with the lemma's fallback
+        # dropped (about a second); the 400-bound text is only reconstructed.
+        # Today the lemma binds 111 and 429 names, one after the other.
+        source = wide_clause_under_a_unit(100)
+        certificate, axioms = self.check(source, "clause-log", "qf_lra", 100, edit=self.structural)
+        self.assertLessEqual(axioms, _STANDARD_AXIOMS)
+        wider = wide_clause_under_a_unit(400)
+        texts = {100: proof_to_lean.reconstruct(source, certificate),
+                 400: proof_to_lean.reconstruct(wider, proof_certificate.export_clause_log_certificate(wider))}
+        for count, text in texts.items():
+            lemma = self.lemma(text, count)
+            self.assertLessEqual(binders(lemma), count // self.BOUNDS_A_BINDER,
+                                 "the cnf lemma of %d bounds binds %d names one inside the other"
+                                 % (count, binders(lemma)))
+            self.assertLessEqual(fun_nesting(lemma), TestWideDisjunctionElimination.NESTING, count)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("3,200 bounds under a unit: today the cnf lemma's structural proof is over the prover's "
+                            "budget and its grind fallback fails (100 s, 8.0 GB on 2026-12-05); about 50 s of "
+                            "Lean once its refutations are not a binder each")
+    def test_a_clause_of_thirty_two_hundred_bounds_under_a_unit_verifies(self):
+        # Export and reconstruction take 10 to 40 s. A wide margin: the
+        # certificate of a scratch exporter (a tail every 8 refuted disjuncts,
+        # the refutations written in their uses, 154 characters a bound in the
+        # lemma) verified in 50.5 s at 2.92 GB; a structural proof that binds
+        # a name a bound ran the kernel out of memory after 170 s. Today the
+        # lemma is the fallback alone, and Lean fails after 100 s at 8.0 GB.
+        count = 3200
+        source = wide_clause_under_a_unit(count)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], "qf_lra")
+        text = proof_to_lean.reconstruct(source, certificate)
+        lemma = self.lemma(text, count)
+        self.assertLessEqual(binders(lemma), count // self.BOUNDS_A_BINDER)
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
+        self.assertNotIn("sorryAx", report)
+
+
 if __name__ == "__main__":
     unittest.main()

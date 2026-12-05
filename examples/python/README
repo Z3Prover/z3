@@ -1259,6 +1259,13 @@ p \/ r, written once before the lemmas in a text that names it), those after
 it, and Or.resolve_right the last, with a `have` every 32 cuts. As an
 Or.elim with a binder per disjunct, a cnf lemma over 1,601 disjuncts took
 Lean 357 s. Narrower disjunctions are eliminated by Or.elim as before.
+The disjuncts of a false disjunction of more than 32 disjuncts are refuted
+from a tail bound every 8 of them (mt Or.inr from the tail before), and a
+refutation the proof uses once is written in that use, not bound by a
+`have` of its own (then the cuts above take a `have` every 16): each `have`
+of the lemma's tactic block is checked under all those before it, and with
+one per refuted disjunct the cnf lemma of a clause of 1,600 refuted bounds
+took 39 s of Lean and 3,200 bounds exceeded the prover's character budget.
 The final unsat theorem still takes exactly the original
 assertions. Arithmetic and uninterpreted-sort lemmas may use classical
 decidability, within the already documented standard axiom boundary.
