@@ -9,6 +9,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvExtractLowAcrossConcat",
+    "theory": "bitvector",
+    "name": "ExtractLowAcrossConcat",
+    "law": "For positive widths m and n, any integer k with 1 ≤ k ≤ m, and all x : BV(m) and y : BV(n), extract[m+n,n+k−1,0](concat[m,n](x,y)) = concat[k,n](extract[m,k−1,0](x), y).",
+    "lemma": "lemma_bv_extract_low_across_concat",
+    "statement": "For positive widths m and n, 1 ≤ k ≤ m, x : BV(m), and y : BV(n), the low n+k bits of concat(x,y) equal concat(low_k(x), y), where low_k(x) denotes the low k bits of x.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawBvExtractLowProduct",
     "theory": "bitvector",
     "name": "ExtractLowProduct",
