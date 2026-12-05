@@ -3262,6 +3262,52 @@ let sorted_epsilon_skolemization () =
         { conflicting with Z3SkolemSyntax.dependencies = [Z.zero, (A.SortApp (A.IntSymbol, []))] }))
         "typed epsilon admitted a dependency-bearing certificate"))
     cases;
+  let schema, doc, entry, a, b = fixture
+    "(exists ((x Int)) (p x x))" "(p c c)" in
+  let padded negative count target =
+    let bound, body = match a with
+      | A.Quantifier (A.Exists_k, bound, _, body) -> bound, body
+      | _ -> failwith "expected an existential block" in
+    let extend e =
+      let args = e :: List.init count (fun _ -> R.true_expr) in
+      A.App (R.and_decl args, args) in
+    let left = A.Quantifier
+      ((if negative then A.Forall_k else A.Exists_k), bound, A.bool_sort, extend body) in
+    let left, right = if negative then R.mk_not_expr left, R.mk_not_expr (extend target)
+      else left, extend target in
+    { entry with PS.formula = Z3ObservationalSyntax.mk_oeq_expr left right }, left, right in
+  List.iter (fun negative ->
+    let count = if negative then 4090 else 4091 in
+    let large, left, right = padded negative count b in
+    require (A.expression_budget (Z.of_int 4096) left = Some Z.zero &&
+             A.expression_budget (Z.of_int 4096) right <> None &&
+             A.expression_budget (Z.of_int 4096) large.PS.formula = None)
+      "Skolem operand-budget fixture did not reach the intended boundary";
+    let large_doc = { doc with PS.entries = large :: List.tl doc.PS.entries } in
+    let ds = K.epsilon_context schema large_doc in
+    require (K.epsilon_entry schema ds large &&
+             K.check_document_epsilon schema large_doc = Some Z.zero)
+      "individually bounded Skolem operands remained pending";
+    let over, _, _ = padded negative (count + 1) b in
+    require (K.epsilon_definition schema over = None)
+      "Skolem source exceeded the per-operand budget";
+    let malformed_target = match b with
+      | A.App (f, [x; _]) ->
+        let other = match x with
+          | A.App (g, []) -> A.App ({ g with A.decl_name = g.A.decl_name ^ ":other" }, [])
+          | _ -> failwith "expected a witness constant" in
+        A.App (f, [x; other])
+      | _ -> failwith "expected a binary predicate" in
+    let malformed, _, _ = padded negative count malformed_target in
+    require (K.epsilon_definition schema malformed = None)
+      "large Skolem instance used inconsistent witnesses";
+    require (K.epsilon_definition schema { large with PS.premise_ids = [Z.zero] } = None &&
+             K.epsilon_definition schema { large with PS.formula = R.mk_eq_expr left right } = None)
+      "large Skolem certificate bypassed its rule-shape checks";
+    require (K.epsilon_context schema
+      { large_doc with PS.assertions = right :: large_doc.PS.assertions } = [])
+      "large Skolem certificate reused a witness from original inputs")
+    [false; true];
   let schema, doc, entry, _, _ = fixture
     "(exists ((x Int)) (p x x))" "(p c c)" in
   let _, _, conflict, _, _ = fixture
