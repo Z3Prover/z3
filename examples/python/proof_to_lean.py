@@ -3932,6 +3932,202 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
                                           "".join(" _step_%d" % premise for premise in premises))
 
 
+# The applications whose congruence _congruence_derivation derives: their bodies
+# (_term_body) read each argument once, in order, as a term.
+_CONGRUENCE_KINDS = (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT)
+# An euf lemma over at most this many literals is left to grind alone: it
+# is cheap there (storecomm's 297 two-literal lemmas, the register file's
+# congruences over ites, whose one folded proof the fallback would double).
+_CONGRUENCE_DERIVATION_LITERALS = 20
+
+
+def _congruence_derivation(graph, node, variable_indices):
+    """Tactic lines proving an euf th-lemma by its congruence derivation, over the folded goal, or None.
+
+    An euf lemma is a congruence-closure conflict: its clause denies
+    equalities between terms (the literals (not (= a b))) and asserts one
+    that follows from them (a literal (= c d)). The closure is replayed
+    here over the terms of the literals, with a proof forest (each merge
+    records the hypothesis or the two applications with equal arguments it
+    came from, _CONGRUENCE_KINDS), and the proof is that derivation written
+    out: the clause negated and peeled one disjunct at a time, one `have`
+    per hypothesis used and per congruence step (congrArg and congr over
+    the application's body with the differing arguments abstracted), and
+    Eq.trans and Eq.symm along the forest's paths. Terms stay folded by
+    name; the kernel unfolds a definition where an application's body meets
+    it. grind alone proved these lemmas, at a cost growing much faster
+    than the literals: a 403-literal chain took 35 s and 2.8 GB of Lean,
+    and the 31 euf lemmas of 80 to 121 literals of z3test's QF_AUFLIA
+    storecomm_t2_np_sf_ni_00030_007 took 88 of the 134 s of CPU of its
+    certificate. The derivation is _grind_lemma's structural attempt, and
+    grind over the unfolded literals stays the fallback under `first`. None
+    for any other step, for a clause of at most
+    _CONGRUENCE_DERIVATION_LITERALS literals, and when the replay does not
+    reach an asserted equality (a literal over a predicate, a Boolean, or a
+    theory fact): the lemma then goes to grind alone, as before.
+    """
+    if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    if len(literals) <= _CONGRUENCE_DERIVATION_LITERALS:
+        return None
+
+    def term_equality(formula):
+        if graph.kind(formula) != z3.Z3_OP_EQ:
+            return None
+        sides = graph.arguments(formula)
+        return tuple(sides) if len(sides) == 2 and all(graph.is_term(side) for side in sides) else None
+
+    hypotheses, goals = [], []
+    for position, literal in enumerate(literals):
+        if graph.kind(literal) == z3.Z3_OP_NOT:
+            sides = term_equality(graph.arguments(literal)[0])
+            if sides is not None:
+                hypotheses.append((position, sides))
+        else:
+            sides = term_equality(literal)
+            if sides is not None:
+                goals.append((position, sides))
+    if not goals:
+        return None
+    terms, pending = set(), [side for _, sides in hypotheses + goals for side in sides]
+    while pending:
+        term = pending.pop()
+        if term not in terms and graph.is_term(term):
+            terms.add(term)
+            pending.extend(graph.arguments(term))
+    applications = [term for term in sorted(terms) if graph.kind(term) in _CONGRUENCE_KINDS
+                    and graph.arguments(term) and all(graph.is_term(argument) for argument in graph.arguments(term))]
+    representative, members = {term: term for term in terms}, {term: [term] for term in terms}
+    edges = {term: None for term in terms}  # the proof forest: term -> (neighbour, reason)
+
+    def merge(left, right, reason):
+        if representative[left] == representative[right]:
+            return False
+        path, current = [], left  # left becomes the root of its tree, then points to right
+        while edges[current] is not None:
+            path.append((current, edges[current]))
+            current = edges[current][0]
+        for child, (parent, why) in path:
+            edges[parent] = (child, why)
+        edges[left] = (right, reason)
+        small, large = sorted((representative[left], representative[right]), key=lambda rep: len(members[rep]))
+        for member in members.pop(small):
+            representative[member] = large
+            members[large].append(member)
+        return True
+
+    for position, (left, right) in hypotheses:
+        merge(left, right, ("hypothesis", position, left, right))
+    changed = True
+    while changed:
+        changed, signatures = False, {}
+        for application in applications:
+            signature = (graph.nodes[application].declaration,
+                         tuple(representative[argument] for argument in graph.arguments(application)))
+            other = signatures.setdefault(signature, application)
+            if other != application and merge(application, other, ("congruence", application, other)):
+                changed = True
+    goal = next(((position, sides) for position, sides in goals
+                  if representative[sides[0]] == representative[sides[1]]), None)
+    if goal is None:
+        return None
+    used, steps, congruences = set(), [], {}
+
+    def oriented(proof, sides, wanted):
+        return proof if sides == wanted else "(Eq.symm %s)" % proof
+
+    def edge_proof(child, parent, reason):
+        if reason[0] == "hypothesis":
+            used.add(reason[1])
+            return oriented("_eufh%d" % reason[1], reason[2:], (child, parent))
+        return oriented(congruence(*reason[1:]), reason[1:], (child, parent))
+
+    def path(term):
+        nodes, proofs = [term], []
+        while edges[nodes[-1]] is not None:
+            parent, reason = edges[nodes[-1]]
+            proofs.append((nodes[-1], parent, reason))
+            nodes.append(parent)
+        return nodes, proofs
+
+    def chain(proofs):
+        result = None
+        for proof in reversed(proofs):
+            result = proof if result is None else "(Eq.trans %s %s)" % (proof, result)
+        return result
+
+    def explain(left, right):
+        """A proof of left = right from the forest's path between them."""
+        if left == right:
+            return "rfl"
+        left_nodes, left_edges = path(left)
+        right_nodes, right_edges = path(right)
+        common = set(left_nodes)
+        meet = next(index for index, term in enumerate(right_nodes) if term in common)
+        to_meet = left_edges[:left_nodes.index(right_nodes[meet])]
+        from_right = right_edges[:meet]
+        proofs = [edge_proof(*edge) for edge in to_meet]
+        proofs += ["(Eq.symm %s)" % edge_proof(*edge) for edge in reversed(from_right)]
+        return chain(proofs)
+
+    def congruence(left, right):
+        """The name of the `have` proving left = right, two applications with equal arguments."""
+        if (left, right) in congruences:
+            return congruences[(left, right)]
+        pairs = list(zip(graph.arguments(left), graph.arguments(right)))
+        differing = [(position, pair) for position, pair in enumerate(pairs) if pair[0] != pair[1]]
+        proofs = [explain(*pair) for _, pair in differing]
+
+        def body(abstracted):
+            """The application's body: the argument at position abstracted as _x, the right's before it."""
+            positions = iter(range(len(pairs)))
+
+            def placeholder(argument):
+                position = next(positions, None)
+                if position is None:
+                    raise ReconstructionError("an application body that does not read each argument once")
+                return "_x" if position == abstracted else _term(graph, pairs[position][position < abstracted])
+
+            rendered = _term_body(graph, left, variable_indices, term=placeholder)
+            if next(positions, None) is not None:
+                raise ReconstructionError("an application body that does not read each argument once")
+            return rendered
+
+        # One argument at a time: congr over a function of all the differing
+        # arguments unifies its application with the folded definition
+        # first-order (the definition's last argument taken for the
+        # function's), so each step abstracts one argument (congrArg).
+        proof = chain(["(congrArg (fun (_x : %s) => %s) %s)" % (graph.lean_type(pair[0]), body(position), argument)
+                       for (position, pair), argument in zip(differing, proofs)]) or "rfl"
+        name = "_eufc%d_%d" % (left, right)
+        steps.append("have %s : %s = %s := %s" % (name, _term(graph, left), _term(graph, right), proof))
+        congruences[(left, right)] = name
+        return name
+
+    position, (left, right) = goal
+    try:
+        proof = explain(left, right)
+    except (RecursionError, ReconstructionError):
+        return None
+    count = len(literals)
+
+    def disjunct(index, value):
+        return "(_eufn%d %s)" % (index, value if index == count - 1 else "(Or.inl %s)" % value)
+
+    lines = ["refine Classical.byContradiction fun (_eufn0 : Not %s) => ?_" % _formula(graph, conclusion)]
+    lines.extend("have _eufn%d := fun _x => _eufn%d (Or.inr _x)" % (index + 1, index)
+                 for index in range(max(used | {position})))
+    sides = dict(hypotheses)
+    lines.extend("have _eufh%d : %s = %s := Classical.byContradiction fun _x => %s" % (
+        index, _term(graph, sides[index][0]), _term(graph, sides[index][1]), disjunct(index, "_x"))
+        for index in sorted(used))
+    lines.extend(steps)
+    lines.append("exact %s" % disjunct(position, proof))
+    return lines
+
+
 def _map_read_values(graph, conclusion):
     """The terms a clause's literals equate with a read or the default value of a map or set operator.
 
@@ -11649,7 +11845,8 @@ def reconstruct(source, certificate):
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(_farkas_combination(graph, node)
+                                           structural=(_congruence_derivation(graph, node, variable_indices)
+                                                       or _farkas_combination(graph, node)
                                                        or _product_combination(graph, node)
                                                        or _split_combination(graph, node)))
             lines.extend(lemma)

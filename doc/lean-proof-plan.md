@@ -1750,6 +1750,25 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Wide euf lemmas are proved by their congruence derivation (2026-12-05)
+
+Scale, not breadth. A clause-log `euf` th-lemma is a congruence-closure
+conflict, and grind (`_CONGRUENCE_TACTIC`) was its only proof. Grind's cost
+grew much faster than the literals: a 403-literal congruence chain took
+44 s of Lean, and z3test's QF_AUFLIA `storecomm_t2_np_sf_ni_00030_007`
+(5.9 kB) took 12.3 s of wall time and 119 s of CPU, above the probe's 10 s.
+For a clause of more than 20 literals, `_congruence_derivation` now replays
+the closure in Python with a proof forest. It writes the derivation over
+the folded goal: the clause peeled one disjunct at a time, one `have` per
+hypothesis and per congruence step (`congrArg` over the body of an
+uninterpreted application, `_select`, `_store` or `_array_diff`, one
+argument at a time), and `Eq.trans` and `Eq.symm` along the forest. Grind
+over the unfolded literals stays the fallback under `first`; smaller
+lemmas keep grind alone. storecomm now takes 8.4 s wall and 53 s CPU, and
+the 403-literal chain 12.8 s wall. Tests:
+`test_proof_to_lean_congruence.py`, where the large lemmas must check with
+every grind replaced by `fail`.
+
 ### Legacy rewrites over shared gates are proved by their structure first (2026-12-05)
 
 Scale, not breadth. The legacy core logs one `rewrite` per gate of a
