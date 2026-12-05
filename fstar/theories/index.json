@@ -1,0 +1,11 @@
+[
+  {
+    "module": "Z3LawFiniteFieldNegAsMinusOneMul",
+    "theory": "finitefield",
+    "name": "NegAsMinusOneMul",
+    "law": "For every prime p and every element x of the prime field F_p, ff.neg[p](x) = ff.mul[p](ff[p,p-1], x), where ff[p,p-1] denotes the residue of p-1 in F_p.",
+    "lemma": "lemma_ff_neg_as_minus_one_mul",
+    "statement": "For every modulus p ≥ 2, including every prime p, and every scoped expression x of sort FF(p), the checker’s model validates ff.neg[p](x) = ff.mul[p](ff[p,p−1], x).",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  }
+]
