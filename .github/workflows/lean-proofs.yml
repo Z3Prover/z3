@@ -1,8 +1,8 @@
 name: Lean proofs
 
-# On-demand check of Z3's native proofs in Lean. One job builds z3 (Release, clang, Python bindings,
-# ccache) from the selected branch; the others share that build and run scripts/ci_lean_proofs.sh in
-# shards: the gated checks (the same checks the CI workflow's releaseClang job runs) in SHARDS jobs,
+# Nightly and on-demand check of Z3's native proofs in Lean; the nightly build (nightly.yml) calls it.
+# One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
+# share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs,
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
 # regressions and Z3's fstar/benchmarks SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
@@ -37,12 +37,40 @@ on:
         description: 'Reconstruction and Lean limit in seconds per probed benchmark'
         type: string
         default: '10'
+  # The nightly build (nightly.yml) runs the workflow with the defaults below.
+  workflow_call:
+    inputs:
+      z3test_repository:
+        description: 'z3test repository (owner/name)'
+        type: string
+        default: 'Z3Prover/z3test'
+      z3test_ref:
+        description: 'z3test branch, tag, or commit'
+        type: string
+        default: 'master'
+      timeout:
+        description: 'Per-benchmark timeout in seconds for the proof matrices'
+        type: string
+        default: '30'
+      probe:
+        description: 'Run the boundary probe (informational; does not fail the run)'
+        type: boolean
+        default: true
+      probe_timeout:
+        description: 'Solver limit in seconds per probed benchmark'
+        type: string
+        default: '10'
+      probe_lean_timeout:
+        description: 'Reconstruction and Lean limit in seconds per probed benchmark'
+        type: string
+        default: '10'
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Called from nightly.yml, github.workflow names the caller; keep the group this workflow's own.
+  group: lean-proofs-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 # The shard counts. Each must match the length of the shard list of its job's matrix below.
