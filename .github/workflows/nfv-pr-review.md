@@ -1,7 +1,7 @@
 ---
 # Copyright (c) Microsoft Corporation.
 # Licensed under the MIT License.
-description: Prototype NFV PR reviewer — sandboxed foreground Dafny analysis, posted as a PR comment
+description: Prototype NFV PR reviewer — sandboxed Dafny or Lean analysis, posted as a PR comment
 on:
   # Same-repository PRs only; inspected PR source is never executed.
   pull_request:
@@ -32,9 +32,10 @@ permissions:
   copilot-requests: write
 engine:
   id: copilot
+  version: "1.0.103"
   model: ${{ vars.NFV_MODEL }}
   copilot-sdk: true
-  driver: nfv-plugin/workflow/sandbox_driver.cjs
+  driver: nfv-plugin/workflow/sandbox_driver.py
   env:
     GH_AW_HARNESS_MAX_RETRIES: "0"
 max-turns: 500
@@ -56,6 +57,17 @@ jobs:
     outputs:
       admitted: ${{ steps.admit.outputs.admitted }}
     steps:
+      - name: Fail if the daily AI-credit guard blocked review
+        if: needs.activation.outputs.daily_ai_credits_exceeded == 'true'
+        env:
+          NFV_AIC_TOTAL: ${{ needs.activation.outputs.daily_ai_credits_total }}
+          NFV_AIC_ESTIMATED: ${{ needs.activation.outputs.daily_ai_credits_estimated }}
+          NFV_AIC_THRESHOLD: ${{ needs.activation.outputs.daily_ai_credits_threshold }}
+        run: |
+          message="NFV review was not performed: the daily AI-credit guard blocked review. Accounted total: $NFV_AIC_TOTAL AIC; conservative estimates included in total: $NFV_AIC_ESTIMATED AIC; threshold: $NFV_AIC_THRESHOLD AIC. The remainder is recorded usage, not provider billing. See activation's accounting summary."
+          echo "::error::$message"
+          printf '%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - uses: actions/checkout@v7.0.1
         with:
           repository: microsoft/neuro-formal-verification
@@ -66,6 +78,11 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
+      - name: Validate backend before admission or inference
+        env:
+          NFV_BACKEND: ${{ vars.NFV_BACKEND || 'dafny' }}
+        run: |
+          case "$NFV_BACKEND" in dafny|lean) ;; *) echo "::error::NFV_BACKEND must be dafny or lean"; exit 1 ;; esac
       - name: Reserve the PR's automatic attempt
         id: admit
         env:
@@ -83,7 +100,8 @@ jobs:
       pull-requests: read
       copilot-requests: write
     uses: ./.github/workflows/nfv-source-context.lock.yml
-    secrets: inherit
+    secrets:
+      COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
   agent:
     needs: [nfv_admission, repository_context]
 network:
@@ -114,9 +132,11 @@ steps:
     with:
       python-version: "3.12"
   - uses: actions/setup-dotnet@v6.1.0
+    if: vars.NFV_BACKEND == '' || vars.NFV_BACKEND == 'dafny'
     with:
       dotnet-version: "8.0.x"
   - name: Install pinned Dafny archive and select its matching bundled solver
+    if: vars.NFV_BACKEND == '' || vars.NFV_BACKEND == 'dafny'
     run: |
       set -euo pipefail
       # $RUNNER_TEMP/gh-aw is mounted read-only inside the agent sandbox.
@@ -137,6 +157,30 @@ steps:
       echo "$dafny_dir" >> "$GITHUB_PATH"
       echo "NFV_DAFNY_PATH=$dafny_dir/dafny" >> "$GITHUB_ENV"
       echo "NFV_Z3_PATH=${solvers[0]}" >> "$GITHUB_ENV"
+  - name: Select review backend
+    env:
+      NFV_BACKEND: ${{ vars.NFV_BACKEND || 'dafny' }}
+    run: |
+      set -euo pipefail
+      case "$NFV_BACKEND" in dafny|lean) ;; *) echo "::error::NFV_BACKEND must be dafny or lean"; exit 1 ;; esac
+      echo "NFV_BACKEND=$NFV_BACKEND" >> "$GITHUB_ENV"
+  - name: Install pinned Lean with bundled Std
+    if: vars.NFV_BACKEND == 'lean'
+    run: |
+      set -euo pipefail
+      tool_dir="$RUNNER_TEMP/gh-aw/nfv-tools"
+      mkdir -p "$tool_dir"
+      curl --fail --location --retry 3 \
+        https://github.com/leanprover/lean4/releases/download/v4.19.0/lean-4.19.0-linux.tar.zst \
+        --output "$tool_dir/lean.tar.zst"
+      printf '%s  %s\n' \
+        6fe3ce97a58f44e2b3567d455b994eacec5bfe9ae7774f2a573444480ba813fe \
+        "$tool_dir/lean.tar.zst" | sha256sum --check -
+      tar --zstd -xf "$tool_dir/lean.tar.zst" -C "$tool_dir"
+      lean_dir="$tool_dir/lean-4.19.0-linux"
+      "$lean_dir/bin/lean" --version | grep -E '^Lean \(version 4\.19\.0,'
+      echo "$lean_dir/bin" >> "$GITHUB_PATH"
+      echo "NFV_LEAN_PATH=$lean_dir/bin/lean" >> "$GITHUB_ENV"
   - name: Install trusted plugin
     run: python -m pip install "./nfv-plugin[inference]" ./nfv-plugin/workflow
   - uses: actions/download-artifact@v8.0.2
@@ -152,9 +196,13 @@ steps:
       GH_TOKEN: ${{ github.token }}
       NFV_CONTEXT_MANIFEST: ${{ runner.temp }}/nfv-context/context.json
       NFV_MODEL: ${{ vars.NFV_MODEL }}
+      NFV_REVIEW_BUDGETS: ${{ vars.NFV_REVIEW_BUDGETS }}
       NFV_SYNTAX_ROUNDS: ${{ vars.NFV_SYNTAX_ROUNDS }}
       NFV_PROOF_ROUNDS: ${{ vars.NFV_PROOF_ROUNDS }}
+      NFV_PROOF_ROUNDS_VERIF: ${{ vars.NFV_PROOF_ROUNDS_VERIF }}
+      NFV_NUM_REFUT: ${{ vars.NFV_NUM_REFUT }}
       NFV_VERIFIER_TIMEOUT: ${{ vars.NFV_VERIFIER_TIMEOUT }}
+      NFV_MODEL_TIMEOUT: ${{ vars.NFV_MODEL_TIMEOUT }}
       NFV_PROPERTY_SECONDS: ${{ vars.NFV_PROPERTY_SECONDS }}
       NFV_SIMPLIFY_REFUTATIONS: ${{ vars.NFV_SIMPLIFY_REFUTATIONS || 'true' }}
       NFV_CHECK_FIXES: ${{ vars.NFV_CHECK_FIXES || 'true' }}
@@ -201,14 +249,19 @@ steps:
       Path("nfv-input.json").write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
       PY
       fi
+      NFV_REVIEW_BUDGETS="$(python -c 'import json; from dataclasses import asdict; from nfv_workflow.cli import review_limits, BUDGET_VARIABLES; limits = asdict(review_limits()); print(json.dumps({field: limits[field] for _, field in BUDGET_VARIABLES}, separators=(",", ":")))')"
       {
         echo "NFV_BUNDLE=$bundle"
         echo "NFV_COLLECTION_STATUS=$collection"
         echo "NFV_MODEL=$NFV_MODEL"
+        echo "NFV_REVIEW_BUDGETS=$NFV_REVIEW_BUDGETS"
         # Optional repair/time budget; empty values keep the reviewer defaults.
         echo "NFV_SYNTAX_ROUNDS=$NFV_SYNTAX_ROUNDS"
         echo "NFV_PROOF_ROUNDS=$NFV_PROOF_ROUNDS"
+        echo "NFV_PROOF_ROUNDS_VERIF=$NFV_PROOF_ROUNDS_VERIF"
+        echo "NFV_NUM_REFUT=$NFV_NUM_REFUT"
         echo "NFV_VERIFIER_TIMEOUT=$NFV_VERIFIER_TIMEOUT"
+        echo "NFV_MODEL_TIMEOUT=$NFV_MODEL_TIMEOUT"
         echo "NFV_PROPERTY_SECONDS=$NFV_PROPERTY_SECONDS"
         echo "NFV_SIMPLIFY_REFUTATIONS=$NFV_SIMPLIFY_REFUTATIONS"
         echo "NFV_CHECK_FIXES=$NFV_CHECK_FIXES"
@@ -237,14 +290,16 @@ post-steps:
       name: nfv-evidence
       path: /tmp/gh-aw/sandbox/agent/logs/nfv
       if-no-files-found: warn
-source: microsoft/neuro-formal-verification/workflow@599726579274cfeb1c0915414b911371527a9870
-source-sha: "599726579274cfeb1c0915414b911371527a9870"
+source: microsoft/neuro-formal-verification/workflow@7fa9d565819d5aa84fa31e0d9d89a417cb44d23c
+source-sha: "7fa9d565819d5aa84fa31e0d9d89a417cb44d23c"
 ---
 
 # NFV PR reviewer
 
+For Z3's release pin and disable/enable procedure, see [NFV operations](../NFV.md).
+
 This is a prototype implementation of the NFV PR reviewer. The trusted custom
-SDK driver runs tool-free extraction and the complete Dafny analysis in the AWF
+SDK driver runs tool-free extraction and the complete selected-backend analysis in the AWF
 sandbox as a supervised foreground process. There is no outer model session
 responsible for waiting on shell commands or copying the report.
 
@@ -274,9 +329,19 @@ or property outcome. The driver submits only `noop`, retains the diagnostic in
 
 Findings are conditional MODEL refutations, never source-confirmed bugs.
 Verification applies only to the translated model under its stated assumptions.
-Accepted refutations additionally receive bounded, default-on shorter-property
+The repository variable `NFV_BACKEND` selects `dafny` (the default) or `lean`.
+Lean uses pinned Lean 4.19.0 with bundled Std, never a Dafny fallback. Its whole
+model and property stay frozen while separate kernel-checked proofs establish
+verification or refutation, plus nonempty input-domain or concrete-witness checks.
+Unsupported semantics are model-validation failures, not successful abstractions.
+Lean does not run assumption minimization.
+
+Accepted refutations from either backend receive bounded, default-on shorter-property
 and model-checked candidate-fix follow-ups. The trusted plugin validates these
 separately without changing whole-property acceptance or outcome counts. The
 repository variables `NFV_SIMPLIFY_REFUTATIONS` and `NFV_CHECK_FIXES` independently
-disable them when set to `false`. Source patches are suggestions, never applied,
+disable them when set to `false`, with no backend-specific flags. Lean uses
+separate tactic-only kernel/axiom checks on the frozen or entry-body-patched
+model, preserving the complete property, assumptions and helpers.
+Source patches are suggestions, never applied,
 compiled or executed, and are not source-verified fixes.
