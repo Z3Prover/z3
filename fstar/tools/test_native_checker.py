@@ -1784,6 +1784,25 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertGreaterEqual(float(row[key]), 0)
         self.assertEqual(result.stderr, "")
 
+    def test_interactive_phase_markers_follow_actual_queries_including_sat_and_reset(self):
+        result = self.run_checker('(check-sat)(assert false)(check-sat)(reset)(check-sat)',
+                                  '--interactive', '--diagnostics', '--phase-timing')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        markers = re.findall(r'^proof-phase\tquery=(\d+)\tphase=([a-z]+)\tstarted=(\d+\.\d+)$',
+                             result.stderr, re.MULTILINE)
+        self.assertEqual([(int(q), phase) for q, phase, _ in markers],
+                         [(1, 'solve'), (1, 'complete'),
+                          (2, 'solve'), (2, 'marshal'), (2, 'check'), (2, 'diagnostics'), (2, 'complete'),
+                          (3, 'solve'), (3, 'complete')])
+        times = [float(started) for _, _, started in markers]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual([line for line in result.stdout.splitlines()
+                          if line in ('sat', 'unsat')], ['sat', 'unsat', 'sat'])
+        self.assertEqual(result.stdout.count('; proof-check ACCEPT'), 1)
+        result = self.run_checker('(assert false)', '--phase-timing')
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn('--phase-timing requires --interactive', result.stderr)
+
     def test_interactive_errors_do_not_disable_certification(self):
         result = self.run_checker(
             "(set-option :produce-proofs false)"

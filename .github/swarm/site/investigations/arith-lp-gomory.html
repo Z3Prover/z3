@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>arith/lp-gomory: exact integer cut evidence</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="arith-bound.html">Bound normalization</a></p>
+<h1>arith/lp-gomory: prove the rounding step, not the label</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+one attributed pending occurrence:
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/queries-FStar.UInt128-2.smt2">FStar.UInt128-2</a>,
+query 14, node 1531. Its truncated conclusion contains an integer/modulus expression bounded
+below by <code>18446744073709551616</code> (2^64). That scale alone is not the cause.</p>
+<h2>Required evidence and next experiment</h2>
+<p>Print the full cut payload: every premise row, coefficient, denominator, variable sort,
+integrality condition and target inequality. Compare native translation with
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3LpGomorySyntax.fst">Z3LpGomorySyntax</a>
+and sorted dispatch. Separate dropped payload, nonmatching normalization, missing integrality,
+rounding/sign failure and exhausted work. No first failing predicate is yet established.</p>
+<h2>Semantic repair criteria</h2>
+<p>A cut needs a checked linear combination plus a valid integer rounding argument with the
+correct denominator/sign conditions. Rational or real variables do not acquire integrality from
+the producer's name. Keep arbitrary-precision exact arithmetic at 2^64 and beyond; no floats.</p>
+<p>Negative tests should change one multiplier, denominator sign, integer sort, rounding endpoint,
+premise row or target bound by one. Preserve the full original incremental session. A recognized
+conclusion shape alone must not replace its cut justification.</p>
+<p><a href="proof-timing.html">Scope and timeout interpretation</a></p>
+</main></body></html>

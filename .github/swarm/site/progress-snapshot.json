@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "run_id": 47557796945,
+  "attempt": 1,
+  "source_sha": "2330c93b7647feac4955824644114c0920fba521",
+  "origin": "retained-scope-artifacts-cross-checked-with-immutable-baselines",
+  "measurements": {
+    "accepted_queries": 3527,
+    "partial_queries": 115,
+    "rejected_queries": 0,
+    "unknown_queries": 127,
+    "completed_inputs": 393,
+    "phase_reported_proofs": 7191,
+    "timeout_total": 164,
+    "timeout_solve": 0,
+    "timeout_marshal": 0,
+    "timeout_check": 0,
+    "timeout_diagnostics": 0,
+    "timeout_unattributed": 164,
+    "solve_ms": 229523.35100000002,
+    "marshal_ms": 355258.833,
+    "check_ms": 424633.5620000001,
+    "wall_seconds": 1849.024065938249,
+    "timeout_check_seconds": 0
+  },
+  "evidence": [
+    {"lane":"fstar-1","artifact":"pulse-swarm-result-fstar-1","results_sha256":"412670ec3e186e8716418e7685b67b325d28032f889b34c89046655a0cd8ae84"},
+    {"lane":"fstar-2","artifact":"pulse-swarm-result-fstar-2","results_sha256":"9b00b68a0f2b0c86eeabe69ca7cb7157e801b3037bb0c7195e26b18f2292c5d2"},
+    {"lane":"fstar-3","artifact":"pulse-swarm-result-fstar-3","results_sha256":"929793e235c26f237c8bdddd317fee562353d6693d4721f2b176ca144fc0e6ec"},
+    {"lane":"fstar-4","artifact":"pulse-swarm-result-fstar-4","results_sha256":"449f05cfd930a03e64c6c9345429dc82ad9fa5f5df32d51921556522b025f875"}
+  ]
+}

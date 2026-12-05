@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>arith/lp-monomial-interval: sign and endpoint obligations</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="arith-bound.html">Related bound analysis</a></p>
+<h1>arith/lp-monomial-interval: retain the interval witness</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+two attributed pending occurrences. A pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/queries-FStar.Math.Euclid.smt2">FStar.Math.Euclid</a>,
+query 2, node 51. The lossy conclusion is a simple integer lower bound; the family name does
+not prove that a new general nonlinear checker is needed.</p>
+<h2>Next discriminating probe</h2>
+<p>Capture exact factors, exponents, coefficients, premise-derived intervals, endpoint strictness
+and variable sorts before/after native translation. Inspect the selected path in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3LpReplaySyntax.fst">Z3LpReplaySyntax</a>
+and sorted arithmetic dispatch. Determine whether multiplication-by-one/negation normalization,
+an absent interval payload, an unavailable sign premise or a work gate is the first blocker.
+The current diagnostic alone cannot choose among those causes.</p>
+<h2>Semantic repair and negative cases</h2>
+<p>Derive a product interval from the actual checked factor intervals and signs; justify any
+normalization and integer rounding separately. Test intervals crossing zero, negative and zero
+coefficients, strict endpoints, missing bounds, wrong exponents, wrong Int/Real sorts and
+off-by-one endpoints. A bound on a differently identified term is not reusable evidence.</p>
+<p>First try the existing proved bound/product rules on the exact retained AST. Add a narrow
+semantic lemma only for a demonstrated missing case. Validate the complete original input,
+not an easier standalone arithmetic sentence inferred from this fingerprint.</p>
+<p><a href="proof-timing.html">Proof-query and timeout accounting</a></p>
+</main></body></html>

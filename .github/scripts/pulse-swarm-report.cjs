@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {compareReplays, candidateDigest} = require('./pulse-swarm-worker.cjs');
+const {measureRows, normalizeMeasurements} = require('../swarm/site/progress.js');
 const modules = new Set(require('../../fstar/tools/checker_modules.json').modules);
 
 const repository = 'Z3Prover/z3';
@@ -125,7 +126,7 @@ function baselineReport({output, meta, origin = 'immutable-pre-agent'}) {
         ? describe(targetRows[0], path.join(output, 'baseline', 'replay')) : null;
     return {...provenance, origin, assigned: inputs.size,
         attempted: rows.filter(r => r.outcome !== 'NOT_RUN').length, skipped_accepted: skipped,
-        fresh, scope_complete: Boolean(scope?.scope_complete), cases, target: target || null};
+        fresh, scope_complete: Boolean(scope?.scope_complete), measurements: measureRows(rows), cases, target: target || null};
 }
 
 function failure(output, validation) {
@@ -271,7 +272,8 @@ function normalizeBaseline(b) {
     const target = b.target ? normalizeCase(b.target) : null;
     requireCondition(!target || cases.some(c => c.path === target.path && c.sha256 === target.sha256 && target.status === 'PARTIAL'));
     return {...meta, origin: b.origin, assigned: b.assigned, attempted: b.attempted,
-        skipped_accepted: b.skipped_accepted, scope_complete: b.scope_complete, fresh, cases, target};
+        skipped_accepted: b.skipped_accepted, scope_complete: b.scope_complete, fresh, cases, target,
+        ...(b.measurements ? {measurements: normalizeMeasurements(b.measurements)} : {})};
 }
 function normalizeOutcome(o) {
     const meta = metadata(o);

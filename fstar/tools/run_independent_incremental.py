@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -18,6 +19,21 @@ NNF = re.compile(
     r"nnf-neg-roots=(\d+) nnf-neg-pending=(\d+)$")
 PROOF = re.compile(r"^; proof-check (ACCEPT|PARTIAL [1-9]\d*|REJECT|UNKNOWN .+)$")
 TOKENS = re.compile(r';[^\r\n]*|"(?:[^\"]|\"\")*"|\|[^|]*\||[()]|[^\s();"|]+')
+PHASE = re.compile(r'^proof-phase\tquery=([1-9]\d*)\tphase=(solve|marshal|check|diagnostics|complete)\tstarted=(\d+\.\d+)$')
+
+
+def timeout_phase(path, started, ended):
+    last = None
+    with path.open(encoding='utf-8', errors='replace') as stream:
+        for line in stream:
+            if line.startswith('proof-phase\t'):
+                last = PHASE.fullmatch(line.rstrip('\r\n'))
+    if last:
+        query, phase, timestamp = last.groups()
+        timestamp = float(timestamp)
+        if phase != 'complete' and math.isfinite(timestamp) and started <= timestamp <= ended:
+            return {'phase': phase, 'query': int(query), 'phase_seconds': ended - timestamp}
+    return {'phase': 'unattributed'}
 
 
 def query_count(path):
@@ -89,7 +105,10 @@ def summarize_log(path, queries=None):
                 if match:
                     counts["phase_reported_proofs"] += 1
                     for name, value in zip(("solve", "marshal", "check"), match.groups()[:3]):
-                        counts["phase_" + name + "_ms"] += float(value)
+                        value = float(value)
+                        if not math.isfinite(value) or value < 0:
+                            raise ValueError('Invalid proof timing')
+                        counts["phase_" + name + "_ms"] += value
     counts["proof_verdicts"] = sum(counts["proof_" + name]
                                    for name in ("accept", "partial", "reject", "unknown"))
     counts["unsat_without_verdict"] = max(0, counts["solver_unsat"] - counts["proof_verdicts"])
@@ -119,6 +138,7 @@ def run(args):
         "checker": str(args.checker.resolve()), "discovered": discovered,
         "checker_sha256": file_sha256(args.checker.resolve()),
         "checker_arguments": getattr(args, "checker_arg", []),
+        "phase_timing": True,
         "selected": len(paths), "solver_timeout_ms": args.solver_timeout_ms,
         "case_timeout_seconds": args.case_timeout_seconds,
         "total_timeout_seconds": args.total_timeout_seconds,
@@ -140,6 +160,7 @@ def run(args):
                 stdout_path = logs / f"{index:06d}.stdout"
                 stderr_path = logs / f"{index:06d}.stderr"
                 start = time.monotonic()
+                started = time.time()
                 budget = min(args.case_timeout_seconds, remaining)
                 if getattr(args, "fair_share_timeout", False):
                     budget = min(budget, remaining / (len(paths) - index + 1))
@@ -147,7 +168,7 @@ def run(args):
                     try:
                         result = subprocess.run(
                             [str(args.checker.resolve()), *getattr(args, "checker_arg", []),
-                             "--interactive", "--diagnostics",
+                             "--interactive", "--diagnostics", "--phase-timing",
                              "--timeout-ms", str(args.solver_timeout_ms)],
                             stdin=source, stdout=stdout, stderr=stderr,
                             timeout=budget,
@@ -161,6 +182,9 @@ def run(args):
                 row.update(wall_seconds=time.monotonic() - start,
                            stdout=stdout_path.relative_to(output).as_posix(),
                            stderr=stderr_path.relative_to(output).as_posix())
+                if row['outcome'] == 'TIMEOUT':
+                    row['timeout'] = timeout_phase(stderr_path, started, time.time())
+                    row['timeout']['budget_seconds'] = budget
                 try:
                     row["queries"] = []
                     row["counts"] = summarize_log(stdout_path, row["queries"])

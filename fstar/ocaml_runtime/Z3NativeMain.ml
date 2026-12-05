@@ -630,10 +630,16 @@ module Readable = struct
     flush stderr
 end
 
-let check_proof statistics diagnostics readable query _sorted_core start solved assertions proof =
+let report_phase enabled query phase =
+  if enabled then Printf.eprintf "proof-phase\tquery=%d\tphase=%s\tstarted=%.6f\n%!"
+    query phase (Unix.gettimeofday ())
+
+let check_proof ?(phase = fun _ -> ()) statistics diagnostics readable query _sorted_core start solved assertions proof =
+  phase "marshal";
   let doc, schema = Z3NativeProof.marshal_with_datatypes assertions proof in
   let marshaled = Unix.gettimeofday () in
   let datatype = schema.Z3DatatypeSignature.cases <> [] in
+  phase "check";
   let result, diagnostic =
     if diagnostics then (
       let result, diagnostic = Z3SortedProof.check_document_epsilon_diagnosed schema doc in
@@ -642,6 +648,7 @@ let check_proof statistics diagnostics readable query _sorted_core start solved 
       let result = Z3SortedProof.check_document_epsilon schema doc in
       result, None) in
   let checked = Unix.gettimeofday () in
+  phase "diagnostics";
   let summary = Printf.sprintf
       "solve_ms=%.3f marshal_ms=%.3f check_ms=%.3f expressions=%d declarations=%d proof_nodes=%d semantics=%s"
       ((solved -. start) *. 1000.) ((marshaled -. solved) *. 1000.)
@@ -732,16 +739,17 @@ let command_name text =
   in
   String.sub text first (finish first - first)
 
-let interactive statistics diagnostics readable sorted_core clause_proofs timeout =
+let interactive statistics diagnostics readable phase_timing sorted_core clause_proofs timeout =
   let context = Z3Native.create_context timeout in
-  let error = ref false and rejected = ref false and partial = ref false and queries = ref 0 in
+  let error = ref false and rejected = ref false and partial = ref false and queries = ref 0 and checks = ref 0 in
   let start = ref (Unix.gettimeofday ()) in
   let registration = Z3native.set_proof_check_callback context (fun proof vector ->
     incr queries;
     let solved = Unix.gettimeofday () in
     let assertions = List.init (Z3native.ast_vector_size context vector)
         (Z3native.ast_vector_get context vector) in
-    let result, summary = check_proof statistics diagnostics readable !queries sorted_core !start solved assertions proof in
+    let result, summary = check_proof ~phase:(report_phase phase_timing !checks)
+      statistics diagnostics readable !queries sorted_core !start solved assertions proof in
     (match result with
      | None -> rejected := true
      | Some n -> if not (Z.equal n Z.zero) then partial := true);
@@ -770,6 +778,8 @@ let interactive statistics diagnostics readable sorted_core clause_proofs timeou
             let successful =
               try
                 start := Unix.gettimeofday ();
+                let checking = List.mem name ["check-sat"; "check-sat-assuming"; "check-sat-using"] in
+                if checking then (incr checks; report_phase phase_timing !checks "solve");
                 let output = Z3native.eval_smtlib2_string context command in
                 if name = "reset" then initialize ();
                 if name = "set-option" &&
@@ -779,6 +789,7 @@ let interactive statistics diagnostics readable sorted_core clause_proofs timeou
                   Z3Native.fail "interactive mode requires :produce-proofs true");
                 print_string output;
                 flush stdout;
+                if checking then report_phase phase_timing !checks "complete";
                 true
               with Z3Native.Error message | Z3.Error message | Sys_error message ->
                 report_error message;
@@ -792,13 +803,14 @@ let interactive statistics diagnostics readable sorted_core clause_proofs timeou
 let run args =
   let statistics = ref false and diagnostics = ref false and sorted_core = ref false
   and timeout = ref Z.zero and path = ref None and interactive_mode = ref false
-  and clause_proofs = ref false and readable = ref false in
+  and clause_proofs = ref false and readable = ref false and phase_timing = ref false in
   let options = [
     "--interactive", Arg.Set interactive_mode,
       " Evaluate stdin commands incrementally and certify each UNSAT proof";
     "--clause-proofs", Arg.Set clause_proofs,
       " Produce and certify clausal SMT search proofs using reverse unit propagation";
     "--stats", Arg.Set statistics, " Report phase timings and unique marshaled node counts";
+    "--phase-timing", Arg.Set phase_timing, " Flush phase markers on stderr (requires --interactive)";
     "--diagnostics", Arg.Set diagnostics, " Report typed unmet-obligation fingerprints on stderr";
     "--readable", Arg.Set readable,
       " Also print bounded readable pending/rejected conditions on stderr (implies --diagnostics)";
@@ -820,12 +832,14 @@ let run args =
   in
   try
     Arg.parse_argv ~current:(ref 0) (Array.of_list ("checker" :: args))
-      options anonymous "usage: checker [--interactive] [--clause-proofs] [--stats] [--diagnostics] [--readable] [--sorted-core] [--timeout-ms N] [input.smt2]";
+      options anonymous "usage: checker [--interactive] [--phase-timing] [--clause-proofs] [--stats] [--diagnostics] [--readable] [--sorted-core] [--timeout-ms N] [input.smt2]";
     if !readable then diagnostics := true;
+    if !phase_timing && not !interactive_mode then
+      raise (Arg.Bad "--phase-timing requires --interactive");
     if !interactive_mode then (
       if !path <> None && !path <> Some "-" then
         raise (Arg.Bad "--interactive reads commands from stdin, not an input file");
-      exit (interactive !statistics !diagnostics !readable !sorted_core !clause_proofs !timeout));
+      exit (interactive !statistics !diagnostics !readable !phase_timing !sorted_core !clause_proofs !timeout));
     let input =
       match !path with
       | None | Some "-" -> read_all stdin

@@ -10,6 +10,107 @@
 <body><main>
   <p><a href="../">Back to swarm status</a></p>
   <h1>Why can nnf-pos / nnf-neg remain PARTIAL?</h1>
+  <p><strong>Current triage:</strong> <a href="#structural-blockers">what blocks the easy structural checker,
+    exact next experiments and acceptance criteria</a>. The older investigation below remains pinned
+    to its own round; do not confuse it with the newer measurements.</p>
+  <h2 id="structural-blockers">Structural rules: easy theorem, expensive or unavailable evidence</h2>
+  <p><strong>Evidence pin:</strong> source <code>2330c93b7647feac4955824644114c0920fba521</code>,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945">round 47557796945, attempt 1</a>.
+    Its four immutable pre-agent baseline artifacts attribute 16 pending <code>nnf-neg</code> occurrences
+    and 15 <code>quant-intro</code> occurrences in complete diagnosed traces; none is attributed to
+    <code>nnf-pos</code>. These are occurrences, not 31 distinct missing lemmas, and exclude timeout,
+    unknown and incomplete diagnostics. No current failing nnf-pos node has been established here.
+    Its contract and possible source-level obstructions still matter, but are not measured failures.</p>
+  <p><strong>Answer:</strong> the basic rules really should be straightforward to check, and their
+    semantic proofs already exist. The executable checker must additionally recover the right child
+    judgments, validate their exact typed binder environments, check every used internal step and
+    obtain any needed witness equations from a proved extension of the model. The outer rule name
+    identifies the certificate being replayed, not the failed test inside it. A correct local theorem
+    does not establish that these executable side conditions succeeded.</p>
+  <table><thead><tr><th>Rule</th><th>Small mathematical obligation</th><th>Already implemented</th></tr></thead><tbody>
+    <tr><td>nnf-pos</td><td>Given the matching positive/negative child equalities, the displayed target has the same truth as the source.</td><td><code>nnf_ok true</code>, <code>boolean_ok</code>, <code>quantifier_ok</code> and their semantic lemmas.</td></tr>
+    <tr><td>nnf-neg</td><td>The target has the truth of <code>not source</code>; negation flips child polarity and and/or or quantifier kind is dualized.</td><td><code>nnf_ok false</code>, with an explicit negated left endpoint in <code>entry_ok</code>. It is not a claim that source and target themselves are equivalent.</td></tr>
+    <tr><td>quant-intro</td><td>If A and B have equal truth in every environment extended by the same typed binder tuple, then Q(bs,A) and Q(bs,B) have equal truth for Q=forall or exists.</td><td><code>quantifier_ok true</code> checks the exact body premise, binder lists, kind and Boolean results. <code>lemma_quantifier_ok</code> reads the premise at <code>rev(bs) ++ scope</code>, not just the closed root scope.</td></tr>
+  </tbody></table>
+  <p>Inspect pinned
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L350-L386">local recognizers</a>,
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1072-L1142">inner-step dispatch</a>,
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1240-L1270">replay and coverage guards</a> and
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1693-L1731">the existing quantifier proof</a>.
+    A new truth-table proof is not the first repair to try for the demonstrated cases below.</p>
+  <h3>Node-by-node worklist, rather than a family-level guess</h3>
+  <table><thead><tr><th>Pinned input / query 1</th><th>Demonstrated first blocker</th><th>Action and falsifiable success criterion</th></tr></thead><tbody>
+    <tr><td>Match-3, quant-intro 80</td><td>Internal monotonicity 133; all 137 local rules pass. After entry/length charges 74,923 scope-work units remain. Left traversal costs 60,872, leaving 14,051; right alone costs 61,027.</td><td>Revalidate the retained exact-expression/exact-ordered-scope cache candidate on the current combined base. Query 1 must become ACCEPT and query 2 remain ACCEPT. Wrong same-length scopes, variable sorts or indices must not acquire reusable evidence. The older candidate is not yet current-base verification.</td></tr>
+    <tr><td>Match-5, quant-intro 59 and 227</td><td>All local semantic steps pass. First scope failures: 508/trans in 59 (184,472 remaining; endpoints cost 103,148 and 103,743) and 128/quant-intro in 227 (10,344 remaining; either endpoint costs 101,052). Application scope checking accounts for 7,030,111 charged units before the latter failure.</td><td>Combine and revalidate the new application-congruence scope derivation. It already clears both nodes independently: PARTIAL 4 to 2. Require those exact nodes absent after combined replay, not merely a smaller aggregate count. This derives scope from earlier scoped arguments; it does not skip semantic congruence or increase numeric limits.</td></tr>
+    <tr><td>Checker-1, nnf-neg 784</td><td>792-entry certificate; first failing used inner entry is sk 1, also 7, 13 and 79. Scope, context, syntax and semantic eligibility pass. Equations have 4,698 / 4,652 / 4,626 / 4,206 occurrences and fail whole-equation admission at 4,096; each operand fits 4,096.</td><td>Combine and revalidate the inner-admission candidate. It already removes 784 independently, leaving top-level sk 783. This intentionally permits up to 8,193 occurrences in the wrapper by checking each operand; report it as a bounded admission-policy expansion, not unchanged total work. Preserve all typed substitution, freshness and model-extension gates.</td></tr>
+    <tr><td>Match-5, residual sk 66 and nnf-neg 67</td><td><strong>Not localized.</strong> The retained quant-intro probe filters outer nodes 59/227 and does not diagnose 66/67. Their coexistence does not prove a shared cause.</td><td>Extend the same native marshaling driver to capture 66 and the complete certificate of 67. Trace the ordered gates below on the individually improved checker. Establish whether an inner sk equation is absent, ineligible or already available before proposing a witness or resource repair. If every local step passes but the guard fails, investigate scope work instead.</td></tr>
+    <tr><td>Checker-1, residual sk 783</td><td>The inner-784 patch does not change top-level admission. A historical top-level epsilon-admission candidate exists, but that is not proof of this residual's current first failure.</td><td>Probe <code>epsilon_definition</code> at 783 and compare its independent gates with <code>inner_definition</code>. Rebase/revalidate the historical candidate only if the measured gate matches; do not infer that the outer nnf-neg repair also discharges its neighboring top-level sk node.</td></tr>
+  </tbody></table>
+  <p>Full input hashes, candidate commit links, patch hashes, artifacts and source-specific details are in
+    <a href="binder-replay.html#round-47557796945">the latest evidence report</a> and
+    <a href="binder-replay.html#validated-cache-candidate">the Match-3 cache investigation</a>.
+    All quoted work counts are diagnostic charges, not milliseconds. The three new patches each passed
+    fresh 381-source F* verification, native tests, 85 CLI tests and same-input replay separately.
+    They are not yet a combined result or independently certified. The feature branch's reporting-only
+    changes since the source pin do not integrate these proof patches; the recorded PR-publication
+    pause is a separate reason already-understood easy cases still appear pending on that branch.</p>
+  <h3>Minimal next diagnostic: preserve the accepting predicate, expose its first failure</h3>
+  <ol>
+    <li><strong>Identity first:</strong> retain source SHA, patch SHA-256, full input SHA-256, actual
+      check-sat ordinal, outer document node and inner certificate index. Consume the entire interactive
+      input. Native proof callback counts only UNSAT proofs: do not confuse callback number with check ordinal.
+      Reuse the retained <code>diagnostics/probe.ml</code> and <code>diagnostics/run-probe.sh</code> in
+      <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945/artifacts/15953244067">worker 3's result artifact</a>;
+      its runner paths are historical and must be replaced with the recorded build/install/input paths
+      of the checker actually tested. Retain the modified driver and raw streams.</li>
+    <li><strong>Index/classification:</strong> record <code>well_indexed</code>,
+      <code>judgments_of</code>, root range and exact root judgment equality. Forward/self premises are
+      malformed, not a coverage repair. If this fails, inspect the native certificate translation before
+      changing a semantic lemma.</li>
+    <li><strong>Backward scope demand:</strong> run <code>binder_scopes</code> at its original limits;
+      retain complete ordered sorts for every demanded scope, including the root's empty scope.
+      Distinguish invalid earlier-premise use from exhausted demand/work, not just <code>None</code>.</li>
+    <li><strong>Forward scope evidence:</strong> replay <code>scope_entry_checked</code> in order,
+      retaining pre/post charges and the first failing used index. Run each endpoint at the original full
+      allowance only as a diagnostic control. Both endpoints succeed alone but fail cumulatively implies
+      repeated-work pressure; failure even alone demands investigation of scope, sort, shape or per-term cost.
+      It does not by itself prove a new semantic axiom is needed.</li>
+    <li><strong>Local replay:</strong> retain the first failing used <code>entry_ok</code> or
+      <code>skolem_scopes_ok</code>, exact endpoints, premise indices, binder payload and polarity.
+      Log <code>nodes_within</code>, <code>premise_charge</code> and Skolem assertion-scan work separately.
+      A bare false from <code>steps_ok</code> does not distinguish shape from budget exhaustion.</li>
+    <li><strong>Witness equations:</strong> for an inner sk failure, separately test membership of the
+      exact equation or its quantified closure, operand/wrapper size admission, syntactic definition,
+      typed eligibility, capture-free substitution, witness freshness, disjoint ordered context and
+      dependencies at every demanded scope. Record rejection before and after the normal certified
+      elaboration. An equation absent before elaboration but present afterwards is expected, not a
+      translation bug. Absence after elaboration requires tracing the exact admission/context gate.</li>
+  </ol>
+  <p><strong>Important source-level limitation to test, not an attributed cause:</strong>
+    <code>entry_ok</code> enables rewrite, elim-unused, der and pull-quant only in scoped mode;
+    <code>replay_with</code> selects that mode for quant-intro roots, not NNF roots. If the first failing
+    used entry under 67 is one of these, capture that exact case. Moving the mode flag is not an adequate
+    fix: prove the required scope/semantic hypotheses in the NNF context and test wrong-scope and
+    wrong-polarity near-neighbors. Nothing here establishes that 67 actually contains such an entry.</p>
+  <h3>What a small, sound checker improvement should look like</h3>
+  <p>For pure Boolean NNF, check a small local constructor/polarity relation against already checked
+    children. For quantifier congruence, reuse body equality at the exact extended environment.
+    Reuse proved scoped-expression facts or derive parent scope from scoped children instead of
+    rescanning large shared endpoints; neither a hash match nor scope length alone is a proof.
+    Keep the structural replay separate from certified Skolem-context construction. A witness equation
+    such as <code>not(forall z.B(z)) ~ not B(c)</code> is justified in a fresh choice extension, not for an
+    arbitrary existing value of c. The original model's assertions must survive that extension.</p>
+  <p><strong>Done means:</strong> a captured positive certificate now replays through the production
+    checker; wrong polarity, wrong ordered binder sorts, extra/missing/self premises, nonfresh or cyclic
+    witnesses and out-of-scope substitutions do not become accepted; strict fresh-cache verification
+    and native/CLI tests pass; the identical complete input retains all solver verdicts and previous
+    ACCEPTs while the named pending node disappears. A successful diagnostic-only call, a generic
+    family label or a reduced pending total without node attribution is insufficient.</p>
+  <p><strong>Not yet executed:</strong> the new 66/67 localization and current-base revalidation of the
+    historical Match-3/top-level candidates. The worklist is intentionally explicit about those gaps.
+    Future worker investigations are being tightened to retain first-failure predicates, exact scopes,
+    discriminating experiments and positive/negative regression designs within the existing time and
+    credit limits; no new run or successful repair is implied by this report update.</p>
   <p><strong>Status: investigated; no new repair certified.</strong> This is a source-based analysis,
     not a claim that every remaining certificate has the same cause.</p>
   <h2>Measured evidence and limits</h2>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Proof progress, timing and timeout definitions | Z3 Pulse swarm</title><link rel="stylesheet" href="../style.css"></head>
+<body><main>
+  <p><a href="../">Dashboard and live proof ticker</a> | <a href="nnf.html#structural-blockers">Structural-rule analysis</a></p>
+  <h1>What the ticker and timeout counters measure</h1>
+  <h2>Progress is not a sum of incomparable rounds</h2>
+  <p><strong>Discharged obligations</strong> is the before-minus-after pending count on identical
+    query ordinals and input hashes in fully validated candidates of the displayed round.
+    <strong>PARTIAL to ACCEPT</strong> counts those queries whose pending count reaches zero.
+    <strong>Rule groups cleared</strong> counts a diagnosed family at a query with no remaining
+    pending occurrences; it does not mean that family is implemented for every possible proof.</p>
+  <p><strong>Total ACCEPT queries</strong> counts UNSAT queries returning ACCEPT in complete fresh
+    baseline input sessions. <strong>Known ACCEPT inputs</strong> counts complete input sessions whose
+    UNSAT proofs all ACCEPT, including validated historical reuse when the harness proves the input,
+    checker and toolchain identities still match. The two totals differ for multi-query inputs. Cached historical skips
+    and partial prefixes of incomplete sessions are not added to the fresh ACCEPT query total.
+    Separate candidate deltas are not added to a whole-corpus baseline total or presented as a
+    combined integrated result. Repeated rounds may revisit the same proof, so these are explicitly
+    round-local counters rather than an inflated lifetime sum.</p>
+  <h2>Completed proof phases</h2>
+  <p><strong>Current backfill, run 47557796945:</strong> 3,527 ACCEPT queries and 115 PARTIAL
+    queries in 393 complete input sessions, including 343 fully ACCEPT inputs. There are four
+    discharged obligations across the three separately validated new candidates, but zero of
+    their selected queries goes all the way from PARTIAL to ACCEPT. 7,191 completed callbacks
+    report timings, including callbacks in input sessions that later become incomplete: 229.523 s
+    solve, 355.259 s marshal and 424.634 s check. Those timing cohorts intentionally differ from
+    the complete-session-only ACCEPT count. All 164 input-session deadlines lack phase markers
+    and remain unattributed; they are not 164 established proof-check timeouts. Numeric evidence
+    and the four raw result-file hashes are retained in <a href="../progress-snapshot.json">the snapshot</a>.</p>
+  <p>The existing <code>; proof-stats</code> fields record wall-clock milliseconds. Solve measures
+    the command-to-proof-callback interval, not a complete solver invocation including post-callback
+    work. Marshal includes assertion-vector conversion and native-to-checker proof translation.
+    Check measures the checker invocation, including its diagnosed semantic replay when enabled.
+    Separately emitted readable diagnostics and callback-result formatting occur afterwards.
+    Instrumentation overhead and clock adjustments can affect wall-clock measurements; these are
+    not CPU times or a hardware-normalized performance comparison.</p>
+  <p>The dashboard sums only recorded finite nonnegative phase measurements and shows how many
+    completed callbacks reported them. It does not extrapolate into timed-out proofs. Summed
+    durations across workers are not elapsed parallel campaign time. Historical snapshots are
+    explicitly marked as backfilled from retained results and tied to the exact run/attempt/source.</p>
+  <h2>Interrupted phases: new instrumentation, not historical guesswork</h2>
+  <p>With the new opt-in <code>--phase-timing</code> flag, the interactive native checker flushes markers for solve,
+    marshal, check, diagnostics and complete, tagged with the actual check-sat ordinal and a phase
+    start timestamp. The incremental harness enables this flag automatically, preserving the
+    existing ordinary diagnostics protocol for other callers. It retains the exact input-session deadline and, after
+    that deadline, inspects the last valid marker. It separately counts interruptions during proof
+    checking, solver execution, marshaling, diagnostic output and unattributed sessions.</p>
+  <p>Time spent in an interrupted check phase is observed wall-clock time from its flushed start
+    marker to harness termination. It is not the time the proof would have needed to finish and
+    does not establish a checker resource-limit exception. A malformed, missing, out-of-range or
+    completed marker leaves the timeout unattributed. An unknown solver response is not by itself
+    a timeout. F* build/verification resource failures remain a different category.</p>
+  <p><strong>Historical limitation:</strong> old workers did not emit phase-start markers.
+    Their recorded input-session deadlines stay unattributed, even if an earlier callback completed
+    or a proof timing appears elsewhere in the log. Missing historical proof-check timeout counts
+    are not evidence of zero checker timeouts. New phase attribution appears only when a worker
+    actually runs the instrumented checker; publishing this page does not retroactively measure it.</p>
+  <h2>Retained evidence</h2>
+  <p>Per-input <code>results.jsonl</code> retains wall seconds, session deadline, timeout phase/query
+    and interrupted-phase seconds where measured. Raw stdout/stderr retain completed phase timings
+    and flushed markers. Public reports contain numeric aggregates only, with source, input hashes
+    and run links supplied by the existing immutable evidence chain. A timeout is never relabeled
+    ACCEPT or assigned a missing rule family merely to improve the ticker.</p>
+</main></body></html>
