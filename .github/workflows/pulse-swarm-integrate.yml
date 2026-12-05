@@ -101,7 +101,7 @@ jobs:
     timeout-minutes: 240
     env:
       SWARM_SOURCE: ${{ github.workspace }}/pulse-source
-      SWARM_ROOT: ${{ runner.temp }}/pulse-integration-${{ github.run_id }}-${{ github.run_attempt }}
+      SWARM_ROOT: ${{ github.workspace }}/pulse-integration-${{ github.run_id }}-${{ github.run_attempt }}
       GIT_CONFIG_COUNT: '1'
       GIT_CONFIG_KEY_0: core.autocrlf
       GIT_CONFIG_VALUE_0: 'false'

@@ -29,7 +29,7 @@ def container_command(image, name, work, command, *, source=None, writable=False
             '--env', 'LD_LIBRARY_PATH=/work/cpp/install/lib:/opt/opam/fstar53/lib/stublibs',
             '--mount', f'type=bind,src={work},dst=/work' + ('' if writable else ',readonly')]
     if not writable:
-        args += ['--ulimit', 'as=4294967296:4294967296']
+        command = ['sh', '-c', 'ulimit -v 4194304 && exec "$@"', 'pulse-replay', *command]
     if source is not None:
         args += ['--mount', f'type=bind,src={source.resolve(strict=True)},dst=/source,readonly',
                  '--workdir', '/source']
