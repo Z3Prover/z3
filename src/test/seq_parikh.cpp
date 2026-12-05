@@ -9,6 +9,8 @@
 // variables.
 #include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/rewriter/rewriter.h"
+#include "ast/rewriter/th_rewriter.h"
 #include "ast/seq/seq_parikh.h"
 #include "smt/smt_kernel.h"
 #include "params/smt_params.h"
@@ -77,7 +79,15 @@ namespace {
         for (expr* e : eqs) {
             solver.assert_expr(e);
         }
-        lbool res = solver.check();
+        lbool res = l_undef;
+        try {
+            res = solver.check();
+        }
+        catch (rewriter_exception const&) {
+            // A canceled low-level kernel rewrite is also an unknown result.
+            if (!f.m.limit().is_canceled())
+                throw;
+        }
         if (res == l_undef)
             ++g_bounded;
         return res == l_false ? verdict::refuted : verdict::allowed;
@@ -155,6 +165,39 @@ namespace {
                   << " out of scope, " << g_bounded << " over the resource bound" << std::endl;
     }
 
+    void test_membership_literal_stride() {
+        fixture f;
+        seq::parikh parikh(f.m, seq::parikh::config());
+        th_rewriter rw(f.m);
+        expr_ref x(f.m.mk_const("x", f.str_sort), f.m);
+        expr_ref a(f.u.str.mk_string("a"), f.m);
+        expr_ref aa(f.u.str.mk_string("aa"), f.m);
+        expr_ref aa_re(f.u.re.mk_to_re(aa), f.m);
+        expr_ref suffix(f.u.re.mk_star(aa_re), f.m);
+        auto check_length = [&](expr* base, char const* word, lbool expected) {
+            expr_ref prefix(f.u.re.mk_to_re(base), f.m);
+            expr_ref regex(f.u.re.mk_concat(prefix, suffix), f.m);
+            expr_ref str(f.u.str.mk_string(word), f.m);
+            expr_ref_vector lemmas(f.m);
+            parikh.membership_constraints(str, regex, lemmas);
+            smt_params params;
+            smt::kernel solver(f.m, params);
+            for (expr* e : lemmas) {
+                expr_ref lemma(e, f.m);
+                rw(lemma);
+                solver.assert_expr(lemma);
+            }
+            ENSURE(solver.check() == expected);
+        };
+        check_length(x, "b", l_true);
+        expr_ref ax(f.u.str.mk_concat(a, x), f.m);
+        check_length(ax, "ab", l_true);
+        check_length(a, "bb", l_false);
+        expr_ref c(f.m.mk_const("c", f.u.mk_char_sort()), f.m);
+        expr_ref unit(f.u.str.mk_unit(c), f.m);
+        check_length(unit, "bb", l_false);
+    }
+
     // theory_seq feeds many equations to one seq_parikh instance and asserts every
     // definition it gets back.  The counters are shared, so definitions coming from
     // equations over different alphabets have to stay consistent with each other.
@@ -192,6 +235,7 @@ namespace {
 }
 
 void tst_seq_parikh() {
+    test_membership_literal_stride();
     // 3|x| = 2 + |x| is solvable, but counting the characters gives 2|x|_a = 1
     check("xxx", "abx", 1, 1, verdict::refuted);
 

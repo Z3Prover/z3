@@ -20,6 +20,7 @@ Revision History:
 --*/
 
 #include "ast/ast_pp.h"
+#include "ast/ast_util.h"
 #include "ast/ast_ll_pp.h"
 #include "smt/seq_axioms.h"
 #include "smt/smt_context.h"
@@ -48,18 +49,6 @@ literal seq_axioms::mk_eq(expr* a, expr* b) {
     return th.mk_eq(a, b, false);
 }
 
-expr_ref seq_axioms::mk_sub(expr* x, expr* y) {
-    expr_ref result(a.mk_sub(x, y), m);
-    m_rewrite(result);
-    return result;
-}
-
-expr_ref seq_axioms::mk_len(expr* s) {
-    expr_ref result(seq.str.mk_length(s), m); 
-    m_rewrite(result);
-    return result;
-}
-
 literal seq_axioms::mk_literal(expr* _e) {
     expr_ref e(_e, m);
     if (m.is_not(_e, _e)) 
@@ -78,7 +67,16 @@ void seq_axioms::set_phase(expr* e) {
 }
 
 
-void seq_axioms::add_clause(expr_ref_vector const& clause) {
+void seq_axioms::add_clause(expr_ref_vector const& clause, proof* pr) {
+    // Rewriting and internalizing a published axiom must finish together.
+    scoped_suspend_rlimit suspend(m.limit());
+    proof_ref source(pr, m);
+    if (m.proofs_enabled() && !source && m_clause_rule != symbol::null) {
+        expr_ref fact(mk_or(clause), m);
+        source = seq.mk_proof(m_clause_rule, 0, nullptr, fact);
+    }
+    // Internalization may recursively generate axioms from a different rule.
+    flet<symbol> rule(m_clause_rule, symbol::null);
     expr* a = nullptr, *b = nullptr;
     if (false && clause.size() == 1 && m.is_eq(clause[0], a, b)) {
         enode* n1 = th.ensure_enode(a);
@@ -100,7 +98,45 @@ void seq_axioms::add_clause(expr_ref_vector const& clause) {
             lits[idx++] = mk_literal(e);
         SASSERT(idx <= 5);
     }
-    add_axiom(lits[0], lits[1], lits[2], lits[3], lits[4]);
+    if (m.proofs_enabled() && source) {
+        for (unsigned i = 0; i < idx; ++i)
+            if (ctx().get_assignment(lits[i]) == l_true && ctx().get_assign_level(lits[i]) == 0)
+                return;
+        for (unsigned i = 0; i < idx; ++i)
+            ctx().mark_as_relevant(lits[i]);
+        add_axiom_clause(idx, lits, source);
+    }
+    else
+        add_axiom(lits[0], lits[1], lits[2], lits[3], lits[4]);
+}
+
+proof_ref seq_axioms::mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause) {
+    m_ax.mk_itos_coherence_clause(e, value, clause);
+    proof_ref pr(m);
+    if (m.proofs_enabled()) {
+        expr_ref fact(mk_or(clause), m);
+        pr = seq.mk_proof(symbol("seq-itos-coherence"), 0, nullptr, fact);
+    }
+    return pr;
+}
+
+void seq_axioms::add_axiom_clause(unsigned num_lits, literal* lits, proof* pr) {
+    if (m.proofs_enabled() && pr) {
+        proof_ref source(pr, m);
+        expr_ref_vector disjuncts(m);
+        for (unsigned i = 0; i < num_lits; ++i) {
+            expr* atom = ctx().bool_var2expr(lits[i].var());
+            disjuncts.push_back(lits[i].sign() ? m.mk_not(atom) : atom);
+        }
+        expr_ref fact(mk_or(disjuncts), m);
+        if (m.get_fact(source) != fact) {
+            proof* parents[] = {source.get()};
+            source = seq.mk_proof(symbol("seq-axiom-normalize"), 1, parents, fact);
+        }
+        ctx().mk_clause(num_lits, lits, ctx().mk_justification(justification_proof_wrapper(ctx(), source)), CLS_TH_AXIOM);
+    }
+    else
+        ctx().mk_th_axiom(th.get_id(), num_lits, lits);
 }
 
 
@@ -113,7 +149,15 @@ void seq_axioms::ensure_digit_axiom() {
         for (unsigned i = 0; i < 10; ++i) {
             expr_ref cnst(seq.mk_char('0'+i), m);
             expr_ref digit(m_sk.mk_digit2int(cnst), m);
-            add_axiom(mk_eq(digit, a.mk_int(i)));
+            expr_ref value(a.mk_int(i), m);
+            if (m.proofs_enabled()) {
+                expr_ref_vector clause(m);
+                clause.push_back(m.mk_eq(digit, value));
+                flet<symbol> rule(m_clause_rule, symbol("seq-digit-to-int"));
+                add_clause(clause);
+            }
+            else
+                add_axiom(mk_eq(digit, value));
         }
         ctx().push_trail(value_trail<bool>(m_digits_initialized));
         m_digits_initialized = true;
