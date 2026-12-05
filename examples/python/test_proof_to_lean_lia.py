@@ -717,6 +717,12 @@ def _parameters(certificate, node):
     return certificate["declarations"][certificate["nodes"][node]["declaration"]]["parameters"]
 
 
+# The search that found the proofs some tests are about. sat.branching.stale_lowest
+# (default since 2026-12-03) finds others: register_file_instance(8) then needs no
+# array lemma, and QF_LIA cut_lemma_03_012 gets 316 wide Farkas combinations, not 2.
+_OLD_BRANCHING = ("sat.branching.stale_lowest=false",)
+
+
 class TestIntegerValidation(unittest.TestCase):
     """Certificate validation and Lean text generation, without running Lean."""
 
@@ -867,11 +873,15 @@ class TestIntegerValidation(unittest.TestCase):
                     if not (tactic and atoms):
                         self.assertNotIn("generalize", block)
                         if parameters[0] == "euf":
-                            # Congruence closure: grind alone, tried first with
-                            # the ites folded when the lemma reaches any.
+                            # Congruence closure: its derivation alone
+                            # (_congruence_lemma), else grind alone, tried first
+                            # with the ites folded when the lemma reaches any.
                             self.assertNotIn("omega", block)
-                            self.assertTrue(block.endswith("\n  grind (splits := 64)")
-                                            or block.endswith("\n       grind (splits := 64))"), block[-200:])
+                            if "fun (_eufn0 : " in block:
+                                self.assertNotIn("grind", block)
+                            else:
+                                self.assertTrue(block.endswith("\n  grind (splits := 64)")
+                                                or block.endswith("\n       grind (splits := 64))"), block[-200:])
                             continue
                         self.assertEqual("first\n" in block, combination is not None)
                         self.assertTrue(block.endswith("first | omega | grind (splits := 64)"
@@ -1510,7 +1520,8 @@ class TestIntegerValidation(unittest.TestCase):
         # eight-digit coefficients of QF_LIA cut_lemma_03_012 are proved by
         # their combination first; its 3- and 4-literal lemmas are left to omega.
         source = (_EXAMPLES / "data" / "QF_LIA_cut_lemma_03_012.smt2").read_text()
-        text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
+        certificate = proof_certificate.export_clause_log_certificate(source, options=_OLD_BRANCHING)
+        text = proof_to_lean.reconstruct(source, certificate)
         self.assertEqual(text.count("have _sum : "), 2)
 
     def test_combinations_are_balanced_sums_proved_by_linear_normalization(self):
@@ -2559,7 +2570,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         #   for the one use in the term on the next line.
         # DTP is 23.2 MB now and verifies at 7.45 GB (see the slow test).
         source = disjunctive_temporal_instance(1)
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = proof_certificate.export_clause_log_certificate(source, options=_OLD_BRANCHING)
         text = self.checked_text(source, certificate)
         self.assertLess(len(text), 505000)  # 518,423 before
         lines = text.split("\n")
@@ -2684,7 +2695,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # 21 bounds in scope, ran for ten minutes on each; the coefficients
         # the reconstructor re-derived prove them in under a second.
         source = (_EXAMPLES / "data" / "QF_LIA_cut_lemma_03_012.smt2").read_text()
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = proof_certificate.export_clause_log_certificate(source, options=_OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         wide = [node for node in _th_lemma_nodes(certificate) if _parameters(certificate, node)[0] == "farkas"
                 and len(graph.clause(graph.conclusion(node))) > 20

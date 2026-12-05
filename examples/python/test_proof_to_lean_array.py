@@ -2515,8 +2515,24 @@ _FRAGMENTS["real_nested"] = "qf_uflira"
 _FRAGMENTS.update((name, "qf_uflia") for name in NESTED_ARRAY_INPUTS if name not in _FRAGMENTS)
 
 
-def _export(source):
-    return proof_certificate.export_clause_log_certificate(source)
+# The search that found the proofs some tests are about. sat.branching.stale_lowest
+# (default since 2026-12-03) finds others: register_file_instance(8) then needs no
+# array lemma, and QF_LIA cut_lemma_03_012 gets 316 wide Farkas combinations, not 2.
+_OLD_BRANCHING = ("sat.branching.stale_lowest=false",)
+
+
+def _on_grind_path():
+    """Patch _array_axiom_lemma out, for a test of the grind proof of array lemmas.
+
+    Read over write and extensionality instances are proved by the array
+    axiom they instantiate (test_proof_to_lean_array_axioms); every other
+    array lemma keeps the grind proof and its facts, which these tests check.
+    """
+    return mock.patch.object(proof_to_lean, "_array_axiom_lemma", lambda *arguments: None)
+
+
+def _export(source, options=()):
+    return proof_certificate.export_clause_log_certificate(source, options=options)
 
 
 def _declarations(certificate, kind):
@@ -2838,6 +2854,7 @@ class TestArrayValidation(unittest.TestCase):
                                              self.certificates["read_of_an_array_equated_to_a_constant"])
         self.assertNotRegex(text, r"have _dc\d+_\d+ ")
 
+    @_on_grind_path()
     def test_extensionality_witnesses_commute(self):
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["commuted_extensionality_witnesses"],
                                          self.certificates["commuted_extensionality_witnesses"])
@@ -2938,6 +2955,7 @@ class TestArrayValidation(unittest.TestCase):
         self._rejects("real_index_read", relabelled_sort("(Array Real Real)", "(Array Int Real)"),
                       "certificate source does not match the original input")
 
+    @_on_grind_path()
     def test_array_function_encoding(self):
         """A function into arrays is a family per Lean array type; its applications are tied to their bodies."""
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["function_into_arrays"],
@@ -3107,6 +3125,7 @@ class TestArrayValidation(unittest.TestCase):
         self._rejects("bool_index_negated_stores", double_negation_concluded_negated,
                       "incorrect unit-resolution conclusion")
 
+    @_on_grind_path()
     def test_nested_array_encoding(self):
         """A nested array is a function into or over functions; witnesses over array indices are constant functions."""
         def text(name):
@@ -4199,6 +4218,7 @@ class TestArrayValidation(unittest.TestCase):
                 self.assertEqual(witnesses[0]["name"], "array-ext")
                 self.assertEqual(witnesses[0]["parameters"], [])
 
+    @_on_grind_path()
     def test_encoding(self):
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["store_commutes"], self.certificates["store_commutes"])
         self.assertIn("  arrs : Nat -> U -> U", text)
@@ -4219,6 +4239,7 @@ class TestArrayValidation(unittest.TestCase):
         two = proof_to_lean.reconstruct(ARRAY_INPUTS["two_array_sorts"], self.certificates["two_array_sorts"])
         self.assertIn('-- Array sorts "(Array Index Element)", "(Array Index Key)" are functions', two)
 
+    @_on_grind_path()
     def test_array_facts_are_stated_over_folded_definitions(self):
         """Array facts and ite gates name the definitions they mention and are reverted around the unfold.
 
@@ -4276,6 +4297,7 @@ class TestArrayValidation(unittest.TestCase):
                 self.assertNotIn("sorry", text)
                 self.assertNotIn("axiom ", text)
 
+    @_on_grind_path()
     def test_congruence_lemmas_state_no_ite_gates_or_array_axioms(self):
         """euf lemmas get no ite gates, array axiom instances, omega, or unfolded ites.
 
@@ -4293,9 +4315,12 @@ class TestArrayValidation(unittest.TestCase):
         reachable node, 0.45 MB now; dlx-regfile's 1.75 MB, 0.72 MB now).
         """
         source = register_file_instance(8)
-        certificate = _export(source)
+        certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
-        text = proof_to_lean.reconstruct(source, certificate)
+        # The grind proof of an euf lemma, which a lemma its congruence
+        # derivation does not prove keeps (test_proof_to_lean_congruence).
+        with mock.patch.object(proof_to_lean, "_congruence_derivation", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, certificate)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
         hints = {int(node): graph.decl(int(node)).parameters[0] for node in lemmas}
         congruences = [node for node, hint in hints.items() if hint == "euf"]
@@ -4341,6 +4366,7 @@ class TestArrayValidation(unittest.TestCase):
         self.assertNotRegex(others, r"have _g\d+_0 ")
         self.assertRegex(others, r"have _s\d+ := _store_apply ")
 
+    @_on_grind_path()
     def test_array_lemmas_keep_their_ites_folded(self):
         """array lemmas get no ite gates and no reads through ites, and unfold no ite.
 
@@ -4356,7 +4382,7 @@ class TestArrayValidation(unittest.TestCase):
         25 s and 2.2 GB folded.
         """
         source = register_file_instance(8)
-        certificate = _export(source)
+        certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
@@ -4883,9 +4909,9 @@ def _without_facts(text, matches):
     return "\n".join(kept)
 
 
-def _check_in_lean(test, source, fragment):
+def _check_in_lean(test, source, fragment, options=()):
     """Export through the clause log, reconstruct, and kernel-check; return the certificate."""
-    certificate = _export(source)
+    certificate = _export(source, options)
     test.assertEqual(certificate["fragment"], fragment)
     _, report = lean_test_support.check(test, source, certificate)
     test.assertTrue(_STANDARD_AXIOMS in report or "does not depend on any axioms" in report, report)
@@ -5017,6 +5043,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
                 folded += 1
         self.assertGreater(folded, 50)
 
+    @_on_grind_path()
     def test_array_lemmas_over_ite_chains_verify(self):
         """The array lemmas of register_file_instance(8) verify with their ites folded and no gates.
 
@@ -5024,7 +5051,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
         chains, and their folded proof is their only one.
         """
         source = register_file_instance(8)
-        certificate = _check_in_lean(self, source, "qf_uflia")
+        certificate = _check_in_lean(self, source, "qf_uflia", _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
         folded = 0
@@ -5111,6 +5138,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
                 for error in errors:
                     self.assertIn("`grind` failed", error)
 
+    @_on_grind_path()
     def test_array_facts_are_needed(self):
         """Without the _store_apply, _array_ext, and default-value facts grind cannot prove the array lemmas."""
         for name in ("store_commutes", "int_store_commutes", "z3test_2549", "store_over_constants",
@@ -5138,7 +5166,10 @@ class TestArrayLeanIntegration(unittest.TestCase):
     def test_application_facts_are_needed(self):
         """Without the _t facts of applications into arrays grind cannot compare them by their arguments."""
         source = ARRAY_INPUTS["function_into_arrays"]
-        text = proof_to_lean.reconstruct(source, _export(source))
+        # The facts grind needs: an euf lemma its congruence derivation
+        # proves needs none (test_proof_to_lean_congruence).
+        with mock.patch.object(proof_to_lean, "_congruence_derivation", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, _export(source))
         application = re.compile(r"^\s*have _t\d+ : \(term_\d+ [^)]*\) = _m\.arrs_funs ")
         lines = text.split("\n")
         self.assertTrue(any(map(application.match, lines)), text)

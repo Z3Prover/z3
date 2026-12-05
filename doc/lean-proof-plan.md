@@ -1750,6 +1750,107 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Array axiom instances are applied, not grinded (2026-12-05)
+
+Scale, not breadth. A clause-log `array` th-lemma is one instance of an
+array axiom over the terms of its literals. Such a lemma went to grind with a
+`_t` fact for every store below its terms. On QF_AX
+`storecomm_t1_np_nf_ai_00030_006`, 121 lemmas stated about 90 facts each,
+536 kB of the 1.9 MB of Lean. On `storecomm_t1_np_nf_ai_00040_005` the 161
+array lemmas took 194 s of CPU. `_array_axiom_lemma` now writes the three
+shapes Z3's array solver logs as one application of the certificate's own
+theorems over the folded terms:
+- a read over a write at the written index: `_store_apply` and `ite_eq_left`;
+- a read at another index: by cases on the index equality, `_store_apply`
+  and `ite_eq_right`;
+- extensionality: `_array_ext` over the witness's own arguments.
+
+Either orientation of each equality and either order of the disjuncts is
+accepted. Every other array lemma keeps grind with its facts: maps,
+constant arrays, default values, sets, reads over ites, Bool elements or
+indices, several indices. Measured:
+- 00030_006: 1.89 to 1.38 MB, and 9.5 to 6.0 s wall (CPU 155 to 24 s).
+- 00040_005: 3.52 to 2.62 MB, and 17.2 to 11.1 s wall (CPU 304 to 51 s).
+
+Tests: `test_proof_to_lean_array_axioms.py`. Nine grind-path tests of
+`test_proof_to_lean_array.py` now patch `_array_axiom_lemma` out.
+
+### Wide euf lemmas are proved by their congruence derivation (2026-12-05)
+
+Scale, not breadth. A clause-log `euf` th-lemma is a congruence-closure
+conflict, and grind (`_CONGRUENCE_TACTIC`) was its only proof. Grind's cost
+grew much faster than the literals: a 403-literal congruence chain took
+44 s of Lean, and z3test's QF_AUFLIA `storecomm_t2_np_sf_ni_00030_007`
+(5.9 kB) took 12.3 s of wall time and 119 s of CPU, above the probe's 10 s.
+For a clause of more than 20 literals, `_congruence_derivation` now replays
+the closure in Python with a proof forest. It writes the derivation over
+the folded goal: the clause peeled one disjunct at a time, one `have` per
+hypothesis and per congruence step (`congrArg` over the body of an
+uninterpreted application, `_select`, `_store` or `_array_diff`, one
+argument at a time), and `Eq.trans` and `Eq.symm` along the forest. Grind
+over the unfolded literals stays the fallback under `first`; smaller
+lemmas keep grind alone. storecomm now takes 8.4 s wall and 53 s CPU, and
+the 403-literal chain 12.8 s wall. Tests:
+`test_proof_to_lean_congruence.py`, where the large lemmas must check with
+every grind replaced by `fail`.
+
+Update (2026-12-05): every euf lemma is now derived, whatever its size, and
+the derivation is its whole proof (`_congruence_lemma`), with no grind
+fallback. Small lemmas cost grind too, because `_grind_lemma` states a fact
+for every store below their terms. On QF_AX `storecomm_t1_np_nf_ai_00030_006`,
+the euf lemmas of at most 20 literals took most of 738 s of CPU. The
+fallbacks Lean parsed but never ran doubled the text. Measured on that
+input: 4.1 MB of Lean and 18.8 s wall before, 1.9 MB and 9.4 s after. Only
+lemmas the replay does not close keep grind with its facts: those with a
+literal over a predicate, a Boolean or a theory fact. The array lemmas'
+store facts are this family's next cost. Tests:
+`TestDerivationsWithoutGrind` in `test_proof_to_lean_congruence.py`.
+
+### Legacy rewrites over shared gates are proved by their structure first (2026-12-05)
+
+Scale, not breadth. The legacy core logs one `rewrite` per gate of a
+let-shared circuit when its rewriter normalizes the comparisons and
+reshapes the ites inside, and the two sides read the same gates below the
+rewritten one, each several times. Over at most 16 theory atoms such a
+rewrite went to the unfolded theory tactic, which unfolds the shared gates
+(a five-level chain ran out of heartbeats). Above that it went to the
+normalized rewrite, whose statement `_render_structure` writes as a tree:
+QF_IDL `BinarySearch_safe_bgmc002` (7.5 kB) gave 16.5 MB of Lean, which Lean
+rejected on kernel memory after 671 s. Now a rewrite whose sides share a
+compound gate that one side reads in two places (`_shared_gates`) tries
+`_leaf_equivalence` first, at any size. Its proof keeps the goal folded and
+reads each shared gate once, and the theory tactic stays the fallback.
+BinarySearch now gives 1.45 MB and 16-level ite and iff chains 428 and
+329 kB (59.7 and 17.5 MB before). Rewrites whose shared gates each side reads
+once keep their proofs: QG regroupings and the reshaped-ite normalized
+rewrites. The clause-log texts of the sample files are byte for byte the
+same. Of their legacy texts, those of FISCHER6-4, plan-21, qlock-4-10-8,
+the tta_startup pair and the gensys pair change. FISCHER6-4 and
+gensys_icl1228 were checked in Lean. `normalized_rewrite_N` statements are
+still trees for rewrites that reach them without such sharing. Tests:
+`test_proof_to_lean_shared.py` (`TestSharedGateRewrites`,
+`TestSharedCircuitRewrites`).
+
+### Shared gates hash once: structures and gate keys are interned (2026-12-05)
+
+Scale, not breadth. A gate read by several parents is one shared child of
+its Boolean structure, and an ite or xor reads a child twice, so a circuit's
+structure is a DAG whose expansion as a tree is exponential in its depth.
+Python before 3.14 does not cache a tuple's hash, so every dict lookup of
+the prover (`_structure_names`, `_PropositionalProver`) and of
+`_def_axiom_lemma` (`_gate_key`) walked that tree: under Python 3.12 the
+cnf lemma of `ckt_PROP1_tf_10` (3,664 structures, 2.7e11 as a tree) and the
+gate clauses of `ckt_PROP1_tf_20` never finished, and gated CI shard 1 hit
+its 90-minute limit. `_structure` now builds every structure node and gate
+key once, as a tuple subclass with its hash computed from its children's;
+it equals and hashes like the plain tuple. The Lean text of the 16 sample
+files that export and of depth-8 gate chains is byte for byte the same.
+Measured under Python 3.12.3: `tf_10` reconstructs in 0.8 s, `tf_20` in
+12 s (its slow test passes in 112 s), and chains of 40 let-bound gates in
+well under a second each. Tests: `test_proof_to_lean_shared.py` (four
+chains from `shared_gate_chain`, each reconstructed in a child process with
+a time limit and checked by Lean, and `tf_10` within 120 s).
+
 ### A wide unit resolution keeps its literals where they are (2026-11-17)
 
 Scale, not breadth: a cost that grew with the square of a clause's width. A
@@ -5294,6 +5395,23 @@ now when the replay frontend exits inside a log instead of ending the
 binary successfully with the remaining checks unrun.
 
 ## Arithmetic proof infrastructure
+
+### The legacy export reads only the hint of the LP context (2026-12-05)
+
+Scale, not breadth. Every legacy LP step (`lp-input`, `lp-linear`, ...)
+cites one `lp-context` th-lemma as its first premise, whose parameters
+encode the LP's columns (about 8 per column). `_proof_arguments` recognized
+the context with `FuncDeclRef.params()`, reading every parameter at every
+visit of a citing step: BART-PT-002 RF-00 read a context of 10,283
+parameters 299 times, and the export took 14 s for an input Z3 solves in
+0.05 s (the probe's "native certificate production timed out"). It now
+reads the theory and hint symbols alone (`_leading_symbols`). Legacy
+export, before and after: RF-00 15.6 to 1.6 s, BART-PT-040 RC-14 80 to
+16 s, bofill ex11200_2600_100 51 to 6 s, Wisa xs-11-18-3-3-4-1 91 to 9 s;
+the certificates of the 46 QF_LIA and QF_UFLIA smtlib-sample files that
+export within 120 s are the same byte for byte. Most of these still take
+10 to 28 s of Lean, above the probe's limit. Tests:
+`test_proof_to_lean_lp_context.py`.
 
 ### The rewriter's sign split of a factored product (2026-11-13)
 

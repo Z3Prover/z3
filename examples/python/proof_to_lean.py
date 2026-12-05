@@ -3932,6 +3932,316 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
                                           "".join(" _step_%d" % premise for premise in premises))
 
 
+# The applications whose congruence _congruence_derivation derives: their bodies
+# (_term_body) read each argument once, in order, as a term.
+_CONGRUENCE_KINDS = (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT)
+
+
+def _array_axiom_lemma(graph, node):
+    """The lemma of an array th-lemma applying the array axiom it instantiates, and its term, or None.
+
+    The clause-log array lemmas Z3's array solver logs are instances of
+    three axioms over the terms of their literals, each one application of
+    the theorems of _ARRAY_DEFINITIONS over the folded terms (the kernel
+    unfolds the definitions where the theorem meets them):
+
+    - a read over a write at the written index, (= (select (store b i v) i)
+      v): _store_apply and ite_eq_left;
+    - a read over a write at another index, (or (= i j) (= (select (store b
+      i v) j) (select b j))): _store_apply and ite_eq_right, by cases on
+      j = i;
+    - extensionality, (or (= a b) (not (= (select a d) (select b d)))) with
+      d = (array-ext a b) or (array-ext b a): _array_ext over d's own
+      arguments.
+
+    Each equality is taken in either orientation and the disjuncts in either
+    order. These lemmas went to grind with a fact for every store below
+    their terms: z3test's QF_AX storecomm_t1_np_nf_ai_00030_006 stated about
+    90 per lemma over its 121 array lemmas (536 kB of its 1.9 MB of Lean),
+    and the 161 array lemmas of storecomm_t1_np_nf_ai_00040_005 took 194 s
+    of CPU. None for any other shape (maps, constant arrays, default values,
+    sets, reads over ites, Bool elements or indices, several indices), which
+    goes to grind with its facts as before.
+    """
+    if graph.arguments(node)[:-1]:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+
+    def equality(formula):
+        """The two sides of an equality between terms, or None."""
+        if graph.kind(formula) != z3.Z3_OP_EQ:
+            return None
+        sides = tuple(graph.arguments(formula))
+        return sides if len(sides) == 2 and all(graph.is_term(side) for side in sides) else None
+
+    def application(term, kind, arity):
+        """The arguments of a term of kind and arity, all of them terms, or None."""
+        arguments = graph.arguments(term)
+        if graph.kind(term) != kind or len(arguments) != arity or not all(map(graph.is_term, arguments)):
+            return None
+        return arguments
+
+    def store_read(read):
+        """(b, i, v, j) for (select (store b i v) j), or None."""
+        select = application(read, z3.Z3_OP_SELECT, 2)
+        store = select and application(select[0], z3.Z3_OP_STORE, 3)
+        return tuple(store) + (select[1],) if store else None
+
+    def apply(b, i, v, j):
+        return "(_store_apply %s %s %s %s)" % tuple(_term(graph, term) for term in (b, i, v, j))
+
+    def oriented(proof, sides, wanted):
+        return proof if sides == wanted else "(Eq.symm %s)" % proof
+
+    proof = None
+    if len(literals) == 1:
+        sides = equality(literals[0])
+        for position in range(2 if sides else 0):
+            read = store_read(sides[position])
+            if read and read[1] == read[3] and read[2] == sides[1 - position]:
+                proof = oriented("(Eq.trans %s (ite_eq_left rfl))" % apply(*read),
+                                 (sides[position], sides[1 - position]), sides)
+                break
+    elif len(literals) == 2:
+        for first in range(2):
+            sides, other = equality(literals[first]), literals[1 - first]
+            if sides is None:
+                continue
+            # A read over a write at another index: literals[first] the index equality.
+            reads = equality(other)
+            for position in range(2 if reads else 0):
+                read = store_read(reads[position])
+                if (read and read[1] != read[3] and {read[1], read[3]} == set(sides)
+                        and tuple(application(reads[1 - position], z3.Z3_OP_SELECT, 2) or ()) == (read[0], read[3])):
+                    _, i, _, j = read
+                    proof = "(Classical.byCases (fun (_h : %s = %s) => %s) (fun _h => %s))" % (
+                        _term(graph, j), _term(graph, i), _inject(first, 2, oriented("_h", (j, i), sides)),
+                        _inject(1 - first, 2, oriented("(Eq.trans %s (ite_eq_right _h))" % apply(*read),
+                                                       (reads[position], reads[1 - position]), reads)))
+                    break
+            # Extensionality: literals[first] the equality of the arrays.
+            reads = equality(graph.arguments(other)[0]) if graph.kind(other) == z3.Z3_OP_NOT else None
+            if proof is None and reads:
+                left, right = (application(read, z3.Z3_OP_SELECT, 2) for read in reads)
+                witness = left and right and left[1] == right[1] and application(left[1], z3.Z3_OP_ARRAY_EXT, 2)
+                if witness and {left[0], right[0]} == set(sides) == set(witness) and sides[0] != sides[1]:
+                    a, b = witness
+                    proof = "(Or.elim (_array_ext %s %s %s) (fun _e => %s) (fun _n => %s))" % (
+                        _nonempty(graph, graph.decl(left[1]).range), _term(graph, a), _term(graph, b),
+                        _inject(first, 2, oriented("_e", (a, b), sides)),
+                        _inject(1 - first, 2, "_n" if (left[0], right[0]) == (a, b) else "(fun _e => _n (Eq.symm _e))"))
+            if proof is not None:
+                break
+    if proof is None:
+        return None
+    return (["", "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+             "    : %s := by" % _formula(graph, conclusion), "  exact %s" % proof],
+            "(th_lemma_%d _atoms%s)" % (node, graph.valuation))
+
+
+def _congruence_lemma(graph, node, variable_indices):
+    """The lemma of an euf th-lemma proved by its congruence derivation alone, and its term, or None."""
+    derivation = _congruence_derivation(graph, node, variable_indices)
+    if derivation is None:
+        return None
+    lines = ["", "set_option maxHeartbeats 1000000 in",
+             "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+             "    : %s := by" % _formula(graph, graph.conclusion(node))]
+    lines.extend("  " + line for line in derivation)
+    return lines, "(th_lemma_%d _atoms%s)" % (node, graph.valuation)
+
+
+def _congruence_derivation(graph, node, variable_indices):
+    """Tactic lines proving an euf th-lemma by its congruence derivation, over the folded goal, or None.
+
+    An euf lemma is a congruence-closure conflict: its clause denies
+    equalities between terms (the literals (not (= a b))) and asserts one
+    that follows from them (a literal (= c d)). The closure is replayed
+    here over the terms of the literals, with a proof forest (each merge
+    records the hypothesis or the two applications with equal arguments it
+    came from, _CONGRUENCE_KINDS), and the proof is that derivation written
+    out: the clause negated and peeled one disjunct at a time, one `have`
+    per hypothesis used and per congruence step (congrArg over the
+    application's body, one differing argument abstracted at a time), and
+    Eq.trans and Eq.symm along the forest's paths. Terms stay folded by
+    name; the kernel unfolds a definition where an application's body meets
+    it. grind alone proved these lemmas, at a cost growing much faster
+    than the literals: a 403-literal chain took 35 s and 2.8 GB of Lean,
+    and the 31 euf lemmas of 80 to 121 literals of z3test's QF_AUFLIA
+    storecomm_t2_np_sf_ni_00030_007 took 88 of the 134 s of CPU of its
+    certificate. Small lemmas cost grind too: it states a fact for every
+    store below their terms, and the 335 euf lemmas of at most 20 literals
+    of z3test's QF_AX storecomm_t1_np_nf_ai_00030_006 took most of 738 s of
+    CPU (19 s derived). The derivation is the lemma's whole proof
+    (_congruence_lemma), at any size, with no grind fallback: it is checked
+    here as it is written, and Lean rejecting it would be a bug, which an
+    unused fallback would only hide while doubling the text (that input's
+    4.5 MB of Lean were 1.9 MB without them). None for any other step, and
+    when the replay does not reach an asserted equality (a literal over a
+    predicate, a Boolean, or a theory fact): the lemma then goes to grind,
+    with its facts, as before.
+    """
+    if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+
+    def term_equality(formula):
+        if graph.kind(formula) != z3.Z3_OP_EQ:
+            return None
+        sides = graph.arguments(formula)
+        return tuple(sides) if len(sides) == 2 and all(graph.is_term(side) for side in sides) else None
+
+    hypotheses, goals = [], []
+    for position, literal in enumerate(literals):
+        if graph.kind(literal) == z3.Z3_OP_NOT:
+            sides = term_equality(graph.arguments(literal)[0])
+            if sides is not None:
+                hypotheses.append((position, sides))
+        else:
+            sides = term_equality(literal)
+            if sides is not None:
+                goals.append((position, sides))
+    if not goals:
+        return None
+    terms, pending = set(), [side for _, sides in hypotheses + goals for side in sides]
+    while pending:
+        term = pending.pop()
+        if term not in terms and graph.is_term(term):
+            terms.add(term)
+            pending.extend(graph.arguments(term))
+    applications = [term for term in sorted(terms) if graph.kind(term) in _CONGRUENCE_KINDS
+                    and graph.arguments(term) and all(graph.is_term(argument) for argument in graph.arguments(term))]
+    representative, members = {term: term for term in terms}, {term: [term] for term in terms}
+    edges = {term: None for term in terms}  # the proof forest: term -> (neighbour, reason)
+
+    def merge(left, right, reason):
+        if representative[left] == representative[right]:
+            return False
+        path, current = [], left  # left becomes the root of its tree, then points to right
+        while edges[current] is not None:
+            path.append((current, edges[current]))
+            current = edges[current][0]
+        for child, (parent, why) in path:
+            edges[parent] = (child, why)
+        edges[left] = (right, reason)
+        small, large = sorted((representative[left], representative[right]), key=lambda rep: len(members[rep]))
+        for member in members.pop(small):
+            representative[member] = large
+            members[large].append(member)
+        return True
+
+    for position, (left, right) in hypotheses:
+        merge(left, right, ("hypothesis", position, left, right))
+    changed = True
+    while changed:
+        changed, signatures = False, {}
+        for application in applications:
+            signature = (graph.nodes[application].declaration,
+                         tuple(representative[argument] for argument in graph.arguments(application)))
+            other = signatures.setdefault(signature, application)
+            if other != application and merge(application, other, ("congruence", application, other)):
+                changed = True
+    goal = next(((position, sides) for position, sides in goals
+                  if representative[sides[0]] == representative[sides[1]]), None)
+    if goal is None:
+        return None
+    used, steps, congruences = set(), [], {}
+
+    def oriented(proof, sides, wanted):
+        return proof if sides == wanted else "(Eq.symm %s)" % proof
+
+    def edge_proof(child, parent, reason):
+        if reason[0] == "hypothesis":
+            used.add(reason[1])
+            return oriented("_eufh%d" % reason[1], reason[2:], (child, parent))
+        return oriented(congruence(*reason[1:]), reason[1:], (child, parent))
+
+    def path(term):
+        nodes, proofs = [term], []
+        while edges[nodes[-1]] is not None:
+            parent, reason = edges[nodes[-1]]
+            proofs.append((nodes[-1], parent, reason))
+            nodes.append(parent)
+        return nodes, proofs
+
+    def chain(proofs):
+        result = None
+        for proof in reversed(proofs):
+            result = proof if result is None else "(Eq.trans %s %s)" % (proof, result)
+        return result
+
+    def explain(left, right):
+        """A proof of left = right from the forest's path between them."""
+        if left == right:
+            return "rfl"
+        left_nodes, left_edges = path(left)
+        right_nodes, right_edges = path(right)
+        common = set(left_nodes)
+        meet = next(index for index, term in enumerate(right_nodes) if term in common)
+        to_meet = left_edges[:left_nodes.index(right_nodes[meet])]
+        from_right = right_edges[:meet]
+        proofs = [edge_proof(*edge) for edge in to_meet]
+        proofs += ["(Eq.symm %s)" % edge_proof(*edge) for edge in reversed(from_right)]
+        return chain(proofs)
+
+    def congruence(left, right):
+        """The name of the `have` proving left = right, two applications with equal arguments."""
+        if (left, right) in congruences:
+            return congruences[(left, right)]
+        pairs = list(zip(graph.arguments(left), graph.arguments(right)))
+        differing = [(position, pair) for position, pair in enumerate(pairs) if pair[0] != pair[1]]
+        proofs = [explain(*pair) for _, pair in differing]
+
+        def body(abstracted):
+            """The application's body: the argument at position abstracted as _x, the right's before it."""
+            positions = iter(range(len(pairs)))
+
+            def placeholder(argument):
+                position = next(positions, None)
+                if position is None:
+                    raise ReconstructionError("an application body that does not read each argument once")
+                return "_x" if position == abstracted else _term(graph, pairs[position][position < abstracted])
+
+            rendered = _term_body(graph, left, variable_indices, term=placeholder)
+            if next(positions, None) is not None:
+                raise ReconstructionError("an application body that does not read each argument once")
+            return rendered
+
+        # One argument at a time: congr over a function of all the differing
+        # arguments unifies its application with the folded definition
+        # first-order (the definition's last argument taken for the
+        # function's), so each step abstracts one argument (congrArg).
+        proof = chain(["(congrArg (fun (_x : %s) => %s) %s)" % (graph.lean_type(pair[0]), body(position), argument)
+                       for (position, pair), argument in zip(differing, proofs)]) or "rfl"
+        name = "_eufc%d_%d" % (left, right)
+        steps.append("have %s : %s = %s := %s" % (name, _term(graph, left), _term(graph, right), proof))
+        congruences[(left, right)] = name
+        return name
+
+    position, (left, right) = goal
+    try:
+        proof = explain(left, right)
+    except (RecursionError, ReconstructionError):
+        return None
+    count = len(literals)
+
+    def disjunct(index, value):
+        return "(_eufn%d %s)" % (index, value if index == count - 1 else "(Or.inl %s)" % value)
+
+    lines = ["refine Classical.byContradiction fun (_eufn0 : Not %s) => ?_" % _formula(graph, conclusion)]
+    lines.extend("have _eufn%d := fun _x => _eufn%d (Or.inr _x)" % (index + 1, index)
+                 for index in range(max(used | {position})))
+    sides = dict(hypotheses)
+    lines.extend("have _eufh%d : %s = %s := Classical.byContradiction fun _x => %s" % (
+        index, _term(graph, sides[index][0]), _term(graph, sides[index][1]), disjunct(index, "_x"))
+        for index in sorted(used))
+    lines.extend(steps)
+    lines.append("exact %s" % disjunct(position, proof))
+    return lines
+
+
 def _map_read_values(graph, conclusion):
     """The terms a clause's literals equate with a read or the default value of a map or set operator.
 
@@ -7174,6 +7484,42 @@ def _condition_key(graph, relation, terms, constant):
     return (relation, tuple(sorted(keyed.items(), key=repr)), constant), swapped
 
 
+class _Structure(tuple):
+    """A Boolean structure node (_boolean_structure) or gate key (_gate_key), built by _structure only.
+
+    It is the structure's tuple, equal to and hashing like a plain tuple of
+    the same elements, so the prover's own tuples (("not", s), links)
+    compare with it and look it up; only its hash is computed once.
+    """
+
+    def __hash__(self):
+        return self.hash
+
+
+# The structures built so far, each its own canonical object (_structure);
+# reconstruct empties it.
+_STRUCTURES = {}
+
+
+def _structure(*elements):
+    """The structure node of elements, one object per structure, with its hash computed once.
+
+    A gate read by several parents is one shared child, and an ite or xor
+    reads a child twice (_boolean_connective), so a circuit's structure is
+    a DAG whose expansion as a tree is exponential in its depth. Python
+    before 3.14 does not cache the hash of a tuple, and hashing a nested
+    tuple, at every dict lookup of the prover, walked that tree: a cnf
+    lemma over the ten-frame QF_IDL circuit ckt_PROP1_tf_10 (3,664
+    structures, 2.7e11 as a tree) never finished. The hash is computed once
+    from the children's, and equal structures are one object, so comparing
+    two structures stops at their children by identity: both cost the
+    arity, whatever the depth.
+    """
+    node = _Structure(elements)
+    node.hash = tuple.__hash__(node)
+    return _STRUCTURES.setdefault(node, node)
+
+
 def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthetic=None):
     """Return the propositional structure of a Boolean node over the atoms, as Lean reads it.
 
@@ -7183,9 +7529,9 @@ def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthe
     disjunctions of fewer than two arguments are expanded exactly as
     _formula_body renders them, so a proof term built over the structure
     type-checks against the unfolded definitions. A node shared by several
-    parents is read once (memo); its structure object is shared, but the
-    structure is still a tree, so hashing and rendering it expand the
-    sharing.
+    parents is read once (memo), and every node of a structure is built by
+    _structure, so that hashing and comparing it does not expand the
+    sharing; _render_structure renders a shared node once.
 
     With leaves (a dict), a theory atom (an equality, a comparison, or a
     distinct over terms, or a predicate application) is the opaque leaf
@@ -7216,17 +7562,17 @@ def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthe
         if expanded:
             memo[current] = _boolean_connective(kind, [memo[argument] for argument in arguments])
         elif kind == z3.Z3_OP_UNINTERPRETED and not arguments:
-            memo[current] = ("atom", atom_indices[graph.nodes[current].declaration])
+            memo[current] = _structure("atom", atom_indices[graph.nodes[current].declaration])
         elif _trivial_distinct(graph, current):
-            memo[current] = ("true",)  # over a term as well as over an atom
+            memo[current] = _structure("true")  # over a term as well as over an atom
         elif leaves is not None and arguments and (kind == z3.Z3_OP_UNINTERPRETED or graph.is_term(arguments[0])):
             pairs = _distinct_pair_leaves(graph, current, leaves)
             if pairs is None:
-                memo[current] = leaves.setdefault(current, ("leaf", current, _formula(graph, current)))
+                memo[current] = leaves.setdefault(current, _structure("leaf", current, _formula(graph, current)))
             else:
                 if synthetic is not None:
                     synthetic.update((pair[1], pair) for pair in pairs if pair[1] < 0)
-                memo[current] = _structure_fold("and", [("not", pair) for pair in pairs])
+                memo[current] = _structure_fold("and", [_structure("not", pair) for pair in pairs])
         else:
             pending.append((current, True))
             pending.extend((argument, False) for argument in reversed(arguments))
@@ -7264,37 +7610,40 @@ def _distinct_pair_leaves(graph, node, leaves):
     if all(equality is None and (right, left) not in graph.equalities for left, right, equality in pairs) \
             and graph.distinct_term_sets.get(tuple(sorted(arguments)), 0) < 2:
         return None
-    return [("leaf", -(1 + left * len(graph.nodes) + right),
-             "(%s = %s)" % (_term(graph, left), _term(graph, right)))
-            if equality is None else leaves.setdefault(equality, ("leaf", equality, _formula(graph, equality)))
+    return [_structure("leaf", -(1 + left * len(graph.nodes) + right),
+                       "(%s = %s)" % (_term(graph, left), _term(graph, right)))
+            if equality is None
+            else leaves.setdefault(equality, _structure("leaf", equality, _formula(graph, equality)))
             for left, right, equality in pairs]
 
 
 def _boolean_connective(kind, children):
     if kind == z3.Z3_OP_TRUE:
-        return ("true",)
+        return _structure("true")
     if kind == z3.Z3_OP_FALSE:
-        return ("false",)
+        return _structure("false")
     if kind == z3.Z3_OP_NOT:
-        return ("not", children[0])
+        return _structure("not", children[0])
     if kind == z3.Z3_OP_AND:
         return _structure_fold("and", children)
     if kind == z3.Z3_OP_OR:
         return _structure_fold("or", children)
     if kind == z3.Z3_OP_IMPLIES:
-        return ("implies",) + tuple(children)
+        return _structure("implies", *children)
     if kind in (z3.Z3_OP_EQ, z3.Z3_OP_IFF):
-        return ("iff",) + tuple(children)
+        return _structure("iff", *children)
     if kind == z3.Z3_OP_XOR:
         if len(children) == 1:
             return children[0]  # (xor p) renders as p
         left, right = children
-        return ("or", ("and", left, ("not", right)), ("and", ("not", left), right))
+        return _structure("or", _structure("and", left, _structure("not", right)),
+                          _structure("and", _structure("not", left), right))
     if kind == z3.Z3_OP_ITE:
         condition, then_branch, else_branch = children
-        return ("or", ("and", condition, then_branch), ("and", ("not", condition), else_branch))
+        return _structure("or", _structure("and", condition, then_branch),
+                          _structure("and", _structure("not", condition), else_branch))
     if kind == z3.Z3_OP_DISTINCT:
-        return _structure_fold("and", [("not", ("iff", left, right))
+        return _structure_fold("and", [_structure("not", _structure("iff", left, right))
                                        for index, left in enumerate(children) for right in children[index + 1:]])
     raise ReconstructionError("unsupported Boolean expression")
 
@@ -7302,10 +7651,10 @@ def _boolean_connective(kind, children):
 def _structure_fold(operator, children):
     """An and/or over fewer than two children renders as its unit or as the child itself."""
     if not children:
-        return ("true",) if operator == "and" else ("false",)
+        return _structure("true") if operator == "and" else _structure("false")
     if len(children) == 1:
         return children[0]
-    return (operator,) + tuple(children)
+    return _structure(operator, *children)
 
 
 def _structure_children(structure):
@@ -9370,7 +9719,14 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
                  if graph.kind(formula) in _ARITH_PREDICATE_NAMES.keys() | {z3.Z3_OP_EQ}
                  and graph.arguments(formula) and graph.is_arith(graph.arguments(formula)[0])]
         distinct = any(graph.kind(formula) == z3.Z3_OP_DISTINCT for formula in reachable)
-        if (len(atoms) > _NORMALIZED_REWRITE_ATOMS and not distinct
+        # Two sides reading the same gates below the one rewritten (the
+        # legacy core's rewrites of a let-shared circuit) are related by
+        # their structure first, at any size: the theory tactic unfolds the
+        # shared gates and the normalized rewrite states the sides as trees,
+        # both exponential in the depth of the sharing.
+        shared = _shared_gates(graph, left, right)
+        leaf_proof = _leaf_equivalence(graph, left, right, atom_indices, any_size=True) if shared else None
+        if (leaf_proof is None and len(atoms) > _NORMALIZED_REWRITE_ATOMS and not distinct
                 and _normalizable_rewrite(graph, node, outside, atoms)):
             lines, term = _normalized_rewrite(graph, node, outside, atoms, atom_indices, variable_indices)
         else:
@@ -9379,8 +9735,9 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             # theory atoms: by the structure of the two sides.
             lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
                                        opaque_tactic=_opaque_rewrite_tactic(graph),
-                                       structural=(_sign_split(graph, node, rewrite=True)
-                                                   or _leaf_equivalence(graph, left, right, atom_indices)))
+                                       structural=(_sign_split(graph, node, rewrite=True) or leaf_proof
+                                                   or (None if shared
+                                                       else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term
     proof, atoms = _structural_equivalence(graph, left, right, atom_indices)
     if proof is None:
@@ -9409,7 +9766,37 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
     return lines, atoms, term
 
 
-def _leaf_equivalence(graph, left, right, atom_indices):
+def _shared_gates(graph, left, right):
+    """Whether the sides of a rewrite share a compound gate that one of them reads in two places.
+
+    A compound gate is a Boolean and, or, iff, xor, implies, or ite: a
+    formula over formulas, not an ite term or an equality between terms.
+    Read by two connectives of one side (a negation included), the gate's
+    expansion as a tree doubles at every such level, as in the legacy
+    core's rewrites of a let-shared circuit (see _leaf_equivalence). A gate
+    the two sides share but each reads once (the regrouped clauses of QF_UF
+    QG-classification, the reshaped ites of the spider QF_LRA rewrites)
+    costs its size once per side, and such rewrites keep their proofs.
+    """
+    def gate(formula):
+        arguments = graph.arguments(formula)
+        return (bool(arguments) and graph.kind(formula) in _COMPOUND_GATES + (z3.Z3_OP_NOT,)
+                and not graph.is_term(formula) and not graph.is_term(arguments[-1]))
+
+    sides = [_reachable(graph, side)[0] for side in (left, right)]
+    for reachable in sides:
+        parents = Counter(argument for formula in reachable if gate(formula)
+                          for argument in set(graph.arguments(formula)))
+        if any(count > 1 and formula in sides[0] and formula in sides[1] and gate(formula)
+               and graph.kind(formula) != z3.Z3_OP_NOT for formula, count in parents.items()):
+            return True
+    return False
+
+
+_COMPOUND_GATES = (z3.Z3_OP_AND, z3.Z3_OP_OR, z3.Z3_OP_IFF, z3.Z3_OP_EQ, z3.Z3_OP_XOR, z3.Z3_OP_IMPLIES, z3.Z3_OP_ITE)
+
+
+def _leaf_equivalence(graph, left, right, atom_indices, any_size=False):
     """Tactic lines proving a rewrite between two formulas by their Boolean structure alone, or None.
 
     Every theory atom (an equality or a distinct over terms, a comparison,
@@ -9428,17 +9815,28 @@ def _leaf_equivalence(graph, left, right, atom_indices):
 
     Only for a rewrite over more than _NORMALIZED_REWRITE_ATOMS leaves, the
     size from which the rewrites over arithmetic atoms leave grind too
-    (_normalized_rewrite), and only when the prover finds the proof: a
-    rewrite that rests on what an atom denotes (an equality reoriented or
-    decided) gets none here and goes to the theory tactic as before, which
-    is the fallback of this attempt as well.
+    (_normalized_rewrite), unless any_size (the sides share gates,
+    _shared_gates), and only when the prover finds the proof: a rewrite
+    that rests on what an atom denotes (an equality reoriented or decided)
+    gets none here and goes to the theory tactic as before, which is the
+    fallback of this attempt as well.
+
+    With any_size, a rewrite whose two sides read the same gates below the
+    one rewritten: the legacy core logs one per gate of a let-shared
+    circuit when its rewriter normalizes the comparisons and reshapes the
+    ites inside. Below the threshold the theory tactic unfolded the shared
+    gates and ran out of heartbeats on a five-level chain; above it the
+    normalized rewrite stated both sides as trees (QF_IDL
+    BinarySearch_safe_bgmc002: 16.5 MB of Lean, rejected on kernel memory).
+    The shared gates are one structure each (memo), so the prover reads
+    them once.
     """
     leaves, memo = {}, {}
     try:
         sides = [_boolean_structure(graph, side, atom_indices, memo, leaves) for side in (left, right)]
     except ReconstructionError:
         return None
-    if len(leaves) <= _NORMALIZED_REWRITE_ATOMS:
+    if len(leaves) <= _NORMALIZED_REWRITE_ATOMS and not any_size:
         return None
     prover = _PropositionalProver(*sides, classical=True, **_structure_names(graph, memo), links=True)
     return prover.equivalence(*sides)
@@ -9919,11 +10317,11 @@ def _normalized_rewrite(graph, node, reachable, atoms, atom_indices, variable_in
                 negated = target.startswith("(Not ")
                 name = target[5:-1] if negated else target
                 # A leaf's identity is its atom index (an int, as the split order sorts it with the Boolean atoms).
-                leaf = (("true",) if name == "True" else ("false",) if name == "False"
-                        else ("leaf", int(name[len("_atom"):]), name))
-                structures[formula] = ("not", leaf) if negated else leaf
+                leaf = (_structure("true") if name == "True" else _structure("false") if name == "False"
+                        else _structure("leaf", int(name[len("_atom"):]), name))
+                structures[formula] = _structure("not", leaf) if negated else leaf
             elif graph.kind(formula) == z3.Z3_OP_UNINTERPRETED:
-                structures[formula] = ("atom", atom_indices[graph.nodes[formula].declaration])
+                structures[formula] = _structure("atom", atom_indices[graph.nodes[formula].declaration])
             elif expanded:
                 structures[formula] = _boolean_connective(
                     graph.kind(formula), [structures[arg] for arg in graph.arguments(formula)])
@@ -10238,29 +10636,32 @@ def _gate_key(graph, terms, node, cache):
     distinct over terms unfolds to the same right-nested conjunction of
     disequalities as the and of (not (= ...)) atoms the legacy core pairs it
     with in its gate clauses, and a nested conjunction renders like a flat
-    one; everything else is identified by its interned structure.
+    one; everything else is identified by its interned structure. The keys
+    are built by _structure: the gates of a circuit share their operands,
+    and hashing the keys of the twenty-frame QF_IDL circuit ckt_PROP1_tf_20
+    as nested tuples walked their expansion as trees and never finished.
     """
     if node in cache:
         return cache[node]
     kind, arguments = graph.kind(node), graph.arguments(node)
     if kind == z3.Z3_OP_DISTINCT and arguments and graph.is_term(arguments[0]):
-        conjuncts = [("not", ("eq", terms[left], terms[right]))
+        conjuncts = [_structure("not", _structure("eq", terms[left], terms[right]))
                      for index, left in enumerate(arguments) for right in arguments[index + 1:]]
     elif kind == z3.Z3_OP_AND:
         conjuncts = [_gate_key(graph, terms, argument, cache) for argument in arguments]
     elif kind == z3.Z3_OP_NOT:
         conjuncts = None
-        key = ("not", _gate_key(graph, terms, arguments[0], cache))
+        key = _structure("not", _gate_key(graph, terms, arguments[0], cache))
     elif kind == z3.Z3_OP_EQ and arguments and graph.is_term(arguments[0]):
         conjuncts = None
-        key = ("eq", terms[arguments[0]], terms[arguments[1]])
+        key = _structure("eq", terms[arguments[0]], terms[arguments[1]])
     else:
         conjuncts = None
-        key = ("atom", terms[node])
+        key = _structure("atom", terms[node])
     if conjuncts is not None:
-        key = ("true",)
+        key = _structure("true")
         for conjunct in reversed(conjuncts):
-            key = conjunct if key == ("true",) else ("and", conjunct, key)
+            key = conjunct if key == ("true",) else _structure("and", conjunct, key)
     cache[node] = key
     return key
 
@@ -11367,6 +11768,7 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
 
 def reconstruct(source, certificate):
     """Return Lean source; callers must check it before claiming verification."""
+    _STRUCTURES.clear()  # of the previous reconstruction, which no longer uses them
     graph = _validate_graph(source, certificate)
     terms, tables = _bind_input(source, graph, certificate["fragment"], certificate["query"])
     _, query, queries = query_snapshot(source, certificate["query"])
@@ -11554,6 +11956,12 @@ def reconstruct(source, certificate):
                 lemma, term = _cnf_lemma(graph, node, atom_indices, variable_indices)
             elif graph.decl(node).parameters[0] == "pb":
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
+            elif (graph.decl(node).parameters[0] == "euf"
+                  and (derived := _congruence_lemma(graph, node, variable_indices)) is not None):
+                lemma, term = derived
+            elif (graph.decl(node).parameters[0] == "array"
+                  and (applied := _array_axiom_lemma(graph, node)) is not None):
+                lemma, term = applied
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 import z3
 
@@ -859,7 +860,10 @@ class TestEnumerationValidation(unittest.TestCase):
         source = enumeration_chain_instance(8)
         certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
-        text = proof_to_lean.reconstruct(source, certificate)
+        # The facts of the grind proof of an euf lemma, which a lemma its
+        # congruence derivation does not prove keeps (test_proof_to_lean_congruence).
+        with mock.patch.object(proof_to_lean, "_congruence_derivation", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, certificate)
         lemmas = re.findall(r"\nprivate theorem th_lemma_\d+ (.*?)\n\n", text, re.S)
         cases = re.findall(r"have _ec(\d+) (.*)", "\n".join(lemmas))
         applications = [(int(node), fact) for node, fact in cases if "enum_fcases" in fact]

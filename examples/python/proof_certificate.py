@@ -1396,20 +1396,47 @@ def _integer_coefficients_certify(step, hint, coefficients):
     return linear_combination_refutes(constraints) or (hint == "bound" and bound_combination_refutes(constraints))
 
 
+def _leading_symbols(decl, count):
+    """The first count parameters of decl, each the string of a string symbol or None, read one at a time.
+
+    FuncDeclRef.params reads every parameter. The lp-context th-lemma
+    encodes the LP's columns in its parameters, about 8 per column, and is
+    the first premise of every LP step citing it, so reading all its
+    parameters per citing step made the legacy export cost the citing steps
+    times the columns (BART-PT-002 RF-00: a context of 10,283 parameters
+    read 299 times, 14 s for an input Z3 solves in 0.05 s). The theory and
+    the hint are the first two parameters.
+    """
+    ctx, ast = decl.ctx_ref(), decl.as_ast()
+    symbols = []
+    for index in range(min(count, z3.Z3_get_decl_num_parameters(ctx, ast))):
+        symbol = None
+        if z3.Z3_get_decl_parameter_kind(ctx, ast, index) == z3.Z3_PARAMETER_SYMBOL:
+            symbol = z3.Z3_get_decl_symbol_parameter(ctx, ast, index)
+            symbol = (z3.Z3_get_symbol_string(ctx, symbol)
+                      if z3.Z3_get_symbol_kind(ctx, symbol) == z3.Z3_STRING_SYMBOL else None)
+        symbols.append(symbol)
+    return symbols
+
+
 def _proof_arguments(expr):
-    """Remove the nonlogical LP context; Lean re-proves every remaining inference."""
+    """Remove the nonlogical LP context; Lean re-proves every remaining inference.
+
+    Only the theory and hint parameters of the step and of its context are
+    read (_leading_symbols), never the context's columns.
+    """
     arguments = expr.children()
     if expr.decl().kind() != z3.Z3_OP_PR_TH_LEMMA:
         return arguments
-    parameters = expr.decl().params()
+    parameters = _leading_symbols(expr.decl(), 2)
     if (len(parameters) < 2 or parameters[0] != "arith"
-            or not isinstance(parameters[1], str) or not parameters[1].startswith("lp-")):
+            or parameters[1] is None or not parameters[1].startswith("lp-")):
         return arguments
     if len(arguments) < 2:
         raise ProofExportError("missing LP context")
     context = arguments[0]
     if (context.decl().kind() != z3.Z3_OP_PR_TH_LEMMA
-            or context.decl().params()[:2] != ["arith", "lp-context"]
+            or _leading_symbols(context.decl(), 2) != ["arith", "lp-context"]
             or context.num_args() != 1 or not z3.is_true(context.arg(0))):
         raise ProofExportError("invalid LP context")
     return arguments[1:]
@@ -1983,7 +2010,7 @@ def default_z3_executable():
     return "z3"
 
 
-def export_clause_log_certificate(source, z3_executable=None, timeout=None, query=None, memory=None):
+def export_clause_log_certificate(source, z3_executable=None, timeout=None, query=None, memory=None, options=()):
     """Return a native-style proof bundle built from a sat.smt clause log.
 
     The z3 executable solves the assertions of the selected query (see
@@ -1996,7 +2023,8 @@ def export_clause_log_certificate(source, z3_executable=None, timeout=None, quer
     (seconds) and memory (megabytes) bound each z3 run, the solver's and the
     trimmer's (default: 600 s and 8192 MB), and timeout also bounds the
     replay of the log; a stage that hits either limit raises
-    ProofExportError naming it.
+    ProofExportError naming it. options are NAME=VALUE parameters of the
+    solver run (run_clause_log), such as a search heuristic.
     """
     import proof_clause_log
     context = z3.Context()
@@ -2007,7 +2035,7 @@ def export_clause_log_certificate(source, z3_executable=None, timeout=None, quer
     commands, index, _ = query_snapshot(source, query)
     executable = z3_executable or default_z3_executable()
     try:
-        text = proof_clause_log.run_clause_log(executable, commands, timeout, memory)
+        text = proof_clause_log.run_clause_log(executable, commands, timeout, memory, options)
         text = proof_clause_log.trim_clause_log(executable, text, timeout, memory)
         # A trimmed log that dropped the unit clauses a lemma of the
         # nonlinear solver rests on is replayed untrimmed (build_certificate).
