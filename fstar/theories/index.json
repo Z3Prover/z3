@@ -54,6 +54,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvFactorCommonRightOperand",
+    "theory": "bitvector",
+    "name": "FactorCommonRightOperand",
+    "law": "For every positive width w and all a, b, x : BV(w), bvadd[w](bvmul[w](a,x), bvmul[w](b,x)) = bvmul[w](bvadd[w](a,b), x). All operations are modulo 2^w.",
+    "lemma": "lemma_bv_factor_common_right_operand",
+    "statement": "For every positive width w and all w-bit vectors a, b, and x, (a·x) + (b·x) = (a+b)·x, with addition and multiplication modulo 2^w.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawBvSubAsAddMinusOneMul",
     "theory": "bitvector",
     "name": "SubAsAddMinusOneMul",
