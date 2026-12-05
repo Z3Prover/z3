@@ -9,6 +9,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvConcatAppend",
+    "theory": "bitvector",
+    "name": "ConcatAppend",
+    "law": "Let C(S) concatenate a nonempty sequence of positive-width bitvectors from most to least significant, with C([x]) = x. For any two such sequences U and V, concat(C(U), C(V)) = C(U ++ V), where ++ appends V after U without reordering.",
+    "lemma": "lemma_bv_concat_append",
+    "statement": "For any nonempty sequences U and V of positive-width bitvectors, concat(C(U), C(V)) = C(U ++ V), where C concatenates from most to least significant and ++ preserves operand order.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawBvExtractLowAcrossConcat",
     "theory": "bitvector",
     "name": "ExtractLowAcrossConcat",
