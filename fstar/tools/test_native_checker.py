@@ -481,8 +481,7 @@ SORTED_INTEGER_PRODUCT_CASES = (
 # (ite c (ite d x y) y) = (ite (and c d) x y) and (ite c x (ite d x y)) = (ite (or c d) x y) (the direct
 # path Z3SortedProof.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
 # uninterpreted sort, Int, Real and a datatype (whose metadata selects the sorted-datatype semantics on
-# the default route). The satisfiable mutants (`or` for `and` and back) stay SAT, and a valid merge
-# with a negated inner guard (not one of the laws) leaves its rewrite step pending.
+# the default route). The satisfiable mutants stay SAT.
 ITE_HEADER = "(declare-const c Bool)(declare-const d Bool)"
 ITE_UNINTERPRETED = "(declare-sort U 0)" + ITE_HEADER + "(declare-const x U)(declare-const y U)"
 ITE_DATATYPE = "(declare-datatypes ((B 0)) (((mk (f Int)))))" + ITE_HEADER
@@ -502,6 +501,11 @@ SORTED_DIRECT_ITE_CASES = (
      "(assert (forall ((z U)) (P (ite c z (ite d z y)))))(assert (not (forall ((z U)) (P (ite (or c d) z y)))))"),
     ("datatype-quant-intro-else-merge", ITE_DATATYPE + "(declare-const y B)(declare-fun P (B) Bool)"
      "(assert (forall ((z B)) (P (ite c (ite d z y) y))))(assert (not (forall ((z B)) (P (ite (and c d) z y)))))"),
+    ("complement-merge", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) y x))))"),
+    ("quant-intro-complement-merge", ITE_UNINTERPRETED + "(declare-fun P (U) Bool)"
+     "(assert (forall ((z U)) (P (ite c (ite d z y) z))))"
+     "(assert (not (forall ((z U)) (P (ite (and c (not d)) y z)))))"),
 )
 SORTED_DIRECT_ITE_SATISFIABLE_CASES = (
     ("else-merge-by-or", ITE_UNINTERPRETED + "(assert (not (= (ite c (ite d x y) y) (ite (or c d) x y))))"),
@@ -510,9 +514,11 @@ SORTED_DIRECT_ITE_SATISFIABLE_CASES = (
      "(assert (not (= (ite c (ite d x y) y) (ite (or c d) x y))))"),
     ("datatype-quant-intro-else-merge-by-or", ITE_DATATYPE + "(declare-const y B)(declare-fun P (B) Bool)"
      "(assert (forall ((z B)) (P (ite c (ite d z y) y))))(assert (not (forall ((z B)) (P (ite (or c d) z y)))))"),
+    ("complement-merge-missing-not", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c d) y x))))"),
+    ("complement-merge-unswapped", ITE_UNINTERPRETED +
+     "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) x y))))"),
 )
-SORTED_ITE_NEGATED_GUARD_MERGE = (ITE_UNINTERPRETED +
-                                  "(assert (not (= (ite c (ite d x y) x) (ite (and c (not d)) y x))))")
 
 # Term if-then-else definition axioms in the shapes of Pulse.Lib.Raise q5 (a Universe choice
 # under an Int bound), Pulse.C.Types.Fields q1 (a Term choice under a Boolean-box equation) and
@@ -1168,9 +1174,6 @@ class DirectCheckerTests(unittest.TestCase):
                     self.assertIn("sat\n", interactive.stdout)
                     self.assertNotIn("unsat", interactive.stdout)
                     self.assertNotIn("proof-check", interactive.stdout)
-        result = self.run_checker(SORTED_ITE_NEGATED_GUARD_MERGE, "--sorted-core", "--diagnostics", "--stats")
-        self.assertEqual((result.returncode, result.stdout.strip()), (3, "PARTIAL 1"), result.stderr)
-        self.assertIn("obligation\trewrite\t", result.stderr)
 
     def test_sorted_term_choice_definition_axioms_in_both_modes(self):
         for name, source in SORTED_CHOICE_CASES:

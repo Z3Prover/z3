@@ -1182,7 +1182,9 @@ let ite_laws (x y:expr) : list (expr & expr) = [
   ite_ ic1 (ite_ ic2 x y) y, ite_ (mk_and [ic1; ic2]) x y;
   ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [ic1; ic3; ic2]) x y;
   ite_ (mk_and [ic1; ic3]) (ite_ (mk_and [ic2; ic4]) x y) y, ite_ (mk_and [ic1; ic3; ic2; ic4]) x y;
-  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [mk_and [ic1; ic3]; ic2]) x y]
+  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [mk_and [ic1; ic3]; ic2]) x y;
+  ite_ ic1 (ite_ ic2 x y) x, ite_ (mk_and [ic1; neg ic2]) y x;
+  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) x, ite_ (mk_and [ic1; ic3; neg ic2]) y x]
 
 let arr_s : sort = ArraySort [integer] term
 
@@ -1203,8 +1205,8 @@ let a7_ok (lr:expr & expr) : bool =
   ite_replays [term] (ite_h (fst lr)) (fst lr) (snd lr)
 
 let a7_every_sort ()
-  : Lemma (L.length ite_cases == 42 /\ L.for_all a7_ok ite_cases /\ L.for_all scoped_pair ite_cases) =
-  assert_norm (L.length ite_cases == 42);
+  : Lemma (L.length ite_cases == 54 /\ L.for_all a7_ok ite_cases /\ L.for_all scoped_pair ite_cases) =
+  assert_norm (L.length ite_cases == 54);
   assert_norm (L.for_all a7_ok ite_cases);
   assert_norm (L.for_all scoped_pair ite_cases)
 
@@ -1320,6 +1322,39 @@ let b16_ite_mutants ()
   assert_norm (L.for_all ite_refused b16_mutants);
   assert_norm (L.for_all scoped2 b16_mutants);
   assert_norm (ite_refused b16_inner_sort /\ not (D.scoped scope2 (fst b16_inner_sort)))
+
+let complement_merge_mutants : list (expr & expr) = [
+  ite_ mc1 (ite_ mc2 t0 t1) t0, ite_ (mk_and [mc1; mc2]) t1 t0;
+  ite_ mc1 (ite_ mc2 t0 t1) t0, ite_ (mk_and [mc1; neg mc2]) t0 t1;
+  ite_ mc1 (ite_ mc2 t0 t1) t1, ite_ (mk_and [mc1; neg mc2]) t1 t0;
+  ite_ mc1 (App twin_if [mc2; t0; t1]) t0, ite_ (mk_and [mc1; neg mc2]) t1 t0]
+
+let complement_merge_rejects_mutants ()
+  : Lemma (L.for_all ite_refused complement_merge_mutants /\
+           L.for_all scoped2 complement_merge_mutants) =
+  assert_norm (L.for_all ite_refused complement_merge_mutants);
+  assert_norm (L.for_all scoped2 complement_merge_mutants)
+
+let complement_bound_l : expr = ite_ rb_cond (ite_ mc2 t0 rb_a) t0
+let complement_bound_r : expr = ite_ (mk_and [rb_cond; neg mc2]) rb_a t0
+let complement_bound_cert : U.binder_certificate =
+  ite_cert [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r
+let complement_forward : U.binder_certificate =
+  cert (be "rewrite" (eq complement_bound_l complement_bound_r) [1] ::
+        L.tl complement_bound_cert.U.binder_entries) 2
+
+let complement_merge_preserves_certificate_guards ()
+  : Lemma (
+      ite_replays [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r /\
+      ite_pending [term; integer] (ite_h complement_bound_l) complement_bound_l complement_bound_r /\
+      malformed complement_forward
+        (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_l))
+        (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_r))) =
+  assert_norm (ite_replays [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r);
+  assert_norm (ite_pending [term; integer] (ite_h complement_bound_l) complement_bound_l complement_bound_r);
+  assert_norm (malformed complement_forward
+    (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_l))
+    (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_r)))
 
 (* ---------------------------------------------------------------------- *)
 (* B. Mutants: the actual replay verdicts                                   *)

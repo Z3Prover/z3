@@ -517,6 +517,13 @@ let ite_merged_else (f:func_decl) (c x y c' x' y':expr) : bool =
   | App g [c2; x2; y2] -> g = f && y2 = y && y' = y && x' = x2 && joined B.And c' c c2
   | _ -> false
 
+let ite_merged_else_complement (f:func_decl) (c x y c' x' y':expr) : bool =
+  match x with
+  | App g [c2; x2; y2] ->
+    g = f && x2 = y && x' = y2 && y' = y &&
+    joined B.And c' c (R.mk_not_expr c2)
+  | _ -> false
+
 (* Merge a nested then-branch and complement the joined condition while
    swapping branches: ite (not a) (ite c2 x y) y =
    ite (or a (not c2)) y x. *)
@@ -538,6 +545,7 @@ let ite_rewritten (lhs rhs:expr) : bool =
     then ite_swapped c x y c' x' y' ||
          ite_merged_then f c x y c' x' y' ||
          ite_merged_else f c x y c' x' y' ||
+         ite_merged_else_complement f c x y c' x' y' ||
          ite_merged_else_negated f c x y c' x' y'
     else false
   | _, _ -> false
@@ -2113,6 +2121,28 @@ let lemma_ite_merged_else_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
    | _ -> ());
   lemma_same_at s bc eq other scope rho (App f [c; x; y]) (App f [c'; x'; y'])
 
+let lemma_ite_merged_else_complement_at (#base:sort -> Type0) (s:S.checked_schema)
+  (bc:S.boolean_carrier base) (eq:T.scalar_model base)
+  (other:V.interpretation base (S.signature s))
+  (scope:list sort) (rho:V.environment base (S.signature s) scope)
+  (f:func_decl) (c x y c' x' y':expr)
+  : Lemma (requires T.Choice? (T.classify f) /\ D.scoped scope (App f [c; x; y]) /\
+                    D.scoped scope (App f [c'; x'; y']) /\
+                    ite_merged_else_complement f c x y c' x' y')
+          (ensures same_at s bc eq other scope rho (App f [c; x; y]) (App f [c'; x'; y'])) =
+  match x with
+  | App g [c2; x2; y2] ->
+    assert (g == f);
+    assert (x2 == y /\ x' == y2 /\ y' == y);
+    lemma_value_ite s bc eq other scope rho f c x y;
+    lemma_value_ite s bc eq other scope rho f c' x' y';
+    lemma_value_ite s bc eq other scope rho f c2 x2 y2;
+    assert_norm (T.classify R.not_decl == T.Negation);
+    lemma_truth_not s bc eq other scope rho R.not_decl c2;
+    lemma_joined s bc eq other scope rho B.And c' c (R.mk_not_expr c2);
+    lemma_same_at s bc eq other scope rho (App f [c; x; y]) (App f [c'; x'; y'])
+  | _ -> ()
+
 let lemma_ite_merged_else_negated_at (#base:sort -> Type0) (s:S.checked_schema)
   (bc:S.boolean_carrier base) (eq:T.scalar_model base)
   (other:V.interpretation base (S.signature s))
@@ -2172,6 +2202,8 @@ let lemma_ite_rewritten_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bool
     else if ite_merged_then f c x y c' x' y' then lemma_ite_merged_then_at s bc eq other scope rho f c x y c' x' y'
     else if ite_merged_else f c x y c' x' y' then
       lemma_ite_merged_else_at s bc eq other scope rho f c x y c' x' y'
+    else if ite_merged_else_complement f c x y c' x' y' then
+      lemma_ite_merged_else_complement_at s bc eq other scope rho f c x y c' x' y'
     else lemma_ite_merged_else_negated_at s bc eq other scope rho f c x y c' x' y'
   | _, _ -> ()
 
