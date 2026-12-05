@@ -1216,7 +1216,17 @@ binders into the clause, the last by contradiction:
     (classical_or_intro (classical_or_intro classical_by_contradiction)
       (fun _n0 _n1 _n2 => (_step_7 _n2 (classical_by_contradiction _n0) _n1)))
 
-The text is linear in the clause. By contradiction with the negated clause,
+The text is linear in the clause, but at each level classical_or_intro's
+implicit arguments are the rest of the clause and of the refutation's type,
+so Lean's cost on one chain grows faster than the clause (a step over 4,949
+literals was rejected for kernel memory). A clause of more than 256
+literals is therefore proved in pieces of 32: for each, a definition of the
+refutation's type from there (`clause_N_rK`), one of the clause's tail from
+there (`clause_N_tK`; `clause_N_t0` unfolds to the clause's own
+definition), and a theorem `clause_N_pK : clause_N_rK -> clause_N_tK` proved by
+the chain over the next piece, so no implicit argument holds more than a
+piece; the step applies `clause_N_p0` to the same refutation.
+By contradiction with the negated clause,
 each hypothesis was refuted through an Or.inr per literal before its own:
 13 to 27% of the Lean text of the largest sample files (QF_IDL vlsat3_c27,
 the QF_UF gensys files, the QF_AUFLIA swap files). Lemmas that are not

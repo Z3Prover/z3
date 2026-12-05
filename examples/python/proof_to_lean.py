@@ -177,7 +177,9 @@ _AND_ELIM_STRIDE = 32
 # refuting the 21,736 pairs of a distinct over 209 constants from one pair
 # (QF_UF sokoban) ran out of heartbeats. Through the chunks' theorems a
 # projection passes at most a chunk, whose type is a chunk long: the cnf
-# and theory lemmas' prover and and-elim both start from them.
+# and theory lemmas' prover and and-elim both start from them. A `lemma`
+# step's clause of more literals than this is proved in pieces of as many
+# (_cases_lemma_pieces).
 _CHUNKED_OPERANDS = 256
 _NORMALIZED_REWRITE_ATOMS = 16
 # Condition leaves (Boolean variables and linear atoms) an ite term of a
@@ -11175,23 +11177,27 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
     Its premise is a function from the hypotheses to False. With classical
     (the outlined lemmas of the arithmetic and uninterpreted slices, which
     take classical witnesses anyway) the clause is proved literal by literal
-    (_cases_lemma); otherwise by contradiction with the decidability witness
-    of the clause, each hypothesis refuted through the negated clause.
+    (_cases_lemma, in pieces above _CHUNKED_OPERANDS literals:
+    _cases_lemma_pieces); otherwise by contradiction with the decidability
+    witness of the clause, each hypothesis refuted through the negated
+    clause. Returns the term, the formulas whose witnesses it names, and
+    the declarations it names, which go before the outlined lemma holding
+    the step (empty but for the pieces).
     """
     premise, conclusion = graph.arguments(node)
     if graph.kind(graph.conclusion(premise)) != z3.Z3_OP_FALSE:
         raise ReconstructionError("lemma requires a proof of false at node %d" % node)
     if not hypotheses:
-        return "(False.elim _step_%d)" % premise, set()
+        return "(False.elim _step_%d)" % premise, set(), []
     if len(hypotheses) == 1:
         hypothesis = hypotheses[0]
         if (graph.kind(conclusion) == z3.Z3_OP_NOT
                 and terms[graph.arguments(conclusion)[0]] == terms[hypothesis]):
-            return "_step_%d" % premise, set()
+            return "_step_%d" % premise, set(), []
         if (graph.kind(hypothesis) == z3.Z3_OP_NOT
                 and terms[graph.arguments(hypothesis)[0]] == terms[conclusion]):
             return ("(@Decidable.byContradiction %s _df%d _step_%d)" % (
-                _formula(graph, conclusion), conclusion, premise)), {conclusion}
+                _formula(graph, conclusion), conclusion, premise)), {conclusion}, []
 
     literals = graph.clause(conclusion)
     arguments, decidable = [], {conclusion}
@@ -11229,8 +11235,11 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
             discharges.append((positive, False))
         else:
             discharges.append((negative, True))
+    if classical and len(literals) > _CHUNKED_OPERANDS:
+        declarations, term = _cases_lemma_pieces(graph, node, premise, literals, discharges)
+        return term, set(), declarations
     if classical:
-        return _cases_lemma(premise, len(literals), discharges), set()
+        return _cases_lemma(premise, len(literals), discharges), set(), []
     for hypothesis, (position, negated) in zip(hypotheses, discharges):
         if not negated:
             arguments.append(negated_literal(position))
@@ -11240,7 +11249,7 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
             decidable.add(hypothesis)
     contradiction = "%s(_step_%d %s)" % ("".join(bindings), premise, " ".join(arguments))
     return ("(@Decidable.byContradiction %s _df%d (fun _not_clause => %s))" % (
-        _formula(graph, conclusion), conclusion, contradiction)), decidable
+        _formula(graph, conclusion), conclusion, contradiction)), decidable, []
 
 
 def _cases_lemma(premise, count, discharges):
@@ -11270,23 +11279,82 @@ def _cases_lemma(premise, count, discharges):
     QF_IDL vlsat3_c27 (7,539 clauses of up to 110 literals; 7.4 MB as
     chains) and 13 to 21% of the QF_UF gensys texts of 31.7 to 194.8 MB.
 
-    Nothing bounds or splits a chain, and Lean's time and memory on one
-    grow faster than its width: alone in a file, 2 s at 0.7 GB over 800
-    literals, 12 s at 1.6 GB over 1,600, 57 s at 4.9 GB over 3,200, and
-    over 4,800 the kernel stops at the 8 GB cap of check_lean.sh after 130
-    s (a rejection). The widest clause of a `lemma` step in the sample has
-    154 literals.
+    Lean's time and memory on one chain grow faster than its width: alone
+    in a file, 2 s at 0.7 GB over 800 literals, 12 s at 1.6 GB over 1,600,
+    57 s at 4.9 GB over 3,200, and over 4,800 the kernel stops at the 8 GB
+    cap of check_lean.sh after 130 s (a rejection). So a clause of more
+    than _CHUNKED_OPERANDS literals is proved in pieces instead
+    (_cases_lemma_pieces). The widest clause of a `lemma` step in the
+    sample had 154 literals on 2026-11-17, and 146 in the texts saved on
+    2026-12-04.
     """
+    refuted = _cases_refutation(premise, count, discharges)
+    if count == 1:
+        return "(%s %s)" % (_CLASSICAL_CONTRADICTION, refuted)
+    return "%s%s%s %s)" % (("(%s " % _CLASSICAL_DISJUNCT) * (count - 1), _CLASSICAL_CONTRADICTION,
+                           ")" * (count - 2), refuted)
+
+
+def _cases_refutation(premise, count, discharges):
+    """The function from refutations `_nK` of a clause's count literals to False (_cases_lemma)."""
     needed = {position for position, _ in discharges}
     binders = " ".join("_n%d" % position if position in needed else "_" for position in range(count))
     arguments = " ".join(
         "(%s _n%d)" % (_CLASSICAL_CONTRADICTION, position) if negated else "_n%d" % position
         for position, negated in discharges)
-    refuted = "(fun %s => (_step_%d %s))" % (binders, premise, arguments)
-    if count == 1:
-        return "(%s %s)" % (_CLASSICAL_CONTRADICTION, refuted)
-    return "%s%s%s %s)" % (("(%s " % _CLASSICAL_DISJUNCT) * (count - 1), _CLASSICAL_CONTRADICTION,
-                           ")" * (count - 2), refuted)
+    return "(fun %s => (_step_%d %s))" % (binders, premise, arguments)
+
+
+def _cases_lemma_pieces(graph, node, premise, literals, discharges):
+    """A wide `lemma` step's clause proved by _cases_lemma's chain, cut every _AND_ELIM_STRIDE literals.
+
+    In one chain, each classical_or_intro's implicit arguments are the rest
+    of the clause and the type of the rest of the refutation, so Lean
+    assigns terms the clause's size at every level: on the negated distinct
+    of 56 and 80 pinned Int terms the steps' own declarations needed 9.4 and
+    16.3 thousand heartbeats a literal of their clauses of 1,539 and 3,159
+    literals, and at 100 terms (4,949 literals) the kernel ran out of memory
+    (iter-150). Here piece K of the clause L0 \\/ ... \\/ L(n-1) is the
+    theorem clause_N_pK : clause_N_rK -> clause_N_tK over two definitions,
+    the refutation's type from L(32K) on and the clause's tail from there,
+
+        clause_N_rK := (Not L(32K)) -> ... -> (Not L(32K+31)) -> clause_N_r(K+1)
+        clause_N_tK := (Or L(32K) (... (Or L(32K+31) clause_N_t(K+1))))
+
+    (the last ones end in False and in L(n-1)), proved by 32 levels of the
+    chain over clause_N_p(K+1), the last by contradiction. No implicit
+    argument holds more than a piece. Unfolded, clause_N_t0 is the clause's
+    own definition, and the step is clause_N_p0 applied to the refutation
+    of _cases_refutation, whose binders take their types from clause_N_r0.
+    The declarations are about 102 bytes a literal (the chain's 33), and
+    the 56- and 80-term certificates verify in 6.2 and 27.1 s at 1.62 and
+    2.54 GB (20.2 and 134.8 s at 3.06 and 5.79 GB as chains). Returns the
+    declarations and the step's term.
+    """
+    binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
+    applied = " _atoms" + graph.valuation
+    rendered = [_formula(graph, literal) for literal in literals]
+    pieces = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
+    lines = []
+    for piece in reversed(range(pieces)):  # each piece names the next one
+        parts = rendered[piece * _AND_ELIM_STRIDE:(piece + 1) * _AND_ELIM_STRIDE]
+        if piece + 1 < pieces:
+            refutation, tail, inner = ("(clause_%d_%s%d%s)" % (node, kind, piece + 1, applied) for kind in "rtp")
+            disjuncts = parts + [tail]
+        else:
+            refutation, disjuncts, inner = "False", parts, _CLASSICAL_CONTRADICTION
+        levels = len(disjuncts) - 1
+        lines.extend([
+            "",
+            "private def clause_%d_r%d %s : Prop :=" % (node, piece, binder),
+            "  %s" % " -> ".join(["(Not %s)" % part for part in parts] + [refutation]),
+            "private def clause_%d_t%d %s : Prop :=" % (node, piece, binder),
+            "  %s" % _fold("Or", disjuncts, "False"),
+            "private theorem clause_%d_p%d %s" % (node, piece, binder),
+            "    : (clause_%d_r%d%s) -> (clause_%d_t%d%s) :=" % (node, piece, applied, node, piece, applied),
+            "  %s%s%s" % (("(%s " % _CLASSICAL_DISJUNCT) * levels, inner, ")" * levels),
+        ])
+    return lines, "(clause_%d_p0%s %s)" % (node, applied, _cases_refutation(premise, len(rendered), discharges))
 
 
 def _outline_weight(graph, node):
@@ -11581,7 +11649,7 @@ def _reapplications_in_place(lines):
     return result
 
 
-def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
+def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, declarations=None):
     """Check proof subgraphs separately instead of one enormous nested term.
 
     Returns the Lean lines and the decidability witnesses the root lemma takes
@@ -11591,8 +11659,11 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
     parameter that the main theorem introduces constructively. Each lemma
     binds the conjunction tails its and-elims start from (tails, see
     _and_elim) after the premise they project. A step bound inside another
-    (_step_blocks) is part of that step's lines.
+    (_step_blocks) is part of that step's lines. declarations gives, by
+    step, the declarations its term names (_lemma), written before the
+    lemma holding the step.
     """
+    declarations = declarations or {}
     classical = bool(graph.arithmetic or graph.uninterpreted)
     lines = _input_definitions(graph, signature)
     head = len(lines)
@@ -11640,6 +11711,8 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
         result = _formula(graph, graph.conclusion(root))
         for hypothesis in reversed(dependencies[root]):
             result = "(%s -> %s)" % (_formula(graph, hypothesis), result)
+        for node in sorted(local):
+            lines.extend(declarations.get(node, ()))
         lines.extend([
             "",
             "private theorem proof_step_%d %s" % (root, implicit),
@@ -11877,7 +11950,7 @@ def reconstruct(source, certificate):
     for position, assertion in enumerate(graph.assertions):
         assumptions.setdefault(terms[assertion], position)
     outline = sum(graph.decl(n).range == "Proof" for n in range(len(graph.nodes))) > _OUTLINE_PROOF_STEPS
-    step_terms = {}
+    step_terms, step_declarations = {}, {}
     tails = {}  # and-elim node -> the (premise, operand) tail it projects from
     hypothesis_formulas, dependencies = {}, {}
     ite_congruence = False
@@ -11903,8 +11976,9 @@ def reconstruct(source, certificate):
                 raise ReconstructionError("true-axiom must conclude true at node %d" % node)
             term = "True.intro"
         elif graph.kind(node) == z3.Z3_OP_PR_LEMMA:
-            term, support = _lemma(graph, terms, node, dependencies[node],
-                                   classical=outline and bool(graph.arithmetic or graph.uninterpreted))
+            term, support, step_declarations[node] = _lemma(
+                graph, terms, node, dependencies[node],
+                classical=outline and bool(graph.arithmetic or graph.uninterpreted))
             decidable_formulas.update(support)
             dependencies[node] = ()
         elif graph.kind(node) == z3.Z3_OP_PR_MODUS_PONENS:
@@ -11955,7 +12029,8 @@ def reconstruct(source, certificate):
     step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | {premise for premise, _ in tails.values()})
     witnesses = []
     if outline:
-        outlined, witnesses = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries)
+        outlined, witnesses = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
+                                             step_declarations)
         lines.extend(outlined)
     if witnesses or (not outline and (decidable_atoms or decidable_formulas)):
         # A continuation ending in False can eliminate the temporary decidability

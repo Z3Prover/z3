@@ -1787,7 +1787,16 @@ class TestIntegerValidation(unittest.TestCase):
         # negated clause, an Or.inr per literal since the tail (295 kB for
         # the three lemmas); they are chains of classical_or_intro now
         # (_cases_lemma), 33 bytes a literal here, where every hypothesis is
-        # the negation of its literal. Wide lemmas are outlined apart.
+        # the negation of its literal. Wide lemmas are outlined apart. As
+        # one chain, Lean's cost on a lemma grew faster than its clause
+        # (test_proof_to_lean_wide_lemma), so since iter-150 the three
+        # lemmas over more than _CHUNKED_OPERANDS literals (779, 519, 258)
+        # are chains of at most _AND_ELIM_STRIDE classical_or_intro, one
+        # theorem per piece of the clause over the clause's tail and the
+        # refutation's type there (_cases_lemma_pieces): 159 kB of
+        # declarations, about 102 bytes a literal, and Lean checks the text
+        # in 3.3 s at 1.02 GB where the 1.36 MB of one chain per lemma took
+        # 5.1 s at 1.41 GB.
         source = pinned_negated_distinct_source(40)
         certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
@@ -1807,14 +1816,28 @@ class TestIntegerValidation(unittest.TestCase):
         self.assertEqual(lemma.count("def rewrite_%d_d" % rewrite), 25)
         chains = [line for line in text.split("\n") if "(classical_or_intro " in line]
         widths = [line.count("(classical_or_intro ") + 1 for line in chains]
-        self.assertGreater(max(widths), 700)
         for line, width in zip(chains, widths):
             self.assertLess(len(line), 40 * width, width)
             self.assertNotIn("Or.in", line)
+        wide = {node: len(graph.clause(graph.conclusion(node))) for node in range(len(graph.nodes))
+                if graph.kind(node) == z3.Z3_OP_PR_LEMMA}
+        wide = {node: width for node, width in wide.items() if width > proof_to_lean._CHUNKED_OPERANDS}
+        self.assertEqual(sorted(wide.values()), [258, 519, 779])
+        pieces = [block for block in text.split("\n\n") if block.startswith("private def clause_")]
+        for node, width in wide.items():
+            levels = [block.rsplit("\n", 1)[1].count("(classical_or_intro ") for block in pieces
+                      if block.startswith("private def clause_%d_r" % node)]
+            self.assertEqual(len(levels), -(-width // proof_to_lean._AND_ELIM_STRIDE))
+            self.assertLessEqual(max(levels), proof_to_lean._AND_ELIM_STRIDE)
+            self.assertEqual(sum(levels), width - 1)
+            self.assertIn("(clause_%d_p0 _atoms _vars (fun " % node, text)
+        self.assertLess(sum(len(block) for block in pieces), 110 * sum(wide.values()))
         self.assertNotIn("_not_tail", text)
         self.assertNotIn("(fun _not_clause => ", text)
         self.assertLess(max(len(line) for line in text.split("\n")), 30000)  # 161,130 before
-        self.assertLess(len(text), 1400000)  # 1,561,718 before
+        # Without the pieces' declarations: 1,561,718 before iter-144, and
+        # 1,362,070 with the three lemmas as single chains.
+        self.assertLess(len(text) - sum(len(block) + 2 for block in pieces), 1400000)
         boundaries = proof_to_lean._outline_boundaries(graph)
         # A lemma wider than a chunk is a chunk of its own.
         wide = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_LEMMA
@@ -2198,18 +2221,24 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         certificate = self.check(pinned_negated_distinct_source(12))
         self.assertEqual(certificate["rule_counts"]["th-lemma"], 66)
 
-    @lean_test_support.slow("a negated 56-term distinct, 2.6 MB of Lean, about 20 s at 2.9 GB")
+    @lean_test_support.slow("a negated 56-term distinct, 3.0 MB of Lean, about 7 s at 1.6 GB")
     def test_a_lemma_step_over_fifteen_hundred_literals_verifies(self):
         # 56 pinned terms, 1,540 refuted pairs: the lemma step over 1,539 of
         # them, refuting each through the negated clause's tails (a line of
         # 321 kB), ran out of the default 200,000 heartbeats, and Lean
-        # rejected the file after 13 s. As a chain (52 kB) it verifies.
+        # rejected the file after 13 s. As a chain (52 kB) it verified, the
+        # file in 20.2 s at 3.06 GB; in 49 pieces of at most 32 literals
+        # (iter-150, _cases_lemma_pieces) in 6.2 s at 1.62 GB.
         source = pinned_negated_distinct_source(56)
         certificate = self.check(source)
         self.assertEqual(certificate["rule_counts"]["th-lemma"], 1540)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        (lemma,) = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_LEMMA
+                    and len(graph.clause(graph.conclusion(node))) == 1539]
         text = proof_to_lean.reconstruct(source, certificate)
-        widths = [line.count("(classical_or_intro ") + 1 for line in text.split("\n") if "(classical_or_intro " in line]
-        self.assertGreater(max(widths), 1500)
+        pieces = [block for block in text.split("\n\n") if block.startswith("private def clause_%d_r" % lemma)]
+        self.assertEqual(len(pieces), 49)
+        self.assertEqual(sum(block.rsplit("\n", 1)[1].count("(classical_or_intro ") for block in pieces), 1538)
         self.assertLess(max(len(line) for line in text.split("\n")), 60000)
 
     def test_negated_distinct_rewrite_stays_within_a_linear_heartbeat_budget(self):
