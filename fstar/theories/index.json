@@ -9,6 +9,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvExtractNumeral",
+    "theory": "bitvector",
+    "name": "ExtractNumeral",
+    "law": "Let bv(k,w) denote the width-w numeral for k. For every positive width w, integer 0 ≤ n < 2^w, and bit indices 0 ≤ lo ≤ hi < w, set d = hi − lo + 1. Then extract[w,hi,lo](bv(n,w)) = bv(floor(n / 2^lo) mod 2^d, d).",
+    "lemma": "lemma_bv_extract_numeral",
+    "statement": "For every positive width w, numeral 0 ≤ n < 2^w, and slice 0 ≤ lo ≤ hi < w, extracting bits hi through lo from bv(n,w) yields the d-bit numeral for floor(n / 2^lo) mod 2^d, where d = hi − lo + 1.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawFiniteFieldNegAsMinusOneMul",
     "theory": "finitefield",
     "name": "NegAsMinusOneMul",
