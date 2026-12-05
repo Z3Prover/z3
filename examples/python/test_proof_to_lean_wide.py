@@ -517,18 +517,23 @@ class TestWidePropositionalClauseLog(_WideLeanIntegration):
 
     def test_wide_conjunction_is_checked(self):
         # The core splits the conjunction into its conjuncts, and the replay ties
-        # them to the assertion by and-elim steps and a th-lemma over the whole
-        # conjunction; grind fails on that lemma today.
+        # them to the assertion by and-elim steps, and the one clause no
+        # conjunct is by a th-lemma over the leaf conjunct that implies it
+        # (the conjunction is above _LEAF_FIRST_SOURCES; that lemma was over
+        # the whole conjunction): every conjunct is and-eliminated once.
         source = wide_conjunction(CLAUSE_LOG_CONJUNCTION_WIDTH)
         with patch.object(proof_clause_log, "_TRIM_THRESHOLD", float("inf")):
             certificate, axioms = self.check(source, "clause-log", "propositional", CLAUSE_LOG_CONJUNCTION_WIDTH)
-        self.assertEqual(certificate["rule_counts"]["and-elim"], CLAUSE_LOG_CONJUNCTION_WIDTH - 1)
+        self.assertEqual(certificate["rule_counts"]["and-elim"], CLAUSE_LOG_CONJUNCTION_WIDTH)
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
         # Trimmed, the default since 2026-10-27, the core is the empty clause
         # Z3 assumes once preprocessing reduces the conjunction against the
         # unit to false (until then the trimmer wrote a cyclic core for it).
+        # Its lemma is over the unit and the one conjunct it contradicts,
+        # and-eliminated from the assertion (over both whole assertions
+        # before the leaves came first).
         certificate, axioms = self.check(source, "clause-log", "propositional", CLAUSE_LOG_CONJUNCTION_WIDTH)
-        self.assertNotIn("and-elim", certificate["rule_counts"])
+        self.assertEqual((certificate["rule_counts"]["th-lemma"], certificate["rule_counts"]["and-elim"]), (1, 1))
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
 
     def test_wide_disjunction_is_checked(self):
@@ -1084,7 +1089,13 @@ class TestWideUnitResolution(_WideLeanIntegration):
 
     def check_clause_under_a_unit(self, count):
         source = wide_clause_under_a_unit(count)
-        certificate, axioms = self.check(source, "clause-log", "qf_lra", count)
+        # The resolution below follows a cnf lemma over the whole assertion.
+        # Above _LEAF_FIRST_SOURCES the replay ties the clause to the two
+        # leaves that imply it, (not b) and the clause with b, before it
+        # checks the and (at 400 bounds: no such resolution, 736 kB of Lean
+        # that verifies), so the ands are checked first here.
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            certificate, axioms = self.check(source, "clause-log", "qf_lra", count)
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
         text = proof_to_lean.reconstruct(source, certificate)
         # The resolution that cuts b: the clause's tail as it stands. Each
@@ -1104,13 +1115,24 @@ class TestWideUnitResolution(_WideLeanIntegration):
         self.assertLess(len(twice), 2.1 * len(text))  # 89 and 182 kB; 102 and 229 kB with the cases
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("a unit resolution that keeps 400 literals, 0.8 MB of Lean, about 10 s at 1.1 GB")
+    @lean_test_support.slow("a unit resolution that keeps 400 literals, 0.8 MB of Lean, about 10 s at 1.1 GB, "
+                            "and the default certificate, 0.74 MB, about 7 s")
     def test_a_unit_resolution_that_keeps_four_hundred_literals_verifies(self):
         # With a case per kept literal the resolution was a line of 745 kB
         # in a text of 1.57 MB, and its outlined lemma ran out of the
         # default 200,000 heartbeats at `isDefEq` (Lean rejected the file
         # after 17 s).
         text = self.check_clause_under_a_unit(400)
+        self.assertLess(len(text), 900000)
+        # By default (the leaves before the and) the clause is tied to (not
+        # b) and the clause with b, and there is no such resolution: that
+        # certificate, the one users get, verifies too (736 kB, 6.6 s at
+        # 1.05 GB on 2026-12-04).
+        source = wide_clause_under_a_unit(400)
+        certificate, axioms = self.check(source, "clause-log", "qf_lra", 400)
+        self.assertLessEqual(axioms, _STANDARD_AXIOMS)
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 0)
         self.assertLess(len(text), 900000)
 
 

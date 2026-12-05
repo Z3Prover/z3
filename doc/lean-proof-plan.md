@@ -2674,6 +2674,39 @@ the reduced PO4 checked by Lean with the limit lowered;
 `test_conjunction_of_20000_levels_is_checked`, 5,000 links above the limit as
 it is, 102 s).
 
+2026-12-04: below the limit the leaves now come first. Before an and of
+more than `_LEAF_FIRST_SOURCES` (64) sources is checked, `assume` looks
+for the leaf core (`_implying_leaves`, with the same quarter rule for
+keeping the assertion); without one the search goes on as before, its own
+try of the leaves included. A clause whose leaves that try has already
+taken (an and above the limit, or a cut-off check, came first) skips the
+step, so an assertion above the limit is searched as before.
+`guarded_chain` at 100, 200, and 1,000 links: 0.28, 0.57, and 2.88 MB of
+Lean (1.33, 5.01, and 122.2 MB before), every lemma about 1 kB; 2,000
+links export in about 10 s (none in 600 s before) to 5.79 MB. The step
+has a solver over all leaves of its own. Sharing the search's changed
+that solver's history, and on QF_IDL qlock-4-10-9 a check
+of all leaves for one clause, which the search decides without the step,
+was cut off at the resource limit, so the file no longer exported (a
+check near the limit is decided or not depending on what the solver
+checked before; a retry did not decide it either). Lowering
+`_CHECKED_CONJUNCTS` to 64 instead loses qlock-4-10-8 and -9 the same way
+in `_implying_assertions`. On the sample (same build, base and new
+exporter) 13 small and 5 large texts shrink and every other text is the
+same byte for byte: QF_LRA current_frame 1.71 -> 1.11 MB, QF_IDL
+FISCHER6-4-ninc 2.24 -> 1.57 MB (5.1 -> 3.0 s of Lean), qlock-4-10-8 28.4
+-> 24.7 MB, qlock-4-10-9 77.4 -> 73.4 MB, plan-21 79.8 -> 76.9 MB; all
+verify. At 200 links Lean takes 1.6 s at 0.66 GB (9.6 s at 1.54 GB
+before). Tests whose point is a lemma over a whole and (the facts of a cnf
+lemma, the core-guided search over FISCHER6-4-ninc's assertion, the
+resolution after `wide_clause_under_a_unit`'s lemma) export with the ands
+checked first (`_LEAF_FIRST_SOURCES` patched to `_CHECKED_CONJUNCTS`).
+Tests: `test_proof_to_lean_deep.py`
+(`test_a_clause_its_link_and_guard_imply_gets_a_lemma_of_its_own_size_below_the_limit`,
+slow `test_chain_of_2000_links_just_below_the_limit_is_checked`),
+`test_proof_certificate.py`
+(`test_leaves_first_step_has_its_own_solver_and_falls_back_to_the_and`).
+
 ### Wide conjunctions are defined in chunks (2026-11-16)
 
 Scale, not breadth: QF_UF `2018-Goel-hwbench/QF_UF_sokoban.3.prop1_ab_br_max`

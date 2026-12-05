@@ -2515,9 +2515,12 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # each asserting a suffix of the conjunction, and a 459 s export.
         # Only conjuncts over exactly the clause's symbols and leaf
         # conjuncts over at least them are checked for equivalence now
-        # (_equivalence_candidates): 55 calls on single leaves, seven
-        # implications, a few seconds of export, and the certificate
-        # verifies in Lean.
+        # (_equivalence_candidates): 55 calls on single leaves, a few
+        # seconds of export, and the certificate verifies in Lean. The
+        # assertion, 3,993 sources and above _LEAF_FIRST_SOURCES, is not
+        # checked at all: each of the seven clauses is tied by an unsat
+        # core over the leaves (until 2026-12-04, by an implication check
+        # of the whole assertion each, and a lemma over it).
         source = (_EXAMPLES / "data" / "QF_IDL_FISCHER6-4-ninc.smt2").read_text()
         calls = []
         original = proof_clause_log._Replay._check
@@ -2528,7 +2531,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
 
         with patch.object(proof_clause_log._Replay, "_check", check):
             certificate = proof_certificate.export_clause_log_certificate(source)
-        self.assertEqual(calls.count(z3.Z3_OP_IMPLIES), 7)
+        self.assertEqual(calls.count(z3.Z3_OP_IMPLIES), 0)
         self.assertLess(calls.count(z3.Z3_OP_EQ), 100)
         self.assertEqual(len(calls), calls.count(z3.Z3_OP_IMPLIES) + calls.count(z3.Z3_OP_EQ))
         graph = proof_to_lean._validate_graph(source, certificate)
@@ -2549,8 +2552,12 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # model-checking input, take the search about 36,000 characters, and
         # 15,000 over their cores: under a budget of 25,000 each is proved
         # by the second search, which Lean checks with the fallback removed.
+        # Those are the lemmas over the whole assertion, with the ands
+        # checked before their leaves (_LEAF_FIRST_SOURCES); by default
+        # they are over the few leaves that imply each clause.
         source = (_EXAMPLES / "data" / "QF_IDL_FISCHER6-4-ninc.smt2").read_text()
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
         cnf = [node for node in _th_lemma_nodes(certificate) if graph.decl(node).parameters == ("cnf",)]
         self.assertEqual(len(cnf), 7)

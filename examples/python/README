@@ -365,7 +365,11 @@ step:
     whole, and once a conjunction is not decided the clause is tied to an
     unsat core of leaf conjuncts instead, each and-eliminated from its
     assertion (the assertions themselves when the core is more than a
-    quarter of them); the replay's tables are linear in the nesting depth
+    quarter of them). Such a core is also looked for before a conjunction
+    of more than 64 formulas is checked, so that a clause a few leaves
+    imply gets a lemma of their size, not of the conjunction's (one solver
+    over all leaves for this step, another for the search after it); the
+    replay's tables are linear in the nesting depth
     (QF_IDL PO4-10-PO4 nests 41,822 binary ands). Clauses with true, not
     false, or complementary literals are def-axiom nodes. Nothing else is
     accepted as an assumption. In Lean a cnf lemma is first proved by gate

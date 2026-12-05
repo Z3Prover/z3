@@ -1074,7 +1074,9 @@ def bridged_comparisons(count):
     Not b, b or 1 <= x, and x < 1 refute one another; the other count
     conjuncts, 1 <= yi or yi < 1, are not needed. Z3 logs 1 <= x as a unit
     (the clause under the asserted not b), which a cnf lemma ties to the
-    assertion, and the lemma's leaves are the comparisons of the whole
+    assertion (export_over_the_assertion; by default above 64 conjuncts
+    the lemma is over the two leaves that imply the unit), and the lemma's
+    leaves are the comparisons of the whole
     assertion: every pair 1 <= t and t < 1 is bridged (_leaf_bridges), as
     the 665 pairs of comparisons Z3 logged the other way round are in the
     cnf lemma of QF_LRA tta_startup simple_startup_15nodes.
@@ -1084,6 +1086,20 @@ def bridged_comparisons(count):
     lines.append("(assert (and (not b) (or b (<= 1.0 x)) (< x 1.0)")
     lines += ["  (or (<= 1.0 y%d) (< y%d 1.0))" % (index, index) for index in range(count)]
     return "\n".join(lines + ["))", "(check-sat)", ""])
+
+
+def export_over_the_assertion(source):
+    """The clause-log certificate of source with assumed clauses tied to the assertion, not its leaves.
+
+    Above _LEAF_FIRST_SOURCES the replay ties a clause to the leaf
+    conjuncts that imply it before it checks the whole and: (not b) and
+    (or b (<= 1.0 x)) for the unit of bridged_comparisons. A cnf lemma over
+    the assertion, which the replay still writes when no core of the leaves
+    is found or the core is a large part of the assertion, needs the ands
+    checked first.
+    """
+    with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+        return proof_certificate.export_clause_log_certificate(source)
 
 
 def _stated_fact_lemmas(certificate, text):
@@ -2045,7 +2061,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         # than the 1,000,000 it has.
         count = 400
         source = bridged_comparisons(count)
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = export_over_the_assertion(source)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = _stated_fact_lemmas(certificate, text)
         self.assertEqual(len(lemmas), 2)
@@ -2160,7 +2176,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         # facts (7.3 s at 800 pairs, 14.4 s here), where the `have`s ran
         # both lemmas out of them at 800 pairs.
         source = bridged_comparisons(1600)
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = export_over_the_assertion(source)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = _stated_fact_lemmas(certificate, text)
         self.assertEqual([len(binders) for _, _, binders, _ in lemmas], [1601, 1601])

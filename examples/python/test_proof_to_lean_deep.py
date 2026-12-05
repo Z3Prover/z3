@@ -12,6 +12,7 @@
 ############################################
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,11 @@ def guarded_chain(count):
         operands += ["(not w%d)" % index, "(or w%d (not b%d) b%d)" % (index, index, index + 1)]
     operands += ["(or b0 c)", "(or b0 (not c))", "(or (not b%d) d)" % count, "(or (not b%d) (not d))" % count]
     return source + "(assert %s)\n(check-sat)\n" % _nested_and(operands)
+
+
+def cnf_lemma_texts(text):
+    """The th_lemma_* theorems of a reconstructed text, each up to the next declaration."""
+    return re.findall(r"^private theorem th_lemma_\d+ .*?(?=^\S)", text, flags=re.M | re.S)
 
 
 def deep_enumeration_store_chain(depth):
@@ -232,15 +238,20 @@ class TestDeepClauseLog(_LeanChecked):
         # solver (_CHECKED_CONJUNCTS) lowered below the 407 sources of the
         # input: every link's clause is tied by an unsat core over the
         # leaf conjuncts, the link and its guard, each and-eliminated once.
-        # The lemma is over those two leaves; without the limit it is over
-        # the first and that implies the clause, the conjunction of
-        # everything from the guard on, and the certificate is more than
-        # four times the text.
+        # The lemma is over those two leaves, as below the limit, where the
+        # leaves are tried before an and above _LEAF_FIRST_SOURCES is
+        # checked: the default certificate is the same. With the ands
+        # checked first, the lemma is over the first and that implies the
+        # clause, the conjunction of everything from the guard on, and the
+        # certificate is more than four times the text.
         count = 100
         source = guarded_chain(count)
-        whole = proof_certificate.export_clause_log_certificate(source)
+        default = proof_certificate.export_clause_log_certificate(source)
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            whole = proof_certificate.export_clause_log_certificate(source)
         with patch.object(proof_clause_log, "_CHECKED_CONJUNCTS", 64):
             certificate = self.check(source, "propositional")
+        self.assertEqual(default, certificate)
         counts = certificate["rule_counts"]
         self.assertEqual((counts["th-lemma"], counts["asserted"]), (count, 1))
         self.assertEqual(counts["and-elim"], 4 * count + 6)  # every conjunct but the assertion, once
@@ -273,6 +284,60 @@ class TestDeepClauseLog(_LeanChecked):
         certificate = self.check(guarded_chain(count), "propositional")
         self.assertEqual(certificate["rule_counts"]["th-lemma"], count)
         self.assertEqual(certificate["rule_counts"]["and-elim"], 4 * count + 6)
+
+    def test_a_clause_its_link_and_guard_imply_gets_a_lemma_of_its_own_size_below_the_limit(self):
+        # guarded_chain(n) has 4n + 7 sources, below _CHECKED_CONJUNCTS
+        # (8,192) up to 2,046 links. There the solver decides the whole
+        # assertion, the first candidate of every link's clause, and each
+        # clause got a cnf lemma over all of it, which Lean proves by
+        # projecting every level of the conjunction: the text is quadratic
+        # in the links. Measured 2026-12-04 (build of 687dc0392): 0.39,
+        # 1.33, 5.01, 19.67, and 122.2 MB at 50, 100, 200, 400, and 1,000
+        # links, the largest lemma 7.8, 14.9, 29.5, 60.0, and 151.8 kB; at
+        # 200 links Lean takes 10.3 s at 1.54 GB. Above the limit, and below
+        # it with the limit lowered to 64, the clause is tied by an unsat
+        # core over the leaf conjuncts, the link and its guard: 0.13, 0.28,
+        # 0.57, 1.14, and 2.88 MB, every lemma under 1.1 kB, and 1.7 s at
+        # 0.67 GB of Lean at 200 links. A clause that only the whole
+        # assertion implies keeps it as its source
+        # (test_clause_needing_every_conjunct_keeps_the_assertion_as_its_source).
+        texts, certificates = {}, {}
+        for count in (100, 200):
+            source = guarded_chain(count)
+            certificates[count] = proof_certificate.export_clause_log_certificate(source)
+            self.assertEqual(certificates[count]["rule_counts"]["th-lemma"], count)
+            texts[count] = proof_to_lean.reconstruct(source, certificates[count])
+        lemmas = cnf_lemma_texts(texts[200])
+        self.assertEqual(len(lemmas), 200)
+        # 29,498 characters today, 983 with leaf cores.
+        self.assertLess(max(map(len, lemmas)), 4000)
+        # 5,011,106 and 1,334,355 characters today (3.76 times), 567,998 and
+        # 283,751 with leaf cores (2.00 times).
+        self.assertLess(len(texts[200]), 2.3 * len(texts[100]))
+        self.assertLess(len(texts[200]), 1000000)
+        lean_test_support.check(self, guarded_chain(200), certificates[200], text=texts[200])
+
+    @lean_test_support.slow("a chain of 2,000 links, 8,007 sources just below the limit: about 10 s of export "
+                            "and 6 MB of Lean, 22 s at 2.7 GB")
+    def test_chain_of_2000_links_just_below_the_limit_is_checked(self):
+        # The cliff at _CHECKED_CONJUNCTS: 2,500 links (10,007 sources,
+        # above it) export in 14 s to 7.25 MB of Lean (iter-139), while 1,000
+        # links below it take 77 s of export and 27 s of reconstruction to
+        # 122.2 MB, and 2,000 links do not export in 600 s (measured
+        # 2026-12-04; here the replay stops at its 120 s limit): every
+        # link's clause is checked against, and tied to, the whole
+        # assertion. With leaf cores below the limit (the limit lowered to
+        # 64): 10.1 s of export, 5.79 MB, and Lean verifies it in 21.8 s at
+        # 2.74 GB. The exporter's own time limit (each z3 run and the
+        # replay) is twelve times that export.
+        count = 2000
+        source = guarded_chain(count)
+        certificate = proof_certificate.export_clause_log_certificate(source, timeout=120)
+        self.assertEqual(certificate["rule_counts"]["th-lemma"], count)
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertLess(len(text), 8000000)
+        self.assertLess(max(map(len, cnf_lemma_texts(text))), 4000)
+        lean_test_support.check(self, source, certificate, text=text)
 
     def test_deep_enumeration_store_chain_is_reconstructed(self):
         # The cases of a read of an array of an enumeration are built along
