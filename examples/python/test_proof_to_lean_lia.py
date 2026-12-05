@@ -873,11 +873,15 @@ class TestIntegerValidation(unittest.TestCase):
                     if not (tactic and atoms):
                         self.assertNotIn("generalize", block)
                         if parameters[0] == "euf":
-                            # Congruence closure: grind alone, tried first with
-                            # the ites folded when the lemma reaches any.
+                            # Congruence closure: its derivation alone
+                            # (_congruence_lemma), else grind alone, tried first
+                            # with the ites folded when the lemma reaches any.
                             self.assertNotIn("omega", block)
-                            self.assertTrue(block.endswith("\n  grind (splits := 64)")
-                                            or block.endswith("\n       grind (splits := 64))"), block[-200:])
+                            if "fun (_eufn0 : " in block:
+                                self.assertNotIn("grind", block)
+                            else:
+                                self.assertTrue(block.endswith("\n  grind (splits := 64)")
+                                                or block.endswith("\n       grind (splits := 64))"), block[-200:])
                             continue
                         self.assertEqual("first\n" in block, combination is not None)
                         self.assertTrue(block.endswith("first | omega | grind (splits := 64)"

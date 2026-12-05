@@ -1769,6 +1769,18 @@ the 403-literal chain 12.8 s wall. Tests:
 `test_proof_to_lean_congruence.py`, where the large lemmas must check with
 every grind replaced by `fail`.
 
+Update (2026-12-05): every euf lemma is now derived, whatever its size, and
+the derivation is its whole proof (`_congruence_lemma`), with no grind
+fallback. Small lemmas cost grind too, because `_grind_lemma` states a fact
+for every store below their terms. On QF_AX `storecomm_t1_np_nf_ai_00030_006`,
+the euf lemmas of at most 20 literals took most of 738 s of CPU. The
+fallbacks Lean parsed but never ran doubled the text. Measured on that
+input: 4.1 MB of Lean and 18.8 s wall before, 1.9 MB and 9.4 s after. Only
+lemmas the replay does not close keep grind with its facts: those with a
+literal over a predicate, a Boolean or a theory fact. The array lemmas'
+store facts are this family's next cost. Tests:
+`TestDerivationsWithoutGrind` in `test_proof_to_lean_congruence.py`.
+
 ### Legacy rewrites over shared gates are proved by their structure first (2026-12-05)
 
 Scale, not breadth. The legacy core logs one `rewrite` per gate of a

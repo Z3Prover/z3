@@ -3935,10 +3935,18 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
 # The applications whose congruence _congruence_derivation derives: their bodies
 # (_term_body) read each argument once, in order, as a term.
 _CONGRUENCE_KINDS = (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT)
-# An euf lemma over at most this many literals is left to grind alone: it
-# is cheap there (storecomm's 297 two-literal lemmas, the register file's
-# congruences over ites, whose one folded proof the fallback would double).
-_CONGRUENCE_DERIVATION_LITERALS = 20
+
+
+def _congruence_lemma(graph, node, variable_indices):
+    """The lemma of an euf th-lemma proved by its congruence derivation alone, and its term, or None."""
+    derivation = _congruence_derivation(graph, node, variable_indices)
+    if derivation is None:
+        return None
+    lines = ["", "set_option maxHeartbeats 1000000 in",
+             "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+             "    : %s := by" % _formula(graph, graph.conclusion(node))]
+    lines.extend("  " + line for line in derivation)
+    return lines, "(th_lemma_%d _atoms%s)" % (node, graph.valuation)
 
 
 def _congruence_derivation(graph, node, variable_indices):
@@ -3951,27 +3959,30 @@ def _congruence_derivation(graph, node, variable_indices):
     records the hypothesis or the two applications with equal arguments it
     came from, _CONGRUENCE_KINDS), and the proof is that derivation written
     out: the clause negated and peeled one disjunct at a time, one `have`
-    per hypothesis used and per congruence step (congrArg and congr over
-    the application's body with the differing arguments abstracted), and
+    per hypothesis used and per congruence step (congrArg over the
+    application's body, one differing argument abstracted at a time), and
     Eq.trans and Eq.symm along the forest's paths. Terms stay folded by
     name; the kernel unfolds a definition where an application's body meets
     it. grind alone proved these lemmas, at a cost growing much faster
     than the literals: a 403-literal chain took 35 s and 2.8 GB of Lean,
     and the 31 euf lemmas of 80 to 121 literals of z3test's QF_AUFLIA
     storecomm_t2_np_sf_ni_00030_007 took 88 of the 134 s of CPU of its
-    certificate. The derivation is _grind_lemma's structural attempt, and
-    grind over the unfolded literals stays the fallback under `first`. None
-    for any other step, for a clause of at most
-    _CONGRUENCE_DERIVATION_LITERALS literals, and when the replay does not
-    reach an asserted equality (a literal over a predicate, a Boolean, or a
-    theory fact): the lemma then goes to grind alone, as before.
+    certificate. Small lemmas cost grind too: it states a fact for every
+    store below their terms, and the 335 euf lemmas of at most 20 literals
+    of z3test's QF_AX storecomm_t1_np_nf_ai_00030_006 took most of 738 s of
+    CPU (19 s derived). The derivation is the lemma's whole proof
+    (_congruence_lemma), at any size, with no grind fallback: it is checked
+    here as it is written, and Lean rejecting it would be a bug, which an
+    unused fallback would only hide while doubling the text (that input's
+    4.5 MB of Lean were 1.9 MB without them). None for any other step, and
+    when the replay does not reach an asserted equality (a literal over a
+    predicate, a Boolean, or a theory fact): the lemma then goes to grind,
+    with its facts, as before.
     """
     if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
         return None
     conclusion = graph.conclusion(node)
     literals = graph.clause(conclusion)
-    if len(literals) <= _CONGRUENCE_DERIVATION_LITERALS:
-        return None
 
     def term_equality(formula):
         if graph.kind(formula) != z3.Z3_OP_EQ:
@@ -11842,11 +11853,13 @@ def reconstruct(source, certificate):
                 lemma, term = _cnf_lemma(graph, node, atom_indices, variable_indices)
             elif graph.decl(node).parameters[0] == "pb":
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
+            elif (graph.decl(node).parameters[0] == "euf"
+                  and (derived := _congruence_lemma(graph, node, variable_indices)) is not None):
+                lemma, term = derived
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(_congruence_derivation(graph, node, variable_indices)
-                                                       or _farkas_combination(graph, node)
+                                           structural=(_farkas_combination(graph, node)
                                                        or _product_combination(graph, node)
                                                        or _split_combination(graph, node)))
             lines.extend(lemma)
