@@ -32,6 +32,7 @@ for its whole file, is never batched.
 
 import hashlib
 import os
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -54,11 +55,15 @@ def namespace(source):
     return "Z3Proofs.NativeCertificate.p" + hashlib.sha256(source.encode()).hexdigest()
 
 
-def run_check_lean(path):
+def run_check_lean(path, timeout=None):
     """Run scripts/check_lean.sh on one file, or on the files of one chain of modules in their order
     (`proof_to_lean.write_modules`); only the first run of the process builds the Lean project.
     The compiled modules of a chain are kept, while it is checked, in the directory of its files
-    (a temporary directory of the test), so a run that is killed leaves nothing anywhere else."""
+    (a temporary directory of the test), so a run that is killed leaves nothing anywhere else.
+
+    With a timeout (seconds), the script and every process it started (Lean, lake) run in a
+    session of their own, which is killed as a whole when the time is up; the run then fails
+    with an error line that says so."""
     global _built
     environment = dict(os.environ)
     if _built:
@@ -66,7 +71,24 @@ def run_check_lean(path):
     paths = [path] if isinstance(path, (str, Path)) else list(path)
     if len(paths) > 1:
         environment["Z3_LEAN_CHAIN_DIR"] = str(Path(paths[0]).resolve().parent)
-    result = subprocess.run(proof_to_lean.check_command(paths), text=True, capture_output=True, env=environment)
+    command = proof_to_lean.check_command(paths)
+    if timeout is None:
+        result = subprocess.run(command, text=True, capture_output=True, env=environment)
+    else:
+        process = subprocess.Popen(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env=environment, start_new_session=True)
+        try:
+            stdout, stderr = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            stdout, stderr = process.communicate()
+            stderr += "\nerror: Lean did not finish within %s s; its processes were killed\n" % timeout
+        finally:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)  # anything the script left behind
+            except OSError:
+                pass
+        result = subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
     if "Lean checks passed." in result.stdout:
         _built = True
     return result
@@ -81,9 +103,10 @@ def _key(checked):
     return hashlib.sha256(checked.encode()).hexdigest()
 
 
-def check(test, source, certificate=None, text=None, theorems=("unsat",)):
+def check(test, source, certificate=None, text=None, theorems=("unsat",), timeout=None):
     """Reconstruct the certificate (unless its text is given), kernel-check it once, and return
-    (text, report): the Lean text and the `#print axioms` output of the theorems, on one line."""
+    (text, report): the Lean text and the `#print axioms` output of the theorems, on one line.
+    With a timeout (seconds), a check that has not finished by then fails (`run_check_lean`)."""
     if text is None:
         text = proof_to_lean.reconstruct(source, certificate)
         # Whatever its size, a reconstructed text is laid out so that `proof_to_lean.modules` can
@@ -96,7 +119,7 @@ def check(test, source, certificate=None, text=None, theorems=("unsat",)):
         return text, report
     with tempfile.TemporaryDirectory() as directory:
         # One file, or the chain of modules of a text above proof_to_lean._MODULE_CHARS.
-        result = run_check_lean(proof_to_lean.write_modules(checked, Path(directory) / "checked.lean"))
+        result = run_check_lean(proof_to_lean.write_modules(checked, Path(directory) / "checked.lean"), timeout)
     if result.returncode != 0:
         output = result.stdout + result.stderr
         errors = [line for line in output.splitlines() if "error" in line]

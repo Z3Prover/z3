@@ -1241,6 +1241,14 @@ Or.inr per literal before it, one literal cut off a 401-literal clause was a
 line of 745 kB, and its lemma ran out of Lean's heartbeats. Resolutions that
 keep at most eight literals, or keep them in another order, are case splits
 as before.
+Inside a lemma, the propositional prover takes the one undecided disjunct of
+a true disjunction of more than 32 disjuncts, every other one refuted, the
+same way, one application per refuted disjunct: Or.resolve_left cuts those
+before it, a third helper theorem, resolve_second (p \/ (q \/ r) -> Not q ->
+p \/ r, written once before the lemmas in a text that names it), those after
+it, and Or.resolve_right the last, with a `have` every 32 cuts. As an
+Or.elim with a binder per disjunct, a cnf lemma over 1,601 disjuncts took
+Lean 357 s. Narrower disjunctions are eliminated by Or.elim as before.
 The final unsat theorem still takes exactly the original
 assertions. Arithmetic and uninterpreted-sort lemmas may use classical
 decidability, within the already documented standard axiom boundary.

@@ -7581,6 +7581,19 @@ def _eliminate_or(proof, handlers):
     return "(Or.elim %s %s %s)" % (proof, handlers[0], result)
 
 
+# The cut of the disjunct after the first: p or the rest, without q. The
+# propositional prover applies it once per refuted disjunct after the one it
+# takes out of a wide true disjunction (_PropositionalProver._resolve_disjunct).
+# Written once per file, before the lemmas, when one of them names it; it
+# depends on no axiom.
+_RESOLVE_SECOND = "resolve_second"
+_RESOLVE_SECOND_LEMMA = (
+    "",
+    "private theorem %s {p q r : Prop} (h : p \\/ (q \\/ r)) (n : Not q) : p \\/ r :=" % _RESOLVE_SECOND,
+    "  Or.imp_right (fun t => t.resolve_left n) h",
+)
+
+
 def _bullets(branches):
     """Tactic lines focusing each branch's lines (one per open goal, in order) under a bullet."""
     lines = []
@@ -8818,6 +8831,40 @@ class _PropositionalProver:
             lines.append(line)
         return tails
 
+    def _resolve_disjunct(self, lines, proof, position, refutations):
+        """The disjunct at position of a true right-nested disjunction whose every other disjunct is refuted.
+
+        proof proves the disjunction and refutations[i] refutes disjunct i
+        (that at position is not read). Point-free, one application per
+        refuted disjunct: Or.resolve_left cuts those before position off the
+        front, resolve_second those after it but the last, and
+        Or.resolve_right the last; the term of every _AND_ELIM_STRIDE
+        applications is bound by a `have` (to lines) that the next ones
+        start from, and the rest is returned. As an Or.elim with a `fun _tail
+        =>` per disjunct (_eliminate_or), each binder under the ones before
+        it, the certificate whose cnf lemma takes the first of 1 + n
+        disjuncts out of a clause whose bounds are refuted
+        (wide_clause_under_a_unit) took Lean 34.9 s at n = 800 and 357 s at
+        n = 1,600; with the applications in one term, 90.5 s at 1,600 (their
+        implicit arguments are the tails left), and in pieces, as here,
+        11.0 and 42.9 s.
+        """
+        count = len(refutations)
+        steps = [("(Or.resolve_left %s %s)", i) for i in range(position)]
+        steps.extend(("(%s %%s %%s)" % _RESOLVE_SECOND, i) for i in range(position + 1, count - 1))
+        if position < count - 1:
+            steps.append(("(Or.resolve_right %s %s)", count - 1))
+        term = proof
+        for index, (form, i) in enumerate(steps):
+            if index and index % _AND_ELIM_STRIDE == 0:
+                name = self.name()
+                line = "have %s := %s" % (name, term)
+                self.chars += len(line)
+                lines.append(line)
+                term = name
+            term = form % (term, refutations[i])
+        return term
+
     def _consequences(self, state, structure, lines):
         """The truth values one gate determines from its own value and its operands' values.
 
@@ -8889,9 +8936,13 @@ class _PropositionalProver:
                     add(children[i], False, _reject_disjunct(i - base, count - base, tails[base]), typed=False)
             if value is not None and value[0] and truths.count(None) == 1 and True not in truths:
                 position = truths.index(None)
-                handlers = ["(fun _g => _g)" if i == position else "(fun _g => absurd _g %s)" % proof
-                            for i, proof in enumerate(proofs)]
-                add(children[position], True, _eliminate_or(value[1], handlers), typed=False)
+                if count > _AND_ELIM_STRIDE:
+                    add(children[position], True, self._resolve_disjunct(lines, value[1], position, proofs),
+                        typed=False)
+                else:
+                    handlers = ["(fun _g => _g)" if i == position else "(fun _g => absurd _g %s)" % proof
+                                for i, proof in enumerate(proofs)]
+                    add(children[position], True, _eliminate_or(value[1], handlers), typed=False)
             if True in truths:
                 position = truths.index(True)
                 add(structure, True, _inject(position, count, proofs[position]))  # typed: the operands follow
@@ -11795,6 +11846,7 @@ def reconstruct(source, certificate):
             definitions.extend(_formula_definitions(graph, node, signature, atom_indices))
     if graph.generic:
         lines.extend(_generic_index_definitions(graph, signature) + late)
+    lemmas = len(lines)  # where the lemmas start, and the helpers they name go
     rewrites, def_axioms, th_lemmas, decidable_atoms, decidable_formulas = {}, {}, {}, set(), set()
     for node in range(len(graph.nodes)):
         if graph.kind(node) == z3.Z3_OP_PR_TH_LEMMA:
@@ -11933,6 +11985,9 @@ def reconstruct(source, certificate):
         for node, block in step_blocks.items():
             lines.extend(_reapplications_in_place(block) + _tail_lets(node, needed.get(node, 0)))
         lines.append("  _step_%d" % graph.proof)
+    # The propositional prover's lemmas may name it, wherever they are written.
+    if any("(%s " % _RESOLVE_SECOND in line for line in lines[lemmas:]):
+        lines[lemmas:lemmas] = _RESOLVE_SECOND_LEMMA
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:

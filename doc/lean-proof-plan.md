@@ -1775,6 +1775,35 @@ declaration of the cut is now the right side's flat definition (1,056 to
 `test_negated_distinct_rewrite_with_a_one_pair_last_chunk_verifies`,
 `test_a_negated_eighty_term_distinct_verifies` (slow tier).
 
+### A wide true disjunction is cut point-free, a stride to a `have` (2026-12-04)
+
+Scale, not breadth: a cost that grew faster than the text. The
+propositional prover's step "a true or with every disjunct but one refuted"
+(`_PropositionalProver._consequences`) was one Or.elim chain,
+
+    (Or.elim _f829 (fun _g => _g) (fun _tail => Or.elim _tail (fun _g => absurd _g _f29)
+      (fun _tail => ... (fun _g => absurd _g _f828))))
+
+a `fun _tail =>` per disjunct, each binder under all the ones before it.
+On `wide_clause_under_a_unit(n)` (`(and (not b) (or b (<= 1 x0) ...) (< x0 1)
+...)`, whose cnf lemma takes b out of the clause with every bound refuted)
+Lean took 6.4, 34.9, and 357.0 s at 400, 800, and 1,600 bounds, though the
+text is linear (0.74, 1.49, 3.00 MB). Over more than `_AND_ELIM_STRIDE`
+disjuncts the step is now `_resolve_disjunct`: one application per refuted
+disjunct, `Or.resolve_left` for those before the true one,
+`resolve_second` (`p \/ (q \/ r) -> Not q -> p \/ r`, a helper theorem
+written once before the lemmas when one names it, no axiom) for those after
+it, and `Or.resolve_right` for the last, a `have` every 32 applications.
+With the applications in one term (a scratch rewrite) the 1,600-bound
+certificate still took 90.5 s: each application's implicit arguments are
+the tails left. In pieces it verifies in 4.0, 11.0, and 42.9 s at 400, 800,
+and 1,600 bounds (0.95, 1.69, 3.61 GB, was 1.06, 2.12, 5.30). Narrower
+disjunctions keep the chain: one sample text changes (QF_UF iso_brn043, a
+49-disjunct step in a rewrite lemma; 22.5 s at 2.15 GB as before). Heartbeats
+do not see this cost, so the tests pin the text's shape (`fun_nesting`, at
+most 64 binders nested in a line) and the 1,600-bound certificate within
+180 s (`TestWideDisjunctionElimination` in `test_proof_to_lean_wide.py`).
+
 ### A wide unit resolution keeps its literals where they are (2026-11-17)
 
 Scale, not breadth: a cost that grew with the square of a clause's width. A
