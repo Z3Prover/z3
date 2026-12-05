@@ -1112,9 +1112,16 @@ the bounds refutable by a combination (a mixed integer problem, the
 coefficients of s within [-1, 1] first, each search within a fixed z3
 rlimit); Python checks both combinations, and Lean checks the case split
 (Int.lt_or_le) and each side as above. Every Gomory cut is such a split
-cut; a lemma without one within the budget (a cut resting on the
-base-level bounds of a mod atom, or on the rounding of a bound inside a
-side, as the cut of lia_gomory) keeps only those alternatives.
+cut. A lemma without one within the budget (the cut of lia_gomory, one
+side of which needs the rounding of a bound) gets a tree of splits
+instead (since 2026-12-04): branch and bound over its atoms, z3 deciding
+each node over the rationals, each leaf a combination Python checks and
+Lean checks as above, under nested splits on one atom each. A lemma with
+neither within its limits (a tree of at most 64 leaves and 300,000
+characters, found within one z3 resource budget; a cut resting on the
+base-level bounds of a mod atom, which its listed bounds do not refute,
+and for which z3 finds an integer point first) keeps only those
+alternatives.
 A th-lemma with hint euf (since 2026-11-10) is a congruence-closure
 conflict: Z3's egraph takes an ite term as a leaf (its gates are tseitin
 clauses of their own) and applies no array axiom, so the lemma gets no ite

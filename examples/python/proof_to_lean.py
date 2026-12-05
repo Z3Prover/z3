@@ -229,6 +229,22 @@ _SIGN_SPLIT_FACTORS = 5
 _SPLIT_BOUNDED_RLIMIT = 20000000
 _SPLIT_RLIMIT = 5000000
 _SPLIT_MAGNITUDES = (1, None)
+# A lattice lemma with no such split is proved by a tree of splits
+# (_split_tree), given up past this many leaves or characters, or when one
+# of z3's checks over the rationals is not decided within its resource
+# limit or what is left of the tree's. Lean's cost grows faster than the
+# tree, and an exhausted heartbeat budget is not an error `first` catches,
+# so the fallbacks after the tree would not run. Trees for the cut of
+# cut_lemma_03_012 (2026-12-04) checked within 150,000 heartbeats with 26
+# leaves (204 kB), within 300,000 but not 200,000 with 39 (315 kB), within
+# 450,000 with 51 (408 kB), and within 1,000,000 but not 600,000 with 63
+# (512 kB), against the lemma's 1,000,000. The 26-leaf tree spent 6.5
+# million of the budget; dense random bounds the tree cannot close took z3
+# 22 to 33 s within it (48 to 70 s without it).
+_SPLIT_TREE_LEAVES = 64
+_SPLIT_TREE_CHARS = 300000
+_SPLIT_TREE_RLIMIT = 1000000
+_SPLIT_TREE_BUDGET = 20000000
 # The formulas a normalized rewrite's propositional lemma states over its
 # atoms (Boolean = is checked separately: its arguments must be formulas).
 _NORMALIZED_CONNECTIVES = (z3.Z3_OP_AND, z3.Z3_OP_OR, z3.Z3_OP_NOT, z3.Z3_OP_IMPLIES, z3.Z3_OP_IFF,
@@ -6476,8 +6492,9 @@ def _split_combination(graph, node):
     bounded first (_SPLIT_MAGNITUDES); nothing it returns is
     trusted: Python checks the combinations, and Lean checks the case
     split on Int.lt_or_le and each combination as in _farkas_combination.
-    A lemma without a certificate gets no attempt, and one that does not
-    elaborate falls through to the generalized and unfolded proofs.
+    A lemma no split is found for gets a tree of splits (_split_tree), and
+    one without either gets no attempt; one that does not elaborate falls
+    through to the generalized and unfolded proofs.
     """
     if not _lattice_step(graph, node):
         return None
@@ -6490,7 +6507,7 @@ def _split_combination(graph, node):
         if certificate is not None:
             break
     else:
-        return None
+        return _split_tree(graph, premises, bounds)
     split, bound, below, above = certificate
     form = " + ".join("((%d : Int)) * %s" % (coefficient, _term(graph, key))
                       for key, coefficient in sorted(split.items())) or "((0 : Int))"
@@ -6553,27 +6570,223 @@ def _split_certificate(forms, equalities, magnitude=None):
     if solver.check() != z3.sat:
         return None
     model = solver.model()
-
-    def number(variable):
-        result = model.eval(variable, model_completion=True)
-        if z3.is_int_value(result):
-            return Fraction(result.as_long())
-        return Fraction(result.numerator_as_long(), result.denominator_as_long())
-
-    split = {key: int(number(variable)) for key, variable in split.items()}
+    split = {key: int(_model_number(model, variable)) for key, variable in split.items()}
     split = {key: coefficient for key, coefficient in split.items() if coefficient}
-    bound = int(number(bound))
-    below, above = [number(variable) for variable in below], [number(variable) for variable in above]
-    for multipliers, (total, constant) in ((below, ({key: -value for key, value in split.items()}, bound)),
-                                           (above, (dict(split), -bound - 1))):
-        for (terms, form_constant), multiplier in zip(forms, multipliers):
-            constant += multiplier * form_constant
-            for key, factor in terms.items():
-                total[key] = total.get(key, 0) + multiplier * factor
-        if any(total.values()) or constant >= 0 or any(
-                multiplier < 0 for multiplier, equality in zip(multipliers, equalities) if not equality):
+    bound = int(_model_number(model, bound))
+    below, above = [_model_number(model, variable) for variable in below], [_model_number(model, variable)
+                                                                            for variable in above]
+    for multipliers, side in ((below, ({key: -value for key, value in split.items()}, bound)),
+                              (above, (dict(split), -bound - 1))):
+        if not _refutes(forms + [side], equalities + [False], multipliers + [Fraction(1)]):
             return None
     return split, bound, below, above
+
+
+def _model_number(model, variable):
+    """The value of an Int or Real variable in a z3 model, as a Fraction."""
+    result = model.eval(variable, model_completion=True)
+    if z3.is_int_value(result):
+        return Fraction(result.as_long())
+    return Fraction(result.numerator_as_long(), result.denominator_as_long())
+
+
+def _refutes(forms, equalities, multipliers):
+    """Whether multipliers sum the facts 0 <= form to a negative constant, every atom cancelled.
+
+    An equality's multiplier may take either sign, the others must be nonnegative.
+    """
+    if not len(forms) == len(equalities) == len(multipliers):
+        return False
+    total, constant = {}, Fraction(0)
+    for (terms, form_constant), multiplier, equality in zip(forms, multipliers, equalities):
+        if multiplier < 0 and not equality:
+            return False
+        constant += multiplier * form_constant
+        for key, factor in terms.items():
+            total[key] = total.get(key, 0) + multiplier * factor
+    return constant < 0 and not any(total.values())
+
+
+class _SplitTreeAbandoned(Exception):
+    """A tree of splits (_split_tree) past its limits, or at a check z3 does not decide."""
+
+
+def _split_tree(graph, premises, bounds):
+    """Tactic lines proving an Int lattice lemma by a tree of splits on its atoms, or None.
+
+    For a lattice lemma no single split is found for (_split_combination):
+    one cut of QF_LIA cut_lemma_03_012 as z3 refutes it since upstream made
+    sat.branching.stale_lowest the default, 26 bounds over twenty atoms, has
+    none up to an rlimit of 500 million, and omega, given the bounds, ran
+    Lean past 12 GB within a minute. Branch and bound over the rationals: a
+    node holds the lemma's bounds and one bound on an atom per split above
+    it (atom <= k, or k + 1 <= atom from k < atom). A node without a
+    rational solution is a leaf, refuted by the combination z3 finds
+    (_rational_refutation, checked here); any other splits on an atom whose
+    value in the rational solution z3 gives is fractional, choosing the atom
+    with the most sides that have no rational solution (strong branching:
+    26 leaves for that cut, against 108 splitting on the first fractional
+    atom), the first such atom on a tie. A tree that would have more than
+    _SPLIT_TREE_LEAVES leaves or more than _SPLIT_TREE_CHARS characters, a
+    check z3 does not decide within _SPLIT_TREE_RLIMIT or within what is
+    left of the tree's _SPLIT_TREE_BUDGET, or an integer solution (the
+    lemma would not hold; z3 over the integers looks for one first,
+    _integer_solution) gives None. Lean checks the tree as
+    _split_combination's split: the identities first, with no hypothesis in
+    scope, then one term of nested `(Int.lt_or_le k atom).elim` with a
+    combination at each leaf.
+    """
+    forms, equalities = [bound[5] for bound in bounds], [bound[4] for bound in bounds]
+    if _integer_solution(forms, equalities):
+        return None
+    keys = sorted({key for terms, _ in forms for key in terms})
+    context = z3.Context()
+    atoms = {key: z3.Real("x%d" % key, context) for key in keys}
+
+    def fact(terms, constant, equality=False):
+        value = z3.Sum([z3.RealVal(str(factor), context) * atoms[key] for key, factor in sorted(terms.items())]
+                       + [z3.RealVal(str(constant), context)])
+        return value == 0 if equality else value >= 0
+
+    base = [fact(terms, constant, equality) for (terms, constant), equality in zip(forms, equalities)]
+    spent = [0]
+
+    def decide(solver):
+        """z3's verdict on solver within _SPLIT_TREE_RLIMIT and the rest of the tree's budget.
+
+        z3 counts resources per context, so the count after a check is
+        what every check of the tree has spent.
+        """
+        remaining = _SPLIT_TREE_BUDGET - spent[0]
+        if remaining <= 0:
+            raise _SplitTreeAbandoned()
+        solver.set("rlimit", min(_SPLIT_TREE_RLIMIT, remaining))
+        result = solver.check()
+        spent[0] = solver.statistics().get_key_value("rlimit count")
+        return result
+
+    def side(key, limit, above):
+        """The form of the fact 0 <= atom - (k + 1) above the split, 0 <= k - atom below."""
+        return ({key: Fraction(1)}, Fraction(-limit - 1)) if above else ({key: Fraction(-1)}, Fraction(limit))
+
+    def solution(path, model=False):
+        """Whether the bounds and the path's have a rational solution, and the solution if asked.
+
+        A fresh solver each time, so the answer does not depend on the checks
+        before it (an incremental solver's solutions gave that cut 35 leaves).
+        """
+        solver = z3.Solver(ctx=context)
+        solver.add(*base)
+        solver.add(*[fact(*side(key, limit, above)) for key, limit, above, _ in path])
+        result = decide(solver)
+        values = ({key: _model_number(solver.model(), atom) for key, atom in atoms.items()}
+                  if model and result == z3.sat else None)
+        if result == z3.unknown:
+            raise _SplitTreeAbandoned()
+        return result == z3.sat, values
+
+    identities, size = [], [0]
+
+    def leaf(path):
+        facts = bounds + [
+            (("((%d : Int))" % limit, _term(graph, key), True, "(Int.lt_iff_add_one_le.mp %s)" % name)
+             if above else (_term(graph, key), "((%d : Int))" % limit, False, name))
+            + (False, side(key, limit, above), set()) for key, limit, above, name in path]
+        multipliers = _rational_refutation([bound[5] for bound in facts], [bound[4] for bound in facts], context,
+                                           decide)
+        summed = None if multipliers is None else _combination_sum(facts, multipliers)
+        if summed is None:
+            raise _SplitTreeAbandoned()
+        combination, nonnegative, total, structure = summed
+        name = "_sum%d" % len(identities)
+        identities.append(_sum_identity(graph, name, combination, total, structure))
+        absurd = _combination_absurd(nonnegative, combination, name)
+        size[0] += len(identities[-1]) + len(absurd)
+        if size[0] > _SPLIT_TREE_CHARS:
+            raise _SplitTreeAbandoned()
+        return absurd
+
+    splits = itertools.count()
+
+    def tree(path):
+        feasible, values = solution(path, model=True)
+        if not feasible:
+            return leaf(path)
+        best = None
+        for key in keys:
+            if values[key].denominator == 1:
+                continue
+            limit = math.floor(values[key])
+            closed = sum(not solution(path + [(key, limit, above, None)])[0] for above in (True, False))
+            if best is None or closed > best[0]:
+                best = (closed, key, limit)
+            if closed == 2:
+                break
+        if best is None:
+            raise _SplitTreeAbandoned()  # an integer solution
+        # A tree has a leaf more than it has splits; bounding the splits
+        # bounds the depth too, on bounds whose rational solutions go on
+        # forever (2x - 2y = 1 has no integer solution, and no tree refutes it).
+        index = next(splits)
+        if index == _SPLIT_TREE_LEAVES - 1:
+            raise _SplitTreeAbandoned()
+        _, key, limit = best
+        name = "_s%d" % index
+        return "((Int.lt_or_le ((%d : Int)) %s).elim (fun %s => %s) (fun %s => %s))" % (
+            limit, _term(graph, key), name, tree(path + [(key, limit, True, name)]),
+            name, tree(path + [(key, limit, False, name)]))
+
+    try:
+        term = tree([])
+    except _SplitTreeAbandoned:
+        return None
+    lines = identities + ["exact %sClassical.byContradiction fun _hn => %s" % (
+        "".join("fun _p%d => " % position for position in range(premises)), term)]
+    return None if sum(map(len, lines)) > _SPLIT_TREE_CHARS else lines
+
+
+def _integer_solution(forms, equalities):
+    """Whether z3 finds an integer point of the facts 0 <= form (0 = form for an equality) within _SPLIT_TREE_RLIMIT.
+
+    Bounds with one (a cut resting on facts its hint does not list, as the
+    base-level bounds of a mod atom) have no tree of splits (_split_tree),
+    and the tree's search would go on to its limits: on dense random bounds
+    over twenty atoms it took 48 to 70 s, where z3 over the integers finds
+    such a point within 0.3 s. A context of its own keeps the tree's checks,
+    and so its shape, as they are without it.
+    """
+    context = z3.Context()
+    solver = z3.Solver(ctx=context)
+    solver.set("rlimit", _SPLIT_TREE_RLIMIT)
+    for (terms, constant), equality in zip(forms, equalities):
+        scale = functools.reduce(math.lcm, (Fraction(value).denominator for value in (*terms.values(), constant)), 1)
+        value = z3.Sum([z3.IntVal(int(factor * scale), context) * z3.Int("x%d" % key, context)
+                        for key, factor in sorted(terms.items())] + [z3.IntVal(int(constant * scale), context)])
+        solver.add(value == 0 if equality else value >= 0)
+    return solver.check() == z3.sat
+
+
+def _rational_refutation(forms, equalities, context, decide):
+    """Multipliers summing the facts 0 <= form to -1 over the rationals, every atom cancelled, by z3, or None.
+
+    An equality's multiplier may take either sign, the others are
+    nonnegative; the model is checked here (_refutes). decide runs z3 on the
+    problem within _split_tree's limits, and a problem it does not decide
+    gives None.
+    """
+    solver = z3.Solver(ctx=context)
+    multipliers = [z3.Real("y%d" % position, context) for position in range(len(forms))]
+    solver.add(*[multiplier >= 0 for multiplier, equality in zip(multipliers, equalities) if not equality])
+    for key in sorted({key for terms, _ in forms for key in terms}):
+        solver.add(z3.Sum([multiplier * z3.RealVal(str(terms[key]), context)
+                           for multiplier, (terms, _) in zip(multipliers, forms) if key in terms]) == 0)
+    solver.add(z3.Sum([multiplier * z3.RealVal(str(constant), context)
+                       for multiplier, (_, constant) in zip(multipliers, forms)]) == -1)
+    if decide(solver) != z3.sat:
+        return None
+    model = solver.model()
+    values = [_model_number(model, multiplier) for multiplier in multipliers]
+    return values if _refutes(forms, equalities, values) else None
 
 
 def _linear_structure(graph, node):

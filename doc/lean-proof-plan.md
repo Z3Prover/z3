@@ -6298,6 +6298,35 @@ Still open: the cut of `lia_gomory` has no split over its listed bounds (a
 side needs the gcd rounding of a bound), so it keeps `grind`; each split
 costs Lean about 26 MB, mostly the two `omega` identities over dense forms.
 
+2026-12-04: a lattice lemma no single split is found for gets a tree of
+splits (`_split_tree`). Since upstream made `sat.branching.stale_lowest` the
+default, z3 refutes `cut_lemma_03_012` with 379 th-lemmas, one a cut of 26
+bounds over twenty atoms with no split up to an rlimit of 500 million;
+`omega` ran Lean past 12 GB on it. The tree is branch and bound over the
+lemma's atoms, z3 deciding each node over the rationals (a fresh solver per
+check, `_SPLIT_TREE_RLIMIT` each): a node without a rational solution is a
+leaf refuted by a combination Python checks, any other splits on the
+fractional atom whose two sides close most. Lean checks it as the single
+split: the leaves' identities first, then nested `(Int.lt_or_le k atom).elim`
+with a combination at each leaf. That cut takes 26 leaves (7.1 s at 1.18 GB
+alone, where it was killed at 12.8 GB), and the file verifies in 52.5 s at
+2.75 GB (5.09 MB). Past `_SPLIT_TREE_LEAVES` (64) leaves, which bounds the
+depth too, the lemma keeps the fallbacks. The cut of `lia_gomory` now gets a
+tree of three leaves; no other file of the sample changes.
+
+Lean's cost grows faster than the tree, and an exhausted heartbeat budget is
+not an error `first` catches, so a tree too large for the lemma's 1,000,000
+heartbeats would fail it before the fallbacks run. Trees of other sizes for
+the same cut (other branching rules) checked within 300,000 heartbeats with
+39 leaves (315 kB) but not 200,000, within 450,000 with 51 (408 kB), and
+within 1,000,000 but not 600,000 with 63 (512 kB). So the tree is also given
+up past `_SPLIT_TREE_CHARS` (300,000) characters of lines. Its z3 work has
+one budget (`_SPLIT_TREE_BUDGET`, 20 million, shared through the context's
+resource count; the cut's tree spends 6.5 million), and z3 over the integers
+looks for a point of the bounds first (`_integer_solution`): bounds with one
+have no tree, and on dense random bounds over twenty atoms the search spent
+48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
+
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 
 An Int `farkas` or `bound` th-lemma with coefficients was proved by `omega`
