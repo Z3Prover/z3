@@ -10,7 +10,7 @@
 <body><main>
   <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
   <h1>Measured obstacles in Skolem and quantifier replay</h1>
-  <p><strong>Latest evidence:</strong> <a href="#round-47455795384">ITE integration and two separately validated candidates from round 47455795384</a>;
+  <p><strong>Latest evidence:</strong> <a href="#round-47455795384">ITE integration, three separately validated candidates and the PR-publication blocker</a>;
     <a href="#validated-scope-candidate">earlier scope-evidence alternative reduces Match-5 pending obligations from 4 to 3</a>;
     <a href="#validated-ite-candidate">integrated complementary ITE repair makes all five RewritesTo queries ACCEPT</a>;
     <a href="#candidate-validation">earlier agent-added test failure and validation build cost</a>;
@@ -32,12 +32,72 @@
   <p><strong>Separate evidence:</strong>
     <a href="https://github.com/Z3Prover/z3/actions/runs/47455795384">round 47455795384</a>
     started earlier at source/control <code>5e63059c0fb3281523599e03acf42585260933f5</code>.
-    Workers 3 and 4 each passed the trusted fresh-cache 376-source verification and 85 CLI tests,
-    followed by same-input, per-query improvement checks. These two patches are not integrated,
+    Workers 1, 3 and 4 each passed the trusted fresh-cache 376-source verification and 85 CLI tests,
+    followed by same-input, per-query improvement checks. These three patches are not integrated,
     not independently certified, and not validated together with the ITE patch or merged master.
     The source count and validation context must not be confused with the newer 381-source branch.
-    Worker 1 was still validating; worker 2 returned no repair because its selected gap already
-    had the historical validated ITE candidate. No new round or candidate PR is claimed here.</p>
+    Worker 2 returned no repair because its selected gap already had the historical validated
+    ITE candidate. No whole-corpus completion follows from these selected-input improvements.</p>
+  <p><strong>Publication blocker, 03:33 UTC:</strong> the
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47455795384/job/145528463003">trusted PR publisher</a>
+    created candidate branches, but GitHub returned HTTP 403 for each of its three
+    <code>POST /repos/Z3Prover/z3/pulls</code> requests. This is a PR-publication authorization
+    failure, not a proof-build or candidate-validation failure. The specific policy behind the
+    403 has not been established here; no repository policy or credentials were changed and
+    no alternate-credential retry was attempted. The retained heads are
+    <a href="https://github.com/Z3Prover/z3/commit/6d5286431df24c01c44e69bca490484aa3230fec">worker 1</a>,
+    <a href="https://github.com/Z3Prover/z3/commit/4ef1420973ee8f468eeb8aff4242995ba38a1fd8">worker 3</a> and
+    <a href="https://github.com/Z3Prover/z3/commit/57e4b7e2e64369d07b441b5bca5847d7d9b3347d">worker 4</a>,
+    under <code>pulse-swarm/47455795384-1/fstar-N</code>. No candidate PR was created. Continuation
+    explicitly paused with <code>verified-candidate-awaits-integration</code>, without a successor
+    dispatch. Review must account for the advanced feature base and the interaction of separate
+    scope changes; these old-base heads must not be blindly merged together.</p>
+  <h3 id="validated-cache-candidate">Worker 1: retain exact successful endpoint scope checks</h3>
+  <p>On <code>queries-Pulse.Checker.Match-3.smt2</code>, SHA-256
+    <code>533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3</code>,
+    query 1's quant-intro node 80 changes from PARTIAL 1 to ACCEPT; query 2 remains ACCEPT.
+    Both original UNSAT checks and the incremental command sequence are retained. Patch SHA-256:
+    <code>34b700757da6a3fcc412a6297e0cdc5751de411fca65236e1facc04b58ac0cdb</code>.
+    Result artifact <code>15912753187</code> and analysis <code>15912189174</code> retain the evidence.
+    Fresh verification completed at 03:31 UTC: 376 sources in 3,609.59 seconds with four workers;
+    all 85 CLI tests passed in 31.621 seconds. The sanitized outcome, immutable selected-input
+    baseline, patch digest, build receipt and official validation/report steps were cross-checked.
+    This later trusted validation supersedes the earlier agent report's pending-validation wording.</p>
+  <p><strong>Demonstrated obstacle:</strong> retained diagnostic probes localize cumulative
+    scope-work exhaustion to internal monotonicity entry 133 of the 137-entry certificate.
+    Its eight-binder environment has 74,932 units left, while an isolated successful scope
+    check costs 122,245. Scope assignment, the independent scoping specification and local
+    semantic steps pass. The original shared allowance is 9,043,968. These diagnostics were
+    not independently rebuilt by the coordinator; the subsequent production same-query replay
+    establishes the coverage change, not a general audit of the translator or all budget paths.</p>
+  <p><strong>Informal proof:</strong> canonical implication elimination preserves Boolean
+    truth pointwise: <code>A =&gt; B</code> equals <code>not A or B</code>. Congruence and
+    transitivity compose these equalities; universal closure over the same typed binder tuple
+    preserves them at every outer environment. The missing condition is efficient evidence
+    that each endpoint is well scoped, not a missing implication law. A previously successful
+    scope check for the <em>identical expression and complete ordered environment</em> already
+    proves that condition. Reusing its proved result preserves scoping; it does not replace
+    semantic replay. The transformation preserves truth and hence satisfiability in the same
+    model, with no Skolem constants or interpretation extension.</p>
+  <p><strong>Checker comparison:</strong> the pinned
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3BinderScopeSyntax.fst#L435-L468">forward scope guard</a>
+    rewalks endpoints. The candidate stores at most eight success-only
+    <code>checked_scope</code> records whose refinements retain an actual successful
+    <code>scoped_within</code> call. <code>lemma_find_checked_scope</code> proves exact expression,
+    environment and length identity; <code>lemma_scoped_cached</code> applies the existing
+    <code>lemma_scoped_within</code>. Judgment/entry/list induction recovers the unchanged
+    <code>entries_scoped</code> contract. A cache miss or unsuitable hit uses the original
+    checker and allowance; failures and unchecked body facts are never cached. A usable hit's
+    charged lookup must cost no more than its stored original check. Structural probes have
+    fixed task/depth/list bounds, but failed probes can add work and declaration-name byte
+    comparisons are not a wall-clock bound. No performance gain is established.</p>
+  <p>Executed regressions cover fixed-budget success reuse, a changed environment, an out-of-scope
+    index, a wrong variable sort, an actual positive implication/quant-intro certificate,
+    mismatched binders, a self premise and wrong body polarity. Additional cache-eviction,
+    structural-bound and same-display-name declaration mutants remain review/test designs
+    unless separately evidenced. This cache changes the shared forward guard, whereas worker 3's
+    proposal adds a quant-intro-specific scope derivation; both require combined-base validation
+    before integration. No independent certification or combined result is inferred.</p>
   <h3>Worker 3: derive quantified scope from an already checked body</h3>
   <p>On the identical Match-5 input and query identified below, pending obligations fall from
     four to three, quant-intro from two to one. This is the same measured node-59 recovery as
