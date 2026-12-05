@@ -1750,6 +1750,31 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Array axiom instances are applied, not grinded (2026-12-05)
+
+Scale, not breadth. A clause-log `array` th-lemma is one instance of an
+array axiom over the terms of its literals. Such a lemma went to grind with a
+`_t` fact for every store below its terms. On QF_AX
+`storecomm_t1_np_nf_ai_00030_006`, 121 lemmas stated about 90 facts each,
+536 kB of the 1.9 MB of Lean. On `storecomm_t1_np_nf_ai_00040_005` the 161
+array lemmas took 194 s of CPU. `_array_axiom_lemma` now writes the three
+shapes Z3's array solver logs as one application of the certificate's own
+theorems over the folded terms:
+- a read over a write at the written index: `_store_apply` and `ite_eq_left`;
+- a read at another index: by cases on the index equality, `_store_apply`
+  and `ite_eq_right`;
+- extensionality: `_array_ext` over the witness's own arguments.
+
+Either orientation of each equality and either order of the disjuncts is
+accepted. Every other array lemma keeps grind with its facts: maps,
+constant arrays, default values, sets, reads over ites, Bool elements or
+indices, several indices. Measured:
+- 00030_006: 1.89 to 1.38 MB, and 9.5 to 6.0 s wall (CPU 155 to 24 s).
+- 00040_005: 3.52 to 2.62 MB, and 17.2 to 11.1 s wall (CPU 304 to 51 s).
+
+Tests: `test_proof_to_lean_array_axioms.py`. Nine grind-path tests of
+`test_proof_to_lean_array.py` now patch `_array_axiom_lemma` out.
+
 ### Wide euf lemmas are proved by their congruence derivation (2026-12-05)
 
 Scale, not breadth. A clause-log `euf` th-lemma is a congruence-closure

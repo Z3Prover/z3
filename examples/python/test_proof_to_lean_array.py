@@ -2521,6 +2521,16 @@ _FRAGMENTS.update((name, "qf_uflia") for name in NESTED_ARRAY_INPUTS if name not
 _OLD_BRANCHING = ("sat.branching.stale_lowest=false",)
 
 
+def _on_grind_path():
+    """Patch _array_axiom_lemma out, for a test of the grind proof of array lemmas.
+
+    Read over write and extensionality instances are proved by the array
+    axiom they instantiate (test_proof_to_lean_array_axioms); every other
+    array lemma keeps the grind proof and its facts, which these tests check.
+    """
+    return mock.patch.object(proof_to_lean, "_array_axiom_lemma", lambda *arguments: None)
+
+
 def _export(source, options=()):
     return proof_certificate.export_clause_log_certificate(source, options=options)
 
@@ -2844,6 +2854,7 @@ class TestArrayValidation(unittest.TestCase):
                                              self.certificates["read_of_an_array_equated_to_a_constant"])
         self.assertNotRegex(text, r"have _dc\d+_\d+ ")
 
+    @_on_grind_path()
     def test_extensionality_witnesses_commute(self):
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["commuted_extensionality_witnesses"],
                                          self.certificates["commuted_extensionality_witnesses"])
@@ -2944,6 +2955,7 @@ class TestArrayValidation(unittest.TestCase):
         self._rejects("real_index_read", relabelled_sort("(Array Real Real)", "(Array Int Real)"),
                       "certificate source does not match the original input")
 
+    @_on_grind_path()
     def test_array_function_encoding(self):
         """A function into arrays is a family per Lean array type; its applications are tied to their bodies."""
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["function_into_arrays"],
@@ -3113,6 +3125,7 @@ class TestArrayValidation(unittest.TestCase):
         self._rejects("bool_index_negated_stores", double_negation_concluded_negated,
                       "incorrect unit-resolution conclusion")
 
+    @_on_grind_path()
     def test_nested_array_encoding(self):
         """A nested array is a function into or over functions; witnesses over array indices are constant functions."""
         def text(name):
@@ -4205,6 +4218,7 @@ class TestArrayValidation(unittest.TestCase):
                 self.assertEqual(witnesses[0]["name"], "array-ext")
                 self.assertEqual(witnesses[0]["parameters"], [])
 
+    @_on_grind_path()
     def test_encoding(self):
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["store_commutes"], self.certificates["store_commutes"])
         self.assertIn("  arrs : Nat -> U -> U", text)
@@ -4225,6 +4239,7 @@ class TestArrayValidation(unittest.TestCase):
         two = proof_to_lean.reconstruct(ARRAY_INPUTS["two_array_sorts"], self.certificates["two_array_sorts"])
         self.assertIn('-- Array sorts "(Array Index Element)", "(Array Index Key)" are functions', two)
 
+    @_on_grind_path()
     def test_array_facts_are_stated_over_folded_definitions(self):
         """Array facts and ite gates name the definitions they mention and are reverted around the unfold.
 
@@ -4282,6 +4297,7 @@ class TestArrayValidation(unittest.TestCase):
                 self.assertNotIn("sorry", text)
                 self.assertNotIn("axiom ", text)
 
+    @_on_grind_path()
     def test_congruence_lemmas_state_no_ite_gates_or_array_axioms(self):
         """euf lemmas get no ite gates, array axiom instances, omega, or unfolded ites.
 
@@ -4350,6 +4366,7 @@ class TestArrayValidation(unittest.TestCase):
         self.assertNotRegex(others, r"have _g\d+_0 ")
         self.assertRegex(others, r"have _s\d+ := _store_apply ")
 
+    @_on_grind_path()
     def test_array_lemmas_keep_their_ites_folded(self):
         """array lemmas get no ite gates and no reads through ites, and unfold no ite.
 
@@ -5026,6 +5043,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
                 folded += 1
         self.assertGreater(folded, 50)
 
+    @_on_grind_path()
     def test_array_lemmas_over_ite_chains_verify(self):
         """The array lemmas of register_file_instance(8) verify with their ites folded and no gates.
 
@@ -5120,6 +5138,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
                 for error in errors:
                     self.assertIn("`grind` failed", error)
 
+    @_on_grind_path()
     def test_array_facts_are_needed(self):
         """Without the _store_apply, _array_ext, and default-value facts grind cannot prove the array lemmas."""
         for name in ("store_commutes", "int_store_commutes", "z3test_2549", "store_over_constants",

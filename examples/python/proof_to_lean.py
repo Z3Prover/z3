@@ -3937,6 +3937,109 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
 _CONGRUENCE_KINDS = (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT)
 
 
+def _array_axiom_lemma(graph, node):
+    """The lemma of an array th-lemma applying the array axiom it instantiates, and its term, or None.
+
+    The clause-log array lemmas Z3's array solver logs are instances of
+    three axioms over the terms of their literals, each one application of
+    the theorems of _ARRAY_DEFINITIONS over the folded terms (the kernel
+    unfolds the definitions where the theorem meets them):
+
+    - a read over a write at the written index, (= (select (store b i v) i)
+      v): _store_apply and ite_eq_left;
+    - a read over a write at another index, (or (= i j) (= (select (store b
+      i v) j) (select b j))): _store_apply and ite_eq_right, by cases on
+      j = i;
+    - extensionality, (or (= a b) (not (= (select a d) (select b d)))) with
+      d = (array-ext a b) or (array-ext b a): _array_ext over d's own
+      arguments.
+
+    Each equality is taken in either orientation and the disjuncts in either
+    order. These lemmas went to grind with a fact for every store below
+    their terms: z3test's QF_AX storecomm_t1_np_nf_ai_00030_006 stated about
+    90 per lemma over its 121 array lemmas (536 kB of its 1.9 MB of Lean),
+    and the 161 array lemmas of storecomm_t1_np_nf_ai_00040_005 took 194 s
+    of CPU. None for any other shape (maps, constant arrays, default values,
+    sets, reads over ites, Bool elements or indices, several indices), which
+    goes to grind with its facts as before.
+    """
+    if graph.arguments(node)[:-1]:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+
+    def equality(formula):
+        """The two sides of an equality between terms, or None."""
+        if graph.kind(formula) != z3.Z3_OP_EQ:
+            return None
+        sides = tuple(graph.arguments(formula))
+        return sides if len(sides) == 2 and all(graph.is_term(side) for side in sides) else None
+
+    def application(term, kind, arity):
+        """The arguments of a term of kind and arity, all of them terms, or None."""
+        arguments = graph.arguments(term)
+        if graph.kind(term) != kind or len(arguments) != arity or not all(map(graph.is_term, arguments)):
+            return None
+        return arguments
+
+    def store_read(read):
+        """(b, i, v, j) for (select (store b i v) j), or None."""
+        select = application(read, z3.Z3_OP_SELECT, 2)
+        store = select and application(select[0], z3.Z3_OP_STORE, 3)
+        return tuple(store) + (select[1],) if store else None
+
+    def apply(b, i, v, j):
+        return "(_store_apply %s %s %s %s)" % tuple(_term(graph, term) for term in (b, i, v, j))
+
+    def oriented(proof, sides, wanted):
+        return proof if sides == wanted else "(Eq.symm %s)" % proof
+
+    proof = None
+    if len(literals) == 1:
+        sides = equality(literals[0])
+        for position in range(2 if sides else 0):
+            read = store_read(sides[position])
+            if read and read[1] == read[3] and read[2] == sides[1 - position]:
+                proof = oriented("(Eq.trans %s (ite_eq_left rfl))" % apply(*read),
+                                 (sides[position], sides[1 - position]), sides)
+                break
+    elif len(literals) == 2:
+        for first in range(2):
+            sides, other = equality(literals[first]), literals[1 - first]
+            if sides is None:
+                continue
+            # A read over a write at another index: literals[first] the index equality.
+            reads = equality(other)
+            for position in range(2 if reads else 0):
+                read = store_read(reads[position])
+                if (read and read[1] != read[3] and {read[1], read[3]} == set(sides)
+                        and tuple(application(reads[1 - position], z3.Z3_OP_SELECT, 2) or ()) == (read[0], read[3])):
+                    _, i, _, j = read
+                    proof = "(Classical.byCases (fun (_h : %s = %s) => %s) (fun _h => %s))" % (
+                        _term(graph, j), _term(graph, i), _inject(first, 2, oriented("_h", (j, i), sides)),
+                        _inject(1 - first, 2, oriented("(Eq.trans %s (ite_eq_right _h))" % apply(*read),
+                                                       (reads[position], reads[1 - position]), reads)))
+                    break
+            # Extensionality: literals[first] the equality of the arrays.
+            reads = equality(graph.arguments(other)[0]) if graph.kind(other) == z3.Z3_OP_NOT else None
+            if proof is None and reads:
+                left, right = (application(read, z3.Z3_OP_SELECT, 2) for read in reads)
+                witness = left and right and left[1] == right[1] and application(left[1], z3.Z3_OP_ARRAY_EXT, 2)
+                if witness and {left[0], right[0]} == set(sides) == set(witness) and sides[0] != sides[1]:
+                    a, b = witness
+                    proof = "(Or.elim (_array_ext %s %s %s) (fun _e => %s) (fun _n => %s))" % (
+                        _nonempty(graph, graph.decl(left[1]).range), _term(graph, a), _term(graph, b),
+                        _inject(first, 2, oriented("_e", (a, b), sides)),
+                        _inject(1 - first, 2, "_n" if (left[0], right[0]) == (a, b) else "(fun _e => _n (Eq.symm _e))"))
+            if proof is not None:
+                break
+    if proof is None:
+        return None
+    return (["", "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+             "    : %s := by" % _formula(graph, conclusion), "  exact %s" % proof],
+            "(th_lemma_%d _atoms%s)" % (node, graph.valuation))
+
+
 def _congruence_lemma(graph, node, variable_indices):
     """The lemma of an euf th-lemma proved by its congruence derivation alone, and its term, or None."""
     derivation = _congruence_derivation(graph, node, variable_indices)
@@ -11856,6 +11959,9 @@ def reconstruct(source, certificate):
             elif (graph.decl(node).parameters[0] == "euf"
                   and (derived := _congruence_lemma(graph, node, variable_indices)) is not None):
                 lemma, term = derived
+            elif (graph.decl(node).parameters[0] == "array"
+                  and (applied := _array_axiom_lemma(graph, node)) is not None):
+                lemma, term = applied
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),
