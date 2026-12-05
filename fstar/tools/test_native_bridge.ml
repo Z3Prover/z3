@@ -1696,6 +1696,44 @@ let sorted_integer_product_equality_clauses () =
     "(declare-const x Real)(declare-const y Real)" ""
     "(or (= (* x y) (* 2.0 y)) (not (<= x 2.0)) (not (>= x 2.0)))"
 
+let sorted_integer_congruent_products () =
+  let check = check_sorted_product_clause in
+  let rule = US.Unverified "th-lemma" in
+  let header = "(declare-const x Int)(declare-const y Int)(declare-const z Int)(declare-const w Int)" in
+  let guards =
+    "(not (<= (+ y (* (- 1) w)) 0)) (not (>= (+ y (* (- 1) w)) 0)) \
+     (not (<= (+ w (* (- 1) z)) 0)) (not (>= (+ w (* (- 1) z)) 0))" in
+  let clause = "(or (= (+ (* x y) (* (- 1) (* x z))) 0) " ^ guards ^ ")" in
+  check true rule header "" clause;
+  check true rule header ""
+    ("(or (= (+ (* y x) (* (- 1) (* z x))) 0) " ^ guards ^ ")");
+  check true (US.ArithmeticFarkas []) header "" clause;
+  check true (US.Unverified "unrecognized-product") header "" clause;
+  check false US.LemmaRule header "" clause;
+  check false rule header ""
+    "(or (= (+ (* x y) (* (- 1) (* x z))) 0) (not (<= y w)) (not (<= w z)))";
+  check false rule header ""
+    ("(or (= (+ (* x y) (* (- 1) (* w z))) 0) " ^ guards ^ ")");
+  check false rule (header ^ "(declare-fun fake_mul (Int Int) Int)") ""
+    ("(or (= (+ (fake_mul x y) (* (- 1) (fake_mul x z))) 0) " ^ guards ^ ")");
+  let c = context () in
+  let native = parse c (header ^ "(assert " ^ clause ^ ")(assert (not " ^ clause ^ "))") in
+  let st = B.marshal_expressions (B.empty_state ()) native in
+  let schema = N.view_datatypes st.B.retained_sorts in
+  let conclusion = B.cached_expression st (List.hd native) in
+  let negative = B.cached_expression st (List.nth native 1) in
+  let doc = {
+    PS.declarations = st.B.all_declarations; expressions = st.B.all_expressions;
+    assertions = [negative];
+    entries = [
+      { PS.rule = US.Asserted; formula = negative; premise_ids = [] };
+      { PS.rule = rule; formula = conclusion; premise_ids = [Z.one] };
+      { PS.rule = US.UnitResolution; formula = R.false_expr; premise_ids = [Z.zero; Z.one] }];
+    root = Z.of_int 2
+  } in
+  require (SP.check_document_epsilon schema doc = None)
+    "congruent-product certificate accepted a self-referencing premise"
+
 let sorted_real_product_equality_clauses () =
   let check = check_sorted_product_clause ~int_kernel_refuses:true in
   let header = "(declare-const x Real)(declare-const y Real)(declare-const z Real)" in
@@ -3915,6 +3953,7 @@ let () =
      "sorted-integer-constant-products", sorted_integer_constant_products;
      "sorted-integer-product-equalities", sorted_integer_product_equalities;
      "sorted-integer-product-equality-clauses", sorted_integer_product_equality_clauses;
+     "sorted-integer-congruent-products", sorted_integer_congruent_products;
      "sorted-real-product-equality-clauses", sorted_real_product_equality_clauses;
      "sorted-real-product-clauses", sorted_real_product_clauses;
      "sorted-real-constant-products", sorted_real_constant_products;

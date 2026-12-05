@@ -1598,4 +1598,34 @@ let conditional_real_rewrite_rejects_bad_branch ()
                       (bool_and [R.mk_not_expr conditional_real_guard;
                                  R.mk_eq_expr conditional_real_sum (conditional_real_num 3)])))
 
+let congruent_left_product = App imul [xi; la]
+let congruent_right_product = App imul [xi; zi]
+let congruent_product_equation =
+  R.mk_eq_expr (minus congruent_left_product congruent_right_product) izero
+let congruent_factor_bounds = [
+  leq (minus la lb) izero; geq (minus la lb) izero;
+  leq (minus lb zi) izero; geq (minus lb zi) izero
+]
+let congruent_product_clause =
+  disjunction (congruent_product_equation :: FStar.List.Tot.map R.mk_not_expr congruent_factor_bounds)
+let congruent_product_semantics (#base:sort -> Type0) (bc:S.boolean_carrier base)
+                               (eq:T.scalar_model base)
+                               (other:V.interpretation base (S.signature core_schema))
+  : Lemma (requires K.integer_product_clause [] congruent_product_clause)
+          (ensures T.truth core_schema bc eq other congruent_product_clause) =
+  assert_norm (Z3ExprScope.scoped [] congruent_product_clause);
+  K.lemma_integer_product_clause core_schema bc eq other [] congruent_product_clause
+
+let congruent_product_mutants () : Lemma (
+  not (K.congruent_int_products congruent_factor_bounds
+    (App { imul with interp = None } [xi; la])
+    (App { imul with interp = None } [xi; zi])) /\
+  not (K.congruent_int_products congruent_factor_bounds
+    (App imul [Var 0 integer; la]) (App imul [Var 0 integer; zi]))) =
+  assert_norm (not (K.congruent_int_products congruent_factor_bounds
+    (App { imul with interp = None } [xi; la])
+    (App { imul with interp = None } [xi; zi])));
+  assert_norm (not (K.congruent_int_products congruent_factor_bounds
+    (App imul [Var 0 integer; la]) (App imul [Var 0 integer; zi])))
+
 #pop-options
