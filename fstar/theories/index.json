@@ -27,6 +27,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawFiniteFieldMulZeroLeft",
+    "theory": "finitefield",
+    "name": "MulZeroLeft",
+    "law": "For every prime p and every element x of F_p, ff.mul[p](ff[p,0], x) = ff[p,0].",
+    "lemma": "lemma_ff_mul_zero_left",
+    "statement": "For every modulus p ≥ 2, including every prime p, and every scoped expression x of sort FF(p), the checker’s finite-field model validates ff.mul[p](ff[p,0], x) = ff[p,0] in every environment.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawFiniteFieldNegAsMinusOneMul",
     "theory": "finitefield",
     "name": "NegAsMinusOneMul",
