@@ -45,6 +45,15 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
+    "module": "Z3LawBvSubAsAddMinusOneMul",
+    "theory": "bitvector",
+    "name": "SubAsAddMinusOneMul",
+    "law": "For every positive width w and all x, y : BV(w), bvsub[w](x,y) = bvadd[w](x, bvmul[w](bv(2^w − 1,w), y)), where bv(2^w − 1,w) is the w-bit all-ones numeral.",
+    "lemma": "lemma_bv_sub_as_add_minus_one_mul",
+    "statement": "For every positive width w and all w-bit vectors x and y, subtracting y from x equals adding to x the w-bit product of the all-ones numeral and y.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
     "module": "Z3LawBvZeroExtendAsConcat",
     "theory": "bitvector",
     "name": "ZeroExtendAsConcat",
