@@ -1750,6 +1750,26 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Shared gates hash once: structures and gate keys are interned (2026-12-05)
+
+Scale, not breadth. A gate read by several parents is one shared child of
+its Boolean structure, and an ite or xor reads a child twice, so a circuit's
+structure is a DAG whose expansion as a tree is exponential in its depth.
+Python before 3.14 does not cache a tuple's hash, so every dict lookup of
+the prover (`_structure_names`, `_PropositionalProver`) and of
+`_def_axiom_lemma` (`_gate_key`) walked that tree: under Python 3.12 the
+cnf lemma of `ckt_PROP1_tf_10` (3,664 structures, 2.7e11 as a tree) and the
+gate clauses of `ckt_PROP1_tf_20` never finished, and gated CI shard 1 hit
+its 90-minute limit. `_structure` now builds every structure node and gate
+key once, as a tuple subclass with its hash computed from its children's;
+it equals and hashes like the plain tuple. The Lean text of the 16 sample
+files that export and of depth-8 gate chains is byte for byte the same.
+Measured under Python 3.12.3: `tf_10` reconstructs in 0.8 s, `tf_20` in
+12 s (its slow test passes in 112 s), and chains of 40 let-bound gates in
+well under a second each. Tests: `test_proof_to_lean_shared.py` (four
+chains from `shared_gate_chain`, each reconstructed in a child process with
+a time limit and checked by Lean, and `tf_10` within 120 s).
+
 ### A wide unit resolution keeps its literals where they are (2026-11-17)
 
 Scale, not breadth: a cost that grew with the square of a clause's width. A

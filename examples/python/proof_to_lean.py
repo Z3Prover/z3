@@ -7174,6 +7174,42 @@ def _condition_key(graph, relation, terms, constant):
     return (relation, tuple(sorted(keyed.items(), key=repr)), constant), swapped
 
 
+class _Structure(tuple):
+    """A Boolean structure node (_boolean_structure) or gate key (_gate_key), built by _structure only.
+
+    It is the structure's tuple, equal to and hashing like a plain tuple of
+    the same elements, so the prover's own tuples (("not", s), links)
+    compare with it and look it up; only its hash is computed once.
+    """
+
+    def __hash__(self):
+        return self.hash
+
+
+# The structures built so far, each its own canonical object (_structure);
+# reconstruct empties it.
+_STRUCTURES = {}
+
+
+def _structure(*elements):
+    """The structure node of elements, one object per structure, with its hash computed once.
+
+    A gate read by several parents is one shared child, and an ite or xor
+    reads a child twice (_boolean_connective), so a circuit's structure is
+    a DAG whose expansion as a tree is exponential in its depth. Python
+    before 3.14 does not cache the hash of a tuple, and hashing a nested
+    tuple, at every dict lookup of the prover, walked that tree: a cnf
+    lemma over the ten-frame QF_IDL circuit ckt_PROP1_tf_10 (3,664
+    structures, 2.7e11 as a tree) never finished. The hash is computed once
+    from the children's, and equal structures are one object, so comparing
+    two structures stops at their children by identity: both cost the
+    arity, whatever the depth.
+    """
+    node = _Structure(elements)
+    node.hash = tuple.__hash__(node)
+    return _STRUCTURES.setdefault(node, node)
+
+
 def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthetic=None):
     """Return the propositional structure of a Boolean node over the atoms, as Lean reads it.
 
@@ -7183,9 +7219,9 @@ def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthe
     disjunctions of fewer than two arguments are expanded exactly as
     _formula_body renders them, so a proof term built over the structure
     type-checks against the unfolded definitions. A node shared by several
-    parents is read once (memo); its structure object is shared, but the
-    structure is still a tree, so hashing and rendering it expand the
-    sharing.
+    parents is read once (memo), and every node of a structure is built by
+    _structure, so that hashing and comparing it does not expand the
+    sharing; _render_structure renders a shared node once.
 
     With leaves (a dict), a theory atom (an equality, a comparison, or a
     distinct over terms, or a predicate application) is the opaque leaf
@@ -7216,17 +7252,17 @@ def _boolean_structure(graph, node, atom_indices, memo=None, leaves=None, synthe
         if expanded:
             memo[current] = _boolean_connective(kind, [memo[argument] for argument in arguments])
         elif kind == z3.Z3_OP_UNINTERPRETED and not arguments:
-            memo[current] = ("atom", atom_indices[graph.nodes[current].declaration])
+            memo[current] = _structure("atom", atom_indices[graph.nodes[current].declaration])
         elif _trivial_distinct(graph, current):
-            memo[current] = ("true",)  # over a term as well as over an atom
+            memo[current] = _structure("true")  # over a term as well as over an atom
         elif leaves is not None and arguments and (kind == z3.Z3_OP_UNINTERPRETED or graph.is_term(arguments[0])):
             pairs = _distinct_pair_leaves(graph, current, leaves)
             if pairs is None:
-                memo[current] = leaves.setdefault(current, ("leaf", current, _formula(graph, current)))
+                memo[current] = leaves.setdefault(current, _structure("leaf", current, _formula(graph, current)))
             else:
                 if synthetic is not None:
                     synthetic.update((pair[1], pair) for pair in pairs if pair[1] < 0)
-                memo[current] = _structure_fold("and", [("not", pair) for pair in pairs])
+                memo[current] = _structure_fold("and", [_structure("not", pair) for pair in pairs])
         else:
             pending.append((current, True))
             pending.extend((argument, False) for argument in reversed(arguments))
@@ -7264,37 +7300,40 @@ def _distinct_pair_leaves(graph, node, leaves):
     if all(equality is None and (right, left) not in graph.equalities for left, right, equality in pairs) \
             and graph.distinct_term_sets.get(tuple(sorted(arguments)), 0) < 2:
         return None
-    return [("leaf", -(1 + left * len(graph.nodes) + right),
-             "(%s = %s)" % (_term(graph, left), _term(graph, right)))
-            if equality is None else leaves.setdefault(equality, ("leaf", equality, _formula(graph, equality)))
+    return [_structure("leaf", -(1 + left * len(graph.nodes) + right),
+                       "(%s = %s)" % (_term(graph, left), _term(graph, right)))
+            if equality is None
+            else leaves.setdefault(equality, _structure("leaf", equality, _formula(graph, equality)))
             for left, right, equality in pairs]
 
 
 def _boolean_connective(kind, children):
     if kind == z3.Z3_OP_TRUE:
-        return ("true",)
+        return _structure("true")
     if kind == z3.Z3_OP_FALSE:
-        return ("false",)
+        return _structure("false")
     if kind == z3.Z3_OP_NOT:
-        return ("not", children[0])
+        return _structure("not", children[0])
     if kind == z3.Z3_OP_AND:
         return _structure_fold("and", children)
     if kind == z3.Z3_OP_OR:
         return _structure_fold("or", children)
     if kind == z3.Z3_OP_IMPLIES:
-        return ("implies",) + tuple(children)
+        return _structure("implies", *children)
     if kind in (z3.Z3_OP_EQ, z3.Z3_OP_IFF):
-        return ("iff",) + tuple(children)
+        return _structure("iff", *children)
     if kind == z3.Z3_OP_XOR:
         if len(children) == 1:
             return children[0]  # (xor p) renders as p
         left, right = children
-        return ("or", ("and", left, ("not", right)), ("and", ("not", left), right))
+        return _structure("or", _structure("and", left, _structure("not", right)),
+                          _structure("and", _structure("not", left), right))
     if kind == z3.Z3_OP_ITE:
         condition, then_branch, else_branch = children
-        return ("or", ("and", condition, then_branch), ("and", ("not", condition), else_branch))
+        return _structure("or", _structure("and", condition, then_branch),
+                          _structure("and", _structure("not", condition), else_branch))
     if kind == z3.Z3_OP_DISTINCT:
-        return _structure_fold("and", [("not", ("iff", left, right))
+        return _structure_fold("and", [_structure("not", _structure("iff", left, right))
                                        for index, left in enumerate(children) for right in children[index + 1:]])
     raise ReconstructionError("unsupported Boolean expression")
 
@@ -7302,10 +7341,10 @@ def _boolean_connective(kind, children):
 def _structure_fold(operator, children):
     """An and/or over fewer than two children renders as its unit or as the child itself."""
     if not children:
-        return ("true",) if operator == "and" else ("false",)
+        return _structure("true") if operator == "and" else _structure("false")
     if len(children) == 1:
         return children[0]
-    return (operator,) + tuple(children)
+    return _structure(operator, *children)
 
 
 def _structure_children(structure):
@@ -9919,11 +9958,11 @@ def _normalized_rewrite(graph, node, reachable, atoms, atom_indices, variable_in
                 negated = target.startswith("(Not ")
                 name = target[5:-1] if negated else target
                 # A leaf's identity is its atom index (an int, as the split order sorts it with the Boolean atoms).
-                leaf = (("true",) if name == "True" else ("false",) if name == "False"
-                        else ("leaf", int(name[len("_atom"):]), name))
-                structures[formula] = ("not", leaf) if negated else leaf
+                leaf = (_structure("true") if name == "True" else _structure("false") if name == "False"
+                        else _structure("leaf", int(name[len("_atom"):]), name))
+                structures[formula] = _structure("not", leaf) if negated else leaf
             elif graph.kind(formula) == z3.Z3_OP_UNINTERPRETED:
-                structures[formula] = ("atom", atom_indices[graph.nodes[formula].declaration])
+                structures[formula] = _structure("atom", atom_indices[graph.nodes[formula].declaration])
             elif expanded:
                 structures[formula] = _boolean_connective(
                     graph.kind(formula), [structures[arg] for arg in graph.arguments(formula)])
@@ -10238,29 +10277,32 @@ def _gate_key(graph, terms, node, cache):
     distinct over terms unfolds to the same right-nested conjunction of
     disequalities as the and of (not (= ...)) atoms the legacy core pairs it
     with in its gate clauses, and a nested conjunction renders like a flat
-    one; everything else is identified by its interned structure.
+    one; everything else is identified by its interned structure. The keys
+    are built by _structure: the gates of a circuit share their operands,
+    and hashing the keys of the twenty-frame QF_IDL circuit ckt_PROP1_tf_20
+    as nested tuples walked their expansion as trees and never finished.
     """
     if node in cache:
         return cache[node]
     kind, arguments = graph.kind(node), graph.arguments(node)
     if kind == z3.Z3_OP_DISTINCT and arguments and graph.is_term(arguments[0]):
-        conjuncts = [("not", ("eq", terms[left], terms[right]))
+        conjuncts = [_structure("not", _structure("eq", terms[left], terms[right]))
                      for index, left in enumerate(arguments) for right in arguments[index + 1:]]
     elif kind == z3.Z3_OP_AND:
         conjuncts = [_gate_key(graph, terms, argument, cache) for argument in arguments]
     elif kind == z3.Z3_OP_NOT:
         conjuncts = None
-        key = ("not", _gate_key(graph, terms, arguments[0], cache))
+        key = _structure("not", _gate_key(graph, terms, arguments[0], cache))
     elif kind == z3.Z3_OP_EQ and arguments and graph.is_term(arguments[0]):
         conjuncts = None
-        key = ("eq", terms[arguments[0]], terms[arguments[1]])
+        key = _structure("eq", terms[arguments[0]], terms[arguments[1]])
     else:
         conjuncts = None
-        key = ("atom", terms[node])
+        key = _structure("atom", terms[node])
     if conjuncts is not None:
-        key = ("true",)
+        key = _structure("true")
         for conjunct in reversed(conjuncts):
-            key = conjunct if key == ("true",) else ("and", conjunct, key)
+            key = conjunct if key == ("true",) else _structure("and", conjunct, key)
     cache[node] = key
     return key
 
@@ -11367,6 +11409,7 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
 
 def reconstruct(source, certificate):
     """Return Lean source; callers must check it before claiming verification."""
+    _STRUCTURES.clear()  # of the previous reconstruction, which no longer uses them
     graph = _validate_graph(source, certificate)
     terms, tables = _bind_input(source, graph, certificate["fragment"], certificate["query"])
     _, query, queries = query_snapshot(source, certificate["query"])
