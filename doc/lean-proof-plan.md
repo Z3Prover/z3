@@ -1750,6 +1750,32 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A propositional certificate's decidability witnesses are one bundle (2026-12-06)
+
+Scale, not breadth: costs that grew with the square of the witnesses. The
+outlined lemmas of the propositional slice took each decidability witness as
+a parameter, `(_dfN : Decidable ...)`, restated those of every lemma they
+imported, and the theorem `unsat` introduced each by its own nested
+`refute_with_decidable ... fun _dfN =>`; a circuit has witnesses in
+proportion to its gates. Now the witnesses are fields of structures of 32
+(`Witnesses_cK`, numbered where a lemma first uses them), those of one
+structure `Witnesses`; a lemma that needs any takes `(_witnesses : Witnesses
+_atoms)`, uses a witness as its projection `_witnesses.cK.dfN`, and imports
+another as `proof_step_N _inputs _witnesses`. A theorem per chunk,
+`refute_with_witnesses_cK`, nests the chunk's 32 `refute_with_decidable`, and
+the theorem `unsat` nests one `fun _wK` a chunk. Still constructive: no
+`Classical.choice` is added, and the inline path (below 500 steps) is
+unchanged. One Lean at a time, before -> after (as the tests check, a chain
+of modules above 8 MB): `and_gate_chain(n)` (`q(i) = (and q(i-1) a(i))`, every
+`a(i)`, `(not q(n))`, three witnesses a gate) 400 gates 1.56 -> 1.40 MB,
+4.1 s, 1.31 GB -> 3.9 s, 1.11 GB; 1,600 gates 8.70 -> 5.74 MB, 63.6 s, 4.36
+GB -> 35.3 s, 2.80 GB; 3,200 gates 24.12 -> 11.57 MB, failing after 218 s out
+of heartbeats in the theorem -> 88.0 s, 1.85 GB as 12 modules (about 3,600
+bytes a gate at every size). `false_conjunction_of_true_atoms(n)` 3,200 atoms
+16.6 s, 3.23 GB -> 8.3 s, 1.71 GB; 6,400 atoms 5.36 -> 4.77 MB, failing after
+67.5 s on kernel memory in the theorem -> 20.4 s, 3.31 GB. No sample text has
+an outlined lemma with witnesses. Tests: `test_proof_to_lean_witnesses.py`.
+
 ### An or of more than 256 disjuncts is defined in chunks (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of a disjunct's

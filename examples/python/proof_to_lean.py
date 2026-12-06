@@ -157,6 +157,16 @@ _NESTED_STEP_DEPTH = 32
 # assertion copies the field's type: the chunks' names and one chunk, not
 # every assertion.
 _INPUT_CHUNK = 32
+# The outlined lemmas of the propositional slice take their decidability
+# witnesses as one parameter too, `_witnesses : Witnesses ..`, a structure of
+# chunks of _WITNESS_CHUNK witnesses, each a structure `Witnesses_cK`; a lemma
+# uses a witness as its projection, `_witnesses.cK.dfN`, imports another as
+# `proof_step_N _inputs _witnesses`, and the theorem introduces a chunk at a
+# time (_witness_introductions). One parameter a witness, each lemma restated
+# the witnesses of the lemmas below it (2.84 of the 8.70 MB of a chain of
+# 1,600 and gates, 4,800 witnesses), and the theorem nested one `fun` a
+# witness: at 9,600 it ran out of heartbeats, at 6,401 of kernel memory.
+_WITNESS_CHUNK = 32
 # and-elim projects an operand by field notation, one `.2` per operand before
 # it, so eliminating every operand of a wide conjunction is quadratic: 250
 # projections out of a 600-operand conjunction (94,000 `.2`s in one outlined
@@ -11921,6 +11931,35 @@ def _witness_formula(graph, name):
     return _formula(graph, int(name[3:])) if name.startswith("_df") else "(_atoms %d)" % int(name[2:])
 
 
+def _witness_definitions(graph, signature, chunks):
+    """The structures bundling the outlined lemmas' witnesses, a field a witness (_WITNESS_CHUNK)."""
+    lines = []
+    for index, chunk in enumerate(chunks):
+        lines.extend(["", "private structure Witnesses_c%d %s : Type where" % (index, signature)])
+        lines.extend("  %s : Decidable %s" % (name[1:], _witness_formula(graph, name)) for name in chunk)
+    lines.extend(["", "private structure Witnesses %s : Type where" % signature])
+    lines.extend("  c%d : Witnesses_c%d _atoms%s" % (index, index, graph.valuation) for index in range(len(chunks)))
+    return lines
+
+
+def _witness_introductions(graph, signature, chunks):
+    """The theorems introducing a chunk of witnesses each, constructively, for the theorem's continuation.
+
+    `refute_with_witnesses_cK` nests the chunk's refute_with_decidable, so
+    the theorem nests one `fun` a chunk, not one a witness (_WITNESS_CHUNK).
+    """
+    lines = []
+    for index, chunk in enumerate(chunks):
+        lines.extend([
+            "",
+            "private theorem refute_with_witnesses_c%d %s" % (index, signature),
+            "    (k : Witnesses_c%d _atoms%s -> False) : False :=" % (index, graph.valuation),
+        ])
+        lines.extend("  refute_with_decidable %s fun %s =>" % (_witness_formula(graph, name), name) for name in chunk)
+        lines.append("  k (Witnesses_c%d.mk%s)" % (index, "".join(" " + name for name in chunk)))
+    return lines
+
+
 # A unit resolution that keeps one literal is the clause's proof with every
 # other literal cut off by field notation, `(_step_N.resolve_left u)` and so on
 # (_resolution): Or.resolve_* infer its type from the clause's, the kept
@@ -12036,12 +12075,12 @@ def _classical_contradictions(graph, lines):
     return text.split("\n") if lines else lines
 
 
-def _import_value(node, classical, witnesses):
+def _import_value(node, witnesses):
     """The application of an outlined lemma that imports it into another."""
-    return "proof_step_%d _inputs%s" % (node, "" if classical else "".join(" " + name for name in witnesses[node]))
+    return "proof_step_%d _inputs%s" % (node, " _witnesses" if witnesses[node] else "")
 
 
-def _merge_single_imports(graph, dependencies, local, external, needed, body, conclusion, classical, witnesses):
+def _merge_single_imports(graph, dependencies, local, external, needed, body, conclusion, witnesses):
     """Return the lemmas an outlined lemma imports by a let, and its body and conclusion lines.
 
     A lemma used once in the lemma importing it is applied at that use,
@@ -12072,14 +12111,13 @@ def _merge_single_imports(graph, dependencies, local, external, needed, body, co
         node = int(match.group(3))
         if node not in merged:
             return match.group(0)
-        return "%slet _step_%d := %s%s" % (match.group(1), node, _import_value(node, classical, witnesses),
-                                           match.group(4))
+        return "%slet _step_%d := %s%s" % (match.group(1), node, _import_value(node, witnesses), match.group(4))
 
     def use(match):
         node = int(match.group(0)[6:])
         if node not in merged or dependencies[node]:
             return match.group(0)
-        return "(%s)" % _import_value(node, classical, witnesses)
+        return "(%s)" % _import_value(node, witnesses)
 
     def merge(lines):
         text = re.sub(r"^( *)let (_step_(\d+)) := \2((?: _hyp\d+)+)$", application, "\n".join(lines), flags=re.M)
@@ -12093,10 +12131,11 @@ def _merge_single_imports(graph, dependencies, local, external, needed, body, co
 # A step's application to its hypotheses inside the step using it: the
 # re-application of a step bound at the top level (`let _step_N := _step_N
 # _hyp...`) or of an imported lemma (`let _step_N := proof_step_N _inputs
-# _hyp...`, decidability witnesses before the hypotheses in the propositional
-# slice). Its arguments are hypotheses and witnesses only, never another
-# step, so no application substituted here names a step pending beside it.
-_REAPPLICATION = re.compile(r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp|df?)\d+)+)$")
+# _hyp...`, in the propositional slice the bundle of witnesses `_witnesses`
+# before the hypotheses; no single witness is passed). Its arguments are
+# hypotheses and that bundle only, never another step, so no application
+# substituted here names a step pending beside it.
+_REAPPLICATION = re.compile(r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp\d+|witnesses))+)$")
 
 
 def _reapplications_in_place(lines):
@@ -12134,11 +12173,14 @@ def _reapplications_in_place(lines):
 def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, declarations=None):
     """Check proof subgraphs separately instead of one enormous nested term.
 
-    Returns the Lean lines and the decidability witnesses the root lemma takes
-    as parameters. The arithmetic and uninterpreted slices already report the
-    standard axioms, so their lemmas take classical witnesses locally; the
-    propositional slice stays axiom-free by receiving every witness as a
-    parameter that the main theorem introduces constructively. Each lemma
+    Returns the Lean lines and the chunks of decidability witnesses the root
+    lemma takes (_WITNESS_CHUNK). The arithmetic and uninterpreted slices
+    already report the standard axioms, so their lemmas take classical
+    witnesses locally; the propositional slice stays axiom-free by receiving
+    every witness in one parameter, `_witnesses`, whose chunks the main
+    theorem introduces constructively. A witness is numbered where a lemma
+    first uses it, lemma by lemma, so its projection is written with the
+    lemma and the structures are inserted before the first one. Each lemma
     binds the conjunction tails its and-elims start from (tails, see
     _and_elim) after the premise they project. A step bound inside another
     (_step_blocks) is part of that step's lines. declarations gives, by
@@ -12148,6 +12190,7 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
     declarations = declarations or {}
     classical = bool(graph.arithmetic or graph.uninterpreted)
     lines = _input_definitions(graph, signature)
+    inputs = len(lines)
     # The interpretation is implicit in each lemma, determined by the type of
     # _inputs: a lemma is imported as `proof_step_N _inputs`.
     implicit = re.sub(r"\((_\w+ : [^()]*)\)", r"{\1}", signature)
@@ -12155,7 +12198,12 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
         # A binder whose type has parentheses would stay explicit, and every
         # `proof_step_N _inputs` import would be ill-typed.
         raise ReconstructionError("cannot make the interpretation implicit: %s" % signature)
-    witnesses = {}
+    # witnesses: whether each lemma takes `_witnesses`; order: the witnesses' numbers.
+    witnesses, order = {}, {}
+
+    def projection(match):
+        return "_witnesses.c%d.%s" % (order[match.group(0)] // _WITNESS_CHUNK, match.group(0)[1:])
+
     for root in sorted(boundaries):
         local, external, pending = set(), set(), [root]
         while pending:
@@ -12180,15 +12228,20 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
         else:
             conclusion = [line[2:] for line in steps[root][1:]]
         imports, body, conclusion = _merge_single_imports(graph, dependencies, local, external, needed,
-                                                          body, conclusion, classical, witnesses)
+                                                          body, conclusion, witnesses)
         body, conclusion = _reapplications_in_place(body), _reapplications_in_place(conclusion)
         if classical:
             body, conclusion = _classical_contradictions(graph, body), _classical_contradictions(graph, conclusion)
-        decidable = set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion)))
-        if not classical:
-            for node in external:
-                decidable.update(witnesses[node])
-        witnesses[root] = sorted(decidable, key=_witness_key)
+        decidable = sorted(set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion))), key=_witness_key)
+        if classical:
+            witnesses[root] = False
+        else:
+            for name in decidable:
+                order.setdefault(name, len(order))
+            if decidable:
+                body = [re.sub(r"\b_df?\d+\b", projection, line) for line in body]
+                conclusion = [re.sub(r"\b_df?\d+\b", projection, line) for line in conclusion]
+            witnesses[root] = bool(decidable) or any(witnesses[node] for node in external)
         result = _formula(graph, graph.conclusion(root))
         for hypothesis in reversed(dependencies[root]):
             result = "(%s -> %s)" % (_formula(graph, hypothesis), result)
@@ -12199,20 +12252,22 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
             "private theorem proof_step_%d %s" % (root, implicit),
             "    (_inputs : Inputs _atoms%s)" % graph.valuation,
         ])
+        if witnesses[root]:
+            lines.append("    (_witnesses : Witnesses _atoms%s)" % graph.valuation)
+        lines.append("    : %s :=" % result)
         if classical:
-            lines.append("    : %s :=" % result)
-            for name in witnesses[root]:
+            for name in decidable:
                 lines.append("  let %s := Classical.propDecidable %s" % (name, _witness_formula(graph, name)))
-        else:
-            lines.extend("    (%s : Decidable %s)" % (name, _witness_formula(graph, name))
-                         for name in witnesses[root])
-            lines.append("    : %s :=" % result)
         for node in imports:
-            lines.append("  let _step_%d := %s" % (node, _import_value(node, classical, witnesses)))
+            lines.append("  let _step_%d := %s" % (node, _import_value(node, witnesses)))
             lines.extend(_tail_lets(node, needed.get(node, 0)))
         lines.extend(body)
         lines.extend(conclusion)
-    return lines, ([] if classical else witnesses[graph.proof])
+    names = sorted(order, key=order.get)
+    chunks = [names[start:start + _WITNESS_CHUNK] for start in range(0, len(names), _WITNESS_CHUNK)]
+    if chunks:
+        lines[inputs:inputs] = _witness_definitions(graph, signature, chunks)
+    return lines, (chunks if witnesses[graph.proof] else [])
 
 
 def reconstruct(source, certificate):
@@ -12507,12 +12562,12 @@ def reconstruct(source, certificate):
     step_terms = _reference_hypotheses(step_terms, direct)
     boundaries = _outline_boundaries(graph, direct) if outline else set()
     step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | {premise for premise, _ in tails.values()})
-    witnesses = []
+    chunks = []
     if outline:
-        outlined, witnesses = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
-                                             step_declarations)
+        outlined, chunks = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
+                                          step_declarations)
         lines.extend(outlined)
-    if witnesses or (not outline and (decidable_atoms or decidable_formulas)):
+    if chunks or (not outline and (decidable_atoms or decidable_formulas)):
         # A continuation ending in False can eliminate the temporary decidability
         # assumptions constructively, preserving the original theorem statement.
         lines.extend([
@@ -12521,16 +12576,17 @@ def reconstruct(source, certificate):
             "    (k : Decidable p -> False) : False :=",
             "  k (.isFalse (fun hp => k (.isTrue hp)))",
         ])
+    lines.extend(_witness_introductions(graph, signature, chunks))
     lines.extend(["", "theorem unsat " + signature])
     for position, assertion in enumerate(graph.assertions):
         lines.append("    (_h%d : %s)" % (position, _formula(graph, assertion)))
     lines.append("    : False :=")
     if outline:
-        for name in witnesses:
-            lines.append("  refute_with_decidable %s fun %s =>" % (_witness_formula(graph, name), name))
+        for index in range(len(chunks)):
+            lines.append("  refute_with_witnesses_c%d _atoms%s fun _w%d =>" % (index, graph.valuation, index))
         lines.append("  @proof_step_%d _atoms%s %s%s" % (
             graph.proof, graph.valuation, _input_term(len(graph.assertions)),
-            "".join(" " + name for name in witnesses)))
+            " (Witnesses.mk%s)" % "".join(" _w%d" % index for index in range(len(chunks))) if chunks else ""))
     else:
         for atom in sorted(decidable_atoms):
             lines.append("  refute_with_decidable (_atoms %d) fun _d%d =>" % (atom, atom))

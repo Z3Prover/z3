@@ -1290,8 +1290,11 @@ The final unsat theorem still takes exactly the original
 assertions. Arithmetic and uninterpreted-sort lemmas may use classical
 decidability, within the already documented standard axiom boundary.
 Propositional lemmas instead take the decidability witnesses they need as
-parameters, which the final theorem introduces constructively as described
-below, so the propositional slice stays axiom-free at every size.
+one parameter, `_witnesses`, a structure of chunks of 32 witnesses that a
+lemma projects and passes whole to the lemmas it imports; the final theorem
+introduces each chunk constructively (`refute_with_witnesses_cK`, which nests
+the chunk's refute_with_decidable described below), so the propositional slice
+stays axiom-free at every size.
 
 Uninterpreted functions in Lean
 -------------------------------
