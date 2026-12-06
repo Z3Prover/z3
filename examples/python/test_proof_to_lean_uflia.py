@@ -685,9 +685,14 @@ class TestIntegerMixedValidation(unittest.TestCase):
             self.assertNotIn("Decidable", structural)
             # The facts: the binders of one function and, in their order, its arguments (_stated_facts).
             binders = re.findall(r"\n {12}\(_f\d+ : ([^\n]*)\)(?=\n)", structural)
-            proofs = re.findall(r"\n {10}\(((?:by|eq_comm)[^\n]*)", structural)
+            proofs = re.findall(r"\n {10}\(((?:by|eq_comm|leaf_bridge_\d+ )[^\n]*)", structural)
             self.assertEqual(len(binders), len(proofs))
             self.assertNotRegex(structural, r"have _f\d+ : [^\n]* := by")
+            # A bridge is proved once, by the theorem the lemmas apply
+            # (proof_to_lean._bridge_proof): its proof is the theorem's.
+            shared = dict(re.findall(r"\nprivate theorem (leaf_bridge_\d+) [^\n]*\n    : [^\n]*? := ([^\n]*)", text))
+            proofs = [shared[proof.split()[0]] + ")" if proof.startswith("leaf_bridge_") else proof
+                      for proof in proofs]
             for statement, proof in zip(binders, proofs):
                 match = re.fullmatch(r"\(Iff \(formula_(\d+) [^)]*\) \(formula_(\d+) [^)]*\)\)", statement)
                 if match is None or re.fullmatch(

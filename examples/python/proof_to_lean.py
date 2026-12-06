@@ -3619,10 +3619,12 @@ def _folded_ite_gates(graph, reachable):
         nodes.add(node)
     for formula, relation, terms, constant, scale, integer, number_type in _scaled_atoms(graph, reachable):
         name = "_s%d" % formula
-        lines.append("have %s : %s -> (%s %s ((0 : %s))) := by %sgrind" % (
-            name, _formula(graph, formula),
-            _scaled_form(graph, terms, constant, scale, None, None, integer, folded=True), relation, number_type,
-            _linear_unfold(graph, formula)))
+        # Closed: the atom's scaled form, proved once (_shared_fact).
+        statement = "%s -> (%s %s ((0 : %s)))" % (
+            _formula(graph, formula),
+            _scaled_form(graph, terms, constant, scale, None, None, integer, folded=True), relation, number_type)
+        fact = _shared_fact(graph, "atom_fact", statement, "by %sgrind" % _linear_unfold(graph, formula))
+        lines.append("have %s := %s _atoms%s" % (name, fact, graph.valuation))
         names.append(name)
         nodes.add(formula)
     return lines, names, nodes
@@ -7501,6 +7503,45 @@ class _Structure(tuple):
 _STRUCTURES = {}
 
 
+# The closed facts of the lemmas, each proved once per certificate as a theorem
+# of its own (_shared_fact): their names by statement and proof, and the
+# declarations reconstruct has not written yet (_declared). reconstruct
+# empties both.
+_SHARED_FACTS = {}
+_SHARED_DECLARATIONS = []
+
+
+def _shared_fact(graph, prefix, statement, proof):
+    """The name of a theorem over the valuation alone proving statement by proof, declared once per certificate.
+
+    A lemma's helper facts that depend on an atom or a leaf alone were
+    stated and proved by grind again in every lemma reading the atom: on
+    z3test's QF_LRA clocksynchro_3clocks.main_invar.base, 631 atom facts for
+    87 distinct ones and 143 leaf bridges for 67 (1,004 grind calls, 20.8 s
+    of Lean), on spider current_frame.base 351 bridges for 39. The lemmas
+    apply the theorem, `(name _atoms ...)`, written before the first of
+    them (_declared). Its proof is the one the lemma gave the fact, checked
+    once; a fact that proof does not prove is a Lean error of the theorem,
+    where it was one of the lemma's attempt.
+    """
+    key = (prefix, statement, proof)
+    name = _SHARED_FACTS.get(key)
+    if name is None:
+        name = _SHARED_FACTS[key] = "%s_%d" % (prefix, len(_SHARED_FACTS))
+        _SHARED_DECLARATIONS.extend([
+            "", "set_option maxHeartbeats 1000000 in",
+            "private theorem %s (_atoms : Nat -> Prop)%s" % (name, _valuation_binder(graph)),
+            "    : %s := %s" % (statement, proof)])
+    return name
+
+
+def _declared(lemma):
+    """The lines of a lemma after the declarations of the shared facts it applies that are not written yet."""
+    lines = _SHARED_DECLARATIONS + list(lemma)
+    _SHARED_DECLARATIONS.clear()
+    return lines
+
+
 def _structure(*elements):
     """The structure node of elements, one object per structure, with its hash computed once.
 
@@ -9249,12 +9290,20 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     # the definition of a node side unfolded by unification).
     # The theory clauses come after the leaf bridges.
     bridged = len(bridges) - len(clauses or ())
-    attempt = _stated_facts([(name, _render_structure(bridge), "eq_comm" if definitions is None else
-                              _theory_clause_proof(graph, bridge, definitions, position >= bridged))
-                             for position, ((bridge, definitions), name) in enumerate(zip(bridges, names))],
-                            _formula(graph, conclusion))
-    attempt.append("refine Classical.byContradiction ?_")
-    attempt.extend(refutation)
+    def stated(shared):
+        """The attempt; with shared, each leaf bridge applies its theorem (_shared_fact), declared then."""
+        def proof(position, bridge, definitions):
+            if definitions is None:
+                return "eq_comm"
+            if position >= bridged or not shared:
+                return _theory_clause_proof(graph, bridge, definitions, position >= bridged)
+            return _bridge_proof(graph, bridge, definitions)
+        return (_stated_facts([(name, _render_structure(bridge), proof(position, bridge, definitions))
+                               for position, ((bridge, definitions), name) in enumerate(zip(bridges, names))],
+                              _formula(graph, conclusion))
+                + ["refine Classical.byContradiction ?_"] + refutation)
+
+    attempt = stated(False)
     if clauses and sum(len(line) + 1 for line in attempt) > _STRUCTURAL_REWRITE_CHARS:
         # The search over the theory clauses may look further, but the proof
         # kept stays within what the first searches could keep: a longer one
@@ -9262,10 +9311,24 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         # runtime exception fails the whole lemma, fallback included). The
         # count is of the text as written: a fact as a binder and a guarded
         # argument (_stated_facts, _fact_tactics) is 43 characters more
-        # than the `have` it was, 30 kB of the limit at 694 facts.
+        # than the `have` it was, 30 kB of the limit at 694 facts. It is
+        # measured with the bridges proved in place, as they were.
         attempt = None
+    else:
+        attempt = stated(True)
     return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                         opaque_tactic=_opaque_tactic(graph, node), structural=attempt)
+
+
+def _bridge_proof(graph, bridge, definitions):
+    """A leaf bridge's proof as an argument of its cnf lemma's attempt: its theorem, applied.
+
+    A bridge depends on its leaves alone, so it is proved once per
+    certificate (_shared_fact) by the theory tactic over the unfolded leaves
+    (_theory_clause_proof), however many lemmas state it.
+    """
+    return "%s _atoms%s" % (_shared_fact(graph, "leaf_bridge", _render_structure(bridge),
+                                         _theory_clause_proof(graph, bridge, definitions, False)), graph.valuation)
 
 
 def _stated_facts(facts, goal):
@@ -11832,6 +11895,8 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
 def reconstruct(source, certificate):
     """Return Lean source; callers must check it before claiming verification."""
     _STRUCTURES.clear()  # of the previous reconstruction, which no longer uses them
+    _SHARED_FACTS.clear()
+    _SHARED_DECLARATIONS.clear()
     graph = _validate_graph(source, certificate)
     terms, tables = _bind_input(source, graph, certificate["fragment"], certificate["query"])
     _, query, queries = query_snapshot(source, certificate["query"])
@@ -12031,17 +12096,17 @@ def reconstruct(source, certificate):
                                            structural=(_farkas_combination(graph, node)
                                                        or _product_combination(graph, node)
                                                        or _split_combination(graph, node)))
-            lines.extend(lemma)
+            lines.extend(_declared(lemma))
             th_lemmas[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
             lemma, support, term = _rewrite_lemma(graph, node, atom_indices, variable_indices, terms)
-            lines.extend(lemma)
+            lines.extend(_declared(lemma))
             decidable_atoms.update(item for item in support if not isinstance(item, tuple))
             decidable_formulas.update(item[1] for item in support if isinstance(item, tuple))
             rewrites[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_DEF_AXIOM:
             lemma, support, term = _def_axiom_lemma(graph, terms, node)
-            lines.extend(lemma)
+            lines.extend(_declared(lemma))
             decidable_formulas.update(support)
             def_axioms[node] = term
     assumptions = {}
@@ -12096,7 +12161,7 @@ def reconstruct(source, certificate):
         elif graph.kind(node) == z3.Z3_OP_PR_MONOTONICITY:
             term, uses_ite, lemma = _monotonicity(graph, terms, node, atom_indices, variable_indices)
             ite_congruence = ite_congruence or uses_ite
-            lines.extend(lemma)  # emitted before the theorem, like every other private lemma
+            lines.extend(_declared(lemma))  # emitted before the theorem, like every other private lemma
         elif graph.kind(node) == z3.Z3_OP_PR_COMMUTATIVITY:
             term = _commutativity(graph, terms, node)
         elif graph.kind(node) == z3.Z3_OP_PR_AND_ELIM:
@@ -12115,6 +12180,8 @@ def reconstruct(source, certificate):
         step_terms[node] = term
     if dependencies[graph.proof]:
         raise ReconstructionError("the root proof has undischarged hypotheses")
+    if _SHARED_DECLARATIONS:
+        raise ReconstructionError("shared facts declared after the last lemma that applies them")
     if ite_congruence:
         lines.extend(_ITE_CONGRUENCE)
     # The helpers are applied, never passed: each use opens a parenthesis.

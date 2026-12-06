@@ -581,7 +581,7 @@ class TestArithmeticValidation(unittest.TestCase):
         term = r"\(term_\d+ _atoms _vars\)"
         scaled = r"(?:\(\(-?\d+ : Rat\)\) \* %s \+ )*\(\(-?\d+ : Rat\)\)" % term
         gates = re.findall(r"^ *have _g\d+_[01] : .* \* .*$", text, re.M)
-        facts = re.findall(r"^ *have _s\d+ : .*$", text, re.M)
+        facts = _atom_facts(text)
         # How many there are depends on z3's theory lemmas; the size bound
         # below is what folding buys.
         self.assertTrue(gates)
@@ -687,7 +687,7 @@ class TestArithmeticValidation(unittest.TestCase):
                                          proof_certificate.export_clause_log_certificate(LIRA_SCALED_INPUT))
         cast = r"\(\(\(term_\d+ _atoms _vars _ivars\) : Int\) : Rat\)"
         gates = re.findall(r"^ *have _g\d+_[01] : .* \* .*$", text, re.M)
-        facts = re.findall(r"^ *have _s\d+ : .*$", text, re.M)
+        facts = _atom_facts(text)
         self.assertTrue(any(re.search(r"= \(.*%s.*\) := fun _h => by rw \[show " % cast, gate) for gate in gates))
         self.assertTrue(any(re.search(r"^ *have _s\d+ : \(formula_\d+ _atoms _vars _ivars\) -> \(.*%s" % cast, fact)
                             for fact in facts))
@@ -1084,6 +1084,29 @@ def bridged_comparisons(count):
     lines.append("(assert (and (not b) (or b (<= 1.0 x)) (< x 1.0)")
     lines += ["  (or (<= 1.0 y%d) (< y%d 1.0))" % (index, index) for index in range(count)]
     return "\n".join(lines + ["))", "(check-sat)", ""])
+
+
+def _atom_facts(text):
+    """The atom facts the lemmas apply, each as the `have _sN : statement := proof` it was before it was shared.
+
+    An atom's scaled form is proved once, as a theorem atom_fact_K
+    (proof_to_lean._shared_fact), which every lemma reading the atom applies:
+    `have _sN := atom_fact_K _atoms ...`.
+    """
+    theorems = dict(re.findall(r"\nprivate theorem (atom_fact_\d+) [^\n]*\n    : ([^\n]*)", text))
+    return ["have %s : %s" % (name, theorems[theorem])
+            for name, theorem in re.findall(r"\bhave (_s\d+) := (atom_fact_\d+) ", text)]
+
+
+def _in_place_bridges():
+    """Patch the leaf bridges of the cnf lemmas back to their proofs in place, arguments of the lemma's attempt.
+
+    A bridge is proved once, as a theorem the lemmas apply (proof_to_lean._bridge_proof);
+    in place, it is a fact of the attempt like the theory clauses still are (_stated_facts,
+    _fact_tactics), which is what the tests of those facts mutate.
+    """
+    return patch.object(proof_to_lean, "_bridge_proof", lambda graph, bridge, definitions:
+                        proof_to_lean._theory_clause_proof(graph, bridge, definitions, False))
 
 
 def _stated_fact_lemmas(certificate, text):
@@ -2031,6 +2054,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         self.assertIn("unfold formula_", head)
         self.assertEqual(attempts, [""])
 
+    @_in_place_bridges()
     def test_facts_of_a_cnf_lemma_are_proved_apart_from_one_another(self):
         # The bridges of a cnf lemma were a `have` each, and the theory
         # tactic proving one reads every hypothesis before it: the facts of
@@ -2070,6 +2094,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         _, report = lean_test_support.check(self, source, certificate, text=limited)
         self.assertIn(_STANDARD_AXIOMS, report)
 
+    @_in_place_bridges()
     def test_a_fact_of_a_cnf_lemma_that_fails_is_caught_or_rejected(self):
         # A fact is proved where it is an argument, against the statement
         # of its binder. One that Lean cannot prove fails the `refine`,
@@ -2107,6 +2132,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         _, report = lean_test_support.check(self, source, certificate, text=text.replace(lemma, alone, 1))
         self.assertIn(_STANDARD_AXIOMS, report)
 
+    @_in_place_bridges()
     def test_a_fact_that_fails_under_a_bullet_or_is_left_open_is_caught(self):
         # A fact's tactics are run by the term elaborator, which recovers
         # from errors: under a bullet a failing tactic is logged and the

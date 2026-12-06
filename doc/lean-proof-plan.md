@@ -5430,6 +5430,27 @@ binary successfully with the remaining checks unrun.
 
 ## Arithmetic proof infrastructure
 
+### Atom facts and leaf bridges are proved once per certificate (2026-12-05)
+
+Scale, not breadth. The scaled form of an atom (`have _sN : (formula_N
+...) -> (linear form) := by unfold ...; grind`, `_folded_ite_gates`) and a
+cnf lemma's leaf bridge (an `Iff` argument proved by the theory tactic over
+the unfolded leaves) depend on the atom or the leaves alone, yet every
+lemma restated them and proved them again. On QF_LRA
+`clocksynchro_3clocks.main_invar.base` that was 631 atom facts for 87
+distinct ones and 143 bridges for 67, 1,004 grind calls and 21.8 s of
+Lean. Each is now a theorem of its own, `atom_fact_K` or `leaf_bridge_K`
+(`_shared_fact`), written before the first lemma that applies it
+(`_declared`). The lemmas apply it: `have _sN := atom_fact_K _atoms ...`
+or the argument `(leaf_bridge_K _atoms ...)`. Theory clauses stay in
+place. A bridge that its proof does not prove is now an error of its
+theorem: before, the cnf lemma fell back to its unfolded proof. Measured:
+clocksynchro has 384 grind calls and checks in 16.6 s (CPU 93 to 57 s), and
+spider `current_frame.base` goes from 712 to 370 calls and from 12.1 to
+11.2 s. Tests: `test_proof_to_lean_shared_facts.py`. The tests of the
+in-place fact mechanism (`test_proof_to_lean_arith`) patch the bridges back
+in place (`_in_place_bridges`).
+
 ### The legacy export reads only the hint of the LP context (2026-12-05)
 
 Scale, not breadth. Every legacy LP step (`lp-input`, `lp-linear`, ...)
