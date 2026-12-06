@@ -7917,7 +7917,7 @@ class _PropositionalProver:
     """
 
     def __init__(self, *roots, classical=False, names=None, tails=None, links=False, relevant=None, budget=1,
-                 joined=None, scope=None):
+                 joined=None, scope=None, decidable_leaves=False):
         if (relevant is not None or joined is not None) and not classical:
             raise ValueError("a relevant set splits gates by Classical.em, so it needs classical mode")
         if tails and names is None:
@@ -7939,7 +7939,7 @@ class _PropositionalProver:
         self.steps = 0
         self.chars = 0
         self.classical = classical
-        self.decidable = ("atom", "leaf") if classical else ("atom",)
+        self.decidable = ("atom", "leaf") if classical or decidable_leaves else ("atom",)
         self.roots = roots
         for root in roots:
             self._index(root)
@@ -8724,14 +8724,19 @@ class _PropositionalProver:
         return self._bindings() + ["refine (fun (%s : %s) => ?_)" % (hypothesis, self._render(structure))] + lines
 
     def _negatable(self, structure):
-        """Whether a double negation of structure can be cancelled: any structure classically, else an atom."""
-        return self.classical or structure[0] == "atom"
+        """Whether a double negation of structure can be cancelled: any structure classically, else a decidable one."""
+        return self.classical or structure[0] in self.decidable
+
+    @staticmethod
+    def _decides(structure):
+        """What the decidability of an atom or leaf is recorded as in needed: an atom's index, ("leaf", node)."""
+        return structure[1] if structure[0] == "atom" else ("leaf", structure[1])
 
     def _by_contradiction(self, structure, body):
-        """A proof of structure from body, a proof of False under _g : Not structure; the atom it decides."""
+        """A proof of structure from body, a proof of False under _g : Not structure; what it decides."""
         if self.classical:
             return "(Classical.byContradiction (fun _g => %s))" % body, None
-        return "(Decidable.byContradiction (fun _g => %s))" % body, structure[1]
+        return "(Decidable.byContradiction (fun _g => %s))" % body, self._decides(structure)
 
     def _prove(self, state, target, facts):
         """Tactic lines proving the goal target under the state extended by the facts, or None.
@@ -8830,8 +8835,8 @@ class _PropositionalProver:
         if self.classical:
             split = "(Classical.em %s)" % self._render(atom)
         else:
-            self.needed.add(atom[1])
-            split = "(Decidable.em (_atoms %d))" % atom[1]
+            self.needed.add(self._decides(atom))
+            split = "(Decidable.em %s)" % self._render(atom)
 
         def header(names):
             return "refine (Or.elim %s (fun %s => ?_) (fun %s => ?_))" % (split, names[0], names[1])
@@ -9127,11 +9132,33 @@ def _structure_names(graph, memo):
 
 
 def _structural_equivalence(graph, left, right, atom_indices):
-    """Tactic lines proving the Boolean equivalence of two formulas, with the atoms it needs decidable."""
-    memo = {}
-    left, right = (_boolean_structure(graph, side, atom_indices, memo) for side in (left, right))
-    prover = _PropositionalProver(left, right, **_structure_names(graph, memo))
-    return prover.equivalence(left, right), sorted(prover.needed)
+    """Tactic lines proving the Boolean equivalence of two formulas, the atoms and formulas it needs decidable.
+
+    The proof stays free of axioms: an atom or a formula is decided by
+    Decidable.em over a Decidable instance the lemma binds, which the
+    refutation supplies (refute_with_decidable). The compound gates both
+    sides read are first opaque leaves, as in _leaf_equivalence, each
+    decided as its formula: read down to the atoms, the gate was decided
+    again atom by atom in every rewrite over it. The legacy core logs the
+    rewrite (not (not X)) to X at every level of (and p0 (not (and p1 (not
+    ... pn)))), and the proofs grew with the depth below each level, so the
+    text grew with its square (4.6 MB at depth 41, 93 MB at depth 101). When
+    the proof needs what a shared gate is, the search is repeated over the
+    full structure.
+    """
+    shared = [formula for formula in _reachable(graph, left)[0] & _reachable(graph, right)[0]
+              if formula not in (left, right) and graph.kind(formula) in _COMPOUND_GATES
+              and graph.arguments(formula) and not graph.is_term(graph.arguments(formula)[-1])]
+    attempts = ([{formula: _structure("leaf", formula, _formula(graph, formula)) for formula in shared}]
+                if shared else []) + [{}]
+    for memo in attempts:
+        sides = [_boolean_structure(graph, side, atom_indices, memo) for side in (left, right)]
+        prover = _PropositionalProver(*sides, **_structure_names(graph, memo), decidable_leaves=bool(shared))
+        proof = prover.equivalence(*sides)
+        if proof is not None:
+            atoms = sorted(item for item in prover.needed if not isinstance(item, tuple))
+            return proof, atoms, sorted(item[1] for item in prover.needed if isinstance(item, tuple))
+    return None, [], []
 
 
 def _cnf_lemma(graph, node, atom_indices, variable_indices):
@@ -9739,19 +9766,23 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
                                                    or (None if shared
                                                        else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term
-    proof, atoms = _structural_equivalence(graph, left, right, atom_indices)
+    proof, atoms, formulas = _structural_equivalence(graph, left, right, atom_indices)
     if proof is None:
         atoms = sorted(atom_indices[graph.nodes[formula].declaration]
                        for formula in reachable if graph.kind(formula) == z3.Z3_OP_UNINTERPRETED)
     lines = ["", "private theorem rewrite_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph))]
     for atom in atoms:
         lines.append("    [_d%d : Decidable (_atoms %d)]" % (atom, atom))
+    for formula in formulas:
+        lines.append("    [_df%d : Decidable %s]" % (formula, _formula(graph, formula)))
     lines.append("    : %s := by" % _formula(graph, conclusion))
     if proof is not None:
         # The goal stays folded: the proof names the gates by their definitions.
         lines.extend("  " + line for line in proof)
-        term = "(@rewrite_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _d%d" % atom for atom in atoms))
-        return lines, atoms, term
+        term = "(@rewrite_%d _atoms%s%s%s)" % (node, graph.valuation, "".join(" _d%d" % atom for atom in atoms),
+                                              "".join(" _df%d" % formula for formula in formulas))
+        # The shared gates it decides are formulas the refutation opens (_df), the atoms atoms (_d).
+        return lines, set(atoms) | {("formula", formula) for formula in formulas}, term
     lines.append("  unfold " + " ".join(name for formula in sorted(reachable, reverse=True)
                                         for name in _formula_names(graph, formula)))
     for atom in atoms:
@@ -12005,7 +12036,8 @@ def reconstruct(source, certificate):
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
             lemma, support, term = _rewrite_lemma(graph, node, atom_indices, variable_indices, terms)
             lines.extend(lemma)
-            decidable_atoms.update(support)
+            decidable_atoms.update(item for item in support if not isinstance(item, tuple))
+            decidable_formulas.update(item[1] for item in support if isinstance(item, tuple))
             rewrites[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_DEF_AXIOM:
             lemma, support, term = _def_axiom_lemma(graph, terms, node)

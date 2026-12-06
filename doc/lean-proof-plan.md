@@ -1750,6 +1750,24 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Propositional rewrites decide the gates both sides share as formulas (2026-12-05)
+
+Scale, not breadth. Round 7's shared leaves covered theory rewrites only. A
+purely Boolean rewrite (`_structural_equivalence`) is proved without axioms
+by splitting on atoms with `Decidable.em (_atoms N)`. That proof decided a
+gate both sides read again, atom by atom. The legacy core logs `(not (not
+X))` to `X` at every level of `(and p0 (not (and p1 (not ... pn))))`, so
+the text grew with the square of the depth: 4.6 MB at depth 41 and 93 MB
+at depth 101. The compound gates both sides read, other than the sides
+themselves, are now first opaque leaves, and the full structure is the
+retry. Since the prover runs with `decidable_leaves`, a leaf is decided by
+`Decidable.em (formula_N ...)` over a `[_dfN : Decidable (formula_N ...)]`
+binder of the rewrite lemma. The refutation supplies that instance with
+`refute_with_decidable`, as for def-axiom lemmas, so the certificate stays
+free of axioms. Depth 41 now gives 183 kB of Lean, checked in 2.1 s. Depth
+101 gives 495 kB in 4.1 s, and depth 201 gives 1.0 MB. Tests:
+`TestSharedGatesOfPropositionalRewrites` in `test_proof_to_lean_shared.py`.
+
 ### Gates both sides of a rewrite share are leaves of its structural proof (2026-12-05)
 
 Scale, not breadth. `_leaf_equivalence` read both sides of a rewrite down
