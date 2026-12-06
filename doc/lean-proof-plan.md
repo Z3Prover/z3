@@ -1750,6 +1750,26 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Datatype lemmas apply the fact they instantiate (2026-12-05)
+
+Scale, not breadth. Every `datatype` th-lemma went to grind after
+`_folded_datatype_facts` stated exhaust, every split, recognizers, selectors
+and ranks of every datatype term it reaches (bmc_4: 55 lemmas of 120 to 156
+facts). Each is an instance of a fact of the inductive types, which
+`_datatype_axiom_lemma` now applies directly: a selector of a constructor
+application, or any equality whose sides agree once those selectors are
+reduced, by `rfl` (`Iff.rfl` over a Bool field); distinct constructors by
+the first one's recognizer carried along the equality (`Eq.mp (congrArg
+Dt.is_ck _h) trivial`), distinct enumeration constants by `_m.enum_distinct`;
+acyclicity by a chain of `Dt.rank_k_j` and `Nat.ne_of_lt` on `sizeOf`; a
+split by `Dt.split_k` under the recognizer (`Classical.byCases`) or, for a
+datatype of one constructor, under `Dt.exhaust`; exhaustiveness by the cases
+of `Dt.exhaust`; a recognizer of a constructor application carried along the
+equality. Any other shape goes to grind as before. bmc_4: no datatype lemma
+calls grind, 1.79 MB (1.86), 32 s of CPU (47 s); all 655 datatype lemmas of
+round 11's random generator on seeds 0-400 are applied, and its 117 unsat
+inputs verify. Tests: `test_proof_to_lean_datatype_axioms.py`.
+
 ### euf conflicts over datatypes as derivations (2026-12-05)
 
 Scale, not breadth. Two shapes of Z3's euf conflicts over datatypes were

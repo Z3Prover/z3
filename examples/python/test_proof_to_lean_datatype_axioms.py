@@ -31,6 +31,7 @@
 ############################################
 import copy
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -49,7 +50,15 @@ from test_proof_to_lean_datatype_clash import BLOCKSWORLD
 from test_proof_to_lean_datatype_fields import BOOL_FIELD_INPUTS, MIXED_FIELD_INPUTS
 from test_proof_to_lean_uf import _z3_available
 
-_STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
+_STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def _assert_standard_axioms(test, report):
+    """Every theorem the report lists depends on the standard axioms at most (a direct proof may need fewer)."""
+    found = re.findall(r"depends on axioms: \[([^\]]*)\]", report)
+    test.assertTrue(found or "does not depend on any axioms" in report, report)
+    for axioms in found:
+        test.assertLessEqual({axiom.strip() for axiom in axioms.split(",")}, _STANDARD_AXIOMS, report)
 _PAIR = "(declare-datatypes ((P 0)) (((mk (fst Int) (snd Int)))))\n"
 
 # Unsat inputs whose refutations use datatype lemmas of every shape above.
@@ -115,7 +124,7 @@ class TestDatatypeAxiomsApplied(unittest.TestCase):
                 self.assertEqual(with_grind, [], "%d of %d datatype lemmas call grind"
                                  % (len(with_grind), len(lemmas)))
                 _, report = lean_test_support.check(self, source, certificate)
-                self.assertIn(_STANDARD_AXIOMS, report)
+                _assert_standard_axioms(self, report)
 
     def test_blocksworld_datatype_lemmas_apply_their_axioms(self):
         source = BLOCKSWORLD.read_text()
@@ -126,7 +135,7 @@ class TestDatatypeAxiomsApplied(unittest.TestCase):
         with_grind = _with_grind(text, lemmas)
         self.assertEqual(len(with_grind), 0, "%d of %d datatype lemmas call grind" % (len(with_grind), len(lemmas)))
         _, report = lean_test_support.check(self, source, certificate, text=text)
-        self.assertIn(_STANDARD_AXIOMS, report)
+        _assert_standard_axioms(self, report)
 
     def test_a_selector_of_the_wrong_field_is_never_published(self):
         # pair_fields refutes (not (= (snd p) b)) with p = (mk a b), by

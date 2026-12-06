@@ -4427,6 +4427,233 @@ _CONGRUENCE_KINDS = (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3
                      z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_DT_ACCESSOR)
 
 
+def _datatype_axiom_lemma(graph, node):
+    """The lemma of a datatype th-lemma applying the fact of the inductive types it instantiates, and its term, or None.
+
+    Z3's datatype solver logs instances of the term algebra's axioms, each a
+    fact of the Lean inductive types (_datatype_declarations), proved here by
+    that fact alone:
+
+    - a selector of a constructor application, (= a (s (c .. a ..))) and
+      any equality whose sides agree once every such selector is reduced:
+      rfl (Iff.rfl over a Bool field), by the selector's definition;
+    - distinct constructors, (not (= (c1 ..) (c2 ..))): the recognizer of
+      the first carried along the equality (congrArg, Eq.mp) is False of the
+      second by definition; two distinct constants of an enumeration: their
+      conjunct of _m.enum_distinct;
+    - acyclicity, (not (= x (c .. (c' .. x ..) ..))): sizeOf x is below that of
+      the application by the chain of Dt.rank_k_j, and Nat.ne_of_lt;
+    - a split, (or (not ((_ is c) x)) (= x (c (s1 x) ..))), or (= x (c (s1 x)
+      ..)) when c is its datatype's only constructor: Dt.split_k under the
+      recognizer (Classical.byCases), or under Dt.exhaust;
+    - exhaustiveness, the recognizers of every constructor of x: the cases
+      of Dt.exhaust;
+    - a recognizer of a constructor application, (or ((_ is c) t) (not (= (c
+      ..) t))): the recognizer, true of the application by definition,
+      carried along the equality.
+
+    These went to grind with every datatype fact of every term the lemma
+    reaches: on QF_DT blocksworld bmc_4, 55 lemmas of 120 to 156 facts each.
+    None for any other shape, which goes to grind with its facts as before.
+    """
+    if graph.arguments(node)[:-1] or not graph.datatypes:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    count = len(literals)
+
+    def reduce(term):
+        """The node a selector of a constructor application reads, through any number of them."""
+        while graph.kind(term) == z3.Z3_OP_DT_ACCESSOR:
+            argument = reduce(graph.arguments(term)[0])
+            if graph.kind(argument) != z3.Z3_OP_DT_CONSTRUCTOR or graph.decl(argument).range not in graph.datatypes:
+                return term
+            _, index, position, _ = graph.selector(graph.decl(term).name)
+            if graph.datatype_constructor(graph.decl(argument).name) != index:
+                return term
+            term = graph.arguments(argument)[position]
+        return term
+
+    def same(left, right):
+        """Whether two nodes are one term once the selectors of constructor applications are reduced."""
+        left, right = reduce(left), reduce(right)
+        return left == right or (graph.nodes[left].declaration == graph.nodes[right].declaration
+                                 and len(graph.arguments(left)) == len(graph.arguments(right)) > 0
+                                 and all(map(same, graph.arguments(left), graph.arguments(right))))
+
+    def constructor(term):
+        """(sort, k) of a term that is an application of constructor k of a datatype with fields, else None."""
+        term = reduce(term)
+        if graph.kind(term) == z3.Z3_OP_DT_CONSTRUCTOR and graph.decl(term).range in graph.datatypes:
+            return graph.decl(term).range, graph.datatype_constructor(graph.decl(term).name)
+        return None
+
+    def recognizer(sort, index):
+        return "%s.is_c%d" % (graph.datatype_type(sort), index)
+
+    def trivially(sort, index, term):
+        return "(show %s %s from trivial)" % (recognizer(sort, index), _term(graph, term))
+
+    def equality(literal):
+        """The sides of an equality between terms, or None."""
+        if graph.kind(literal) != z3.Z3_OP_EQ or len(graph.arguments(literal)) != 2:
+            return None
+        return tuple(graph.arguments(literal))
+
+    def atom(literal):
+        """(positive, atom) of a literal."""
+        if graph.kind(literal) == z3.Z3_OP_NOT:
+            return False, graph.arguments(literal)[0]
+        return True, literal
+
+    def split(x, application):
+        """(sort, k) when application is constructor k applied to its selectors of x, else None."""
+        if graph.kind(application) != z3.Z3_OP_DT_CONSTRUCTOR or graph.decl(application).range not in graph.datatypes \
+                or graph.decl(application).range != graph.decl(x).range:
+            return None
+        index = graph.datatype_constructor(graph.decl(application).name)
+        for position, argument in enumerate(graph.arguments(application)):
+            if (graph.kind(argument) != z3.Z3_OP_DT_ACCESSOR or graph.arguments(argument) != (x,)
+                    or graph.selector(graph.decl(argument).name)[1:3] != (index, position)):
+                return None
+        return graph.decl(application).range, index
+
+    def split_proof(sort, index, x, evidence):
+        fields = dict((graph.datatype_constructor(name), fields)
+                      for name, fields in graph.datatypes[sort])[index]
+        return "(%s.split_%d%s %s %s)" % (graph.datatype_type(sort), index, "".join(
+            " _m.dflt_%d" % graph.selector(selector)[3] for selector, _ in fields), _term(graph, x), evidence)
+
+    def oriented(proof, holds):
+        return proof if holds else "(Eq.symm %s)" % proof
+
+    proof = None
+    polarities = [atom(literal) for literal in literals]
+    if count == 1:
+        positive, formula = polarities[0]
+        sides = equality(formula)
+        if positive and sides and same(*sides):
+            proof = "rfl" if graph.is_term(sides[0]) else "Iff.rfl"
+        elif positive and sides:
+            for first in range(2):
+                x, application = sides[first], sides[1 - first]
+                shape = graph.is_term(x) and split(x, application)
+                if shape and len(graph.datatypes[shape[0]]) == 1:
+                    proof = oriented(split_proof(shape[0], shape[1], x, "(%s.exhaust %s)" % (
+                        graph.datatype_type(shape[0]), _term(graph, x))), first == 0)
+                    break
+        elif not positive and sides and graph.is_term(sides[0]):
+            left, right = sides
+            heads = constructor(left), constructor(right)
+            if heads[0] and heads[1] and heads[0] != heads[1]:
+                proof = "(fun _h => Eq.mp (congrArg %s _h) %s)" % (recognizer(*heads[0]), trivially(*heads[0], left))
+            elif all(graph.kind(reduce(side)) == z3.Z3_OP_DT_CONSTRUCTOR and not graph.arguments(reduce(side))
+                     and graph.decl(reduce(side)).range in graph.enumerations for side in sides):
+                indices = [graph.constructor_index(graph.decl(reduce(side)).name, graph.decl(reduce(side)).range)
+                           for side in sides]
+                if indices[0] != indices[1] and graph.decl(left).range == graph.decl(right).range:
+                    distinct = _enumeration_distinct(graph, min(indices), max(indices))
+                    proof = "(fun _h => %s %s)" % (distinct, "_h" if indices[0] < indices[1] else "(Eq.symm _h)")
+            else:
+                for inner, outer in (sides, sides[::-1]):
+                    chain = _rank_chain(graph, reduce, same, inner, outer)
+                    if chain is not None:
+                        proof = "(fun _h => Nat.ne_of_lt (show sizeOf %s < sizeOf %s from %s) (congrArg sizeOf %s))" % (
+                            _term(graph, inner), _term(graph, outer), chain, "_h" if inner == left else "(Eq.symm _h)")
+                        break
+    elif count == 2:
+        for first in range(2):
+            (positive, formula), (other_positive, other) = polarities[first], polarities[1 - first]
+            if positive or graph.kind(formula) != z3.Z3_OP_DT_IS or graph.decl(formula).domain[0] not in graph.datatypes:
+                if (positive and graph.kind(formula) == z3.Z3_OP_DT_IS and not other_positive
+                        and graph.decl(formula).domain[0] in graph.datatypes and equality(other)):
+                    # A recognizer of a constructor application equal to its argument.
+                    t = graph.arguments(formula)[0]
+                    sort, index = graph.decl(formula).domain[0], graph.datatype_constructor(graph.decl(formula).name)
+                    for side in range(2):
+                        application, term = equality(other)[side], equality(other)[1 - side]
+                        if term == t and constructor(application) == (sort, index):
+                            stated = "%s = %s" % (_term(graph, application), _term(graph, term))
+                            carried = "(Eq.mp (congrArg %s %s) %s)" % (
+                                recognizer(sort, index), "_e" if side == 0 else "(Eq.symm _e)",
+                                trivially(sort, index, application))
+                            proof = "(Classical.byCases (fun (_e : %s) => %s) (fun _e => %s))" % (
+                                stated if side == 0 else "%s = %s" % (_term(graph, term), _term(graph, application)),
+                                _inject(first, 2, carried), _inject(1 - first, 2, "_e"))
+                            break
+                if proof is not None:
+                    break
+                continue
+            # A split under the recognizer, (not ((_ is c) x)) or (= x (c (s1 x) ..)).
+            x = graph.arguments(formula)[0]
+            sort, index = graph.decl(formula).domain[0], graph.datatype_constructor(graph.decl(formula).name)
+            sides = equality(other) if other_positive else None
+            for side in range(2 if sides else 0):
+                if sides[side] == x and split(x, sides[1 - side]) == (sort, index):
+                    stated = "%s %s" % (recognizer(sort, index), _term(graph, x))
+                    proof = "(Classical.byCases (fun (_r : %s) => %s) (fun _r => %s))" % (
+                        stated, _inject(1 - first, 2, oriented(split_proof(sort, index, x, "_r"), side == 0)),
+                        _inject(first, 2, "_r"))
+                    break
+            if proof is not None:
+                break
+    if proof is None and count >= 1 and all(positive and graph.kind(formula) == z3.Z3_OP_DT_IS
+                                            for positive, formula in polarities):
+        # Exhaustiveness: the recognizers of every constructor of one term, in any order.
+        x = graph.arguments(polarities[0][1])[0]
+        sort = graph.decl(polarities[0][1]).domain[0]
+        indices = [graph.datatype_constructor(graph.decl(formula).name) for _, formula in polarities] \
+            if sort in graph.datatypes else []
+        constructors = sorted(graph.datatype_constructor(name) for name, _ in graph.datatypes.get(sort, ()))
+        if (sort in graph.datatypes and all(graph.arguments(formula)[0] == x for _, formula in polarities)
+                and sorted(indices) == constructors):
+            def cases(evidence, rest):
+                position = indices.index(rest[0])
+                if len(rest) == 1:
+                    return _inject(position, count, evidence)
+                return "(Or.elim %s (fun _x%d => %s) (fun _y%d => %s))" % (
+                    evidence, len(rest), _inject(position, count, "_x%d" % len(rest)), len(rest),
+                    cases("_y%d" % len(rest), rest[1:]))
+
+            proof = cases("(%s.exhaust %s)" % (graph.datatype_type(sort), _term(graph, x)), constructors)
+    if proof is None:
+        return None
+    return (["", "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+             "    : %s := by" % _formula(graph, conclusion), "  exact %s" % proof],
+            "(th_lemma_%d _atoms%s)" % (node, graph.valuation))
+
+
+def _rank_chain(graph, reduce, same, inner, outer):
+    """A proof of sizeOf inner < sizeOf outer through the constructor applications of outer, or None.
+
+    Each step is Dt.rank_k_j: a field of a datatype is smaller than the
+    application; the steps are chained by Nat.lt_trans.
+    """
+    def path(container):
+        container = reduce(container)
+        if graph.kind(container) != z3.Z3_OP_DT_CONSTRUCTOR or graph.decl(container).range not in graph.datatypes:
+            return None
+        arguments = graph.arguments(container)
+        for position, argument in enumerate(arguments):
+            if graph.is_term(argument) and graph.decl(argument).range in graph.datatypes:
+                below = [] if same(argument, inner) else path(argument)
+                if below is not None:
+                    return [(argument, container, position)] + below
+        return None
+
+    steps = path(outer)
+    if not steps:
+        return None
+    chain = None
+    for argument, container, position in steps:
+        sort = graph.decl(container).range
+        step = "(show sizeOf %s < sizeOf %s from %s.rank_%d_%d%s)" % (
+            _term(graph, argument), _term(graph, container), graph.datatype_type(sort),
+            graph.datatype_constructor(graph.decl(container).name), position, " _" * len(graph.arguments(container)))
+        chain = step if chain is None else "(Nat.lt_trans %s %s)" % (step, chain)
+    return chain
+
+
 def _array_axiom_lemma(graph, node):
     """The lemma of an array th-lemma applying the array axiom it instantiates, and its term, or None.
 
@@ -12950,6 +13177,9 @@ def reconstruct(source, certificate):
                 lemma, term = derived
             elif (graph.decl(node).parameters[0] == "array"
                   and (applied := _array_axiom_lemma(graph, node)) is not None):
+                lemma, term = applied
+            elif (graph.decl(node).parameters[0] == "datatype"
+                  and (applied := _datatype_axiom_lemma(graph, node)) is not None):
                 lemma, term = applied
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,

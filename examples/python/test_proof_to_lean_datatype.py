@@ -33,6 +33,7 @@
 # than fields).
 ############################################
 from pathlib import Path
+import re
 import sys
 import unittest
 from unittest.mock import patch
@@ -44,7 +45,15 @@ import lean_test_support
 import proof_to_lean
 from test_proof_to_lean_uf import _z3_available
 
-_STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
+_STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
+
+
+def _assert_standard_axioms(test, report):
+    """Every theorem the report lists depends on the standard axioms at most (a direct proof may need fewer)."""
+    found = re.findall(r"depends on axioms: \[([^\]]*)\]", report)
+    test.assertTrue(found, report)
+    for axioms in found:
+        test.assertLessEqual({axiom.strip() for axiom in axioms.split(",")}, _STANDARD_AXIOMS, report)
 
 _NAT_LIST = ("(declare-datatypes ((Nat 0) (Lst 0)) (((zero) (succ (pred Nat))) "
              "((nil) (cons (head Nat) (tail Lst)))))\n")
@@ -97,7 +106,7 @@ class TestDatatypesWithFields(unittest.TestCase):
         proof_to_lean.modules(text, 0, proof_to_lean._MODULE_SIZE)
         _, report = lean_test_support.check(self, source, certificate, text=text,
                                             theorems=("unsat", "interpretation_nonempty"))
-        self.assertIn(_STANDARD_AXIOMS, report)
+        _assert_standard_axioms(self, report)
         self.assertIn(".interpretation_nonempty'", report)
         return certificate
 
@@ -133,7 +142,7 @@ class TestDatatypesWithFields(unittest.TestCase):
             _, report = lean_test_support.check(self, source, certificate, text=text,
                                                 theorems=("unsat", "interpretation_nonempty"))
         self.assertEqual(report.count("Checking "), len(modules))
-        self.assertIn(_STANDARD_AXIOMS, report)
+        _assert_standard_axioms(self, report)
         self.assertIn(".interpretation_nonempty'", report)
 
     def test_the_legacy_core_rejects_them_explicitly(self):
