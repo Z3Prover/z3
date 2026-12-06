@@ -61,10 +61,8 @@ namespace smt {
     }
 
     void theory_special_relations::relation::ensure_var(theory_var v) {
-        while ((unsigned)v > m_uf.mk_var());
-        if ((unsigned)v >= m_graph.get_num_nodes()) {
-            m_graph.init_var(v);
-        }
+        while ((unsigned)v >= m_uf.get_num_vars())
+            m_graph.init_var(m_uf.mk_var());
     }
 
     bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
@@ -792,7 +790,7 @@ namespace smt {
         arith_util arith(m);
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("inj", 1, ty, arith.mk_int());
-        unsigned sz = r.m_graph.get_num_nodes();
+        unsigned sz = r.m_uf.get_num_vars();
         func_interp* fi = alloc(func_interp, m, 1);
         for (unsigned i = 0; i < sz; ++i) {
             s_integer val = r.m_graph.get_assignment(i);
@@ -817,7 +815,7 @@ namespace smt {
         func_interp* fi = alloc(func_interp, m, 1);
         sort* const* ty = r.decl()->get_domain();
         fn = m.mk_fresh_func_decl("class", 1, ty, arith.mk_int());
-        unsigned sz = r.m_graph.get_num_nodes();
+        unsigned sz = r.m_uf.get_num_vars();
         for (unsigned i = 0; i < sz; ++i) {
             unsigned val = r.m_uf.find(i);
             expr* arg = get_expr(i);
@@ -832,7 +830,6 @@ namespace smt {
     }
 
     expr_ref theory_special_relations::mk_interval(relation& r, model_generator& mg, unsigned_vector & lo, unsigned_vector& hi) {
-        graph const& g = r.m_graph;
         ast_manager& m = get_manager();
         expr_ref result(m);
         func_decl_ref lofn(m), hifn(m);
@@ -842,7 +839,7 @@ namespace smt {
         sort* const* ty = r.decl()->get_domain();
         lofn = m.mk_fresh_func_decl("lo", 1, ty, arith.mk_int());
         hifn = m.mk_fresh_func_decl("hi", 1, ty, arith.mk_int());
-        unsigned sz = g.get_num_nodes();
+        unsigned sz = r.m_uf.get_num_vars();
         for (unsigned i = 0; i < sz; ++i) {
             expr* arg = get_expr(i);
             lofi->insert_new_entry(&arg, arith.mk_numeral(rational(lo[i]), true));
