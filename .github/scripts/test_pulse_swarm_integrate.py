@@ -99,8 +99,13 @@ test "$(wc -l </proc/net/route)" -eq 1
 '''
             with patch.dict(os.environ, {'GH_TOKEN': 'controller-only-canary'}):
                 try:
-                    subprocess.run(integration.container_command(image.stdout.strip(), identity, work,
-                                   ['sh', '-c', script], source=source, writable=True), check=True)
+                    integration.execute(image.stdout.strip(), work, ['sh', '-c', script],
+                                        authority / 'hostile.log', source=source)
+                    with self.assertRaises(subprocess.CalledProcessError) as failure:
+                        integration.execute(image.stdout.strip(), work, ['sh', '-c', 'exit 7'],
+                                            authority / 'failure.log', source=source)
+                    self.assertEqual(failure.exception.returncode, 7)
+                    self.assertRegex((authority / 'failure.log').read_text(), r'oom_kill \d+')
                     self.assertEqual((authority / 'receipt').read_text(), 'trusted receipt')
                     self.assertEqual((source / 'helper').read_text(), 'trusted helper')
                     self.assertEqual((work / 'native/checker').read_text(), 'test-forged')

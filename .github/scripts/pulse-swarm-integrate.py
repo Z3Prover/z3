@@ -43,9 +43,17 @@ def remove_container(name):
 
 def execute(image, work, command, log, *, source=None):
     name = 'pulse-integration-' + uuid.uuid4().hex
+    monitored = ['bash', '-c', '''"$@"
+status=$?
+for metric in memory.events memory.peak; do
+    printf '\\npulse-integration-resource %s\\n' "$metric"
+    cat "/sys/fs/cgroup/$metric"
+done
+exit "$status"
+''', 'pulse-build', *command]
     try:
         with log.open('wb') as stream:
-            subprocess.run(container_command(image, name, work, command, source=source, writable=True),
+            subprocess.run(container_command(image, name, work, monitored, source=source, writable=True),
                            stdout=stream, stderr=subprocess.STDOUT, check=True)
     finally:
         remove_container(name)
@@ -77,7 +85,8 @@ def fresh_build(image, root, source, phase, *, tests):
                '/source/fstar/tools/build_ocaml_checker.ps1', '-FstarExe', '/opt/fstar/bin/fstar.exe',
                '-Z3WindowsBuildDir', '/work/cpp', '-Z3InstallDir', '/work/cpp/install',
                '-CacheDir', '/work/checked', '-ExtractDir', '/work/extract',
-               '-WslBuildDir', '/work/native', '-ReportDir', '/work/reports', '-BuildJobs', '4']
+               '-WslBuildDir', '/work/native', '-ReportDir', '/work/reports', '-BuildJobs', '4',
+               '-VerificationJobs', '2']
     if tests:
         command.append('-RunTests')
     execute(image, work, command, root / 'output' / f'integration-{name}.log', source=source)
