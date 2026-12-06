@@ -796,13 +796,17 @@ class TestChunkedConjunctionsClauseLog(_WideLeanIntegration):
             self.assertEqual(int(chunk), 275 // proof_to_lean._AND_ELIM_STRIDE)  # the last pair's chunk
 
     def test_unfolding_a_chunked_distinct_names_its_chunks(self):
-        # The fallback of a theory lemma unfolds the definitions down to the
-        # terms: the chunks follow the distinct, in their order.
+        # The theory proof of a lemma unfolds the definitions down to the
+        # terms: the chunks follow the distinct, in their order. A cnf lemma
+        # with a refutation is proved by it alone (proof_to_lean._cnf_lemma),
+        # so the theory proofs are taken with the refutations suppressed.
         stride = proof_to_lean._AND_ELIM_STRIDE
         source = distinct_with_last_equality(24)
         certificate, axioms = self.check(source, "clause-log", "qf_uf", 24)
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
-        text = proof_to_lean.reconstruct(source, certificate)
+        with patch.object(proof_to_lean, "_cnf_refutation", lambda *arguments, **keywords: (None, [], [], None)), \
+                patch.object(proof_to_lean, "_theory_clauses", lambda *arguments: None):
+            text = proof_to_lean.reconstruct(source, certificate)
         definitions = formula_definitions(text)
         chunked = chunked_definitions(definitions)
         self.assertTrue(chunked)

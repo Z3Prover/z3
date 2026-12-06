@@ -234,8 +234,9 @@ class TestDeepClauseLog(_LeanChecked):
         # leaf conjuncts, the link and its guard, each and-eliminated once.
         # The lemma is over those two leaves; without the limit it is over
         # the first and that implies the clause, the conjunction of
-        # everything from the guard on, and the certificate is more than
-        # four times the text.
+        # everything from the guard on, and the certificate is nearly twice
+        # the text (more than four times while each cnf lemma also carried
+        # its unfolded theory fallback, which a refutation no longer does).
         count = 100
         source = guarded_chain(count)
         whole = proof_certificate.export_clause_log_certificate(source)
@@ -245,8 +246,8 @@ class TestDeepClauseLog(_LeanChecked):
         self.assertEqual((counts["th-lemma"], counts["asserted"]), (count, 1))
         self.assertEqual(counts["and-elim"], 4 * count + 6)  # every conjunct but the assertion, once
         self.assertEqual((whole["rule_counts"]["th-lemma"], whole["rule_counts"]["and-elim"]), (count, 2 * count + 6))
-        self.assertLess(2 * len(proof_to_lean.reconstruct(source, certificate)),
-                        len(proof_to_lean.reconstruct(source, whole)))
+        self.assertLess(3 * len(proof_to_lean.reconstruct(source, certificate)),
+                        2 * len(proof_to_lean.reconstruct(source, whole)))
 
     def test_clause_needing_every_conjunct_keeps_the_assertion_as_its_source(self):
         # Z3 refutes the chain of implications while reading it and logs

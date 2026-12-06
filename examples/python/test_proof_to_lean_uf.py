@@ -1085,8 +1085,9 @@ class TestUninterpretedValidation(unittest.TestCase):
         # The predicate application (P (and a b)) is an opaque leaf of the
         # propagation proof, and its argument (and a b) also occurs outside
         # it. The structural attempt unfolds nothing (the gates are named by
-        # their definitions, the leaf by its own), so the fallback unfolds
-        # everything reachable once, the shared argument included.
+        # their definitions, the leaf by its own) and is the lemma's whole
+        # proof; without a refutation, the theory proof unfolds everything
+        # reachable once, the shared argument included.
         source = UF_SHARED_GATE_ARGUMENT
         certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
@@ -1097,18 +1098,21 @@ class TestUninterpretedValidation(unittest.TestCase):
         (shared,) = graph.arguments(leaf)
         self.assertEqual(graph.kind(shared), z3.Z3_OP_AND)
         text = proof_to_lean.reconstruct(source, certificate)
+        with patch.object(proof_to_lean._PropositionalProver, "refutation", lambda *arguments, **keywords: None):
+            unrefuted = proof_to_lean.reconstruct(source, certificate)
         for node in cnf:
             lemma = text.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]
-            head, _, attempts = lemma.partition("\n  first\n")
+            head, _, structural = lemma.partition("\n  first\n")
             self.assertNotIn("unfold", head)
-            structural, fallback = attempts.split("\n    | (")
+            self.assertNotIn("\n    | (", structural)  # no fallback after the refutation
             self.assertIn("refine Classical.byContradiction ?_\n", structural)
             self.assertNotIn("unfold formula", structural.split("refine Classical.byContradiction ?_", 1)[1])
             self.assertNotIn("let _s", structural)  # the gates are named by their definitions
             self.assertRegex(structural, r"have _f\d+ : \((Not )?\(formula_\d+ _atoms")
             # The excluded middle of the shared argument comes first, over its
             # definition, folded, and is reverted across the unfold.
-            lines = [line.strip() for line in fallback.split("\n")]
+            fallback = unrefuted.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]
+            lines = [line.strip() for line in fallback.split("\n")[2:]]
             self.assertEqual(lines[:2], ["have _b{0} : Or (formula_{0} _atoms _m) (Not (formula_{0} _atoms _m)) := "
                                          "Classical.em _".format(shared), "revert _b%d" % shared])
             self.assertEqual(lines[3], "intro _b%d" % shared)
@@ -2163,11 +2167,12 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
                 certificate, _ = self.check(source)
                 self.assertIn("def-axiom", certificate["rule_counts"])
 
-    def test_cnf_fallback_over_a_shared_leaf_argument_verifies(self):
-        # Structural first; then with the structural script replaced by one
-        # Lean rejects, so that `first` takes the fallback, whose unfold
-        # list names the predicate and its argument (see the validation
-        # test of the same input).
+    def test_cnf_refutation_over_a_shared_leaf_argument_is_the_proof(self):
+        # The refutation is the lemma's whole proof: with the structural
+        # script replaced by one Lean rejects, no fallback proves the lemma
+        # and Lean rejects the certificate. (Without a refutation the theory
+        # proof's unfold list names the predicate and its argument: see the
+        # validation test of the same input.)
         source = UF_SHARED_GATE_ARGUMENT
         certificate, report = self.check(source)
         self.assertIn("th-lemma", certificate["rule_counts"])
@@ -2181,8 +2186,12 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
 
         with patch.object(proof_to_lean._PropositionalProver, "refutation", bogus):
             text = proof_to_lean.reconstruct(source, certificate)
-            self.assertIn("refine Classical.byContradiction ?_\n       refine (fun (_h : ", text)
-            self.check(source)
+        self.assertIn("refine Classical.byContradiction ?_\n       refine (fun (_h : ", text)
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "bogus.lean"
+            output.write_text(text)
+            result = lean_test_support.run_check_lean(output)
+        self.assertNotEqual(result.returncode, 0, "Lean accepted a cnf lemma whose refutation does not check")
 
     def test_distincts_of_more_than_32_terms_verify(self):
         # Above 32 arguments the sat.smt core encoded the distinct over a
@@ -2324,8 +2333,8 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         # (distinct c0 ... c32) with (not (distinct c32 ... c0)) over U: the
         # two distincts were unrelated leaves of the cnf lemma tying them
         # (over Int in test_proof_to_lean_lia.py, omega ran out of
-        # heartbeats). Checked with the grind fallback dropped, so that Lean
-        # checks the 528 eq_comm bridges between synthetic pairs.
+        # heartbeats). The refutation is the lemma's whole proof (no grind
+        # fallback), so Lean checks the 528 eq_comm bridges between synthetic pairs.
         from test_proof_certificate import reordered_distinct_source
         source = reordered_distinct_source(33, "U")
         certificate = proof_certificate.export_clause_log_certificate(source)
@@ -2338,14 +2347,14 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
                 block, count = re.subn(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)", "", block)
                 dropped += count
             blocks.append(block)
-        self.assertEqual(dropped, 1)
+        self.assertEqual(dropped, 0)
         lean_test_support.check(self, source, text="\n\n".join(blocks))
 
     def test_cnf_lemmas_over_a_distinct_verify_by_propagation_alone(self):
-        # The cnf lemmas whose literal is a pair of the asserted distinct,
-        # with the unfolded grind fallback dropped, so that Lean checks the
-        # propagation proofs themselves (the pairs as leaves, the conjuncts
-        # projected from tails) rather than taking the fallback.
+        # The cnf lemmas whose literal is a pair of the asserted distinct:
+        # their propagation proofs are their whole proofs, without the
+        # unfolded grind fallback, so that Lean checks them (the pairs as
+        # leaves, the conjuncts projected from tails).
         source = UF_WIDE_DISTINCT_CONJUNCTION
         certificate = proof_certificate.export_clause_log_certificate(source)
         blocks, dropped = [], 0
@@ -2354,7 +2363,7 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
                 block, count = re.subn(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)", "", block)
                 dropped += count
             blocks.append(block)
-        self.assertEqual(dropped, 4)
+        self.assertEqual(dropped, 0)
         namespace = "Z3Proofs.NativeCertificate.p" + hashlib.sha256(source.encode()).hexdigest()
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "checked.lean"

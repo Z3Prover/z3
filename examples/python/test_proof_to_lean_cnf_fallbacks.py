@@ -24,7 +24,11 @@
 # Dropping them from the documented inputs of the lia, uflia, lira, and
 # array modules that have such lemmas, and from QF_UFLIA wisas xs-08-20,
 # left every certificate verified. As round 5 did for the euf lemmas, a
-# cnf lemma with a refutation should be proved by it alone.
+# cnf lemma with a refutation should be proved by it alone. The exception is
+# a refutation that rests on theory clauses (_theory_clauses), which are
+# proved in place by the theory tactic and may not be (their `first` ends in
+# `fail`): such a lemma keeps the fallback, which the documented inputs of
+# test_proof_to_lean_uflra and test_proof_to_lean_uflira need.
 ############################################
 from pathlib import Path
 import re
@@ -86,7 +90,8 @@ def _refuted_cnf_lemmas(certificate, text):
         if "Classical.byContradiction ?_" not in lemma:
             continue
         refuted.append(index)
-        if _FALLBACK.search(lemma.rstrip()):
+        # A theory clause stated in place, `(by first | (...) | fail)`, keeps the fallback.
+        if _FALLBACK.search(lemma.rstrip()) and "| fail)" not in lemma:
             with_fallback.append(index)
     return refuted, with_fallback
 

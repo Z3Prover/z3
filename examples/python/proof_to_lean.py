@@ -4140,13 +4140,15 @@ def _gcd(left, right):
     return left
 
 
-def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
+def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None,
+                 fallback=True):
     """Prove a conclusion over theory atoms with grind after unfolding its definitions.
 
     With structural (tactic lines, or a tuple of such attempts), the
     caller's own proof attempts over the folded goal come first (see
     _cnf_lemma and _farkas_combination); the attempts below unfold the
-    definitions.
+    definitions. Without fallback, the structural attempts are the whole
+    proof (a cnf lemma's propositional refutation, _cnf_lemma).
 
     grind decides linear arithmetic over ordered fields, congruence closure
     over uninterpreted functions, and propositional structure; the Lean kernel
@@ -4228,9 +4230,11 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     # A rewrite or cnf lemma over sets: the sets Z3's rewriter compares
     # member by member, as auxiliary theorems before this one and facts.
     compares_arrays = (prefix == "rewrite" or graph.decl(node).parameters[:1] == ("cnf",)) and graph.arrays
+    structural_only = not fallback and structural is not None and any(
+        structural if isinstance(structural, tuple) else [structural])
     pointwise, pointwise_facts = (_pointwise_map_facts(
         graph, reachable, "%s_%d" % (prefix, node), atom_indices, variable_indices,
-        members_read=prefix != "rewrite") if compares_arrays else ([], []))
+        members_read=prefix != "rewrite") if compares_arrays and not structural_only else ([], []))
     lines = pointwise + [
         "",
         "set_option maxHeartbeats %d in" % budget,
@@ -4240,6 +4244,13 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     # One attempt (tactic lines), or a tuple of them tried in order.
     alternatives = [] if structural is None else (
         [attempt for attempt in structural if attempt] if isinstance(structural, tuple) else [structural])
+    if structural_only:
+        # The caller's attempts are the proof: no generalized or unfolded theory fallback.
+        # (Under `first` even alone, laid out as when the fallback followed.)
+        lines.append("  first")
+        lines.extend("    | (" + "\n       ".join(alternative) + ")" for alternative in alternatives)
+        return lines, "(%s_%d _atoms%s%s)" % (prefix, node, graph.valuation,
+                                              "".join(" _step_%d" % premise for premise in premises))
     if atoms:
         # Outside the atoms first; the fallback unfolds the atoms and
         # everything under them (a child shared with the outside occurs
@@ -10398,9 +10409,13 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     tactic proves, within _THEORY_CLAUSE_BUDGET times the limits; the proof
     kept is still at most _STRUCTURAL_REWRITE_CHARS long. The bridges and
     the theory clauses are proved apart from one another (_stated_facts).
-    The unfolded theory
-    proof (_grind_lemma) stays the fallback, taken by `first` when the
-    structural attempt is not found or does not check, and alone when the
+    A refutation found is
+    the lemma's whole proof, checked as written (as the euf derivations
+    are, _congruence_derivation): the unfolded theory proof behind it was
+    most of the text of ite-heavy inputs (QF_IDL MinMax_live_blmc002: 2.78
+    to 1.38 MB, 28 to 13 s of Lean). The unfolded theory proof
+    (_grind_lemma) is the lemma's proof when the kept refutation would be
+    too long, and alone when the
     prover gives up (the clause needs a theory fact no theory clause
     supplies; the alldiff clauses Z3 simplified under a unit, which rest on
     the value of an ite of the sort under the distinct, took it until the
@@ -10429,7 +10444,8 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         # is written in, without a bridge).
         lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                    opaque_tactic=_opaque_tactic(graph, node),
-                                   structural=(product, ["refine Classical.byContradiction ?_"] + refutation))
+                                   structural=(product, ["refine Classical.byContradiction ?_"] + refutation),
+                                   fallback=False)
         return declarations + lemma, term
     clauses = None
     if refutation is None:
@@ -10482,8 +10498,19 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         attempt = None
     else:
         attempt = stated(True)
+    # A refutation over the leaf bridges alone is the whole proof: each bridge
+    # is a theorem of its own (_bridge_proof), which fails as such if its
+    # tactic does not prove it. A fact proved in place, a theory clause, is
+    # proved by the theory tactic, which may not (the `fail` that ends its
+    # `first`, _fact_tactics): such a refutation keeps the unfolded fallback.
+    in_place = attempt is not None and any(_IN_PLACE_FACT.search(line) for line in attempt)
     return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                        opaque_tactic=_opaque_tactic(graph, node), structural=(product, attempt))
+                        opaque_tactic=_opaque_tactic(graph, node), structural=(product, attempt),
+                        fallback=attempt is None or in_place)
+
+
+# The end of a fact's proof in place in a cnf lemma's attempt (_fact_tactics).
+_IN_PLACE_FACT = re.compile(r"\| fail\)?$", re.MULTILINE)
 
 
 def _bridge_proof(graph, bridge, definitions):

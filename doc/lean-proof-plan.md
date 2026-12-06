@@ -1750,6 +1750,25 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### cnf lemmas proved by their refutation alone (2026-12-05)
+
+Scale, not breadth. A cnf lemma whose propositional abstraction is refuted
+wrote that refutation as the first alternative of a `first` whose last was
+the theory tactic over the whole unfolded lemma (the ite-gate facts, an
+unfold of every definition it reaches, omega and grind), most of the text
+on ite-heavy inputs. As for the euf derivations (round 5), a refutation is
+now the lemma's whole proof (`_grind_lemma(..., fallback=False)`): the
+leaf bridges are theorems of their own (`_bridge_proof`), which fail as
+such. A refutation with facts proved in place (theory clauses, whose
+`first` ends in `fail`, `_IN_PLACE_FACT`) keeps the fallback: the
+documented inputs of the uflra and uflira modules have theory clauses the
+theory tactic does not prove and verify through it. QF_IDL
+MinMax_live_blmc002 (the probe's "Lean checking timed out"): 2.78 MB to
+1.38 MB, 28.4 s to 13.8 s of Lean; digital-stopwatch: 75.5 MB to 28.8 MB
+(still beyond the probe). A cnf refutation that does not check is now
+rejected by Lean instead of falling back (tests of a bogus refutation in
+the uf and uflia modules). Tests: `test_proof_to_lean_cnf_fallbacks.py`.
+
 ### Datatype lemmas apply the fact they instantiate (2026-12-05)
 
 Scale, not breadth. Every `datatype` th-lemma went to grind after

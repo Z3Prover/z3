@@ -658,12 +658,14 @@ def _searches_give_up():
 
 
 def _first_alternative_alone(text, name):
-    """The text with the lemma `name` proved by the first alternative of its `first` alone, and that alternative."""
+    """The text with the lemma `name` proved by the first alternative of its `first` alone, and that alternative.
+
+    A cnf lemma with a refutation has no other alternative (proof_to_lean._cnf_lemma): the text is unchanged.
+    """
     start = text.index("private theorem %s " % name)
     end = re.compile(r"\n(?! )").search(text, start).start()
     head, _, attempts = text[start:end].partition("\n  first\n")
     alternatives = attempts.split("\n    | (")
-    assert len(alternatives) > 1, name
     return text[:start] + head + "\n  first\n" + alternatives[0] + text[end:], alternatives[0]
 
 
@@ -1990,7 +1992,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                                                r"\(splits := 64\)\)", "", block)
                         dropped += found
                     blocks.append(block)
-                self.assertEqual(dropped, len(cnf))
+                self.assertEqual(dropped, 0)  # the propagation proofs have no fallback (proof_to_lean._cnf_lemma)
                 lean_test_support.check(self, source, text="\n\n".join(blocks))
 
     def test_reordered_distincts_verify_by_propagation(self):
@@ -2012,7 +2014,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                         block, dropped = re.subn(r"\n    \| \(unfold [^\n]*\n       first \| omega \| grind "
                                                  r"\(splits := 64\)\)", "", block)
                     blocks.append(block)
-                self.assertEqual(dropped, 1)
+                self.assertEqual(dropped, 0)  # the propagation proof has no fallback (proof_to_lean._cnf_lemma)
                 lean_test_support.check(self, source, text="\n\n".join(blocks))
 
     def test_negated_wide_distincts_verify(self):
@@ -2146,14 +2148,14 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         lemma = text.split("private theorem th_lemma_%d " % cnf[0], 1)[1].split("\n\n", 1)[0]
         head, _, attempts = lemma.partition("\n  first\n")
         self.assertNotIn("unfold", head)
-        structural, fallback = attempts.split("\n    | (")
+        self.assertNotIn("\n    | (", attempts)  # the refutation is the proof: no fallback
+        structural = attempts
         self.assertIn("refine Classical.byContradiction ?_\n       refine (fun (_f", structural)
         # The search writes about ten thousand steps; the 853 the proof needs are kept (_needed_lines).
         self.assertGreater(structural.count("\n       have _f"), 500)
         self.assertLess(structural.count("\n       have _f"), 2000)
         self.assertNotIn("let _s", structural)
         self.assertLess(len(structural), proof_to_lean._STRUCTURAL_REWRITE_CHARS)
-        self.assertTrue(fallback.startswith("unfold formula_"), fallback[:80])
 
     def test_circuit_cnf_lemma_skips_the_splits_its_branches_do_not_use(self):
         # SMT-LIB QF_IDL RTCL/b13_tf_10/ckt_PROP1_tf_10: one assertion, a
@@ -2176,11 +2178,11 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         lemma = text.split("private theorem th_lemma_%d " % cnf[0], 1)[1].split("\n\n", 1)[0]
         head, _, attempts = lemma.partition("\n  first\n")
         self.assertNotIn("unfold", head)
-        structural, fallback = attempts.split("\n    | (")
+        self.assertNotIn("\n    | (", attempts)  # the refutation is the proof: no fallback
+        structural = attempts
         self.assertIn("refine Classical.byContradiction ?_", structural)
         self.assertIn("Classical.em", structural)  # splits remain, the ones the proof uses
         self.assertLess(len(structural), proof_to_lean._STRUCTURAL_REWRITE_CHARS)
-        self.assertTrue(fallback.startswith("unfold formula_"), fallback[:80])
         # The step that resolves the first literal off the lemma's clause
         # keeps the ten others where they are: the clause's tail as it
         # stands (proof_to_lean._ordered_resolution), where each was a case,
@@ -2191,7 +2193,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # Lean checks the file with the fallback removed, so the structural
         # proof itself is what verifies the lemma.
         alone = text.replace(lemma, head + "\n  first\n" + structural, 1)
-        self.assertNotEqual(alone, text)
+        self.assertEqual(alone, text)  # no fallback to remove
         _, report = lean_test_support.check(self, source, certificate, text=alone)
         self.assertIn(_STANDARD_AXIOMS, report)
 
@@ -2223,15 +2225,15 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         self.assertLess(sum(map(len, proofs)), 2000 * links)
         lemma = text.split("private theorem %s " % swept[0], 1)[1].split("\n\n", 1)[0]
         head, _, attempts = lemma.partition("\n  first\n")
-        structural, fallback = attempts.split("\n    | (")
+        self.assertNotIn("\n    | (", attempts)  # the refutation is the proof: no fallback
+        structural = attempts
         self.assertTrue(structural.startswith("    | (refine Classical.byContradiction ?_\n"), structural[:80])
         self.assertIn("(%s_s" % swept[0], structural)
         self.assertNotIn("Classical.em", structural)
         self.assertLess(len(structural), 20000)
-        self.assertTrue(fallback.startswith("unfold formula_"), fallback[:80])
         # Lean checks the file with the fallback removed.
         alone = text.replace(lemma, head + "\n  first\n" + structural, 1)
-        self.assertNotEqual(alone, text)
+        self.assertEqual(alone, text)  # no fallback to remove
         _, report = lean_test_support.check(self, source, certificate, text=alone)
         self.assertIn(_STANDARD_AXIOMS, report)
 
@@ -2258,7 +2260,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         self.assertFalse("have (th_lemma_" in text)
         alone, refutation = _first_alternative_alone(text, name)
         self.assertTrue(refutation.startswith("    | (refine Classical.byContradiction ?_\n"), refutation[:80])
-        self.assertNotEqual(alone, text)  # the fallback is removed: Lean checks the sweep's refutation
+        self.assertEqual(alone, text)  # no fallback to remove: Lean checks the sweep's refutation
         _, report = lean_test_support.check(self, source, certificate, text=alone)
         self.assertIn(_STANDARD_AXIOMS, report)
 
@@ -2464,9 +2466,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         for node in cnf:
             lemma = text.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]
             head, _, attempts = lemma.partition("\n  first\n")
-            structural, fallback = attempts.split("\n    | (")
+            self.assertNotIn("\n    | (", attempts)  # the refutation is the proof: no fallback
+            structural = attempts
             self.assertIn("refine Classical.byContradiction ?_", structural)
-            self.assertTrue(fallback.startswith("unfold formula_"), fallback[:80])
             alone = alone.replace(lemma, head + "\n  first\n" + structural, 1)
             # Without the core, the search gives up and the fallback is all.
             lemma = unguided.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]

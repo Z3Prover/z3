@@ -662,8 +662,8 @@ class TestIntegerMixedValidation(unittest.TestCase):
         # a folded formula_N), bridges the two orientations of an equality
         # by an Iff the theory tactic proves, and refutes the negated clause
         # by gate propagation under Classical.byContradiction, as a tactic
-        # script without a case split; the unfolded grind proof is the
-        # second alternative of `first`.
+        # script without a case split, which is the lemma's whole proof (no
+        # unfolded grind fallback after it).
         source = UFLIA_INPUTS["uflia_root_ite_gates"]
         certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
@@ -673,10 +673,9 @@ class TestIntegerMixedValidation(unittest.TestCase):
         bridged = set()
         for node in cnf:
             lemma = _lemma_text(text, node)
-            head, _, attempts = lemma.partition("\n  first\n")
+            head, _, structural = lemma.partition("\n  first\n")
             self.assertNotIn("unfold", head)
-            self.assertEqual(attempts.count("\n    | ("), 1)
-            structural, fallback = attempts.split("\n    | (")
+            self.assertEqual(structural.count("\n    | ("), 0)
             self.assertRegex(structural, r"refine Classical\.byContradiction \?_\n"
                                          r"       refine \(fun \(_f\d+ : \(Not \(formula_\d+ _atoms")
             self.assertNotIn("let _s", structural)
@@ -704,12 +703,7 @@ class TestIntegerMixedValidation(unittest.TestCase):
                 self.assertEqual(proof_to_lean._leaf_key(graph, first), proof_to_lean._leaf_key(graph, second))
                 self.assertEqual([graph.kind(first), graph.kind(second)], [z3.Z3_OP_EQ, z3.Z3_OP_EQ])
                 bridged.add((first, second))
-            self.assertTrue(fallback.startswith("unfold "), fallback)
-            self.assertTrue(fallback.endswith("\n       first | omega | grind (splits := 64))"), fallback)
-            # The fallback unfolds everything reachable from the clause, once.
-            rest = fallback.split("\n", 1)[0].split()[1:]
-            self.assertEqual(rest, proof_to_lean._definition_names(graph, proof_to_lean._reachable(
-                graph, graph.conclusion(node))[0]))
+            self.assertFalse(structural.rstrip().endswith("first | omega | grind (splits := 64))"), structural)
         self.assertTrue(bridged)
         # The clause-log literal (= 1 (cnt 0)) against the assertion's (= (cnt 0) 1).
         self.assertTrue(any(graph.kind(graph.arguments(first)[0]) == z3.Z3_OP_ANUM for first, _ in bridged)
@@ -997,13 +991,13 @@ class TestIntegerMixedLeanIntegration(unittest.TestCase):
         _, text = self.check(modular_chains_instance(6, function=True))
         self.assertIn(" at _r", text)
 
-    def test_cnf_bridges_fall_through_to_the_unfolded_proof(self):
-        # With the structural term replaced by one Lean rejects (a proof of
-        # False from the hypothesis itself), `first` takes the unfolded
-        # grind alternative, which proves every cnf lemma of the input on
-        # its own: a propagation proof that does not check costs nothing
-        # but time, and the fallback text is exercised.
+    def test_a_cnf_refutation_that_does_not_check_is_rejected(self):
+        # A propagation proof over the leaf bridges is the cnf lemma's whole
+        # proof (no unfolded grind fallback): with the structural term
+        # replaced by one Lean rejects (a proof of False from the hypothesis
+        # itself), Lean rejects the certificate.
         source = UFLIA_INPUTS["uflia_root_ite_gates"]
+        certificate = proof_certificate.export_clause_log_certificate(source)
         original = proof_to_lean._PropositionalProver.refutation
 
         def bogus(self, structure, facts=()):
@@ -1012,10 +1006,15 @@ class TestIntegerMixedLeanIntegration(unittest.TestCase):
                 "refine (fun (_h : %s) => ?_)" % proof_to_lean._render_structure(structure), "exact (_h : False)"]
 
         with patch.object(proof_to_lean._PropositionalProver, "refutation", bogus):
-            certificate, text = self.check(source)
+            text = proof_to_lean.reconstruct(source, certificate)
         graph = proof_to_lean._validate_graph(source, certificate)
         self.assertEqual(text.count("refine Classical.byContradiction ?_\n       refine (fun (_h : "),
                          len(_cnf_nodes(graph)))
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "bogus.lean"
+            output.write_text(text)
+            result = lean_test_support.run_check_lean(output)
+        self.assertNotEqual(result.returncode, 0, "Lean accepted cnf lemmas whose refutation does not check")
 
     # Seeds of random_instance whose unsat core has at least three assertions,
     # pinned so the checked inputs stay the same across Z3 versions: plain,
