@@ -1322,6 +1322,12 @@ _UFLIA_BINDERS = " (_vars : Nat -> Int)" + _UF_BINDERS
 _UFLIA_ARGUMENTS = " _vars" + _UF_ARGUMENTS
 _UFLIRA_BINDERS = " (_vars : Nat -> Rat) (_ivars : Nat -> Int)" + _UF_BINDERS
 _UFLIRA_ARGUMENTS = " _vars _ivars" + _UF_ARGUMENTS
+# Int div and mod by a term or by zero: SMT-LIB leaves the value at a zero
+# divisor unspecified, any function of the dividend, so the theorem
+# quantifies over both functions (_division) like over the valuation; Lean's
+# total x / 0 = 0 and x % 0 = x are never read at a divisor that may be zero.
+_DIVISION_BINDERS = " (_div0 : Int -> Int) (_mod0 : Int -> Int)"
+_DIVISION_ARGUMENTS = " _div0 _mod0"
 # The injection of a numeric argument into the carrier and the family of
 # functions with a numeric result, by arithmetic sort.
 _INJECTIONS = {"Real": "_m.real", "Int": "_m.int"}
@@ -1523,7 +1529,19 @@ class _Graph:
         """Extra Lean arguments of every formula: the numeric valuations, the uninterpreted interpretation, or both."""
         return {"qf_lra": " _vars", "qf_lia": " _vars", "qf_lira": " _vars _ivars", "qf_uf": _UF_ARGUMENTS,
                 "qf_uflra": _UFLRA_ARGUMENTS, "qf_uflia": _UFLIA_ARGUMENTS,
-                "qf_uflira": _UFLIRA_ARGUMENTS}.get(self.fragment, "")
+                "qf_uflira": _UFLIRA_ARGUMENTS}.get(self.fragment, "") + (_DIVISION_ARGUMENTS if self.divisions else "")
+
+    @functools.cached_property
+    def divisions(self):
+        """Whether some Int div or mod has a divisor that is a term or zero: its value at zero is _div0's, _mod0's."""
+        for node in range(len(self.nodes)):
+            if self.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+                try:
+                    if _integer_divisor(self, node) is None:
+                        return True
+                except ReconstructionError:
+                    continue  # a divisor the linear forms do not read, rejected where it is rendered
+        return False
 
     def is_int(self, node):
         """Whether an arithmetic term (or a linear form's atom) is Int-valued."""
@@ -2068,8 +2086,11 @@ def _validate_graph(source, certificate):
     for assertion in assertions:
         stated |= _reachable(graph, assertion)[0]
     for index in sorted(stated):
-        if graph.kind(index) in _DIVISION_KINDS:
-            _integer_divisor(graph, index)
+        if graph.kind(index) in _DIVISION_KINDS and _integer_divisor(graph, index) is None:
+            terms = {}
+            if _linear_term(graph, graph.arguments(index)[1], Fraction(1), terms) == 0 and not terms:
+                raise ReconstructionError("integer %s by zero in an assertion at node %d" % (
+                    graph.decl(index).name, index))
     if graph.decl(root).range != "Proof" or graph.kind(graph.conclusion(root)) != z3.Z3_OP_FALSE:
         raise ReconstructionError("the root must be a proof concluding false")
     reported = certificate["rule_counts"]
@@ -2286,7 +2307,7 @@ def _valuation_binder(graph):
     return {"qf_lra": " (_vars : Nat -> Rat)", "qf_lia": " (_vars : Nat -> Int)",
             "qf_lira": " (_vars : Nat -> Rat) (_ivars : Nat -> Int)", "qf_uf": _UF_BINDERS,
             "qf_uflra": _UFLRA_BINDERS, "qf_uflia": _UFLIA_BINDERS,
-            "qf_uflira": _UFLIRA_BINDERS}.get(graph.fragment, "")
+            "qf_uflira": _UFLIRA_BINDERS}.get(graph.fragment, "") + (_DIVISION_BINDERS if graph.divisions else "")
 
 
 def _interpretation_structure(graph, tables, variable_indices):
@@ -2736,6 +2757,8 @@ def _term_body(graph, node, variable_indices, term=None, formula=None):
         zero = _numeral("Int", Fraction(0))
         return "(%s - (%s / (%s - %s)))" % (zero, args[0], zero, args[1])
     if kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+        if _integer_divisor(graph, node) is None:
+            return _division(graph, node, args[0], args[1])
         return "(%s %s %s)" % (args[0], "/" if kind == z3.Z3_OP_IDIV else "%", args[1])
     if kind == z3.Z3_OP_REM:
         # Z3's (ite (>= k 0) (mod t k) (- (mod t k))) at the numeral divisor k.
@@ -4783,6 +4806,56 @@ def _theory_helpers(graph, reachable, atom_indices, variable_indices, folded_arg
     helpers.extend(array_facts)
     if graph.enumerations:
         helpers.extend(_enumeration_helpers(graph, reachable, atom_indices, variable_indices, folded_arguments))
+    if graph.divisions:
+        helpers.extend(_division_helpers(graph, reachable, atom_indices, variable_indices))
+    return helpers
+
+
+def _division_helpers(graph, reachable, atom_indices, variable_indices):
+    """The facts of Lean's Euclidean / and % for each div and mod by a term the step reaches (_division).
+
+    Away from a zero divisor they are SMT-LIB's: y * (x / y) + x % y = x,
+    and 0 <= x % y < |y| when y is not zero, the library's theorems
+    (Int.mul_ediv_add_emod, Int.emod_nonneg, Int.emod_lt) over the
+    dividend and divisor; at zero the step has the ite's other branch,
+    _div0 or _mod0, which nothing constrains.
+    """
+    def child(sub):
+        return "(%s)" % _inline(graph, sub, atom_indices, variable_indices)
+
+    helpers, seen = [], set()
+    for node in sorted(reachable):
+        if graph.kind(node) not in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) or _integer_divisor(graph, node) is not None:
+            continue
+        pair = tuple(graph.arguments(node))
+        if pair in seen:
+            continue
+        seen.add(pair)
+        dividend, divisor = (child(argument) for argument in pair)
+        nonzero = "Not (%s = ((0 : Int)))" % divisor
+        helpers += ["  have _dv%d_0 := Int.mul_ediv_add_emod %s %s" % (node, dividend, divisor),
+                    "  have _dv%d_1 := fun (_h : %s) => Int.emod_nonneg %s _h" % (node, nonzero, dividend),
+                    "  have _dv%d_2 := fun (_h : %s) => Int.emod_lt %s _h" % (node, nonzero, dividend)]
+        if graph.kind(pair[0]) == z3.Z3_OP_ANUM and Fraction(graph.decl(pair[0]).name) == 0:
+            # Z3's axioms of a zero dividend: (div 0 y) and (mod 0 y) are 0.
+            helpers += ["  have _dv%d_3 := Int.zero_ediv %s" % (node, divisor),
+                        "  have _dv%d_4 := Int.zero_emod %s" % (node, divisor)]
+        if graph.kind(pair[0]) == z3.Z3_OP_MUL and len(graph.arguments(pair[0])) == 2 \
+                and pair[1] in graph.arguments(pair[0]):
+            # Z3's rewriter cancels a factor: (div (* x y) y) is x when y is not 0, (mod (* x y) y) is 0.
+            first, second = graph.arguments(pair[0])
+            if second == pair[1]:
+                helpers += ["  have _dv%d_6 := fun (_h : %s) => Int.mul_ediv_cancel %s _h" % (node, nonzero, child(first)),
+                            "  have _dv%d_7 := Int.mul_emod_left %s %s" % (node, child(first), divisor)]
+            else:
+                helpers += ["  have _dv%d_6 := fun (_h : %s) => Int.mul_ediv_cancel_left %s _h" % (
+                    node, nonzero, child(second)), "  have _dv%d_7 := Int.mul_emod_right %s %s" % (
+                    node, divisor, child(second))]
+        if graph.kind(pair[1]) == z3.Z3_OP_UMINUS:
+            # Z3's axiom (= (mod x y) (mod x (- y))): the remainder by -y is that by y.
+            negated = child(graph.arguments(pair[1])[0])
+            helpers.append("  have _dv%d_5 : %s %% %s = %s %% %s := by rw [show %s = -%s by omega]; exact Int.emod_neg %s %s"
+                           % (node, dividend, divisor, dividend, negated, divisor, negated, dividend, negated))
     return helpers
 
 
@@ -6052,7 +6125,7 @@ def _mod_bound_facts(graph, atoms):
     """
     lines, names = [], []
     for position, atom in enumerate(atoms):
-        if graph.kind(atom) != z3.Z3_OP_MOD:
+        if graph.kind(atom) != z3.Z3_OP_MOD or _integer_divisor(graph, atom) is None:
             continue
         divisor = int(_integer_divisor(graph, atom))
         definitions = " ".join(_definition_names(graph, _reachable(graph, atom)[0]))
@@ -10934,20 +11007,38 @@ def _is_product(graph, node):
 
 
 def _integer_divisor(graph, node):
-    """Return the nonzero constant divisor of an Int div, mod, or rem node, rejecting any other.
+    """Return the nonzero constant divisor of an Int div, mod, or rem node, or None for div and mod by any other.
 
     Lean's Int / and % are total (x / 0 = 0) where SMT-LIB leaves div and mod
-    by zero uninterpreted, so a zero divisor would prove the input
-    unsatisfiable under one interpretation only; a nonconstant divisor is
-    nonlinear. _validate_graph applies this to every such node, not only to
-    those under theory lemmas.
+    by zero unspecified: any function of the dividend. A div or mod by a
+    term or by zero is rendered by SMT-LIB's definition instead (_division),
+    and gets None; a rem by one is rejected. _validate_graph applies this to
+    every such node, not only to those under theory lemmas, and rejects a
+    zero divisor in the assertions.
     """
     terms = {}
     divisor = _linear_term(graph, graph.arguments(node)[1], Fraction(1), terms)
     if terms or divisor == 0:
+        if graph.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+            return None
         raise ReconstructionError("integer %s by a nonconstant or zero divisor at node %d" % (
             graph.decl(node).name, node))
     return divisor
+
+
+def _division(graph, node, dividend, divisor):
+    """SMT-LIB's div or mod of rendered Int terms by a divisor that is a term or zero.
+
+    For a nonzero divisor, div and mod are Euclidean, Lean's / and % (whose
+    remainder is in [0, |divisor|)); at zero they are unspecified functions
+    of the dividend: _div0 and _mod0, arguments of every formula like the
+    valuation (_valuation_binder), so the theorem holds for whichever a
+    model has. Lean's own x / 0 = 0 and x % 0 = x never meet a divisor that
+    may be zero. Z3's div0 and mod0 are read as div and mod (the replay).
+    """
+    zero, operator = ("_div0", "/") if graph.kind(node) == z3.Z3_OP_IDIV else ("_mod0", "%")
+    return "(@ite Int (%s = ((0 : Int))) (Classical.propDecidable _) (%s %s) (%s %s %s))" % (
+        divisor, zero, dividend, dividend, operator, divisor)
 
 
 def _atom_constraint(graph, atom):
@@ -11944,6 +12035,10 @@ def reconstruct(source, certificate):
         lines.append("-- Real variables are encoded as Rat; see the exporter documentation.")
     if any(decl.kind in _INT_NAMES and decl.range == "Int" for decl in graph.declarations):
         lines.append("-- Int div and mod by a numeral are Lean's Euclidean / and %; abs is the ite SMT-LIB defines.")
+    if graph.divisions:
+        lines.append("-- Int div and mod by a term y are (ite (y = 0) (_div0 t) (t / y)) and (ite (y = 0) (_mod0 t) "
+                     "(t % y)): SMT-LIB leaves their value at zero unspecified, so the theorem holds for every _div0 "
+                     "and _mod0.")
     quotients = {node for node in range(len(graph.nodes)) if graph.is_term(node) and _negative_quotient(graph, node)}
     if quotients:
         lines.append("-- Int div by a negative constant d is written 0 - t / (0 - d), which is t / d: "
@@ -12065,7 +12160,8 @@ def reconstruct(source, certificate):
             if graph.kind(node) in (z3.Z3_OP_ITE, z3.Z3_OP_ABS, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT,
                                     z3.Z3_OP_ARRAY_DEFAULT) or any(
                     arg in classical for arg in graph.arguments(node)) or (
-                    graph.kind(node) == z3.Z3_OP_ARRAY_MAP and graph.decl(node).parameters[0] == "ite"):
+                    graph.kind(node) == z3.Z3_OP_ARRAY_MAP and graph.decl(node).parameters[0] == "ite") or (
+                    graph.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and _integer_divisor(graph, node) is None):
                 classical.add(node)
             definitions.append("%sdef term_%d %s : %s := %s" % (
                 "noncomputable " if node in classical else "", node, signature,

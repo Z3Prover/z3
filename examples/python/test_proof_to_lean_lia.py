@@ -1425,13 +1425,14 @@ class TestIntegerValidation(unittest.TestCase):
         three = next(index for index, d in enumerate(declarations) if d["kind"] == z3.Z3_OP_ANUM and d["name"] == "3")
         self.assertEqual(exported["nodes"][exported["nodes"][div_node]["arguments"][1]]["declaration"], three)
         # Lean's / and % are total where SMT-LIB's div and mod by zero are
-        # uninterpreted: a zero or nonconstant divisor is rejected on every
-        # node the theorem states (the assertions and their subterms),
-        # whether or not a theory lemma mentions it.
+        # unspecified: a div or mod by a term is rendered with SMT-LIB's
+        # value at zero (test_proof_to_lean_division), and a zero divisor is
+        # rejected in the assertions; a divisor the input does not have does
+        # not match it.
         for mutate, message in [
-            (lambda c: c["declarations"][three].update(name="0"), "integer div by a nonconstant or zero"),
+            (lambda c: c["declarations"][three].update(name="0"), "integer div by zero in an assertion"),
             (lambda c: c["nodes"][div_node]["arguments"].__setitem__(1, c["nodes"][div_node]["arguments"][0]),
-             "integer div by a nonconstant or zero"),
+             "do not match the original input"),
             (lambda c: c["declarations"][div].update(kind=z3.Z3_OP_DIV, name="/"), "unsupported arithmetic declaration"),
             # rem is an Int operator too, but no longer the input's.
             (lambda c: c["declarations"][div].update(kind=z3.Z3_OP_REM, name="rem"), "do not match the original input"),
@@ -1471,10 +1472,14 @@ class TestIntegerValidation(unittest.TestCase):
         with self.assertRaisesRegex(proof_certificate.ProofExportError, "integer rem is supported only by a nonzero"):
             proof_clause_log._constraint(
                 z3.ArithRef(z3.Z3_mk_rem(context.ref(), x.as_ast(), x.as_ast()), context) == x)
-        with self.assertRaisesRegex(proof_certificate.ProofExportError, "nonzero constant"):
-            proof_clause_log._constraint(x / 0 == x)
-        with self.assertRaisesRegex(proof_certificate.ProofExportError, "nonzero constant"):
-            proof_clause_log._constraint(x % z3.Int("y", context) == x)
+        # div and mod by zero or by a term are atoms as well: the replay
+        # keeps them only for an input that divides by a term
+        # (_Terms.divides_by_zero), and Lean renders them with SMT-LIB's
+        # unspecified value at zero.
+        for term in (x / 0, x % z3.Int("y", context)):
+            with self.subTest(term=term):
+                relation, terms, constant = proof_clause_log._constraint(term == x)
+                self.assertEqual((relation, constant, sorted(terms.values())), ("=", 0, [-1, 1]))
 
     def test_wide_rewrite_keys_strict_integer_atoms_as_complements(self):
         # A rewrite over more than _NORMALIZED_REWRITE_ATOMS atoms names each

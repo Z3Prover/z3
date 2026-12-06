@@ -601,16 +601,32 @@ def integer_divisor(expr):
     return divisor
 
 
+def require_divisor(expr):
+    """Check the divisor of an Int div, mod, or rem term: its nonzero constant value, or None for a term.
+
+    div and mod by an Int term are accepted: SMT-LIB's div and mod by a
+    nonzero divisor are Lean's Euclidean / and %, and by zero any function
+    of the dividend, which the Lean encoding quantifies over
+    (proof_to_lean's _div0 and _mod0), never Lean's x / 0 = 0. A divisor
+    that is the constant zero (a dead division the certificate would have
+    to state as such) and Z3's rem by a term stay rejected (integer_divisor).
+    """
+    if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+        return None
+    return integer_divisor(expr)
+
+
 def _require_linear_arithmetic(expr):
     """Reject Real or Int terms outside the arithmetic fragment: linear forms over atoms.
 
     A product by constants scales a linear form; one of several nonconstant
     factors is an atom over Int and rejected over Real, where the Rat
     encoding is faithful for linear constraints only (see the comment above
-    _ARITH_PREDICATES). Division by a term stays rejected (x / 0 is
+    _ARITH_PREDICATES). Real division by a term stays rejected (x / 0 is
     uninterpreted in SMT-LIB and 0 in Lean), and so does a power.
-    Real division is accepted by a nonzero constant, integer div, mod, and rem
-    by a nonzero constant, abs over Int or Real, to_real of an Int term
+    Real division is accepted by a nonzero constant, integer div and mod by
+    a nonzero constant or an Int term (require_divisor), rem by a nonzero
+    constant, abs over Int or Real, to_real of an Int term
     (the injection, linear in its argument), and to_int of a Real term (the
     floor, an atom of the linear forms like div). is_int, a predicate, is
     accepted by classify_fragment.
@@ -633,7 +649,7 @@ def _require_linear_arithmetic(expr):
         if divisor is None or divisor == 0:
             raise ProofExportError("division is supported only by a nonzero constant")
     elif kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM):
-        integer_divisor(expr)
+        require_divisor(expr)
     elif kind in (z3.Z3_OP_TO_REAL, z3.Z3_OP_TO_INT):
         pass  # Its argument is checked like any other term.
     elif kind not in (z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_UMINUS, z3.Z3_OP_ITE):

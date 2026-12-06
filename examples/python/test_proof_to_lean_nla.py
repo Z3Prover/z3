@@ -356,8 +356,10 @@ class TestPolynomialRefutation(unittest.TestCase):
                                  (True, {(n.get_id(),): -1, (): 5})])
         self.assertEqual(proof_clause_log.polynomial_facts([z3.Not(m * n * 2 <= 5)]),
                          [(False, {tuple(sorted((m.get_id(), n.get_id()))): -2, (): 5})])
-        # No facts: an equality's complement, a Real bound, a Boolean literal, a division by a term.
-        for literals in ([m * n == 1], [x * x < 0], [z3.Bool("p")], [z3.Not(m >= 2), m / n > 1]):
+        # No facts: an equality's complement, a Real bound, a Boolean literal, a remainder by a term
+        # (a div or mod by a term is an atom of the linear forms, as a product is).
+        remainder = z3.ArithRef(z3.Z3_mk_rem(m.ctx_ref(), m.as_ast(), n.as_ast()), m.ctx)
+        for literals in ([m * n == 1], [x * x < 0], [z3.Bool("p")], [z3.Not(m >= 2), remainder > 1]):
             with self.subTest(literals=literals):
                 self.assertIsNone(proof_clause_log.polynomial_facts(literals))
 

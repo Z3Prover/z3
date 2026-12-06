@@ -30,7 +30,7 @@ import z3
 from proof_certificate import (
     DagBuilder, ProofExportError, _ARITH_PREDICATES, _CNF_HINT, _COEFFICIENT_HINTS, _LITERAL_HINTS,
     _NO_PREPROCESSING, _TOKEN, _real_counterpart, array_leaf_sorts, bound_combination_refutes, constant_value,
-    expand_polynomial, integer_divisor, integer_tightened, is_array_sort, is_carrier_sort, is_enumeration_sort,
+    expand_polynomial, integer_tightened, require_divisor, is_array_sort, is_carrier_sort, is_enumeration_sort,
     linear_combination_refutes, numeral_value, polynomial_refutation, RECOGNIZER_KINDS, SET_OPERATORS,
     enumeration_constructors, map_parameters, require_subset,
 )
@@ -61,13 +61,17 @@ _NUMERAL = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 # operator passes its own on, div, mod, rem, and to_real take Int arguments,
 # to_int and is_int Real ones (see _Terms.build).
 _SAME_SORT_HEADS = ("+", "-", "*", "/", "abs")
-_INT_ARGUMENT_HEADS = ("div", "mod", "rem", "to_real")
+_INT_ARGUMENT_HEADS = ("div", "mod", "rem", "to_real", "div0", "mod0")
 _REAL_ARGUMENT_HEADS = ("to_int", "is_int")
 # Z3's own functions for a division by zero (of /, of div, and of mod and
 # rem), and the operators whose application to a zero numeral is one (see
-# _Terms.divides_by_zero).
+# _Terms.divides_by_zero). Of an input that divides by a term, Int div and
+# mod by zero are terms instead: Lean reads them as SMT-LIB's unspecified
+# functions of the dividend (proof_to_lean's _div0 and _mod0), and Z3's div0
+# and mod0 as div and mod (_Terms._apply).
 _DIVISION_BY_ZERO_HEADS = ("/0", "div0", "mod0")
 _DIVISION_HEADS = ("/", "div", "mod", "rem")
+_INTEGER_DIVISION_HEADS = ("div0", "mod0", "div", "mod")
 _ZERO = re.compile(r"^0+(\.0+)?$")
 # Z3's set operators by the name the log prints: z3py's constructor and the
 # number of sets it takes (proof_certificate.SET_OPERATORS).
@@ -429,6 +433,9 @@ class _Terms:
         self.integer = self.real = False
         # Names of the definitions that divide by zero (divides_by_zero).
         self.zero_divisions = set()
+        # Whether the input has an Int div or mod by a term, whose divisor may
+        # be 0: the clauses over div and mod by zero are then terms.
+        self.term_divisions = False
         pending, seen = list(assertions), set()
         while pending:
             expr = pending.pop()
@@ -447,6 +454,8 @@ class _Terms:
                         self._add_carrier(component)
             if z3.is_int(expr):
                 self.integer = True
+                if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+                    self.term_divisions = True
             elif z3.is_real(expr):
                 self.real = True
             if expr.decl().kind() == z3.Z3_OP_UNINTERPRETED:
@@ -695,6 +704,13 @@ class _Terms:
             return self._subtract(arguments)
         if head == "/" and count == 2:
             return arguments[0] / arguments[1]
+        if head in ("div0", "mod0") and count == 2 and all(z3.is_int(argument) for argument in arguments):
+            # Z3's functions for div and mod by zero ((= (div x y) (div0 x
+            # y)) when y is 0): div and mod themselves, whose value at a zero
+            # divisor is SMT-LIB's unspecified one. Read so, every clause Z3
+            # states over them holds (the input cannot declare functions of
+            # these names over two Int arguments: Z3 rejects them).
+            return arguments[0] / arguments[1] if head == "div0" else arguments[0] % arguments[1]
         if head in ("div", "mod") and count == 2 and all(z3.is_int(argument) for argument in arguments):
             # z3py builds the integer operators for Int operands: div for /, mod for %.
             return arguments[0] / arguments[1] if head == "div" else arguments[0] % arguments[1]
@@ -724,7 +740,10 @@ class _Terms:
         (= (mod t 0) (mod0 t 0)), and the rem axioms of (rem t 0). A divisor
         the input writes as a constant expression, (- 3) or (+ 1 2), is not
         a numeral in the assertions Z3 logs unsimplified, those after an
-        assertion that folds to false.
+        assertion that folds to false. Of an input with an Int div or mod by
+        a term (term_divisions), whose refutation can need Z3's clauses for
+        a zero divisor, Int div and mod by zero and div0 and mod0 are terms
+        instead (_apply), which Lean reads as SMT-LIB's unspecified values.
         """
         pending, hints = [sexpr], set()
         while pending:
@@ -737,7 +756,8 @@ class _Terms:
                     pending.append(self.hints[part])
             elif part:
                 head = part[0]
-                if isinstance(head, str) and len(part) == 3:
+                if isinstance(head, str) and len(part) == 3 and not (
+                        self.term_divisions and head in _INTEGER_DIVISION_HEADS):
                     if head in _DIVISION_HEADS and isinstance(part[2], str) and _ZERO.match(part[2]):
                         return True
                     if head in _DIVISION_BY_ZERO_HEADS and not self._applies_input_function(part):
@@ -1011,8 +1031,10 @@ def _linear(expr, terms=None, scale=Fraction(1)):
 
     An ite term is an opaque variable here, as in Z3's arithmetic solver: the
     clause log relates it to its branches through explicit gate clauses. So
-    are an integer div, mod, or rem by a nonzero numeral, which the solver's
-    arith axioms relate to their operands, abs, a read of an array, and an
+    are an integer div, mod, or rem by a nonzero numeral, and a div or mod
+    by a term or zero, which the solver's arith axioms relate to their
+    operands (Lean renders the latter with SMT-LIB's unspecified value at
+    zero: proof_to_lean's _division), abs, a read of an array, and an
     array's default value. So is a product of two or more nonconstant
     factors, the term as it is written: Z3's simplex solver has one
     variable for it, and its linear lemmas never use what a product is of
@@ -1026,8 +1048,8 @@ def _linear(expr, terms=None, scale=Fraction(1)):
     value = constant_value(expr)
     if value is not None:
         return terms, scale * value
-    if kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM):
-        integer_divisor(expr)
+    if kind == z3.Z3_OP_REM:
+        require_divisor(expr)  # div and mod by any divisor are atoms, zero included (proof_to_lean's _division)
     if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
                 z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT):
         terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
@@ -1254,7 +1276,8 @@ def check_arith_hint(pairs):
     (is_int t) iff (= (to_real (to_int t)) t)). The literals are not a
     Farkas combination, so only their shape is checked (an arithmetic
     equality or inequality whose sides are linear, with div, mod, and rem by
-    a nonzero numeral and to_int as atoms, or is_int of a linear term); Lean
+    a nonzero numeral, div and mod by a term, and to_int as atoms, or is_int
+    of a linear term); Lean
     proves the clause. Each literal is
     checked as its atom, whatever its polarity: the equality axiom reaches
     the hint as a negated equality, which the combination paths (cut among
