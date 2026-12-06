@@ -1761,8 +1761,8 @@ def _declaration(raw, sorts):
     # never an argument.
     argument_sorts = sorts + ("Bool", "Real", "Int")
     array = _array_components(raw["range"]) if raw["range"] in sorts else None
-    # The fields of a datatype: an uninterpreted sort, a datatype, Int, or Real.
-    field_sorts = [sort for sort in argument_sorts if sort != "Bool" and _array_components(sort) is None]
+    # The fields of a datatype: an uninterpreted sort, a datatype, Bool, Int, or Real.
+    field_sorts = [sort for sort in argument_sorts if _array_components(sort) is None]
     if kind == z3.Z3_OP_DT_ACCESSOR:
         # A selector of a datatype with fields; _bind_input checks it against
         # the input's declaration.
@@ -2511,7 +2511,9 @@ def _enumeration_fields(graph, tables, variable_indices):
 
 
 def _datatype_field_type(graph, sort, carrier="U"):
-    """The Lean type of a datatype's field: Int, Rat, a datatype's inductive over the carrier, or the carrier."""
+    """The Lean type of a datatype's field: Prop, Int, Rat, a datatype's inductive over the carrier, or the carrier."""
+    if sort == "Bool":
+        return "Prop"
     if sort in _ARITH_SORTS:
         return _NUMBER_TYPES[sort]
     if sort in graph.datatypes:
@@ -2636,6 +2638,8 @@ def _datatype_ground_values(graph):
 
 
 def _ground_value(graph, sort, values):
+    if sort == "Bool":
+        return "True"
     if sort in _ARITH_SORTS:
         return "(0 : %s)" % _NUMBER_TYPES[sort]
     return values[sort] if sort in graph.datatypes else "(0 : Nat)"
@@ -2788,7 +2792,8 @@ def _folded_datatype_facts(graph, reachable):
                               if other == index else ": Not (%s.is_c%d %s) := fun _h => _h" % (name, other, term)))
             for position, ((selector, field), argument) in enumerate(zip(fields, graph.arguments(node))):
                 facts.append(("_dts%d_%d" % (node, position), ": %s.s%d_%d _m.dflt_%d %s = %s := rfl" % (
-                    name, index, position, graph.selector(selector)[3], term, _term(graph, argument))))
+                    name, index, position, graph.selector(selector)[3], term,
+                    _term(graph, argument) if graph.is_term(argument) else _formula(graph, argument))))
                 if field in graph.datatypes:
                     facts.append(("_dtk%d_%d" % (node, position), ": sizeOf %s < sizeOf %s := %s.rank_%d_%d%s" % (
                         _term(graph, argument), term, name, index, position, " _" * len(fields))))
@@ -3138,7 +3143,8 @@ def _term_body(graph, node, variable_indices, term=None, formula=None):
         # (_datatype_declarations), the carrier explicit.
         return "(@%s.c%d _m.U%s)" % (graph.datatype_type(graph.decl(node).range),
                                      graph.datatype_constructor(graph.decl(node).name),
-                                     "".join(" " + term(argument) for argument in arguments))
+                                     "".join(" " + (term(argument) if graph.is_term(argument) else formula(argument))
+                                             for argument in arguments))
     if kind == z3.Z3_OP_DT_ACCESSOR:
         sort, index, position, selector = graph.selector(graph.decl(node).name)
         return "(%s.s%d_%d _m.dflt_%d %s)" % (graph.datatype_type(sort), index, position, selector,
@@ -3211,10 +3217,10 @@ def _formula_body(graph, node, atom_indices, term=None, formula=None):
     if kind == z3.Z3_OP_UNINTERPRETED and arguments:
         return "_m.preds %d %s" % (atom_indices[graph.nodes[node].declaration],
                                    _application_arguments(graph, arguments, term, formula))
-    if kind in (z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_ARRAY_EXT):
+    if kind in (z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_DT_ACCESSOR):
         # A read or the default value of an array with Bool elements (I ->
-        # Prop), or the extensionality witness of two arrays with Bool
-        # indices (Prop -> E).
+        # Prop), the extensionality witness of two arrays with Bool
+        # indices (Prop -> E), or a read of a datatype's Bool field (a Prop).
         return _term_body(graph, node, None, term, formula)
     if arguments and graph.is_term(arguments[0]):
         args = [term(arg) for arg in arguments]
@@ -3906,7 +3912,10 @@ def _reachable_outside_applications(graph, formula):
     Reads of arrays, extensionality witnesses, default values, and array
     terms are not entered either: they are atoms of the linear forms, or
     contain only such atoms, whatever the sorts of their indices and
-    elements. Neither is the condition of an arithmetic ite: the ite is
+    elements, nor are datatype selectors, constructors, and recognizers: a
+    field read is an atom of the linear forms of its own sort, and a
+    constructor's Int and Real arguments are not the step's atoms (an Int
+    field next to a Real one). Neither is the condition of an arithmetic ite: the ite is
     an atom of the linear forms tied to its branches (of its own sort) by
     gate clauses, so the atoms of its condition are not the step's (the
     rewriter turns a read of a store into a Real-indexed array of Int
@@ -3920,7 +3929,8 @@ def _reachable_outside_applications(graph, formula):
         reachable.add(node)
         if not _trivial_distinct(graph, node) and not (graph.kind(node) == z3.Z3_OP_UNINTERPRETED
                                                        and graph.arguments(node)) \
-                and graph.kind(node) not in (z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT) \
+                and graph.kind(node) not in (z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT,
+                                             z3.Z3_OP_DT_ACCESSOR, z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_DT_IS) \
                 and not graph.is_array(node):
             arguments = graph.arguments(node)
             if graph.kind(node) == z3.Z3_OP_ITE and graph.is_arith(node):
@@ -11790,14 +11800,15 @@ def _check_th_lemma(graph, node):
             atom = graph.arguments(literal)[0] if graph.kind(literal) == z3.Z3_OP_NOT else literal
             # Over a datatype with fields too: equalities between its terms
             # and recognizers, and equalities of the fields a selector reads
-            # (an Int field: (= (top (stack 4 empty)) 4)).
+            # (an Int field: (= (top (stack 4 empty)) 4); a Bool field, an
+            # equality of formulas: (= false (flag (mk false 1)))).
             arguments = graph.arguments(atom)
             sort = graph.decl(arguments[0]).range if arguments else None
             if graph.kind(atom) == z3.Z3_OP_DT_IS:
                 valid = sort in graph.enumerations or sort in graph.datatypes
             else:
-                valid = graph.kind(atom) == z3.Z3_OP_EQ and (
-                    sort in graph.enumerations or bool(graph.datatypes) and graph.is_term(arguments[0]))
+                valid = graph.kind(atom) == z3.Z3_OP_EQ and (sort in graph.enumerations or bool(graph.datatypes) and (
+                    graph.is_term(arguments[0]) or any(graph.kind(side) == z3.Z3_OP_DT_ACCESSOR for side in arguments)))
             if not valid:
                 raise ReconstructionError("datatype th-lemma literal is not an enumeration equality nor one of "
                                           "datatype terms at node %d" % node)

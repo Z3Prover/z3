@@ -1068,8 +1068,8 @@ def classify_fragment(assertions):
     "qf_uflra", "qf_uflia", and "qf_uflira". An enumeration datatype counts as
     an uninterpreted sort (with its constructors as elements), so an input
     with one is in a UF fragment. So does a datatype with fields (not
-    parametric, its fields of uninterpreted, enumeration, datatype, Int, or
-    Real sorts; no Bool fields, no arrays next to it, no field updates): the
+    parametric, its fields of uninterpreted, enumeration, datatype, Bool,
+    Int, or Real sorts; no arrays next to it, no field updates): the
     Lean encoding makes it an inductive type, whose term-algebra properties
     are theorems (proof_to_lean._datatype_declarations).
     """
@@ -1122,7 +1122,9 @@ def classify_fragment(assertions):
                 # with fields, a test of t's constructor.
                 pass
             elif decl.kind() == z3.Z3_OP_DT_ACCESSOR:
-                raise ProofExportError("datatype fields of sort Bool are not supported: %s" % decl.name())
+                # A read of a Bool field (checked with its datatype below): an
+                # atom, a proposition in Lean, like a read of a set.
+                pass
             elif decl.kind() in _PSEUDO_BOOLEAN:
                 _require_pseudo_boolean(expr)
                 pseudo_boolean = True
@@ -1232,7 +1234,9 @@ def classify_fragment(assertions):
             for accessor in accessors:
                 _require_unique_symbol(accessor, symbols)
                 field = accessor.range()
-                if field.kind() == z3.Z3_INT_SORT:
+                if field.kind() == z3.Z3_BOOL_SORT:
+                    pass  # A proposition in Lean (proof_to_lean._datatype_field_type).
+                elif field.kind() == z3.Z3_INT_SORT:
                     integer = True
                 elif field.kind() == z3.Z3_REAL_SORT:
                     real = True

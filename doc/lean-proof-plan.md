@@ -6341,6 +6341,25 @@ first constructor. A field without a model is still rejected. Tests:
 `test_proof_to_lean_interpretation_model.py` (19 clause-log inputs and one
 legacy input covering every kind of field, and the contradictory field).
 
+### Bool fields, and Int next to Real fields, of datatypes (2026-12-05)
+
+Breadth. A datatype field of sort Bool was rejected by the frontend
+("datatype fields of sort Bool are not supported"), and a step reading an
+Int and a Real field of one datatype by the reconstruction ("arithmetic
+step over both Int and Real atoms"). A Bool field is now a `Prop` field of
+the inductive type (`_datatype_field_type`): its selector is a formula,
+rendered like a read of a set, its default `_m.dflt_<s>` is `True` in the
+model, a constructor's Bool argument is rendered as a formula, and the
+datatype solver's clauses over it are equalities of formulas, which Lean
+proves (constructors are injective in a `Prop` field like in any other).
+For the second, `_reachable_outside_applications` no longer enters the
+arguments of selectors, constructors, and recognizers: a field read is an
+atom of its own sort, like an uninterpreted application, so a lemma over
+`(i p)` does not reach `(r p)` through `(i (mix (i p) (r p)))`. A
+qf_uflira certificate whose steps use one numeric sort only is still
+rejected by its fragment label ("contain both Int and Real arithmetic").
+Tests: `test_proof_to_lean_datatype_fields.py`.
+
 ### Datatypes with fields as Lean inductive types (2026-12-05)
 
 Breadth: a new input class. Only enumerations were certified. Records and
@@ -6351,7 +6370,7 @@ nine Barrett jsat QF_DT files, which z3's rewriter refutes alone.
 uninterpreted, enumeration, datatype, Int or Real sorts, with their
 constructors, selectors and recognizers. What is rejected:
 
-- Bool fields;
+- Bool fields (admitted since 2026-12-05, see below);
 - arrays in the same input;
 - `update-field`;
 - the legacy core ("certified through the clause log only").
