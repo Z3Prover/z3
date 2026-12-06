@@ -216,6 +216,14 @@ _REFUTED_STRIDE = 8
 # (_cases_lemma_pieces). An or of more disjuncts is defined in the same chunks,
 # which bound what Lean assigns a step of a proof of it from a disjunct.
 _CHUNKED_OPERANDS = 256
+# An unfold of more names than this is written over lines of at most as many
+# (_unfold_tactic). Lean parses a line of names in time quadratic in its
+# length: a cnf or theory lemma's fallback unfolds every definition its
+# statement reaches, and when that is a circuit asserted as one formula the
+# list on one line had thousands of names (QF_IDL MinMax_live_blmc002: 11
+# lines of 10,000 names, 127,000 characters each, 9.2 of its 12.3 s of Lean
+# parsing them).
+_UNFOLD_LINE_NAMES = 256
 _NORMALIZED_REWRITE_ATOMS = 16
 # Condition leaves (Boolean variables and linear atoms) an ite term of a
 # normalized rewrite may have to be keyed by its value table, which has one
@@ -3022,7 +3030,7 @@ def _pseudo_boolean_lemma(graph, node, prefix, atom_indices):
         "set_option linter.unusedSimpArgs false in",
         "private theorem %s_%d (_atoms : Nat -> Prop)" % (prefix, node),
         "    : %s := by" % " -> ".join(_formula(graph, formula) for formula in conclusions),
-        "  unfold " + " ".join(_definition_names(graph, reachable)),
+        "  " + _unfold_tactic(_definition_names(graph, reachable), 4),
     ]
     if any(graph.kind(formula) == z3.Z3_OP_NOT and graph.kind(parent) in _PSEUDO_BOOLEAN
            for parent in reachable for formula in graph.arguments(parent)):
@@ -4014,7 +4022,7 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             outside |= _reachable_outside(graph, formula, atoms)
         for atom in atoms:
             inside |= _reachable(graph, atom)[0]
-        lines.append("  unfold " + " ".join(_definition_names(graph, outside)))
+        lines.append("  " + _unfold_tactic(_definition_names(graph, outside), 4))
         facts, names = ([], []) if _combination_certified(graph, node) else _mod_bound_facts(graph, atoms)
         bridges, bridge_names = _atom_bridge_facts(graph, atoms)
         facts, names = facts + bridges, names + bridge_names
@@ -4078,7 +4086,11 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             gates.append("revert " + " ".join(gate_names))
             remaining = remaining | _reachable(graph, *sorted(gate_nodes))[0]
         roots = list(atoms) + sorted(gate_nodes)
-        unfold = full_unfold = ["unfold " + " ".join(_definition_names(graph, remaining, roots))] if remaining else []
+        # The tactics of an attempt are written at column 7 when first tries
+        # it and at column 2 when it is the only one: a long unfold goes on
+        # at column 9, past both.
+        unfold = full_unfold = ([_unfold_tactic(_definition_names(graph, remaining, roots), 9)]
+                                if remaining else [])
         fallback = []
         if gates:
             fallback.append("intro " + " ".join(gate_names))
@@ -4117,7 +4129,7 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             for formula in conclusions + folded_roots:
                 outside |= _reachable_outside(graph, formula, ites)
             names = _definition_names(graph, outside, folded_roots)
-            unfold = ["unfold " + " ".join(names)] if names else []
+            unfold = [_unfold_tactic(names, 9)] if names else []
         # The store-identity alternative below keeps the full unfold: its simp
         # (_ARRAY_REWRITE_TACTIC, ite_self, _const_store_self) cannot rewrite
         # inside a folded ite definition. Its facts are still those of the scope:
@@ -4711,6 +4723,18 @@ def _definition_names(graph, nodes, roots=None):
         nodes = visible
     return [name for formula in sorted(nodes, reverse=True)
             for name in (["term_%d" % formula] if graph.is_term(formula) else _formula_names(graph, formula))]
+
+
+def _unfold_tactic(names, column):
+    """The tactic unfold of names, more than _UNFOLD_LINE_NAMES of them written over lines of as many.
+
+    The lines after the first start at the given column, which must lie past
+    the column of the tactic block the unfold is in: an argument of a tactic
+    at that column or before it is read as the start of the next tactic.
+    """
+    lines = [" ".join(names[start:start + _UNFOLD_LINE_NAMES])
+             for start in range(0, len(names), _UNFOLD_LINE_NAMES)]
+    return "unfold " + ("\n" + " " * column).join(lines)
 
 
 def _theory_helpers(graph, reachable, atom_indices, variable_indices, folded_arguments=False, array_facts=()):
@@ -9945,8 +9969,8 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
         lines.extend("  " + line for line in proof)
         term = "(@rewrite_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _d%d" % atom for atom in atoms))
         return lines, atoms, term
-    lines.append("  unfold " + " ".join(name for formula in sorted(reachable, reverse=True)
-                                        for name in _formula_names(graph, formula)))
+    lines.append("  " + _unfold_tactic([name for formula in sorted(reachable, reverse=True)
+                                        for name in _formula_names(graph, formula)], 4))
     for atom in atoms:
         lines.extend([
             "  all_goals",

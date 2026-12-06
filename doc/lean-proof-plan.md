@@ -1750,6 +1750,37 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A long unfold is written over lines of 256 names (2026-12-06)
+
+Scale, not breadth: Lean parses a line that is a list of names in time
+quadratic in its length, and the fallback of a cnf or theory lemma
+(`_grind_lemma`) unfolded every definition its statement reaches on one
+line, thousands of names when the statement reaches a circuit asserted as
+one formula or a wide or. An unfold of more than 256 names
+(`_UNFOLD_LINE_NAMES`) is now written 256 names to a line
+(`_unfold_tactic`), the lines after the first at a column past the tactic
+block's: column 9 in `_grind_lemma`'s attempts (written at column 7 under
+`first`, at column 2 alone), column 4 at the top of the pseudo-Boolean,
+rewrite, and opaque-atom lemmas. The same names in the same order, so the
+same proofs; shorter lists stay on one line. Unfolds and deltas written
+where the column depends on the context (`_linear_unfold`,
+`_unfolded_theory_tactic`, the `delta` of a Farkas side, the sign split's
+unfold, which is also a theory clause's proof inside a fact's `(by ...)`)
+are unchanged; the longest measured, a `delta` of 407 names on the
+25,317-character line of a Farkas side in QF_LIA ex2360_2400_100, is part
+of 1.3 s of parsing (those writers would need the enclosing block's column
+passed down). One Lean at a time with
+`-Dprofiler=true`, before -> after (cumulative parsing in parentheses):
+QF_IDL MinMax_live_blmc002 (11 lists of 10,015 to 10,027 names) 12.2 s
+(9.19 s) -> 4.0 s (0.95 s), 1.08 GB both; BubbleSort_safe_bgmc007 8.4 s
+(2.60 s) -> 7.1 s (1.27 s); `denied_disjunction_of_a_true_last_atom(n)`
+8,000 3.5 -> 3.0 s, 16,000 8.2 -> 6.0 s, 32,000 23.2 s (11.00 s) -> 14.1 s
+(1.72 s), 3.18 GB both; QF_LRA clocksynchro_8clocks.main_invar 14.9 ->
+15.6 s (parsing 3.38 -> 2.14 s, the rest within the noise) and
+simple_startup_15nodes 18.5 -> 18.6 s. With 32 or 64 names a line
+MinMax_live_blmc002 takes 3.9 s (parsing 0.75 s): 256 keeps the lists the
+tests grep on one line. Tests: `test_proof_to_lean_long_lines.py`.
+
 ### A classical lemma naming many witnesses writes them in place (2026-12-06)
 
 Scale, not breadth: two costs of a wide and gate refuted in the arithmetic

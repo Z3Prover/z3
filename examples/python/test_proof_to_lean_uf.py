@@ -1703,8 +1703,10 @@ class TestUninterpretedValidation(unittest.TestCase):
         for block in proved.values():
             self.assertIn(" := by\n  first\n    | (refine Iff.intro (fun (_f1 : (formula_", block)
             self.assertNotIn("refine (Or.elim (Classical.em", block)  # no case on an equality
-            # The theory tactic over the unfolded sides stays the fallback.
-            self.assertRegex(block, r"\n    \| \(unfold [^\n]*\n       %s\)$" % tactic)
+            # The theory tactic over the unfolded sides stays the fallback
+            # (an unfold of more than _UNFOLD_LINE_NAMES names goes on over
+            # lines of names at column 9).
+            self.assertRegex(block, r"\n    \| \(unfold [^\n]*(?:\n {9}[\w ]+)*\n       %s\)$" % tactic)
         # The tautologous clauses are facts.
         self.assertIn(":= (Or.elim (Classical.em (formula_", "".join(proved.values()))
         # The proof grows with the rewrite, not faster.
@@ -1716,7 +1718,7 @@ class TestUninterpretedValidation(unittest.TestCase):
             lemmas = rewrites(5, 15)[1]
         for name in proved:
             self.assertNotIn("first", lemmas[name])
-            self.assertRegex(lemmas[name], r" := by\n  unfold [^\n]*\n  %s$" % tactic)
+            self.assertRegex(lemmas[name], r" := by\n  unfold [^\n]*(?:\n {9}[\w ]+)*\n  %s$" % tactic)
         # The benchmark itself: three such rewrites.
         source = (_EXAMPLES / "data" / "QF_UF_QG_iso_brn041.smt2").read_text()
         text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
