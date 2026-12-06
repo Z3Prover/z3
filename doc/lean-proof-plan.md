@@ -6297,6 +6297,49 @@ the facts stay written out, like the other facts (`fold` in
 `_grind_lemma`). Tests: `test_enumeration_cases_of_applications_are_stated_folded`,
 `test_enumeration_ite_chains_verify` (`test_proof_to_lean_enum.py`).
 
+### Datatypes with fields as Lean inductive types (2026-12-05)
+
+Breadth: a new input class. Only enumerations were certified. Records and
+recursive or mutually recursive datatypes were rejected, among them the
+nine Barrett jsat QF_DT files, which z3's rewriter refutes alone.
+
+**What is admitted.** Non-parametric datatypes whose fields have
+uninterpreted, enumeration, datatype, Int or Real sorts, with their
+constructors, selectors and recognizers. What is rejected:
+
+- Bool fields;
+- arrays in the same input;
+- `update-field`;
+- the legacy core ("certified through the clause log only").
+
+**Encoding.** Each datatype is a Lean `inductive` over the carrier U, all of
+them in one `mutual` block (`_datatype_declarations`). Recognizers are
+pattern matches, and a selector returns its field on its own constructor.
+On the other constructors it returns an interpretation field
+`_m.dflt_<s>`, since SMT-LIB leaves that value unspecified. Injectivity,
+distinctness, exhaustiveness (`exhaust`), splitting (`split_<k>`) and
+acyclicity (`rank_<k>_<j>`, by `sizeOf`) are theorems Lean proves, not
+hypotheses. The interpretation adds only unconstrained families: the
+datatypes' constants, functions, and injections into U, and the selector
+defaults.
+
+**Model guard.** Every certificate with such a datatype proves
+`theorem interpretation_nonempty : Nonempty Interpretation` by an explicit
+instance (`_interpretation_witness`). Lean therefore checks that `unsat`'s
+hypotheses have a model; any field without a witness is rejected.
+
+**Why a first attempt was not merged.** Its term-algebra axioms on the
+shared carrier were contradictory, which made `unsat` provable for any
+input. Its tests only asked Lean to accept each certificate, so they passed
+anyway. The guard above catches exactly that.
+
+**Proofs.** Lemmas state the theorems over the datatype terms they reach,
+for grind (`_folded_datatype_facts`). euf derivations go through
+constructors and selectors.
+
+**Tests:** `test_proof_to_lean_datatype.py` (nine documented inputs and the
+nine Barrett files, each with the witness).
+
 ### Enumeration datatypes through the clause log (2026-11-06)
 
 Every `declare-datatype(s)` was rejected by the frontend. Enumerations

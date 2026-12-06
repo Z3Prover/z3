@@ -207,8 +207,10 @@ def scope_section(fragments, toolchain):
               "(sound for unsatisfiability).", ""]
     if fragments:
         lines.append("**In scope:** quantifier-free %s input with a single `check-sat`. Everything else "
-                     "(quantifiers, arrays, bit-vectors, datatypes, nonlinear arithmetic, strings, floating "
-                     "point, ...) is rejected before any proof is produced and reported as `unsupported`. "
+                     "(quantifiers, arrays, bit-vectors, parametric datatypes, nonlinear arithmetic, strings, "
+                     "floating point, ...) is rejected before any proof is produced and reported as `unsupported`. "
+                     "Datatypes with fields are Lean inductive types, so their term-algebra properties are "
+                     "theorems, not assumptions. "
                      "Sat results and models are not checked." % ", ".join("`%s`" % f for f in fragments))
         lines.append("")
     return lines

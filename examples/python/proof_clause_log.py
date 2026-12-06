@@ -32,7 +32,7 @@ from proof_certificate import (
     _NO_PREPROCESSING, _TOKEN, _real_counterpart, array_leaf_sorts, bound_combination_refutes, constant_value,
     expand_polynomial, integer_tightened, require_divisor, is_array_sort, is_carrier_sort, is_enumeration_sort,
     linear_combination_refutes, numeral_value, polynomial_refutation, RECOGNIZER_KINDS, SET_OPERATORS,
-    enumeration_constructors, map_parameters, require_subset,
+    enumeration_constructors, map_parameters, require_subset, is_field_datatype_sort, datatype_fields,
 )
 
 
@@ -418,6 +418,7 @@ class _Terms:
         self.functions = {}  # uninterpreted functions and predicates of the input, by name
         self.sorts = set()   # names of the input's uninterpreted sorts and enumerations
         self.enumerations = set()  # names of the input's enumerations
+        self.datatypes = set()  # names of the input's datatypes with fields
         self.recognizers = {}  # the recognizer of each enumeration constructor, by the constructor's name
         self.array_sorts = {}  # the input's array sorts, by z3py's rendering
         # Whether the log takes a default value over an index sort other than
@@ -469,8 +470,23 @@ class _Terms:
             pending.extend(expr.children())
 
     def _add_carrier(self, sort):
-        """Record an uninterpreted sort or enumeration of the input, with an enumeration's constructors."""
+        """Record an uninterpreted sort or datatype of the input, with a datatype's constructors and selectors."""
         self.sorts.add(sort.name())
+        if is_field_datatype_sort(sort) and sort.name() not in self.datatypes:
+            # The log names the constructors, selectors, and recognizers of
+            # the datatype and of the datatypes its fields reach (the
+            # datatype solver's lemmas), used by the input or not.
+            self.datatypes.add(sort.name())
+            for index, (constructor, accessors) in enumerate(datatype_fields(sort)):
+                if accessors:
+                    self.functions[str(constructor.name())] = constructor
+                else:
+                    self.constants[str(constructor.name())] = constructor()
+                self.recognizers[str(constructor.name())] = sort.recognizer(index)
+                for accessor in accessors:
+                    self.functions[str(accessor.name())] = accessor
+                    if is_carrier_sort(accessor.range()):
+                        self._add_carrier(accessor.range())
         if is_enumeration_sort(sort) and sort.name() not in self.enumerations:
             # The log names every constructor of an enumeration, used by the
             # input or not (the datatype solver's case splits).
@@ -579,7 +595,7 @@ class _Terms:
             return result
         if (isinstance(head, list) and len(head) == 3 and head[:2] == ["_", "is"] and isinstance(head[2], str)
                 and _symbol(head[2]) in self.recognizers and len(sexpr) == 2):
-            # ((_ is c) t), the recognizer of an enumeration constructor.
+            # ((_ is c) t), the recognizer of a constructor.
             try:
                 return self.recognizers[_symbol(head[2])](self.build(sexpr[1]))
             except z3.Z3Exception:
@@ -1051,7 +1067,7 @@ def _linear(expr, terms=None, scale=Fraction(1)):
     if kind == z3.Z3_OP_REM:
         require_divisor(expr)  # div and mod by any divisor are atoms, zero included (proof_to_lean's _division)
     if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
-                z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT):
+                z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_DT_ACCESSOR):
         terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
         return terms, Fraction(0)
     constant = Fraction(0)
@@ -2521,8 +2537,8 @@ class _Replay:
                                or entry[1] != "0" for entry in command[1])):
                     raise ProofExportError("malformed datatype declaration in the clause log")
                 for entry in command[1]:
-                    if _symbol(entry[0]) not in terms.enumerations:
-                        raise ProofExportError("the clause log declares a datatype that is not an enumeration "
+                    if _symbol(entry[0]) not in terms.enumerations | terms.datatypes:
+                        raise ProofExportError("the clause log declares a datatype that is not one "
                                                "of the input: %s" % entry[0])
             elif head == "define-const":
                 if len(command) != 4 or not isinstance(command[1], str) or not isinstance(command[2], (str, list)):
