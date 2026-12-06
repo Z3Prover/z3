@@ -1452,6 +1452,10 @@ class _Graph:
     # sort name: [(constructor, [(selector, field sort)])] in declaration
     # order, from the input's own declarations (_bind_input).
     datatypes: dict = field(default_factory=dict, compare=False, repr=False)
+    # The arithmetic sorts the fragment label adds to those the certificate
+    # declares, which must be field sorts of the input's datatypes
+    # (_validate_graph, checked by _bind_input).
+    field_sorts: frozenset = field(default=frozenset(), compare=False, repr=False)
     # The value of each node evaluated by _numeral_expression_value, None if
     # it is not a numeral expression (a cache: the nodes form a shared DAG).
     numeral_values: dict = field(default_factory=dict, compare=False, repr=False)
@@ -2103,6 +2107,18 @@ def _validate_graph(source, certificate):
     # term of that sort occurs (the exporter classifies it so).
     numeric_sorts.update(component for sort in sorts for component in _array_components(sort) or ()
                          if component in _ARITH_SORTS)
+    # The exporter counts the field sorts of every datatype the input uses, as
+    # the Lean inductive types state them, though the certificate's own terms
+    # need not read a numeric field (a refutation of a list next to a Real
+    # bound). A certificate declaring a constructor, selector, or recognizer
+    # takes the sorts its label adds to its own; _bind_input checks that they
+    # are field sorts of the input's datatypes.
+    labelled = {"qf_uflra": {"Real"}, "qf_uflia": {"Int"}, "qf_uflira": {"Int", "Real"}}.get(certificate["fragment"])
+    field_sorts = frozenset()
+    if labelled is not None and numeric_sorts < labelled and any(
+            decl.kind in (z3.Z3_OP_DT_ACCESSOR, z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_DT_IS) for decl in declarations):
+        field_sorts = frozenset(labelled - numeric_sorts)
+        numeric_sorts |= field_sorts
     if len(numeric_sorts) > 1 and certificate["fragment"] not in ("qf_lira", "qf_uflira"):
         raise ReconstructionError("%s certificates cannot mix Int and Real arithmetic" % certificate["fragment"])
     arithmetic = bool(numeric_sorts)
@@ -2114,7 +2130,8 @@ def _validate_graph(source, certificate):
         raise ReconstructionError("only qf_uf, qf_uflra, qf_uflia, and qf_uflira certificates declare an "
                                   "uninterpreted sort or function, and they must use one")
     floors = any(decl.kind in (z3.Z3_OP_TO_INT, z3.Z3_OP_IS_INT) for decl in declarations)
-    graph = _Graph(declarations, tuple(nodes), assertions, root, arithmetic, sorts, uninterpreted, numeric, floors)
+    graph = _Graph(declarations, tuple(nodes), assertions, root, arithmetic, sorts, uninterpreted, numeric, floors,
+                   field_sorts=field_sorts)
     if graph.fragment != certificate["fragment"]:
         if not arithmetic:
             raise ReconstructionError("%s certificates must contain arithmetic" % certificate["fragment"])
@@ -2352,6 +2369,10 @@ def _bind_input(source, graph, fragment=None, query=0):
             raise ReconstructionError("symbol used with two sorts: %s" % name)
     graph.datatypes.clear()
     graph.datatypes.update(datatypes)
+    if graph.field_sorts - {sort for constructors in datatypes.values() for _, fields in constructors
+                            for _, sort in fields}:
+        raise ReconstructionError("%s certificates state %s arithmetic their terms and datatype fields do not have"
+                                  % (fragment, " and ".join(sorted(graph.field_sorts))))
     graph.enumerations.clear()
     graph.enumerations.update(enumerations)
     for sort in graph.index_sorts:

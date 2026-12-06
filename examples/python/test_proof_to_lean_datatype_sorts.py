@@ -207,6 +207,21 @@ class TestDatatypeFieldFragments(unittest.TestCase):
         self.verify(certificates)
         self.assertEqual(set(certificates), set(RANDOM_SEEDS))
 
+    def test_relabelled_certificates_stay_rejected(self):
+        # The sorts a datatype certificate's label adds to its own are taken
+        # from its label only if they are the input's: another label is
+        # rejected against the input (proof_to_lean._bind_input).
+        for name, fragment in (("real_record_next_to_a_cycle", "qf_uflira"),
+                               ("real_record_next_to_a_cycle", "qf_uflia"),
+                               ("int_list_next_to_a_cycle", "qf_uflira")):
+            source = LABEL_INPUTS[name][1] + "(check-sat)\n"
+            certificate = _export(source)
+            self.assertNotEqual(certificate["fragment"], fragment)
+            certificate["fragment"] = fragment
+            with self.subTest(name=name, fragment=fragment):
+                with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "fragment|cannot mix|arithmetic"):
+                    proof_to_lean.reconstruct(source, certificate)
+
 
 if __name__ == "__main__":
     unittest.main()

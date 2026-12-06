@@ -6341,6 +6341,23 @@ first constructor. A field without a model is still rejected. Tests:
 `test_proof_to_lean_interpretation_model.py` (19 clause-log inputs and one
 legacy input covering every kind of field, and the contradictory field).
 
+### Fragment labels of datatype certificates (2026-12-05)
+
+Breadth. The exporter labels a certificate with its input's fragment, which
+counts the field sorts of every datatype the input uses (an Int list next to
+a Real variable is qf_uflira); the reconstructor derived the fragment from
+the certificate's declarations alone and rejected the certificate when the
+refutation never read a numeric field ("qf_uflira certificates contain both
+Int and Real arithmetic", "... must contain arithmetic"): 12 of round 11's
+random datatype inputs on seeds 0-500. `_validate_graph` now gives a
+certificate that declares a constructor, selector, or recognizer the
+arithmetic sorts its label adds to its own (`_Graph.field_sorts`), and
+`_bind_input` checks them against the input: the label must be the input's
+fragment (as before), and the added sorts field sorts of its datatypes. The
+theorem then binds the valuation of a sort no term reads, which does not
+change what it states. Relabelled certificates stay rejected. Seeds 0-500:
+144 of 144 unsat inputs verify. Tests: `test_proof_to_lean_datatype_sorts.py`.
+
 ### Bool fields, and Int next to Real fields, of datatypes (2026-12-05)
 
 Breadth. A datatype field of sort Bool was rejected by the frontend
@@ -6356,8 +6373,8 @@ For the second, `_reachable_outside_applications` no longer enters the
 arguments of selectors, constructors, and recognizers: a field read is an
 atom of its own sort, like an uninterpreted application, so a lemma over
 `(i p)` does not reach `(r p)` through `(i (mix (i p) (r p)))`. A
-qf_uflira certificate whose steps use one numeric sort only is still
-rejected by its fragment label ("contain both Int and Real arithmetic").
+qf_uflira certificate whose steps use one numeric sort only was still
+rejected by its fragment label (see the note above).
 Tests: `test_proof_to_lean_datatype_fields.py`.
 
 ### Datatypes with fields as Lean inductive types (2026-12-05)
