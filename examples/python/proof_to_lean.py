@@ -7045,7 +7045,10 @@ def _product_combination(graph, node):
     For an nla th-lemma (_check_th_lemma requires the refutation), for a
     cut or a coefficient-free farkas or bound (_lattice_step) over products
     (a simplex conflict that rests on a bound the nonlinear solver
-    propagated, 0 <= (* m m) say, is logged as one), and for a cnf lemma
+    propagated, 0 <= (* m m) say, is logged as one), for an implied-eq
+    lemma over products (the simplex solver's equality x = 1 from x x = 1
+    and x >= 1, z3test nl17: the concluded equality is split into its two
+    sides, _polynomial_certificate), and for a cnf lemma
     whose literals are such bounds (_cnf_lemma). The proof is that of
     _farkas_combination with products among the summands: every fact 0 <=
     upper - lower of the lemma (_lemma_bounds) is proved by a core lemma,
@@ -7059,7 +7062,7 @@ def _product_combination(graph, node):
     to the caller's generalized and unfolded proofs.
     """
     parameters = graph.decl(node).parameters
-    if parameters[0] not in ("nla", "cnf") and not _lattice_step(graph, node):
+    if parameters[0] not in ("nla", "cnf", "implied-eq") and not _lattice_step(graph, node):
         return None
     certificate = _polynomial_certificate(graph, node)
     if certificate is None:

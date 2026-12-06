@@ -5724,6 +5724,15 @@ like the sum's. Tests: `test_proof_to_lean_nla_bounds.py`. Still open:
 nl17, nl18 q2 (an implied equality over a square), nl19 (a unit false at
 the base level missing from the hint), nl37, squares of sums.
 
+Done 2026-12-05 for nl17 and nl18 q2: the simplex solver's `implied-eq`
+lemma over a square (x x = 1 and x >= 1 imply x = 1) exported but failed in
+Lean, where omega and grind do not multiply out the product; its split
+polynomial refutation was already found, and `_product_combination` now
+proves `implied-eq` lemmas by it as it does `nla`, `cnf`, and lattice ones.
+Tests: `test_proof_to_lean_nla_implied.py`. Still open: cnf lemmas that
+mix such a derived equality with congruence (x x = 4 and x >= -1 give f(x)
+= f(2)), and a cut over a cube (8 = x^3, x <= 1).
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
