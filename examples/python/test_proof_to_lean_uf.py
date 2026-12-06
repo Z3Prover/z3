@@ -1276,8 +1276,9 @@ class TestUninterpretedValidation(unittest.TestCase):
                     reachable, theory = proof_to_lean._reachable(graph, trivial[0])
                     self.assertEqual((reachable, theory), ({trivial[0]}, False))
                     text = proof_to_lean.reconstruct(source, certificate)
-                    self.assertIn("def formula_%d (_atoms : Nat -> Prop)%s : Prop := True\n" % (
-                        trivial[0], proof_to_lean._UF_BINDERS), text)
+                    # Its own definition, or written inside its one reader's (_inline_single_readers).
+                    self.assertRegex(text, r"def formula_%d \(_atoms : Nat -> Prop\)%s : Prop := True\n|\(True\)" % (
+                        trivial[0], re.escape(proof_to_lean._UF_BINDERS)))
                     argument = graph.arguments(trivial[0])[0]
                     for line in text.splitlines():
                         if line.startswith("  unfold "):
@@ -1461,7 +1462,9 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn('-- Uninterpreted sorts "A", "B" are the one type _m.U', text)
         self.assertIn("theorem unsat (_atoms : Nat -> Prop)" + proof_to_lean._UF_BINDERS, text)
         # Every element, application, and equality is over _m.U, whatever its sort.
-        self.assertEqual(text.count(" : _m.U := "), sum(graph.is_term(node) for node in range(len(graph.nodes))))
+        # (A term read by one other definition only is written inside it: _inline_single_readers.)
+        self.assertEqual(text.count(" : _m.U := "), len(re.findall(r"\n(?:noncomputable )?def term_\d+ ", text)))
+        self.assertLessEqual(text.count(" : _m.U := "), sum(graph.is_term(node) for node in range(len(graph.nodes))))
         self.assertNotIn("Rat", text)
 
         def mutate(predicate, **changes):

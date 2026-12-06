@@ -582,6 +582,14 @@ def reconstruct_written_out(source, certificate):
 class TestChunkedConjunctionDefinitions(unittest.TestCase):
     """A conjunction above _CHUNKED_OPERANDS operands is defined in chunks (_formula_definitions)."""
 
+    def setUp(self):
+        # The layout of the definitions as written, each node its own: the
+        # operands a whole conjunction alone reads would be written inside
+        # it, and those of its chunks not (proof_to_lean._inline_single_readers).
+        patcher = patch.object(proof_to_lean, "_inline_single_readers", lambda graph, lines: lines)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_conjunction_above_the_limit_is_defined_in_chunks_that_unfold_to_it(self):
         stride, limit = proof_to_lean._AND_ELIM_STRIDE, proof_to_lean._CHUNKED_OPERANDS
         for width in (limit, limit + 1, limit + stride, 1000):
@@ -1097,7 +1105,9 @@ class TestWideUnitResolution(_WideLeanIntegration):
         self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 1)
         self.assertEqual(max(line.count("(Or.elim ") for line in text.split("\n")), 1)
         self.assertNotIn("(fun _literal => (Or.inr (Or.inr ", text)
-        self.assertLess(max(len(line) for line in text.split("\n")), 64 * count)
+        # (A definition with the subformulas only it reads written inside it is not such a line.)
+        self.assertLess(max(len(line) for line in text.split("\n")
+                            if not re.match(r"(?:noncomputable )?def ", line)), 64 * count)
         return text
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")

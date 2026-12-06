@@ -687,8 +687,9 @@ class TestConstantSortLeanIntegration(unittest.TestCase):
         hypotheses = re.findall(r"^    \(_h\d+ : \((formula_\d+) _atoms _m\)\)$", text, re.M)
         self.assertEqual(len(hypotheses), 3)
         equality, disequality = hypotheses[1:]
-        self.assertRegex(text, r"\ndef %s .* := \(\(term_\d+ _atoms _m\) = \(term_\d+ _atoms _m\)\)\n" % equality)
-        self.assertRegex(text, r"\ndef %s .* := \(Not \(formula_\d+ _atoms _m\)\)\n" % disequality)
+        # (Their subterms read nowhere else are written inside them: proof_to_lean._inline_single_readers.)
+        self.assertRegex(text, r"\n(?:noncomputable )?def %s .* := \(\(.*\) = \(.*\)\)\n" % equality)
+        self.assertRegex(text, r"\n(?:noncomputable )?def %s .* := \(Not \(.*\)\)\n" % disequality)
         namespace = lean_test_support.namespace(source)
         theorems = ("_one_index_equality", "_one_index_disequality", "_one_carrier_contradiction")
         model = _ONE_INDEX_MODEL % {"namespace": namespace, "equality": equality, "disequality": disequality,

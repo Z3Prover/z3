@@ -13146,6 +13146,97 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
     return lines, ([] if classical else witnesses[graph.proof])
 
 
+# A definition of a term or formula node, one line (reconstruct's definitions, _formula_definitions).
+_NODE_DEFINITION = re.compile(r"^(noncomputable )?def ((?:formula|term)_\d+) (.*?) := (.*)$")
+_NODE_NAME = re.compile(r"\b(?:formula|term)_\d+\b")
+
+
+# The deepest nesting of inlined definitions in one body, and its longest
+# text (_inline_single_readers): a chain of single readers (a conjunction
+# nested 20,000 deep) stays a chain of definitions beyond them, as Lean
+# elaborates a deeply nested term recursively.
+_INLINE_DEPTH = 128
+_INLINE_CHARS = 100000
+
+
+def _inline_single_readers(graph, lines):
+    """The lines with every node definition read by one other definition only written inside it.
+
+    Every term and formula node is a definition of its own, and Lean's cost
+    is about constant per definition (1.2 ms: elaboration, linting,
+    parsing): QF_IDL MinMax_live_blmc002 has 10,131, 8,540 of them read by
+    one other definition and named nowhere else, a subformula no step cites,
+    and they took 12.9 s of its 13.6 s. Such a definition is substituted for
+    its one application, `(name _atoms<valuation>)`, in its reader, which
+    is the same term once unfolded (the definitions are over the same
+    binders); transitively, so a tree no step reads is one definition, up
+    to _INLINE_DEPTH levels and _INLINE_CHARS characters. A name any other
+    line mentions (a lemma, an unfold list, the statement, a theorem's
+    type) keeps its definition, so every name the proofs use still denotes
+    what it did. A node read by several definitions stays one (no body is
+    copied). A reader of a noncomputable definition becomes noncomputable.
+    """
+    counts = Counter(_NODE_NAME.findall("\n".join(lines)))
+    definitions = {}  # name -> (noncomputable, head, body)
+    order = []
+    for line in lines:
+        match = _NODE_DEFINITION.match(line) if "\n" not in line else None
+        if match is not None:
+            definitions[match.group(2)] = (bool(match.group(1)), match.group(3), match.group(4))
+            order.append(match.group(2))
+    call = re.compile(r"\(((?:formula|term)_\d+) _atoms%s\)" % re.escape(graph.valuation))
+    readers = {}  # name -> the definitions applying it, for the names read once
+    for name in order:
+        for read in call.findall(definitions[name][2]):
+            if read in definitions and read != name and counts[read] == 2:
+                readers.setdefault(read, []).append(name)
+    candidates = {name for name, found in readers.items() if len(found) == 1}
+    resolved = {}  # name -> (body, noncomputable, depth)
+    inlined = set()
+
+    def substitute(name):
+        noncomputable, _, body = definitions[name]
+        state = {"noncomputable": noncomputable, "depth": 0}
+
+        def replace(match):
+            read = match.group(1)
+            if read not in candidates or read not in resolved:
+                return match.group(0)
+            inner, classical, depth = resolved[read]
+            if depth >= _INLINE_DEPTH or len(inner) > _INLINE_CHARS:
+                return match.group(0)
+            inlined.add(read)
+            state["noncomputable"] = state["noncomputable"] or classical
+            state["depth"] = max(state["depth"], depth + 1)
+            return "(%s)" % inner
+
+        return call.sub(replace, body), state["noncomputable"], state["depth"]
+
+    # Children before their readers, without recursion (chains may be deep).
+    for root in order:
+        pending = [(root, False)]
+        while pending:
+            name, expanded = pending.pop()
+            if name in resolved:
+                continue
+            if expanded:
+                resolved[name] = substitute(name)
+                continue
+            pending.append((name, True))
+            pending.extend((read, False) for read in call.findall(definitions[name][2])
+                           if read in candidates and read not in resolved)
+    result = []
+    for line in lines:
+        match = _NODE_DEFINITION.match(line) if "\n" not in line else None
+        if match is None or match.group(2) not in definitions:
+            result.append(line)
+        elif match.group(2) not in inlined:
+            body, noncomputable, _ = resolved[match.group(2)]
+            result.append("%sdef %s %s := %s" % ("noncomputable " if noncomputable else "", match.group(2),
+                                                 match.group(3), body))
+    return result
+
+
 def reconstruct(source, certificate):
     """Return Lean source; callers must check it before claiming verification."""
     _STRUCTURES.clear()  # of the previous reconstruction, which no longer uses them
@@ -13494,6 +13585,7 @@ def reconstruct(source, certificate):
             lines.extend(_reapplications_in_place(block) + _tail_lets(node, needed.get(node, 0)))
         lines.append("  _step_%d" % graph.proof)
     lines.extend(["", "end " + namespace, ""])
+    lines = _inline_single_readers(graph, lines)
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:
         lines.insert(options, "set_option Elab.async false")

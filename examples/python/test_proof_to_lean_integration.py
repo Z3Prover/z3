@@ -1372,9 +1372,12 @@ class TestProofToLeanIntegration(unittest.TestCase):
                 if node not in reachable:
                     reachable.add(node)
                     pending.extend(certificate["nodes"][node]["arguments"])
+            # A formula read by one other definition only is written inside it
+            # (proof_to_lean._inline_single_readers): it has no definition to unfold.
             definitions = [
                 namespace + ".formula_%d" % node
                 for node in sorted(reachable)
+                if re.search(r"\ndef formula_%d " % node, text)
             ]
             atoms = [decl["name"] for decl in certificate["declarations"]
                      if decl["kind"] == z3.Z3_OP_UNINTERPRETED]

@@ -2476,7 +2476,12 @@ class TestProofToLean(unittest.TestCase):
         text = proof_to_lean.reconstruct(source, certificate)
         boolean_nodes = sum(certificate["declarations"][node["declaration"]]["range"] == "Bool"
                             for node in certificate["nodes"])
-        self.assertEqual(text.count("\ndef formula_"), boolean_nodes)
+        # Each Boolean node is a definition, or written inside its one reader
+        # (proof_to_lean._inline_single_readers), at most _INLINE_DEPTH deep:
+        # the chain stays a chain of definitions, never one nested term.
+        definitions = text.count("\ndef formula_")
+        self.assertLessEqual(definitions, boolean_nodes)
+        self.assertGreaterEqual(definitions, boolean_nodes // (proof_to_lean._INLINE_DEPTH + 1))
         self.assertLess(len(text), 200_000)
 
     def test_publication_requires_a_successful_lean_check(self):

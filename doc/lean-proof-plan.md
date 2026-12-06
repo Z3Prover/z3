@@ -1750,6 +1750,25 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### Definitions read by one other definition are written inside it (2026-12-05)
+
+Scale, not breadth. Every term and formula node was a definition of its
+own, and Lean's cost per definition is about constant (1.2 ms:
+elaboration, linting, parsing): QF_IDL MinMax_live_blmc002 has 10,131
+definitions, 8,540 of them read by one other definition and named nowhere
+else, and they took 12.9 s of its 13.6 s. `_inline_single_readers`, a pass
+over the finished text, writes such a definition inside its one reader in
+place of its application `(name _atoms<valuation>)` (the definitions take
+the same binders, so this is the same term unfolded), transitively up to
+`_INLINE_DEPTH` (128) levels and `_INLINE_CHARS` per body, so a deep chain
+stays a chain of definitions. Any name another line mentions (a lemma, an
+unfold list, the statement, a theorem's type) keeps its definition, so
+every name the proofs use still denotes what it did; a node several
+definitions read stays one (no body is copied); a reader of a
+noncomputable definition becomes noncomputable. MinMax: 1,591
+definitions, 0.56 MB (1.38), 4.8 s of Lean (13.8), within the probe's 10 s.
+Tests: `test_proof_to_lean_definitions.py`.
+
 ### cnf lemmas proved by their refutation alone (2026-12-05)
 
 Scale, not breadth. A cnf lemma whose propositional abstraction is refuted
