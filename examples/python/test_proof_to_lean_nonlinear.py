@@ -152,17 +152,14 @@ _LEGACY_NONLINEAR = "^th-lemma without a replayable theory hint: arith (unsuppor
 
 _REAL_PRODUCT = "^nonlinear multiplication is supported over Int only: a product of Real terms is not certified$"
 _NONLINEAR_LEMMA = "^the refutation uses a lemma of the nonlinear solver, which is not certified: %s$"
-# Inputs Z3 refutes that the exporter rejects, each with its message: one
-# that rests on a lemma of the nonlinear solver without a polynomial
-# refutation the pipeline finds (m = -1 is stated as two bounds, and the
-# lemma concludes an equality: m n + n = 0), products of Real terms (Real is
+# Inputs Z3 refutes that the exporter rejects, each with its message:
+# products of Real terms (Real is
 # Rat in Lean: (= (* x x) 2.0) has a real solution and no rational one, so a
 # theorem over Rat would not say the input is unsatisfiable), and divisions
 # by a product.
 REJECTED_INPUTS = {
-    "equality_as_two_bounds": (_INTS + "(assert (> (+ (* m n) k) 0))\n(assert (<= m (- 1)))\n"
-                               "(assert (>= m (- 1)))\n(assert (>= n k))\n(assert (<= n k))\n",
-                               _NONLINEAR_LEMMA % "nla-unsupported"),
+    # equality_as_two_bounds (m = -1 stated as two bounds) moved to
+    # test_proof_to_lean_nla_bounds.py, where it must verify.
     "real_product": (_REALS + "(assert (> (* x y) 2.0))\n(assert (< (* x y) 1.0))\n", _REAL_PRODUCT),
     "real_square": (_REALS + "(assert (< (* x x) 0.0))\n", _REAL_PRODUCT),
     "real_product_under_a_function": ("(declare-fun f (Real) Real)\n" + _REALS

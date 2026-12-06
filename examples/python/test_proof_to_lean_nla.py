@@ -338,10 +338,9 @@ class TestPolynomialRefutation(unittest.TestCase):
                 # Unsatisfiable over the integers only: m m = 2 with -1 <= m.
                 ("integers", [(True, {(m, m): one, (): -2 * one}), (False, {(m,): one, (): one})]),
                 # (m + n)^2 <= -1: the square of a sum is not among the products.
-                ("square of a sum", [(False, {(m, m): -one, (m, n): -2 * one, (n, n): -one, (): -one})]),
-                # m = -1 as two bounds is no equality to multiply n by: m n + n >= 1.
-                ("two bounds", [(False, {(m,): one, (): one}), (False, {(m,): -one, (): -one}),
-                                (False, {(m, n): one, (n,): one, (): -one})])]:
+                ("square of a sum", [(False, {(m, m): -one, (m, n): -2 * one, (n, n): -one, (): -one})])]:
+                # m = -1 as two bounds (m n + n >= 1) moved to
+                # test_proof_to_lean_nla_bounds.py, where it must be refuted.
             with self.subTest(name=name):
                 self.assertIsNone(proof_certificate.polynomial_refutation(facts))
 
@@ -485,8 +484,7 @@ class TestNonlinearLemmaValidation(unittest.TestCase):
                 self.assertEqual(_product_proofs(text), proofs)
                 self.assertNotIn("sorry", text)
         # A lemma of the nonlinear solver without a refutation, used, is rejected by the exporter:
-        # test_proof_to_lean_nonlinear (equality_as_two_bounds, and the pinned logs over the
-        # square of a sum).
+        # test_proof_to_lean_nonlinear (the pinned logs over the square of a sum).
 
     def test_tampered_lemmas_are_rejected(self):
         source = NLA_INPUTS["square_below_its_root"][1]
