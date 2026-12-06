@@ -2853,9 +2853,74 @@ static void check_intblast_constant_multiple_index() {
     }
 }
 
+static void check_elim_predicates_named_assertions() {
+    for (unsigned named = 0; named < 4; ++named) {
+        for (bool contradictory : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            install_tactics(cmd);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-option :model_validate true)\n"
+                "(set-simplifier elim-predicates)\n"
+                "(declare-const p Bool)\n"
+                "(declare-const y Int)\n";
+            input += named & 1 ? "(assert (! (= p (> y 0)) :named d))\n" : "(assert (= p (> y 0)))\n";
+            std::string body = contradictory ? "(and p (< y 0))" : "(and p (> y 0))";
+            input += named & 2 ? "(assert (! " + body + " :named g))\n" : "(assert " + body + ")\n";
+            input += "(check-sat)\n";
+            if (contradictory && named)
+                input += "(get-unsat-core)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            std::string output = out.str();
+            ENSURE(output.find(contradictory ? "unsat\n" : "sat\n") == 0);
+            if (contradictory && named) {
+                expr_ref_vector core(m);
+                cmd.get_check_sat_result()->get_unsat_core(core);
+                ENSURE(core.size() == ((named == 3) ? 2u : 1u));
+                if (named & 1) ENSURE(core.contains(cmd.assertion_names()[0]));
+                if (named & 2) ENSURE(core.contains(cmd.assertion_names()[1]));
+            }
+        }
+        for (char const* simplifier : {"simplify", "elim-predicates"}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            install_tactics(cmd);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-simplifier " + std::string(simplifier) + ")\n"
+                "(declare-const p Bool)\n"
+                "(declare-const q Bool)\n"
+                "(assert (! (and p q) :named d))\n"
+                "(check-sat)\n"
+                "(check-sat)\n"
+                "(push)\n"
+                "(assert (! (not p) :named g))\n"
+                "(check-sat)\n"
+                "(get-unsat-core)\n"
+                "(pop)\n"
+                "(check-sat)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            ENSURE(out.str() == "sat\nsat\nunsat\n(d g)\nsat\n" ||
+                   out.str() == "sat\nsat\nunsat\n(g d)\nsat\n");
+        }
+    }
+}
+
 void tst_smt_context()
 {
     check_nseq_bounded_replace_search();
+    check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();

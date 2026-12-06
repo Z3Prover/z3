@@ -21,6 +21,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/maximize_ac_sharing.h"
 #include "ast/rewriter/rewriter_def.h"
+#include "ast/rewriter/macro_replacer.h"
 #include "ast/rewriter/var_subst.h"
 #include "ast/simplifiers/demodulator_simplifier.h"
 #include "ast/simplifiers/bit2int.h"
@@ -2834,8 +2835,30 @@ static void test_max_bv_sharing_families() {
     }
 }
 
+static void test_macro_replacer_dependencies() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    app_ref p(m.mk_const("p", m.mk_bool_sort()), m);
+    expr_ref q(m.mk_const("q", m.mk_bool_sort()), m);
+    expr_ref label(m.mk_const("label", m.mk_bool_sort()), m);
+    expr_ref input(m.mk_not(p), m), expected(m.mk_not(q), m), result(m);
+    macro_replacer replacer(m);
+    replacer.insert(p, q, m.mk_leaf(label));
+
+    for (bool rewrite_dependency : {false, true}) {
+        expr_dependency_ref dep(m.mk_leaf(rewrite_dependency ? static_cast<expr*>(p) : label.get()), m);
+        replacer(input, dep, result, dep);
+        ENSURE(result == expected);
+        ptr_vector<expr> leaves;
+        m.linearize(dep, leaves);
+        ENSURE(leaves.contains(label));
+        ENSURE(!rewrite_dependency || leaves.contains(q));
+    }
+}
+
 void tst_simplifier() {
 
+    test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();
     test_seq_decimal_comparisons();
