@@ -5472,6 +5472,25 @@ binary successfully with the remaining checks unrun.
 
 ## Arithmetic proof infrastructure
 
+### Wide Int combinations bind the tails of their negated clause (2026-12-05)
+
+Scale, not breadth. An Int farkas or bound lemma proved by its combination
+(`_farkas_combination`, `_split_combination`) and a lemma over products
+(`_product_combination`) prove each negated literal's fact from the negated
+clause `_hn` by one `Or.inr` per literal before it (`_lemma_bounds`), so a
+lemma's text was quadratic in its width: 840 kB for one 401-literal Farkas
+lemma, and 2,963,425 `Or.inr` (32.7 MB) in QF_NIA digital-stopwatch. As for
+lemma steps (`_AND_ELIM_STRIDE`), the callers now let-bind the tails of
+`_hn` every 32 literals right after `fun _hn =>` (`_negated_clause_tails`,
+by `_reject_disjunct`) and each fact starts from its nearest tail. A
+rewrite between two comparisons of the same two Int terms ((< s 0) to (not
+(<= 0 s))) is proved by omega over the folded terms first
+(`_complementary_rewrite`): over the unfolded 400-term sum the theory
+tactic exhausted its heartbeats. Width 400: 2,096 to under 800 characters
+per literal; digital-stopwatch: 98 MB to 75.5 MB, 409k `Or.inr` (it still
+exceeds Lean's memory: its `unfold` lists are next). Tests:
+`test_proof_to_lean_wide_combinations.py`.
+
 ### Z3's rewrites of div and mod by a term (2026-12-05)
 
 Z3's arith rewriter simplifies a division by a term further than the

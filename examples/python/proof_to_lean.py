@@ -7200,8 +7200,8 @@ def _farkas_combination(graph, node):
     # two-literal Farkas lemmas (the wide division seed) could not afford.
     return [
         _sum_identity(graph, "_sum", combination, total, sides),
-        "exact %sClassical.byContradiction fun _hn => %s" % (
-            "".join("fun _p%d => " % position for position in range(premises)),
+        "exact %sClassical.byContradiction fun _hn => %s%s" % (
+            "".join("fun _p%d => " % position for position in range(premises)), _negated_clause_tails(graph, node),
             _combination_absurd(nonnegative, combination, "_sum")),
     ]
 
@@ -7306,8 +7306,9 @@ def _product_combination(graph, node):
         lines += more
         absurd = "(Int.lt_or_gt_of_ne %s).elim (fun _d => %s) (fun _d => %s)" % (split, first, second)
     return lines + [
-        "exact %sClassical.byContradiction fun _hn => %s" % (
-            "".join("fun _p%d => " % position for position in range(premises)), absurd),
+        "exact %sClassical.byContradiction fun _hn => %s%s" % (
+            "".join("fun _p%d => " % position for position in range(premises)), _negated_clause_tails(graph, node),
+            absurd),
     ]
 
 
@@ -7701,6 +7702,28 @@ def _combination_absurd(nonnegative, combination, identity):
         nonnegative, combination, identity)
 
 
+def _negated_clause_tail(base):
+    """The name of the refutation of the negated clause's literals from base on (_negated_clause_tails)."""
+    return "_hn" if base == 0 else "_hn%d" % base
+
+
+def _negated_clause_tails(graph, node):
+    """The let-bindings of the tails of a combination's negated clause _hn, every _AND_ELIM_STRIDE literals.
+
+    _lemma_bounds proves each literal's fact from its nearest tail with at
+    most _AND_ELIM_STRIDE Or.inr: from _hn itself, each of a wide clause's
+    facts was one Or.inr per literal before it, quadratic in the width (a
+    374-literal Farkas lemma of QF_NIA digital-stopwatch was a 722 kB line).
+    The callers bind them right after `fun _hn =>`.
+    """
+    count = len(graph.clause(graph.conclusion(node)))
+    if count <= _AND_ELIM_STRIDE:
+        return ""
+    return "".join("let %s := %s; " % (_negated_clause_tail(base), _reject_disjunct(
+        _AND_ELIM_STRIDE, _AND_ELIM_STRIDE + 1, _negated_clause_tail(base - _AND_ELIM_STRIDE)))
+        for base in range(_AND_ELIM_STRIDE, count, _AND_ELIM_STRIDE))
+
+
 def _lemma_bounds(graph, node, side=None):
     """The bounds an Int th-lemma's premises and negated clause literals state, or None.
 
@@ -7723,7 +7746,10 @@ def _lemma_bounds(graph, node, side=None):
     # (atom, holds, evidence): evidence proves the atom, or its negation when it does not hold.
     evidence = [(premise, True, "_p%d" % position) for position, premise in enumerate(premises)]
     for position, literal in enumerate(literals):
-        evidence.append((literal, False, "(fun _h => _hn %s)" % _inject(position, len(literals), "_h")))
+        # Over a wide clause from the nearest tail of _hn the caller binds (_negated_clause_tails).
+        base = position // _AND_ELIM_STRIDE * _AND_ELIM_STRIDE if len(literals) > _AND_ELIM_STRIDE else 0
+        evidence.append((literal, False, "(fun _h => %s %s)" % (
+            _negated_clause_tail(base), _inject(position - base, len(literals) - base, "_h"))))
     bounds = []  # (lower, upper, tightened, proof of lower <= upper given the oriented evidence, equality)
     split = None  # the proof of the disequality taken for side
     for atom, holds, proof in evidence:
@@ -7864,8 +7890,9 @@ def _split_combination(graph, node):
         combination, nonnegative, total, structure = summed
         lines.append(_sum_identity(graph, "_sum%d" % position, combination, total, structure))
         branches.append("(fun _s => %s)" % _combination_absurd(nonnegative, combination, "_sum%d" % position))
-    lines.append("exact %sClassical.byContradiction fun _hn => (Int.lt_or_le %s %s).elim %s %s" % (
-        "".join("fun _p%d => " % position for position in range(premises)), limit, form, *branches))
+    lines.append("exact %sClassical.byContradiction fun _hn => %s(Int.lt_or_le %s %s).elim %s %s" % (
+        "".join("fun _p%d => " % position for position in range(premises)), _negated_clause_tails(graph, node),
+        limit, form, *branches))
     return lines
 
 
@@ -10816,6 +10843,35 @@ def _leaf_key(graph, leaf):
     return tuple(keys)
 
 
+def _complementary_rewrite(graph, conclusion, left, right):
+    """Tactic lines proving a rewrite between two Int comparisons of the same two terms over the folded terms, or None.
+
+    The rewriter turns (< s 0) into (not (<= 0 s)) and the like: each side
+    a comparison, possibly negated, of one pair of Int terms. omega proves
+    it with the terms left folded (`term_N` an atom), where the theory
+    tactic over the unfolded definitions normalizes both sides: the
+    rewrite of the 400-term sum of a wide Farkas input exhausted its
+    heartbeats in whnf. With the formulas alone unfolded, any other shape
+    fails this attempt fast.
+    """
+    nodes, pairs = {conclusion}, []
+    for side in (left, right):
+        while graph.kind(side) == z3.Z3_OP_NOT:
+            nodes.add(side)
+            side = graph.arguments(side)[0]
+        nodes.add(side)
+        arguments = graph.arguments(side)
+        if ((graph.kind(side) not in _ARITH_PREDICATE_NAMES and graph.kind(side) != z3.Z3_OP_EQ)
+                or len(arguments) != 2 or not all(graph.is_term(argument) and graph.decl(argument).range == "Int"
+                                                  for argument in arguments)):
+            return None
+        pairs.append(set(arguments))
+    if pairs[0] != pairs[1]:
+        return None
+    return ["unfold " + " ".join(name for formula in sorted(nodes, reverse=True)
+                                 for name in _formula_names(graph, formula)), "omega"]
+
+
 def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None):
     """Generate a Lean lemma for a rewrite step, checked independently of the assertions.
 
@@ -10869,7 +10925,8 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             # theory atoms: by the structure of the two sides.
             lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
                                        opaque_tactic=_opaque_rewrite_tactic(graph),
-                                       structural=(_sign_split(graph, node, rewrite=True) or leaf_proof
+                                       structural=(_complementary_rewrite(graph, conclusion, left, right)
+                                                   or _sign_split(graph, node, rewrite=True) or leaf_proof
                                                    or (None if shared
                                                        else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term
