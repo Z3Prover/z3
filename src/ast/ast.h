@@ -1512,6 +1512,12 @@ enum proof_gen_mode {
     PGM_ENABLED
 };
 
+struct ast_config {
+    proof_gen_mode m_proof_mode = PGM_DISABLED;
+    bool m_is_format_manager = false;
+    bool m_ignore_binder_names = false;
+};
+
 // -----------------------------------
 //
 // ast_manager
@@ -1605,8 +1611,8 @@ protected:
 
 
 public:
-    ast_manager(proof_gen_mode = PGM_DISABLED, char const * trace_file = nullptr, bool is_format_manager = false, bool ignore_binder_names = false);
-    ast_manager(proof_gen_mode, std::fstream * trace_stream, bool is_format_manager = false, bool ignore_binder_names = false);
+    ast_manager(ast_config const & config = {}, char const * trace_file = nullptr);
+    ast_manager(ast_config const & config, std::fstream * trace_stream);
     ast_manager(ast_manager const & src, bool disable_proofs = false);
     ~ast_manager();
 

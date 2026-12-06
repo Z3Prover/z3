@@ -218,7 +218,7 @@ ATOMIC_CMD(params_cmd, "dbg-params", "test parameters", tst_params(ctx););
 
 UNARY_CMD(translator_cmd, "dbg-translator", "<term>", "test AST translator", CPK_EXPR, expr *, {
     ast_manager & m = ctx.m();
-    scoped_ptr<ast_manager> m2 = alloc(ast_manager, m.proof_mode());
+    scoped_ptr<ast_manager> m2 = alloc(ast_manager, ast_config{m.proof_mode()});
     ast_translation proc(m, *m2);
     expr_ref s(m);
     expr_ref t(*m2);

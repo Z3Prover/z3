@@ -189,7 +189,7 @@ static void tst_clause_event_arities() {
     };
     for (auto constructor : constructors) {
         for (bool certified_first : { false, true }) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             expr_ref fact(m.mk_true(), m);
             proof_ref certificate(m.mk_asserted(fact), m);
             proof_ref_vector events(m);
@@ -289,7 +289,7 @@ static void tst_sort_name_collision() {
 
 static void tst_ignore_binder_names() {
     for (bool ignore_names : { false, true }) {
-        ast_manager m(PGM_DISABLED, static_cast<char const*>(nullptr), false, ignore_names);
+        ast_manager m(ast_config{PGM_DISABLED, false, ignore_names});
         reg_decl_plugins(m);
         sort* s = m.mk_bool_sort();
         symbol x("x"), y("y");

@@ -161,7 +161,7 @@ static void check_power_declarations() {
 }
 
 static void check_real_zero_power() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     th_rewriter rw(m);
@@ -181,7 +181,7 @@ static void check_real_zero_power() {
 }
 
 static void check_total_real_power() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     th_rewriter rw(m);
     for (char const* formula : {
@@ -261,7 +261,7 @@ static void check_integer_power_lemmas() {
 
 static void tst_proof_associative_flattening() {
     for (bool conjunction : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         expr_ref_vector args(m);
         expr_ref input(m);

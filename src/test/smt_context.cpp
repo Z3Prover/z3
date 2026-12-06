@@ -78,7 +78,7 @@ static void check_case_split_relevant_first() {
 
 static void check_late_equality_justification() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -872,7 +872,7 @@ static void check_array_index_dependencies() {
         for (unsigned backend = 0; backend < 3; ++backend) {
             bool sat_smt = backend == 2;
             auto mode = backend == 1 ? PGM_ENABLED : PGM_DISABLED;
-            ast_manager m(mode);
+            ast_manager m(ast_config{mode});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(input);
@@ -1277,7 +1277,7 @@ static void check_qsat_proofs() {
     };
     for (bool proofs : {false, true}) {
         for (auto const& test : cases) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(test.input);
@@ -1316,7 +1316,7 @@ static void check_qsat_proofs() {
 
 static void check_qe_rec_proofs() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -1366,7 +1366,7 @@ static void check_qe_rec_proofs() {
 }
 
 static void check_proof_mode_guards() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     tactic_manager tactics;
     install_tactics(tactics);
@@ -1539,7 +1539,7 @@ public:
 
 static void check_solver2tactic_proof_mode() {
     for (bool parent_converter : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         goal_ref g = alloc(goal, m, true, false, false);
         expr_ref a(m.mk_const("a", m.mk_bool_sort()), m);
@@ -1569,7 +1569,7 @@ static void check_solver2tactic_proof_mode() {
 }
 
 static void check_horn_proof_mode() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
@@ -1624,7 +1624,7 @@ static void check_proof_mode_compositions() {
         {"quasi-macros", false}, {"quasi-macros", true}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -1665,7 +1665,7 @@ static void check_proof_mode_compositions() {
         }
     }
 
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_real()), m);
@@ -1691,7 +1691,7 @@ static void check_proof_mode_sls() {
     for (char const* name : {"qfbv-sls", "sls-smt"}) {
         for (bool proofs : {false, true}) {
             for (bool satisfiable : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 tactic_manager tactics;
                 install_tactics(tactics);
@@ -1757,7 +1757,7 @@ static void check_proof_mode_fallbacks() {
                 " (and (>= (+ a b) 0.0) (<= b 0.0)))))"}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);

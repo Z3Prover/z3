@@ -1257,14 +1257,14 @@ decl_plugin * user_sort_plugin::mk_fresh() {
 //
 // -----------------------------------
 
-ast_manager::ast_manager(proof_gen_mode m, char const * trace_file, bool is_format_manager, bool ignore_binder_names):
+ast_manager::ast_manager(ast_config const & config, char const * trace_file):
     m_alloc("ast_manager"),
     m_expr_array_manager(*this, m_alloc),
     m_expr_dependency_manager(*this, m_alloc),
     m_expr_dependency_array_manager(*this, m_alloc),
-    m_proof_mode(m),
-    m_ignore_binder_names(ignore_binder_names),
-    m_ast_table(ignore_binder_names) {
+    m_proof_mode(config.m_proof_mode),
+    m_ignore_binder_names(config.m_ignore_binder_names),
+    m_ast_table(config.m_ignore_binder_names) {
 
     if (trace_file) {
         m_trace_stream       = alloc(std::fstream, trace_file, std::ios_base::out);
@@ -1272,25 +1272,25 @@ ast_manager::ast_manager(proof_gen_mode m, char const * trace_file, bool is_form
         *m_trace_stream << "[tool-version] Z3 " << Z3_MAJOR_VERSION << "." << Z3_MINOR_VERSION << "." << Z3_BUILD_NUMBER << "\n";
     }
 
-    if (!is_format_manager)
-        m_format_manager = alloc(ast_manager, PGM_DISABLED, m_trace_stream, true);
+    if (!config.m_is_format_manager)
+        m_format_manager = alloc(ast_manager, ast_config{PGM_DISABLED, true}, m_trace_stream);
     else
         m_format_manager = nullptr;
     init();
 }
 
-ast_manager::ast_manager(proof_gen_mode m, std::fstream * trace_stream, bool is_format_manager, bool ignore_binder_names):
+ast_manager::ast_manager(ast_config const & config, std::fstream * trace_stream):
     m_alloc("ast_manager"),
     m_expr_array_manager(*this, m_alloc),
     m_expr_dependency_manager(*this, m_alloc),
     m_expr_dependency_array_manager(*this, m_alloc),
-    m_proof_mode(m),
-    m_ignore_binder_names(ignore_binder_names),
-    m_ast_table(ignore_binder_names),
+    m_proof_mode(config.m_proof_mode),
+    m_ignore_binder_names(config.m_ignore_binder_names),
+    m_ast_table(config.m_ignore_binder_names),
     m_trace_stream(trace_stream) {
 
-    if (!is_format_manager)
-        m_format_manager = alloc(ast_manager, PGM_DISABLED, trace_stream, true);
+    if (!config.m_is_format_manager)
+        m_format_manager = alloc(ast_manager, ast_config{PGM_DISABLED, true}, trace_stream);
     else
         m_format_manager = nullptr;
     init();
@@ -1306,7 +1306,7 @@ ast_manager::ast_manager(ast_manager const & src, bool disable_proofs):
     m_ast_table(src.m_ignore_binder_names),
     m_trace_stream(src.m_trace_stream) {
     SASSERT(!src.is_format_manager());
-    m_format_manager = alloc(ast_manager, PGM_DISABLED, m_trace_stream, true);
+    m_format_manager = alloc(ast_manager, ast_config{PGM_DISABLED, true}, m_trace_stream);
     init();
     copy_families_plugins(src);
     update_fresh_id(src);
