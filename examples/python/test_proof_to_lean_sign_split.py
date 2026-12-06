@@ -135,11 +135,11 @@ LEGACY_SIGN_INPUTS = ("nonnegative_product", "nonpositive_product", "zero_produc
 
 # Inputs that get a sign split and are not certified by it: Lean rejects them.
 NOT_CERTIFIED = {
-    # 11 is no square: the signs of m and of m m decide nothing, and the
-    # polynomial search refutes the clause only on both sides of m <= 3, a
-    # threshold it does not try (proof_to_lean._threshold_split; that 3 is no
-    # square is refuted on both sides of m <= 1: test_proof_to_lean_nla_splits).
-    "square_is_eleven": _INTS + "(assert (= (* m m) 11))\n" + _CHECK,
+    # 20 is no square: Z3's rewriter decides (= (* m m) 20) false, and the
+    # rewrite step gets a sign split, but the signs of m and of m m decide
+    # nothing. (11, refuted by a lemma of the nonlinear solver, needs two
+    # nested threshold splits: test_proof_to_lean_nla_nested_splits.)
+    "square_is_twenty": _INTS + "(assert (= (* m m) 20))\n" + _CHECK,
 }
 
 # Seeds of test_proof_to_lean_nonlinear.random_product_instance whose

@@ -107,16 +107,12 @@ NLA_INPUTS = {name: (fragment, source + _CHECK) for name, (fragment, source) in 
 # lemmas with a polynomial proof. Both are exported, and Lean rejects both.
 # A square of a sum is no product of two facts of the lemma nor the square
 # of an atom: Z3's rewriter settles the input, in a rewrite Lean does not
-# prove. That no square is 11 needs the integers: the nonlinear solver's own
-# lemma has a refutation, and the clause the log assumes ((* m m) = 11
-# implies m <= -4, which lost the literals nlsat split on) is tied to the
-# assertion by a cnf lemma refuted only on both sides of m <= 3, a threshold
-# beyond those the search tries (proof_to_lean._threshold_split). That no
-# square is 2 is refuted on both sides of m <= 1 and verifies
-# (test_proof_to_lean_nla_splits, z3test nl37).
+# prove. That no square is 2 is refuted on both sides of m <= 1 and
+# verifies (test_proof_to_lean_nla_splits, z3test nl37); that no square is
+# 11, two nested splits away, moved to test_proof_to_lean_nla_nested_splits,
+# where it must verify.
 NOT_CERTIFIED = {
     "square_of_a_sum": (_INTS + "(assert (< (+ (* m m) (* 2 m n) (* n n)) 0))\n" + _CHECK, set(), 0),
-    "square_is_eleven": (_INTS + "(assert (= (* m m) 11))\n" + _CHECK, {"cnf", "nla"}, 1),
 }
 
 # Seeds of test_proof_to_lean_nonlinear.random_product_instance that failed
