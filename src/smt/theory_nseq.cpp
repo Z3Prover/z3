@@ -1356,7 +1356,23 @@ namespace smt {
         if (!m_ambient->stoi_facet(*m_root).check_stoi_coherence(*m_ambient, true))
             return FC_CONTINUE;
         bool conversions = !m_ambient->stoi_facet(*m_root).terms().empty();
-        unsigned const fixed_length_head_start = 2048 + 128;
+        unsigned fixed_length_head_start = 2048 + 128;
+        if (!conversions) {
+            for (unsigned v = 0; v < get_num_vars() && m.inc(); ++v) {
+                expr* e = get_expr(v);
+                if (!m_seq.str.is_replace(e) || !ctx.is_relevant(get_enode(v)))
+                    continue;
+                expr_ref result_length(m_seq.str.mk_length(e), m);
+                expr_ref source_length(m_seq.str.mk_length(to_app(e)->get_arg(0)), m);
+                rational lo, hi;
+                if (upper_bound(result_length, hi) && hi.is_unsigned() && hi <= rational(20) &&
+                    lower_bound(source_length, lo) && lo > hi) {
+                    // A short shrinking replacement benefits from length witnesses before word search.
+                    fixed_length_head_start = 32;
+                    break;
+                }
+            }
+        }
         // Keep the head start cumulative across final checks; conversion coherence takes precedence.
         if (!conversions && m_tree.get_stats().m_num_dfs_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;

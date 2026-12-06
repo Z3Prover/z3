@@ -94,6 +94,48 @@ static void check_nseq_incremental_length_model() {
     }
 }
 
+static void check_nseq_bounded_replace_search() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(500000);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+        (set-option :model_validate true)
+        (declare-fun a () String)
+        (declare-fun b () String)
+        (declare-fun c () String)
+        (assert (distinct (str.substr a 3 (str.len b)) ""))
+        (assert (distinct
+                 (ite (= (str.len (str.substr (str.replace a b "") 0 (- (str.len c)))) 1) 0 2)
+                 (ite (= (str.at (str.replace a b "") 2) "") 1 2)))
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+    auto check_model = [&]() {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        ENSURE(model);
+        for (expr* assertion : cmd.assertions())
+            ENSURE(model->is_true(assertion));
+    };
+    check_model();
+    out.str("");
+    std::istringstream scoped(R"(
+        (push 1)
+        (assert (= (str.len b) 1))
+        (check-sat)
+        (pop 1)
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, scoped));
+    ENSURE(out.str() == "unsat\nsat\n");
+    check_model();
+}
+
 static void check_nseq_ambient_literal_proof() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
@@ -2813,6 +2855,7 @@ static void check_intblast_constant_multiple_index() {
 
 void tst_smt_context()
 {
+    check_nseq_bounded_replace_search();
     check_nseq_incremental_length_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
