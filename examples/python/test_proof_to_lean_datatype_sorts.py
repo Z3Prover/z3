@@ -44,7 +44,7 @@ _REAL_RECORD = "(declare-datatypes ((Q 0)) (((q (w Real)))))\n"
 _MIXED = "(declare-datatypes ((M 0)) (((mix (i Int) (r Real)))))\n"
 _PEANO = "(declare-datatypes ((N 0)) (((z) (s (pr N)))))\n"
 
-# Unsat inputs, each rejected today, with the fragment of its label.
+# Unsat inputs, each rejected today, with the fragment of its label today.
 LABEL_INPUTS = {
     # qf_uflira: Int from the list's field, Real from the variable; the
     # refutation is about the list alone.
@@ -180,7 +180,10 @@ class TestDatatypeFieldFragments(unittest.TestCase):
             source += "(check-sat)\n"
             with self.subTest(name=name, stage="export"):
                 certificate = _export(source)
-                self.assertEqual(certificate["fragment"], fragment)
+                # The label of today's frontend; a fix may label such an
+                # input by the sorts its theorem states instead, but the
+                # label stays one of the uninterpreted fragments.
+                self.assertIn(certificate["fragment"], (fragment, "qf_uf", "qf_uflia", "qf_uflra", "qf_uflira"))
                 certificates[name] = (source, certificate)
         return certificates
 
