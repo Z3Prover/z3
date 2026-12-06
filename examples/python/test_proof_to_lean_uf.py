@@ -824,11 +824,15 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertEqual(proof_to_lean._UF_BINDERS, " (_m : Interpretation)")
         self.assertEqual(text.count("structure Interpretation where"), 1)
         self.assertIn("structure Interpretation where\n  U : Type\n  elems : Nat -> U\n  funs : Nat -> List U -> U\n"
-                      "  preds : Nat -> List U -> Prop\n  bool : Prop -> U\n\ndef ", text)
+                      "  preds : Nat -> List U -> Prop\n  bool : Prop -> U\n\n"
+                      # Then the theorem that its fields have a model (_interpretation_witness).
+                      "theorem interpretation_nonempty : Nonempty Interpretation :=\n", text)
         signature = "(_atoms : Nat -> Prop) (_m : Interpretation)"
-        # (The propositional helpers, refute_with_decidable and the euf lemmas' steps, take no interpretation.)
+        # (The propositional helpers, refute_with_decidable and the euf lemmas' steps, take no interpretation,
+        # and interpretation_nonempty states that one exists.)
         declarations = re.findall(
-            r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable |euf_peel(?:_not)? )\w+ (.*)$",
+            r"^(?:private |noncomputable )?(?:def|theorem) "
+            r"(?!refute_with_decidable |euf_peel(?:_not)? |interpretation_nonempty )\w+ (.*)$",
             text, re.MULTILINE)
         self.assertTrue(declarations)
         self.assertTrue(all(line.startswith(signature) for line in declarations), declarations)

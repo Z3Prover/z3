@@ -6319,6 +6319,28 @@ the facts stay written out, like the other facts (`fold` in
 `_grind_lemma`). Tests: `test_enumeration_cases_of_applications_are_stated_folded`,
 `test_enumeration_ite_chains_verify` (`test_proof_to_lean_enum.py`).
 
+### Every Interpretation has a checked model (2026-12-05)
+
+Soundness hardening. `unsat` quantifies over one `Interpretation`, whose
+Prop fields are hypotheses: `nonempty` and `s<k>_nonempty`,
+`enum_distinct`, and the enumeration cases of constants, functions, array
+reads and array functions' reads. Since the datatype round, certificates
+with datatypes with fields proved `theorem interpretation_nonempty :
+Nonempty Interpretation`; every other certificate stated its fields
+unchecked, so fields no structure satisfies would have made `unsat` vacuous
+(a certificate with an added `Not (ctors 0 = ctors 0)` field was accepted).
+`_interpretation_structure` now emits the theorem for every certificate
+that declares the structure. `_interpretation_witness` gives every field a
+value: the carrier and each index sort are `Nat`, the array families are
+constant functions (constant at the first constructor for arrays of an
+enumeration), the injections and families are constant. `enum_distinct` is
+proved one pair at a time (`decide` over the whole conjunction fails to
+synthesize its instance from twenty constructors on), and each cases field
+by its first disjunct (`Or.inl rfl`), since the instance's values are the
+first constructor. A field without a model is still rejected. Tests:
+`test_proof_to_lean_interpretation_model.py` (19 clause-log inputs and one
+legacy input covering every kind of field, and the contradictory field).
+
 ### Datatypes with fields as Lean inductive types (2026-12-05)
 
 Breadth: a new input class. Only enumerations were certified. Records and

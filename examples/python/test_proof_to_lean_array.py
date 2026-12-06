@@ -2633,7 +2633,7 @@ class TestArrayValidation(unittest.TestCase):
         # nonempty field.
         self.assertIn(":= (_array_diff (Nonempty.intro (0 : Int)) (term_", text)
         self.assertIn(":= _array_ext (Nonempty.intro (0 : Int)) ((term_", text)
-        self.assertNotIn("nonempty", text)
+        self.assertNotIn("\n  nonempty :", text)
         self.assertNotIn("arrs :", text)
         mixed = proof_to_lean.reconstruct(ARRAY_INPUTS["mixed_index_and_element_sorts"],
                                           self.certificates["mixed_index_and_element_sorts"])
@@ -3070,7 +3070,7 @@ class TestArrayValidation(unittest.TestCase):
         self.assertRegex(extensionality, r"def formula_[0-9]+ \(_atoms : Nat -> Prop\) \(_vars : Nat -> Int\) "
                                          r"\(_m : Interpretation\) : Prop := \(_array_diff \(Nonempty.intro True\) ")
         self.assertRegex(extensionality, r"have _x[0-9]+ := _array_ext \(Nonempty.intro True\) ")
-        self.assertNotIn("nonempty :", extensionality)
+        self.assertNotIn("\n  nonempty :", extensionality)
         self.assertRegex(extensionality, r": Int := \(_select \(term_[0-9]+ [^)]*\) \(formula_")
         self.assertIn("  arrs_bu : Nat -> Prop -> U", text("bool_index_store_self"))
         self.assertIn("  arrs_bb : Nat -> Prop -> Prop", text("z3test_5798"))
@@ -3151,7 +3151,7 @@ class TestArrayValidation(unittest.TestCase):
         inhabitant = "(Nonempty.elim (Nonempty.intro (0 : Int)) (fun _e => Nonempty.intro (fun (_ : Int) => _e)))"
         self.assertIn(": (Int -> Int) := (_array_diff %s (term_" % inhabitant, index)
         self.assertIn(":= _array_ext %s " % inhabitant, index)
-        self.assertNotIn("nonempty :", index)
+        self.assertNotIn("\n  nonempty :", index)
         carrier = text("uninterpreted_array_index_extensionality")
         self.assertIn("  nonempty : Nonempty U", carrier)
         self.assertIn("  arrs_auub : Nat -> (U -> U) -> Prop", carrier)
@@ -4235,7 +4235,7 @@ class TestArrayValidation(unittest.TestCase):
         self.assertNotIn("axiom ", text)
         # Without an extensionality witness there is no nonempty field.
         text = proof_to_lean.reconstruct(ARRAY_INPUTS["read_own_write"], self.certificates["read_own_write"])
-        self.assertNotIn("nonempty", text)
+        self.assertNotIn("\n  nonempty :", text)
         two = proof_to_lean.reconstruct(ARRAY_INPUTS["two_array_sorts"], self.certificates["two_array_sorts"])
         self.assertIn('-- Array sorts "(Array Index Element)", "(Array Index Key)" are functions', two)
 

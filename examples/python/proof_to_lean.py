@@ -2434,13 +2434,14 @@ def _interpretation_structure(graph, tables, variable_indices):
         fields += _NONEMPTY_FIELDS
     if graph.enumerations:
         fields += _enumeration_fields(graph, tables, variable_indices)
+    declarations = []
     if graph.datatypes:
-        # The inductive types before the structure, the model after it.
+        # The inductive types before the structure.
         fields += _datatype_interpretation_fields(graph)
-        return (_datatype_declarations(graph) + ["structure Interpretation where"]
-                + ["  %s : %s" % field for field in fields] + [""]
-                + _interpretation_witness(graph, tables, variable_indices, fields))
-    return ["structure Interpretation where"] + ["  %s : %s" % field for field in fields] + [""]
+        declarations = _datatype_declarations(graph)
+    # The model after it: the fields are hypotheses of `unsat`, so Lean checks they are consistent.
+    return (declarations + ["structure Interpretation where"] + ["  %s : %s" % field for field in fields] + [""]
+            + _interpretation_witness(graph, tables, variable_indices, fields))
 
 
 def _carrier_inhabited(graph):
@@ -2643,57 +2644,118 @@ def _ground_value(graph, sort, values):
 def _interpretation_witness(graph, tables, variable_indices, fields):
     """The theorem that the interpretation's fields have a model, proved by an explicit instance.
 
-    The fields of a certificate with datatypes are the carrier and its
-    families, the enumerations' (distinct constructors, the cases of their
-    constants and functions), and the datatypes' families and selector
-    defaults (_datatype_interpretation_fields). The instance takes the
-    carrier Nat, an enumeration's constructors as distinct numbers, its
-    constants and functions as its first constructor, and every other value
-    a closed value of its type; Lean checks every field, so the hypotheses of
-    `unsat` are not contradictory. Any other field has no instance here and
-    is rejected.
+    The fields are the carrier and its families, the numeric injections and
+    families, the sorts with a type of their own (_index_sort_fields), the
+    array families with their injections and functions
+    (_array_family_fields), the carrier's nonempty field, the enumerations'
+    (distinct constructors, the cases of their constants, functions, array
+    reads and array functions' reads), and the datatypes' families and
+    selector defaults (_datatype_interpretation_fields). Some of them are
+    facts `unsat` assumes, and fields no structure satisfies would make it
+    vacuous. The instance takes the carrier and every index sort as Nat, an
+    enumeration's constructors as distinct numbers, its constants and
+    functions, and the reads of its arrays and array functions, as its first
+    constructor, and every other value a closed value of its type; Lean
+    checks every field. Any other field has no instance here and is
+    rejected.
     """
     values = _datatype_ground_values(graph)
     first = {sort: graph.constructor_index(graph.enumerations[sort][0], sort) for sort in graph.enumerations}
 
-    def table(name):
-        """A match from the indices of the enumeration-valued symbols of a table to their first constructor."""
-        arms = ["| %d => %d" % (variable_indices[declaration], first[graph.declarations[declaration].range])
-                for _, declaration in sorted(tables[name].items(), key=lambda item: variable_indices[item[1]])
-                if graph.declarations[declaration].range in graph.enumerations]
-        return "(fun _i => match _i with %s | _ => 0)" % " ".join(arms) if arms else "(fun _ => 0)"
+    def value(sort):
+        """A closed value of a sort in the model: the carrier and the index sorts are Nat."""
+        components = _array_components(sort)
+        if components:
+            return "(fun _ => %s)" % value(components[1])
+        if sort in graph.enumerations:
+            return "%d" % first[sort]
+        if sort in graph.datatypes:
+            return values[sort]
+        if sort == "Bool":
+            return "True"
+        return "(0 : %s)" % _NUMBER_TYPES[sort] if sort in _ARITH_SORTS else "0"
 
+    def table(name, result=lambda sort: first.get(sort), default="0"):
+        """A match from the indices of a table's symbols to their value (result, None for the default)."""
+        arms = []
+        for _, declaration in sorted(tables[name].items(), key=lambda item: variable_indices[item[1]]):
+            arm = result(graph.declarations[declaration].range)
+            if arm is not None:
+                arms.append("| %d => %s" % (variable_indices[declaration], arm))
+        return "(fun _i => match _i with %s | _ => %s)" % (" ".join(arms), default) if arms else \
+            "(fun _ => %s)" % default
+
+    def array_table(name, family):
+        """The values of the array family: each array of an enumeration's elements constant at its first constructor."""
+        sorts = [sort for sort in graph.arrays if _array_family(graph, sort) == family]
+        return table(name, lambda sort: "(fun _ => %d)" % first[_array_components(sort)[1]]
+                     if sort in sorts and _enumeration_array(graph, sort) else None,
+                     "(fun _ => %s)" % value(_array_components(sorts[0])[1]))
+
+    families = {_array_family(graph, sort) for sort in graph.arrays}
+    index_types = {_component_type(graph, sort).replace("_m.", ""): _array_type_code(graph, sort)
+                   for sort in graph.index_sorts}
+    codes = set(index_types.values())
+    # The cases fields (_enumeration_fields): their binders (over arguments or an index) and their enumeration.
+    cases = {}
+    for name, field, arity in (("elements", "enum_cases", 0), ("functions", "enum_fcases", 1),
+                               ("arrays", "enum_acases", 1), ("array_functions", "enum_afcases", 2)):
+        for declaration in tables[name].values():
+            sort = graph.declarations[declaration].range
+            if name.startswith("array"):
+                sort = _array_components(sort)[1] if _enumeration_array(graph, sort) else None
+            if sort in graph.enumerations:
+                cases["%s_%d" % (field, variable_indices[declaration])] = (arity, sort)
     assignments = []
     for name, _ in fields:
-        if name == "U":
-            value = "Nat"
+        code = name.rsplit("_", 1)[0]
+        if name == "U" or name in index_types:
+            value_ = "Nat"
+        elif name == "nonempty" or (name.endswith("_nonempty") and code in codes):
+            value_ = "⟨0⟩"
         elif name == "elems":
-            value = table("elements")
+            value_ = table("elements")
         elif name == "funs":
-            value = "(fun _j _ => %s _j)" % table("functions")
+            value_ = "(fun _j _ => %s _j)" % table("functions")
         elif name == "preds":
-            value = "(fun _ _ => True)"
-        elif name in ("bool", "int", "real") or re.fullmatch(r"d\d+_inj", name):
-            value = "(fun _ => 0)"
+            value_ = "(fun _ _ => True)"
+        elif name in ("bool", "int", "real") or re.fullmatch(r"d\d+_inj", name) or (
+                name.endswith("_inj") and (code in codes or code in families)):
+            value_ = "(fun _ => 0)"
         elif name in ("ifuns", "rfuns"):
-            value = "(fun _ _ => 0)"
+            value_ = "(fun _ _ => 0)"
+        elif name.endswith("_elems") and code in codes:
+            value_ = "(fun _ => 0)"
+        elif name.endswith("_funs") and code in codes:
+            value_ = "(fun _ _ => 0)"
+        elif name in families:
+            value_ = array_table("arrays", name)
+        elif name.endswith("_funs") and code in families:
+            value_ = "(fun _j _ => %s _j)" % array_table("array_functions", code)
         elif name == "ctors":
-            value = "(fun _k => _k)"
-        elif name == "enum_distinct" or re.fullmatch(r"enum_cases_\d+", name):
-            value = "(by decide)"
-        elif re.fullmatch(r"enum_fcases_\d+", name):
-            value = "(fun _ => by decide)"
+            value_ = "(fun _k => _k)"
+        elif name == "enum_distinct":
+            # One decision per pair of constructors: decide over the whole conjunction fails to
+            # synthesize its instance from twenty constructors on.
+            count = sum(len(constructors) * (len(constructors) - 1) // 2 for constructors in graph.enumerations.values())
+            value_ = "(by decide)" if count == 1 else "⟨%s⟩" % ", ".join(["(by decide)"] * count)
+        elif name in cases:
+            # The value is the first constructor, so its disjunct holds by definition (over free
+            # arguments or an index too, which decide cannot take).
+            arity, sort = cases[name]
+            proof = "rfl" if len(graph.enumerations[sort]) == 1 else "(Or.inl rfl)"
+            value_ = "(fun%s => %s)" % (" _" * arity, proof) if arity else proof
         elif re.fullmatch(r"d\d+_(elems|funs)", name):
-            value = "(fun %s=> %s)" % ("_ " if name.endswith("elems") else "_ _ ",
-                                       values[sorted(graph.datatypes)[int(name[1:].split("_")[0])]])
+            value_ = "(fun %s=> %s)" % ("_ " if name.endswith("elems") else "_ _ ",
+                                        values[sorted(graph.datatypes)[int(name[1:].split("_")[0])]])
         elif re.fullmatch(r"dflt_\d+", name):
             index = int(name[5:])
             field = [field for _, _, constructor_fields in graph.datatype_constructors()
                      for _, field in constructor_fields][index]
-            value = "(fun _ => %s)" % _ground_value(graph, field, values)
+            value_ = "(fun _ => %s)" % _ground_value(graph, field, values)
         else:
             raise ReconstructionError("no model of the interpretation's field %s" % name)
-        assignments.append("%s := %s" % (name, value))
+        assignments.append("%s := %s" % (name, value_))
     return ["theorem interpretation_nonempty : Nonempty Interpretation :=",
             "  ⟨{ %s }⟩" % ",\n     ".join(assignments), ""]
 
