@@ -925,7 +925,11 @@ namespace smt {
             unsigned idx = mk_dep(assumption(lit));
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
             proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
-            sf.add_constraint(e, dep, pr, symbol("seq-arith-input"));
+            // Pending assumptions already hold in the snapshot; other new
+            // arithmetic facts require a fresh sequence search.
+            if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input")) &&
+                !any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
+                m_pending_assumptions.reset();
         }
     }
 
