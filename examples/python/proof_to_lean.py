@@ -10574,6 +10574,78 @@ def _gate_contradiction(graph, formula, truth, proof, fact):
     return None
 
 
+# The alldiff gate lemmas' helpers (_distinct_pairs_chain): a step of the
+# refutation of some_eq from d, and of the proof of d from the refutation of
+# some_eq, each over the pair at the head of what is left of the two (the
+# second step of each for a disjunct equating the pair flipped), and the flip
+# of the last pair's disequality. Each is written once per file, before the
+# lemmas, when one of them names it; none depends on an axiom.
+_DISTINCT_REFUTE = ("distinct_or_step", "distinct_or_symm")
+_DISTINCT_BUILD = ("distinct_and_step", "distinct_and_symm")
+_DISTINCT_LAST_SYMM = "distinct_ne_symm"
+_DISTINCT_LEMMAS = (
+    ("distinct_or_step", (
+        "",
+        "private theorem distinct_or_step {a r t : Prop} (k : r -> Not t) : (Not a /\\ r) -> Not (a \\/ t) :=",
+        "  fun h s => s.elim h.1 (k h.2)",
+    )),
+    ("distinct_or_symm", (
+        "",
+        "private theorem distinct_or_symm {T : Sort _} {x y : T} {r t : Prop} (k : r -> Not t) :",
+        "    (Not (x = y) /\\ r) -> Not ((y = x) \\/ t) :=",
+        "  fun h s => s.elim (fun e => h.1 e.symm) (k h.2)",
+    )),
+    ("distinct_and_step", (
+        "",
+        "private theorem distinct_and_step {a r t : Prop} (k : Not t -> r) : Not (a \\/ t) -> (Not a /\\ r) :=",
+        "  fun h => And.intro (fun e => h (Or.inl e)) (k (fun e => h (Or.inr e)))",
+    )),
+    ("distinct_and_symm", (
+        "",
+        "private theorem distinct_and_symm {T : Sort _} {x y : T} {r t : Prop} (k : Not t -> r) :",
+        "    Not ((y = x) \\/ t) -> (Not (x = y) /\\ r) :=",
+        "  fun h => And.intro (fun e => h (Or.inl e.symm)) (k (fun e => h (Or.inr e)))",
+    )),
+    (_DISTINCT_LAST_SYMM, (
+        "",
+        "private theorem %s {T : Sort _} {x y : T} : Not (x = y) -> Not (y = x) :=" % _DISTINCT_LAST_SYMM,
+        "  fun h e => h e.symm",
+    )),
+)
+
+
+def _distinct_pairs_chain(matches, count, steps):
+    """A point-free chain over the pairs of a distinct whose some_eq has them in order, or None.
+
+    matches holds (pair position, flipped) per disjunct of some_eq
+    (_distinct_gate_contradiction); the chain is written only when disjunct
+    i equates pair i, for each of the count pairs. With steps
+    _DISTINCT_REFUTE it is `k : d -> Not some_eq`, with _DISTINCT_BUILD
+    `k : Not some_eq -> d`: one step a pair, each taking the pair's conjunct
+    of d (or disjunct of some_eq) at the head of the tail the step before
+    passed on, the last pair by id or _DISTINCT_LAST_SYMM. Nothing is
+    projected from d's root and nothing is bound, so the text is linear in
+    the pairs, and over the chunks of a wide distinct (_CHUNKED_OPERANDS)
+    every tail is at most a chunk long. As one Or.elim a disjunct, each
+    under a `fun _tail =>` nested in the one before and refuted by its
+    pair projected from d's root, the lemma of a distinct of 40 constants
+    under an or (distinct_under_an_or, 780 pairs) was one line of 3.74 MB
+    and ran out of heartbeats from 30 constants on; as a chain, 15 kB.
+    The caller ascribes the chain the type of its d side only, `d -> _` or
+    `_ -> d`: each step's d operands are then known from the step around it
+    and each some_eq operand is a metavariable for the next step's, matched
+    against some_eq once, at the end. Unascribed (elaborated from its head,
+    every step's arguments metavariables for the next step's), the lemma of
+    3,160 pairs took Lean 10 s; ascribed some_eq too (each step's tail of
+    some_eq assigned to a metavariable, as long as the tail), 1.2 s, and
+    6.0 s at 7,140 pairs; ascribed its d side, 0.7 s at 7,140 pairs.
+    """
+    if len(matches) != count or any(position != index for index, (position, _) in enumerate(matches)):
+        return None
+    last = _DISTINCT_LAST_SYMM if matches[-1][1] else "id"
+    return "".join("(%s " % steps[flipped] for _, flipped in matches[:-1]) + last + ")" * (count - 1)
+
+
 def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, formulas):
     """Refute a distinct over terms against the disjunction of its pairwise equalities.
 
@@ -10584,11 +10656,18 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
     two arguments of d (in either orientation) and is refuted by the pair's
     conjunct; with both denied, every pair must have a disjunct, which
     builds d. Any other disjunct, or a missing pair, leaves the clause
-    unproved (the exporter accepts the same two shapes).
+    unproved (the exporter accepts the same two shapes). When the disjuncts
+    are the pairs in order, as Z3 writes some_eq, either proof is one chain
+    of a step a pair (_distinct_pairs_chain); otherwise each disjunct is
+    refuted under a binder of its own, by its pair projected from d's root,
+    or each pair is built from the disjunct injected into some_eq.
     """
     arguments = graph.arguments(distinct)
     pairs = [(terms[left], terms[right])
              for index, left in enumerate(arguments) for right in arguments[index + 1:]]
+    first = {}  # pair -> its first position
+    for position, pair in enumerate(pairs):
+        first.setdefault(pair, position)
     for key, other in facts.items():
         some_eq = formulas[key]
         if key[1] != truth or some_eq == distinct:
@@ -10602,14 +10681,17 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
             if graph.kind(disjunct) != z3.Z3_OP_EQ or len(operands) != 2 or not graph.is_term(operands[0]):
                 break
             left, right = terms[operands[0]], terms[operands[1]]
-            if (left, right) in pairs:
-                matches.append((pairs.index((left, right)), False))
-            elif (right, left) in pairs:
-                matches.append((pairs.index((right, left)), True))
+            if (left, right) in first:
+                matches.append((first[left, right], False))
+            elif (right, left) in first:
+                matches.append((first[right, left], True))
             else:
                 break
         else:
             if truth:
+                chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_REFUTE)
+                if chain is not None:
+                    return "((%s : %s -> _) %s %s)" % (chain, _formula(graph, distinct), proof, other)
                 refutations = ["(fun _eq => %s %s)" % (_project(position, len(pairs), proof),
                                                         "(Eq.symm _eq)" if flipped else "_eq")
                                for position, flipped in matches]
@@ -10617,6 +10699,9 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
                 for refutation in reversed(refutations[:-1]):
                     branch = "(fun _tail => Or.elim _tail %s %s)" % (refutation, branch)
                 return "(%s %s)" % (branch, other)
+            chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_BUILD)
+            if chain is not None:
+                return "(%s ((%s : _ -> %s) %s))" % (proof, chain, _formula(graph, distinct), other)
             covering = {}  # pair position -> (first disjunct index equating it, flipped)
             for index, (position, flipped) in enumerate(matches):
                 covering.setdefault(position, (index, flipped))
@@ -12345,6 +12430,10 @@ def reconstruct(source, certificate):
                         (_CLASSICAL_NEGATION, _CLASSICAL_NEGATION_LEMMA),
                         (_CLASSICAL_DISJUNCT, _CLASSICAL_DISJUNCT_LEMMA),
                         (_CLASSICAL_CONTRADICTION, _CLASSICAL_CONTRADICTION_LEMMA)):
+        if any(name in line for line in lines[lemmas:]):
+            lines[lemmas:lemmas] = lemma
+    # And the alldiff gate lemmas' chains (_distinct_pairs_chain).
+    for name, lemma in _DISTINCT_LEMMAS:
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])

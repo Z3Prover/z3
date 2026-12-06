@@ -1206,32 +1206,56 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertEqual(len(gates), 2)
         negated = next(node for node, clause in gates.items() if graph.kind(clause[0]) == z3.Z3_OP_NOT)
         positive = next(node for node in gates if node != negated)
-        # The shape of each lemma term, independent of the order of the
-        # literals and of the disjuncts in Z3's log. (not d) or (not some_eq):
-        # Or.elim over the three disjuncts, each refuted by one of the three
-        # conjuncts of d, projected from the decidability witness for d.
-        negated_text = text.split("private theorem def_axiom_%d " % negated, 1)[1].split("\nprivate", 1)[0]
+        some_eq = next(literal for literal in gates[positive] if graph.kind(literal) == z3.Z3_OP_OR)
+        distinct = next(literal for literal in gates[positive] if literal != some_eq)
+        disjuncts = graph.arguments(some_eq)
+        self.assertEqual(len(disjuncts), 3)
+
+        def lemma_text(text, node):
+            return text.split("private theorem def_axiom_%d " % node, 1)[1].split("\nprivate", 1)[0]
+
+        # Z3 writes some_eq's disjuncts in the order of the distinct's pairs,
+        # so each lemma is one chain of a step a pair (_distinct_pairs_chain),
+        # ascribed its type, whatever the order of the clause's literals.
+        arguments = graph.arguments(distinct)
+        self.assertEqual([sorted(graph.arguments(disjunct)) for disjunct in disjuncts],
+                         [sorted((left, right)) for index, left in enumerate(arguments) for right in arguments[index + 1:]])
+        d = re.escape(proof_to_lean._formula(graph, distinct))
+        chain = r"\(\(\(distinct_%s_(?:step|symm) \(distinct_%s_(?:step|symm) (?:id|distinct_ne_symm)\)\) : "
+        # (not d) or (not some_eq): some_eq refuted from the decidability witness for d.
+        self.assertRegex(lemma_text(text, negated), (chain % ("or", "or")) + r"%s -> _\) "
+                         r"\(@Decidable\.byContradiction %s " % (d, d))
+        # d or some_eq: d built from the refutation of some_eq, both literals of the clause.
+        self.assertRegex(lemma_text(text, positive), r"\(_lit\d " + (chain % ("and", "and")) + r"_ -> %s\) "
+                         r"_lit\d\)\)" % d)
+        self.assertNotIn("cnf", text)
+        # With the disjuncts in another order, the proofs are a disjunct at a
+        # time, as Lean checks. (not d) or (not some_eq): Or.elim over the
+        # three disjuncts, each refuted by one of the three conjuncts of d,
+        # projected from the decidability witness for d. d or some_eq: the
+        # three conjuncts of d, each injecting the pair's equality into one
+        # disjunct of some_eq.
+        reordered = copy.deepcopy(certificate)
+        reordered["nodes"][some_eq]["arguments"].reverse()
+        _, report = lean_test_support.check(self, source, reordered)
+        self.assertNotIn("sorryAx", report)
+        reordered_text = proof_to_lean.reconstruct(source, reordered)
+        self.assertNotIn("distinct_", reordered_text)
+        negated_text = lemma_text(reordered_text, negated)
         self.assertEqual(negated_text.count("Or.elim _tail"), 2)
         self.assertEqual(sorted(re.findall(r"\(fun _eq => \(((?:And\.(?:left|right) \()+)@Decidable\.byContradiction",
                                            negated_text)),
                          ["And.left (", "And.left (And.right (", "And.right (And.right ("])
-        # d or some_eq: the three conjuncts of d, each injecting the pair's equality
-        # into one disjunct of some_eq.
-        positive_text = text.split("private theorem def_axiom_%d " % positive, 1)[1].split("\nprivate", 1)[0]
+        positive_text = lemma_text(reordered_text, positive)
         self.assertEqual(positive_text.count("And.intro"), 2)
         self.assertEqual(sorted(re.findall(r"\(fun _eq => _lit\d \((Or\.in[lr](?: \(Or\.in[lr])*) _eq\)+\)", positive_text)),
                          ["Or.inl", "Or.inr (Or.inl", "Or.inr (Or.inr"])
-        self.assertNotIn("cnf", text)
         # Both clauses are checked against the pairs. The positive clause with a
         # single pair equality instead of some_eq is short of two pairs; the
         # negated clause with d in place of (not d) has the wrong polarity; a
         # negated clause over a disjunction with an equality that is no pair of
         # the distinct, the asserted (= a d), is appended as one more def-axiom.
-        some_eq = next(literal for literal in gates[positive] if graph.kind(literal) == z3.Z3_OP_OR)
-        distinct = next(literal for literal in gates[positive] if literal != some_eq)
         not_distinct, not_some_eq = gates[negated] if graph.arguments(gates[negated][0]) == (distinct,) else gates[negated][::-1]
-        disjuncts = graph.arguments(some_eq)
-        self.assertEqual(len(disjuncts), 3)
         foreign = next(node for node in range(some_eq) if graph.kind(node) == z3.Z3_OP_EQ
                        and graph.is_term(graph.arguments(node)[0]) and node not in disjuncts)
         nodes = certificate["nodes"]

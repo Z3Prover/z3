@@ -1750,6 +1750,44 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A distinct's gate clauses are proved by one chain over its pairs (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of a distinct's pairs.
+The alldiff gate clauses of a `distinct` d below the root, `(or d some_eq)`
+and `(or (not d) (not some_eq))` (see "`distinct` gate clauses as
+def-axioms" below), were proved one disjunct of `some_eq` at a time: with
+both held, an `Or.elim` a disjunct, each under a `fun _tail =>` nested in
+the one before and refuted by its pair projected from d's root; with both
+denied, d built by `And.intro` over each pair's equality injected into
+`some_eq`. When `some_eq`'s disjuncts are d's pairs in order, as Z3 writes
+it (either orientation each), `_distinct_pairs_chain` now writes either
+proof point-free, one helper step a pair (`distinct_or_step` and
+`distinct_or_symm`, `distinct_and_step` and `distinct_and_symm`, the last
+pair by `id` or `distinct_ne_symm`, written once per file when named; no
+axioms), each step taking the pair at the head of the tails of d and
+`some_eq` the step before passed on, over the chunks of a wide d. The chain
+is ascribed the type of its d side only (`d -> _`, `_ -> d`), so `some_eq` is
+matched once, at the end: unascribed, every step's implicit arguments were
+metavariables for the next step's (the lemma of 3,160 pairs 10 s); with
+`some_eq`'s side ascribed too, every step assigned a metavariable its tail of
+`some_eq` (1.2 s, and 6.0 s at 7,140 pairs); now 0.3 s, 0.7 s at 7,140 and
+2.4 s at 21,736. Any other `some_eq` keeps the former proofs. On
+`distinct_under_an_or(n)` (`(or p (distinct c0 ... c(n-1)))`, `(not p)`, the
+last two equal; one Lean at a time): 20 constants 0.28 MB, 10.4 s, 0.78 GB
+-> 0.05 MB, 0.5 s, 0.42 GB; 30 constants 1.29 MB failing after 21.4 s out of
+heartbeats -> 0.11 MB, 0.7 s; 80 constants (3,160 pairs) 60.98 MB -> 0.77
+MB, 3.1 s, 0.89 GB. From 120 constants the text (1.73 MB at 120, 5.32 MB at
+209) fails in another lemma, quadratic in the disjuncts of `some_eq`: its or
+gate's clause `(or some_eq (not e))` for the last pair, which injects `e`
+into `some_eq` by as many `Or.inr` as pairs (`_gate_contradiction`; 1.0 s at
+80 constants, 5.2 s and out of heartbeats at 120). No sample text changes
+(none has a `distinct` below the root). The covering clause's inputs (every
+pair refuted) also go through the tseitin clause of `some_eq`, whose `_litK`
+bindings and nested `Or.elim` are quadratic (BACKLOG). Tests:
+`test_proof_to_lean_wide.py` (`TestDistinctGateClauses`: 30 and 80
+constants within 600 bytes a pair and verified, and each helper verified on
+inputs that write the pairs' equalities first, flipped or not).
+
 ### An euf lemma is proved by the path of its congruence closure (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of a conflict. An euf
