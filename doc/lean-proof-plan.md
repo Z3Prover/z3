@@ -5430,6 +5430,35 @@ binary successfully with the remaining checks unrun.
 
 ## Arithmetic proof infrastructure
 
+### Z3's rewrites of div and mod by a term (2026-12-05)
+
+Z3's arith rewriter simplifies a division by a term further than the
+Euclidean facts of the previous note let grind follow: `(div y y)` and
+`(mod y y)` to `1` and `0` away from zero, `(div (- y) y)` to `-1`,
+`(mod (+ a y) y)` to `(mod a y)`, `(mod (mod x y) y)` to `(mod x y)` away
+from zero, and `(mod x (* -1 y))` to `(mod x y)`. Such inputs exported but
+failed in Lean with "grind failed", through both proof sources.
+`_division_helpers` now states the library facts behind them
+(`_division_rewrite_facts`), each an equation over Lean's `/` and `%`
+proved in place:
+- `x % y = 0` and `x / y = k` under `y != 0` when the dividend is `k * y` as
+  linear forms (`Int.mul_emod_left`, `Int.mul_ediv_cancel`);
+- `x % y = x' % y` and `x / y = x' / y + k` under `y != 0` when another
+  division by the same `y` has a dividend `x'` with `x = x' + k * y`
+  (`Int.add_mul_emod_self_right`, `Int.add_mul_ediv_right`);
+- `(mod a y) % y = a % y` under `y != 0`, through the else branch of the
+  inner ite (`ite_eq_right`, `Int.emod_emod`);
+- the negated-divisor fact `Int.emod_neg` for `(* -1 y)` and `(* y -1)` as
+  for `(- y)` (the legacy proof object states `(- y)` as a product).
+
+The equations relate the rendered terms by `omega`. At `y = 0` the ites
+keep `_div0`/`_mod0`, which nothing constrains, so the same lemmas without
+the guard `y != 0` still fail in Lean. Ported from loop/lean 1a354d0c4.
+Tests: `test_proof_to_lean_division_rewrites.py` (15 inputs verified in
+Lean through the clause log and the legacy proof object, three guarded
+lemmas verified, their unguarded versions over satisfiable inputs never
+published).
+
 ### Integer div and mod by a term (2026-12-05)
 
 `(div x y)` and `(mod x y)` with a divisor that is not a constant were

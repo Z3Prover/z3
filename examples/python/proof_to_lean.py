@@ -4818,12 +4818,15 @@ def _division_helpers(graph, reachable, atom_indices, variable_indices):
     and 0 <= x % y < |y| when y is not zero, the library's theorems
     (Int.mul_ediv_add_emod, Int.emod_nonneg, Int.emod_lt) over the
     dividend and divisor; at zero the step has the ite's other branch,
-    _div0 or _mod0, which nothing constrains.
+    _div0 or _mod0, which nothing constrains. Z3's rewriter's shapes of a
+    dividend (a multiple of the divisor, another dividend plus one, a mod by
+    the same divisor) get the library facts of _division_rewrite_facts.
     """
     def child(sub):
         return "(%s)" % _inline(graph, sub, atom_indices, variable_indices)
 
     helpers, seen = [], set()
+    groups = {}  # the dividends of the divisions above, by divisor (_division_rewrite_facts)
     for node in sorted(reachable):
         if graph.kind(node) not in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) or _integer_divisor(graph, node) is not None:
             continue
@@ -4851,12 +4854,118 @@ def _division_helpers(graph, reachable, atom_indices, variable_indices):
                 helpers += ["  have _dv%d_6 := fun (_h : %s) => Int.mul_ediv_cancel_left %s _h" % (
                     node, nonzero, child(second)), "  have _dv%d_7 := Int.mul_emod_right %s %s" % (
                     node, divisor, child(second))]
-        if graph.kind(pair[1]) == z3.Z3_OP_UMINUS:
-            # Z3's axiom (= (mod x y) (mod x (- y))): the remainder by -y is that by y.
-            negated = child(graph.arguments(pair[1])[0])
+        negated = _negated_divisor(graph, pair[1])
+        if negated is not None:
+            # Z3's axiom (= (mod x y) (mod x (- y))), and its rewrite of (mod x (* -1 y)) to (mod x y): the
+            # remainder by -y is that by y.
+            negated = child(negated)
             helpers.append("  have _dv%d_5 : %s %% %s = %s %% %s := by rw [show %s = -%s by omega]; exact Int.emod_neg %s %s"
                            % (node, dividend, divisor, dividend, negated, divisor, negated, dividend, negated))
+        helpers += _division_rewrite_facts(graph, node, pair, child, nonzero, groups)
+        groups.setdefault(pair[1], []).append(pair[0])
     return helpers
+
+
+def _negated_divisor(graph, divisor):
+    """The node y of a divisor written (- y), (* -1 y), or (* y -1), or None."""
+    arguments = graph.arguments(divisor)
+    if graph.kind(divisor) == z3.Z3_OP_UMINUS:
+        return arguments[0]
+    if graph.kind(divisor) == z3.Z3_OP_MUL and len(arguments) == 2:
+        for factor, other in (arguments, arguments[::-1]):
+            if _numeral_expression_value(graph, factor) == -1:
+                return other
+    return None
+
+
+def _linear_form(graph, node):
+    """The linear form of an Int term: (atoms -> nonzero coefficient, constant), or None if it has none."""
+    terms = {}
+    try:
+        constant = _linear_term(graph, node, Fraction(1), terms)
+    except ReconstructionError:
+        return None
+    return {atom: coefficient for atom, coefficient in terms.items() if coefficient}, constant
+
+
+def _integer_multiple(graph, node, divisor):
+    """The nonzero integer k with node = k * divisor as linear forms (over the same atoms), or None."""
+    form, base = _linear_form(graph, node), _linear_form(graph, divisor)
+    if form is None or base is None or not base[0]:
+        return None
+    atom = next(iter(base[0]))
+    k = form[0].get(atom, Fraction(0)) / base[0][atom]
+    if k == 0 or k.denominator != 1 or form[1] != k * base[1] \
+            or set(form[0]) != set(base[0]) or any(form[0][a] != k * c for a, c in base[0].items()):
+        return None
+    return k
+
+
+def _difference_multiple(graph, first, second, divisor):
+    """The nonzero integer k with first = second + k * divisor as linear forms, or None."""
+    forms = [_linear_form(graph, n) for n in (first, second, divisor)]
+    if any(form is None for form in forms) or not forms[2][0]:
+        return None
+    (one, c1), (two, c2), (base, c3) = forms
+    difference = {atom: one.get(atom, Fraction(0)) - two.get(atom, Fraction(0)) for atom in set(one) | set(two)}
+    difference = {atom: c for atom, c in difference.items() if c}
+    atom = next(iter(base))
+    k = difference.get(atom, Fraction(0)) / base[atom]
+    if k == 0 or k.denominator != 1 or c1 - c2 != k * c3 \
+            or set(difference) != set(base) or any(difference[a] != k * c for a, c in base.items()):
+        return None
+    return k
+
+
+def _division_rewrite_facts(graph, node, pair, child, nonzero, groups):
+    """Lean's facts behind Z3's rewrites of a div or mod by the term y (arith_rewriter's mk_idiv_core, mk_mod_core).
+
+    For the dividend x of node: x = k * y, as (div y y), (mod y y), (div (- y) y)
+    are rewritten to k away from zero, gives x % y = 0 and x / y = k at y != 0
+    (Int.mul_emod_left, Int.mul_ediv_cancel); x = x' + k * y for the dividend
+    x' of an earlier division by the same y, as (mod (+ a y) y) is rewritten to
+    (mod a y), gives x % y = x' % y and x / y = x' / y + k at y != 0
+    (Int.add_mul_emod_self_right, Int.add_mul_ediv_right); x = (mod a y), as
+    (mod (mod a y) y) is rewritten to (mod a y) away from zero, gives
+    x % y = a % y at y != 0 (Int.emod_emod, through the ite's else branch).
+    Each relates Lean's / and % only: at y = 0 the ites keep _div0 and _mod0,
+    which nothing constrains.
+    """
+    dividend, divisor = child(pair[0]), child(pair[1])
+    facts = []
+
+    def by_equation(equation, quotient):
+        return "(congrArg (fun _t => _t %s %s) (show %s by omega))" % (quotient, divisor, equation)
+
+    k = _integer_multiple(graph, pair[0], pair[1])
+    if k is not None:
+        multiple = "(%s * %s)" % (_numeral("Int", k), divisor)
+        equation = "%s = %s" % (dividend, multiple)
+        facts += ["  have _dv%d_8 : %s %% %s = 0 := %s.trans (Int.mul_emod_left %s %s)" % (
+                      node, dividend, divisor, by_equation(equation, "%"), _numeral("Int", k), divisor),
+                  "  have _dv%d_9 := fun (_h : %s) => (%s.trans (Int.mul_ediv_cancel %s _h) : %s / %s = %s)" % (
+                      node, nonzero, by_equation(equation, "/"), _numeral("Int", k), dividend, divisor,
+                      _numeral("Int", k))]
+    for index, other in enumerate(groups.get(pair[1], ())):
+        k = _difference_multiple(graph, pair[0], other, pair[1])
+        if k is None:
+            continue
+        rest = child(other)
+        equation = "%s = %s + %s * %s" % (dividend, rest, _numeral("Int", k), divisor)
+        facts += ["  have _dv%d_10_%d : %s %% %s = %s %% %s := %s.trans (Int.add_mul_emod_self_right %s %s %s)" % (
+                      node, index, dividend, divisor, rest, divisor, by_equation(equation, "%"), rest,
+                      _numeral("Int", k), divisor),
+                  "  have _dv%d_11_%d := fun (_h : %s) => (%s.trans (Int.add_mul_ediv_right %s %s _h) "
+                  ": %s / %s = %s / %s + %s)" % (
+                      node, index, nonzero, by_equation(equation, "/"), rest, _numeral("Int", k), dividend,
+                      divisor, rest, divisor, _numeral("Int", k))]
+    if graph.kind(pair[0]) == z3.Z3_OP_MOD and graph.arguments(pair[0])[1] == pair[1] \
+            and _integer_divisor(graph, pair[0]) is None:
+        inner = child(graph.arguments(pair[0])[0])
+        facts.append("  have _dv%d_12 := fun (_h : %s) => ((congrArg (fun _t => _t %% %s) (ite_eq_right _h)).trans "
+                     "(Int.emod_emod %s %s) : %s %% %s = %s %% %s)" % (
+                         node, nonzero, divisor, inner, divisor, dividend, divisor, inner, divisor))
+    return facts
 
 
 def _numeral_value(graph, node):
