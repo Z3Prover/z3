@@ -158,13 +158,14 @@ static void check_nseq_ambient_bound_dependencies() {
 
 static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
-        for (bool proofs : {false, true}) {
+        for (bool proofs : {false, true}) for (unsigned bv_solver : {0u, 2u}) {
             for (lbool arith_lhs : {l_undef, l_false, l_true}) {
                 ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
                 reg_decl_plugins(m);
                 arith_util arith(m);
                 params_ref p;
                 p.set_sym("string_solver", symbol(solver));
+                p.set_uint("bv.solver", bv_solver);
                 if (arith_lhs != l_undef)
                     p.set_bool("arith_lhs", arith_lhs == l_true);
                 smt_params params;
@@ -181,7 +182,7 @@ static void check_arithmetic_normalization() {
                 expr* lhs = nullptr, *rhs = nullptr;
                 VERIFY(m.is_eq(formulas.get_formula(0), lhs, rhs));
                 bool normalized = arith.is_zero(lhs) || arith.is_zero(rhs);
-                VERIFY(normalized == (arith_lhs == l_true));
+                VERIFY(normalized == (arith_lhs == l_true || (arith_lhs == l_undef && bv_solver == 2)));
                 if (proofs) {
                     proof_checker checker(m);
                     expr_ref_vector side_conditions(m);
@@ -189,6 +190,28 @@ static void check_arithmetic_normalization() {
                 }
             }
         }
+    }
+}
+
+static void check_intblast_arithmetic_normalization_update() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    smt_params params;
+    smt::context ctx(m, params);
+    expr_ref x(m.mk_const("x", arith.mk_int()), m);
+    expr_ref y(m.mk_const("y", arith.mk_int()), m);
+    expr_ref z(m.mk_const("z", arith.mk_int()), m);
+    expr_ref equality(m.mk_eq(arith.mk_add(x, y), z), m);
+    for (unsigned bv_solver : {0u, 2u, 0u}) {
+        params_ref p;
+        p.set_uint("bv.solver", bv_solver);
+        ctx.updt_params(p);
+        expr_ref rewritten(equality, m);
+        ctx.get_rewriter()(rewritten);
+        expr* lhs = nullptr, *rhs = nullptr;
+        ENSURE(m.is_eq(rewritten, lhs, rhs));
+        ENSURE((arith.is_zero(lhs) || arith.is_zero(rhs)) == (bv_solver == 2));
     }
 }
 
@@ -2768,6 +2791,7 @@ void tst_smt_context()
     check_nseq_ambient_bound_dependencies();
     check_sequence_solver_aliases();
     check_arithmetic_normalization();
+    check_intblast_arithmetic_normalization_update();
     check_nseq_symbolic_ncontains();
     check_nseq_ground_arithmetic_replay();
     check_nseq_fixed_itos();

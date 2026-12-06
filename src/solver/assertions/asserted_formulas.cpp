@@ -131,6 +131,10 @@ void asserted_formulas::push_assertion(expr * e, proof * pr, vector<justified_ex
 
 void asserted_formulas::updt_params(params_ref const& p) {
     m_params.append(p);
+    // Int-blasting benefits from the same equality normalization as inequalities.
+    m_params.set_default_bool("arith_lhs", m_smt_params.m_bv_solver == 2);
+    m_rewriter.updt_params(m_params);
+    flush_cache();
     m_reduce_pending = true;
 }
 
@@ -140,6 +144,7 @@ void asserted_formulas::set_eliminate_and(bool flag) {
     m_reduce_pending = true;
     if (m_smt_params.m_pull_cheap_ite) m_params.set_bool("pull_cheap_ite", true);
     m_params.set_bool("elim_and", flag);
+    m_params.set_default_bool("arith_lhs", m_smt_params.m_bv_solver == 2);
     m_params.set_bool("arith_ineq_lhs", true);
     m_params.set_bool("sort_sums", true);
     m_params.set_bool("rewrite_patterns", true);

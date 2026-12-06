@@ -115,7 +115,6 @@ namespace smt {
 
     void context::updt_params(params_ref const& p) {
         m_params.append(p);
-        m_asserted_formulas.updt_params(p);
         if (!m_setup.already_configured()) {
             m_fparams.updt_params(p);
         }
@@ -123,6 +122,9 @@ namespace smt {
             // selected parameters are safe to update after initialization
             m_fparams.m_max_conflicts = p.get_uint("max_conflicts", m_fparams.m_max_conflicts);
         }
+        m_asserted_formulas.updt_params(p);
+        m_rewriter.updt_params(m_asserted_formulas.get_params());
+        m_rewriter.reset();
         for (auto th : m_theory_set)
             if (th)
                 th->updt_params();
