@@ -5,6 +5,41 @@
 <body><main>
   <p><a href="../">Dashboard and live proof ticker</a> | <a href="nnf.html#structural-blockers">Structural-rule analysis</a></p>
   <h1>What the ticker and timeout counters measure</h1>
+  <h2 id="baseline-47604692809">2026-12-06: measured phase attribution across all four assigned scopes</h2>
+  <p>The immutable pre-agent baseline artifacts from
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47604692809">round 47604692809</a>, attempt 1,
+    all name source/control <code>1af9d0a988724167c0ac2b6b7e5bccb35b84e11b</code>.
+    Their disjoint assignments cover 583 inputs, all attempted with no historical ACCEPT skips.
+    There are 347 fully ACCEPT input sessions and 46 PARTIAL sessions; 60 UNKNOWN and 130
+    TIMEOUT-classified inputs remain incomplete. Complete sessions contain 3,516 ACCEPT proof
+    queries and 103 PARTIAL proof queries. This is measured baseline coverage, not a new repair gain.</p>
+  <table><thead><tr><th>Last phase at input-session deadline</th><th>Observed sessions</th></tr></thead><tbody>
+    <tr><td>Solver execution</td><td>63</td></tr>
+    <tr><td>Proof marshaling</td><td>42</td></tr>
+    <tr><td>Proof checking</td><td>53</td></tr>
+    <tr><td>Diagnostic output</td><td>0</td></tr>
+    <tr><td>Unattributed</td><td>7</td></tr>
+    <tr><td>Total input-session deadlines</td><td>165</td></tr>
+  </tbody></table>
+  <p>The 53 interrupted check phases contribute 85.546 s of observed time before termination.
+    Separately, 7,116 completed proof callbacks report 238.628 s solve, 361.192 s marshal and
+    429.516 s check, including callbacks in sessions that later become incomplete. Deadlines are
+    imposed by the scope harness's fair-share input-session budget, not by a proof-specific checker
+    resource-limit exception. An UNKNOWN response may precede a later session deadline: final
+    scope classification gives UNKNOWN precedence, while deadline measurement still records the
+    interruption. Thus the 165 deadline sessions overlap with UNKNOWN-classified inputs and must
+    not be added to the 130 TIMEOUT-classified inputs as though they were distinct cohorts.</p>
+  <p>Source/script hashes and configured budgets agree across workers; recorded native/OCaml binary
+    identities differ, so this is not a hardware-normalized performance comparison or an identical-binary
+    before/after experiment. Do not subtract these counts from earlier rounds to claim improvement or
+    regression. The earlier controlled integration's six discharged obligations and one new ACCEPT
+    proof remain a separate result, and its seven short queries having no deadline did not establish
+    global zero checker timeouts. The 164 historical unattributed deadlines are not retroactively
+    relabeled by this new instrumentation.</p>
+  <p>Numeric counters, immutable artifact IDs and SHA-256 digests of each lane's baseline analysis are
+    retained in <a href="../progress-snapshot.json">the snapshot's latest_baseline field</a>.
+    Detailed full native verification/test logs are not contained in these scope-summary artifacts;
+    this section does not claim a new full-build attestation or candidate validation.</p>
   <h2>Progress is not a sum of incomparable rounds</h2>
   <p><strong>Discharged obligations</strong> is the before-minus-after pending count on identical
     query ordinals and input hashes in fully validated candidates of the displayed round.
