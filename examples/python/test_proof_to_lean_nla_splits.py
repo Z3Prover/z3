@@ -112,6 +112,9 @@ Z3TEST_NL37 = """
 
 # (source, query) of the inputs: each exports today, and Lean rejects it.
 SPLIT_INPUTS = {
+    # 3 is no square, refuted on both sides of m <= 1 (test_proof_to_lean_sign_split pinned it
+    # as failing in Lean before).
+    "square_is_three": ("(declare-const m Int)\n(assert (= (* m m) 3))\n(check-sat)\n", None),
     "z3test_nl37_q2": (Z3TEST_NL37, 2),
     "z3test_nl37_q5": (Z3TEST_NL37, 5),
     "leike_heizmann_ex5": (LEIKE_HEIZMANN.read_text(), None),

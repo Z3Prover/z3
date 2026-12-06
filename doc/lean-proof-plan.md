@@ -5772,6 +5772,19 @@ Tests: `test_proof_to_lean_nla_implied.py`. Still open: cnf lemmas that
 mix such a derived equality with congruence (x x = 4 and x >= -1 give f(x)
 = f(2)), and a cut over a cube (8 = x^3, x <= 1).
 
+Done 2026-12-05 for lemmas refuted on both sides of a split of one atom
+(`_threshold_split`): a cut, farkas, bound, or cnf lemma over products with
+no polynomial refutation as a whole is tried split at x <= k or k < x for
+each of up to six factor atoms x and k in 0, -1, 1, each side the facts
+plus that bound, refuted by the existing search; the reconstructor proves
+it by `Int.lt_or_le` with one product combination per side, and a cnf
+lemma with such a certificate takes it before its propositional proof
+(whose theory clause no tactic proved). At most 16 searches per lemma and
+24 per certificate are spent on lemmas without one. QF_NIA
+LeikeHeizmann-WST2014-Ex5 (six cut lemmas, sign splits), z3test nl37 q2 and
+q5 and `(= (* m m) 3)` (split at 1) verify; `(= (* m m) 11)` (needs m <= 3)
+stays outside. Tests: `test_proof_to_lean_nla_splits.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear

@@ -40,7 +40,7 @@ import proof_to_lean
 from test_proof_to_lean_array import _export
 from test_proof_to_lean_lia import _STANDARD_AXIOMS, _z3_available
 from test_proof_to_lean_nonlinear import (
-    ASSUMED_BY_NLSAT, SQUARE_IS_TWO, _NONLINEAR_LEMMA, _UNCERTIFIED_HINTS, _hints, random_product_instance)
+    ASSUMED_BY_NLSAT, _NONLINEAR_LEMMA, _UNCERTIFIED_HINTS, _hints, random_product_instance)
 
 _INTS = "(declare-const m Int)\n(declare-const n Int)\n(declare-const k Int)\n"
 _CHECK = "(check-sat)\n"
@@ -107,13 +107,16 @@ NLA_INPUTS = {name: (fragment, source + _CHECK) for name, (fragment, source) in 
 # lemmas with a polynomial proof. Both are exported, and Lean rejects both.
 # A square of a sum is no product of two facts of the lemma nor the square
 # of an atom: Z3's rewriter settles the input, in a rewrite Lean does not
-# prove. That no square is 2 needs the integers: the nonlinear solver's own
-# lemma has a refutation, and the clause the log assumes ((* m m) = 2
-# implies m <= -2, which lost the literals nlsat split on) is tied to the
-# assertion by a cnf lemma that has none.
+# prove. That no square is 11 needs the integers: the nonlinear solver's own
+# lemma has a refutation, and the clause the log assumes ((* m m) = 11
+# implies m <= -4, which lost the literals nlsat split on) is tied to the
+# assertion by a cnf lemma refuted only on both sides of m <= 3, a threshold
+# beyond those the search tries (proof_to_lean._threshold_split). That no
+# square is 2 is refuted on both sides of m <= 1 and verifies
+# (test_proof_to_lean_nla_splits, z3test nl37).
 NOT_CERTIFIED = {
     "square_of_a_sum": (_INTS + "(assert (< (+ (* m m) (* 2 m n) (* n n)) 0))\n" + _CHECK, set(), 0),
-    "square_is_two": (SQUARE_IS_TWO, {"cnf", "nla"}, 1),
+    "square_is_eleven": (_INTS + "(assert (= (* m m) 11))\n" + _CHECK, {"cnf", "nla"}, 1),
 }
 
 # Seeds of test_proof_to_lean_nonlinear.random_product_instance that failed
@@ -238,10 +241,10 @@ def _not_certified(name):
     """The certificate of an input that stays outside, as the exporter writes it: none is rejected there."""
     source, _, _ = NOT_CERTIFIED[name]
     with warnings.catch_warnings():
-        # The nonlinear solver's last lemma on square_is_two is the empty clause, a theory axiom
+        # The nonlinear solver's last lemma on square_is_eleven is the empty clause, a theory axiom
         # without premises, which Z3's trimmer refuses: the replay then reads the untrimmed log,
         # with a warning. Nowhere else is a fallback expected.
-        warnings.simplefilter("ignore" if name == "square_is_two" else "error", RuntimeWarning)
+        warnings.simplefilter("ignore" if name == "square_is_eleven" else "error", RuntimeWarning)
         return _export(source)
 
 

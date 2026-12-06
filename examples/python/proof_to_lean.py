@@ -1445,6 +1445,12 @@ class _Graph:
     # node, for a lemma with an equality literal: its certificate then has
     # the bounds and the refutation of each side (_polynomial_certificate).
     polynomial_splits: dict = field(default_factory=dict, compare=False, repr=False)
+    # The atom and threshold k a polynomial certificate splits on, by node,
+    # for a lemma refuted on each side of x <= k or k < x, its certificate
+    # then has the bounds and the refutation of each side (_threshold_split).
+    polynomial_thresholds: dict = field(default_factory=dict, compare=False, repr=False)
+    # The polynomial searches _threshold_split spent on lemmas without a split refutation (_THRESHOLD_BUDGET).
+    threshold_searches: list = field(default_factory=lambda: [0], compare=False, repr=False)
     # The family and index of each uninterpreted function a map applies, by
     # the map's declaration (_map_application), once the symbols are numbered.
     map_heads: dict = field(default_factory=dict, compare=False, repr=False)
@@ -7232,6 +7238,12 @@ def _polynomial_certificate(graph, node):
             refutation = _bounds_refutation(graph, lemma[1])
             if refutation is not None:
                 graph.polynomial_certificates[node] = lemma + (refutation,)
+            else:
+                split = _threshold_split(graph, lemma[1])
+                if split is not None:
+                    atom, threshold, sides, refutations = split
+                    graph.polynomial_thresholds[node] = (atom, threshold)
+                    graph.polynomial_certificates[node] = (lemma[0], sides, refutations)
         elif sides and None not in sides:
             # A clause with one equality literal: its negation, a
             # disequality, is split on Int.lt_or_gt_of_ne into its two
@@ -7242,6 +7254,68 @@ def _polynomial_certificate(graph, node):
                 graph.polynomial_certificates[node] = (sides[0][0], tuple(bounds for _, bounds, _ in sides),
                                                        tuple(refutations))
     return graph.polynomial_certificates[node]
+
+
+# The bounds of _threshold_split: at most this many atoms of a lemma's facts
+# are split, each at the thresholds below (a sign split at 0 or -1, and 1),
+# as every attempt runs the polynomial search (z3) on both sides.
+_THRESHOLD_ATOMS = 6
+_THRESHOLDS = (Fraction(0), Fraction(-1), Fraction(1))
+# At most _THRESHOLD_LEMMA_SEARCHES of those searches per lemma (each a z3
+# call, about 0.1 s), and at most _THRESHOLD_BUDGET per certificate on lemmas
+# that have no split refutation, so a certificate of many such lemmas keeps
+# its reconstruction time; a split found costs nothing.
+_THRESHOLD_LEMMA_SEARCHES = 16
+_THRESHOLD_BUDGET = 24
+
+
+def _threshold_split(graph, bounds):
+    """A split of one atom x of the facts at k refuting both sides, or None: (x, k, (sides' bounds), (refutations)).
+
+    Some lemmas over products have no polynomial refutation as a whole but
+    one on each side of x <= k and k + 1 <= x: a sign split (QF_NIA
+    LeikeHeizmann-WST2014-Ex5's cut lemmas, k = 0: a21 * nu0 <= 0 with
+    a21 >= 1 is refuted on nu0 >= 1 by (a21 - 1) (nu0 - 1) >= 0, and on
+    nu0 <= 0 by the products of the other bounds), or a split at a
+    constant of the facts (z3test nl37, x * x = 2 and x >= -1: (x - 2)^2 >=
+    0 on x >= 2, (x + 1) (1 - x) >= 0 on x <= 1). Each side is the facts
+    and one more bound, the side's hypothesis _d of the caller's split
+    (Int.lt_or_le, _product_combination). The candidates are the atoms of
+    the facts' polynomials that are factors of products, and the
+    thresholds _THRESHOLDS (that 11 is no square needs m <= 3, which is not
+    tried); nothing found is trusted, Lean checks each side.
+    """
+    try:
+        polynomials = [expand_polynomial(bound[5][0], bound[5][1], lambda atom: _product_parts(graph, atom))
+                       for bound in bounds]
+    except (ProofExportError, ReconstructionError):
+        return None
+    factors = sorted({atom for polynomial in polynomials for monomial in polynomial if len(monomial) > 1
+                      for atom in monomial})
+    if not factors or graph.threshold_searches[0] >= _THRESHOLD_BUDGET:
+        return None
+    searches = 0
+    for atom in factors[:_THRESHOLD_ATOMS]:
+        term, structure = _term(graph, atom), _linear_structure(graph, atom)
+        for threshold in _THRESHOLDS:
+            limit = _numeral("Int", threshold)
+            # x <= k: the fact 0 <= k - x; k < x: the fact 0 <= x - (k + 1).
+            below = (term, limit, False, "_d", False, ({atom: Fraction(-1)}, threshold), structure)
+            above = (limit, term, True, "(Int.lt_iff_add_one_le.mp _d)", False,
+                     ({atom: Fraction(1)}, -threshold - 1), structure)
+            sides = (list(bounds) + [below], list(bounds) + [above])
+            if searches >= _THRESHOLD_LEMMA_SEARCHES:
+                break
+            searches += 1
+            first = _bounds_refutation(graph, sides[0])
+            if first is None:
+                continue
+            searches += 1
+            second = _bounds_refutation(graph, sides[1])
+            if second is not None:
+                return atom, threshold, sides, (first, second)
+    graph.threshold_searches[0] += searches
+    return None
 
 
 def _bounds_refutation(graph, bounds):
@@ -7296,7 +7370,15 @@ def _product_combination(graph, node):
         return None
     premises, bounds, refutation = certificate
     split = graph.polynomial_splits.get(node)
-    if split is None:
+    threshold = graph.polynomial_thresholds.get(node)
+    if threshold is not None:
+        # Refuted on each side of k < x and x <= k (_threshold_split).
+        lines, first = _product_absurd(graph, bounds[0], refutation[0], "0")
+        more, second = _product_absurd(graph, bounds[1], refutation[1], "1")
+        lines += more
+        absurd = "(Int.lt_or_le %s %s).elim (fun _d => %s) (fun _d => %s)" % (
+            _numeral("Int", threshold[1]), _term(graph, threshold[0]), second, first)
+    elif split is None:
         lines, absurd = _product_absurd(graph, bounds, refutation, "")
     else:
         # A clause with an equality literal: its negation's disequality is
@@ -10319,9 +10401,17 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     prover gives up (the clause needs a theory fact no theory clause
     supplies; the alldiff clauses Z3 simplified under a unit, which rest on
     the value of an ite of the sort under the distinct, took it until the
-    oracle read uninterpreted terms).
+    oracle read uninterpreted terms). A clause of bounds over products that
+    the polynomial search refutes only on each side of a split of one atom
+    (_threshold_split: z3test nl37, x * x = 2 and x >= -1) is proved by that
+    certificate first: its propositional refutation would rest on a theory
+    clause no tactic proves.
     """
     conclusion = graph.conclusion(node)
+    if graph.integer_products and _polynomial_certificate(graph, node) is not None \
+            and node in graph.polynomial_thresholds:
+        return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
+                            opaque_tactic=_opaque_tactic(graph, node), structural=_product_combination(graph, node))
     leaves, memo, synthetic = {}, {}, {}
     structure = _boolean_structure(graph, conclusion, atom_indices, memo, leaves, synthetic)
     bridges = _leaf_bridges(graph, leaves, synthetic)
