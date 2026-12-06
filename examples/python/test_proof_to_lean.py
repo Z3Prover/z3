@@ -2656,6 +2656,9 @@ class TestCertificateModules(unittest.TestCase):
                 ("an open command", text.replace(marker, "\nopen Classical" + marker)),
                 ("an option for the rest of the file", text.replace(marker, "\nset_option maxHeartbeats 0" + marker)),
                 ("a section", text.replace(marker, "\nsection\nend" + marker)),
+                # A mutual block of inductive types is one declaration up to its bare `end`.
+                ("a mutual block that does not end",
+                 text.replace(marker, "\nmutual\ninductive Dt_0 (U : Type) where\n  | c0 : Dt_0 U" + marker)),
                 ("a block comment", text.replace(marker, "\n/- def formula_7 -/" + marker)),
                 ("a second namespace", text + text.partition("\n")[2]),
                 ("no namespace", text.replace("namespace ", "-- ").replace("\nend ", "\n-- ")),

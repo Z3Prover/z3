@@ -331,7 +331,10 @@ _MODULE_SIZE = 1000000
 # What a top-level declaration of `reconstruct`'s text starts with (after its
 # own `set_option .. in` and comment lines, if any).
 _MODULE_DECLARATIONS = ("def ", "private def ", "noncomputable def ", "theorem ", "private theorem ", "structure ",
-                        "private structure ")
+                        "private structure ", "inductive ")
+# The inductive types of datatypes with fields are one `mutual` block, ended by
+# a bare `end` (_datatype_declarations): one declaration of `modules`.
+_MODULE_MUTUAL = ("mutual", "end")
 _RESERVED_SORTS = ("Bool", "Real", "Int", "Proof")
 # The uninterpreted sorts are one type variable; constants, functions, and
 # predicates are indexed families over argument lists, so one signature serves
@@ -12824,8 +12827,9 @@ def modules(text, limit=None, size=None):
     order, the last one unnamed and holding the end of the text (the theorem). A text of at most
     `limit` characters (_MODULE_CHARS unless given) is its own single module, unchanged.
 
-    Each module holds whole top-level declarations, at most `size` characters of them (_MODULE_SIZE
-    unless given, and never more than `limit`) or one declaration that is longer, inside the
+    Each module holds whole top-level declarations (a `mutual` block of inductive types is one),
+    at most `size` characters of them (_MODULE_SIZE unless given, and never more than `limit`) or
+    one declaration that is longer, inside the
     text's namespace and under its options; it imports the module before it, and so, transitively,
     every earlier one. `private` is dropped from the declarations, which later modules name (the
     namespace is the certificate's own). Nothing else is rewritten, and every module is checked by
@@ -12860,8 +12864,15 @@ def modules(text, limit=None, size=None):
     options = lines[start + 1:body]  # the namespace's own options, repeated in every module
     declarations = []  # the lines of each declaration, with the blank lines after it
     prefixed = False  # the last declaration has only its prefix lines so far
+    mutual = False  # inside a `mutual` block, which stays whole
     for line in lines[body:end]:
-        if line[:1] not in ("", " "):
+        if mutual:
+            mutual = line != _MODULE_MUTUAL[1]
+        elif line == _MODULE_MUTUAL[0]:
+            if not prefixed:
+                declarations.append([])
+            prefixed, mutual = False, True
+        elif line[:1] not in ("", " "):
             if line.startswith(_MODULE_DECLARATIONS):
                 if not prefixed:
                     declarations.append([])
@@ -12876,6 +12887,8 @@ def modules(text, limit=None, size=None):
         elif not declarations:
             raise ReconstructionError("cannot split Lean text at the line: %s" % line[:80])
         declarations[-1].append(line)
+    if mutual:
+        raise ReconstructionError("cannot split Lean text with a mutual block that does not end")
     groups, held = [[]], 0
     for declaration in declarations:
         length = sum(len(line) + 1 for line in declaration)

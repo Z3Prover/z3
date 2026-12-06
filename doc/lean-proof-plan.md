@@ -6340,6 +6340,17 @@ constructors and selectors.
 **Tests:** `test_proof_to_lean_datatype.py` (nine documented inputs and the
 nine Barrett files, each with the witness).
 
+**Module split (2026-12-05).** The round above did not land on the branch
+then; it was re-landed with a fix to `modules`, which splits a certificate
+above `_MODULE_CHARS` into a chain of modules. It rejected the top-level
+`mutual` line ("cannot split Lean text at the line: mutual"), so a large
+datatype certificate could not be checked. A `mutual` block is now one
+declaration up to its bare `end` (`_MODULE_MUTUAL`), a lone `inductive` one
+too, and a block that does not end is rejected. Later modules import the
+earlier ones, so the types and their `sizeOf` instances stay visible. The
+datatype tests also require every certificate to split, and they check the
+Barrett v10l80046 certificate as a chain of 2000-character modules in Lean.
+
 ### Enumeration datatypes through the clause log (2026-11-06)
 
 Every `declare-datatype(s)` was rejected by the frontend. Enumerations
