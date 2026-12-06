@@ -1750,6 +1750,30 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### An or of more than 256 disjuncts is defined in chunks (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of a disjunct's
+position. An or was one flat definition at any width, so a proof of it from
+its disjunct k, `Or.inr (... (Or.inl d))` k deep (the or gate's short clause
+`(or S (not d))`, a cnf lemma's prover, the short gate clause of a
+distinct's some_eq), had Lean assign each step's metavariable the rest of
+the or. Above `_CHUNKED_OPERANDS` (256) disjuncts an or is now defined as a
+wide conjunction is, in chunks of 32 (`formula_N_cK`), each ending in the
+next one's name, without tail theorems; `_formula_names` lists the chunks,
+so every `unfold` of the or reaches its disjuncts (a cnf lemma's unfolded
+fallback alone is rejected without them). The proofs are unchanged. One
+Lean at a time, before -> after: `false_disjunction_of_a_true_last_atom(n)`
+(`(= q (or a0 ... a(n-1)))`, `(not q)`, `a(n-1)`) 4,000 atoms 2.7 s, 0.75
+GB -> 1.6 s, 0.71 GB; 8,000 failing after 7.6 s out of heartbeats -> 3.1 s,
+1.05 GB; 32,000 failing after 22.0 s -> 21.6 s, 3.10 GB.
+`denied_disjunction_of_a_true_last_atom(n)` (`(or p (not (or a0 ...)))`,
+`(not p)`, `a(n-1)`, a cnf lemma) 8,000 atoms 8.1 -> 3.5 s; 32,000 failing
+after 49.9 s -> 23.4 s, 3.18 GB. `distinct_under_an_or(120)` failing after
+9.8 s -> 5.0 s, 1.48 GB. Texts 1.4 to 2.3% larger (the chunks' names). One
+sample text has such an or, QF_LIA ex2360_2400_100 (303 disjuncts): 14.2 ->
+12.5 s at 2.90 GB. Tests: `test_proof_to_lean_wide.py`
+(`TestDeepDisjunctInjection`, `TestChunkedDisjunctionDefinitions`).
+
 ### The and gate's clause is proved by one chain over its operands (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of an and's width. The
@@ -2009,7 +2033,9 @@ disjunction's tails are now defined at the same pairs (`rewrite_N_dK`, each
 ending in the next one's name) and each chunk's steps are a theorem of their
 own, `rewrite_N_pK : (Not chunk K) iff rewrite_N_dK`, proved from the next
 one; `rewrite_N` is `rewrite_N_p0`, as `rewrite_N_d0` unfolds to the right
-side's own flat definition. Narrower distincts keep the single block.
+side's own flat definition (since 2026-12-05 itself defined in the same
+chunks, see "An or of more than 256 disjuncts is defined in chunks").
+Narrower distincts keep the single block.
 `pinned_negated_distinct_source(n)`, the rewrite cut out with the
 definitions it names (`declaration_closure`): its own declarations need 231
 to 239 thousand heartbeats at 40 terms (about 23,000 before) and 631 to 662

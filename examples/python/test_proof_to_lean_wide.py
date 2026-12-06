@@ -352,6 +352,64 @@ def denied_conjunction_of_true_equalities(count):
     return source + "(check-sat)\n"
 
 
+def false_disjunction_of_a_true_last_atom(count):
+    """q equivalent to (or a0 ... a(n-1)), q denied, and the last atom asserted.
+
+    Z3 refutes it by the or gate's short clause (or S (not a(n-1))) of S =
+    (or a0 ... a(n-1)), a def-axiom: S is false since q is, and a(n-1)
+    holds. Its lemma proves S from a(n-1), the last of S's n disjuncts (from
+    10 to 32,000 atoms at least, 2026-12-05; from 2,000 atoms on Z3 writes
+    the clause's two literals the other way around).
+    """
+    names = ["a%d" % index for index in range(count)]
+    source = "(declare-const q Bool)\n" + "".join("(declare-const %s Bool)\n" % name for name in names)
+    source += "(assert (= q (or %s)))\n(assert (not q))\n(assert %s)\n" % (" ".join(names), names[-1])
+    return source + "(check-sat)\n"
+
+
+def denied_disjunction_of_a_true_last_atom(count):
+    """(or p (not (or a0 ... a(n-1)))), (not p), and the last atom asserted.
+
+    The or S is denied below the root, and the refutation rests on a cnf
+    lemma over the three assertions, the clause (or (not (or p (not S))) (not
+    (not p)) (not a(n-1))): its proof derives S from a(n-1), the last of its
+    n disjuncts (from 10 to 32,000 atoms at least, 2026-12-05).
+    """
+    names = ["a%d" % index for index in range(count)]
+    source = "(declare-const p Bool)\n" + "".join("(declare-const %s Bool)\n" % name for name in names)
+    source += "(assert (or p (not (or %s))))\n(assert (not p))\n(assert %s)\n" % (" ".join(names), names[-1])
+    return source + "(check-sat)\n"
+
+
+def short_or_gate_clauses(certificate):
+    """(disjuncts of S, position of a in S) for each def-axiom clause (or S (not a)) of an or S the refutation uses.
+
+    Either order of the two literals."""
+    nodes, declarations = certificate["nodes"], certificate["declarations"]
+
+    def name(index):
+        return declarations[nodes[index]["declaration"]]["name"]
+
+    seen, stack, found = set(), [certificate["proof"]], []
+    while stack:
+        index = stack.pop()
+        if index in seen:
+            continue
+        seen.add(index)
+        if name(index) == "def-axiom":
+            clause = nodes[index]["arguments"][-1]
+            literals = nodes[clause]["arguments"] if name(clause) == "or" else []
+            if len(literals) == 2 and name(literals[0]) == "not":
+                literals = literals[::-1]
+            if len(literals) == 2 and name(literals[0]) == "or" and name(literals[1]) == "not":
+                disjuncts = nodes[literals[0]]["arguments"]
+                negated = nodes[literals[1]]["arguments"][0]
+                if negated in disjuncts:
+                    found.append((len(disjuncts), disjuncts.index(negated)))
+        stack.extend(nodes[index]["arguments"])
+    return found
+
+
 def widest_def_axiom(certificate):
     """The most literals of a def-axiom clause the refutation uses (a node reachable from its root)."""
     nodes, declarations = certificate["nodes"], certificate["declarations"]
@@ -2027,6 +2085,224 @@ class TestWideAndGateClauses(_WideLeanIntegration):
     def test_the_gate_clause_of_a_denied_and_of_sixteen_hundred_equalities_verifies(self):
         # A wide margin: the chain's 1.56 MB verified in 7.0 s at 1.67 GB.
         self.assert_verifies(*self.equalities(1600))
+
+
+class TestDeepDisjunctInjection(_WideLeanIntegration):
+    """A proof of a wide or S from one of its disjuncts far into it, and its cost.
+
+    Wherever a proof establishes S from its disjunct k, the reconstruction
+    writes the injection `Or.inr (Or.inr (... (Or.inl d)))`, k `Or.inr`
+    deep (`proof_to_lean._inject`). Until 2026-12-05 S was one flat
+    definition, formula_N := (Or d0 (Or d1 (... dn))): unlike a conjunction
+    above `_CHUNKED_OPERANDS` operands, which was defined in chunks
+    (`_formula_definitions`), an or of any width was written out. Lean
+    elaborated each `Or.inr` against what was left of S, assigning a
+    metavariable that tail of S, so the injection cost it about the square
+    of k. The text was linear (130 to 140 bytes an atom below), the
+    elaboration was not. Since then an or above `_CHUNKED_OPERANDS`
+    disjuncts is defined in chunks of 32 too
+    (TestChunkedDisjunctionDefinitions), and what Lean assigns a step is at
+    most a chunk and the next one's name. The measurements below are of the
+    flat definitions.
+
+    false_disjunction_of_a_true_last_atom(n): q = (or a0 ... a(n-1)), (not
+    q), a(n-1): the refutation uses the or gate's short clause (or S (not
+    a(n-1))), whose def_axiom lemma refutes `Not S` by `a(n-1)` injected
+    n - 1 deep (`_gate_contradiction`, a false or). Measured 2026-12-05 on
+    the build of d8e53e37b, one Lean at a time (`lake env lean --trust=0
+    -DwarningAsError=true --memory=8192`, one file; the lemma's time is the
+    profiler's):
+
+        atoms                   2,000      4,000      8,000          32,000
+        Lean text               0.26 MB    0.53 MB    1.06 MB        4.39 MB
+        Lean                    1.2 s      2.7 s      FAILS 7.5 s    FAILS 21.8 s
+          the def_axiom lemma   0.3 s      1.2 s      4.7 s, out     5.6 s, out
+          peak                  0.56 GB    0.75 GB    1.11 GB        2.69 GB
+
+    ("out": "(deterministic) timeout at `isDefEq`, maximum number of
+    heartbeats (200000)" in the lemma.)
+
+    denied_disjunction_of_a_true_last_atom(n): (or p (not S)), (not p),
+    a(n-1): a cnf lemma, whose prover proof states `have _f : S := (Or.inr
+    ...)` the same way, under the lemma's 1,000,000 heartbeats: 8.0 s at
+    8,000 atoms (1.06 MB; 4.7 s of it that `refine`), and at 32,000 atoms
+    (4.38 MB) Lean FAILS after 49.0 s at 2.71 GB, out of those heartbeats
+    ("at `whnf`").
+
+    distinct_under_an_or(n) reaches the same injection in the or gate of
+    some_eq, the or of the distinct's pairs (TestDistinctGateClauses): at
+    120 constants (7,140 pairs, 1.73 MB) Lean FAILS after 9.7 s, out of
+    heartbeats in the def_axiom lemma of (or some_eq (not e)) for the last
+    pair (5.1 s).
+
+    A scratch rewrite of the same texts (state/iter-156/scratch/chunk_or.py;
+    not the fix) defines each or over more than 256 disjuncts in chunks of
+    32, the chunk's last disjunct the next chunk by name, as wide
+    conjunctions are, and leaves every proof as it is:
+
+        false_disjunction_of_a_true_last_atom   8,000: 3.0 s, 1.05 GB   32,000: 20.5 s, 3.10 GB
+        denied_disjunction_of_a_true_last_atom  32,000: 22.4 s, 3.17 GB
+        distinct_under_an_or                    120: 5.0 s, 1.48 GB
+
+    The one smtlib-sample text with an or over 256 disjuncts, QF_LIA
+    bofill-scheduling ex2360_2400_100 (303, injected 302 deep), verifies
+    either way (14.0 and 12.4 s, 2.90 GB).
+
+    (8.4 s of each 32,000-atom check is Lean parsing the cnf lemma's grind
+    fallback, one `unfold` of 32,000 names.) The tests assert Lean's verdict,
+    a linear text, and that no budget was raised to get there (the def_axiom
+    lemmas keep Lean's default 200,000 heartbeats, no declaration has more
+    than 1,000,000); nothing about how S or the injection is written.
+    """
+
+    # The most heartbeats a declaration may set (the cnf lemmas' budget).
+    MOST_HEARTBEATS = 1000000
+
+    # The whole text, an atom (or a pair of the distinct): 130 to 140 bytes
+    # with the flat ors for both atom families at 8,000 and 32,000 atoms, 243
+    # a pair for the distinct of 120 constants; with the chunks 2% more. A
+    # margin for a few names a chunk.
+    BYTES_AN_ATOM = 250
+    BYTES_A_PAIR = 400
+
+    def assert_within_budgets(self, text):
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if "maxHeartbeats" not in line:
+                continue
+            budget = re.fullmatch(r"\s*set_option maxHeartbeats (\d+) in", line)
+            self.assertIsNotNone(budget, line)
+            self.assertTrue(0 < int(budget.group(1)) <= self.MOST_HEARTBEATS, line)
+            following = index + 1
+            while lines[following].lstrip().startswith("set_option "):
+                following += 1
+            self.assertNotIn("theorem def_axiom_", lines[following])
+
+    def assert_verifies(self, source, certificate, text):
+        self.assert_within_budgets(text)
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
+        self.assertNotIn("sorryAx", report)
+        if ".unsat' does not depend on any axioms" not in report:
+            axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
+            self.assertLessEqual({name.strip() for name in axioms.split(",")}, _STANDARD_AXIOMS)
+
+    def reconstructed(self, source, count, bound, fragment="propositional", certificate=None):
+        if certificate is None:
+            certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], fragment)
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertLessEqual(len(text), bound * count, "%d: the certificate is %d characters" % (count, len(text)))
+        return source, certificate, text
+
+    def short_gate(self, count):
+        source = false_disjunction_of_a_true_last_atom(count)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        # The refutation keeps using the gate clause of the last disjunct.
+        self.assertIn((count, count - 1), short_or_gate_clauses(certificate))
+        return self.reconstructed(source, count, self.BYTES_AN_ATOM, certificate=certificate)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_an_or_of_eight_thousand_atoms_from_its_last_verifies(self):
+        # With the flat or: 1.06 MB, and Lean out of heartbeats in the
+        # def_axiom lemma of (or (not a7999) S) after 7.5 s (4.7 s in that
+        # lemma; 1.2 s at 4,000 atoms). With the or in chunks of 32 the text
+        # checks in 3.1 s.
+        self.assert_verifies(*self.short_gate(8000))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("an or of 32,000 atoms proved from its last: with a flat or Lean ran out of heartbeats in "
+                            "the gate lemma's injection from 8,000 atoms on; about 21 s of Lean in chunks")
+    def test_an_or_of_thirty_two_thousand_atoms_from_its_last_verifies(self):
+        # Export and reconstruction take about 20 s. With the flat or Lean
+        # failed after 21.8 s (heartbeats, the def_axiom lemma). A wide
+        # margin: in chunks, 4.49 MB verified in 21.6 s at 3.10 GB.
+        self.assert_verifies(*self.short_gate(32000))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("a denied or of 32,000 atoms, its cnf lemma proving the or from its last disjunct: "
+                            "with a flat or Lean ran out of the lemma's heartbeats; about 23 s of Lean in chunks")
+    def test_a_denied_or_of_thirty_two_thousand_atoms_from_its_last_verifies(self):
+        # Export and reconstruction take about 7 s. With the flat or Lean
+        # failed after 49.0 s (the cnf lemma's 1,000,000 heartbeats). A wide
+        # margin: in chunks, 4.49 MB verified in 23.4 s at 3.18 GB.
+        count = 32000
+        self.assert_verifies(*self.reconstructed(denied_disjunction_of_a_true_last_atom(count), count,
+                                                 self.BYTES_AN_ATOM))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("some_eq of a distinct of 120 constants (7,140 pairs) proved from its last pair: with a "
+                            "flat or Lean ran out of heartbeats in that gate lemma; about 5 s of Lean in chunks")
+    def test_the_or_gate_of_some_eq_of_a_distinct_of_one_hundred_twenty_constants_verifies(self):
+        # Export and reconstruction take about 3 s. With the flat or Lean
+        # failed after 9.7 s (heartbeats, the def_axiom lemma of (or some_eq
+        # (not e)), 5.1 s). A wide margin: in chunks, 1.76 MB verified in 5.0
+        # s at 1.48 GB.
+        count = 120
+        pairs = count * (count - 1) // 2
+        self.assert_verifies(*self.reconstructed(distinct_under_an_or(count), pairs, self.BYTES_A_PAIR, "qf_uf"))
+
+
+class TestChunkedDisjunctionDefinitions(_WideLeanIntegration):
+    """An or above _CHUNKED_OPERANDS disjuncts is defined in chunks, as a wide conjunction is (_formula_definitions).
+
+    Chunk k ends in chunk k + 1 by its name, so a proof of the or from a
+    disjunct far into it is linear in Lean (TestDeepDisjunctInjection); an
+    `unfold` of the or names its chunks after it, in order (_formula_names).
+    """
+
+    def test_an_or_above_the_limit_is_defined_in_chunks_that_unfold_to_it(self):
+        # No Lean: the definitions, through the legacy core.
+        stride, limit = proof_to_lean._AND_ELIM_STRIDE, proof_to_lean._CHUNKED_OPERANDS
+        for width in (limit, limit + 1, limit + stride, 1000):
+            source = wide_disjunction(width)
+            certificate = proof_certificate.export_certificate(source)
+            text = proof_to_lean.reconstruct(source, certificate)
+            with patch.object(proof_to_lean, "_CHUNKED_OPERANDS", width):
+                whole = proof_to_lean.reconstruct(source, certificate)
+            flat, chunked = formula_definitions(whole), formula_definitions(text)
+            (name,) = [name for name, body in flat.items() if body.count("(Or ") == width - 1]
+            chunks = [chunk for chunk in chunked if chunk.startswith(name + "_c")]
+            count = (width + stride - 1) // stride if width > limit else 1
+            with self.subTest(width=width):
+                # Chunk k is written before chunk k - 1, which names it, and all before the or.
+                self.assertEqual(chunks, ["%s_c%d" % (name, chunk) for chunk in reversed(range(1, count))])
+                self.assertEqual(set(chunked) - set(chunks), set(flat))
+                if width <= limit:
+                    self.assertEqual(text, whole)
+                    continue
+                # Every chunk but the last holds a stride of disjuncts and then the next chunk;
+                # with the chunks unfolded, the definition is the or written out. No theorems.
+                body = chunked[name]
+                for chunk in reversed(chunks):
+                    self.assertEqual(body.count("(Or "), stride)
+                    self.assertTrue(body.endswith("(%s _atoms)" % chunk + ")" * stride), chunk)
+                    body = chunked[chunk]
+                self.assertEqual(body.count("(Or "), (width - 1) % stride)
+                self.assertEqual(unfolded(self, chunked, name), flat[name])
+                self.assertNotIn("theorem %s_t" % name, text)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_unfolded_fallback_of_a_cnf_lemma_reaches_into_the_chunks_of_an_or(self):
+        # denied_disjunction_of_a_true_last_atom(300) with the cnf lemma's
+        # structural proof withheld: the lemma is the unfolded fallback
+        # alone, and grind needs the last disjunct of S, in S's last chunk.
+        # With S's chunks left out of the `unfold`, Lean rejected the lemma
+        # (2026-12-05): the disjunct a299, folded in S's last chunk, was not
+        # there for `unfold` to unfold.
+        count, stride = 300, proof_to_lean._AND_ELIM_STRIDE
+        source = denied_disjunction_of_a_true_last_atom(count)
+        certificate = self.export(source, "clause-log")
+        found = proof_to_lean._cnf_refutation
+        with patch.object(proof_to_lean, "_cnf_refutation",
+                          lambda *args, **kwargs: (None,) + found(*args, **kwargs)[1:3] + (None,)):
+            text = proof_to_lean.reconstruct(source, certificate)
+        (name,) = chunked_definitions(formula_definitions(text))
+        chunks = [name] + ["%s_c%d" % (name, chunk) for chunk in range(1, (count + stride - 1) // stride)]
+        (lemma,) = lemma_texts(text)
+        self.assertNotIn("first", lemma)
+        self.assertIn(" %s " % " ".join(chunks), lemma.split("\n  unfold ", 1)[1].split("\n", 1)[0] + " ")
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertNotIn("sorryAx", report)
 
 
 if __name__ == "__main__":

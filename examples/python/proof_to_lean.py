@@ -188,7 +188,8 @@ _REFUTED_STRIDE = 8
 # projection passes at most a chunk, whose type is a chunk long: the cnf
 # and theory lemmas' prover and and-elim both start from them. A `lemma`
 # step's clause of more literals than this is proved in pieces of as many
-# (_cases_lemma_pieces).
+# (_cases_lemma_pieces). An or of more disjuncts is defined in the same chunks,
+# which bound what Lean assigns a step of a proof of it from a disjunct.
 _CHUNKED_OPERANDS = 256
 _NORMALIZED_REWRITE_ATOMS = 16
 # Condition leaves (Boolean variables and linear atoms) an ite term of a
@@ -1637,6 +1638,12 @@ class _Graph:
         return wide
 
     @functools.cached_property
+    def wide_disjunctions(self):
+        """The number of disjuncts of every or defined in chunks (_CHUNKED_OPERANDS), by node."""
+        return {node: len(self.arguments(node)) for node in range(len(self.nodes))
+                if self.kind(node) == z3.Z3_OP_OR and len(self.arguments(node)) > _CHUNKED_OPERANDS}
+
+    @functools.cached_property
     def integer_products(self):
         """Whether some Int node is a product of two or more nonconstant factors (_is_product)."""
         return any(self.decl(node).range == "Int" and _is_product(self, node) for node in range(len(self.nodes)))
@@ -2856,8 +2863,8 @@ def _conjuncts(graph, node, term, formula):
 
 
 def _formula_names(graph, node):
-    """The definitions a Bool node unfolds through: its own, then the chunks of a wide conjunction."""
-    count = graph.wide_conjunctions.get(node, 0)
+    """The definitions a Bool node unfolds through: its own, then the chunks of a wide conjunction or or."""
+    count = graph.wide_conjunctions.get(node) or graph.wide_disjunctions.get(node, 0)
     return ["formula_%d" % node] + ["formula_%d_c%d" % (node, chunk)
                                     for chunk in range(1, (count + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE)]
 
@@ -2868,7 +2875,7 @@ def _chunk_tail(graph, node):
 
 
 def _formula_definitions(graph, node, signature, atom_indices):
-    """The definition of a Bool node; a wide conjunction (graph.wide_conjunctions) is defined in chunks.
+    """The definition of a Bool node; a wide conjunction or or (graph.wide_conjunctions, wide_disjunctions) in chunks.
 
     Chunk k is formula_N_ck: _AND_ELIM_STRIDE operands and then the next
     chunk by its name, the first chunk being formula_N itself, so the
@@ -2879,16 +2886,30 @@ def _formula_definitions(graph, node, signature, atom_indices):
     operand i in less than a chunk's projections from formula_N_t(i //
     _AND_ELIM_STRIDE) (_chunk_tail), over types a chunk long: see
     _CHUNKED_OPERANDS.
+
+    An or is defined in the same chunks, with no theorems. A proof of the
+    or from its disjunct k is k `Or.inr` deep (_inject), and Lean assigns
+    each one's metavariable what is left of the or: written out, the rest
+    of the or, so the proof cost Lean the square of k (the or gate's
+    clause (or S (not a)) of the last of 8,000 disjuncts,
+    false_disjunction_of_a_true_last_atom, ran out of heartbeats); in
+    chunks, at most a chunk and the next one's name.
     """
-    if node not in graph.wide_conjunctions:
+    if node in graph.wide_disjunctions:
+        operands, connective, unit = [_formula(graph, child) for child in graph.arguments(node)], "Or", "False"
+    elif node in graph.wide_conjunctions:
+        operands, connective, unit = _conjuncts(graph, node, lambda child: _term(graph, child),
+                                                lambda child: _formula(graph, child)), "And", "True"
+    else:
         return ["def formula_%d %s : Prop := %s" % (node, signature, _formula_body(graph, node, atom_indices))]
-    operands = _conjuncts(graph, node, lambda child: _term(graph, child), lambda child: _formula(graph, child))
     names = _formula_names(graph, node)
     applied = ["(%s _atoms%s)" % (name, graph.valuation) for name in names]
     lines = []
     for chunk in reversed(range(len(names))):  # a chunk's definition names the next one
         parts = operands[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE] + applied[chunk + 1:chunk + 2]
-        lines.append("def %s %s : Prop := %s" % (names[chunk], signature, _fold("And", parts, "True")))
+        lines.append("def %s %s : Prop := %s" % (names[chunk], signature, _fold(connective, parts, unit)))
+    if connective == "Or":
+        return lines
     tail = _chunk_tail(graph, node)
     for chunk in range(1, len(names)):
         lines.append("theorem formula_%d_t%d %s (_h : %s) : %s := %s%s" % (
@@ -9968,8 +9989,9 @@ def _negated_distinct_rewrite(graph, node, left, right):
     the same pair on, defined in the same chunks (each ending in the next
     one's name), and proved from rewrite_N_p(K+1) after the chunk's steps,
     so that no step sees more than a chunk of either side. Unfolded,
-    rewrite_N_d0 is the disjunction written out, the right side's own
-    definition: rewrite_N is rewrite_N_p0 by definitional unfolding. A
+    rewrite_N_d0 is the disjunction written out, as is the right side's own
+    definition (in the same chunks, graph.wide_disjunctions): rewrite_N is
+    rewrite_N_p0 by definitional unfolding. A
     distinct of at most _CHUNKED_OPERANDS pairs keeps the one block.
     """
     if graph.kind(left) != z3.Z3_OP_NOT:

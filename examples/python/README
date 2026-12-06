@@ -831,6 +831,15 @@ QF_IDL parity/10.700.graph, 36 and-elims out of an assertion of 115,040
 operands, held 3,339 such lets in its theorem and ran out of heartbeats, and
 verifies without them.
 
+An or of more than 256 disjuncts is defined in the same chunks (since
+2026-12-05): formula_N holds its first 32 disjuncts and then formula_N_c1,
+and so on, with no theorems (nothing projects out of an or). Unfolded, the
+chunks are the or written out, and every `unfold` of the or in a proof names
+its chunks after it. A proof of the or from its disjunct k is k `Or.inr`
+deep, and Lean assigns each step what is left of the or: written out, the
+or gate's clause for the last of 8,000 disjuncts ran out of heartbeats; in
+chunks, no step sees more than a chunk and the next chunk's name.
+
 Arithmetic in Lean
 ------------------
 
