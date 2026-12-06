@@ -1750,6 +1750,37 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A classical lemma naming many witnesses writes them in place (2026-12-06)
+
+Scale, not breadth: two costs of a wide and gate refuted in the arithmetic
+or uninterpreted slice. An outlined lemma there took each decidability
+witness it names by its own `let _dfN := Classical.propDecidable F`, one
+under the other, so the lemma applying the def_axiom of an and over n
+operands (whose chain decides each operand by its witness) nested n lets.
+A lemma naming more than 64 witnesses (`_CLASSICAL_WITNESS_LETS`) now
+writes each use as `(Classical.propDecidable F)`; below that the lets stay.
+The same axioms as before (those the classical slices already report). A
+witness used k times is written k times, but it is nearly always used once
+in its lemma (54,340 of 54,491 lets in 150 sample texts), and each of the
+10 lemmas rewritten in them shrank, one using a witness 26 times. A lemma
+binding a name of a witness's shape itself (`have _dN`, an array default
+fact) keeps its lets. Separately, `_resolution` compared
+every literal of a clause with every unit (quadratic in Python); it now
+indexes the units, with the same eliminations, so byte-identical texts.
+One Lean at a time, before -> after (as the tests check, a chain of modules
+above 8 MB), `denied_conjunction_of_true_equalities(n)` (qf_uf): 3,200
+equalities 3.15 -> 3.08 MB, 30.3 s, 3.73 GB -> 8.9 s, 2.08 GB; 6,400 6.38 ->
+6.23 MB, failing after 131 s out of heartbeats in that lemma -> 32.0 s, 3.86
+GB; 12,800 12.88 -> 12.57 MB (14 modules), failing after 270 s -> 105.4 s,
+2.32 GB; reconstruction 14.4 -> 2.2 s at 6,400 and 53.3 -> 4.8 s at 12,800
+(export 4.9 and 9.7 s).
+`false_conjunction_of_true_atoms(n)` (propositional, texts unchanged):
+reconstruction 12.3 -> 0.8 s at 6,400 atoms, 47.8 -> 1.7 s at 12,800. Six
+sample texts change (a lemma with 67 to 240 witnesses), and verify in the
+same time as before (qlock-4-10-9 226.4 -> 224.8 s as 74 modules,
+simple_startup_15nodes 19.5 -> 19.3 s). Tests:
+`test_proof_to_lean_wide_and.py`.
+
 ### A propositional certificate's decidability witnesses are one bundle (2026-12-06)
 
 Scale, not breadth: costs that grew with the square of the witnesses. The
