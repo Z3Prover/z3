@@ -2796,6 +2796,33 @@ static void check_elim_predicates_named_assertions() {
                 if (named & 2) ENSURE(core.contains(cmd.assertion_names()[1]));
             }
         }
+        for (char const* simplifier : {"simplify", "elim-predicates"}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            install_tactics(cmd);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-simplifier " + std::string(simplifier) + ")\n"
+                "(declare-const p Bool)\n"
+                "(declare-const q Bool)\n"
+                "(assert (! (and p q) :named d))\n"
+                "(check-sat)\n"
+                "(check-sat)\n"
+                "(push)\n"
+                "(assert (! (not p) :named g))\n"
+                "(check-sat)\n"
+                "(get-unsat-core)\n"
+                "(pop)\n"
+                "(check-sat)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            ENSURE(out.str() == "sat\nsat\nunsat\n(d g)\nsat\n" ||
+                   out.str() == "sat\nsat\nunsat\n(g d)\nsat\n");
+        }
     }
 }
 
