@@ -430,6 +430,32 @@ static void check_recfun_output(char const* input, char const* expected) {
     VERIFY(out.str() == expected);
 }
 
+static void check_euf_completion_canonical() {
+    for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
+        for (char const* prefix : {
+            "",
+            "(check-sat)(reset-assertions)",
+            "(push)(assert (= 2.0 2.0))(check-sat)(pop)"
+        }) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input = prefix;
+            input += "(set-simplifier euf-completion)(assert (= 1.0 ";
+            input += term;
+            input += "))(check-sat)";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            std::string expected = *prefix ? "sat\n" : "";
+            expected += "sat\n";
+            VERIFY(out.str() == expected);
+        }
+    }
+}
+
 static void check_polymorphic_instance_chain() {
     char const* decls =
         "(declare-type-var A)\n"
@@ -2773,6 +2799,7 @@ void tst_smt_context()
     check_nseq_fixed_itos();
     check_nseq_quantified_decompositions();
     check_inactive_nseq();
+    check_euf_completion_canonical();
     check_polymorphic_instance_chain();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"

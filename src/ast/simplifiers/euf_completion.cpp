@@ -1150,13 +1150,12 @@ namespace euf {
             if (get_canonical_proof(r))
                 pr = m.mk_transitivity(pr, get_canonical_proof(r));
         }
-        if (!m_canonical.get(r->get_id()))
-            m_canonical.setx(r->get_id(), r->get_expr());
-        return expr_ref(m_canonical.get(r->get_id()), m);
+        expr* c = get_canonical(r);
+        return expr_ref(c ? c : r->get_expr(), m);
     }
 
     expr* completion::get_canonical(enode* n) {
-        if (m_epochs.get(n->get_id(), 0) == m_epoch)
+        if (m_epochs.get(n->get_id(), 0) == m_epoch && n->get_id() < m_canonical.size())
             return m_canonical.get(n->get_id());
         else
             return nullptr;
