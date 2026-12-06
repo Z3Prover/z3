@@ -286,5 +286,57 @@ class TestSharedGatesAsLeaves(unittest.TestCase):
     def test_deep_legacy_iff_gate_chain_verifies(self):
         self.check_chain(16)
 
+
+def negated_conjunction_chain(depth):
+    """QF_UF over Booleans: p0 and not (p1 and not (p2 and ... pdepth)), with every pi asserted.
+
+    depth is odd, so the nesting asks for pdepth false and the units refute it.
+    """
+    lines = ["(set-logic QF_UF)"] + ["(declare-const p%d Bool)" % index for index in range(depth + 1)]
+    body = "p%d" % depth
+    for index in reversed(range(depth)):
+        body = "(and p%d (not %s))" % (index, body)
+    lines.append("(assert %s)" % body)
+    lines += ["(assert p%d)" % index for index in range(depth + 1)]
+    lines.append("(check-sat)")
+    return "\n".join(lines) + "\n"
+
+
+class TestSharedGatesOfPropositionalRewrites(unittest.TestCase):
+    """Legacy propositional rewrites whose sides share a gate: the gate is a leaf, decided without axioms.
+
+    Over negated_conjunction_chain the legacy core logs, per level, rewrites
+    such as (not (not X)) to X, whose sides share X, the gate of the whole
+    chain below. _structural_equivalence (the propositional rewrites, which
+    stay axiom-free) reads X down to its atoms and splits on each of them
+    with Decidable.em: rewrite_N grows with the depth below it, the text
+    with its square. Depth 41 is 4.6 MB and 12.3 s of Lean, depth 101 is 93
+    MB (10 s to reconstruct), depth 201 is 287 MB; the clause log's
+    certificate of depth 1,501 is 1.3 MB. Read as a leaf, X needs its own
+    decidability (Decidable.em over the gate's definition, which the
+    refutation can assume as it does for the def-axiom gates,
+    refute_with_decidable), and the rewrite is a few lines.
+    """
+
+    # Characters of Lean per level: well above a proof of constant size per
+    # rewrite (definitions, def-axioms, and the refutation are about 3 kB
+    # per level), far below the quadratic growth (111 kB per level at depth 41).
+    CHARS_PER_LEVEL = 12000
+
+    def check_chain(self, depth):
+        source = negated_conjunction_chain(depth)
+        certificate = proof_certificate.export_certificate(source)
+        self.assertEqual(certificate["fragment"], "propositional")
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertLess(len(text), self.CHARS_PER_LEVEL * depth)
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertIn("does not depend on any axioms", report)
+
+    def test_legacy_negated_conjunction_chain_verifies(self):
+        self.check_chain(41)
+
+    def test_deep_legacy_negated_conjunction_chain_verifies(self):
+        self.check_chain(101)
+
 if __name__ == "__main__":
     unittest.main()
