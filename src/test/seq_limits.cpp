@@ -148,9 +148,66 @@ static void tst_reentrant_axiom_clauses() {
     ENSURE(outer_clauses > 0 && nested_clauses > 0);
 }
 
+static void tst_incremental_bv_replay() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    seq_util seq(m);
+    bv_util bv(m);
+    params_ref p;
+    p.set_sym("string_solver", symbol("nseq"));
+    solver_ref s = mk_smt_solver(m, p, symbol("ALL"));
+    s->push();
+    expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+    s->assert_expr(m.mk_eq(x, seq.str.mk_empty(x->get_sort())));
+    for (unsigned i = 0; i < 20; ++i) {
+        expr_ref b(m.mk_fresh_const("b", bv.mk_sort(256)), m);
+        expr_ref value(bv.mk_numeral(rational(i + 1), 256), m);
+        s->assert_expr(m.mk_eq(b, value));
+    }
+    uint64_t before = m.limit().count();
+    ENSURE(s->check_sat(0, nullptr) == l_true);
+    ENSURE(m.limit().count() - before < 150000);
+    s->pop(1);
+    s->push();
+    s->assert_expr(m.mk_not(m.mk_eq(x, seq.str.mk_empty(x->get_sort()))));
+    ENSURE(s->check_sat(0, nullptr) == l_true);
+    s->pop(1);
+}
+
+static void tst_incremental_bv_sequence_bridge() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        seq_util seq(m);
+        bv_util bv(m);
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        solver_ref s = mk_smt_solver(m, p, symbol("ALL"));
+        expr_ref b(m.mk_const("b", bv.mk_sort(4)), m);
+        expr_ref x(m.mk_const("x", seq.str.mk_string_sort()), m);
+        expr_ref length(seq.str.mk_length(x), m);
+        s->assert_expr(m.mk_eq(length, bv.mk_ubv2int(b)));
+        s->push();
+        s->assert_expr(m.mk_eq(b, bv.mk_numeral(rational(1), 4)));
+        s->assert_expr(m.mk_eq(x, seq.str.mk_string("a")));
+        ENSURE(s->check_sat(0, nullptr) == l_true);
+        s->push();
+        s->assert_expr(m.mk_not(m.mk_eq(x, seq.str.mk_string("a"))));
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        s->pop(2);
+        s->push();
+        s->assert_expr(m.mk_eq(b, bv.mk_numeral(rational(2), 4)));
+        s->assert_expr(m.mk_eq(x, seq.str.mk_string("a")));
+        ENSURE(s->check_sat(0, nullptr) == l_false);
+        s->pop(1);
+    }
+}
+
 void tst_seq_limits() {
     tst_ubv_preparation_cancellation();
     tst_reentrant_axiom_clauses();
+    tst_incremental_bv_replay();
+    tst_incremental_bv_sequence_bridge();
     tst_wide_conversion_axioms();
     for (char const* index : {"3", "1024", "1025", "1000000000", "4294967295", "4294967296"}) {
         ast_manager m;

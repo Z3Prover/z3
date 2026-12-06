@@ -912,6 +912,8 @@ namespace smt {
     void theory_nseq::flush_assigned_literals() {
         seq::solver_facet_i& sf = m_ambient->solver_facet(*m_root);
         literal_vector const& lits = ctx.assigned_literals();
+        bv_util bv(m);
+        obj_hashtable<expr> fixed_bvs;
         ctx.push_trail(value_trail<unsigned>(m_lits_qhead));
         for (; m_lits_qhead < lits.size(); ++m_lits_qhead) {
             literal lit = lits[m_lits_qhead];
@@ -921,11 +923,26 @@ namespace smt {
             // The outer context instantiates quantifiers; this backend only needs ground facts.
             if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
                 continue;
+            expr* bit_arg = nullptr;
+            // These bits are already implied by a replayed equality, or by
+            // the numeral itself. Keep all other bits, including partial ones.
+            if (bv.is_bit2bool(atom, bit_arg) &&
+                (bv.is_numeral(bit_arg) || fixed_bvs.contains(bit_arg)))
+                continue;
             expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
             unsigned idx = mk_dep(assumption(lit));
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
             proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
             sf.add_constraint(e, dep, pr, symbol("seq-arith-input"));
+            // Earlier assignments may have been skipped as irrelevant, so
+            // only rely on equalities actually replayed in this batch.
+            expr* lhs = nullptr, *rhs = nullptr;
+            if (!lit.sign() && m.is_eq(atom, lhs, rhs) && bv.is_bv(lhs)) {
+                if (bv.is_numeral(lhs))
+                    fixed_bvs.insert(rhs);
+                if (bv.is_numeral(rhs))
+                    fixed_bvs.insert(lhs);
+            }
         }
     }
 
