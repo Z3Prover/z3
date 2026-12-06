@@ -71,6 +71,29 @@ static void check_sequence_solver_aliases() {
     }
 }
 
+static void check_nseq_incremental_length_model() {
+    for (char const* constraint : {
+             "(= 0 (str.len (str.replace x \"\" \"\")))",
+             "(= 0 (str.len x))",
+             "(= 2 (str.len x))"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::string input =
+            "(push 1)(declare-fun y () String)"
+            "(assert (> (str.len y) 0))(check-sat)"
+            "(declare-fun x () String)(assert " + std::string(constraint) + ")"
+            "(check-sat)(get-value (" + std::string(constraint) + "))";
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        ENSURE(out.str().find("sat\nsat\n") == 0);
+        ENSURE(out.str().find("true") != std::string::npos);
+    }
+}
+
 static void check_nseq_ambient_literal_proof() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
@@ -2764,6 +2787,7 @@ static void check_intblast_constant_multiple_index() {
 
 void tst_smt_context()
 {
+    check_nseq_incremental_length_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
     check_sequence_solver_aliases();
