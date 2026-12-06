@@ -29,7 +29,17 @@
     <section aria-labelledby="analysis-title">
       <h2 id="analysis-title">Proof improvement outcomes</h2>
       <p id="analysis-status" role="status">Loading sanitized proof analysis...</p>
-      <h3>Proof progress ticker</h3>
+      <h3>Latest integrated proof progress</h3>
+      <div id="integrated-proof-ticker" class="overview">
+        <div><strong>6</strong><span>pending obligations discharged in matched replay</span></div>
+        <div><strong>1</strong><span>complete proof query: PARTIAL to ACCEPT</span></div>
+        <div><strong>4 / 7</strong><span>ACCEPT proof queries in four complete selected inputs</span></div>
+        <div><strong>3</strong><span>pending obligations remaining in those inputs</span></div>
+      </div>
+      <p class="note"><a href="investigations/binder-replay.html#integration-47594485521">Verified combined integration, 2026-12-06</a>:
+        identical input hashes and query ordinals, base <code>1fc200e8e</code> to integrated <code>1af9d0a98</code>.
+        This selected-input result is not a new whole-corpus total or a lifetime sum.</p>
+      <h3>Round-local candidate progress ticker</h3>
       <div id="proof-ticker" class="overview" aria-live="polite"></div>
       <p class="note">Round-local, same-input candidate gains, not a lifetime sum or integrated coverage.
         A discharged rule obligation is not necessarily a complete accepted proof. ACCEPT query totals
@@ -52,7 +62,8 @@
         Each page distinguishes observed evidence from the next unexecuted localization probe.</p>
       <p><a href="investigations/nnf.html#structural-blockers">Shared analysis method, evidence pins and complete node-by-node worklist</a> |
         <a href="investigations/proof-timing.html">Timing and timeout measurement: definitions and attribution limits</a></p>
-      <p><a href="investigations/binder-replay.html#round-47557796945">2026-12-05 latest round: four obligations discharged across three separately validated candidates; PR creation still blocked by HTTP 403; integration paused</a></p>
+      <p><a href="investigations/binder-replay.html#integration-47594485521">2026-12-06: three candidates integrated; six fewer pending obligations, one more ACCEPT proof, and one successor round</a></p>
+      <p><a href="investigations/binder-replay.html#round-47557796945">Earlier individual candidate evidence: four obligations discharged before combined validation</a></p>
       <p><a href="investigations/binder-replay.html#round-47455795384">Earlier round: ITE integration and three unmerged scope/Skolem candidates</a></p>
       <p><a href="investigations/binder-replay.html#validated-cache-candidate">Match-3 scope-cache candidate: both queries ACCEPT; exact-evidence proof and remaining review boundaries</a></p>
       <p><a href="investigations/binder-replay.html#validated-ite-candidate">Integrated complementary ITE repair: all five RewritesTo queries ACCEPT</a></p>

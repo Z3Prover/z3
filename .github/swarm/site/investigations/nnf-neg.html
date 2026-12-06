@@ -28,12 +28,16 @@
     checks 4,096 per operand, allowing up to 8,193 occurrences including the wrapper. This is an
     intentional bounded admission expansion; other work, freshness and semantic gates remain.
     Individually verified production replay changes PARTIAL 2 to 1 and removes 784; sk 783 remains.
-    Fresh 381-source F* verification, native tests and 85 CLI tests passed. Combined integration
-    and independent certification are not established.</p>
-  <h2>Still unexplained: Match-5 outer 67</h2>
+    Fresh 381-source F* verification, native tests and 85 CLI tests passed individually.
+    <a href="binder-replay.html#integration-47594485521">Combined integration 47594485521</a>
+    has now passed full fresh verification, native/86-CLI tests and same-input replay; sk 783 still
+    remains. Independent certification is not claimed.</p>
+  <h2>Match-5 outer 67: now cleared in combination; former inner cause not isolated</h2>
   <p>Input SHA-256: <code>95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9</code>,
-    query 1. After the separately validated quantifier repair, sk 66 and nnf-neg 67 remain.
-    The retained worker-3 scope probe examines 59 and 227 only. It cannot establish 67's cause.</p>
+    query 1. After the separately validated quantifier repair, sk 66 and nnf-neg 67 remained.
+    On integrated <code>1af9d0a98</code>, complete replay has only sk 66 pending; nnf-neg 67 is absent.
+    This verifies a combined improvement, not its isolated cause. The retained worker-3 scope probe
+    examines 59 and 227 only. The following first-guard experiment remains unexecuted.</p>
   <ol>
     <li>Extend the retained native marshaling driver to capture 66 and all of 67's inner entries;
       preserve complete input sequencing and map UNSAT callback IDs to actual query ordinals.</li>
@@ -46,7 +50,7 @@
     <li>Competing predictions: an admission-only change should expose an already eligible proved
       equation; a freshness/context failure should remain ineligible regardless of size. If local
       semantics all pass but forward scope work fails, use the scope-sharing analysis instead.
-      Neither prediction has yet been tested at 67.</li>
+      No isolated first-guard result yet distinguishes these predictions at 67.</li>
   </ol>
   <h2>Negative tests that make the next repair meaningful</h2>
   <p>Use a wrong-polarity instance, inconsistent witness substitutions, wrong witness range,

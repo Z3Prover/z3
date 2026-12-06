@@ -19,8 +19,16 @@
     Separate candidate deltas are not added to a whole-corpus baseline total or presented as a
     combined integrated result. Repeated rounds may revisit the same proof, so these are explicitly
     round-local counters rather than an inflated lifetime sum.</p>
+  <h2>Fresh combined integration is a separate measurement cohort</h2>
+  <p><a href="binder-replay.html#integration-47594485521">Integration 47594485521</a> replayed four
+    identical complete inputs, seven queries: pending nine to three, six discharged obligations,
+    one PARTIAL-to-ACCEPT query and four ACCEPT queries afterwards (three before). These are the
+    latest integrated ticker's selected-input counts, not additions to the historical whole-corpus
+    total. All seven callbacks have phase timings and all 35 phase markers: 0.578 s solve, 0.821 s
+    marshal and 6.151 s check. No deadline occurred in these selected sessions. The full F* build's
+    verification times are a different measurement from native proof-checking time.</p>
   <h2>Completed proof phases</h2>
-  <p><strong>Current backfill, run 47557796945:</strong> 3,527 ACCEPT queries and 115 PARTIAL
+  <p><strong>Historical baseline backfill, run 47557796945:</strong> 3,527 ACCEPT queries and 115 PARTIAL
     queries in 393 complete input sessions, including 343 fully ACCEPT inputs. There are four
     discharged obligations across the three separately validated new candidates, but zero of
     their selected queries goes all the way from PARTIAL to ACCEPT. 7,191 completed callbacks

@@ -4,6 +4,11 @@
 <title>sk: witness and model-extension obligations</title><link rel="stylesheet" href="../style.css"></head><body><main>
 <p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="nnf-neg.html">Related inner Skolem admission case</a></p>
 <h1>sk: a witness equation needs a model extension</h1>
+<p><strong>Latest complete combined replay:</strong>
+<a href="binder-replay.html#integration-47594485521">integrated revision 1af9d0a98</a> leaves sk 66
+in Match-5 query 1 and sk 783 in Checker-1 query 1, one pending obligation each. Their enclosing
+nnf-neg 67/784 obligations are absent. First failed top-level Skolem guards are still unestablished;
+do not equate this residual with the previously diagnosed inner operand-size admission failure.</p>
 <p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
 18 attributed pending occurrences. One pinned example is
 <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/pulse/queries-Pulse.ElimGoto.smt2">ElimGoto</a>,

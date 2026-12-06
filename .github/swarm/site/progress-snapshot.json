@@ -4,6 +4,30 @@
   "attempt": 1,
   "source_sha": "2330c93b7647feac4955824644114c0920fba521",
   "origin": "retained-scope-artifacts-cross-checked-with-immutable-baselines",
+  "integrated_validation": {
+    "run_id": 47594485521,
+    "base_sha": "1fc200e8eeff0ac547b4301075b7b6c030e58e83",
+    "source_sha": "1af9d0a988724167c0ac2b6b7e5bccb35b84e11b",
+    "tree_sha": "9adfa1b8012edda60a0758f67ca0a5e6aa27617a",
+    "plan_sha256": "1e5b76b86c08bf8e4c0ec93754170d4f5c580989678a5e98d2bb88ddfdbc61d4",
+    "patch_sha256": "4cddb07cf984bab84a6374261ccf33d8d3ce27211e58babf1a7328e3fb8b6650",
+    "scope": "four identical complete selected inputs, seven UNSAT proof queries; not whole-corpus coverage",
+    "accepted_queries_before": 3,
+    "accepted_queries_after": 4,
+    "pending_before": 9,
+    "pending_after": 3,
+    "discharged_obligations": 6,
+    "partial_to_accept_queries": 1,
+    "query_changes": [
+      {"input": "queries-Pulse.Checker.Match-3.smt2", "sha256": "533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3", "query": 1, "before_pending": 1, "after_pending": 0},
+      {"input": "queries-Pulse.Lib.BoundedIntegers-2.smt2", "sha256": "37f843069bf7913737323e540dc85497ee1f3943a77ba78ebafd14335dd0257b", "query": 1, "before_pending": 2, "after_pending": 1},
+      {"input": "queries-Pulse.Checker.Match-5.smt2", "sha256": "95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9", "query": 1, "before_pending": 4, "after_pending": 1},
+      {"input": "queries-Pulse.Checker-1.smt2", "sha256": "3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842", "query": 1, "before_pending": 2, "after_pending": 1}
+    ],
+    "phase_measurements": {"callbacks": 7, "markers": 35, "solve_ms": 577.966, "marshal_ms": 820.823, "check_ms": 6150.873, "input_deadlines": 0},
+    "successor_run_id": 47604692809,
+    "independently_certified": false
+  },
   "measurements": {
     "accepted_queries": 3527,
     "partial_queries": 115,
