@@ -4454,10 +4454,12 @@ def _congruence_derivation(graph, node, variable_indices):
     here over the terms of the literals, with a proof forest (each merge
     records the hypothesis or the two applications with equal arguments it
     came from, _CONGRUENCE_KINDS), and the proof is that derivation written
-    out: the clause negated and peeled one disjunct at a time, one `have`
-    per hypothesis used and per congruence step (congrArg over the
-    application's body, one differing argument abstracted at a time), and
-    Eq.trans and Eq.symm along the forest's paths. Terms stay folded by
+    out: the clause negated and peeled one disjunct at a time (euf_peel_not
+    and euf_peel bind each literal's atom or its negation as its formula
+    states it, which the kernel unfolds where an equality is expected), one
+    `have` per congruence step (congrArg over the application's body, one
+    differing argument abstracted at a time), and Eq.trans and Eq.symm along
+    the forest's paths. Terms stay folded by
     name; the kernel unfolds a definition where an application's body meets
     it. grind alone proved these lemmas, at a cost growing much faster
     than the literals: a 403-literal chain took 35 s and 2.8 GB of Lean,
@@ -4470,10 +4472,19 @@ def _congruence_derivation(graph, node, variable_indices):
     (_congruence_lemma), at any size, with no grind fallback: it is checked
     here as it is written, and Lean rejecting it would be a bug, which an
     unused fallback would only hide while doubling the text (that input's
-    4.5 MB of Lean were 1.9 MB without them). None for any other step, and
-    when the replay does not reach an asserted equality (a literal over a
-    predicate, a Boolean, or a theory fact): the lemma then goes to grind,
-    with its facts, as before.
+    4.5 MB of Lean were 1.9 MB without them). Over datatypes a conflict
+    can also end without an asserted equality (contradiction below): the
+    closure merges two distinct constants of an enumeration (closed by their
+    conjunct of _m.enum_distinct), or a recognizer of a datatype with fields
+    that holds of one term (a literal, or a constructor application) is
+    carried along the class's equality to a term a literal denies it of, or
+    to an application of another constructor. These went to grind with
+    every datatype fact of every term they reach: on QF_DT
+    blocksworld_from_1_0_2_to_1_0_2_negated_goal_bmc_4, 153 of the 218 euf
+    lemmas, 699 of the certificate's 742 s of Lean CPU (now 47 s in all).
+    None for any other step, and when the replay reaches neither (a literal
+    over a predicate, a Boolean, or a theory fact): the lemma then goes to
+    grind, with its facts, as before.
     """
     if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
         return None
@@ -4496,9 +4507,20 @@ def _congruence_derivation(graph, node, variable_indices):
             sides = term_equality(literal)
             if sides is not None:
                 goals.append((position, sides))
-    if not goals:
+    # The literals ((_ is c_k) t) over a datatype with fields: (position, whether the
+    # negated clause has it hold (the literal is denied), k, t).
+    recognizers = []
+    for position, literal in enumerate(literals):
+        denied = graph.kind(literal) == z3.Z3_OP_NOT
+        atom = graph.arguments(literal)[0] if denied else literal
+        if graph.kind(atom) == z3.Z3_OP_DT_IS and graph.decl(atom).domain[0] in graph.datatypes \
+                and graph.is_term(graph.arguments(atom)[0]):
+            recognizers.append((position, denied, graph.datatype_constructor(graph.decl(atom).name),
+                                graph.arguments(atom)[0]))
+    if not goals and not graph.enumerations and not graph.datatypes:
         return None
     terms, pending = set(), [side for _, sides in hypotheses + goals for side in sides]
+    pending.extend(argument for _, _, _, argument in recognizers)
     while pending:
         term = pending.pop()
         if term not in terms and graph.is_term(term):
@@ -4538,16 +4560,13 @@ def _congruence_derivation(graph, node, variable_indices):
                 changed = True
     goal = next(((position, sides) for position, sides in goals
                   if representative[sides[0]] == representative[sides[1]]), None)
-    if goal is None:
-        return None
-    used, steps, congruences = set(), [], {}
+    steps, congruences = [], {}
 
     def oriented(proof, sides, wanted):
         return proof if sides == wanted else "(Eq.symm %s)" % proof
 
     def edge_proof(child, parent, reason):
         if reason[0] == "hypothesis":
-            used.add(reason[1])
             return oriented("_eufh%d" % reason[1], reason[2:], (child, parent))
         return oriented(congruence(*reason[1:]), reason[1:], (child, parent))
 
@@ -4613,26 +4632,113 @@ def _congruence_derivation(graph, node, variable_indices):
         congruences[(left, right)] = name
         return name
 
-    position, (left, right) = goal
+    def recognizer(sort, index):
+        return "%s.is_c%d" % (graph.datatype_type(sort), index)
+
+    def contradiction():
+        """A proof of False from a class of the closure the clause's literals make inconsistent, or None.
+
+        Two distinct constants of an enumeration in one class contradict _m.enum_distinct. A recognizer
+        of a datatype with fields that holds of a term (a denied literal, or the term a constructor
+        application) is carried along the class's equality (congrArg) to a term where a literal
+        asserts it false, or to an application of another constructor, where it is False by its
+        definition.
+        """
+        classes = {}
+        for term in sorted(terms):
+            classes.setdefault(representative[term], []).append(term)
+        for members_of_class in classes.values():
+            constants = {}
+            for term in members_of_class:
+                if graph.kind(term) == z3.Z3_OP_DT_CONSTRUCTOR and not graph.arguments(term) \
+                        and graph.decl(term).range in graph.enumerations:
+                    constants.setdefault(graph.constructor_index(graph.decl(term).name, graph.decl(term).range), term)
+            if len(constants) > 1:
+                (first, one), (second, other) = sorted(constants.items())[:2]
+                return "(%s %s)" % (_enumeration_distinct(graph, first, second), explain(one, other))
+        holds, refuted = {}, {}  # by class: (sort, k, term, proof of is_ck term or of its negation, literal or None)
+        for term in sorted(terms):
+            if graph.kind(term) == z3.Z3_OP_DT_CONSTRUCTOR and graph.decl(term).range in graph.datatypes:
+                sort = graph.decl(term).range
+                index = graph.datatype_constructor(graph.decl(term).name)
+                holds.setdefault(representative[term], []).append((sort, index, term, "(show %s %s from trivial)" % (
+                    recognizer(sort, index), _term(graph, term)), None))
+        for position, denied, index, argument in recognizers:
+            fact = (graph.decl(argument).range, index, argument, "_euf%s%d" % ("h" if denied else "n", position),
+                    position)
+            (holds if denied else refuted).setdefault(representative[argument], []).append(fact)
+        for rep, facts in holds.items():
+            for sort, index, term, proof, _ in facts:
+                for _, other_index, other, refutation, _ in refuted.get(rep, ()):
+                    if other_index == index:
+                        return "(%s (Eq.mp (congrArg %s %s) %s))" % (
+                            refutation, recognizer(sort, index), explain(term, other), proof)
+                for _, other_index, other, _, literal in facts:
+                    if other_index != index and literal is None:
+                        # other is an application of constructor other_index: is_c<index> of it is False.
+                        return "(Eq.mp (congrArg %s %s) %s)" % (recognizer(sort, index), explain(term, other),
+                                                                proof)
+        return None
+
     try:
-        proof = explain(left, right)
+        if goal is not None:
+            position, (left, right) = goal
+            proof = explain(left, right)
+        else:
+            position, proof = None, contradiction()
+            if proof is None:
+                return None
     except (RecursionError, ReconstructionError):
         return None
-    count = len(literals)
-
-    def disjunct(index, value):
-        return "(_eufn%d %s)" % (index, value if index == count - 1 else "(Or.inl %s)" % value)
-
-    lines = ["refine Classical.byContradiction fun (_eufn0 : Not %s) => ?_" % _formula(graph, conclusion)]
-    lines.extend("have _eufn%d := fun _x => _eufn%d (Or.inr _x)" % (index + 1, index)
-                 for index in range(max(used | {position})))
-    sides = dict(hypotheses)
-    lines.extend("have _eufh%d : %s = %s := Classical.byContradiction fun _x => %s" % (
-        index, _term(graph, sides[index][0]), _term(graph, sides[index][1]), disjunct(index, "_x"))
-        for index in sorted(used))
+    # The clause negated, one literal at a time (euf_peel_not, euf_peel): each binder has the
+    # literal's atom, _eufh<i>, or its negation, _eufn<i>, as its formula states it.
+    count, last = len(literals), len(literals) - 1
+    lines = []
+    for index, literal in enumerate(literals):
+        denied = graph.kind(literal) == z3.Z3_OP_NOT
+        if index < last:
+            lines.append("refine %s fun _euf%s%d => ?_" % ("euf_peel_not" if denied else "euf_peel",
+                                                            "h" if denied else "n", index))
+        elif denied:
+            lines.append("intro _eufh%d" % index)
+        else:
+            lines.append("refine Classical.byContradiction fun _eufn%d => ?_" % index)
     lines.extend(steps)
-    lines.append("exact %s" % disjunct(position, proof))
+    lines.append("exact %s" % (proof if position is None else "(_eufn%d %s)" % (position, proof)))
+    if count > 1:
+        _euf_peels()
     return lines
+
+
+# The two steps of an euf lemma's negated clause (_congruence_derivation): a
+# literal (not a) gives the hypothesis a, a literal a the hypothesis (not a).
+_EUF_PEELS = [
+    "",
+    "private theorem euf_peel_not {p q : Prop} (h : p -> q) : Not p \\/ q :=",
+    "  Classical.byCases (fun (_p : p) => Or.inr (h _p)) Or.inl",
+    "",
+    "private theorem euf_peel {p q : Prop} (h : Not p -> q) : p \\/ q :=",
+    "  Classical.byCases Or.inl (fun (_n : Not p) => Or.inr (h _n))",
+]
+
+
+def _euf_peels():
+    """Declare the steps of _EUF_PEELS before the first lemma that applies them (_declared), once per certificate."""
+    if ("euf_peel",) not in _SHARED_FACTS:
+        _SHARED_FACTS[("euf_peel",)] = "euf_peel"
+        _SHARED_DECLARATIONS.extend(_EUF_PEELS)
+
+
+def _enumeration_distinct(graph, first, second):
+    """The proof of Not (_m.ctors first = _m.ctors second), first < second constructors of one enumeration:
+    its conjunct of _m.enum_distinct (_enumeration_fields)."""
+    pairs, offset = [], 0
+    for sort in sorted(graph.enumerations):
+        count = len(graph.enumerations[sort])
+        pairs.extend((offset + i, offset + j) for i in range(count) for j in range(i + 1, count))
+        offset += count
+    index = pairs.index((first, second))
+    return "_m.enum_distinct%s%s" % (".2" * index, ".1" if index < len(pairs) - 1 else "")
 
 
 def _map_read_values(graph, conclusion):

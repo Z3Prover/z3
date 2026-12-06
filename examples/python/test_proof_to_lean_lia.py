@@ -877,7 +877,7 @@ class TestIntegerValidation(unittest.TestCase):
                             # (_congruence_lemma), else grind alone, tried first
                             # with the ites folded when the lemma reaches any.
                             self.assertNotIn("omega", block)
-                            if "fun (_eufn0 : " in block:
+                            if re.search(r" _euf[hn]0\b", block):  # the first literal's binder
                                 self.assertNotIn("grind", block)
                             else:
                                 self.assertTrue(block.endswith("\n  grind (splits := 64)")

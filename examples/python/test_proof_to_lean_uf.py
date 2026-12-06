@@ -826,8 +826,10 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn("structure Interpretation where\n  U : Type\n  elems : Nat -> U\n  funs : Nat -> List U -> U\n"
                       "  preds : Nat -> List U -> Prop\n  bool : Prop -> U\n\ndef ", text)
         signature = "(_atoms : Nat -> Prop) (_m : Interpretation)"
-        declarations = re.findall(r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable )\w+ (.*)$",
-                                  text, re.MULTILINE)
+        # (The propositional helpers, refute_with_decidable and the euf lemmas' steps, take no interpretation.)
+        declarations = re.findall(
+            r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable |euf_peel(?:_not)? )\w+ (.*)$",
+            text, re.MULTILINE)
         self.assertTrue(declarations)
         self.assertTrue(all(line.startswith(signature) for line in declarations), declarations)
         self.assertIn("theorem unsat " + signature + "\n", text)

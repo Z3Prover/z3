@@ -1750,6 +1750,28 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### euf conflicts over datatypes as derivations (2026-12-05)
+
+Scale, not breadth. Two shapes of Z3's euf conflicts over datatypes were
+not proved by their congruence derivation (`_congruence_derivation`): the
+closure merging two distinct enumeration constants (no
+positive literal), and a recognizer asserted of one term and denied of an
+equal one. Both went to grind with every datatype fact of every term they
+reach. On QF_DT `blocksworld_from_1_0_2_to_1_0_2_negated_goal_bmc_4` that was
+153 of 218 euf lemmas, 3.0 MB of Lean and 699 of its 742 s of Lean CPU (the
+probe's "Lean checking timed out"). The derivation now closes a class with
+two distinct enumeration constants by their conjunct of `_m.enum_distinct`
+(`_enumeration_distinct`), and carries a recognizer that holds of a term (a
+denied literal, or a constructor application) along the class's equality
+(`congrArg`, `Eq.mp`) to a term a literal denies it of, or to an application
+of another constructor, where it is `False` by definition. Every euf
+derivation also negates its clause more compactly: `euf_peel_not` and
+`euf_peel`, two theorems declared once per certificate, bind each literal's
+atom or its negation as the literal states it, instead of a chain of
+`Or.inr` steps and a typed `Classical.byContradiction` per hypothesis.
+bmc_4: no euf lemma calls grind, 1.86 MB of Lean, 47 s of CPU (7.6 s wall).
+Tests: `test_proof_to_lean_datatype_clash.py`.
+
 ### Propositional rewrites decide the gates both sides share as formulas (2026-12-05)
 
 Scale, not breadth. Round 7's shared leaves covered theory rewrites only. A
