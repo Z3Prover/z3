@@ -576,18 +576,13 @@ class TestEnumerationExport(unittest.TestCase):
 
     def test_other_datatypes_are_rejected(self):
         cases = {
-            "(declare-datatypes ((L 0)) (((nil) (cons (hd Int) (tl L)))))\n(declare-const x L)\n"
-            "(assert (not (= x nil)))\n(assert (= x nil))": "only enumeration datatypes",
+            # (Datatypes with fields, recursive or records over an
+            # enumeration, are certified: test_proof_to_lean_datatype.py.)
             "(declare-datatypes ((E 1)) ((par (T) ((e1) (e2)))))\n(declare-const x (E Int))\n"
             "(assert (= x (as e1 (E Int))))": "parametric datatypes are not supported",
             # SMT-LIB 2.5 lists the parameters first, without par.
             "(declare-datatypes (T) ((E A B)))\n(declare-const x (E Int))\n"
             "(assert (= x (as B (E Int))))": "parametric datatypes are not supported",
-            "(declare-datatypes ((P 0)) (((pair (fst Int) (snd Int)))))\n(declare-const x P)\n"
-            "(assert ((_ is pair) x))": "only enumeration datatypes",
-            # An accessor into an enumeration: the record is not one.
-            _COLOR + "(declare-datatypes ((P 0)) (((mk (fst Color)))))\n(declare-const p P)\n"
-            "(assert (= (fst p) red))": "only enumeration datatypes",
             # Arrays indexed by an enumeration (extensionality would have to
             # range over its finitely many values; the constant-array and
             # default-value axioms assume an infinite index sort).
