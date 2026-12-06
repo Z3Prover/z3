@@ -3622,6 +3622,9 @@ namespace {
                     TRACE(mam_path_tree, tout << "processing: #" << curr_child->get_owner_id() << "\n";);
                     enode_vector::const_iterator it2  = curr_child->begin_parents();
                     enode_vector::const_iterator end2 = curr_child->end_parents();
+                    // Equality merging must finish even when cancellation is suspended,
+                    // but the parent traversal still counts against the resource limit.
+                    m.limit().inc(curr_child->get_num_parents());
                     for (; it2 != end2; ++it2) {
                         enode * curr_parent        = *it2;
 #ifdef _PROFILE_PATH_TREE

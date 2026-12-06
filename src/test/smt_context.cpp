@@ -4,6 +4,7 @@ Copyright (c) 2015 Microsoft Corporation
 --*/
 
 #include "smt/smt_context.h"
+#include "smt/mam.h"
 #include "smt/smt_solver.h"
 #include "smt/smt_case_split_queue.h"
 #include "smt/theory_nseq.h"
@@ -692,6 +693,75 @@ static bool get_uint_stat(statistics const& st, char const* key, unsigned& value
             return true;
         }
     return false;
+}
+
+static void check_ematching_parent_rlimit() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream text;
+        text << "(declare-sort U 0)"
+             << "(declare-fun f (U U) U)(declare-fun g (U) U)"
+             << "(declare-const a U)(declare-const b U)"
+             << "(assert (forall ((x U) (y U))"
+             << " (! (= (f (g x) y) y) :pattern ((f (g x) y)))))"
+             << "(assert (= (g b) b))";
+        for (unsigned i = 0; i < 128; ++i)
+            text << "(declare-const b" << i << " U)"
+                 << "(assert (= (f a b" << i << ") b" << i << "))";
+        std::istringstream input(text.str());
+        ENSURE(parse_smt2_commands(cmd, input));
+        smt_params params;
+        params.m_relevancy_lvl = 0;
+        smt::context ctx(m, params);
+        for (unsigned i = 1; i < cmd.assertions().size(); ++i)
+            ctx.internalize(cmd.assertions()[i], false);
+        auto* q = to_quantifier(cmd.assertions()[0]);
+        smt::mam* matcher = smt::mk_mam(ctx);
+        matcher->add_pattern(q, to_app(q->get_pattern(0)));
+        app* g = to_app(to_app(cmd.assertions()[1])->get_arg(0));
+        app* f = to_app(to_app(cmd.assertions()[2])->get_arg(0));
+        auto* a = ctx.get_enode(f->get_arg(0));
+        auto* gb = ctx.get_enode(g);
+        unsigned parents = a->get_num_parents();
+        ENSURE(parents >= 128);
+        {
+            scoped_rlimit limit(m.limit(), 10);
+            uint64_t before = m.limit().count();
+            {
+                scoped_suspend_rlimit suspend(m.limit());
+                matcher->add_eq_eh(a, gb);
+                ENSURE(m.limit().not_canceled());
+            }
+            ENSURE(m.limit().count() - before >= parents);
+            ENSURE(m.limit().is_canceled());
+        }
+        dealloc(matcher);
+    }
+
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(
+        "(declare-fun l (Int Int) Int)"
+        "(assert (forall ((x Int) (y Int) (z Int))"
+        "  (= (l (l x y) z) (l 1 (l y z)))))"
+        "(assert (forall ((x Int)) (= 1 (l 1 0))))"
+        "(assert (distinct (l (l 10 20) 30) (l 1 (l 20 30))))");
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(cmd.assertions()[0]);
+    ctx.assert_expr(cmd.assertions()[1]);
+    {
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(ctx.check() == l_undef);
+    }
+    ctx.push();
+    ctx.assert_expr(cmd.assertions()[2]);
+    ENSURE(ctx.check() == l_false);
+    ctx.pop(1);
 }
 
 static void check_legacy_arith_zero_product() {
@@ -2980,6 +3050,7 @@ static void check_elim_predicates_named_assertions() {
 
 void tst_smt_context()
 {
+    check_ematching_parent_rlimit();
     check_nseq_bounded_replace_search();
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
