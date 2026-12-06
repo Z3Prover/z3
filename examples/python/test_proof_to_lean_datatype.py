@@ -35,6 +35,7 @@
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 _EXAMPLES = Path(__file__).resolve().parent
 sys.path.insert(0, str(_EXAMPLES))
@@ -90,6 +91,10 @@ class TestDatatypesWithFields(unittest.TestCase):
         # The model of the hypotheses, in the certificate's own namespace
         # (not private, so that #print axioms reaches it).
         self.assertIn("\ntheorem interpretation_nonempty : Nonempty Interpretation", text)
+        # Laid out so that a certificate above _MODULE_CHARS can be split
+        # into its chain of modules (lean_test_support.check requires it of
+        # the texts it reconstructs itself; this one is given to it).
+        proof_to_lean.modules(text, 0, proof_to_lean._MODULE_SIZE)
         _, report = lean_test_support.check(self, source, certificate, text=text,
                                             theorems=("unsat", "interpretation_nonempty"))
         self.assertIn(_STANDARD_AXIOMS, report)
@@ -106,6 +111,30 @@ class TestDatatypesWithFields(unittest.TestCase):
         for path in BARRETT:
             with self.subTest(name=path.name):
                 self.check(path.read_text())
+
+    def test_a_datatype_certificate_checks_as_a_chain_of_modules(self):
+        # A certificate above _MODULE_CHARS is checked, and published, as a
+        # chain of modules (check_and_write): the datatype declarations (a
+        # mutual block of inductive types, and what follows them) must be
+        # split at declaration boundaries like the rest of the text, the
+        # mutual block kept in one module, and the chain must check as the
+        # one file does. Round 11's review reproduced "cannot split Lean text
+        # at the line: mutual" on this input with modules(text, 2000, 2000).
+        path = _EXAMPLES / "data" / "QF_DT_barrett_v10l80046.smt2"
+        source = path.read_text()
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        text = proof_to_lean.reconstruct(source, certificate)
+        modules = proof_to_lean.modules(text, 2000, 2000)
+        self.assertGreaterEqual(len(modules), 3)
+        for _, module in modules:
+            self.assertEqual(module.count("\nmutual\n"), module.count("\nend\n"),
+                             "a mutual block is split across modules")
+        with patch.object(proof_to_lean, "_MODULE_CHARS", 2000), patch.object(proof_to_lean, "_MODULE_SIZE", 2000):
+            _, report = lean_test_support.check(self, source, certificate, text=text,
+                                                theorems=("unsat", "interpretation_nonempty"))
+        self.assertEqual(report.count("Checking "), len(modules))
+        self.assertIn(_STANDARD_AXIOMS, report)
+        self.assertIn(".interpretation_nonempty'", report)
 
     def test_the_legacy_core_rejects_them_explicitly(self):
         # As for enumerations, the legacy proof object's datatype steps are
