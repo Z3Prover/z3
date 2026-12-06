@@ -5854,6 +5854,19 @@ same path. Round 19's fuzz generator, seeds 0-1400: 68, 405, and 497 verify;
 the remaining rejections (365, 463, 529, 845, 856, 891) have no refutation
 within degree two and one split. Tests: `test_proof_to_lean_nla_cnf.py`.
 
+Done 2026-12-05 for lemmas refuted after two nested splits: `_threshold_split`
+now returns a tree of splits, a side not refuted alone split once more
+(`_THRESHOLD_DEPTH` 2), at thresholds around the integer square roots of
+the facts' constants first (`_split_thresholds`: that 11 is no square
+needs m <= 3 and m <= -4), then -5 to 5; a threshold at which a side is
+implied by the facts' own bounds on the atom is skipped (`_atom_bounds`: a
+factor pinned by two bounds). The reconstructor nests the `Int.lt_or_le`
+eliminations (`_d`, `_d1`), one product combination per leaf. Over
+products of three or more factors the search stays one split within 16
+searches. `(= (* m m) 7)`, `(= (* m m) 11)`, and round 19's fuzz seeds 365,
+463, 529, 845, 856, and 891 verify; the fuzz seeds 0-1400 have no Lean
+rejection left. Tests: `test_proof_to_lean_nla_nested_splits.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
