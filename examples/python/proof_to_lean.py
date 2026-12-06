@@ -10890,9 +10890,58 @@ def _gate_key(graph, terms, node, cache):
     return key
 
 
+def _or_gate_lemma(graph, node):
+    """Prove the or gate's clause (or (not S) d1 ... dn) of S = (or d1 ... dn), or None for any other clause.
+
+    The clause renders as `Or (Not S) T` with T S's own body, so S proved
+    by contradiction from the clause's refutation injected left proves T:
+    `_not_clause (Or.inr s)`, and Lean unfolds S against T once. Nothing
+    is bound a disjunct. The general proof below binds every literal's
+    refutation, injected as deep as its position into the clause, and
+    refutes S by one Or.elim a disjunct, nested: text quadratic in the
+    width and Lean's time about cubic (true_disjunction_of_false_atoms,
+    2026-12-05: 15.5 s on the lemma at 300 atoms, out of heartbeats at
+    400; 46.5 MB of lemma at 3,200). Only the literals after (not S) being
+    S's arguments in order, which the sat.smt core writes, are proved
+    this way; any other order falls through.
+    """
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    if len(literals) < 2 or graph.kind(literals[0]) != z3.Z3_OP_NOT:
+        return None
+    gate = graph.arguments(literals[0])[0]
+    if graph.kind(gate) != z3.Z3_OP_OR or tuple(graph.arguments(gate)) != tuple(literals[1:]):
+        return None
+    return _clause_by_contradiction(graph, node, {conclusion, gate}, [
+        "  _not_clause (Or.inr (@Decidable.byContradiction %s _df%d (fun _value => _not_clause (Or.inl _value))))" % (
+            _formula(graph, gate), gate)])
+
+
+def _clause_by_contradiction(graph, node, support, steps):
+    """The theorem def_axiom_N proving node's clause C by contradiction: (lines, support, term).
+
+    It takes a decidability witness _dfF of every formula F in support (C
+    among them), refutes C as `_not_clause`, and ends with steps, the lines
+    of the proof of False under it; term applies it as _def_axiom_lemma's
+    callers expect. Both proofs of a clause by contradiction, the or gate's
+    direct one and the general one, state the theorem here.
+    """
+    conclusion = graph.conclusion(node)
+    support = sorted(support)
+    lines = ["", "private theorem def_axiom_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph))]
+    lines.extend("    [_df%d : Decidable %s]" % (formula, _formula(graph, formula)) for formula in support)
+    lines.extend([
+        "    : %s :=" % _formula(graph, conclusion),
+        "  @Decidable.byContradiction %s _df%d fun _not_clause =>" % (_formula(graph, conclusion), conclusion),
+    ])
+    lines.extend(steps)
+    term = "(@def_axiom_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _df%d" % formula for formula in support))
+    return lines, support, term
+
+
 def _def_axiom_lemma(graph, terms, node):
     """Prove a Boolean gate clause independently of all input assertions."""
-    gate = _ite_gate_lemma(graph, terms, node)
+    gate = _ite_gate_lemma(graph, terms, node) or _or_gate_lemma(graph, node)
     if gate is not None:
         return gate
     conclusion = graph.conclusion(node)
@@ -10950,18 +10999,7 @@ def _def_axiom_lemma(graph, terms, node):
             break
     if contradiction is None:
         raise ReconstructionError("unsupported or invalid def-axiom clause at node %d" % node)
-    support = sorted(support)
-    lines = ["", "private theorem def_axiom_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph))]
-    lines.extend("    [_df%d : Decidable %s]" % (formula, _formula(graph, formula)) for formula in support)
-    lines.extend([
-        "    : %s :=" % _formula(graph, conclusion),
-        "  @Decidable.byContradiction %s _df%d fun _not_clause =>" % (_formula(graph, conclusion), conclusion),
-    ])
-    lines.extend(steps)
-    lines.append("  " + contradiction)
-    term = "(@def_axiom_%d _atoms%s%s)" % (node, graph.valuation,
-                                         "".join(" _df%d" % formula for formula in support))
-    return lines, support, term
+    return _clause_by_contradiction(graph, node, support, steps + ["  " + contradiction])
 
 
 def _linear_term(graph, node, scale, terms):

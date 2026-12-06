@@ -1750,6 +1750,35 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The or gate's clause is proved without a binder a disjunct (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of an or's width in
+text and about its cube in Lean. The or gate's clause `(or (not S) d1 ...
+dn)` of an or S below the root ("S implies one of its disjuncts", which the
+sat.smt core adds) was proved like every def-axiom clause: a `let _litK`
+binding each literal's refutation, an injection K deep into the clause, and
+then S refuted by one `Or.elim` a disjunct, each under a `fun _tail =>`
+nested in the one before. When the literals after `(not S)` are S's
+arguments in order, as Z3 writes the clause, `_or_gate_lemma` now proves it
+by `_not_clause (Or.inr s)`, s being S by contradiction from `_not_clause
+(Or.inl _)`: the clause's tail is S's body, which Lean unfolds once. Nothing
+is bound a disjunct, the lemma is about 400 characters whatever the width,
+and no axiom is used; any other clause keeps the former proof. One Lean at a
+time: `true_disjunction_of_false_atoms(n)` (`(= q (or a0 ... a(n-1)))`, `q`,
+every `ai` denied) 300 atoms 0.54 MB, 17.2 s, 1.05 GB -> 0.10 MB, 0.7 s,
+0.45 GB; 400 atoms 0.91 MB failing after 6.3 s out of heartbeats -> 0.14 MB,
+0.9 s, 0.47 GB; 3,200 atoms (46.5 MB of lemma before) 1.63 MB, 5.1 s, 1.31
+GB. `distinct_denied_before_its_pairs(n)` (the or of a distinct's pairs'
+equalities, every pair denied) 24 constants 0.52 MB, 15.2 s, 1.02 GB -> 0.14
+MB, 0.8 s, 0.48 GB; 30 constants failing after 6.4 s -> 0.21 MB, 1.1 s; 80
+constants (3,160 pairs) 2.16 MB, 6.5 s, 1.60 GB. The or gate's other
+clauses, `(or S (not dk))`, still inject dk k deep into S, and the and
+gate's clause `(or (and a0 ... an) (not a0) ... (not an))` still binds its
+literals (BACKLOG). No sample text has a def-axiom clause over 30 literals.
+Tests: `test_proof_to_lean_wide.py` (`TestWideOrGateClauses`: 400 atoms and
+30 constants, 3,200 atoms and 80 constants slow, within 1,200 bytes a
+disjunct and verified).
+
 ### A distinct's gate clauses are proved by one chain over its pairs (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of a distinct's pairs.
@@ -1783,7 +1812,8 @@ into `some_eq` by as many `Or.inr` as pairs (`_gate_contradiction`; 1.0 s at
 80 constants, 5.2 s and out of heartbeats at 120). No sample text changes
 (none has a `distinct` below the root). The covering clause's inputs (every
 pair refuted) also go through the tseitin clause of `some_eq`, whose `_litK`
-bindings and nested `Or.elim` are quadratic (BACKLOG). Tests:
+bindings and nested `Or.elim` were quadratic (linear since "The or gate's
+clause is proved without a binder a disjunct" above). Tests:
 `test_proof_to_lean_wide.py` (`TestDistinctGateClauses`: 30 and 80
 constants within 600 bytes a pair and verified, and each helper verified on
 inputs that write the pairs' equalities first, flipped or not).
