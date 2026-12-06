@@ -1666,16 +1666,23 @@ class DagBuilder:
 
     def expression(self, root):
         """Add a Bool, Real, or uninterpreted-sort z3 expression and return its node index."""
-        pending = [(root, False)]
+        nodes = self._expression_nodes
+        if root.get_id() in nodes:
+            return nodes[root.get_id()]
+        pending = [(root, None)]
         while pending:
-            expr, expanded = pending.pop()
-            if expr.get_id() in self._expression_nodes:
+            expr, children = pending.pop()
+            if children is None:
+                if expr.get_id() in nodes:
+                    continue
+                if not z3.is_app(expr):
+                    raise ProofExportError("non-application terms are not supported")
+                # The children are read once, and only those not yet nodes are visited.
+                children = expr.children()
+                pending.append((expr, children))
+                pending.extend((child, None) for child in reversed(children) if child.get_id() not in nodes)
                 continue
-            if not z3.is_app(expr):
-                raise ProofExportError("non-application terms are not supported")
-            if not expanded:
-                pending.append((expr, True))
-                pending.extend((child, False) for child in reversed(expr.children()))
+            if expr.get_id() in nodes:
                 continue
             self._alive.append(expr)
             decl = expr.decl()
@@ -1699,9 +1706,9 @@ class DagBuilder:
             domain = tuple(self.sort_name(decl.domain(i)) for i in range(decl.arity()))
             kind = z3.Z3_OP_DT_IS if decl.kind() in RECOGNIZER_KINDS else decl.kind()
             declaration = self.declaration(kind, name, domain, self.sort_name(expr.sort()), parameters)
-            arguments = [self._expression_nodes[child.get_id()] for child in expr.children()]
-            self._expression_nodes[expr.get_id()] = self.node(declaration, arguments)
-        return self._expression_nodes[root.get_id()]
+            arguments = [nodes[child.get_id()] for child in children]
+            nodes[expr.get_id()] = self.node(declaration, arguments)
+        return nodes[root.get_id()]
 
     def certificate(self, source, fragment, assertions, root, compact=False, query=0):
         nodes, declarations, counts = self.nodes, self.declarations, self.rule_counts

@@ -1750,6 +1750,25 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The clause-log replay reads each expression from z3 once (2026-12-05)
+
+Scale, not breadth. The probe's most frequent clause-log outcome is
+"native certificate production timed out", and on inputs z3 refutes in a
+twentieth of a second most of it was the Python replay, mostly z3 API
+calls: every gate clause and clause formula was built as a z3 `Or` and
+walked back into the DAG, children read twice per node, and each key and
+gate read the same kinds and children again (QF_IDL BubbleSort_safe_bgmc007:
+22.9 argument reads, 102 kind reads, and 1.34 `Or`s per certificate node).
+`_Replay.clause_node` builds a clause's node from its literals' nodes (the
+same declaration and arguments `expression` gives the disjunction,
+hash-consed), `DagBuilder.expression` reads each new node's children once
+and visits only those not yet in the DAG, and the normalizer's keys and
+`ensure_gates` share one read per AST (`_Normalizer._read`). The
+certificates are byte-identical. BubbleSort: 7.97 argument and 37.6 kind
+reads per node, replay 12.9 to 7.1 s of CPU; QF_AX swap_t2: 9.5 to 5.3 s;
+ckt_PROP3_tf_30: 10.2 to 6.1 s; gensys_brn1262: 21.4 to 14.4 s. Tests:
+`test_proof_to_lean_replay_cost.py`.
+
 ### Definitions read by one other definition are written inside it (2026-12-05)
 
 Scale, not breadth. Every term and formula node was a definition of its

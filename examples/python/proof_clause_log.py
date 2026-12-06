@@ -1455,6 +1455,16 @@ class _Normalizer:
         self.ids = {}  # canonical form -> key
         self.forms = []  # key -> canonical form
         self.sets = _KeySets()  # the operand sets of the and and or forms
+        # AST identifier -> (kind, children): _requests and _compute_form both
+        # read them, once per expression (z3's API calls were most of the replay).
+        self.reads = {}
+
+    def _read(self, expr):
+        """The kind of expr's declaration and its children, read from z3 once."""
+        read = self.reads.get(expr.get_id())
+        if read is None:
+            read = self.reads[expr.get_id()] = (expr.decl().kind(), expr.children(), expr)
+        return read
 
     def key(self, expr):
         return self._key(expr, True)
@@ -1498,18 +1508,18 @@ class _Normalizer:
 
     def _requests(self, expr, polarity):
         """The (subformula, polarity) pairs whose keys _compute_form asks for, in its order."""
-        kind = expr.decl().kind()
+        kind, children, _ = self._read(expr)
         if kind == z3.Z3_OP_NOT:
-            return [(expr.arg(0), not polarity)]
+            return [(children[0], not polarity)]
         if kind in (z3.Z3_OP_AND, z3.Z3_OP_OR):
-            return [(child, polarity) for child in expr.children()]
+            return [(child, polarity) for child in children]
         if kind == z3.Z3_OP_IMPLIES:
             return [(z3.Or(z3.Not(expr.arg(0)), expr.arg(1)), polarity)]
         if kind in (z3.Z3_OP_TRUE, z3.Z3_OP_FALSE) or kind in _ARITH_PREDICATES or (
                 kind == z3.Z3_OP_EQ and z3.is_arith(expr.arg(0))) or (
                 kind == z3.Z3_OP_DISTINCT and z3.is_arith(expr.arg(0)) and expr.num_args() == 2):
             return []
-        return [(child, True) for child in expr.children()]
+        return [(child, True) for child in children]
 
     def _intern(self, form):
         key = self.ids.get(form)
@@ -1519,9 +1529,9 @@ class _Normalizer:
         return key
 
     def _compute_form(self, expr, polarity):
-        kind = expr.decl().kind()
+        kind, children, _ = self._read(expr)
         if kind == z3.Z3_OP_NOT:
-            return self.forms[self._key(expr.arg(0), not polarity)]
+            return self.forms[self._key(children[0], not polarity)]
         if kind in (z3.Z3_OP_AND, z3.Z3_OP_OR):
             if (kind == z3.Z3_OP_AND) == polarity:
                 tag = "and"
@@ -1530,7 +1540,7 @@ class _Normalizer:
             parts = 0  # the empty set
             identity = ("true",) if tag == "and" else ("false",)
             absorbing = ("false",) if tag == "and" else ("true",)
-            for child in expr.children():
+            for child in children:
                 child_key = self._key(child, polarity)
                 child_form = self.forms[child_key]
                 if child_form == absorbing:
@@ -1561,7 +1571,7 @@ class _Normalizer:
         # signature, and a constant array by its sort.
         if kind in RECOGNIZER_KINDS:
             kind = z3.Z3_OP_DT_IS  # is-c and (_ is c) are one predicate
-        positive = (kind, tuple(self._key(child, True) for child in expr.children()),
+        positive = (kind, tuple(self._key(child, True) for child in children),
                     str(expr.decl().name()) if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_DT_CONSTRUCTOR)
                     else str(expr.decl().params()[0].name()) if kind == z3.Z3_OP_DT_IS
                     else str(numeral_value(expr)) if kind == z3.Z3_OP_ANUM
@@ -1705,6 +1715,7 @@ class _Replay:
         self.clauses = {}        # entry id -> (proof node, literal expressions)
         self.clause_keys = {}    # entry id -> precomputed literal keys for propagation
         self.literal_keys = {}   # AST id -> (literal kept alive, key)
+        self.or_declaration = None  # the declaration of or, once a clause needs it (clause_node)
         self.by_key = {}         # frozenset of literal keys -> [entry ids]
         self.occurrences = {}    # atom id -> set of entry ids
         self.units = {}          # atom id -> entry id of a unit clause
@@ -1740,19 +1751,23 @@ class _Replay:
         inferences.
         """
         pending = [literal]
+        read = self.normalizer._read  # kinds and children read from z3 once (the keys read them too)
         while pending:
-            atom, _ = _strip(pending.pop())
+            atom = pending.pop()
+            kind, args, _ = read(atom)
+            while kind == z3.Z3_OP_NOT:
+                atom = args[0]
+                kind, args, _ = read(atom)
             if atom.get_id() in self.gates:
                 continue
             self.gates[atom.get_id()] = atom
-            kind, args = atom.decl().kind(), atom.children()
             if not z3.is_bool(atom):
                 clauses = []
                 if kind == z3.Z3_OP_ITE:
                     clauses = [[z3.Not(args[0]), atom == args[1]], [args[0], atom == args[2]]]
                 pending.extend(args)
                 for clause in clauses:
-                    node = self.dag.node(self.def_axiom, [self.dag.expression(self.clause_formula(clause))])
+                    node = self.dag.node(self.def_axiom, [self.clause_node(clause)])
                     self.add_clause(node, clause)
                 continue
             if (kind in _ARITH_PREDICATES or kind == z3.Z3_OP_UNINTERPRETED
@@ -1783,7 +1798,7 @@ class _Replay:
             pending.extend(args)
             entries = self.gate_entries[atom.get_id()] = []
             for clause in clauses:
-                node = self.dag.node(self.def_axiom, [self.dag.expression(self.clause_formula(clause))])
+                node = self.dag.node(self.def_axiom, [self.clause_node(clause)])
                 entries.append(self.add_clause(node, clause))
 
     # -- clause database -------------------------------------------------
@@ -1794,6 +1809,24 @@ class _Replay:
         if len(literals) == 1:
             return literals[0]
         return z3.Or(*literals)
+
+    def clause_node(self, literals):
+        """The DAG node of clause_formula(literals), built from its literals' nodes.
+
+        The node expression() would give the z3 disjunction (one declaration
+        for or of any arity, its arguments the literals' nodes, hash-consed),
+        without building it and walking it back: over gate clauses that cost
+        most of the replay (QF_IDL BubbleSort_safe_bgmc007).
+        """
+        if len(literals) == 1:
+            return self.dag.expression(literals[0])
+        if not literals:
+            return self.dag.expression(z3.BoolVal(False, self.context))
+        arguments = [self.dag.expression(literal) for literal in literals]
+        if self.or_declaration is None:
+            # Declared after the literals' declarations, where expression() declares it.
+            self.or_declaration = self.dag.declaration(z3.Z3_OP_OR, "or", ("Bool", "Bool"), "Bool")
+        return self.dag.node(self.or_declaration, arguments)
 
     def literal_key(self, literal):
         ident = literal.get_id()
@@ -2172,7 +2205,7 @@ class _Replay:
         sources = [(node, formula) for node, formula in sources if _key(z3.Not(formula)) not in clause_keys]
         declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [_CNF_HINT])
         lemma_literals = [z3.Not(formula) for _, formula in sources] + list(literals)
-        lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(lemma_literals))])
+        lemma = self.dag.node(declaration, [self.clause_node(lemma_literals)])
         self.alive.extend(lemma_literals)
         return self._resolve(lemma, [node for node, _ in sources], lemma_literals, list(literals))
 
@@ -2249,7 +2282,7 @@ class _Replay:
             if name == "alldiff" and not _distinct_gate(lemma_literals):
                 lemma = self.assume(lemma_literals)
             else:
-                lemma = self.dag.node(self.def_axiom, [self.dag.expression(self.clause_formula(lemma_literals))])
+                lemma = self.dag.node(self.def_axiom, [self.clause_node(lemma_literals)])
         else:
             # The arithmetic solver's axiom for a Real division by a numeral,
             # q = 0 or q * (p / q) = p, reaches the log with its first literal
@@ -2298,7 +2331,7 @@ class _Replay:
                 # axioms above; the node stands for the logged clause as it is.
                 lemma_literals = list(literals)
             declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, parameters)
-            lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(lemma_literals))])
+            lemma = self.dag.node(declaration, [self.clause_node(lemma_literals)])
             if default_map:
                 self.uncertified[lemma] = "the default value of a map is not certified"
                 self.default_maps.add(lemma)
@@ -2328,7 +2361,7 @@ class _Replay:
                 return None
         self.nonlinear = True
         declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [_POLYNOMIAL_HINT])
-        return self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
+        return self.dag.node(declaration, [self.clause_node(literals)])
 
     def _nonlinear_lemma(self, name, pairs, literals):
         """Justify a clause the nonlinear solver (nla_core) inferred: hint nla or nla-unsupported.
@@ -2387,7 +2420,7 @@ class _Replay:
             finally:
                 self.delete_clause(self.clauses[entry][1]) if entry in self.clauses else None
         declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [name])
-        lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
+        lemma = self.dag.node(declaration, [self.clause_node(literals)])
         self.uncertified[lemma] = ("the refutation uses a lemma of the nonlinear solver, "
                                    "which is not certified: %s" % name)
         return lemma, list(literals)
@@ -2479,14 +2512,12 @@ class _Replay:
         if conflict is None:
             raise ProofExportError("inferred clause is not derivable by unit propagation: %s"
                                    % self.clause_formula(literals))
-        formula = self.clause_formula(literals)
-        return self.dag.node(self.lemma, [conflict, self.dag.expression(formula)]), literals
+        return self.dag.node(self.lemma, [conflict, self.clause_node(literals)]), literals
 
     def _resolve(self, clause_node, unit_nodes, clause_literals, remaining):
         units = list(dict.fromkeys(unit_nodes))
         declaration = self.dag.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 1 + len(units))
-        conclusion = self.clause_formula(remaining)
-        return self.dag.node(declaration, [clause_node] + units + [self.dag.expression(conclusion)])
+        return self.dag.node(declaration, [clause_node] + units + [self.clause_node(remaining)])
 
     def _require_certified(self):
         """Reject a refutation that rests on an axiom nothing certifies (self.uncertified).
