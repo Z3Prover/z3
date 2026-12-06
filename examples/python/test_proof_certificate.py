@@ -1971,19 +1971,15 @@ class TestFragmentClassification(unittest.TestCase):
             ("(declare-const x Real)(assert (> (^ x 2.0) 1.0))", r"unsupported arithmetic operator: \^"),
             # A power stays out over Int too (Z3 names the Int one **).
             ("(declare-const x Int)(assert (> (^ x 2) 1))", r"unsupported arithmetic operator: \*\*"),
-            # Integer div and mod by zero are uninterpreted in SMT-LIB and
-            # total in Lean, by a term nonlinear; so is Z3's rem.
+            # Integer div and mod by a zero numeral are uninterpreted in
+            # SMT-LIB and total in Lean; so is Z3's rem, by zero or by a
+            # term. div and mod by a term are certified
+            # (test_proof_to_lean_division.py, FORMERLY_REJECTED).
             ("(declare-const x Int)(assert (> (div x 0) 1))", "integer div is supported only by a nonzero constant"),
             ("(declare-const x Int)(assert (> (mod x (- 1 1)) 1))", "integer mod is supported only by a nonzero constant"),
-            ("(declare-const x Int)(declare-const y Int)(assert (> (div x y) 1))",
-             "integer div is supported only by a nonzero constant"),
-            ("(declare-fun f (Int) Int)(declare-const x Int)(assert (> (mod x (f 2)) 1))",
-             "integer mod is supported only by a nonzero constant"),
             ("(declare-const x Int)(assert (> (rem x 0) 1))", "integer rem is supported only by a nonzero constant"),
             ("(declare-const x Int)(declare-const y Int)(assert (> (rem x y) 1))",
              "integer rem is supported only by a nonzero constant"),
-            ("(declare-const x Int)(declare-const y Int)(assert (> (mod x (* y y)) 1))",
-             "integer mod is supported only by a nonzero constant"),
             ("(declare-fun f (Real) Real)(declare-const x Real)(assert (> (/ 1.0 (f x)) 1.0))", "division"),
             ("(declare-const p Bool)(declare-const x Real)(assert (> (/ 1.0 (ite p x 1.0)) 2.0))", "division"),
         ]:
@@ -2631,7 +2627,7 @@ class TestClauseLogReplay(unittest.TestCase):
                 axioms.append(certificate["declarations"][clause["declaration"]]["name"])
         self.assertEqual(sorted(axioms), ["<=", "=", ">="])
         # The literals must be arithmetic atoms over linear terms: a Boolean
-        # literal, a division by a term, and an empty hint are rejected. The
+        # literal, a remainder by a term, and an empty hint are rejected. The
         # axioms of a division by zero are left out, and the assumed clause
         # over it is rejected, rem's too (see
         # test_clauses_over_a_division_by_zero_are_left_out).
@@ -2640,7 +2636,7 @@ class TestClauseLogReplay(unittest.TestCase):
             (_LIA_DIV_LOG.replace("(arith $22)", "(arith false)"), "not an arithmetic atom"),
             (_LIA_DIV_LOG.replace("(div x 3)", "(div x 0)"),
              r"assumes a clause over a division by zero: \(not \$11\)"),
-            (_LIA_DIV_LOG.replace("(mod x 3)", "(mod x x)"), "integer mod is supported only by a nonzero constant"),
+            (_LIA_DIV_LOG.replace("(mod x 3)", "(rem x x)"), "integer rem is supported only by a nonzero constant"),
             (_LIA_DIV_LOG.replace("(arith $22)", "(arith)"), "arith hint has no literals"),
             (_LIA_DIV_LOG.replace("(mod x 3)", "(rem x 0)"),
              r"assumes a clause over a division by zero: \(not \$11\)"),

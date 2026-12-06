@@ -172,8 +172,6 @@ REJECTED_INPUTS = {
     "real_product_behind_false": (_REALS + "(assert false)\n(assert (> (* x y) 2.0))\n", _REAL_PRODUCT),
     "division_by_a_product": ("(declare-const x Real)\n" + _INTS + "(assert (> (/ x (to_real (* m n))) 1.0))\n"
                               "(assert (< x 0.0))\n", "^division is supported only by a nonzero constant$"),
-    "modulus_by_a_product": (_INTS + "(assert (> (mod k (* m n)) 1))\n(assert (< k 0))\n",
-                             "^integer mod is supported only by a nonzero constant$"),
     "power": (_INTS + "(assert (< (^ m 2) 0))\n", r"^unsupported arithmetic operator: \*\*$"),
 }
 REJECTED_INPUTS = {name: (source + _CHECK, message) for name, (source, message) in REJECTED_INPUTS.items()}
