@@ -1393,6 +1393,67 @@ static void check_nseq_quantified_decompositions() {
     }
 }
 
+static void check_nseq_quantified_reverse_append() {
+    char const* input =
+        "(declare-sort E 0)"
+        "(declare-fun rev ((Seq E)) (Seq E))"
+        "(assert (forall ((xs (Seq E)))"
+        " (! (= (rev xs)"
+        "       (ite (= xs (as seq.empty (Seq E))) (as seq.empty (Seq E))"
+        "            (seq.++ (rev (seq.extract xs 1 (- (seq.len xs) 1)))"
+        "                    (seq.unit (seq.nth xs 0)))))"
+        "    :pattern ((rev xs)))))"
+        "(declare-const h E)(declare-const t (Seq E))(declare-const y (Seq E))"
+        "(assert (= (rev (seq.++ t y)) (seq.++ (rev y) (rev t))))"
+        "(assert (not (= (rev (seq.++ (seq.unit h) t y))"
+        "                (seq.++ (rev y) (rev (seq.++ (seq.unit h) t))))))";
+    for (unsigned seed : {0u, 1u, 2u, 7u}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_uint("random_seed", seed);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+static void check_nseq_quantified_word_scopes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream is(
+        "(declare-sort E 0)"
+        "(declare-fun f (E) E)"
+        "(assert (forall ((a E)) (= (f a) a)))"
+        "(declare-const x (Seq E))(declare-const y (Seq E))"
+        "(declare-const z (Seq E))(declare-const t (Seq E))"
+        "(assert (= x (seq.++ y z)))"
+        "(assert (= t (seq.++ z y)))"
+        "(assert (not (= (seq.++ x y) (seq.++ y t))))");
+    ENSURE(parse_smt2_commands(cmd, is));
+    params_ref p;
+    p.set_sym("string_solver", symbol("nseq"));
+    ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+    for (unsigned i = 0; i + 1 < cmd.assertions().size(); ++i)
+        slv->assert_expr(cmd.assertions()[i]);
+    scoped_rlimit limit(m.limit(), 100000);
+    ENSURE(l_true == slv->check_sat(0, nullptr));
+    for (unsigned i = 0; i < 2; ++i) {
+        slv->push();
+        slv->assert_expr(cmd.assertions().back());
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+        slv->pop(1);
+        ENSURE(l_true == slv->check_sat(0, nullptr));
+    }
+}
+
 static void check_nseq_ground_arithmetic_replay() {
     struct {
         char const* input;
@@ -2772,6 +2833,8 @@ void tst_smt_context()
     check_nseq_ground_arithmetic_replay();
     check_nseq_fixed_itos();
     check_nseq_quantified_decompositions();
+    check_nseq_quantified_reverse_append();
+    check_nseq_quantified_word_scopes();
     check_inactive_nseq();
     check_polymorphic_instance_chain();
     VERIFY(check_sat_smt_result(
