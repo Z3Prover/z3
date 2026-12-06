@@ -3767,7 +3767,10 @@ let lemma_check_node_cached (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boo
     else if ite_rewrite node then lemma_ite_rewrite s bc eq other node
     else if product_rewrite node then lemma_product_rewrite s bc eq other node
     else if unused_elimination node then lemma_unused_elimination s bc eq other node
-    else lemma_der_rewrite s bc eq other node
+    else (
+      assert (node.kind == U.DestructiveEquality);
+      assert_norm (binder_rule U.DestructiveEquality);
+      lemma_der_rewrite s bc eq other node)
 
 let lemma_check_node_cached_array (#base:sort -> Type0) (s:S.checked_schema)
                      (bc:S.boolean_carrier base) (eq:T.scalar_model base)
