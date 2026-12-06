@@ -1262,6 +1262,36 @@ def polynomial_facts(literals):
     return facts
 
 
+def polynomial_cases(literals):
+    """The cases of facts that hold when every literal of a clause over Int atoms is false, or None.
+
+    One case, polynomial_facts, for a clause without an equality literal.
+    The complement of an equality (= t u) is the disequality t != u, no fact
+    of that kind, but over Int it is t < u or t > u: a clause with one
+    equality literal has two cases, the facts of the clause with the
+    equality replaced by (>= t u) and by (<= t u), each refuted on its own
+    (the reconstructor splits the same way, proof_to_lean._polynomial_certificate).
+    A clause with more than one equality literal has none.
+    """
+    positions = [position for position, literal in enumerate(literals) if z3.is_eq(literal)]
+    if not positions:
+        facts = polynomial_facts(literals)
+        return None if facts is None else [facts]
+    if len(positions) > 1:
+        return None
+    position = positions[0]
+    equality = literals[position]
+    if equality.num_args() != 2 or not z3.is_int(equality.arg(0)):
+        return None
+    cases = []
+    for bound in (equality.arg(0) >= equality.arg(1), equality.arg(0) <= equality.arg(1)):
+        facts = polynomial_facts(literals[:position] + [bound] + literals[position + 1:])
+        if facts is None:
+            return None
+        cases.append(facts)
+    return cases
+
+
 def _same_constraint(first, second):
     """Whether two literals state one linear constraint: an equality either way round, a bound and its tightening."""
     if first.get_id() == second.get_id():
@@ -2285,14 +2315,17 @@ class _Replay:
 
         The clause is then a theorem about the products of its Int terms:
         the reconstructor finds the refutation again and Lean proves the
-        clause from the products of the bounds it denies.
+        clause from the products of the bounds it denies. A clause with an
+        equality literal needs one refutation for each side of the
+        disequality it denies (polynomial_cases).
         """
-        facts = polynomial_facts(literals)
-        if facts is None:
+        cases = polynomial_cases(list(literals))
+        if cases is None:
             return None
-        self._check_deadline()
-        if polynomial_refutation(facts) is None:
-            return None
+        for facts in cases:
+            self._check_deadline()
+            if polynomial_refutation(facts) is None:
+                return None
         self.nonlinear = True
         declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [_POLYNOMIAL_HINT])
         return self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
@@ -2326,6 +2359,12 @@ class _Replay:
                                   complement)
                 complements[complement.get_id()] = complement
             candidates.append(list(complements.values()))
+            # The hint may list only the facts a lemma rests on, not what it
+            # concludes: from m <= -1 and m >= -1 (nl13) Z3 infers the clause
+            # (= (+ (* m n) n) 0), which is then a literal of the lemma too.
+            missing = [logged for logged in literals if logged.get_id() not in complements]
+            if missing:
+                candidates.append(list(complements.values()) + missing)
         for lemma_literals in candidates:
             lemma = self._polynomial_lemma(lemma_literals)
             if lemma is None:

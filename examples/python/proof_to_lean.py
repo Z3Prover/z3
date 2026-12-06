@@ -1441,6 +1441,10 @@ class _Graph:
     lemma_sorts: dict = field(default_factory=dict, compare=False, repr=False)
     # The polynomial refutation of each Int theory step over products, by node (_polynomial_certificate).
     polynomial_certificates: dict = field(default_factory=dict, compare=False, repr=False)
+    # The proof of the disequality a polynomial certificate splits on, by
+    # node, for a lemma with an equality literal: its certificate then has
+    # the bounds and the refutation of each side (_polynomial_certificate).
+    polynomial_splits: dict = field(default_factory=dict, compare=False, repr=False)
     # The family and index of each uninterpreted function a map applies, by
     # the map's declaration (_map_application), once the symbols are numbered.
     map_heads: dict = field(default_factory=dict, compare=False, repr=False)
@@ -6993,19 +6997,34 @@ def _polynomial_certificate(graph, node):
         try:
             lemma = (_lemma_bounds(graph, node) if graph.integer_products and _lemma_numeric(graph, node) == "Int"
                      else None)
+            sides = [] if lemma is not None or not graph.integer_products or _lemma_numeric(graph, node) != "Int" \
+                else [_lemma_bounds(graph, node, side) for side in (0, 1)]
         except ReconstructionError:
-            lemma = None  # a cnf lemma over both sorts, or over a term the linear forms do not read
+            lemma, sides = None, []  # a cnf lemma over both sorts, or over a term the linear forms do not read
         if lemma is not None:
-            try:
-                facts = [(bound[4], expand_polynomial(bound[5][0], bound[5][1],
-                                                      lambda atom: _product_parts(graph, atom)))
-                         for bound in lemma[1]]
-            except (ProofExportError, ReconstructionError):
-                facts = []  # too many monomials, or a factor the linear forms do not read
-            refutation = polynomial_refutation(facts)
+            refutation = _bounds_refutation(graph, lemma[1])
             if refutation is not None:
                 graph.polynomial_certificates[node] = lemma + (refutation,)
+        elif sides and None not in sides:
+            # A clause with one equality literal: its negation, a
+            # disequality, is split on Int.lt_or_gt_of_ne into its two
+            # sides, each refuted on its own (proof_clause_log.polynomial_cases).
+            refutations = [_bounds_refutation(graph, bounds) for _, bounds, _ in sides]
+            if None not in refutations:
+                graph.polynomial_splits[node] = sides[0][2]
+                graph.polynomial_certificates[node] = (sides[0][0], tuple(bounds for _, bounds, _ in sides),
+                                                       tuple(refutations))
     return graph.polynomial_certificates[node]
+
+
+def _bounds_refutation(graph, bounds):
+    """The polynomial refutation of the facts of bounds (_lemma_bounds), or None."""
+    try:
+        facts = [(bound[4], expand_polynomial(bound[5][0], bound[5][1], lambda atom: _product_parts(graph, atom)))
+                 for bound in bounds]
+    except (ProofExportError, ReconstructionError):
+        return None  # too many monomials, or a factor the linear forms do not read
+    return polynomial_refutation(facts)
 
 
 def _product_parts(graph, atom):
@@ -7046,7 +7065,33 @@ def _product_combination(graph, node):
     if certificate is None:
         return None
     premises, bounds, refutation = certificate
-    sides = set()
+    split = graph.polynomial_splits.get(node)
+    if split is None:
+        lines, absurd = _product_absurd(graph, bounds, refutation, "")
+    else:
+        # A clause with an equality literal: its negation's disequality is
+        # split into its two sides, each refuted by its own combination.
+        lines, first = _product_absurd(graph, bounds[0], refutation[0], "0")
+        more, second = _product_absurd(graph, bounds[1], refutation[1], "1")
+        lines += more
+        absurd = "(Int.lt_or_gt_of_ne %s).elim (fun _d => %s) (fun _d => %s)" % (split, first, second)
+    return lines + [
+        "exact %sClassical.byContradiction fun _hn => %s" % (
+            "".join("fun _p%d => " % position for position in range(premises)), absurd),
+    ]
+
+
+def _product_absurd(graph, bounds, refutation, suffix):
+    """The identities and the proof of False of one polynomial refutation of bounds (_product_combination).
+
+    Returns the tactic lines stating the identities, which hold without
+    hypotheses (named with suffix), and the term proving False from the
+    bounds' proofs, in the scope of the caller's premises and _hn (and _d).
+    Two bounds 0 <= e and 0 <= f with f = -e as polynomials make the
+    equality e = 0 of a ("pinned", i, j) derivation: the identity e + f = 0
+    is proved like the sum's, and e = 0 from it by omega.
+    """
+    sides, lines = set(), []
 
     def render(derivation):
         """(expression, proof, zero): the proof shows expression = 0 when zero, 0 <= expression otherwise."""
@@ -7057,6 +7102,18 @@ def _product_combination(graph, node):
             if equality:
                 return expression, "(Int.sub_eq_zero_of_eq (Eq.symm %s))" % proof, True
             return expression, "(Int.sub_nonneg_of_le %s)" % proof, False
+        if derivation[0] == "pinned":
+            first, first_proof, _ = render(("fact", derivation[1]))
+            second, second_proof, _ = render(("fact", derivation[2]))
+            identity = "_pin%s_%d_%d" % (suffix, derivation[1], derivation[2])
+            structure = bounds[derivation[1]][6] | bounds[derivation[2]][6]
+            line = "have %s : %s + %s = ((0 : Int)) := by %sgrind" % (
+                identity, first, second, "delta %s; " % " ".join(_definition_names(graph, structure))
+                if structure else "")
+            if line not in lines:
+                lines.append(line)
+            return first, "(show %s = ((0 : Int)) by have _a := %s; have _b := %s; have _c := %s; omega)" % (
+                first, first_proof, second_proof, identity), True
         if derivation[0] == "atom":
             return _term(graph, derivation[1]), None, False
         if derivation[0] == "square":
@@ -7081,13 +7138,9 @@ def _product_combination(graph, node):
                       else "(Int.mul_nonneg (by decide) %s)" % proof)
     combination, nonnegative = _balanced_sum(summands, proofs)
     # The refutation sums to -1 (polynomial_refutation), so the scaled one to -scale.
-    return [
-        "have _sum : %s = ((%d : Int)) := by %sgrind" % (
-            combination, -scale, "delta %s; " % " ".join(_definition_names(graph, sides)) if sides else ""),
-        "exact %sClassical.byContradiction fun _hn => %s" % (
-            "".join("fun _p%d => " % position for position in range(premises)),
-            _combination_absurd(nonnegative, combination, "_sum")),
-    ]
+    lines.append("have _sum%s : %s = ((%d : Int)) := by %sgrind" % (
+        suffix, combination, -scale, "delta %s; " % " ".join(_definition_names(graph, sides)) if sides else ""))
+    return lines, _combination_absurd(nonnegative, combination, "_sum" + suffix)
 
 
 # The connectives a step proved by the signs of its factors may have around its comparisons (_sign_split).
@@ -7418,7 +7471,7 @@ def _combination_absurd(nonnegative, combination, identity):
         nonnegative, combination, identity)
 
 
-def _lemma_bounds(graph, node):
+def _lemma_bounds(graph, node, side=None):
     """The bounds an Int th-lemma's premises and negated clause literals state, or None.
 
     Returns the number of premises and the bounds, each a tuple (lower,
@@ -7429,7 +7482,11 @@ def _lemma_bounds(graph, node):
     form (terms, constant) of the fact 0 <= upper - lower (- 1 when
     tightened) over the atoms, and structure the term nodes above the
     atoms (_linear_structure). A disequality bounds nothing, so a lemma
-    with one, or with a literal outside the shapes below, gets None.
+    with one, or with a literal outside the shapes below, gets None; but
+    with side 0 or 1, one disequality left != right (proved by the evidence
+    of the literal, an equality of the clause) is taken for its side,
+    left < right or left > right, proved from the hypothesis _d of the
+    caller's split on Int.lt_or_gt_of_ne (_polynomial_certificate).
     """
     premises = [graph.conclusion(premise) for premise in graph.arguments(node)[:-1]]
     literals = graph.clause(graph.conclusion(node))
@@ -7438,6 +7495,7 @@ def _lemma_bounds(graph, node):
     for position, literal in enumerate(literals):
         evidence.append((literal, False, "(fun _h => _hn %s)" % _inject(position, len(literals), "_h")))
     bounds = []  # (lower, upper, tightened, proof of lower <= upper given the oriented evidence, equality)
+    split = None  # the proof of the disequality taken for side
     for atom, holds, proof in evidence:
         if graph.kind(atom) == z3.Z3_OP_NOT:
             atom, holds = graph.arguments(atom)[0], not holds
@@ -7453,7 +7511,12 @@ def _lemma_bounds(graph, node):
             left, right, kind = right, left, {z3.Z3_OP_GE: z3.Z3_OP_LE, z3.Z3_OP_GT: z3.Z3_OP_LT}[kind]
         if kind == z3.Z3_OP_EQ:
             if not holds:
-                return None  # A disequality bounds nothing.
+                if side is None or split is not None:
+                    return None  # A disequality bounds nothing, but on one side of a split.
+                split = "(show Not (%s = %s) from %s)" % (_term(graph, left), _term(graph, right), proof)
+                lower, upper = (left, right) if side == 0 else (right, left)
+                bounds.append((lower, upper, True, "(Int.lt_iff_add_one_le.mp _d)", False))
+                continue
             bounds.append((left, right, False, proof, True))
         elif holds and kind == z3.Z3_OP_LE:
             bounds.append((left, right, False, proof, False))
@@ -7471,6 +7534,8 @@ def _lemma_bounds(graph, node):
         rendered.append((_term(graph, lower), _term(graph, upper), tightened, proof, equality,
                          ({key: value for key, value in terms.items() if value}, constant),
                          _linear_structure(graph, lower) | _linear_structure(graph, upper)))
+    if side is not None:
+        return (len(premises), rendered, split) if split is not None else None
     return len(premises), rendered
 
 
@@ -11870,7 +11935,9 @@ def _check_th_lemma(graph, node):
             raise ReconstructionError("nla th-lemma must be a clause over Int terms without premises at node %d"
                                       % node)
         for literal in literals:
-            _linear_constraint(graph, literal)
+            # An equality literal is a linear constraint too; the
+            # certificate splits the disequality its negation states.
+            (_atom_constraint if graph.kind(literal) == z3.Z3_OP_EQ else _linear_constraint)(graph, literal)
         if _polynomial_certificate(graph, node) is None:
             raise ReconstructionError("nla th-lemma without a polynomial refutation of its literals at node %d"
                                       % node)

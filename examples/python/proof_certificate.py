@@ -1945,11 +1945,17 @@ def polynomial_refutation(facts):
     constant -1 with every monomial cancelled; nothing it returns is trusted:
     the sum is checked here.
 
+    Two given facts 0 <= p and 0 <= -p (one polynomial up to sign) state
+    the equality p = 0, derived as ("pinned", first, second) and used like a
+    given equality (z3test nl13: m <= -1 and m >= -1 make m + 1 = 0, which
+    times n is m n + n = 0).
+
     Returns the (multiplier, derivation) pairs of the sum. A derivation is
-    ("fact", position), ("square", atom), or ("product", derivation,
-    derivation), in which an equality may be multiplied by ("atom", atom).
-    Facts of degree one have no polynomial refutation that is not a linear
-    one, the business of the linear checks: None.
+    ("fact", position), ("pinned", position, position), ("square", atom),
+    or ("product", derivation, derivation), in which an equality may be
+    multiplied by ("atom", atom). Facts of degree one have no polynomial
+    refutation that is not a linear one, the business of the linear checks:
+    None.
     """
     degree = max((len(monomial) for _, polynomial in facts for monomial in polynomial), default=0)
     if degree < 2:
@@ -1957,10 +1963,18 @@ def polynomial_refutation(facts):
     atoms = sorted({atom for _, polynomial in facts for monomial in polynomial for atom in monomial})
     derived = [(("fact", position), equality, polynomial) for position, (equality, polynomial) in enumerate(facts)]
     derived += [(("square", atom), False, {(atom, atom): Fraction(1)}) for atom in atoms]
-    for position, (equality, polynomial) in enumerate(facts):
-        if equality:
-            derived += [(("product", ("fact", position), ("atom", atom)), True,
-                         multiply_polynomials(polynomial, {(atom,): Fraction(1)})) for atom in atoms]
+    equalities = [(("fact", position), polynomial) for position, (equality, polynomial) in enumerate(facts)
+                  if equality]
+    for first, (first_equality, first_polynomial) in enumerate(facts):
+        for second in range(first + 1, len(facts)):
+            second_equality, second_polynomial = facts[second]
+            if (not first_equality and not second_equality and first_polynomial
+                    and second_polynomial == {monomial: -value for monomial, value in first_polynomial.items()}):
+                derived.append((("pinned", first, second), True, first_polynomial))
+                equalities.append((("pinned", first, second), first_polynomial))
+    for derivation, polynomial in equalities:
+        derived += [(("product", derivation, ("atom", atom)), True,
+                     multiply_polynomials(polynomial, {(atom,): Fraction(1)})) for atom in atoms]
     derived = derived[:_POLYNOMIAL_FACTS]
     seen = {(equality, frozenset(polynomial.items())) for _, equality, polynomial in derived}
     seeds, begin = len(derived), 0

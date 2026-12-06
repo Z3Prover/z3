@@ -5710,6 +5710,20 @@ refutations; nl17, nl18, and `nla-unsupported` lemmas like `m = -1 -> m n +
 n = 0`), an equality stated as two bounds (nl13), the literals of an
 `nlsat-assumed` hint (the assumed clause lost them; nl37), squares of sums.
 
+Done 2026-12-05 for one equality literal and a factor pinned by two
+bounds (z3test nl13, both queries): `polynomial_refutation` derives the
+equality p = 0 from two given facts 0 <= p and 0 <= -p (`("pinned", i, j)`)
+and multiplies it by the atoms like a given equality; a clause with one
+equality literal has two cases (`polynomial_cases`: the literal replaced
+by each of its two bounds), each refuted on its own; the replay also tries
+the hint's complements together with the logged clause, whose equality the
+hint does not list; and the reconstructor splits the disequality on
+`Int.lt_or_gt_of_ne`, proving each side by its own product combination and
+the pinned equality by omega from its two bounds and an identity proved
+like the sum's. Tests: `test_proof_to_lean_nla_bounds.py`. Still open:
+nl17, nl18 q2 (an implied equality over a square), nl19 (a unit false at
+the base level missing from the hint), nl37, squares of sums.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
