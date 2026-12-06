@@ -453,6 +453,12 @@ INTEGER_PRODUCT_HEADER = (
     "(declare-const x Int)(declare-const y Int)(declare-const c Int)(declare-const d Int)"
 )
 SORTED_INTEGER_PRODUCT_CASES = (
+    ("equal-factor-chain", "(assert (<= y c))(assert (>= y c))"
+     "(assert (<= c d))(assert (>= c d))(assert (not (= (* x y) (* x d))))"),
+    ("equal-opaque-factor-chain", "(declare-fun f (Int) Int)(declare-fun g (Int) Int)"
+     "(assert (<= (f y) c))(assert (>= (f y) c))"
+     "(assert (<= c (g d)))(assert (>= c (g d)))"
+     "(assert (not (= (* x (f y)) (* x (g d)))))"),
     ("direct", "(assert (>= x 0))(assert (>= y 0))(assert (< c 0))(assert (<= (* x y) c))"),
     ("nested", "(assert (>= x 0))(assert (>= y 0))(assert (<= d 0))(assert (< c d))"
      "(assert (<= (+ (* x y) (* (- 1) c)) 0))"),
@@ -1001,6 +1007,8 @@ class DirectCheckerTests(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), "ACCEPT", result.stderr)
                     self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
         for body in (
+                "(assert (<= y c))(assert (<= c d))(assert (not (= (* x y) (* x d))))",
+                "(assert (= y c))(assert (= c d))(assert (not (= (* x y) (* c d))))",
                 "(assert (>= x 0))(assert (<= y 0))(assert (< c 0))(assert (<= (* x y) c))",
                 "(assert (= x 0))(assert (>= y 1))(assert (<= c 0))(assert (<= (* x y) c))",
                 "(assert (>= x 0))(assert (>= y 0))(assert (> c 0))(assert (>= (* x y) c))",
