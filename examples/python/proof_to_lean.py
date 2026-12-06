@@ -4143,9 +4143,10 @@ def _gcd(left, right):
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
     """Prove a conclusion over theory atoms with grind after unfolding its definitions.
 
-    With structural (tactic lines), the caller's own proof attempt over the
-    folded goal comes first (see _cnf_lemma and _farkas_combination); the
-    attempts below unfold the definitions.
+    With structural (tactic lines, or a tuple of such attempts), the
+    caller's own proof attempts over the folded goal come first (see
+    _cnf_lemma and _farkas_combination); the attempts below unfold the
+    definitions.
 
     grind decides linear arithmetic over ordered fields, congruence closure
     over uninterpreted functions, and propositional structure; the Lean kernel
@@ -4236,7 +4237,9 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
         "private theorem %s_%d (_atoms : Nat -> Prop)%s" % (prefix, node, _valuation_binder(graph)),
         "    : %s := by" % statement,
     ]
-    alternatives = [] if structural is None else [structural]
+    # One attempt (tactic lines), or a tuple of them tried in order.
+    alternatives = [] if structural is None else (
+        [attempt for attempt in structural if attempt] if isinstance(structural, tuple) else [structural])
     if atoms:
         # Outside the atoms first; the fallback unfolds the atoms and
         # everything under them (a child shared with the outside occurs
@@ -10405,13 +10408,15 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     the polynomial search refutes only on each side of a split of one atom
     (_threshold_split: z3test nl37, x * x = 2 and x >= -1) is proved by that
     certificate first: its propositional refutation would rest on a theory
-    clause no tactic proves.
+    clause no tactic proves. So is any clause of bounds over products with
+    a polynomial refutation, the propositional proof kept as the next
+    attempt: its theory clauses over the products (a factor pinned by two
+    bounds next to three products) are nonlinear facts omega and grind do
+    not prove.
     """
     conclusion = graph.conclusion(node)
-    if graph.integer_products and _polynomial_certificate(graph, node) is not None \
-            and node in graph.polynomial_thresholds:
-        return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                            opaque_tactic=_opaque_tactic(graph, node), structural=_product_combination(graph, node))
+    product = (_product_combination(graph, node)
+               if graph.integer_products and _polynomial_certificate(graph, node) is not None else None)
     leaves, memo, synthetic = {}, {}, {}
     structure = _boolean_structure(graph, conclusion, atom_indices, memo, leaves, synthetic)
     bridges = _leaf_bridges(graph, leaves, synthetic)
@@ -10424,7 +10429,7 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         # is written in, without a bridge).
         lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                    opaque_tactic=_opaque_tactic(graph, node),
-                                   structural=["refine Classical.byContradiction ?_"] + refutation)
+                                   structural=(product, ["refine Classical.byContradiction ?_"] + refutation))
         return declarations + lemma, term
     clauses = None
     if refutation is None:
@@ -10443,7 +10448,7 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         # the clause its rewritten form gives over the factors.
         return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                             opaque_tactic=_opaque_tactic(graph, node),
-                            structural=_product_combination(graph, node) or _sign_split(graph, node))
+                            structural=product or _sign_split(graph, node))
     # The goal is the clause's definition, which the refutation's hypothesis
     # unifies with (its structure is named by that definition); nothing is
     # unfolded before the attempt, and the fallback unfolds everything. A
@@ -10478,7 +10483,7 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     else:
         attempt = stated(True)
     return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                        opaque_tactic=_opaque_tactic(graph, node), structural=attempt)
+                        opaque_tactic=_opaque_tactic(graph, node), structural=(product, attempt))
 
 
 def _bridge_proof(graph, bridge, definitions):

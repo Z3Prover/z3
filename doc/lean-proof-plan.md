@@ -5785,6 +5785,18 @@ LeikeHeizmann-WST2014-Ex5 (six cut lemmas, sign splits), z3test nl37 q2 and
 q5 and `(= (* m m) 3)` (split at 1) verify; `(= (* m m) 11)` (needs m <= 3)
 stays outside. Tests: `test_proof_to_lean_nla_splits.py`.
 
+Done 2026-12-05 for cnf lemmas over products with a polynomial refutation
+next to a propositional one: the propositional proof adds theory clauses
+over the products (a factor pinned by two bounds next to three products),
+nonlinear facts omega and grind do not prove, so Lean rejected the lemma
+although its product combination was found. `_cnf_lemma` now tries the
+product combination first whenever the polynomial certificate exists, with
+the propositional proof kept as the next attempt (`_grind_lemma` takes a
+tuple of attempts); the threshold certificates of the note above take the
+same path. Round 19's fuzz generator, seeds 0-1400: 68, 405, and 497 verify;
+the remaining rejections (365, 463, 529, 845, 856, 891) have no refutation
+within degree two and one split. Tests: `test_proof_to_lean_nla_cnf.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
