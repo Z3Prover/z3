@@ -10917,14 +10917,73 @@ def _or_gate_lemma(graph, node):
             _formula(graph, gate), gate)])
 
 
+# The steps of the and gate's direct proof (_and_gate_lemma): from the
+# refutation of a tail (or (not a) t) of the clause, a by its decidability and
+# the and's rest from the refutation of t; the last operand from the
+# refutation of its (not a). Each is written once per file, before the lemmas,
+# when a lemma names it; neither depends on an axiom.
+_AND_GATE_STEP = "and_gate_step"
+_AND_GATE_LAST = "and_gate_last"
+_AND_GATE_LEMMAS = (
+    (_AND_GATE_STEP, (
+        "",
+        "private theorem %s {a r t : Prop} (d : Decidable a) (k : Not t -> r) :" % _AND_GATE_STEP,
+        "    Not (Not a \\/ t) -> (a /\\ r) :=",
+        "  fun h => And.intro (@Decidable.byContradiction a d (fun e => h (Or.inl e))) (k (fun e => h (Or.inr e)))",
+    )),
+    (_AND_GATE_LAST, (
+        "",
+        "private theorem %s {a : Prop} (d : Decidable a) : Not (Not a) -> a :=" % _AND_GATE_LAST,
+        "  fun h => @Decidable.byContradiction a d h",
+    )),
+)
+
+
+def _and_gate_lemma(graph, node):
+    """Prove the and gate's clause (or S (not a1) ... (not an)) of S = (and a1 ... an), or None for any other clause.
+
+    The clause renders as `Or S T`, T the refutations of S's operands in
+    order, so the refutation of T injected right builds S by one chain of
+    a step an operand (_AND_GATE_LEMMAS), each proving its operand by its
+    decidability from the head of the tail the step before passed on, and
+    S injected left refutes the clause. Nothing is bound a literal, so the
+    text is linear in the width. The chain is ascribed its S side only,
+    `_ -> S` (see _distinct_pairs_chain), which Lean unfolds through S's
+    chunks when S is wide (_CHUNKED_OPERANDS). The general proof below
+    binds every literal's refutation, injected as deep as its position
+    into the clause: text quadratic in the width, and Lean out of
+    heartbeats on the lemma from 400 operands (false_conjunction_of_true_atoms,
+    2026-12-05: 0.81 MB of lemma at 400 atoms, 46.8 MB at 3,200). Only the
+    literals after S being the negations of S's arguments in order, which
+    the sat.smt core writes, are proved this way; any other clause falls
+    through.
+    """
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    if len(literals) < 3 or graph.kind(literals[0]) != z3.Z3_OP_AND:
+        return None
+    gate = literals[0]
+    operands = graph.arguments(gate)
+    if len(operands) + 1 != len(literals):
+        return None
+    for operand, literal in zip(operands, literals[1:]):
+        if graph.kind(literal) != z3.Z3_OP_NOT or graph.arguments(literal)[0] != operand:
+            return None
+    chain = "".join("(%s _df%d " % (_AND_GATE_STEP, operand) for operand in operands[:-1])
+    chain += "(%s _df%d)" % (_AND_GATE_LAST, operands[-1]) + ")" * (len(operands) - 1)
+    return _clause_by_contradiction(graph, node, {conclusion} | set(operands), [
+        "  _not_clause (Or.inl ((%s : _ -> %s) (fun _tail => _not_clause (Or.inr _tail))))" % (
+            chain, _formula(graph, gate))])
+
+
 def _clause_by_contradiction(graph, node, support, steps):
     """The theorem def_axiom_N proving node's clause C by contradiction: (lines, support, term).
 
     It takes a decidability witness _dfF of every formula F in support (C
     among them), refutes C as `_not_clause`, and ends with steps, the lines
     of the proof of False under it; term applies it as _def_axiom_lemma's
-    callers expect. Both proofs of a clause by contradiction, the or gate's
-    direct one and the general one, state the theorem here.
+    callers expect. The proofs of a clause by contradiction, the or and the
+    and gate's direct ones and the general one, state the theorem here.
     """
     conclusion = graph.conclusion(node)
     support = sorted(support)
@@ -10941,7 +11000,7 @@ def _clause_by_contradiction(graph, node, support, steps):
 
 def _def_axiom_lemma(graph, terms, node):
     """Prove a Boolean gate clause independently of all input assertions."""
-    gate = _ite_gate_lemma(graph, terms, node) or _or_gate_lemma(graph, node)
+    gate = _ite_gate_lemma(graph, terms, node) or _or_gate_lemma(graph, node) or _and_gate_lemma(graph, node)
     if gate is not None:
         return gate
     conclusion = graph.conclusion(node)
@@ -12470,8 +12529,9 @@ def reconstruct(source, certificate):
                         (_CLASSICAL_CONTRADICTION, _CLASSICAL_CONTRADICTION_LEMMA)):
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
-    # And the alldiff gate lemmas' chains (_distinct_pairs_chain).
-    for name, lemma in _DISTINCT_LEMMAS:
+    # And the alldiff gate lemmas' chains (_distinct_pairs_chain) and the and
+    # gate's (_and_gate_lemma).
+    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS:
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])

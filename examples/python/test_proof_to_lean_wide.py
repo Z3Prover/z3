@@ -320,6 +320,38 @@ def true_disjunction_of_false_atoms(count):
     return source + "(check-sat)\n"
 
 
+def false_conjunction_of_true_atoms(count):
+    """q equivalent to (and a0 ... a(n-1)), q denied, and every ai asserted.
+
+    Z3 refutes it by the and gate's clause (or S (not a0) ... (not a(n-1)))
+    of S = (and a0 ... a(n-1)), a def-axiom: S is false since q is, and each
+    operand holds by its unit. From 3 to 1,600 atoms at least (2026-12-05)
+    the refutation uses that clause, S first and then the operands' negations
+    in the order of S's operands.
+    """
+    names = ["a%d" % index for index in range(count)]
+    source = "(declare-const q Bool)\n" + "".join("(declare-const %s Bool)\n" % name for name in names)
+    source += "(assert (= q (and %s)))\n(assert (not q))\n" % " ".join(names)
+    source += "".join("(assert %s)\n" % name for name in names)
+    return source + "(check-sat)\n"
+
+
+def denied_conjunction_of_true_equalities(count):
+    """(or p (not (and (= x0 y0) ... (= x(n-1) y(n-1))))), (not p), and every equality asserted.
+
+    The conjunction of equalities over an uninterpreted sort is denied below
+    the root; Z3 refutes it by the and gate's clause of the conjunction, as
+    false_conjunction_of_true_atoms(n) does (from 3 to 1,600 equalities at
+    least, 2026-12-05, the same order of literals).
+    """
+    source = "(set-logic QF_UF)\n(declare-sort U 0)\n" + "".join(
+        "(declare-const x%d U)\n(declare-const y%d U)\n" % (index, index) for index in range(count))
+    source += "(declare-const p Bool)\n(assert (or p (not (and %s))))\n(assert (not p))\n" % " ".join(
+        "(= x%d y%d)" % (index, index) for index in range(count))
+    source += "".join("(assert (= x%d y%d))\n" % (index, index) for index in range(count))
+    return source + "(check-sat)\n"
+
+
 def widest_def_axiom(certificate):
     """The most literals of a def-axiom clause the refutation uses (a node reachable from its root)."""
     nodes, declarations = certificate["nodes"], certificate["declarations"]
@@ -1825,6 +1857,176 @@ class TestWideOrGateClauses(_WideLeanIntegration):
         # Export and reconstruction take about 6 s. A wide margin: the direct
         # proof's 2.16 MB verified in 6.5 s at 1.60 GB.
         self.assert_verifies(*self.pairs(80))
+
+
+class TestWideAndGateClauses(_WideLeanIntegration):
+    """The and gate's clause (or S (not a1) ... (not an)) of a wide and S, and its cost.
+
+    The clause says that S holds once each of its operands does; Z3's
+    sat.smt core adds it for an and below the root, and the refutation uses
+    it when S is false and every operand holds. The exporter makes it a
+    def-axiom node. Before `proof_to_lean._and_gate_lemma` (2026-12-05,
+    last paragraph), when `_or_gate_lemma` (iter-154) proved only the or
+    gate's clause directly, `_def_axiom_lemma` proved this one the general
+    way: it bound every literal's refutation, `let _litK : Not (Not aK) :=
+    fun _value => _not_clause (Or.inr (... (Or.inl _value)))`, an injection
+    K deep into the clause, then built S by And.intro over each operand by
+    contradiction from its `_litK` and refuted it by `_lit0`. So the lemma's
+    text was the square of the width, and Lean's time on it grew faster
+    still (2.5, 9.1 s at 200, 300 atoms below).
+
+    false_conjunction_of_true_atoms(n): q = (and a0 ... a(n-1)), (not q),
+    every ai asserted (fragment propositional).
+    denied_conjunction_of_true_equalities(n): (or p (not (and (= x0 y0)
+    ...))), (not p), every equality asserted (fragment qf_uf). In both the
+    clause has a literal an operand and one more. Measured 2026-12-05 on the
+    build of 7bf9a338e, one Lean at a time (`lake env lean --trust=0
+    -DwarningAsError=true --memory=8192`, one file; the lemma's time is the
+    profiler's):
+
+        atoms                   100        200        300        400        800        3,200
+        Lean text               0.11 MB    0.30 MB    0.59 MB    0.97 MB    3.64 MB    49.19 MB
+        the def_axiom lemma     0.07 MB    0.22 MB    0.47 MB    0.81 MB    3.05 MB    46.78 MB
+        Lean                    0.9 s      3.5 s      11.1 s     FAILS 6.8 s
+          the lemma             0.4 s      2.5 s      9.1 s      out of heartbeats
+          peak                  0.48 GB    0.70 GB    1.06 GB    1.18 GB
+
+        equalities              200        300        400        800
+        Lean text               0.36 MB    0.68 MB    1.09 MB    3.77 MB
+        the def_axiom lemma     0.22 MB    0.47 MB    0.81 MB    3.06 MB
+        Lean                    3.9 s      12.2 s     FAILS 7.0 s
+          the lemma             2.7 s      9.9 s      out of heartbeats
+          peak                  0.75 GB    1.13 GB    1.20 GB
+
+    The failures are "(deterministic) timeout at `whnf`" (atoms) and "at
+    `isDefEq`" (equalities), "maximum number of heartbeats (200000)", at the
+    def_axiom lemma. A scratch rewrite of the same texts
+    (state/iter-155/scratch/proto.py; not the fix): `_not_clause (Or.inl
+    ((chain : _ -> S) (fun _tail => _not_clause (Or.inr _tail))))`, the
+    chain one helper step an operand, each building the operand from the
+    head of the clause's tail by its decidability (`and_gate_step _df1
+    (... (and_gate_last _dfn))`), and no literal bound:
+
+        atoms                   400        800        1,600      3,200
+        Lean text               0.19 MB    0.64 MB    1.31 MB    2.64 MB
+        the def_axiom lemma     28 kB      55 kB      112 kB     227 kB
+        Lean                    1.1 s      2.1 s      5.4 s      16.3 s
+          peak                  0.54 GB    0.81 GB    1.45 GB    3.24 GB
+
+        equalities              400        800        1,600
+        Lean text               0.31 MB    0.77 MB    1.56 MB
+        Lean                    1.5 s      2.5 s      7.0 s
+          peak                  0.61 GB    0.93 GB    1.67 GB
+
+    (Most of the 3,200-atom check is the theorem unsat, 8.2 s, not the
+    lemma.) The tests assert what any linear proof gives: the whole text
+    within a bound per operand, no deep `fun` nesting, and Lean's verdict.
+
+    Since 2026-12-05 `proof_to_lean._and_gate_lemma` writes that chain.
+    Measured the same way: 300 atoms 0.15 MB, 0.9 s, 0.49 GB; 400 atoms
+    0.19 MB, 1.2 s, 0.54 GB; 3,200 atoms 2.64 MB, 16.6 s, 3.24 GB; 400
+    equalities 0.31 MB, 1.5 s, 0.61 GB; 1,600 equalities 1.56 MB, 7.0 s,
+    1.67 GB.
+    """
+
+    # The whole text, an operand of the clause: the chain writes 480 to 830
+    # bytes an operand (atoms) and 750 to 970 (equalities, with each
+    # equality's terms and outlined proof steps); before _and_gate_lemma 2,430
+    # at 400 atoms, 4,550 at 800, and 4,720 at 800 equalities.
+    BYTES_AN_OPERAND = 1500
+
+    def certified(self, source, width, fragment):
+        """Export source, check that its refutation uses the and gate's clause of width + 1 literals, and reconstruct."""
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], fragment)
+        self.assertEqual(widest_def_axiom(certificate), width + 1,
+                         "the refutation no longer uses the and gate's clause over all %d operands" % width)
+        return certificate, proof_to_lean.reconstruct(source, certificate)
+
+    def assert_linear(self, width, text, what):
+        self.assertLessEqual(len(text), self.BYTES_AN_OPERAND * width,
+                             "the certificate of %s (an and of %d operands) is %d characters"
+                             % (what, width, len(text)))
+        self.assertLessEqual(fun_nesting(text), TestWideDisjunctionElimination.NESTING,
+                             "%s: `fun` terms nested in one line" % what)
+
+    def assert_verifies(self, source, certificate, text):
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
+        self.assertNotIn("sorryAx", report)
+        if ".unsat' does not depend on any axioms" not in report:
+            axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
+            self.assertLessEqual({name.strip() for name in axioms.split(",")}, _STANDARD_AXIOMS)
+
+    def atoms(self, count):
+        source = false_conjunction_of_true_atoms(count)
+        certificate, text = self.certified(source, count, "propositional")
+        self.assert_linear(count, text, "%d true atoms" % count)
+        return source, certificate, text
+
+    def equalities(self, count):
+        source = denied_conjunction_of_true_equalities(count)
+        certificate, text = self.certified(source, count, "qf_uf")
+        self.assert_linear(count, text, "%d true equalities" % count)
+        return source, certificate, text
+
+    def test_only_the_clause_in_the_order_of_the_and_is_proved_directly(self):
+        # _and_gate_lemma decides from the graph: the literals after S must
+        # be the negations of S's arguments in order. Any other clause keeps
+        # the proof a literal at a time (Lean checks both orders of (or (and p
+        # q r) (not p) (not q) (not r)) in
+        # test_all_def_axiom_gate_schemas_and_literal_orders), an operand's
+        # negation written without its double negation among them, and a
+        # clause short of an operand is still rejected.
+        source = "(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(assert (or p q r))(assert false)"
+        direct = re.compile(r"\n  _not_clause \(Or\.inl \(\((?:\(and_gate_step _df\d+ )+\(and_gate_last _df\d+\)\)+ "
+                            r": _ -> \(formula_\d+ _atoms\)\) \(fun _tail => _not_clause \(Or\.inr _tail\)\)\)\)\n")
+        for clause, expected in (("(or (and p q r) (not p) (not q) (not r))", True),
+                                 ("(or (and p q) (not p) (not q))", True),
+                                 ("(or (and p q r) (not r) (not q) (not p))", False),
+                                 ("(or (and p q r) (not p) (not r) (not q))", False),
+                                 ("(or (not p) (not q) (not r) (and p q r))", False),
+                                 ("(or (and (not p) q) p (not q))", False)):
+            with self.subTest(clause=clause):
+                text = proof_to_lean.reconstruct(source, make_certificate(
+                    source, [("def-axiom", [], clause), ("asserted", [], "false")]))
+                self.assertEqual(bool(direct.search(text)), expected)
+                self.assertEqual("  let _lit" in text, not expected)
+                self.assertEqual("private theorem and_gate_step " in text, expected)
+        with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "invalid def-axiom clause"):
+            proof_to_lean.reconstruct(source, make_certificate(
+                source, [("def-axiom", [], "(or (and p q r) (not p) (not q))"), ("asserted", [], "false")]))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_gate_clause_of_an_and_of_four_hundred_true_atoms_verifies(self):
+        # Before _and_gate_lemma the 800-atom text (only reconstructed) was
+        # 3.64 MB, its lemma 801 lets each injected as deep as its position,
+        # and Lean ran out of heartbeats in the 400-atom lemma after 6.8 s.
+        # The chain checks 400 atoms in 1.2 s.
+        self.atoms(800)
+        self.assert_verifies(*self.atoms(400))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("an and of 3,200 true atoms: its gate clause's lemma was 46.8 MB of text (quadratic) "
+                            "and Lean failed from 400 atoms on before _and_gate_lemma; about 17 s of Lean now")
+    def test_the_gate_clause_of_an_and_of_thirty_two_hundred_true_atoms_verifies(self):
+        # Export and reconstruction took about 6 s before the chain, 5 s now.
+        # A wide margin: its 2.64 MB verified in 16.6 s at 3.24 GB.
+        self.assert_verifies(*self.atoms(3200))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_gate_clause_of_a_denied_and_of_four_hundred_equalities_verifies(self):
+        # Before _and_gate_lemma the 800-equality text (only reconstructed)
+        # was 3.77 MB, and Lean ran out of heartbeats in the 400-equality
+        # lemma after 7.0 s. The chain checks 400 equalities in 1.5 s.
+        self.equalities(800)
+        self.assert_verifies(*self.equalities(400))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("a denied and of 1,600 equalities: its gate clause's lemma was quadratic and Lean "
+                            "failed from 400 equalities on before _and_gate_lemma; about 7 s of Lean now")
+    def test_the_gate_clause_of_a_denied_and_of_sixteen_hundred_equalities_verifies(self):
+        # A wide margin: the chain's 1.56 MB verified in 7.0 s at 1.67 GB.
+        self.assert_verifies(*self.equalities(1600))
 
 
 if __name__ == "__main__":

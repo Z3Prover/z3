@@ -1750,6 +1750,43 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The and gate's clause is proved by one chain over its operands (2026-12-05)
+
+Scale, not breadth: a cost that grew with the square of an and's width. The
+and gate's clause `(or S (not a1) ... (not an))` of an and S below the root
+("S holds once each operand does", which the sat.smt core adds) was proved
+like every def-axiom clause, a `let _litK` binding each literal's
+refutation (an injection K deep into the clause), then S built by
+`And.intro` over the operands by contradiction from them. When the literals
+after S are the negations of S's arguments in order, as Z3 writes the
+clause, `_and_gate_lemma` now proves it by `_not_clause (Or.inl ((chain : _
+-> S) (fun _tail => _not_clause (Or.inr _tail))))`, the chain
+`and_gate_step _df1 (... (and_gate_last _dfn))` one step an operand, each
+proving its operand by its own decidability from the head of the clause's
+tail the step before passed on (two helper theorems written once per file
+when named, no axioms). The chain is ascribed its S side only, as the
+distinct chains are, and Lean unfolds a wide S through its chunks. Nothing
+is bound a literal; any other clause keeps the former proof. One Lean at a
+time, before -> after: `false_conjunction_of_true_atoms(n)` (`(= q (and a0
+... a(n-1)))`, `(not q)`, every `ai` asserted) 300 atoms 0.59 MB, 11.2 s,
+1.06 GB -> 0.15 MB, 0.9 s, 0.49 GB; 400 atoms 0.97 MB failing after 6.9 s
+out of heartbeats -> 0.19 MB, 1.2 s, 0.54 GB; 3,200 atoms (49.19 MB before)
+2.64 MB, 16.6 s, 3.24 GB (8.4 s of it the theorem `unsat`, BACKLOG).
+`denied_conjunction_of_true_equalities(n)` (`(or p (not (and (= x0 y0)
+...)))`, `(not p)`, every equality asserted) 300 equalities 0.68 MB, 12.2
+s -> 0.23 MB, 1.1 s; 400 failing after 7.0 s -> 0.31 MB, 1.5 s, 0.61 GB;
+1,600 (13.32 MB before) 1.56 MB, 7.0 s, 1.67 GB. The clause with S last
+(which Z3 also writes for small ands, in nodes no refutation seen reaches)
+still binds its literals. No sample text has a def-axiom clause over 30
+literals, but the chain applies from 2 operands up: it rewrote 219 lemmas
+(2 to 29 operands) in 20 sample texts, each 0 to 0.3% smaller (one 2-operand
+text 64 bytes larger, the helpers outweighing the lemma), all verified
+before and after at the same Lean time and memory (ckt_PROP3_tf_30 18.11 ->
+18.05 MB, 19 -> 18 chained modules, 58.6 -> 57.9 s). Tests:
+`test_proof_to_lean_wide.py` (`TestWideAndGateClauses`:
+400 atoms and 400 equalities, 3,200 atoms and 1,600 equalities slow, within
+1,500 bytes an operand and verified; which clauses take the chain).
+
 ### The or gate's clause is proved without a binder a disjunct (2026-12-05)
 
 Scale, not breadth: a cost that grew with the square of an or's width in
@@ -1774,7 +1811,8 @@ MB, 0.8 s, 0.48 GB; 30 constants failing after 6.4 s -> 0.21 MB, 1.1 s; 80
 constants (3,160 pairs) 2.16 MB, 6.5 s, 1.60 GB. The or gate's other
 clauses, `(or S (not dk))`, still inject dk k deep into S, and the and
 gate's clause `(or (and a0 ... an) (not a0) ... (not an))` still binds its
-literals (BACKLOG). No sample text has a def-axiom clause over 30 literals.
+literals (BACKLOG; a chain since, see the note above). No sample text has a
+def-axiom clause over 30 literals.
 Tests: `test_proof_to_lean_wide.py` (`TestWideOrGateClauses`: 400 atoms and
 30 constants, 3,200 atoms and 80 constants slow, within 1,200 bytes a
 disjunct and verified).
