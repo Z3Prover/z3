@@ -49,6 +49,19 @@ holds every regex passed to `keep` (line 150), the keys among them. A key
 therefore lives as long as the memo, and its address cannot pass to another
 regex.
 
+`replacePreMemo` threads the memo through a call as the C++ does. Line 902
+adds an entry (`knownInsert`), the preimage of the right operand of a union,
+an intersection or a difference (line 839) sees the entries that the left
+one added (line 838), and a throw keeps the entries added before it.
+`replacePreMemo_correct` shows that, from a sound memo, the call gives the
+preimage and leaves the memo sound. With the builders of the model, the key
+of line 902 is `C* (a C*){0,k}` itself, from which the test of lines 868–878
+reads the same class and bound, and no key is a union, an intersection or a
+difference (`KnownShape`). So the memo changes no result
+(`replacePreGoMemo_plain`). A pass makes one compiler (line 2000), whose
+memo starts empty, and `replacePreRun_plain` shows that the calls of a pass
+give the results of `replacePre` with the empty memo.
+
 What the model leaves out:
 
 * The C++ gives up past a recursion depth, a needle, replacement or literal
@@ -69,7 +82,11 @@ What the model leaves out:
 * `star`, `cat`, `join` and `meet` (lines 378–389) are constructors of
   `seq_rewriter`, which the model writes as the plain ones (see `Basic.lean`).
   `lit` (lines 373–377) is `str.to_re` of the literal, which
-  `seq_rewriter::mk_to_re` leaves unchanged.
+  `seq_rewriter::mk_to_re` leaves unchanged. The constructors of
+  `seq_rewriter` may rewrite the regex that lines 897–901 build, so that the
+  test of lines 868–878 no longer finds its class and bound while the memo
+  still does. `replacePreMemo_correct` holds for every sound memo, whatever
+  its keys, and only `replacePreGoMemo_plain` needs the plain builders.
 * Z3 hash-conses its terms, so comparing addresses, as the memo and the test
   `tail != left` (line 874) do, compares regexes structurally. The model
   compares `ZRE`s.
@@ -686,12 +703,17 @@ language of `C* (n C*){0,k}`. -/
 def KnownSound (known : Known α σ) : Prop :=
   ∀ r C n k, known r = some (C, n, k) → ∀ w, r.L w ↔ (occ C n k).L w
 
+/-- Line 902: the memo with the entry `(C, n, k)` for `C* (n C*){0,k}`. -/
+def knownInsert [DecidableEq α] [DecidableEq σ] (known : Known α σ) (C : ZRE α σ)
+    (n : List σ) (k : Nat) : Known α σ :=
+  fun s => if s = occ C n k then some (C, n, k) else known s
+
 /-- Line 902 keeps the memo sound: it records `C* (n C*){0,k}` with `(C, n, k)`. -/
 theorem KnownSound.insert [DecidableEq α] [DecidableEq σ] {known : Known α σ}
     (hknown : KnownSound known) (C : ZRE α σ) (n : List σ) (k : Nat) :
-    KnownSound fun s => if s = occ C n k then some (C, n, k) else known s := by
+    KnownSound (knownInsert known C n k) := by
   intro r C' n' k' h w
-  dsimp only at h
+  dsimp only [knownInsert] at h
   split at h
   · rename_i hr
     cases h
@@ -887,5 +909,463 @@ theorem replacePre_correct [DecidableEq α] [DecidableEq σ]
   | cons c u => exact replacePreGo_sound hsingle hknown h w
 
 end Preimage
+
+/-! ## Threading the memo -/
+
+section Thread
+
+variable {α σ : Type} [EBA α σ]
+
+/-- Lines 827–830 with the memo: `r` itself, with the memo as it is, or `k`. -/
+def guardMemo [DecidableEq σ] (u v : List σ) (r : ZRE α σ) (known : Known α σ)
+    (k : Known α σ × Option (ZRE α σ)) : Known α σ × Option (ZRE α σ) :=
+  if r.isEmpty || r.isFullSeq then (known, some r)
+  else
+    match u, v with
+    | [a], [b] => if replacementInvariant a b r then (known, some r) else k
+    | _, _ => k
+
+theorem guardMemo_snd [DecidableEq σ] (u v : List σ) (r : ZRE α σ) (known : Known α σ)
+    (k : Known α σ × Option (ZRE α σ)) :
+    (guardMemo u v r known k).2 = guardPre u v r k.2 := by
+  unfold guardMemo guardPre
+  split
+  · rfl
+  · split
+    · split <;> rfl
+    · rfl
+
+theorem guardMemo_inv [DecidableEq σ] {I : Known α σ → Prop} (u v : List σ) (r : ZRE α σ)
+    {known : Known α σ} {k : Known α σ × Option (ZRE α σ)} (h : I known) (hk : I k.1) :
+    I (guardMemo u v r known k).1 := by
+  unfold guardMemo
+  split
+  · exact h
+  · split
+    · split
+      · exact h
+      · exact hk
+    · exact hk
+
+/-- Lines 879–902 with the memo: the result of `occPre`, and line 902 records
+the regex `C* (a C*){0,k+1}` that lines 897–901 build. -/
+def occPreMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (a : σ) (v : List σ)
+    (r C : ZRE α σ) (k : Nat) (known : Known α σ) : Known α σ × Option (ZRE α σ) :=
+  match C.asClass? with
+  | some p =>
+    if EBA.models p a = false ∧ v.all (EBA.models p) = true then
+      (knownInsert known C [a] (k + 1), some (occ C [a] (k + 1)))
+    else (known, occPre single a v r C k)
+  | none => (known, none)
+
+theorem occPreMemo_snd [DecidableEq α] [DecidableEq σ] (single : σ → α) (a : σ)
+    (v : List σ) (r C : ZRE α σ) (k : Nat) (known : Known α σ) :
+    (occPreMemo single a v r C k known).2 = occPre single a v r C k := by
+  cases hp : C.asClass? with
+  | none => simp [occPreMemo, occPre, hp]
+  | some p =>
+    by_cases h : EBA.models p a = false ∧ v.all (EBA.models p) = true
+    · simp [occPreMemo, occPre, hp, h.1, h.2]
+    · simp only [occPreMemo, hp, ite_eq_right h]
+
+/-- Lines 845–903 with the memo. -/
+def tailPreMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v : List σ)
+    (r : ZRE α σ) (known : Known α σ) : Known α σ × Option (ZRE α σ) :=
+  match r with
+  | .lit t => (known, some (litPre t u v))
+  | _ =>
+    match u with
+    | [a] =>
+      match occSource known [a] r with
+      | some (C, k) => occPreMemo single a v r C k known
+      | none => (known, none)
+    | _ => (known, none)
+
+theorem tailPreMemo_snd [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v : List σ)
+    (r : ZRE α σ) (known : Known α σ) :
+    (tailPreMemo single u v r known).2 = tailPre single known u v r := by
+  unfold tailPreMemo tailPre
+  split
+  · rfl
+  · split
+    · split
+      · next C k heq =>
+        rw [heq]
+        exact occPreMemo_snd single _ v r C k known
+      · next heq =>
+        rw [heq]
+        rfl
+    · rfl
+
+theorem tailPreMemo_inv [DecidableEq α] [DecidableEq σ] {I : Known α σ → Prop}
+    (hI : ∀ m C n k, I m → I (knownInsert m C n k)) (single : σ → α) (u v : List σ)
+    (r : ZRE α σ) {known : Known α σ} (h : I known) :
+    I (tailPreMemo single u v r known).1 := by
+  unfold tailPreMemo
+  split
+  · exact h
+  · split
+    · split
+      · unfold occPreMemo
+        split
+        · split
+          · exact hI _ _ _ _ h
+          · exact h
+        · exact h
+      · exact h
+    · exact h
+
+/-- Lines 836–843 with the memo: the preimage of the left operand (line 838),
+then, unless it throws, that of the right one (line 839), which sees the memo
+after the left one, and `f` of the two. -/
+def bothMemo {β M : Type} (f : β → β → β) (x y : M → M × Option β) (m : M) :
+    M × Option β :=
+  let p := x m
+  match p.2 with
+  | some a =>
+    let q := y p.1
+    (q.1, q.2.map (f a))
+  | none => (p.1, none)
+
+theorem bothMemo_snd {β M : Type} (f : β → β → β) (x y : M → M × Option β) (m : M) :
+    (bothMemo f x y m).2 = ZRE.both f (x m).2 (y (x m).1).2 := by
+  unfold bothMemo
+  dsimp only
+  cases (x m).2 <;> cases (y (x m).1).2 <;> rfl
+
+theorem bothMemo_inv {β M : Type} {I : M → Prop} (f : β → β → β) {x y : M → M × Option β}
+    (hx : ∀ m, I m → I (x m).1) (hy : ∀ m, I m → I (y m).1) {m : M} (h : I m) :
+    I (bothMemo f x y m).1 := by
+  unfold bothMemo
+  dsimp only
+  cases (x m).2 with
+  | none => exact hx m h
+  | some a => exact hy _ (hx m h)
+
+/-- `replace_preimage` (lines 822–904) for a nonempty needle `u` and a
+replacement `v`, with the memo `known` threaded as the C++ threads it: the
+memo after the call, and the result. -/
+def replacePreGoMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v : List σ)
+    (r : ZRE α σ) (known : Known α σ) : Known α σ × Option (ZRE α σ) :=
+  guardMemo u v r known <|
+    match r with
+    | .comp x =>
+      let p := replacePreGoMemo single u v x known
+      (p.1, p.2.map ZRE.complement)
+    | .union x y =>
+      if (knownCounts known u r).isSome then tailPreMemo single u v r known
+      else
+        bothMemo ZRE.union (replacePreGoMemo single u v x) (replacePreGoMemo single u v y)
+          known
+    | .inter x y =>
+      if (knownCounts known u r).isSome then tailPreMemo single u v r known
+      else
+        bothMemo ZRE.inter (replacePreGoMemo single u v x) (replacePreGoMemo single u v y)
+          known
+    | .diff x y =>
+      if (knownCounts known u r).isSome then tailPreMemo single u v r known
+      else
+        bothMemo (fun l s => .inter l (ZRE.complement s)) (replacePreGoMemo single u v x)
+          (replacePreGoMemo single u v y) known
+    | _ => tailPreMemo single u v r known
+
+/-- Each property of the memo that line 902 keeps holds after the call. -/
+theorem replacePreGoMemo_inv [DecidableEq α] [DecidableEq σ] {I : Known α σ → Prop}
+    (hI : ∀ m C n k, I m → I (knownInsert m C n k)) (single : σ → α) (u v : List σ) :
+    ∀ (r : ZRE α σ) {known : Known α σ}, I known →
+      I (replacePreGoMemo single u v r known).1 := by
+  intro r
+  induction r with
+  | comp x ih =>
+    intro known h
+    rw [replacePreGoMemo.eq_def]
+    exact guardMemo_inv u v _ h (ih h)
+  | union x y ihx ihy =>
+    intro known h
+    rw [replacePreGoMemo.eq_def]
+    refine guardMemo_inv u v _ h ?_
+    dsimp only
+    split
+    · exact tailPreMemo_inv hI single u v _ h
+    · exact bothMemo_inv _ (fun _ h => ihx h) (fun _ h => ihy h) h
+  | inter x y ihx ihy =>
+    intro known h
+    rw [replacePreGoMemo.eq_def]
+    refine guardMemo_inv u v _ h ?_
+    dsimp only
+    split
+    · exact tailPreMemo_inv hI single u v _ h
+    · exact bothMemo_inv _ (fun _ h => ihx h) (fun _ h => ihy h) h
+  | diff x y ihx ihy =>
+    intro known h
+    rw [replacePreGoMemo.eq_def]
+    refine guardMemo_inv u v _ h ?_
+    dsimp only
+    split
+    · exact tailPreMemo_inv hI single u v _ h
+    · exact bothMemo_inv _ (fun _ h => ihx h) (fun _ h => ihy h) h
+  | _ =>
+    intro known h
+    rw [replacePreGoMemo.eq_def]
+    exact guardMemo_inv u v _ h (tailPreMemo_inv hI single u v _ h)
+
+/-- From a sound memo, `replacePreGoMemo` gives the preimage, as
+`replacePreGo` does. -/
+theorem replacePreGoMemo_sound [DecidableEq α] [DecidableEq σ] {single : σ → α}
+    (hsingle : ∀ c d, EBA.models (single c) d = true ↔ d = c) {u v : List σ} :
+    ∀ {r r' : ZRE α σ} {known : Known α σ}, KnownSound known →
+      (replacePreGoMemo single u v r known).2 = some r' →
+        ∀ w, r'.L w ↔ r.L (replace w u v) := by
+  have hinv : ∀ (r : ZRE α σ) {known : Known α σ}, KnownSound known →
+      KnownSound (replacePreGoMemo single u v r known).1 :=
+    replacePreGoMemo_inv (fun _ _ _ _ h => h.insert _ _ _) single u v
+  intro r
+  induction r with
+  | comp x ih =>
+    intro r' known hknown h w
+    rw [replacePreGoMemo.eq_def, guardMemo_snd] at h
+    refine guardPre_sound (fun r'' hk w => ?_) h w
+    dsimp only at hk
+    obtain ⟨r1, h1, rfl⟩ := Option.map_eq_some_iff.mp hk
+    rw [ZRE.L_complement, ih hknown h1]
+    exact Iff.rfl
+  | union x y ihx ihy =>
+    intro r' known hknown h w
+    rw [replacePreGoMemo.eq_def, guardMemo_snd] at h
+    refine guardPre_sound (fun r'' hk w => ?_) h w
+    dsimp only at hk
+    split at hk
+    · rw [tailPreMemo_snd] at hk
+      exact tailPre_sound hsingle hknown hk w
+    · rw [bothMemo_snd] at hk
+      obtain ⟨r1, r2, h1, h2, rfl⟩ := ZRE.both_eq_some.mp hk
+      exact or_congr (ihx hknown h1 w) (ihy (hinv x hknown) h2 w)
+  | inter x y ihx ihy =>
+    intro r' known hknown h w
+    rw [replacePreGoMemo.eq_def, guardMemo_snd] at h
+    refine guardPre_sound (fun r'' hk w => ?_) h w
+    dsimp only at hk
+    split at hk
+    · rw [tailPreMemo_snd] at hk
+      exact tailPre_sound hsingle hknown hk w
+    · rw [bothMemo_snd] at hk
+      obtain ⟨r1, r2, h1, h2, rfl⟩ := ZRE.both_eq_some.mp hk
+      exact and_congr (ihx hknown h1 w) (ihy (hinv x hknown) h2 w)
+  | diff x y ihx ihy =>
+    intro r' known hknown h w
+    rw [replacePreGoMemo.eq_def, guardMemo_snd] at h
+    refine guardPre_sound (fun r'' hk w => ?_) h w
+    dsimp only at hk
+    split at hk
+    · rw [tailPreMemo_snd] at hk
+      exact tailPre_sound hsingle hknown hk w
+    · rw [bothMemo_snd] at hk
+      obtain ⟨r1, r2, h1, h2, rfl⟩ := ZRE.both_eq_some.mp hk
+      show r1.L w ∧ (ZRE.complement r2).L w ↔ _
+      rw [ZRE.L_complement]
+      exact and_congr (ihx hknown h1 w) (not_congr (ihy (hinv x hknown) h2 w))
+  | _ =>
+    intro r' known hknown h w
+    rw [replacePreGoMemo.eq_def, guardMemo_snd] at h
+    refine guardPre_sound (fun r'' hk w => ?_) h w
+    dsimp only at hk
+    rw [tailPreMemo_snd] at hk
+    exact tailPre_sound hsingle hknown hk w
+
+/-- The memo as line 902 fills it with the builders of the model: each entry
+`(C, n, k)` is that of the regex `C* (n C*){0,k}` itself. -/
+def KnownShape (known : Known α σ) : Prop :=
+  ∀ r C n k, known r = some (C, n, k) → r = occ C n k
+
+omit [EBA α σ] in
+theorem KnownShape.empty : KnownShape (fun _ => none : Known α σ) := fun _ _ _ _ h => nomatch h
+
+omit [EBA α σ] in
+theorem KnownShape.insert [DecidableEq α] [DecidableEq σ] {known : Known α σ}
+    (h : KnownShape known) (C : ZRE α σ) (n : List σ) (k : Nat) :
+    KnownShape (knownInsert known C n k) := by
+  intro r C' n' k' hr
+  dsimp only [knownInsert] at hr
+  split at hr
+  · rename_i he
+    cases hr
+    exact he
+  · exact h r C' n' k' hr
+
+omit [EBA α σ] in
+theorem knownCounts_empty [DecidableEq σ] (u : List σ) (r : ZRE α σ) :
+    knownCounts (fun _ => none : Known α σ) u r = none := rfl
+
+omit [EBA α σ] in
+theorem knownCounts_shape [DecidableEq σ] {known : Known α σ} (h : KnownShape known)
+    {u : List σ} {r C : ZRE α σ} {k : Nat} (hk : knownCounts known u r = some (C, k)) :
+    r = occ C u k := by
+  unfold knownCounts at hk
+  split at hk
+  · rename_i C' n k' hr
+    split at hk
+    · rename_i hn
+      cases hk
+      subst hn
+      exact h r _ _ _ hr
+    · cases hk
+  · cases hk
+
+omit [EBA α σ] in
+theorem knownCounts_shape_none [DecidableEq σ] {known : Known α σ} (h : KnownShape known)
+    {u : List σ} {r : ZRE α σ} (hr : ∀ C k, r ≠ occ C u k) : knownCounts known u r = none := by
+  cases hk : knownCounts known u r with
+  | none => rfl
+  | some ck => exact absurd (knownCounts_shape h hk) (hr ck.1 ck.2)
+
+omit [EBA α σ] in
+/-- The test of lines 868–878 reads from a key of the memo the class and the
+bound of its entry, so a memo of the model's shape finds nothing more. -/
+theorem occSource_shape [DecidableEq α] [DecidableEq σ] {known : Known α σ}
+    (h : KnownShape known) (u : List σ) (r : ZRE α σ) :
+    occSource known u r = occSource (fun _ => none) u r := by
+  cases hk : knownCounts known u r with
+  | none =>
+    unfold occSource
+    rw [hk, knownCounts_empty]
+  | some ck =>
+    obtain ⟨C, k⟩ := ck
+    obtain rfl := knownCounts_shape h hk
+    unfold occSource
+    rw [hk, knownCounts_empty]
+    simp [occ]
+
+theorem tailPre_shape [DecidableEq α] [DecidableEq σ] {single : σ → α} {known : Known α σ}
+    (h : KnownShape known) (u v : List σ) (r : ZRE α σ) :
+    tailPre single known u v r = tailPre single (fun _ => none) u v r := by
+  unfold tailPre
+  simp only [occSource_shape h]
+
+/-- With a memo of the model's shape, `replacePreGoMemo` gives what
+`replacePreGo` gives with the empty memo. -/
+theorem replacePreGoMemo_plain [DecidableEq α] [DecidableEq σ] {single : σ → α}
+    {u v : List σ} :
+    ∀ (r : ZRE α σ) {known : Known α σ}, KnownShape known →
+      (replacePreGoMemo single u v r known).2 = replacePreGo single (fun _ => none) u v r := by
+  have hinv : ∀ (r : ZRE α σ) {known : Known α σ}, KnownShape known →
+      KnownShape (replacePreGoMemo single u v r known).1 :=
+    replacePreGoMemo_inv (fun _ _ _ _ h => h.insert _ _ _) single u v
+  intro r
+  induction r with
+  | comp x ih =>
+    intro known h
+    rw [replacePreGoMemo.eq_def, guardMemo_snd, replacePreGo.eq_def]
+    dsimp only
+    rw [ih h]
+  | union x y ihx ihy =>
+    intro known h
+    have h0 : knownCounts known u (.union x y) = none :=
+      knownCounts_shape_none h fun _ _ he => by cases he
+    rw [replacePreGoMemo.eq_def, guardMemo_snd, replacePreGo.eq_def]
+    dsimp only
+    rw [h0, knownCounts_empty]
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+    rw [bothMemo_snd, ihx h, ihy (hinv x h)]
+  | inter x y ihx ihy =>
+    intro known h
+    have h0 : knownCounts known u (.inter x y) = none :=
+      knownCounts_shape_none h fun _ _ he => by cases he
+    rw [replacePreGoMemo.eq_def, guardMemo_snd, replacePreGo.eq_def]
+    dsimp only
+    rw [h0, knownCounts_empty]
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+    rw [bothMemo_snd, ihx h, ihy (hinv x h)]
+  | diff x y ihx ihy =>
+    intro known h
+    have h0 : knownCounts known u (.diff x y) = none :=
+      knownCounts_shape_none h fun _ _ he => by cases he
+    rw [replacePreGoMemo.eq_def, guardMemo_snd, replacePreGo.eq_def]
+    dsimp only
+    rw [h0, knownCounts_empty]
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+    rw [bothMemo_snd, ihx h, ihy (hinv x h)]
+  | _ =>
+    intro known h
+    rw [replacePreGoMemo.eq_def, guardMemo_snd, replacePreGo.eq_def]
+    dsimp only
+    rw [tailPreMemo_snd, tailPre_shape h]
+
+/-- `replace_preimage(r, u, v)` (lines 822–904) with the memo: the memo after
+the call, and the result. An empty needle takes the derivative by `v` (line
+825), which leaves the memo as it is. -/
+def replacePreMemo [DecidableEq α] [DecidableEq σ] (dchar : ZRE α σ → σ → Option (ZRE α σ))
+    (single : σ → α) (u v : List σ) (r : ZRE α σ) (known : Known α σ) :
+    Known α σ × Option (ZRE α σ) :=
+  match u with
+  | [] => (known, v.foldlM dchar r)
+  | _ :: _ => replacePreGoMemo single u v r known
+
+/-- P1 with the memo: from a sound memo, `replace_preimage(r, u, v)` gives the
+words whose first `u`, replaced by `v`, gives a word of `r`, and it leaves the
+memo sound. -/
+theorem replacePreMemo_correct [DecidableEq α] [DecidableEq σ]
+    {dchar : ZRE α σ → σ → Option (ZRE α σ)} {single : σ → α} {known : Known α σ}
+    (hdchar : ∀ r c r', dchar r c = some r' → ∀ w, r'.L w ↔ r.L (c :: w))
+    (hsingle : ∀ c d, EBA.models (single c) d = true ↔ d = c) (hknown : KnownSound known)
+    (u v : List σ) (r : ZRE α σ) :
+    KnownSound (replacePreMemo dchar single u v r known).1 ∧
+      ∀ r', (replacePreMemo dchar single u v r known).2 = some r' →
+        ∀ w, r'.L w ↔ r.L (replace w u v) := by
+  cases u with
+  | nil =>
+    refine ⟨hknown, fun r' h w => ?_⟩
+    rw [replace_nil]
+    exact foldlM_dchar_sound hdchar v r r' h w
+  | cons c u =>
+    exact ⟨replacePreGoMemo_inv (fun _ _ _ _ h => h.insert _ _ _) single _ v r hknown,
+      fun r' h w => replacePreGoMemo_sound hsingle hknown h w⟩
+
+/-- With a memo of the model's shape, `replace_preimage(r, u, v)` gives what
+`replacePre` gives with the empty memo, and the memo keeps its shape. -/
+theorem replacePreMemo_plain [DecidableEq α] [DecidableEq σ]
+    (dchar : ZRE α σ → σ → Option (ZRE α σ)) (single : σ → α) {known : Known α σ}
+    (h : KnownShape known) (u v : List σ) (r : ZRE α σ) :
+    KnownShape (replacePreMemo dchar single u v r known).1 ∧
+      (replacePreMemo dchar single u v r known).2 =
+        replacePre dchar single (fun _ => none) u v r := by
+  cases u with
+  | nil => exact ⟨h, rfl⟩
+  | cons c u =>
+    exact ⟨replacePreGoMemo_inv (fun _ _ _ _ h => h.insert _ _ _) single _ v r h,
+      replacePreGoMemo_plain r h⟩
+
+/-- The calls `replace_preimage(r, u, v)` of a pass, for the triples
+`(u, v, r)` in order, from the memo `known`: the memo after them, and their
+results. -/
+def replacePreRun [DecidableEq α] [DecidableEq σ] (dchar : ZRE α σ → σ → Option (ZRE α σ))
+    (single : σ → α) :
+    List (List σ × List σ × ZRE α σ) → Known α σ → Known α σ × List (Option (ZRE α σ))
+  | [], known => (known, [])
+  | (u, v, r) :: calls, known =>
+    let p := replacePreMemo dchar single u v r known
+    let q := replacePreRun dchar single calls p.1
+    (q.1, p.2 :: q.2)
+
+/-- A pass starts with the empty memo (line 2000), and the calls of
+`replace_preimage` in it give the results of `replacePre` with the empty
+memo. -/
+theorem replacePreRun_plain [DecidableEq α] [DecidableEq σ]
+    (dchar : ZRE α σ → σ → Option (ZRE α σ)) (single : σ → α)
+    (calls : List (List σ × List σ × ZRE α σ)) :
+    (replacePreRun dchar single calls fun _ => none).2 =
+      calls.map fun c => replacePre dchar single (fun _ => none) c.1 c.2.1 c.2.2 := by
+  suffices h : ∀ known : Known α σ, KnownShape known →
+      (replacePreRun dchar single calls known).2 =
+        calls.map fun c => replacePre dchar single (fun _ => none) c.1 c.2.1 c.2.2 from
+    h _ KnownShape.empty
+  induction calls with
+  | nil => intro _ _; rfl
+  | cons c calls ih =>
+    intro known h
+    obtain ⟨u, v, r⟩ := c
+    obtain ⟨h1, h2⟩ := replacePreMemo_plain dchar single h u v r
+    simp only [replacePreRun, List.map_cons, h2, ih _ h1]
+
+end Thread
 
 end Z3SeqProofs.SeqRegular

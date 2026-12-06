@@ -495,8 +495,9 @@ public:
         return r;
     }
     
-    // todo flush?
     expr_ref_vector cube(expr_ref_vector& vars, unsigned backtrack_level) override { 
+        expr_ref_vector none(m);
+        flush(none);
         return s->cube(vars, backtrack_level); 
     }
 
