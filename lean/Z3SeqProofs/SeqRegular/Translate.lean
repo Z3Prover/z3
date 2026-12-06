@@ -2,77 +2,87 @@ import Z3SeqProofs.SeqRegular.Atom
 
 /-
 `translate` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-1233–1352) is the compiler of the simplifier. It rewrites a formula into one
+1242–1361) is the compiler of the simplifier. It rewrites a formula into one
 that holds exactly when it does, in which the memberships of each subject are
 merged into one, and pulled back by `preimage` from a term over a string `s`,
-such as `str.at s 0`, to `s` itself. `regular_boolean` (lines 1186–1207)
+such as `str.at s 0`, to `s` itself. `regular_boolean` (lines 1195–1216)
 builds the conjunction or the disjunction of a list of formulas, as one
-membership when they are all memberships of one subject or their negations.
+membership when they are all memberships of one string subject or their
+negations. Both read only the memberships of strings (`is_string_membership`,
+lines 1181–1183, `Ops.strIn?`), and treat the others like any other formula.
 `Ops.translate` and `Ops.regularBoolean` follow the C++ case by case, with
 `none` for a throw. `translate_correct`: when `Ops.translate` turns `e` into
 `t`, then `t` holds exactly when `e` does. `regularBoolean_correct`: when
 `Ops.regularBoolean` turns a list of formulas into `t`, then `t` holds
 exactly when their conjunction (or disjunction) does. `compile` (lines
-1854–1864) calls `translate` with depth 0, which is
+1863–1873) calls `translate` with depth 0, which is
 `Ops.translate A B S 257 false`. The cases of `translate`, in the order in
 which the C++ tries them:
 
-* Past a depth of 256 (line 1235): a throw.
-* `true` and `false` (line 1236): themselves.
-* `ite c y n` (lines 1238–1248): with `c'`, `y'` and `n'` the translations
+* Past a depth of 256 (line 1244): a throw.
+* `true` and `false` (line 1245): themselves.
+* `ite c y n` (lines 1247–1257): with `c'`, `y'` and `n'` the translations
   of `c`, `y` and `n` (without `defer`), `regular_boolean` of the
   conjunctions `c' ∧ y'` and `neg c' ∧ n'`, and then of the disjunction of
   the two.
-* A conjunction or a disjunction (lines 1249–1324, `andOr`):
-  * Lines 1254–1268 (`collect`) translate the arguments with `defer`. A unit
+* A conjunction or a disjunction (lines 1258–1333, `andOr`):
+  * Lines 1263–1277 (`collect`) translate the arguments with `defer`. A unit
     (`true` in a conjunction, `false` in a disjunction) drops out, and a
     zero (`false` in a conjunction, `true` in a disjunction) is the result.
-    A membership `s ∈ r` joins the group of `s`, which merges the languages
-    with `meet` in a conjunction and `join` in a disjunction, and `s` becomes
-    pending. The other results are the rest.
-  * The loop at lines 1288–1321 (`drain`) runs while a subject is pending.
+    A membership `s ∈ r` of a string `s` joins the group of `s`, which merges
+    the languages with `meet` in a conjunction and `join` in a disjunction,
+    and `s` becomes pending. The other results are the rest.
+  * The loop at lines 1297–1330 (`drain`) runs while a subject is pending.
     When the caller defers and there is one group and no rest, the result is
-    the membership of the group (lines 1290–1293, `stop`). Otherwise a pass
+    the membership of the group (lines 1299–1302, `stop`). Otherwise a pass
     (`Builders.round`) picks the deepest pending subject `s` (lines
-    1294–1301) and its group `r`. A zero (`∅` in a conjunction, `Σ*` in a
+    1303–1310) and its group `r`. A zero (`∅` in a conjunction, `Σ*` in a
     disjunction) makes the result `false` or `true`, and a unit (`Σ*` in a
-    conjunction, `∅` in a disjunction) drops out (lines 1303–1312).
+    conjunction, `∅` in a disjunction) drops out (lines 1312–1321).
     Otherwise, when `preimage` pulls `s ∈ r` back to `p ∈ r'`, `r'` joins the
-    group of `p`, and `p` becomes pending (lines 1313–1320).
-  * Lines 1322–1323 (`finish`): `regular_boolean` of the rest and of the
+    group of `p`, and `p` becomes pending (lines 1322–1329).
+  * Lines 1331–1332 (`finish`): `regular_boolean` of the rest and of the
     memberships of the groups.
-* A leaf that `atom` reads as `s ∈ r` (lines 1325–1335, `leaf`): when the
+* A leaf that `atom` reads as `s ∈ r` (lines 1334–1344, `leaf`): when the
   caller does not defer, `preimage` pulls `s ∈ r` back for as long as the
   language is neither empty nor full and `preimage` succeeds (lines
-  1327–1333, `Builders.pullback`). Then `membership` (lines 1046–1053,
+  1336–1342, `Builders.pullback`). Then `membership` (lines 1046–1053,
   `memb`): `false` for `∅`, `true` for `Σ*`, whether `r` accepts `s` for a
   string literal `s`, and `s ∈ r` otherwise.
-* `¬ x` (lines 1336–1350): when the translation of `x` with `defer` is a
-  membership `s ∈ r`, the leaf `s ∈ complement r`, and otherwise `neg` of
-  the translation.
-* Every other formula (line 1351): itself.
+* `¬ x` (lines 1345–1359): when the translation of `x` with `defer` is a
+  membership `s ∈ r` of a string `s`, the leaf `s ∈ complement r`, and
+  otherwise `neg` of the translation.
+* Every other formula (line 1360): itself.
 
-`regular_boolean` reads its arguments in turn (lines 1189–1201). A unit drops
-out, a zero is the result, and `s ∈ r` and `¬ (s ∈ r)` give the languages `r`
-and `complement r` of `s`. Any other argument, or a second subject, makes the
-result `boolean` of all the arguments (line 1198). Without memberships, the
-result is the unit, and otherwise the membership of the subject in the merged
-languages (lines 1202–1206). `Ops.scan` merges each language as it reads it,
-from the unit (`re.all` in a conjunction, `re.empty` in a disjunction), which
-builds the same regex as the loop at lines 1203–1205.
+`regular_boolean` reads its arguments in turn (lines 1198–1210). A unit drops
+out, a zero is the result, and `s ∈ r` and `¬ (s ∈ r)` for a string `s` give
+the languages `r` and `complement r` of `s`. Any other argument, or a second
+subject, makes the result `boolean` of all the arguments (line 1207). Without
+memberships, the result is the unit, and otherwise the membership of the
+subject in the merged languages (lines 1211–1215). `Ops.scan` merges each
+language as it reads it, from the unit (`re.all` in a conjunction, `re.empty`
+in a disjunction), which builds the same regex as the loop at lines
+1212–1214.
 
 `Builders` gives what `translate` builds besides regexes and the oracles that
-it asks, and `Builders.Sound` says that they agree with the model.
-`Ops.BoolSound` says that the connectives have their meanings, and so do the
-memberships. `Sched` gives the choices of the loop at lines 1288–1321: the
-subject of each pass, the order of the groups at line 1322, and the number of
-passes. `Groups` is the state of the loop, and `Groups.Mean` its meaning: the
-conjunction (or the disjunction, `Jct`) of the rest and of the memberships of
-the groups. `Outcome A M conj P res` says that `res`, a formula or a state,
-holds or means exactly what `P` does. `collect_correct`,
-`Builders.round_correct`, `drain_correct` and `finish_correct` show that each
-step of `andOr` keeps the meaning. `translate_correct_range` states
-`translate_correct` for the regexes of Z3.
+it asks, and `Builders.Sound` says that they agree with the model. It asks
+this of a membership `s ∈ r` only when `s` is a string, since the word that
+`Model.str` gives a term of another sort means nothing (`NOps.word` makes it
+`ε`), and it asks `preimage` to pull a string back to a string. `translate`
+builds memberships only of strings: each subject comes from `atom`, from
+`is_string_membership` or from `preimage` (`strIn_str`, `literal_str`,
+`scan_str`, `collect_str`, `Builders.round_str`, `drain_str` and
+`Builders.pullback_str`). `Ops.BoolSound` says that the connectives have
+their meanings, and so do the memberships of strings. `Sched` gives the
+choices of the loop at lines 1297–1330: the subject of each pass, the order
+of the groups at line 1331, and the number of passes. `Groups` is the state
+of the loop, and `Groups.Mean` its meaning: the conjunction (or the
+disjunction, `Jct`) of the rest and of the memberships of the groups.
+`Outcome A M conj P res` says that `res`, a formula or a state, holds or
+means exactly what `P` does. `collect_correct`, `Builders.round_correct`,
+`drain_correct` and `finish_correct` show that each step of `andOr` keeps
+the meaning. `translate_correct_range` states `translate_correct` for the
+regexes of Z3.
 
 What the model leaves out:
 
@@ -81,37 +91,35 @@ What the model leaves out:
 * `preimage` (lines 920–1045) is the oracle `pre`, which `Builders.Sound`
   asks to keep the meaning of a membership. `Preimage.lean` proves this for
   the terms that it handles (`PreTerm.preimage_correct`), and `Replace.lean`
-  for `str.replace` (`replacePre_correct`).
+  for `str.replace` (`replacePre_correct`). `Dispatch.lean` follows the C++
+  case by case (`NOps.preimage`) and proves that it keeps the meaning
+  (`NOps.preimage_pre_sound`) and the sort (`NOps.preimage_sort`).
 * `nullable(derivative(r, u))` (line 1051) is the oracle `accepts?`. On
   `ZRE` it is `zreAccepts?`, which is sound (`zreAccepts_sound`).
-* `Ops.BoolSound.inRe_sem` asks that every membership `s ∈ r` hold exactly
-  when the word of `s` is in the language of `r`, while `atom` reads only the
-  ones where `s` is a string and `r` is ground (`Ops.Sound.inRe_holds`).
+* `Ops.BoolSound.inRe_sem` asks that every membership `s ∈ r` of a string `s`
+  hold exactly when the word of `s` is in the language of `r`, while `atom`
+  reads only the ones where `r` is ground (`Ops.Sound.inRe_holds`).
   `translate` also reads memberships that `atom` has not read: `neg` turns
   `(¬ X) = true` and `X = false` into `X` (`mk_not` and `mk_eq` of
   `bool_rewriter`), and such an equation can be the guard of an `ite`, or what
   is left of a conjunction `(str.in_re s re.all) ∧ ((¬ X) = true)` under a
-  negation. Merging the languages of one subject is sound for every sort, and
-  `compile` rejects a result unless the subject of each of its memberships is
-  an uninterpreted string constant and the regex is ground (`is_root_regular`,
-  lines 1809–1830). In the model every subject is a string: `M.str` gives
-  each term a word. The C++ does not check this. For a subject of another
-  sort, such as `seq.at z 0` with `z : Seq Int`, `preimage` meets its regex
-  with the `String` regexes of lines 1699–1704, and the sort error of
-  `mk_app` escapes `reduce`, which catches only its own failures (lines
-  2026–2061); the default solver then answers `unknown`, and an SMT kernel
-  that registered the pass fails at `push`.
+  negation. `translate_correct` holds for every sound `A`, so also for one in
+  which the regexes that are not ground have their languages in `M`; the
+  regexes of `ZRE` in `translate_correct_range` are all ground. `compile`
+  rejects a result unless the subject of each of its memberships is an
+  uninterpreted string constant and the regex is ground (`is_root_regular`,
+  lines 1818–1839).
 * The model counts the depth down in `fuel`, which is `257 - depth`, and
-  calls `atom` with the fuel 257 of its depth 0 (line 1326). `tick` (lines
+  calls `atom` with the fuel 257 of its depth 0 (line 1335). `tick` (lines
   146–149) only makes the rewrite fail, and `keep` only keeps terms alive, so
   the model has neither.
 * The model gives up after `Sched.rounds` passes of the loop at lines
-  1288–1321, and after `Sched.rounds` steps of the loops at lines 1327–1333
-  and 1340–1346. The theorems hold for every bound, so they cover every run
+  1297–1330, and after `Sched.rounds` steps of the loops at lines 1336–1342
+  and 1349–1355. The theorems hold for every bound, so they cover every run
   of the C++ that ends, but they do not show that the loops end.
 * `Sched.pick` picks the subject of a pass, and `Sched.order` orders the
-  groups at line 1322. The theorems hold for every choice, so also for the
-  deepest subject (`term_depth`, lines 1270–1287) and the order of
+  groups at line 1331. The theorems hold for every choice, so also for the
+  deepest subject (`term_depth`, lines 1279–1296) and the order of
   `ast_lt_proc`. The model gives up when the subject that it picks has no
   group, which does not happen in the C++: every pending subject has one.
 * The `std::map`s `groups` and `pending` are lists (`findGroup`,
@@ -295,27 +303,34 @@ structure Builders (E R σ : Type) where
   back to `p ∈ r'`, `some none` when it does not, and `none` for a throw. -/
   pre : E → R → Option (Option (E × R))
 
-/-- The builders and the oracles of `B` agree with the model `M`. -/
-structure Builders.Sound {E R σ : Type} (B : Builders E R σ) (A : ReAlg R σ)
+/-- The builders and the oracles of `B` agree with the model `M`, where `O`
+tells the strings. -/
+structure Builders.Sound {E R σ : Type} (B : Builders E R σ) (O : Ops E R σ) (A : ReAlg R σ)
     (M : Model E σ) : Prop where
   val_holds : ∀ b, M.holds (B.val b) ↔ b = true
   bool_and : ∀ xs, M.holds (B.bool true xs) ↔ ∀ x ∈ xs, M.holds x
   bool_or : ∀ xs, M.holds (B.bool false xs) ↔ ∃ x ∈ xs, M.holds x
   neg_holds : ∀ x, M.holds (B.neg x) ↔ ¬ M.holds x
-  inRe_holds : ∀ s r, M.holds (B.inRe s r) ↔ A.L r (M.str s)
+  /-- A membership of a string holds exactly when the word is in the
+  language. `translate` builds no other (`memb_correct`). -/
+  inRe_holds : ∀ {s} r, O.isStr s = true → (M.holds (B.inRe s r) ↔ A.L r (M.str s))
   accepts_sound : ∀ {r u b}, B.accepts? r u = some b → (b = true ↔ A.L r u)
+  /-- `preimage` pulls a string back to a string. -/
+  pre_str : ∀ {s r p r'}, B.pre s r = some (some (p, r')) → O.isStr s = true →
+    O.isStr p = true
   pre_sound : ∀ {s r p r'}, B.pre s r = some (some (p, r')) →
     (A.L r' (M.str p) ↔ A.L r (M.str s))
 
-theorem Builders.Sound.bool_jct {E R σ : Type} {B : Builders E R σ} {A : ReAlg R σ}
-    {M : Model E σ} (hB : B.Sound A M) (c : Bool) (xs : List E) :
+theorem Builders.Sound.bool_jct {E R σ : Type} {B : Builders E R σ} {O : Ops E R σ}
+    {A : ReAlg R σ} {M : Model E σ} (hB : B.Sound O A M) (c : Bool) (xs : List E) :
     M.holds (B.bool c xs) ↔ Jct c M.holds xs := by
   cases c
   · exact hB.bool_or xs
   · exact hB.bool_and xs
 
-/-- The connectives have their meanings in `M`, and so do the memberships that
-`translate` and `regular_boolean` read without checking them. -/
+/-- The connectives have their meanings in `M`, and so do the memberships of
+strings that `translate` and `regular_boolean` read, whose regexes they do not
+check. -/
 structure Ops.BoolSound {E R σ : Type} (O : Ops E R σ) (A : ReAlg R σ) (M : Model E σ) :
     Prop where
   tt_holds : ∀ {e}, O.view e = .tt → M.holds e
@@ -324,23 +339,24 @@ structure Ops.BoolSound {E R σ : Type} (O : Ops E R σ) (A : ReAlg R σ) (M : M
   or_holds : ∀ {e xs}, O.view e = .or xs → (M.holds e ↔ ∃ x ∈ xs, M.holds x)
   ite_holds : ∀ {e c y n}, O.view e = .ite c y n →
     (M.holds e ↔ (M.holds c ∧ M.holds y) ∨ (¬ M.holds c ∧ M.holds n))
-  /-- Every membership `s ∈ r` holds exactly when `s` is in `r`, also when `s`
-  is not a string or `r` is not ground (see the header). -/
-  inRe_sem : ∀ {e s r}, O.view e = .inRe s r → (M.holds e ↔ A.L r (M.str s))
+  /-- Every membership `s ∈ r` of a string `s` holds exactly when `s` is in
+  `r`, also when `r` is not ground (see the header). -/
+  inRe_sem : ∀ {e s r}, O.view e = .inRe s r → O.isStr s = true →
+    (M.holds e ↔ A.L r (M.str s))
 
-/-- The choices of the loop at lines 1288–1321 and of the order of the groups
-at line 1322. -/
+/-- The choices of the loop at lines 1297–1330 and of the order of the groups
+at line 1331. -/
 structure Sched (E R : Type) where
   /-- The subject that a pass picks among the pending ones: the deepest
-  (lines 1294–1301). -/
+  (lines 1303–1310). -/
   pick : List E → E
-  /-- The order of the groups at line 1322 (a `std::map` with `ast_lt_proc`). -/
+  /-- The order of the groups at line 1331 (a `std::map` with `ast_lt_proc`). -/
   order : List (E × R) → List (E × R)
   order_perm : ∀ gs, (order gs).Perm gs
   /-- The number of passes before the model gives up. -/
   rounds : Nat
 
-/-- The state of the loop at lines 1288–1321: the merged language of each
+/-- The state of the loop at lines 1297–1330: the merged language of each
 subject (`groups`), the subjects still to pull back (`pending`), and the
 results that are not memberships (`rest`). -/
 structure Groups (E R : Type) where
@@ -387,8 +403,8 @@ def eraseGroup (s : E) : List (E × R) → List (E × R)
   | [] => []
   | (a, b) :: gs => if a = s then gs else (a, b) :: eraseGroup s gs
 
-/-- `groups[s] = it == groups.end() ? r : f(it->second, r)` (lines 1262–1264
-and 1316–1318). -/
+/-- `groups[s] = it == groups.end() ? r : f(it->second, r)` (lines 1271–1273
+and 1325–1327). -/
 def mergeGroup (f : R → R → R) (s : E) (r : R) : List (E × R) → List (E × R)
   | [] => [(s, r)]
   | (a, b) :: gs => if a = s then (s, f b r) :: gs else (a, b) :: mergeGroup f s r gs
@@ -406,6 +422,39 @@ theorem find_perm {s : E} : ∀ {gs : List (E × R)} {r : R},
     · rename_i ha
       rw [eraseGroup, ite_eq_right ha]
       exact (List.Perm.cons (a, b) (find_perm h)).trans (List.Perm.swap (s, r) (a, b) _)
+
+theorem findGroup_mem {s : E} {gs : List (E × R)} {r : R} (h : findGroup s gs = some r) :
+    (s, r) ∈ gs :=
+  (find_perm h).mem_iff.mpr (List.mem_cons.mpr (Or.inl rfl))
+
+theorem mem_eraseGroup {s : E} : ∀ {gs : List (E × R)} {p : E × R},
+    p ∈ eraseGroup s gs → p ∈ gs
+  | [], _, h => by
+    rw [eraseGroup] at h
+    exact h
+  | (a, b) :: gs, p, h => by
+    rw [eraseGroup] at h
+    split at h
+    · exact List.mem_cons.mpr (Or.inr h)
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact List.mem_cons.mpr (Or.inl rfl)
+      · exact List.mem_cons.mpr (Or.inr (mem_eraseGroup h))
+
+theorem mem_mergeGroup {f : R → R → R} {s : E} {r : R} : ∀ {gs : List (E × R)} {p : E × R},
+    p ∈ mergeGroup f s r gs → p.1 = s ∨ p ∈ gs
+  | [], _, h => by
+    rw [mergeGroup] at h
+    rcases List.mem_singleton.mp h with rfl
+    exact Or.inl rfl
+  | (a, b) :: gs, p, h => by
+    rw [mergeGroup] at h
+    split at h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inl rfl
+      · exact Or.inr (List.mem_cons.mpr (Or.inr h))
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr (List.mem_cons.mpr (Or.inl rfl))
+      · exact (mem_mergeGroup h).imp_right fun h => List.mem_cons.mpr (Or.inr h)
 
 theorem jct_mergeGroup {σ : Type} {A : ReAlg R σ} {M : Model E σ} (hA : A.Sound) (c : Bool)
     (s : E) (r : R) : ∀ gs, Jct c (InL A M) (mergeGroup (A.merge c) s r gs) ↔
@@ -459,7 +508,7 @@ theorem mean_erase [DecidableEq E] {st : Groups E R} {s : E} {r : R}
   rw [jct_perm (find_perm hr), jct_cons]
   exact jct2_left_comm
 
-/-- The membership that `translate` returns at lines 1290–1293 when its caller
+/-- The membership that `translate` returns at lines 1299–1302 when its caller
 defers: the only group, when there is no rest. -/
 def deferred? (defer : Bool) (st : Groups E R) : Option (E × R) :=
   if defer then
@@ -481,6 +530,18 @@ theorem mean_deferred {defer : Bool} {st : Groups E R} {p : E × R}
     · cases h
   · cases h
 
+theorem deferred_mem {defer : Bool} {st : Groups E R} {p : E × R}
+    (h : st.deferred? defer = some p) : p ∈ st.groups := by
+  unfold deferred? at h
+  split at h
+  · split at h
+    · rename_i _ hg
+      cases h
+      rw [hg]
+      exact List.mem_singleton.mpr rfl
+    · cases h
+  · cases h
+
 end Groups
 
 /-! ## Pulling memberships back -/
@@ -491,7 +552,7 @@ section Defs
 
 variable {E R σ : Type} (B : Builders E R σ) (A : ReAlg R σ)
 
-/-- The loops at lines 1327–1333 and 1340–1346: pull `s ∈ r` back with
+/-- The loops at lines 1336–1342 and 1349–1355: pull `s ∈ r` back with
 `preimage` until the language is empty or full or `preimage` fails, with
 `none` for a throw and after `n` steps. -/
 def pullback : Nat → E → R → Option (E × R)
@@ -504,8 +565,8 @@ def pullback : Nat → E → R → Option (E × R)
       | some none => some (s, r)
       | some (some (p, r')) => pullback n p r'
 
-/-- One pass of the loop at lines 1288–1321 on the subject `s` that it picks
-(lines 1300–1320), with `none` for a throw. A zero (`∅` in a conjunction,
+/-- One pass of the loop at lines 1297–1330 on the subject `s` that it picks
+(lines 1309–1329), with `none` for a throw. A zero (`∅` in a conjunction,
 `Σ*` in a disjunction) ends the translation, a unit is dropped, and
 otherwise, when `preimage` pulls the group back, the result joins the group
 of the parent. -/
@@ -530,9 +591,9 @@ def round [DecidableEq E] (conj : Bool) (s : E) (st : Groups E R) :
 
 end Defs
 
-variable {E R σ : Type} {B : Builders E R σ} {A : ReAlg R σ} {M : Model E σ}
+variable {E R σ : Type} {B : Builders E R σ} {O : Ops E R σ} {A : ReAlg R σ} {M : Model E σ}
 
-theorem pullback_correct (hB : B.Sound A M) : ∀ (n : Nat) {s s' : E} {r r' : R},
+theorem pullback_correct (hB : B.Sound O A M) : ∀ (n : Nat) {s s' : E} {r r' : R},
     B.pullback A n s r = some (s', r') → (A.L r' (M.str s') ↔ A.L r (M.str s))
   | 0, _, _, _, _, h => by
     rw [Builders.pullback] at h
@@ -552,10 +613,59 @@ theorem pullback_correct (hB : B.Sound A M) : ∀ (n : Nat) {s s' : E} {r r' : R
       · rename_i p r'' hp
         exact (pullback_correct hB n h).trans (hB.pre_sound hp)
 
+/-- `pullback` pulls a string back to a string. -/
+theorem pullback_str (hB : B.Sound O A M) : ∀ (n : Nat) {s s' : E} {r r' : R},
+    B.pullback A n s r = some (s', r') → O.isStr s = true → O.isStr s' = true
+  | 0, _, _, _, _, h, hs => by
+    rw [Builders.pullback] at h
+    split at h
+    · cases h
+      exact hs
+    · cases h
+  | n + 1, _, _, _, _, h, hs => by
+    rw [Builders.pullback] at h
+    split at h
+    · cases h
+      exact hs
+    · split at h
+      · cases h
+      · cases h
+        exact hs
+      · rename_i _ _ hp
+        exact pullback_str hB n h (hB.pre_str hp hs)
+
+/-- A pass keeps the subjects of the groups strings. -/
+theorem round_str [DecidableEq E] (hB : B.Sound O A M) {conj : Bool} {s : E}
+    {st st' : Groups E R} (h : B.round A conj s st = some (.inr st'))
+    (hst : ∀ p ∈ st.groups, O.isStr p.1 = true) : ∀ p ∈ st'.groups, O.isStr p.1 = true := by
+  unfold Builders.round at h
+  split at h
+  · cases h
+  · rename_i r hr
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        exact fun p hp => hst p (mem_eraseGroup hp)
+    · split at h
+      · split at h
+        · cases h
+          exact fun p hp => hst p (mem_eraseGroup hp)
+        · cases h
+      · split at h
+        · cases h
+        · cases h
+          exact hst
+        · rename_i _ _ hp
+          cases h
+          have hs : O.isStr s = true := hst _ (findGroup_mem hr)
+          exact fun q hq => (mem_mergeGroup hq).elim (fun he => he ▸ hB.pre_str hp hs)
+            fun hq => hst q (mem_eraseGroup hq)
+
 /-- A pass keeps the meaning of the state, or ends with a formula that has
 it. -/
-theorem round_correct [DecidableEq E] (hA : A.Sound) (hB : B.Sound A M) {conj : Bool} {s : E}
-    {st : Groups E R} {res : E ⊕ Groups E R} (h : B.round A conj s st = some res) :
+theorem round_correct [DecidableEq E] (hA : A.Sound) (hB : B.Sound O A M) {conj : Bool}
+    {s : E} {st : Groups E R} {res : E ⊕ Groups E R} (h : B.round A conj s st = some res) :
     Outcome A M conj (st.Mean A M conj) res := by
   unfold Builders.round at h
   split at h
@@ -615,18 +725,25 @@ def memb (s : E) (r : R) : Option E :=
     | some u => (B.accepts? r u).map B.val
     | none => some (B.inRe s r)
 
+/-- `is_string_membership` (lines 1181–1183): `(s, r)` when `x` is a
+membership `s ∈ r` of a string `s`. -/
+def strIn? (x : E) : Option (E × R) :=
+  match O.view x with
+  | .inRe s r => if O.isStr s then some (s, r) else none
+  | _ => none
+
 /-- What `regular_boolean` reads in an argument that is not `true` or `false`
-(lines 1195–1200): `s ∈ r`, and `¬ (s ∈ r)` as `s ∈ complement r`. -/
+(lines 1204–1209): `s ∈ r`, and `¬ (s ∈ r)` as `s ∈ complement r`, for a
+string `s`. -/
 def literal? (x : E) : Option (E × R) :=
   match O.view x with
   | .not y =>
-    match O.view y with
-    | .inRe s r => some (s, A.complement r)
-    | _ => none
-  | .inRe s r => some (s, r)
-  | _ => none
+    match O.strIn? y with
+    | some (s, r) => some (s, A.complement r)
+    | none => none
+  | _ => O.strIn? x
 
-/-- `membership` of each group (line 1322). -/
+/-- `membership` of each group (line 1331). -/
 def membs : List (E × R) → Option (List E)
   | [] => some []
   | (s, r) :: gs =>
@@ -634,7 +751,7 @@ def membs : List (E × R) → Option (List E)
     | some t, some ts => some (t :: ts)
     | _, _ => none
 
-/-- A leaf `s ∈ r` (lines 1326–1334 and 1338–1347): pulled back when the
+/-- A leaf `s ∈ r` (lines 1335–1343 and 1347–1356): pulled back when the
 caller does not defer, and then `membership`. -/
 def leaf (defer : Bool) (s : E) (r : R) : Option E :=
   if defer then O.memb A B s r
@@ -643,7 +760,7 @@ def leaf (defer : Bool) (s : E) (r : R) : Option E :=
     | none => none
     | some (s', r') => O.memb A B s' r'
 
-/-- The tests at the top of a pass (lines 1288–1293): `some (some (.inr st))`
+/-- The tests at the top of a pass (lines 1297–1302): `some (some (.inr st))`
 when nothing is pending, the membership of the only group when the caller
 defers and there is no rest, and `none` when the pass goes on. -/
 def stop (defer : Bool) (st : Groups E R) : Option (Option (E ⊕ Groups E R)) :=
@@ -657,7 +774,7 @@ section Translate
 
 variable [DecidableEq E]
 
-/-- The loop at lines 1189–1201, which merges the languages as it reads them:
+/-- The loop at lines 1198–1210, which merges the languages as it reads them:
 `.inl t` when `regular_boolean` returns `t` from the loop, and
 `.inr (subject, language)` otherwise. `args` are all the arguments, for
 `boolean`. -/
@@ -674,14 +791,14 @@ def scan (conj : Bool) (args : List E) : Option E → R → List E → E ⊕ (Op
         else .inl (B.bool conj args)
       | none => .inl (B.bool conj args)
 
-/-- `regular_boolean` (lines 1186–1207), with `none` for a throw. -/
+/-- `regular_boolean` (lines 1195–1216), with `none` for a throw. -/
 def regularBoolean (conj : Bool) (args : List E) : Option E :=
   match O.scan A B conj args none (A.unit conj) args with
   | .inl t => some t
   | .inr (none, _) => some (B.val conj)
   | .inr (some s, l) => O.memb A B s l
 
-/-- The loop at lines 1254–1268, with `tr` for the translations of the
+/-- The loop at lines 1263–1277, with `tr` for the translations of the
 arguments: `.inl t` when the translation returns `t` from the loop, and the
 state after the loop otherwise. -/
 def collect (conj : Bool) (tr : E → Option E) :
@@ -694,12 +811,14 @@ def collect (conj : Bool) (tr : E → Option E) :
       match O.view c with
       | .tt => if conj then collect conj tr st xs else some (.inl c)
       | .ff => if conj then some (.inl c) else collect conj tr st xs
-      | .inRe s r =>
-        collect conj tr
-          ⟨mergeGroup (A.merge conj) s r st.groups, st.pending.insert s, st.rest⟩ xs
-      | _ => collect conj tr ⟨st.groups, st.pending, st.rest ++ [c]⟩ xs
+      | _ =>
+        match O.strIn? c with
+        | some (s, r) =>
+          collect conj tr
+            ⟨mergeGroup (A.merge conj) s r st.groups, st.pending.insert s, st.rest⟩ xs
+        | none => collect conj tr ⟨st.groups, st.pending, st.rest ++ [c]⟩ xs
 
-/-- The loop at lines 1288–1321, with `none` for a throw and after `n`
+/-- The loop at lines 1297–1330, with `none` for a throw and after `n`
 passes. -/
 def drain (conj defer : Bool) : Nat → Groups E R → Option (E ⊕ Groups E R)
   | 0, st =>
@@ -715,7 +834,7 @@ def drain (conj defer : Bool) : Nat → Groups E R → Option (E ⊕ Groups E R)
       | some (.inl t) => some (.inl t)
       | some (.inr st') => drain conj defer n st'
 
-/-- Lines 1322–1323: the memberships of the groups join the rest in
+/-- Lines 1331–1332: the memberships of the groups join the rest in
 `regular_boolean`. -/
 def finish (conj : Bool) (st : Groups E R) : Option E :=
   match O.membs A B (S.order st.groups) with
@@ -723,7 +842,7 @@ def finish (conj : Bool) (st : Groups E R) : Option E :=
   | some ts => O.regularBoolean A B conj (st.rest ++ ts)
 
 /-- `translate` of a conjunction (`conj = true`) or a disjunction (lines
-1249–1324), with `tr` for the translations of the arguments. -/
+1258–1333), with `tr` for the translations of the arguments. -/
 def andOr (conj defer : Bool) (tr : E → Option E) (xs : List E) : Option E :=
   match O.collect A conj tr ⟨[], [], []⟩ xs with
   | none => none
@@ -734,8 +853,8 @@ def andOr (conj defer : Bool) (tr : E → Option E) (xs : List E) : Option E :=
     | some (.inl t) => some t
     | some (.inr st') => O.finish A B S conj st'
 
-/-- `translate` (lines 1233–1352), with `none` for a throw. `fuel` is
-`257 - depth` (line 1235). -/
+/-- `translate` (lines 1242–1361), with `none` for a throw. `fuel` is
+`257 - depth` (line 1244). -/
 def translate : Nat → Bool → E → Option E
   | 0, _, _ => none
   | fuel + 1, defer, e =>
@@ -761,9 +880,9 @@ def translate : Nat → Bool → E → Option E
           match translate fuel true x with
           | none => none
           | some t =>
-            match O.view t with
-            | .inRe s r => O.leaf A B S defer s (A.complement r)
-            | _ => some (B.neg t)
+            match O.strIn? t with
+            | some (s, r) => O.leaf A B S defer s (A.complement r)
+            | none => some (B.neg t)
         | _ => some e
 
 end Translate
@@ -782,8 +901,10 @@ section Proofs
 variable {E R σ : Type} {O : Ops E R σ} {A : ReAlg R σ} {B : Builders E R σ} {S : Sched E R}
   {M : Model E σ}
 
-theorem memb_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound A M)
-    {s : E} {r : R} {t : E} (h : O.memb A B s r = some t) : M.holds t ↔ A.L r (M.str s) := by
+/-- `membership` (lines 1046–1053) of a string is sound. -/
+theorem memb_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound O A M)
+    {s : E} {r : R} {t : E} (hs : O.isStr s = true) (h : O.memb A B s r = some t) :
+    M.holds t ↔ A.L r (M.str s) := by
   unfold Ops.memb at h
   split at h
   · rename_i he
@@ -799,7 +920,41 @@ theorem memb_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.
         obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp h
         rw [hB.val_holds, hB.accepts_sound hb, (hO.lit_str hu).2]
       · cases h
-        exact hB.inRe_holds s r
+        exact hB.inRe_holds r hs
+
+theorem strIn_str {x s : E} {r : R} (h : O.strIn? x = some (s, r)) : O.isStr s = true := by
+  unfold Ops.strIn? at h
+  split at h
+  · split at h
+    · rename_i hs
+      cases h
+      exact hs
+    · cases h
+  · cases h
+
+theorem literal_str {x s : E} {r : R} (h : O.literal? A x = some (s, r)) :
+    O.isStr s = true := by
+  unfold Ops.literal? at h
+  split at h
+  · split at h
+    · rename_i hy
+      cases h
+      exact strIn_str hy
+    · cases h
+  · exact strIn_str h
+
+/-- What `is_string_membership` reads in `x` means `x`. -/
+theorem strIn_correct (hV : O.BoolSound A M) {x s : E} {r : R}
+    (h : O.strIn? x = some (s, r)) : M.holds x ↔ A.L r (M.str s) := by
+  unfold Ops.strIn? at h
+  split at h
+  · rename_i s' r' hx
+    split at h
+    · rename_i hs
+      cases h
+      exact hV.inRe_sem hx hs
+    · cases h
+  · cases h
 
 theorem literal_correct [DecidableEq σ] (hO : O.Sound A M) (hV : O.BoolSound A M)
     (hA : A.Sound) {x s : E} {r : R} (h : O.literal? A x = some (s, r)) :
@@ -810,12 +965,9 @@ theorem literal_correct [DecidableEq σ] (hO : O.Sound A M) (hV : O.BoolSound A 
     split at h
     · rename_i s' r' hy
       cases h
-      rw [hO.not_holds hx, hV.inRe_sem hy, hA.L_complement]
+      rw [hO.not_holds hx, strIn_correct hV hy, hA.L_complement]
     · cases h
-  · rename_i s' r' hx
-    cases h
-    exact hV.inRe_sem hx
-  · cases h
+  · exact strIn_correct hV h
 
 theorem scanMean_of (hA : A.Sound) {conj : Bool} {subj : Option E} {s : E} {l r : R}
     (hs : subj = none ∨ subj = some s) (hinv : subj = none → ∀ w, A.L l w ↔ conj = true) :
@@ -870,9 +1022,36 @@ theorem scan_inr [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M) (hV : O.Boo
         · cases h
       · cases h
 
+/-- The subject that `scan` reads is a string. -/
+theorem scan_str [DecidableEq E] {conj : Bool} {args : List E} :
+    ∀ {subj : Option E} {l : R} {xs : List E} {subj' : Option E} {l' : R},
+      O.scan A B conj args subj l xs = .inr (subj', l') →
+      (∀ s, subj = some s → O.isStr s = true) → ∀ s, subj' = some s → O.isStr s = true
+  | _, _, [], _, _, h, hs => by
+    rw [Ops.scan] at h
+    cases h
+    exact hs
+  | _, _, _ :: _, _, _, h, hs => by
+    rw [Ops.scan] at h
+    split at h
+    · split at h
+      · exact scan_str h hs
+      · cases h
+    · split at h
+      · cases h
+      · exact scan_str h hs
+    · split at h
+      · rename_i hlit
+        split at h
+        · exact scan_str h fun _ he => by
+            cases he
+            exact literal_str hlit
+        · cases h
+      · cases h
+
 /-- When `scan` returns early, its result is the junction of all the
 arguments: a zero among them, or `boolean` of them. -/
-theorem scan_inl [DecidableEq E] (hV : O.BoolSound A M) (hB : B.Sound A M) {conj : Bool}
+theorem scan_inl [DecidableEq E] (hV : O.BoolSound A M) (hB : B.Sound O A M) {conj : Bool}
     {args : List E} : ∀ {subj : Option E} {l : R} {xs : List E} {t : E},
       O.scan A B conj args subj l xs = .inl t → (∀ x ∈ xs, x ∈ args) →
       (M.holds t ↔ Jct conj M.holds args)
@@ -906,10 +1085,10 @@ theorem scan_inl [DecidableEq E] (hV : O.BoolSound A M) (hB : B.Sound A M) {conj
       · cases h
         exact hB.bool_jct conj args
 
-/-- `regular_boolean` (lines 1186–1207) is sound: its result holds exactly
+/-- `regular_boolean` (lines 1195–1216) is sound: its result holds exactly
 when the junction of its arguments does. -/
 theorem regularBoolean_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
-    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound A M) {conj : Bool} {args : List E}
+    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound O A M) {conj : Bool} {args : List E}
     {t : E} (h : O.regularBoolean A B conj args = some t) :
     M.holds t ↔ Jct conj M.holds args := by
   unfold Ops.regularBoolean at h
@@ -923,9 +1102,10 @@ theorem regularBoolean_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A 
     exact (hB.val_holds conj).trans ((jct2_of_unit_left Iff.rfl).symm.trans h1).symm
   · rename_i _ _ ht
     have h1 := (scan_inr hO hV hA ht (fun _ w => hA.L_unit conj w)).1
-    exact (memb_correct hO hA hB h).trans ((jct2_of_unit_left Iff.rfl).symm.trans h1).symm
+    have hs := scan_str ht (fun _ hn => nomatch hn) _ rfl
+    exact (memb_correct hO hA hB hs h).trans ((jct2_of_unit_left Iff.rfl).symm.trans h1).symm
 
-/-- The loop at lines 1254–1268 keeps the meaning of the junction: it drops
+/-- The loop at lines 1263–1277 keeps the meaning of the junction: it drops
 the units, stops at a zero, puts each membership into the group of its
 subject, and keeps the other results. -/
 theorem collect_correct [DecidableEq E] (hV : O.BoolSound A M) (hA : A.Sound) {conj : Bool}
@@ -970,19 +1150,61 @@ theorem collect_correct [DecidableEq E] (hV : O.BoolSound A M) (hA : A.Sound) {c
             hc.symm.trans (iff_of_false (hV.ff_holds hv) hconj)
           exact Outcome.congr (collect_correct hV hA htr h)
             (jct2_congr Iff.rfl ((jct_cons x xs).trans (jct2_of_unit_left hu)).symm)
-      · rename_i s r hv
-        exact Outcome.congr (collect_correct hV hA htr h)
-          ((jct2_congr (Groups.mean_merge hA st _ s r) Iff.rfl).trans
-            (jct_shift ((hV.inRe_sem hv).symm.trans hc)))
-      · exact Outcome.congr (collect_correct hV hA htr h)
-          ((jct2_congr (Groups.mean_push st st.pending c) Iff.rfl).trans (jct_shift hc))
+      · split at h
+        · rename_i s r hv
+          exact Outcome.congr (collect_correct hV hA htr h)
+            ((jct2_congr (Groups.mean_merge hA st _ s r) Iff.rfl).trans
+              (jct_shift ((strIn_correct hV hv).symm.trans hc)))
+        · exact Outcome.congr (collect_correct hV hA htr h)
+            ((jct2_congr (Groups.mean_push st st.pending c) Iff.rfl).trans (jct_shift hc))
 
-/-- The tests at the top of a pass (lines 1288–1293) keep the meaning of the
+/-- The loop at lines 1263–1277 puts only strings into the groups. -/
+theorem collect_str [DecidableEq E] {conj : Bool} {tr : E → Option E} :
+    ∀ {st st' : Groups E R} {xs : List E}, O.collect A conj tr st xs = some (.inr st') →
+      (∀ p ∈ st.groups, O.isStr p.1 = true) → ∀ p ∈ st'.groups, O.isStr p.1 = true
+  | _, _, [], h, hst => by
+    rw [Ops.collect] at h
+    cases h
+    exact hst
+  | _, _, _ :: _, h, hst => by
+    rw [Ops.collect] at h
+    split at h
+    · cases h
+    · split at h
+      · split at h
+        · exact collect_str h hst
+        · cases h
+      · split at h
+        · cases h
+        · exact collect_str h hst
+      · split at h
+        · rename_i hv
+          refine collect_str h fun p hp => (mem_mergeGroup hp).elim ?_ (hst p)
+          intro he
+          rw [he]
+          exact strIn_str hv
+        · exact collect_str h hst
+
+/-- The tests at the top of a pass (lines 1297–1302) keep the state when they
+return one. -/
+theorem stop_inr {defer : Bool} {st st' : Groups E R}
+    (h : O.stop A B defer st = some (some (.inr st'))) : st' = st := by
+  unfold Ops.stop at h
+  split at h
+  · cases h
+    rfl
+  · split at h
+    · obtain ⟨_, _, ht⟩ := Option.map_eq_some_iff.mp (Option.some.inj h)
+      cases ht
+    · cases h
+
+/-- The tests at the top of a pass (lines 1297–1302) keep the meaning of the
 state, also when the caller defers and the result is the membership of the
 only group. -/
-theorem stop_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound A M)
+theorem stop_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound O A M)
     {conj defer : Bool} {st : Groups E R} {res : E ⊕ Groups E R}
-    (h : O.stop A B defer st = some (some res)) : Outcome A M conj (st.Mean A M conj) res := by
+    (hst : ∀ p ∈ st.groups, O.isStr p.1 = true) (h : O.stop A B defer st = some (some res)) :
+    Outcome A M conj (st.Mean A M conj) res := by
   unfold Ops.stop at h
   split at h
   · cases h
@@ -990,69 +1212,98 @@ theorem stop_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.
   · split at h
     · rename_i _ _ hd
       obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp (Option.some.inj h)
-      exact (memb_correct hO hA hB ht).trans (Groups.mean_deferred hd).symm
+      exact (memb_correct hO hA hB (hst _ (Groups.deferred_mem hd)) ht).trans
+        (Groups.mean_deferred hd).symm
     · cases h
 
-/-- The loop at lines 1288–1321 keeps the meaning of the state. -/
+/-- The loop at lines 1297–1330 keeps the meaning of the state. -/
 theorem drain_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M) (hA : A.Sound)
-    (hB : B.Sound A M) {conj defer : Bool} : ∀ (n : Nat) {st : Groups E R}
-      {res : E ⊕ Groups E R}, O.drain A B S conj defer n st = some res →
-      Outcome A M conj (st.Mean A M conj) res
-  | 0, _, _, h => by
+    (hB : B.Sound O A M) {conj defer : Bool} : ∀ (n : Nat) {st : Groups E R}
+      {res : E ⊕ Groups E R}, (∀ p ∈ st.groups, O.isStr p.1 = true) →
+      O.drain A B S conj defer n st = some res → Outcome A M conj (st.Mean A M conj) res
+  | 0, _, _, hst, h => by
     rw [Ops.drain] at h
     split at h
     · rename_i _ hs
       cases h
-      exact stop_correct hO hA hB hs
+      exact stop_correct hO hA hB hst hs
     · cases h
-  | n + 1, _, _, h => by
+  | n + 1, _, _, hst, h => by
     rw [Ops.drain] at h
     split at h
     · rename_i _ hs
       cases h
-      exact stop_correct hO hA hB hs
+      exact stop_correct hO hA hB hst hs
     · split at h
       · cases h
       · rename_i _ hr
         cases h
         exact Builders.round_correct hA hB hr
       · rename_i _ hr
-        exact Outcome.congr (drain_correct hO hA hB n h) (Builders.round_correct hA hB hr)
+        exact Outcome.congr (drain_correct hO hA hB n (Builders.round_str hB hr hst) h)
+          (Builders.round_correct hA hB hr)
 
-/-- The memberships of the groups (line 1322) mean the groups. -/
-theorem membs_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound A M)
-    {conj : Bool} : ∀ {gs : List (E × R)} {ts : List E}, O.membs A B gs = some ts →
-      (Jct conj M.holds ts ↔ Jct conj (InL A M) gs)
-  | [], _, h => by
+/-- The loop at lines 1297–1330 keeps the subjects of the groups strings. -/
+theorem drain_str [DecidableEq E] (hB : B.Sound O A M) {conj defer : Bool} :
+    ∀ (n : Nat) {st st' : Groups E R}, (∀ p ∈ st.groups, O.isStr p.1 = true) →
+      O.drain A B S conj defer n st = some (.inr st') → ∀ p ∈ st'.groups, O.isStr p.1 = true
+  | 0, _, _, hst, h => by
+    rw [Ops.drain] at h
+    split at h
+    · rename_i _ hs
+      cases h
+      rw [stop_inr hs]
+      exact hst
+    · cases h
+  | n + 1, _, _, hst, h => by
+    rw [Ops.drain] at h
+    split at h
+    · rename_i _ hs
+      cases h
+      rw [stop_inr hs]
+      exact hst
+    · split at h
+      · cases h
+      · cases h
+      · rename_i _ hr
+        exact drain_str hB n (Builders.round_str hB hr hst) h
+
+/-- The memberships of the groups (line 1331) mean the groups. -/
+theorem membs_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound O A M)
+    {conj : Bool} : ∀ {gs : List (E × R)} {ts : List E}, (∀ p ∈ gs, O.isStr p.1 = true) →
+      O.membs A B gs = some ts → (Jct conj M.holds ts ↔ Jct conj (InL A M) gs)
+  | [], _, _, h => by
     rw [Ops.membs] at h
     cases h
     exact jct_nil.trans jct_nil.symm
-  | (_, _) :: _, _, h => by
+  | (_, _) :: _, _, hgs, h => by
     rw [Ops.membs] at h
     split at h
     · rename_i _ _ ht hts
       cases h
       rw [jct_cons, jct_cons]
-      exact jct2_congr (memb_correct hO hA hB ht) (membs_correct hO hA hB hts)
+      exact jct2_congr (memb_correct hO hA hB (hgs _ (List.mem_cons.mpr (Or.inl rfl))) ht)
+        (membs_correct hO hA hB (fun p hp => hgs p (List.mem_cons.mpr (Or.inr hp))) hts)
     · cases h
 
-/-- Lines 1322–1323 keep the meaning of the state. -/
+/-- Lines 1331–1332 keep the meaning of the state. -/
 theorem finish_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
-    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound A M) {conj : Bool}
-    {st : Groups E R} {t : E} (h : O.finish A B S conj st = some t) :
-    M.holds t ↔ st.Mean A M conj := by
+    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound O A M) {conj : Bool}
+    {st : Groups E R} {t : E} (hst : ∀ p ∈ st.groups, O.isStr p.1 = true)
+    (h : O.finish A B S conj st = some t) : M.holds t ↔ st.Mean A M conj := by
   unfold Ops.finish at h
   split at h
   · cases h
   · rename_i _ hts
     show M.holds t ↔ Jct2 conj (Jct conj M.holds st.rest) (Jct conj (InL A M) st.groups)
-    rw [regularBoolean_correct hO hV hA hB h, jct_append, membs_correct hO hA hB hts,
+    rw [regularBoolean_correct hO hV hA hB h, jct_append,
+      membs_correct hO hA hB (fun p hp => hst p ((S.order_perm st.groups).mem_iff.mp hp)) hts,
       jct_perm (S.order_perm st.groups)]
 
-/-- `translate` of a conjunction or a disjunction (lines 1249–1324) is sound
+/-- `translate` of a conjunction or a disjunction (lines 1258–1333) is sound
 when the translations of the arguments are. -/
 theorem andOr_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
-    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound A M) {conj defer : Bool}
+    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound O A M) {conj defer : Bool}
     {tr : E → Option E} (htr : ∀ {x t}, tr x = some t → (M.holds t ↔ M.holds x))
     {xs : List E} {t : E} (h : O.andOr A B S conj defer tr xs = some t) :
     M.holds t ↔ Jct conj M.holds xs := by
@@ -1070,31 +1321,35 @@ theorem andOr_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
   · rename_i st hc
     have hst : st.Mean A M conj ↔ Jct conj M.holds xs :=
       Iff.trans (collect_correct hV hA htr hc) hstart
+    have hs : ∀ p ∈ st.groups, O.isStr p.1 = true :=
+      collect_str hc fun _ hp => by cases hp
     split at h
     · cases h
     · rename_i _ hd
       cases h
-      exact Iff.trans (drain_correct hO hA hB _ hd) hst
+      exact Iff.trans (drain_correct hO hA hB _ hs hd) hst
     · rename_i _ hd
-      exact (finish_correct hO hV hA hB h).trans (Iff.trans (drain_correct hO hA hB _ hd) hst)
+      exact (finish_correct hO hV hA hB (drain_str hB _ hs hd) h).trans
+        (Iff.trans (drain_correct hO hA hB _ hs hd) hst)
 
-/-- A leaf `s ∈ r` (lines 1326–1334 and 1338–1347) keeps its meaning, also
-when it is pulled back. -/
-theorem leaf_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound A M)
-    {defer : Bool} {s : E} {r : R} {t : E} (h : O.leaf A B S defer s r = some t) :
-    M.holds t ↔ A.L r (M.str s) := by
+/-- A leaf `s ∈ r` of a string `s` (lines 1335–1343 and 1347–1356) keeps its
+meaning, also when it is pulled back. -/
+theorem leaf_correct [DecidableEq σ] (hO : O.Sound A M) (hA : A.Sound) (hB : B.Sound O A M)
+    {defer : Bool} {s : E} {r : R} {t : E} (hs : O.isStr s = true)
+    (h : O.leaf A B S defer s r = some t) : M.holds t ↔ A.L r (M.str s) := by
   unfold Ops.leaf at h
   split at h
-  · exact memb_correct hO hA hB h
+  · exact memb_correct hO hA hB hs h
   · split at h
     · cases h
     · rename_i _ _ hp
-      exact (memb_correct hO hA hB h).trans (Builders.pullback_correct hB _ hp)
+      exact (memb_correct hO hA hB (Builders.pullback_str hB _ hp hs) h).trans
+        (Builders.pullback_correct hB _ hp)
 
-/-- `translate` (lines 1233–1352) is sound: its result holds exactly when its
+/-- `translate` (lines 1242–1361) is sound: its result holds exactly when its
 input does. -/
 theorem translate_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
-    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound A M) :
+    (hV : O.BoolSound A M) (hA : A.Sound) (hB : B.Sound O A M) :
     ∀ (fuel : Nat) (defer : Bool) {e t : E}, O.translate A B S fuel defer e = some t →
       (M.holds t ↔ M.holds e)
   | 0, _, _, _, h => by
@@ -1133,7 +1388,8 @@ theorem translate_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
     · split at h
       · cases h
       · rename_i _ _ hat
-        exact (leaf_correct hO hA hB h).trans (hO.atom_correct hA 257 hat).2.symm
+        have hat' := hO.atom_correct hA 257 hat
+        exact (leaf_correct hO hA hB hat'.1 h).trans hat'.2.symm
       · split at h
         · rename_i _ hx
           split at h
@@ -1142,8 +1398,10 @@ theorem translate_correct [DecidableEq σ] [DecidableEq E] (hO : O.Sound A M)
             have ht' := htr hx'
             split at h
             · rename_i s r hv
-              exact (leaf_correct hO hA hB h).trans ((hA.L_complement r (M.str s)).trans
-                ((not_congr ((hV.inRe_sem hv).symm.trans ht')).trans (hO.not_holds hx).symm))
+              exact (leaf_correct hO hA hB (strIn_str hv) h).trans
+                ((hA.L_complement r (M.str s)).trans
+                  ((not_congr ((strIn_correct hV hv).symm.trans ht')).trans
+                    (hO.not_holds hx).symm))
             · cases h
               exact (hB.neg_holds t').trans ((not_congr ht').trans (hO.not_holds hx).symm)
         · cases h
@@ -1183,7 +1441,7 @@ theorem translate_correct_range {E : Type} [DecidableEq E] {maxChar : Nat}
     {S : Sched E (ZRE (RangePred maxChar) (Alphabet maxChar))}
     {M : Model E (Alphabet maxChar)} (hO : O.Sound (zreAlg (rangeSingle maxChar)) M)
     (hV : O.BoolSound (zreAlg (rangeSingle maxChar)) M)
-    (hB : B.Sound (zreAlg (rangeSingle maxChar)) M) (fuel : Nat) (defer : Bool) {e t : E}
+    (hB : B.Sound O (zreAlg (rangeSingle maxChar)) M) (fuel : Nat) (defer : Bool) {e t : E}
     (h : O.translate (zreAlg (rangeSingle maxChar)) B S fuel defer e = some t) :
     M.holds t ↔ M.holds e :=
   Ops.translate_correct hO hV (rangeAlg_sound maxChar) hB fuel defer h
