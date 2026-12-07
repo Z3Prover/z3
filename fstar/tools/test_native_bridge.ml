@@ -1992,6 +1992,9 @@ let sorted_real_product_signs () =
     if expected then (
       require (K.check_document_epsilon schema { doc with PS.assertions = [] } = None)
         "Real positive-product document accepted missing assertions";
+      let malformed = { final with PS.premise_ids = [doc.PS.root] } in
+      require (K.check_document_epsilon schema { doc with PS.entries = entries @ [malformed] } = None)
+        "Real positive-product document accepted a self premise";
       let premise formula = { US.conclusion = US.Holds formula; hypotheses = [List.hd facts] } in
       let node = { US.kind = final.PS.rule; conclusion = US.Holds R.false_expr;
                    premises = List.map premise facts } in
@@ -2007,6 +2010,12 @@ let sorted_real_product_signs () =
   check true (declarations ^
     "(assert (>= c 0))(assert (not (>= (+ c (* (- 1) x)) 0)))\
      (assert (not (<= y 0)))(assert (<= (* x y) 0))");
+  let nested = declarations ^ "(declare-const t Real)" ^
+    "(assert (>= c 0))(assert (not (<= x 0)))\
+     (assert (>= (+ t (* (- 1) (* y x))) 0))\
+     (assert (>= (+ c (* (- 1) t)) 0))(assert (<= c 0))" in
+  check true (nested ^ "(assert (not (>= (+ c (* (- 1) y)) 0)))");
+  check false (nested ^ "(assert (>= y 0))");
   check false (declarations ^
     "(assert (>= x 0))(assert (> y 0))(assert (<= (* x y) 0))");
   check false (declarations ^
@@ -3334,17 +3343,60 @@ let sorted_epsilon_skolemization () =
              A.expression_budget (Z.of_int 4096) right <> None &&
              A.expression_budget (Z.of_int 4096) inner.US.binder_formula = None)
       "inner Skolem operand-budget fixture missed its boundary";
+    let top = { PS.rule = US.Skolemization; formula = inner.US.binder_formula;
+      premise_ids = [] } in
+    let top_doc = { doc with PS.entries = top :: List.tl doc.PS.entries } in
+    require (K.epsilon_definition schema top <> None &&
+             K.check_document schema top_doc = Some Z.one &&
+             K.check_document_epsilon schema top_doc = Some Z.zero)
+      "bounded top-level Skolem operands did not discharge their obligation";
+    require (K.epsilon_definition schema { top with PS.premise_ids = [Z.zero] } = None &&
+             K.epsilon_definition schema { top with PS.formula = R.mk_eq_expr left right } = None)
+      "top-level Skolem operands bypassed certificate shape gates";
+    require (K.check_document_epsilon schema
+      { top_doc with PS.assertions = right :: top_doc.PS.assertions } = Some Z.one)
+      "top-level Skolem operands admitted a nonfresh witness";
+    require (K.check_document_epsilon schema { top_doc with PS.assertions = [] } <> Some Z.zero)
+      "top-level Skolem operands certified an unasserted false conclusion";
     let ds = K.epsilon_context schema large_doc in
     require (K.inner_entry schema ds inner &&
              NR.replay large_doc.PS.assertions cert
                (Option.get (US.classify_fact (List.hd large_doc.PS.entries).PS.formula)) = NR.Unreplayed &&
              K.check_document_epsilon schema large_doc = Some Z.zero)
       "bounded inner Skolem choice did not discharge its NNF certificate";
+    let top_entry = { PS.rule = US.Skolemization;
+      formula = inner.US.binder_formula; premise_ids = [] } in
+    let top_doc = { doc with PS.entries = top_entry :: List.tl doc.PS.entries } in
+    require (K.epsilon_definition schema top_entry <> None &&
+             K.check_document schema top_doc = Some Z.one &&
+             K.check_document_epsilon schema top_doc = Some Z.zero)
+      "bounded top-level Skolem choice did not discharge its obligation";
+    require (K.epsilon_definition schema { top_entry with PS.premise_ids = [Z.zero] } = None &&
+             K.epsilon_definition schema { top_entry with PS.formula = R.mk_eq_expr left right } = None &&
+             K.epsilon_context schema
+               { top_doc with PS.assertions = right :: top_doc.PS.assertions } = [])
+      "top-level Skolem certificate bypassed premise, shape, or freshness gates";
     let over_left, over_right = padded negative (count + 1) b in
     let over, _, over_doc = certificate negative over_left over_right in
     require (K.inner_definition schema over = None &&
              K.check_document_epsilon schema over_doc = Some Z.one)
       "oversized inner Skolem source was admitted";
+    let oversized = { top_entry with PS.formula = over.US.binder_formula } in
+    require (K.epsilon_definition schema oversized = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = oversized :: List.tl top_doc.PS.entries } = Some Z.one)
+      "oversized top-level Skolem source was admitted";
+    let over_top = { top with PS.formula = over.US.binder_formula } in
+    require (K.epsilon_definition schema over_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = over_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "oversized top-level Skolem source was admitted";
+    let _, oversized_right = padded negative (count + 2) b in
+    let over_target = { top with
+      PS.formula = Z3ObservationalSyntax.mk_oeq_expr left oversized_right } in
+    require (A.expression_budget (Z.of_int 4096) oversized_right = None &&
+             K.epsilon_definition schema over_target = None)
+      "oversized top-level Skolem target was admitted";
     let malformed_target = match b with
       | A.App (f, [x; _]) ->
         let other = match x with
@@ -3357,6 +3409,16 @@ let sorted_epsilon_skolemization () =
     require (K.inner_definition schema malformed = None &&
              K.check_document_epsilon schema malformed_doc = Some Z.one)
       "inconsistent inner Skolem witnesses were admitted";
+    let malformed_top = { top_entry with PS.formula = malformed.US.binder_formula } in
+    require (K.epsilon_definition schema malformed_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = malformed_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "inconsistent top-level Skolem witnesses were admitted";
+    let malformed_top = { top with PS.formula = malformed.US.binder_formula } in
+    require (K.epsilon_definition schema malformed_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = malformed_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "inconsistent top-level Skolem witnesses were admitted";
     require (K.inner_definition schema { inner with US.binder_premises = [Z.zero] } = None &&
              K.inner_definition schema { inner with US.binder_sorts = Some [] } = None &&
              K.inner_definition schema { inner with US.binder_formula = R.mk_eq_expr left right } = None)

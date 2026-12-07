@@ -4293,10 +4293,11 @@ let check_document_diagnosed (schema:S.schema) (doc:P.document)
   diagnostic_result diagnostic, diagnostic
 
 let epsilon_definition (s:S.checked_schema) (e:P.entry) : option (E.definition s) =
-  if e.rule <> U.Skolemization || e.premise_ids <> [] ||
-     not (Some? (expression_budget 4096 e.formula)) then None
+  if e.rule <> U.Skolemization || e.premise_ids <> [] then None
   else match U.classify_fact e.formula with
-  | Some (U.Observational a b) -> E.definition_of s a b
+  | Some (U.Observational a b) ->
+    if Some? (expression_budget 4096 a) && Some? (expression_budget 4096 b)
+    then E.definition_of s a b else None
   | _ -> None
 
 let rec collect_epsilon (s:S.checked_schema) (defs:list SK.definition) (entries:list P.entry)
