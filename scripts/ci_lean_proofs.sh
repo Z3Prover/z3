@@ -81,6 +81,16 @@ for dir in ${merge_dirs[@]+"${merge_dirs[@]}"}; do
 done
 [[ -d "$z3test/scripts/proofs" ]] || { printf 'ci_lean_proofs.sh: not a z3test checkout: %s\n' "$z3test" >&2; exit 2; }
 (( probe_only && ! ${#probe_dirs[@]} )) && { echo 'ci_lean_proofs.sh: --probe-only requires --probe' >&2; exit 2; }
+# The F* checker's SMT-LIB sample moved from fstar/benchmarks/smtlib-sample to z3test's
+# regressions/fstar-checker/smtlib-sample (#11718): a probe of the old directory probes the new one.
+moved="regressions/fstar-checker/smtlib-sample"
+for i in ${probe_dirs[@]+"${!probe_dirs[@]}"}; do
+    dir="${probe_dirs[$i]}"
+    if [[ ! -d "$dir" && "${dir%/}" == *fstar/benchmarks/smtlib-sample && -d "$z3test/$moved" ]]; then
+        printf 'ci_lean_proofs.sh: probe directory %s moved; probing %s\n' "$dir" "$z3test/$moved" >&2
+        probe_dirs[i]="$z3test/$moved"
+    fi
+done
 for dir in ${probe_dirs[@]+"${probe_dirs[@]}"}; do
     [[ -d "$dir" ]] || { printf 'ci_lean_proofs.sh: probe directory not found: %s\n' "$dir" >&2; exit 2; }
 done

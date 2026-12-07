@@ -1154,8 +1154,10 @@ class TestFloorValidation(unittest.TestCase):
             facts = [fact for node in _th_lemma_nodes(certificate)
                      for fact in proof_to_lean._projection_facts(graph, node, indices, indices)]
             with self.subTest(core=core):
-                # The legacy core states the equality as two inequalities.
-                self.assertTrue(any(re.search(r"\(\(-?8 : Int\)\) \* .*\(\(-?12 : Int\)\) \* .*"
+                # The legacy core states the equality as two inequalities, its
+                # floors in either order.
+                self.assertTrue(any(re.search(r"(\(\(-?8 : Int\)\) \* .*\(\(-?12 : Int\)\)|"
+                                              r"\(\(-?12 : Int\)\) \* .*\(\(-?8 : Int\)\)) \* .*"
                                               r"\(\(-?15 : Int\)\)\) \(\(0 : Int\)\)$", fact)
                                     for fact in facts), facts)
 

@@ -253,7 +253,9 @@ LIA_INPUTS = {
 
 # The documented inputs whose legacy proofs carry (_ th-lemma arith
 # unsupported), theory_lra's label for a conflict it could not certify.
-LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict", "lia_lattice_bounds")
+# (lia_lattice_bounds was one too until theory_lra, upstream, explained its
+# conflict with Farkas coefficients: farkas 10/3 1/3 1 2/3.)
+LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict",)
 
 _STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
 
