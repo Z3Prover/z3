@@ -772,6 +772,19 @@ jobs:
             package/*.snupkg
           retention-days: 7
 
+  java-package:
+    name: "Package and validate Java release artifacts"
+    needs: [ubuntu-build, ubuntu-arm64, windows-build-x64, mac-build-arm64]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/java-package-artifacts.yml
+    with:
+      linux-artifact: UbuntuBuild
+      linux-arm64-artifact: UbuntuArm64
+      windows-artifact: WindowsBuild-x64
+      macos-artifact: MacArm64
+      maven-group-id: ${{ vars.JAVA_MAVEN_GROUP_ID || 'invalid.z3.prototype' }}
+
   python-package:
     name: "Python packaging"
     needs: [mac-build-x64, mac-build-arm64, windows-build-x64, windows-build-x86, windows-build-arm64, manylinux-python-amd64, manylinux-python-arm64, manylinux-python-riscv64]
@@ -885,6 +898,7 @@ jobs:
       python-package,
       nuget-package-x64,
       nuget-package-x86,
+      java-package,
       validate-macos-headerpad-x64,
       validate-macos-headerpad-arm64
     ]
@@ -916,6 +930,12 @@ jobs:
           ls
           # Maven rehearsal ZIPs are test artifacts, never release attachments.
           find tmp -type f -not -path 'tmp/java-maven-*/*' \( -name "*.zip" -o -name "*.whl" -o -name "*.tar.gz" -o -name "*.nupkg" -o -name "*.snupkg" \) -print0 > release_files.txt
+
+          # Release JARs, their provenance records and checksums. Kept as a
+          # separate find so the Maven rehearsal tree stays out of the release.
+          find tmp/java-release-packages -maxdepth 1 -type f \
+            \( -name "*.jar" -o -name "z3-*-java-*.json" -o -name "z3-*-java-SHA256SUMS" \) \
+            -print0 >> release_files.txt
 
           # Deduplicate files - keep only first occurrence of each basename
           # Use NUL-delimited input/output to handle spaces in filenames safely
