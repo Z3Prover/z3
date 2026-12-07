@@ -7765,7 +7765,7 @@ def _product_combination(graph, node):
         return None
     certificate = _polynomial_certificate(graph, node)
     if certificate is None:
-        return None
+        return _value_split(graph, node)
     premises, bounds, refutation = certificate
     split = graph.polynomial_splits.get(node)
     threshold = graph.polynomial_thresholds.get(node)
@@ -7795,10 +7795,138 @@ def _split_absurd(graph, tree, suffix, lines):
         more, absurd = _product_absurd(graph, tree[1], tree[2], suffix)
         lines.extend(more)
         return absurd
+    if tree[0] == "value":
+        # The atom's one value on this side (_value_split): the theory tactic
+        # over the unfolded negated clause, the atom's value stated first.
+        _, atom, value, definitions = tree
+        return ("(by have _xv : %s = %s := (by omega); revert _hn _xv; unfold %s; intro _hn _xv; %s)"
+                % (_term(graph, atom), _numeral("Int", value), " ".join(definitions), _theory_tactic(graph)))
     _, atom, bound, name, below, above = tree
     return "(Int.lt_or_le %s %s).elim (fun %s => %s) (fun %s => %s)" % (
         _numeral("Int", bound), _term(graph, atom), name, _split_absurd(graph, above, suffix + "1", lines), name,
         _split_absurd(graph, below, suffix + "0", lines))
+
+
+# The most values _value_split enumerates of a factor.
+_VALUE_SPLIT_CASES = 16
+
+
+def _value_split(graph, node):
+    """Tactic lines proving an Int lemma over products by the values its bounds leave a factor, or None.
+
+    For a th-lemma over products with no polynomial certificate
+    (_product_combination), and for a cnf lemma after its propositional
+    refutation (_cnf_lemma). A product equal to a constant leaves its
+    factors finitely many values (x * x = 4: x is 2 or -2; x * y = 1: x is
+    1 or -1, and |x| <= |c| for x * y = c != 0), and the lemma's other
+    bounds may leave one. Z3's cnf
+    lemmas over an uninterpreted function at such a factor ((or (not (= (*
+    x x) 4)) (not (not (= (f x) (f 2)))) (<= x (- 2)))) and its implied
+    equalities (x * y = -4, x < -2, y > -2: x = x * y, y being 1) hold by
+    that value, which the polynomial search does not see (a function
+    literal is no bound) and grind does not find. The negated clause's
+    bounds (the literals that are comparisons, _evidence_bounds; the others
+    stay in _hn) confine a factor x to [lo, hi] with at most
+    _VALUE_SPLIT_CASES values; x is split at lo - 1, lo, ..., hi (a chain of
+    Int.lt_or_le, _split_absurd): the sides below lo and above hi are
+    refuted by the polynomial search (split on the other factor's sign
+    where it needs, _threshold_split), and each value v by it or, when its
+    facts have a solution, by the theory tactic over the unfolded negated
+    clause with x = v (a numeral in the products, congruence into the
+    functions). Nothing found is trusted: Lean checks every case.
+    """
+    if (not graph.integer_products or graph.arguments(node)[:-1]
+            or (graph.decl(node).parameters[0] not in ("cnf", "implied-eq", "nla") and not _lattice_step(graph, node))):
+        return None
+    literals = graph.clause(graph.conclusion(node))
+    if len(literals) > _AND_ELIM_STRIDE:
+        return None
+    try:
+        if _lemma_numeric(graph, node) != "Int":
+            return None
+        bounds = []
+        for position, literal in enumerate(literals):
+            found = _evidence_bounds(graph, [(literal, False, "(fun _h => _hn %s)" % _inject(
+                position, len(literals), "_h"))])
+            if found is not None:
+                bounds.extend(found[0])
+        polynomials = [expand_polynomial(bound[5][0], bound[5][1], lambda atom: _product_parts(graph, atom))
+                       for bound in bounds]
+    except (ProofExportError, ReconstructionError):
+        return None
+    factors = sorted({atom for polynomial in polynomials for monomial in polynomial if len(monomial) > 1
+                      for atom in monomial})
+    if not factors:
+        return None
+    known = _atom_bounds(bounds)
+    definitions = _definition_names(graph, _reachable(graph, graph.conclusion(node))[0])
+    for atom in factors:
+        low, high = known.get(atom, (None, None))
+        for bound, polynomial in zip(bounds, polynomials):
+            constant = polynomial.get((), Fraction(0))
+            monomials = [monomial for monomial in polynomial if monomial]
+            if not bound[4] or constant == 0 or len(monomials) != 1 or atom not in monomials[0] \
+                    or len(monomials[0]) != 2:
+                continue
+            # a m + c = 0 with m = x x or x y (y an Int, not zero): |x| <= |c / a|, its root for x x.
+            value = abs(constant / polynomial[monomials[0]])
+            radius = math.isqrt(math.floor(value)) if monomials[0] == (atom, atom) else math.floor(value)
+            low = -radius if low is None else max(low, -radius)
+            high = radius if high is None else min(high, radius)
+        if low is None or high is None or high < low or high - low + 1 > _VALUE_SPLIT_CASES:
+            continue
+        term, structure = _term(graph, atom), _linear_structure(graph, atom)
+
+        def side(facts, threshold, name, above):
+            value = _numeral("Int", threshold)
+            if above:  # k < x: 0 <= x - (k + 1)
+                return list(facts) + [(value, term, True, "(Int.lt_iff_add_one_le.mp %s)" % name, False,
+                                       ({atom: Fraction(1)}, -threshold - 1), structure)]
+            return list(facts) + [(term, value, False, name, False, ({atom: Fraction(-1)}, threshold), structure)]
+
+        def outside(facts):
+            """The refutation of a side beyond the values, split on another factor's sign where it needs
+            (x * y = 3 and x <= -4 on y <= -1 and on 1 <= y, _threshold_split), or None."""
+            refutation = _bounds_refutation(graph, facts)
+            return ("leaf", facts, refutation) if refutation is not None else _threshold_split(graph, facts)
+
+        def build(facts, threshold, depth):
+            """The chain from the split at threshold on: below it the value (or, first, everything below lo)."""
+            name = "_w%d" % depth
+            below = side(facts, threshold, name, False)
+            if threshold >= low:
+                refutation = _bounds_refutation(graph, below)
+                below_tree = (("leaf", below, refutation) if refutation is not None
+                              else ("value", atom, threshold, definitions))
+            else:
+                below_tree = outside(below)
+                if below_tree is None:
+                    return None  # the side below lo is not refuted
+            above = side(facts, threshold, name, True)
+            if threshold == high:
+                above_tree = outside(above)
+                if above_tree is None:
+                    return None
+            else:
+                above_tree = build(above, threshold + 1, depth + 1)
+                if above_tree is None:
+                    return None
+            return ("split", atom, threshold, name, below_tree, above_tree)
+
+        tree = build(bounds, Fraction(low - 1), 0)
+        if tree is None or not any(part == "value" for part in _tree_kinds(tree)):
+            continue
+        lines = []
+        absurd = _split_absurd(graph, tree, "", lines)
+        return lines + ["exact Classical.byContradiction fun _hn => %s" % absurd]
+    return None
+
+
+def _tree_kinds(tree):
+    """The kinds of the leaves of a split tree (_split_absurd)."""
+    if tree[0] == "split":
+        return _tree_kinds(tree[4]) + _tree_kinds(tree[5])
+    return [tree[0]]
 
 
 # The comparisons of Int terms over products a product fact may state (_product_fact).
@@ -10971,7 +11099,7 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
         # the clause its rewritten form gives over the factors.
         return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                             opaque_tactic=_opaque_tactic(graph, node),
-                            structural=product or _sign_split(graph, node))
+                            structural=(product or _sign_split(graph, node), _value_split(graph, node)))
     # The goal is the clause's definition, which the refutation's hypothesis
     # unifies with (its structure is named by that definition); nothing is
     # unfolded before the attempt, and the fallback unfolds everything. A
@@ -11011,8 +11139,11 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     # proved by the theory tactic, which may not (the `fail` that ends its
     # `first`, _fact_tactics): such a refutation keeps the unfolded fallback.
     in_place = attempt is not None and any(_IN_PLACE_FACT.search(line) for line in attempt)
+    # A theory clause over a product the factor's values decide (_value_split)
+    # may be one the theory tactic does not prove: the values are the next attempt.
+    values = _value_split(graph, node) if in_place else None
     return _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                        opaque_tactic=_opaque_tactic(graph, node), structural=(product, attempt),
+                        opaque_tactic=_opaque_tactic(graph, node), structural=(product, attempt, values),
                         fallback=attempt is None or in_place)
 
 

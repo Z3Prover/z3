@@ -5700,6 +5700,31 @@ dividing by a term, keeps Z3's clauses over `(rem t 0)`. Tests:
 certificates for 6670 and a truncating rem never published), and seven
 pins that asserted the old rejection.
 
+### Lemmas whose bounds leave a factor of a product few values (2026-12-06)
+
+A product equal to a constant leaves its factors finitely many values
+(x * x = 4: x is 2 or -2; |x| <= |c| for x * y = c != 0). Z3's cnf lemmas
+that carry such a value into an uninterpreted function or predicate ((or
+(not (= (* x x) 4)) (not (not (= (f x) (f 2)))) (<= x (- 2)))), its
+implied-eq lemmas (x * y = -4, x < -2, y > -2: x = x * y, y being 1), and
+cut lemmas over a product equal to a prime (m n = 7, m, n > 1) were grind's,
+which finds neither the value nor the split, and Lean rejected them.
+`_value_split` takes the negated clause's comparisons (the other literals
+stay in `_hn`), confines a factor to at most `_VALUE_SPLIT_CASES` (16)
+values, and splits it at each (a chain of `Int.lt_or_le`, rendered by
+`_split_absurd`): the sides beyond the values are refuted by the polynomial
+search (split on the other factor's sign where needed, `_threshold_split`),
+each value by it or by the theory tactic over the unfolded negated clause
+with the value stated (`omega` from the two splits). It is the attempt of a
+th-lemma over products without a polynomial certificate
+(`_product_combination`) and of a cnf lemma after its propositional
+refutation. The random generator of `test_proof_to_lean_nla_functions` on
+seeds 0-400: 291 verify, 0 rejected (6 rejected of 0-119 and 7 of 120-399
+before); the random product sweep (1-1200) and the round-19 nla fuzz are
+unchanged. `test_proof_to_lean_sign_split`'s not-certified pin moves from
+m n = 7 (now verified) to m n = 23 (22 values). Tests:
+`test_proof_to_lean_nla_functions.py`.
+
 ### Atom facts and leaf bridges are proved once per certificate (2026-12-05)
 
 Scale, not breadth. The scaled form of an atom (`have _sN : (formula_N

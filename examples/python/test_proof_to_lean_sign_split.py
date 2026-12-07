@@ -135,13 +135,17 @@ LEGACY_SIGN_INPUTS = ("nonnegative_product", "nonpositive_product", "zero_produc
 
 # Inputs that get a sign split and are not certified by it: Lean rejects them.
 NOT_CERTIFIED = {
-    # 7 is prime: m n = 7 with m, n > 1 needs a case per value of m, which no
-    # sign or threshold split gives. (That 20 is no square, which Z3's
-    # rewriter decides, is refuted by the threshold splits of its product
-    # fact: test_proof_to_lean_nla_rewrites; 11, by a lemma of the nonlinear
-    # solver: test_proof_to_lean_nla_nested_splits.)
-    "product_is_a_prime": _INTS + "(assert (= (* m n) 7))\n(assert (> m 1))\n(assert (> n 1))\n" + _CHECK,
+    # 23 is prime: m n = 23 with m, n > 1 needs a case per value of m, which
+    # no sign or threshold split gives, and 22 values are more than the
+    # value split enumerates (_VALUE_SPLIT_CASES). (That 20 is no square,
+    # which Z3's rewriter decides, is refuted by the threshold splits of its
+    # product fact: test_proof_to_lean_nla_rewrites; 11, by a lemma of the
+    # nonlinear solver: test_proof_to_lean_nla_nested_splits.)
+    "product_is_a_large_prime": _INTS + "(assert (= (* m n) 23))\n(assert (> m 1))\n(assert (> n 1))\n" + _CHECK,
 }
+# A product equal to a small prime: m n = 7 with m, n > 1 leaves m at most
+# 7, and each of its values is refuted (_value_split; NOT_CERTIFIED before).
+SMALL_PRIME = _INTS + "(assert (= (* m n) 7))\n(assert (> m 1))\n(assert (> n 1))\n" + _CHECK
 
 # Seeds of test_proof_to_lean_nonlinear.random_product_instance whose
 # refutations failed in Lean on a sign split and verify now: the rewrite of
@@ -588,6 +592,12 @@ class TestSignSplitLeanIntegration(unittest.TestCase):
             self.assertIsNotNone(source, "seed %d is no longer unsatisfiable" % seed)
             checks.append((seed, source, _export(source)))
         self._verify(checks)
+
+    def test_a_product_equal_to_a_small_prime_verifies_by_the_values_of_a_factor(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            certificate = _export(SMALL_PRIME)
+        self._verify([("product_is_a_prime", SMALL_PRIME, certificate)])
 
     def test_a_step_that_needs_more_than_the_signs_fails_in_lean(self):
         # The split is an attempt like any other: Lean rejects the file when no proof of the step checks.
