@@ -4409,17 +4409,18 @@ let epsilon_context (s:S.checked_schema) (doc:P.document)
 (* An OPEN Skolem step inside an NNF certificate: a dependent Skolem
    function of outer binders (Z3SortedDependentSkolem). The shape of a
    closed inner step (premise-free, no binder sorts, the 4096-node
-   expression budget), a formula that is NOT closed (closed steps are
+   budget on each endpoint), a formula that is NOT closed (closed steps are
    inner_definition's), an eligible dependent definition (complete typed
    argument tuples, safe witness functions, typed dependency scope), and a
    closure the kernel accepts as an assertion (closed, Boolean, in the
    schema context). *)
 let dependent_definition (s:S.checked_schema) (b:U.binder_entry) : option (DS.definition s) =
-  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts ||
-     not (Some? (expression_budget 4096 b.U.binder_formula)) || D.scoped [] b.U.binder_formula then None
+  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts then None
   else match U.classify_fact b.U.binder_formula with
   | Some (U.Observational x y) ->
-    (match DS.definition_of s x y with
+    if not (Some? (expression_budget 4096 x) && Some? (expression_budget 4096 y)) ||
+       D.scoped [] b.U.binder_formula then None
+    else (match DS.definition_of s x y with
      | Some d -> if boolean_expression s (DS.closure d) then Some d else None
      | None -> None)
   | _ -> None
