@@ -22,10 +22,14 @@ dependency on the corresponding application.
 | Area | Main modules | Related reports |
 |---|---|---|
 | Expressions and evaluation | [`Z3AstTheory.fst`](Z3AstTheory.fst): sorts, declarations, expressions, well-formedness, environments, interpretations, and evaluation; [`Z3BasicExprTheory.fst`](Z3BasicExprTheory.fst): basic-family operator classification | [Regex/AST](REGEX_REPORT.md), [simplifier primitives](SIMPLIFIERS_REPORT.md) |
-| Concrete semantic values | [`Z3ValueTheory.fst`](Z3ValueTheory.fst): Boolean, integer, array, sequence, and bit-vector values and checker operator tags | [Pulse checker and interpretations](PULSE_PROOF_CHECKER_REPORT.md) |
+| Checker operator vocabulary | [`Z3OperatorTags.fst`](Z3OperatorTags.fst): transport tags independent of concrete semantic carriers | [Proof-checking architecture](PROOF_CHECKING.md) |
+| Carrier-independent clausal soundness | [`Z3ClausalSemantics.fst`](Z3ClausalSemantics.fst): clauses and unit resolution over ghost truth valuations | [Proof-checking architecture](PROOF_CHECKING.md) |
+| Carrier-independent observational soundness | [`Z3ObservationalSemantics.fst`](Z3ObservationalSemantics.fst): agreement over scoped ghost denotations; [`Z3ObservationalProof.fst`](Z3ObservationalProof.fst): abstract-carrier proof theorem | [Proof-checking architecture](PROOF_CHECKING.md) |
+| Carrier-independent syntax | [`Z3ClauseSyntax.fst`](Z3ClauseSyntax.fst), [`Z3DatatypeSyntax.fst`](Z3DatatypeSyntax.fst), and [`Z3ExprScope.fst`](Z3ExprScope.fst): canonical clause construction, datatype recognition, and expression scoping without legacy semantic values | [Proof-checking architecture](PROOF_CHECKING.md) |
+| Sort-indexed semantic values | [`Z3DatatypeValue.fst`](Z3DatatypeValue.fst): well-sorted constructor trees over parameterized carriers; [`Z3TypedRoot.fst`](Z3TypedRoot.fst): structural carriers including nested arrays | [Sort and expression model plan](SORT_EXPRESSION_MODEL_PLAN.md) |
 | Boolean and arithmetic laws | [`Z3BoolRewriter.fst`](Z3BoolRewriter.fst), [`Z3ArithRewriter.fst`](Z3ArithRewriter.fst), [`Z3ArithRewriterPower.fst`](Z3ArithRewriterPower.fst), [`Z3ArithRewriterCast.fst`](Z3ArithRewriterCast.fst), [`Z3ArithRewriterOrder.fst`](Z3ArithRewriterOrder.fst), [`Z3NlArith.fst`](Z3NlArith.fst) | [Boolean/arithmetic](BOOL_ARITH_REWRITER_REPORT.md), [non-linear arithmetic and its assumptions](NL_ARITH_REPORT.md) |
 | Real exponentiation | [`Z3PowerPreprocessing.fst`](Z3PowerPreprocessing.fst), [`Z3PowerSaturation.fst`](Z3PowerSaturation.fst), using `FStar.Math.Pow` for positive-base real powers | [Power bounds, counterexamples, and remaining analysis boundary](PR_11180_POWER_REPORT.md) |
-| Exact linear arithmetic | [`Z3LinearArithmeticTheory.fst`](Z3LinearArithmeticTheory.fst), [`Z3LinearArithmeticAst.fst`](Z3LinearArithmeticAst.fst), [`Z3LinearArithmeticEmbed.fst`](Z3LinearArithmeticEmbed.fst) | [Arithmetic certificates and semantic-model contract limitation](ARITHMETIC_CERTIFICATE_REPORT.md) |
+| Exact linear arithmetic | [`Z3LinearArithmeticTheory.fst`](Z3LinearArithmeticTheory.fst), [`Z3LinearArithmeticAst.fst`](Z3LinearArithmeticAst.fst), [`Z3PolynomialSemantics.fst`](Z3PolynomialSemantics.fst) | [Arithmetic certificates (historical unindexed model)](ARITHMETIC_CERTIFICATE_REPORT.md) |
 | Arrays | [`Z3ArrayTheory.fst`](Z3ArrayTheory.fst): extensional arrays, select/store, maps, and set operations | [Array theory and rewrites](ARRAY_REWRITER_REPORT.md) |
 | Bit-vectors | [`Z3BvTheory.fst`](Z3BvTheory.fst), [`Z3BvRewriter.fst`](Z3BvRewriter.fst), using `FStar.UInt` | [Bit-vector laws and overflow predicates](BV_REWRITER_REPORT.md) |
 | Datatypes and recursive functions | [`Z3DatatypeTheory.fst`](Z3DatatypeTheory.fst), [`Z3RecfunTheory.fst`](Z3RecfunTheory.fst) | [Datatypes](DATATYPE_REWRITER_REPORT.md), [recursive-function termination](RECFUN_REWRITER_REPORT.md) |
@@ -104,7 +108,7 @@ bounded_bool_equiv :
 It recognizes constants, n-ary `and`/`or`/`xor`, unary `not`, and binary
 `implies`/Boolean `eq` using `Z3BasicExprTheory.decl_kind_of` tags in
 `func_decl.interp`, not declaration names. This basic-family encoding is
-distinct from the `Z3ValueTheory` proof-checker tag encoding. Declaration
+distinct from the `Z3OperatorTags` proof-checker tag encoding. Declaration
 domains, ranges, arities, parameters, and argument sorts must match.
 Malformed or unrecognized applications, non-Boolean equality, variables,
 and quantifiers are opaque; quantifier bodies are not traversed.

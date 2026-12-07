@@ -3,18 +3,14 @@ open Parsetree
 open Ast_helper
 
 let timed = [
-  "Z3ProofDocument.check_document_with_lookup"; "Z3ProofDocument.check_entry_with_lookup";
-  "Z3ProofDocument.check_document_using"; "Z3ProofDocument.prepare_entry_using";
-  "Z3ProofDocument.prepare_document_using"; "Z3Definitions.memoized_expand";
-  "Z3UnifiedProof.check_node_with_membership"; "Z3UnifiedProof.relational_step";
-  "Z3UnifiedProof.fast_arguments_match";
-  "Z3BooleanRewrite.boolean_equiv"; "Z3BooleanRewrite.boolean_search";
-  "Z3ArrayRewrite.equivalent"; "Z3ArithmeticRewrite.equivalent";
-  "Z3QuantifierReduce.equivalent"; "Z3LambdaRewrite.rewrite";
-  "Z3ConditionalRewrite.equivalent"; "Z3IntegerRewrite.equivalent";
-  "Z3QuantifierVacuity.equivalent"; "Z3TheoryNormalize.equivalent";
-  "Z3TheoryNormalize.root"; "Z3TheoryNormalize.consequence";
-  "Z3DestructiveEquality.check"; "Z3LinearArithmeticAst.check";
+  "Z3DocumentPreparation.prepare_entry_using";
+  "Z3DocumentPreparation.prepare_document_using"; "Z3DefinitionSyntax.memoized_expand";
+  "Z3UnifiedProofSyntax.fast_arguments_match";
+  "Z3BooleanRewriteSyntax.boolean_equiv"; "Z3BooleanRewriteSyntax.boolean_search";
+  "Z3ArraySyntax.equivalent"; "Z3ArithmeticSyntax.equivalent";
+  "Z3ConditionalRewriteSyntax.equivalent"; "Z3IntegerRewriteSyntax.equivalent";
+  "Z3QuantifierVacuitySyntax.equivalent";
+  "Z3LinearArithmeticAst.check";
   "Z3NativeProof.marshal";
   "Z3SortedProof.check_node"; "Z3SortedProof.check_node_cached"; "Z3SortedProof.direct_consequence";
   "Z3SortedProof.equal"; "Z3SortedDatatype.boolean_consequence_at";
@@ -22,14 +18,13 @@ let timed = [
 ]
 
 let counted = [
-  "Z3BooleanRewrite.boolean_height"; "Z3BooleanRewrite.boolean_cut";
+  "Z3BooleanRewriteSyntax.boolean_height"; "Z3BooleanRewriteSyntax.boolean_cut";
   "Z3BooleanNormalForm.normalize"; "Z3BooleanNormalForm.shannon";
-  "Z3Definitions.scoped"; "Z3Definitions.expand"; "Z3Definitions.tautology";
-  "Z3Definitions.expand_cached"; "Z3Definitions.expand_args_cached";
-  "Z3Definitions.find_expansion";
-  "Z3TheoryNormalize.normalize"; "Z3BinderSubstitution.apply";
-  "Z3LinearArithmeticAst.linearize"; "Z3UnifiedProof.extend_reachable";
-  "Z3UnifiedProof.arguments_match";
+  "Z3DefinitionSyntax.scoped"; "Z3DefinitionSyntax.expand"; "Z3DefinitionRecognition.tautology";
+  "Z3DefinitionSyntax.expand_cached"; "Z3DefinitionSyntax.expand_args_cached";
+  "Z3DefinitionSyntax.find_expansion";
+  "Z3LinearArithmeticAst.linearize"; "Z3UnifiedProofSyntax.extend_reachable";
+  "Z3UnifiedProofSyntax.arguments_match";
   "Z3SortedDatatype.normalize"; "Z3SortedSemantics.cut_with_boundaries";
 ]
 
@@ -42,26 +37,6 @@ let apply name args =
   Exp.apply (Exp.ident (Location.mknoloc identifier))
     (List.map (fun arg -> Nolabel, arg) args)
 
-let rule_label structure =
-  let constructors = List.concat_map (fun item ->
-    match item.pstr_desc with
-    | Pstr_type (_, declarations) ->
-        List.concat_map (fun declaration ->
-          match declaration.ptype_name.txt, declaration.ptype_kind with
-          | "rule", Ptype_variant cases -> cases
-          | _ -> []) declarations
-    | _ -> []) structure in
-  if constructors = [] then invalid_arg "Missing extracted rule datatype";
-  let arms = List.map (fun constructor ->
-    let name = constructor.pcd_name.txt in
-    match name, constructor.pcd_args with
-    | "Unverified", Pcstr_tuple [_] ->
-        "| Unverified name -> \"rule/\" ^ name"
-    | _, Pcstr_tuple [] -> Printf.sprintf "| %s -> \"rule/%s\"" name name
-    | _, Pcstr_tuple [_] -> Printf.sprintf "| %s _ -> \"rule/%s\"" name name
-    | _ -> invalid_arg ("Unexpected extracted rule constructor: " ^ name)) constructors in
-  expression ("match node.kind with " ^ String.concat " " arms)
-
 let instrument module_name structure =
   let count = ref 0 in
   let binding binding =
@@ -71,9 +46,7 @@ let instrument module_name structure =
         let timing = List.mem key timed in
         if not timing && not (List.mem key counted) then binding
         else
-          let label =
-            if key = "Z3UnifiedProof.check_node_with_membership" then rule_label structure
-            else Exp.constant (Const.string key) in
+          let label = Exp.constant (Const.string key) in
           let wrap body =
             incr count;
             if timing then

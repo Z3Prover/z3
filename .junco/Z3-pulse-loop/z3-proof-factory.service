@@ -1,0 +1,21 @@
+[Unit]
+Description=Continuous private Z3 regression proof factory
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+WorkingDirectory=%h/.local/state/z3-proof-factory-src/z3/.junco/Z3-pulse-loop
+EnvironmentFile=%h/.config/z3-proof-factory.env
+Environment="PATH=%h/.bun/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"
+Environment=OPAMSWITCH=aeneas GIT_TERMINAL_PROMPT=0
+ExecStart=/usr/bin/python3 -IB fresh-factory.py --allow-paid
+Restart=always
+RestartSec=45s
+TimeoutStopSec=90s
+KillMode=control-group
+Delegate=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

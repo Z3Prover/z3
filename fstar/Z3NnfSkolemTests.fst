@@ -57,25 +57,25 @@ module Z3NnfSkolemTests
    ill-sorted inputs, whose expected result is the rejection. *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3DefinitionSyntax
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SP = Z3SortedProof
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module O = Z3ObservationalEquality
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module O = Z3ObservationalSyntax
 module E = Z3SortedSkolem
-module SK = Z3Skolemization
+module SK = Z3SkolemSyntax
 module PT = Z3SortedProofTests
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
 module DS = Z3SortedDependentSkolem
-module BR = Z3BooleanRewrite
+module BR = Z3BooleanRewriteSyntax
 module RDT = Z3SortedRootDocumentTests
 
 (* ---------------------------------------------------------------------- *)
@@ -355,7 +355,8 @@ let b1_context ()
   assert_norm (L.mem n92_closure (SP.elaborate_full sch n92_document).P.assertions)
 
 let b1_plain_pending () : Lemma (SP.check_document sch n92_document == Some 1) =
-  assert_norm (SP.check_document sch n92_document == Some 1)
+  assert (SP.check_document sch n92_document == Some 1) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let b1_certified () : Lemma (RD.check_root_document_epsilon sch n92_document == RD.RootCertified) =
   assert_norm (RD.check_root_document_epsilon sch n92_document == RD.RootCertified)
@@ -608,10 +609,14 @@ let cap_def (n:nat) : SK.definition =
 let c11_scope_cap ()
   : Lemma (L.length (DS.closure_binders (cap_def 4095)) == 4096 /\ DS.eligible sch (cap_def 4095) /\
            DS.closure_binders (cap_def 4096) == [] /\ not (DS.eligible sch (cap_def 4096))) =
-  assert_norm (L.length (DS.closure_binders (cap_def 4095)) == 4096);
-  assert_norm (DS.eligible sch (cap_def 4095));
-  assert_norm (DS.closure_binders (cap_def 4096) == []);
-  assert_norm (not (DS.eligible sch (cap_def 4096)))
+  assert (L.length (DS.closure_binders (cap_def 4095)) == 4096) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (DS.eligible sch (cap_def 4095)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (DS.closure_binders (cap_def 4096) == []) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (DS.eligible sch (cap_def 4096))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* C12 a referenced variable is never reinterpreted: the body reads the
    dependency #0 as Term and also (ill-typed) as Universe; the Skolem

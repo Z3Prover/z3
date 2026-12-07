@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>th-lemma: split the theory and extension conditions</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="binder-replay.html#round-47557796945">Latest worker evidence</a></p>
+<h1>th-lemma is a dispatcher, not one missing theorem</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+168 attributed pending occurrences. A pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/pulse/queries-Pulse.Lib.CancellableInvariant.smt2">CancellableInvariant</a>,
+query 2, node 26. Its lossy diagnostic shows real division equated to an introduced function.
+That shape suggests checking definition/extension evidence first; it does not establish the failure.</p>
+<h2>First split</h2>
+<p>Retain the actual rule parameters, exact typed conclusion, premises and declaration identities.
+Classify ordinary arithmetic validity separately from equations that introduce division or other
+fresh symbols. A fresh-function equation is not valid for an arbitrary fixed model just because
+the producer calls it a theory lemma. Inspect dispatch in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>
+and, for division extensions,
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedDivisionExtension.fst">Z3SortedDivisionExtension</a>.</p>
+<h2>Concrete next experiment</h2>
+<p>For a division equation, print the admitted defining constraints, nonzero/zero-denominator
+branches, fresh declaration's complete domain/range and ambient scope. For an arithmetic clause,
+print the normalized signed polynomial and the exact missing premise or certificate check. Test
+the first failed recognizer with unchanged inputs and budget, then vary only its suspected side
+condition. The latest worker-2 candidate removes BoundedIntegers-2/query1/node100, but node102
+remains; it is not evidence that all 168 occurrences are solved or share that cause.</p>
+<h2>Required refusal tests</h2>
+<p>Include a wrong coefficient/sign, swapped endpoints, wrong Int/Real sort, missing premise,
+unsupported zero-denominator shortcut, nonfresh extension symbol and wrong dependency scope.
+Use a local semantic lemma for a genuinely new arithmetic shape, or the proved model-extension
+path for fresh definitions. A broader dispatcher label or an external solver answer is not proof.</p>
+<p><a href="nnf.html#structural-blockers">Reproducible guard-localization method</a> |
+<a href="proof-timing.html">Progress and timing definitions</a></p>
+</main></body></html>

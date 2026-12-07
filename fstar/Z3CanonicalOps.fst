@@ -6,7 +6,7 @@
    dispatch on them.
 
    A declaration is the canonical `not`, `and`, `or`, `=>`, `=`, `true` or
-   `false` only when its name, its kind tag (`Z3ValueTheory.op_*`), its
+   `false` only when its name, its kind tag (`Z3OperatorTags.op_*`), its
    domain, its range and its parameters all have the shape Z3's
    `basic_decl_plugin` gives that connective. The native bridge
    (`Z3NativeProof.marshal_declaration`) produces exactly these shapes:
@@ -14,7 +14,7 @@
    list of argument sorts, and the connectives carry no parameters.
 
    Keying a contract by the name alone is not enough. A user datatype may
-   have an accessor named `and` (tag `Z3DatatypeLemma.op_accessor`), and
+   have an accessor named `and` (tag `Z3DatatypeSyntax.op_accessor`), and
    nothing in the term language stops a declaration named `=` from carrying
    a bit-vector tag. A contract keyed by name would then constrain the same
    application twice, once as a Boolean connective and once by the
@@ -28,7 +28,7 @@
 module Z3CanonicalOps
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 
 let rec boolean_sorts (dom:list sort) : Tot bool (decreases dom) =
   match dom with
