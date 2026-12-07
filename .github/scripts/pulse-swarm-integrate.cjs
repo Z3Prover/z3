@@ -59,10 +59,15 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
     'Candidate round provenance or attempt changed');
     await noOtherRound(github, runId);
     const first = json(path.join(directory, 'baselines', 'pulse-swarm-accepted-fstar-1', 'baseline-analysis.json'));
+    const corpusPlan = json(path.join(directory, 'plan.json'));
+    requireCondition(corpusPlan.source_sha === first.source_sha &&
+        corpusPlan.corpus_repository === 'Z3Prover/z3test' && sha(corpusPlan.corpus_sha),
+    'Missing pinned candidate corpus provenance');
     const expected = {runId, attempt, sourceSha: first.source_sha, controlSha: run.head_sha};
     const baselines = readArtifacts(path.join(directory, 'baselines'), 'baseline', expected);
     const outcomes = readArtifacts(path.join(directory, 'outcomes'), 'outcome', expected);
     const report = roundReport({...expected, baselines, outcomes, generatorSha: baseSha});
+    requireCondition(report.corpus_sha === corpusPlan.corpus_sha, 'Candidate corpus provenance mismatch');
     requireCondition(report.lanes.every(l => l.baseline && l.outcome), 'Incomplete four-lane evidence');
     const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({...repo, run_id: runId,
         attempt_number: attempt, per_page: 100});
@@ -113,6 +118,7 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
         targets.some(t => t.path === q.path && t.sha256 === q.sha256))), 'Missing immutable replay targets');
     const plan = {schema_version: 1, source_run: runId, source_attempt: attempt,
         source_sha: report.source_sha, control_sha: baseSha, base_sha: baseSha,
+        corpus_sha: corpusPlan.corpus_sha,
         patch_sha256: hash(patch), tree_sha: git(source, ['write-tree']).trim(), changes, targets};
     fs.writeFileSync(path.join(directory, 'integration.patch'), patch);
     write(path.join(directory, 'integration.json'), plan);
@@ -220,8 +226,9 @@ if (require.main === module) {
         const plan = json(path.join(directory, 'integration.json'));
         const command = process.argv[2];
         if (command === 'init') initialize({root, source, lane: 'fstar-1', runner: process.env.RUNNER_NAME,
+            corpus: path.join(path.dirname(source), 'pulse-corpus'),
             focus: 'Combined integration validation without inference',
-            plan: {mode: 'work', source_sha: plan.base_sha, corpus_sha: plan.base_sha, evidence: []},
+            plan: {mode: 'work', source_sha: plan.base_sha, corpus_sha: plan.corpus_sha, evidence: []},
             promptFile: path.join(__dirname, '..', 'swarm', 'task.md')});
         else if (command === 'apply') {
             const patch = read(path.join(directory, 'integration.patch'));

@@ -18,18 +18,27 @@ function fixture(t, {newModule = false} = {}) {
     git('init', '-q'); git('config', 'user.name', 'test'); git('config', 'user.email', 'test@example.invalid');
     git('config', 'core.autocrlf', 'false');
     for (let n = 1; n <= 2; n++) fs.writeFileSync(path.join(source, 'fstar', `Example${n}.fst`), `module Example${n}\n`);
-    const benchmarks = path.join(source, 'fstar', 'benchmarks', 'fstar-build', 'pulse');
+    const benchmarks = path.join(root, 'pulse-corpus', 'regressions', 'fstar-checker', 'fstar-build', 'pulse');
     fs.mkdirSync(benchmarks, {recursive: true});
     for (let n = 1; n <= 4; n++) fs.writeFileSync(path.join(benchmarks, `${n}.smt2`), '(assert false)\n(check-sat)\n');
+    const corpus = path.join(root, 'pulse-corpus');
+    const corpusGit = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args],
+        {cwd: corpus, encoding: 'utf8'}).trim();
+    corpusGit('init', '-q'); corpusGit('add', '.');
+    corpusGit('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'corpus');
+    const corpusSha = corpusGit('rev-parse', 'HEAD');
     git('add', '.'); git('commit', '-qm', 'base');
     const baseSha = git('rev-parse', 'HEAD'), jobs = [], writes = [], baselines = [], outcomes = [];
+    fs.mkdirSync(directory, {recursive: true});
+    fs.writeFileSync(path.join(directory, 'plan.json'), JSON.stringify({source_sha: baseSha,
+        corpus_repository: 'Z3Prover/z3test', corpus_sha: corpusSha}));
     for (let n = 1; n <= 4; n++) {
         const lane = `fstar-${n}`, meta = {run_id: 42, attempt: 2, lane, source_sha: baseSha, control_sha: baseSha};
-        const target = {path: `fstar/benchmarks/fstar-build/pulse/${n}.smt2`, sha256: String(n).repeat(64),
+        const target = {path: `regressions/fstar-checker/fstar-build/pulse/${n}.smt2`, sha256: String(n).repeat(64),
             git_blob: String(n).repeat(40), status: 'PARTIAL', expected_queries: 1, observed_queries: 1,
             diagnostics_complete: true, groups: [{family: 'quant-intro', query: 1, count: 2,
                 first_node: 7, shape: 'eq(x,x)', shape_truncated: false}]};
-        const baseline = {...meta, origin: 'immutable-pre-agent', assigned: 1, attempted: 1,
+        const baseline = {...meta, corpus_sha: corpusSha, origin: 'immutable-pre-agent', assigned: 1, attempted: 1,
             skipped_accepted: 0, scope_complete: true, cases: [target], target};
         const outcome = {...meta, status: n <= 2 ? 'improved-candidate' : 'no-repair', has_patch: n <= 2,
             validation_passed: n <= 2, independently_certified: false, investigations: [],
@@ -115,7 +124,7 @@ function fixture(t, {newModule = false} = {}) {
     };
     const publish = () => publishIntegration({github, context, directory, receiptDirectory,
         jobs: [validationJob], validationJobId: 777});
-    return {source, directory, root, github, context, run, baseSha, baselines, outcomes, jobs,
+    return {source, directory, root, github, context, run, baseSha, corpusSha, baselines, outcomes, jobs,
         before, after, prepare, validate, publish, writes, validationJob,
         advance: value => {head = value;}};
 }
@@ -123,6 +132,7 @@ function fixture(t, {newModule = false} = {}) {
 test('assembles exact eligible patches, certifies combined replay and updates only the feature once', async t => {
     const f = fixture(t), result = await f.prepare();
     assert.equal(result.status, 'planned'); assert.equal(result.plan.changes.length, 2);
+    assert.equal(result.plan.corpus_sha, f.corpusSha);
     assert.equal(f.validate().improved_queries, 2);
     assert.equal(await f.publish(), 'f'.repeat(40));
     assert.equal(await f.publish(), 'f'.repeat(40));
@@ -136,13 +146,15 @@ test('assembles exact eligible patches, certifies combined replay and updates on
 });
 
 test('integration rejects source drift, other rounds, changed digests and missing official verification', async t => {
-    for (const variant of ['drift', 'active', 'digest', 'verification', 'provenance']) await t.test(variant, async t => {
+    for (const variant of ['drift', 'active', 'digest', 'verification', 'provenance', 'corpus']) await t.test(variant, async t => {
         const f = fixture(t);
         if (variant === 'drift') f.advance('e'.repeat(40));
         if (variant === 'active') f.github.rest.actions.listWorkflowRuns = async () => ({data: {workflow_runs: [{id: 123}]}});
         if (variant === 'digest') fs.appendFileSync(path.join(f.directory, 'candidates/pulse-swarm-candidate-fstar-1/change.patch'), '\n');
         if (variant === 'verification') f.jobs[0].steps[0].conclusion = 'failure';
         if (variant === 'provenance') f.run.head_repository.full_name = 'untrusted/fork';
+        if (variant === 'corpus') fs.writeFileSync(path.join(f.directory, 'plan.json'), JSON.stringify({
+            source_sha: f.baseSha, corpus_repository: 'untrusted/fork', corpus_sha: f.corpusSha}));
         await assert.rejects(f.prepare);
         assert.equal(f.writes.length, 0);
     });
@@ -198,6 +210,7 @@ test('validation CLI initializes, applies the exact hosted patch and certifies t
     cli('init');
     const task = JSON.parse(fs.readFileSync(path.join(f.root, 'task.json')));
     assert.equal(task.source_sha, f.baseSha);
+    assert.equal(task.corpus_sha, f.corpusSha);
     assert.equal(task.build_jobs <= 24, true);
     cli('apply');
     assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Added.fst'), 'utf8'), 'module Added\n');

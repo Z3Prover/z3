@@ -95,8 +95,8 @@ whether earlier patches are already incorporated before proposing them again.
 
 Use only public Z3Prover/z3 and Z3Prover/z3test inputs. Do not access or depend on
 Z3Prover/bench. The exact public z3test commit is checked out at corpus_directory.
-F* obligations are vendored at fstar/benchmarks/fstar-build in the pinned
-source checkout, including its pulse subdirectory. Read benchmark_selection from
+F* obligations are stored at regressions/fstar-checker/fstar-build in the pinned
+z3test checkout, including its pulse subdirectory. Read benchmark_selection from
 task.json: the trusted harness partitions the sorted Git-tracked inputs across
 four workers without overlap and records each original Git blob hash. Choose
 your representative cases only from that manifest; do not duplicate another

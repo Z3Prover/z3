@@ -142,7 +142,7 @@ def measure(checker, source, paths, output, commit, *, fair=False, replay_fn=rep
     return rows, selection
 
 
-def run(root, source, phase="baseline", *, replay_fn=replay):
+def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
     root, source = root.resolve(), source.resolve()
     task = read_json(root / "task.json")
     if task.get("mode", "work") != "work":
@@ -157,11 +157,14 @@ def run(root, source, phase="baseline", *, replay_fn=replay):
     assignment = read_json(output / "benchmark-selection.json")
     if assignment["source_sha"] != task["source_sha"]:
         raise ValueError("Scope assignment does not match the pinned source")
+    if assignment["corpus_sha"] != task["corpus_sha"]:
+        raise ValueError("Scope assignment does not match the pinned corpus")
+    benchmark_root = (corpus or source.parent / "pulse-corpus").resolve()
     inputs = {}
     for entry in assignment["inputs"]:
         name = entry["git_path"]
-        path = (source / name).resolve()
-        if not path.is_relative_to(source) or not path.is_file() or path.suffix != ".smt2" or name in inputs:
+        path = (benchmark_root / name).resolve()
+        if not path.is_relative_to(benchmark_root) or not path.is_file() or path.suffix != ".smt2" or name in inputs:
             raise ValueError("Invalid or duplicated scope input")
         blob, sha256 = input_identity(path)
         if blob != entry["git_blob"]:
@@ -185,9 +188,9 @@ def run(root, source, phase="baseline", *, replay_fn=replay):
         ledger = {"schema_version": 1, "context": context, "lane": task["lane"],
                   "accepted": list(accepted.values())}
         write_json(archive, ledger)
-        pending = [source / name for name in inputs if name not in accepted]
-        rows, selection = measure(checker, source, pending, output / "scope/replay",
-                                  task["source_sha"], fair=True, replay_fn=replay_fn)
+        pending = [benchmark_root / name for name in inputs if name not in accepted]
+        rows, selection = measure(checker, benchmark_root, pending, output / "scope/replay",
+                                  task["corpus_sha"], fair=True, replay_fn=replay_fn)
         statuses = Counter(classification(row) for row in rows)
         summary = {"assigned": len(inputs), "skipped_accepted": len(accepted),
                    "attempted": sum(row["outcome"] != "NOT_RUN" for row in rows),
@@ -239,9 +242,9 @@ def run(root, source, phase="baseline", *, replay_fn=replay):
     corpus = root / "build/inputs"
     staged = corpus / case["git_path"]
     staged.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source / case["git_path"], staged)
+    shutil.copyfile(benchmark_root / case["git_path"], staged)
     report = output / phase
-    rows, _ = measure(checker, corpus, [staged], report / "replay", task["source_sha"], replay_fn=replay_fn)
+    rows, _ = measure(checker, corpus, [staged], report / "replay", task["corpus_sha"], replay_fn=replay_fn)
     if not complete(rows[0]):
         raise ValueError("The selected PARTIAL benchmark did not complete its pinned replay")
     if phase == "baseline" and rows[0]["queries"] != target["queries"]:
@@ -258,6 +261,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--corpus", type=Path)
     parser.add_argument("--phase", choices=("baseline", "validation"), default="baseline")
     args = parser.parse_args()
-    run(args.root, args.source, args.phase)
+    run(args.root, args.source, args.phase, corpus=args.corpus)

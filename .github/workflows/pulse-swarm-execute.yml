@@ -134,6 +134,7 @@ jobs:
         shell: pwsh
     env:
       SWARM_SOURCE: ${{ github.workspace }}\pulse-source
+      Z3TEST_DIR: ${{ github.workspace }}\pulse-corpus
       SWARM_LANE: ${{ matrix.id }}
       SWARM_FOCUS: ${{ matrix.focus }}
       SWARM_CONTROL_SHA: ${{ needs.resolve.outputs.control-sha }}
@@ -227,6 +228,7 @@ jobs:
             regressions/smtlib-qfbv
             regressions/finite_field
             regressions/smtlib-sample
+            regressions/fstar-checker
           persist-credentials: false
       - name: Download exact public benchmark report and inputs as data
         if: inputs.mode == 'work' && needs.resolve.outputs.regressions-artifact != ''

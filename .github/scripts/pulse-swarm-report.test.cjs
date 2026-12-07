@@ -236,6 +236,23 @@ test('publisher schema drops raw agent text and accepts only known investigation
     assert.throws(() => f.round({...baseline, source_sha: 'e'.repeat(40)}, outcome), /provenance mismatch/);
 });
 
+test('external benchmark reports preserve the corpus revision and link to z3test', t => {
+    const f = fixture(t), corpusSha = 'e'.repeat(40);
+    f.row.path = 'regressions/fstar-checker/fstar-build/pulse/example.smt2';
+    f.write('benchmark-selection.json', {source_sha: f.meta.source_sha, corpus_sha: corpusSha,
+        inputs: [{git_path: f.row.path, git_blob: 'd'.repeat(40)}]});
+    f.write('scope/summary.json', {assigned: 1, skipped_accepted: 0, scope_complete: true, selected_partial: f.row.path});
+    for (const dir of ['scope/replay', 'baseline']) f.write(`${dir}/results.jsonl`, JSON.stringify(f.row) + '\n');
+    const report = f.round();
+    assert.equal(report.corpus_sha, corpusSha);
+    assert.equal(report.lanes[0].baseline.corpus_sha, corpusSha);
+    assert.equal(sourceLink(report, f.row.path), `https://github.com/Z3Prover/z3test/blob/${corpusSha}/${f.row.path}`);
+    assert.throws(() => sourceLink({source_sha: f.meta.source_sha}, f.row.path), /Invalid source/);
+    const missingCorpus = f.baseline();
+    delete missingCorpus.corpus_sha;
+    assert.throws(() => f.round(missingCorpus), /Invalid public analysis schema/);
+});
+
 test('malformed paths, oversized logs, unexpected artifact files and attempts fail closed', t => {
     const f = fixture(t);
     assert.throws(() => sourceLink({source_sha: f.meta.source_sha}, 'fstar/../../private'), /Invalid source/);

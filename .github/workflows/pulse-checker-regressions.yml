@@ -227,7 +227,7 @@ jobs:
           checker="$PWD/pulse-checker-ocaml-linux-x86_64/checker"
           python3 -c 'import json, os; m = json.load(open("pulse-checker-ocaml-linux-x86_64/build.json")); assert m["commit"] == os.environ["SOURCE_SHA"], "Checker source revision mismatch"'
           printf '(assert false)\n' | env -i PATH=/usr/bin:/bin "$checker"
-          Z3_FSTAR_CHECKER="$checker" python3 "$GITHUB_WORKSPACE/fstar/tools/test_native_checker.py"
+          Z3TEST_DIR="$GITHUB_WORKSPACE/z3test" Z3_FSTAR_CHECKER="$checker" python3 "$GITHUB_WORKSPACE/fstar/tools/test_native_checker.py"
           echo "CHECKER=$checker" >> "$GITHUB_ENV"
 
       - name: Run native checker on the proof corpus
@@ -284,12 +284,12 @@ jobs:
 
       - name: Sample datatype, nonlinear, quantified, and bit-vector inputs from Zenodo
         id: extended_inputs
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.corpus.outcome == 'success' }}
         timeout-minutes: 30
         run: |
           set -euo pipefail
           "$BENCHMARK_PYTHON" fstar/tools/sample_checker_benchmarks.py \
-            --manifest "$GITHUB_WORKSPACE/fstar/benchmarks/smtlib-sample/manifest.json" \
+            --manifest "$GITHUB_WORKSPACE/z3test/regressions/fstar-checker/smtlib-sample/manifest.json" \
             --skip-logic QF_BV \
             --seed "$SMTLIB_SAMPLE_SEED" --output "$REPORT_DIR/smtlib-extended/inputs" \
             2>&1 | tee "$REPORT_DIR/smtlib-extended/sampling.log"
@@ -307,7 +307,7 @@ jobs:
           python3 fstar/tools/run_checker_regressions.py run \
             --checker "$CHECKER" \
             --corpus "$REPORT_DIR/smtlib-extended/inputs" --corpus-path . \
-            --corpus-commit "$SOURCE_SHA" \
+            --corpus-commit "$(git -C z3test rev-parse HEAD)" \
             --manifest "$REPORT_DIR/smtlib-extended/inputs/manifest.json" \
             --expected-cases 285 \
             --solver-timeout-ms "${SOLVER_TIMEOUT_MS:-10000}" \
@@ -510,7 +510,7 @@ jobs:
           checker="$PWD/pulse-checker-cherry-linux-x86_64/checker"
           python3 -c 'import json, os; m = json.load(open("pulse-checker-cherry-linux-x86_64/build.json")); assert m["commit"] == os.environ["SOURCE_SHA"], "Checker source revision mismatch"'
           printf '(assert false)\n' | env -i PATH=/usr/bin:/bin "$checker"
-          Z3_FSTAR_CHECKER="$checker" python3 "$GITHUB_WORKSPACE/fstar/tools/test_native_checker.py"
+          Z3TEST_DIR="$GITHUB_WORKSPACE/z3test" Z3_FSTAR_CHECKER="$checker" python3 "$GITHUB_WORKSPACE/fstar/tools/test_native_checker.py"
           echo "CHECKER=$checker" >> "$GITHUB_ENV"
           echo "REPORT_DIR=$RUNNER_TEMP/cherry-report" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/cherry-report"

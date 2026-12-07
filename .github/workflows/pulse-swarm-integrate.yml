@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       active: ${{ steps.plan.outputs.active }}
+      corpus-sha: ${{ steps.plan.outputs.corpus-sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +55,13 @@ jobs:
           github-token: ${{ github.token }}
           pattern: pulse-swarm-accepted-fstar-*
           path: ${{ runner.temp }}/integration/baselines
+      - name: Download the pinned candidate corpus plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ inputs.candidate_run_id }}
+          github-token: ${{ github.token }}
+          name: pulse-swarm-plan
+          path: ${{ runner.temp }}/integration
       - name: Download sanitized outcomes
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -83,6 +91,7 @@ jobs:
               baseSha: process.env.BASE_SHA, directory: path.join(process.env.RUNNER_TEMP, 'integration'),
               source: path.join(process.env.GITHUB_WORKSPACE, 'pulse-source')});
             core.setOutput('active', result.status === 'planned' ? 'true' : 'false');
+            core.setOutput('corpus-sha', result.plan?.corpus_sha || '');
             core.notice(result.status);
       - name: Retain the immutable combined plan
         if: steps.plan.outputs.active == 'true'
@@ -120,6 +129,14 @@ jobs:
         with:
           ref: ${{ inputs.expected_base_sha }}
           path: pulse-source
+          persist-credentials: false
+      - name: Checkout the immutable candidate benchmark corpus
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3test
+          ref: ${{ needs.plan.outputs.corpus-sha }}
+          path: pulse-corpus
+          sparse-checkout: regressions/fstar-checker
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

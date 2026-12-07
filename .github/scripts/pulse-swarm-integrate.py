@@ -32,6 +32,8 @@ def container_command(image, name, work, command, *, source=None, writable=False
         command = ['sh', '-c', 'ulimit -v 4194304 && exec "$@"', 'pulse-replay', *command]
     if source is not None:
         args += ['--mount', f'type=bind,src={source.resolve(strict=True)},dst=/source,readonly',
+                 '--mount', f'type=bind,src={(source.parent / "pulse-corpus").resolve(strict=True)},dst=/corpus,readonly',
+                 '--env', 'Z3TEST_DIR=/corpus',
                  '--workdir', '/source']
     return args + [image, *command]
 
@@ -100,9 +102,12 @@ def fresh_build(image, root, source, phase, *, tests):
 
 def replay_targets(image, work, root, source, plan, phase):
     rows = []
+    corpus = source.parent / 'pulse-corpus'
+    if subprocess.check_output(['git', '-C', str(corpus), 'rev-parse', 'HEAD'], text=True).strip() != plan['corpus_sha']:
+        raise ValueError('Integration corpus HEAD changed')
     for index, target in enumerate(plan['targets']):
         name = target['path']
-        if (not name.startswith('fstar/benchmarks/fstar-build/') or
+        if (not name.startswith('regressions/fstar-checker/fstar-build/') or
                 not name.endswith('.smt2') or '\\' in name or
                 any(part in ('', '.', '..') for part in name.split('/'))):
             raise ValueError('Invalid immutable replay target')
@@ -112,8 +117,8 @@ def replay_targets(image, work, root, source, plan, phase):
         wrapper.write_text('#!/bin/sh\nexec ' + shlex.join(command) + ' "$@"\n', encoding='utf-8')
         wrapper.chmod(0o700)
         try:
-            measured, _ = measure(wrapper, source, [source.joinpath(*name.split('/'))],
-                                  root / 'output' / f'integration-{phase}-{index}', plan['base_sha'])
+            measured, _ = measure(wrapper, corpus, [corpus.joinpath(*name.split('/'))],
+                                  root / 'output' / f'integration-{phase}-{index}', plan['corpus_sha'])
             if (len(measured) != 1 or not complete(measured[0]) or
                     measured[0]['sha256'] != target['sha256'] or
                     measured[0]['expected_queries'] != target['expected_queries'] or

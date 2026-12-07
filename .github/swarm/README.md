@@ -77,7 +77,8 @@ control SHA. It resolves checker source only by its approved immutable SHA and
 selects exact retained public report attempts from `Z3Prover/z3`, and pins the
 public `Z3Prover/z3test` corpus. There is no dependency on `Z3Prover/bench` or a
 private-repository credential. Missing reports require a fresh public baseline.
-The F* build query logs are vendored in `fstar/benchmarks/fstar-build`; replay
+The F* build query logs are stored in `Z3Prover/z3test` under
+`regressions/fstar-checker/fstar-build`; replay
 their incremental command streams with the checker's interactive mode.
 Every worker consumes
 that same plan, in an isolated checkout with its own build directory. This

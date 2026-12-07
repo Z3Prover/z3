@@ -45,9 +45,11 @@ function aggregateRules(report, filter = '') {
 }
 
 function sourceLink(report, filename, line) {
-    if (!/^[a-f0-9]{40}$/.test(report.source_sha) || !/^fstar\/[\w./-]+$/.test(filename) || filename.split('/').includes('..'))
+    const corpus = /^regressions\/fstar-checker\/[\w./-]+$/.test(filename);
+    const commit = corpus ? report.corpus_sha : report.source_sha;
+    if (!/^[a-f0-9]{40}$/.test(commit) || (!corpus && !/^fstar\/[\w./-]+$/.test(filename)) || filename.split('/').includes('..'))
         throw new Error('Invalid source reference');
-    return `https://github.com/Z3Prover/z3/blob/${report.source_sha}/${filename.split('/').map(encodeURIComponent).join('/')}${line ? `#L${Number(line)}` : ''}`;
+    return `https://github.com/Z3Prover/${corpus ? 'z3test' : 'z3'}/blob/${commit}/${filename.split('/').map(encodeURIComponent).join('/')}${line ? `#L${Number(line)}` : ''}`;
 }
 
 function markAnalysis() {
