@@ -2773,9 +2773,10 @@ let multiple_zero_products (facts:list expr) : bool =
 let congruent_int_products (facts:list expr) (p q:expr) : bool =
   match p, q with
   | App f [x; y], App g [u; v] ->
-    f = g && (x = u || y = v) && p <> q && SI.classify f = SI.Calculate LA.Mul &&
+    f = g && (x = u || y = v || x = v || y = u) && p <> q && SI.classify f = SI.Calculate LA.Mul &&
     D.scoped [] p && D.scoped [] q &&
-    (let a, b = if x = u then (y, v) else (x, u) in
+    (let a, b = if x = u then (y, v) else if y = v then (x, u)
+                else if x = v then (y, u) else (x, v) in
      refutes facts (int_le a b) && refutes facts (int_ge a b) &&
      refutes (int_le p q :: int_ge p q :: facts) R.false_expr)
   | _, _ -> false
@@ -3124,6 +3125,11 @@ let lemma_product_equality_bounds (x y:expr)
       interp = Some Z3OperatorTags.op_arith_ge; int_params = [] }
     [x; y] bool_sort ">=" Z3OperatorTags.op_arith_ge)
 
+let lemma_permuted_int_product (x y u v:int)
+  : Lemma (requires (x == u /\ y == v) \/ (x == v /\ y == u))
+          (ensures x * y == u * v) =
+  if x = u && y = v then () else assert (x * y == y * x)
+
 let lemma_congruent_int_products (#base:sort -> Type0) (s:S.checked_schema)
                                 (bc:S.boolean_carrier base) (eq:T.scalar_model base)
                                 (other:V.interpretation base (S.signature s))
@@ -3135,12 +3141,26 @@ let lemma_congruent_int_products (#base:sort -> Type0) (s:S.checked_schema)
     let rho = T.empty_environment (S.signature s) in
     AR.lemma_int_binary s bc eq other [] rho f x y LA.Mul;
     AR.lemma_int_binary s bc eq other [] rho g u v LA.Mul;
-    let a, b = if x = u then (y, v) else (x, u) in
+    let a, b = if x = u then (y, v) else if y = v then (x, u)
+                else if x = v then (y, u) else (x, v) in
     let equation = R.mk_eq_expr a b in
     lemma_int_equation_shape a b;
     assert (linear_consequence facts equation);
     lemma_linear_consequence s bc eq other facts equation;
     lemma_equation s bc eq other equation a b;
+    assert (integer_value s bc eq other a == integer_value s bc eq other b);
+    let vx = integer_value s bc eq other x in
+    let vy = integer_value s bc eq other y in
+    let vu = integer_value s bc eq other u in
+    let vv = integer_value s bc eq other v in
+    assert (integer_value s bc eq other p == vx * vy);
+    assert (integer_value s bc eq other q == vu * vv);
+    if x = u then lemma_permuted_int_product vx vy vu vv
+    else if y = v then lemma_permuted_int_product vx vy vu vv
+    else if x = v then lemma_permuted_int_product vx vy vu vv
+    else (
+      assert (y == u);
+      lemma_permuted_int_product vx vy vu vv);
     assert (integer_value s bc eq other p == integer_value s bc eq other q);
     lemma_product_equality_bounds p q;
     AR.lemma_int_comparison s bc eq other [] rho (int_le p q) LA.Le p q;

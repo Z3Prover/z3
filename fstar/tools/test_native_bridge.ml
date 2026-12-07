@@ -1696,6 +1696,40 @@ let sorted_integer_product_equality_clauses () =
     "(declare-const x Real)(declare-const y Real)" ""
     "(or (= (* x y) (* 2.0 y)) (not (<= x 2.0)) (not (>= x 2.0)))"
 
+let sorted_integer_crossed_products () =
+  let schema = { S.sorts = []; cases = [] } in
+  let sort = A.SortApp (A.IntSymbol, []) in
+  let variable name =
+    A.App ({ A.decl_name = name; domain = []; range = sort;
+             interp = None; int_params = [] }, []) in
+  let x = variable "x" and y = variable "y" in
+  let a = variable "a" and b = variable "b" in
+  let mul = { A.decl_name = "*"; domain = [sort; sort]; range = sort;
+              interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } in
+  let times x y = A.App (mul, [x; y]) in
+  let le x y = SP.int_le x y and ge x y = SP.int_ge x y in
+  let p = times x a and q = times b x in
+  let facts = [le a b; ge a b; R.mk_not_expr (ge p q)] in
+  require (SP.congruent_int_products facts p q) "crossed product congruence rejected";
+  require (SP.congruent_int_products facts q p) "reverse crossed product congruence rejected";
+  let node = { U.kind = U.Unverified "th-lemma"; conclusion = U.Holds R.false_expr;
+               premises = List.map (fun e -> { U.conclusion = U.Holds e; hypotheses = [e] }) facts } in
+  require (match SP.check_node_cached schema [] node with
+    | Some (fact, pending) -> Z.equal pending Z.zero && fact.U.hypotheses = facts
+    | None -> false) "crossed product certificate remained pending or lost hypotheses";
+  require (not (SP.congruent_int_products [le a b; R.mk_not_expr (ge p q)] p q))
+    "one-sided factor bound accepted as equality";
+  require (not (SP.congruent_int_products [le a b; ge a b] p q))
+    "consistent product certificate accepted as a contradiction";
+  require (not (SP.congruent_int_products facts p (times b y)))
+    "different common factor accepted";
+  let fake = { mul with A.interp = None } in
+  require (not (SP.congruent_int_products facts (A.App (fake, [x; a])) (A.App (fake, [b; x]))))
+    "uninterpreted multiplication accepted";
+  require (not (SP.congruent_int_products facts
+    (times (A.Var (Z.zero, sort)) a) (times b (A.Var (Z.zero, sort)))))
+    "out-of-scope factor accepted"
+
 let sorted_integer_congruent_products () =
   let check = check_sorted_product_clause in
   let rule = US.Unverified "th-lemma" in
@@ -4088,6 +4122,7 @@ let () =
      "sorted-integer-product-equalities", sorted_integer_product_equalities;
      "sorted-integer-product-equality-clauses", sorted_integer_product_equality_clauses;
      "sorted-integer-congruent-products", sorted_integer_congruent_products;
+     "sorted-integer-crossed-products", sorted_integer_crossed_products;
      "sorted-real-product-equality-clauses", sorted_real_product_equality_clauses;
      "sorted-real-product-clauses", sorted_real_product_clauses;
      "sorted-real-constant-products", sorted_real_constant_products;
