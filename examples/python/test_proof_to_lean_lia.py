@@ -1300,8 +1300,10 @@ class TestIntegerValidation(unittest.TestCase):
         for mutate, message in [
             (lambda c: c["declarations"][rem].update(name="mod"), "unsupported arithmetic declaration: mod"),
             (lambda c: c["declarations"][rem].update(domain=["Int"]), "invalid arithmetic declaration arity"),
+            # rem by a term is Z3's ite over mod (test_proof_to_lean_rem.py),
+            # but the theorem would no longer state the input.
             (lambda c: c["nodes"][rem_node]["arguments"].__setitem__(1, c["nodes"][rem_node]["arguments"][0]),
-             "integer rem by a nonconstant or zero"),
+             "do not match the original input"),
             # mod for rem agrees with rem at a positive divisor, but the
             # theorem would no longer state the input.
             (lambda c: c["declarations"][rem].update(kind=z3.Z3_OP_MOD, name="mod"), "do not match the original input"),
@@ -1473,14 +1475,13 @@ class TestIntegerValidation(unittest.TestCase):
         remainder = z3.ArithRef(z3.Z3_mk_rem(context.ref(), x.as_ast(), z3.IntVal(-3, context).as_ast()), context)
         relation, terms, constant = proof_clause_log._constraint(remainder == -(x % -3))
         self.assertEqual((relation, constant, sorted(terms.values())), ("=", 0, [1, 1]))
-        with self.assertRaisesRegex(proof_certificate.ProofExportError, "integer rem is supported only by a nonzero"):
-            proof_clause_log._constraint(
-                z3.ArithRef(z3.Z3_mk_rem(context.ref(), x.as_ast(), x.as_ast()), context) == x)
-        # div and mod by zero or by a term are atoms as well: the replay
-        # keeps them only for an input that divides by a term
+        # div, mod, and rem by zero or by a term are atoms as well: the
+        # replay keeps them only for an input that divides by a term
         # (_Terms.divides_by_zero), and Lean renders them with SMT-LIB's
-        # unspecified value at zero.
-        for term in (x / 0, x % z3.Int("y", context)):
+        # unspecified value at zero (rem as Z3's ite over that mod,
+        # test_proof_to_lean_rem.py).
+        for term in (x / 0, x % z3.Int("y", context),
+                     z3.ArithRef(z3.Z3_mk_rem(context.ref(), x.as_ast(), z3.Int("y", context).as_ast()), context)):
             with self.subTest(term=term):
                 relation, terms, constant = proof_clause_log._constraint(term == x)
                 self.assertEqual((relation, constant, sorted(terms.values())), ("=", 0, [-1, 1]))

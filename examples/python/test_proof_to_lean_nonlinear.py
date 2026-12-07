@@ -401,15 +401,13 @@ class TestProductValidation(unittest.TestCase):
         # Lean's alone.
         self.assertTrue(proof_clause_log.check_linear_hint("farkas", [(1, m * n > 2), (1, m * n < 3)]))
         self.assertFalse(proof_clause_log.check_linear_hint("farkas", [(1, m * n > 2), (1, n * m < 3)]))
-        # A div or mod by a term is an atom as well (proof_to_lean renders it
-        # with SMT-LIB's unspecified value at a zero divisor); a rem by one is
-        # not supported.
-        for term in (k / (m * n), k % (m * n)):
+        # A div, mod, or rem by a term is an atom as well (proof_to_lean
+        # renders it with SMT-LIB's unspecified value at a zero divisor, rem
+        # as Z3's ite over that mod: test_proof_to_lean_rem.py).
+        remainder = z3.ArithRef(z3.Z3_mk_rem(k.ctx_ref(), k.as_ast(), (m * n).as_ast()), k.ctx)
+        for term in (k / (m * n), k % (m * n), remainder):
             with self.subTest(term=term):
                 self.assertEqual(proof_clause_log._linear(term), ({term.get_id(): 1}, 0))
-        remainder = z3.ArithRef(z3.Z3_mk_rem(k.ctx_ref(), k.as_ast(), (m * n).as_ast()), k.ctx)
-        with self.assertRaisesRegex(proof_certificate.ProofExportError, "integer rem is supported only by"):
-            proof_clause_log._linear(remainder)
 
     def test_linear_lemmas_over_products_keep_their_coefficients(self):
         certificate = _certificate("scaled_products")

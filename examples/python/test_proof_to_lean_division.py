@@ -317,12 +317,12 @@ class TestDivisionExport(unittest.TestCase):
                 _, found = proof_certificate.parse_assertions(source + "(check-sat)", z3.Context(), integer=True)
                 self.assertIn(found, ("qf_lia", "qf_uflia"))
 
-    def test_division_by_a_zero_numeral_and_rem_by_a_term_stay_rejected(self):
+    def test_division_by_a_zero_numeral_stays_rejected(self):
+        # rem by a term is accepted like div and mod (test_proof_to_lean_rem.py); by zero it is not.
         for source, message in [
                 ("(declare-const x Int)(assert (> (div x 0) 1))", "integer div is supported only by a nonzero"),
                 ("(declare-const x Int)(assert (> (mod x (- 1 1)) 1))", "integer mod is supported only by a nonzero"),
-                ("(declare-const x Int)(declare-const y Int)(assert (> (rem x y) 1))",
-                 "integer rem is supported only by a nonzero")]:
+                ("(declare-const x Int)(assert (> (rem x 0) 1))", "integer rem is supported only by a nonzero")]:
             with self.subTest(source=source):
                 with self.assertRaisesRegex(proof_certificate.ProofExportError, message):
                     proof_certificate.parse_assertions(source + "(check-sat)", z3.Context(), integer=True)
