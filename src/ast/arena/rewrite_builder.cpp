@@ -37,26 +37,6 @@ bool rewrite_builder::bv_numeral(node_id n, rational& value) const {
     return true;
 }
 
-static bool same_binder(quantifier* x, quantifier* y) {
-    if (x == y)
-        return true;
-    if (x->get_kind() != y->get_kind() || x->get_weight() != y->get_weight() ||
-        x->get_qid() != y->get_qid() || x->get_skid() != y->get_skid() ||
-        x->get_num_decls() != y->get_num_decls() || x->get_num_patterns() != y->get_num_patterns() ||
-        x->get_num_no_patterns() != y->get_num_no_patterns())
-        return false;
-    for (unsigned i = 0; i < x->get_num_decls(); ++i)
-        if (x->get_decl_sort(i) != y->get_decl_sort(i) || x->get_decl_name(i) != y->get_decl_name(i))
-            return false;
-    for (unsigned i = 0; i < x->get_num_patterns(); ++i)
-        if (x->get_pattern(i) != y->get_pattern(i))
-            return false;
-    for (unsigned i = 0; i < x->get_num_no_patterns(); ++i)
-        if (x->get_no_pattern(i) != y->get_no_pattern(i))
-            return false;
-    return true;
-}
-
 bool rewrite_builder::equal(node_id x, node_id y) const {
     struct pair { node_id x, y; };
     vector<pair> todo;
@@ -82,7 +62,7 @@ bool rewrite_builder::equal(node_id x, node_id y) const {
                 return false;
             break;
         case AST_QUANTIFIER:
-            if (!same_binder(a.get_quantifier_template(p.x), a.get_quantifier_template(p.y)))
+            if (!rewrite_arena::same_binder(a.get_quantifier_template(p.x), a.get_quantifier_template(p.y)))
                 return false;
             break;
         default:
@@ -126,12 +106,22 @@ int rewrite_builder::compare(node_id x, node_id y) const {
 
 node_id rewrite_builder::mk(family_id family, decl_kind kind, vector<node_id> const& args,
                             unsigned num_params, parameter const* params, sort* range) {
+    return mk_core(false, family, kind, args, num_params, params, range);
+}
+
+node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, vector<node_id> const& args,
+                                   unsigned num_params, parameter const* params, sort* range) {
+    return mk_core(true, family, kind, args, num_params, params, range);
+}
+
+node_id rewrite_builder::mk_core(bool shared, family_id family, decl_kind kind, vector<node_id> const& args,
+                                unsigned num_params, parameter const* params, sort* range) {
     if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     ptr_vector<sort> domain;
     for (auto arg : args)
         domain.push_back(a.get_sort(arg));
     func_decl_ref decl(m.mk_func_decl(family, kind, num_params, params, domain.size(), domain.data(), range), m);
-    return a.mk_app(decl, args);
+    return shared ? a.mk_shared_app(decl, args) : a.mk_app(decl, args);
 }
 
 node_id rewrite_builder::number(rational const& value, sort* s) {

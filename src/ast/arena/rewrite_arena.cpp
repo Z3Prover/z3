@@ -13,6 +13,7 @@ Abstract:
 #include "ast/arena/rewrite_arena.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_arena_proof.h"
+#include "ast/rewriter/rewriter_types.h"
 #include "util/uint_set.h"
 #include "util/scoped_ptr_vector.h"
 #include <algorithm>
@@ -20,8 +21,30 @@ Abstract:
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_map>
+#include <vector>
 
 namespace arena {
+
+bool rewrite_arena::same_binder(quantifier* x, quantifier* y) {
+    if (x == y)
+        return true;
+    if (x->get_kind() != y->get_kind() || x->get_weight() != y->get_weight() ||
+        x->get_qid() != y->get_qid() || x->get_skid() != y->get_skid() ||
+        x->get_num_decls() != y->get_num_decls() || x->get_num_patterns() != y->get_num_patterns() ||
+        x->get_num_no_patterns() != y->get_num_no_patterns())
+        return false;
+    for (unsigned i = 0; i < x->get_num_decls(); ++i)
+        if (x->get_decl_sort(i) != y->get_decl_sort(i) || x->get_decl_name(i) != y->get_decl_name(i))
+            return false;
+    for (unsigned i = 0; i < x->get_num_patterns(); ++i)
+        if (x->get_pattern(i) != y->get_pattern(i))
+            return false;
+    for (unsigned i = 0; i < x->get_num_no_patterns(); ++i)
+        if (x->get_no_pattern(i) != y->get_no_pattern(i))
+            return false;
+    return true;
+}
 
 struct rewrite_arena::imp {
     static constexpr unsigned page_shift = 8;
@@ -38,6 +61,8 @@ struct rewrite_arena::imp {
     };
 
     struct argument {
+        // Construction identity is independent of the mutable rewrite target.
+        node_id original;
         node_id target;
         use_id prev, next;
         bool linked = false;
@@ -150,7 +175,86 @@ struct rewrite_arena::imp {
     ptr_vector<rewrite_arena_bridge> bridges;
     uint64_t next_token = 1;
 
+    struct signature {
+        node_kind kind;
+        func_decl* decl;
+        sort* s;
+        quantifier* q;
+        unsigned var_index;
+        std::vector<uint32_t> children;
+
+        bool operator==(signature const& other) const {
+            return kind == other.kind && decl == other.decl && s == other.s &&
+                var_index == other.var_index && children == other.children &&
+                (!q || rewrite_arena::same_binder(q, other.q));
+        }
+    };
+
+    struct signature_hash {
+        size_t operator()(signature const& key) const {
+            size_t h = static_cast<unsigned>(key.kind);
+            auto combine = [&](size_t v) { h ^= v + 0x9e3779b9u + (h << 6) + (h >> 2); };
+            combine(std::hash<func_decl*>()(key.decl));
+            combine(std::hash<sort*>()(key.s));
+            combine(key.var_index);
+            // Binder metadata is compared exactly, including on hash collisions.
+            if (key.q) combine(key.q->get_kind());
+            for (auto child : key.children) combine(child);
+            return h;
+        }
+    };
+
+    mutable std::unordered_map<signature, node_id, signature_hash> signatures;
+    mutable bool signatures_valid = false;
+
     explicit imp(ast_manager& m): pins(m), proof_pins(m) {}
+
+    void invalidate_signatures() {
+        signatures_valid = false;
+        signatures.clear();
+    }
+
+    signature make_signature(node_kind k, func_decl* decl, sort* s, quantifier* q,
+                             unsigned index, unsigned count, node_id const* args) const {
+        signature result{k, decl, s, q, index, {}};
+        result.children.reserve(count);
+        for (unsigned i = 0; i < count; ++i) {
+            auto child = args[i];
+            if (!contains(child))
+                throw std::invalid_argument("invalid rewrite arena node");
+            sort* expected = q ? q->get_expr()->get_sort() : decl->get_domain(decl->is_associative() ? 0 : i);
+            if (sort_of(child.index) != expected)
+                throw std::invalid_argument("rewrite arena argument sort mismatch");
+            result.children.push_back(child.index);
+        }
+        return result;
+    }
+
+    signature make_signature(node_id id) const {
+        vector<node_id> args;
+        for (unsigned i = 0; i < arity(id.index); ++i)
+            args.push_back(slot({id.index, i}).original);
+        auto k = id.kind();
+        return make_signature(k, k >= node_kind::nullary ? declaration(id.index) : nullptr,
+                              k == node_kind::var ? sort_of(id.index) : nullptr,
+                              k == node_kind::quantifier ? quantifiers[row(id.index)].q : nullptr,
+                              k == node_kind::var ? variables[row(id.index)].index : 0,
+                              args.size(), args.data());
+    }
+
+    node_id lookup(signature const& key) const {
+        if (!signatures_valid) {
+            signatures.clear();
+            for (unsigned k = 0; k < kind_count; ++k)
+                for (unsigned r = 0; r < size(static_cast<node_kind>(k)); ++r) {
+                    node_id id{encode(static_cast<node_kind>(k), r)};
+                    signatures.emplace(make_signature(id), id);
+                }
+            signatures_valid = true;
+        }
+        auto it = signatures.find(key);
+        return it == signatures.end() ? node_id{} : it->second;
+    }
 
     static node_kind kind(unsigned index) { return static_cast<node_kind>(index >> node_id::kind_shift); }
     static unsigned row(unsigned index) { return index & row_mask; }
@@ -297,6 +401,7 @@ struct rewrite_arena::imp {
 
     void restore(unsigned position) {
         bool changed = journal.size() > position;
+        if (changed) invalidate_signatures();
         while (journal.size() > position) {
             auto const& record = journal.back();
             switch (record.tag) {
@@ -564,16 +669,30 @@ struct rewrite_arena::imp {
             for (unsigned i = 0; i < count; ++i) {
                 use_id u{id.index, i};
                 // Allocation undo owns the initial, unpublished slot values.
+                slot(u).original = args[i];
                 slot(u).target = children[i];
                 link(u);
             }
             expr_ref definition = materialize(id);
             record(proof_record::kind::definition, id, {}, definition, definition);
+            if (signatures_valid)
+                signatures.emplace(make_signature(id), id);
         });
         return id;
     }
 
     bool check_invariant() const {
+        if (signatures_valid) {
+            for (auto const& [key, id] : signatures)
+                if (!contains(id) || !(make_signature(id) == key))
+                    return false;
+            for (unsigned k = 0; k < kind_count; ++k)
+                for (unsigned r = 0; r < size(static_cast<node_kind>(k)); ++r) {
+                    node_id id{encode(static_cast<node_kind>(k), r)};
+                    auto it = signatures.find(make_signature(id));
+                    if (it == signatures.end() || it->second.index > id.index) return false;
+                }
+        }
         for (unsigned i = 0; i < proof_journal.size(); ++i) {
             auto const& record = proof_journal[i];
             if (!contains(record.node) || !record.before || !record.after ||
@@ -634,7 +753,8 @@ struct rewrite_arena::imp {
                     return false;
                 for (unsigned i = 0; i < arity(index); ++i) {
                     argument const& a = slot({index, i});
-                    if (!contains(a.target) || a.linked != (n.root == self))
+                    if (!contains(a.original) || sort_of(a.original.index) != expected_sort(index, i) ||
+                        !contains(a.target) || a.linked != (n.root == self))
                         return false;
                     if (a.linked) {
                         if (find(a.target) != a.target || sort_of(a.target.index) != expected_sort(index, i))
@@ -724,6 +844,39 @@ rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, node_id body)
     if (!q)
         throw std::invalid_argument("invalid rewrite arena quantifier");
     return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q, 0, 1, &body);
+}
+
+rewrite_arena::node_id rewrite_arena::find_app(func_decl* decl, unsigned count, node_id const* args) const {
+    if (!decl || (count && !args) ||
+        (decl->is_associative() ? count == 0 : count != decl->get_arity()))
+        throw std::invalid_argument("invalid rewrite arena application");
+    auto k = static_cast<node_kind>(static_cast<unsigned>(node_kind::nullary) + std::min(count, 4u));
+    return m_imp->lookup(m_imp->make_signature(k, decl, nullptr, nullptr, 0, count, args));
+}
+
+rewrite_arena::node_id rewrite_arena::find_var(unsigned index, sort* s) const {
+    if (!s) throw std::invalid_argument("invalid rewrite arena variable sort");
+    return m_imp->lookup(m_imp->make_signature(node_kind::var, nullptr, s, nullptr, index, 0, nullptr));
+}
+
+rewrite_arena::node_id rewrite_arena::find_quantifier(quantifier* q, node_id body) const {
+    if (!q) throw std::invalid_argument("invalid rewrite arena quantifier");
+    return m_imp->lookup(m_imp->make_signature(node_kind::quantifier, nullptr, nullptr, q, 0, 1, &body));
+}
+
+rewrite_arena::node_id rewrite_arena::mk_shared_app(func_decl* decl, unsigned count, node_id const* args) {
+    auto id = find_app(decl, count, args);
+    return id == node_id{} ? mk_app(decl, count, args) : id;
+}
+
+rewrite_arena::node_id rewrite_arena::mk_shared_var(unsigned index, sort* s) {
+    auto id = find_var(index, s);
+    return id == node_id{} ? mk_var(index, s) : id;
+}
+
+rewrite_arena::node_id rewrite_arena::mk_shared_quantifier(quantifier* q, node_id body) {
+    auto id = find_quantifier(q, body);
+    return id == node_id{} ? mk_quantifier(q, body) : id;
 }
 
 bool rewrite_arena::contains(node_id id) const { return m_imp->contains(id); }
@@ -842,7 +995,6 @@ unsigned rewrite_arena::proof_child(unsigned record, unsigned index) const {
         throw std::out_of_range("rewrite arena proof child index");
     return m_imp->proof_children[r.child_begin + index];
 }
-uint64_t rewrite_arena::new_context_identity() { return m_imp->fresh(); }
 bool rewrite_arena::check_invariant() const { return m_imp->check_invariant(); }
 
 }

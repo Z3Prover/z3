@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/arena/rewrite_arena_proof.h"
+#include "ast/arena/rewrite_builder.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
 #include <algorithm>
@@ -792,7 +793,151 @@ static void test_symbol_justifications() {
     check_arena_proof(m, proof, source, x);
 }
 
+static void test_structural_lookup() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    rewrite_arena a(m);
+    auto origin = a.mark();
+    ENSURE(a.find_var(0, s) == node_id{});
+    auto x = a.mk_shared_var(0, s), y = a.mk_shared_var(1, s);
+    ENSURE(a.mk_shared_var(0, s) == x);
+    auto raw_x = a.mk_var(0, s);
+    ENSURE(raw_x != x && a.find_var(0, s) == x);
+    func_decl_ref_vector decls(m);
+    vector<node_id> first;
+    for (unsigned count = 0; count <= 5; ++count) {
+        ptr_vector<sort> domain(count, s);
+        decls.push_back(m.mk_func_decl(symbol(count), count, domain.data(), s));
+        vector<node_id> args(count, x);
+        auto n = a.mk_shared_app(decls.back(), args);
+        auto nodes = a.num_nodes(), undo = a.num_undo_records();
+        ENSURE(a.mk_shared_app(decls.back(), args) == n);
+        ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo);
+        ENSURE(a.mk_app(decls.back(), args) != n);
+        first.push_back(n);
+    }
+    auto xy = a.mk_shared_app(decls.get(2), {x, y});
+    auto yx = a.mk_shared_app(decls.get(2), {y, x});
+    ENSURE(xy != yx);
+    arena::rewrite_builder builder(a);
+    auto shared_not = builder.mk_shared(m.get_basic_family_id(), OP_NOT, {x});
+    ENSURE(builder.mk_shared(m.get_basic_family_id(), OP_NOT, {x}) == shared_not);
+    auto checkpoint = a.mark();
+    a.push();
+    a.replace(x, y);
+    ENSURE(a.mk_shared_var(0, s) == x && a.find(x) == y);
+    for (unsigned count = 0; count <= 5; ++count) {
+        ENSURE(a.mk_shared_app(decls.get(count), vector<node_id>(count, x)) == first[count]);
+        auto other = a.mk_shared_app(decls.get(count), vector<node_id>(count, y));
+        ENSURE((other == first[count]) == (count == 0));
+        a.replace(first[count], y);
+        ENSURE(a.mk_shared_app(decls.get(count), vector<node_id>(count, x)) == first[count]);
+        ENSURE(a.find(first[count]) == y);
+    }
+    ENSURE(a.mk_shared_app(decls.get(1), {raw_x}) != first[1]);
+    auto nodes = a.num_nodes(), undo = a.num_undo_records();
+    ENSURE(a.mk_shared_app(decls.get(1), {x}) == first[1]);
+    ENSURE(a.find(first[1]) == y);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo);
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.find_var(0, s) == x);
+    ENSURE(a.mk_shared_app(decls.get(2), {x, y}) == xy);
+    ENSURE(a.mk_shared_app(decls.get(2), {y, x}) == yx);
+    a.rollback(checkpoint);
+    auto trial = a.mark();
+    auto temporary = a.mk_shared_var(17, s);
+    ENSURE(a.find_var(17, s) == temporary);
+    a.rollback(trial);
+    auto reused = a.mk_shared_var(18, s);
+    ENSURE(reused == temporary && a.find_var(17, s) == node_id{});
+    a.rollback(origin);
+    ENSURE(a.find_var(0, s) == node_id{} && a.num_nodes() == 0);
+    ENSURE(a.check_invariant());
+}
+
+static void test_construction_hashcons() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto x = a.mk_var(0, s), duplicate_x = a.mk_var(0, s), y = a.mk_var(1, s);
+    auto fx = a.mk_app(f, {x});
+    expr_ref source = bridge.export_expr(fx);
+    // The first table lookup occurs after both child and root rewrites.
+    a.replace(x, y, symbol("child-rule"));
+    a.replace(fx, y, symbol("root-rule"));
+    auto nodes = a.num_nodes(), undo = a.num_undo_records();
+    ENSURE(a.mk_shared_app(f, {x}) == fx);
+    ENSURE(a.mk_shared_var(0, s) == x);
+    ENSURE(a.find(fx) == y && a.find(x) == y);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo);
+    auto distinct = a.mk_shared_app(f, {duplicate_x});
+    ENSURE(distinct != fx && a.find(duplicate_x) == duplicate_x);
+    auto fy = a.mk_shared_app(f, {y});
+    ENSURE(fy != fx && fy != distinct);
+    ENSURE(a.mk_shared_app(f, {y}) == fy);
+    proof_ref proof = a.extract_proof(fx);
+    ENSURE(m.get_fact(proof) == m.mk_eq(source, bridge.export_expr(y)));
+    auto reasons = a.explain(fx);
+    ENSURE(reasons.size() == 2);
+
+    // A miss must retain the supplied key even when active argument slots resolve it.
+    func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
+    auto gx = a.mk_shared_app(g, {x});
+    ENSURE(a.mk_shared_app(g, {x}) == gx);
+    ENSURE(a.mk_shared_app(g, {y}) != gx);
+    ENSURE(a.check_invariant());
+
+    // Rebuilding after rollback must recover construction keys, not rewritten slots.
+    auto checkpoint = a.mark();
+    a.mk_shared_var(17, s);
+    a.rollback(checkpoint);
+    ENSURE(a.mk_shared_app(f, {x}) == fx);
+    ENSURE(a.mk_shared_app(g, {x}) == gx);
+    ENSURE(a.mk_shared_app(f, {y}) == fy);
+    ENSURE(a.check_invariant());
+
+    symbol name("x");
+    expr_ref body(m.mk_var(0, s), m), other_body(m.mk_not(body), m);
+    quantifier_ref q(m.mk_forall(1, &s, &name, body, 1, symbol("q1")), m);
+    quantifier_ref q2(m.mk_forall(1, &s, &name, other_body, 1, symbol("q1")), m);
+    quantifier_ref different(m.mk_forall(1, &s, &name, body, 1, symbol("q2")), m);
+    auto binder = a.mk_shared_quantifier(q, x);
+    ENSURE(a.mk_shared_quantifier(q2, x) == binder);
+    // These binders deliberately hash to the same bucket but have different qids.
+    auto other_binder = a.mk_shared_quantifier(different, x);
+    ENSURE(other_binder != binder);
+    a.push();
+    a.replace(binder, y, symbol("binder-rule"));
+    nodes = a.num_nodes();
+    undo = a.num_undo_records();
+    ENSURE(a.mk_shared_quantifier(q2, x) == binder);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo);
+    ENSURE(a.find(binder) == y);
+    ENSURE(a.mk_shared_quantifier(q, y) != binder);
+    ENSURE(a.mk_shared_quantifier(q, duplicate_x) != binder);
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.mk_shared_quantifier(q2, x) == binder && a.find(binder) == binder);
+    ENSURE(a.check_invariant());
+
+    quantifier_ref weighted(m.mk_forall(1, &s, &name, body, 2, symbol("q1")), m);
+    ENSURE(a.mk_shared_quantifier(weighted, x) != binder);
+    app_ref pat_term(m.mk_app(f, body.get()), m), pattern(m.mk_pattern(pat_term.get()), m);
+    expr* patterns[] = {pattern};
+    quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 1, symbol("q1"), symbol::null, 1, patterns), m);
+    ENSURE(a.mk_shared_quantifier(annotated, x) != binder);
+
+    ENSURE(a.check_invariant());
+}
+
 void tst_rewrite_arena() {
+    test_structural_lookup();
+    test_construction_hashcons();
     test_tables_and_rollback();
     test_table_growth();
     test_forwarding_and_completion();

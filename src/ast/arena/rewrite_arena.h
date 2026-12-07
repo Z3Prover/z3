@@ -34,6 +34,7 @@ class rewrite_arena {
     ast_manager& manager() const;
     void attach(rewrite_arena_bridge* bridge);
     void detach(rewrite_arena_bridge* bridge);
+    static bool same_binder(quantifier* x, quantifier* y);
 
 public:
     enum class node_kind : unsigned { var, quantifier, nullary, unary, binary, ternary, variadic, invalid };
@@ -99,6 +100,20 @@ public:
     // The template pins binder metadata and annotations; the sole argument is the body.
     node_id mk_quantifier(quantifier* q, node_id body);
 
+    // Exact construction signatures with child IDs as supplied, without following roots.
+    // Misses return null; matches return the original handle, even after rewriting.
+    node_id find_app(func_decl* decl, unsigned num_args, node_id const* args) const;
+    node_id find_app(func_decl* decl, vector<node_id> const& args) const {
+        return find_app(decl, args.size(), args.data());
+    }
+    node_id find_var(unsigned index, sort* s) const;
+    node_id find_quantifier(quantifier* q, node_id body) const;
+    node_id mk_shared_app(func_decl* decl, unsigned num_args, node_id const* args);
+    node_id mk_shared_app(func_decl* decl, vector<node_id> const& args) {
+        return mk_shared_app(decl, args.size(), args.data());
+    }
+    node_id mk_shared_var(unsigned index, sort* s);
+    node_id mk_shared_quantifier(quantifier* q, node_id body);
     bool contains(node_id id) const;
     node_id find(node_id id) const;
     bool is_replaced(node_id id) const;
@@ -135,7 +150,6 @@ private:
     unsigned proof_version(node_id id) const;
     unsigned proof_origin(node_id id) const;
     unsigned proof_child(unsigned record, unsigned index) const;
-    uint64_t new_context_identity();
 };
 
 }

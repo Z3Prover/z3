@@ -14,6 +14,8 @@ namespace arena {
 using node_id = rewrite_arena::node_id;
 
 class rewrite_builder {
+    node_id mk_core(bool shared, family_id family, decl_kind kind, vector<node_id> const& args,
+                    unsigned num_params, parameter const* params, sort* range);
 public:
     rewrite_arena& a;
     ast_manager& m;
@@ -35,6 +37,8 @@ public:
     int compare(node_id x, node_id y) const;
     node_id mk(family_id family, decl_kind kind, vector<node_id> const& args,
                unsigned num_params = 0, parameter const* params = nullptr, sort* range = nullptr);
+    node_id mk_shared(family_id family, decl_kind kind, vector<node_id> const& args,
+                      unsigned num_params = 0, parameter const* params = nullptr, sort* range = nullptr);
     node_id mk_basic(decl_kind kind, vector<node_id> const& args) { return mk(m.get_basic_family_id(), kind, args); }
     node_id mk_arith(decl_kind kind, vector<node_id> const& args) { return mk(arith.get_family_id(), kind, args); }
     node_id mk_bv(decl_kind kind, vector<node_id> const& args, unsigned num_params = 0, parameter const* params = nullptr) {

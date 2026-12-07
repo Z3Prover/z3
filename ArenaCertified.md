@@ -64,6 +64,173 @@ legacy BV rewrite. The batch sections retain the earlier measurements as history
 All groups retain native fallback for unported patterns. No legacy AST rewriter
 is invoked by the generated producer or plan interpreter.
 
+### Certified BV rule schemas
+
+The following is the current schema catalog, checked against
+`fstar\Z3ArenaBvRewriter.fst` and the construction-plan interpreter in
+`src\ast\arena\certified_rewrite_builder.cpp`. The **548 applications are test
+instances, not 548 distinct rules**. A schema can cover several operators,
+operand orders, widths or arities; multiple schemas can share a plan/rule ID.
+Every entry remains subject to the independent certificate checker, the width
+and geometry guards, and the parameter gates listed below.
+
+Notation: `x`, `y` are width-`w` bit-vectors unless stated otherwise; `0`, `1`
+and `ALL` are width-indexed constants, with `ALL = 2^w-1`. BV arithmetic is
+modulo `2^w`. `~x` is bitwise NOT, `-x` is BV negation, `x[h:l]` is an inclusive
+slice, and `++` concatenates high bits before low bits. `bit_i(x)` returns a
+Boolean; `sign(x) = bit_(w-1)(x)`. `MIN`/`MAX` denote the signed or unsigned
+bounds appropriate to the comparison. `zext_k`/`sext_k` add `k` bits.
+
+#### Arithmetic and associative organization
+
+| Source schema | Certified result |
+|---|---|
+| `-(-x)` | `x` |
+| `x + 0`, `0 + x`, `x - 0` | `x` |
+| `x * 1`, `1 * x` | `x` |
+| `x * 0`, `0 * x`, `x - x` | `0` |
+| `x - y` | `x + (-y)` |
+| `-(x_1 + ... + x_n)` | `(-x_1) + ... + (-x_n)` |
+| `op(op(xs...), ys...)`, first-child nesting | `op(xs..., ys...)`, for BV add/multiply, AND/OR/XOR, and concat; bitwise flattening requires `flat` |
+
+#### Bitwise identities and constructors
+
+| Source schema | Certified result |
+|---|---|
+| `~(~x)` | `x` |
+| `~0`, `~ALL` | `ALL`, `0`, respectively |
+| `x AND x`, `x OR x` | `x` |
+| `x XOR x` | `0` |
+| `x AND 0`, `0 AND x` | `0` |
+| `x OR ALL`, `ALL OR x` | `ALL` |
+| `x AND ALL`, `ALL AND x` | `x` |
+| `x OR 0`, `0 OR x`, `x XOR 0`, `0 XOR x` | `x` |
+| `x XOR ALL`, `ALL XOR x` | `~x` |
+| `x AND ~x`, `~x AND x` | `0` |
+| `x OR ~x`, `~x OR x`, `x XOR ~x`, `~x XOR x` | `ALL` |
+| `~concat(x_1, ..., x_n)` | `concat(~x_1, ..., ~x_n)`, gated by `bv_not_simpl` |
+| Binary NAND/NOR/XNOR | NOT of the corresponding AND/OR/XOR |
+
+#### Extraction, concatenation, extension and repetition
+
+| Source schema | Certified result |
+|---|---|
+| `x[w-1:0]` | `x` (original certified pilot) |
+| `(x[h:l])[a:b]` | `x[a+l:b+l]` |
+| Slice of concat, including a slice crossing child boundaries | Concat of the overlapping child slices in original order |
+| `x[h:k] ++ x[k-1:l]` | `x[h:l]` |
+| `(ite(c,x,y))[h:l]` | `ite(c,x[h:l],y[h:l])` |
+| Slice through NOT or n-ary AND/OR/XOR | The same operator applied to the operand slices, gated by `bv_extract_prop` |
+| Low slice `[h:0]` through n-ary ADD/MUL or unary NEG | The same arithmetic operator on the low slices, gated by `bv_extract_prop` |
+| `zext_0(x)`, `sext_0(x)` | `x` |
+| `zext_a(zext_b(x))`, `sext_a(sext_b(x))` | Same-kind extension by `a+b` |
+| `sext_a(zext_b(x))`, `b > 0` | `zext_(a+b)(x)` |
+| Positive zero extension | Zero prefix concatenated with `x` |
+| Positive sign extension | Repeated sign-bit prefix concatenated with `x`, gated by `elim_sign_ext` |
+| Slice of an extension wholly within the original operand | The corresponding slice of the original operand |
+| Slice wholly in an extension's fill region | Zero fill or repeated original sign bit |
+| Slice crossing the original/fill boundary | Appropriate fill concatenated with the surviving original slice |
+| `repeat_1(x)` | `x` |
+| `repeat_k(x)`, positive representable `k` | Concat of `k` copies of `x` |
+
+#### Comparisons and equality
+
+Comparison schemas apply to both signed and unsigned orders, with greater-than
+forms normalized by exchanging operands.
+
+| Source schema | Certified result |
+|---|---|
+| `x <= x`, `x >= x` | `true` |
+| `x < x`, `x > x` | `false` |
+| `MIN <= x`, `x <= MAX` | `true` |
+| `x < MIN`, `MAX < x` | `false` |
+| `x <= MIN`, `MAX <= x` | Equality of the two operands |
+| `x < y`, `x > y` | `not(y <= x)`, `not(x <= y)`, respectively |
+| `x >= y` | `y <= x` |
+| BV equality `x = x` | `true` |
+| `(-x) = (-y)` | `x = y` |
+| Equality with a concat on either side | Conjunction equating each concat child to the matching slice of the opposite side, gated by `split_concat_eq` |
+| Width-one `x = 1`, `x = 0`, either operand order | `bit_0(x)`, `not(bit_0(x))`, gated by `bit2bool` |
+
+#### Shifts and rotations
+
+| Source schema | Certified result |
+|---|---|
+| SHL/LSHR/ASHR of `x` by zero | `x` |
+| SHL/LSHR/ASHR of zero by any amount | Zero |
+| `shl(x,k)`, recognized constant `0 < k < w` | `x[w-k-1:0] ++ 0_k` |
+| `lshr(x,k)`, recognized constant `0 < k < w` | `0_k ++ x[w-1:k]` |
+| SHL/LSHR by a recognized constant `k >= w` | Zero |
+| ASHR by a recognized constant `k >= w` | `ite(sign(x), ALL, 0)` |
+| Parameterized rotate-left/right, or extended rotate with a recognized constant amount | Reduce amount modulo `w`; return `x` for zero, otherwise concatenate the two appropriate slices |
+
+Nonzero in-range arithmetic-right-shift expansion is not in this catalog.
+
+#### Bit predicates and Boolean/BV bridges
+
+| Source schema | Certified result |
+|---|---|
+| `bit_i(mkbv(b_0,...,b_(n-1)))` | `b_i`; MKBV arguments are LSB-first |
+| `bit_i(x[h:l])` | `bit_(i+l)(x)` |
+| `bit_i(~x)` | `not(bit_i(x))` |
+| Bit selection from concat | Select the containing child and adjust the index by the lower children's total width |
+| `bit_i(ite(c,x,y))` | `ite(c,bit_i(x),bit_i(y))` |
+| Bit selection through n-ary AND/OR/XOR | Corresponding Boolean AND/OR/XOR of the selected operand bits |
+| `mkbv(b_0,...,b_(n-1))` | `concat(ite(b_(n-1),1_1,0_1), ..., ite(b_0,1_1,0_1))` |
+| BV comparison constructor `bcomp(x,y)` | `ite(x=y,1_1,0_1)` |
+| Reduction OR / reduction AND | `ite(x!=0,1_1,0_1)` / `ite(x=ALL,1_1,0_1)` |
+| Boolean `carry(p,q,r)` | `(p and q) or (p and r) or (q and r)` |
+| Boolean `xor3(p,q,r)` | `(p xor q) xor r` |
+
+#### Integer/BV conversions
+
+| Source schema | Certified result |
+|---|---|
+| `int2bv_n(ubv2int_w(x))` or `int2bv_n(sbv2int_w(x))`, `n <= w` | Low `n` bits of `x`; identity at equal width |
+| The same round trip with `n > w` | Zero extension for unsigned-to-Int; sign extension for signed-to-Int |
+| `int2bv_n` of integer add/multiply/subtract/negation | Corresponding BV operator on the converted operands |
+| `sbv2int(x)` | `ite(sign(x), ubv2int(x)-2^w, ubv2int(x))` |
+| `ubv2int(concat(x_1,...,x_n))` | Sum of each child's unsigned integer value times `2` to the total width of its lower children |
+
+#### Division and remainder
+
+These schemas cover unsigned division/remainder and signed division/remainder/
+modulo, including their internal total-operation forms where applicable.
+
+| Source schema | Certified result |
+|---|---|
+| Quotient by one | Dividend; signed divisor-one handling requires `w > 1` |
+| Remainder/modulo by one | Zero, with the same signed width-one exclusion |
+| Signed quotient by all-ones (minus one) | Negated dividend |
+| Signed remainder/modulo by minus one | Zero |
+| Unsigned division by `2^k`, `0 < k < w` | Logical right shift by `k`, constructed as zero prefix plus upper slice |
+| Unsigned remainder by `2^k`, `0 < k < w` | Dividend AND `(2^k-1)` |
+| Unsigned total quotient by zero | `ALL` |
+| Signed total quotient by zero | `ite(sign(x),1,ALL)` |
+| Total remainder/modulo by zero | Dividend |
+| Regular operation with `hi_div0`, or a known nonzero numeral divisor after the cases above | Corresponding internal total operation |
+| Regular zero-divisor operation with configured div0 semantics | Corresponding unary div0 function |
+| Regular operation with a potentially zero divisor and configured div0 semantics | `ite(divisor=0, div0_function(dividend), internal_operation(dividend,divisor))` |
+
+#### Overflow predicates
+
+Here `SMIN = -2^(w-1)` and `SMAX = 2^(w-1)-1`; `sx`, `sy`, `sr` are the
+operand/result sign bits. For multiplication, `P` is the exact `2w`-bit product
+of zero-extended or sign-extended operands as appropriate.
+
+| Source predicate | Certified result |
+|---|---|
+| Negation overflow | `x = SMIN` |
+| Signed division overflow | `(x = SMIN) and (y = ALL)` |
+| Unsigned addition overflow | `(x+y) <u x` |
+| Unsigned subtraction overflow | `x <u y` |
+| Signed addition overflow | `(sx = sy) and (sx != sr)`, with `r = x+y` |
+| Signed subtraction overflow | `(sx != sy) and (sx != sr)`, with `r = x-y` |
+| Unsigned multiplication no-overflow / overflow | Upper `w` bits of `P` equal zero / do not equal zero |
+| Signed multiplication no-overflow (`OP_BSMUL_NO_OVFL`) | `P <=s SMAX` in doubled width; this is the upper-bound check only |
+| Signed multiplication no-underflow (`OP_BSMUL_NO_UDFL`) | `SMIN <=s P` in doubled width |
+| Signed multiplication overflow (`OP_BSMUL_OVFL`) | `not(SMIN <=s P and P <=s SMAX)` in doubled width |
+
 ### Verified identity batch
 
 Selected-operand plans (kind 1, rule 101) now have connected certificates for

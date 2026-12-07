@@ -13,11 +13,14 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_arena_proof.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/ast_pp.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "ast/rewriter/expr_safe_replace.h"
+#include "ast/rewriter/var_subst.h"
+#include "ast/expr_substitution.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
 #include <iostream>
@@ -55,6 +58,17 @@ static void valid(ast_manager& m, expr* formula, ptr_vector<expr> const* finite 
     }
     reference(formula, simplified);
     if (m.is_true(simplified)) return;
+    expr_free_vars free_vars;
+    free_vars(simplified);
+    if (!free_vars.empty()) {
+        ptr_vector<sort> sorts;
+        svector<symbol> names;
+        for (unsigned i = free_vars.size(); i-- > 0;) {
+            sorts.push_back(free_vars[i] ? free_vars[i] : m.mk_bool_sort());
+            names.push_back(symbol(i));
+        }
+        simplified = m.mk_forall(sorts.size(), sorts.data(), names.data(), simplified);
+    }
     solver_ref s = mk_smt_solver(m, params_ref(), symbol::null);
     expr_ref negated(m.mk_not(simplified), m);
     s->assert_expr(negated);
@@ -70,12 +84,17 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     expr_ref before(source, m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
-    arena_rewriter rewriter(a, params);
+    params_ref cached(params);
+    cached.set_bool("cache_all", true);
+    arena_rewriter rewriter(a, cached);
     auto id = bridge.import_expr(before);
     auto mark = a.mark();
     auto nodes = a.num_nodes();
-    auto result = rewriter.rewrite(id);
-    expr_ref after = bridge.export_expr(result);
+    auto records = a.num_undo_records();
+    auto proof_records = a.num_proof_records();
+    expr_ref after(m), again(m);
+    proof_ref proof(m);
+    rewriter(before, after, proof);
     if (expected && after != expected) {
         std::cerr << "native arena result: " << mk_pp(before, m) << " -> " << mk_pp(after, m)
                   << ", expected " << mk_pp(expected, m) << "\n";
@@ -84,12 +103,11 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     expr_ref equality(m.mk_eq(before, after), m);
     valid(m, equality, finite);
     ENSURE(a.check_invariant());
-    auto stable_nodes = a.num_nodes();
-    ENSURE(rewriter.rewrite(id) == result);
-    ENSURE(rewriter.num_steps() == 0);
-    ENSURE(a.num_nodes() == stable_nodes);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == records);
+    ENSURE(a.num_proof_records() == proof_records);
+    rewriter(before, again);
+    ENSURE(again == after && rewriter.get_num_steps() == 0);
     if (m.proofs_enabled()) {
-        proof_ref proof = a.extract_proof(id);
         ENSURE(m.get_fact(proof) == equality);
         proof_checker checker(m);
         expr_ref_vector conditions(m);
@@ -100,9 +118,9 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     ENSURE(bridge.export_expr(id) == before);
     ENSURE(a.num_nodes() == nodes);
     ENSURE(a.check_invariant());
-    auto again = rewriter.rewrite(id);
-    ENSURE(bridge.export_expr(again) == after);
-    ENSURE(rewriter.num_steps() > 0);
+    rewriter.reset();
+    rewriter(before, again);
+    ENSURE(again == after && rewriter.get_num_steps() > 0);
 }
 
 static void boolean_rules() {
@@ -248,54 +266,59 @@ static void driver_state() {
     reg_decl_plugins(m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
-    arena_rewriter rewriter(a);
+    params_ref params;
+    params.set_bool("cache_all", true);
+    arena_rewriter rewriter(a, params);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
     func_decl_ref f(m.mk_func_decl(symbol("f"), m.mk_bool_sort(), m.mk_bool_sort()), m);
     expr_ref deep(p, m);
     for (unsigned i = 0; i < 4096; ++i) deep = m.mk_app(f.get(), deep.get());
-    auto id = bridge.import_expr(deep);
+    bridge.import_expr(deep);
     auto nodes = a.num_nodes();
-    ENSURE(rewriter.rewrite(id) == id);
+    expr_ref result(m);
+    proof_ref proof(m);
+    rewriter(deep, result, proof);
+    ENSURE(result == deep);
     ENSURE(a.num_nodes() == nodes);
-    ENSURE(rewriter.num_steps() == 4097);
-    rewriter.rewrite(id);
-    ENSURE(rewriter.num_steps() == 0);
+    ENSURE(rewriter.get_num_steps() > 0);
+    rewriter(deep, result);
+    ENSURE(rewriter.get_num_steps() == 0);
     rewriter.updt_params(params_ref());
-    rewriter.rewrite(id);
-    ENSURE(rewriter.num_steps() == 4097);
+    rewriter(deep, result);
+    ENSURE(result == deep && rewriter.get_num_steps() > 0);
     expr_ref source(m.mk_and(p, m.mk_true()), m);
     auto parent = bridge.import_expr(source);
     auto mark = a.mark();
     auto records = a.num_undo_records();
     auto proof_records = a.num_proof_records();
-    params_ref params;
     params.set_uint("max_steps", 1);
     rewriter.updt_params(params);
     bool rejected = false;
-    try { rewriter.rewrite(parent); }
+    try { rewriter(source, result, proof); }
     catch (rewriter_exception const&) { rejected = true; }
     ENSURE(rejected);
+    ENSURE(result == source && !proof);
     ENSURE(a.num_undo_records() == records);
     ENSURE(a.num_proof_records() == proof_records);
     ENSURE(bridge.export_expr(parent) == source);
     ENSURE(a.check_invariant());
-    rewriter.updt_params(params_ref());
-    rejected = false;
-    try {
+    params.set_uint("max_steps", std::numeric_limits<unsigned>::max());
+    rewriter.updt_params(params);
+    {
         scoped_rlimit limit(m.limit(), 2);
-        rewriter.rewrite(parent);
+        rewriter(source, result, proof);
     }
-    catch (rewriter_exception const&) { rejected = true; }
-    ENSURE(rejected);
+    ENSURE(result == source && !proof);
     ENSURE(a.num_undo_records() == records);
     ENSURE(a.num_proof_records() == proof_records);
     ENSURE(bridge.export_expr(parent) == source);
-    ENSURE(bridge.export_expr(rewriter.rewrite(parent)) == p);
+    rewriter(source, result);
+    ENSURE(result == p);
     a.rollback(mark);
     ENSURE(bridge.export_expr(parent) == source);
 }
 
-static void depth_ordering() {
+static void nested_replacements() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
@@ -306,22 +329,6 @@ static void depth_ordering() {
     expr_ref shallow(m.mk_and(q, m.mk_true()), m);
     expr_ref source(m.mk_app(f.get(), deep.get(), shallow.get()), m);
     expr_ref expected(m.mk_app(f.get(), p.get(), q.get()), m);
-    rewrite_arena a(m);
-    rewrite_arena_bridge bridge(a);
-    arena_rewriter rewriter(a);
-    auto id = bridge.import_expr(source);
-    auto shallow_id = a.arg(id, 1);
-    unsigned begin = a.num_proof_records();
-    rewriter.rewrite(id);
-    ENSURE(bridge.export_expr(id) == expected);
-    unsigned replacements = 0;
-    for (unsigned i = begin; i < a.num_proof_records(); ++i) {
-        auto record = a.get_proof_record(i);
-        if (record.tag != rewrite_arena::proof_record::kind::replacement) continue;
-        if (replacements++ == 0) ENSURE(record.node == shallow_id);
-    }
-    ENSURE(replacements == 3);
-    ENSURE(a.check_invariant());
     check(m, source, expected);
 }
 
@@ -342,50 +349,28 @@ static void depth_growing_replacement() {
     params_ref params;
     params.set_bool("elim_and", true);
     params.set_bool("sort_disjunctions", false);
-    rewrite_arena a(m);
-    rewrite_arena_bridge bridge(a);
-    arena_rewriter rewriter(a, params);
-    auto id = bridge.import_expr(source);
-    auto left_inner = a.arg(a.arg(id, 0), 0);
-    auto right_outer = a.arg(id, 1);
-    unsigned begin = a.num_proof_records();
-    rewriter.rewrite(id);
-    ENSURE(bridge.export_expr(id) == expected);
-    bool right_rewritten = false, left_rewritten = false;
-    for (unsigned i = begin; i < a.num_proof_records(); ++i) {
-        auto record = a.get_proof_record(i);
-        if (record.tag != rewrite_arena::proof_record::kind::replacement) continue;
-        if (record.node == right_outer) right_rewritten = true;
-        if (record.node == left_inner) {
-            ENSURE(right_rewritten);
-            left_rewritten = true;
-        }
-    }
-    ENSURE(left_rewritten);
-    ENSURE(a.check_invariant());
     check(m, source, expected, params);
 }
 
-class test_array_plugin : public arena::rewriter_plugin {
+class test_seq_plugin : public arena::rewriter_plugin {
     arena::rewrite_builder b;
     family_id m_family;
     bool m_enabled = false;
     unsigned& m_destroyed;
 public:
-    test_array_plugin(rewrite_arena& a, family_id family, unsigned& destroyed):
+    test_seq_plugin(rewrite_arena& a, family_id family, unsigned& destroyed):
         b(a), m_family(family), m_destroyed(destroyed) {}
-    ~test_array_plugin() override { ++m_destroyed; }
+    ~test_seq_plugin() override { ++m_destroyed; }
     family_id get_family_id() const override { return m_family; }
-    void updt_params(params_ref const& params) override { m_enabled = params.get_bool("test_array_rewriting", false); }
+    void updt_params(params_ref const& params) override { m_enabled = params.get_bool("test_seq_rewriting", false); }
     br_status reduce(arena::node_id n, arena::node_id& result) override {
-        if (!m_enabled || !b.is(n, m_family, OP_SELECT)) return BR_FAILED;
-        auto a = b.a.arg(n, 0);
-        if (!b.is(a, m_family, OP_STORE) || !b.equal(b.a.arg(n, 1), b.a.arg(a, 1))) return BR_FAILED;
-        result = b.a.arg(a, 2);
+        if (!m_enabled || !b.is(n, m_family, OP_SEQ_CONCAT) || !b.is(b.a.arg(n, 0), m_family, OP_SEQ_EMPTY))
+            return BR_FAILED;
+        result = b.a.arg(n, 1);
         return BR_REWRITE_FULL;
     }
     br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
-        if (!m_enabled || !b.is(lhs, m_family, OP_CONST_ARRAY) || !b.is(rhs, m_family, OP_CONST_ARRAY)) return BR_FAILED;
+        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return BR_FAILED;
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
         return BR_REWRITE_FULL;
     }
@@ -394,118 +379,135 @@ public:
 static void plugin_registration() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
-    arith_util arith(m);
+    seq_util seq(m);
     array_util arrays(m);
-    sort_ref s(arrays.mk_array_sort(arith.mk_int(), m.mk_bool_sort()), m);
-    expr_ref a0(m.mk_const(symbol("a"), s), m);
-    expr_ref i(m.mk_const(symbol("i"), arith.mk_int()), m);
+    sort_ref s(seq.str.mk_seq(m.mk_bool_sort()), m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
-    expr* store_args[] = {a0, i, p};
-    expr_ref store(arrays.mk_store(3, store_args), m), source(arrays.mk_select(store, i), m);
+    expr_ref value(seq.str.mk_unit(p), m), empty(seq.str.mk_empty(s), m);
+    expr_ref source(seq.str.mk_concat(empty, value), m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
     unsigned destroyed = 0;
     {
         params_ref params;
-        params.set_bool("test_array_rewriting", true);
+        params.set_bool("test_seq_rewriting", true);
         arena_rewriter rewriter(a, params);
-        ENSURE(params.get_bool("test_array_rewriting", false));
         auto id = bridge.import_expr(source);
         auto mark = a.mark();
-        ENSURE(rewriter.rewrite(id) == id);
+        expr_ref result(m);
+        proof_ref proof(m);
+        rewriter(source, result, proof);
+        ENSURE(result == source);
         ENSURE(bridge.export_expr(id) == source);
-        rewriter.register_plugin(alloc(test_array_plugin, a, arrays.get_family_id(), destroyed));
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == p);
-        ENSURE(rewriter.num_steps() > 0);
-        proof_ref proof = a.extract_proof(id);
-        ENSURE(m.get_fact(proof) == m.mk_eq(source, p));
+        rewriter.register_plugin(alloc(test_seq_plugin, a, seq.get_family_id(), destroyed));
+        rewriter(source, result, proof);
+        ENSURE(result == value && rewriter.get_num_steps() > 0);
+        auto* application = to_app(source);
+        ENSURE(rewriter.mk_app(application->get_decl(), application->get_num_args(), application->get_args()) == value);
+        ENSURE(m.get_fact(proof) == m.mk_eq(source, value));
         proof_checker checker(m);
         expr_ref_vector conditions(m);
         ENSURE(checker.check(proof, conditions));
         for (expr* condition : conditions) valid(m, condition);
         a.rollback(mark);
-        params.set_bool("test_array_rewriting", false);
+        params.set_bool("test_seq_rewriting", false);
         rewriter.updt_params(params);
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == source);
-        params.set_bool("test_array_rewriting", true);
+        rewriter(source, result);
+        ENSURE(result == source);
+        params.set_bool("test_seq_rewriting", true);
         rewriter.updt_params(params);
-        ENSURE(params.get_bool("test_array_rewriting", false));
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == p);
+        ENSURE(params.get_bool("test_seq_rewriting", false));
+        rewriter(source, result);
+        ENSURE(result == value);
+        params_ref later;
+        later.set_bool("sort_disjunctions", false);
+        rewriter.updt_params(later);
+        rewriter(source, result);
+        ENSURE(result == value);
+        rewriter.cleanup();
+        rewriter(source, result);
+        ENSURE(result == value && destroyed == 0);
+        ENSURE(bridge.export_expr(id) == source);
 
-        expr_ref lhs(arrays.mk_const_array(s, m.mk_true()), m), rhs(arrays.mk_const_array(s, p), m);
+        expr_ref lhs(seq.str.mk_unit(m.mk_true()), m), rhs(value, m);
         expr_ref equality(m.mk_eq(lhs, rhs), m);
-        auto eq = bridge.import_expr(equality);
-        ENSURE(bridge.export_expr(rewriter.rewrite(eq)) == p);
+        rewriter(equality, result);
+        ENSURE(result == p);
         valid(m, m.mk_eq(equality, p));
         bool rejected = false;
-        try { rewriter.register_plugin(alloc(test_array_plugin, a, arrays.get_family_id(), destroyed)); }
+        try { rewriter.register_plugin(alloc(test_seq_plugin, a, seq.get_family_id(), destroyed)); }
         catch (std::invalid_argument const&) { rejected = true; }
         ENSURE(rejected && destroyed == 1);
         rejected = false;
-        try { rewriter.register_plugin(alloc(test_array_plugin, a, null_family_id, destroyed)); }
+        try { rewriter.register_plugin(alloc(test_seq_plugin, a, null_family_id, destroyed)); }
         catch (std::invalid_argument const&) { rejected = true; }
         ENSURE(rejected && destroyed == 2);
+        unsigned array_destroyed = 0;
+        rejected = false;
+        try { rewriter.register_plugin(alloc(test_seq_plugin, a, arrays.get_family_id(), array_destroyed)); }
+        catch (std::invalid_argument const&) { rejected = true; }
+        ENSURE(rejected && array_destroyed == 1);
         rewriter.updt_params(params);
-        ENSURE(bridge.export_expr(rewriter.rewrite(eq)) == p);
+        rewriter(equality, result);
+        ENSURE(result == p);
         ENSURE(a.check_invariant());
     }
     ENSURE(destroyed == 3);
 }
 
-class counted_array_plugin : public test_array_plugin {
+class counted_seq_plugin : public test_seq_plugin {
     arena::rewrite_builder b;
     family_id m_family;
-    unsigned& m_selects;
+    unsigned& m_concats;
     unsigned& m_equalities;
 public:
-    counted_array_plugin(rewrite_arena& a, family_id family, unsigned& destroyed,
-                         unsigned& selects, unsigned& equalities):
-        test_array_plugin(a, family, destroyed), b(a), m_family(family), m_selects(selects), m_equalities(equalities) {}
+    counted_seq_plugin(rewrite_arena& a, family_id family, unsigned& destroyed,
+                       unsigned& concats, unsigned& equalities):
+        test_seq_plugin(a, family, destroyed), b(a), m_family(family), m_concats(concats), m_equalities(equalities) {}
     br_status reduce(arena::node_id n, arena::node_id& result) override {
-        if (b.is(n, m_family, OP_SELECT)) ++m_selects;
-        return test_array_plugin::reduce(n, result);
+        if (b.is(n, m_family, OP_SEQ_CONCAT)) ++m_concats;
+        return test_seq_plugin::reduce(n, result);
     }
     br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result) override {
         ++m_equalities;
-        return test_array_plugin::reduce_eq(lhs, rhs, result);
+        return test_seq_plugin::reduce_eq(lhs, rhs, result);
     }
 };
 
 // These test doubles exercise dispatch; only the generated built-in modules claim F* certification.
-class test_certified_array_plugin : public arena::certified_rewriter_plugin {
+class test_certified_seq_plugin : public arena::certified_rewriter_plugin {
     arena::rewrite_builder b;
     family_id m_family;
     unsigned& m_destroyed;
-    unsigned& m_selects;
+    unsigned& m_concats;
     unsigned& m_equalities;
     bool m_enabled = false;
 public:
-    test_certified_array_plugin(rewrite_arena& a, family_id family, unsigned& destroyed,
-                               unsigned& selects, unsigned& equalities):
-        b(a), m_family(family), m_destroyed(destroyed), m_selects(selects), m_equalities(equalities) {}
-    ~test_certified_array_plugin() override { ++m_destroyed; }
+    test_certified_seq_plugin(rewrite_arena& a, family_id family, unsigned& destroyed,
+                             unsigned& concats, unsigned& equalities):
+        b(a), m_family(family), m_destroyed(destroyed), m_concats(concats), m_equalities(equalities) {}
+    ~test_certified_seq_plugin() override { ++m_destroyed; }
     family_id get_family_id() const override { return m_family; }
     void updt_params(params_ref const& params) override {
-        m_enabled = params.get_bool("test_certified_array", false);
+        m_enabled = params.get_bool("test_certified_seq", false);
     }
     br_status reduce(arena::node_id n, arena::node_id& result, symbol& rule) override {
-        if (!b.is(n, m_family, OP_SELECT)) return BR_FAILED;
-        ++m_selects;
-        auto a = b.a.arg(n, 0);
-        if (!m_enabled || !b.is(a, m_family, OP_STORE) || !b.equal(b.a.arg(n, 1), b.a.arg(a, 1))) {
+        if (!b.is(n, m_family, OP_SEQ_CONCAT)) return BR_FAILED;
+        ++m_concats;
+        if (!m_enabled || !b.is(b.a.arg(n, 0), m_family, OP_SEQ_EMPTY)) {
             b.number(rational(123456), b.arith.mk_int());
             rule = symbol("test.discarded");
             return BR_FAILED;
         }
-        result = b.a.arg(a, 2);
-        rule = symbol("test.array.select_store");
+        result = b.a.arg(n, 1);
+        rule = symbol("test.seq.concat_empty");
         return BR_REWRITE_FULL;
     }
     br_status reduce_eq(arena::node_id lhs, arena::node_id rhs, arena::node_id& result, symbol& rule) override {
         ++m_equalities;
-        if (!m_enabled || !b.is(lhs, m_family, OP_CONST_ARRAY) || !b.is(rhs, m_family, OP_CONST_ARRAY)) return BR_FAILED;
+        if (!m_enabled || !b.is(lhs, m_family, OP_SEQ_UNIT) || !b.is(rhs, m_family, OP_SEQ_UNIT)) return BR_FAILED;
         result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
-        rule = symbol("test.array.const_eq");
+        rule = symbol("test.seq.unit_eq");
         return BR_REWRITE_FULL;
     }
 };
@@ -513,61 +515,66 @@ public:
 static void certified_dispatch() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
-    arith_util arith(m);
-    array_util arrays(m);
-    sort_ref s(arrays.mk_array_sort(arith.mk_int(), m.mk_bool_sort()), m);
-    expr_ref array(m.mk_const(symbol("cert_array"), s), m);
-    expr_ref i(m.mk_const(symbol("cert_index"), arith.mk_int()), m);
+    seq_util seq(m);
+    sort_ref s(seq.str.mk_seq(m.mk_bool_sort()), m);
     expr_ref p(m.mk_const(symbol("cert_value"), m.mk_bool_sort()), m);
-    expr* args[] = {array, i, p};
-    expr_ref store(arrays.mk_store(3, args), m);
-    expr_ref source(arrays.mk_select(store, i), m);
+    expr_ref value(seq.str.mk_unit(p), m), empty(seq.str.mk_empty(s), m);
+    expr_ref source(seq.str.mk_concat(empty, value), m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
     unsigned native_destroyed = 0, certified_destroyed = 0;
-    unsigned native_selects = 0, native_equalities = 0, certified_selects = 0, certified_equalities = 0;
+    unsigned native_concats = 0, native_equalities = 0, certified_concats = 0, certified_equalities = 0;
     {
         params_ref params;
-        params.set_bool("test_certified_array", true);
+        params.set_bool("test_certified_seq", true);
         arena_rewriter rewriter(a, params);
-        rewriter.register_plugin(alloc(counted_array_plugin, a, arrays.get_family_id(), native_destroyed,
-                                      native_selects, native_equalities));
+        rewriter.register_plugin(alloc(counted_seq_plugin, a, seq.get_family_id(), native_destroyed,
+                                      native_concats, native_equalities));
         auto id = bridge.import_expr(source);
         auto mark = a.mark();
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == source);
-        ENSURE(native_selects == 1);
-        rewriter.register_certified_plugin(alloc(test_certified_array_plugin, a, arrays.get_family_id(),
-                                                certified_destroyed, certified_selects, certified_equalities));
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == p);
-        ENSURE(certified_selects == 1 && native_selects == 1);
-        ENSURE(a.explain(id)[0] == symbol("test.array.select_store"));
+        expr_ref result(m);
+        proof_ref proof(m);
+        rewriter(source, result, proof);
+        ENSURE(result == source);
+        ENSURE(native_concats == 1);
+        rewriter.register_certified_plugin(alloc(test_certified_seq_plugin, a, seq.get_family_id(),
+                                                certified_destroyed, certified_concats, certified_equalities));
+        rewriter(source, result, proof);
+        ENSURE(result == value);
+        ENSURE(certified_concats == 1 && native_concats == 1);
+        ENSURE(m.get_rewrite_rule(proof) == symbol("test.seq.concat_empty"));
         a.rollback(mark);
-        params.set_bool("test_certified_array", false);
-        params.set_bool("test_array_rewriting", true);
+        params.set_bool("test_certified_seq", false);
+        params.set_bool("test_seq_rewriting", true);
         rewriter.updt_params(params);
         auto nodes = a.num_nodes();
-        ENSURE(bridge.export_expr(rewriter.rewrite(id)) == p);
-        ENSURE(certified_selects == 2 && native_selects == 2);
+        rewriter(source, result, proof);
+        ENSURE(result == value);
+        ENSURE(certified_concats == 2 && native_concats == 2);
         ENSURE(a.num_nodes() == nodes);
-        ENSURE(a.explain(id)[0] == symbol("select"));
+        ENSURE(m.get_rewrite_rule(proof) == to_app(source)->get_decl()->get_name());
+        ENSURE(bridge.export_expr(id) == source);
         a.rollback(mark);
-        params.set_bool("test_certified_array", true);
+        params.set_bool("test_certified_seq", true);
         rewriter.updt_params(params);
-        expr_ref lhs(arrays.mk_const_array(s, m.mk_true()), m);
-        expr_ref rhs(arrays.mk_const_array(s, p), m);
+        expr_ref lhs(seq.str.mk_unit(m.mk_true()), m);
+        expr_ref rhs(value, m);
         expr_ref equality(m.mk_eq(lhs, rhs), m);
-        auto eq = bridge.import_expr(equality);
-        ENSURE(bridge.export_expr(rewriter.rewrite(eq)) == p);
+        rewriter(equality, result, proof);
+        ENSURE(result == p);
         ENSURE(certified_equalities > 0 && native_equalities == 0);
         valid(m, m.mk_eq(equality, p));
+        rewriter.cleanup();
+        rewriter(source, result, proof);
+        ENSURE(result == value && m.get_rewrite_rule(proof) == symbol("test.seq.concat_empty"));
         bool rejected = false;
-        try { rewriter.register_certified_plugin(alloc(test_certified_array_plugin, a, arrays.get_family_id(),
-                                                      certified_destroyed, certified_selects, certified_equalities)); }
+        try { rewriter.register_certified_plugin(alloc(test_certified_seq_plugin, a, seq.get_family_id(),
+                                                      certified_destroyed, certified_concats, certified_equalities)); }
         catch (std::invalid_argument const&) { rejected = true; }
         ENSURE(rejected && certified_destroyed == 1);
         rejected = false;
-        try { rewriter.register_certified_plugin(alloc(test_certified_array_plugin, a, null_family_id,
-                                                      certified_destroyed, certified_selects, certified_equalities)); }
+        try { rewriter.register_certified_plugin(alloc(test_certified_seq_plugin, a, null_family_id,
+                                                      certified_destroyed, certified_concats, certified_equalities)); }
         catch (std::invalid_argument const&) { rejected = true; }
         ENSURE(rejected && certified_destroyed == 2);
     }
@@ -698,16 +705,14 @@ static void verified_pilot() {
     auto driver = [&](expr* source, expr* target) {
         check(m, source, target, params);
         rewrite_arena local(m);
-        rewrite_arena_bridge local_bridge(local);
         arena_rewriter rewriter(local, params);
         expr_ref before(source, m), after(target, m);
-        auto id = local_bridge.import_expr(before);
-        ENSURE(local_bridge.export_expr(rewriter.rewrite(id)) == after);
-        auto reasons = local.explain(id);
-        ENSURE(reasons.size() == 1 && reasons[0] == to_app(before)->get_decl()->get_name());
-        proof_ref proof = local.extract_proof(id);
+        expr_ref result(m);
+        proof_ref proof(m);
+        rewriter(before, result, proof);
+        ENSURE(result == after && local.num_nodes() == 0);
         ENSURE(m.get_fact(proof) == m.mk_eq(before, after));
-        ENSURE(m.get_rewrite_rule(proof) == reasons[0]);
+        ENSURE(m.get_rewrite_rule(proof) == to_app(before)->get_decl()->get_name());
     };
     driver(not_not, p);
     driver(add_zero, x);
@@ -734,23 +739,18 @@ static void verified_pilot() {
     a.rollback(mark);
 }
 
-static void deferred_proofs() {
+static void labeled_proofs() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m), np(m.mk_not(p), m);
     expr_ref source(m.mk_not(np), m);
     rewrite_arena a(m);
-    rewrite_arena_bridge bridge(a);
     arena_rewriter rewriter(a);
-    auto id = bridge.import_expr(source);
-    auto asts = m.get_num_asts();
-    ENSURE(bridge.export_expr(rewriter.rewrite(id)) == p);
-    ENSURE(m.get_num_asts() == asts);
-    auto reasons = a.explain(id);
-    ENSURE(reasons.size() == 1 && reasons[0] == to_app(source)->get_decl()->get_name());
-    proof_ref proof = a.extract_proof(id);
-    ENSURE(m.get_num_asts() > asts);
-    ENSURE(m.get_rewrite_rule(proof) == reasons[0]);
+    expr_ref result(m);
+    proof_ref proof(m);
+    rewriter(source, result, proof);
+    ENSURE(result == p && a.num_nodes() == 0 && a.num_proof_records() == 0);
+    ENSURE(m.get_rewrite_rule(proof) == to_app(source)->get_decl()->get_name());
     ENSURE(m.get_fact(proof) == m.mk_eq(source, p));
     std::ostringstream serialized;
     serialized << mk_ismt2_pp(proof, m);
@@ -1047,18 +1047,435 @@ static void certified_bv_groups() {
     ENSURE(missing == 0);
 }
 
+static void array_rules() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    sort_ref s(arrays.mk_array_sort(arith.mk_int(), arith.mk_int()), m);
+    expr_ref base(m.mk_const(symbol("array_base"), s), m);
+    expr_ref i(m.mk_const(symbol("array_i"), arith.mk_int()), m), j(m.mk_const(symbol("array_j"), arith.mk_int()), m);
+    expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m);
+    expr_ref v(arith.mk_int(7), m), w(arith.mk_int(9), m), sum(arith.mk_int(16), m);
+    auto store = [&](expr* a, expr* index, expr* value) {
+        expr* args[] = {a, index, value};
+        return expr_ref(arrays.mk_store(3, args), m);
+    };
+    expr_ref saved = store(base, zero, v);
+    check(m, arrays.mk_select(saved, zero), v);
+    expr_ref missed(arrays.mk_select(base, one), m);
+    check(m, arrays.mk_select(saved, one), missed);
+    expr_ref symbolic = store(base, i, v);
+    expr_ref symbolic_read(arrays.mk_select(symbolic, j), m);
+    params_ref blast;
+    blast.set_bool("blast_select_store", true);
+    arena_rewriter rw(m, blast);
+    expr_ref expanded(m);
+    rw(symbolic_read, expanded);
+    ENSURE(expanded != symbolic_read);
+    valid(m, m.mk_eq(symbolic_read, expanded));
+    check(m, symbolic_read, nullptr, blast);
+
+    expr_ref constant(arrays.mk_const_array(s, v), m), constant2(arrays.mk_const_array(s, w), m);
+    check(m, arrays.mk_select(constant, i), v);
+    check(m, store(constant, i, v), constant);
+    expr_ref original_read(arrays.mk_select(base, i), m);
+    check(m, store(base, i, original_read), base);
+    expr_ref overwritten = store(saved, zero, w), last = store(base, zero, w);
+    check(m, overwritten, last);
+    expr_ref equal_store(m.mk_eq(symbolic, base), m);
+    check(m, equal_store);
+    check(m, m.mk_eq(constant, constant2), m.mk_false());
+
+    expr_ref addition(arith.mk_add(v, w), m);
+    parameter function(to_app(addition)->get_decl());
+    expr* map_args[] = {constant, constant2};
+    expr_ref mapped(m.mk_app(arrays.get_family_id(), OP_ARRAY_MAP, 1, &function, 2, map_args), m);
+    expr_ref expected(arrays.mk_const_array(s, sum), m);
+    check(m, mapped, expected);
+    map_args[0] = base;
+    mapped = m.mk_app(arrays.get_family_id(), OP_ARRAY_MAP, 1, &function, 2, map_args);
+    check(m, arrays.mk_select(mapped, i));
+
+    ptr_vector<sort> domains(2, arith.mk_int());
+    sort_ref multi_sort(arrays.mk_array_sort(2, domains.data(), arith.mk_int()), m);
+    expr_ref multi(m.mk_const(symbol("multi_array"), multi_sort), m);
+    expr* multi_store_args[] = {multi, i, zero, v};
+    expr_ref multi_store(arrays.mk_store(4, multi_store_args), m);
+    expr* indices[] = {multi_store, j, one};
+    expr_ref multi_read(arrays.mk_select(3, indices), m);
+    indices[0] = multi;
+    expr_ref multi_expected(arrays.mk_select(3, indices), m);
+    check(m, multi_read, multi_expected);
+
+    params_ref order;
+    order.set_bool("sort_store", true);
+    expr_ref different = store(saved, one, w);
+    check(m, different, nullptr, order);
+    order.set_bool("expand_store_eq", true);
+    expr_ref swapped = store(store(base, one, w), zero, v);
+    check(m, m.mk_eq(different, swapped), m.mk_true(), order);
+    expr_ref first_chain = store(symbolic, j, w);
+    expr_ref alternate = store(base, i, w), second_chain = store(alternate, j, w);
+    expr_ref chain_equality(m.mk_eq(first_chain, second_chain), m);
+    order.set_bool("blast_select_store", true);
+    rw.updt_params(order);
+    rw(chain_equality, expanded);
+    ENSURE(expanded != chain_equality);
+    valid(m, m.mk_eq(chain_equality, expanded));
+    check(m, chain_equality, nullptr, order);
+
+    func_decl_ref function_array(m.mk_func_decl(symbol("array_function"), arith.mk_int(), arith.mk_int()), m);
+    parameter as_function(function_array.get());
+    expr_ref as_array(m.mk_app(arrays.get_family_id(), OP_AS_ARRAY, 1, &as_function, 0, nullptr), m);
+    expr_ref application(m.mk_app(function_array, i.get()), m);
+    check(m, arrays.mk_select(as_array, i), application);
+    expr_ref guard(m.mk_const(symbol("array_guard"), m.mk_bool_sort()), m);
+    expr_ref conditional(m.mk_ite(guard, base, constant), m), base_read(arrays.mk_select(base, i), m);
+    expr_ref conditional_expected(m.mk_ite(guard, base_read, v), m);
+    params_ref expand_ite;
+    expand_ite.set_bool("expand_select_ite", true);
+    check(m, arrays.mk_select(conditional, i), conditional_expected, expand_ite);
+
+    sort_ref set_sort(arrays.mk_array_sort(arith.mk_int(), m.mk_bool_sort()), m);
+    expr_ref empty(arrays.mk_const_array(set_sort, m.mk_false()), m), full(arrays.mk_const_array(set_sort, m.mk_true()), m);
+    check(m, arrays.mk_setminus(full, full), empty);
+    check(m, m.mk_app(arrays.get_family_id(), OP_SET_SUBSET, empty.get(), full.get()), m.mk_true());
+    check(m, m.mk_app(arrays.get_family_id(), OP_SET_UNION, full.get()), full);
+    expr* set_args[] = {empty, full, empty};
+    check(m, m.mk_app(arrays.get_family_id(), OP_SET_UNION, 0, nullptr, 3, set_args), full);
+}
+
+static void native_quantifier_rules() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    sort_ref s(m.mk_uninterpreted_sort(symbol("der_sort")), m);
+    expr_ref x(m.mk_var(0, s), m), t(m.mk_const(symbol("der_t"), s), m);
+    symbol name("x");
+    auto* sort = s.get();
+    expr_ref equality(m.mk_eq(x, t), m), disequality(m.mk_not(equality), m);
+    quantifier_ref existential(m.mk_exists(1, &sort, &name, equality), m);
+    quantifier_ref universal(m.mk_forall(1, &sort, &name, disequality), m);
+    check(m, existential, m.mk_true());
+    check(m, universal, m.mk_false());
+    params_ref disabled;
+    disabled.set_bool("enable_der", false);
+    check(m, existential, existential, disabled);
+    func_decl_ref f(m.mk_func_decl(symbol("der_f"), s, s), m);
+    expr_ref dependent(m.mk_app(f, x.get()), m), cyclic(m.mk_eq(x, dependent), m);
+    quantifier_ref occurs(m.mk_exists(1, &sort, &name, cyclic), m);
+    check(m, occurs, occurs);
+    quantifier_ref singleton_sensitive(m.mk_forall(1, &sort, &name, equality), m);
+    check(m, singleton_sensitive, singleton_sensitive);
+}
+
+static void independent_ast_traversal() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        params_ref params;
+        params.set_bool("cache_all", true);
+        arena_rewriter rw(m, params);
+        auto* s = m.mk_bool_sort();
+        expr_ref p(m.mk_const(symbol("walk_p"), s), m), q(m.mk_const(symbol("walk_q"), s), m);
+        expr_ref bound(m.mk_var(0, s), m), free(m.mk_var(1, s), m);
+        symbol name("b");
+        quantifier_ref all(m.mk_forall(1, &s, &name, bound), m);
+        expr_ref shared_scope(m.mk_and(bound, all), m);
+        expr* bindings[] = {p, q};
+        ENSURE(m.is_false(rw(shared_scope, 1, bindings)));
+        func_decl_ref pair(m.mk_func_decl(symbol("walk_pair"), s, s, s), m);
+        expr_ref pair_body(m.mk_app(pair, bound.get(), free.get()), m);
+        expr_ref pair_expected(m.mk_app(pair, q.get(), p.get()), m);
+        ENSURE(rw(pair_body, 2, bindings) == pair_expected);
+
+        expr_ref negated(m.mk_not(p), m), twice(m.mk_not(negated), m);
+        expr_ref input(m.mk_app(pair, twice.get(), q.get()), m), result(m);
+        expr_ref expected(m.mk_app(pair, p.get(), q.get()), m);
+        proof_ref pr(m);
+        rw(input, result, pr);
+        ENSURE(result == expected && rw.get_num_steps() > 0);
+        if (proofs) {
+            ENSURE(m.get_fact(pr) == m.mk_eq(input, result));
+            proof_checker checker(m);
+            expr_ref_vector conditions(m);
+            ENSURE(checker.check(pr, conditions));
+            for (auto* condition : conditions) valid(m, condition);
+        }
+        rw(input, result, pr);
+        ENSURE(result == expected && rw.get_num_steps() == 0 && rw.get_cache_size() > 0);
+        rw.reset();
+        {
+            scoped_rlimit limit(m.limit(), 2);
+            rw(input, result, pr);
+            ENSURE(result == input && !pr);
+        }
+        rw(input, result, pr);
+        ENSURE(result == expected);
+
+        func_decl_ref predicate(m.mk_func_decl(symbol("walk_predicate"), s, s), m);
+        expr_ref atom(m.mk_app(predicate, bound.get()), m), not_atom(m.mk_not(atom), m);
+        expr_ref twice_atom(m.mk_not(not_atom), m);
+        quantifier_ref quantified(m.mk_forall(1, &s, &name, twice_atom), m);
+        quantifier_ref simplified_quantifier(m.mk_forall(1, &s, &name, atom), m);
+        rw(quantified, result, pr);
+        ENSURE(result == simplified_quantifier);
+        if (proofs) {
+            ENSURE(m.get_fact(pr) == m.mk_eq(quantified, result));
+            proof_checker checker(m);
+            expr_ref_vector conditions(m);
+            ENSURE(checker.check(pr, conditions));
+            for (auto* condition : conditions) {
+                expr_ref closed(m.mk_forall(1, &s, &name, condition), m);
+                valid(m, closed);
+            }
+        }
+
+        array_util arrays(m);
+        sort_ref array_sort(arrays.mk_array_sort(s, s), m);
+        expr_ref array(m.mk_const(symbol("walk_array"), array_sort), m);
+        expr_ref read(arrays.mk_select(array, bound), m);
+        quantifier_ref eta(m.mk_lambda(1, &s, &name, read), m);
+        rw(eta, result, pr);
+        ENSURE(result == array);
+
+        func_decl_ref f(m.mk_func_decl(symbol("walk_f"), s, s), m);
+        expr_ref deep(p, m);
+        for (unsigned i = 0; i < 3000; ++i) deep = m.mk_app(f, deep.get());
+        rw(deep, result, pr);
+        ENSURE(result == deep);
+    }
+}
+
+static void compatible_ast_interface() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    array_util arrays(m);
+    arena_rewriter rw(m);
+    th_rewriter reference(m);
+    ENSURE(&rw.m() == &m);
+    expr_ref x(m.mk_const(symbol("compat_x"), m.mk_bool_sort()), m);
+    expr_ref y(m.mk_const(symbol("compat_y"), m.mk_bool_sort()), m);
+    expr_ref z(m.mk_const(symbol("compat_z"), m.mk_bool_sort()), m);
+    expr_ref truth(m.mk_true(), m), inner(m.mk_and(x, truth), m);
+    func_decl_ref f(m.mk_func_decl(symbol("compat_f"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+    expr_ref source(m.mk_app(f, inner.get()), m), expected(m.mk_app(f, x.get()), m);
+    expr* args[] = {inner};
+    // Smart construction must not traverse an uninterpreted application's argument.
+    ENSURE(rw.mk_app(f, 1, args) == source);
+    ptr_vector<expr> vector_args;
+    vector_args.push_back(inner);
+    ENSURE(rw.mk_app(f, vector_args) == source);
+    expr_ref_vector ref_args(m);
+    ref_args.push_back(inner);
+    ENSURE(rw.mk_app(f, ref_args) == source);
+    expr_ref result(m), oracle(m);
+    proof_ref proof(m), oracle_proof(m);
+    rw(source, result, proof);
+    reference(source, oracle, oracle_proof);
+    ENSURE(result == expected && result == oracle);
+    ENSURE(m.get_fact(proof) == m.mk_eq(source, result));
+    proof_checker checker(m);
+    expr_ref_vector conditions(m);
+    ENSURE(checker.check(proof, conditions));
+    expr_ref in_place(source, m);
+    rw(in_place);
+    ENSURE(in_place == expected);
+
+    expr_substitution substitution(m, true, true);
+    expr_dependency_ref dependency(m.mk_leaf(z), m);
+    proof_ref assumed(m.mk_hypothesis(m.mk_eq(x, y)), m);
+    substitution.insert(x, y, assumed, dependency);
+    rw.set_substitution(&substitution);
+    reference.set_substitution(&substitution);
+    ENSURE(rw.mk_app(f, 1, args) == source);
+    ENSURE(rw.mk_eq(x, truth) == reference.mk_eq(x, truth));
+    ENSURE(rw.get_used_dependencies() == nullptr);
+    rw(source, result, proof);
+    reference(source, oracle, oracle_proof);
+    ENSURE(result == oracle && result == m.mk_app(f, y.get()));
+    ENSURE(rw.get_used_dependencies() == dependency);
+    ENSURE(m.get_fact(proof) == m.get_fact(oracle_proof));
+    rw.reset_used_dependencies();
+    reference.reset_used_dependencies();
+    ENSURE(rw.get_used_dependencies() == nullptr);
+    rw(source, result);
+    ENSURE(rw.get_used_dependencies() == dependency);
+    rw.reset();
+    reference.reset();
+    ENSURE(rw.get_used_dependencies() == dependency);
+    rw(source, result);
+    reference(source, oracle);
+    ENSURE(result == expected && result == oracle);
+
+    expr_ref index(arith.mk_int(0), m), value(arith.mk_int(7), m);
+    sort_ref array_sort(arrays.mk_array_sort(arith.mk_int(), arith.mk_int()), m);
+    expr_ref array(m.mk_const(symbol("compat_array"), array_sort), m);
+    expr* store_args[] = {array, index, value};
+    expr_ref stored(arrays.mk_store(3, store_args), m);
+    expr_ref selected(arrays.mk_select(stored, index), m);
+    rw(selected, result);
+    ENSURE(result == value);
+    ENSURE(rw.mk_app(to_app(selected)->get_decl(), to_app(selected)->get_num_args(),
+                     to_app(selected)->get_args()) == reference.mk_app(to_app(selected)->get_decl(),
+                     to_app(selected)->get_num_args(), to_app(selected)->get_args()));
+
+    rw.set_flat_and_or(false);
+    reference.set_flat_and_or(false);
+    rw.set_order_eq(true);
+    reference.set_order_eq(true);
+    expr_ref disjunction(m.mk_or(inner, z), m);
+    rw(disjunction, result);
+    reference(disjunction, oracle);
+    ENSURE(result == oracle && rw.mk_eq(y, x) == reference.mk_eq(y, x));
+    params_ref params;
+    params.set_bool("elim_and", true);
+    rw.updt_params(params);
+    reference.updt_params(params);
+    params_ref later;
+    later.set_bool("sort_disjunctions", false);
+    rw.updt_params(later);
+    reference.updt_params(later);
+    rw(disjunction, result);
+    reference(disjunction, oracle);
+    ENSURE(result == oracle);
+
+    // Binding substitution must shift free variables when crossing a binder.
+    auto* s = m.mk_bool_sort();
+    symbol name("bound");
+    expr_ref bound(m.mk_var(0, s), m), free(m.mk_var(1, s), m);
+    expr_ref body(m.mk_eq(bound, free), m);
+    quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
+    expr* bindings[] = {bound};
+    ENSURE(rw(quantified, 1, bindings) == reference(quantified, 1, bindings));
+    app_ref pat_term(m.mk_app(f, bound.get()), m), pattern(m.mk_pattern(pat_term.get()), m);
+    expr* patterns[] = {pattern};
+    quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 3, symbol("compat_q"),
+                                         symbol("compat_sk"), 1, patterns), m);
+    rw(annotated, result, proof);
+    reference(annotated, oracle, oracle_proof);
+    var_subst close(m);
+    expr* free_values[] = {x};
+    expr_ref closed = close(m.mk_eq(result, oracle), 1, free_values);
+    valid(m, closed);
+    ENSURE(is_quantifier(result));
+    auto* result_q = to_quantifier(result);
+    ENSURE(result_q->get_qid() == annotated->get_qid() && result_q->get_skid() == annotated->get_skid());
+    ENSURE(result_q->get_weight() == 3 && result_q->get_num_patterns() == 1);
+    ENSURE(result_q->get_pattern(0) == pattern);
+    ENSURE(m.get_fact(proof) == m.mk_eq(annotated, result));
+    bool reduced = rw.reduce_quantifier(annotated, body, patterns, nullptr, result, proof);
+    ENSURE(reduced == reference.reduce_quantifier(annotated, body, patterns, nullptr, oracle, oracle_proof));
+    ENSURE(result == oracle);
+    rw.cleanup();
+    reference.cleanup();
+    ENSURE(rw.get_used_dependencies() == nullptr);
+    rw(source, result);
+    reference(source, oracle);
+    ENSURE(result == oracle);
+    ENSURE(rw.get_num_steps() > 0);
+
+    // The AST facade does not mutate an externally owned native arena.
+    rewrite_arena native(m);
+    arena_rewriter external(native);
+    external.updt_params(params);
+    external.updt_params(later);
+    th_rewriter lazy_reference(m);
+    lazy_reference.updt_params(params);
+    lazy_reference.updt_params(later);
+    external(disjunction, result);
+    lazy_reference(disjunction, oracle);
+    ENSURE(result == oracle);
+    external(source, result);
+    ENSURE(result == expected && native.num_nodes() == 0);
+}
+
+static void native_ast_reductions() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    arena_rewriter rw(m);
+    auto* s = m.mk_bool_sort();
+    expr_ref p(m.mk_const(symbol("native_p"), s), m), q(m.mk_const(symbol("native_q"), s), m);
+    expr_ref negated(m.mk_not(p), m), twice(m.mk_not(negated), m);
+    expr_ref result(m);
+    proof_ref pr(m);
+    rw(twice, result, pr);
+    ENSURE(result == p && m.get_rewrite_rule(pr) == symbol("not"));
+    ENSURE(m.get_fact(pr) == m.mk_eq(twice, p));
+    proof_checker checker(m);
+    expr_ref_vector conditions(m);
+    ENSURE(checker.check(pr, conditions));
+    for (auto* condition : conditions) valid(m, condition);
+
+    expr_ref unsimplified(m.mk_and(p, m.mk_true()), m);
+    expr_ref implication(m.mk_implies(p, unsimplified), m);
+    auto* application = to_app(implication);
+    expr_ref local = rw.mk_app(application->get_decl(), application->get_num_args(), application->get_args());
+    ENSURE(!m.is_true(local));
+    valid(m, m.mk_eq(implication, local));
+    rw(implication, result);
+    ENSURE(m.is_true(result));
+
+    expr_ref conjunction(m.mk_and(p, q), m);
+    auto* junction = to_app(conjunction)->get_decl();
+    ENSURE(m.is_true(rw.mk_app(junction, 0, nullptr)));
+
+    // A non-ground binding remains free after crossing a quantifier.
+    func_decl_ref g(m.mk_func_decl(symbol("native_g"), s, s, s), m);
+    expr_ref zero(m.mk_var(0, s), m), one(m.mk_var(1, s), m);
+    expr_ref body(m.mk_app(g, zero.get(), one.get()), m);
+    symbol name("b");
+    quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
+    expr* bindings[] = {zero};
+    ENSURE(rw(quantified, 1, bindings) == quantified);
+
+    // Annotation substitution is independent of whether patterns are rewritten.
+    expr_ref pattern_body(m.mk_app(g, zero.get(), p.get()), m);
+    app_ref pattern(m.mk_pattern(to_app(pattern_body)), m);
+    expr* patterns[] = {pattern};
+    quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 1, symbol("native_qid"),
+                                         symbol::null, 1, patterns), m);
+    expr_substitution substitution(m, false, false);
+    substitution.insert(p, q);
+    rw.set_substitution(&substitution);
+    rw(annotated, result);
+    ENSURE(is_quantifier(result));
+    expr_ref expected_pattern_body(m.mk_app(g, zero.get(), q.get()), m);
+    app_ref expected_pattern(m.mk_pattern(to_app(expected_pattern_body)), m);
+    ENSURE(to_quantifier(result)->get_pattern(0) == expected_pattern);
+    rw.reset();
+
+    params_ref limit;
+    limit.set_uint("max_steps", 0);
+    rw.updt_params(limit);
+    bool failed = false;
+    try { rw(twice, result, pr); }
+    catch (rewriter_exception const&) { failed = true; }
+    ENSURE(failed && result == twice && !pr);
+    limit.set_uint("max_steps", std::numeric_limits<unsigned>::max());
+    rw.updt_params(limit);
+    rw(twice, result, pr);
+    ENSURE(result == p && m.get_rewrite_rule(pr) == symbol("not"));
+}
+
 void tst_arena_rewriter() {
+    array_rules();
+    native_quantifier_rules();
+    independent_ast_traversal();
+    native_ast_reductions();
+    compatible_ast_interface();
     boolean_rules();
     arithmetic_rules();
     bv_constants();
     bv_symbolic();
     driver_state();
-    depth_ordering();
+    nested_replacements();
     depth_growing_replacement();
     plugin_registration();
     certified_dispatch();
     verified_pilot();
-    deferred_proofs();
+    labeled_proofs();
     certified_bv_groups();
 }
 
@@ -1100,12 +1517,11 @@ void tst_arena_proofs() {
                        params_ref const& params = params_ref(), ptr_vector<expr> const* domain = nullptr) {
         expr_ref before(source, m);
         rewrite_arena a(m);
-        rewrite_arena_bridge bridge(a);
         arena_rewriter rewriter(a, params);
-        auto id = bridge.import_expr(before);
-        expr_ref after = bridge.export_expr(rewriter.rewrite(id));
+        expr_ref after(m);
+        proof_ref proof(m);
+        rewriter(before, after, proof);
         ENSURE(before != after);
-        proof_ref proof = a.extract_proof(id);
         expr_ref equality(m.mk_eq(before, after), m);
         ENSURE(m.get_fact(proof) == equality);
         proof_checker checker(m);
@@ -1119,7 +1535,7 @@ void tst_arena_proofs() {
         header(input, name);
         input << "(assert " << mk_ismt2_pp(before, m, printing) << ")\n(check-sat)\n";
         auto output = open(stem + ".proof");
-        output << "; Z3 native proof AST, extracted from this example's arena node.\n"
+        output << "; Z3 native proof AST returned by the arena rewriter.\n"
                << "; Variable declarations are in the corresponding .input.smt2.\n"
                << "; Proof checker: PASS; discharged rewrite side conditions: " << conditions.size() << "\n"
                << mk_ismt2_pp(proof, m, printing) << "\n";
@@ -1128,7 +1544,7 @@ void tst_arena_proofs() {
         equivalence << "; Negation of the proof's equality; expected result: unsat.\n"
                     << "(assert (not " << mk_ismt2_pp(equality, m, printing) << "))\n(check-sat)\n";
         manifest << stem << '\t' << category << '\t' << stem << ".input.smt2\t" << stem << ".proof\t"
-                 << stem << ".equivalence.smt2\t" << rewriter.num_steps() << '\t' << conditions.size() << '\t'
+                 << stem << ".equivalence.smt2\t" << rewriter.get_num_steps() << '\t' << conditions.size() << '\t'
                  << (domain ? "proof-checker+exhaustive-finite-domain" : "proof-checker+rewriter/SMT") << '\n';
         ++count;
     };
