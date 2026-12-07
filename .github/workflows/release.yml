@@ -933,9 +933,12 @@ jobs:
 
           # Release JARs, their provenance records and checksums. Kept as a
           # separate find so the Maven rehearsal tree stays out of the release.
-          find tmp/java-release-packages -maxdepth 1 -type f \
-            \( -name "*.jar" -o -name "z3-*-java-*.json" -o -name "z3-*-java-SHA256SUMS" \) \
-            -print0 >> release_files.txt
+          # Guarded: a missing directory must not fail publishing under `bash -e`.
+          if [ -d tmp/java-release-packages ]; then
+            find tmp/java-release-packages -maxdepth 1 -type f \
+              \( -name "*.jar" -o -name "z3-*-java-*.json" -o -name "z3-*-java-SHA256SUMS" \) \
+              -print0 >> release_files.txt
+          fi
 
           # Deduplicate files - keep only first occurrence of each basename
           # Use NUL-delimited input/output to handle spaces in filenames safely
