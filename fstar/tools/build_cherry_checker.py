@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import checker_scope
+import verify_checker
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +68,7 @@ def build(args):
         "--smt", z3, "--z3version", match.group(1),
     ]
     manifest = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
-    closure = checker_scope.dependency_closure(
+    closure = checker_scope.verification_closure(
         checker_scope.dependency_command(args.fstar, ["Z3Cherry.fst"]))
     modules, tests = checker_scope.select(manifest, "cherry", args.run_tests, closure, ["Z3Cherry.fst"])
     print(f"Verification scope {'full' if args.run_tests else 'checker-only'}: "
@@ -75,8 +76,8 @@ def build(args):
     if args.report:
         checker_scope.write_report(args.report, manifest, "cherry", args.run_tests, fstar_version,
                                    ["Z3Cherry.fst"], modules, tests)
-    for module in modules + tests:
-        run(common + ["--cache_checked_modules", ROOT / module])
+    verify_checker.verify(modules + tests, args.fstar, cache, z3, match.group(1),
+                          args.verification_jobs)
     entries = ["Z3Cherry.marshal", "Z3Cherry.check", "Z3Cherry.diagnose",
                "Z3Cherry.constructor_op", "Z3Cherry.recognizer_op",
                "Z3Cherry.accessor_op", "Z3Cherry.rational_op"]
@@ -143,6 +144,7 @@ def main():
     parser.add_argument("--z3-install", type=Path, required=True)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--cache-dir", type=Path)
+    parser.add_argument("--verification-jobs", type=int, default=verify_checker.DEFAULT_JOBS)
     parser.add_argument("--cc", default="gcc-15")
     parser.add_argument("--cxx", default="g++-15")
     parser.add_argument("--run-tests", action="store_true")

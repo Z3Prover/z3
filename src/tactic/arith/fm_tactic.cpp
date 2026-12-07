@@ -563,8 +563,8 @@ class fm_tactic : public tactic {
             m.dec_ref(c->m_dep);
             m_sub_todo.erase(*c);
             m_id_gen.recycle(c->m_id);
-            c->~constraint();
             unsigned sz = constraint::get_obj_size(c->m_num_lits, c->m_num_vars);
+            c->~constraint();
             m_allocator.deallocate(sz, c);
         }
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>arith/bound: exact normalization and sign premises</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="th-lemma.html">Arithmetic-dispatch triage</a></p>
+<h1>arith/bound: isolate normalization from a missing sign fact</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+four attributed pending occurrences. A pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/queries-FStar.Tactics.Canon.Lemmas.smt2">FStar.Tactics.Canon.Lemmas</a>,
+query 7, node 621. The lossy shape contains an integer product minus an integer term, bounded
+below by zero. Its aliases do not identify the missing sign assumptions.</p>
+<h2>Next discriminating probe</h2>
+<p>Retain exact premises, rule payload, typed terms, rational coefficients and inequality
+strictness. Compare canonical sums/products with the actual bound recognizer in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3ArithmeticSyntax.fst">Z3ArithmeticSyntax</a>
+and the selected handler in
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>.
+If a factorization is intended, establish the factors' signs from actual premises before applying
+product order. Distinguish an equivalent unrecognized AST grouping from an unavailable bound.</p>
+<h2>Repair and refusal criteria</h2>
+<p>Prove normalization preserves evaluation, then prove the intended bound from the retained
+premises. Integer rounding is not real rounding. Pair the positive trace with negative/zero
+coefficients, strict versus weak inequalities, wrong/missing premises, Int/Real substitutions,
+and an off-by-one endpoint. No first failed predicate has yet been established for node 621;
+raising a global budget or accepting every arith/bound node is not a justified repair.</p>
+<p><a href="nnf.html#structural-blockers">Exact-AST and first-failed-guard recording protocol</a> |
+<a href="proof-timing.html">Timing and completion boundaries</a></p>
+</main></body></html>

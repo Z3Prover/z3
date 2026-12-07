@@ -4,7 +4,7 @@ name: Lean proofs
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
 # share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs,
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
-# regressions and Z3's fstar/benchmarks SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
+# regressions and the F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
 # shards into one run summary: what was checked, what is trusted, and where certification stops.
 # Run from the Actions tab or with:
@@ -197,7 +197,7 @@ jobs:
         corpus:
           # paths: space-separated benchmark directories probed together, dealt over the shards
           - { name: 'SMT-LIB sample', id: smtlib-sample, paths: 'z3test/regressions/smtlib-sample' }
-          - { name: 'F* corpora', id: fstar, paths: 'z3test/regressions/fstar fstar/benchmarks/smtlib-sample' }
+          - { name: 'F* corpora', id: fstar, paths: 'z3test/regressions/fstar z3test/regressions/fstar-checker/smtlib-sample' }
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -295,7 +295,7 @@ jobs:
           for dir in shards/*/; do args+=(--merge "$dir"); done
           if [[ "$PROBE" == true ]]; then
             args+=(--probe z3test/regressions/smtlib-sample --probe z3test/regressions/fstar \
-                   --probe fstar/benchmarks/smtlib-sample)
+                   --probe z3test/regressions/fstar-checker/smtlib-sample)
           fi
           scripts/ci_lean_proofs.sh --z3 build/z3 --z3test z3test --out "$RUNNER_TEMP/out" --timeout "$TIMEOUT" \
             --probe-timeout "$PROBE_TIMEOUT" --probe-lean-timeout "$PROBE_LEAN_TIMEOUT" "${args[@]}"

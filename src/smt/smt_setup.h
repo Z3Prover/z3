@@ -90,7 +90,6 @@ namespace smt {
         void setup_UFLRA();
         void setup_AUFLIAp();
         void setup_AUFNIRA();
-        void setup_QF_BVRE();
         void setup_unknown();
         void setup_unknown(static_features & st);
         void setup_arrays();
@@ -100,7 +99,8 @@ namespace smt {
         void setup_arith();
         void setup_dl();
         void setup_seq_str(static_features const & st);
-        void setup_seq();
+        void setup_nseq();
+        void setup_seq_empty();
         void setup_char();
         void setup_finite_set();
         void setup_card();

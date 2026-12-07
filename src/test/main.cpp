@@ -49,6 +49,16 @@
     X(symbol_table) \
     X(region) \
     X(symbol) \
+    X(stx_search_tree) \
+    X(seq_eq_facet) \
+    X(seq_proof) \
+    X(seq_ho_facet) \
+    X(seq_lex_facet) \
+    X(seq_mem_facet) \
+    X(seq_ncontains_facet) \
+    X(seq_power_facet) \
+    X(seq_replace_all_facet) \
+    X(seq_solver_facet) \
     X(heap) \
     X(min_cut) \
     X(hashtable) \
@@ -79,6 +89,7 @@
     X(proof_checker) \
     X(proof_replay) \
     X(simplifier) \
+    X(elim_uncnstr) \
     X(bit_blaster) \
     X(var_subst) \
     X(simple_parser) \

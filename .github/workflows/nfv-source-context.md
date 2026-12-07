@@ -16,9 +16,28 @@ permissions:
   copilot-requests: write
 engine:
   id: copilot
+  version: "1.0.103"
   model: ${{ vars.NFV_MODEL }}
 timeout-minutes: 20
 checkout: false
+jobs:
+  nfv_budget_status:
+    needs: [activation]
+    if: vars.NFV_RELEASE_SHA != ''
+    runs-on: ubuntu-slim
+    permissions: {}
+    steps:
+      - name: Fail if the daily AI-credit guard blocked source context
+        if: needs.activation.outputs.daily_ai_credits_exceeded == 'true'
+        env:
+          NFV_AIC_TOTAL: ${{ needs.activation.outputs.daily_ai_credits_total }}
+          NFV_AIC_ESTIMATED: ${{ needs.activation.outputs.daily_ai_credits_estimated }}
+          NFV_AIC_THRESHOLD: ${{ needs.activation.outputs.daily_ai_credits_threshold }}
+        run: |
+          message="NFV review was not performed: the daily AI-credit guard blocked source context. Accounted total: $NFV_AIC_TOTAL AIC; conservative estimates included in total: $NFV_AIC_ESTIMATED AIC; threshold: $NFV_AIC_THRESHOLD AIC. The remainder is recorded usage, not provider billing. See activation's accounting summary."
+          echo "::error::$message"
+          printf '%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
 network:
   allowed: [defaults]
 tools:
@@ -131,8 +150,8 @@ post-steps:
       name: nfv-source-context-validated
       path: nfv-context-validated/context.json
       if-no-files-found: error
-source: microsoft/neuro-formal-verification/workflow@599726579274cfeb1c0915414b911371527a9870
-source-sha: "599726579274cfeb1c0915414b911371527a9870"
+source: microsoft/neuro-formal-verification/workflow@7fa9d565819d5aa84fa31e0d9d89a417cb44d23c
+source-sha: "7fa9d565819d5aa84fa31e0d9d89a417cb44d23c"
 ---
 
 # Source-context session

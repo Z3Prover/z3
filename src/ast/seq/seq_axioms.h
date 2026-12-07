@@ -32,7 +32,6 @@ namespace seq {
         arith_util      a;
         seq_util        seq;
         skolem          m_sk;
-        expr_ref_vector m_clause;
         expr_ref_vector m_trail;
         obj_map<expr, expr*> m_purified;
         std::function<void(expr_ref_vector const&)> m_add_clause;
@@ -91,7 +90,8 @@ namespace seq {
         void at_axiom(expr* n);
         void nth_axiom(expr* n);
         void itos_axiom(expr* n);
-        void stoi_axiom(expr* n);
+        void mk_itos_coherence_clause(expr* e, rational const& value, expr_ref_vector& clause);
+        void ho_predicate_axiom(expr* term);
         void stoi_axiom(expr* e, unsigned k);
         void stoi_axiom_re(expr* n);
         void itos_axiom(expr* s, unsigned k);
@@ -99,30 +99,18 @@ namespace seq {
         void ubv2s_len_axiom(expr* b, unsigned k);
         void ubv2s_len_axiom(expr* b);
         void ubv2ch_axiom(sort* bv_sort);
-        void lt_axiom(expr* n);
-        void le_axiom(expr* n);
         void is_digit_axiom(expr* n);
         void str_to_code_axiom(expr* n);
         void str_from_code_axiom(expr* n);
         void unit_axiom(expr* n);
-        void power_axiom(expr* n);
-        void power_unfold_axiom(expr* n, unsigned k);
         void length_axiom(expr* n);
-        void unroll_not_contains(expr* e);
-        void replace_re_axiom(expr* e);
-        void replace_all_axiom(expr* e);
-        void replace_re_all_axiom(expr* e);
 
-        expr_ref length_limit(expr* s, unsigned k);
         expr_ref is_digit(expr* ch);
 
         expr_ref mk_ge(expr* x, int n) { return mk_ge_e(x, a.mk_int(n)); }
         expr_ref mk_le(expr* x, int n) { return mk_le_e(x, a.mk_int(n)); }
         expr_ref mk_ge(expr* x, rational const& n) { return mk_ge_e(x, a.mk_int(n)); }
         expr_ref mk_le(expr* x, rational const& n) { return mk_le_e(x, a.mk_int(n)); }
-
-        void rewrite(expr_ref& e) { m_rewrite(e); }
-        skolem& sk() { return m_sk; }
 
     };
 

@@ -51,7 +51,7 @@ type parameter_view =
 (* A recorded finite-field ideal certificate, `(ff-pac (ff-premises ...) ROOT
    (ff-support ...))`, with its node DAG flattened in topological order:
    references are positions in `pac_nodes`, and shared nodes appear once.
-   Every field is re-checked by `Z3FiniteFieldPac.check`. *)
+   The checker revalidates every field before accepting the certificate. *)
 noeq
 type ff_pac_node =
   | PacInput : index:int -> ff_pac_node

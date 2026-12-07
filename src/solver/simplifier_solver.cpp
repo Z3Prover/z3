@@ -204,10 +204,7 @@ class simplifier_solver : public solver {
         m_assumptions.reset();
         for (expr* d : m_deps) 
             m_assumptions.push_back(d);
-        if (m.proofs_enabled())
-            s->assert_expr(m.mk_implies(mk_and(m_assumptions), de.fml()));
-        else
-            s->assert_expr(de.fml(), mk_and(m_assumptions));
+        s->assert_expr(m.mk_implies(mk_and(m_assumptions), de.fml()));
     }
 
     bool inconsistent() const {
@@ -247,13 +244,13 @@ public:
         m_cached_model = nullptr;
         m_cached_mc    = nullptr;
         proof_ref pr(m);
+        if (a)
+            s->assert_expr(m.mk_true(), a);
         if (m.proofs_enabled()) {
             if (a) {
                 proof_ref assumption(m.mk_asserted(a), m);
                 proof_ref implication(m.mk_asserted(m.mk_implies(a, t)), m);
                 pr = m.mk_modus_ponens(assumption, implication);
-                // Register original labels, not compound dependencies that create fresh proxies.
-                s->assert_expr(m.mk_true(), a);
             }
             else
                 pr = m.mk_asserted(t);
@@ -498,8 +495,9 @@ public:
         return r;
     }
     
-    // todo flush?
     expr_ref_vector cube(expr_ref_vector& vars, unsigned backtrack_level) override { 
+        expr_ref_vector none(m);
+        flush(none);
         return s->cube(vars, backtrack_level); 
     }
 

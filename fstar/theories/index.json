@@ -1,0 +1,110 @@
+[
+  {
+    "module": "Z3LawArrayReadAfterWriteSameIndex",
+    "theory": "array",
+    "name": "ReadAfterWriteSameIndex",
+    "law": "For all index sorts I, element sorts E, arrays A : Array(I,E), indices i : I, and values v : E, the array model satisfies v = select(store(A, i, v), i).",
+    "lemma": "lemma_array_read_after_write_same_index",
+    "statement": "For every supported index and element sort pair in an array model, all well-sorted scoped expressions A, i, and v satisfy v = select(store(A, i, v), i) in every environment.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvConcatAppend",
+    "theory": "bitvector",
+    "name": "ConcatAppend",
+    "law": "Let C(S) concatenate a nonempty sequence of positive-width bitvectors from most to least significant, with C([x]) = x. For any two such sequences U and V, concat(C(U), C(V)) = C(U ++ V), where ++ appends V after U without reordering.",
+    "lemma": "lemma_bv_concat_append",
+    "statement": "For any nonempty sequences U and V of positive-width bitvectors, concat(C(U), C(V)) = C(U ++ V), where C concatenates from most to least significant and ++ preserves operand order.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvExtractLowAcrossConcat",
+    "theory": "bitvector",
+    "name": "ExtractLowAcrossConcat",
+    "law": "For positive widths m and n, any integer k with 1 ≤ k ≤ m, and all x : BV(m) and y : BV(n), extract[m+n,n+k−1,0](concat[m,n](x,y)) = concat[k,n](extract[m,k−1,0](x), y).",
+    "lemma": "lemma_bv_extract_low_across_concat",
+    "statement": "For positive widths m and n, 1 ≤ k ≤ m, x : BV(m), and y : BV(n), the low n+k bits of concat(x,y) equal concat(low_k(x), y), where low_k(x) denotes the low k bits of x.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvExtractLowProduct",
+    "theory": "bitvector",
+    "name": "ExtractLowProduct",
+    "law": "For all widths 1 ≤ k ≤ w and all x, y : BV(w), let low(t) = extract[w,k−1,0](t). Then low(bvmul[w](x,y)) = bvmul[k](low(x),low(y)).",
+    "lemma": "lemma_bv_extract_low_product",
+    "statement": "For all widths 1 ≤ k ≤ w and all w-bit vectors x and y, the low k bits of their w-bit product equal the k-bit product of their low k bits.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvExtractNumeral",
+    "theory": "bitvector",
+    "name": "ExtractNumeral",
+    "law": "Let bv(k,w) denote the width-w numeral for k. For every positive width w, integer 0 ≤ n < 2^w, and bit indices 0 ≤ lo ≤ hi < w, set d = hi − lo + 1. Then extract[w,hi,lo](bv(n,w)) = bv(floor(n / 2^lo) mod 2^d, d).",
+    "lemma": "lemma_bv_extract_numeral",
+    "statement": "For every positive width w, numeral 0 ≤ n < 2^w, and slice 0 ≤ lo ≤ hi < w, extracting bits hi through lo from bv(n,w) yields the d-bit numeral for floor(n / 2^lo) mod 2^d, where d = hi − lo + 1.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvExtractWithinConcatLow",
+    "theory": "bitvector",
+    "name": "ExtractWithinConcatLow",
+    "law": "For positive widths m and n, x : BV(m), y : BV(n), and bit indices 0 ≤ lo ≤ hi < n, extract[m+n,hi,lo](concat[m,n](x,y)) = extract[n,hi,lo](y).",
+    "lemma": "lemma_bv_extract_within_concat_low",
+    "statement": "For all positive widths m and n, x : BV(m), y : BV(n), and indices 0 ≤ lo ≤ hi < n, extracting bits hi through lo from concat(x,y) yields the same bitvector as extracting them from y.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvFactorCommonRightOperand",
+    "theory": "bitvector",
+    "name": "FactorCommonRightOperand",
+    "law": "For every positive width w and all a, b, x : BV(w), bvadd[w](bvmul[w](a,x), bvmul[w](b,x)) = bvmul[w](bvadd[w](a,b), x). All operations are modulo 2^w.",
+    "lemma": "lemma_bv_factor_common_right_operand",
+    "statement": "For every positive width w and all w-bit vectors a, b, and x, (a·x) + (b·x) = (a+b)·x, with addition and multiplication modulo 2^w.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvSubAsAddMinusOneMul",
+    "theory": "bitvector",
+    "name": "SubAsAddMinusOneMul",
+    "law": "For every positive width w and all x, y : BV(w), bvsub[w](x,y) = bvadd[w](x, bvmul[w](bv(2^w − 1,w), y)), where bv(2^w − 1,w) is the w-bit all-ones numeral.",
+    "lemma": "lemma_bv_sub_as_add_minus_one_mul",
+    "statement": "For every positive width w and all w-bit vectors x and y, subtracting y from x equals adding to x the w-bit product of the all-ones numeral and y.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawBvZeroExtendAsConcat",
+    "theory": "bitvector",
+    "name": "ZeroExtendAsConcat",
+    "law": "For all positive widths w and k and every x : BV(w), zero_extend[w,k](x) = concat[k,w](bv(0,k), x), where bv(0,k) is the k-bit zero.",
+    "lemma": "lemma_bv_zero_extend_as_concat",
+    "statement": "For all positive widths w and k and every w-bit vector x, zero-extending x by k bits equals concatenating the k-bit zero as the high operand with x as the low operand.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawFiniteFieldMulCommutative",
+    "theory": "finitefield",
+    "name": "MulCommutative",
+    "law": "For every prime p and all x, y in F_p, ff.mul[p](y, x) = ff.mul[p](x, y).",
+    "lemma": "lemma_ff_mul_commutative",
+    "statement": "For every modulus p ≥ 2, including every prime p, and all scoped expressions x and y of sort FF(p), the checker’s finite-field model validates ff.mul[p](y, x) = ff.mul[p](x, y) in every environment.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawFiniteFieldMulZeroLeft",
+    "theory": "finitefield",
+    "name": "MulZeroLeft",
+    "law": "For every prime p and every element x of F_p, ff.mul[p](ff[p,0], x) = ff[p,0].",
+    "lemma": "lemma_ff_mul_zero_left",
+    "statement": "For every modulus p ≥ 2, including every prime p, and every scoped expression x of sort FF(p), the checker’s finite-field model validates ff.mul[p](ff[p,0], x) = ff[p,0] in every environment.",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  },
+  {
+    "module": "Z3LawFiniteFieldNegAsMinusOneMul",
+    "theory": "finitefield",
+    "name": "NegAsMinusOneMul",
+    "law": "For every prime p and every element x of the prime field F_p, ff.neg[p](x) = ff.mul[p](ff[p,p-1], x), where ff[p,p-1] denotes the residue of p-1 in F_p.",
+    "lemma": "lemma_ff_neg_as_minus_one_mul",
+    "statement": "For every modulus p ≥ 2, including every prime p, and every scoped expression x of sort FF(p), the checker’s model validates ff.neg[p](x) = ff.mul[p](ff[p,p−1], x).",
+    "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
+  }
+]

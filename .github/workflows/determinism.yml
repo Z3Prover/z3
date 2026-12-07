@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: determinism-${{ github.event.pull_request.number || github.ref }}
+  group: determinism-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
