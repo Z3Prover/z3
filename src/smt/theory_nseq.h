@@ -95,9 +95,25 @@ namespace smt {
         obj_hashtable<expr> m_fixed_length_guards;
         obj_hashtable<expr> m_itos_guards;
 
-        // Index of the first assigned literal not yet forwarded to
-        // flush_assigned_literals(). Trailed so backtracking rewinds it.
-        unsigned            m_lits_qhead = 0;
+        // Connected-component tracking for flush_assigned_literals().
+        // Only outer literals reachable from sequence/regex/char terms
+        // (directly or transitively through shared declarations) are
+        // forwarded to solver_facet. All state is trailed with ctx.
+        struct deferred_lit_edge {
+            unsigned m_lit_idx;
+            unsigned m_next;
+        };
+        unsigned                     m_lits_qhead = 0;
+        unsigned                     m_num_forwarded_lits = 0;
+        unsigned                     m_vars_seed_head = 0;
+        unsigned                     m_ho_seed_head = 0;
+        unsigned                     m_power_seed_head = 0;
+        unsigned                     m_stoi_seed_head = 0;
+        unsigned                     m_ubv_seed_head = 0;
+        obj_hashtable<func_decl>     m_reachable_decls;
+        svector<deferred_lit_edge>   m_deferred_edges;
+        obj_map<func_decl, unsigned> m_decl_deferred_head;
+        bool_vector                  m_lit_forwarded;
 
         seq::eq_tree                     m_tree;
         seq::proof_tracker               m_proofs;
@@ -177,10 +193,14 @@ namespace smt {
         void dequeue_axiom(expr* e);
         void mark_word_dirty();
 
-        // Forward relevant assigned literals into solver_facet's backend,
-        // skipping quantified formulas and sequence-theory atoms handled by assign_eh.
-        // The cursor is trailed so backtracking replays literals in sync
-        // with solver_facet's backend scopes.
+        // Forward relevant assigned literals reachable from sequence terms
+        // into solver_facet's backend, skipping quantified formulas,
+        // sequence-theory atoms handled by assign_eh, and disconnected
+        // non-sequence components. State is trailed so backtracking replays
+        // literals in sync with solver_facet's backend scopes.
+        void mark_decl_reachable(func_decl* d, ptr_vector<func_decl>& worklist);
+        void seed_reachable_expr(expr* e, bool walk_quantifiers, ptr_vector<func_decl>& worklist);
+        void forward_assigned_literal(literal lit, seq::solver_facet_i& sf);
         void flush_assigned_literals();
         bool assume_shared_equalities();
         expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e);

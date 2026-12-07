@@ -95,6 +95,7 @@ namespace seq {
         seq_util&         u;
         sub_solver_i&     m_solver;
         vector<constraint> m_own;
+        obj_hashtable<expr> m_own_set;
         proof_manager*    m_dm;
         unsigned          m_pushed_at_scope = 0; // trail scope level at which the backend scope currently in effect was pushed (0 = none pushed yet)
         model_ref         m_model;                       // arithmetic model captured by clone() at a sat leaf

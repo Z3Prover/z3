@@ -128,9 +128,8 @@ namespace seq {
 
     bool solver_facet::add_constraint(expr* c0, eq_tree::dep_tracker dep, proof* premise, symbol const& rule) {
         expr_ref c(c0, m); // keep fresh terms alive until m_own retains them
-        for (auto const& e : m_own)
-            if (e.m_fact == c.get())
-                return false;
+        if (m_own_set.contains(c.get()))
+            return false;
         if (m_trail.get_num_scopes() != m_pushed_at_scope) {
             unsigned cur_scope = m_trail.get_num_scopes();
             m_trail.push(scope_trail(m_solver, m_pushed_at_scope));
@@ -141,6 +140,8 @@ namespace seq {
             pr = m_dm ? (premise ? m_dm->mk_proof(rule, c, {premise}) : m_dm->mk_proof(rule, c)) : m.mk_hypothesis(c);
         m_own.push_back(constraint(m, c, dep, pr));
         m_trail.push(push_back_vector(m_own));
+        m_own_set.insert(c.get());
+        m_trail.push(insert_obj_trail<expr>(m_own_set, c.get()));
         m_solver.assert_expr(c, dep);
         return true;
     }

@@ -21,10 +21,14 @@ Author:
 #include "smt/smt_context.h"
 #include "smt/smt_justification.h"
 #include "ast/expr_substitution.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
+#include "ast/for_each_expr.h"
+#include "ast/recfun_decl_plugin.h"
 #include "smt/smt_model_generator.h"
 #include "util/trail.h"
 #include "ast/ast_ll_pp.h"
+#include <algorithm>
 #include <functional>
 #include <fstream>
 
@@ -942,27 +946,319 @@ namespace smt {
                sk.is_eq(atom, e1, e2);
     }
 
+    static func_decl* extract_reachable_decl(app* a, array_util& arrays, recfun::util& rec) {
+        func_decl* d = nullptr;
+        if (is_uninterp(a))
+            return a->get_decl();
+        if (arrays.is_as_array(a, d))
+            return d;
+        if (rec.is_defined(a))
+            return a->get_decl();
+        return nullptr;
+    }
+
+    void theory_nseq::mark_decl_reachable(func_decl* d, ptr_vector<func_decl>& worklist) {
+        if (m_reachable_decls.insert_if_not_there(d)) {
+            ctx.push_trail(insert_obj_trail<func_decl>(m_reachable_decls, d));
+            worklist.push_back(d);
+        }
+    }
+
+    void theory_nseq::seed_reachable_expr(expr* e, bool walk_quantifiers, ptr_vector<func_decl>& worklist) {
+        array_util arrays(m);
+        recfun::util rec(m);
+        expr_ref root_ref(e, m);
+        auto visit = [&](expr* t) {
+            if (!is_app(t))
+                return;
+            if (func_decl* d = extract_reachable_decl(to_app(t), arrays, rec))
+                mark_decl_reachable(d, worklist);
+        };
+        if (walk_quantifiers) {
+            for (expr* t : subterms::all(root_ref))
+                visit(t);
+        }
+        else {
+            for (expr* t : subterms::ground(root_ref))
+                visit(t);
+        }
+    }
+
+    void theory_nseq::forward_assigned_literal(literal lit, seq::solver_facet_i& sf) {
+        expr* atom = ctx.bool_var2expr(lit.var());
+        expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
+        unsigned idx = mk_dep(assumption(lit));
+        seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
+        proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
+        // Pending assumptions already hold in the snapshot; other new
+        // arithmetic facts require a fresh sequence search.
+        if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input"))) {
+            ++m_num_forwarded_lits;
+            if (!any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
+                m_pending_assumptions.reset();
+        }
+    }
+
     void theory_nseq::flush_assigned_literals() {
         seq::solver_facet_i& sf = m_ambient->solver_facet(*m_root);
         literal_vector const& lits = ctx.assigned_literals();
-        ctx.push_trail(value_trail<unsigned>(m_lits_qhead));
-        for (; m_lits_qhead < lits.size(); ++m_lits_qhead) {
-            literal lit = lits[m_lits_qhead];
-            if (!ctx.is_relevant(lit))
+        if (m_lit_forwarded.size() < lits.size())
+            m_lit_forwarded.resize(lits.size(), false);
+
+        ptr_vector<func_decl> worklist;
+
+        // Seed declarations from newly registered sequence variables and facets.
+        unsigned num_vars = get_num_vars();
+        if (m_vars_seed_head < num_vars) {
+            ctx.push_trail(value_trail<unsigned>(m_vars_seed_head));
+            for (; m_vars_seed_head < num_vars; ++m_vars_seed_head)
+                seed_reachable_expr(get_expr(m_vars_seed_head), true, worklist);
+        }
+        auto const& ho_terms = m_ambient->ho_facet(*m_root).terms();
+        if (m_ho_seed_head < ho_terms.size()) {
+            ctx.push_trail(value_trail<unsigned>(m_ho_seed_head));
+            for (; m_ho_seed_head < ho_terms.size(); ++m_ho_seed_head)
+                seed_reachable_expr(ho_terms.get(m_ho_seed_head), true, worklist);
+        }
+        auto const& pow_terms = m_ambient->power_facet(*m_root).powers();
+        if (m_power_seed_head < pow_terms.size()) {
+            ctx.push_trail(value_trail<unsigned>(m_power_seed_head));
+            for (; m_power_seed_head < pow_terms.size(); ++m_power_seed_head) {
+                auto const& p = pow_terms[m_power_seed_head];
+                seed_reachable_expr(p.m_e, false, worklist);
+                seed_reachable_expr(p.m_s, false, worklist);
+                seed_reachable_expr(p.m_n, false, worklist);
+            }
+        }
+        auto const& stoi_terms = m_ambient->stoi_facet(*m_root).terms();
+        if (m_stoi_seed_head < stoi_terms.size()) {
+            ctx.push_trail(value_trail<unsigned>(m_stoi_seed_head));
+            for (; m_stoi_seed_head < stoi_terms.size(); ++m_stoi_seed_head)
+                seed_reachable_expr(stoi_terms[m_stoi_seed_head].first, false, worklist);
+        }
+        if (m_ubv_seed_head < m_ubv_strings.size()) {
+            ctx.push_trail(value_trail<unsigned>(m_ubv_seed_head));
+            for (; m_ubv_seed_head < m_ubv_strings.size(); ++m_ubv_seed_head)
+                seed_reachable_expr(m_ubv_strings.get(m_ubv_seed_head), false, worklist);
+        }
+
+        // Memoize ground subterm inspection across this batch so shared DAGs
+        // (e.g. bit-blasted ripple-carry adder gates) visit each node once.
+        array_util arrays(m);
+        recfun::util rec(m);
+        family_id seq_fid = m_seq.get_family_id();
+        family_id char_fid = m_seq.get_char_family_id();
+        struct expr_info {
+            unsigned m_offset;
+            unsigned m_count;
+            bool     m_touches_seq;
+        };
+        obj_map<expr, expr_info> expr_cache;
+        ptr_vector<func_decl> decls_pool;
+        vector<std::pair<expr*, bool>> dfs_stack;
+        ptr_vector<func_decl> tmp_decls;
+        obj_hashtable<func_decl> tmp_seen;
+
+        auto inspect_ground_expr = [&](expr* root) -> expr_info {
+            expr_info cached;
+            if (expr_cache.find(root, cached))
+                return cached;
+            dfs_stack.reset();
+            dfs_stack.push_back({ root, false });
+            while (!dfs_stack.empty()) {
+                auto [t, expanded] = dfs_stack.back();
+                dfs_stack.pop_back();
+                if (expr_cache.contains(t))
+                    continue;
+                if (!expanded) {
+                    dfs_stack.push_back({ t, true });
+                    if (is_app(t)) {
+                        app* a = to_app(t);
+                        for (unsigned i = a->get_num_args(); i-- > 0; ) {
+                            expr* arg = a->get_arg(i);
+                            if (!expr_cache.contains(arg))
+                                dfs_stack.push_back({ arg, false });
+                        }
+                    }
+                    continue;
+                }
+                sort* s = t->get_sort();
+                bool touches_seq = m_seq.is_seq(s) || m_seq.is_re(s) || m_seq.is_char(s);
+                func_decl* own_decl = nullptr;
+                unsigned num_args = 0;
+                app* a = nullptr;
+                if (is_app(t)) {
+                    a = to_app(t);
+                    num_args = a->get_num_args();
+                    family_id fid = a->get_family_id();
+                    if (fid == seq_fid || fid == char_fid)
+                        touches_seq = true;
+                    own_decl = extract_reachable_decl(a, arrays, rec);
+                }
+                if (!own_decl && num_args == 0) {
+                    expr_cache.insert(t, { 0u, 0u, touches_seq });
+                    continue;
+                }
+                if (!own_decl && num_args == 1) {
+                    expr_info child = expr_cache[a->get_arg(0)];
+                    expr_cache.insert(t, { child.m_offset, child.m_count, touches_seq || child.m_touches_seq });
+                    continue;
+                }
+                // Fast path: if there is no own_decl and every child is either
+                // empty or identical to the first non-empty child slice, reuse it.
+                if (!own_decl && num_args > 1) {
+                    unsigned shared_off = 0, shared_cnt = 0;
+                    bool has_shared = false;
+                    bool can_reuse = true;
+                    bool child_seq = touches_seq;
+                    for (unsigned i = 0; i < num_args; ++i) {
+                        expr_info ci = expr_cache[a->get_arg(i)];
+                        child_seq = child_seq || ci.m_touches_seq;
+                        if (ci.m_count == 0)
+                            continue;
+                        if (!has_shared) {
+                            shared_off = ci.m_offset;
+                            shared_cnt = ci.m_count;
+                            has_shared = true;
+                        }
+                        else if (ci.m_offset != shared_off || ci.m_count != shared_cnt) {
+                            can_reuse = false;
+                        }
+                    }
+                    if (can_reuse) {
+                        expr_cache.insert(t, { shared_off, shared_cnt, child_seq });
+                        continue;
+                    }
+                }
+                tmp_decls.reset();
+                bool use_hash = false;
+                auto add_decl = [&](func_decl* d) {
+                    if (use_hash) {
+                        if (tmp_seen.insert_if_not_there(d))
+                            tmp_decls.push_back(d);
+                        return;
+                    }
+                    for (func_decl* existing : tmp_decls)
+                        if (existing == d)
+                            return;
+                    tmp_decls.push_back(d);
+                    if (tmp_decls.size() == 8) {
+                        tmp_seen.reset();
+                        for (func_decl* existing : tmp_decls)
+                            tmp_seen.insert(existing);
+                        use_hash = true;
+                    }
+                };
+                if (own_decl)
+                    add_decl(own_decl);
+                for (unsigned i = 0; i < num_args; ++i) {
+                    expr_info ci = expr_cache[a->get_arg(i)];
+                    touches_seq = touches_seq || ci.m_touches_seq;
+                    for (unsigned j = 0; j < ci.m_count; ++j)
+                        add_decl(decls_pool[ci.m_offset + j]);
+                }
+                unsigned off = decls_pool.size();
+                for (func_decl* d : tmp_decls)
+                    decls_pool.push_back(d);
+                expr_cache.insert(t, { off, tmp_decls.size(), touches_seq });
+            }
+            return expr_cache[root];
+        };
+
+        unsigned saved_edges_size = m_deferred_edges.size();
+        obj_hashtable<func_decl> trailed_heads;
+        svector<unsigned> to_forward;
+
+        auto mark_forwarded = [&](unsigned lit_idx) {
+            if (m_lit_forwarded[lit_idx])
+                return false;
+            ctx.push_trail(set_bitvector_trail(m_lit_forwarded, lit_idx));
+            to_forward.push_back(lit_idx);
+            return true;
+        };
+
+        auto defer_lit = [&](unsigned lit_idx, expr_info const& info) {
+            for (unsigned i = 0; i < info.m_count; ++i) {
+                func_decl* d = decls_pool[info.m_offset + i];
+                unsigned old_head = UINT_MAX;
+                bool existed = m_decl_deferred_head.find(d, old_head);
+                if (trailed_heads.insert_if_not_there(d)) {
+                    if (existed)
+                        ctx.push_trail(remove_obj_map<func_decl, unsigned>(m_decl_deferred_head, d, old_head));
+                    else
+                        ctx.push_trail(insert_obj_map<func_decl, unsigned>(m_decl_deferred_head, d));
+                }
+                unsigned edge_idx = m_deferred_edges.size();
+                m_deferred_edges.push_back({ lit_idx, old_head });
+                m_decl_deferred_head.insert(d, edge_idx);
+            }
+        };
+
+        if (m_lits_qhead < lits.size()) {
+            ctx.push_trail(value_trail<unsigned>(m_lits_qhead));
+            for (; m_lits_qhead < lits.size(); ++m_lits_qhead) {
+                literal lit = lits[m_lits_qhead];
+                if (!ctx.is_relevant(lit))
+                    continue;
+                expr* atom = ctx.bool_var2expr(lit.var());
+                if (is_seq_theory_atom(m_seq, m_sk, atom)) {
+                    // Sequence-theory atoms are handled by dedicated facets, not solver_facet,
+                    // but still seed their declarations (e.g. regex predicates or parameters).
+                    seed_reachable_expr(atom, true, worklist);
+                    continue;
+                }
+                // The outer context instantiates quantifiers; this backend only needs ground facts.
+                if (has_quantifiers(atom))
+                    continue;
+                expr_info info = inspect_ground_expr(atom);
+                bool reachable = info.m_touches_seq;
+                if (!reachable) {
+                    for (unsigned i = 0; i < info.m_count; ++i) {
+                        if (m_reachable_decls.contains(decls_pool[info.m_offset + i])) {
+                            reachable = true;
+                            break;
+                        }
+                    }
+                }
+                if (reachable) {
+                    if (mark_forwarded(m_lits_qhead)) {
+                        for (unsigned i = 0; i < info.m_count; ++i)
+                            mark_decl_reachable(decls_pool[info.m_offset + i], worklist);
+                    }
+                }
+                else if (info.m_count > 0) {
+                    defer_lit(m_lits_qhead, info);
+                }
+            }
+        }
+
+        if (m_deferred_edges.size() > saved_edges_size)
+            ctx.push_trail(restore_vector<svector<deferred_lit_edge>>(m_deferred_edges, saved_edges_size));
+
+        // Transitively wake deferred literals connected to newly reachable declarations.
+        for (unsigned wi = 0; wi < worklist.size(); ++wi) {
+            func_decl* d = worklist[wi];
+            unsigned edge_idx = UINT_MAX;
+            if (!m_decl_deferred_head.find(d, edge_idx))
                 continue;
-            expr* atom = ctx.bool_var2expr(lit.var());
-            // The outer context instantiates quantifiers; this backend only needs ground facts.
-            if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
-                continue;
-            expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
-            unsigned idx = mk_dep(assumption(lit));
-            seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
-            proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
-            // Pending assumptions already hold in the snapshot; other new
-            // arithmetic facts require a fresh sequence search.
-            if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input")) &&
-                !any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
-                m_pending_assumptions.reset();
+            while (edge_idx != UINT_MAX) {
+                deferred_lit_edge const& edge = m_deferred_edges[edge_idx];
+                unsigned lit_idx = edge.m_lit_idx;
+                edge_idx = edge.m_next;
+                if (mark_forwarded(lit_idx)) {
+                    expr* atom = ctx.bool_var2expr(lits[lit_idx].var());
+                    expr_info info = inspect_ground_expr(atom);
+                    for (unsigned i = 0; i < info.m_count; ++i)
+                        mark_decl_reachable(decls_pool[info.m_offset + i], worklist);
+                }
+            }
+        }
+
+        if (!to_forward.empty()) {
+            std::sort(to_forward.begin(), to_forward.end());
+            ctx.push_trail(value_trail<unsigned>(m_num_forwarded_lits));
+            for (unsigned lit_idx : to_forward)
+                forward_assigned_literal(lits[lit_idx], sf);
         }
     }
 
@@ -1410,7 +1706,7 @@ namespace smt {
         if (!conversions && m_tree.get_stats().m_num_dfs_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;
         // Skip depth bounds that cannot cover the freshly flushed work.
-        m_tree.set_min_search_depth(m_lits_qhead);
+        m_tree.set_min_search_depth(m_num_forwarded_lits);
         bool fixed_lengths = !conversions && check_fixed_lengths(false);
         stx::search_result res;
         m_proof_context.reset();
