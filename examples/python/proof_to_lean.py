@@ -6199,7 +6199,8 @@ def _stored_rows(graph, row):
 
 
 def _ite_branches(graph, array):
-    """The stores and constant arrays among the branches of an ite over arrays, through nested ites, in order."""
+    """The stores, constant arrays, and maps or set operators among the branches of an ite over arrays, through
+    nested ites, in order."""
     pending, seen, branches = [array], set(), []
     while pending:
         node = pending.pop()
@@ -6208,7 +6209,7 @@ def _ite_branches(graph, array):
         seen.add(node)
         if graph.kind(node) == z3.Z3_OP_ITE:
             pending.extend(reversed(graph.arguments(node)[1:]))
-        elif graph.kind(node) in (z3.Z3_OP_STORE, z3.Z3_OP_CONST_ARRAY):
+        elif graph.kind(node) in (z3.Z3_OP_STORE, z3.Z3_OP_CONST_ARRAY) or _set_function(graph, node) is not None:
             branches.append(node)
     return branches
 
@@ -6361,9 +6362,12 @@ def _array_helpers(graph, reachable, atom_indices, variable_indices, congruence=
             # A read of an ite over arrays: Z3's rewriter pushes the read
             # into the branches ((select (ite c a b) i) is (ite c (select a
             # i) (select b i))) and evaluates the reads of stores and
-            # constant arrays there, with no read term of the branches in
-            # the certificate. Each such branch, through nested ites, gets
-            # the facts of a read of it (its levels as for a read of a store).
+            # constant arrays there, and the reads of maps and set operators
+            # ((select (ite p ((_ map f) a) b) j) is (ite p (f (select a j))
+            # (select b j))), with no read term of the branches in the
+            # certificate. Each such branch, through nested ites, gets the
+            # facts of a read of it (its levels as for a read of a store, the
+            # select-map axiom of a map, _map_read_facts).
             array, read = graph.arguments(node)
             read_facts(_ite_branches(graph, array), read, "_si%d_%%d" % node, "_sim%d_%%d" % node)
         elif (kind == z3.Z3_OP_SELECT and graph.kind(graph.arguments(node)[0]) == z3.Z3_OP_SELECT

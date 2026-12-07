@@ -4194,6 +4194,17 @@ without constant arrays too. Random enum array inputs, seeds 3000-3300:
 3016 were); 184 with constant arrays, as before. Tests:
 `test_proof_to_lean_array_store_rewrites.py`.
 
+Done 2026-12-06 for reads of a map or set operator under an ite: Z3 reads
+`(select (ite p ((_ map f) a) b) j)` as `(ite p (f (select a j)) (select b
+j))` (rewriter) and ties `(select (ite c (complement s) s) j)` to `(select s
+j)` (array lemma), but a read of an ite got facts only for its store and
+constant-array branches, and Lean rejected unary and binary maps of
+uninterpreted functions, `complement` and `(_ map not)` under an ite. Its
+map and set-operator branches (`_ite_branches`) now get the select-map
+facts of a read too (`_map_read_facts`, `_sim` facts). Index-sort seeds
+5000-5300: 62 verify, 5052 among them; 5147 is rejected in another rewrite
+(as before this change). Tests: `test_proof_to_lean_array_map_ites.py`.
+
 ### Nested arrays (2026-11-05)
 
 Arrays of arrays, and arrays indexed by arrays, were rejected ("unsupported
