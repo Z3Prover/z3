@@ -5880,6 +5880,21 @@ LeikeHeizmann: 17 searches, 2.9 s of reconstruction (3.7 s in round 23);
 the prime product: 48 searches; the nested-split seeds 29 to 35. Tests:
 `test_proof_to_lean_nla_split_cost.py`.
 
+Done 2026-12-05 for equalities over products Z3's rewriter decides: it
+rewrites (= (* m m) 35) (20, 99, 1000003, ...) to false itself, so the
+certificate's step is a rewrite (or, in a disjunction, a cnf lemma's theory
+clause), which got a sign split of m and grind and failed in Lean.
+`_product_fact` proves Not A of such an equality over Int products (A of a
+distinct of two) by the polynomial search with its threshold splits, a
+theorem of its own (`product_fact_K`), with a split budget of its own; the
+square-root thresholds now divide the constant by the square's coefficient
+(2 (m m) = 40 is m m = 20). A rewrite of a formula over such atoms to true
+or false (`_decided_product_rewrite`) and a cnf lemma's theory clause over
+them (`_theory_clause_proof`) state the facts, unfold, and close with the
+theory tactic, before their other attempts. Tests:
+`test_proof_to_lean_nla_rewrites.py`; `test_proof_to_lean_sign_split`'s
+not-certified input is now `(= (* m n) 7)` with m, n > 1 (7 is prime).
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear

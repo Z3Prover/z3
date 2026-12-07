@@ -1448,8 +1448,12 @@ class _Graph:
     # The tree of splits x <= k or k < x a polynomial certificate refutes the
     # lemma by, by node, each leaf its bounds and refutation (_threshold_split).
     polynomial_thresholds: dict = field(default_factory=dict, compare=False, repr=False)
+    # The theorem of the fact the polynomial search proves of an Int comparison over products, by node (_product_fact).
+    product_facts: dict = field(default_factory=dict, compare=False, repr=False)
     # The polynomial searches _threshold_split spent on lemmas without a split refutation (_THRESHOLD_BUDGET).
     threshold_searches: list = field(default_factory=lambda: [0], compare=False, repr=False)
+    # The same for the product facts (_product_fact), whose searches leave the lemmas' budget whole.
+    product_fact_searches: list = field(default_factory=lambda: [0], compare=False, repr=False)
     # The family and index of each uninterpreted function a map applies, by
     # the map's declaration (_map_application), once the symbols are numbered.
     map_heads: dict = field(default_factory=dict, compare=False, repr=False)
@@ -7297,8 +7301,9 @@ def _square_root_thresholds(polynomials, atom):
     roots = []
     for polynomial in polynomials:
         constant = polynomial.get((), Fraction(0))
-        if (atom, atom) in polynomial and constant.denominator == 1 and constant != 0:
-            root = Fraction(math.isqrt(abs(constant.numerator)))
+        if (atom, atom) in polynomial and constant != 0:
+            # a x * x = c: x * x = c / a (2 * (m * m) = 40 is m * m = 20).
+            root = Fraction(math.isqrt(math.floor(abs(constant / polynomial[(atom, atom)]))))
             roots += [root, -root - 1, -root, root - 1]
     return list(dict.fromkeys(roots))
 
@@ -7324,7 +7329,7 @@ def _atom_bounds(bounds):
     return known
 
 
-def _threshold_split(graph, bounds):
+def _threshold_split(graph, bounds, spent=None):
     """A tree of splits of atoms of the facts at thresholds refuting every leaf, or None.
 
     The tree is ("leaf", bounds, refutation) or ("split", x, k, depth,
@@ -7355,7 +7360,8 @@ def _threshold_split(graph, bounds):
         return None
     factors = sorted({atom for polynomial in polynomials for monomial in polynomial if len(monomial) > 1
                       for atom in monomial})
-    if not factors or graph.threshold_searches[0] >= _THRESHOLD_BUDGET:
+    spent = graph.threshold_searches if spent is None else spent
+    if not factors or spent[0] >= _THRESHOLD_BUDGET:
         return None
     # Over products of three or more factors one split, within the searches
     # of the single split before the nested one: a bound on one factor leaves
@@ -7367,7 +7373,7 @@ def _threshold_split(graph, bounds):
     # lemmas without a split (charged when this one fails), so no lemma
     # overruns the budget.
     limit = min(_THRESHOLD_LEMMA_SEARCHES if low else _THRESHOLD_SINGLE_SEARCHES,
-                _THRESHOLD_BUDGET - graph.threshold_searches[0])
+                _THRESHOLD_BUDGET - spent[0])
     # The splits in rounds over the atoms: each atom's thresholds at the
     # square roots of its facts, then 0, -1, and 1 (the sign splits), then
     # the others of _THRESHOLDS; so a lemma one sign split refutes costs what
@@ -7442,7 +7448,7 @@ def _threshold_split(graph, bounds):
     except Spent:
         tree = None
     if tree is None:
-        graph.threshold_searches[0] += searches[0]
+        spent[0] += searches[0]
     return tree
 
 
@@ -7502,18 +7508,7 @@ def _product_combination(graph, node):
     if threshold is not None:
         # Refuted on each side of k < x and x <= k, a side split once more where it needs (_threshold_split).
         lines = []
-
-        def case(tree, suffix):
-            if tree[0] == "leaf":
-                more, absurd = _product_absurd(graph, tree[1], tree[2], suffix)
-                lines.extend(more)
-                return absurd
-            _, atom, bound, name, below, above = tree
-            return "(Int.lt_or_le %s %s).elim (fun %s => %s) (fun %s => %s)" % (
-                _numeral("Int", bound), _term(graph, atom), name, case(above, suffix + "1"), name,
-                case(below, suffix + "0"))
-
-        absurd = case(threshold, "")
+        absurd = _split_absurd(graph, threshold, "", lines)
     elif split is None:
         lines, absurd = _product_absurd(graph, bounds, refutation, "")
     else:
@@ -7528,6 +7523,89 @@ def _product_combination(graph, node):
             "".join("fun _p%d => " % position for position in range(premises)), _negated_clause_tails(graph, node),
             absurd),
     ]
+
+
+def _split_absurd(graph, tree, suffix, lines):
+    """The proof of False by a tree of splits (_threshold_split), its leaves' identities appended to lines."""
+    if tree[0] == "leaf":
+        more, absurd = _product_absurd(graph, tree[1], tree[2], suffix)
+        lines.extend(more)
+        return absurd
+    _, atom, bound, name, below, above = tree
+    return "(Int.lt_or_le %s %s).elim (fun %s => %s) (fun %s => %s)" % (
+        _numeral("Int", bound), _term(graph, atom), name, _split_absurd(graph, above, suffix + "1", lines), name,
+        _split_absurd(graph, below, suffix + "0", lines))
+
+
+# The comparisons of Int terms over products a product fact may state (_product_fact).
+_PRODUCT_FACT_KINDS = (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT)
+
+
+def _product_fact(graph, atom):
+    """The name of a theorem stating the negation of an equality over Int products, or a distinct of two, or None.
+
+    Z3's rewriter decides some of them itself ((= (* m m) 35) to false), and
+    the step that does is a rewrite (or a cnf lemma's theory clause), which
+    the sign split of the factors does not prove. The polynomial search
+    does, as for the nonlinear solver's lemmas, with the threshold splits
+    (_threshold_split: m <= 5, and m <= -6 on that side): its proof from
+    the atom's bounds is a theorem of its own (_shared_fact), Not A for an
+    equality, A for a distinct (whose two terms' equality is refuted). The
+    search is cached per atom and spends a split budget of its own, so the
+    lemmas keep theirs.
+    """
+    if atom in graph.product_facts:
+        return graph.product_facts[atom]
+    graph.product_facts[atom] = None
+    kind, arguments = graph.kind(atom), graph.arguments(atom)
+    if (kind not in _PRODUCT_FACT_KINDS or len(arguments) != 2 or not graph.is_arith(arguments[0])
+            or not graph.is_int(arguments[0]) or not graph.integer_products):
+        return None
+    # The evidence _h is the equality, or the equality of the distinct's two
+    # terms (the distinct is its negation: Not (Not (a = b)) from _h).
+    holds = kind == z3.Z3_OP_EQ
+    try:
+        found = _evidence_bounds(graph, [(atom, holds, "_h" if holds else "(fun _n => _n _h)")], distinct=True)
+    except ReconstructionError:
+        return None
+    if found is None or not any(len(monomial) > 1 for bound in found[0] for monomial in _bound_polynomial(graph, bound)):
+        return None
+    bounds = found[0]
+    refutation = _bounds_refutation(graph, bounds)
+    tree = ("leaf", bounds, refutation) if refutation is not None else _threshold_split(
+        graph, bounds, graph.product_fact_searches)
+    if tree is None:
+        return None
+    lines = []
+    absurd = _split_absurd(graph, tree, "", lines)
+    statement = "%s(formula_%d _atoms%s)" % ("Not " if holds else "", atom, graph.valuation)
+    proof = "by\n" + "\n".join("  " + line for line in lines + ["exact fun _h => %s" % absurd])
+    graph.product_facts[atom] = _shared_fact(graph, "product_fact", statement, proof)
+    return graph.product_facts[atom]
+
+
+def _product_fact_tactic(graph, atoms, definitions):
+    """Tactic lines proving a goal over the atoms' product facts (_product_fact), or None if none has one.
+
+    The facts are stated folded and reverted across the unfold of the
+    definitions, so they are unfolded as the goal is, and the theory tactic
+    closes the rest: a rewrite of (= (* m m) 35) to false, or of a
+    conjunction over it, is propositional over the fact.
+    """
+    facts = [(atom, name) for atom in sorted(atoms) if (name := _product_fact(graph, atom)) is not None]
+    if not facts:
+        return None
+    names = " ".join("_pf%d" % atom for atom, _ in facts)
+    return (["have _pf%d := %s _atoms%s" % (atom, name, graph.valuation) for atom, name in facts]
+            + ["revert " + names, "unfold " + " ".join(definitions), "intro " + names, _theory_tactic(graph)])
+
+
+def _bound_polynomial(graph, bound):
+    """The polynomial of a bound's fact (_lemma_bounds) with its products multiplied out, or {} past the search."""
+    try:
+        return expand_polynomial(bound[5][0], bound[5][1], lambda atom: _product_parts(graph, atom))
+    except (ProofExportError, ReconstructionError):
+        return {}
 
 
 def _product_absurd(graph, bounds, refutation, suffix):
@@ -7968,6 +8046,22 @@ def _lemma_bounds(graph, node, side=None):
         base = position // _AND_ELIM_STRIDE * _AND_ELIM_STRIDE if len(literals) > _AND_ELIM_STRIDE else 0
         evidence.append((literal, False, "(fun _h => %s %s)" % (
             _negated_clause_tail(base), _inject(position - base, len(literals) - base, "_h"))))
+    found = _evidence_bounds(graph, evidence, side)
+    if found is None:
+        return None
+    rendered, split = found
+    if side is not None:
+        return (len(premises), rendered, split) if split is not None else None
+    return len(premises), rendered
+
+
+def _evidence_bounds(graph, evidence, side=None, distinct=False):
+    """The bounds (_lemma_bounds) of the evidence [(atom, holds, proof)], and the split's disequality, or None.
+
+    proof proves the atom, or its negation when it does not hold. With
+    distinct, a distinct of two Int terms is the negation of their equality
+    (_formula_body writes it so).
+    """
     bounds = []  # (lower, upper, tightened, proof of lower <= upper given the oriented evidence, equality)
     split = None  # the proof of the disequality taken for side
     for atom, holds, proof in evidence:
@@ -7977,6 +8071,11 @@ def _lemma_bounds(graph, node, side=None):
                 # Not (Not atom): the literal (not atom) is false, so the atom holds.
                 proof = "(Classical.byContradiction %s)" % proof
         kind, arguments = graph.kind(atom), graph.arguments(atom)
+        if distinct and kind == z3.Z3_OP_DISTINCT and len(arguments) == 2:
+            kind, holds = z3.Z3_OP_EQ, not holds
+            if holds:
+                # A distinct that does not hold: its two terms are equal.
+                proof = "(Classical.byContradiction %s)" % proof
         if (kind not in _ARITH_PREDICATE_NAMES and kind != z3.Z3_OP_EQ) or not graph.is_arith(arguments[0]):
             return None
         left, right = arguments
@@ -8008,9 +8107,7 @@ def _lemma_bounds(graph, node, side=None):
         rendered.append((_term(graph, lower), _term(graph, upper), tightened, proof, equality,
                          ({key: value for key, value in terms.items() if value}, constant),
                          _linear_structure(graph, lower) | _linear_structure(graph, upper)))
-    if side is not None:
-        return (len(premises), rendered, split) if split is not None else None
-    return len(premises), rendered
+    return rendered, split
 
 
 def _combination_sum(bounds, multipliers):
@@ -10704,6 +10801,20 @@ def _unfolded_theory_tactic(graph, definitions):
     return "unfold %s; %s" % (" ".join(definitions), _theory_tactic(graph))
 
 
+def _structure_leaves(structure):
+    """The nodes of the leaves of a Boolean structure (_boolean_structure), synthetic ones left out."""
+    leaves, pending = set(), [structure]
+    while pending:
+        part = pending.pop()
+        if isinstance(part, tuple) and part:
+            if part[0] == "leaf":
+                if isinstance(part[1], int) and part[1] >= 0:
+                    leaves.add(part[1])
+            else:
+                pending.extend(part[1:])
+    return leaves
+
+
 def _theory_clause_proof(graph, structure, definitions, clause):
     """The proof of a bridge or theory clause as a fact of a cnf lemma: the theory tactic over the unfolded leaves.
 
@@ -10714,7 +10825,11 @@ def _theory_clause_proof(graph, structure, definitions, clause):
     """
     unfolded = [_unfolded_theory_tactic(graph, definitions)]
     split = _sign_split_clause(graph, structure) if clause else None
-    return _fact_tactics(unfolded) if split is None else _fact_tactics(split, unfolded)
+    # A theory clause over an equality Z3 decided over products (z3's rewriter's
+    # (= (* m m) 20) in a disjunction): by its product fact first.
+    facts = _product_fact_tactic(graph, _structure_leaves(structure), definitions) if clause else None
+    alternatives = [attempt for attempt in (facts, split) if attempt is not None]
+    return _fact_tactics(*alternatives, unfolded)
 
 
 def _cnf_refutation(graph, memo, structure, bridges, budget=1, sweep=None):
@@ -11116,6 +11231,21 @@ def _complementary_rewrite(graph, conclusion, left, right):
                                  for name in _formula_names(graph, formula)), "omega"]
 
 
+def _decided_product_rewrite(graph, conclusion, left, right):
+    """Tactic lines proving a rewrite of a formula over Int products to true or false by its product facts, or None.
+
+    Z3's rewriter decides (= (* m m) 35) false itself, as an equality a
+    sign split of m does not refute: the polynomial search with its
+    threshold splits does (_product_fact).
+    """
+    if not graph.integer_products or not any(graph.kind(side) in (z3.Z3_OP_TRUE, z3.Z3_OP_FALSE)
+                                             for side in (left, right)):
+        return None
+    reachable = _reachable(graph, conclusion)[0]
+    return _product_fact_tactic(graph, [node for node in reachable if graph.kind(node) in _PRODUCT_FACT_KINDS],
+                                _definition_names(graph, reachable))
+
+
 def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None):
     """Generate a Lean lemma for a rewrite step, checked independently of the assertions.
 
@@ -11170,6 +11300,7 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
                                        opaque_tactic=_opaque_rewrite_tactic(graph),
                                        structural=(_complementary_rewrite(graph, conclusion, left, right)
+                                                   or _decided_product_rewrite(graph, conclusion, left, right)
                                                    or _sign_split(graph, node, rewrite=True) or leaf_proof
                                                    or (None if shared
                                                        else _leaf_equivalence(graph, left, right, atom_indices))))

@@ -39,6 +39,8 @@ _CHECK = "(check-sat)\n"
 # Unsat inputs Z3 refutes by a rewrite of a square equal to a nonsquare;
 # each exports today and Lean rejects it.
 REWRITE_INPUTS = {
+    # Pinned as not certified in test_proof_to_lean_sign_split until its rewrite was.
+    "square_is_twenty": "(assert (= (* m m) 20))\n",
     "square_is_thirty_five": "(assert (= (* m m) 35))\n",
     "square_is_ninety_nine": "(assert (= (* m m) 99))\n",
     "square_is_a_large_nonsquare": "(assert (= (* n n) 1000003))\n",
