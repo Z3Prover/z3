@@ -4,7 +4,7 @@ name: Lean proofs
 # One job builds z3 (Release, clang, Python bindings, ccache) from the selected branch; the others
 # share that build and run scripts/ci_lean_proofs.sh in shards: the gated checks in SHARDS jobs,
 # and two informational boundary probes (z3test's SMT-LIB sample; the F* corpora, z3test's F*
-# regressions and F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
+# regressions and the F* checker SMT-LIB sample) in PROBE_SHARDS jobs each, which run both Lean
 # cells and record how many inputs are certified and why the others are not. A last job merges the
 # shards into one run summary: what was checked, what is trusted, and where certification stops.
 # Run from the Actions tab or with:
