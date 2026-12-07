@@ -702,6 +702,20 @@ private theorem _default_store {I E : Type} (g : I) (a : I -> E) (i : I) (v : E)
 private theorem _fresh_ne {I : Type} (l : List I) (g : I) (h : Not (List.Mem g l)) (x : I) (m : List.Mem x l) :
     Not (g = x) := fun _e => h (_e ▸ m)
 """.strip("\n").split("\n")
+# The default value of an array over an index sort other than Int and Real
+# (_UNBOUNDED: an uninterpreted sort, Bool): the array solver's two axioms
+# of it that hold over every nonempty index sort, a constant array's value
+# (= v (default (const v))) and a map's function of its arrays' default
+# values, both hold of the read at one fixed index of the sort
+# (_index_witness), by rfl. The default value of a store, (= (default
+# (store a i v)) (default a)), needs infinitely many indices (over a sort of
+# one element (store (const e) i v) is (const v)): no theorem states it here,
+# and _check_th_lemma rejects a lemma that does.
+_INDEX_DEFAULT_DEFINITIONS = """
+def _default_at {I E : Type} (g : I) (a : I -> E) : E := a g
+
+private theorem _default_at_const {I E : Type} (g : I) (v : E) : _default_at g (_const_array I v) = v := rfl
+""".strip("\n").split("\n")
 # Maps ((_ map f) a b) and Z3's set operators (maps of connectives over sets,
 # I -> Prop) are the pointwise function, _map1, _map2, or _map3 of a Lean
 # function. A read of one is that function over the reads, by rfl (the array
@@ -1149,8 +1163,10 @@ def _generic_index(sort):
     return "_generic_" + _ARRAY_TYPE_CODES[_NUMBER_TYPES[sort]]
 
 
-def _default_map_axiom(graph, node):
+def _default_map_axiom(graph, node, indices=None):
     """Whether an array th-lemma states the default value of a map (the array solver's default-map axiom).
+
+    With indices, only of a map over one of those index sorts.
 
     The axiom is (= (default (map f a b)) (f (default a) (default b))).
     Any literal equating the default value of a map or set operator with
@@ -1164,6 +1180,8 @@ def _default_map_axiom(graph, node):
         sides = graph.arguments(atom)
         for side, other in (sides, sides[::-1]):
             if (graph.kind(side) == z3.Z3_OP_ARRAY_DEFAULT
+                    and (indices is None
+                         or _array_components(graph.decl(graph.arguments(side)[0]).range)[0] in indices)
                     and (graph.kind(graph.arguments(side)[0]) == z3.Z3_OP_ARRAY_MAP
                          or graph.kind(graph.arguments(side)[0]) in _SET_OPERATOR_NAMES)
                     and not (graph.kind(other) == z3.Z3_OP_ARRAY_DEFAULT
@@ -1199,7 +1217,7 @@ def _generic_defaults(graph):
             mentions.add(node)
     if not mentions or not any(
             graph.kind(node) == z3.Z3_OP_PR_TH_LEMMA and graph.decl(node).parameters[:1] == ("array",)
-            and _default_map_axiom(graph, node) for node in range(len(graph.nodes))):
+            and _default_map_axiom(graph, node, _UNBOUNDED) for node in range(len(graph.nodes))):
         return mentions
     if any(assertion in mentions for assertion in graph.assertions):
         return mentions
@@ -1274,7 +1292,11 @@ def _constant_array_definitions(graph):
     for index in _UNBOUNDED:  # Int before Real, a fixed order
         if index in indices:
             lines.extend([""] + _UNBOUNDED_THEOREMS[index])
-    return lines + [""] + (_GENERIC_DEFAULT_DEFINITIONS if graph.generic else _DEFAULT_DEFINITIONS)
+    lines += [""] + (_GENERIC_DEFAULT_DEFINITIONS if graph.generic else _DEFAULT_DEFINITIONS)
+    if any(decl.kind == z3.Z3_OP_ARRAY_DEFAULT and _array_components(decl.domain[0])[0] not in _UNBOUNDED
+           for decl in graph.declarations):
+        lines += [""] + _INDEX_DEFAULT_DEFINITIONS
+    return lines
 
 
 def _array_family(graph, name):
@@ -1848,9 +1870,12 @@ def _declaration(raw, sorts):
                 or (_array_components(domain[0]) or ("",))[0] != raw["range"]):
             raise ReconstructionError("invalid array-ext declaration")
     elif kind == z3.Z3_OP_ARRAY_DEFAULT:
-        # The default value of an array over Int or Real indices (constant arrays).
-        if (name != "default" or len(domain) != 1 or domain[0] not in sorts
-                or _array_components(domain[0]) not in [(index, raw["range"]) for index in _UNBOUNDED]):
+        # The default value of an array: over Int or Real indices that of
+        # constant arrays (_default); over another index sort, not an array,
+        # its value at one index of the sort (_default_at).
+        components = _array_components(domain[0]) if len(domain) == 1 and domain[0] in sorts else None
+        if (name != "default" or components is None or components[1] != raw["range"]
+                or _array_components(components[0]) is not None):
             raise ReconstructionError("invalid default declaration")
     elif kind == z3.Z3_OP_CONST_ARRAY:
         # A constant array, the constant function: not over array indices,
@@ -3243,6 +3268,9 @@ def _term_body(graph, node, variable_indices, term=None, formula=None):
     if kind == z3.Z3_OP_CONST_ARRAY:
         return "(@_const_array %s %s %s)" % (_array_types(graph, graph.decl(node).range) + (args[0],))
     if kind == z3.Z3_OP_ARRAY_DEFAULT:
+        index = _array_components(graph.decl(arguments[0]).range)[0]
+        if index not in _UNBOUNDED:
+            return "(_default_at %s %s)" % (_index_witness(graph, index), args[0])
         return "(_default %s %s)" % (_unbounded(graph, arguments[0]), args[0])
     function = _set_function(graph, node)
     if function is not None:
@@ -6489,6 +6517,20 @@ def _array_helpers(graph, reachable, atom_indices, variable_indices, congruence=
                          inline(graph.arguments(node)[1]))
             helpers.append("  have _x%d := _array_ext %s %s %s" % ((node,) + arguments))
             helpers.append("  have _xc%d := _array_diff_comm %s %s %s" % ((node,) + arguments))
+        elif (kind == z3.Z3_OP_ARRAY_DEFAULT
+              and _array_components(graph.decl(graph.arguments(node)[0]).range)[0] not in _UNBOUNDED):
+            # At one index of the sort (_default_at): a constant array's value,
+            # a map's function of its arrays' values, by rfl; nothing of a store.
+            array = graph.arguments(node)[0]
+            index = _array_components(graph.decl(array).range)[0]
+            witness = _index_witness(graph, index)
+            if graph.kind(array) == z3.Z3_OP_CONST_ARRAY:
+                helpers.append("  have _d%d := _default_at_const (I := %s) %s %s" % (
+                    node, _component_type(graph, index), witness, inline(graph.arguments(array)[0])))
+            elif _set_function(graph, array) is not None:
+                default = "_default_at %s" % witness
+                helpers.append("  have _d%d : %s %s = %s := rfl" % (node, default, inline(array), _map_application(
+                    graph, array, ["(%s %s)" % (default, inline(argument)) for argument in graph.arguments(array)])))
         elif kind == z3.Z3_OP_ARRAY_DEFAULT and graph.kind(graph.arguments(node)[0]) == z3.Z3_OP_CONST_ARRAY:
             array = graph.arguments(node)[0]
             helpers.append("  have _d%d := _default_const %s %s" % (
@@ -13172,8 +13214,19 @@ def _check_th_lemma(graph, node):
         # states it of the default values an input names (the exporter
         # leaves the axiom out or rejects the refutation). It is a theorem
         # of the default values read at a generic index (_generic_defaults).
-        if not graph.generic and _default_map_axiom(graph, node):
+        if not graph.generic and _default_map_axiom(graph, node, _UNBOUNDED):
             raise ReconstructionError("the default value of a map is not certified at node %d" % node)
+        # Over another index sort a store's default value is not its array's
+        # (a sort of one element), whatever the lemma's proof (_default_at).
+        for literal in literals:
+            atom = graph.arguments(literal)[0] if graph.kind(literal) == z3.Z3_OP_NOT else literal
+            for side in graph.arguments(atom):
+                if (graph.kind(side) == z3.Z3_OP_ARRAY_DEFAULT
+                        and graph.kind(graph.arguments(side)[0]) == z3.Z3_OP_STORE
+                        and _array_components(graph.decl(graph.arguments(side)[0]).range)[0] not in _UNBOUNDED):
+                    raise ReconstructionError("the default value of a store over index sort %s is not certified "
+                                              "at node %d" % (_array_components(
+                                                  graph.decl(graph.arguments(side)[0]).range)[0], node))
         return
     if parameters[0] == "datatype":
         # The datatype solver's clauses over an enumeration or a datatype

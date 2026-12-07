@@ -167,6 +167,18 @@ _ONLY_SORT = """(declare-sort I 0)
 (check-sat)
 """
 CONSTANT_SORT_INPUTS.update({
+    # The array solver's own default value of a constant array of an
+    # enumeration, (= red (default (const red))), over the sort: its value at
+    # one index of the sort (_default_at). Rejected ("invalid default
+    # declaration") before; the default of a store over the sort still is
+    # (test_proof_to_lean_array_defaults).
+    "solver_default_over_a_sort": _COLOR + """(declare-sort I 0)
+(declare-fun c () (Array I Color))
+(declare-fun i () I)
+(assert (= c ((as const (Array I Color)) red)))
+(assert (not (= (select c i) red)))
+(check-sat)
+""",
     "the_only_sort_next_to_a_bool_argument": _ONLY_SORT % ("Bool", "true"),
     "the_only_sort_next_to_an_int_argument": _ONLY_SORT % ("Int", "0"),
     "the_only_sort_next_to_an_array_argument": _ONLY_SORT % ("(Array I I)", "((as const (Array I I)) v)"),
@@ -261,15 +273,6 @@ REJECTED_INPUTS = {
 (check-sat)
 """ % (_CONST % "v", _CONST % "v"), proof_certificate.ProofExportError,
                                               r"^quantifiers are not supported in the clause log: forall$"),
-    # The array solver's own default value of a constant array of an
-    # enumeration, (= red (default (const red))), over the sort.
-    "solver_default_over_a_sort": (_COLOR + """(declare-sort I 0)
-(declare-fun c () (Array I Color))
-(declare-fun i () I)
-(assert (= c ((as const (Array I Color)) red)))
-(assert (not (= (select c i) red)))
-(check-sat)
-""", proof_to_lean.ReconstructionError, r"^invalid default declaration$"),
 }
 
 # Satisfiable with one index (v and w are of another sort): Z3 answers sat,
@@ -548,7 +551,8 @@ class TestConstantSortValidation(unittest.TestCase):
             constant(certificate).update(domain=["E"], range="(Array (Array I E) E)")
 
         def default_value(certificate):
-            # A default value of the array sort the constant array is of.
+            # A default value of the array sort the constant array is of, which
+            # the certificate does not use.
             certificate["declarations"].append({"kind": z3.Z3_OP_ARRAY_DEFAULT, "name": "default",
                                                 "domain": ["(Array I E)"], "range": "E", "parameters": []})
 
@@ -561,7 +565,7 @@ class TestConstantSortValidation(unittest.TestCase):
         name = "read_of_a_constant_array"
         self._rejects(name, value_of_the_index_sort, "^invalid constant array declaration$")
         self._rejects(name, indexed_by_arrays, "^invalid constant array declaration$")
-        self._rejects(name, default_value, "^invalid default declaration$")
+        self._rejects(name, default_value, "^unused declaration over an uninterpreted sort$")
         self._rejects(name, merged_sorts, "does not match the original input")
 
     def test_pinned_seeds_are_unsatisfiable(self):

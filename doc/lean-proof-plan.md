@@ -5700,6 +5700,26 @@ dividing by a term, keeps Z3's clauses over `(rem t 0)`. Tests:
 certificates for 6670 and a truncating rem never published), and seven
 pins that asserted the old rejection.
 
+### Defaults of constant arrays and maps over any index sort (2026-12-06)
+
+`(default a)` over an index sort other than Int and Real (an uninterpreted
+sort, Bool) rejected the whole certificate ("invalid default declaration"),
+though Z3's array solver reads constant arrays' and maps' values through it
+over any sort: `(= v (default (const v)))` and `(= (default (map f a b)) (f
+(default a) (default b)))`. Both hold of the read at one fixed index of the
+sort, `_default_at g a := a g` (`_INDEX_DEFAULT_DEFINITIONS`, g the sort's
+element 0, `_index_witness`), by rfl: `_default_at_const`, and a map's fact
+(`_array_helpers`). The default of a store, `(= (default (store a i v))
+(default a))`, needs infinitely many indices (over one element `(store
+(const e) i v)` is `(const v)`): `_check_th_lemma` rejects an array lemma
+stating it over such a sort, and no fact states it. Int and Real keep
+`_default` (unbounded, or the generic index). Index-sort and constant-sort
+seeds 5000-5400: no default rejection left (5059, 5074, 5084, 5260, 5384
+verify); 5147 and 5171 remain (store and map rewrites). Tests:
+`test_proof_to_lean_array_defaults.py` (a hand-built certificate assuming a
+store's default over `I` is never published); `test_proof_to_lean_const_sort`'s
+`solver_default_over_a_sort` moved from rejected to verified.
+
 ### Lemmas whose bounds leave a factor of a product few values (2026-12-06)
 
 A product equal to a constant leaves its factors finitely many values
