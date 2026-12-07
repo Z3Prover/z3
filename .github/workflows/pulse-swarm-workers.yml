@@ -1,65 +1,173 @@
-name: Pulse checker swarm workers
-run-name: Pulse checker swarm - ${{ inputs.mode || 'work' }}
+name: Pulse crossed-product recovery validation only
 
 on:
-  schedule:
-    - cron: '17 * * * *'
   workflow_dispatch:
-    inputs:
-      mode:
-        description: Check prerequisites, prepare the checker without inference, probe authentication, or work
-        type: choice
-        options: [work, integrate, prepare, probe, preflight]
-        default: work
-      expected_source_sha:
-        description: Approved immutable checker revision (required for work)
-        type: string
-      expected_control_sha:
-        description: Approved immutable dispatch/control revision (required for work)
-        type: string
-      repeat_until_complete:
-        description: Continue this approved campaign while reproducible PARTIAL proofs remain
-        type: boolean
-        default: false
-      candidate_run_id:
-        description: Completed candidate round to validate and integrate (integrate mode only)
-        type: string
-      candidate_attempt:
-        description: Exact candidate round attempt (integrate mode only)
-        type: string
-        default: '1'
-  push:
-    branches: [feat/fstar-independent-proof-checker]
-    paths: ['.github/workflows/pulse-swarm-workers.yml']
 
 permissions:
   contents: read
   actions: read
-  copilot-requests: write
+
+concurrency:
+  group: pulse-swarm-integration
+  cancel-in-progress: false
+
+env:
+  RECOVERY_BASE: eaa747b5f38638dd24f4c6b50e8e71b52aa13e17
+  RECOVERY_CANDIDATE: b36d64b95f74680847ae43571435c2da645160a9
 
 jobs:
-  swarm:
-    if: github.repository == 'Z3Prover/z3' && github.event_name != 'push' && inputs.mode != 'integrate'
-    permissions:
-      contents: write
-      actions: write
-      pull-requests: write
-      copilot-requests: write
-    uses: ./.github/workflows/pulse-swarm-execute.yml
-    with:
-      mode: ${{ inputs.mode || 'work' }}
-      expected_source_sha: ${{ inputs.expected_source_sha || '' }}
-      expected_control_sha: ${{ inputs.expected_control_sha || '' }}
-      repeat_until_complete: ${{ inputs.repeat_until_complete || false }}
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pulse-control
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RECOVERY_CANDIDATE }}
+          path: pulse-source
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Pin manual test relocation without reusing original validation
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const {execFileSync} = require('node:child_process');
+            const {createHash} = require('node:crypto');
+            const assert = (ok, message) => { if (!ok) throw new Error(message); };
+            const hash = data => createHash('sha256').update(data).digest('hex');
+            const source = path.join(process.env.GITHUB_WORKSPACE, 'pulse-source');
+            const control = path.join(process.env.GITHUB_WORKSPACE, 'pulse-control');
+            const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args]);
+            const text = (cwd, ...args) => git(cwd, ...args).toString().trim();
+            const base = process.env.RECOVERY_BASE, candidate = process.env.RECOVERY_CANDIDATE;
+            assert(context.repo.owner === 'Z3Prover' && context.repo.repo === 'z3' &&
+              context.eventName === 'workflow_dispatch' &&
+              context.ref === 'refs/heads/swarm/validate-crossed-products-47812979695', 'Wrong recovery dispatch');
+            assert(text(control, 'rev-parse', 'HEAD^') === base &&
+              text(control, 'diff', '--name-only', base, 'HEAD') === '.github/workflows/pulse-swarm-workers.yml',
+              'Recovery control must change only its disposable workflow');
+            assert(text(source, 'rev-parse', 'HEAD') === candidate &&
+              text(source, 'rev-parse', 'HEAD^') === base &&
+              text(source, 'show', '-s', '--format=%P', 'HEAD') === base, 'Candidate is not a direct base child');
+            const expected = ['fstar/Z3SortedProof.fst', 'fstar/Z3SortedProofTests.fst', 'fstar/tools/test_native_bridge.ml'];
+            const actual = text(source, 'diff', '--name-only', base, candidate).split('\n');
+            assert(JSON.stringify(actual) === JSON.stringify(expected), 'Unexpected recovery paths');
+            const allowed = require(path.join(control, '.github/scripts/pulse-swarm-integrate.cjs')).allowed;
+            assert(actual.every(allowed) && text(source, 'diff', '--name-status', base, candidate).split('\n')
+              .every(line => line.startsWith('M\t')), 'Recovery must modify only existing allowed files');
+            assert(text(source, 'rev-parse', `${candidate}:fstar/Z3SortedProof.fst`) ===
+              '957339e9ddb1033dbb386618ea7ed595c27a6ba4' &&
+              text(source, 'rev-parse', `${candidate}:fstar/Z3SortedProofTests.fst`) ===
+              '19a9e56323f8d540c730917d18164af8c1960eab', 'Original proof or Fstar tests changed');
+            const {data: head} = await github.rest.git.getRef({...context.repo,
+              ref: 'heads/feat/fstar-independent-proof-checker'});
+            assert(head.object.sha === base, 'Feature base moved');
+            await require(path.join(control, '.github/scripts/pulse-swarm-integrate.cjs')).noOtherRound(github, 47812979695);
+            const patch = git(source, 'diff', '--binary', '--no-ext-diff', base, candidate, '--', 'fstar');
+            const targets = [
+              {path: 'fstar/benchmarks/fstar-build/pulse/queries-Pulse.Lib.RWLock.smt2', sha256: '30043b0f32adef8412529d3b5b4deb4bf4cb16e9bf57b2187453c6bbdca0a707', expected_queries: 5},
+              {path: 'fstar/benchmarks/fstar-build/pulse/queries-Pulse.Lib.BoundedIntegers-2.smt2', sha256: '37f843069bf7913737323e540dc85497ee1f3943a77ba78ebafd14335dd0257b', expected_queries: 3},
+              {path: 'fstar/benchmarks/fstar-build/queries-FStar.SizeT-2.smt2', sha256: '77ea5b4b7fa4595b2b16a188fed94ba0c24e6eb62007a369b2d7893021e83169', expected_queries: 13},
+              {path: 'fstar/benchmarks/fstar-build/pulse/queries-Pulse.Checker.Match-2.smt2', sha256: '707ae62f827e3d6e601686a004d0571867332d9f153fdaf5d3e9d9397d5cacf9', expected_queries: 4}
+            ];
+            for (const t of targets) assert(hash(fs.readFileSync(path.join(source, t.path))) === t.sha256, 'Corpus hash changed');
+            const plan = {schema_version: 1, source_run: 47812979695, source_attempt: 1,
+              source_sha: base, base_sha: base, control_sha: context.sha, candidate_sha: candidate,
+              patch_sha256: hash(patch), tree_sha: text(source, 'rev-parse', 'HEAD^{tree}'),
+              recovery: {kind: 'manually-authorized-test-relocation', original_lane: 'fstar-3',
+                original_patch_sha256: 'e2a33279f35f2b1939fb243eb546d7d4d331c2aa4f908a4d18cde3828455c8d0',
+                original_validation_reused: false, allowlists_changed: false, automatic_publication: false},
+              changes: [{lane: 'manual-relocation', patch_sha256: hash(patch), queries: [{
+                path: targets[2].path, sha256: targets[2].sha256, query: 2,
+                before_pending: 3, after_pending: 2, after_verdict: 'PARTIAL'}]}], targets};
+            const directory = path.join(process.env.RUNNER_TEMP, 'integration');
+            fs.mkdirSync(directory, {recursive: true});
+            fs.writeFileSync(path.join(directory, 'integration.patch'), patch);
+            fs.writeFileSync(path.join(directory, 'integration.json'), JSON.stringify(plan, null, 2) + '\n');
+            core.notice(`Fresh validation only: ${candidate}; patch ${plan.patch_sha256}`);
+      - name: Retain the immutable combined plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-plan
+          path: |
+            ${{ runner.temp }}/integration/integration.json
+            ${{ runner.temp }}/integration/integration.patch
+          if-no-files-found: error
+          retention-days: 30
 
-  integrate:
-    if: github.repository == 'Z3Prover/z3' && github.event_name == 'workflow_dispatch' && inputs.mode == 'integrate' && inputs.expected_source_sha == inputs.expected_control_sha
-    permissions:
-      contents: write
-      actions: write
-    uses: ./.github/workflows/pulse-swarm-integrate.yml
-    with:
-      candidate_run_id: ${{ inputs.candidate_run_id }}
-      candidate_attempt: ${{ inputs.candidate_attempt }}
-      expected_base_sha: ${{ inputs.expected_control_sha }}
-      repeat_until_complete: ${{ inputs.repeat_until_complete || false }}
+  validate:
+    needs: plan
+    name: combined integration on disposable Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      SWARM_SOURCE: ${{ github.workspace }}/pulse-source
+      SWARM_ROOT: ${{ github.workspace }}/pulse-integration-${{ github.run_id }}-${{ github.run_attempt }}
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: pulse-control
+          sparse-checkout: |
+            .github
+            fstar/tools
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.RECOVERY_BASE }}
+          path: pulse-source
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pulse-swarm-integration-plan
+          path: ${{ env.SWARM_ROOT }}/integration
+      - name: Build the job-local immutable validator image without candidate code
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          docker pull ubuntu:24.04
+          base="$(docker image inspect ubuntu:24.04 --format '{{index .RepoDigests 0}}')"
+          docker build --build-arg "BASE_IMAGE=$base" --iidfile "$SWARM_ROOT/image-id" pulse-control/.github/swarm/integration
+      - name: Initialize isolated validation without an agent
+        run: node pulse-control/.github/scripts/pulse-swarm-integrate.cjs init
+      - name: Prepare verified native checker without inference
+        timeout-minutes: 90
+        run: python3 pulse-control/.github/scripts/pulse-swarm-integrate.py --root "$SWARM_ROOT" --source "$SWARM_SOURCE" --phase baseline
+      - name: Verify the current base and replay every selected input
+        run: test -s "$SWARM_ROOT/output/integration-baseline.json"
+      - name: Apply only the hosted combined patch
+        run: node pulse-control/.github/scripts/pulse-swarm-integrate.cjs apply
+      - name: Fresh-cache combined verification, tests and identical-input replay
+        timeout-minutes: 90
+        run: |
+          set -euo pipefail
+          python3 pulse-control/.github/scripts/pulse-swarm-integrate.py --root "$SWARM_ROOT" --source "$SWARM_SOURCE" --phase validation
+          node pulse-control/.github/scripts/pulse-swarm-integrate.cjs certify
+      - name: Retain the combined validation receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-receipt
+          path: |
+            ${{ env.SWARM_ROOT }}/output/integration-receipt.json
+            ${{ env.SWARM_ROOT }}/output/integration-baseline.json
+            ${{ env.SWARM_ROOT }}/output/integration-validation.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Retain verification and replay diagnostics on failure as well
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pulse-swarm-integration-diagnostics
+          path: ${{ env.SWARM_ROOT }}/output
+          if-no-files-found: ignore
+          retention-days: 30
