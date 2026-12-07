@@ -167,11 +167,14 @@ def _run_limited(z3_executable, arguments, timeout, memory, task):
     return run
 
 
-def run_clause_log(z3_executable, assertion_text, timeout=None, memory=None):
+def run_clause_log(z3_executable, assertion_text, timeout=None, memory=None, options=()):
     """Solve with the sat.smt core and return the clause log text.
 
     timeout (seconds) and memory (megabytes) bound the z3 run, by default
     _TIME_LIMIT and _MEMORY_LIMIT; hitting either raises ProofExportError.
+    options are NAME=VALUE parameters for the command line, such as a search
+    heuristic. The problem file's set-option commands come after them, so
+    they cannot change the proof-production options set there.
     """
     with tempfile.TemporaryDirectory(prefix="z3_clause_log_") as directory:
         log = os.path.join(directory, "proof.log")
@@ -181,7 +184,7 @@ def run_clause_log(z3_executable, assertion_text, timeout=None, memory=None):
             + _NO_PREPROCESSING + assertion_text + "\n(check-sat)\n", encoding="utf-8")
         task = "the clause-log solver run"
         try:
-            run = _run_limited(z3_executable, [problem], timeout, memory, task)
+            run = _run_limited(z3_executable, [*options, problem], timeout, memory, task)
         except subprocess.TimeoutExpired as error:
             raise ProofExportError("%s exceeded the time limit of %d s" % (task, error.timeout)) from None
         lines = [line.strip() for line in run.stdout.splitlines() if line.strip()]
@@ -336,6 +339,26 @@ def _symbol(token):
     if token.startswith("|") and token.endswith("|") and len(token) >= 2:
         return token[1:-1]
     return token
+
+
+def _epsilon_witness(terms, name, sort):
+    """The input constant that stands for the array solver's index epsilon!<n> of `sort`.
+
+    For an index sort of unknown cardinality the array solver relates an
+    array's default to its value at a fresh index, default(A) = A[epsilon],
+    and instantiates its read-over-write axioms there. The log keeps only
+    those instances, such as i = epsilon or store(a, i, e)[epsilon] =
+    a[epsilon]: lemmas that hold at every index, about a constant no input
+    assertion mentions. Reading the constant as one of the input's (the first
+    by name) keeps every such lemma true and the certified statement that of
+    the input; Lean checks each instance, so a lemma that held only at a
+    particular epsilon would be rejected, not trusted.
+    """
+    candidates = sorted((key, term) for key, term in terms.constants.items() if str(term.sort()) == sort)
+    if not candidates:
+        raise ProofExportError("the clause log uses an index %s of a sort without an input constant: %s"
+                               % (name, sort))
+    return candidates[0][1]
 
 
 def _text(sexpr):
@@ -2454,6 +2477,9 @@ class _Replay:
                     declared = name in terms.functions and terms.functions[name].arity() == len(command[2])
                 if not declared and command[2] == [] and command[3] == "Bool" and name.startswith("k!"):
                     phantoms.add(name)
+                    continue
+                if not declared and command[2] == [] and re.fullmatch(r"epsilon!\d+", name):
+                    terms.constants[name] = _epsilon_witness(terms, name, command[3])
                     continue
                 if not declared:
                     raise ProofExportError("the clause log declares a symbol absent from the input: %s"

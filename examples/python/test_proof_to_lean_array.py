@@ -2515,8 +2515,14 @@ _FRAGMENTS["real_nested"] = "qf_uflira"
 _FRAGMENTS.update((name, "qf_uflia") for name in NESTED_ARRAY_INPUTS if name not in _FRAGMENTS)
 
 
-def _export(source):
-    return proof_certificate.export_clause_log_certificate(source)
+# The search that found the proofs some tests are about. sat.branching.stale_lowest
+# (default since 2026-12-03) finds others: register_file_instance(8) then needs no
+# array lemma, and QF_LIA cut_lemma_03_012 gets 316 wide Farkas combinations, not 2.
+_OLD_BRANCHING = ("sat.branching.stale_lowest=false",)
+
+
+def _export(source, options=()):
+    return proof_certificate.export_clause_log_certificate(source, options=options)
 
 
 def _declarations(certificate, kind):
@@ -4293,7 +4299,7 @@ class TestArrayValidation(unittest.TestCase):
         reachable node, 0.45 MB now; dlx-regfile's 1.75 MB, 0.72 MB now).
         """
         source = register_file_instance(8)
-        certificate = _export(source)
+        certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
@@ -4356,7 +4362,7 @@ class TestArrayValidation(unittest.TestCase):
         25 s and 2.2 GB folded.
         """
         source = register_file_instance(8)
-        certificate = _export(source)
+        certificate = _export(source, _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
@@ -4883,9 +4889,9 @@ def _without_facts(text, matches):
     return "\n".join(kept)
 
 
-def _check_in_lean(test, source, fragment):
+def _check_in_lean(test, source, fragment, options=()):
     """Export through the clause log, reconstruct, and kernel-check; return the certificate."""
-    certificate = _export(source)
+    certificate = _export(source, options)
     test.assertEqual(certificate["fragment"], fragment)
     _, report = lean_test_support.check(test, source, certificate)
     test.assertTrue(_STANDARD_AXIOMS in report or "does not depend on any axioms" in report, report)
@@ -5024,7 +5030,7 @@ class TestArrayLeanIntegration(unittest.TestCase):
         chains, and their folded proof is their only one.
         """
         source = register_file_instance(8)
-        certificate = _check_in_lean(self, source, "qf_uflia")
+        certificate = _check_in_lean(self, source, "qf_uflia", _OLD_BRANCHING)
         graph = proof_to_lean._validate_graph(source, certificate)
         text = proof_to_lean.reconstruct(source, certificate)
         folded = 0
