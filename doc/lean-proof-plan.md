@@ -4224,6 +4224,32 @@ index-sort and constant-sort generators on seeds 5000-5200 and 6000-6100,
 only 5147 and 5171 (store and map rewrites without such an ite) are still
 rejected. Tests: `test_proof_to_lean_array_trivial_ites.py`.
 
+Done 2026-12-06 for the rewrites that tie a logged clause to its assertion
+in the uninterpreted fragments: Z3 flattens and reorders the disjunction,
+reorients equalities, writes a distinct as a negated equality, and
+normalizes the linear atoms, and each such rewrite was grind's over its
+unfolded sides (QF_UFLRA pb_real_30_75_45_12: 327 of 343, 549 grind calls).
+`_bridged_rewrite` refutes the negated equivalence as a cnf lemma's clause
+is refuted: the leaves of one constraint bridged (`_leaf_bridges`, each
+bridge a shared theorem proved once by the theory tactic), then
+`_PropositionalProver` over the gates and bridges; it is the rewrite's whole
+proof when no other structural attempt applies, the rewrite reads no
+product, both sides are clauses, the certificate has both arithmetic and
+uninterpreted symbols, and the regrouping is at most
+`_BRIDGED_REWRITE_CHARS` (4,000) characters; any other rewrite keeps its
+proof. (Round 39 wrote it for every rewrite of an uninterpreted fragment,
+unbounded: the legacy certificate of QF_UF iso_brn041 grew from 1.2 to 6.6
+MB, 8 to 73 s of Lean, and cpachecker sum03's from 139 to 482 kB; now 1.21
+MB and 140 kB, `test_regroupings_stay_as_small_as_the_proofs_they_replace`.)
+`_leaf_key` now keys a distinct of two arithmetic terms as the complement of
+their equality, and
+a constraint over no term ((distinct t t) over Real) is bridged to True or
+False. pb_real_30_75_45_12 and _23: no rewrite calls grind (23 and 28 grind
+calls in all, in the bridges and theory lemmas); `lean -j4` 13.9 to 11.2 s
+and 12.1 to 8.7 s wall, the text 1.57 to 2.15 MB and 1.15 to 1.66 MB (the
+propositional proofs are longer than one grind call). Tests:
+`test_proof_to_lean_shared_atom_rewrites.py`.
+
 ### Nested arrays (2026-11-05)
 
 Arrays of arrays, and arrays indexed by arrays, were rejected ("unsupported

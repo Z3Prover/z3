@@ -11413,6 +11413,9 @@ def _leaf_bridges(graph, leaves, synthetic=None):
     synthetic leaf (b, a) of another distinct, once per unordered pair:
     ("iff", (a = b), (b = a)), with None for the definitions, as eq_comm
     proves it.
+
+    A leaf whose constraint is over no term (a distinct of a Real term with
+    itself, sides that cancel) is bridged to True or False, its value.
     """
     by_key, bridges, joined = {}, [], set()
     keyed = [(leaf, _leaf_key(graph, leaf)) for leaf in sorted(leaves)]
@@ -11433,6 +11436,19 @@ def _leaf_bridges(graph, leaves, synthetic=None):
                                         (leaf, other))
         right = ("not", leaves[other]) if negated else leaves[other]
         result.append((("iff", leaves[leaf], right), definitions))
+    for leaf, (key, _) in keyed:
+        # A constraint over no term ((distinct t t) over Real, whose sides
+        # cancel) is decided: bridged to True or False.
+        if isinstance(key, tuple) and key and key[0] == "distinct":
+            key = key[1]
+        if not (isinstance(key, tuple) and len(key) == 3 and key[1] == () and key[0] in ("=", "<=", "<")):
+            continue
+        relation, _, constant = key
+        value = constant == 0 if relation == "=" else constant <= 0 if relation == "<=" else constant < 0
+        if graph.kind(leaf) == z3.Z3_OP_DISTINCT:
+            value = not value
+        result.append((("iff", leaves[leaf], _structure("true" if value else "false")),
+                       _definition_names(graph, _reachable(graph, leaf)[0], (leaf,))))
     for identifier, leaf in sorted((synthetic or {}).items(), reverse=True):
         left, right = divmod(-identifier - 1, len(graph.nodes))
         swapped = graph.equalities.get((right, left))
@@ -11455,12 +11471,28 @@ def _leaf_key(graph, leaf):
     with the bound of a non-strict constraint rounded to an integer (so
     (<= (* 2 x) (* 2 y)) and (<= x y), whose tightened complements differ
     by the scaling, key alike), the complement likewise; an equality over
-    the uninterpreted sort by its two sides unordered; anything else by
+    the uninterpreted sort by its two sides unordered; a distinct of two
+    arithmetic terms as the complement of their equality (Z3's rewriter
+    writes it (not (= a b)), its sides normalized); anything else by
     itself.
     """
     kind, arguments = graph.kind(leaf), graph.arguments(leaf)
     if kind == z3.Z3_OP_EQ and not graph.is_arith(arguments[0]):
         return ("eq", frozenset(arguments)), None
+    if kind == z3.Z3_OP_DISTINCT and len(arguments) == 2 and graph.is_arith(arguments[0]):
+        terms = {}
+        constant = (_linear_term(graph, arguments[0], Fraction(1), terms)
+                    + _linear_term(graph, arguments[1], Fraction(-1), terms))
+        terms = {key: value for key, value in terms.items() if value != 0}
+        if graph.is_int(arguments[0]):
+            try:
+                relation, terms, constant = integer_tightened("=", terms, constant)
+            except ProofExportError:
+                return ("leaf", leaf), None
+        else:
+            relation = "="
+        equality = _constraint_key(graph, relation, terms, constant)
+        return ("distinct", equality), equality
     if kind not in _ARITH_PREDICATE_NAMES and kind != z3.Z3_OP_EQ:
         return ("leaf", leaf), None
     keys = []
@@ -11470,20 +11502,23 @@ def _leaf_key(graph, leaf):
         except ReconstructionError:
             keys.append(("leaf", leaf) if polarity else None)
             continue
-        if not terms:
-            keys.append((relation, (), constant))
-            continue
-        denominators = functools.reduce(math.lcm, (value.denominator for value in terms.values()), 1)
-        numerators = functools.reduce(math.gcd, (abs(int(value * denominators)) for value in terms.values()))
-        scale = Fraction(denominators, numerators)
-        if relation == "=" and terms[min(terms)] < 0:
-            scale = -scale
-        constant *= scale
-        if relation == "<=" and graph.integer_form(terms):
-            constant = Fraction(math.ceil(constant))  # terms + constant <= 0 with integer terms
-        keys.append((relation, tuple(sorted((variable, value * scale) for variable, value in terms.items())),
-                     constant))
+        keys.append(_constraint_key(graph, relation, terms, constant))
     return tuple(keys)
+
+
+def _constraint_key(graph, relation, terms, constant):
+    """The key of a linear constraint terms + constant relation 0 (_leaf_key): coprime integer coefficients."""
+    if not terms:
+        return relation, (), constant
+    denominators = functools.reduce(math.lcm, (value.denominator for value in terms.values()), 1)
+    numerators = functools.reduce(math.gcd, (abs(int(value * denominators)) for value in terms.values()))
+    scale = Fraction(denominators, numerators)
+    if relation == "=" and terms[min(terms)] < 0:
+        scale = -scale
+    constant *= scale
+    if relation == "<=" and graph.integer_form(terms):
+        constant = Fraction(math.ceil(constant))  # terms + constant <= 0 with integer terms
+    return relation, tuple(sorted((variable, value * scale) for variable, value in terms.items())), constant
 
 
 def _complementary_rewrite(graph, conclusion, left, right):
@@ -11668,14 +11703,40 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             # The rewriter's sign split of a factored product: by the signs of
             # the factors first. Else a regrouping of the gates over the same
             # theory atoms: by the structure of the two sides.
-            lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
-                                       opaque_tactic=_opaque_rewrite_tactic(graph),
-                                       # The product facts beside the sign split and the leaf proofs, not instead.
-                                       structural=_complementary_rewrite(graph, conclusion, left, right) or (
-                                           _decided_product_rewrite(graph, conclusion, left, right),
-                                           _factored_product_rewrite(graph, left, right),
-                                           _sign_split(graph, node, rewrite=True) or leaf_proof
-                                           or (None if shared else _leaf_equivalence(graph, left, right, atom_indices))))
+            structural = _complementary_rewrite(graph, conclusion, left, right) or (
+                _decided_product_rewrite(graph, conclusion, left, right),
+                _factored_product_rewrite(graph, left, right),
+                _sign_split(graph, node, rewrite=True) or leaf_proof
+                or (None if shared else _leaf_equivalence(graph, left, right, atom_indices)))
+            # With none of those, a regrouping over leaves that denote the same
+            # constraints: by the structure of the two sides and the bridges
+            # between such leaves, with no theory tactic in the lemma (each
+            # bridge is a theorem of its own). Not over products, whose
+            # bridges the theory tactic would prove over the unfolded factors.
+            # Only for a clause regrouped into a clause (the clause log's tie
+            # of a logged clause to its assertion) next to both arithmetic and
+            # uninterpreted symbols, where the theory tactic over the unfolded
+            # sides was measured at about 60 ms a rewrite (pb_real): a rewrite
+            # over arithmetic alone keeps its proof (omega, the scaling and
+            # Boolean distinct facts), and the legacy core's rewrites of whole
+            # assertions and pure QF_UF regroupings keep grind's, several
+            # times shorter than the regrouping (QF_UF iso_brn041's legacy
+            # certificate grew from 1.2 to 6.6 MB, cpachecker sum03's from 139
+            # to 482 kB, with every such rewrite regrouped).
+            bridged = None
+            if (graph.uninterpreted and graph.arithmetic and _clause_formula(graph, left)
+                    and _clause_formula(graph, right) and not isinstance(structural, list)
+                    and not (isinstance(structural, tuple) and any(structural))
+                    and not any(_is_product(graph, formula) for formula in reachable)):
+                bridged = _bridged_rewrite(graph, conclusion, atom_indices)
+            if bridged is not None:
+                lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
+                                           structural=bridged, fallback=False)
+            else:
+                lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
+                                           opaque_tactic=_opaque_rewrite_tactic(graph),
+                                           # The product facts beside the sign split and the leaf proofs, not instead.
+                                           structural=structural)
         return lines, set(), term
     proof, atoms, formulas = _structural_equivalence(graph, left, right, atom_indices)
     if proof is None:
@@ -11706,6 +11767,75 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
     lines.append("  all_goals exact of_decide_eq_true rfl")
     term = "(@rewrite_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _d%d" % atom for atom in atoms))
     return lines, atoms, term
+
+
+# The longest regrouping _bridged_rewrite writes, in characters: a few kB, as
+# the theory proof it replaces is (about 0.6 to 1.1 kB on pb_real, 25 kB at
+# most on QF_UF iso_brn041's legacy rewrites). Unbounded, the regroupings of
+# iso_brn041's legacy rewrites reached 692 kB (6.6 MB of Lean, 73 s against
+# 8 s) and those of cpachecker sum03 tripled its text.
+_BRIDGED_REWRITE_CHARS = 4000
+
+
+def _bridged_rewrite(graph, conclusion, atom_indices):
+    """Tactic lines proving a theory rewrite by its Boolean structure over leaf bridges, or None.
+
+    Z3 normalizes an assertion before it logs its clauses: it flattens and
+    reorders the disjunctions, reorients equalities, writes a distinct as
+    the negated equality, and normalizes each linear atom ((- (* -2 x4) (*
+    3 x4)) is (* -5 x4)). The two sides of such a rewrite are then the
+    same Boolean structure over leaves that denote the same constraints,
+    and the rewrite is refuted as a cnf lemma's clause is (_cnf_lemma):
+    the leaves of one constraint key bridged (_leaf_bridges), each bridge a
+    theorem of its own proved once per certificate by the theory tactic
+    over its two leaves (_bridge_proof, _shared_fact), and the negated
+    equivalence refuted by _PropositionalProver over the gates and the
+    bridges (_cnf_refutation, without the sweep). On the F* sample's
+    QF_UFLRA pb_real inputs each rewrite was grind's over its unfolded
+    sides, about 60 ms each and 327 of them in pb_real_30_75_45_12, where
+    the rewrites read 89 atoms. None when the refutation needs more than
+    the bridges (a rewrite that decides an atom), and None when the
+    regrouping would be longer than _BRIDGED_REWRITE_CHARS: such a rewrite
+    goes to the theory tactic as before.
+    """
+    leaves, memo, synthetic = {}, {}, {}
+    try:
+        structure = _boolean_structure(graph, conclusion, atom_indices, memo, leaves, synthetic)
+    except ReconstructionError:
+        return None
+    bridges = _leaf_bridges(graph, leaves, synthetic)
+    refutation, names, _, _ = _cnf_refutation(graph, memo, structure, bridges)
+    if refutation is None:
+        return None
+    # The regrouping's size, a bridge counted as its theorem applied, before
+    # any theorem is declared (_shared_fact): a regrouping not kept declares none.
+    statements = [(name, _render_structure(bridge)) for (bridge, _), name in zip(bridges, names)]
+    estimate = (sum(len(line) + 1 for line in refutation)
+                + sum(len(name) + len(statement) + 60 for name, statement in statements))
+    if estimate > _BRIDGED_REWRITE_CHARS:
+        return None
+    facts = [(name, statement, "eq_comm" if definitions is None else _bridge_proof(graph, bridge, definitions))
+             for (name, statement), (bridge, definitions) in zip(statements, bridges)]
+    return (_stated_facts(facts, _formula(graph, conclusion))
+            + ["refine Classical.byContradiction ?_"] + refutation)
+
+
+def _clause_formula(graph, formula):
+    """Whether a formula is a clause: a disjunction (nested or not) of literals, a literal being a negated or
+    plain atom (no and, or, implies, ite, or equivalence of formulas)."""
+    pending = [formula]
+    while pending:
+        current = pending.pop()
+        if graph.kind(current) == z3.Z3_OP_OR:
+            pending.extend(graph.arguments(current))
+            continue
+        while graph.kind(current) == z3.Z3_OP_NOT:
+            current = graph.arguments(current)[0]
+        kind, arguments = graph.kind(current), graph.arguments(current)
+        if kind in (z3.Z3_OP_AND, z3.Z3_OP_OR, z3.Z3_OP_IMPLIES, z3.Z3_OP_ITE, z3.Z3_OP_XOR, z3.Z3_OP_IFF) or (
+                kind == z3.Z3_OP_EQ and arguments and not graph.is_term(arguments[0])):
+            return False
+    return True
 
 
 def _shared_gates(graph, left, right):
