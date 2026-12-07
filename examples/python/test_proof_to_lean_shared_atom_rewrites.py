@@ -20,6 +20,12 @@
 # rewrite is then a propositional regrouping of its leaves with those facts
 # (as round 3's _leaf_equivalence proves rewrites over shared atoms),
 # without grind.
+#
+# The regrouping must stay small where grind's proof is small: round 39's
+# regrouping, unbounded and replacing the previous proof, grew the legacy
+# certificate of QF_UF qg5/iso_brn041 from 1.2 MB to 6.6 MB (its largest
+# rewrite from 25 kB to 692 kB) and its Lean check from 8 s to 73 s, and the
+# legacy certificate of cpachecker sum03 (QF_UFLRA) from 139 kB to 482 kB.
 ############################################
 from pathlib import Path
 import re
@@ -40,6 +46,16 @@ PB_REAL = {name: lean_test_support.fstar_checker_sample("QF_UFLRA", "mathsat", "
 # Today 549 and 492 grind calls (327 of 343 and 285 of 293 rewrites);
 # about one per normalized atom remains once the atoms are shared.
 _GRIND_CALLS = 100
+# Legacy proof object certificates whose rewrites grind proves compactly
+# today: (source, limit on the text, on all rewrite lemmas, on the largest
+# rewrite lemma), each about 1.25 to 3.5 times today's (1,211,473, 420,926
+# and 25,109 characters for iso_brn041; 138,709, 22,139 and 2,256 for sum03).
+COMPACT_REWRITES = {
+    "iso_brn041": (_EXAMPLES / "data" / "QF_UF_QG_iso_brn041.smt2", 1_500_000, 600_000, 40_000),
+    "cpachecker_sum03": (lean_test_support.fstar_checker_sample(
+        "QF_UFLRA", "cpachecker-induction-svcomp14",
+        "cpachecker-induction.sum03_true-unreach-call_false-termination.i.smt2"), 200_000, 40_000, 8_000),
+}
 _REWRITE_LEMMA = re.compile(r"private theorem rewrite_\d+ .*?(?=\n\n|\Z)", re.S)
 
 
@@ -70,6 +86,27 @@ class TestSharedAtomRewrites(unittest.TestCase):
                 with_grind = sum("grind" in lemma for lemma in rewrites)
                 self.assertEqual(with_grind, 0, "%d of %d rewrites call grind" % (with_grind, len(rewrites)))
                 self.assertLessEqual(text.count("grind"), _GRIND_CALLS)
+                _, report = lean_test_support.check(self, source, certificate, text=text)
+                self.assertIn(_STANDARD_AXIOMS, report)
+
+    def test_regroupings_stay_as_small_as_the_proofs_they_replace(self):
+        certificates = {}
+        for name, (path, _, _, _) in COMPACT_REWRITES.items():
+            with self.subTest(name=name, stage="export"):
+                if not path.exists():
+                    self.skipTest("the z3test checkout has no %s" % path)
+                source = path.read_text()
+                certificates[name] = (source, proof_certificate.export_certificate(source))
+        lean_test_support.prefetch(certificates.values())
+        for name, (source, certificate) in certificates.items():
+            _, text_limit, rewrites_limit, rewrite_limit = COMPACT_REWRITES[name]
+            with self.subTest(name=name):
+                text = proof_to_lean.reconstruct(source, certificate)
+                rewrites = _REWRITE_LEMMA.findall(text)
+                self.assertTrue(rewrites)
+                self.assertLessEqual(len(text), text_limit)
+                self.assertLessEqual(sum(map(len, rewrites)), rewrites_limit)
+                self.assertLessEqual(max(map(len, rewrites)), rewrite_limit)
                 _, report = lean_test_support.check(self, source, certificate, text=text)
                 self.assertIn(_STANDARD_AXIOMS, report)
 
