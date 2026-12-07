@@ -5923,6 +5923,20 @@ others. Random product seeds 590 and 667 verify; of seeds 1-1200, 455
 verify, and 333 (a parity-decided atom in a compound formula), 398, 508,
 and 741 (lemmas) remain. Tests: `test_proof_to_lean_nla_factored_rewrites.py`.
 
+Done 2026-12-06 for quadratic comparisons with no integer solution (m m + 3 m
+<= -3, m m + 7 m < -12: reals between two consecutive integers), which
+Z3's rewriter decides false and grind did not prove. `_product_fact` now
+also tries threshold splits for a bound when `_integer_gap` finds its
+facts over one atom, one of them bounded (a x x + b x + c >= 0 with a < 0),
+and no integer in that range satisfying them all (exact integer arithmetic,
+evaluated only once the refutation as a whole failed: constants such as
+10^400 are past the float range); that check only decides whether to spend
+the searches (Lean checks the split refutation). The
+threshold candidates gain the vertex, floor(-b / 2a) and the integer below
+(`_vertex_thresholds`). Random product seeds 1815 and 2050 verify; seeds
+1-1200 are unchanged (455), and of 1200-2400, 436 verify and 9 are rejected.
+Tests: `test_proof_to_lean_nla_integer_gaps.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear

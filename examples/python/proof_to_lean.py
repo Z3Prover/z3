@@ -7291,6 +7291,64 @@ _THRESHOLD_SINGLE_SEARCHES = 16
 _THRESHOLD_BUDGET = 48
 
 
+# The most integers _integer_gap tries between the roots of a quadratic fact.
+_INTEGER_GAP_RANGE = 1000
+
+
+def _integer_gap(graph, bounds):
+    """Whether the facts of bounds are over one atom x, one of them a x x + b x + c >= 0 with a < 0 (or an
+    equality), and no integer between its roots satisfies them all: no integer does, though reals may.
+
+    Checked by trying each integer of an exact integer bracket of the roots,
+    at most _INTEGER_GAP_RANGE of them; nothing here is trusted, it only
+    decides that the threshold splits are worth their searches (Lean checks
+    the split refutation). Called only once the refutation as a whole failed.
+    """
+    polynomials = [(bound[4], _bound_polynomial(graph, bound)) for bound in bounds]
+    atoms = {atom for _, polynomial in polynomials for monomial in polynomial for atom in monomial}
+    if len(atoms) != 1 or any(not polynomial or any(len(monomial) > 2 for monomial in polynomial)
+                              for _, polynomial in polynomials):
+        return False
+    (atom,) = atoms
+    low = high = None
+    for equality, polynomial in polynomials:
+        a = polynomial.get((atom, atom), Fraction(0))
+        b, c = polynomial.get((atom,), Fraction(0)), polynomial.get((), Fraction(0))
+        if a < 0 or (equality and a > 0):
+            if a > 0:
+                a, b, c = -a, -b, -c
+            discriminant = b * b - 4 * a * c
+            if discriminant < 0:
+                return True  # no real root of a quadratic that must be nonnegative and is not
+            # Its roots are v -+ r with v = -b / 2a and r * r = discriminant / 4a^2;
+            # radius >= r in exact integers (no float: constants may be past its range).
+            vertex, radius = -b / (2 * a), math.isqrt(math.ceil(discriminant / (4 * a * a))) + 1
+            first, last = math.floor(vertex) - radius, math.ceil(vertex) + radius
+            low = first if low is None else max(low, first)
+            high = last if high is None else min(high, last)
+    if low is None or high - low > _INTEGER_GAP_RANGE:
+        return False
+
+    def holds(value, equality, polynomial):
+        result = sum(coefficient * value ** len(monomial) for monomial, coefficient in polynomial.items())
+        return result == 0 if equality else result >= 0
+
+    return not any(all(holds(value, equality, polynomial) for equality, polynomial in polynomials)
+                   for value in range(low, high + 1))
+
+
+def _vertex_thresholds(polynomials, atom):
+    """The thresholds k of x <= k or k < x at the vertex of a fact a x x + b x + c over the atom: floor(-b / 2a)
+    and the integer below (m m + 3 m <= -3 is refuted on m <= -2 and on m >= -1)."""
+    vertices = []
+    for polynomial in polynomials:
+        a, b = polynomial.get((atom, atom), Fraction(0)), polynomial.get((atom,), Fraction(0))
+        if a != 0 and b != 0:
+            vertex = Fraction(math.floor(-b / (2 * a)))
+            vertices += [vertex, vertex - 1]
+    return list(dict.fromkeys(vertices))
+
+
 def _square_root_thresholds(polynomials, atom):
     """The thresholds k of x <= k or k < x around the square roots of the constants of the facts over x * x.
 
@@ -7380,7 +7438,7 @@ def _threshold_split(graph, bounds, spent=None):
     # it did before the wider thresholds.
     ranked = []
     for position, atom in enumerate(factors[:_THRESHOLD_ATOMS]):
-        roots = _square_root_thresholds(polynomials, atom)
+        roots = _square_root_thresholds(polynomials, atom) + _vertex_thresholds(polynomials, atom)
         for rank, threshold in enumerate(dict.fromkeys(roots + list(_THRESHOLDS))):
             tier = 0 if threshold in roots else 1 if threshold in _THRESHOLDS[:3] else 2
             ranked.append(((tier, rank, position), atom, threshold))
@@ -7587,11 +7645,17 @@ def _product_fact(graph, atom):
             # root); the search spends nothing on other products.
             return None
         refutation = _bounds_refutation(graph, bounds)
-        # Threshold splits for an equality only (a square no nonsquare equals):
-        # a bound a square decides is refuted as a whole (a square is
-        # nonnegative), and the splits' budget stays for the equalities.
-        tree = ("leaf", bounds, refutation) if refutation is not None else _threshold_split(
-            graph, bounds, graph.product_fact_searches) if kind in (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT) else None
+        # Threshold splits for an equality (a square no nonsquare equals), and
+        # for a bound over one atom with no integer in its range (m m + 3 m <=
+        # -3 holds only strictly between -2 and -1: split at the vertex); any
+        # other bound a square decides is refuted as a whole (a square is
+        # nonnegative), and the splits' budget stays for these.
+        if refutation is not None:
+            tree = ("leaf", bounds, refutation)
+        elif kind in (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT) or _integer_gap(graph, bounds):
+            tree = _threshold_split(graph, bounds, graph.product_fact_searches)
+        else:
+            tree = None
         if tree is None:
             continue
         lines = []
