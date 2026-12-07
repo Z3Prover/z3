@@ -17,6 +17,12 @@
 # near the vertex, m <= -2 or -1 <= m, by (m + 2)(m + 1) >= 0 (round 23
 # and 28's _threshold_split over the fact's bounds). Of round 30's random
 # product inputs, seed 1815 (seeds 1200 to 2400) is lost this way.
+#
+# Whatever decides that an inequality has an integer gap is untrusted, and
+# must not abort the reconstruction: constants beyond the float range
+# (10^400) must neither crash it nor cost a certificate that verifies today
+# (round 33's float square root of the discriminant raised OverflowError on
+# such inputs, and was dropped for it).
 ############################################
 from pathlib import Path
 import sys
@@ -50,6 +56,23 @@ GAP_INPUTS = {name: _INTS + source + _CHECK for name, source in GAP_INPUTS.items
 GAP_INPUTS["random_product_seed_1815"] = random_product_instance(1815)
 
 
+# Constants beyond the float range, in inequalities over one square: three
+# verify today and must keep verifying; the last is refuted through a
+# quadratic gap next to such a constant.
+_HUGE = 10 ** 400
+LARGE_CONSTANT_INPUTS = {
+    "square_below_a_huge_bound": "(assert (<= (* m m) %d))\n(assert (> m 5))\n(assert (< m 3))\n" % _HUGE,
+    "negated_square_above_a_huge_bound": "(assert (>= (- (* m m)) (- %d)))\n(assert (> m 5))\n(assert (< m 3))\n"
+                                         % _HUGE,
+    "huge_bound_in_a_disjunction": "(assert (or (<= (* m m) %d) (> n 0)))\n(assert (< n 0))\n(assert (> m 5))\n"
+                                   "(assert (< m 3))\n" % _HUGE,
+}
+LARGE_CONSTANT_INPUTS = {name: _INTS + source + _CHECK for name, source in LARGE_CONSTANT_INPUTS.items()}
+# A gap next to a huge constant: verifies once the gap is certified.
+GAP_NEXT_TO_A_HUGE_CONSTANT = (_INTS + "(assert (or (<= (+ (* m m) (* 3 m)) (- 3)) (> (* n n) %d)))\n"
+                               "(assert (< n 3))\n(assert (> n (- 3)))\n" % _HUGE + _CHECK)
+
+
 def _export(source):
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", "native proof trimming|replaying the untrimmed log", RuntimeWarning)
@@ -77,6 +100,12 @@ class TestIntegerGapRewrites(unittest.TestCase):
             with self.subTest(name=name, stage="lean"):
                 _check_in_lean(self, source, certificate)
         self.assertEqual(set(certificates), set(GAP_INPUTS))
+
+    def test_constants_beyond_the_float_range_verify(self):
+        inputs = dict(LARGE_CONSTANT_INPUTS, gap_next_to_a_huge_constant=GAP_NEXT_TO_A_HUGE_CONSTANT)
+        for name, source in inputs.items():
+            with self.subTest(name=name):
+                _check_in_lean(self, source, _export(source))
 
 
 if __name__ == "__main__":
