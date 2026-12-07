@@ -58,6 +58,7 @@ z3_add_component(ast
     util # Unnecessary? polynomial already depends on util
 )
 
+add_subdirectory(arena)
 add_subdirectory(converters)
 add_subdirectory(euf)
 add_subdirectory(ff)

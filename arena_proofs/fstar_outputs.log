@@ -1,0 +1,204 @@
+Subject: fresh solver proofs of the saved negated rewrite equalities, NOT replay of arena .proof objects.
+
+=== 01_linear_cancellation: ACCEPT ===
+ACCEPT
+diagnostic	checked	pending=0	families=0
+solve_ms=367.778 marshal_ms=48.575 check_ms=20.874 expressions=27 declarations=11 proof_nodes=15 semantics=sorted-core
+
+
+=== 02_integer_bound_rounding: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	4	eq:<=(5(),*(2(),u()))->>=(u(),3())
+solve_ms=673.319 marshal_ms=43.008 check_ms=36.204 expressions=37 declarations=13 proof_nodes=28 semantics=sorted-core
+
+
+=== 03_negative_integer_division: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	3	eq:div((- 7)(),3())->(- 3)()
+solve_ms=367.015 marshal_ms=35.393 check_ms=28.561 expressions=29 declarations=11 proof_nodes=16 semantics=sorted-core
+
+
+=== 04_negative_divisor_remainder: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	4	eq:u((- 7)(),(- 3)())->(- 2)()
+solve_ms=394.627 marshal_ms=50.877 check_ms=32.700 expressions=33 declarations=13 proof_nodes=17 semantics=sorted-core
+
+
+=== 05_real_to_integer_floor: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	6	eq:u((- (/ 7.0 2.0))())->(- 4)()
+solve_ms=374.788 marshal_ms=44.519 check_ms=36.491 expressions=36 declarations=16 proof_nodes=19 semantics=sorted-core
+
+
+=== 06_polynomial_distribution: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	12	eq:*(+(1(),u()),+(1(),u()))->+(*(1(),1()),*(u(),1()),*(1(),u()),*(u(),u()))
+solve_ms=567.656 marshal_ms=33.647 check_ms=193.503 expressions=50 declarations=12 proof_nodes=27 semantics=sorted-core
+
+
+=== 07_impossible_integer_equality: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:=(*(2(),u()),5())->false()
+solve_ms=357.095 marshal_ms=32.327 check_ms=28.041 expressions=17 declarations=9 proof_nodes=9 semantics=sorted-core
+
+
+=== 08_rational_coefficient_normalization: ACCEPT ===
+ACCEPT
+diagnostic	checked	pending=0	families=0
+solve_ms=369.722 marshal_ms=44.220 check_ms=30.069 expressions=39 declarations=15 proof_nodes=18 semantics=sorted-core
+
+
+=== 09_modular_wraparound: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:bvadd(bv(),bv())->bv()
+solve_ms=429.649 marshal_ms=29.493 check_ms=24.177 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core
+
+
+=== 10_signed_bv_division: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:u(bv(),bv())->bv()
+solve_ms=353.768 marshal_ms=27.812 check_ms=21.314 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core
+
+
+=== 11_signed_bv_modulus: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:u(bv(),bv())->bv()
+solve_ms=341.527 marshal_ms=27.708 check_ms=21.219 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core
+
+
+=== 12_bitwise_complement: PARTIAL 4 ===
+PARTIAL 4
+diagnostic	checked	pending=4	families=4
+obligation	rewrite	1	1	eq:bvand(u(),bvnot(u()))->bvnot(bvor(bvnot(_),bvnot(_)))
+obligation	rewrite	1	7	eq:bvnot(bv())->bv()
+obligation	rewrite	1	2	eq:bvnot(bvnot(u()))->u()
+obligation	rewrite	1	4	eq:bvor(bvnot(u()),u())->bv()
+solve_ms=439.919 marshal_ms=25.988 check_ms=25.681 expressions=34 declarations=11 proof_nodes=20 semantics=sorted-core
+
+
+=== 13_concat_extract_reassembly: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:concat(extract(u()),extract(u()))->u()
+solve_ms=376.723 marshal_ms=19.805 check_ms=24.345 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core
+
+
+=== 14_extract_across_concat: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:extract(concat(u(),u()))->concat(extract(u()),extract(u()))
+solve_ms=358.481 marshal_ms=17.736 check_ms=25.516 expressions=23 declarations=12 proof_nodes=12 semantics=sorted-core
+
+
+=== 15_sign_extension: PARTIAL 3 ===
+PARTIAL 3
+diagnostic	checked	pending=3	families=3
+obligation	rewrite	1	4	eq:concat(concat(extract(_),extract(_),extract(_)),u())->concat(extract(u()),extract(u()),extract(u()),u())
+obligation	rewrite	1	2	eq:u(extract(u()))->concat(extract(u()),extract(u()),extract(u()))
+obligation	rewrite	1	1	eq:u(u())->concat(extract(u()),extract(u()),extract(u()),u())
+solve_ms=365.576 marshal_ms=15.929 check_ms=24.335 expressions=29 declarations=13 proof_nodes=16 semantics=sorted-core
+
+
+=== 16_signed_multiplication_overflow: PARTIAL 84 ===
+PARTIAL 84
+diagnostic	checked	pending=84	families=61
+obligation	def-axiom	1	290	holds:or(not(u(_,_,_)),=(and(_,_),and(_,_)),and(and(_,_),and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	229	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))
+obligation	def-axiom	3	50	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	532	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)),not(=(_,_)))
+obligation	def-axiom	2	85	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(=(_,_)))
+obligation	def-axiom	1	104	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(=(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	88	holds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(and(_,_)),=(and(_,_),and(_,_)))
+obligation	def-axiom	1	726	holds:or(not(u(_,_,_)),and(u(_),u(_)),not(=(_,_)))
+obligation	def-axiom	1	231	holds:or(not(u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),not(u(_,_,_)))
+obligation	def-axiom	2	49	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	1	643	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)),u(not(_),and(_,_),and(_,_)))
+obligation	def-axiom	1	244	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)))
+obligation	def-axiom	1	172	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	2	243	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)))
+obligation	def-axiom	3	10	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))
+obligation	def-axiom	1	513	holds:or(not(u(_,_,_)),and(u(_),u(_)),u(not(_),and(_,_),and(_,_)),u(not(_),and(_,_),and(_,_)))
+obligation	def-axiom	1	518	holds:or(not(u(_,_,_)),not(=(_,_)),and(and(_,_),and(_,_)))
+obligation	def-axiom	1	514	holds:or(not(u(_,_,_)),not(=(_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	2	549	holds:or(not(u(_,_,_)),not(=(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	577	holds:or(not(u(_,_,_)),not(=(_,_)),not(and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	599	holds:or(not(u(_,_,_)),not(and(_,_)),=(and(_,_),and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	86	holds:or(not(u(_,_,_)),not(and(_,_)),not(=(_,_)),not(and(_,_)))
+obligation	def-axiom	1	704	holds:or(not(u(_,_,_)),not(and(_,_)),not(and(_,_)),not(=(_,_)))
+obligation	def-axiom	1	1	holds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	3	9	holds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))
+obligation	def-axiom	2	206	holds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(not(_),and(_,_),and(_,_)))
+obligation	def-axiom	1	84	holds:or(not(u(_,_,_)),not(and(_,_)),u(and(_,_),not(_),and(_,_)),not(u(_,_,_)))
+obligation	def-axiom	1	11	holds:or(not(u(_,_,_)),not(and(_,_)),u(not(_),and(_,_),and(_,_)),not(u(_,_,_)))
+obligation	def-axiom	1	618	holds:or(not(u(_,_,_)),u(and(_,_),and(_,_),not(_)),u(not(_),and(_,_),and(_,_)))
+obligation	def-axiom	1	83	holds:or(not(u(_,_,_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	1	201	holds:or(not(u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))
+obligation	def-axiom	1	136	holds:or(u(and(_,_),and(_,_),not(_)),and(and(_,_),and(_,_)),and(u(_),u(_)),=(and(_,_),and(_,_)))
+obligation	def-axiom	1	556	holds:or(u(and(_,_),and(_,_),not(_)),and(and(_,_),and(_,_)),not(and(_,_)),not(=(_,_)))
+obligation	def-axiom	1	207	holds:or(u(and(_,_),and(_,_),not(_)),not(and(_,_)),=(and(_,_),and(_,_)))
+obligation	def-axiom	1	907	holds:or(u(and(_,_),and(_,_),not(_)),not(and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	89	holds:or(u(and(_,_),not(_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	253	holds:or(u(and(_,_),not(_),and(_,_)),and(and(_,_),and(_,_)),=(and(_,_),and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	102	holds:or(u(and(_,_),not(_),and(_,_)),and(and(_,_),and(_,_)),not(=(_,_)),not(and(_,_)))
+obligation	def-axiom	1	374	holds:or(u(and(_,_),not(_),and(_,_)),not(and(_,_)),=(and(_,_),and(_,_)))
+obligation	def-axiom	1	2	holds:or(u(and(_,_),not(_),and(_,_)),not(and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	534	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	1	152	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),u(not(_),and(_,_),and(_,_)))
+obligation	def-axiom	1	790	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)),not(u(_,_,_)))
+obligation	def-axiom	1	108	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)),not(u(_,_,_)))
+obligation	def-axiom	3	43	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)),not(u(_,_,_)))
+obligation	def-axiom	1	149	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(not(_),and(_,_),and(_,_)),not(u(_,_,_)))
+obligation	def-axiom	6	251	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),not(u(_,_,_)))
+obligation	def-axiom	3	82	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),not(u(_,_,_)),not(u(_,_,_)))
+obligation	def-axiom	1	302	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))
+obligation	def-axiom	2	202	holds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))
+obligation	def-axiom	1	151	holds:or(u(not(_),and(_,_),and(_,_)),=(and(_,_),and(_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	12	holds:or(u(not(_),and(_,_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	701	holds:or(u(not(_),and(_,_),and(_,_)),not(=(_,_)),and(and(_,_),and(_,_)),not(and(_,_)))
+obligation	def-axiom	1	536	holds:or(u(not(_),and(_,_),and(_,_)),not(=(_,_)),not(and(_,_)),and(u(_),u(_)))
+obligation	def-axiom	1	535	holds:or(u(not(_),and(_,_),and(_,_)),not(and(_,_)),not(and(_,_)))
+obligation	rewrite	2	20	eq:concat(concat(extract(_),extract(_)),extract(u()))->concat(extract(u()),extract(u()),extract(u()))
+obligation	rewrite	2	22	eq:concat(concat(extract(_),extract(_),extract(_)),u())->concat(extract(u()),extract(u()),extract(u()),u())
+obligation	th-lemma	1	79	holds:or(not(u(_,_)),not(and(_,_)))
+obligation	th-lemma	1	7	holds:or(not(u(_,_)),or(u(_,_,_),and(_,_)))
+obligation	th-lemma	1	41	holds:or(u(bvmul(_,_),bv()),not(or(_,_)))
+obligation	th-lemma	1	17	holds:or(u(u(),u()),and(=(_,_),or(_,_)))
+solve_ms=813.325 marshal_ms=182.225 check_ms=2547.799 expressions=354 declarations=30 proof_nodes=1018 semantics=sorted-core
+
+
+=== 17_integer_bv_addition: UNKNOWN timeout ===
+UNKNOWN timeout
+
+
+=== 18_signed_bv_to_integer: PARTIAL 4 ===
+PARTIAL 4
+diagnostic	checked	pending=4	families=4
+obligation	rewrite	1	9	eq:u(bv())->7()
+obligation	rewrite	1	1	eq:u(bv())->if(u(bv(),bv()),-(u(_),8()),u(bv()))
+obligation	rewrite	1	3	eq:u(bv(),bv())->false()
+obligation	rewrite	1	2	eq:u(bv(),bv())->not(u(bv(),bv()))
+solve_ms=480.986 marshal_ms=50.461 check_ms=42.610 expressions=55 declarations=21 proof_nodes=30 semantics=sorted-core
+
+
+=== 19_integer_bv_roundtrip: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:u(u(u()))->u()
+solve_ms=403.276 marshal_ms=16.957 check_ms=21.191 expressions=19 declarations=8 proof_nodes=12 semantics=sorted-core
+
+
+=== 20_concat_to_integer: PARTIAL 1 ===
+PARTIAL 1
+diagnostic	checked	pending=1	families=1
+obligation	rewrite	1	1	eq:u(concat(u(),u()))->+(*(8(),u(_)),u(u()))
+solve_ms=438.497 marshal_ms=37.683 check_ms=45.950 expressions=25 declarations=13 proof_nodes=12 semantics=sorted-core
+

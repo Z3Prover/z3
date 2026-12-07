@@ -80,6 +80,9 @@ bool smt2_pp_environment::is_indexed_fdecl(func_decl * f) const {
     if (f->get_family_id() == null_family_id)
         return false;
     unsigned num = f->get_num_parameters();
+    if (f->get_family_id() == get_manager().get_basic_family_id() && f->get_decl_kind() == PR_REWRITE &&
+        num == 1 && f->get_parameter(0).is_symbol())
+        return true;
     unsigned i;
     for (i = 0; i < num; ++i) {
         if (f->get_parameter(i).is_int())
@@ -116,6 +119,7 @@ format * smt2_pp_environment::pp_fdecl_params(format * fname, func_decl * f, boo
     for (unsigned i = 0; i < num; ++i) {
         SASSERT(f->get_parameter(i).is_int() ||
                 f->get_parameter(i).is_rational() ||
+                f->get_parameter(i).is_symbol() ||
                 (f->get_parameter(i).is_ast() && is_func_decl(f->get_parameter(i).get_ast())));
         if (f->get_parameter(i).is_int())
             fs.push_back(mk_int(get_manager(), f->get_parameter(i).get_int()));
@@ -123,6 +127,8 @@ format * smt2_pp_environment::pp_fdecl_params(format * fname, func_decl * f, boo
             std::string str = f->get_parameter(i).get_rational().to_string();
             fs.push_back(mk_string(get_manager(), str));
         }
+        else if (f->get_parameter(i).is_symbol())
+            fs.push_back(mk_string(get_manager(), ensure_quote(f->get_parameter(i).get_symbol())));
         else if (signatures) {
             fs.push_back(pp_fdecl_ref(to_func_decl(f->get_parameter(i).get_ast())));
         }

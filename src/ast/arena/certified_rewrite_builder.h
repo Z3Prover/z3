@@ -1,0 +1,31 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#pragma once
+
+#include "ast/arena/rewrite_builder.h"
+#include "util/params.h"
+
+struct Z3ArenaPilot_node_s;
+struct Z3ArenaPilot_request_s;
+struct Z3ArenaPilot_plan_s;
+
+namespace arena {
+
+enum class verified_rule : unsigned { none, not_not, add_zero, int_lt_round, extract_full };
+
+class certified_rewrite_builder {
+    rewrite_builder& b;
+    Z3ArenaPilot_node_s view(node_id n) const;
+    Z3ArenaPilot_request_s describe(node_id source, node_id target) const;
+public:
+    explicit certified_rewrite_builder(rewrite_builder& builder): b(builder) {}
+    Z3ArenaPilot_request_s input(node_id source) const;
+    Z3ArenaPilot_request_s input(node_id source, params_ref const& params) const;
+    Z3ArenaPilot_request_s input_eq(node_id lhs, node_id rhs, params_ref const& params) const;
+    br_status apply(node_id source, Z3ArenaPilot_plan_s const& plan, node_id& result, symbol& rule);
+    verified_rule check(node_id source, node_id target) const;
+};
+
+}

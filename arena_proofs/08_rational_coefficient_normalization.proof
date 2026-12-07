@@ -1,0 +1,7 @@
+; Z3 native proof AST, extracted from this example's arena node.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 2
+(trans (monotonicity ((_ rewrite |arith:/|) (= (/ (* 6.0 r) 3.0) (* 2.0 r)))
+                     (= (> (/ (* 6.0 r) 3.0) 4.0) (> (* 2.0 r) 4.0)))
+       ((_ rewrite |arith:>|) (= (> (* 2.0 r) 4.0) (> r 2.0)))
+       (= (> (/ (* 6.0 r) 3.0) 4.0) (> r 2.0)))

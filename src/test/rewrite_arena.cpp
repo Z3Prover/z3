@@ -1,0 +1,813 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "ast/arena/rewrite_arena.h"
+#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/reg_decl_plugins.h"
+#include "ast/arena/rewrite_arena_proof.h"
+#include "ast/proofs/proof_checker.h"
+#include "ast/rewriter/th_rewriter.h"
+#include <algorithm>
+#include <random>
+#include <stdexcept>
+
+using arena::rewrite_arena;
+using arena::rewrite_arena_bridge;
+using node_id = rewrite_arena::node_id;
+
+template<typename F> static void rejects(F&& f) {
+    bool rejected = false;
+    try { f(); }
+    catch (std::invalid_argument const&) { rejected = true; }
+    ENSURE(rejected);
+}
+
+static void test_tables_and_rollback() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    rewrite_arena a(m);
+    a.push();
+    node_id x = a.mk_var(0, s);
+    node_id y = a.mk_var(1, s);
+    vector<node_id> parents;
+    func_decl_ref_vector decls(m);
+    for (unsigned arity = 0; arity <= 8; ++arity) {
+        ptr_vector<sort> domain(arity, s);
+        decls.push_back(m.mk_func_decl(symbol(arity), arity, domain.data(), s));
+        vector<node_id> args(arity, x);
+        auto p = a.mk_app(decls.back(), args);
+        parents.push_back(p);
+        ENSURE(p.kind() == static_cast<rewrite_arena::node_kind>(
+            static_cast<unsigned>(rewrite_arena::node_kind::nullary) + std::min(arity, 4u)));
+        ENSURE(a.num_args(p) == arity);
+        for (unsigned i = 0; i < arity; ++i)
+            ENSURE(a.arg(p, i) == x);
+    }
+    ENSURE(a.parents(x).size() == 36);
+    a.push();
+    a.replace(x, y);
+    ENSURE(a.find(x) == y);
+    ENSURE(a.parents(y).size() == 36);
+    for (node_id p : parents)
+        for (unsigned i = 0; i < a.num_args(p); ++i)
+            ENSURE(a.arg(p, i) == y);
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.find(x) == x);
+    ENSURE(a.parents(x).size() == 36);
+    ENSURE(a.parents(y).empty());
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.num_nodes() == 0);
+    ENSURE(a.num_undo_records() == 0);
+    ENSURE(!a.contains(x));
+    ENSURE(a.check_invariant());
+}
+
+static void test_table_growth() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    auto y = a.mk_var(1, s);
+    func_decl_ref_vector decls(m);
+    vector<node_id> first;
+    for (unsigned arity = 0; arity <= 5; ++arity) {
+        ptr_vector<sort> domain(arity, s);
+        decls.push_back(m.mk_func_decl(symbol(arity), arity, domain.data(), s));
+        first.push_back(a.mk_app(decls.back(), vector<node_id>(arity, x)));
+    }
+    a.push();
+    for (unsigned i = 0; i < 260; ++i)
+        for (unsigned arity = 0; arity <= 5; ++arity)
+            a.mk_app(decls.get(arity), vector<node_id>(arity, x));
+    a.push();
+    a.replace(x, y);
+    for (node_id p : first)
+        for (unsigned i = 0; i < a.num_args(p); ++i)
+            ENSURE(a.arg(p, i) == y);
+    ENSURE(a.check_invariant());
+    a.pop();
+    a.pop();
+    ENSURE(a.parents(x).size() == 15);
+    ENSURE(a.parents(y).empty());
+    ENSURE(a.check_invariant());
+}
+
+static void test_forwarding_and_completion() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    auto y = a.mk_var(1, s);
+    auto z = a.mk_var(2, s);
+    auto p = a.mk_app(f, {x});
+    auto q = a.mk_app(f, {p});
+    rewrite_arena::rewrite_context context{1, 2, 3};
+    for (node_id n : {x, y, z, p, q})
+        a.mark_complete(n, context);
+    ENSURE(!a.is_complete(q, {2, 2, 3}));
+    ENSURE(!a.is_complete(q, {1, 3, 3}));
+    ENSURE(!a.is_complete(q, {1, 2, 2}));
+    uint64_t old_revision = a.revision(q);
+    a.push();
+    a.replace(x, y);
+    ENSURE(!a.is_complete(p, context));
+    ENSURE(!a.is_complete(q, context));
+    ENSURE(a.is_complete(x, context));
+    ENSURE(a.revision(q) != old_revision);
+    size_t records = a.num_undo_records();
+    ENSURE(a.find(x) == y);
+    ENSURE(a.num_undo_records() == records);
+    a.push();
+    a.replace(y, z);
+    ENSURE(a.find(x) == z);
+    ENSURE(a.arg(p, 0) == z);
+    a.pop(2);
+    ENSURE(a.find(x) == x && a.find(y) == y);
+    ENSURE(a.arg(p, 0) == x);
+    ENSURE(a.arg(q, 0) == p);
+    ENSURE(a.revision(q) == old_revision);
+    ENSURE(a.is_complete(q, context));
+    ENSURE(a.check_invariant());
+
+    a.push();
+    auto replacement = a.mk_app(f, {z});
+    a.replace(p, replacement);
+    ENSURE(!a.is_complete(q, context));
+    a.push();
+    a.mark_complete(q, context);
+    ENSURE(a.is_complete(q, context));
+    a.pop();
+    ENSURE(!a.is_complete(q, context));
+    a.pop();
+    ENSURE(a.is_complete(q, context));
+    ENSURE(a.check_invariant());
+}
+
+static void test_cycles_sorts_and_removed_handles() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    auto p = a.mk_app(f, {x});
+    auto q = a.mk_app(f, {p});
+    auto b = a.mk_var(0, m.mk_bool_sort());
+    size_t records = a.num_undo_records();
+    size_t nodes = a.num_nodes();
+    a.push();
+    rejects([&] { a.replace(x, q); });
+    rejects([&] { a.replace(p, q); });
+    rejects([&] { a.replace(x, b); });
+    rejects([&] { a.mk_app(f, {b}); });
+    ENSURE(a.num_undo_records() == records);
+    ENSURE(a.num_nodes() == nodes);
+    ENSURE(a.num_scopes() == 1);
+    a.pop();
+    ENSURE(a.check_invariant());
+
+    a.push();
+    auto stale = a.mk_var(10, s);
+    a.pop();
+    ENSURE(!a.contains(stale));
+    rejects([&] { a.find(stale); });
+    auto fresh = a.mk_var(11, s);
+    ENSURE(stale == fresh);
+    ENSURE(a.get_var_index(fresh) == 11);
+    a.push();
+    a.replace(q, x);
+    ENSURE(a.find(q) == x);
+    ENSURE(a.parents(p).empty());
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.parents(p).size() == 1);
+    ENSURE(a.check_invariant());
+}
+
+static void test_push_pop() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s);
+    auto y = a.mk_var(1, s);
+    auto z = a.mk_var(2, s);
+    auto p = a.mk_app(f, {x});
+    auto q = a.mk_app(f, {p});
+    rewrite_arena::rewrite_context context{1, 2, 3};
+    a.mark_complete(q, context);
+    size_t records = a.num_undo_records();
+    a.push();
+    a.replace(x, y);
+    auto temporary = a.mk_app(f, {q});
+    a.push();
+    a.replace(y, z);
+    ENSURE(a.num_scopes() == 2);
+    a.pop();
+    ENSURE(a.arg(p, 0) == y);
+    ENSURE(a.contains(temporary));
+    ENSURE(a.find(x) == y);
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.arg(p, 0) == x);
+    ENSURE(a.find(x) == x);
+    ENSURE(!a.contains(temporary));
+    ENSURE(a.is_complete(q, context));
+    ENSURE(a.num_undo_records() == records);
+    ENSURE(a.check_invariant());
+    rejects([&] { a.pop(); });
+    a.push();
+    a.push();
+    a.pop(2);
+    a.pop(0);
+    ENSURE(a.num_scopes() == 0);
+    ENSURE(a.num_undo_records() == records);
+}
+
+static void test_checkpoint_suffix() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m), other(m);
+    auto x = a.mk_var(0, s);
+    auto y = a.mk_var(1, s);
+    auto z = a.mk_var(2, s);
+    auto p = a.mk_app(f, {x});
+    auto q = a.mk_app(f, {p});
+    rewrite_arena::rewrite_context context{1, 2, 3};
+    for (node_id n : {x, y, z, p, q})
+        a.mark_complete(n, context);
+    uint64_t old_revision = a.revision(q);
+    size_t records = a.num_undo_records();
+    auto base = a.mark();
+    ENSURE(a.num_undo_records() == records);
+    a.replace(x, y);
+    auto first = a.mark();
+    uint64_t first_revision = a.revision(q);
+    a.push();
+    rejects([&] { a.rollback(first); });
+    ENSURE(a.num_scopes() == 1);
+    auto temporary = a.mk_app(f, {q});
+    a.push();
+    auto local = a.mark();
+    a.replace(y, z);
+    a.mark_complete(q, context);
+    a.rollback(local);
+    ENSURE(a.num_scopes() == 2);
+    ENSURE(a.contains(temporary));
+    ENSURE(a.find(x) == y);
+    ENSURE(a.arg(p, 0) == y);
+    ENSURE(a.revision(q) == first_revision);
+    ENSURE(!a.is_complete(q, context));
+    ENSURE(a.check_invariant());
+    a.replace(y, z);
+    a.pop();
+    ENSURE(a.arg(p, 0) == y);
+    ENSURE(a.contains(temporary));
+    a.pop();
+    ENSURE(a.arg(p, 0) == y);
+    ENSURE(!a.contains(temporary));
+    a.rollback(base);
+    ENSURE(a.find(x) == x);
+    ENSURE(a.arg(p, 0) == x);
+    ENSURE(a.revision(q) == old_revision);
+    ENSURE(a.is_complete(q, context));
+    ENSURE(a.check_invariant());
+
+    a.replace(x, z);
+    rejects([&] { a.rollback(first); });
+    rejects([&] { a.rollback(other.mark()); });
+    ENSURE(a.arg(p, 0) == z);
+    a.rollback(base);
+    ENSURE(a.find(x) == x);
+    ENSURE(a.arg(p, 0) == x);
+    a.push();
+    auto sibling = a.mark();
+    a.pop();
+    rejects([&] { a.rollback(sibling); });
+    a.push();
+    rejects([&] { a.rollback(sibling); });
+    rejects([&] { a.rollback(base); });
+    ENSURE(a.num_scopes() == 1);
+    a.pop();
+    ENSURE(a.num_undo_records() == records);
+    ENSURE(a.check_invariant());
+}
+
+static void test_index_reuse() {
+    ast_manager m;
+    sort_ref s(m.mk_bool_sort(), m);
+    rewrite_arena a(m);
+    ENSURE(!a.contains({}));
+    rejects([&] { a.find({}); });
+    auto survivor = a.mk_var(0, s);
+    a.push();
+    auto old = a.mk_var(1, s);
+    uint64_t old_revision = a.revision(old);
+    a.pop();
+    for (unsigned i = 1; i <= 3; ++i) {
+        a.push();
+        auto temporary = a.mk_var(i, s);
+        ENSURE(temporary == old);
+        ENSURE(a.revision(temporary) != old_revision);
+        old_revision = a.revision(temporary);
+        ENSURE(a.contains(survivor));
+        ENSURE(a.check_invariant());
+        a.pop();
+        ENSURE(!a.contains(temporary));
+    }
+    auto fresh = a.mk_var(4, s);
+    ENSURE(fresh == old);
+    ENSURE(a.get_var_index(fresh) == 4);
+    ENSURE(a.contains(survivor));
+    ENSURE(a.check_invariant());
+}
+
+static void test_quantifier_metadata() {
+    ast_manager m;
+    sort_ref s(m.mk_bool_sort(), m);
+    symbol name("x");
+    expr_ref body(m.mk_var(0, s), m);
+    func_decl_ref pred(m.mk_func_decl(symbol("p"), s, s), m);
+    app_ref pattern_term(m.mk_app(pred, body.get()), m);
+    app_ref pattern(m.mk_pattern(pattern_term.get()), m);
+    expr* patterns[] = {pattern.get()};
+    sort* binder_sort = s.get();
+    quantifier_ref q(m.mk_forall(1, &binder_sort, &name, body, 7, symbol("qid"), symbol::null, 1, patterns), m);
+    rewrite_arena a(m);
+    auto v = a.mk_var(0, s);
+    auto n = a.mk_quantifier(q, v);
+    ENSURE(v.kind() == rewrite_arena::node_kind::var);
+    ENSURE(n.kind() == rewrite_arena::node_kind::quantifier);
+    ENSURE(a.get_kind(n) == AST_QUANTIFIER);
+    ENSURE(a.num_args(n) == 1);
+    ENSURE(a.get_quantifier_template(n) == q);
+    ENSURE(a.get_quantifier_template(n)->get_weight() == 7);
+    ENSURE(a.get_quantifier_template(n)->get_num_patterns() == 1);
+    ENSURE(a.arg(n, 0) == v);
+    a.push();
+    for (unsigned i = 0; i < 260; ++i) {
+        a.mk_var(i + 1, s);
+        a.mk_quantifier(q, v);
+    }
+    ENSURE(a.parents(v).size() == 261);
+    ENSURE(a.get_quantifier_template(n) == q);
+    ENSURE(a.check_invariant());
+    a.pop();
+    ENSURE(a.parents(v).size() == 1);
+    ENSURE(a.get_var_index(v) == 0);
+    auto alternate = a.mk_var(1, s);
+    a.push();
+    a.replace(v, alternate);
+    ENSURE(a.arg(n, 0) == alternate);
+    ENSURE(a.num_args(n) == 1);
+    ENSURE(a.get_quantifier_template(n)->get_pattern(0) == pattern.get());
+    a.pop();
+    ENSURE(a.arg(n, 0) == v);
+    ENSURE(a.check_invariant());
+}
+
+static void test_random_undo() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    rewrite_arena a(m);
+    vector<node_id> leaves, parents;
+    for (unsigned i = 0; i < 12; ++i)
+        leaves.push_back(a.mk_var(i, s));
+    for (node_id leaf : leaves)
+        parents.push_back(a.mk_app(f, {leaf}));
+    std::mt19937 random(17);
+    for (unsigned i = 0; i < 120; ++i) {
+        unsigned p = random() % parents.size();
+        unsigned x = random() % leaves.size();
+        unsigned y = random() % leaves.size();
+        a.push();
+        switch (i % 3) {
+        case 0: {
+            auto replacement = a.mk_app(f, {leaves[x]});
+            a.replace(parents[p], replacement);
+            break;
+        }
+        case 1: a.replace(leaves[x], leaves[y]); break;
+        default: a.mark_complete(parents[p], {1, 0, 3}); break;
+        }
+        ENSURE(a.check_invariant());
+    }
+    while (a.num_scopes() > 0) {
+        a.pop();
+        ENSURE(a.check_invariant());
+    }
+    for (unsigned i = 0; i < leaves.size(); ++i) {
+        ENSURE(a.find(leaves[i]) == leaves[i]);
+        ENSURE(a.arg(parents[i], 0) == leaves[i]);
+        ENSURE(a.parents(leaves[i]).size() == 1);
+    }
+}
+
+static void test_bridge_roundtrip() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    expr_ref x(m.mk_var(0, s), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    expr_ref shared(m.mk_app(f, x.get()), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto leaf = bridge.import_expr(x);
+    for (unsigned arity = 0; arity <= 8; ++arity) {
+        ptr_vector<sort> domain(arity, s);
+        func_decl_ref decl(m.mk_func_decl(symbol(arity), arity, domain.data(), s), m);
+        ptr_vector<expr> args(arity, shared);
+        expr_ref root(m.mk_app(decl, arity, args.data()), m);
+        auto n = bridge.import_expr(root);
+        size_t nodes = a.num_nodes();
+        ENSURE(bridge.import_expr(root) == n);
+        ENSURE(a.num_nodes() == nodes);
+        ENSURE(bridge.export_expr(n) == root);
+        for (unsigned i = 1; i < arity; ++i)
+            ENSURE(a.arg(n, i) == a.arg(n, 0));
+        if (arity)
+            ENSURE(a.arg(a.arg(n, 0), 0) == leaf);
+    }
+    rejects([&] { bridge.import_expr(nullptr); });
+    rejects([&] { bridge.export_expr({}); });
+    ENSURE(a.check_invariant());
+
+    // A deep DAG must not consume the C++ call stack during conversion.
+    expr_ref_vector chain(m);
+    chain.push_back(x);
+    for (unsigned i = 0; i < 4000; ++i)
+        chain.push_back(m.mk_app(f, chain.back()));
+    auto deep = bridge.import_expr(chain.back());
+    ENSURE(bridge.export_expr(deep) == chain.back());
+}
+
+static void test_bridge_rollback() {
+    ast_manager m;
+    sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    expr_ref x(m.mk_var(0, s), m);
+    expr_ref y(m.mk_var(1, s), m);
+    expr_ref root(m.mk_app(f, x.get()), m);
+    expr_ref changed(m.mk_app(f, y.get()), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto n = bridge.import_expr(root);
+    auto leaf = a.arg(n, 0);
+    auto mark = a.mark();
+    unsigned imported = bridge.num_imported();
+    auto replacement = bridge.import_expr(y);
+    a.replace(leaf, replacement);
+    ENSURE(bridge.import_expr(x) == replacement);
+    ENSURE(bridge.export_expr(n) == changed);
+    ENSURE(bridge.export_expr(leaf) == y);
+    ENSURE(bridge.num_imported() == imported + 1);
+    a.rollback(mark);
+    ENSURE(bridge.num_imported() == imported);
+    ENSURE(bridge.export_expr(n) == root);
+    ENSURE(bridge.import_expr(x) == leaf);
+    rejects([&] { bridge.export_expr(replacement); });
+
+    a.push();
+    auto sibling = bridge.import_expr(y);
+    a.push();
+    bridge.import_expr(changed);
+    a.pop();
+    ENSURE(bridge.num_imported() == imported + 1);
+    ENSURE(bridge.import_expr(y) == sibling);
+    a.pop();
+    ENSURE(bridge.num_imported() == imported);
+    auto fresh = bridge.import_expr(y);
+    ENSURE(fresh == sibling);
+    ENSURE(bridge.export_expr(fresh) == y);
+
+    // Reused indices must not retain import memos for abandoned expressions.
+    a.rollback(mark);
+    expr_ref z(m.mk_var(2, s), m);
+    for (expr* e : {y.get(), z.get(), y.get()}) {
+        a.push();
+        auto reused = bridge.import_expr(e);
+        ENSURE(reused == sibling);
+        ENSURE(bridge.export_expr(reused) == e);
+        a.pop();
+        ENSURE(bridge.num_imported() == imported);
+    }
+    ENSURE(bridge.export_expr(bridge.import_expr(y)) == y);
+    {
+        rewrite_arena_bridge second(a);
+        a.push();
+        second.import_expr(changed);
+        a.pop();
+        ENSURE(second.num_imported() == 0);
+    }
+    a.rollback(mark);
+    ENSURE(bridge.num_imported() == imported);
+    ENSURE(a.check_invariant());
+}
+
+static void test_bridge_quantifiers() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    sort_ref s(m.mk_bool_sort(), m);
+    symbol name("x");
+    sort* binder_sort = s.get();
+    expr_ref body(m.mk_var(0, s), m);
+    expr_ref alternate(m.mk_var(1, s), m);
+    func_decl_ref pred(m.mk_func_decl(symbol("p"), s, s), m);
+    app_ref pattern_term(m.mk_app(pred, body.get()), m);
+    app_ref pattern(m.mk_pattern(pattern_term.get()), m);
+    expr* patterns[] = {pattern.get()};
+    quantifier_ref q(m.mk_forall(1, &binder_sort, &name, body, 7, symbol("qid"), symbol("skid"), 1, patterns), m);
+    quantifier_ref no_pattern(m.mk_exists(1, &binder_sort, &name, body, 9, symbol("exists"), symbol::null, 0, nullptr, 1, &patterns[0]), m);
+    quantifier_ref lambda(m.mk_lambda(1, &binder_sort, &name, body), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    for (quantifier* source : {q.get(), no_pattern.get(), lambda.get()}) {
+        auto n = bridge.import_expr(source);
+        ENSURE(bridge.export_expr(n) == source);
+        ENSURE(a.num_args(n) == 1);
+        auto mark = a.mark();
+        auto replacement = bridge.import_expr(alternate);
+        auto modified = a.mk_quantifier(source, replacement);
+        a.replace(n, modified);
+        quantifier_ref expected(m.update_quantifier(source, alternate), m);
+        expr_ref exported = bridge.export_expr(n);
+        ENSURE(exported == expected);
+        auto* result = to_quantifier(exported);
+        ENSURE(result->get_kind() == source->get_kind());
+        ENSURE(result->get_weight() == source->get_weight());
+        ENSURE(result->get_qid() == source->get_qid());
+        ENSURE(result->get_skid() == source->get_skid());
+        ENSURE(result->get_num_patterns() == source->get_num_patterns());
+        ENSURE(result->get_num_no_patterns() == source->get_num_no_patterns());
+        a.rollback(mark);
+        ENSURE(bridge.export_expr(n) == source);
+        ENSURE(a.check_invariant());
+    }
+    ENSURE(a.check_invariant());
+}
+
+static void check_arena_proof(ast_manager& m, proof* p, expr* before, expr* after) {
+    ENSURE(p && m.is_proof(p));
+    expr* fact = m.get_fact(p);
+    ENSURE(m.is_eq(fact));
+    ENSURE(to_app(fact)->get_arg(0) == before);
+    ENSURE(to_app(fact)->get_arg(1) == after);
+    proof_checker checker(m);
+    expr_ref_vector side_conditions(m);
+    ENSURE(checker.check(p, side_conditions));
+    th_rewriter simplify(m);
+    for (expr* condition : side_conditions) {
+        expr_ref simplified(m);
+        simplify(condition, simplified);
+        ENSURE(m.is_true(simplified));
+    }
+}
+
+static void test_proof_journal() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
+    expr_ref truth(m.mk_true(), m);
+    expr_ref middle(m.mk_and(truth, x), m);
+    expr_ref negated(m.mk_not(middle), m);
+    expr_ref source(m.mk_not(negated), m);
+    expr_ref shared(m.mk_and(source, source), m);
+    expr_ref root(m.mk_or(source, shared), m);
+    expr_ref final_shared(m.mk_and(x, x), m);
+    expr_ref result(m.mk_or(x, final_shared), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto n = bridge.import_expr(root);
+    auto from = bridge.import_expr(source);
+    auto to = bridge.import_expr(middle);
+    auto leaf = bridge.import_expr(x);
+    auto base = a.mark();
+    unsigned records = a.num_proof_records();
+    symbol annotation("basic:not");
+    a.replace(from, to, annotation);
+    auto first = a.get_proof_record(records);
+    ENSURE(first.tag == rewrite_arena::proof_record::kind::replacement);
+    ENSURE(first.node == from && first.target == to);
+    ENSURE(first.before == source && first.after == middle);
+    ENSURE(first.rule == annotation);
+    a.replace(to, leaf);
+    ENSURE(a.get_proof_record(records).after == middle);
+    ENSURE(a.get_proof_record(records).rule == annotation);
+    ENSURE(bridge.export_expr(n) == result);
+    proof_ref parent_proof = a.extract_proof(n);
+    proof_ref source_proof = arena::rewrite_arena_proof_extractor(a).extract(from);
+    proof_ref middle_proof = a.extract_proof(to);
+    ENSURE(m.get_rewrite_rule(middle_proof).is_null());
+    check_arena_proof(m, parent_proof, root, result);
+    check_arena_proof(m, source_proof, source, x);
+    check_arena_proof(m, middle_proof, middle, x);
+    ENSURE(a.check_invariant());
+    a.rollback(base);
+    ENSURE(a.num_proof_records() == records);
+    check_arena_proof(m, parent_proof, root, result);
+    proof_ref restored = a.extract_proof(n);
+    check_arena_proof(m, restored, root, root);
+
+    // A source can already have child rewrites when its own replacement is logged.
+    a.push();
+    a.replace(to, leaf);
+    a.replace(from, to);
+    source_proof = a.extract_proof(from);
+    check_arena_proof(m, source_proof, source, x);
+    a.pop();
+    ENSURE(a.num_proof_records() == records);
+
+    a.push();
+    auto shared_node = a.arg(n, 1);
+    auto modified = a.mk_app(a.get_decl(n), {leaf, shared_node});
+    a.replace(n, modified);
+    expr_ref partial(m.mk_or(x, shared), m);
+    proof_ref partial_proof = a.extract_proof(n);
+    check_arena_proof(m, partial_proof, root, partial);
+    ENSURE(a.find(from) == from);
+    ENSURE(a.arg(shared_node, 0) == from);
+    proof_ref unaffected = a.extract_proof(leaf);
+    check_arena_proof(m, unaffected, x, x);
+    a.pop();
+    restored = a.extract_proof(n);
+    check_arena_proof(m, restored, root, root);
+    ENSURE(a.num_proof_records() == records);
+    a.push();
+    auto temporary = a.mk_var(10, m.mk_bool_sort());
+    a.pop();
+    rejects([&] { a.extract_proof(temporary); });
+    ENSURE(a.num_proof_records() == records);
+    ENSURE(a.check_invariant());
+}
+
+static void test_quantifier_proofs() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    sort_ref s(m.mk_bool_sort(), m);
+    sort* binder_sort = s.get();
+    symbol name("x");
+    expr_ref x(m.mk_var(0, s), m);
+    expr_ref negated(m.mk_not(x), m);
+    expr_ref body(m.mk_not(negated), m);
+    func_decl_ref pred(m.mk_func_decl(symbol("p"), s, s), m);
+    app_ref pattern_term(m.mk_app(pred, x.get()), m);
+    app_ref pattern(m.mk_pattern(pattern_term.get()), m);
+    expr* patterns[] = {pattern.get()};
+    quantifier_ref forall(m.mk_forall(1, &binder_sort, &name, body, 7, symbol("qid"), symbol("skid"), 1, patterns), m);
+    quantifier_ref exists(m.mk_exists(1, &binder_sort, &name, body), m);
+    quantifier_ref lambda(m.mk_lambda(1, &binder_sort, &name, body), m);
+    for (quantifier* source : {forall.get(), exists.get(), lambda.get()}) {
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        auto n = bridge.import_expr(source);
+        auto from = bridge.import_expr(body);
+        auto to = bridge.import_expr(x);
+        auto mark = a.mark();
+        unsigned records = a.num_proof_records();
+        a.replace(from, to);
+        quantifier_ref expected(m.update_quantifier(source, x), m);
+        proof_ref proof = a.extract_proof(n);
+        check_arena_proof(m, proof, source, expected);
+        a.rollback(mark);
+        ENSURE(a.num_proof_records() == records);
+        proof = a.extract_proof(n);
+        check_arena_proof(m, proof, source, source);
+        ENSURE(a.check_invariant());
+    }
+}
+
+static void test_deep_proof_context() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
+    expr_ref negated(m.mk_not(x), m);
+    expr_ref source(m.mk_not(negated), m);
+    func_decl_ref f(m.mk_func_decl(symbol("f"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+    expr_ref_vector before(m), after(m);
+    before.push_back(source);
+    after.push_back(x);
+    for (unsigned i = 0; i < 512; ++i) {
+        before.push_back(m.mk_app(f, before.back()));
+        after.push_back(m.mk_app(f, after.back()));
+    }
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto root = bridge.import_expr(before.back());
+    auto from = bridge.import_expr(source);
+    auto to = bridge.import_expr(x);
+    a.replace(from, to);
+    proof_ref proof = a.extract_proof(root);
+    check_arena_proof(m, proof, before.back(), after.back());
+    ENSURE(a.check_invariant());
+
+    ast_manager disabled;
+    rewrite_arena unproved(disabled);
+    auto v = unproved.mk_var(0, disabled.mk_bool_sort());
+    ENSURE(unproved.num_proof_records() != 0);
+    rejects([&] { unproved.extract_proof(v); });
+}
+
+static void test_local_explanations() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
+    expr_ref y(m.mk_const(symbol("y"), m.mk_bool_sort()), m);
+    expr_ref truth(m.mk_true(), m);
+    expr_ref middle(m.mk_and(truth, x), m);
+    expr_ref negated(m.mk_not(middle), m);
+    expr_ref source(m.mk_not(negated), m);
+    expr_ref shared(m.mk_and(source, source), m);
+    expr_ref root(m.mk_or(source, shared), m);
+    expr_ref other_negated(m.mk_not(y), m);
+    expr_ref unrelated(m.mk_not(other_negated), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto n = bridge.import_expr(root);
+    auto from = bridge.import_expr(source);
+    auto to = bridge.import_expr(middle);
+    auto leaf = bridge.import_expr(x);
+    auto other = bridge.import_expr(unrelated);
+    auto other_leaf = bridge.import_expr(y);
+    symbol first("basic:not");
+    symbol second("basic:and");
+    symbol irrelevant("unrelated-rule");
+    auto mark = a.mark();
+    a.replace(other, other_leaf, irrelevant);
+    a.replace(from, to, first);
+    a.replace(to, leaf, second);
+    auto reasons = a.explain(n);
+    ENSURE(reasons.size() == 2);
+    ENSURE(reasons.contains(first) && reasons.contains(second));
+    ENSURE(!reasons.contains(irrelevant));
+    expr_ref expected_shared(m.mk_and(x, x), m);
+    expr_ref expected(m.mk_or(x, expected_shared), m);
+    proof_ref proof = a.extract_proof(n);
+    check_arena_proof(m, proof, root, expected);
+    a.rollback(mark);
+    ENSURE(a.explain(n).empty());
+
+    // The replacement uses the target's current version, not its earlier history.
+    expr_ref source_not(m.mk_not(x), m);
+    expr_ref independent(m.mk_not(source_not), m);
+    auto independent_node = bridge.import_expr(independent);
+    a.replace(to, leaf, second);
+    symbol direct("basic:not");
+    a.replace(independent_node, to, direct);
+    reasons = a.explain(independent_node);
+    ENSURE(reasons.size() == 1 && reasons[0] == direct);
+    proof = a.extract_proof(independent_node);
+    ENSURE(m.get_rewrite_rule(proof) == direct);
+    check_arena_proof(m, proof, independent, x);
+    ENSURE(a.check_invariant());
+}
+
+static void test_symbol_justifications() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
+    expr_ref not_x(m.mk_not(x), m), source(m.mk_not(not_x), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    auto from = bridge.import_expr(source), to = bridge.import_expr(x);
+    auto mark = a.mark();
+    symbol rule("basic:not");
+    a.replace(from, to, rule);
+    auto reasons = a.explain(from);
+    ENSURE(reasons.size() == 1 && reasons[0] == rule);
+    rejects([&] { a.extract_proof(from); });
+    m.toggle_proof_mode(PGM_ENABLED);
+    proof_ref proof = a.extract_proof(from);
+    ENSURE(m.get_rewrite_rule(proof) == rule);
+    check_arena_proof(m, proof, source, x);
+    a.rollback(mark);
+    ENSURE(a.explain(from).empty());
+    symbol numeric(7);
+    a.replace(from, to, numeric);
+    proof = a.extract_proof(from);
+    ENSURE(m.get_rewrite_rule(proof) == numeric);
+    check_arena_proof(m, proof, source, x);
+}
+
+void tst_rewrite_arena() {
+    test_tables_and_rollback();
+    test_table_growth();
+    test_forwarding_and_completion();
+    test_cycles_sorts_and_removed_handles();
+    test_push_pop();
+    test_checkpoint_suffix();
+    test_index_reuse();
+    test_quantifier_metadata();
+    test_random_undo();
+    test_bridge_roundtrip();
+    test_bridge_rollback();
+    test_bridge_quantifiers();
+    test_proof_journal();
+    test_quantifier_proofs();
+    test_deep_proof_context();
+    test_local_explanations();
+    test_symbol_justifications();
+}

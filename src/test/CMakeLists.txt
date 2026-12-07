@@ -3,7 +3,7 @@ add_subdirectory(lp)
 ################################################################################
 # z3-test executable
 ################################################################################
-set(z3_test_deps api fuzzing simplex)
+set(z3_test_deps api arena fuzzing simplex)
 add_executable(test-z3
   EXCLUDE_FROM_ALL
   ackermannize.cpp
@@ -20,6 +20,8 @@ add_executable(test-z3
   api_qbmc_recursive.cpp
   parametric_datatype.cpp
   arith_rewriter.cpp
+  rewrite_arena.cpp
+  arena_rewriter.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
   bdd.cpp

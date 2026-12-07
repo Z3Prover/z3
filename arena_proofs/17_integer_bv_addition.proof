@@ -1,0 +1,48 @@
+; Z3 native proof AST, extracted from this example's arena node.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 4
+(let ((a!1 (= ((_ int_to_bv 3) (+ (ubv_to_int s) (ubv_to_int t))) (bvadd s t)))
+      (a!2 (= (bvadd ((_ int_to_bv 3) (ubv_to_int s))
+                     ((_ int_to_bv 3) (ubv_to_int t)))
+              (bvadd s t))))
+  (trans (trans (trans (monotonicity ((_ rewrite |bv:int_to_bv|)
+                                       (= ((_ int_to_bv 3)
+                                            (+ (ubv_to_int s) (ubv_to_int t)))
+                                          (bvadd ((_ int_to_bv 3)
+                                                   (ubv_to_int s))
+                                                 ((_ int_to_bv 3)
+                                                   (ubv_to_int t)))))
+                                     (= a!1 a!2))
+                       (monotonicity (monotonicity ((_ rewrite |bv:int_to_bv|)
+                                                     (= ((_ int_to_bv 3)
+                                                          (ubv_to_int s))
+                                                        s))
+                                                   (= (bvadd ((_ int_to_bv 3)
+                                                               (ubv_to_int s))
+                                                             ((_ int_to_bv 3)
+                                                               (ubv_to_int t)))
+                                                      (bvadd s
+                                                             ((_ int_to_bv 3)
+                                                               (ubv_to_int t)))))
+                                     (= a!2
+                                        (= (bvadd s
+                                                  ((_ int_to_bv 3)
+                                                    (ubv_to_int t)))
+                                           (bvadd s t))))
+                       (= a!1
+                          (= (bvadd s ((_ int_to_bv 3) (ubv_to_int t)))
+                             (bvadd s t))))
+                (monotonicity (monotonicity ((_ rewrite |bv:int_to_bv|)
+                                              (= ((_ int_to_bv 3)
+                                                   (ubv_to_int t))
+                                                 t))
+                                            (= (bvadd s
+                                                      ((_ int_to_bv 3)
+                                                        (ubv_to_int t)))
+                                               (bvadd s t)))
+                              (= (= (bvadd s ((_ int_to_bv 3) (ubv_to_int t)))
+                                    (bvadd s t))
+                                 (= (bvadd s t) (bvadd s t))))
+                (= a!1 (= (bvadd s t) (bvadd s t))))
+         ((_ rewrite |basic:=|) (= (= (bvadd s t) (bvadd s t)) true))
+         (= a!1 true)))

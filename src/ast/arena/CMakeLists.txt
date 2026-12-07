@@ -1,0 +1,43 @@
+z3_add_component(arena
+  SOURCES
+    arena_rewriter.cpp
+    arith_rewriter.cpp
+    basic_rewriter.cpp
+    bv_rewriter.cpp
+    certified_basic_rewriter.cpp
+    certified_arith_rewriter.cpp
+    certified_bv_rewriter.cpp
+    certified_rewrite_builder.cpp
+    generated/Z3ArenaBasicRewriter.c
+    generated/Z3ArenaArithRewriter.c
+    generated/Z3ArenaBvRewriter.c
+    generated/Z3ArenaPilot.c
+    rewrite_builder.cpp
+    rewrite_arena.cpp
+    rewrite_arena_bridge.cpp
+    rewrite_arena_proof.cpp
+  COMPONENT_DEPENDENCIES
+    ast
+    util
+)
+
+set_target_properties(arena PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3ArenaPilot.json" pilot_provenance)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3ArenaPilot.json")
+string(JSON verified GET "${pilot_provenance}" verified)
+if(NOT verified)
+  message(FATAL_ERROR "Arena reducers were not verified")
+endif()
+string(JSON count LENGTH "${pilot_provenance}" files)
+math(EXPR last "${count} - 1")
+foreach(i RANGE 0 ${last})
+  string(JSON path MEMBER "${pilot_provenance}" files ${i})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/${path}")
+  file(SHA256 "${PROJECT_SOURCE_DIR}/${path}" actual)
+  string(JSON expected GET "${pilot_provenance}" files "${path}")
+  if(NOT actual STREQUAL expected)
+    message(FATAL_ERROR "Arena certified reducer ${path} differs; regenerate with fstar/tools/build_arena_pilot.py")
+  endif()
+endforeach()

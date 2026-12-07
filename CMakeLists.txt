@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.26)
 
 file(STRINGS scripts/VERSION.txt Z3_VERSION)
-project(Z3 VERSION ${Z3_VERSION} LANGUAGES CXX)
+project(Z3 VERSION ${Z3_VERSION} LANGUAGES C CXX)
 
 ################################################################################
 # Project version

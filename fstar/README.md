@@ -61,6 +61,72 @@ The Windows installation is local to the build directory. The native
 OCaml producer is separately built and installed in WSL, then linked
 from that installation. See [build options and prerequisites](OCAML_CHECKER_REPORT.md#build-status-and-trust-boundary).
 
+### Certified arena rewrite pilot
+
+`Z3ArenaPilot.fst`, the Basic/Arith/Bv rewriter modules and
+`Z3ArenaPilotTests.fst` began as a standalone four-rule development, independent of
+the legacy checker model contracts. The initial theory modules provide certified
+`reduce` producers for Boolean double negation, binary Int/Real zero
+elimination, positive-coefficient Int bound rounding and full-width BV
+extraction. Return refinements establish checked construction plans, with ghost
+realization specifying the resulting term. The arithmetic producer computes
+the rounded bound using proved-safe machine arithmetic; the separate checker
+validates exact boundary certificates with proved-safe Int64 products.
+
+The pilot uses **F* v2026.12.06, Custard's direct C backend**, rather than the
+older OCaml/Cherry pins above. The checked-in, runtime-free C and its provenance
+are in `src\ast\arena\generated`. Each theory has its own C/header unit;
+shared record layouts are validated and mutable global initialization is
+rejected. Generated files compile as C11. Normal Z3 builds require no F* installation;
+CMake checks that the source, regression and generated-file hashes agree.
+With that F* release available, regenerate using an explicit checkout-built
+SMT backend:
+
+```powershell
+python fstar\tools\build_arena_pilot.py --fstar C:\fstar\fstar\bin\fstar.exe --smt build\z3.exe --build-dir build\arena-pilot
+```
+
+Add `--check` to verify all eleven F* modules and require byte-identical regenerated
+C/header files without updating them. The script also runs in Linux/WSL with
+native paths; this pilot was validated with Linux AArch64 F* and the Windows
+ARM64 checkout Z3 through WSL interop. Its build directory retains
+`verification.log`; provenance records the compiler/backend versions and hashes.
+The modules have their own verification entry point, not the native proof
+checker's OCaml extraction manifest.
+
+`arena::arena_rewriter` registers certified Basic/Arith/Bv adapters by default
+in a separate family-indexed registry. It tries certified reduction before
+native reduction and never invokes the native reducer after certified success.
+Failed certified attempts roll back their scratch allocations before fallback.
+Uncovered rewrites remain native and uncertified. Extend the F* theory modules
+to port further rules; register additional families with
+`register_certified_plugin`, and remove native fallback only when fully ported.
+Accepted steps use the source application's declaration name as the symbol in
+the existing deferred, node-local proof journal; internal rule IDs need no
+proof-label name mapping. The arena unit tests exercise producers, checker
+mutations, dispatch/fallback bypass, index reuse, rollback and proof extraction.
+
+The F* proofs cover local matching/guards and the associated value identities.
+Faithful C++ marshaling, construction-plan interpretation, arena mutation,
+proof reconstruction, extraction and
+compilation remain explicit trust boundaries; this is not whole-arena
+verification or certification of arbitrary symbol-annotated proof leaves.
+See the certified-pilot section of `Arena.md` for exact coverage.
+The completed planned BV expansion is tracked in `ArenaCertified.md`: 548
+direct certified applications pass, with native fallback retained for unported
+patterns. This is not complete parity with every legacy BV rewrite.
+The BV producer filters candidate plans through an independent applicability
+checker whose soundness theorem connects the source and interpreted plan for
+every faithful valuation. Uncertified candidates return failure. The semantic
+proof and certificate modules are verified before the producers and included
+in provenance; their ghost definitions are erased during C extraction.
+Certificate proofs are split into the snapshot/plan model, common projections,
+extra rule proofs, extended rule proofs, and a public certificate facade.
+The generator verifies these bottom-up using F*'s checked-module cache, records
+per-module wall times, and saves individual SMT query statistics in
+`verification.log`. Unchanged valid modules are reused; changing a rule-group
+proof does not require reproving unrelated groups or the semantic library.
+
 ### Standalone Cherry checker
 
 The native checker also has a **Cherry-generated C kernel and C++ frontend**,

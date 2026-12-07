@@ -1,0 +1,611 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "ast/arena/certified_rewrite_builder.h"
+#include "ast/arena/generated/Z3ArenaPilot.h"
+#include <algorithm>
+#include <stdexcept>
+
+namespace arena {
+
+static decl_kind bv_operator(unsigned op) {
+    switch (op) {
+    case 9: return OP_BNOT;
+    case 10: return OP_BNEG;
+    case 11: return OP_BADD;
+    case 12: return OP_BSUB;
+    case 13: return OP_BMUL;
+    case 14: return OP_BAND;
+    case 15: return OP_BOR;
+    case 16: return OP_BXOR;
+    case 17: return OP_CONCAT;
+    case 18: return OP_ZERO_EXT;
+    case 19: return OP_SIGN_EXT;
+    case 20: return OP_BSHL;
+    case 21: return OP_BLSHR;
+    case 22: return OP_BASHR;
+    case 28: return OP_ULT;
+    case 29: return OP_ULEQ;
+    case 30: return OP_UGT;
+    case 31: return OP_UGEQ;
+    case 32: return OP_SLT;
+    case 33: return OP_SLEQ;
+    case 34: return OP_SGT;
+    case 35: return OP_SGEQ;
+    case 36: return OP_BUDIV;
+    case 37: return OP_BUREM;
+    case 38: return OP_BSDIV;
+    case 39: return OP_BSREM;
+    case 40: return OP_BSMOD;
+    case 41: return OP_BUDIV_I;
+    case 42: return OP_BUREM_I;
+    case 43: return OP_BSDIV_I;
+    case 44: return OP_BSREM_I;
+    case 45: return OP_BSMOD_I;
+    case 46: return OP_BIT2BOOL;
+    case 48: return OP_INT2BV;
+    case 49: return OP_UBV2INT;
+    case 50: return OP_SBV2INT;
+    default: throw std::invalid_argument("invalid certified BV operator tag");
+    }
+}
+
+Z3ArenaPilot_node certified_rewrite_builder::view(node_id n) const {
+    Z3ArenaPilot_node result{};
+    result.id = result.arg0 = result.arg1 = result.arg2 = node_id::null_index;
+    result.sort_tag = 4;
+    if (n.index == node_id::null_index) return result;
+    n = b.a.find(n);
+    result.id = n.index;
+    auto* s = b.a.get_sort(n);
+    if (b.is_bool(n)) result.sort_tag = 0;
+    else if (b.arith.is_int(s)) result.sort_tag = 1;
+    else if (b.arith.is_real(s)) result.sort_tag = 2;
+    else if (b.bv.is_bv_sort(s)) {
+        result.sort_tag = 3;
+        result.width = b.bv.get_bv_size(s);
+    }
+    result.arity = b.a.num_args(n);
+    if (result.arity > 0) result.arg0 = b.a.arg(n, 0).index;
+    if (result.arity > 1) result.arg1 = b.a.arg(n, 1).index;
+    if (result.arity > 2) result.arg2 = b.a.arg(n, 2).index;
+    if (b.a.get_kind(n) != AST_APP) return result;
+    auto* decl = b.a.get_decl(n);
+    result.parameters = decl->get_num_parameters();
+    if (b.is_basic(n, OP_NOT)) result.op = 1;
+    else if (b.is_arith(n, OP_ADD)) result.op = 2;
+    else if (b.is_arith(n, OP_MUL)) result.op = 3;
+    else if (b.is_arith(n, OP_LT)) result.op = 4;
+    else if (b.is_arith(n, OP_LE)) result.op = 7;
+    else if (b.is_arith(n, OP_SUB)) result.op = 80;
+    else if (b.is_arith(n, OP_UMINUS)) result.op = 81;
+    else if (b.is_basic(n, OP_EQ)) result.op = 51;
+    else if (b.is_basic(n, OP_ITE)) result.op = 52;
+    else if (b.is_bv(n, OP_EXTRACT) && result.parameters == 2 &&
+             decl->get_parameter(0).is_int() && decl->get_parameter(1).is_int() &&
+             decl->get_parameter(0).get_int() >= 0 && decl->get_parameter(1).get_int() >= 0) {
+        result.op = 8;
+        result.high = decl->get_parameter(0).get_int();
+        result.low = decl->get_parameter(1).get_int();
+    }
+    else if (decl->get_family_id() == b.bv.get_family_id()) {
+        switch (decl->get_decl_kind()) {
+        case OP_BNOT: result.op = 9; break;
+        case OP_BNEG: result.op = 10; break;
+        case OP_BADD: result.op = 11; break;
+        case OP_BSUB: result.op = 12; break;
+        case OP_BMUL: result.op = 13; break;
+        case OP_BAND: result.op = 14; break;
+        case OP_BOR: result.op = 15; break;
+        case OP_BXOR: result.op = 16; break;
+        case OP_CONCAT: result.op = 17; break;
+        case OP_ZERO_EXT: result.op = 18; break;
+        case OP_SIGN_EXT: result.op = 19; break;
+        case OP_BSHL: result.op = 20; break;
+        case OP_BLSHR: result.op = 21; break;
+        case OP_BASHR: result.op = 22; break;
+        case OP_ROTATE_LEFT: result.op = 23; break;
+        case OP_ROTATE_RIGHT: result.op = 24; break;
+        case OP_EXT_ROTATE_LEFT: result.op = 25; break;
+        case OP_EXT_ROTATE_RIGHT: result.op = 26; break;
+        case OP_REPEAT: result.op = 27; break;
+        case OP_ULT: result.op = 28; break;
+        case OP_ULEQ: result.op = 29; break;
+        case OP_UGT: result.op = 30; break;
+        case OP_UGEQ: result.op = 31; break;
+        case OP_SLT: result.op = 32; break;
+        case OP_SLEQ: result.op = 33; break;
+        case OP_SGT: result.op = 34; break;
+        case OP_SGEQ: result.op = 35; break;
+        case OP_BUDIV: result.op = 36; break;
+        case OP_BUREM: result.op = 37; break;
+        case OP_BSDIV: result.op = 38; break;
+        case OP_BSREM: result.op = 39; break;
+        case OP_BSMOD: result.op = 40; break;
+        case OP_BUDIV_I: result.op = 41; break;
+        case OP_BUREM_I: result.op = 42; break;
+        case OP_BSDIV_I: result.op = 43; break;
+        case OP_BSREM_I: result.op = 44; break;
+        case OP_BSMOD_I: result.op = 45; break;
+        case OP_BIT2BOOL: result.op = 46; break;
+        case OP_MKBV: result.op = 47; break;
+        case OP_INT2BV: result.op = 48; break;
+        case OP_UBV2INT: result.op = 49; break;
+        case OP_SBV2INT: result.op = 50; break;
+        case OP_BCOMP: result.op = 55; break;
+        case OP_BREDOR: result.op = 56; break;
+        case OP_BREDAND: result.op = 57; break;
+        case OP_BNEG_OVFL: result.op = 58; break;
+        case OP_BSDIV_OVFL: result.op = 59; break;
+        case OP_BUADD_OVFL: result.op = 60; break;
+        case OP_BUSUB_OVFL: result.op = 61; break;
+        case OP_BSADD_OVFL: result.op = 62; break;
+        case OP_BSSUB_OVFL: result.op = 63; break;
+        case OP_BUMUL_NO_OVFL: result.op = 64; break;
+        case OP_BUMUL_OVFL: result.op = 65; break;
+        case OP_BSMUL_NO_OVFL: result.op = 66; break;
+        case OP_BSMUL_NO_UDFL: result.op = 67; break;
+        case OP_BSMUL_OVFL: result.op = 68; break;
+        case OP_CARRY: result.op = 74; break;
+        case OP_XOR3: result.op = 75; break;
+        case OP_BNAND: result.op = 77; break;
+        case OP_BNOR: result.op = 78; break;
+        case OP_BXNOR: result.op = 79; break;
+        default: break;
+        }
+        if (result.parameters == 1 && decl->get_parameter(0).is_int() && decl->get_parameter(0).get_int() >= 0)
+            result.high = decl->get_parameter(0).get_int();
+        else if (result.parameters != 0 && result.op != 0)
+            result.op = 0;
+    }
+    rational value;
+    if (b.numeral(n, value)) {
+        result.op = value.is_zero() ? 5 : 6;
+        result.number_valid = value.is_int32();
+        if (result.number_valid) result.number = value.get_int32();
+    }
+    else if (b.bv_numeral(n, value)) {
+        result.op = 76;
+        result.value_valid = value.is_unsigned();
+        if (result.value_valid) result.value = value.get_unsigned();
+        if (value.is_zero()) result.constant |= 1;
+        if (value.is_one()) result.constant |= 2;
+        unsigned shift;
+        if (value.is_power_of_two(shift)) {
+            result.constant |= 32;
+            result.power = shift;
+            if (shift == result.width - 1) result.constant |= 8;
+        }
+        auto next = value + rational(1);
+        if (next.is_power_of_two(shift)) {
+            if (shift == result.width) result.constant |= 4;
+            if (shift == result.width - 1) result.constant |= 16;
+        }
+    }
+    return result;
+}
+
+Z3ArenaPilot_request certified_rewrite_builder::describe(node_id source, node_id target) const {
+    Z3ArenaPilot_request p{};
+    p.source = view(source);
+    p.target = view(target);
+    p.left = view({p.source.arg0});
+    p.right = view({p.source.arg1});
+    p.factor = view({p.left.arg0});
+    p.atom = view({p.left.arg1});
+    p.bound = view({p.target.arg1});
+    p.third = view({p.source.arg2});
+    p.right0 = view({p.right.arg0});
+    p.right1 = view({p.right.arg1});
+    return p;
+}
+
+Z3ArenaPilot_request certified_rewrite_builder::input(node_id source) const {
+    return describe(source, source);
+}
+
+Z3ArenaPilot_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
+    auto p = input(source);
+    p.flat = params.get_bool("flat", true);
+    p.extract_prop = params.get_bool("bv_extract_prop", false);
+    p.elim_sign_ext = params.get_bool("elim_sign_ext", true);
+    p.not_simpl = params.get_bool("bv_not_simpl", false);
+    p.hi_div0 = params.get_bool("hi_div0", true);
+    p.bit2bool = params.get_bool("bit2bool", true);
+    p.split_concat_eq = params.get_bool("split_concat_eq", false);
+    return p;
+}
+
+Z3ArenaPilot_request certified_rewrite_builder::input_eq(node_id lhs, node_id rhs, params_ref const& params) const {
+    auto p = input(lhs, params);
+    p.source = {};
+    p.left = view(lhs);
+    p.right = view(rhs);
+    p.source.id = p.left.id;
+    p.source.op = 51;
+    p.source.sort_tag = 0;
+    p.source.arity = 2;
+    p.source.arg0 = p.left.id;
+    p.source.arg1 = p.right.id;
+    p.factor = view({p.left.arg0});
+    p.atom = view({p.left.arg1});
+    p.right0 = view({p.right.arg0});
+    p.right1 = view({p.right.arg1});
+    return p;
+}
+
+br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan const& plan, node_id& result, symbol& rule) {
+    if (plan.kind == 0) return BR_FAILED;
+    if (plan.kind == 1) result = b.a.find({plan.result});
+    else if (plan.kind == 2) {
+        auto operand = b.a.find({plan.operand});
+        auto bound = b.number(rational(plan.number), b.arith.mk_int());
+        result = b.mk_arith(OP_LE, {operand, bound});
+    }
+    else {
+        node_id x{plan.operand}, y{plan.second};
+        auto width = [&](node_id n) { return b.bv.get_bv_size(b.a.get_sort(n)); };
+        auto numeral = [&](int value, unsigned w) { return b.bv_number(rational(value), w); };
+        auto extract = [&](unsigned high, unsigned low, node_id n) {
+            if (low == 0 && high + 1 == width(n)) return n;
+            parameter ps[] = {parameter(high), parameter(low)};
+            return b.mk_bv(OP_EXTRACT, {n}, 2, ps);
+        };
+        auto extend = [&](bool sign, unsigned count, node_id n) {
+            if (count == 0) return n;
+            parameter p(count);
+            return b.mk_bv(sign ? OP_SIGN_EXT : OP_ZERO_EXT, {n}, 1, &p);
+        };
+        auto bit = [&](node_id n, unsigned index) {
+            parameter p(index);
+            return b.mk_bv(OP_BIT2BOOL, {n}, 1, &p);
+        };
+        auto concat = [&](vector<node_id> const& args) {
+            if (args.empty()) throw std::invalid_argument("empty certified concatenation");
+            return args.size() == 1 ? args[0] : b.mk_bv(OP_CONCAT, args);
+        };
+        auto repeat = [&](unsigned count, node_id n) {
+            if (count == 1) return n;
+            parameter p(count);
+            return b.mk_bv(OP_REPEAT, {n}, 1, &p);
+        };
+        auto int2bv = [&](node_id n, unsigned w) {
+            parameter p(w);
+            return b.mk_bv(OP_INT2BV, {n}, 1, &p);
+        };
+        auto equality = [&](node_id lhs, node_id rhs) { return b.mk_basic(OP_EQ, {lhs, rhs}); };
+        switch (plan.kind) {
+        case 3: result = numeral(plan.number, plan.width); break;
+        case 4: result = b.boolean(plan.number != 0); break;
+        case 5: result = b.mk_bv(bv_operator(plan.opcode), {x}); break;
+        case 6: result = b.mk_bv(bv_operator(plan.opcode), {x, y}); break;
+        case 7: result = extract(plan.high, plan.low, x); break;
+        case 8: result = extend(plan.opcode == 19, plan.high, x); break;
+        case 100: {
+            vector<node_id> args = b.args(x);
+            auto original = b.args({plan.result});
+            for (unsigned i = 1; i < original.size(); ++i) args.push_back(original[i]);
+            result = b.mk_bv(bv_operator(plan.opcode), args);
+            break;
+        }
+        case 101: {
+            auto negative = b.mk_bv(OP_BNEG, {y});
+            result = b.mk_bv(OP_BADD, {x, negative});
+            break;
+        }
+        case 102: {
+            vector<node_id> args;
+            for (auto child : b.args(x)) args.push_back(b.mk_bv(OP_BNEG, {child}));
+            result = b.mk_bv(OP_BADD, args);
+            break;
+        }
+        case 105: {
+            vector<node_id> pieces;
+            unsigned offset = width(x);
+            for (auto child : b.args(x)) {
+                unsigned w = width(child);
+                offset -= w;
+                if (offset > plan.high || offset + w <= plan.low) continue;
+                unsigned high = std::min(plan.high, offset + w - 1) - offset;
+                unsigned low = std::max(plan.low, offset) - offset;
+                pieces.push_back(extract(high, low, child));
+            }
+            result = concat(pieces);
+            break;
+        }
+        case 108: {
+            node_id fill;
+            if (plan.opcode == 19) {
+                auto msb = extract(width(x) - 1, width(x) - 1, x);
+                fill = repeat(plan.high, msb);
+            }
+            else fill = numeral(0, plan.high);
+            result = concat({fill, x});
+            break;
+        }
+        case 109: {
+            auto child = b.a.arg(x, 0);
+            auto w = width(child);
+            auto count = plan.high - std::max(plan.low, w) + 1;
+            node_id fill;
+            if (b.is_bv(x, OP_SIGN_EXT)) {
+                auto msb = extract(w - 1, w - 1, child);
+                fill = repeat(count, msb);
+            }
+            else fill = numeral(0, count);
+            if (plan.low >= w) result = fill;
+            else {
+                auto lower = extract(w - 1, plan.low, child);
+                result = concat({fill, lower});
+            }
+            break;
+        }
+        case 110: {
+            auto t = extract(plan.high, plan.low, b.a.arg(x, 1));
+            auto e = extract(plan.high, plan.low, b.a.arg(x, 2));
+            result = b.mk_basic(OP_ITE, {b.a.arg(x, 0), t, e});
+            break;
+        }
+        case 111: {
+            vector<node_id> args;
+            for (auto child : b.args(x)) args.push_back(extract(plan.high, plan.low, child));
+            result = b.mk_bv(b.a.get_decl(x)->get_decl_kind(), args);
+            break;
+        }
+        case 112: {
+            auto comparison = b.mk_bv(bv_operator(plan.opcode), {x, y});
+            result = b.mk_basic(OP_NOT, {comparison});
+            break;
+        }
+        case 113: result = equality(x, y); break;
+        case 114: {
+            auto lower = extract(plan.width - plan.high - 1, 0, x);
+            auto zero = numeral(0, plan.high);
+            result = concat({lower, zero});
+            break;
+        }
+        case 115: {
+            auto zero = numeral(0, plan.high);
+            auto upper = extract(plan.width - 1, plan.high, x);
+            result = concat({zero, upper});
+            break;
+        }
+        case 116: case 137: {
+            auto sign = bit(x, width(x) - 1);
+            auto t = numeral(plan.kind == 137 ? 1 : -1, width(x));
+            auto e = numeral(plan.kind == 137 ? -1 : 0, width(x));
+            result = b.mk_basic(OP_ITE, {sign, t, e});
+            break;
+        }
+        case 117: {
+            auto lower = extract(plan.width - plan.high - 1, 0, x);
+            auto upper = extract(plan.width - 1, plan.width - plan.high, x);
+            result = concat({lower, upper});
+            break;
+        }
+        case 118: {
+            vector<node_id> args(plan.high, x);
+            result = concat(args);
+            break;
+        }
+        case 119: {
+            auto lower = extract(plan.high - 1, 0, x);
+            auto upper = extract(plan.width - 1, plan.high, x);
+            result = concat({lower, upper});
+            break;
+        }
+        case 120: result = b.a.arg(x, plan.high); break;
+        case 121: result = bit(x, plan.high); break;
+        case 122: {
+            auto child = bit(b.a.arg(x, 0), plan.high);
+            result = b.mk_basic(OP_NOT, {child});
+            break;
+        }
+        case 123: {
+            auto args = b.args(x);
+            unsigned index = plan.high;
+            result = {};
+            for (unsigned i = args.size(); i > 0; --i) {
+                if (index < width(args[i - 1])) { result = bit(args[i - 1], index); break; }
+                index -= width(args[i - 1]);
+            }
+            if (result.index == node_id::null_index) throw std::invalid_argument("invalid certified bit index");
+            break;
+        }
+        case 124: {
+            auto t = bit(b.a.arg(x, 1), plan.high);
+            auto e = bit(b.a.arg(x, 2), plan.high);
+            result = b.mk_basic(OP_ITE, {b.a.arg(x, 0), t, e});
+            break;
+        }
+        case 125: {
+            vector<node_id> args;
+            for (auto child : b.args(x)) args.push_back(bit(child, plan.high));
+            auto kind = b.is_bv(x, OP_BAND) ? OP_AND : b.is_bv(x, OP_BOR) ? OP_OR : OP_XOR;
+            if (kind != OP_XOR) result = b.mk_basic(kind, args);
+            else {
+                result = args[0];
+                for (unsigned i = 1; i < args.size(); ++i) result = b.mk_basic(OP_XOR, {result, args[i]});
+            }
+            break;
+        }
+        case 126: {
+            auto args = b.args({source.index == node_id::null_index ? plan.result : source.index});
+            vector<node_id> pieces;
+            auto one = numeral(1, 1), zero = numeral(0, 1);
+            for (unsigned i = args.size(); i > 0; --i) pieces.push_back(b.mk_basic(OP_ITE, {args[i - 1], one, zero}));
+            result = concat(pieces);
+            break;
+        }
+        case 127: {
+            bool left = b.is_bv(x, OP_CONCAT);
+            auto parts = b.args(left ? x : y);
+            auto opposite = left ? y : x;
+            unsigned offset = width(opposite);
+            vector<node_id> conjuncts;
+            for (auto part : parts) {
+                unsigned w = width(part);
+                offset -= w;
+                auto other = extract(offset + w - 1, offset, opposite);
+                conjuncts.push_back(equality(part, other));
+            }
+            result = b.mk_basic(OP_AND, conjuncts);
+            break;
+        }
+        case 128: {
+            auto value = bit(x, 0);
+            rational number;
+            b.bv_numeral(y, number);
+            result = number.is_one() ? value : b.mk_basic(OP_NOT, {value});
+            break;
+        }
+        case 129: {
+            node_id condition;
+            if (plan.opcode == 55) condition = equality(x, y);
+            else {
+                auto constant = numeral(plan.opcode == 56 ? 0 : -1, width(x));
+                condition = equality(x, constant);
+                if (plan.opcode == 56) condition = b.mk_basic(OP_NOT, {condition});
+            }
+            auto one = numeral(1, 1), zero = numeral(0, 1);
+            result = b.mk_basic(OP_ITE, {condition, one, zero});
+            break;
+        }
+        case 130: {
+            vector<node_id> args;
+            for (auto child : b.args(x)) args.push_back(int2bv(child, plan.width));
+            auto op = b.a.get_decl(x)->get_decl_kind();
+            result = b.mk_bv(op == OP_ADD ? OP_BADD : op == OP_MUL ? OP_BMUL : op == OP_SUB ? OP_BSUB : OP_BNEG, args);
+            break;
+        }
+        case 131: {
+            auto value = b.mk_bv(OP_UBV2INT, {x});
+            auto modulus = b.number(rational::power_of_two(width(x)), b.arith.mk_int());
+            auto negative = b.mk_arith(OP_SUB, {value, modulus});
+            auto sign = bit(x, width(x) - 1);
+            result = b.mk_basic(OP_ITE, {sign, negative, value});
+            break;
+        }
+        case 132: {
+            unsigned offset = width(x);
+            vector<node_id> summands;
+            for (auto child : b.args(x)) {
+                offset -= width(child);
+                auto value = b.mk_bv(OP_UBV2INT, {child});
+                if (offset) {
+                    auto coefficient = b.number(rational::power_of_two(offset), b.arith.mk_int());
+                    value = b.mk_arith(OP_MUL, {coefficient, value});
+                }
+                summands.push_back(value);
+            }
+            result = summands.size() == 1 ? summands[0] : b.mk_arith(OP_ADD, summands);
+            break;
+        }
+        case 133: case 134: {
+            auto zero_kind = plan.opcode == 36 ? OP_BUDIV0 : plan.opcode == 37 ? OP_BUREM0 :
+                             plan.opcode == 38 ? OP_BSDIV0 : plan.opcode == 39 ? OP_BSREM0 : OP_BSMOD0;
+            auto undefined = b.mk_bv(zero_kind, {x});
+            if (plan.kind == 134) result = undefined;
+            else {
+                auto fixed = b.mk_bv(bv_operator(plan.opcode + 5), {x, y});
+                auto zero = numeral(0, width(x));
+                auto condition = equality(y, zero);
+                result = b.mk_basic(OP_ITE, {condition, undefined, fixed});
+            }
+            break;
+        }
+        case 135: {
+            auto mask = b.bv_number(rational::power_of_two(plan.high) - rational(1), width(x));
+            result = b.mk_bv(OP_BAND, {x, mask});
+            break;
+        }
+        case 138: case 139: {
+            auto minimum = b.bv_number(-rational::power_of_two(width(x) - 1), width(x));
+            auto lhs = equality(x, minimum);
+            if (plan.kind == 138) result = lhs;
+            else {
+                auto all = numeral(-1, width(y));
+                auto rhs = equality(y, all);
+                result = b.mk_basic(OP_AND, {lhs, rhs});
+            }
+            break;
+        }
+        case 140: {
+            auto sum = b.mk_bv(OP_BADD, {x, y});
+            result = b.mk_bv(OP_ULT, {sum, x});
+            break;
+        }
+        case 142: {
+            auto value = b.mk_bv(plan.opcode == 62 ? OP_BADD : OP_BSUB, {x, y});
+            unsigned msb = width(x) - 1;
+            auto sx = bit(x, msb), sy = bit(y, msb), sr = bit(value, msb);
+            auto same_sign = equality(sx, sy);
+            auto same_result = equality(sx, sr);
+            auto changed = b.mk_basic(OP_NOT, {same_result});
+            if (plan.opcode == 63) same_sign = b.mk_basic(OP_NOT, {same_sign});
+            result = b.mk_basic(OP_AND, {same_sign, changed});
+            break;
+        }
+        case 143: {
+            unsigned w = width(x);
+            bool sign = plan.opcode != 64 && plan.opcode != 65;
+            auto lhs = extend(sign, w, x), rhs = extend(sign, w, y);
+            auto product = b.mk_bv(OP_BMUL, {lhs, rhs});
+            if (!sign) {
+                auto high = extract(2 * w - 1, w, product);
+                auto zero = numeral(0, w);
+                result = equality(high, zero);
+                if (plan.opcode == 65) result = b.mk_basic(OP_NOT, {result});
+            }
+            else {
+                auto lower = b.bv_number(-rational::power_of_two(w - 1), 2 * w);
+                auto upper = b.bv_number(rational::power_of_two(w - 1) - rational(1), 2 * w);
+                auto above = b.mk_bv(OP_SLEQ, {product, upper});
+                auto below = b.mk_bv(OP_SLEQ, {lower, product});
+                if (plan.opcode == 66) result = above;
+                else if (plan.opcode == 67) result = below;
+                else {
+                    auto both = b.mk_basic(OP_AND, {above, below});
+                    result = b.mk_basic(OP_NOT, {both});
+                }
+            }
+            break;
+        }
+        case 144: {
+            auto z = b.a.find({plan.third});
+            auto xy = b.mk_basic(OP_AND, {x, y});
+            auto xz = b.mk_basic(OP_AND, {x, z});
+            auto yz = b.mk_basic(OP_AND, {y, z});
+            result = b.mk_basic(OP_OR, {xy, xz, yz});
+            break;
+        }
+        case 145: {
+            auto xy = b.mk_basic(OP_XOR, {x, y});
+            result = b.mk_basic(OP_XOR, {xy, {plan.third}});
+            break;
+        }
+        case 146: {
+            vector<node_id> pieces;
+            for (auto child : b.args(x)) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
+            result = concat(pieces);
+            break;
+        }
+        case 147: {
+            auto op = plan.opcode == 77 ? OP_BAND : plan.opcode == 78 ? OP_BOR : OP_BXOR;
+            auto value = b.mk_bv(op, {x, y});
+            result = b.mk_bv(OP_BNOT, {value});
+            break;
+        }
+        default: throw std::invalid_argument("invalid certified construction plan");
+        }
+    }
+    if (source.index != node_id::null_index) rule = b.a.get_decl(source)->get_name();
+    return BR_REWRITE_FULL;
+}
+
+verified_rule certified_rewrite_builder::check(node_id source, node_id target) const {
+    return static_cast<verified_rule>(Z3ArenaPilot_check(describe(source, target)));
+}
+
+}

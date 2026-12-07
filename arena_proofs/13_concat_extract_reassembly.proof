@@ -1,0 +1,9 @@
+; Z3 native proof AST, extracted from this example's arena node.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 2
+(trans (monotonicity ((_ rewrite |bv:concat|)
+                       (= (concat ((_ extract 7 4) b) ((_ extract 3 0) b)) b))
+                     (= (= (concat ((_ extract 7 4) b) ((_ extract 3 0) b)) b)
+                        (= b b)))
+       ((_ rewrite |basic:=|) (= (= b b) true))
+       (= (= (concat ((_ extract 7 4) b) ((_ extract 3 0) b)) b) true))

@@ -1,0 +1,4 @@
+; Z3 native proof AST, extracted from this example's arena node.
+; Variable declarations are in the corresponding .input.smt2.
+; Proof checker: PASS; discharged rewrite side conditions: 1
+((_ rewrite |arith:<|) (= (< (* 2 x) 5) (<= x 2)))

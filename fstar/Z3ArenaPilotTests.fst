@@ -1,0 +1,249 @@
+module Z3ArenaPilotTests
+
+#set-options "--smtencoding.nl_arith_repr native --fuel 3 --ifuel 1 --z3rlimit 50"
+
+open Z3ArenaPilot
+module I = FStar.Int32
+module B = Z3ArenaBasicRewriter
+module A = Z3ArenaArithRewriter
+module V = Z3ArenaBvRewriter
+module C = Z3ArenaBvCertificates
+
+let empty : node = {
+  id = 0ul; op = 0ul; sort_tag = 4ul; width = 0ul; arity = 0ul; parameters = 0ul;
+  arg0 = 0ul; arg1 = 0ul; arg2 = 0ul; high = 0ul; low = 0ul; number = I.zero; number_valid = false;
+  value = 0ul; value_valid = false; constant = 0ul; power = 0ul;
+}
+
+let not_not : request = {
+  source = { empty with id = 3ul; op = 1ul; sort_tag = 0ul; arity = 1ul; arg0 = 2ul };
+  target = { empty with id = 1ul; sort_tag = 0ul };
+  left = { empty with id = 2ul; op = 1ul; sort_tag = 0ul; arity = 1ul; arg0 = 1ul };
+  right = empty; atom = empty; factor = empty; bound = empty;
+  third = empty; right0 = empty; right1 = empty;
+  flat = true; extract_prop = false; elim_sign_ext = true; not_simpl = false;
+  hi_div0 = true; bit2bool = true; split_concat_eq = false;
+}
+
+let add_zero : request = {
+  source = { empty with id = 3ul; op = 2ul; sort_tag = 1ul; arity = 2ul; arg0 = 1ul; arg1 = 2ul };
+  target = { empty with id = 1ul; sort_tag = 1ul };
+  left = { empty with id = 1ul; sort_tag = 1ul };
+  right = { empty with id = 2ul; op = 5ul; sort_tag = 1ul; parameters = 2ul; number_valid = true };
+  atom = empty; factor = empty; bound = empty;
+  third = empty; right0 = empty; right1 = empty;
+  flat = true; extract_prop = false; elim_sign_ext = true; not_simpl = false;
+  hi_div0 = true; bit2bool = true; split_concat_eq = false;
+}
+
+let rounded : request = {
+  source = { empty with id = 5ul; op = 4ul; sort_tag = 0ul; arity = 2ul; arg0 = 3ul; arg1 = 4ul };
+  target = { empty with id = 7ul; op = 7ul; sort_tag = 0ul; arity = 2ul; arg0 = 1ul; arg1 = 6ul };
+  left = { empty with id = 3ul; op = 3ul; sort_tag = 1ul; arity = 2ul; arg0 = 2ul; arg1 = 1ul };
+  right = { empty with id = 4ul; op = 6ul; sort_tag = 1ul; parameters = 2ul;
+                       number = I.int_to_t 5; number_valid = true };
+  atom = { empty with id = 1ul; sort_tag = 1ul };
+  factor = { empty with id = 2ul; op = 6ul; sort_tag = 1ul; parameters = 2ul;
+                        number = I.int_to_t 2; number_valid = true };
+  bound = { empty with id = 6ul; op = 6ul; sort_tag = 1ul; parameters = 2ul;
+                       number = I.int_to_t 2; number_valid = true };
+  third = empty; right0 = empty; right1 = empty;
+  flat = true; extract_prop = false; elim_sign_ext = true; not_simpl = false;
+  hi_div0 = true; bit2bool = true; split_concat_eq = false;
+}
+
+let extract_full : request = {
+  source = { empty with id = 2ul; op = 8ul; sort_tag = 3ul; arity = 1ul; parameters = 2ul;
+                        arg0 = 1ul; width = 8ul; high = 7ul };
+  target = { empty with id = 1ul; sort_tag = 3ul; width = 8ul };
+  left = { empty with id = 1ul; sort_tag = 3ul; width = 8ul };
+  right = empty; atom = empty; factor = empty; bound = empty;
+  third = empty; right0 = empty; right1 = empty;
+  flat = true; extract_prop = false; elim_sign_ext = true; not_simpl = false;
+  hi_div0 = true; bit2bool = true; split_concat_eq = false;
+}
+
+let lemma_controls () : Lemma True =
+  assert_norm (check not_not = 1ul);
+  assert_norm (check { not_not with target = { not_not.target with id = 9ul } } = 0ul);
+  assert_norm (check { not_not with left = { not_not.left with sort_tag = 1ul } } = 0ul);
+  assert_norm (check { not_not with source = { not_not.source with arity = 2ul } } = 0ul);
+  assert_norm (check { not_not with source = { not_not.source with op = 0ul } } = 0ul);
+  assert_norm (check add_zero = 2ul);
+  assert_norm (check { add_zero with right = { add_zero.right with number = I.one } } = 0ul);
+  assert_norm (check { add_zero with target = { add_zero.target with sort_tag = 2ul } } = 0ul);
+  assert_norm (check rounded = 3ul);
+  assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t 3 } } = 0ul);
+  assert_norm (check { rounded with factor = { rounded.factor with number = I.zero } } = 0ul);
+  assert_norm (check { rounded with factor = { rounded.factor with op = 5ul } } = 0ul);
+  assert_norm (check { rounded with factor = { rounded.factor with number = I.int_to_t (-2) } } = 0ul);
+  assert_norm (check { rounded with right = { rounded.right with number_valid = false } } = 0ul);
+  assert_norm (check { rounded with right = { rounded.right with number = I.int_to_t (-5) };
+                                   bound = { rounded.bound with number = I.int_to_t (-3) } } = 3ul);
+  assert_norm (check { rounded with factor = { rounded.factor with number = I.int_to_t 2147483647 };
+                                   right = { rounded.right with number = I.int_to_t 2147483647 };
+                                   bound = { rounded.bound with op = 5ul; number = I.zero } } = 3ul);
+  assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t 2147483647 } } = 0ul);
+  assert_norm (check { rounded with bound = { rounded.bound with number = I.int_to_t (-2147483648) } } = 0ul);
+  assert_norm (check extract_full = 4ul);
+  assert_norm (check { extract_full with source = { extract_full.source with high = 6ul } } = 0ul);
+  assert_norm (check { extract_full with source = { extract_full.source with low = 1ul } } = 0ul);
+  assert_norm (check { extract_full with target = { extract_full.target with width = 7ul } } = 0ul);
+  assert_norm (check { extract_full with left = { extract_full.left with width = 0ul } } = 0ul);
+  assert_norm (check { extract_full with target = { extract_full.target with id = 4294967295ul } } = 0ul)
+
+let lemma_producer_controls () : Lemma True =
+  let b = B.reduce not_not in
+  assert_norm (b.rule = 1ul /\ b.kind = 1ul /\ b.result = 1ul);
+  let a = A.reduce add_zero in
+  assert_norm (a.rule = 2ul /\ a.kind = 1ul /\ a.result = 1ul);
+  let q = A.reduce rounded in
+  assert_norm (q.rule = 3ul /\ q.kind = 2ul /\ q.operand = 1ul /\ q.number = I.int_to_t 2);
+  let negative = A.reduce { rounded with right = { rounded.right with number = I.int_to_t (-5) } } in
+  assert_norm (negative.rule = 3ul /\ negative.number = I.int_to_t (-3));
+  let v = V.reduce extract_full in
+  assert_norm (v.rule = 4ul /\ v.kind = 1ul /\ v.result = 1ul);
+  assert_norm ((A.reduce not_not).kind = 0ul);
+  assert_norm ((B.reduce rounded).kind = 0ul);
+  assert_norm ((V.reduce { extract_full with source = { extract_full.source with high = 6ul } }).kind = 0ul);
+  assert_norm ((B.reduce { not_not with left = { not_not.left with arg0 = 4294967295ul } }).kind = 0ul)
+
+let bv_request : request = {
+  extract_full with
+  source = { empty with id = 3ul; op = 11ul; sort_tag = 3ul; width = 8ul;
+                        arity = 2ul; arg0 = 1ul; arg1 = 2ul };
+  left = { empty with id = 1ul; sort_tag = 3ul; width = 8ul };
+  right = { empty with id = 2ul; op = 76ul; sort_tag = 3ul; width = 8ul;
+                       parameters = 2ul; constant = 1ul; value_valid = true };
+}
+
+let shifting : request = { bv_request with source = { bv_request.source with op = 22ul } }
+let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
+let signed_one : request = {
+  bv_request with source = { bv_request.source with op = 38ul; width = 1ul };
+                  left = { bv_request.left with width = 1ul };
+                  right = { bv_request.right with width = 1ul; constant = 6ul; value = 1ul }
+}
+let comparison : request = {
+  bv_request with source = { bv_request.source with op = 28ul; sort_tag = 0ul; width = 0ul }
+}
+
+let oversized_extension : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 19ul; sort_tag = 3ul; width = 2147483649ul;
+                        arity = 1ul; parameters = 1ul; high = 1ul; arg0 = 2ul };
+  left = { empty with id = 2ul; op = 19ul; sort_tag = 3ul; width = 2147483648ul;
+                      arity = 1ul; parameters = 1ul; high = 2147483647ul; arg0 = 1ul };
+  factor = { empty with id = 1ul; sort_tag = 3ul; width = 1ul };
+  elim_sign_ext = false;
+}
+
+let malformed_slice : request = {
+  extract_full with
+  source = { extract_full.source with id = 3ul; arg0 = 2ul; high = 6ul };
+  left = { extract_full.source with id = 2ul; arg0 = 1ul };
+  factor = extract_full.left;
+}
+
+let wide_signed_concat : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 50ul; sort_tag = 1ul; arity = 1ul; arg0 = 2ul };
+  left = { empty with id = 2ul; op = 17ul; sort_tag = 3ul; width = 2147483648ul;
+                      arity = 2ul; arg0 = 4ul; arg1 = 5ul };
+  factor = { empty with id = 4ul; sort_tag = 3ul; width = 2147483647ul };
+  atom = { empty with id = 5ul; sort_tag = 3ul; width = 1ul };
+}
+
+let wide_nested_slice : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 8ul; sort_tag = 3ul; width = 1ul;
+                        arity = 1ul; parameters = 2ul; arg0 = 2ul };
+  left = { empty with id = 2ul; op = 8ul; sort_tag = 3ul; width = 2ul;
+                      arity = 1ul; parameters = 2ul; high = 1ul; arg0 = 1ul };
+  factor = { empty with id = 1ul; sort_tag = 3ul; width = 2147483648ul };
+}
+
+let overflowing_roundtrip_extension : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 48ul; sort_tag = 3ul; width = 2147483648ul;
+                        arity = 1ul; parameters = 1ul; high = 2147483648ul; arg0 = 2ul };
+  left = { empty with id = 2ul; op = 49ul; sort_tag = 1ul; arity = 1ul; arg0 = 1ul };
+  factor = { empty with id = 1ul; sort_tag = 3ul; width = 2147483647ul };
+}
+
+let repeated : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 27ul; sort_tag = 3ul; width = 16ul;
+                        arity = 1ul; parameters = 1ul; high = 2ul; arg0 = 1ul };
+  left = { empty with id = 1ul; sort_tag = 3ul; width = 8ul };
+}
+
+let wide_flat_concat : request = {
+  wide_signed_concat with
+  source = { empty with id = 3ul; op = 17ul; sort_tag = 3ul; width = 2147483649ul;
+                        arity = 2ul; arg0 = 2ul; arg1 = 5ul };
+  right = wide_signed_concat.atom;
+}
+
+let wide_concat_equality : request = {
+  wide_signed_concat with
+  source = { empty with id = 3ul; op = 51ul; arity = 2ul; arg0 = 2ul; arg1 = 6ul };
+  right = { empty with id = 6ul; sort_tag = 3ul; width = 2147483648ul };
+  split_concat_eq = true;
+}
+
+let wide_bit_extract : request = {
+  bv_request with
+  source = { empty with id = 3ul; op = 46ul; sort_tag = 0ul; arity = 1ul; parameters = 1ul; arg0 = 2ul };
+  left = { empty with id = 2ul; op = 8ul; sort_tag = 3ul; width = 1ul;
+                      arity = 1ul; parameters = 2ul; arg0 = 1ul };
+  factor = { empty with id = 1ul; sort_tag = 3ul; width = 2147483648ul };
+}
+
+let lemma_bv_candidate_controls () : Lemma True =
+  assert_norm ((V.candidate bv_request).kind = 1ul /\ (V.candidate bv_request).result = 1ul);
+  assert_norm ((V.candidate { bv_request with right = { bv_request.right with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((V.candidate { bv_request with right = { bv_request.right with sort_tag = 0ul } }).kind = 0ul);
+  assert_norm ((V.candidate { bv_request with source = { bv_request.source with width = 16ul } }).kind = 0ul);
+  assert_norm ((V.candidate { bv_request with source = { bv_request.source with op = 0ul } }).kind = 0ul);
+  assert_norm ((V.candidate { bv_request with source = { bv_request.source with arg0 = 9ul } }).kind = 0ul);
+  assert_norm ((V.candidate oversized_extension).kind = 0ul);
+  assert_norm ((V.candidate malformed_slice).kind = 0ul);
+  assert_norm ((V.candidate wide_nested_slice).kind = 0ul);
+  assert_norm ((V.candidate overflowing_roundtrip_extension).kind = 0ul);
+  assert_norm ((V.candidate { overflowing_roundtrip_extension with
+                              source = { overflowing_roundtrip_extension.source with op = 18ul;
+                                         high = 1ul; arg0 = 1ul };
+                              left = overflowing_roundtrip_extension.factor }).kind = 0ul);
+  assert_norm ((V.candidate wide_flat_concat).kind = 0ul);
+  assert_norm ((V.candidate wide_concat_equality).kind = 0ul);
+  assert_norm ((V.candidate wide_bit_extract).kind = 0ul);
+  assert_norm ((V.candidate { wide_bit_extract with
+                              factor = { wide_bit_extract.factor with width = 32ul } }).kind = 121ul);
+  assert_norm ((V.candidate { wide_signed_concat with
+                              source = { wide_signed_concat.source with op = 18ul; sort_tag = 3ul;
+                                         width = 2147483648ul; parameters = 1ul } }).kind = 1ul);
+  assert_norm ((V.candidate repeated).kind = 118ul);
+  assert_norm ((V.candidate { repeated with source = { repeated.source with high = 0ul } }).kind = 0ul);
+  assert_norm ((V.candidate { repeated with source = { repeated.source with width = 17ul } }).kind = 0ul);
+  assert_norm ((V.candidate { repeated with source = { repeated.source with high = 2147483647ul;
+                                                                         width = 4294967294ul };
+                                          left = { repeated.left with width = 2ul } }).kind = 0ul);
+  assert_norm ((V.candidate wide_signed_concat).kind = 0ul);
+  assert_norm ((V.candidate { wide_signed_concat with source = { wide_signed_concat.source with op = 49ul } }).kind = 132ul);
+  assert_norm ((V.candidate shifting).kind = 1ul);
+  assert_norm ((V.candidate { shifting with right = { shifting.right with constant = 0ul; value = 1ul } }).kind = 0ul);
+  assert_norm ((V.candidate dividing).kind = 3ul /\ (V.candidate dividing).number = I.int_to_t (-1));
+  assert_norm ((V.candidate { dividing with hi_div0 = false }).kind = 134ul);
+  assert_norm ((V.candidate signed_one).kind = 5ul /\ (V.candidate signed_one).opcode = 10ul);
+  assert_norm ((V.candidate comparison).kind = 4ul /\ (V.candidate comparison).number = I.zero)
+
+let certified_identity : plan = V.reduce bv_request
+
+let lemma_bv_certificate_bindings () : Lemma True =
+  assert_norm (certified_identity.kind = 1ul /\ certified_identity.result = 1ul);
+  assert_norm (C.checked bv_request certified_identity);
+  assert_norm (not (C.checked bv_request { certified_identity with result = 9ul }));
+  assert_norm (not (C.checked bv_request { certified_identity with operand = 9ul }));
+  assert_norm (not (C.checked bv_request { certified_identity with width = 1ul }));
+  assert_norm (not (C.checked bv_request { certified_identity with rule = 247ul }))

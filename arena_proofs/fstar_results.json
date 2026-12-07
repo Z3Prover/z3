@@ -1,0 +1,243 @@
+{
+  "run_at": "2026-12-06T21:31:18.132544+00:00",
+  "checker": "Published F*-extracted OCaml/Pulse checker",
+  "checker_build": {
+    "backend": "ocaml",
+    "system": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+    "commit": "1fc200e8eeff0ac547b4301075b7b6c030e58e83",
+    "fstar": "F* 2026.10.25\nplatform=Linux_x86_64\nsystem=Unix\ncompiler=OCaml 5.3.0\ndate=2026-10-25 15:48:28 +0000\ncommit=362e792b3aa882f1766b95c7450e3fe63081163d",
+    "sha256": "755795a56d35db36d9199d0e1a41829706b5653aba51b64e8f7db212947734da",
+    "libraries": "\tlinux-vdso.so.1 (0x00007f7c25217000)\n\tlibstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6 (0x00007f7c22400000)\n\tlibgmp.so.10 => /lib/x86_64-linux-gnu/libgmp.so.10 (0x00007f7c25181000)\n\tlibm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f7c25098000)\n\tlibgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f7c227d2000)\n\tlibc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f7c22000000)\n\t/lib64/ld-linux-x86-64.so.2 (0x00007f7c25219000)\n"
+  },
+  "subject": "Fresh solver-generated refutations of the saved negated rewrite equalities",
+  "arena_proof_files_replayed": false,
+  "limitation": "The executable has no input adapter for the saved arena .proof objects.",
+  "smoke_test": "ACCEPT for (assert false)",
+  "results": [
+    {
+      "example": "01_linear_cancellation",
+      "category": "arithmetic",
+      "checked_input": "01_linear_cancellation.equivalence.smt2",
+      "verdict": "ACCEPT",
+      "exit_code": 0,
+      "stdout": "ACCEPT\n",
+      "diagnostics": "diagnostic\tchecked\tpending=0\tfamilies=0\nsolve_ms=367.778 marshal_ms=48.575 check_ms=20.874 expressions=27 declarations=11 proof_nodes=15 semantics=sorted-core\n",
+      "input_sha256": "c1487c8b525f5ff42918fd70d7c0570ef87433e6444a0f1d742ad06bb83b7ccf",
+      "seconds": 1.522
+    },
+    {
+      "example": "02_integer_bound_rounding",
+      "category": "arithmetic",
+      "checked_input": "02_integer_bound_rounding.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t4\teq:<=(5(),*(2(),u()))->>=(u(),3())\nsolve_ms=673.319 marshal_ms=43.008 check_ms=36.204 expressions=37 declarations=13 proof_nodes=28 semantics=sorted-core\n",
+      "input_sha256": "bf8e28f0338cea54ca3cfa5688ae91917824475231b089707957740b8a261981",
+      "seconds": 1.46
+    },
+    {
+      "example": "03_negative_integer_division",
+      "category": "arithmetic",
+      "checked_input": "03_negative_integer_division.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t3\teq:div((- 7)(),3())->(- 3)()\nsolve_ms=367.015 marshal_ms=35.393 check_ms=28.561 expressions=29 declarations=11 proof_nodes=16 semantics=sorted-core\n",
+      "input_sha256": "eac9a2e234f7eeb761df2c4b0bffc64e379e0e9b7d4edf0942799084abd0cd2a",
+      "seconds": 1.076
+    },
+    {
+      "example": "04_negative_divisor_remainder",
+      "category": "arithmetic",
+      "checked_input": "04_negative_divisor_remainder.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t4\teq:u((- 7)(),(- 3)())->(- 2)()\nsolve_ms=394.627 marshal_ms=50.877 check_ms=32.700 expressions=33 declarations=13 proof_nodes=17 semantics=sorted-core\n",
+      "input_sha256": "b181ed379f669db84f3895c799c2ed012180c0a3f0a1e7aed62a5ee94bd90cf2",
+      "seconds": 1.129
+    },
+    {
+      "example": "05_real_to_integer_floor",
+      "category": "arithmetic",
+      "checked_input": "05_real_to_integer_floor.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t6\teq:u((- (/ 7.0 2.0))())->(- 4)()\nsolve_ms=374.788 marshal_ms=44.519 check_ms=36.491 expressions=36 declarations=16 proof_nodes=19 semantics=sorted-core\n",
+      "input_sha256": "fce398e47e78007f18a09bd0b53cbfafa90dd0090ddc8768be894cfdd00ba717",
+      "seconds": 1.116
+    },
+    {
+      "example": "06_polynomial_distribution",
+      "category": "arithmetic",
+      "checked_input": "06_polynomial_distribution.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t12\teq:*(+(1(),u()),+(1(),u()))->+(*(1(),1()),*(u(),1()),*(1(),u()),*(u(),u()))\nsolve_ms=567.656 marshal_ms=33.647 check_ms=193.503 expressions=50 declarations=12 proof_nodes=27 semantics=sorted-core\n",
+      "input_sha256": "15e55ae280bab4fedba28b8d78ebf69e5651f59f96ae07deebe4b09c0d5adb9c",
+      "seconds": 1.456
+    },
+    {
+      "example": "07_impossible_integer_equality",
+      "category": "arithmetic",
+      "checked_input": "07_impossible_integer_equality.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:=(*(2(),u()),5())->false()\nsolve_ms=357.095 marshal_ms=32.327 check_ms=28.041 expressions=17 declarations=9 proof_nodes=9 semantics=sorted-core\n",
+      "input_sha256": "32607f2c53617c87f6e136a82ed64e6d4ae01bff30837058e1f0a88c74b3a136",
+      "seconds": 1.043
+    },
+    {
+      "example": "08_rational_coefficient_normalization",
+      "category": "arithmetic",
+      "checked_input": "08_rational_coefficient_normalization.equivalence.smt2",
+      "verdict": "ACCEPT",
+      "exit_code": 0,
+      "stdout": "ACCEPT\n",
+      "diagnostics": "diagnostic\tchecked\tpending=0\tfamilies=0\nsolve_ms=369.722 marshal_ms=44.220 check_ms=30.069 expressions=39 declarations=15 proof_nodes=18 semantics=sorted-core\n",
+      "input_sha256": "789c887b45549017e125f6b4e31d21688fd7e14ec27bc2205df85f0cadb191e6",
+      "seconds": 1.065
+    },
+    {
+      "example": "09_modular_wraparound",
+      "category": "bit-vector",
+      "checked_input": "09_modular_wraparound.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:bvadd(bv(),bv())->bv()\nsolve_ms=429.649 marshal_ms=29.493 check_ms=24.177 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "c4760ca54da3a082e965c17db5e04082eedbc2c52a975e0b6c856d8eb471fadd",
+      "seconds": 1.206
+    },
+    {
+      "example": "10_signed_bv_division",
+      "category": "bit-vector",
+      "checked_input": "10_signed_bv_division.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:u(bv(),bv())->bv()\nsolve_ms=353.768 marshal_ms=27.812 check_ms=21.314 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "0769cc5c81bcc5a278a3097314e0c6a62171569b7ebc725da52f8faab395cba8",
+      "seconds": 1.067
+    },
+    {
+      "example": "11_signed_bv_modulus",
+      "category": "bit-vector",
+      "checked_input": "11_signed_bv_modulus.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:u(bv(),bv())->bv()\nsolve_ms=341.527 marshal_ms=27.708 check_ms=21.219 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "f670c075714ce33fbec2485e5b01d764248f00138639f12a0bbd576f6a88dc1c",
+      "seconds": 0.986
+    },
+    {
+      "example": "12_bitwise_complement",
+      "category": "bit-vector",
+      "checked_input": "12_bitwise_complement.equivalence.smt2",
+      "verdict": "PARTIAL 4",
+      "exit_code": 3,
+      "stdout": "PARTIAL 4\n",
+      "diagnostics": "diagnostic\tchecked\tpending=4\tfamilies=4\nobligation\trewrite\t1\t1\teq:bvand(u(),bvnot(u()))->bvnot(bvor(bvnot(_),bvnot(_)))\nobligation\trewrite\t1\t7\teq:bvnot(bv())->bv()\nobligation\trewrite\t1\t2\teq:bvnot(bvnot(u()))->u()\nobligation\trewrite\t1\t4\teq:bvor(bvnot(u()),u())->bv()\nsolve_ms=439.919 marshal_ms=25.988 check_ms=25.681 expressions=34 declarations=11 proof_nodes=20 semantics=sorted-core\n",
+      "input_sha256": "6491a58df1f93257b8dfe010aec3024385caee488a42d5b02a829842a45f9c27",
+      "seconds": 1.103
+    },
+    {
+      "example": "13_concat_extract_reassembly",
+      "category": "bit-vector",
+      "checked_input": "13_concat_extract_reassembly.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:concat(extract(u()),extract(u()))->u()\nsolve_ms=376.723 marshal_ms=19.805 check_ms=24.345 expressions=20 declarations=9 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "383cf03c28e406a4aa5161021262a352155e1fa677c73ea6fd83bcd39729ed22",
+      "seconds": 1.365
+    },
+    {
+      "example": "14_extract_across_concat",
+      "category": "bit-vector",
+      "checked_input": "14_extract_across_concat.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:extract(concat(u(),u()))->concat(extract(u()),extract(u()))\nsolve_ms=358.481 marshal_ms=17.736 check_ms=25.516 expressions=23 declarations=12 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "3f26d6de1708c69d0a16ba09dab7ebd7eba2730654a282f4f3c178ec2a08224f",
+      "seconds": 1.048
+    },
+    {
+      "example": "15_sign_extension",
+      "category": "bit-vector",
+      "checked_input": "15_sign_extension.equivalence.smt2",
+      "verdict": "PARTIAL 3",
+      "exit_code": 3,
+      "stdout": "PARTIAL 3\n",
+      "diagnostics": "diagnostic\tchecked\tpending=3\tfamilies=3\nobligation\trewrite\t1\t4\teq:concat(concat(extract(_),extract(_),extract(_)),u())->concat(extract(u()),extract(u()),extract(u()),u())\nobligation\trewrite\t1\t2\teq:u(extract(u()))->concat(extract(u()),extract(u()),extract(u()))\nobligation\trewrite\t1\t1\teq:u(u())->concat(extract(u()),extract(u()),extract(u()),u())\nsolve_ms=365.576 marshal_ms=15.929 check_ms=24.335 expressions=29 declarations=13 proof_nodes=16 semantics=sorted-core\n",
+      "input_sha256": "ddc960a7851d30e7bf98455d0e4b31bf3517522782847cf34c275566399cbced",
+      "seconds": 1.191
+    },
+    {
+      "example": "16_signed_multiplication_overflow",
+      "category": "bit-vector",
+      "checked_input": "16_signed_multiplication_overflow.equivalence.smt2",
+      "verdict": "PARTIAL 84",
+      "exit_code": 3,
+      "stdout": "PARTIAL 84\n",
+      "diagnostics": "diagnostic\tchecked\tpending=84\tfamilies=61\nobligation\tdef-axiom\t1\t290\tholds:or(not(u(_,_,_)),=(and(_,_),and(_,_)),and(and(_,_),and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t229\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t3\t50\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t532\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)),not(=(_,_)))\nobligation\tdef-axiom\t2\t85\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(=(_,_)))\nobligation\tdef-axiom\t1\t104\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(=(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t88\tholds:or(not(u(_,_,_)),and(and(_,_),and(_,_)),not(and(_,_)),=(and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t726\tholds:or(not(u(_,_,_)),and(u(_),u(_)),not(=(_,_)))\nobligation\tdef-axiom\t1\t231\tholds:or(not(u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t2\t49\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t1\t643\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)),u(not(_),and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t244\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)))\nobligation\tdef-axiom\t1\t172\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t2\t243\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)))\nobligation\tdef-axiom\t3\t10\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))\nobligation\tdef-axiom\t1\t513\tholds:or(not(u(_,_,_)),and(u(_),u(_)),u(not(_),and(_,_),and(_,_)),u(not(_),and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t518\tholds:or(not(u(_,_,_)),not(=(_,_)),and(and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t514\tholds:or(not(u(_,_,_)),not(=(_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t2\t549\tholds:or(not(u(_,_,_)),not(=(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t577\tholds:or(not(u(_,_,_)),not(=(_,_)),not(and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t599\tholds:or(not(u(_,_,_)),not(and(_,_)),=(and(_,_),and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t86\tholds:or(not(u(_,_,_)),not(and(_,_)),not(=(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t704\tholds:or(not(u(_,_,_)),not(and(_,_)),not(and(_,_)),not(=(_,_)))\nobligation\tdef-axiom\t1\t1\tholds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t3\t9\tholds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))\nobligation\tdef-axiom\t2\t206\tholds:or(not(u(_,_,_)),not(and(_,_)),not(u(_,_,_)),u(not(_),and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t84\tholds:or(not(u(_,_,_)),not(and(_,_)),u(and(_,_),not(_),and(_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t1\t11\tholds:or(not(u(_,_,_)),not(and(_,_)),u(not(_),and(_,_),and(_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t1\t618\tholds:or(not(u(_,_,_)),u(and(_,_),and(_,_),not(_)),u(not(_),and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t83\tholds:or(not(u(_,_,_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t1\t201\tholds:or(not(u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))\nobligation\tdef-axiom\t1\t136\tholds:or(u(and(_,_),and(_,_),not(_)),and(and(_,_),and(_,_)),and(u(_),u(_)),=(and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t556\tholds:or(u(and(_,_),and(_,_),not(_)),and(and(_,_),and(_,_)),not(and(_,_)),not(=(_,_)))\nobligation\tdef-axiom\t1\t207\tholds:or(u(and(_,_),and(_,_),not(_)),not(and(_,_)),=(and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t907\tholds:or(u(and(_,_),and(_,_),not(_)),not(and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t89\tholds:or(u(and(_,_),not(_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t253\tholds:or(u(and(_,_),not(_),and(_,_)),and(and(_,_),and(_,_)),=(and(_,_),and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t102\tholds:or(u(and(_,_),not(_),and(_,_)),and(and(_,_),and(_,_)),not(=(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t374\tholds:or(u(and(_,_),not(_),and(_,_)),not(and(_,_)),=(and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t2\tholds:or(u(and(_,_),not(_),and(_,_)),not(and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t534\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t1\t152\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),not(u(_,_,_)),u(not(_),and(_,_),and(_,_)))\nobligation\tdef-axiom\t1\t790\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),and(_,_),not(_)),not(u(_,_,_)))\nobligation\tdef-axiom\t1\t108\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),not(_),and(_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t3\t43\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(and(_,_),u(_,_,_),u(_,_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t1\t149\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),and(u(_),u(_)),u(not(_),and(_,_),and(_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t6\t251\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t3\t82\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),not(u(_,_,_)),not(u(_,_,_)))\nobligation\tdef-axiom\t1\t302\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),u(and(_,_),not(_),and(_,_)),u(and(_,_),and(_,_),not(_)))\nobligation\tdef-axiom\t2\t202\tholds:or(u(and(_,_),u(_,_,_),u(_,_,_)),not(and(_,_)),u(and(_,_),u(_,_,_),u(_,_,_)),u(and(_,_),u(_,_,_),u(_,_,_)))\nobligation\tdef-axiom\t1\t151\tholds:or(u(not(_),and(_,_),and(_,_)),=(and(_,_),and(_,_)),and(and(_,_),and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t12\tholds:or(u(not(_),and(_,_),and(_,_)),=(and(_,_),and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t701\tholds:or(u(not(_),and(_,_),and(_,_)),not(=(_,_)),and(and(_,_),and(_,_)),not(and(_,_)))\nobligation\tdef-axiom\t1\t536\tholds:or(u(not(_),and(_,_),and(_,_)),not(=(_,_)),not(and(_,_)),and(u(_),u(_)))\nobligation\tdef-axiom\t1\t535\tholds:or(u(not(_),and(_,_),and(_,_)),not(and(_,_)),not(and(_,_)))\nobligation\trewrite\t2\t20\teq:concat(concat(extract(_),extract(_)),extract(u()))->concat(extract(u()),extract(u()),extract(u()))\nobligation\trewrite\t2\t22\teq:concat(concat(extract(_),extract(_),extract(_)),u())->concat(extract(u()),extract(u()),extract(u()),u())\nobligation\tth-lemma\t1\t79\tholds:or(not(u(_,_)),not(and(_,_)))\nobligation\tth-lemma\t1\t7\tholds:or(not(u(_,_)),or(u(_,_,_),and(_,_)))\nobligation\tth-lemma\t1\t41\tholds:or(u(bvmul(_,_),bv()),not(or(_,_)))\nobligation\tth-lemma\t1\t17\tholds:or(u(u(),u()),and(=(_,_),or(_,_)))\nsolve_ms=813.325 marshal_ms=182.225 check_ms=2547.799 expressions=354 declarations=30 proof_nodes=1018 semantics=sorted-core\n",
+      "input_sha256": "a75d02a680ce3611d77890c1e1707fe4386cc38ed9b89043f915608fe77df0bf",
+      "seconds": 4.226
+    },
+    {
+      "example": "17_integer_bv_addition",
+      "category": "mixed",
+      "checked_input": "17_integer_bv_addition.equivalence.smt2",
+      "verdict": "UNKNOWN timeout",
+      "exit_code": 5,
+      "stdout": "UNKNOWN timeout\n",
+      "diagnostics": "",
+      "input_sha256": "5484d9f650f73a3dd164595680de6501bac1c998e378bf2173d061e5d3f6eab6",
+      "seconds": 11.112
+    },
+    {
+      "example": "18_signed_bv_to_integer",
+      "category": "mixed",
+      "checked_input": "18_signed_bv_to_integer.equivalence.smt2",
+      "verdict": "PARTIAL 4",
+      "exit_code": 3,
+      "stdout": "PARTIAL 4\n",
+      "diagnostics": "diagnostic\tchecked\tpending=4\tfamilies=4\nobligation\trewrite\t1\t9\teq:u(bv())->7()\nobligation\trewrite\t1\t1\teq:u(bv())->if(u(bv(),bv()),-(u(_),8()),u(bv()))\nobligation\trewrite\t1\t3\teq:u(bv(),bv())->false()\nobligation\trewrite\t1\t2\teq:u(bv(),bv())->not(u(bv(),bv()))\nsolve_ms=480.986 marshal_ms=50.461 check_ms=42.610 expressions=55 declarations=21 proof_nodes=30 semantics=sorted-core\n",
+      "input_sha256": "4fa465eef18e2f9d6eb45c7e7fa5db5deff99aa6f206fb55695c97f88bd6326b",
+      "seconds": 1.255
+    },
+    {
+      "example": "19_integer_bv_roundtrip",
+      "category": "mixed",
+      "checked_input": "19_integer_bv_roundtrip.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:u(u(u()))->u()\nsolve_ms=403.276 marshal_ms=16.957 check_ms=21.191 expressions=19 declarations=8 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "b3281618f1cce183051481c17d96a9804d21c3348a3daf23ed63da1f33ec90f4",
+      "seconds": 1.18
+    },
+    {
+      "example": "20_concat_to_integer",
+      "category": "mixed",
+      "checked_input": "20_concat_to_integer.equivalence.smt2",
+      "verdict": "PARTIAL 1",
+      "exit_code": 3,
+      "stdout": "PARTIAL 1\n",
+      "diagnostics": "diagnostic\tchecked\tpending=1\tfamilies=1\nobligation\trewrite\t1\t1\teq:u(concat(u(),u()))->+(*(8(),u(_)),u(u()))\nsolve_ms=438.497 marshal_ms=37.683 check_ms=45.950 expressions=25 declarations=13 proof_nodes=12 semantics=sorted-core\n",
+      "input_sha256": "4647ae63a3a20864a1bf11958f37086236bdeb06940d2c4d6c8172c76e6cb65a",
+      "seconds": 1.181
+    }
+  ],
+  "counts": {
+    "ACCEPT": 2,
+    "PARTIAL": 17,
+    "UNKNOWN": 1
+  }
+}

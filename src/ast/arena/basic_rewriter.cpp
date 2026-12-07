@@ -1,0 +1,168 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "ast/arena/basic_rewriter.h"
+#include <algorithm>
+
+namespace arena {
+
+node_id basic_rewriter::junction(decl_kind kind, vector<node_id> const& args) {
+    bool conjunction = kind == OP_AND;
+    vector<node_id> todo;
+    for (unsigned i = args.size(); i > 0; --i)
+        todo.push_back(args[i - 1]);
+    vector<node_id> result;
+    while (!todo.empty()) {
+        auto n = todo.back();
+        todo.pop_back();
+        if (conjunction ? b.is_false(n) : b.is_true(n))
+            return b.boolean(!conjunction);
+        if (conjunction ? b.is_true(n) : b.is_false(n))
+            continue;
+        if (m_params->get_bool("flat", true) && b.is_basic(n, kind)) {
+            for (unsigned i = b.a.num_args(n); i > 0; --i)
+                todo.push_back(b.a.arg(n, i - 1));
+            continue;
+        }
+        bool duplicate = false;
+        for (auto prior : result) {
+            if (b.equal(prior, n)) {
+                duplicate = true;
+                break;
+            }
+            if ((b.is_basic(prior, OP_NOT) && b.equal(b.a.arg(prior, 0), n)) ||
+                (b.is_basic(n, OP_NOT) && b.equal(b.a.arg(n, 0), prior)))
+                return b.boolean(!conjunction);
+        }
+        if (!duplicate)
+            result.push_back(n);
+    }
+    // Absorb an opposite junction containing an existing literal.
+    vector<node_id> filtered;
+    for (auto n : result) {
+        bool absorbed = false;
+        if (b.is_basic(n, conjunction ? OP_OR : OP_AND)) {
+            for (auto literal : result) {
+                if (literal == n)
+                    continue;
+                for (unsigned i = 0; i < b.a.num_args(n); ++i)
+                    if (b.equal(literal, b.a.arg(n, i)))
+                        absorbed = true;
+            }
+        }
+        if (!absorbed)
+            filtered.push_back(n);
+    }
+    if (filtered.empty())
+        return b.boolean(conjunction);
+    if (filtered.size() == 1)
+        return filtered[0];
+    if (!conjunction && m_params->get_bool("sort_disjunctions", true))
+        std::sort(filtered.begin(), filtered.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    if (conjunction && m_params->get_bool("elim_and", false)) {
+        vector<node_id> negated;
+        for (auto n : filtered)
+            negated.push_back(b.negate(n));
+        auto disjunction = b.mk_basic(OP_OR, negated);
+        return b.negate(disjunction);
+    }
+    return b.mk_basic(kind, filtered);
+}
+
+node_id basic_rewriter::equality(node_id x, node_id y) {
+    if (b.equal(x, y))
+        return b.boolean(true);
+    rational vx, vy;
+    if ((b.numeral(x, vx) && b.numeral(y, vy)) || (b.bv_numeral(x, vx) && b.bv_numeral(y, vy)))
+        return b.boolean(vx == vy);
+    if (b.is_bool(x)) {
+        if (b.is_true(x)) return y;
+        if (b.is_true(y)) return x;
+        if (b.is_false(x)) return b.negate(y);
+        if (b.is_false(y)) return b.negate(x);
+        if (b.is_basic(x, OP_NOT) && b.is_basic(y, OP_NOT))
+            return equality(b.a.arg(x, 0), b.a.arg(y, 0));
+        if ((b.is_basic(x, OP_NOT) && b.equal(b.a.arg(x, 0), y)) ||
+            (b.is_basic(y, OP_NOT) && b.equal(b.a.arg(y, 0), x)))
+            return b.boolean(false);
+    }
+    if (m_params->get_bool("sort_eq", false) && b.compare(y, x) < 0)
+        std::swap(x, y);
+    return b.mk_basic(OP_EQ, {x, y});
+}
+
+node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
+    if (b.is_true(c)) return t;
+    if (b.is_false(c)) return e;
+    if (b.equal(t, e)) return t;
+    if (b.is_basic(c, OP_NOT))
+        return conditional(b.a.arg(c, 0), e, t);
+    if (b.is_basic(t, OP_ITE) && b.equal(c, b.a.arg(t, 0)))
+        t = b.a.arg(t, 1);
+    if (b.is_basic(e, OP_ITE) && b.equal(c, b.a.arg(e, 0)))
+        e = b.a.arg(e, 2);
+    if (b.is_bool(t)) {
+        if (b.is_true(t) && b.is_false(e)) return c;
+        if (b.is_false(t) && b.is_true(e)) return b.negate(c);
+        if (b.is_true(t)) return junction(OP_OR, {c, e});
+        if (b.is_false(t)) return junction(OP_AND, {b.negate(c), e});
+        if (b.is_true(e)) return junction(OP_OR, {b.negate(c), t});
+        if (b.is_false(e)) return junction(OP_AND, {c, t});
+        if (b.equal(c, t)) return junction(OP_OR, {c, e});
+        if (b.equal(c, e)) return junction(OP_AND, {c, t});
+        if (m_params->get_bool("elim_ite", false)) {
+            auto lhs = junction(OP_AND, {c, t});
+            auto rhs = junction(OP_AND, {b.negate(c), e});
+            return junction(OP_OR, {lhs, rhs});
+        }
+    }
+    return b.mk_basic(OP_ITE, {c, t, e});
+}
+
+br_status basic_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.m.get_basic_family_id())
+        return BR_FAILED;
+    auto args = b.args(n);
+    switch (b.a.get_decl(n)->get_decl_kind()) {
+    case OP_NOT: result = b.negate(args[0]); break;
+    case OP_AND: case OP_OR: result = junction(b.a.get_decl(n)->get_decl_kind(), args); break;
+    case OP_EQ: result = equality(args[0], args[1]); break;
+    case OP_ITE: result = conditional(args[0], args[1], args[2]); break;
+    case OP_IMPLIES: result = junction(OP_OR, {b.negate(args[0]), args[1]}); break;
+    case OP_XOR:
+        if (args.empty()) result = b.boolean(false);
+        else if (args.size() == 1) result = args[0];
+        else {
+            result = args[0];
+            for (unsigned i = 1; i < args.size(); ++i) result = b.negate(equality(result, args[i]));
+        }
+        break;
+    case OP_DISTINCT: {
+        if (args.size() <= 1) { result = b.boolean(true); break; }
+        if (b.is_bool(args[0]) && args.size() > 2) { result = b.boolean(false); break; }
+        vector<node_id> differences;
+        bool values = true;
+        for (unsigned i = 0; i < args.size(); ++i) {
+            rational value;
+            values &= b.numeral(args[i], value) || b.bv_numeral(args[i], value) || b.is_true(args[i]) || b.is_false(args[i]);
+            for (unsigned j = 0; j < i; ++j) {
+                rational x, y;
+                bool equal_values = (b.numeral(args[i], x) && b.numeral(args[j], y) && x == y) ||
+                                    (b.bv_numeral(args[i], x) && b.bv_numeral(args[j], y) && x == y);
+                if (b.equal(args[i], args[j]) || equal_values) { result = b.boolean(false); return BR_REWRITE_FULL; }
+                if (m_params->get_bool("blast_distinct", false) || args.size() == 2)
+                    differences.push_back(b.negate(equality(args[j], args[i])));
+            }
+        }
+        if (values) result = b.boolean(true);
+        else if (!differences.empty()) result = junction(OP_AND, differences);
+        else return BR_FAILED;
+        break;
+    }
+    default: return BR_FAILED;
+    }
+    return BR_REWRITE_FULL;
+}
+
+}

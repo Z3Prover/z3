@@ -65,6 +65,8 @@
     X(rational) \
     X(inf_rational) \
     X(ast) \
+    X(rewrite_arena) \
+    X(arena_rewriter) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \
@@ -194,6 +196,7 @@
     X(zstring)
 
 #define FOR_EACH_EXTRA_TEST(X, X_ARGV) \
+    X(arena_proofs) \
     X(seq_parikh_long) \
     X(seq_eq_approx_long) \
     X(opt_pareto_long) \

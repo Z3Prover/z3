@@ -1,0 +1,537 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "ast/arena/bv_rewriter.h"
+#include <algorithm>
+#include <limits>
+#include <stdexcept>
+
+namespace arena {
+
+rational bv_rewriter::signed_value(rational const& value, unsigned w) const {
+    rational normalized = mod2k(value, w);
+    return normalized >= rational::power_of_two(w - 1) ? normalized - rational::power_of_two(w) : normalized;
+}
+
+node_id bv_rewriter::concat(vector<node_id> const& args) {
+    vector<node_id> todo;
+    for (unsigned i = args.size(); i > 0; --i) todo.push_back(args[i - 1]);
+    vector<node_id> pieces;
+    while (!todo.empty()) {
+        auto n = todo.back(); todo.pop_back();
+        if (b.is_bv(n, OP_CONCAT)) {
+            for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
+            continue;
+        }
+        if (!pieces.empty()) {
+            auto prior = pieces.back();
+            rational x, y;
+            if (b.bv_numeral(prior, x) && b.bv_numeral(n, y)) {
+                pieces.back() = b.bv_number(x * rational::power_of_two(width(n)) + y, width(prior) + width(n));
+                continue;
+            }
+            if (b.is_bv(prior, OP_EXTRACT) && b.is_bv(n, OP_EXTRACT) && b.equal(b.a.arg(prior, 0), b.a.arg(n, 0))) {
+                auto* p = b.a.get_decl(prior); auto* q = b.a.get_decl(n);
+                if (p->get_parameter(1).get_int() == q->get_parameter(0).get_int() + 1) {
+                    pieces.back() = extract(p->get_parameter(0).get_int(), q->get_parameter(1).get_int(), b.a.arg(n, 0));
+                    continue;
+                }
+            }
+        }
+        pieces.push_back(n);
+    }
+    if (pieces.size() == 1) return pieces[0];
+    return b.mk_bv(OP_CONCAT, pieces);
+}
+
+node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
+    if (low == 0 && high + 1 == width(n)) return n;
+    rational value;
+    if (b.bv_numeral(n, value)) return b.bv_number(div(value, rational::power_of_two(low)), high - low + 1);
+    parameter params[] = {parameter(high), parameter(low)};
+    if (b.is_bv(n, OP_EXTRACT)) {
+        unsigned offset = b.a.get_decl(n)->get_parameter(1).get_int();
+        parameter nested[] = {parameter(high + offset), parameter(low + offset)};
+        return b.mk_bv(OP_EXTRACT, {b.a.arg(n, 0)}, 2, nested);
+    }
+    if (b.is_bv(n, OP_CONCAT)) {
+        unsigned offset = width(n);
+        vector<node_id> pieces;
+        for (auto child : b.args(n)) {
+            unsigned w = width(child); offset -= w;
+            if (offset > high || offset + w <= low) continue;
+            pieces.push_back(extract(std::min(high, offset + w - 1) - offset, std::max(low, offset) - offset, child));
+        }
+        return concat(pieces);
+    }
+    if (b.is_bv(n, OP_ZERO_EXT) || b.is_bv(n, OP_SIGN_EXT)) {
+        auto child = b.a.arg(n, 0);
+        unsigned w = width(child);
+        if (high < w) return extract(high, low, child);
+        bool sign = b.is_bv(n, OP_SIGN_EXT);
+        unsigned count = high - std::max(low, w) + 1;
+        node_id fill;
+        if (sign) {
+            auto msb = extract(w - 1, w - 1, child);
+            parameter repeat(count);
+            fill = count == 1 ? msb : b.mk_bv(OP_REPEAT, {msb}, 1, &repeat);
+        }
+        else fill = b.bv_number(rational(0), count);
+        if (low >= w) return fill;
+        return concat({fill, extract(w - 1, low, child)});
+    }
+    if (b.is_basic(n, OP_ITE)) {
+        auto t = extract(high, low, b.a.arg(n, 1));
+        auto e = extract(high, low, b.a.arg(n, 2));
+        return b.mk_basic(OP_ITE, {b.a.arg(n, 0), t, e});
+    }
+    auto kind = b.a.get_kind(n) == AST_APP ? b.a.get_decl(n)->get_decl_kind() : LAST_BV_OP;
+    bool bitop = b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR) || b.is_bv(n, OP_BNOT);
+    bool arithmetic = low == 0 && (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BMUL) || b.is_bv(n, OP_BNEG));
+    if ((bitop || arithmetic) && m_params->get_bool("bv_extract_prop", false)) {
+        vector<node_id> args;
+        for (auto child : b.args(n)) args.push_back(extract(high, low, child));
+        return b.mk_bv(kind, args);
+    }
+    return b.mk_bv(OP_EXTRACT, {n}, 2, params);
+}
+
+node_id bv_rewriter::extension(bool sign, unsigned count, node_id n) {
+    if (count == 0) return n;
+    rational value;
+    if (b.bv_numeral(n, value)) return b.bv_number(sign ? signed_value(value, width(n)) : value, width(n) + count);
+    if (b.is_bv(n, sign ? OP_SIGN_EXT : OP_ZERO_EXT)) {
+        parameter total(count + b.a.get_decl(n)->get_parameter(0).get_int());
+        return b.mk_bv(sign ? OP_SIGN_EXT : OP_ZERO_EXT, {b.a.arg(n, 0)}, 1, &total);
+    }
+    if (sign && b.is_bv(n, OP_ZERO_EXT) && b.a.get_decl(n)->get_parameter(0).get_int() > 0)
+        return extension(false, count + b.a.get_decl(n)->get_parameter(0).get_int(), b.a.arg(n, 0));
+    if (!sign) return concat({b.bv_number(rational(0), count), n});
+    if (m_params->get_bool("elim_sign_ext", true)) {
+        auto msb = extract(width(n) - 1, width(n) - 1, n);
+        parameter repeat(count);
+        auto fill = count == 1 ? msb : b.mk_bv(OP_REPEAT, {msb}, 1, &repeat);
+        return concat({fill, n});
+    }
+    parameter parameter_count(count);
+    return b.mk_bv(OP_SIGN_EXT, {n}, 1, &parameter_count);
+}
+
+node_id bv_rewriter::bit(node_id n, unsigned index) {
+    auto predicate = [&](node_id child, unsigned position) {
+        parameter p(position);
+        return b.mk_bv(OP_BIT2BOOL, {child}, 1, &p);
+    };
+    rational value;
+    if (b.bv_numeral(n, value)) return b.boolean(value.get_bit(index));
+    if (b.is_bv(n, OP_MKBV)) return b.a.arg(n, index);
+    if (b.is_bv(n, OP_EXTRACT)) return predicate(b.a.arg(n, 0), index + b.a.get_decl(n)->get_parameter(1).get_int());
+    if (b.is_bv(n, OP_BNOT)) return b.negate(predicate(b.a.arg(n, 0), index));
+    if (b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR)) {
+        vector<node_id> args;
+        for (auto child : b.args(n)) args.push_back(predicate(child, index));
+        decl_kind kind = b.is_bv(n, OP_BAND) ? OP_AND : b.is_bv(n, OP_BOR) ? OP_OR : OP_XOR;
+        if (kind != OP_XOR) return b.mk_basic(kind, args);
+        auto result = args[0];
+        for (unsigned i = 1; i < args.size(); ++i) result = b.mk_basic(OP_XOR, {result, args[i]});
+        return result;
+    }
+    if (b.is_bv(n, OP_CONCAT)) {
+        auto args = b.args(n);
+        for (unsigned i = args.size(); i > 0; --i) {
+            if (index < width(args[i - 1])) return predicate(args[i - 1], index);
+            index -= width(args[i - 1]);
+        }
+    }
+    if (b.is_basic(n, OP_ITE)) {
+        auto t = predicate(b.a.arg(n, 1), index), e = predicate(b.a.arg(n, 2), index);
+        return b.mk_basic(OP_ITE, {b.a.arg(n, 0), t, e});
+    }
+    parameter position(index);
+    return b.mk_bv(OP_BIT2BOOL, {n}, 1, &position);
+}
+
+node_id bv_rewriter::bitwise(decl_kind kind, vector<node_id> const& args, unsigned w) {
+    rational all = rational::power_of_two(w) - rational(1);
+    rational constant = kind == OP_BAND ? all : rational(0);
+    vector<node_id> todo, symbolic;
+    for (unsigned i = args.size(); i > 0; --i) todo.push_back(args[i - 1]);
+    while (!todo.empty()) {
+        auto n = todo.back(); todo.pop_back();
+        rational value;
+        if (b.bv_numeral(n, value)) {
+            constant = kind == OP_BAND ? bitwise_and(constant, value) : kind == OP_BOR ? bitwise_or(constant, value) : bitwise_xor(constant, value);
+            continue;
+        }
+        if (b.is_bv(n, kind) && m_params->get_bool("flat", true)) {
+            for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
+            continue;
+        }
+        bool duplicate = false;
+        for (unsigned i = 0; i < symbolic.size(); ++i) {
+            auto prior = symbolic[i];
+            bool same = b.equal(prior, n);
+            bool opposite = (b.is_bv(prior, OP_BNOT) && b.equal(b.a.arg(prior, 0), n)) ||
+                            (b.is_bv(n, OP_BNOT) && b.equal(b.a.arg(n, 0), prior));
+            if (!same && !opposite) continue;
+            duplicate = true;
+            if (opposite && kind != OP_BXOR) return b.bv_number(kind == OP_BAND ? rational(0) : all, w);
+            if (kind == OP_BXOR) {
+                if (opposite) constant = bitwise_xor(constant, all);
+                symbolic[i] = symbolic.back(); symbolic.pop_back();
+            }
+            break;
+        }
+        if (!duplicate) symbolic.push_back(n);
+    }
+    if ((kind == OP_BAND && constant.is_zero()) || (kind == OP_BOR && constant == all)) return b.bv_number(constant, w);
+    bool identity = kind == OP_BAND ? constant == all : constant.is_zero();
+    if (!identity || symbolic.empty()) symbolic.push_back(b.bv_number(constant, w));
+    if (m_params->get_bool("bv_sort_ac", true))
+        std::sort(symbolic.begin(), symbolic.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    return symbolic.size() == 1 ? symbolic[0] : b.mk_bv(kind, symbolic);
+}
+
+node_id bv_rewriter::polynomial(decl_kind kind, vector<node_id> const& args, unsigned w) {
+    rational modulus = rational::power_of_two(w);
+    auto render = [&](monomial const& term) {
+        rational coefficient = mod(term.coefficient, modulus);
+        if (coefficient.is_zero() || term.factors.empty()) return b.bv_number(coefficient, w);
+        node_id body = term.factors.size() == 1 ? term.factors[0] : b.mk_bv(OP_BMUL, term.factors);
+        if (coefficient.is_one()) return body;
+        if (coefficient + rational(1) == modulus) return b.mk_bv(OP_BNEG, {body});
+        unsigned shift;
+        if (m_params->get_bool("mul2concat", false) && coefficient.is_power_of_two(shift)) {
+            auto low = extract(w - shift - 1, 0, body);
+            return concat({low, b.bv_number(rational(0), shift)});
+        }
+        return b.mk_bv(OP_BMUL, {b.bv_number(coefficient, w), body});
+    };
+    auto monomial_of = [&](vector<node_id> factors, rational coefficient) {
+        monomial result; result.coefficient = coefficient;
+        while (!factors.empty()) {
+            auto n = factors.back(); factors.pop_back();
+            rational value;
+            if (b.bv_numeral(n, value)) result.coefficient *= value;
+            else if (b.is_bv(n, OP_BMUL)) for (auto child : b.args(n)) factors.push_back(child);
+            else if (b.is_bv(n, OP_BNEG)) { result.coefficient.neg(); factors.push_back(b.a.arg(n, 0)); }
+            else result.factors.push_back(n);
+        }
+        result.coefficient = mod(result.coefficient, modulus);
+        std::sort(result.factors.begin(), result.factors.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+        return result;
+    };
+    if (kind == OP_BMUL) return render(monomial_of(args, rational(1)));
+    struct item { node_id n; rational coefficient; };
+    vector<item> todo;
+    for (unsigned i = args.size(); i > 0; --i) todo.push_back({args[i - 1], rational(kind == OP_BNEG || (kind == OP_BSUB && i > 1) ? -1 : 1)});
+    vector<monomial> terms;
+    while (!todo.empty()) {
+        auto current = todo.back(); todo.pop_back();
+        if (b.is_bv(current.n, OP_BADD) || b.is_bv(current.n, OP_BSUB)) {
+            bool subtract = b.is_bv(current.n, OP_BSUB);
+            for (unsigned i = b.a.num_args(current.n); i > 0; --i)
+                todo.push_back({b.a.arg(current.n, i - 1), subtract && i > 1 ? -current.coefficient : current.coefficient});
+            continue;
+        }
+        if (b.is_bv(current.n, OP_BNEG)) { todo.push_back({b.a.arg(current.n, 0), -current.coefficient}); continue; }
+        auto term = monomial_of({current.n}, current.coefficient);
+        bool merged = false;
+        for (auto& prior : terms) {
+            if (prior.factors.size() != term.factors.size()) continue;
+            bool same = true;
+            for (unsigned i = 0; i < term.factors.size(); ++i) same &= b.equal(prior.factors[i], term.factors[i]);
+            if (same) { prior.coefficient = mod(prior.coefficient + term.coefficient, modulus); merged = true; break; }
+        }
+        if (!merged) terms.push_back(std::move(term));
+    }
+    vector<node_id> result;
+    for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term));
+    if (result.empty()) return b.bv_number(rational(0), w);
+    if (m_params->get_bool("bv_sort_ac", true)) std::sort(result.begin(), result.end(), [&](node_id x, node_id y) { return b.compare(x, y) < 0; });
+    return result.size() == 1 ? result[0] : b.mk_bv(OP_BADD, result);
+}
+
+br_status bv_rewriter::divide(decl_kind kind, node_id lhs, node_id rhs, node_id& result) {
+    unsigned w = width(lhs);
+    rational x, y;
+    bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
+    bool regular = kind == OP_BUDIV || kind == OP_BSDIV || kind == OP_BUREM || kind == OP_BSREM || kind == OP_BSMOD;
+    bool hardware = !regular || m_params->get_bool("hi_div0", true);
+    bool signed_op = kind == OP_BSDIV || kind == OP_BSDIV_I || kind == OP_BSREM || kind == OP_BSREM_I || kind == OP_BSMOD || kind == OP_BSMOD_I;
+    bool quotient = kind == OP_BUDIV || kind == OP_BUDIV_I || kind == OP_BSDIV || kind == OP_BSDIV_I;
+    auto fixed_kind = kind == OP_BUDIV ? OP_BUDIV_I : kind == OP_BSDIV ? OP_BSDIV_I : kind == OP_BUREM ? OP_BUREM_I : kind == OP_BSREM ? OP_BSREM_I : OP_BSMOD_I;
+    auto zero_kind = kind == OP_BUDIV ? OP_BUDIV0 : kind == OP_BSDIV ? OP_BSDIV0 : kind == OP_BUREM ? OP_BUREM0 : kind == OP_BSREM ? OP_BSREM0 : OP_BSMOD0;
+    if (ny && y.is_zero()) {
+        if (!hardware) { result = b.mk_bv(zero_kind, {lhs}); return BR_REWRITE_FULL; }
+        if (!quotient) { result = lhs; return BR_DONE; }
+        auto all = b.bv_number(rational(-1), w);
+        if (!signed_op) result = all;
+        else if (nx) result = b.bv_number(signed_value(x, w).is_neg() ? rational(1) : rational(-1), w);
+        else {
+            auto sign = bit(lhs, w - 1);
+            auto one = b.bv_number(rational(1), w);
+            result = b.mk_basic(OP_ITE, {sign, one, all});
+        }
+        return BR_REWRITE_FULL;
+    }
+    if (nx && ny) {
+        if (signed_op) { x = signed_value(x, w); y = signed_value(y, w); }
+        rational value;
+        if (quotient) value = signed_op ? machine_div(x, y) : div(x, y);
+        else if (!signed_op) value = mod(x, y);
+        else {
+            value = x - machine_div(x, y) * y;
+            if ((kind == OP_BSMOD || kind == OP_BSMOD_I) && !value.is_zero() && value.is_neg() != y.is_neg()) value += y;
+        }
+        result = b.bv_number(value, w);
+        return BR_DONE;
+    }
+    if (ny && y.is_one()) { result = quotient ? lhs : b.bv_number(rational(0), w); return BR_DONE; }
+    if (ny && signed_op && signed_value(y, w).is_minus_one()) {
+        result = quotient ? b.mk_bv(OP_BNEG, {lhs}) : b.bv_number(rational(0), w);
+        return BR_REWRITE_FULL;
+    }
+    unsigned shift;
+    if (ny && !signed_op && y.is_power_of_two(shift)) {
+        if (quotient) result = b.mk_bv(OP_BLSHR, {lhs, b.bv_number(rational(shift), w)});
+        else result = bitwise(OP_BAND, {lhs, b.bv_number(y - rational(1), w)}, w);
+        return BR_REWRITE_FULL;
+    }
+    if (regular) {
+        auto fixed = b.mk_bv(fixed_kind, {lhs, rhs});
+        if (hardware || ny) result = fixed;
+        else {
+            auto zero = b.bv_number(rational(0), w);
+            auto condition = b.mk_basic(OP_EQ, {rhs, zero});
+            auto undefined = b.mk_bv(zero_kind, {lhs});
+            result = b.mk_basic(OP_ITE, {condition, undefined, fixed});
+        }
+        return BR_REWRITE_FULL;
+    }
+    return BR_FAILED;
+}
+
+br_status bv_rewriter::compare(decl_kind kind, node_id lhs, node_id rhs, node_id& result) {
+    bool sign = kind == OP_SLEQ || kind == OP_SGEQ || kind == OP_SLT || kind == OP_SGT;
+    bool strict = kind == OP_ULT || kind == OP_UGT || kind == OP_SLT || kind == OP_SGT;
+    bool greater = kind == OP_UGEQ || kind == OP_UGT || kind == OP_SGEQ || kind == OP_SGT;
+    if (greater) std::swap(lhs, rhs);
+    if (b.equal(lhs, rhs)) { result = b.boolean(!strict); return BR_DONE; }
+    unsigned w = width(lhs);
+    rational x, y;
+    bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
+    if (sign) { if (nx) x = signed_value(x, w); if (ny) y = signed_value(y, w); }
+    if (nx && ny) { result = b.boolean(strict ? x < y : x <= y); return BR_DONE; }
+    rational minimum = sign ? -rational::power_of_two(w - 1) : rational(0);
+    rational maximum = sign ? rational::power_of_two(w - 1) - rational(1) : rational::power_of_two(w) - rational(1);
+    if ((nx && x == minimum && !strict) || (ny && y == maximum && !strict)) { result = b.boolean(true); return BR_DONE; }
+    if ((ny && y == minimum && strict) || (nx && x == maximum && strict)) { result = b.boolean(false); return BR_DONE; }
+    if (!strict && ((ny && y == minimum) || (nx && x == maximum))) { result = b.mk_basic(OP_EQ, {lhs, rhs}); return BR_REWRITE_FULL; }
+    if (strict) { result = b.negate(b.mk_bv(sign ? OP_SLEQ : OP_ULEQ, {rhs, lhs})); return BR_REWRITE_FULL; }
+    if (greater) { result = b.mk_bv(sign ? OP_SLEQ : OP_ULEQ, {lhs, rhs}); return BR_REWRITE_FULL; }
+    return BR_FAILED;
+}
+
+node_id bv_rewriter::rotate(bool left, unsigned amount, node_id n) {
+    unsigned w = width(n); amount %= w;
+    if (amount == 0) return n;
+    rational value;
+    if (b.bv_numeral(n, value)) {
+        if (left) value = value * rational::power_of_two(amount) + div(value, rational::power_of_two(w - amount));
+        else value = div(value, rational::power_of_two(amount)) + mod2k(value, amount) * rational::power_of_two(w - amount);
+        return b.bv_number(value, w);
+    }
+    if (left) return concat({extract(w - amount - 1, 0, n), extract(w - 1, w - amount, n)});
+    return concat({extract(amount - 1, 0, n), extract(w - 1, amount, n)});
+}
+
+node_id bv_rewriter::overflow(decl_kind kind, vector<node_id> const& args) {
+    unsigned w = width(args[0]);
+    auto minimum = b.bv_number(-rational::power_of_two(w - 1), w);
+    if (kind == OP_BNEG_OVFL) return b.mk_basic(OP_EQ, {args[0], minimum});
+    if (kind == OP_BSDIV_OVFL) {
+        auto lhs = b.mk_basic(OP_EQ, {args[0], minimum});
+        auto rhs = b.mk_basic(OP_EQ, {args[1], b.bv_number(rational(-1), w)});
+        return b.mk_basic(OP_AND, {lhs, rhs});
+    }
+    if (kind == OP_BUADD_OVFL) return b.mk_bv(OP_ULT, {b.mk_bv(OP_BADD, args), args[0]});
+    if (kind == OP_BUSUB_OVFL) return b.mk_bv(OP_ULT, args);
+    if (kind == OP_BSADD_OVFL || kind == OP_BSSUB_OVFL) {
+        auto value = b.mk_bv(kind == OP_BSADD_OVFL ? OP_BADD : OP_BSUB, args);
+        auto sx = bit(args[0], w - 1), sy = bit(args[1], w - 1), sr = bit(value, w - 1);
+        auto same = b.mk_basic(OP_EQ, {sx, sy});
+        auto changed = b.negate(b.mk_basic(OP_EQ, {sx, sr}));
+        return b.mk_basic(OP_AND, {kind == OP_BSADD_OVFL ? same : b.negate(same), changed});
+    }
+    if (w > std::numeric_limits<unsigned>::max() / 2) throw std::overflow_error("bit-vector overflow proof width exhausted");
+    bool sign = kind != OP_BUMUL_NO_OVFL && kind != OP_BUMUL_OVFL;
+    auto lhs = extension(sign, w, args[0]), rhs = extension(sign, w, args[1]);
+    auto value = b.mk_bv(OP_BMUL, {lhs, rhs});
+    if (!sign) {
+        auto high = extract(2 * w - 1, w, value);
+        auto no_overflow = b.mk_basic(OP_EQ, {high, b.bv_number(rational(0), w)});
+        return kind == OP_BUMUL_NO_OVFL ? no_overflow : b.negate(no_overflow);
+    }
+    auto lower = b.bv_number(-rational::power_of_two(w - 1), 2 * w);
+    auto upper = b.bv_number(rational::power_of_two(w - 1) - rational(1), 2 * w);
+    auto above = b.mk_bv(OP_SLEQ, {value, upper});
+    auto below = b.mk_bv(OP_SLEQ, {lower, value});
+    if (kind == OP_BSMUL_NO_OVFL) return above;
+    if (kind == OP_BSMUL_NO_UDFL) return below;
+    return b.negate(b.mk_basic(OP_AND, {above, below}));
+}
+
+br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
+    if (b.equal(lhs, rhs)) { result = b.boolean(true); return BR_DONE; }
+    unsigned w = width(lhs);
+    rational x, y;
+    bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
+    if (nx && ny) { result = b.boolean(x == y); return BR_DONE; }
+    if (nx) { std::swap(lhs, rhs); std::swap(nx, ny); std::swap(x, y); }
+    if (w == 1 && ny && m_params->get_bool("bit2bool", true)) {
+        auto value = bit(lhs, 0);
+        result = y.is_one() ? value : b.negate(value);
+        return BR_REWRITE_FULL;
+    }
+    if (m_params->get_bool("split_concat_eq", false) && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
+        vector<node_id> pieces;
+        auto sides = b.is_bv(lhs, OP_CONCAT) ? b.args(lhs) : b.args(rhs);
+        auto opposite = b.is_bv(lhs, OP_CONCAT) ? rhs : lhs;
+        unsigned offset = w;
+        for (auto child : sides) {
+            unsigned length = width(child); offset -= length;
+            auto slice = extract(offset + length - 1, offset, opposite);
+            pieces.push_back(b.mk_basic(OP_EQ, {child, slice}));
+        }
+        result = b.mk_basic(OP_AND, pieces);
+        return BR_REWRITE_FULL;
+    }
+    if (b.is_bv(lhs, OP_BNEG) && b.is_bv(rhs, OP_BNEG)) {
+        result = b.mk_basic(OP_EQ, {b.a.arg(lhs, 0), b.a.arg(rhs, 0)});
+        return BR_REWRITE_FULL;
+    }
+    return BR_FAILED;
+}
+
+br_status bv_rewriter::reduce(node_id n, node_id& result) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.bv.get_family_id()) return BR_FAILED;
+    auto args = b.args(n);
+    auto* decl = b.a.get_decl(n);
+    auto kind = decl->get_decl_kind();
+    rational x, y;
+    switch (kind) {
+    case OP_BADD: case OP_BSUB: case OP_BMUL: case OP_BNEG: result = polynomial(kind, args, width(n)); break;
+    case OP_BAND: case OP_BOR: case OP_BXOR: result = bitwise(kind, args, width(n)); break;
+    case OP_BNAND: case OP_BNOR: case OP_BXNOR: {
+        auto value = bitwise(kind == OP_BNAND ? OP_BAND : kind == OP_BNOR ? OP_BOR : OP_BXOR, args, width(n));
+        result = b.mk_bv(OP_BNOT, {value}); break;
+    }
+    case OP_BNOT:
+        if (b.bv_numeral(args[0], x)) result = b.bv_number(bitwise_not(width(n), x), width(n));
+        else if (b.is_bv(args[0], OP_BNOT)) result = b.a.arg(args[0], 0);
+        else if (m_params->get_bool("bv_not_simpl", false) && b.is_bv(args[0], OP_CONCAT)) {
+            vector<node_id> pieces;
+            for (auto child : b.args(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
+            result = concat(pieces);
+        }
+        else return BR_FAILED;
+        break;
+    case OP_CONCAT: result = concat(args); break;
+    case OP_EXTRACT: result = extract(decl->get_parameter(0).get_int(), decl->get_parameter(1).get_int(), args[0]); break;
+    case OP_ZERO_EXT: case OP_SIGN_EXT: result = extension(kind == OP_SIGN_EXT, decl->get_parameter(0).get_int(), args[0]); break;
+    case OP_REPEAT: {
+        unsigned count = decl->get_parameter(0).get_int();
+        vector<node_id> pieces(count, args[0]); result = concat(pieces); break;
+    }
+    case OP_BUDIV: case OP_BSDIV: case OP_BUREM: case OP_BSREM: case OP_BSMOD:
+    case OP_BUDIV_I: case OP_BSDIV_I: case OP_BUREM_I: case OP_BSREM_I: case OP_BSMOD_I:
+        return divide(kind, args[0], args[1], result);
+    case OP_ULEQ: case OP_UGEQ: case OP_ULT: case OP_UGT: case OP_SLEQ: case OP_SGEQ: case OP_SLT: case OP_SGT:
+        return compare(kind, args[0], args[1], result);
+    case OP_BSHL: case OP_BLSHR: case OP_BASHR: {
+        unsigned w = width(n);
+        bool nx = b.bv_numeral(args[0], x), ny = b.bv_numeral(args[1], y);
+        if (ny && y.is_zero()) result = args[0];
+        else if (nx && x.is_zero()) result = args[0];
+        else if (ny && y >= rational(w)) {
+            if (kind != OP_BASHR) result = b.bv_number(rational(0), w);
+            else { auto sign = bit(args[0], w - 1); result = b.mk_basic(OP_ITE, {sign, b.bv_number(rational(-1), w), b.bv_number(rational(0), w)}); }
+        }
+        else if (nx && ny) {
+            unsigned amount = y.get_unsigned();
+            rational value = kind == OP_BSHL ? x * rational::power_of_two(amount) :
+                             div(kind == OP_BASHR ? signed_value(x, w) : x, rational::power_of_two(amount));
+            result = b.bv_number(value, w);
+        }
+        else if (ny && kind == OP_BSHL) result = concat({extract(w - y.get_unsigned() - 1, 0, args[0]), b.bv_number(rational(0), y.get_unsigned())});
+        else if (ny && kind == OP_BLSHR) result = concat({b.bv_number(rational(0), y.get_unsigned()), extract(w - 1, y.get_unsigned(), args[0])});
+        else return BR_FAILED;
+        break;
+    }
+    case OP_ROTATE_LEFT: case OP_ROTATE_RIGHT: result = rotate(kind == OP_ROTATE_LEFT, decl->get_parameter(0).get_int(), args[0]); break;
+    case OP_EXT_ROTATE_LEFT: case OP_EXT_ROTATE_RIGHT:
+        if (!b.bv_numeral(args[1], y)) return BR_FAILED;
+        result = rotate(kind == OP_EXT_ROTATE_LEFT, mod(y, rational(width(n))).get_unsigned(), args[0]); break;
+    case OP_BIT2BOOL: result = bit(args[0], decl->get_parameter(0).get_int()); break;
+    case OP_MKBV: {
+        vector<node_id> pieces;
+        for (unsigned i = args.size(); i > 0; --i) pieces.push_back(b.mk_basic(OP_ITE, {args[i - 1], b.bv_number(rational(1), 1), b.bv_number(rational(0), 1)}));
+        result = concat(pieces); break;
+    }
+    case OP_BCOMP: case OP_BREDOR: case OP_BREDAND: {
+        node_id condition;
+        if (kind == OP_BCOMP) condition = b.mk_basic(OP_EQ, args);
+        else { auto constant = b.bv_number(kind == OP_BREDOR ? rational(0) : rational(-1), width(args[0])); condition = b.mk_basic(OP_EQ, {args[0], constant}); if (kind == OP_BREDOR) condition = b.negate(condition); }
+        result = b.mk_basic(OP_ITE, {condition, b.bv_number(rational(1), 1), b.bv_number(rational(0), 1)}); break;
+    }
+    case OP_INT2BV: {
+        unsigned w = width(n);
+        if (b.numeral(args[0], x)) result = b.bv_number(x, w);
+        else if (b.is_bv(args[0], OP_UBV2INT) || b.is_bv(args[0], OP_SBV2INT)) {
+            auto child = b.a.arg(args[0], 0); unsigned old = width(child);
+            result = old >= w ? extract(w - 1, 0, child) : extension(b.is_bv(args[0], OP_SBV2INT), w - old, child);
+        }
+        else if (b.is_arith(args[0], OP_ADD) || b.is_arith(args[0], OP_MUL) || b.is_arith(args[0], OP_SUB) || b.is_arith(args[0], OP_UMINUS)) {
+            vector<node_id> converted; parameter length(w);
+            for (auto child : b.args(args[0])) converted.push_back(b.mk_bv(OP_INT2BV, {child}, 1, &length));
+            auto op = b.a.get_decl(args[0])->get_decl_kind();
+            result = b.mk_bv(op == OP_ADD ? OP_BADD : op == OP_MUL ? OP_BMUL : op == OP_SUB ? OP_BSUB : OP_BNEG, converted);
+        }
+        else return BR_FAILED;
+        break;
+    }
+    case OP_UBV2INT: case OP_SBV2INT:
+        if (b.bv_numeral(args[0], x)) result = b.number(kind == OP_SBV2INT ? signed_value(x, width(args[0])) : x, b.arith.mk_int());
+        else if (kind == OP_SBV2INT) {
+            auto unsigned_value = b.mk_bv(OP_UBV2INT, args);
+            auto modulus = b.number(rational::power_of_two(width(args[0])), b.arith.mk_int());
+            auto negative = b.mk_arith(OP_SUB, {unsigned_value, modulus});
+            result = b.mk_basic(OP_ITE, {bit(args[0], width(args[0]) - 1), negative, unsigned_value});
+        }
+        else if (b.is_bv(args[0], OP_CONCAT)) {
+            unsigned offset = width(args[0]); vector<node_id> summands;
+            for (auto child : b.args(args[0])) {
+                offset -= width(child); auto value = b.mk_bv(OP_UBV2INT, {child});
+                if (offset) value = b.mk_arith(OP_MUL, {b.number(rational::power_of_two(offset), b.arith.mk_int()), value});
+                summands.push_back(value);
+            }
+            result = summands.size() == 1 ? summands[0] : b.mk_arith(OP_ADD, summands);
+        }
+        else return BR_FAILED;
+        break;
+    case OP_CARRY: {
+        auto ab = b.mk_basic(OP_AND, {args[0], args[1]}), ac = b.mk_basic(OP_AND, {args[0], args[2]}), bc = b.mk_basic(OP_AND, {args[1], args[2]});
+        result = b.mk_basic(OP_OR, {ab, ac, bc}); break;
+    }
+    case OP_XOR3: { auto first = b.mk_basic(OP_XOR, {args[0], args[1]}); result = b.mk_basic(OP_XOR, {first, args[2]}); break; }
+    case OP_BUMUL_NO_OVFL: case OP_BSMUL_NO_OVFL: case OP_BSMUL_NO_UDFL: case OP_BUMUL_OVFL: case OP_BSMUL_OVFL:
+    case OP_BSDIV_OVFL: case OP_BNEG_OVFL: case OP_BUADD_OVFL: case OP_BSADD_OVFL: case OP_BUSUB_OVFL: case OP_BSSUB_OVFL:
+        result = overflow(kind, args); break;
+    default: return BR_FAILED;
+    }
+    return BR_REWRITE_FULL;
+}
+
+}
