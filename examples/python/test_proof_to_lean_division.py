@@ -188,12 +188,11 @@ FORMERLY_REJECTED = [
     "(declare-const m Int)(declare-const n Int)(declare-const k Int)(assert (> (mod k (* m n)) 1))(assert (< k 0))",
 ]
 
-# The boundary probe's QF_NIA benchmark (z3's own fstar/benchmarks sample,
+# The boundary probe's QF_NIA benchmark (the F* checker's SMT-LIB sample in z3test,
 # status unsat): six (mod x d) by variables, rejected by the frontend today.
 # z3 refutes it in about 2 s; its clause log has arith, farkas, bound,
 # implied-eq, euf, and cc hints, none of the nonlinear solver.
-DIGITAL_STOPWATCH = (_EXAMPLES.parent.parent / "fstar" / "benchmarks" / "smtlib-sample" / "QF_NIA" / "LCTES"
-                     / "digital-stopwatch.locals.smt2")
+DIGITAL_STOPWATCH = lean_test_support.fstar_checker_sample("QF_NIA", "LCTES", "digital-stopwatch.locals.smt2")
 
 
 def _check_in_lean(test, source, certificate):

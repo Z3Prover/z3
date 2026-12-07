@@ -104,7 +104,7 @@ if (( ! ${#merge_dirs[@]} )) && "$repo_dir/scripts/check_lean.sh"; then
 fi
 
 python_dir="$(dirname "$z3")/python"
-export Z3_EXE="$z3" Z3_SOURCE="$repo_dir" PYTHONPATH="$python_dir${PYTHONPATH:+:$PYTHONPATH}"
+export Z3_EXE="$z3" Z3_SOURCE="$repo_dir" Z3TEST="$z3test" PYTHONPATH="$python_dir${PYTHONPATH:+:$PYTHONPATH}"
 artifacts="$out/lean-proof-artifacts" matrix="$out/lean-proof-matrix.jsonl" lean="$z3test/regressions/proofs/lean"
 probe_out="$out/lean-probe" probe_matrix="$out/lean-probe.jsonl" logs="$out/lean-proof-logs"
 checks="$logs/checks.tsv" summary_file="$out/lean-proof-summary.md"

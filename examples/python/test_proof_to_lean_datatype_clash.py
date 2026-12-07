@@ -71,10 +71,10 @@ RECOGNIZER_INPUTS = {
 }
 INPUTS = {name: source + "(check-sat)\n" for name, source in {**CLASH_INPUTS, **RECOGNIZER_INPUTS}.items()}
 
-# SMT-LIB QF_DT 20230720-blocksworld (z3's own sample of the benchmarks,
-# status unsat), unchanged.
-BLOCKSWORLD = (_EXAMPLES.parent.parent / "fstar" / "benchmarks" / "smtlib-sample" / "QF_DT" / "20230720-blocksworld"
-               / "blocksworld_from_1_0_2_to_1_0_2_negated_goal_bmc_4.smt2")
+# SMT-LIB QF_DT 20230720-blocksworld (the F* checker's SMT-LIB sample in
+# z3test, status unsat), unchanged.
+BLOCKSWORLD = lean_test_support.fstar_checker_sample(
+    "QF_DT", "20230720-blocksworld", "blocksworld_from_1_0_2_to_1_0_2_negated_goal_bmc_4.smt2")
 
 
 def _export(source):

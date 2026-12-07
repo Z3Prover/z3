@@ -40,10 +40,11 @@ import lean_test_support
 from test_proof_to_lean_division import _check_in_lean
 from test_proof_to_lean_lia import _z3_available
 
-# The probe's QF_NIA benchmark, in z3's own sample (status unknown in the
-# file; z3 refutes it in about 0.1 s).
-LEIKE_HEIZMANN = (_EXAMPLES.parent.parent / "fstar" / "benchmarks" / "smtlib-sample" / "QF_NIA" / "LassoRanker"
-                  / "LeikeHeizmann-WST2014-Ex5_false-termination.c_Iteration1_Lasso+nonterminationTemplate_0.smt2")
+# The probe's QF_NIA benchmark, in the F* checker's SMT-LIB sample in z3test
+# (status unknown in the file; z3 refutes it in about 0.1 s).
+LEIKE_HEIZMANN = lean_test_support.fstar_checker_sample(
+    "QF_NIA", "LassoRanker",
+    "LeikeHeizmann-WST2014-Ex5_false-termination.c_Iteration1_Lasso+nonterminationTemplate_0.smt2")
 
 # z3test regressions/smt2/nl37.smt2, verbatim (MIT license, Copyright (c)
 # Microsoft Corporation). Queries 2 and 5 are unsat over Int (x x = 2);

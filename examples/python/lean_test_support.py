@@ -50,6 +50,14 @@ def slow(reason):
     return unittest.skipUnless(SLOW_TESTS, "slow Lean test, run with Z3_LEAN_SLOW_TESTS=1: " + reason)
 
 
+def fstar_checker_sample(*parts):
+    """A benchmark of the F* checker's SMT-LIB sample, regressions/fstar-checker/smtlib-sample of the
+    z3test checkout named by Z3TEST (scripts/ci_lean_proofs.sh sets it from --z3test), else of the
+    checkout z3test/ in the repository's root, as CI clones it."""
+    z3test = os.environ.get("Z3TEST") or Path(__file__).resolve().parent.parent.parent / "z3test"
+    return Path(z3test, "regressions", "fstar-checker", "smtlib-sample", *parts)
+
+
 def namespace(source):
     return "Z3Proofs.NativeCertificate.p" + hashlib.sha256(source.encode()).hexdigest()
 
