@@ -5686,6 +5686,20 @@ constructed inputs verified in Lean; two certificates hand-built from
 satisfiable inputs, `y = 0` with `div x y = 1` and with `mod x y != x`,
 are never published).
 
+Done 2026-12-06 for `rem` by a term (port of loop/lean cffc26a07), which was
+still rejected ("integer rem is supported only by a nonzero constant").
+`(rem x y)` is rendered by Z3's definition over the mod by a term, `ite (y
+>= 0) M (0 - M)` with `M = ite (y = 0) (_mod0 x) (x % y)`: its sign follows
+the divisor (never Lean's truncating `Int.tmod`), and `(rem x 0)` is `(mod x
+0)`, unspecified, so z3test 6670 (`(> (rem i i) 0)`, sat) is never refuted.
+Lemmas get the Euclidean facts of that mod (`_division_helpers`). The
+frontend accepts rem by a term like div and mod (a zero numeral divisor
+stays rejected); the replay keys it as an opaque atom and, for an input
+dividing by a term, keeps Z3's clauses over `(rem t 0)`. Tests:
+`test_proof_to_lean_rem.py` (ten inputs verified in Lean; hand-built
+certificates for 6670 and a truncating rem never published), and seven
+pins that asserted the old rejection.
+
 ### Atom facts and leaf bridges are proved once per certificate (2026-12-05)
 
 Scale, not breadth. The scaled form of an atom (`have _sN : (formula_N

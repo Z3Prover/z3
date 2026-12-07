@@ -30,7 +30,7 @@ import z3
 from proof_certificate import (
     DagBuilder, ProofExportError, _ARITH_PREDICATES, _CNF_HINT, _COEFFICIENT_HINTS, _LITERAL_HINTS,
     _NO_PREPROCESSING, _TOKEN, _real_counterpart, array_leaf_sorts, bound_combination_refutes, constant_value,
-    expand_polynomial, integer_tightened, require_divisor, is_array_sort, is_carrier_sort, is_enumeration_sort,
+    expand_polynomial, integer_tightened, is_array_sort, is_carrier_sort, is_enumeration_sort,
     linear_combination_refutes, numeral_value, polynomial_refutation, RECOGNIZER_KINDS, SET_OPERATORS,
     enumeration_constructors, map_parameters, require_subset, is_field_datatype_sort, datatype_fields,
 )
@@ -65,13 +65,14 @@ _INT_ARGUMENT_HEADS = ("div", "mod", "rem", "to_real", "div0", "mod0")
 _REAL_ARGUMENT_HEADS = ("to_int", "is_int")
 # Z3's own functions for a division by zero (of /, of div, and of mod and
 # rem), and the operators whose application to a zero numeral is one (see
-# _Terms.divides_by_zero). Of an input that divides by a term, Int div and
-# mod by zero are terms instead: Lean reads them as SMT-LIB's unspecified
-# functions of the dividend (proof_to_lean's _div0 and _mod0), and Z3's div0
-# and mod0 as div and mod (_Terms._apply).
+# _Terms.divides_by_zero). Of an input that divides by a term, Int div, mod,
+# and rem by zero are terms instead: Lean reads div and mod as SMT-LIB's
+# unspecified functions of the dividend (proof_to_lean's _div0 and _mod0),
+# rem as Z3's definition over that mod, and Z3's div0 and mod0 as div and mod
+# (_Terms._apply; Z3 states (= (rem t 0) (mod0 t 0)) as well).
 _DIVISION_BY_ZERO_HEADS = ("/0", "div0", "mod0")
 _DIVISION_HEADS = ("/", "div", "mod", "rem")
-_INTEGER_DIVISION_HEADS = ("div0", "mod0", "div", "mod")
+_INTEGER_DIVISION_HEADS = ("div0", "mod0", "div", "mod", "rem")
 _ZERO = re.compile(r"^0+(\.0+)?$")
 # Z3's set operators by the name the log prints: z3py's constructor and the
 # number of sets it takes (proof_certificate.SET_OPERATORS).
@@ -434,8 +435,9 @@ class _Terms:
         self.integer = self.real = False
         # Names of the definitions that divide by zero (divides_by_zero).
         self.zero_divisions = set()
-        # Whether the input has an Int div or mod by a term, whose divisor may
-        # be 0: the clauses over div and mod by zero are then terms.
+        # Whether the input has an Int div, mod, or rem by a term, whose
+        # divisor may be 0: the clauses over div, mod, and rem by zero are
+        # then terms.
         self.term_divisions = False
         pending, seen = list(assertions), set()
         while pending:
@@ -455,7 +457,8 @@ class _Terms:
                         self._add_carrier(component)
             if z3.is_int(expr):
                 self.integer = True
-                if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+                if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM) and \
+                        constant_value(expr.arg(1)) is None:
                     self.term_divisions = True
             elif z3.is_real(expr):
                 self.real = True
@@ -756,10 +759,11 @@ class _Terms:
         (= (mod t 0) (mod0 t 0)), and the rem axioms of (rem t 0). A divisor
         the input writes as a constant expression, (- 3) or (+ 1 2), is not
         a numeral in the assertions Z3 logs unsimplified, those after an
-        assertion that folds to false. Of an input with an Int div or mod by
-        a term (term_divisions), whose refutation can need Z3's clauses for
-        a zero divisor, Int div and mod by zero and div0 and mod0 are terms
-        instead (_apply), which Lean reads as SMT-LIB's unspecified values.
+        assertion that folds to false. Of an input with an Int div, mod, or
+        rem by a term (term_divisions), whose refutation can need Z3's
+        clauses for a zero divisor, Int div, mod, and rem by zero and div0
+        and mod0 are terms instead (_apply), which Lean reads as SMT-LIB's
+        unspecified values (rem as Z3's definition over them).
         """
         pending, hints = [sexpr], set()
         while pending:
@@ -1047,13 +1051,13 @@ def _linear(expr, terms=None, scale=Fraction(1)):
 
     An ite term is an opaque variable here, as in Z3's arithmetic solver: the
     clause log relates it to its branches through explicit gate clauses. So
-    are an integer div, mod, or rem by a nonzero numeral, and a div or mod
-    by a term or zero, which the solver's arith axioms relate to their
-    operands (Lean renders the latter with SMT-LIB's unspecified value at
-    zero: proof_to_lean's _division), abs, a read of an array, and an
-    array's default value. So is a product of two or more nonconstant
-    factors, the term as it is written: Z3's simplex solver has one
-    variable for it, and its linear lemmas never use what a product is of
+    are an integer div, mod, or rem by a nonzero numeral, and one by a term
+    or zero, which the solver's arith axioms relate to their operands (Lean
+    renders the latter with SMT-LIB's unspecified value at zero:
+    proof_to_lean's _division), abs, a read of an array, and an array's
+    default value. So is a product of two or more nonconstant factors, the
+    term as it is written: Z3's simplex solver has one variable for it, and
+    its linear lemmas never use what a product is of
     ((* x y) and (* y x) are two atoms here; Z3's rewriter orders the
     factors before the solver sees them). The input has such products over
     Int only (proof_certificate._require_linear_arithmetic); the log may
@@ -1064,8 +1068,6 @@ def _linear(expr, terms=None, scale=Fraction(1)):
     value = constant_value(expr)
     if value is not None:
         return terms, scale * value
-    if kind == z3.Z3_OP_REM:
-        require_divisor(expr)  # div and mod by any divisor are atoms, zero included (proof_to_lean's _division)
     if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
                 z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_DT_ACCESSOR):
         terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale

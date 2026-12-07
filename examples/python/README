@@ -142,7 +142,8 @@ arithmetic on its own: Int variables and numerals, sums, differences,
 negation, multiplication by a numeral, Int-valued ite, integer div and mod
 by a nonzero numeral (negative too) or by a term (rendered with SMT-LIB's
 unspecified value at a zero divisor, quantified as _div0 and _mod0), Z3's
-rem by a nonzero numeral, and abs, and the same atoms over Int
+rem by a nonzero numeral or by a term (its definition (ite (>= y 0) (mod x
+y) (- (mod x y))) over that mod), and abs, and the same atoms over Int
 terms. A product of two or more nonconstant Int terms, (* m n) or (* m (+ n
 1)), is accepted in every integer fragment as one more atom of the linear
 forms (see "Products of Int terms" below); a product of Real terms is
@@ -206,7 +207,7 @@ an array constant or application of one, and a distinct with more arguments than
 enumeration has constructors (with proofs Z3 refutes it by an exponential
 pigeonhole search) over more than five constructors or with more than
 sixteen arguments, past which Lean runs out of memory, are rejected.
-Integer div, mod, and rem by zero, and rem by a term (SMT-LIB leaves
+Integer div, mod, and rem by zero (SMT-LIB leaves
 division by zero unspecified, where Lean's Int division is total; unless the
 input divides by a term, the clauses Z3's arithmetic solver states on its
 own about a division by zero, over its functions div0 and mod0, are left out

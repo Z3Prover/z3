@@ -134,11 +134,11 @@ _PSEUDO_BOOLEAN = {z3.Z3_OP_PB_AT_MOST, z3.Z3_OP_PB_AT_LEAST, z3.Z3_OP_PB_LE, z3
 # abs, which SMT-LIB defines on Int only but Z3 accepts over Real with the
 # same definition (ite (>= t 0) t (- t)).
 # Linear integer arithmetic is the same fragment over Int without Real
-# division, plus the integer div, mod, and rem by a nonzero numeral and abs,
-# which are opaque atoms of the linear forms (Z3's arithmetic solver
-# axiomatizes div, mod, and rem by explicit clauses, see proof_clause_log, and
-# rewrites abs to an ite; rem, a Z3 extension, is mod by a positive divisor
-# and its negation by a negative one). Int and Real meet in qf_lira, where
+# division, plus the integer div, mod, and rem by a nonzero numeral or a term
+# (require_divisor) and abs, which are opaque atoms of the linear forms (Z3's
+# arithmetic solver axiomatizes div, mod, and rem by explicit clauses, see
+# proof_clause_log, and rewrites abs to an ite; rem, a Z3 extension, is mod
+# by a nonnegative divisor and its negation by a negative one). Int and Real meet in qf_lira, where
 # to_real injects Int terms into Real, to_int takes the floor of a Real term
 # (an opaque Int atom, which Z3's arithmetic solver bounds by two axioms),
 # and is_int tests a Real term (an integer numeral Z3 coerces to Real is
@@ -604,14 +604,16 @@ def integer_divisor(expr):
 def require_divisor(expr):
     """Check the divisor of an Int div, mod, or rem term: its nonzero constant value, or None for a term.
 
-    div and mod by an Int term are accepted: SMT-LIB's div and mod by a
-    nonzero divisor are Lean's Euclidean / and %, and by zero any function
-    of the dividend, which the Lean encoding quantifies over
-    (proof_to_lean's _div0 and _mod0), never Lean's x / 0 = 0. A divisor
-    that is the constant zero (a dead division the certificate would have
-    to state as such) and Z3's rem by a term stay rejected (integer_divisor).
+    div, mod, and rem by an Int term are accepted: SMT-LIB's div and mod
+    by a nonzero divisor are Lean's Euclidean / and %, and by zero any
+    function of the dividend, which the Lean encoding quantifies over
+    (proof_to_lean's _div0 and _mod0), never Lean's x / 0 = 0; Z3's rem is
+    (ite (>= y 0) (mod x y) (- (mod x y))) over that mod, at a zero divisor
+    too, never Lean's truncating Int.tmod. A divisor that is the constant
+    zero (a dead division the certificate would have to state as such)
+    stays rejected (integer_divisor).
     """
-    if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+    if constant_value(expr.arg(1)) is None:
         return None
     return integer_divisor(expr)
 
@@ -625,8 +627,8 @@ def _require_linear_arithmetic(expr):
     _ARITH_PREDICATES). Real division by a term stays rejected (x / 0 is
     uninterpreted in SMT-LIB and 0 in Lean), and so does a power.
     Real division is accepted by a nonzero constant, integer div and mod by
-    a nonzero constant or an Int term (require_divisor), rem by a nonzero
-    constant, abs over Int or Real, to_real of an Int term
+    a nonzero constant or an Int term (require_divisor), rem too, abs over
+    Int or Real, to_real of an Int term
     (the injection, linear in its argument), and to_int of a Real term (the
     floor, an atom of the linear forms like div). is_int, a predicate, is
     accepted by classify_fragment.
