@@ -33,7 +33,7 @@ Revision History:
 #include "smt/theory_dummy.h"
 #include "smt/theory_dl.h"
 #include "smt/theory_seq_empty.h"
-#include "smt/theory_seq.h"
+#include "smt/theory_nseq.h"
 #include "smt/theory_char.h"
 #include "smt/theory_special_relations.h"
 #include "smt/theory_sls.h"
@@ -115,8 +115,6 @@ namespace smt {
             setup_QF_AUFBV();
         else if (m_logic == "QF_UFBV")
             setup_QF_AUFBV();
-        else if (m_logic == "QF_BVRE")
-            setup_QF_BVRE();
         else if (m_logic == "AUFLIA")
             setup_AUFLIA();
         else if (m_logic == "AUFLIRA")
@@ -145,7 +143,7 @@ namespace smt {
             setup_QF_FP();
         else if (m_logic == "QF_FPBV" || m_logic == "QF_BVFP")
             setup_QF_FPBV();
-        else if (m_logic == "QF_S" || m_logic == "QF_SLIA")
+        else if (m_logic == "QF_S")
             setup_QF_S();
         else if (m_logic == "QF_DT") 
              setup_QF_DT();        
@@ -191,11 +189,9 @@ namespace smt {
                 setup_QF_UFLRA();
             else if (m_logic == "QF_AX")
                 setup_QF_AX(st);
-            else if (m_logic == "QF_BVRE")
-                 setup_QF_BVRE();
             else if (m_logic == "QF_AUFLIA")
                 setup_QF_AUFLIA(st);
-            else if (m_logic == "QF_S" || m_logic == "QF_SLIA")
+            else if (m_logic == "QF_S")
                 setup_QF_S();
             else if (m_logic == "AUFLIA")
                 setup_AUFLIA(st);
@@ -246,12 +242,6 @@ namespace smt {
         setup_QF_BV();
         setup_datatypes();
         setup_recfuns();
-    }
-
-    void setup::setup_QF_BVRE() {
-        setup_QF_BV();
-        setup_QF_LIA();
-        setup_seq();
     }
 
     void setup::setup_QF_UF(static_features const & st) {        
@@ -585,25 +575,23 @@ namespace smt {
     }
 
     void setup::setup_QF_S() {
-        if (m_params.m_string_solver == "seq") {
+        if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
+            m_params.m_string_solver == "auto") {
+            // Sequence axioms can introduce arithmetic and bit-vector terms.
             setup_unknown();
         }
         else if (m_params.m_string_solver == "char") {
             setup_QF_BV();
             setup_char();
         }
-        else if (m_params.m_string_solver == "auto") {
-            setup_unknown();
-        }
- 
         else if (m_params.m_string_solver == "empty") {
-            setup_seq();
+            setup_seq_empty();
         }
         else if (m_params.m_string_solver == "none") {
             // don't register any solver.
         }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'auto'");
+            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
         }
         // m_params.m_phase_selection = PS_ALWAYS_TRUE;
     }
@@ -772,20 +760,18 @@ namespace smt {
 
     void setup::setup_seq_str(static_features const & st) {
         // check params for what to do here when it's ambiguous
-        if (m_params.m_string_solver == "seq") {
-            setup_seq();
-        } 
+        if (m_params.m_string_solver == "seq" || m_params.m_string_solver == "nseq" ||
+            m_params.m_string_solver == "auto") {
+            setup_nseq();
+        }
         else if (m_params.m_string_solver == "empty") {
-            setup_seq();
+            setup_seq_empty();
         }
         else if (m_params.m_string_solver == "none") {
             // don't register any solver.
         }
-        else if (m_params.m_string_solver == "auto") {            
-                setup_seq();
-        } 
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'auto'");
+            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
         }
     }
 
@@ -803,8 +789,13 @@ namespace smt {
         m_context.register_plugin(alloc(theory_fpa, m_context));
     }
 
-    void setup::setup_seq() {
-        m_context.register_plugin(alloc(smt::theory_seq, m_context));
+    void setup::setup_seq_empty() {
+        m_context.register_plugin(alloc(smt::theory_seq_empty, m_context));
+        setup_char();
+    }
+
+    void setup::setup_nseq() {
+        m_context.register_plugin(alloc(smt::theory_nseq, m_context));
         setup_char();
     }
 

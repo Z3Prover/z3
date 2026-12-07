@@ -1,15 +1,26 @@
-z3_add_component(seq
+z3_add_component(ast_seq
   SOURCES
     seq_axioms.cpp
     seq_eq_approx.cpp
-    seq_eq_solver.cpp
+    seq_eq_facet.cpp
+    seq_lex_facet.cpp
+    seq_mem_facet.cpp
     seq_monadic.cpp
+    seq_ncontains_facet.cpp
     seq_parikh.cpp
+    seq_power_facet.cpp
     seq_profile_abs.cpp
+    seq_proof.cpp
     seq_regex_live.cpp
+    seq_replace_all_facet.cpp
+    seq_req_facet.cpp
     seq_skolem.cpp
     seq_view.cpp
     seq_view_witness.cpp
   COMPONENT_DEPENDENCIES
+    ast
     rewriter
+    params
+    interval
+    polynomial
 )

@@ -102,9 +102,6 @@ struct evaluator_cfg : public default_rewriter_cfg {
         params_ref rp;
         rp.set_bool("unfold_recursive_functions", true);
         m_rec_rw.updt_params(rp);
-        params_ref sp;
-        sp.set_uint("max_power_expansion", UINT_MAX);
-        m_seq_rw.updt_params(sp);
         updt_params(p);
         //add_unspecified_function_models(md);
     }
@@ -900,8 +897,8 @@ bool model_evaluator::are_equal(expr* s, expr* t) {
     if (m().are_equal(s, t)) return true;
     if (m().are_distinct(s, t)) return false;
     expr_ref t1(m()), t2(m());
-    eval(t, t1, true);
-    eval(s, t2, true);
+    if (!eval(t, t1, true) || !eval(s, t2, true))
+        return false;
     return m().are_equal(t1, t2);
 }
 

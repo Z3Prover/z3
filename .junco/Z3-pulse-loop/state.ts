@@ -4,10 +4,13 @@ import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirS
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { judge, metrics, pickItem, prCandidateFailure, validatePatch, type Analysis, type Item, type Queue } from "./evaluation.ts";
+import type { Queue } from "./evaluation.ts";
+import { readBranchBasis, type BranchBasis } from "./branch-basis.ts";
+import type { Parent } from "./publication.ts";
 
 const LEGACY = "/btrfs/Z3-pulse-loop", BRANCH = "loop/pulse-local", MARKER = ".pulse-local.json";
 const REF = `refs/heads/${BRANCH}`, MOVE = ".pr-parent-move.json";
+const IMPORT = ".branch-import.pending.json", IMPORTED = "branch-import.json", RESULT = "result.json";
 const OID = /^[0-9a-f]{40}$/;
 const digest = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 const gitEnv = {
@@ -61,11 +64,12 @@ function save(path: string, data: string | Buffer, exclusive = false) {
   const d = openSync(parent, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
   try { fsyncSync(d); } finally { closeSync(d); }
 }
+export { directory as ownedDirectory, file as evidenceBytes, save as saveEvidence };
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
-function command(cwd: string, argv: string[], signal?: AbortSignal, input?: Buffer): Promise<Buffer> {
+function command(cwd: string, argv: string[], signal?: AbortSignal, input?: Buffer, env: NodeJS.ProcessEnv = gitEnv): Promise<Buffer> {
   signal?.throwIfAborted();
   const { promise, resolve: done, reject } = Promise.withResolvers<Buffer>();
-  const child = execFile(argv[0]!, argv.slice(1), { cwd, env: gitEnv, encoding: "buffer", signal, maxBuffer: 256 * 1024 * 1024 },
+  const child = execFile(argv[0]!, argv.slice(1), { cwd, env, encoding: "buffer", signal, maxBuffer: 256 * 1024 * 1024 },
     (err, out) => err ? reject(err) : done(out));
   child.stdin!.on("error", (err: NodeJS.ErrnoException) => { if (err.code !== "EPIPE") reject(err); });
   child.stdin!.end(input);
@@ -74,17 +78,21 @@ function command(cwd: string, argv: string[], signal?: AbortSignal, input?: Buff
 const git = (cwd: string, args: string[], signal?: AbortSignal, input?: Buffer) => command(cwd, [...gitArgs, ...args], signal, input);
 const text = async (cwd: string, args: string[], s?: AbortSignal) => (await git(cwd, args, s)).toString().trimEnd();
 
-function boundPr(p: Paths): { pr: number; head: string; iteration: number } | undefined {
+function boundPr(p: Paths): { pr: number | null; head: string; iteration: number } | undefined {
+  if (isPrivateCampaign(p)) return undefined;
   const match = /^Z3-pulse-loop-pr-([1-9]\d*)$/.exec(basename(p.state));
+  const branchOnly = basename(p.state) === "Z3-pulse-loop-fstar-proofs-junco";
   if (p.reviewedUpstream === undefined) {
-    need(!match, "PR state requires the reviewed publication policy");
+    need(!match && !branchOnly, "publication state requires the reviewed verification policy");
     return undefined;
   }
-  const pr = Number(match?.[1]);
-  need(Number.isSafeInteger(pr) && basename(p.repo) === `pr-${pr}-publisher` && !below(p.state, "/btrfs/Z3-pulse-loop-local"), "not a bound PR campaign path");
+  const pr = branchOnly ? null : Number(match?.[1]);
+  const checkout = branchOnly ? "fstar-proofs-junco-publisher" : `pr-${pr}-publisher`;
+  need((branchOnly || Number.isSafeInteger(pr)) && basename(p.repo) === checkout && !below(p.state, "/btrfs/Z3-pulse-loop-local"), "not a bound publication campaign path");
   need(p.base && OID.test(p.base) && OID.test(p.reviewedUpstream), "PR state requires immutable seed and official upstream commits");
   need(!(directory(p.repo, true).mode & 0o077), "PR publisher checkout must be private");
   const binding = JSON.parse(file(join(p.repo, ".git", "pulse-binding.json")).toString());
+  if (branchOnly) need(binding.branch === "feat/fstar-proofs-junco" && binding.block === "", "wrong branch-only publication binding");
   need(binding.version === 1 && binding.pr === pr && binding.state === p.state && binding.seed === p.base && OID.test(binding.head) && OID.test(binding.upstream), "PR publisher/seed binding mismatch");
   need(Number.isSafeInteger(binding.iteration) && binding.iteration >= 0, "invalid acknowledged PR iteration");
   return binding;
@@ -98,6 +106,49 @@ function held(p: Paths) {
   const s = directory(p.state, true), open = fstatSync(lock.fd);
   need(s.dev === open.dev && s.ino === open.ino && !(s.mode & 0o077) && p.worktree === join(p.state, "worktree"), `state directory changed: ${p.state}`);
   return lock;
+}
+
+// In-memory capability, never inferred from an absent binding or a caller-supplied mode string.
+const privateScope = Symbol("remote-free proof factory");
+type PrivatePaths = Paths & { [privateScope]?: { paths:Paths; lock:Lock; config:string } };
+export async function privateCampaignPaths(local:Paths, parent:Parent, signal?:AbortSignal):Promise<Paths> {
+  const lock=held(local), m=await authority(local,parent.P,signal);
+  need(local.reviewedUpstream===undefined && !boundPr(local) && !exists(join(local.repo,'.git','pulse-binding.json')) &&
+    basename(local.repo)==='private-proof-source' && !(directory(local.repo,true).mode & 0o077) &&
+    !await text(local.repo,['remote'],signal) && m.base===local.base && parent.P===m.tip &&
+    parent.P===await text(local.repo,['rev-parse','HEAD'],signal) &&
+    parent.P===await text(local.repo,['rev-parse',`refs/pulse/parents/${parent.H}/${parent.M}`],signal),'unbound private factory');
+  await git(local.repo,['merge-base','--is-ancestor',parent.M,parent.P],signal);
+  return { ...local, reviewedUpstream:parent.M, [privateScope]:{paths:local,lock,config:digest(file(join(local.repo,'.git','config')))} } as PrivatePaths;
+}
+export function isPrivateCampaign(p:Paths):boolean {
+  const cap=(p as PrivatePaths)[privateScope];
+  if(!cap)return false;
+  need(cap.lock===held(cap.paths) && cap.paths.repo===p.repo && cap.paths.base===p.base &&
+    below(p.state,cap.paths.state) && !exists(join(p.repo,'.git','pulse-binding.json')) &&
+    digest(file(join(p.repo,'.git','config')))===cap.config,'expired private factory');
+  return true;
+}
+
+/** Import only a host-verified index and its exact patch into two remote-free private checkouts. */
+export async function promotePrivateProof(p:Paths,parent:Parent,workspace:string,tree:string,patch:string,signal:AbortSignal):Promise<Parent> {
+  need(isPrivateCampaign(p) && p.reviewedUpstream===parent.M && OID.test(tree) && below(workspace,p.state) && below(patch,p.state),'unbound private proof promotion');
+  directory(workspace,true);
+  const m=await authority(p,parent.P,signal);await clean(p.worktree,signal);await clean(p.repo,signal);
+  need(await text(workspace,['rev-parse','HEAD'],signal)===parent.P && await text(workspace,['write-tree'],signal)===tree &&
+    await text(p.repo,['rev-parse','HEAD'],signal)===parent.P && !await text(p.repo,['remote'],signal),'changed private proof parent or tree');
+  const diff=await git(workspace,['diff','--cached','--binary','--full-index','--no-ext-diff','--no-textconv','--no-renames',parent.P,'--'],signal);
+  const files=(await text(workspace,['diff','--cached','--name-status','--no-renames',parent.P,'--'],signal)).split('\n');
+  need(diff.length && diff.equals(file(patch)) && files.every(f=>/^M\tfstar\/Z3\w+\.fst$/.test(f)),'unexpected private proof patch');
+  const tip=await text(workspace,['commit-tree',tree,'-p',parent.P,'-m','Independently verified private Pulse proof'],signal);
+  need(OID.test(tip),'invalid private proof commit');
+  for(const w of [p.repo,p.worktree]) {
+    await git(w,['fetch','--no-tags','--no-recurse-submodules','--',workspace,tip],signal);
+    await git(w,['merge','--ff-only','--no-edit',tip],signal);
+    need(await text(w,['rev-parse','HEAD','HEAD^{tree}'],signal)===`${tip}\n${tree}`,'private promotion changed the tree');
+  }
+  await git(p.repo,['update-ref',`refs/pulse/parents/${tip}/${parent.M}`,tip,''],signal);
+  save(join(p.state,MARKER),json({...m,tip}));return {H:tip,M:parent.M,P:tip};
 }
 /** flock(1) locks the inherited open file description. Only the owner closes its directory FD. */
 export function acquire(p: Paths): () => void {
@@ -122,7 +173,7 @@ export function acquire(p: Paths): () => void {
   } catch (e) { if (fd !== undefined) closeSync(fd); conflict(e); }
 }
 
-type Marker = { version: 1; repo: string; base: string; tip: string; config: string; pr?: number };
+type Marker = { version: 1; repo: string; base: string; tip: string; config: string; pr?: number | null };
 function marker(p: Paths): Marker {
   held(p);
   const m = JSON.parse(file(join(p.state, MARKER)).toString()) as Marker;
@@ -189,6 +240,7 @@ export async function prepare(p: Paths, signal?: AbortSignal): Promise<string> {
       save(join(p.state, MARKER), json(m));
     }
     if (exists(join(p.state, MOVE))) await finishMove(p, signal);
+    if (binding?.pr === null) need(!exists(join(p.state, "runs", String(current(p)), IMPORT)), "unfinished branch import; recover under the state lock first");
     const m = await authority(p, undefined, signal); await clean(p.worktree, signal);
     return m.tip;
   } catch (e) { conflict(e); }
@@ -204,11 +256,23 @@ function checkLastDecision(p: Paths, n = current(p)) {
   if (!n) return;
   const dir = join(p.state, "runs", String(n)); directory(dir, true);
   const result = join(dir, "result.json");
+  const typed = exists(join(dir, "basis.json")) || exists(join(dir, IMPORTED));
+  if (typed) need(exists(result), "unfinished typed branch decision; resume its current iteration");
+  need(!exists(join(dir, IMPORT)), "unfinished branch import; recover under the state lock first");
   if (p.reviewedUpstream === undefined && exists(result)) return;
   need(!readdirSync(dir).some(f => f.startsWith(".result.") || f.startsWith(".pulse-write-") || (f === "attempt.patch" && !exists(result))), `unfinished archive for iteration ${n}; preserving evidence`);
   if (p.reviewedUpstream !== undefined && exists(result)) {
     const r = JSON.parse(file(result).toString());
     need(r.iteration === n && typeof r.ok === "boolean" && r.ok === (r.commit !== null) && r.accepted_change === Number(r.ok), `invalid decision for iteration ${n}`);
+    if(isPrivateCampaign(p)) {
+      need(!typed && !exists(join(dir,'publication')) && (!r.ok || r.commit===marker(p).tip),'unbound private round decision');
+      return;
+    }
+    if (typed || r.kind !== undefined || r.basisHash !== undefined) {
+      need(boundPr(p)?.pr === null && typed && r.ok && exists(join(dir, IMPORTED)), "typed branch decision lacks a completed private import");
+      const { basis, hash } = readBranchBasis(p, n, r.basisHash);
+      requireBranchRecord(p, basis, hash, r);
+    }
     if (r.ok) {
       const path = join(dir, "publication", "receipt.json");
       need(boundPr(p)?.iteration === n && OID.test(r.commit) && exists(path) && file(path).length, `unacknowledged publication for iteration ${n}`);
@@ -250,31 +314,6 @@ async function finishMove(p: Paths, signal?: AbortSignal) {
   unlinkSync(path); fsyncSync(held(p).fd);
 }
 
-/** The publisher retains both objects under its own refs. Never add a remote or a recovery branch here. */
-export async function adoptPrParent(p: Paths, expectedTip: string, parent: string, signal?: AbortSignal): Promise<void> {
-  try {
-    held(p);
-    const binding = boundPr(p);
-    need(binding && OID.test(expectedTip) && OID.test(parent), "parent adoption requires a bound PR state and immutable commits");
-    const path = join(p.state, MOVE);
-    if (exists(path)) {
-      const move: ParentMove = JSON.parse(file(path).toString());
-      need(move.old === expectedTip && move.new === parent, "conflicting unfinished PR parent move");
-      await finishMove(p, signal); return;
-    }
-    await authority(p, expectedTip, signal); await cleanTree(p.worktree, expectedTip, signal);
-    checkLastDecision(p);
-    await preparedParent(p, binding.head, p.reviewedUpstream!, parent, signal);
-    if (parent === expectedTip) return;
-    await retained(p, expectedTip, signal);
-    await git(p.repo, ["merge-base", "--is-ancestor", p.reviewedUpstream!, parent], signal);
-    await git(p.worktree, ["fetch", "--no-tags", "--no-recurse-submodules", "--no-write-fetch-head", "--", p.repo, parent], signal);
-    need(await text(p.worktree, ["rev-parse", "--verify", `${parent}^{commit}`], signal) === parent, "fetched object is not the prepared PR parent");
-    save(path, json({ old: expectedTip, new: parent, iteration: current(p), head: binding.head, upstream: p.reviewedUpstream! } satisfies ParentMove));
-    await finishMove(p, signal);
-  } catch (e) { conflict(e); }
-}
-
 export function next(p: Paths): number {
   try {
     const n = current(p), dir = join(p.state, "runs"); directory(dir, true);
@@ -294,112 +333,41 @@ export function readQueue(p: Paths): Queue {
 export function saveQueue(p: Paths, q: Queue): void {
   try { marker(p); save(join(p.state, "queue.json"), json(q)); } catch (e) { conflict(e); }
 }
-function runDir(p: Paths, iteration: number) {
-  need(!exists(join(p.state, MOVE)), "cannot record or capture during a PR parent move");
-  need(iteration > 0 && iteration === current(p), `stale iteration ${iteration}`);
-  const dir = join(p.state, "runs", String(iteration)); directory(dir, true);
-  need(!exists(join(dir, "result.json")) && !exists(join(dir, ".result.pending.json")), `iteration ${iteration} already recorded or interrupted`); return dir;
-}
-const diff = (p: Paths, base: string, s?: AbortSignal) => git(p.worktree, ["diff", "--cached", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", base, "--"], s);
-async function indexMatchesWorktree(w: string, s?: AbortSignal) {
-  await checkIndex(w, s);
-  const status = (await git(w, ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=none"], s)).toString().split("\0");
-  need(status.every(row => !row || row[1] === " "), `worktree changed after staging; preserving ${w}`);
-}
-async function archived(p: Paths, a: Attempt, signal?: AbortSignal) {
-  await authority(p, a.base, signal);
-  need(held(p).attempt === a && current(p) === a.iteration && a.patch === join(p.state, "runs", String(a.iteration), "attempt.patch"), "foreign or stale capture");
-  const bytes = file(a.patch);
-  need(digest(bytes) === a.hash && bytes.equals(await diff(p, a.base, signal)) && await text(p.worktree, ["write-tree"], signal) === a.tree, "archive or staged tree changed; preserving attempt");
-  await indexMatchesWorktree(p.worktree, signal); return bytes;
-}
-export async function capture(p: Paths, iteration: number, sha: string, signal?: AbortSignal): Promise<Attempt | null> {
-  try {
-    const dir = runDir(p, iteration), lock = held(p), w = p.worktree;
-    need(!lock.attempt && !exists(join(dir, "attempt.patch")), "attempt already archived");
-    await authority(p, sha, signal); await checkIndex(w, signal);
-    need(await text(w, ["write-tree"], signal) === await text(w, ["rev-parse", `${sha}^{tree}`], signal), "private index changed before capture; refusing to restage it");
-    await git(w, ["add", "-A", "--", "."], signal);
-    const bytes = await diff(p, sha, signal); await indexMatchesWorktree(w, signal);
-    if (!bytes.length) return null;
-    const patch = join(dir, "attempt.patch"), tree = await text(w, ["write-tree"], signal);
-    save(patch, bytes, true);
-    const a = lock.attempt = Object.freeze({ iteration, base: sha, tree, patch, hash: digest(bytes) });
-    save(join(dir, "attempt.sha256"), `${a.hash}  attempt.patch\n`, true);
-    await archived(p, a, signal); return a;
-  } catch (e) { conflict(e); }
-}
-async function checkedTree(w: string, a: Attempt, signal?: AbortSignal) {
-  need(await text(w, ["rev-parse", "HEAD"], signal) === a.base && await text(w, ["write-tree"], signal) === a.tree, "independent checkout differs from captured base or tree");
-  await indexMatchesWorktree(w, signal);
-}
-export async function verificationPaths(p: Paths, a: Attempt, signal?: AbortSignal): Promise<Paths> {
-  let result: Paths;
-  try {
-    const bytes = await archived(p, a, signal), dir = join(runDir(p, a.iteration), "verification"), w = join(dir, "worktree");
-    mkdirSync(dir, { mode: 0o700 }); mkdirSync(w, { mode: 0o700 });
-    await init(w, signal); await git(w, ["fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", p.worktree, a.base], signal);
-    await git(w, ["switch", "--detach", "FETCH_HEAD"], signal);
-    await git(w, ["apply", "--index", "--binary", "--whitespace=nowarn", "-"], signal, bytes);
-    await checkedTree(w, a, signal);
-    result = { ...p, worktree: w, ...outputs(dir) };
-  } catch (e) { conflict(e); }
-  await validatePatch(p, a.base, result.worktree);
-  held(p).validated = a; return result;
-}
 
 export type Report = { text: string; stopReason: string } | null;
-export type LocalResult = { iteration: number; base: string; item: string | null; before: Record<string, number>; after: Record<string, number> | null; title: string | null; report: Report; patch: string | null; commit: string | null; reasons: string[]; ok: boolean; ciPass: boolean; queue_open: number; accepted_change: number };
-export type RecordInput = { iteration: number; before: Analysis; item: Item | null; attempt: Attempt | null; after: Analysis | null; report: Report; reasons?: string[] };
-export async function record(p: Paths, input: RecordInput, signal?: AbortSignal): Promise<LocalResult> {
+export type LocalResult = { iteration: number; base: string; item: string | null; before: Record<string, number>; after: Record<string, number> | null; title: string | null; report: Report; patch: string | null; commit: string | null; reasons: string[]; ok: boolean; ciPass: boolean; queue_open: number; accepted_change: number; kind?: BranchBasis["kind"]; basisHash?: string };
+
+type ImportJournal = { version: 1; iteration: number; base: string; tree: string; patchHash: string; basisHash: string; timestamp: number; report: Report };
+function importJournal(b: BranchBasis, basisHash: string, timestamp: number, report: Report): ImportJournal {
+  need(Number.isSafeInteger(timestamp) && timestamp > 0 && timestamp <= 253402300799, "invalid import timestamp");
+  need(report === null || report && typeof report.text === "string" && report.text.trim() && report.stopReason === "stop" &&
+    isDeepStrictEqual(report, { text: report.text, stopReason: report.stopReason }), "invalid author settlement on branch decision");
+  return { version: 1, iteration: b.iteration, base: b.P, tree: b.tree, patchHash: b.patchHash, basisHash, timestamp, report };
+}
+function privateCommit(b: BranchBasis, journal: ImportJournal) {
+  const item = b.kind === "regression-target" ? b.id : b.kind;
+  const title = b.kind === "build-repair" ? "Repair inherited checker build" : `Improve native regression witness ${item}`;
+  const detail = `Z3-pulse-loop iteration ${b.iteration}; branch basis ${journal.basisHash}.`;
+  const identity = `${gitEnv.GIT_AUTHOR_NAME} <${gitEnv.GIT_AUTHOR_EMAIL}> ${journal.timestamp} +0000`;
+  const content = Buffer.from(`tree ${b.tree}\nparent ${b.P}\nauthor ${identity}\ncommitter ${identity}\n\n${title}\n\n${detail}\n`);
+  const id = createHash("sha1").update(`commit ${content.length}\0`).update(content).digest("hex");
+  return { id, detail, item, title };
+}
+
+/** Match even a historical decision to the exact completed import; not a substitute for paired certification. */
+export function requireBranchRecord(p: Paths, b: BranchBasis, basisHash: string, r: LocalResult): void {
   try {
-    const { iteration, before, item, attempt: a, after, report } = input, w = p.worktree;
-    const dir = runDir(p, iteration), m = await authority(p, before.sha, signal), lock = held(p);
-    need((lock.attempt ?? null) === a && (!a || a.iteration === iteration && a.base === before.sha), "wrong captured attempt");
-    const q = readQueue(p), selected = pickItem(q) ?? null;
-    need((!before.buildOk && !item) || isDeepStrictEqual(selected, item), "selected work item no longer matches the queue");
-    const baseTree = await text(w, ["rev-parse", `${m.tip}^{tree}`], signal);
-    need(!before.buildOk || before.tree === baseTree, "baseline belongs to another tree");
-    if (!a) await clean(w, signal); else await archived(p, a, signal);
-    if (a && after && lock.validated === a) await checkedTree(join(dir, "verification", "worktree"), a, signal);
-    let reasons = [...(input.reasons ?? [])], ok = false, commit: string | null = null;
-    const title = item ? /^Title:[ \t]*(\S[^\r\n]*)/mi.exec(report?.text ?? "")?.[1]?.trim() || item.title : null;
-    if (!item) {
-      need(!a && !after && !report, "idle cycle has unexpected work");
-      if (!reasons.length) reasons.push(before.buildOk ? "idle: queue empty" : "idle: base build failed");
-    } else {
-      if (report?.stopReason !== "stop" || !report.text.trim()) reasons.push("missing, blank or nonterminal Developer report");
-      if (!a) reasons.push("the Developer left no changes");
-      if (!before.buildOk || !after?.buildOk || !a || lock.validated !== a) reasons.push("missing complete, policy-checked verification");
-      if (after && a && (after.sha !== m.tip || after.tree !== a.tree || !before.evaluator || after.evaluator !== before.evaluator)) reasons.push("verification belongs to another base, patch or evaluator");
-      if (after) {
-        if (p.reviewedUpstream !== undefined) {
-          const failure = prCandidateFailure(after);
-          if (failure && !reasons.includes(failure)) reasons.push(failure);
-        }
-        const keys = Object.keys(before.cases);
-        if (!keys.length || before.tested !== keys.length || after.tested !== keys.length || Object.keys(after.cases).length !== keys.length || keys.some(k => !Object.hasOwn(after.cases, k) || [before.cases[k]!.outcome, after.cases[k]!.outcome].includes("NOT_RUN"))) reasons.push("before/after case identities or coverage differ");
-      }
-      if (!reasons.length && after) ({ ok, reasons } = judge(item, before, after));
-      if (ok && a) {
-        // Bind both tree and parent explicitly: never commit a newer index. update-ref below is compare-and-swap.
-        commit = await text(w, ["commit-tree", a.tree, "-p", a.base, "-m", title!, "-m", `Z3-pulse-loop iteration ${iteration}; ${item.id}.`], signal);
-        need(OID.test(commit), "invalid local commit object"); q.items = q.items.filter(i => i.id !== item.id);
-      } else {
-        selected!.attempts++; selected!.notes.push(`iteration ${iteration}: ${reasons.join("; ")}${a ? `. Patch: ${a.patch}` : ""}${report?.text ? `. Developer report: ${report.text.slice(0, 600).replace(/\s+/g, " ")}` : ""}`);
-      }
-    }
-    const result: LocalResult = { iteration, base: m.tip, item: item?.id ?? null, before: metrics(before), after: after ? metrics(after) : null,
-      title, report, patch: a?.patch ?? null, commit, reasons, ok, ciPass: after?.ciPass ?? false, queue_open: q.items.length, accepted_change: commit ? 1 : 0 };
-    // Persist intent before changing refs or undoing bytes. Failure leaves the patch and pending decision for inspection.
-    const pending = join(dir, ".result.pending.json"); save(pending, json(result), true);
-    const bytes = a ? await archived(p, a, signal) : undefined;
-    if (commit) {
-      await git(w, ["update-ref", `refs/heads/${BRANCH}`, commit, m.tip], signal);
-      save(join(p.state, MARKER), json({ ...m, tip: commit }));
-    } else if (bytes) await git(w, ["apply", "--reverse", "--index", "--binary", "--whitespace=nowarn", "-"], signal, bytes);
-    await authority(p, commit ?? m.tip, signal); await clean(w, signal);
-    if (item) saveQueue(p, q);
-    linkSync(pending, join(dir, "result.json")); unlinkSync(pending); return result;
+    held(p);
+    need(boundPr(p)?.pr === null && Number.isSafeInteger(b.iteration) && b.iteration > 0, "not a bound branch record");
+    const dir = join(p.state, "runs", String(b.iteration)), patch = join(dir, "attempt.patch");
+    need(!(directory(dir, true).mode & 0o077) && !readdirSync(dir).some(f => f === IMPORT || f.startsWith(".result.") || f.startsWith(".pulse-write-")), "unfinished or nonprivate branch record");
+    for (const name of [IMPORTED, RESULT, "attempt.patch", "attempt.sha256"]) need((lstatSync(join(dir, name)).mode & 0o777) === 0o400, "branch record is not sealed");
+    const basis = file(join(dir, "basis.json")), raw = file(join(dir, IMPORTED)), j: ImportJournal = JSON.parse(raw.toString());
+    need(digest(basis) === basisHash && isDeepStrictEqual(JSON.parse(basis.toString()), b) && raw.equals(Buffer.from(json(importJournal(b, basisHash, j.timestamp, j.report)))), "branch import journal or basis changed");
+    const { id, title, item } = privateCommit(b, j);
+    need(file(join(dir, RESULT)).equals(Buffer.from(json(r))) && r.iteration === b.iteration && r.base === b.P && r.kind === b.kind && r.basisHash === basisHash &&
+      r.item === item && r.commit === id && r.title === title && r.ok === true && r.ciPass === true && r.accepted_change === 1 && r.reasons.length === 0 &&
+      r.before.tested === (b.kind === "build-repair" ? 0 : 242) && r.after?.tested === 242 && isDeepStrictEqual(r.report, j.report) && r.patch === patch &&
+      digest(file(patch)) === b.patchHash && file(join(dir, "attempt.sha256")).toString() === `${b.patchHash}  attempt.patch\n`, "branch result does not match the journaled commit, control or patch");
   } catch (e) { conflict(e); }
 }

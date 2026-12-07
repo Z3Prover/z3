@@ -924,6 +924,80 @@ _UFLRA = """\
 """
 # The clause log for _UF: euf hints list jointly contradictory literals and
 # carry (cc ...) congruence claims as Proof-sorted arguments.
+_STORE_ELSEWHERE = """\
+(declare-sort Index 0)
+(declare-sort Element 0)
+(declare-fun a () (Array Index Element))
+(declare-fun b () (Array Index Element))
+(declare-fun i () Index)
+(declare-fun j () Index)
+(declare-fun e () Element)
+(assert (= (store a i e) (store b i e)))
+(assert (not (= i j)))
+(assert (not (= (select a j) (select b j))))
+(check-sat)
+"""
+
+# Its clause log since the array solver relates defaults to a fresh index over
+# sorts of unknown cardinality (#11944): read-over-write instances at epsilon!0.
+_STORE_ELSEWHERE_LOG = """\
+(declare-sort Index 0)
+(declare-sort Element 0)
+(declare-fun e () Element)
+(declare-fun i () Index)
+(declare-fun b () (Array Index Element))
+(declare-fun a () (Array Index Element))
+(define-const $10 (Array Index Element) (store b i e))
+(define-const $8 (Array Index Element) (store a i e))
+(define-const $11 Bool (= $8 $10))
+(assume $11)
+(declare-fun j () Index)
+(define-const $13 Bool (= i j))
+(assume (not $13))
+(define-const $16 Element (select b j))
+(define-const $15 Element (select a j))
+(define-const $17 Bool (= $15 $16))
+(assume (not $17))
+(define-const $21 Element (select $8 j))
+(define-const $22 Bool (= $21 $15))
+(declare-fun array (Bool Bool) Proof)
+(define-const $23 Bool (not $22))
+(define-const $14 Bool (not $13))
+(define-const $24 Proof (array $14 $23))
+(infer $22 $24)
+(define-const $28 Element (select $10 j))
+(define-const $31 Bool (= $28 $16))
+(define-const $32 Bool (not $31))
+(define-const $33 Proof (array $14 $32))
+(infer $31 $33)
+(declare-fun epsilon!0 () Index)
+(define-const $40 Bool (= i epsilon!0))
+(define-const $30 Element (select a epsilon!0))
+(define-const $29 Element (select $8 epsilon!0))
+(define-const $36 Bool (= $29 $30))
+(define-const $41 Bool (not $36))
+(define-const $39 Bool (not $40))
+(define-const $42 Proof (array $39 $41))
+(infer $40 $36 $42)
+(define-const $38 Element (select b epsilon!0))
+(define-const $37 Element (select $10 epsilon!0))
+(define-const $43 Bool (= $37 $38))
+(define-const $44 Bool (not $43))
+(define-const $45 Proof (array $39 $44))
+(infer $40 $43 $45)
+(declare-fun euf (Bool Bool Bool Bool Proof Proof) Proof)
+(declare-fun cc (Bool) Proof)
+(define-const $48 Bool (= $31 $17))
+(define-const $49 Proof (cc $48))
+(define-const $46 Bool (= $28 $21))
+(define-const $47 Proof (cc $46))
+(define-const $18 Bool (not $17))
+(define-const $50 Proof (euf $31 $18 $22 $11 $47 $49))
+(infer (not $31) $17 (not $22) (not $11) $50)
+(declare-fun rup () Proof)
+(infer rup)
+"""
+
 _UF_LOG = """\
 (declare-sort U 0)
 (declare-fun b () U)
@@ -3276,6 +3350,26 @@ class TestClauseLogReplay(unittest.TestCase):
         # Only euf hints carry claims; in any other literal hint they are not literals either.
         with self.assertRaisesRegex(proof_certificate.ProofExportError, "undeclared or fresh symbol"):
             self.replay(_ITE, log.replace("(tseitin $24 $25)", "(tseitin $24 $25 $41)"))
+
+    def test_the_array_solvers_epsilon_index_reads_as_an_input_constant(self):
+        certificate = self.replay(_STORE_ELSEWHERE, _STORE_ELSEWHERE_LOG)
+        names = {d["name"] for d in certificate["declarations"] if d["kind"] == z3.Z3_OP_UNINTERPRETED}
+        self.assertEqual(names, {"a", "b", "i", "j", "e"})
+        # The first input constant of the sort by name stands for it: i = epsilon!0 is i = i.
+        declarations = certificate["declarations"]
+        i = next(index for index, node in enumerate(certificate["nodes"])
+                 if declarations[node["declaration"]]["name"] == "i")
+        self.assertIn([i, i], [node["arguments"] for node in certificate["nodes"]
+                               if declarations[node["declaration"]]["name"] == "="])
+        for log, message in [
+            (_STORE_ELSEWHERE_LOG.replace("(declare-fun epsilon!0 () Index)",
+                                          "(declare-fun epsilon!0 () (Array Index Element))"),
+             "index epsilon!0 of a sort without an input constant"),
+            (_STORE_ELSEWHERE_LOG.replace("epsilon!0", "delta!0"), "absent from the input: delta!0"),
+        ]:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(proof_certificate.ProofExportError, re.escape(message)):
+                    self.replay(_STORE_ELSEWHERE, log)
 
     def test_uninterpreted_functions_in_the_clause_log(self):
         certificate = self.replay(_UF, _UF_LOG)

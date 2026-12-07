@@ -318,6 +318,14 @@ namespace {
             unsigned res = abs.regex_residues(all, 3, 'a');
             check(res == 0x7, "residues of re.all mod 3 = all");
         }
+        for (unsigned width : {0u, 2u}) {
+            expr_ref bounded(u.re.mk_loop(a, UINT_MAX - width, UINT_MAX), m);
+            unsigned expected = 0;
+            for (unsigned offset = 0; offset <= width; ++offset)
+                expected |= 1u << ((UINT_MAX - offset) % 5);
+            check(abs.regex_residues(bounded, 5, 'a') == expected,
+                  "bounded repetition ending at UINT_MAX terminates with the correct residues");
+        }
         // out-of-range modulus is rejected
         {
             check(abs.regex_residues(a, 1, 'a') == UINT_MAX, "modulus 1 rejected");

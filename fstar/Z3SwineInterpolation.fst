@@ -161,14 +161,43 @@ let bilinear_identity (x y a b c d f00 f01 f10 f11:int)
     ==
     (b-x)*((d-y)*f00+(y-c)*f01) +
     (x-a)*((d-y)*f10+(y-c)*f11)) =
+  let u = b-x in
+  let v = x-a in
   calc (==) {
     (d-c)*((b-a)*f00+(f10-f00)*(x-a)) +
     (((b-a)*f01+(f11-f01)*(x-a)) -
      ((b-a)*f00+(f10-f00)*(x-a)))*(y-c);
-    == { _ by (FStar.Tactics.Canon.canon()) }
-    (b-x)*((d-y)*f00+(y-c)*f01) +
-    (x-a)*((d-y)*f10+(y-c)*f11);
+    == { linear_identity x a b f00 f10; linear_identity x a b f01 f11 }
+    (d-c)*(u*f00+v*f10) + ((u*f01+v*f11)-(u*f00+v*f10))*(y-c);
+    == { linear_identity y c d (u*f00+v*f10) (u*f01+v*f11) }
+    (d-y)*(u*f00+v*f10) + (y-c)*(u*f01+v*f11);
+    == { weighted_identity (d-y) u v f00 f10;
+         weighted_identity (y-c) u v f01 f11 }
+    u*((d-y)*f00)+v*((d-y)*f10) +
+    (u*((y-c)*f01)+v*((y-c)*f11));
+    == { weighted_identity u (d-y) (y-c) f00 f01;
+         weighted_identity v (d-y) (y-c) f10 f11 }
+    u*((d-y)*f00+(y-c)*f01) + v*((d-y)*f10+(y-c)*f11);
   }
+
+#push-options "--fuel 0"
+let numerator_identity (x y a b c d:int)
+  : Lemma (requires a < b /\ c < d)
+          (ensures numerator x y a b c d ==
+            (b-x)*((d-y)*P.exp a c+(y-c)*P.exp a d) +
+            (x-a)*((d-y)*P.exp b c+(y-c)*P.exp b d)) =
+  assert (width a b == b-a)
+    by (FStar.Tactics.V2.norm [delta_only [`%width]]; FStar.Tactics.V2.smt ());
+  assert (width c d == d-c)
+    by (FStar.Tactics.V2.norm [delta_only [`%width]]; FStar.Tactics.V2.smt ());
+  assert (numerator x y a b c d ==
+    (d-c)*((b-a)*P.exp a c+(P.exp b c-P.exp a c)*(x-a)) +
+    (((b-a)*P.exp a d+(P.exp b d-P.exp a d)*(x-a)) -
+     ((b-a)*P.exp a c+(P.exp b c-P.exp a c)*(x-a)))*(y-c))
+    by (FStar.Tactics.V2.norm [delta_only [`%numerator]]; FStar.Tactics.V2.smt ());
+  bilinear_identity x y a b c d
+    (P.exp a c) (P.exp a d) (P.exp b c) (P.exp b d)
+#pop-options
 
 let degenerate_y_numerator (x a b:int) (c:nat)
   : Lemma (requires a < b)
@@ -181,6 +210,17 @@ let degenerate_y_numerator (x a b:int) (c:nat)
     (b-a)*P.power a c+(P.power b c-P.power a c)*(x-a));
   linear_identity x a b (P.power a c) (P.power b c)
 
+let degenerate_x_numerator (y a c d:int)
+  : Lemma (requires 0 <= c /\ c < d)
+          (ensures numerator a y a a c d ==
+            (d-y)*P.power a c+(y-c)*P.power a d) =
+  P.rewrite_nonnegative_numeral a c;
+  P.rewrite_nonnegative_numeral a d;
+  assert (width a a == 1 /\ width c d == d-c);
+  assert (numerator a y a a c d ==
+    (d-c)*P.power a c+(P.power a d-P.power a c)*(y-c));
+  linear_identity y c d (P.power a c) (P.power a d)
+
 let upper_sound (x y:int) (a b:pos) (c d:pos)
   : Lemma (requires a <= b /\ c <= d)
           (ensures upper_clause x y a b c d) =
@@ -192,18 +232,25 @@ let upper_sound (x y:int) (a b:pos) (c d:pos)
     P.rewrite_nonnegative_numeral a d;
     P.rewrite_nonnegative_numeral b c;
     P.rewrite_nonnegative_numeral b d;
-    base_convex y;
-    exponent_convex a;
-    exponent_convex b;
     if a = b then begin
-      if c < d then secant_upper (exponent_function a) 0 c d y
+      assert (x == a);
+      if c < d then begin
+        exponent_convex a;
+        secant_upper (exponent_function a) 0 c d y;
+        degenerate_x_numerator y a c d
+      end
+      else assert (y == c /\ numerator x y a b c d == P.power x y)
     end
     else if c = d then begin
       assert (y == c);
+      base_convex y;
       secant_upper (fun z -> P.power z y) 1 a b x;
       degenerate_y_numerator x a b c
     end
     else begin
+      base_convex y;
+      exponent_convex a;
+      exponent_convex b;
       secant_upper (fun z -> P.power z y) 1 a b x;
       secant_upper (exponent_function a) 0 c d y;
       secant_upper (exponent_function b) 0 c d y;
@@ -217,11 +264,7 @@ let upper_sound (x y:int) (a b:pos) (c d:pos)
       assert ((d-c)*(b-a)*P.power x y <=
         (b-x)*((d-y)*P.power a c+(y-c)*P.power a d) +
         (x-a)*((d-y)*P.power b c+(y-c)*P.power b d));
-      bilinear_identity x y a b c d
-        (P.exp a c) (P.exp a d) (P.exp b c) (P.exp b d);
-      assert (numerator x y a b c d ==
-        (b-x)*((d-y)*P.power a c+(y-c)*P.power a d) +
-        (x-a)*((d-y)*P.power b c+(y-c)*P.power b d))
+      numerator_identity x y a b c d
     end
   end
 
@@ -236,12 +279,16 @@ let slope_polynomial (x t v w:int)
   : Lemma (w*(1+t*x)-v*(1+t*(x-1)) ==
            t*v+(1+t*x)*(w-v)) = ()
 
+#push-options "--fuel 0"
 let lower_function_slope (c t:nat) (x:int)
   : Lemma (slope (lower_function c t) x ==
            t*P.power x c+(1+t*x)*base_slope c x) =
-  assert (lower_function c t (x+1) ==
-    P.power (x+1) c * (1+t*x));
-  slope_polynomial x t (P.power x c) (P.power (x+1) c)
+  slope_polynomial x t (P.power x c) (P.power (x+1) c);
+  assert (slope (lower_function c t) x ==
+    t*P.power x c+(1+t*x)*base_slope c x)
+    by (FStar.Tactics.V2.norm [delta_only [`%slope; `%lower_function; `%base_slope]];
+        FStar.Tactics.V2.smt ())
+#pop-options
 
 let lower_slope_monotone (c t:nat) (x z:pos)
   : Lemma (requires x <= z)
@@ -282,6 +329,7 @@ let unit_polynomial (x a t v w:int)
 
 (* Transfer only the unit-cell polynomial here, before importing any
    quantified convexity facts into the final lower-bound proof. *)
+#push-options "--fuel 0"
 let lower_numerator_identity (x y:int) (a c:pos)
   : Lemma (requires y >= c)
           (ensures numerator x y a (a+1) c (c+1) ==
@@ -296,12 +344,19 @@ let lower_numerator_identity (x y:int) (a c:pos)
   P.rewrite_nonnegative_numeral (a+1) (c+1);
   P.power_succ a c;
   P.power_succ (a+1) c;
-  lower_function_slope c t a;
-  assert (width a (a+1) == 1 /\ width c (c+1) == 1);
+  slope_polynomial a t v w;
+  assert (width a (a+1) == 1 /\ width c (c+1) == 1)
+    by (FStar.Tactics.V2.norm [delta_only [`%width]]; FStar.Tactics.V2.smt ());
   assert (numerator x y a (a+1) c (c+1) ==
     v+(w-v)*(x-a) +
-    (a*v+((a+1)*w-a*v)*(x-a) - (v+(w-v)*(x-a)))*t);
+    (a*v+((a+1)*w-a*v)*(x-a) - (v+(w-v)*(x-a)))*t)
+    by (FStar.Tactics.V2.norm [delta_only [`%numerator]]; FStar.Tactics.V2.smt ());
+  assert (lower_function c t a == v*(1+t*(a-1)))
+    by (FStar.Tactics.V2.norm [delta_only [`%lower_function]]; FStar.Tactics.V2.smt ());
+  assert (slope (lower_function c t) a == t*v+(1+t*a)*(w-v))
+    by (FStar.Tactics.V2.norm [delta_only [`%slope; `%lower_function]]; FStar.Tactics.V2.smt ());
   unit_polynomial x a t v w
+#pop-options
 
 let lower_clause (x y a c:int) : prop =
   (x >= 1 /\ y >= c) ==>

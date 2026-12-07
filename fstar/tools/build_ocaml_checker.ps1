@@ -14,8 +14,8 @@
     and direct native marshaler, caching a `.checked` file per module
     (fstar.exe's OCaml-extraction backend requires every module --
     including the one being extracted, not just its dependencies -- to
-    already have a `.checked` file on disk, so this is done bottom-up,
-    one module at a time). Then re-invoke
+    already have a `.checked` file on disk, so F*'s batch dependency engine
+    checks and caches them bottom-up). Then re-invoke
     fstar.exe with `--codegen OCaml` against those caches to produce a
     plain `.ml` file per module under `--odir`.
 
@@ -53,6 +53,10 @@
   Optional existing F* cache directory. Modules are still checked for
   source/dependency changes before extraction.
 
+.PARAMETER ExtractDir
+  Optional OCaml extraction directory, including the temporary native build script.
+  Defaults to fstar/build_extract/native. Set it to keep all outputs outside the source checkout.
+
 .PARAMETER Z3BuildDir
   WSL CMake build directory for the static Z3 library and official OCaml bindings.
   They are installed under this directory's install subdirectory before linking.
@@ -66,6 +70,10 @@
 .PARAMETER ReportDir
   Optional directory for scope-ocaml.json and scope-cherry.json, which record
   the source revision, scope, and selected modules of this build.
+
+.PARAMETER PriorityModules
+  Comma-separated changed F* module names. With RunTests, verify changed tests
+  and their test dependencies before unrelated tests, without reducing scope.
 
 .PARAMETER ProfileChecker
   Instrument copied OCaml sources for per-rule/function time, allocation,
@@ -83,6 +91,10 @@
   Maximum parallel C++ build jobs. On Linux the same Z3 installation is
   used for verification and native linking; WslBuildDir is a local output
   directory and Z3BuildDir is unused.
+
+.PARAMETER VerificationJobs
+  Maximum concurrent F* verification processes (default: 4). Set to 1 for
+  serial interface-safe batching or on memory-constrained machines.
 #>
 param(
   [string]$FstarExe = "C:\fstar\fstar\bin\fstar.exe",
@@ -93,11 +105,15 @@ param(
   [string]$WslBuildDir = "~/z3checker",
   [string]$Z3BuildDir = "~/z3-native-ffi-build",
   [string]$CacheDir = "",
+  [string]$ExtractDir = "",
   [string]$ReportDir = "",
+  [string]$PriorityModules = "",
   [switch]$RunTests,
   [switch]$ProfileChecker,
   [switch]$BuildCherry,
   [string]$CherryFstarExe = "",
+  [ValidateRange(1, 256)]
+  [int]$VerificationJobs = 4,
   [ValidateRange(1, 256)]
   [int]$BuildJobs = 16
 )
@@ -122,13 +138,14 @@ try {
   if (-not $windowsHost) {
     $nativeOptions = @(
       "-DBUILD_SHARED_LIBS=OFF", "-DZ3_BUILD_OCAML_BINDINGS=ON",
-      "-DZ3_BUILD_TEST_EXECUTABLES=OFF", "-DZ3_INSTALL_OCAML_BINDINGS=ON",
+      "-DZ3_INSTALL_OCAML_BINDINGS=ON",
       "-DCMAKE_INSTALL_LIBDIR=lib", "-DZ3_OCAML_PACKAGE_INSTALLDIR=lib/ocaml/z3",
       "-DZ3_OCAML_STUB_INSTALLDIR=lib/ocaml/stublibs"
     )
   }
   & cmake -S $repoDir -B $Z3WindowsBuildDir -DCMAKE_BUILD_TYPE=Release `
-      "-DCMAKE_INSTALL_PREFIX=$Z3InstallDir" -DZ3_BUILD_EXECUTABLE=ON @nativeOptions
+      "-DCMAKE_INSTALL_PREFIX=$Z3InstallDir" -DZ3_BUILD_EXECUTABLE=ON `
+      -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_ENABLE_EXAMPLE_TARGETS=OFF @nativeOptions
   if ($LASTEXITCODE -ne 0) { throw "Z3 configuration failed" }
   & cmake --build $Z3WindowsBuildDir --config Release --parallel $BuildJobs
   if ($LASTEXITCODE -ne 0) { throw "Z3 build failed" }
@@ -139,7 +156,8 @@ try {
   $env:PATH = "$(Join-Path $Z3InstallDir 'bin')$([IO.Path]::PathSeparator)$originalPath"
 
   if (-not $CacheDir) { $CacheDir = Join-Path $fstarDir "build_cache" }
-  $extractDir = Join-Path (Join-Path $fstarDir "build_extract") "native"
+  if (-not $ExtractDir) { $ExtractDir = Join-Path (Join-Path $fstarDir "build_extract") "native" }
+  $extractDir = [IO.Path]::GetFullPath($ExtractDir)
   New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
   New-Item -ItemType Directory -Force -Path $extractDir | Out-Null
 
@@ -151,28 +169,29 @@ try {
   $z3Version = $versionMatch.Groups[1].Value
   Write-Host "Installed F*/Pulse SMT solver: $Z3Exe ($versionOutput)"
 
+  # Ghost-only semantic modules emit no OCaml files.
   $order = @(
     "prims.ml", "Custard_Prims.ml", "fStar_Pervasives.ml", "fStar_Pervasives_Native.ml", "fStar_List_Tot_Base.ml", "fStar_String.ml",
     "fStar_UInt.ml", "fStar_FunctionalExtensionality.ml",
     "Z3List.ml",
-    "Z3AstTheory.ml", "Z3ArrayTheory.ml", "Z3SeqTheory.ml", "Z3BvTheory.ml", "Z3ValueTheory.ml", "Z3CanonicalOps.ml",
-    "Z3ProofTheory.ml", "Z3ProofIndex.ml", "Z3IdTable.ml", "Z3ProofSet.ml",
-    "Z3ResolutionProofTheory.ml", "Z3ObservationalEquality.ml",
-    "Z3BasicExprTheory.ml", "Z3BoundedBoolEquiv.ml", "Z3BooleanNormalForm.ml",
-    "Z3Commutativity.ml", "Z3BooleanRewrite.ml", "Z3DistinctAst.ml", "Z3DistinctEmbed.ml",
-    "Z3ArrayLemma.ml", "Z3ArrayRewrite.ml",
-    "Z3Definitions.ml", "Z3ScopedModel.ml", "Z3LinearArithmeticTheory.ml", "Z3LinearArithmeticAst.ml",
-    "Z3LinearArithmeticEmbed.ml", "Z3ArithmeticRewrite.ml", "Z3IntegerRewrite.ml", "Z3ConditionalRewrite.ml",
-    "Z3NlaLemma.ml", "Z3ArithmeticFactor.ml", "Z3LpCertificate.ml", "Z3LpReplay.ml", "Z3LpGomory.ml", "Z3LpIntegerCut.ml", "Z3IntegerDivision.ml", "Z3FiniteFieldLemma.ml", "Z3FiniteFieldPac.ml",
-    "Z3QuantifierNnf.ml", "Z3QuantifierVacuity.ml", "Z3QuantifierPull.ml", "Z3BinderSubstitution.ml",
-    "Z3QuantifierInstantiation.ml", "Z3QuantifierReduce.ml", "Z3DestructiveEquality.ml",
-    "Z3QuantifierDer.ml", "Z3Skolemization.ml",
-    "Z3LambdaRewrite.ml", "Z3ArrayEquality.ml", "Z3BvLemma.ml", "Z3StandardModel.ml", "Z3BvWord.ml", "Z3BvOrder.ml", "Z3BvExtract.ml", "Z3BvExhaustive.ml", "Z3BvAddNormalize.ml", "Z3BvFresh.ml", "Z3BvFreshModel.ml", "Z3DatatypeLemma.ml",
-    "Z3DatatypeValue.ml", "Z3DatatypeSignature.ml", "Z3TheoryNormalize.ml",
-    "Z3UnifiedProof.ml", "Z3ProofDocument.ml", "Z3ClauseProof.ml",
-    "Z3SortedInteger.ml", "Z3SortedSemantics.ml", "Z3SortedArithmetic.ml", "Z3SortedIntDivision.ml", "Z3SortedReal.ml", "Z3SortedRealLinear.ml", "Z3SortedRealOrder.ml",
-    "Z3SortedRealProduct.ml", "Z3SortedQuantifier.ml", "Z3SortedDatatype.ml", "Z3SortedSkolem.ml", "Z3SortedDependentSkolem.ml", "Z3NnfReplay.ml", "Z3SortedProof.ml",
-    "Z3Native.ml", "Z3NativeProof.ml", "Z3NativeMain.ml", "main.ml"
+    "Z3AstTheory.ml", "Z3OperatorTags.ml", "Z3ExprScope.ml", "Z3ExprBinding.ml", "Z3Substitution.ml", "Z3DatatypeSyntax.ml", "Z3ArrayTheory.ml", "Z3SeqTheory.ml", "Z3BvTheory.ml", "Z3CanonicalOps.ml",
+    "Z3ProofTheory.ml", "Z3ProofIndex.ml", "Z3DefinitionSyntax.ml", "Z3IdTable.ml", "Z3ProofSet.ml",
+    "Z3ClausalSemantics.ml", "Z3ClauseSyntax.ml", "Z3ObservationalSyntax.ml",
+    "Z3BasicExprTheory.ml", "Z3BoundedBoolEquiv.ml", "Z3BooleanSyntax.ml", "Z3BooleanNormalForm.ml", "Z3BooleanRewriteSyntax.ml",
+    "Z3CommutativitySyntax.ml", "Z3DistinctAst.ml", "Z3ArraySyntax.ml",
+    "Z3DefinitionRecognition.ml",
+    "Z3LinearArithmeticTheory.ml", "Z3LinearArithmeticAst.ml", "Z3PolynomialSemantics.ml", "Z3ArithmeticSyntax.ml", "Z3ArrayEqualitySyntax.ml",
+    "Z3IntegerRewriteSyntax.ml", "Z3ConditionalRewriteSyntax.ml",
+    "Z3NlaLemma.ml", "Z3ArithmeticFactorSyntax.ml", "Z3LpCertificate.ml", "Z3LpReplaySyntax.ml", "Z3LpGomorySyntax.ml", "Z3IndependentIntegerLatticeSyntax.ml", "Z3LpIntegerCutSyntax.ml", "Z3IntegerDivisionSyntax.ml", "Z3FiniteFieldCertificate.ml",
+    "Z3QuantifierNnfSyntax.ml", "Z3QuantifierVacuitySyntax.ml", "Z3QuantifierPullSyntax.ml",
+    "Z3QuantifierInstantiationSyntax.ml",
+    "Z3SkolemSyntax.ml",
+    "Z3LambdaSyntax.ml", "Z3BvSyntax.ml", "Z3BvFreshSyntax.ml",
+    "Z3DatatypeValue.ml", "Z3DatatypeSignature.ml", "Z3TheoryNormalizeSyntax.ml",
+    "Z3UnifiedProofSyntax.ml", "Z3CongruenceSyntax.ml", "Z3RelationalRuleSyntax.ml", "Z3ModusPonensSyntax.ml", "Z3UnifiedNode.ml", "Z3DocumentSyntax.ml", "Z3DocumentPreparation.ml", "Z3DocumentReplay.ml", "Z3BinderScopeSyntax.ml", "Z3ClauseProof.ml",
+    "Z3SortedInteger.ml", "Z3SortedSemantics.ml", "Z3SortedArithmetic.ml", "Z3IndependentIntegerSplitReplay.ml", "Z3SortedIntDivision.ml", "Z3SortedReal.ml", "Z3SortedRealLinear.ml", "Z3SortedRealOrder.ml",
+    "Z3SortedRealProduct.ml", "Z3SortedQuantifier.ml", "Z3SortedDatatype.ml", "Z3SortedSkolem.ml", "Z3SortedDependentSkolem.ml", "Z3NnfReplay.ml", "Z3IndependentExistentialDer.ml", "Z3IndependentIntBounds.ml", "Z3IndependentRealBounds.ml", "Z3IndependentRealNonnegative.ml", "Z3IndependentRealGreaterOne.ml", "Z3IndependentRealDivisionClause.ml", "Z3IndependentIntQuotientClause.ml", "Z3IndependentConditionalDefinition.ml", "Z3IndependentIteAdd.ml", "Z3SortedProof.ml",
+    "Z3FiniteFieldTags.ml", "Z3Native.ml", "Z3NativeProof.ml", "Z3NativeMain.ml", "main.ml"
   )
   if ($ProfileChecker) { $order = @("Z3Profile.ml") + $order }
   $extracted = @($order | Where-Object {
@@ -184,10 +203,16 @@ try {
   $roots = @($extracted | ForEach-Object {
     $name = $_ -replace '\.ml$', ''
     if (Test-Path (Join-Path $fstarDir "$name.fst")) { "$name.fst" } else { "$name.fsti" }
-  }) + "Z3Native.fsti"
+  }) + @("Z3Native.fsti")
   $python = if ($windowsHost) { "python" } else { "python3" }
   $scopeArgs = @("--fstar", $FstarExe, "--backend", "ocaml")
   if ($RunTests) { $scopeArgs += "--full" }
+  if ($PriorityModules) {
+    foreach ($module in ($PriorityModules -split ',')) {
+      if ($module -notmatch '^[A-Za-z][A-Za-z0-9_.-]*\.fsti?$') { throw "Invalid priority module" }
+      $scopeArgs += @("--prioritize", $module)
+    }
+  }
   if ($ReportDir) { $scopeArgs += @("--report", (Join-Path $ReportDir "scope-ocaml.json")) }
   $scopeOutput = & $python (Join-Path $PSScriptRoot "checker_scope.py") @scopeArgs @roots
   if ($LASTEXITCODE -ne 0) { throw "Checker module selection failed" }
@@ -195,24 +220,17 @@ try {
   $modules = @($scope.modules)
   $scopeName = if ($RunTests) { "full" } else { "checker-only" }
   Write-Host "Verification scope ${scopeName}: $($modules.Count) modules, $(@($scope.tests).Count) tests"
+  if ($scope.priority_tests.Count) {
+    Write-Host "Candidate-first test roots: $($scope.priority_tests -join ', ')"
+  }
 
-  # Dependencies must be cached before their dependents are extracted.
   Write-Host "=== Phase 1a: type-check + cache ==="
-  # The pinned F* profiler cannot report timings in GitHub's auto-selected message format.
-  foreach ($f in $modules) {
-    Write-Host "Verifying $f"
-    & $FstarExe --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir --smt $Z3Exe --z3version $z3Version $f 2>&1 |
-      ForEach-Object { Write-Host $_ }
-    if ($LASTEXITCODE -ne 0) { throw "F* verification failed: $f" }
-  }
-  $missing = $modules | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
+  $sources = $modules + @($scope.tests)
+  & $python (Join-Path $PSScriptRoot "verify_checker.py") --fstar $FstarExe `
+      --cache-dir $CacheDir --smt $Z3Exe --z3version $z3Version --jobs $VerificationJobs @sources
+  if ($LASTEXITCODE -ne 0) { throw "F* verification failed" }
+  $missing = $sources | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
   if ($missing) { throw "Failed to cache: $($missing -join ', ')" }
-  foreach ($testModule in $scope.tests) {
-    Write-Host "Verifying $testModule"
-    & $FstarExe --timing --message_format human --warn_error '@1..999' --cache_checked_modules --cache_dir $CacheDir --include $CacheDir `
-        --smt $Z3Exe --z3version $z3Version $testModule
-    if ($LASTEXITCODE -ne 0) { throw "F*/Pulse regressions failed: $testModule" }
-  }
 
   Write-Host "=== Phase 1b: extract to OCaml ==="
   # Custard extracts the whole program in one run. Every module of the checker's dependency
@@ -229,9 +247,11 @@ try {
   if ($windowsHost) {
     $drive = $fstarDir.Substring(0, 1).ToLowerInvariant()
     $wslFstarDir = "/mnt/$drive/" + $fstarDir.Substring(3).Replace('\', '/')
+    $wslExtractDir = "/mnt/" + $extractDir.Substring(0, 1).ToLowerInvariant() + "/" + $extractDir.Substring(3).Replace('\', '/')
   }
   else {
     $wslFstarDir = $fstarDir
+    $wslExtractDir = $extractDir
     if ($WslBuildDir.StartsWith("~/")) { $WslBuildDir = Join-Path $HOME $WslBuildDir.Substring(2) }
     $WslBuildDir = [IO.Path]::GetFullPath($WslBuildDir)
   }
@@ -244,7 +264,7 @@ try {
 cp "$wslFstarDir/tools/test_native_bridge.ml" .
 ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install/lib/ocaml/z3" \
   -ccopt "-L`$z3_install/lib" \
-  z3ml.cmxa `$test_order test_native_bridge.ml -o native-tests
+  z3ml.cmxa `$test_objects test_native_bridge.ml -o native-tests
 ./native-tests
 "@
     if ($ProfileChecker) {
@@ -252,7 +272,7 @@ ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install
 
 cp "$wslFstarDir/tools/test_ocaml_profile.ml" .
 ocamlfind ocamlopt -warn-error +a -package unix -linkpkg \
-  Z3Profile.ml test_ocaml_profile.ml -o profile-tests
+  Z3Profile.cmx test_ocaml_profile.ml -o profile-tests
 Z3_FSTAR_PROFILE=1 ./profile-tests
 "@
     }
@@ -270,18 +290,27 @@ Z3_FSTAR_PROFILE=1 ./profile-tests
     }
     $cherryScript = @"
 python3 "$wslFstarDir/tools/build_cherry_checker.py" \
-  --fstar "$CherryFstarExe" --z3-install "`$z3_install" \
+  --fstar "$CherryFstarExe" --z3-install "`$z3_install" --verification-jobs $VerificationJobs \
   --build-dir "$shellBuildDir/cherry" $cherryTests $cherryReport
 "@
   }
+  $shellZ3BuildDir = if ($Z3BuildDir.StartsWith("~/")) { '$HOME/' + $Z3BuildDir.Substring(2) } else { $Z3BuildDir }
   $linkSetup = @"
-z3_build=$Z3BuildDir
+z3_build="$shellZ3BuildDir"
 z3_install="`$z3_build/install"
+configure_z3() {
 cmake -S "$wslFstarDir/.." -B "`$z3_build" -DCMAKE_BUILD_TYPE=Release \
   -DBUILD_SHARED_LIBS=OFF -DZ3_BUILD_OCAML_BINDINGS=ON \
-  -DZ3_BUILD_EXECUTABLE=ON -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_INSTALL_OCAML_BINDINGS=ON \
+  -DZ3_BUILD_EXECUTABLE=ON -DZ3_BUILD_TEST_EXECUTABLES=OFF -DZ3_ENABLE_EXAMPLE_TARGETS=OFF \
+  -DZ3_INSTALL_OCAML_BINDINGS=ON \
   -DCMAKE_INSTALL_PREFIX="`$z3_install" -DCMAKE_INSTALL_LIBDIR=lib \
   -DZ3_OCAML_PACKAGE_INSTALLDIR=lib/ocaml/z3 -DZ3_OCAML_STUB_INSTALLDIR=lib/ocaml/stublibs
+}
+configure_z3 || {
+  echo "Native CMake configuration failed; retrying once before compilation" >&2
+  sleep 1
+  configure_z3
+}
 cmake --build "`$z3_build" --parallel $BuildJobs
 cmake --install "`$z3_build"
 "@
@@ -306,25 +335,30 @@ for module in $orderStr; do
   if [ -f "$wslFstarDir/ocaml_runtime/`$module" ]; then
     cp "$wslFstarDir/ocaml_runtime/`$module" "$shellBuildDir/"
   else
-    cp "$wslFstarDir/build_extract/native/`$module" "$shellBuildDir/"
+    cp "$wslExtractDir/`$module" "$shellBuildDir/"
   fi
 done
 cd "$shellBuildDir"
-# Custard does not open Prims; its equality must still be the shim's, not Stdlib's.
-for module in $extractedOrderStr; do sed -i '2a open Prims' "`$module"; done
+# Ensure extracted modules use Prims equality, without inserting inside declarations in
+# modules that already start with this open.
+for module in $extractedOrderStr; do
+  if ! head -n 1 "`$module" | grep -qx 'open Prims'; then
+    sed -i '2a open Prims' "`$module"
+  fi
+done
 # F*'s OCaml realization of FStar.String.list_of_string (ulib FStar.String-ocaml.fst) uses
 # Batteries, which this build does not link. Its one use, the binder guard's name count
-# (Z3UnifiedProof.name_length), calls the stand-in ocaml_runtime/fStar_String.ml instead, which
+# (Z3BinderScopeSyntax.name_length), calls the stand-in ocaml_runtime/fStar_String.ml instead, which
 # decodes like the Cherry runtime's FStar.String, in a loop. A changed realization, another use
 # of it, or any other use of Batteries stops the build here.
 list_of_string='(fun s -> BatList.init (BatUTF8.length s) (fun i -> BatUChar.code (BatUTF8.get s i)))'
 users=`$(grep -lF "`$list_of_string" $extractedOrderStr || true)
 uses=`$(cat $extractedOrderStr | grep -oF "`$list_of_string" | wc -l || true)
-if [ "`$users" != Z3UnifiedProof.ml ] || [ "`$uses" != 1 ]; then
-  echo "expected one Batteries list_of_string, in Z3UnifiedProof.ml; found `$uses in: `$users" >&2
+if [ "`$users" != Z3BinderScopeSyntax.ml ] || [ "`$uses" != 1 ]; then
+  echo "expected one Batteries list_of_string, in Z3BinderScopeSyntax.ml; found `$uses in: `$users" >&2
   exit 1
 fi
-sed -i 's/(fun s -> BatList\.init (BatUTF8\.length s) (fun i -> BatUChar\.code (BatUTF8\.get s i)))/FStar_String.list_of_string/' Z3UnifiedProof.ml
+sed -i 's/(fun s -> BatList\.init (BatUTF8\.length s) (fun i -> BatUChar\.code (BatUTF8\.get s i)))/FStar_String.list_of_string/' Z3BinderScopeSyntax.ml
 if grep -n 'Bat[A-Z][A-Za-z0-9_]*\.' $extractedOrderStr; then
   echo "extracted code uses Batteries, which this build does not link" >&2
   exit 1
@@ -339,9 +373,13 @@ $profileScript
 # dependency order rather than in the order of the list above.
 link_order=`$(ocamlfind ocamldep -sort $orderStr)
 test_order=`$(echo "`$link_order" | sed 's/ main\.ml//')
+link_objects=`$(echo "`$link_order" | sed 's/\.ml/.cmx/g')
+test_objects=`$(echo "`$test_order" | sed 's/\.ml/.cmx/g')
+ocamlfind ocamlopt -warn-error +a -package zarith,unix -I "`$z3_install/lib/ocaml/z3" \
+  -c `$link_order
 ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install/lib/ocaml/z3" \
   -ccopt "-L`$z3_install/lib" \
-  z3ml.cmxa `$link_order -o checker
+  z3ml.cmxa `$link_objects -o checker
 $testScript
 $cherryScript
 echo BUILD_OK
@@ -351,7 +389,7 @@ echo BUILD_OK
   [System.IO.File]::WriteAllText($scriptPath, $unixScript, (New-Object System.Text.UTF8Encoding($false)))
   if ($windowsHost) {
     $distributionArgs = if ($WslDistribution) { @("-d", $WslDistribution) } else { @() }
-    wsl @distributionArgs -e bash "$wslFstarDir/build_extract/native/build_native_tmp.sh"
+    wsl @distributionArgs -e bash "$wslExtractDir/build_native_tmp.sh"
   }
   else { & bash $scriptPath }
   $wslExitCode = $LASTEXITCODE

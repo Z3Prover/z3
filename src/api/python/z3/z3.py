@@ -8226,19 +8226,20 @@ class Solver(Z3PPObject):
         """Returns an iterator over solutions that satisfy the constraints.
 
         The parameter `t` is an expression whose values should be returned.
+        The enumeration order is unspecified.
 
         >>> s = Solver()
         >>> x, y, z = Ints("x y z")
         >>> s.add(x * x == 4)
-        >>> print(list(s.solutions(x)))
+        >>> print(sorted(v.as_long() for v in s.solutions(x)))
         [-2, 2]
         >>> s.reset()
         >>> s.add(x >= 0, x < 10)
-        >>> print(list(s.solutions(x)))
+        >>> print(sorted(v.as_long() for v in s.solutions(x)))
         [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
         >>> s.reset()
         >>> s.add(x >= 0, y < 10, y == 2*x)
-        >>> print(list(s.solutions([x, y])))
+        >>> print(sorted([v.as_long() for v in row] for row in s.solutions([x, y])))
         [[0, 0], [1, 2], [2, 4], [3, 6], [4, 8]]
         """
         s = Solver()
@@ -8682,28 +8683,105 @@ def is_finite_domain_value(a):
 #########################################
 
 class OptimizeObjective:
+    """Handle for an objective added with `Optimize.maximize()` or `Optimize.minimize()`.
+
+    After a successful `Optimize.check()`, the handle gives access to the optimal
+    value of its objective.
+
+    >>> x = Int('x')
+    >>> opt = Optimize()
+    >>> opt.add(x >= 2, x <= 10)
+    >>> h = opt.maximize(x)
+    >>> opt.check()
+    sat
+    >>> h.value()
+    10
+    """
+
     def __init__(self, opt, value, is_max):
         self._opt = opt
         self._value = value
         self._is_max = is_max
 
     def lower(self):
+        """Return the lower bound of the objective found by the last `Optimize.check()`.
+
+        >>> x = Int('x')
+        >>> opt = Optimize()
+        >>> opt.add(x >= 2, x <= 10)
+        >>> h = opt.minimize(x)
+        >>> opt.check()
+        sat
+        >>> h.lower()
+        2
+        """
         opt = self._opt
         return _to_expr_ref(Z3_optimize_get_lower(opt.ctx.ref(), opt.optimize, self._value), opt.ctx)
 
     def upper(self):
+        """Return the upper bound of the objective found by the last `Optimize.check()`.
+
+        >>> x = Int('x')
+        >>> opt = Optimize()
+        >>> opt.add(x >= 2, x <= 10)
+        >>> h = opt.maximize(x)
+        >>> opt.check()
+        sat
+        >>> h.upper()
+        10
+        """
         opt = self._opt
         return _to_expr_ref(Z3_optimize_get_upper(opt.ctx.ref(), opt.optimize, self._value), opt.ctx)
 
     def lower_values(self):
+        """Return the lower bound as a vector ``[a, b, c]`` of numerals.
+
+        The bound is ``a * oo + b + c * epsilon``, where ``oo`` stands for infinity
+        and ``epsilon`` for an arbitrarily small positive value.
+
+        >>> x = Int('x')
+        >>> opt = Optimize()
+        >>> h = opt.minimize(x)
+        >>> opt.check()
+        sat
+        >>> h.lower_values()
+        [-1, 0, 0]
+        """
         opt = self._opt
         return AstVector(Z3_optimize_get_lower_as_vector(opt.ctx.ref(), opt.optimize, self._value), opt.ctx)
 
     def upper_values(self):
+        """Return the upper bound as a vector ``[a, b, c]`` of numerals.
+
+        The bound is ``a * oo + b + c * epsilon`` (see `lower_values()`).
+        For a strict bound such as ``y < 5`` over the reals, the supremum is
+        ``5 - epsilon``.
+
+        >>> y = Real('y')
+        >>> opt = Optimize()
+        >>> opt.add(y < 5)
+        >>> h = opt.maximize(y)
+        >>> opt.check()
+        sat
+        >>> h.upper_values()
+        [0, 5, -1]
+        """
         opt = self._opt
         return AstVector(Z3_optimize_get_upper_as_vector(opt.ctx.ref(), opt.optimize, self._value), opt.ctx)
 
     def value(self):
+        """Return the optimal value: `upper()` for a maximization objective and
+        `lower()` for a minimization objective.
+
+        >>> x = Int('x')
+        >>> opt = Optimize()
+        >>> opt.add(x >= 2, x <= 10)
+        >>> h = opt.minimize(x)
+        >>> opt.check()
+        sat
+        >>> h.value()
+        2
+        """
         if self._is_max:
             return self.upper()
         else:
@@ -8895,24 +8973,53 @@ class Optimize(Z3PPObject):
             raise Z3Exception("model is not available")
 
     def unsat_core(self):
+        """Return a subset of the assumptions given to the last `check()` that is
+        sufficient for unsatisfiability.
+
+        >>> x = Int('x')
+        >>> p, q = Bools('p q')
+        >>> opt = Optimize()
+        >>> opt.add(Implies(p, x > 5), Implies(q, x < 3))
+        >>> opt.check(p, q)
+        unsat
+        >>> sorted(str(a) for a in opt.unsat_core())
+        ['p', 'q']
+        """
         return AstVector(Z3_optimize_get_unsat_core(self.ctx.ref(), self.optimize), self.ctx)
 
     def lower(self, obj):
+        """Return the lower bound of the objective handle `obj` (see `OptimizeObjective.lower()`).
+
+        >>> x = Int('x')
+        >>> opt = Optimize()
+        >>> opt.add(x >= 2, x <= 10)
+        >>> h = opt.minimize(x)
+        >>> opt.check()
+        sat
+        >>> opt.lower(h)
+        2
+        """
         if not isinstance(obj, OptimizeObjective):
             raise Z3Exception("Expecting objective handle returned by maximize/minimize")
         return obj.lower()
 
     def upper(self, obj):
+        """Return the upper bound of the objective handle `obj` (see `OptimizeObjective.upper()`).
+        """
         if not isinstance(obj, OptimizeObjective):
             raise Z3Exception("Expecting objective handle returned by maximize/minimize")
         return obj.upper()
 
     def lower_values(self, obj):
+        """Return the lower bound of `obj` as a vector (see `OptimizeObjective.lower_values()`).
+        """
         if not isinstance(obj, OptimizeObjective):
             raise Z3Exception("Expecting objective handle returned by maximize/minimize")
         return obj.lower_values()
 
     def upper_values(self, obj):
+        """Return the upper bound of `obj` as a vector (see `OptimizeObjective.upper_values()`).
+        """
         if not isinstance(obj, OptimizeObjective):
             raise Z3Exception("Expecting objective handle returned by maximize/minimize")
         return obj.upper_values()

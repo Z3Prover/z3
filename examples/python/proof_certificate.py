@@ -1983,7 +1983,7 @@ def default_z3_executable():
     return "z3"
 
 
-def export_clause_log_certificate(source, z3_executable=None, timeout=None, query=None, memory=None):
+def export_clause_log_certificate(source, z3_executable=None, timeout=None, query=None, memory=None, options=()):
     """Return a native-style proof bundle built from a sat.smt clause log.
 
     The z3 executable solves the assertions of the selected query (see
@@ -1996,7 +1996,8 @@ def export_clause_log_certificate(source, z3_executable=None, timeout=None, quer
     (seconds) and memory (megabytes) bound each z3 run, the solver's and the
     trimmer's (default: 600 s and 8192 MB), and timeout also bounds the
     replay of the log; a stage that hits either limit raises
-    ProofExportError naming it.
+    ProofExportError naming it. options are NAME=VALUE parameters of the
+    solver run (run_clause_log), such as a search heuristic.
     """
     import proof_clause_log
     context = z3.Context()
@@ -2007,7 +2008,7 @@ def export_clause_log_certificate(source, z3_executable=None, timeout=None, quer
     commands, index, _ = query_snapshot(source, query)
     executable = z3_executable or default_z3_executable()
     try:
-        text = proof_clause_log.run_clause_log(executable, commands, timeout, memory)
+        text = proof_clause_log.run_clause_log(executable, commands, timeout, memory, options)
         text = proof_clause_log.trim_clause_log(executable, text, timeout, memory)
         # A trimmed log that dropped the unit clauses a lemma of the
         # nonlinear solver rests on is replayed untrimmed (build_certificate).

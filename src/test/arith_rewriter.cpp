@@ -72,6 +72,31 @@ static expr_ref parse_int_fml(ast_manager& m, char const* str) {
     return result;
 }
 
+static void check_mod_constant_multiple() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    expr_ref x(m.mk_const("x", a.mk_int()), m);
+    for (unsigned coefficient : {2u, 4u}) {
+        expr_ref c(a.mk_int(coefficient), m);
+        expr_ref inner_modulus(a.mk_int(256 / coefficient), m);
+        expr_ref outer_modulus(a.mk_int(256), m);
+        expr_ref inner(a.mk_mod(x, inner_modulus), m);
+        expr_ref expected(a.mk_mul(c, inner), m);
+        expr_ref result(a.mk_mod(expected, outer_modulus), m);
+        rw(result);
+        ENSURE(result == expected);
+        expr_ref again(result, m);
+        rw(again);
+        ENSURE(again == result);
+    }
+    expr_ref two(a.mk_int(2), m);
+    expr_ref result(a.mk_mod(a.mk_mul(two, x), two), m);
+    rw(result);
+    ENSURE(a.is_zero(result));
+}
+
 static void check_integer_power_syntax() {
     for (char const* term : {"(** 2 3)", "((as ** Int) 2 3)",
                              "(select ((_ map **) ((as const (Array Int Int)) 2)"
@@ -416,6 +441,7 @@ static void tst_inverse_trig_domains() {
 
 void tst_arith_rewriter() {
     check_arith_ineq_lhs();
+    check_mod_constant_multiple();
     check_integer_power_syntax();
     check_power_declarations();
     check_real_zero_power();
