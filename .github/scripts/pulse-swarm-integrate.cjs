@@ -166,8 +166,10 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
     requireCondition(head === baseSha && git(source, ['rev-parse', 'HEAD']).trim() === baseSha &&
         !git(source, ['status', '--porcelain']).trim(), 'Integration base moved or checkout is dirty');
     const changes = [], patches = [];
+    const candidateRoot = path.join(directory, 'candidates');
+    const singleArtifact = candidates.length === 1 && fs.readdirSync(candidateRoot).join() === 'change.patch';
     for (const lane of candidates) {
-        const folder = path.join(directory, 'candidates', `pulse-swarm-candidate-${lane.id}`);
+        const folder = singleArtifact ? candidateRoot : path.join(candidateRoot, `pulse-swarm-candidate-${lane.id}`);
         requireCondition(!fs.lstatSync(folder).isSymbolicLink() && fs.readdirSync(folder).join() === 'change.patch',
             'Unexpected candidate artifact files');
         const patch = read(path.join(folder, 'change.patch'), 3 * 1024 * 1024);

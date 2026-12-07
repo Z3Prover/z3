@@ -10,7 +10,7 @@ const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const branch = 'feat/fstar-independent-proof-checker';
 
 function fixture(t, {newModule = false, sharedProduction = false, sharedTests = false,
-    conflictingProduction = false, deleteFirst = false, noFinalNewline = false} = {}) {
+    conflictingProduction = false, deleteFirst = false, noFinalNewline = false, singleCandidate = false} = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-integration-test-'));
     t.after(() => fs.rmSync(root, {recursive: true, force: true}));
     const source = path.join(root, 'source'), directory = path.join(root, 'evidence');
@@ -36,11 +36,12 @@ function fixture(t, {newModule = false, sharedProduction = false, sharedTests = 
                 first_node: 7, shape: 'eq(x,x)', shape_truncated: false}]};
         const baseline = {...meta, origin: 'immutable-pre-agent', assigned: 1, attempted: 1,
             skipped_accepted: 0, scope_complete: true, cases: [target], target};
-        const outcome = {...meta, status: n <= 2 ? 'improved-candidate' : 'no-repair', has_patch: n <= 2,
-            validation_passed: n <= 2, independently_certified: false, investigations: [],
-            query_changes: n <= 2 ? [{path: target.path, sha256: target.sha256, query: 1, before_pending: 2, after_pending: 1}] : [],
-            improved_rules: n <= 2 ? [{family: 'quant-intro', path: target.path, query: 1, before: 2, after: 1}] : []};
-        if (n <= 2) {
+        const candidate = n <= (singleCandidate ? 1 : 2);
+        const outcome = {...meta, status: candidate ? 'improved-candidate' : 'no-repair', has_patch: candidate,
+            validation_passed: candidate, independently_certified: false, investigations: [],
+            query_changes: candidate ? [{path: target.path, sha256: target.sha256, query: 1, before_pending: 2, after_pending: 1}] : [],
+            improved_rules: candidate ? [{family: 'quant-intro', path: target.path, query: 1, before: 2, after: 1}] : []};
+        if (candidate) {
             const number = sharedProduction ? 1 : n;
             const filename = path.join(source, 'fstar', `Example${number}.fst`);
             if (deleteFirst && n === 1) fs.rmSync(filename);
@@ -147,6 +148,33 @@ test('assembles exact eligible patches, certifies combined replay and updates on
     const tree = f.writes.find(([kind]) => kind === 'tree')[1];
     assert.deepEqual(tree.tree.map(v => v.path), ['fstar/Example1.fst', 'fstar/Example2.fst']);
     assert.ok(tree.tree.every(v => v.content.endsWith('let repair = 1\n')));
+});
+
+test('a single flattened download retains exact candidate identity and all replay targets', async t => {
+    const f = fixture(t, {singleCandidate: true});
+    const root = path.join(f.directory, 'candidates'), folder = path.join(root, 'pulse-swarm-candidate-fstar-1');
+    fs.renameSync(path.join(folder, 'change.patch'), path.join(root, 'change.patch'));
+    fs.rmdirSync(folder);
+    const {plan} = await f.prepare();
+    assert.deepEqual(plan.changes.map(c => c.patch_sha256), [f.outcomes[0].patch_sha256]);
+    assert.equal(plan.targets.length, 4);
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Example1.fst'), 'utf8'),
+        'module Example1\nlet repair = 1\n');
+});
+
+test('flattened downloads reject ambiguous candidates, extra files and digest drift', async t => {
+    for (const variant of ['ambiguous', 'extra', 'digest']) await t.test(variant, async t => {
+        const f = fixture(t, {singleCandidate: variant !== 'ambiguous'});
+        const root = path.join(f.directory, 'candidates');
+        const folder = path.join(root, 'pulse-swarm-candidate-fstar-1');
+        fs.renameSync(path.join(folder, 'change.patch'), path.join(root, 'change.patch'));
+        fs.rmdirSync(folder);
+        if (variant === 'extra') fs.writeFileSync(path.join(root, 'extra.txt'), 'unexpected');
+        if (variant === 'digest') fs.appendFileSync(path.join(root, 'change.patch'), '\n');
+        await assert.rejects(f.prepare);
+        assert.equal(execFileSync('git', ['status', '--porcelain'], {cwd: f.source, encoding: 'utf8'}).trim(), '');
+        assert.equal(f.writes.length, 0);
+    });
 });
 
 test('integration rejects source drift, other rounds, changed digests and missing official verification', async t => {

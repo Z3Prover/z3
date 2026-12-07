@@ -94,7 +94,12 @@ async function publishCandidates({github, report, jobs, directory}) {
         baselines: report.lanes.map(l => l.baseline).filter(Boolean), outcomes: report.lanes.map(l => l.outcome).filter(Boolean)});
     const outcomes = report.lanes.map(l => l.outcome).filter(o => o?.validation_passed);
     verifyJobEvidence(outcomes, jobs);
-    if (fs.existsSync(directory)) for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const entries = fs.existsSync(directory) ? fs.readdirSync(directory, {withFileTypes: true}) : [];
+    const singleArtifact = outcomes.length === 1 && entries.length === 1 &&
+        entries[0].name === 'change.patch' && entries[0].isFile();
+    if (fs.existsSync(directory)) requireCondition(fs.lstatSync(directory).isDirectory() &&
+        !fs.lstatSync(directory).isSymbolicLink(), 'Unexpected candidate artifact directory');
+    if (!singleArtifact) for (const entry of entries) {
         requireCondition(entry.isDirectory() && /^pulse-swarm-candidate-fstar-[1-4]$/.test(entry.name) &&
             outcomes.some(o => entry.name === `pulse-swarm-candidate-${o.lane}`), 'Unexpected candidate artifact');
     }
@@ -104,7 +109,7 @@ async function publishCandidates({github, report, jobs, directory}) {
             const job = jobs.find(j => j.name.split(' / ').at(-1).startsWith(`${outcome.lane} on `));
             requireCondition(job.steps.some(s => s.name === 'Retain verified candidate patch for pull request' &&
                 s.conclusion === 'success'), 'Verified candidate artifact was not retained');
-            const folder = path.join(directory, `pulse-swarm-candidate-${outcome.lane}`);
+            const folder = singleArtifact ? directory : path.join(directory, `pulse-swarm-candidate-${outcome.lane}`);
             requireCondition(fs.lstatSync(folder).isDirectory() && !fs.lstatSync(folder).isSymbolicLink() &&
                 fs.readdirSync(folder).join() === 'change.patch', 'Unexpected candidate artifact files');
             const filename = path.join(folder, 'change.patch'), stat = fs.lstatSync(filename);
