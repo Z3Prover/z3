@@ -460,6 +460,26 @@ private theorem _store_select {I E : Type} (a : I -> E) (i : I) : _store a i (_s
   funext _j
   by_cases _h : _j = i <;> simp [_store, _select, _h]
 
+private theorem _ite_apply {I E : Type} (c : Prop) (h : Decidable c) (a b : I -> E) (j : I) :
+    (@ite (I -> E) c h a b) j = @ite E c h (a j) (b j) := by
+  cases h <;> rfl
+
+private theorem _ite_refl {α β : Sort _} (a : β) (h : Decidable (a = a)) (x y : α) :
+    @ite α (a = a) h x y = x := by
+  cases h with
+  | isTrue _ => rfl
+  | isFalse _hn => exact absurd rfl _hn
+
+private theorem _ite_True {α : Sort _} (h : Decidable True) (x y : α) : @ite α True h x y = x := by
+  cases h with
+  | isTrue _ => rfl
+  | isFalse _hn => exact absurd trivial _hn
+
+private theorem _ite_False {α : Sort _} (h : Decidable False) (x y : α) : @ite α False h x y = y := by
+  cases h with
+  | isTrue _hp => exact _hp.elim
+  | isFalse _ => rfl
+
 private theorem _eq_store {I E : Type} (a : I -> E) (i : I) (v : E) :
     (a = _store a i v) = (v = _select a i) := by
   apply propext
@@ -4463,6 +4483,9 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     alternatives.extend(bodies)
     if taken:
         alternatives.extend(deep)
+    if prefix == "rewrite" and graph.arrays and len(reachable) <= _COLLAPSED_ITE_NODES \
+            and _collapsed_array_ites(graph, conclusion):
+        alternatives.append(_collapsed_ite_body(graph, reachable))
     if len(alternatives) == 1:
         lines.extend("  " + tactic for tactic in alternatives[0])
     else:
@@ -4470,6 +4493,54 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
         lines.extend("    | (" + "\n       ".join(alternative) + ")" for alternative in alternatives)
     return lines, "(%s_%d _atoms%s%s)" % (prefix, node, graph.valuation,
                                           "".join(" _step_%d" % premise for premise in premises))
+
+
+# The most nodes a rewrite may reach for the collapsed-ite alternative
+# (_collapsed_ite_body), which writes every array term out.
+_COLLAPSED_ITE_NODES = 400
+# The definitions of the array prelude the collapsed-ite alternative expands,
+# each only if stated (try): the members of sets and arrays at an index.
+_COLLAPSED_ITE_EXPANDED = ("_subset", "_select", "_map1", "_map2", "_map3", "_const_array", "_store")
+
+
+def _collapsed_array_ites(graph, conclusion):
+    """The ites over arrays a rewrite's left side reaches and its right side does not, other than one read.
+
+    Z3's rewriter drops an ite of arrays whose condition it decides ((ite (=
+    i i) s t) is s, (ite (select (const false) j) a b) is b) or whose
+    branches it finds equal ((ite p s s), (ite c (union s (const true))
+    (const true))), and simplifies the set or array expression around it in
+    the same step. A read of an ite it pushes into the branches instead,
+    which the array facts cover (_array_helpers).
+    """
+    if graph.kind(conclusion) != z3.Z3_OP_EQ or len(graph.arguments(conclusion)) != 2:
+        return []
+    left, right = graph.arguments(conclusion)
+    before, after = _reachable(graph, left)[0], _reachable(graph, right)[0]
+    read = {graph.arguments(node)[0] for node in before if graph.kind(node) == z3.Z3_OP_SELECT}
+    return [node for node in sorted(before - after)
+            if graph.kind(node) == z3.Z3_OP_ITE and graph.is_array(node) and node not in read]
+
+
+def _collapsed_ite_body(graph, reachable):
+    """A proof of a rewrite over collapsing ites of arrays, its terms written out member by member.
+
+    Every definition the step reaches is expanded by delta (array terms
+    too; unfold and simp would leave an ite's decidability instance about
+    the folded condition, which simp's lemmas then fail to match), and so
+    are the prelude's sets and arrays at an index. simp then drops the ites
+    that collapse (ite_self, a condition (= a a), True, or False:
+    _ite_refl, _ite_True, _ite_False, over any instance), pushes an index
+    into an ite of arrays (_ite_apply), and states equalities of arrays and
+    sets member by member (funext_iff, eq_iff_iff); grind, or simp and
+    grind, prove what is left. A failure is grind's, last.
+    """
+    names = [name for formula in sorted(reachable, reverse=True)
+             for name in (["term_%d" % formula] if graph.is_term(formula) else _formula_names(graph, formula))]
+    return (["delta " + " ".join(names)] + ["try delta " + name for name in _COLLAPSED_ITE_EXPANDED]
+            + ["try (set_option linter.unusedSimpArgs false in simp only [ite_self, _ite_refl, _ite_True, _ite_False, "
+               "_ite_apply, funext_iff, eq_iff_iff])",
+               "first | grind | (simp; done) | ((try simp); grind)"])
 
 
 # The applications whose congruence _congruence_derivation derives: their bodies

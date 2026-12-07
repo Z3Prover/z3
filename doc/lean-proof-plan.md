@@ -4205,6 +4205,25 @@ facts of a read too (`_map_read_facts`, `_sim` facts). Index-sort seeds
 5000-5300: 62 verify, 5052 among them; 5147 is rejected in another rewrite
 (as before this change). Tests: `test_proof_to_lean_array_map_ites.py`.
 
+Done 2026-12-06 for rewrites that drop a collapsing ite of arrays: Z3's
+rewriter takes `(ite (= i i) s t)` as `s`, `(ite (select (const false) j)
+a b)` as `b`, `(ite p s s)` as `s` (also when the branches are equal only
+once simplified, `(ite c (union s (const true)) (const true))`), and
+simplifies the set or array expression around it in the same step; the
+pointwise and store facts see the ite as a leaf, and Lean rejected all
+such rewrites. A rewrite whose left side reaches an ite of arrays that its
+right side does not (and that is not read: reads of ites have their facts)
+gets one more attempt, last: every definition it reaches expanded by
+`delta` (array terms too; simp's unfolding would leave the ite's
+decidability instance about the folded condition), the prelude's sets and
+arrays at an index too, then `simp only` with `ite_self` and new prelude
+lemmas over any decidability instance (`_ite_refl`, `_ite_True`,
+`_ite_False`, `_ite_apply`) and `funext_iff`, and grind, or simp and grind.
+Only for rewrites of at most 400 nodes (it writes array terms out). Of the
+index-sort and constant-sort generators on seeds 5000-5200 and 6000-6100,
+only 5147 and 5171 (store and map rewrites without such an ite) are still
+rejected. Tests: `test_proof_to_lean_array_trivial_ites.py`.
+
 ### Nested arrays (2026-11-05)
 
 Arrays of arrays, and arrays indexed by arrays, were rejected ("unsupported
