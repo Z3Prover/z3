@@ -249,7 +249,7 @@ steps:
       Path("nfv-input.json").write_text(json.dumps(index, indent=2, ensure_ascii=False), encoding="utf-8", newline="\n")
       PY
       fi
-      NFV_REVIEW_BUDGETS="$(python -c 'import json; from dataclasses import asdict; from nfv_workflow.cli import review_limits, BUDGET_VARIABLES; limits = asdict(review_limits()); print(json.dumps({field: limits[field] for _, field in BUDGET_VARIABLES}, separators=(",", ":")))')"
+      NFV_REVIEW_BUDGETS="$(python -c 'import json; from dataclasses import asdict; from nfv_workflow.cli import audit_limits, BUDGET_VARIABLES; limits = asdict(audit_limits()); print(json.dumps({field: limits[field] for _, field in BUDGET_VARIABLES}, separators=(",", ":")))')"
       {
         echo "NFV_BUNDLE=$bundle"
         echo "NFV_COLLECTION_STATUS=$collection"
@@ -290,8 +290,8 @@ post-steps:
       name: nfv-evidence
       path: /tmp/gh-aw/sandbox/agent/logs/nfv
       if-no-files-found: warn
-source: microsoft/neuro-formal-verification/workflow@7fa9d565819d5aa84fa31e0d9d89a417cb44d23c
-source-sha: "7fa9d565819d5aa84fa31e0d9d89a417cb44d23c"
+source: microsoft/neuro-formal-verification/workflow@ea8bcabad0a96102a448269c6f76ee0b90fe6bcf
+source-sha: "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf"
 ---
 
 # NFV PR reviewer
