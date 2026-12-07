@@ -2554,6 +2554,17 @@ let zero_int_product (facts:list expr) (p:expr) : bool =
     refutes (int_ge p int_zero :: int_le p int_zero :: facts) R.false_expr
   | _ -> false
 
+let negative_product_bound (f:func_decl) (p x:expr) : expr =
+  int_le p (App f [int_minus_one; x])
+
+let negative_int_product_gap (facts:list expr) (p:expr) (left:bool) : bool =
+  match p with
+  | App f [x; y] ->
+    SI.classify f = SI.Calculate LA.Mul && D.scoped [] p &&
+    refutes facts (int_strict_bound false p) &&
+    refutes (negative_product_bound f p (if left then x else y) :: facts) R.false_expr
+  | _ -> false
+
 let rec integer_products (fuel:nat) (e:expr) : Tot (list expr) (decreases fuel) =
   if fuel = 0 then []
   else match e with
@@ -2567,14 +2578,17 @@ let rec integer_product_candidate (facts:list expr) (fuel:nat) (rest:list expr)
                                    positive_int_product facts (Some?.v p) ||
                                    nonpositive_int_product facts (Some?.v p) ||
                                    negative_int_product facts (Some?.v p) ||
-                                   zero_int_product facts (Some?.v p))}) (decreases fuel) =
+                                   zero_int_product facts (Some?.v p) ||
+                                   negative_int_product_gap facts (Some?.v p) true ||
+                                   negative_int_product_gap facts (Some?.v p) false)}) (decreases fuel) =
   if fuel = 0 then None
   else match rest with
   | [] -> None
   | p :: tail ->
     let next : nat = fuel - 1 in
     if nonnegative_int_product facts p || positive_int_product facts p ||
-       nonpositive_int_product facts p || negative_int_product facts p || zero_int_product facts p then Some p
+       nonpositive_int_product facts p || negative_int_product facts p || zero_int_product facts p ||
+       negative_int_product_gap facts p true || negative_int_product_gap facts p false then Some p
     else integer_product_candidate facts next tail
 
 let integer_product_witness (facts:list expr) : option expr =
@@ -2885,6 +2899,11 @@ let lemma_int_multiply_constant (x y n:int) (left:bool)
   : Lemma (requires (if left then x else y) == n)
           (ensures x * y == n * (if left then y else x) /\
                    (n == 1 ==> x * y == (if left then y else x))) = ()
+
+let lemma_int_multiply_negative_gap (x y:int)
+  : Lemma (requires x * y <= -1) (ensures x * y <= -x /\ x * y <= -y) = ()
+
+let lemma_int_negate (x:int) : Lemma ((-1) * x == -x) = ()
 #pop-options
 
 let lemma_nonnegative_int_product (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
@@ -3131,6 +3150,38 @@ let lemma_congruent_int_products (#base:sort -> Type0) (s:S.checked_schema)
     lemma_refutes s bc eq other (int_le p q :: int_ge p q :: facts) R.false_expr
   | _, _ -> ()
 
+let lemma_negative_int_product_gap (#base:sort -> Type0) (s:S.checked_schema)
+                                   (bc:S.boolean_carrier base) (eq:T.scalar_model base)
+                                   (other:V.interpretation base (S.signature s))
+                                   (facts:list expr) (p:expr) (left:bool)
+  : Lemma (requires T.truths s bc eq other facts /\ negative_int_product_gap facts p left)
+          (ensures False) =
+  match p with
+  | App f [x; y] ->
+    let rho = T.empty_environment (S.signature s) in
+    let factor = if left then x else y in
+    let neg = App f [int_minus_one; factor] in
+    lemma_int_product_domain f x y;
+    AR.lemma_int_binary s bc eq other [] rho f x y LA.Mul;
+    lemma_int_strict_bound s bc eq other facts false p;
+    lemma_int_multiply_negative_gap (integer_value s bc eq other x) (integer_value s bc eq other y);
+    lemma_int_strict_bound_shape false factor;
+    assert (D.scoped [] neg);
+    AR.lemma_int_binary s bc eq other [] rho f int_minus_one factor LA.Mul;
+    AR.lemma_int_numeral s bc eq other [] rho (-1) int_minus_one;
+    lemma_int_negate (integer_value s bc eq other factor);
+    assert (integer_value s bc eq other factor ==
+            (if left then integer_value s bc eq other x else integer_value s bc eq other y));
+    assert (integer_value s bc eq other neg == -integer_value s bc eq other factor);
+    assert (integer_value s bc eq other p <= integer_value s bc eq other neg);
+    lemma_product_equality_bounds p neg;
+    AR.lemma_int_comparison s bc eq other [] rho (int_le p neg) LA.Le p neg;
+    assert (T.truth s bc eq other (int_le p neg));
+    assert (T.truths s bc eq other (negative_product_bound f p factor :: facts));
+    assert_norm (R.formula_clause R.false_expr == []);
+    lemma_refutes s bc eq other (negative_product_bound f p factor :: facts) R.false_expr
+  | _ -> ()
+
 let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                 (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                                 (facts:list expr)
@@ -3142,7 +3193,9 @@ let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S
     else if positive_int_product facts p then lemma_positive_int_product s bc eq other facts p
     else if nonpositive_int_product facts p then lemma_nonpositive_int_product s bc eq other facts p
     else if negative_int_product facts p then lemma_negative_int_product s bc eq other facts p
-    else lemma_zero_int_product s bc eq other facts p)
+    else if zero_int_product facts p then lemma_zero_int_product s bc eq other facts p
+    else if negative_int_product_gap facts p true then lemma_negative_int_product_gap s bc eq other facts p true
+    else lemma_negative_int_product_gap s bc eq other facts p false)
   else if Some? (constant_int_product_witness facts) then (
     let p, n, left = Some?.v (constant_int_product_witness facts) in
     lemma_constant_int_product s bc eq other facts p n left)

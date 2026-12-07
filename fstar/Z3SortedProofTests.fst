@@ -1628,4 +1628,38 @@ let congruent_product_mutants () : Lemma (
   assert_norm (not (K.congruent_int_products congruent_factor_bounds
     (App imul [Var 0 integer; la]) (App imul [Var 0 integer; zi])))
 
+let gap_product = App imul [xi; zi]
+let gap_neg (x:expr) = App imul [K.int_minus_one; x]
+let gap_clause (strict:bool) (factor:expr) =
+  disjunction [R.mk_not_expr (K.int_le gap_product (if strict then K.int_minus_one else izero));
+               K.int_le gap_product (gap_neg factor)]
+let gap_node (strict:bool) (factor:expr) : U.proof_node = {
+  U.kind = U.Unverified "th-lemma";
+  conclusion = U.Holds (gap_clause strict factor);
+  premises = [];
+}
+
+let negative_product_gap_replay () : Lemma (
+  (match K.check_node core_schema [] (gap_node true xi) with Some (_, 0) -> true | _ -> false) /\
+  (match K.check_node core_schema [] (gap_node true zi) with Some (_, 0) -> true | _ -> false)) =
+  assert_norm (match K.check_node core_schema [] (gap_node true xi) with Some (_, 0) -> true | _ -> false);
+  assert_norm (match K.check_node core_schema [] (gap_node true zi) with Some (_, 0) -> true | _ -> false)
+
+let negative_product_gap_mutants () : Lemma (
+  (match K.check_node core_schema [] (gap_node false xi) with Some (_, 1) -> true | _ -> false) /\
+  not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App { imul with interp = None } [xi; zi]) true) /\
+  not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App imul [Var 0 integer; zi]) true)) =
+  assert_norm (match K.check_node core_schema [] (gap_node false xi) with Some (_, 1) -> true | _ -> false);
+  assert_norm (not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App { imul with interp = None } [xi; zi]) true));
+  assert_norm (not (K.negative_int_product_gap [K.int_le gap_product K.int_minus_one]
+    (App imul [Var 0 integer; zi]) true))
+
+let negative_product_gap_zero_countermodel () : Lemma (
+  T.truth core_schema booleans equality (valued (xyz 2 0 0)) (gap_clause false xi) == false) =
+  assert (T.truth core_schema booleans equality (valued (xyz 2 0 0)) (gap_clause false xi) == false) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
+
 #pop-options
