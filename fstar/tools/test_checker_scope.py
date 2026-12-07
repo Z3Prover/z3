@@ -583,6 +583,9 @@ class SwarmScopeTests(unittest.TestCase):
             (self.source / name).write_bytes(b"(set-logic QF_UF)" if name == "empty.smt2" else b"(check-sat)\n")
         self.calls = []
         self.unstable = False
+        self.unstable_names = set()
+        self.replay_timeouts = set()
+        self.replay_budgets = []
         self.partial_timeout = False
         self.partial_names = {"partial.smt2"}
         self.checker_args = []
@@ -611,16 +614,18 @@ class SwarmScopeTests(unittest.TestCase):
     def fake_replay(self, args):
         self.calls.append([path.name for path in args.inputs])
         self.checker_args.append(list(args.checker_arg))
+        self.replay_budgets.append(args.total_timeout_seconds)
         args.output.mkdir(parents=True)
         rows = []
         for path in args.inputs:
             partial = path.name in self.partial_names and args.checker.name != "candidate-checker"
-            pending = 5 if self.unstable and not args.fair_share_timeout else 3
+            pending = 5 if (self.unstable or path.name in self.unstable_names) and not args.fair_share_timeout else 3
             queries = [] if path.name == "empty.smt2" else [
                 {"query": 1, "solver": "unknown"} if path.name == "unknown.smt2" else
                 {"query": 1, "solver": "unsat", "verdict": "PARTIAL" if partial else "ACCEPT",
                  "pending": pending if partial else 0}]
-            timeout = path.name == "timeout.smt2" or (partial and self.partial_timeout)
+            timeout = (path.name == "timeout.smt2" or (partial and self.partial_timeout) or
+                       (not args.fair_share_timeout and path.name in self.replay_timeouts))
             rows.append({"path": path.relative_to(args.corpus).as_posix(),
                          "sha256": run_swarm_scope.file_sha256(path), "expected_queries": len(queries),
                          "outcome": "TIMEOUT" if timeout else "COMPLETED", "queries": queries})
@@ -666,6 +671,78 @@ class SwarmScopeTests(unittest.TestCase):
         selected = run_swarm_scope.read_json(root / 'output/selected-cases.json')
         self.assertEqual(selected[0]['git_path'], 'later.smt2')
 
+    def test_unstable_or_incomplete_selection_tries_the_next_partial_and_retains_evidence(self):
+        self.partial_names.add("later.smt2")
+        for name in ("unstable", "incomplete"):
+            with self.subTest(name=name):
+                self.calls.clear()
+                self.checker_args.clear()
+                self.unstable_names = {"partial.smt2"} if name == "unstable" else set()
+                self.replay_timeouts = {"partial.smt2"} if name == "incomplete" else set()
+                root = self.make_round(name)
+                task = run_swarm_scope.read_json(root / "task.json")
+                task["previous_target"] = "later.smt2"
+                run_swarm_scope.write_json(root / "task.json", task)
+                self.execute(root)
+                self.assertEqual(self.calls, [self.names, ["partial.smt2"], ["later.smt2"]])
+                self.assertEqual(self.checker_args, [[], ["--readable"], ["--readable"]])
+                selected = run_swarm_scope.read_json(root / "output/selected-cases.json")
+                self.assertEqual([entry["git_path"] for entry in selected], ["later.smt2"])
+                summary = run_swarm_scope.read_json(root / "output/scope/summary.json")
+                self.assertEqual([entry["reproduced"] for entry in summary["selection_attempts"]], [False, True])
+                failed = json.loads((root / "output/baseline/selection-attempts/001/results.jsonl").read_text())
+                self.assertEqual(failed["path"], "partial.smt2")
+                if name == "unstable":
+                    self.assertEqual(failed["queries"][0]["pending"], 5)
+                else:
+                    self.assertEqual(failed["outcome"], "TIMEOUT")
+                baseline = json.loads((root / "output/baseline/results.jsonl").read_text())
+                self.assertEqual(baseline["path"], "later.smt2")
+                self.assertEqual(baseline["queries"], [{"query": 1, "solver": "unsat", "verdict": "PARTIAL", "pending": 3}])
+                repair = run_swarm_scope.read_json(root / "output/repair-selection.json")
+                self.assertTrue(repair["needs_repair"])
+                self.assertEqual(repair["queries"], baseline["queries"])
+                archive = root / "accepted/accepted-benchmarks.json"
+                ledger = run_swarm_scope.read_json(archive)
+                self.assertEqual([entry["git_path"] for entry in ledger["accepted"]], ["accept.smt2"])
+                archived = archive.read_bytes()
+                self.calls.clear()
+                self.execute(root, "validation")
+                self.assertEqual(self.calls, [["later.smt2"]])
+                self.assertEqual(archive.read_bytes(), archived)
+
+    def test_selection_stops_when_the_existing_scope_budget_is_exhausted(self):
+        self.partial_names.add("later.smt2")
+        self.unstable = True
+        root = self.make_round("budget")
+        with mock.patch("time.monotonic", side_effect=[0, 899, 900]):
+            with self.assertRaisesRegex(ValueError, "did not reproduce"):
+                self.execute(root)
+        self.assertEqual(self.calls, [self.names, ["partial.smt2"]])
+        self.assertEqual(self.replay_budgets, [600, 1])
+        self.assertFalse(run_swarm_scope.read_json(root / "output/repair-selection.json")["needs_repair"])
+        self.assertFalse((root / "output/baseline/build-passed.json").exists())
+
+    def test_changed_pinned_input_or_checker_blocks_selection_instead_of_trying_another_case(self):
+        self.partial_names.add("later.smt2")
+        for kind in ("input", "checker"):
+            with self.subTest(kind=kind):
+                self.calls.clear()
+                root = self.make_round(kind)
+
+                def changed_replay(args):
+                    if not args.fair_share_timeout:
+                        changed = args.checker if kind == "checker" else args.inputs[0]
+                        changed.write_bytes(b"changed pinned identity")
+                    return self.fake_replay(args)
+
+                with mock.patch.object(run_swarm_scope, "toolchain_context", return_value=self.chain):
+                    with self.assertRaisesRegex(ValueError, "changed"):
+                        run_swarm_scope.run(root, self.source, replay_fn=changed_replay)
+                self.assertEqual(self.calls, [self.names, ["partial.smt2"]])
+                self.assertFalse(run_swarm_scope.read_json(root / "output/repair-selection.json")["needs_repair"])
+                self.assertFalse((root / "output/baseline/build-passed.json").exists())
+
     def test_next_round_skips_archived_accepts_across_workflow_only_source_revisions(self):
         first = self.make_round("first")
         self.execute(first)
@@ -702,11 +779,15 @@ class SwarmScopeTests(unittest.TestCase):
         self.assertFalse(run_swarm_scope.read_json(interrupted / "output/repair-selection.json")["needs_repair"])
         self.partial_timeout = False
         self.unstable = True
+        self.partial_names.add("later.smt2")
+        self.calls.clear()
         unstable = self.make_round("unstable")
         with self.assertRaisesRegex(ValueError, "did not reproduce"):
             self.execute(unstable)
         self.assertFalse(run_swarm_scope.read_json(unstable / "output/repair-selection.json")["needs_repair"])
-        self.assertEqual(len(run_swarm_scope.read_json(unstable / "accepted/accepted-benchmarks.json")["accepted"]), 2)
+        self.assertEqual(self.calls, [self.names, ["partial.smt2"], ["later.smt2"]])
+        self.assertEqual(len(run_swarm_scope.read_json(unstable / "accepted/accepted-benchmarks.json")["accepted"]), 1)
+        self.assertFalse((unstable / "output/baseline/build-passed.json").exists())
 
     def test_candidate_replays_exactly_one_pinned_benchmark_without_promoting_candidate_accepts(self):
         root = self.make_round("first")
