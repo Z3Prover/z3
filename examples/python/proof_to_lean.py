@@ -11267,6 +11267,90 @@ def _decided_product_rewrite(graph, conclusion, left, right):
                                 _definition_names(graph, reachable))
 
 
+def _divided_bounds(graph, bounds):
+    """The bounds of single atoms the facts state over Int, each divided by its coefficient and rounded.
+
+    A fact 0 <= a x + c of bounds (_lemma_bounds) with |a| > 1 is, over Int,
+    the bound ceil(-c / a) <= x (a > 0) or x <= floor(c / -a) (a < 0), which
+    the polynomial search, over the rationals, does not derive. Each is
+    proved by omega from the fact, its terms above the atom unfolded.
+    """
+    derived = []
+    for lower, upper, tightened, proof, equality, (terms, constant), structure in bounds:
+        if len(terms) != 1 or equality:
+            continue
+        ((atom, coefficient),) = terms.items()
+        if abs(coefficient) <= 1 or coefficient.denominator != 1 or constant.denominator != 1:
+            continue
+        stated = "%s <= %s" % ("(%s + 1)" % lower if tightened else lower, upper)
+        names = _definition_names(graph, structure)
+        fact = "(show %s from %s)" % (stated, proof)
+        term = _term(graph, atom)
+        if coefficient > 0:
+            bound = math.ceil(-constant / coefficient)
+            low, high, form = _numeral("Int", Fraction(bound)), term, ({atom: Fraction(1)}, Fraction(-bound))
+        else:
+            bound = math.floor(constant / -coefficient)
+            low, high, form = term, _numeral("Int", Fraction(bound)), ({atom: Fraction(-1)}, Fraction(bound))
+        derived.append((low, high, False, "(show %s <= %s by have _t := %s; %somega)" % (
+            low, high, fact, "unfold %s at _t; " % " ".join(names) if names else ""), False, form,
+            _linear_structure(graph, atom)))
+    return derived
+
+
+def _factored_product_rewrite(graph, left, right):
+    """Tactic lines proving a rewrite between two Int comparisons over products by a polynomial refutation of each
+    direction, or None.
+
+    Z3's rewriter factors a factor whose cofactor has a known sign out of a
+    comparison over products: (>= (+ (* 3 (* x2 x1 x1)) (* 2 x2)) 2) is
+    (<= 1 x2), and (>= (* (- 3) x1) 3) is (not (<= 0 (+ (* 3 x1) (* 2 (* x0
+    x0 x1))))). Neither side is decided (_decided_product_rewrite), but each
+    direction is a clause whose negation the polynomial search refutes (x2
+    <= 0 and 3 x2 x1 x1 + 2 x2 >= 2 by (-x2) x1 x1 >= 0): the bounds of the
+    one side held and the other denied (_evidence_bounds, a strict bound
+    tightened over Int), refuted whole or by the threshold splits within the
+    product facts' budget (_threshold_split). The proof is Iff.intro over
+    the two refutations (_split_absurd).
+    """
+    if not graph.integer_products:
+        return None
+
+    def comparison(side):
+        atom = graph.arguments(side)[0] if graph.kind(side) == z3.Z3_OP_NOT else side
+        arguments = graph.arguments(atom)
+        return (graph.kind(atom) in _ARITH_PREDICATE_NAMES or graph.kind(atom) == z3.Z3_OP_EQ) \
+            and len(arguments) == 2 and graph.is_arith(arguments[0]) and graph.is_int(arguments[0])
+
+    if not (comparison(left) and comparison(right)):
+        return None
+    lines, absurds = [], []
+    for suffix, evidence in (("a", [(left, True, "_a"), (right, False, "_b")]),
+                             ("b", [(left, False, "_a"), (right, True, "_b")])):
+        try:
+            found = _evidence_bounds(graph, evidence)
+        except ReconstructionError:
+            return None
+        if found is None:
+            return None
+        bounds = found[0]
+        if not any(len(monomial) > 1 for bound in bounds for monomial in _bound_polynomial(graph, bound)):
+            return None  # no product: the theory tactic's business
+        refutation = _bounds_refutation(graph, bounds)
+        if refutation is None:
+            # Over Int, 3 x1 + 2 >= 0 is x1 >= 0, which the search (over the
+            # rationals) does not see: the bounds of one atom, divided out.
+            bounds = bounds + _divided_bounds(graph, bounds)
+            refutation = _bounds_refutation(graph, bounds)
+        tree = ("leaf", bounds, refutation) if refutation is not None else _threshold_split(
+            graph, bounds, graph.product_fact_searches)
+        if tree is None:
+            return None
+        absurds.append(_split_absurd(graph, tree, suffix, lines))
+    return lines + ["exact Iff.intro (fun _a => Classical.byContradiction fun _b => %s) "
+                    "(fun _b => Classical.byContradiction fun _a => %s)" % tuple(absurds)]
+
+
 def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None):
     """Generate a Lean lemma for a rewrite step, checked independently of the assertions.
 
@@ -11323,6 +11407,7 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
                                        # The product facts beside the sign split and the leaf proofs, not instead.
                                        structural=_complementary_rewrite(graph, conclusion, left, right) or (
                                            _decided_product_rewrite(graph, conclusion, left, right),
+                                           _factored_product_rewrite(graph, left, right),
                                            _sign_split(graph, node, rewrite=True) or leaf_proof
                                            or (None if shared else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term

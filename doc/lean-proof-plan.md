@@ -5909,6 +5909,20 @@ random product inputs (seeds 1-1200), 453 verify; the 6 left are rewrites
 factoring out a positive factor (333, 590, 667) and cut, cnf, and implied-eq
 lemmas (398, 508, 741). Tests: `test_proof_to_lean_nla_decided_formulas.py`.
 
+Done 2026-12-06 for rewrites that factor a factor of known sign out of a
+comparison over products ((>= (+ (* 3 (* x2 x1 x1)) (* 2 x2)) 2) is (<= 1
+x2), (>= (* (- 3) x1) 3) is (not (<= 0 (+ (* 3 x1) (* 2 (* x0 x0 x1)))))):
+neither side is decided, and omega and grind failed. `_factored_product_rewrite`
+proves each direction as a clause whose negation the polynomial search
+refutes (the bounds of one side held and the other denied,
+`_evidence_bounds`), whole or by threshold splits within the product facts'
+budget; a bound of one atom is first divided by its coefficient over Int
+(`_divided_bounds`: 3 x1 + 2 >= 0 is x1 >= 0, proved by omega), which the
+search over the rationals does not see. It is one more attempt beside the
+others. Random product seeds 590 and 667 verify; of seeds 1-1200, 455
+verify, and 333 (a parity-decided atom in a compound formula), 398, 508,
+and 741 (lemmas) remain. Tests: `test_proof_to_lean_nla_factored_rewrites.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
