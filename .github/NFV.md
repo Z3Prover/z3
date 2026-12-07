@@ -1,8 +1,8 @@
 # NFV PR reviewer operations
 
 Z3's reviewer and reusable source-context workflow are installed from
-[NFV v0.1.3](https://github.com/microsoft/neuro-formal-verification/releases/tag/v0.1.3),
-commit `7fa9d565819d5aa84fa31e0d9d89a417cb44d23c`, using gh-aw **v1.4.5**.
+[NFV v0.1.5](https://github.com/microsoft/neuro-formal-verification/releases/tag/v0.1.5),
+commit `ea8bcabad0a96102a448269c6f76ee0b90fe6bcf`, using gh-aw **v1.4.5**.
 Both workflow package pins and the runtime repository variable
 `NFV_RELEASE_SHA` must match this commit before reviews are enabled.
 Merging workflow files does **not** update that variable.
@@ -44,7 +44,7 @@ If an immediate stop is necessary, cancel each explicitly identified run with
 `gh run cancel RUN_ID --repo Z3Prover/z3`. Cancellation can leave incomplete
 evidence and an already-reserved automatic attempt; it does not undo billing.
 
-## Activate v0.1.3 after the upgrade merges
+## Activate v0.1.5 after the upgrade merges
 
 Keep the reviewer disabled through the upgrade merge. Keep the upgrade PR draft
 until disablement is confirmed; marking it ready could otherwise trigger the
@@ -60,7 +60,7 @@ foreach ($file in @("nfv-pr-review.md", "nfv-source-context.md")) {
         throw "Cannot read merged NFV workflow; leave the reviewer disabled."
     }
     $source = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($record.content))
-    $pin = "7fa9d565819d5aa84fa31e0d9d89a417cb44d23c"
+    $pin = "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf"
     if ($source -notmatch "(?m)^source: microsoft/neuro-formal-verification/workflow@$pin\r?$" -or
         $source -notmatch "(?m)^source-sha: `"$pin`"\r?$") {
         throw "Merged NFV package pin mismatch; leave the reviewer disabled."
@@ -73,12 +73,12 @@ Require both files to match, the paired generated locks to be merged, and no
 unfinished reviews before changing the runtime. Then run:
 
 ```text
-gh variable set NFV_RELEASE_SHA --repo Z3Prover/z3 --body 7fa9d565819d5aa84fa31e0d9d89a417cb44d23c
+gh variable set NFV_RELEASE_SHA --repo Z3Prover/z3 --body ea8bcabad0a96102a448269c6f76ee0b90fe6bcf
 gh variable get NFV_RELEASE_SHA --repo Z3Prover/z3
 ```
 
 Require the read-back to be exactly
-`7fa9d565819d5aa84fa31e0d9d89a417cb44d23c`. If either command fails, the value
+`ea8bcabad0a96102a448269c6f76ee0b90fe6bcf`. If either command fails, the value
 differs, or repository/organization variables cannot be inspected, stop and
 leave the reviewer disabled. Check that `NFV_MODEL` remains the approved model
 and preserve any applicable inherited variables and billing policy.
@@ -113,7 +113,7 @@ scan, including in the previous gh-aw v1.2.2 integration. This is a simple
 workaround for daily-accounting blocks, not a correction to accounting or a way
 to stop inference. It removes that daily spending guard and can affect other AW
 workflows using the same repository default. Per-run and provider limits remain
-separate. The v0.1.3 upgrade leaves budget variables unchanged and fixes
+separate. The v0.1.5 upgrade leaves budget variables unchanged and fixes
 reusable-call accounting while retaining a positive daily limit.
 
 Only if a maintainer explicitly approves bypassing the daily guard, first record
@@ -139,11 +139,11 @@ hardener:
 
 ```text
 gh aw compile nfv-source-context nfv-pr-review --approve
-python PATH_TO_TRUSTED_V013_INSTALL_PY --harden-locks
+python PATH_TO_TRUSTED_V015_INSTALL_PY --harden-locks
 python -m unittest scripts.tests.test_nfv_workflows
 ```
 
-`PATH_TO_TRUSTED_V013_INSTALL_PY` means `workflow/install.py` downloaded from
+`PATH_TO_TRUSTED_V015_INSTALL_PY` means `workflow/install.py` downloaded from
 the exact NFV commit above into a trusted tool directory, not a script from
 the PR being inspected. Do not run its initial-install or activation mode for
 this upgrade. Hardening removes unused generated OIDC grants; do not hand-edit
@@ -151,5 +151,5 @@ locks or grant the reusable caller `id-token: write`.
 Keep both authored workflows, compiled locks, package record and added action
 pins together, preserving unrelated shared AW files and existing pins.
 
-See the pinned release's [onboarding](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.3/workflow/ONBOARDING.md)
-and [configuration reference](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.3/workflow/REFERENCE.md).
+See the pinned release's [onboarding](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.5/workflow/ONBOARDING.md)
+and [configuration reference](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.5/workflow/REFERENCE.md).
