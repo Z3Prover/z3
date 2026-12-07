@@ -5895,6 +5895,20 @@ theory tactic, before their other attempts. Tests:
 `test_proof_to_lean_nla_rewrites.py`; `test_proof_to_lean_sign_split`'s
 not-certified input is now `(= (* m n) 7)` with m, n > 1 (7 is prime).
 
+Done 2026-12-05 for formulas over several such atoms: under or, and, not,
+and implies Z3 rewrites the whole formula in one step ((or (<= (* 2 (* n
+n)) (- 1)) (= (* m m) 35)) to false, (or A B) to A for a decided B), which
+went to omega and grind. `_product_fact` now states the value of any
+comparison of squares and linear terms (bounds too: a square is
+nonnegative), by refuting its bounds or its negation's (threshold splits for
+equalities only, so the bounds do not spend the facts' budget), and
+`_decided_product_rewrite` states the facts of every such atom a theory
+rewrite reaches, whatever its sides; it is an attempt beside the sign split
+and the leaf proofs (a tuple of attempts), not instead of them. Of the
+random product inputs (seeds 1-1200), 453 verify; the 6 left are rewrites
+factoring out a positive factor (333, 590, 667) and cut, cnf, and implied-eq
+lemmas (398, 508, 741). Tests: `test_proof_to_lean_nla_decided_formulas.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear

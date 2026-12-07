@@ -7538,19 +7538,21 @@ def _split_absurd(graph, tree, suffix, lines):
 
 
 # The comparisons of Int terms over products a product fact may state (_product_fact).
-_PRODUCT_FACT_KINDS = (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT)
+_PRODUCT_FACT_KINDS = (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT, z3.Z3_OP_LE, z3.Z3_OP_LT, z3.Z3_OP_GE, z3.Z3_OP_GT)
 
 
 def _product_fact(graph, atom):
-    """The name of a theorem stating the negation of an equality over Int products, or a distinct of two, or None.
+    """The name of a theorem stating the value of a comparison over Int products Z3 may decide, or None.
 
-    Z3's rewriter decides some of them itself ((= (* m m) 35) to false), and
+    Z3's rewriter decides some comparisons over a square itself ((= (* m m)
+    35) and (<= (* 2 (* n n)) (- 1)) to false, (>= (* n n) 0) to true), and
     the step that does is a rewrite (or a cnf lemma's theory clause), which
     the sign split of the factors does not prove. The polynomial search
     does, as for the nonlinear solver's lemmas, with the threshold splits
     (_threshold_split: m <= 5, and m <= -6 on that side): its proof from
-    the atom's bounds is a theorem of its own (_shared_fact), Not A for an
-    equality, A for a distinct (whose two terms' equality is refuted). The
+    the bounds of the atom, or of its negation, is a theorem of its own
+    (_shared_fact), Not A or A (a distinct of two: whose two terms' equality
+    is refuted). Only comparisons of squares and linear terms are tried. The
     search is cached per atom and spends a split budget of its own, so the
     lemmas keep theirs.
     """
@@ -7561,27 +7563,43 @@ def _product_fact(graph, atom):
     if (kind not in _PRODUCT_FACT_KINDS or len(arguments) != 2 or not graph.is_arith(arguments[0])
             or not graph.is_int(arguments[0]) or not graph.integer_products):
         return None
-    # The evidence _h is the equality, or the equality of the distinct's two
-    # terms (the distinct is its negation: Not (Not (a = b)) from _h).
-    holds = kind == z3.Z3_OP_EQ
-    try:
-        found = _evidence_bounds(graph, [(atom, holds, "_h" if holds else "(fun _n => _n _h)")], distinct=True)
-    except ReconstructionError:
-        return None
-    if found is None or not any(len(monomial) > 1 for bound in found[0] for monomial in _bound_polynomial(graph, bound)):
-        return None
-    bounds = found[0]
-    refutation = _bounds_refutation(graph, bounds)
-    tree = ("leaf", bounds, refutation) if refutation is not None else _threshold_split(
-        graph, bounds, graph.product_fact_searches)
-    if tree is None:
-        return None
-    lines = []
-    absurd = _split_absurd(graph, tree, "", lines)
-    statement = "%s(formula_%d _atoms%s)" % ("Not " if holds else "", atom, graph.valuation)
-    proof = "by\n" + "\n".join("  " + line for line in lines + ["exact fun _h => %s" % absurd])
-    graph.product_facts[atom] = _shared_fact(graph, "product_fact", statement, proof)
-    return graph.product_facts[atom]
+    formula = "(formula_%d _atoms%s)" % (atom, graph.valuation)
+    # (evidence _h's polarity, the proof of _h's atom or negation, the statement, its proof's head):
+    # the atom holding refuted is Not A, its negation refuted A. A distinct's
+    # evidence is the equality of its two terms (Not (Not (a = b)) from _h).
+    if kind == z3.Z3_OP_DISTINCT:
+        attempts = [(False, "(fun _n => _n _h)", formula, "fun _h => %s")]
+    else:
+        attempts = [(True, "_h", "Not " + formula, "fun _h => %s"),
+                    (False, "_h", formula, "Classical.byContradiction fun _h => %s")]
+    for holds, evidence, statement, head in attempts:
+        try:
+            found = _evidence_bounds(graph, [(atom, holds, evidence)], distinct=True)
+        except ReconstructionError:
+            return None
+        if found is None:
+            continue
+        bounds = found[0]
+        products = [monomial for bound in bounds for monomial in _bound_polynomial(graph, bound) if len(monomial) > 1]
+        if not products or not all(len(monomial) == 2 and monomial[0] == monomial[1] for monomial in products):
+            # Squares and linear terms only: what Z3's rewriter decides by
+            # itself (a square is nonnegative, 2 x x + x = 5 has no integer
+            # root); the search spends nothing on other products.
+            return None
+        refutation = _bounds_refutation(graph, bounds)
+        # Threshold splits for an equality only (a square no nonsquare equals):
+        # a bound a square decides is refuted as a whole (a square is
+        # nonnegative), and the splits' budget stays for the equalities.
+        tree = ("leaf", bounds, refutation) if refutation is not None else _threshold_split(
+            graph, bounds, graph.product_fact_searches) if kind in (z3.Z3_OP_EQ, z3.Z3_OP_DISTINCT) else None
+        if tree is None:
+            continue
+        lines = []
+        absurd = _split_absurd(graph, tree, "", lines)
+        proof = "by\n" + "\n".join("  " + line for line in lines + ["exact " + head % absurd])
+        graph.product_facts[atom] = _shared_fact(graph, "product_fact", statement, proof)
+        return graph.product_facts[atom]
+    return None
 
 
 def _product_fact_tactic(graph, atoms, definitions):
@@ -11232,14 +11250,17 @@ def _complementary_rewrite(graph, conclusion, left, right):
 
 
 def _decided_product_rewrite(graph, conclusion, left, right):
-    """Tactic lines proving a rewrite of a formula over Int products to true or false by its product facts, or None.
+    """Tactic lines proving a rewrite of a formula over Int products by its atoms' product facts, or None.
 
     Z3's rewriter decides (= (* m m) 35) false itself, as an equality a
     sign split of m does not refute: the polynomial search with its
-    threshold splits does (_product_fact).
+    threshold splits does (_product_fact). Over several such atoms under
+    or, and, not, and implies Z3 rewrites the formula in one step
+    ((or (<= (* 2 (* n n)) (- 1)) (= (* m m) 35)) to false, (or A B) to A
+    for a decided B): with every decided atom's fact stated, the theory
+    tactic closes the rest propositionally.
     """
-    if not graph.integer_products or not any(graph.kind(side) in (z3.Z3_OP_TRUE, z3.Z3_OP_FALSE)
-                                             for side in (left, right)):
+    if not graph.integer_products:
         return None
     reachable = _reachable(graph, conclusion)[0]
     return _product_fact_tactic(graph, [node for node in reachable if graph.kind(node) in _PRODUCT_FACT_KINDS],
@@ -11299,11 +11320,11 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
             # theory atoms: by the structure of the two sides.
             lines, term = _grind_lemma(graph, node, "rewrite", atom_indices, variable_indices,
                                        opaque_tactic=_opaque_rewrite_tactic(graph),
-                                       structural=(_complementary_rewrite(graph, conclusion, left, right)
-                                                   or _decided_product_rewrite(graph, conclusion, left, right)
-                                                   or _sign_split(graph, node, rewrite=True) or leaf_proof
-                                                   or (None if shared
-                                                       else _leaf_equivalence(graph, left, right, atom_indices))))
+                                       # The product facts beside the sign split and the leaf proofs, not instead.
+                                       structural=_complementary_rewrite(graph, conclusion, left, right) or (
+                                           _decided_product_rewrite(graph, conclusion, left, right),
+                                           _sign_split(graph, node, rewrite=True) or leaf_proof
+                                           or (None if shared else _leaf_equivalence(graph, left, right, atom_indices))))
         return lines, set(), term
     proof, atoms, formulas = _structural_equivalence(graph, left, right, atom_indices)
     if proof is None:
