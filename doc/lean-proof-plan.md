@@ -1827,6 +1827,22 @@ calls grind, 1.79 MB (1.86), 32 s of CPU (47 s); all 655 datatype lemmas of
 round 11's random generator on seeds 0-400 are applied, and its 117 unsat
 inputs verify. Tests: `test_proof_to_lean_datatype_axioms.py`.
 
+Done 2026-12-06 for enumerations, whose datatype lemmas all still went to
+grind with `_m.enum_distinct` and the cases of every enumeration term they
+reach (39 over the documented inputs of `test_proof_to_lean_enum`). Each is
+the cases of one term t, its literals reordered and oriented: a constant's,
+function value's, array read's (through stores, ites, constant arrays and
+defaults, `_read_cases`), the recognizers of t, (= t c) of a single
+constructor, a recognizer as its equality ((or (= t c) (not ((_ is c) t)))).
+`_enumeration_axiom_lemma` proves it by `Or.elim` over the cases of t: in
+the case t = c_j, a literal t = c_j (or its recognizer) holds by the case,
+and a literal t != c_k by the case and the conjunct of `_m.enum_distinct`.
+Any other shape, and an ite's cases without arrays of an enumeration (no
+`_cases_ite` then), go to grind as before: 1 of the 39. Random enum inputs
+(random_enum_instance and random_enum_array_instance, seeds 0-400, four
+variants): 858 verify, 170 lemmas
+by their cases. Tests: `test_proof_to_lean_enum_axioms.py`.
+
 ### euf conflicts over datatypes as derivations (2026-12-05)
 
 Scale, not breadth. Two shapes of Z3's euf conflicts over datatypes were

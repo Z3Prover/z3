@@ -764,7 +764,8 @@ class TestEnumerationValidation(unittest.TestCase):
         # A read of a store is proved from the cases below it.
         source = ENUM_ARRAY_INPUTS["read_of_a_store"]
         text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
-        self.assertRegex(text, r"have _ec\d+ : \(Or \(\(\(_select .*:= \(_cases_store .*\(_m\.enum_acases_0 ")
+        self.assertRegex(text, r"(have _ec\d+ : \(Or \(\(\(_select .*:=|\(show \(Or \(\(term_\d+ .* from) "
+                               r"\(_cases_store .*\(_m\.enum_acases_0 ")
         # Arrays of other element sorts get no such field or theorem.
         source = ENUM_INPUTS["predicate_and_ite"]
         text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
@@ -782,7 +783,9 @@ class TestEnumerationValidation(unittest.TestCase):
                 source = ENUM_CONSTANT_INPUTS[name]
                 text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
                 self.assertIn("private theorem _cases_default_store", text)
-                facts = "\n".join(line for line in text.split("\n") if line.lstrip().startswith("have _ec"))
+                # The cases of a datatype lemma's term, or a fact for grind.
+                facts = "\n".join(line for line in text.split("\n")
+                                  if line.lstrip().startswith(("have _ec", "exact (Or.elim (show")))
                 for proof in proofs:
                     self.assertIn(proof, facts)
         # Without constant arrays the theorems are not stated.
@@ -1000,13 +1003,17 @@ class TestEnumerationLeanIntegration(unittest.TestCase):
         # their fields). A read of a constant array is not among them: its
         # value is also a fact of the array lemmas (_select_const), from
         # which grind finds the cases of read_of_a_constant_store alone.
+        # These are the facts grind gets for the lemmas that are not the
+        # cases themselves (_enumeration_axiom_lemma, disabled here).
         names = ("read_of_a_constant", "read_of_a_store", "read_of_an_ite", "function_into_arrays",
                  "default_of_constant_arrays")
         inputs = dict(ENUM_ARRAY_INPUTS, **ENUM_CONSTANT_INPUTS)
         tampered = []
         for name in names:
             source = inputs[name]
-            lines = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source)).split("\n")
+            with mock.patch.object(proof_to_lean, "_enumeration_axiom_lemma", return_value=None):
+                lines = proof_to_lean.reconstruct(
+                    source, proof_certificate.export_clause_log_certificate(source)).split("\n")
             kept = [line for line in lines
                     if not (line.lstrip().startswith("have _ec")
                             and ("_select" in line.split(":=", 1)[0] or "_default" in line.split(":=", 1)[0]))]
@@ -1028,9 +1035,12 @@ class TestEnumerationLeanIntegration(unittest.TestCase):
     def test_a_dropped_enumeration_fact_fails_lean(self):
         # The datatype lemma of none_of_the_constructors rests on the cases
         # field: without it Lean rejects the file, so the facts are needed
-        # and not decoration.
+        # and not decoration. The lemma is the field's cases itself
+        # (_enumeration_axiom_lemma, test_proof_to_lean_enum_axioms); this is
+        # the facts grind gets for the shapes that are not (disabled here).
         source = ENUM_INPUTS["none_of_the_constructors"]
-        text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
+        with mock.patch.object(proof_to_lean, "_enumeration_axiom_lemma", return_value=None):
+            text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
         self.assertIn("  have _ec", text)
         tampered = "\n".join(line for line in text.split("\n") if not line.startswith("  have _ec"))
         with tempfile.TemporaryDirectory() as directory:

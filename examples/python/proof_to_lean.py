@@ -4646,6 +4646,105 @@ def _datatype_axiom_lemma(graph, node):
             "(th_lemma_%d _atoms%s)" % (node, graph.valuation))
 
 
+def _enumeration_axiom_lemma(graph, node, variable_indices):
+    """The lemma of a datatype th-lemma over an enumeration by the cases of one term, and its term, or None.
+
+    Z3's datatype solver logs, over an enumeration, instances of the facts
+    the Interpretation states of it (_enumeration_fields): a term is one of
+    the constructors ((or (= t c1) (= t c2) (= t c3)), the recognizers of t,
+    (= t c) of a single constructor), and a recognizer is the equality with
+    its constructor ((or (= t c) (not ((_ is c) t)))). Each is proved by the
+    cases of the term t (_read_cases: its enum_cases field, those of the
+    reads and defaults it is built from), Or.elim over them: in the case t =
+    c_j, a literal (= t c_j) or ((_ is c_j) t), in either orientation, holds
+    by the case, and a literal (not (= t c_k)) with k other than j by the
+    case and the conjunct of _m.enum_distinct for c_j and c_k. When some
+    case makes no literal true by these, or no term has cases, None: the
+    lemma goes to grind as before.
+    """
+    if graph.arguments(node)[:-1] or not graph.enumerations:
+        return None
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    count = len(literals)
+
+    def constant(term):
+        """The _m.ctors index of a constructor of an enumeration, else None."""
+        if (graph.kind(term) == z3.Z3_OP_DT_CONSTRUCTOR and not graph.arguments(term)
+                and graph.decl(term).range in graph.enumerations):
+            return graph.constructor_index(graph.decl(term).name, graph.decl(term).range)
+        return None
+
+    def shape(literal):
+        """(positive, t, k, oriented) of a literal stating t = _m.ctors k (or its negation), else None."""
+        positive, formula = (False, graph.arguments(literal)[0]) if graph.kind(literal) == z3.Z3_OP_NOT \
+            else (True, literal)
+        arguments = graph.arguments(formula)
+        if graph.kind(formula) == z3.Z3_OP_DT_IS and graph.decl(formula).domain[0] in graph.enumerations:
+            return positive, arguments[0], graph.constructor_index(
+                graph.decl(formula).name, graph.decl(formula).domain[0]), True
+        if graph.kind(formula) == z3.Z3_OP_EQ and len(arguments) == 2 and graph.is_term(arguments[0]):
+            for side in range(2):
+                term, other = arguments[side], arguments[1 - side]
+                if constant(other) is not None and constant(term) is None \
+                        and graph.decl(term).range == graph.decl(other).range:
+                    return positive, term, constant(other), side == 0
+        return None
+
+    shapes = [shape(literal) for literal in literals]
+
+    def child(sub):
+        return _term(graph, sub) if graph.is_term(sub) else _formula(graph, sub)
+
+    def holds(position, term, case):
+        """The proof of literal position under _e : term = _m.ctors case, or None."""
+        positive, _, index, oriented = shapes[position]
+        if positive and index == case:
+            return "_e" if oriented else "(Eq.symm _e)"
+        if positive or index == case:
+            return None
+        # _h states t = c_k (or c_k = t); with _e, c_case = c_k, which _m.enum_distinct denies.
+        stated = "(%s = _m.ctors %d)" % (_term(graph, term), index) if oriented \
+            else "(_m.ctors %d = %s)" % (index, _term(graph, term))
+        equal = "(Eq.trans (Eq.symm _e) _h)" if oriented else "(Eq.symm (Eq.trans _h _e))"
+        denial = _enumeration_distinct(graph, min(case, index), max(case, index))
+        return "(fun (_h : %s) => %s %s)" % (stated, denial, equal if case < index else "(Eq.symm %s)" % equal)
+
+    for term in dict.fromkeys(item[1] for item in shapes if item is not None):
+        if graph.kind(term) not in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_DEFAULT) and not (
+                graph.kind(term) == z3.Z3_OP_ITE and any(_enumeration_array(graph, sort) for sort in graph.arrays)):
+            continue  # _cases_ite is stated with arrays of an enumeration only (_ENUMERATION_ARRAY_DEFINITIONS).
+        sort = graph.decl(term).range
+        cases = [graph.constructor_index(name, sort) for name in graph.enumerations[sort]]
+        bodies = []
+        for case in cases:
+            proofs = [(position, holds(position, term, case)) for position in range(count)
+                      if shapes[position] is not None and shapes[position][1] == term]
+            proof = next(((position, proof) for position, proof in proofs if proof is not None), None)
+            if proof is None:
+                break
+            bodies.append("(fun (_e : %s = _m.ctors %d) => %s)" % (_term(graph, term), case,
+                                                                    _inject(proof[0], count, proof[1])))
+        if len(bodies) < len(cases):
+            continue
+        evidence = _read_cases(graph, term, child, variable_indices)
+        if evidence is None:
+            continue
+        proof = "(%s (show %s from %s))" % (bodies[-1], _enumeration_cases(graph, sort, _term(graph, term)),
+                                           evidence)
+        # Or.elim over the cases, innermost last: the evidence of the rest is _r.
+        if len(bodies) > 1:
+            proof = "(%s _r)" % bodies[-1]
+            for body in reversed(bodies[1:-1]):
+                proof = "(Or.elim _r %s (fun _r => %s))" % (body, proof)
+            proof = "(Or.elim (show %s from %s) %s (fun _r => %s))" % (
+                _enumeration_cases(graph, sort, _term(graph, term)), evidence, bodies[0], proof)
+        return (["", "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+                 "    : %s := by" % _formula(graph, conclusion), "  exact %s" % proof],
+                "(th_lemma_%d _atoms%s)" % (node, graph.valuation))
+    return None
+
+
 def _rank_chain(graph, reduce, same, inner, outer):
     """A proof of sizeOf inner < sizeOf outer through the constructor applications of outer, or None.
 
@@ -13872,7 +13971,8 @@ def reconstruct(source, certificate):
                   and (applied := _array_axiom_lemma(graph, node)) is not None):
                 lemma, term = applied
             elif (graph.decl(node).parameters[0] == "datatype"
-                  and (applied := _datatype_axiom_lemma(graph, node)) is not None):
+                  and (applied := (_datatype_axiom_lemma(graph, node)
+                                   or _enumeration_axiom_lemma(graph, node, variable_indices))) is not None):
                 lemma, term = applied
             else:
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,

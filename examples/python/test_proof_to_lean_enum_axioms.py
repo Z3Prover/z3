@@ -87,7 +87,9 @@ class TestEnumerationAxiomsApplied(unittest.TestCase):
                 self.assertEqual(with_grind, [], "%d of %d enumeration lemmas call grind"
                                  % (len(with_grind), len(lemmas)))
                 _, report = lean_test_support.check(self, source, certificate)
-                self.assertIn(_STANDARD_AXIOMS, report)
+                # A lemma by its facts may leave the theorem with no axiom at
+                # all (read_of_a_constant): no more than the standard ones.
+                self.assertTrue(_STANDARD_AXIOMS in report or "does not depend on any axioms" in report, report)
 
 
 if __name__ == "__main__":

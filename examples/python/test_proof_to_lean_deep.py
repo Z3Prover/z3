@@ -285,7 +285,9 @@ class TestDeepClauseLog(_LeanChecked):
         source = deep_enumeration_store_chain(DEPTH)
         certificate = proof_certificate.export_clause_log_certificate(source)
         text = proof_to_lean.reconstruct(source, certificate)
-        read_cases = [line for line in text.split("\n") if line.startswith("  have _ec")
+        # A fact for grind, or the cases of the read the datatype lemma is
+        # (_enumeration_axiom_lemma).
+        read_cases = [line for line in text.split("\n") if line.startswith(("  have _ec", "  exact (Or.elim (show"))
                       and "_cases_store" in line]
         self.assertEqual(len(read_cases), 1)
         self.assertEqual(read_cases[0].count("(_cases_store "), DEPTH)
