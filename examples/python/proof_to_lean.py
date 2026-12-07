@@ -459,6 +459,23 @@ private theorem _store_store {I E : Type} (a : I -> E) (i : I) (v w : E) :
 private theorem _store_select {I E : Type} (a : I -> E) (i : I) : _store a i (_select a i) = a := by
   funext _j
   by_cases _h : _j = i <;> simp [_store, _select, _h]
+
+private theorem _eq_store {I E : Type} (a : I -> E) (i : I) (v : E) :
+    (a = _store a i v) = (v = _select a i) := by
+  apply propext
+  constructor
+  . intro _h
+    have _hi := congrArg (fun _b => _b i) _h
+    simp only [_store, ite_true] at _hi
+    exact _hi.symm
+  . intro _h
+    rw [_h]
+    exact (_store_select a i).symm
+
+private theorem _store_eq {I E : Type} (a : I -> E) (i : I) (v : E) :
+    (_store a i v = a) = (v = _select a i) :=
+  propext (Iff.intro (fun _h => (Iff.of_eq (_eq_store a i v)).mp _h.symm)
+    (fun _h => ((Iff.of_eq (_eq_store a i v)).mpr _h).symm))
 """.strip("\n").split("\n")
 # Arrays of an enumeration, (Array I Color): every read of an array constant
 # or of a function into such arrays is one of the constructors (the fields
@@ -775,9 +792,13 @@ _ARRAY_NESTING = 64
 # identities, which grind does not derive (they need funext). Next to
 # constant arrays it also evaluates (select (const c) j) to c and folds
 # (store (const c) i c) into (const c), so the simp set gets _select_const
-# and _const_store_self reversed as well (_grind_lemma). simp may use
-# either identity or neither, so its unused-argument lint (an error under
-# warningAsError) is off for this one tactic; that is a lint, not a check.
+# and _const_store_self reversed as well (_grind_lemma). It also decides an
+# array compared with a store into it, (= a (store a i v)), by the stored
+# value, (= v (select a i)) (_eq_store, _store_eq), and drops an ite of a
+# term with itself, (store (ite p a a) i (select a i)) (ite_self), before
+# _store_select (both given by _grind_lemma). simp may use any identity or
+# none, so its unused-argument lint (an error under warningAsError) is off
+# for this one tactic; that is a lint, not a check.
 _ARRAY_REWRITE_TACTIC = "try (set_option linter.unusedSimpArgs false in simp only [%s_store_store, _store_select] at *)"
 
 
@@ -4393,12 +4414,19 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             # fallback's facts, so other steps get it only when one of their
             # stores is an instance of an identity.
             names = [line.split()[1] for line in store_body if line.startswith("have _t")]
+            # An array compared with a store into it decided by the stored
+            # value, (= a (store a i v)) as (= v (select a i)).
+            names += ["_eq_store", "_store_eq"]
             if any(decl.kind == z3.Z3_OP_CONST_ARRAY for decl in graph.declarations):
                 # Reads of constant arrays evaluated, ites of a term with itself
                 # dropped, stores of a constant array's own value into it
                 # folded (_const_store_self), and a constant array compared
                 # with one store into it decided by the stored value.
                 names += ["_select_const", "ite_self", "← _const_store_self", "_const_eq_store", "_store_eq_const"]
+            else:
+                # An ite of a term with itself dropped, (store (ite p a a) i
+                # (select a i)) is a store of a's own read.
+                names.append("ite_self")
             # Numeral expressions evaluated first, as the rewriter compares
             # indices and values by value ((/ 2 2) is 1.0).
             values, value_names = _numeral_facts(graph, reachable, atom_indices, variable_indices)

@@ -4183,6 +4183,17 @@ seeds verify. Tests: `test_proof_to_lean_enum.py` (`ENUM_CONSTANT_INPUTS`,
 `ENUM_CONSTANT_SEEDS`, seeds 219 and 251) and `test_proof_to_lean_array.py`
 (five QF_ALIA inputs, one per gap).
 
+Done 2026-12-06 for two more of the rewriter's store identities, rejected
+over Int, enumeration and uninterpreted elements alike ("`grind` failed"):
+`(= a (store a i v))` as `(= v (select a i))`, and `(store (ite p a a) i
+(select a i))` as `a`. The store-identity simp set now has `_eq_store` and
+`_store_eq` (an array equals a store into it iff the stored value is its
+read, by funext and the read at i, like `_const_eq_store`), and `ite_self`
+without constant arrays too. Random enum array inputs, seeds 3000-3300:
+134 (Int indices) and 159 (Real indices) verify, 0 rejected (seeds 3215 and
+3016 were); 184 with constant arrays, as before. Tests:
+`test_proof_to_lean_array_store_rewrites.py`.
+
 ### Nested arrays (2026-11-05)
 
 Arrays of arrays, and arrays indexed by arrays, were rejected ("unsupported
