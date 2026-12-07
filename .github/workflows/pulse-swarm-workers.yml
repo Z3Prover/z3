@@ -1,0 +1,65 @@
+name: Pulse checker swarm workers
+run-name: Pulse checker swarm - ${{ inputs.mode || 'work' }}
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Check prerequisites, prepare the checker without inference, probe authentication, or work
+        type: choice
+        options: [work, integrate, prepare, probe, preflight]
+        default: work
+      expected_source_sha:
+        description: Approved immutable checker revision (required for work)
+        type: string
+      expected_control_sha:
+        description: Approved immutable dispatch/control revision (required for work)
+        type: string
+      repeat_until_complete:
+        description: Continue this approved campaign while reproducible PARTIAL proofs remain
+        type: boolean
+        default: false
+      candidate_run_id:
+        description: Completed candidate round to validate and integrate (integrate mode only)
+        type: string
+      candidate_attempt:
+        description: Exact candidate round attempt (integrate mode only)
+        type: string
+        default: '1'
+  push:
+    branches: [feat/fstar-independent-proof-checker]
+    paths: ['.github/workflows/pulse-swarm-workers.yml']
+
+permissions:
+  contents: read
+  actions: read
+  copilot-requests: write
+
+jobs:
+  swarm:
+    if: github.repository == 'Z3Prover/z3' && github.event_name != 'push' && inputs.mode != 'integrate'
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+      copilot-requests: write
+    uses: ./.github/workflows/pulse-swarm-execute.yml
+    with:
+      mode: ${{ inputs.mode || 'work' }}
+      expected_source_sha: ${{ inputs.expected_source_sha || '' }}
+      expected_control_sha: ${{ inputs.expected_control_sha || '' }}
+      repeat_until_complete: ${{ inputs.repeat_until_complete || false }}
+
+  integrate:
+    if: github.repository == 'Z3Prover/z3' && github.event_name == 'workflow_dispatch' && inputs.mode == 'integrate' && inputs.expected_source_sha == inputs.expected_control_sha
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/pulse-swarm-integrate.yml
+    with:
+      candidate_run_id: ${{ inputs.candidate_run_id }}
+      candidate_attempt: ${{ inputs.candidate_attempt }}
+      expected_base_sha: ${{ inputs.expected_control_sha }}
+      repeat_until_complete: ${{ inputs.repeat_until_complete || false }}

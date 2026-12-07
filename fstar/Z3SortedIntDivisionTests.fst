@@ -37,20 +37,20 @@ module Z3SortedIntDivisionTests
    (test_native_bridge.ml, Z3CherryTests.fst). *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3ExprScope
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SR = Z3SortedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
@@ -61,7 +61,7 @@ module DR = Z3SortedDivisionRoot
 module AR = Z3SortedArithmetic
 module SI = Z3SortedInteger
 module LA = Z3LinearArithmeticAst
-module E = Z3LinearArithmeticEmbed
+module E = Z3PolynomialSemantics
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -115,12 +115,12 @@ let t_decomposition_swapped (a b:expr) : expr = or2 (eq b zero) (eq (decompositi
 (* Counterfeits: the same spelling and signature, no or another tag. *)
 let fake_rem_decl : func_decl = { DV.remainder_decl with interp = None }
 let fake_quot_decl : func_decl = { DV.quotient_decl with interp = None }
-let rem_with_quotient_tag : func_decl = { DV.remainder_decl with interp = Some Z3IntegerDivision.op_idiv }
+let rem_with_quotient_tag : func_decl = { DV.remainder_decl with interp = Some Z3IntegerDivisionSyntax.op_idiv }
 let rem_twin : func_decl = { DV.remainder_decl with int_params = [1] }
 let rem_renamed : func_decl = { DV.remainder_decl with decl_name = "remainder" }
 let rem_real_tag : func_decl = { DV.remainder_decl with interp = Some op_arith_div }
 let rem_over_real : func_decl =
-  { decl_name = "mod"; domain = [real; real]; range = real; interp = Some Z3IntegerDivision.op_mod; int_params = [] }
+  { decl_name = "mod"; domain = [real; real]; range = real; interp = Some Z3IntegerDivisionSyntax.op_mod; int_params = [] }
 let fake_eq_decl : func_decl = { R.eq_decl integer with interp = None }
 let fake_zero : expr = constant "0" integer []
 let fake_m1 : expr = constant "-1" integer []
@@ -188,7 +188,8 @@ let positives : list expr = [
 ]
 
 let d1_positives () : Lemma (L.for_all checked_clause positives) =
-  assert_norm (L.for_all checked_clause positives)
+  assert (L.for_all checked_clause positives) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* FALSE clauses (each is false in some root model, see D4): refused. *)
 let mutants : list expr = [
@@ -231,7 +232,8 @@ let mutants : list expr = [
 ]
 
 let d1_mutants () : Lemma (L.for_all refused_clause mutants) =
-  assert_norm (L.for_all refused_clause mutants)
+  assert (L.for_all refused_clause mutants) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* VALID clauses in an unsupported shape: SHAPE-refusal controls, not false
    mutants (each statement holds in every root model). *)
@@ -248,7 +250,8 @@ let unsupported : list expr = [
 ]
 
 let d1_unsupported () : Lemma (L.for_all refused_clause unsupported) =
-  assert_norm (L.for_all refused_clause unsupported)
+  assert (L.for_all refused_clause unsupported) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* Not an Int clause, a leaf, a lemma-rule node, and the equation conclusions. *)
 let d1_node_guards ()
@@ -340,11 +343,15 @@ let d2_mutant_documents ()
            is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1)))) /\
            is_pending (RD.check_root_document PT.core_schema
                          (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d))))))) =
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (lower_document (or2 (eq x zero) (ge (rem x d) zero)))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (lower_document (ge (rem x d) zero))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1)))));
-  assert_norm (is_pending (RD.check_root_document PT.core_schema
-                             (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d)))))))
+  assert (is_pending (RD.check_root_document PT.core_schema (lower_document (or2 (eq x zero) (ge (rem x d) zero))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema (lower_document (ge (rem x d) zero)))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema (upper_document (or2 (ge d zero) (le (diff (rem x d) d) m1))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (is_pending (RD.check_root_document PT.core_schema
+                             (decomposition_document (or2 (eq d zero) (eq x (plus (times d (quot d x)) (rem x d))))))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* ---------------------------------------------------------------------- *)
 (* D3. The clause theorem in every root model                                *)

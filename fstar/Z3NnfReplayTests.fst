@@ -54,25 +54,26 @@ module Z3NnfReplayTests
    refinement error. *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3DefinitionSyntax
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module O = Z3ObservationalEquality
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module O = Z3ObservationalSyntax
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
 module PT = Z3SortedProofTests
 module RDT = Z3SortedRootDocumentTests
-module BR = Z3BooleanRewrite
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
+module Tac = FStar.Tactics
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -557,18 +558,22 @@ let c2_node ()
              Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1) /\
            SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
              Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0)) =
-  assert_norm (not (old_paths i2_node));
-  assert_norm (SP.check_node PT.core_schema [] i2_node ==
-               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1));
-  assert_norm (SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
-               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0))
+  assert (not (old_paths i2_node)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [] i2_node ==
+               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 1)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [R.mk_eq_expr (neg i2_fa) (neg i2_q1)] i2_node ==
+               Some ({ U.conclusion = U.Observational (neg i2_s) i2_t; hypotheses = [] }, 0)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* The plain route leaves the top-level Skolem step and the certificate
    open; the epsilon route collects BOTH definitions (the inner one from the
    certificate, ordered after the top-level one whose witness its source
    mentions) and certifies the document. *)
 let c2_plain_pending () : Lemma (SP.check_document PT.core_schema i2_document == Some 2) =
-  assert_norm (SP.check_document PT.core_schema i2_document == Some 2)
+  assert (SP.check_document PT.core_schema i2_document == Some 2) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let c2_context () : Lemma (L.length (SP.epsilon_context PT.core_schema i2_document) == 2) =
   assert_norm (L.length (SP.epsilon_context PT.core_schema i2_document) == 2)

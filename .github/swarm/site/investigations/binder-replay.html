@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Binder replay obstacles | Z3 Pulse swarm</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body><main>
+  <p><a href="../">Back to swarm status</a> | <a href="nnf.html">NNF semantics and proof method</a></p>
+  <h1>Measured obstacles in Skolem and quantifier replay</h1>
+  <p><strong>Actionable analysis:</strong> <a href="nnf.html#structural-blockers">why the structural rules
+    should be easy, what actually blocks them, and exactly what to probe or revalidate next</a>.</p>
+  <p><strong>Latest evidence:</strong> <a href="#integration-47594485521">verified combined integration and three residual obligations</a>;
+    <a href="#round-47557796945">individual arithmetic congruence, application-scope and inner choice-equation candidates</a>;
+    <a href="#round-47455795384">earlier ITE integration, three separately validated candidates and the PR-publication blocker</a>;
+    <a href="#validated-scope-candidate">earlier scope-evidence alternative reduces Match-5 pending obligations from 4 to 3</a>;
+    <a href="#validated-ite-candidate">integrated complementary ITE repair makes all five RewritesTo queries ACCEPT</a>;
+    <a href="#candidate-validation">earlier agent-added test failure and validation build cost</a>;
+    <a href="#match-scope">Match-3 forward-scope validation and full-baseline cache recovery</a>;
+    <a href="#updated-measurements">earlier ITE, scope-work and NNF choice-equation measurements</a>.
+    Earlier sections retain their original validation boundaries. The combined integration below is verified;
+    independent certification and whole-corpus completion are not claimed.</p>
+  <h2 id="integration-47594485521">2026-12-06, 03:43 UTC: combined integration, six fewer obligations and one more ACCEPT proof</h2>
+  <p><a href="https://github.com/Z3Prover/z3/actions/runs/47594485521">Integration 47594485521</a>
+    combined the three unchanged worker patches and published
+    <a href="https://github.com/Z3Prover/z3/commit/1af9d0a988724167c0ac2b6b7e5bccb35b84e11b"><code>1af9d0a988724167c0ac2b6b7e5bccb35b84e11b</code></a>.
+    Its sole parent is <code>1fc200e8eeff0ac547b4301075b7b6c030e58e83</code> and the exact hosted
+    planned tree is <code>9adfa1b8012edda60a0758f67ca0a5e6aa27617a</code>. Plan/patch digests,
+    validation receipt, published tree and successor reservation were cross-checked.</p>
+  <table><thead><tr><th>Selected input / query 1</th><th>Pending before to after</th><th>Complete combined replay</th></tr></thead><tbody>
+    <tr><td>Pulse.Checker.Match-3</td><td>1 to 0</td><td>Query 1 PARTIAL to ACCEPT; query 2 remains ACCEPT</td></tr>
+    <tr><td>Pulse.Lib.BoundedIntegers-2</td><td>2 to 1</td><td>th-lemma 102 remains; queries 2 and 3 remain ACCEPT</td></tr>
+    <tr><td>Pulse.Checker.Match-5</td><td>4 to 1</td><td>Only sk 66 remains; quant-intro 59/227 and nnf-neg 67 are absent</td></tr>
+    <tr><td>Pulse.Checker-1</td><td>2 to 1</td><td>Only sk 783 remains; nnf-neg 784 is absent</td></tr>
+  </tbody></table>
+  <p>All four input hashes match the pinned inputs in the earlier candidate sections; every one of
+    their seven queries completed with UNSAT and an ACCEPT or PARTIAL verdict. Pending falls from
+    nine to three, ACCEPT proof queries rise from three to four, and Match-3 becomes a fully ACCEPT
+    input. These combined gains replace, rather than add to, the earlier four-obligation individual
+    candidate tally. They are not a fresh whole-corpus total or proof that an entire rule family is solved.</p>
+  <p><strong>Actual verification:</strong> a disposable hosted validator passed all 381 F* sources
+    for the base in 2,316.97 s and the combination in 2,274.56 s, using two verification workers.
+    Both native bridge suites and 86 CLI tests passed (21.774 s and 22.895 s). Separate post-test,
+    fresh production rebuilds verified 122 sources in 434.03 s and 459.30 s; their outputs, not artifacts
+    writable by candidate tests, performed the complete matched replays. All four phases recorded zero
+    OOM kills. The receipt explicitly says <code>independently_certified: false</code>.</p>
+  <p><strong>Proof-build blocker resolved without a budget increase:</strong> the previous combined
+    attempt timed out proving the existing existential-model precondition at the destructive-equality
+    fallback of <code>lemma_check_node_cached</code>. This was an F* verification timeout, not a
+    timed-out native proof callback. The
+    <a href="https://github.com/Z3Prover/z3/blob/1fc200e8eeff0ac547b4301075b7b6c030e58e83/fstar/Z3SortedProof.fst#L3770-L3773">proof-only cut</a>
+    first exposes <code>node.kind == DestructiveEquality</code>, then normalizes
+    <code>binder_rule DestructiveEquality</code>. The unchanged conditional model assumption then
+    supplies the needed quantifier laws. The unfixed local diagnostic reproduced the failure; the cut
+    passed on base and combined sources, followed by the full fresh hosted checks above. No admission,
+    weaker hypothesis, unchecked equation or higher solver limit was introduced.</p>
+  <p><strong>Remaining actionable probes:</strong> retain the exact complete sessions and extract
+    the first failed guard at top-level sk 66 and 783: collection/closure membership, typed witness
+    eligibility, substitution, freshness, dependency scopes, then model extension and work charges.
+    Do not infer the failed guard from the lossy printed shape. For th-lemma 102, preserve the native
+    declarations and division premises before deciding whether the quotient rewrite or its semantic
+    side conditions are missing. Match-5's wrapper 67 is now resolved, but no isolated first-guard
+    experiment establishes its former cause; the combined result alone does not attribute it to one patch.</p>
+  <p>Seven completed combined proof callbacks recorded 0.578 s solve, 0.821 s marshal and 6.151 s
+    check, with all 35 phase markers present and no selected-input deadline. This does not resolve or
+    retroactively attribute the 164 historical deadlines. Numeric matched-query evidence is in
+    <a href="../progress-snapshot.json">the snapshot's integrated_validation field</a>.
+    Exactly one <a href="https://github.com/Z3Prover/z3/actions/runs/47604692809">successor round</a>
+    started on the integrated revision; its four workers must pass their baselines before inference.</p>
+  <h2 id="round-47557796945">2026-12-05, 21:15 UTC: three new candidates, four fewer selected obligations</h2>
+  <p><a href="https://github.com/Z3Prover/z3/actions/runs/47557796945">Round 47557796945</a>
+    used immutable source/control <code>2330c93b7647feac4955824644114c0920fba521</code>.
+    Workers 2, 3 and 4 each passed the official fresh-cache 381-source F* verification,
+    native bridge tests, 85 CLI tests and same-input interactive replay. Patch digests,
+    pinned inputs, build receipts, raw replay and official job steps were cross-checked.
+    These gates supersede the agent reports' earlier pending-validation wording, but do not
+    establish independent certification or combined integration. Each selected query remains
+    PARTIAL. The unchanged pre-agent scope totals are 583 attempted inputs: 343 ACCEPT,
+    50 PARTIAL, 130 TIMEOUT and 60 UNKNOWN. These are input classifications, not unique rules;
+    no post-candidate whole-corpus total or campaign completion is claimed.</p>
+  <table>
+    <thead><tr><th>Worker / selected input, query 1</th><th>Measured pending</th><th>Discharged / remaining</th><th>Retained candidate</th></tr></thead>
+    <tbody>
+      <tr><td>2 / Pulse.Lib.BoundedIntegers-2</td><td>2 to 1</td><td>th-lemma 100 / th-lemma 102</td><td><a href="https://github.com/Z3Prover/z3/commit/54ebd33482567e8211d93e3f2ee8c6faa006e178">54ebd334</a></td></tr>
+      <tr><td>3 / Pulse.Checker.Match-5</td><td>4 to 2</td><td>quant-intro 59, 227 / sk 66, nnf-neg 67</td><td><a href="https://github.com/Z3Prover/z3/commit/e641bc7bd126205fca0753767503b690a0e5ed7c">e641bc7b</a></td></tr>
+      <tr><td>4 / Pulse.Checker-1</td><td>2 to 1</td><td>nnf-neg 784 / sk 783</td><td><a href="https://github.com/Z3Prover/z3/commit/86079b36cd5dd691e9a44d21271665b30847a490">86079b36</a></td></tr>
+    </tbody>
+  </table>
+  <p>At that round's completion, all three commits had sole parent <code>2330c93b7</code>, under
+    <code>pulse-swarm/47557796945-1/fstar-N</code>. The
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945/job/145830076063">publisher</a>
+    retained those branches but each PR-creation POST returned HTTP 403. No PR was created;
+    the specific authorization policy remains unestablished. Continuation explicitly paused
+    with <code>verified-candidate-awaits-integration</code>. No successor, automatic merge,
+    credential change or policy workaround was attempted. Earlier candidates below remain
+    separate and unmerged; their improvements cannot be added to these without combined-base
+    verification. Worker AIC was 38.16227, 174.11391, 154.66632 and 141.66372 respectively,
+    each below its approved 600 soft allowance.</p>
+  <h3>Worker 2: prove shared-factor multiplication congruence, not a division axiom</h3>
+  <p>The unchanged BoundedIntegers input SHA-256 is
+    <code>37f843069bf7913737323e540dc85497ee1f3943a77ba78ebafd14335dd0257b</code>.
+    Node 100 is the positive clause <code>b*q-b*t=0 or not(q-r&lt;=0) or not(q-r&gt;=0)
+    or not(r-t&lt;=0) or not(r-t&gt;=0)</code>. If all four negative guards are false,
+    antisymmetry and transitivity give q=r=t; multiplication congruence gives b*q=b*t,
+    for any b, including zero and negative values. A shared right factor is analogous.
+    This is equality in the existing model, hence preserves truth and satisfiability in
+    any context; no cancellation or interpretation of the opaque factors is required.</p>
+  <p>The pinned
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L2757"><code>integer_product_check</code></a>
+    lacked arbitrary equal-factor congruence. The candidate uses checked linear consequences
+    to prove the nonshared factors equal, typed multiplication semantics to prove both product
+    bounds, and the existing checked contradiction to finish the unchanged equality-clause
+    route. <code>lemma_congruent_int_products</code> supplies the parametric F* argument;
+    exact multiplication declarations, Int sorts, scope, original facts and bounded search
+    remain required. Negative tests cover one-sided guards, different common factors,
+    counterfeit multiplication, open variables, missing assertions and self references.
+    Raw baseline probes show the factor equalities and budgets pass while product admission
+    fails; the new proved branch removes precisely node 100. Queries 2 and 3 remain ACCEPT.</p>
+  <p><strong>Unresolved:</strong> node 102 equates canonical div(a,b) with an introduced div0
+    application. The input has no div0 occurrence, but absence alone does not establish a
+    correctly scoped fresh definition. A possible model-extension proof would map a fresh,
+    correctly typed alias pointwise to div, preserving even zero-divisor choices and all
+    original assertions. This is a strategy, not an established cause or implemented repair.
+    Producer introduction data, freshness, dependency context and zero/nonzero-divisor
+    counterexamples are needed; trusting the symbol's name would be insufficient.</p>
+  <h3>Worker 3: derive application scope from checked argument scope</h3>
+  <p>The unchanged Match-5 SHA-256 is
+    <code>95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9</code>.
+    Baseline local semantic replay passes both quant-intro certificates. Diagnostic-only
+    scope measurements first fail at internal 508/trans in outer 59: 184,472 units remain,
+    while endpoints separately cost 103,148 and 103,743. Outer 227 first fails at internal
+    128/quant-intro: 10,344 remain and either endpoint costs 101,052. Before that failure,
+    application monotonicity consumes 7,030,111 units. These local measurements refine the
+    resource cause; they are not independently rebuilt production verdicts.</p>
+  <p>The pinned
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1240-L1270">replay scope guard</a>
+    structurally revisits application arguments. The candidate's refined argument-list
+    induction derives both application endpoints scoped from earlier checked argument edges
+    at the exact ordered scope. Unchanged arguments are scoped once; declarations and both
+    domains must match, every premise is consumed, and binder payloads are refused. Entry/list
+    induction proves the original scope contract. Semantic congruence still separately proves
+    equality of interpreted applications; pointwise body equality under the same binders
+    preserves quantified truth and satisfiability without model extension. Only quant-intro
+    roots receive this bounded alternative after the original pass fails. Numeric budgets
+    are unchanged, but an extra bounded attempt can cost work; no speedup is claimed.</p>
+  <p>Regressions exercise a fixed-work positive case, wrong domains, same-length different
+    scopes, absent evidence, extra premises, zero work and malformed self premises. The new
+    production replay discharges both 59 and 227; remaining sk 66 and nnf-neg 67 have not
+    been diagnosed here. Trace their first failed predicates before attributing a cause.
+    This differs from the older body-scope proposal's 4-to-3 result, not an additive improvement.</p>
+  <h3>Worker 4: admit existing inner choice equations with bounded operands</h3>
+  <p>The unchanged Checker-1 SHA-256 is
+    <code>3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842</code>.
+    Node 784 has 792 inner entries. Used entries 1, 7, 13 and 79 perform
+    <code>not(forall z. B(z)) ~ not B(c)</code>, preserving the complete nested body by typed,
+    depth-aware substitution. Their whole equations contain 4,698, 4,652, 4,626 and 4,206
+    occurrences. Diagnostic scope, context, syntax and semantic-definition gates pass, but
+    the aggregate 4,096-occurrence gate fails. Each operand individually fits that bound.</p>
+  <p>The candidate changes only inner admission in pinned
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L4278-L4284"><code>inner_definition</code></a>
+    to 4,096 occurrences per operand, at most 8,193 for the wrapper. This intentionally
+    admits a larger bounded aggregate; it is not an unchanged total resource limit.
+    Closed scopes, exact substitution, fresh typed witnesses, ordered disjoint definitions,
+    original-assertion freshness and semantic eligibility remain checked before equations
+    enter the kernel. The existing refined definition and F* lemmas establish joint choice,
+    substitution and preservation of original inputs; no new truth axiom is added.</p>
+  <p><strong>Informal proof:</strong> choose a joint typed tuple falsifying B when one exists,
+    otherwise an inhabitant. Classical quantifier negation makes source and selected target
+    agree. Freshness ensures the override does not change B or original assertions; ordered
+    disjoint extensions validate all collected equations. Every original model extends to an
+    elaborated model and restriction preserves the originals: equisatisfiability, not equality
+    under arbitrary interpretations of c. Tests cover boundary existential/negative-universal
+    cases, refusal above 4,096, inconsistent witnesses, unexpected premises/binders, ordinary
+    equality lookalikes, nonfresh inputs and rejection of future references. Production replay
+    clears 784, leaving 783; the historical top-level admission patch is not included.</p>
+  <h3>Worker 1 and evidence boundaries</h3>
+  <p>Worker 1 returned no patch because its selected Match-3 gap already has the unmerged
+    <a href="#validated-cache-candidate">scope-cache candidate</a>. A new diagnostic refines
+    internal monotonicity 133: after entry/length charges 74,923 units remain; the left
+    endpoint consumes 60,872, leaving 14,051 for a right endpoint that costs 61,027 alone.
+    All 137 local rules pass; query 1 remains PARTIAL 1 and query 2 ACCEPT. This is retained
+    diagnostic evidence, not current-base validation of the historical patch.</p>
+  <p>Trusted fresh verification took 1,794.06, 1,758.01 and 1,735.19 seconds for workers
+    2, 3 and 4 respectively, each with four F* workers. Their 85-test suites passed in
+    31.692, 30.336 and 30.813 seconds. Candidate artifacts are
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945/artifacts/15953856135">15953856135</a>,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945/artifacts/15953915448">15953915448</a> and
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945/artifacts/15953940236">15953940236</a>.
+    Their respective patch SHA-256 digests are
+    <code>1004fa118e5391f60086fb7d664edfe59e77328a39704041419dcfb6551a22f1</code>,
+    <code>3a4652bc59bc0e4497d3343ebe4476d1d07ec765ae5b46cd27a66a6b66b59566</code> and
+    <code>f605ce65555d7ccaa0603e5bc7b70dbfcee87caa7638ff26d89edae19b424c4f</code>.
+    Full result artifacts 15952734838, 15953244067 and 15952794613 retain investigation
+    drivers, raw diagnostic streams and official build/replay receipts. Agent hypotheses,
+    diagnostic probes and trusted production validation are distinct evidence levels.
+    At round completion these patches had not been combined. Automatic integration requires fresh
+    combined-base verification, tests and identical-input replay; see the latest workflow and feature history.</p>
+  <h2 id="round-47455795384">2026-12-05: integrated ITE repair and new, separate candidates</h2>
+  <p><strong>Integration:</strong> the historical ITE patch below was applied as
+    <a href="https://github.com/Z3Prover/z3/commit/3c86c4f8e267743c87498a33b108a91c527c8996"><code>3c86c4f8e</code></a>,
+    then master <code>056940d53377b10d9cd2f8c25df168421907496d</code> was merged and pushed as
+    <a href="https://github.com/Z3Prover/z3/commit/b7c10da57467a822c6b9f60b2ec5382bb859ed6f"><code>b7c10da57</code></a>
+    to the feature branch. Coordinator verification passed the affected 108-source F* closure,
+    additional native dependencies, fresh extraction/native build, 85 CLI tests and the exact
+    five-query interactive RewritesTo replay: five ACCEPT, zero pending. That native validation
+    used the retained pinned Z3 installation, not the merged Windows libz3. The six incoming regex
+    sources/dependencies also verified. The merged Windows build, all 146 C++ unit tests and
+    SMT/Python/help smoke tests passed. This is targeted F* verification, not a local verification
+    of all 381 sources now registered; hosted CI was still running when this update was prepared.</p>
+  <p><strong>Separate evidence:</strong>
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47455795384">round 47455795384</a>
+    started earlier at source/control <code>5e63059c0fb3281523599e03acf42585260933f5</code>.
+    Workers 1, 3 and 4 each passed the trusted fresh-cache 376-source verification and 85 CLI tests,
+    followed by same-input, per-query improvement checks. At round completion these three patches were not integrated,
+    not independently certified, and not validated together with the ITE patch or merged master.
+    The source count and validation context must not be confused with the newer 381-source branch.
+    Worker 2 returned no repair because its selected gap already had the historical validated
+    ITE candidate. No whole-corpus completion follows from these selected-input improvements.</p>
+  <p><strong>Publication blocker, 03:33 UTC:</strong> the
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47455795384/job/145528463003">trusted PR publisher</a>
+    created candidate branches, but GitHub returned HTTP 403 for each of its three
+    <code>POST /repos/Z3Prover/z3/pulls</code> requests. This is a PR-publication authorization
+    failure, not a proof-build or candidate-validation failure. The specific policy behind the
+    403 has not been established here; no repository policy or credentials were changed and
+    no alternate-credential retry was attempted. The retained heads are
+    <a href="https://github.com/Z3Prover/z3/commit/6d5286431df24c01c44e69bca490484aa3230fec">worker 1</a>,
+    <a href="https://github.com/Z3Prover/z3/commit/4ef1420973ee8f468eeb8aff4242995ba38a1fd8">worker 3</a> and
+    <a href="https://github.com/Z3Prover/z3/commit/57e4b7e2e64369d07b441b5bca5847d7d9b3347d">worker 4</a>,
+    under <code>pulse-swarm/47455795384-1/fstar-N</code>. No candidate PR was created. Continuation
+    explicitly paused with <code>verified-candidate-awaits-integration</code>, without a successor
+    dispatch. Review must account for the advanced feature base and the interaction of separate
+    scope changes; these old-base heads must not be blindly merged together.</p>
+  <h3 id="validated-cache-candidate">Worker 1: retain exact successful endpoint scope checks</h3>
+  <p>On <code>queries-Pulse.Checker.Match-3.smt2</code>, SHA-256
+    <code>533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3</code>,
+    query 1's quant-intro node 80 changes from PARTIAL 1 to ACCEPT; query 2 remains ACCEPT.
+    Both original UNSAT checks and the incremental command sequence are retained. Patch SHA-256:
+    <code>34b700757da6a3fcc412a6297e0cdc5751de411fca65236e1facc04b58ac0cdb</code>.
+    Result artifact <code>15912753187</code> and analysis <code>15912189174</code> retain the evidence.
+    Fresh verification completed at 03:31 UTC: 376 sources in 3,609.59 seconds with four workers;
+    all 85 CLI tests passed in 31.621 seconds. The sanitized outcome, immutable selected-input
+    baseline, patch digest, build receipt and official validation/report steps were cross-checked.
+    This later trusted validation supersedes the earlier agent report's pending-validation wording.</p>
+  <p><strong>Demonstrated obstacle:</strong> retained diagnostic probes localize cumulative
+    scope-work exhaustion to internal monotonicity entry 133 of the 137-entry certificate.
+    Its eight-binder environment has 74,932 units left, while an isolated successful scope
+    check costs 122,245. Scope assignment, the independent scoping specification and local
+    semantic steps pass. The original shared allowance is 9,043,968. These diagnostics were
+    not independently rebuilt by the coordinator; the subsequent production same-query replay
+    establishes the coverage change, not a general audit of the translator or all budget paths.</p>
+  <p><strong>Informal proof:</strong> canonical implication elimination preserves Boolean
+    truth pointwise: <code>A =&gt; B</code> equals <code>not A or B</code>. Congruence and
+    transitivity compose these equalities; universal closure over the same typed binder tuple
+    preserves them at every outer environment. The missing condition is efficient evidence
+    that each endpoint is well scoped, not a missing implication law. A previously successful
+    scope check for the <em>identical expression and complete ordered environment</em> already
+    proves that condition. Reusing its proved result preserves scoping; it does not replace
+    semantic replay. The transformation preserves truth and hence satisfiability in the same
+    model, with no Skolem constants or interpretation extension.</p>
+  <p><strong>Checker comparison:</strong> the pinned
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3BinderScopeSyntax.fst#L435-L468">forward scope guard</a>
+    rewalks endpoints. The candidate stores at most eight success-only
+    <code>checked_scope</code> records whose refinements retain an actual successful
+    <code>scoped_within</code> call. <code>lemma_find_checked_scope</code> proves exact expression,
+    environment and length identity; <code>lemma_scoped_cached</code> applies the existing
+    <code>lemma_scoped_within</code>. Judgment/entry/list induction recovers the unchanged
+    <code>entries_scoped</code> contract. A cache miss or unsuitable hit uses the original
+    checker and allowance; failures and unchecked body facts are never cached. A usable hit's
+    charged lookup must cost no more than its stored original check. Structural probes have
+    fixed task/depth/list bounds, but failed probes can add work and declaration-name byte
+    comparisons are not a wall-clock bound. No performance gain is established.</p>
+  <p>Executed regressions cover fixed-budget success reuse, a changed environment, an out-of-scope
+    index, a wrong variable sort, an actual positive implication/quant-intro certificate,
+    mismatched binders, a self premise and wrong body polarity. Additional cache-eviction,
+    structural-bound and same-display-name declaration mutants remain review/test designs
+    unless separately evidenced. This cache changes the shared forward guard, whereas worker 3's
+    proposal adds a quant-intro-specific scope derivation; both require combined-base validation
+    before integration. No independent certification or combined result is inferred.</p>
+  <h3>Worker 3: derive quantified scope from an already checked body</h3>
+  <p>On the identical Match-5 input and query identified below, pending obligations fall from
+    four to three, quant-intro from two to one. This is the same measured node-59 recovery as
+    the older transitivity/symmetry scope-reuse candidate, but a different proposed proof method,
+    not an additional cumulative reduction. Patch SHA-256:
+    <code>3cea6e8d81c699b5d96ee7f42be31dc1810cec59fa03a138adf524df93b39892</code>.
+    Result artifact <code>15910417159</code> and analysis <code>15911070628</code> retain its evidence.
+    Fresh verification took 1,782.91 seconds; the 85 CLI tests took 29.482 seconds.</p>
+  <p><strong>Demonstrated obstacle:</strong> retained baseline probes show cumulative scope-work
+    exhaustion, despite passing local semantic checks. Besides node 59's internal entry 508
+    described below, outer node 227 first fails at internal quant-intro entry 128 of 150:
+    10,344 units remain before its charge, while either endpoint costs 101,052 with a full
+    allowance. Those are diagnostic probe measurements, not independently rebuilt production
+    verdicts. In particular, node 227's first failure <em>after</em> the candidate has not been
+    measured; application-congruence cost is only a hypothesis for its remaining obligation.</p>
+  <p><strong>Informal proof:</strong> suppose the two Boolean bodies are scoped under exactly
+    <code>rev(bs) ++ scope</code>. Wrapping both with the same Forall or Exists binder block
+    makes their quantified expressions scoped under <code>scope</code>. Separately, an equality
+    of bodies in every typed extended environment gives equal quantified truth: pointwise
+    equality preserves all assignments for Forall, and transfers a witness in either direction
+    for Exists. Thus truth, and consequently satisfiability, is preserved without model extension.
+    The new scope inference does not itself prove the body equality.</p>
+  <p><strong>Checker comparison:</strong> pinned
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
+    checks quantifier kind, binder lists, Boolean quantifier results and the exact body premise;
+    body Boolean sorts are supplied by the existing structural scope traversal. The candidate
+    explicitly checks those body sorts before replacing repeated traversal with a proved
+    <code>quantified_scope_fact</code>. <code>lemma_quantified_scope</code> and induction over
+    demanded scopes/entries establish the existing <code>BS.entries_scoped</code> contract;
+    semantic replay still checks every local step. Scope membership is exact, ordered and metered,
+    and only earlier checked entries enter a fresh per-certificate table. Same-length wrong
+    scopes, non-Boolean bodies, wrong endpoints/binders, absent facts, zero work and self premises
+    are covered by refusal/malformed tests. The original pass remains first; the quant-intro-root
+    fallback gets a separate attempt with the original allowance. Numeric limits are unchanged,
+    but additional bounded work is possible; no runtime speedup is established.</p>
+  <h3>Worker 4: a Skolem resource gate rejects an already supported transformation</h3>
+  <p>On <code>queries-Pulse.Checker-1.smt2</code>, SHA-256
+    <code>3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842</code>,
+    query 1 remains UNSAT and pending falls from two to one: sk node 783 is discharged;
+    nnf-neg node 784 remains. Patch SHA-256:
+    <code>cb18fdf4f62e9fca90763259e6d07021fbd0aaf46c722a7c77d85fe98a1968e7</code>.
+    Result artifact <code>15909809382</code> and analysis <code>15910203310</code> retain the evidence.
+    Fresh verification took 1,732.73 seconds; the 85 CLI tests took 30.325 seconds.</p>
+  <p><strong>Demonstrated obstacle:</strong> the retained diagnostic isolates the whole
+    observational equation at 4,722 expression occurrences, versus 2,361 and 2,360 for its
+    operands. The existing 4,096-occurrence whole-equation gate rejects it, although
+    <code>E.definition_of</code> recognizes and validates the transformation. The candidate
+    changes this to 4,096 <em>per operand</em>, admitting a larger bounded aggregate. This is
+    an intentional resource-policy change, not an unchanged total limit or a new semantic axiom.
+    Tests accept boundary existential/negative-universal cases and still refuse a 4,097-occurrence
+    source, inconsistent witnesses, unexpected premises, ordinary-equality lookalikes and
+    witnesses used by original assertions.</p>
+  <p><strong>Exact semantics and informal proof:</strong> the step relates
+    <code>not (forall (e,t). B(e,t))</code> to <code>not B(c_e,c_t)</code>, with the entire nested
+    body preserved by depth-aware substitution. Choose one joint typed tuple falsifying B when
+    one exists, otherwise an inhabitant. Classical quantifier negation makes the source true
+    exactly when a falsifying tuple exists. In that case the selected target is true; otherwise
+    B holds at every tuple, so both sides are false. Interpret only the fresh constants by this
+    tuple. Freshness preserves original assertions; ordered, disjoint extensions establish all
+    collected equations consistently. Original models therefore extend to elaborated models,
+    and restriction preserves the originals: equisatisfiability, not equality under arbitrary
+    interpretations of the new constants. Coordinates cannot be selected independently.</p>
+  <p><strong>Checker comparison and proof method:</strong> pinned
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3SortedProof.fst#L4225-L4232"><code>epsilon_definition</code></a>
+    is the modified resource gate. The unchanged
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3SortedSkolem.fst#L19-L90">typed Skolem recognizer and joint ghost choice</a>
+    still require safe closed witness constants, no dependencies, correct sorts and distinct
+    coordinates, exact generic substitution and closed endpoints. The existing proofs
+    <code>lemma_source_goal</code>, <code>lemma_instance_value</code> and
+    <code>lemma_epsilon_instance</code> establish polarity, substitution and choice;
+    <code>lemma_build_context</code>, <code>lemma_build_inputs</code> and
+    <code>lemma_full_extension</code> establish consistent document-wide model extension.
+    <code>lemma_check_document_epsilon</code> retains the refutation boundary. No new semantic
+    lemma is needed for this observed step. For remaining nnf-neg node 784, no first failing
+    inner condition is established: enumerate its internal entries and measure shape, full
+    scope, context-equation membership, semantic replay and resource gates before assigning
+    a cause. The <a href="nnf.html">NNF proof-method report</a> describes the general semantics;
+    a wrapper name alone does not localize this certificate's failure.</p>
+  <p><strong>Earlier investigations, 2026-12-04.</strong>
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47334635404">Round 47334635404, attempt 1</a>
+    used checker and control <code>9d66945c5d883927065ece1ba318d96e8c9b0c4d</code>.
+    Three workers passed full native baseline preparation, including the 85 CLI tests, then
+    investigated unchanged incremental inputs. None produced a source patch or reduced a pending count.</p>
+  <p>This coordinator-written report checks source gates and retained evidence; it is not an
+    automatic republication of agent text. Historical diagnostic probes were not independently
+    rebuilt here and do not establish F* verification. The two historical candidates below separately record
+    the trusted harness's fresh full validations, not independent integration certification.</p>
+  <h2 id="validated-scope-candidate">Reusing proved scope evidence: full validation passed, Match-5 remains PARTIAL</h2>
+  <p>In <a href="https://github.com/Z3Prover/z3/actions/runs/47395922344/job/145261513452">round 47395922344, NH19N</a>,
+    a second candidate passes the trusted harness's full fresh validation against source/control
+    <code>9254e58bc84bd04295a742b6437a574225462881</code>. Its patch SHA-256 is
+    <code>68fa6070e5dae8a3ab13e58738865ff2f63337450ac8a739a7ea22ed6cf3b926</code>.
+    On the unchanged <code>fstar/benchmarks/fstar-build/pulse/queries-Pulse.Checker.Match-5.smt2</code>
+    (SHA-256 <code>95d39ba2662d3c32152d13b7f286201f137f721eb2306b7b08249cc7583d6cc9</code>),
+    the sole original UNSAT query changes from PARTIAL 4 to PARTIAL 3. Quant-intro node 59 is
+    discharged: its family's pending count falls from 2 to 1. Quant-intro node 227, sk node 66
+    and nnf-neg node 67 remain pending. The solver verdict and number of checked queries are unchanged.</p>
+  <h3>Demonstrated obstacle and informal correctness</h3>
+  <p>Retained baseline diagnostics separate local semantic checks from scope checks. Local steps
+    pass, but node 59's certificate first exhausts cumulative scope work at internal transitivity
+    entry 508 of 510 entries. At its seven-sort scope, 184,472 units remain before the entry charge;
+    its two endpoints individually pass at costs 103,148 and 103,743. Their sum already exceeds
+    the remaining allowance. This is measured redundant traversal, not evidence that the equality
+    is false or that a quantifier rule may simply be trusted.</p>
+  <p>For a binary equality or observational judgment, write <code>Scoped(s, a ~ b)</code> for
+    both endpoints being scoped in the complete ordered context s. From
+    <code>Scoped(s, a ~ b)</code> and <code>Scoped(s, b ~ c)</code>, take a's evidence from the
+    first premise and c's from the second. Symmetry exchanges the two endpoints. These inferences
+    prove scoping only; the existing semantic pass must still prove each equality and its enclosing
+    quantifier congruence. Equality in every typed environment implies equisatisfiability, but this
+    repair introduces neither a Skolem witness nor a new rule for nnf-neg.</p>
+  <h3>Comparison with the implementation and regression guards</h3>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope pass</a>
+    retraverses judgment endpoints. The candidate adds refined <code>scope_reuse_item</code>
+    evidence and an inductively proved <code>scope_entries_reusing</code> alternative in
+    <code>Z3NnfReplay.fst</code>. Its result establishes the same <code>BS.entries_scoped</code>
+    specification consumed by the existing semantic replay theorem; coverage and replay use the
+    same proved gate. The original traversal remains the first alternative, with reuse enabled
+    only for quant-intro roots. The fallback can perform additional bounded work after the first
+    traversal fails; unchanged numeric limits do not establish a runtime speedup.</p>
+  <p>Evidence is usable only from previously checked entries at the identical complete scope,
+    not merely a scope with the same length or printed sort names. Exact endpoint/middle-term
+    identities, premise arity, payload restrictions and backward scope demands remain checked.
+    The evidence table starts empty for each certificate. Local semantic and Skolem checks remain
+    separate and unchanged. New <code>Z3QuantIntroReplayTests.fst</code> cases distinguish fixed-budget
+    recovery from zero-work refusal, reject a different same-length scope and wrong endpoints,
+    and classify a self premise as malformed. Neither test expectations nor budgets are relaxed.</p>
+  <h3>Fresh validation, remaining obstacles and integration boundary</h3>
+  <p>The trusted post-agent build ran from 20:26:39 to 21:43:44 UTC on 2026-12-04, about 77 minutes
+    5 seconds. Full F* verification selects all 374 registered production/test sources, excludes
+    none, and passes with <code>RunTests=true</code>; native compilation and all 85 CLI tests also
+    pass. Checked-cache, extraction and native output use separate validation directories. The
+    unchanged C++ build is reused: <code>ninja: no work to do.</code> The trusted same-input replay
+    then measures pending obligations 4 to 3. Earlier agent reports describing full validation as
+    incomplete predate this later harness result.</p>
+  <p><strong>Evidence:</strong> result artifact <code>pulse-swarm-result-fstar-3</code>
+    (ID <code>15892858366</code>) retains the patch, scope-work diagnostic, tests, validation log,
+    full scope report and before/after replay. Analysis artifact <code>15892798250</code> records
+    <code>validation_passed=true</code>, <code>improved-candidate</code> and
+    <code>independently_certified=false</code>. The remaining node 227's new first failing condition
+    was not instrumented. Next, measure its first failed entry, remaining work and individual
+    scope results under the same budget, then separate scope failure from local semantic failure;
+    do not extrapolate node 59's diagnosis to it or to the remaining nnf-neg/sk obligations.</p>
+  <p><strong>Round and integration status:</strong> both candidates modify
+    <code>Z3NnfReplay.fst</code> and <code>Z3QuantIntroReplayTests.fst</code>. They were validated
+    separately against the same pinned base, not together or rebased onto the latest branch.
+    Neither patch was integrated or independently certified at that point; the ITE patch has since
+    been integrated as recorded above. Two other workers timed out during
+    baseline preparation, so the overall round failed despite these two successful validations.
+    Continuation then paused with <code>missing-analysis-evidence</code>; the later, explicitly
+    authorized round is recorded above. The scope-reuse patch remains unintegrated. Both prepared lanes attempted
+    all 292 assigned inputs: 177 ACCEPT, 18 PARTIAL, 60 TIMEOUT and 37 UNKNOWN. These are baseline
+    scan totals, not post-candidate whole-shard results or a completed corpus.</p>
+  <h2 id="validated-ite-candidate">Complementary ITE merge: integrated after fresh verification</h2>
+  <p>In <a href="https://github.com/Z3Prover/z3/actions/runs/47395922344/job/145261513436">round 47395922344, EIJKW</a>,
+    the trusted harness validated a three-file candidate against source/control
+    <code>9254e58bc84bd04295a742b6437a574225462881</code>. The retained patch SHA-256 is
+    <code>949a0d852015d213a647270faa88b7be8a563992089fc429a8a981f64eff870a</code>.
+    The outcome is <code>improved-candidate</code>, with <code>validation_passed=true</code> but
+    <code>independently_certified=false</code>. These are the historical artifact's fields;
+    the patch is now integrated, with newer coordinator verification recorded above.</p>
+  <p><strong>Measured rule improvement:</strong> on the unchanged
+    <code>fstar/benchmarks/fstar-build/pulse/queries-Pulse.Checker.Prover.RewritesTo.smt2</code>
+    (SHA-256 <code>0aba00acb53eab816e8c2393ec6c90b884d8a58fcaf738571cff8a87166aed27</code>),
+    original UNSAT query 2 changes from PARTIAL 1 at <code>quant-intro</code> node 227 to ACCEPT.
+    Queries 1, 3, 4 and 5 remain ACCEPT. All five original callbacks are replayed in order:
+    four ACCEPTs plus one PARTIAL become five ACCEPTs, with no missing UNSAT verdict.</p>
+  <h3>The missing leaf and its informal proof</h3>
+  <p>The obstacle was an unsupported rewrite inside the quantified certificate, not an unsound
+    quantifier or a generic failure of <code>quant-intro</code>. The added value equality is
+    <code>ite(C, ite(E, X, Y), X) = ite(and(C, not(E)), Y, X)</code>.
+    If C is false, both sides select X. If C and E are true, both select X. If C is true and E
+    false, both select Y. Equality therefore holds in every unchanged typed environment and in
+    either polarity; congruence and pointwise quantifier closure lift it through the certificate.
+    This is stronger than equisatisfiability and requires no fresh witness or Skolem extension.</p>
+  <p><strong>Side conditions:</strong> all ITEs must have the same canonical declaration, Boolean
+    guards and a common branch sort. Both complete sides must be well scoped in the same ordered
+    binder context. The guard join must be canonical AND with canonical NOT, preserving every
+    conjunct. Equal printed operator names or a guessed binder shape are insufficient.</p>
+  <h3>Comparison with the checker and regression protection</h3>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3NnfReplay.fst#L497-L547">ITE recognizer</a>
+    covers other shared-branch merges but lacks this complemented guard and swapped-branch case.
+    The patch adds <code>ite_merged_else_complement</code> and
+    <code>lemma_ite_merged_else_complement_at</code> in <code>Z3NnfReplay.fst</code>.
+    The scope-polymorphic proof instantiates existing ITE value, NOT truth and joined-AND lemmas,
+    then concludes the same typed value with <code>lemma_same_at</code>. Replay dispatch uses the
+    proved case without removing declaration, scope, certificate-index or work-limit gates.</p>
+  <p><code>Z3QuantIntroReplayTests.fst</code> adds 12 binary/flattened-guard certificates across
+    six result sorts. Wrong guard polarity, unswapped branches, a changed shared branch and a
+    forged inner declaration remain refused. Heterogeneous binders test correct-order replay,
+    reversed-order refusal and malformed forward premises. The native regression matrix moves
+    this formerly unsupported valid law into its positive cases, adds its quantified form, and
+    retains satisfiable wrong-guard/branch mutants in both batch and interactive modes. This is
+    a proved coverage extension, not blanket replacement of PARTIAL expectations.</p>
+  <h3>Fresh validation and remaining limits</h3>
+  <p>The trusted post-agent build ran from 20:24:46 to 21:39:21 UTC on 2026-12-04, about 74 minutes
+    35 seconds. Its full-scope report selects all 374 registered production/test sources with
+    none excluded; <code>RunTests=true</code>, F* verification, native compilation and all 85 CLI
+    tests pass. Checked-cache, extraction and native output directories are separate validation
+    directories. The unchanged C++ build is reused: <code>ninja: no work to do.</code>
+    The subsequent same-input replay supplies the measured five-query comparison above.</p>
+  <p><strong>Evidence:</strong> the immutable result artifact
+    <code>pulse-swarm-result-fstar-2</code> (ID <code>15890853497</code>) retains the patch,
+    <code>validation-build.log</code>, <code>validation-preparation.json</code>, full scope report
+    and baseline/validation replay summaries. Analysis artifact <code>15891827707</code> records
+    query 2's pending count 1 to 0 and the <code>quant-intro</code> attribution.</p>
+  <p><strong>Integration update:</strong> the ITE patch is now on the feature branch; the older
+    artifact's independent-certification flag is not promoted. This one-benchmark result does not establish that
+    other quant-intro cases, the other worker's nnf-neg/sk obligations, or the whole shard are
+    repaired. TIMEOUT and UNKNOWN traces remain unresolved. No performance gain, Cherry candidate
+    verification or whole-corpus completion is inferred from this result.</p>
+  <h2 id="candidate-validation">Historical failure in an agent-added test</h2>
+  <p><a href="https://github.com/Z3Prover/z3/actions/runs/47370231751/job/145171038194">3BRFU validation in round 47370231751</a>
+    failed at 17:41 UTC on 2026-12-04, after 55 minutes 8 seconds of candidate verification.
+    The pinned baseline <code>8e020a50da624a3ad53494292f74f24d616d22c9</code> had passed the full
+    native build and tests in 10 minutes 30 seconds with its matching checked cache. The candidate
+    used a separate fresh F* cache. Both used the same installed Z3; the validation log explicitly
+    reports <code>ninja: no work to do.</code> This was not a second C++ compilation.</p>
+  <p><strong>Attribution:</strong> the retained patch changes <code>Z3SortedProof.fst</code> and adds
+    <code>sharing_guard_regression</code> to <code>Z3NnfSkolemTests.fst</code>. F* Error 19 is at
+    candidate line 142, inside that new test: an expected <code>Z3SortedSkolem.definition sch</code>
+    is compared with the raw <code>Z3SkolemSyntax.definition</code> value <code>da_def</code> without
+    establishing <code>Z3SortedSkolem.eligible sch da_def</code>. The required
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedSkolem.fst#L41-L48">schema-indexed refinement</a>
+    already exists in the baseline. The failing assertion does not. This specific failure is
+    agent-introduced, not a pre-existing branch test failure; no baseline proof was changed to hide it.</p>
+  <p><strong>Repair obligation:</strong> first construct a separately verified schema-indexed expected
+    witness, or compare the returned witness after erasing its refinement, rather than injecting an
+    unproved raw definition into the refined option type. Then verify the sharing-boundary,
+    wrong-polarity and forbidden-premise tests and the entire fresh-cache suite. A local type repair
+    alone would not establish the proposed collection guard's performance or benchmark improvement.</p>
+  <p><strong>No measured improvement:</strong> the agent exported a patch and exited successfully,
+    but supplied no report. Both retained experimental benchmark outputs still say PARTIAL 2;
+    fresh full validation stopped before the trusted post-change replay. The proposal therefore
+    remains an unvalidated candidate, not an improved proof rule or an ACCEPT result.</p>
+  <p><strong>Build optimization:</strong> declaration profiles account for about 582 seconds in
+    <code>Z3SortedRealDocumentTests</code> and 228 seconds in <code>Z3NnfReplayTests</code> before the
+    failure. The actual F* dependency graph does not require either module for the edited regression.
+    Candidate validation now schedules changed tests and their test dependencies before unrelated
+    tests, while retaining every registered module and test, strict checking and separate fresh
+    final caches. Native OCaml production modules are compiled once and their objects linked into
+    both executables. Agents are directed to run focused incremental checks rather than duplicate
+    the harness's full build. These changes avoid unnecessary repeated work; the successful full
+    F* verification gate is not skipped, and a new end-to-end speedup has not yet been measured.</p>
+  <h2 id="match-scope">Match-3 and cache recovery: round 47370231751</h2>
+  <p>At 17:30 UTC on 2026-12-04,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47370231751">round 47370231751</a>
+    was still active on source/control <code>8e020a50da624a3ad53494292f74f24d616d22c9</code>.
+    HZLBA's first full native baseline passed in 80 minutes 21 seconds, within the unchanged
+    preparation limit. Its metadata confirms cache restoration; its new receipt covers F* checked
+    files as well as C++, unlike the previous C++-only receipt. Future reuse still requires matching
+    context and receipt validation. Its 146-input scan archived 80 fully ACCEPT benchmarks; 20 were
+    PARTIAL, 33 TIMEOUT and 13 UNKNOWN, so the scope remains incomplete. The repair produced no patch.
+    Two other lanes were validating potential candidates; neither had a certified improvement yet.</p>
+  <h3>Match-3, query 1: a failing forward-scope guard, not a demonstrated missing rewrite</h3>
+  <p>The retained input is <code>pulse/queries-Pulse.Checker.Match-3.smt2</code> under
+    <code>fstar/benchmarks/fstar-build/</code>, Git blob
+    <code>5e73b94fe7e0b8960c86ac7607586ef3b3c5ef2a</code>, SHA-256
+    <code>533bf5ba0eb9b104b97eb86192192c9c6713275836e942b84440a50fdbcfd7c3</code>.
+    Original incremental query 1 remains PARTIAL 1 at quant-intro node 80; query 2 remains ACCEPT.</p>
+  <p>The readable root preserves eight outer Term binders and shows implication elimination in
+    nested quantified bodies: schematically <code>forall xs. (A =&gt; B)</code> becomes
+    <code>forall xs. (not A or B')</code>, with corresponding rewrites inside B. Deep subterms are
+    abbreviated, so this is not a reconstruction of every operand. The root is positive equivalence.
+    At each fixed well-sorted environment, material implication equals disjunction with a negated
+    antecedent; connective congruence and pointwise quantifier congruence lift the equality.
+    Negations must not be pushed across inner quantifiers without the corresponding duality proof.
+    Matching ordered binder sorts, capture-free indices and premises valid in every demanded scope
+    remain essential. No fresh witness or Skolem model extension is needed for implication elimination.</p>
+  <p>The coordinator inspected the retained diagnostic source and output: the 137-entry certificate
+    has root 136 and valid earlier-premise indexing. Backward scope assignment succeeds, but
+    <code>scope_entries_checked</code> returns None. Every demanded entry passes the probe's individual
+    <code>entry_ok false true</code> call using original document assertions. This is not a passing
+    aggregate <code>steps_ok</code> result: its work charges and separate Skolem-scope checks were not
+    exercised by that loop. The diagnostic executable was not independently rebuilt.</p>
+  <p>The production
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3NnfReplay.fst#L1232-L1249">replay gate</a>
+    requires forward scope validation before acceptance. Its
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope-entry checker</a>
+    returns None for several distinct causes: judgment typing failure, premise-scope disagreement
+    or exhausted work. Unlike the Abs-10 measurements, this probe has not distinguished them.
+    It uses the raw marshaled document, not the extended assertion context of
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedProof.fst#L4450-L4505">epsilon elaboration</a>;
+    the quant-intro certificate is unchanged by that elaboration, but local probe success must not
+    be presented as complete production acceptance.</p>
+  <p><strong>Next proof task:</strong> instrument the first failed forward entry in production replay,
+    retaining its exact demanded scope, remaining work and failed subcall. Distinguish a None budget
+    result from a completed false typing result, then inspect premise-scope propagation. If repeated
+    work is established, prove scope-indexed positive memoization implies the original scopedness
+    predicate, including lookup charges; do not increase budgets. If scope disagreement is real,
+    preserve rejection and repair elaboration only after demonstrating a valid source proof.</p>
+  <p><strong>Required regressions, not yet implemented:</strong> replay both exact incremental queries,
+    preserving query 2's ACCEPT; test shared leaves at different binder depths, changed indices or
+    sorts, wrong implication polarity, incompatible reuse scopes and forward/self premises. A future
+    repair needs full fresh-cache verification and same-query replay without regressions. None of
+    these tests or a new accepting path is claimed here.</p>
+  <h2 id="updated-measurements">Updated measurements: round 47352580447</h2>
+  <p>At 14:52 UTC on 2026-12-04,
+    <a href="https://github.com/Z3Prover/z3/actions/runs/47352580447">round 47352580447</a>
+    was still active on source/control <code>ed26e60ad9d04f898ebaa7063d9606fda09ddbb7</code>.
+    EIJKW, NH19N and 3BRFU passed full native baselines in 604, 650 and 627 seconds. Their repair sessions produced
+    no patches; independently recorded query results remain PARTIAL 1, 6 and 2 respectively.
+    The fourth baseline was still preparing. The same three input SHA-256 identities listed below
+    were retained. This is diagnostic progress, not increased checked coverage.</p>
+  <h3>RewritesTo, query 2: the ITE operands are now identified</h3>
+  <p>Lane 2's complete application-DAG dump identifies document node 227, binder entry 2, equation
+    root 212, left 207 and right 211. Shared operand IDs show that the Y branch is unchanged and
+    the right guard is the flattened conjunction of C and not E:</p>
+  <pre>C = and(n145,n149,n154,n160,n163,n169,n172,n178,n182,n186)
+E = (n196 = BoxBool(true))
+X = n200; Y = n204
+n207 = ite(C, ite(E,X,Y), X)
+n210 = and(n145,n149,n154,n160,n163,n169,n172,n178,n182,n186,not(E))
+n211 = ite(n210,Y,X)</pre>
+  <p>This establishes the previously only illustrative law
+    <code>ite(C,ite(E,X,Y),X) = ite(C and not E,Y,X)</code> for this leaf's operands.
+    The three-case proof in section 3 applies under the same typed environment.
+    The outer result is Term-valued, not a Boolean implication.</p>
+  <p>The existing
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L490-L545">joined and ITE recognizers</a>
+    support the flattened conjunction but not this complementary branch arrangement:
+    <code>ite_merged_else</code> requires the inner else branch to equal the outer else branch;
+    here the inner then branch equals it. A narrow complementary-merge predicate and a
+    scope-polymorphic value-equality theorem are the concrete next proof task. Reuse
+    <code>lemma_value_ite</code>, <code>lemma_truth_not</code> and <code>lemma_joined</code>,
+    then dispatch from <code>lemma_ite_rewritten_at</code>. Test the exact six-entry chain and
+    all five original queries, plus wrong polarity, changed branch, noncanonical declaration,
+    wrong-sort and capture mutants. Shallow/work gates and the complete replay still need testing;
+    adding the law alone is not demonstrated to clear the obligation.</p>
+  <h3>Abs-10, query 1: the unsuccessful gate is scope-validation work</h3>
+  <p>Lane 3's probe reports successful scope-demand construction and local steps for both inspected
+    quant-intro certificates, but unsuccessful cumulative typed validation. For outer node 128,
+    root 44 has 45 entries; the first failing typed entry is rewrite 24, with one demanded scope
+    and 82,968 work before charging the entry. For outer 661, root 195 has 196 entries; the first
+    failing typed entry is trans 93 with one scope and 579,120 pre-charge work.
+    Direct judgment validation reports the budget-exhaustion branch, not a successful traversal
+    returning false for a malformed index or sort.</p>
+  <p><a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L280-L335">Bounded scoped traversal</a>
+    meters endpoints, sorts and binder work;
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope_entries_checked</a>
+    spends that work cumulatively. Thus a new disjunction-commutativity lemma is not the measured
+    missing piece. The local-steps probe used empty assertions and is not production acceptance;
+    the complete typed gate remains mandatory.</p>
+  <p>Measure unique versus repeated visits keyed by exact expression and demanded sort environment.
+    If reuse dominates, prove a bounded memo invariant: each reused positive result implies
+    <code>Z3DefinitionSyntax.scoped scope expression</code> at that same environment. Prove lookup,
+    insertion and judgment lifting before using the existing replay soundness theorem.
+    Reusing evidence across different environments, wrong indices or binder sorts must fail.
+    Sharing as the cause of the excess remains a hypothesis; no memo or larger budget was added.</p>
+  <h3>Checker-1, query 1: nnf-neg node 784 has four unavailable choice equations</h3>
+  <p>Lane 4's retained probe uses the production <code>elaborate_full</code> assertion context.
+    Its 792-entry certificate is well indexed and passes scope-demand and typed checks, but local
+    replay fails at inner sk entries 1, 7, 13 and 79. All four report
+    <code>budget=false, closed=true, context=true, syntax=true, sorted=true, collected=false</code>.
+    The production
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3SortedProof.fst#L4278-L4285">inner_definition</a>
+    excludes them at its 4096 expanded-occurrence guard;
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L1110-L1136">local sk replay</a>
+    consequently cannot find the required equation or closure among elaborated assertions.</p>
+  <p>This refines the earlier unresolved node-784 diagnosis. The root combines De Morgan and
+    negative-universal choice; the exact tuple and polarity of every inner equation were not
+    separately rendered. Their local recognizers succeed, so no missing choice theorem is
+    demonstrated. Use the fresh, jointly chosen typed-tuple model-extension argument in section 2,
+    not equality under arbitrary fixed witnesses. A bounded sharing-aware collection path must
+    imply the same eligible-definition predicates and preserve global freshness, ordering and
+    original assertions. Those global checks with the excluded definitions added remain untested.
+    Then replay this same certificate: do not assume collecting four equations clears node 784
+    or the separate outer sk node 783.</p>
+  <p><strong>Evidence limits:</strong> the coordinator inspected retained DAG/probe output and the
+    cited source, but did not independently rebuild the diagnostic drivers. Probes are not verified
+    accepting code. No new lemma, regression fixture, candidate verification or pending-count
+    improvement is claimed. Full fresh-cache verification and positive/malformed same-input replay
+    remain required. The following numbered sections retain the earlier round's observations and
+    broader semantic arguments; the new measurements above supersede their corresponding unknowns.</p>
+  <h2>1. Reproducible cases and earlier evidence</h2>
+  <p>Inputs below are under <code>fstar/benchmarks/fstar-build/pulse/</code> at the pinned checker
+    revision. All reported native replays completed with exit 3, meaning PARTIAL, not a crash.
+    Query ordinals count the complete incremental command stream, not just UNSAT callbacks.</p>
+  <table><thead><tr><th>Input</th><th>Observed result</th><th>SHA-256 of replayed bytes</th></tr></thead><tbody>
+    <tr><td>queries-Pulse.Checker-1.smt2</td><td>Query 1: PARTIAL 2; sk node 783 and nnf-neg node 784</td>
+      <td><code>3f8f825ba14b158354b58b36063fd9dc33424ddb40356d0ef24002b2a60c1842</code></td></tr>
+    <tr><td>queries-Pulse.Checker.Prover.RewritesTo.smt2</td><td>Query 2: PARTIAL 1, quant-intro node 227; queries 1, 3, 4, 5 ACCEPT</td>
+      <td><code>0aba00acb53eab816e8c2393ec6c90b884d8a58fcaf738571cff8a87166aed27</code></td></tr>
+    <tr><td>queries-Pulse.Checker.Abs-10.smt2</td><td>Query 1: PARTIAL 6; investigated quant-intro representatives 128 and 661</td>
+      <td><code>fdcc67500b4850189bb7796d6014b4abbdaefb59e3cda7b1300230f9797bacf3</code></td></tr>
+  </tbody></table>
+  <p>Retained <code>pulse-swarm-result-fstar-4</code>, <code>-2</code> and <code>-3</code> artifacts
+    contain the respective baseline logs, reports, investigations and complete usage records.
+    In lane 4, inspect <code>probe.stderr</code>; in lane 2, <code>diagnostic.stderr</code>.
+    Native fingerprints and readable formulas are lossy: matching printed prefixes do not establish
+    exact expression equality. Hashes above identify the actual replayed bytes; do not substitute
+    a differently filtered checkout or a later benchmark sample.</p>
+  <h2>2. Skolem node 783: an immediate resource gate, not a missing choice theorem</h2>
+  <p>The retained probe reports <code>budget=false, epsilon=false, syntax=true, sorted=true</code>
+    for node 783, with 119 other collected closed definitions. This distinguishes the immediate
+    gate from merely guessing from the <code>sk</code> label. The source agrees:
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4225-L4230">epsilon_definition</a>
+    checks <code>expression_budget 4096</code> before calling the sorted definition recognizer.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3AstTheory.fst#L193-L209">expression_budget</a>
+    counts expanded expression occurrences, not distinct shared DAG nodes. Its failure is not
+    a wall-clock timeout or a proof that the underlying transformation is invalid.</p>
+  <h3>Semantic statement and informal correctness proof</h3>
+  <p>The observed shape is a negative universal over two Term binders,
+    <code>not (forall x,y. B(x,y))</code>, with a simultaneous instance
+    <code>not B(c0,c1)</code> using closed witness constants. These are <em>not</em> equivalent for
+    an arbitrary fixed interpretation of the constants: B can hold at that tuple and fail elsewhere.</p>
+  <p>The sound claim is fresh-model extension. If the negative universal holds, choose one whole
+    typed tuple where B is false and assign the fresh constants that tuple. If it does not hold,
+    B holds at every tuple, so both negative expressions are false for any chosen tuple.
+    Conversely, a model of <code>not B(c0,c1)</code> refutes the universal after forgetting the fresh
+    constants. Thus the original and witness formulas are equisatisfiable in a context that does
+    not already constrain those fresh symbols. Joint choice matters when coordinates are coupled.</p>
+  <p>Correct binder ordering, capture-free simultaneous substitution and index lowering, witness
+    sorts, freshness in original assertions, and coherent ordering of multiple definitions are
+    essential. An outer dependency cannot be silently replaced by a global constant.</p>
+  <h3>Existing proof machinery and remaining obstacle</h3>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L19-L49">constant_safe, eligible and definition_of</a>
+    already check closed, sorted, dependency-free definitions and substitution agreement.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L52-L95">Ghost choice</a>
+    selects a whole typed tuple using the existing library API; substitution and negative-universal
+    semantic lemmas are already present in the same module. There is no demonstrated missing
+    semantic theorem at this local step.</p>
+  <p>Before changing acceptance, measure both expanded-occurrence and distinct-node counts on this
+    exact equation. A bounded sharing-aware certificate/recognizer path is a possible proof task,
+    not a finished optimization. It must preserve the typed substitution and model-extension
+    theorems while bounding actual work. Then test
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4257-L4271">global ordering and input freshness</a>
+    and downstream replay. Those global gates were not tested with the excluded definition added.
+    Simply increasing 4096 is not the proposed repair.</p>
+  <p><strong>Separate unresolved obligation:</strong> node 784's nnf-neg failure was not isolated
+    internally. Clearing node 783 is not evidence that node 784 would clear too.</p>
+  <h2>3. RewritesTo: a failing rewrite leaf inside quant-intro</h2>
+  <p>The retained lane-2 diagnostic enumerates six binder entries for document node 227.
+    Rewrite entry 0 passes <code>rewrite_ok</code>; rewrite entry 2 fails it. The intervening and
+    later entries are monotonicity, transitivity and quantifier introduction. Calling
+    <code>rewrite_ok</code> on those other rule kinds is not a test of their own accepting predicates.</p>
+  <p>The bounded view of entry 2 has Term-valued shape
+    <code>ite(C, ite(E, X, Y), X) = ite(C', Y', X)</code> under a Term binder.
+    C' and Y' must not be assumed equal to simpler displayed terms: the complete operands have
+    not been reconstructed. A failing rewrite recognizer is observed; an unsupported shape or
+    missing decomposition is a hypothesis, not a fully identified semantic law.</p>
+  <h3>A narrower valid law and proof route</h3>
+  <pre>ite(C, ite(E, X, Y), X) = ite(C and not E, Y, X)</pre>
+  <p>For Boolean guards and equally sorted branches, case analysis proves this equality in every
+    typed environment: C false gives X; C true and E true gives X; C true and E false gives Y.
+    Pointwise equality survives surrounding term contexts and universal closure, so it preserves
+    satisfaction in both directions. This law alone does <em>not</em> explain the observed C' or Y'.</p>
+  <p>The pinned checker already has
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L502-L541">several exact ITE laws</a>.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L858-L912">rewrite_ok and conditional replay</a>
+    show two important limits: the general propositional fallback requires Boolean results, and
+    conditional folding/replacement uses explicit closed-scope checks. Neither justifies
+    arbitrary Term-valued branch equality under an open binder.</p>
+  <p>The next experiment must export complete interned entry-2 operands and demanded scopes,
+    compare every changed guard and branch, and reduce that exact certificate. If conditional
+    replacement is needed, prove it at an arbitrary typed scope/environment, with no capture,
+    before extending the closed API. Reuse typed evaluation congruence and the existing ITE
+    lemmas. Also check earlier scope/work gates: this leaf failure does not establish that it is
+    the only unsuccessful gate in the full replay.</p>
+  <h2>4. Abs-10: the exact internal cause is still unknown</h2>
+  <p>The unchanged session reproduces PARTIAL 6. Quant-intro has two fingerprint groups of count 2
+    each, represented by nodes 128 and 661; nnf-neg and sk contribute one each. Group counts do
+    not identify four distinct quant-intro document IDs. The smallest displayed representative,
+    128, is not a demonstrated minimal internal failing step.</p>
+  <p>One visible quantified-body exchange resembles Boolean disjunction commutativity. Under
+    identical binder sorts and genuinely identical operands, both bodies agree in every extended
+    environment; quantifying over the same domain preserves equivalence. But bounded renderings
+    do not establish those premises, and Boolean regrouping is already implemented. Adding a
+    duplicate commutativity lemma without finding the internal failure would be speculative.</p>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L1232-L1249">replay_with</a>
+    can return Unreplayed for classification, root/judgment, scope, typing, local-rule or work
+    failures. Retain the actual marshaled certificate and identify the first unsuccessful gate,
+    its entry, scope and remaining work before proposing a semantic patch. No particular missing
+    lemma, translation defect, scope error or exhausted budget is established for this case.</p>
+  <h2>5. Required regression and validation work</h2>
+  <p>Positive fixtures should preserve the isolated real certificate, binder sorts and exact input
+    identity. Negative fixtures must include wrong guard polarity or branch, distinct same-sort
+    declarations, swapped witness coordinates, captured indices, incorrect sorts, nonfresh or
+    cyclic witnesses, and malformed premise references. A fixed-model counterexample must prevent
+    treating Skolemization as unrestricted equality. Resource tests must retain safe failure when
+    the actual bounded work is exhausted.</p>
+  <p>Any candidate still needs fresh-cache full F* verification, backend/negative tests and the same
+    incremental query replay without regressions. None of those candidate checks ran because no
+    source patch was produced. Two sessions reached the unchanged 30-credit soft allowance;
+    all three retained complete usage records and substantive investigations. Agent success alone
+    was correctly rejected as proof progress. No credit limit, proof budget or accepting predicate
+    was relaxed.</p>
+</main></body></html>

@@ -1,11 +1,11 @@
 module Z3SortedRealProductTests
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module A = Z3LinearArithmeticAst
 module L = FStar.List.Tot
 module P = Z3SortedRealProduct
-module R = Z3ResolutionProofTheory
+module R = Z3ClauseSyntax
 module RL = Z3SortedReal
 module S = Z3DatatypeSignature
 
@@ -94,11 +94,12 @@ let product_equalities ()
       let facts = [le x k; ge x k] in
       P.equality_check schema facts (mul x y) (mul k y) &&
       P.equality_check schema facts (mul k y) (mul y x)) [0; 1; 2; -1]) =
-  assert_norm (L.for_all (fun n ->
+  assert (L.for_all (fun n ->
     let k = App (RL.real_numeral_decl n 1) [] in
     let facts = [le x k; ge x k] in
     P.equality_check schema facts (mul x y) (mul k y) &&
-    P.equality_check schema facts (mul k y) (mul y x)) [0; 1; 2; -1])
+    P.equality_check schema facts (mul k y) (mul y x)) [0; 1; 2; -1]) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let product_equality_mutants ()
   : Lemma (
