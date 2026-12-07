@@ -1586,8 +1586,14 @@ namespace seq {
             if (r == l_true)
                 r = m_e->run_search(false);
         }
-        else
+        else {
+            // Each resumption gets its own allowance, as in
+            // seq::monadic::enumerate: a budget shared by the whole
+            // enumeration gives up on a long but finite enumeration
+            // before it reaches its satisfying branch.
+            m_e->m_budget = m_e->m_budget_limit;
             r = m_e->run_search(true);
+        }
         if (r != l_true)
             return false;
         out = m_e->m_branch;
