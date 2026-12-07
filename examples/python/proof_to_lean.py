@@ -7277,7 +7277,8 @@ _THRESHOLDS = (Fraction(0), Fraction(-1), Fraction(1), Fraction(-2), Fraction(2)
 # A side of a split not refuted is split once more (_THRESHOLD_DEPTH splits
 # deep at most). At most _THRESHOLD_LEMMA_SEARCHES of those searches per
 # lemma (each a z3 call, about 0.1 s), and at most _THRESHOLD_BUDGET per
-# certificate on lemmas that have no split refutation, so a certificate of
+# certificate on lemmas that have no split refutation, checked search by
+# search (a lemma stops where the budget left ends), so a certificate of
 # many such lemmas keeps its reconstruction time; a split found costs
 # nothing against the budget.
 _THRESHOLD_DEPTH = 2
@@ -7286,22 +7287,20 @@ _THRESHOLD_SINGLE_SEARCHES = 16
 _THRESHOLD_BUDGET = 48
 
 
-def _split_thresholds(polynomials):
-    """The thresholds k of x <= k or k < x to try: those around the square roots of the facts' constants first.
+def _square_root_thresholds(polynomials, atom):
+    """The thresholds k of x <= k or k < x around the square roots of the constants of the facts over x * x.
 
     A fact x * x = c (or a bound on it) with c no square is refuted on the
     three sides of x <= -r - 1, -r <= x <= r, and r < x, for r the integer
-    square root of |c| (that 11 is no square needs x <= 3): the splits at r
-    and -r - 1 come first, then _THRESHOLDS.
+    square root of |c| (that 11 is no square needs x <= 3 and x <= -4).
     """
-    first = []
+    roots = []
     for polynomial in polynomials:
-        squares = [monomial for monomial in polynomial if len(monomial) == 2 and monomial[0] == monomial[1]]
         constant = polynomial.get((), Fraction(0))
-        if squares and constant.denominator == 1 and constant != 0:
+        if (atom, atom) in polynomial and constant.denominator == 1 and constant != 0:
             root = Fraction(math.isqrt(abs(constant.numerator)))
-            first += [root, -root - 1, -root, root - 1]
-    return list(dict.fromkeys(first + list(_THRESHOLDS)))
+            roots += [root, -root - 1, -root, root - 1]
+    return list(dict.fromkeys(roots))
 
 
 def _atom_bounds(bounds):
@@ -7342,8 +7341,11 @@ def _threshold_split(graph, bounds):
     (x + 4)^2 >= 0 below and (x + 3) (3 - x) >= 0 above. Each side's bound
     is the hypothesis _d (_d1 one split deeper) of the caller's case split
     (Int.lt_or_le, _product_combination). The candidates are the atoms of
-    the facts' polynomials that are factors of products, and the
-    thresholds of _split_thresholds; nothing found is trusted, Lean checks
+    the facts' polynomials that are factors of products, at their square
+    root thresholds (_square_root_thresholds), then 0, -1, 1, then the rest
+    of _THRESHOLDS. Every single split is tried first, at round 23's cost
+    (the above side only once the below side is refuted); only then is a
+    side left open split once more. Nothing found is trusted, Lean checks
     every leaf.
     """
     try:
@@ -7360,53 +7362,85 @@ def _threshold_split(graph, bounds):
     # the search's products of two facts short of them, and each search costs
     # more (a step over five factors: 50 searches, 11 s, none found).
     low = max(len(monomial) for polynomial in polynomials for monomial in polynomial) <= 2
-    depth, limit = (_THRESHOLD_DEPTH, _THRESHOLD_LEMMA_SEARCHES) if low else (1, _THRESHOLD_SINGLE_SEARCHES)
-    thresholds = _split_thresholds(polynomials)
+    nested = low and _THRESHOLD_DEPTH > 1
+    # Every search counts against what the certificate may still spend on
+    # lemmas without a split (charged when this one fails), so no lemma
+    # overruns the budget.
+    limit = min(_THRESHOLD_LEMMA_SEARCHES if low else _THRESHOLD_SINGLE_SEARCHES,
+                _THRESHOLD_BUDGET - graph.threshold_searches[0])
+    # The splits in rounds over the atoms: each atom's thresholds at the
+    # square roots of its facts, then 0, -1, and 1 (the sign splits), then
+    # the others of _THRESHOLDS; so a lemma one sign split refutes costs what
+    # it did before the wider thresholds.
+    ranked = []
+    for position, atom in enumerate(factors[:_THRESHOLD_ATOMS]):
+        roots = _square_root_thresholds(polynomials, atom)
+        for rank, threshold in enumerate(dict.fromkeys(roots + list(_THRESHOLDS))):
+            tier = 0 if threshold in roots else 1 if threshold in _THRESHOLDS[:3] else 2
+            ranked.append(((tier, rank, position), atom, threshold))
+    order = [(atom, threshold) for _, atom, threshold in sorted(ranked)]
     searches = [0]
 
-    def refuted(sides_bounds, depth):
-        """A tree refuting the facts of sides_bounds, splitting at most depth more times, or None."""
-        if searches[0] >= limit:
-            return None
-        searches[0] += 1
-        refutation = _bounds_refutation(graph, sides_bounds)
-        if refutation is not None:
-            return "leaf", sides_bounds, refutation
-        return split(sides_bounds, depth) if depth else None
+    class Spent(Exception):
+        """The searches this lemma may make are spent."""
 
-    def split(facts, depth):
-        """A split of facts at depth splits left whose sides are both refuted, or None."""
-        name = "_d" if depth == top else "_d%d" % (top - depth)
+    def search(facts):
+        if searches[0] >= limit:
+            raise Spent
+        searches[0] += 1
+        return _bounds_refutation(graph, facts)
+
+    def candidates(facts, name):
+        """The splits (x, k, below, above) of the facts worth trying, the bounds of their two sides."""
         known = _atom_bounds(facts)
-        for atom in factors[:_THRESHOLD_ATOMS]:
+        for atom, threshold in order:
             term, structure = _term(graph, atom), _linear_structure(graph, atom)
             lower, upper = known.get(atom, (None, None))
-            for threshold in thresholds:
-                if searches[0] >= limit:
-                    return None
-                if (upper is not None and upper <= threshold) or (lower is not None and lower >= threshold + 1):
-                    continue  # a side the facts imply is the facts again (a factor pinned by two bounds)
-                value = _numeral("Int", threshold)
-                # x <= k: the fact 0 <= k - x; k < x: the fact 0 <= x - (k + 1).
-                below = (term, value, False, name, False, ({atom: Fraction(-1)}, threshold), structure)
-                above = (value, term, True, "(Int.lt_iff_add_one_le.mp %s)" % name, False,
-                         ({atom: Fraction(1)}, -threshold - 1), structure)
-                # Below first without a further split, then above; a side not
-                # refuted alone is split once more.
-                first = refuted(list(facts) + [below], 0)
-                second = refuted(list(facts) + [above], 0) if first is not None or depth > 1 else None
-                if first is None and second is None:
-                    continue
-                if first is None and depth > 1:
-                    first = split(list(facts) + [below], depth - 1)
-                if first is not None and second is None and depth > 1:
-                    second = split(list(facts) + [above], depth - 1)
-                if first is not None and second is not None:
-                    return "split", atom, threshold, name, first, second
-        return None
+            if (upper is not None and upper <= threshold) or (lower is not None and lower >= threshold + 1):
+                continue  # a side the facts imply is the facts again (a factor pinned by two bounds)
+            value = _numeral("Int", threshold)
+            # x <= k: the fact 0 <= k - x; k < x: the fact 0 <= x - (k + 1).
+            below = (term, value, False, name, False, ({atom: Fraction(-1)}, threshold), structure)
+            above = (value, term, True, "(Int.lt_iff_add_one_le.mp %s)" % name, False,
+                     ({atom: Fraction(1)}, -threshold - 1), structure)
+            yield atom, threshold, list(facts) + [below], list(facts) + [above]
 
-    top = depth
-    tree = split(list(bounds), top)
+    def single(facts, name):
+        """One split of the facts refuting both sides, at round 23's cost: the above side only once the
+        below side is refuted. Returns the tree, or None and the splits tried (with the below side's
+        refutation, None when it has none)."""
+        tried = []
+        for atom, threshold, below, above in candidates(facts, name):
+            first = search(below)
+            if first is not None:
+                second = search(above)
+                if second is not None:
+                    return ("split", atom, threshold, name, ("leaf", below, first), ("leaf", above, second)), tried
+            tried.append((atom, threshold, below, above, first))
+        return None, tried
+
+    tree = None
+    try:
+        tree, tried = single(bounds, "_d")
+        if tree is None and nested:
+            # A side left open split once more (that 11 is no square: x * x = 11
+            # on x <= 3, split at -4): first where the below side is refuted.
+            for atom, threshold, below, above, first in [entry for entry in tried if entry[4] is not None]:
+                inner, _ = single(above, "_d1")
+                if inner is not None:
+                    tree = ("split", atom, threshold, "_d", ("leaf", below, first), inner)
+                    break
+            else:
+                for atom, threshold, below, above, first in [entry for entry in tried if entry[4] is None]:
+                    second = search(above)
+                    if second is None:
+                        continue
+                    inner, _ = single(below, "_d1")
+                    if inner is not None:
+                        tree = ("split", atom, threshold, "_d", inner, ("leaf", above, second))
+                        break
+    except Spent:
+        tree = None
     if tree is None:
         graph.threshold_searches[0] += searches[0]
     return tree

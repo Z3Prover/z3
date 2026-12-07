@@ -5867,6 +5867,19 @@ searches. `(= (* m m) 7)`, `(= (* m m) 11)`, and round 19's fuzz seeds 365,
 463, 529, 845, 856, and 891 verify; the fuzz seeds 0-1400 have no Lean
 rejection left. Tests: `test_proof_to_lean_nla_nested_splits.py`.
 
+Done 2026-12-05 for the cost of that search: it tried each atom's eleven
+thresholds before the next atom, searched both sides of every split, and
+checked the certificate's budget only when a lemma's search began
+(LeikeHeizmann-WST2014-Ex5: 134 searches where round 23 made 60, a probe
+timeout; `(= (* m n) 13)` with `2 <= m <= 12`, which no split refutes: 128
+searches, 5 s). `_threshold_split` now tries every single split first, at
+round 23's cost (the above side once the below side is refuted), in rounds
+over the atoms (their square-root thresholds, then 0, -1, 1, then the rest),
+nests only on a side left open, and checks the budget search by search.
+LeikeHeizmann: 17 searches, 2.9 s of reconstruction (3.7 s in round 23);
+the prime product: 48 searches; the nested-split seeds 29 to 35. Tests:
+`test_proof_to_lean_nla_split_cost.py`.
+
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
 Every product of two nonconstant terms was rejected ("nonlinear
