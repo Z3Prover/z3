@@ -2990,7 +2990,6 @@ static void check_elim_predicates_named_assertions() {
             ast_manager m;
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
-            install_tactics(cmd);
             cmd.set_solver_factory(mk_smt_strategic_solver_factory());
             std::ostringstream out;
             cmd.set_regular_stream(out);
@@ -3022,7 +3021,6 @@ static void check_elim_predicates_named_assertions() {
             ast_manager m;
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
-            install_tactics(cmd);
             cmd.set_solver_factory(mk_smt_strategic_solver_factory());
             std::ostringstream out;
             cmd.set_regular_stream(out);
