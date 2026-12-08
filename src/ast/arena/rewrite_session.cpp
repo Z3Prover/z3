@@ -89,6 +89,7 @@ vector<node_id> rewrite_session::postorder() const {
 
 void rewrite_session::rewrite() {
     trial session(m_arena);
+    m_rewriter.prepare_plugins();
     m_steps = 0;
     bool changed;
     do {

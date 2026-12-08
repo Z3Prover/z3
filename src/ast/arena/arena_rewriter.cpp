@@ -6,6 +6,15 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
 #include "ast/arena/array_rewriter.h"
+#include "ast/arena/seq_rewriter.h"
+#include "ast/arena/char_rewriter.h"
+#include "ast/arena/datatype_rewriter.h"
+#include "ast/arena/dl_rewriter.h"
+#include "ast/arena/ff_rewriter.h"
+#include "ast/arena/finite_set_rewriter.h"
+#include "ast/arena/fpa_rewriter.h"
+#include "ast/arena/pb_rewriter.h"
+#include "ast/arena/recfun_rewriter.h"
 #include "ast/arena/quantifier_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/bv_rewriter.h"
@@ -21,6 +30,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "params/bv_rewriter_params.hpp"
 #include "params/poly_rewriter_params.hpp"
 #include "params/rewriter_params.hpp"
+#include "params/seq_rewriter_params.hpp"
 #include "util/map.h"
 #include "util/scoped_ptr_vector.h"
 #include <stdexcept>
@@ -63,6 +73,15 @@ struct arena_rewriter::imp {
         register_plugin(alloc(arith_rewriter, b, params));
         register_plugin(alloc(bv_rewriter, b, params));
         register_plugin(alloc(array_rewriter, b, params));
+        if (manager.has_plugin(symbol("seq"))) register_plugin(alloc(seq_rewriter, b, params));
+        if (manager.has_plugin(symbol("char"))) register_plugin(alloc(char_rewriter, b, params));
+        if (manager.has_plugin(symbol("datatype"))) register_plugin(alloc(datatype_rewriter, b, params));
+        if (manager.has_plugin(symbol("datalog_relation"))) register_plugin(alloc(dl_rewriter, b, params));
+        if (manager.has_plugin(symbol("ff"))) register_plugin(alloc(ff_rewriter, b, params));
+        if (manager.has_plugin(symbol("finite_set"))) register_plugin(alloc(finite_set_rewriter, b, params));
+        if (manager.has_plugin(symbol("fpa"))) register_plugin(alloc(fpa_rewriter, b, params));
+        if (manager.has_plugin(symbol("pb"))) register_plugin(alloc(pb_rewriter, b, params));
+        if (manager.has_plugin(symbol("recfun"))) register_plugin(alloc(recfun_rewriter, b, params));
         register_certified_plugin(alloc(certified_basic_rewriter, b, params));
         register_certified_plugin(alloc(certified_arith_rewriter, b, params));
         register_certified_plugin(alloc(certified_bv_rewriter, b, params));
@@ -73,6 +92,10 @@ struct arena_rewriter::imp {
     }
     certified_rewriter_plugin* get_certified_plugin(family_id family) const {
         return family < 0 ? nullptr : certified_plugins.get(static_cast<unsigned>(family));
+    }
+    void prepare_plugins() {
+        for (auto* plugin : plugins)
+            if (plugin && plugin->prepare(bridge)) reset_cache();
     }
     template<class Plugin> void register_plugin(Plugin* plugin, scoped_ptr_vector<Plugin>& registry) {
         scoped_ptr<Plugin> owned(plugin);
@@ -171,6 +194,7 @@ struct arena_rewriter::imp {
     }
     expr_ref mk_app(func_decl* f, unsigned count, expr* const* args) {
         transaction scope(arena);
+        prepare_plugins();
         sbuffer<node_id, 3> children;
         for (unsigned i = 0; i < count; ++i) children.push_back(bridge.import_expr(args[i]));
         if (!count && f->get_family_id() == manager.get_basic_family_id()) {
@@ -492,6 +516,8 @@ struct arena_rewriter::imp::ast_rewriter {
         expr_ref input(term, config.manager);
         steps = 0;
         if (!config.manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        transaction scope(config.arena);
+        config.prepare_plugins();
         synchronize(proofs, count, args);
         struct cache_scope {
             ast_rewriter& owner;
@@ -508,7 +534,6 @@ struct arena_rewriter::imp::ast_rewriter {
             updates.committed = true;
             return;
         }
-        transaction scope(config.arena);
         auto root = config.bridge.import_expr(input);
         normalization work(*this, proofs);
         work.prepare(count, args);
@@ -545,6 +570,7 @@ struct arena_rewriter::imp::ast_rewriter {
     bool reduce_quantifier(quantifier* q, expr* body, expr* const* patterns, expr* const* no_patterns,
                            expr_ref& result, proof_ref& pr) {
         transaction scope(config.arena);
+        config.prepare_plugins();
         auto original = config.bridge.import_expr(q);
         sbuffer<node_id, 3> args;
         args.push_back(config.bridge.import_expr(body));
@@ -577,6 +603,7 @@ arena_rewriter::arena_rewriter(ast_manager& m, params_ref const& params):
 arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params): m_imp(alloc(imp, arena, params)) {}
 arena_rewriter::~arena_rewriter() = default;
 bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) { return m_imp->reduce(n, result, rule) != BR_FAILED; }
+void arena_rewriter::prepare_plugins() { m_imp->prepare_plugins(); }
 void arena_rewriter::register_plugin(rewriter_plugin* p) { m_imp->register_plugin(p); }
 void arena_rewriter::register_certified_plugin(certified_rewriter_plugin* p) { m_imp->register_certified_plugin(p); }
 void arena_rewriter::updt_params(params_ref const& params) { m_imp->reset_cache(); m_imp->updt_params(params); }
@@ -587,6 +614,7 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     arith_rewriter_params::collect_param_descrs(r);
     bv_rewriter_params::collect_param_descrs(r);
     array_rewriter_params::collect_param_descrs(r);
+    seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
 }
 void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }

@@ -412,9 +412,11 @@ The `arena` CMake component now also contains the following native implementatio
 | `rewrite_builder.h/.cpp` | Inspect node handles; compare arena terms iteratively; raw and optional shared typed application construction |
 | `arena_rewriter.h/.cpp` | AST boundary/cache, internalization, context-keyed arena normalization and certified-first/native local dispatch |
 | `proof_trace.h/.cpp` | Shared deferred proof recipes for arena rewriters; endpoint export and memoized Z3 proof construction occur only during extraction |
+| `seq_rewriter.h/.cpp`, `char_rewriter.h/.cpp` | Native strings/sequences/regex and character reduction; precise coverage and remaining work in `ArenaPorting.md` |
+| `{datatype,dl,ff,finite_set,fpa,pb,recfun}_rewriter.h/.cpp` | Native initial coverage for the remaining theory families used by `th_rewriter`; unsupported cases remain unchanged |
 | `array_rewriter.h/.cpp` | Native arena select/store, constant-array, map/set and selected array-equality rules |
 | `arena_der_rewriter.h/.cpp`, `quantifier_rewriter.h/.cpp` | Standalone ID-based destructive multi-equality resolution and its local-dispatch adapter |
-| `rewriter_plugin.h` | Common theory-plugin interface: family ID, application reduction, optional equality reduction and parameter updates |
+| `rewriter_plugin.h` | Common theory-plugin interface: family ID, application reduction, optional equality reduction, boundary preparation and parameter updates |
 | `basic_rewriter.h/.cpp` | Boolean constants, junction flattening, duplicates/complements/absorption, equality, conditionals, implication, XOR and distinct |
 | `arith_rewriter.h/.cpp` | Rational polynomial normalization, coefficient cancellation, products/distribution/factoring, comparisons and integer-bound rounding, div/mod/rem, conversions, powers and elementary transcendental identities |
 | `bv_rewriter.h/.cpp` | Modular polynomial and bitwise normalization, concat/extract/extensions, shifts/rotates, signed/unsigned division and comparisons, conversions, bit predicates and overflow predicates |
@@ -431,7 +433,13 @@ rewriter(expression, result, proof);
 // With a proof-enabled manager, proof establishes expression = result.
 ```
 
-The driver owns one native and one certified family-indexed plugin registry, shared by traversal and smart construction. Basic, arithmetic and BV plugins are registered in both; arrays have a native plugin. Application reduction looks up the operator declaration's family ID and tries the certified reducer first. Certified success bypasses native reduction; failure rolls back that attempt's temporary work before trying the native fallback. Equality additionally tries the operand sort family's optional certified `reduce_eq` hook before the operator-family certified reducer, then the corresponding native hooks. An absent plugin leaves the application unchanged. New theories can be added through `register_plugin(plugin)` or `register_certified_plugin(plugin)` without editing dispatch: registration takes ownership even on failure, rejects duplicate or unknown families within that registry, supplies the accumulated parameters and invalidates the worklist cache. Parameter updates accumulate and are broadcast to both registries. Plugins construct candidates; the adapter retains the selected rule label without a temporary replacement or local proof extraction.
+`arena-simplify` exposes this boundary as an opt-in tactic with proof and
+unsat-core support. `scripts\arena_bench.py` compares it with `simplify` on
+QF_BV/QF_SLIA/QF_NIA inputs. See `ArenaPorting.md` for native parity and
+`ArenaRewritePlan.md` for benchmark gap mining and the proposed non-confluent
+lookahead architecture. These additions do not switch default legacy call sites.
+
+The driver owns one native and one certified family-indexed plugin registry, shared by traversal and smart construction. Basic, arithmetic and BV plugins are registered in both. Native plugins also cover arrays, sequences/strings/regex, characters, datatypes, finite domains, finite fields, finite sets, floating point, pseudo-Booleans and recursive functions; optional families require their declaration plugin. Coverage and remaining rules are inventoried in `ArenaPorting.md`. Application reduction looks up the operator declaration's family ID and tries the certified reducer first. Certified success bypasses native reduction; failure rolls back that attempt's temporary work before trying the native fallback. Equality additionally tries the operand sort family's optional certified `reduce_eq` hook before the operator-family certified reducer, then the corresponding native hooks. An absent plugin leaves the application unchanged. New theories can be added through `register_plugin(plugin)` or `register_certified_plugin(plugin)` without editing dispatch: registration takes ownership even on failure, rejects duplicate or unknown families within that registry, supplies the accumulated parameters and invalidates the worklist cache. Parameter updates accumulate and are broadcast to both registries. Plugins construct candidates; the adapter retains the selected rule label without a temporary replacement or local proof extraction.
 
 There is one iterative enter/children/revisit worklist over arena node IDs, with status-driven bounded or full revisits. `reduce` is its private one-step dispatcher, also used by smart construction. The old public node-ID rewrite API and unused completion/context/revision machinery remain removed. An AST call opens one arena transaction for internalization, normalization and final extraction; it rolls back only after publishing independently owned AST/proof results. Failed local candidates roll back their allocations without exporting. `max_steps` bounds uncached application/binder entries, reported by `get_num_steps()`; traversal and construction also check the manager's resource limit. Parameter changes and successful registration request AST-cache invalidation at the next rewrite.
 
@@ -460,10 +468,11 @@ This is a native rule implementation, not a claim of complete rule/parameter par
 Generated certified `reduce` functions run by default, before their native
 counterparts. `Z3ArenaBasicRewriter.fst`, `Z3ArenaArithRewriter.fst` and
 `Z3ArenaBvRewriter.fst` provide the theory modules. Each returns either failure
-or a construction plan: select an existing node, or build an integer upper
-bound. The C++ adapter interprets that plan without invoking a native reducer.
+or a checked construction plan. The C++ adapter interprets that plan without invoking a native reducer.
 Unsupported patterns fall back to native rewriting and are not certified.
-There is no opt-in candidate-checking switch.
+There is no opt-in candidate-checking switch. The following table describes the
+original pilot; the expanded Basic, Arithmetic and BV catalog is in
+`ArenaCertified.md`.
 
 | Source declaration name | Certified transformation |
 |---|---|
@@ -487,7 +496,7 @@ values, and bounded BV values. It uses no legacy `model_sound` assumption.
 Each theory producer's return refinement establishes failure or a checked
 construction plan; ghost realization describes the resulting term.
 `Z3ArenaPilotTests.fst` checks producers and malformed pattern/certificate
-controls. `fstar\tools\build_arena_pilot.py` strictly verifies all five modules
+controls. `fstar\tools\build_arena_pilot.py` strictly verifies eleven modules
 and extracts the shared classifier/checker and three theory reducers into
 separate units with F*'s Custard C backend. Proofs and
 Real-valued specification code are erased; the resulting C has no F* runtime,

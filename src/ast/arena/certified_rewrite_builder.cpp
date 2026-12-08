@@ -82,6 +82,12 @@ Z3ArenaPilot_node certified_rewrite_builder::view(node_id n) const {
     else if (b.is_arith(n, OP_UMINUS)) result.op = 81;
     else if (b.is_basic(n, OP_EQ)) result.op = 51;
     else if (b.is_basic(n, OP_ITE)) result.op = 52;
+    else if (b.is_basic(n, OP_TRUE)) result.op = 82;
+    else if (b.is_basic(n, OP_FALSE)) result.op = 83;
+    else if (b.is_basic(n, OP_AND)) result.op = 84;
+    else if (b.is_basic(n, OP_OR)) result.op = 85;
+    else if (b.is_basic(n, OP_XOR)) result.op = 86;
+    else if (b.is_basic(n, OP_IMPLIES)) result.op = 87;
     else if (b.is_bv(n, OP_EXTRACT) && result.parameters == 2 &&
              decl->get_parameter(0).is_int() && decl->get_parameter(1).is_int() &&
              decl->get_parameter(0).get_int() >= 0 && decl->get_parameter(1).get_int() >= 0) {

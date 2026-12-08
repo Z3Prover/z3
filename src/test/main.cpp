@@ -67,6 +67,9 @@
     X(ast) \
     X(rewrite_arena) \
     X(arena_rewriter) \
+    X(arena_seq_rewriter) \
+    X(arena_theory_plugins) \
+    X(arena_certified_expansion) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \

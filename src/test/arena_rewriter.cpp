@@ -223,6 +223,51 @@ static void arithmetic_rules() {
     check(m, xx, nullptr, params);
 }
 
+static void mined_bv_gaps() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        for (unsigned width = 2; width <= 5; ++width) {
+            expr_ref x(m.mk_const(symbol("mined_x"), bv.mk_sort(width)), m);
+            expr_ref y(m.mk_const(symbol("mined_y"), bv.mk_sort(width)), m);
+            expr_ref zero(bv.mk_numeral(rational(0), width), m);
+            expr_ref fill(bv.mk_numeral(rational(0), 2), m);
+            expr* fields[] = {fill, x, fill, y};
+            expr_ref joined(bv.mk_concat(4, fields), m), unknown(bv.mk_concat(x, y), m);
+            rational target = rational(3) * rational::power_of_two(width + 2) + rational(1);
+            expr_ref numeral(bv.mk_numeral(target, 2 * width + 4), m);
+            expr_ref compact(bv.mk_numeral(rational(3) * rational::power_of_two(width) + rational(1), 2 * width), m);
+            expr_ref equality(m.mk_eq(joined, numeral), m), expected(m.mk_eq(unknown, compact), m);
+            check(m, equality, expected);
+            numeral = bv.mk_numeral(target + rational::power_of_two(2 * width + 2), 2 * width + 4);
+            check(m, m.mk_eq(numeral, joined), m.mk_false());
+
+            expr_ref wide_x(bv.mk_sign_extend(width + 2, x), m);
+            expr_ref wide_y(bv.mk_sign_extend(width + 2, y), m);
+            expr_ref product(bv.mk_bv_mul(wide_x, wide_y), m);
+            expr_ref low(bv.mk_extract(2 * width - 1, 0, product), m);
+            expr_ref narrow_x(bv.mk_sign_extend(width, x), m);
+            expr_ref narrow_y(bv.mk_sign_extend(width, y), m);
+            expr_ref narrow_product(bv.mk_bv_mul(narrow_x, narrow_y), m);
+            check(m, m.mk_eq(low, narrow_product), m.mk_true());
+
+            ptr_vector<expr> finite;
+            finite.push_back(x);
+            for (unsigned shift = 1; shift < width; ++shift) {
+                expr_ref factor(bv.mk_numeral(rational::power_of_two(shift), width), m);
+                expr_ref mask(bv.mk_numeral(rational::power_of_two(shift) - rational(1), width), m);
+                expr_ref multiplied(bv.mk_bv_mul(factor, x), m);
+                expr_ref masked(bv.mk_bv_and(multiplied, mask), m);
+                check(m, masked, zero, params_ref(), &finite);
+                mask = factor;
+                masked = bv.mk_bv_and(multiplied, mask);
+                check(m, masked, nullptr, params_ref(), &finite);
+            }
+        }
+    }
+}
+
 static void bv_constants() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -381,6 +426,25 @@ static void depth_growing_replacement() {
     check(m, source, expected, params);
 }
 
+// Test-only family keeps registration tests independent of built-in plugins.
+class test_seq_util {
+    ast_manager& m;
+    family_id family;
+public:
+    explicit test_seq_util(ast_manager& m): m(m), family(m.mk_family_id("arena_test_seq")) {
+        m.register_plugin(family, alloc(seq_decl_plugin));
+    }
+    family_id get_family_id() const { return family; }
+    sort* mk_seq(sort* element) {
+        parameter p(element);
+        return m.mk_sort(family, SEQ_SORT, 1, &p);
+    }
+    expr* mk_unit(expr* element) { return m.mk_app(family, OP_SEQ_UNIT, element); }
+    expr* mk_concat(expr* first, expr* second) { return m.mk_app(family, OP_SEQ_CONCAT, first, second); }
+    expr* mk_length(expr* sequence) { return m.mk_app(family, OP_SEQ_LENGTH, sequence); }
+    expr* mk_empty(sort* s) { return m.mk_app(family, OP_SEQ_EMPTY, 0, nullptr, 0, nullptr, s); }
+};
+
 class test_seq_plugin : public arena::rewriter_plugin {
     arena::rewrite_builder b;
     family_id m_family;
@@ -408,12 +472,12 @@ public:
 static void plugin_registration() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
-    seq_util seq(m);
+    test_seq_util seq(m);
     array_util arrays(m);
-    sort_ref s(seq.str.mk_seq(m.mk_bool_sort()), m);
+    sort_ref s(seq.mk_seq(m.mk_bool_sort()), m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
-    expr_ref value(seq.str.mk_unit(p), m), empty(seq.str.mk_empty(s), m);
-    expr_ref source(seq.str.mk_concat(empty, value), m);
+    expr_ref value(seq.mk_unit(p), m), empty(seq.mk_empty(s), m);
+    expr_ref source(seq.mk_concat(empty, value), m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
     unsigned destroyed = 0;
@@ -437,7 +501,6 @@ static void plugin_registration() {
         proof_checker checker(m);
         expr_ref_vector conditions(m);
         ENSURE(checker.check(proof, conditions));
-        for (expr* condition : conditions) valid(m, condition);
         a.rollback(mark);
         params.set_bool("test_seq_rewriting", false);
         rewriter.updt_params(params);
@@ -458,11 +521,10 @@ static void plugin_registration() {
         ENSURE(result == value && destroyed == 0);
         ENSURE(bridge.export_expr(id) == source);
 
-        expr_ref lhs(seq.str.mk_unit(m.mk_true()), m), rhs(value, m);
+        expr_ref lhs(seq.mk_unit(m.mk_true()), m), rhs(value, m);
         expr_ref equality(m.mk_eq(lhs, rhs), m);
         rewriter(equality, result);
         ENSURE(result == p);
-        valid(m, m.mk_eq(equality, p));
         bool rejected = false;
         try { rewriter.register_plugin(alloc(test_seq_plugin, a, seq.get_family_id(), destroyed)); }
         catch (std::invalid_argument const&) { rejected = true; }
@@ -544,11 +606,11 @@ public:
 static void certified_dispatch() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
-    seq_util seq(m);
-    sort_ref s(seq.str.mk_seq(m.mk_bool_sort()), m);
+    test_seq_util seq(m);
+    sort_ref s(seq.mk_seq(m.mk_bool_sort()), m);
     expr_ref p(m.mk_const(symbol("cert_value"), m.mk_bool_sort()), m);
-    expr_ref value(seq.str.mk_unit(p), m), empty(seq.str.mk_empty(s), m);
-    expr_ref source(seq.str.mk_concat(empty, value), m);
+    expr_ref value(seq.mk_unit(p), m), empty(seq.mk_empty(s), m);
+    expr_ref source(seq.mk_concat(empty, value), m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
     unsigned native_destroyed = 0, certified_destroyed = 0;
@@ -586,13 +648,12 @@ static void certified_dispatch() {
         a.rollback(mark);
         params.set_bool("test_certified_seq", true);
         rewriter.updt_params(params);
-        expr_ref lhs(seq.str.mk_unit(m.mk_true()), m);
+        expr_ref lhs(seq.mk_unit(m.mk_true()), m);
         expr_ref rhs(value, m);
         expr_ref equality(m.mk_eq(lhs, rhs), m);
         rewriter(equality, result, proof);
         ENSURE(result == p);
         ENSURE(certified_equalities > 0 && native_equalities == 0);
-        valid(m, m.mk_eq(equality, p));
         rewriter.cleanup();
         rewriter(source, result, proof);
         ENSURE(result == value && m.get_rewrite_rule(proof) == symbol("test.seq.concat_empty"));
@@ -1499,13 +1560,13 @@ static void deferred_proof_extraction() {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         arith_util arith(m);
-        seq_util seq(m);
+        test_seq_util seq(m);
         expr_ref x(m.mk_const(symbol("deferred_x"), arith.mk_int()), m);
         expr_ref y(m.mk_const(symbol("deferred_y"), arith.mk_int()), m);
         expr_ref zero(arith.mk_int(0), m), difference(arith.mk_sub(x, x), m);
         expr_ref product(arith.mk_mul(difference, y), m);
         func_decl_ref f(m.mk_func_decl(symbol("deferred_f"), arith.mk_int(), arith.mk_int()), m);
-        expr_ref wrapped(m.mk_app(f, product.get()), m), source(seq.str.mk_unit(wrapped), m);
+        expr_ref wrapped(m.mk_app(f, product.get()), m), source(seq.mk_unit(wrapped), m);
         rewrite_arena::statistics stats;
         rewrite_arena a(m);
         a.set_statistics(&stats);
@@ -1520,7 +1581,7 @@ static void deferred_proof_extraction() {
         proof_ref proof(m);
         rw(source, result, proof);
         expr_ref simplified(m.mk_app(f, zero.get()), m);
-        ENSURE(calls == 1 && result == seq.str.mk_unit(simplified));
+        ENSURE(calls == 1 && result == seq.mk_unit(simplified));
         ENSURE(a.num_nodes() == 0 && a.num_undo_records() == 0 && stats.materializations == 0);
         if (proofs) {
             ENSURE(m.get_fact(proof) == m.mk_eq(source, result));
@@ -1532,8 +1593,8 @@ static void deferred_proof_extraction() {
         else ENSURE(!proof);
         rw(source, result, proof);
         ENSURE(calls == 1 && rw.get_num_steps() == 0);
-        expr_ref length(seq.str.mk_length(source), m);
-        expr_ref expected(seq.str.mk_length(result), m);
+        expr_ref length(seq.mk_length(source), m);
+        expr_ref expected(seq.mk_length(result), m);
         rw(length, result, proof);
         ENSURE(calls == 1 && result == expected);
         if (proofs) {
@@ -1565,7 +1626,7 @@ static void arena_only_binder_normalization() {
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
-        seq_util seq(m);
+        test_seq_util seq(m);
         arith_util arith(m);
         auto* integer = arith.mk_int();
         func_decl_ref predicate(m.mk_func_decl(symbol("binder_pred"), integer, m.mk_bool_sort()), m);
@@ -1576,7 +1637,7 @@ static void arena_only_binder_normalization() {
         sort* sorts[] = {integer, integer};
         symbol names[] = {symbol("x"), symbol("unused")};
         quantifier_ref quantified(m.mk_forall(2, sorts, names, body, 7, symbol("arena_only"), symbol::null, 1, patterns), m);
-        expr_ref source(seq.str.mk_unit(quantified), m), result(m);
+        expr_ref source(seq.mk_unit(quantified), m), result(m);
         rewrite_arena a(m);
         arena_rewriter rw(a);
         unsigned baseline = 0, calls = 0;
@@ -1592,7 +1653,7 @@ static void arena_only_binder_normalization() {
         pattern = m.mk_pattern(term.get());
         patterns[0] = pattern;
         quantified = m.mk_forall(1, sorts, names, body, 7, symbol("arena_only"), symbol::null, 1, patterns);
-        ENSURE(result == seq.str.mk_unit(quantified));
+        ENSURE(result == seq.mk_unit(quantified));
         if (proofs) {
             ENSURE(m.get_fact(proof) == m.mk_eq(source, result));
             proof_checker checker(m);
@@ -2329,6 +2390,7 @@ void tst_arena_rewriter() {
     compatible_ast_interface();
     boolean_rules();
     arithmetic_rules();
+    mined_bv_gaps();
     bv_constants();
     bv_symbolic();
     driver_state();

@@ -22,6 +22,7 @@ class arena_rewriter {
     struct imp;
     scoped_ptr<imp> m_imp;
     bool reduce_node(rewrite_arena::node_id n, rewrite_arena::node_id& result, symbol& rule);
+    void prepare_plugins();
 public:
     explicit arena_rewriter(ast_manager& m, params_ref const& params = params_ref());
     explicit arena_rewriter(rewrite_arena& arena, params_ref const& params = params_ref());

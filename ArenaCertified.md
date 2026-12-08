@@ -1,8 +1,8 @@
 # Certified arena rewrite progress
 
 This report tracks migration from native arena rewriting to generated,
-F*-verified rule producers. It covers the requested BV identity, structural,
-comparison, shift, conversion, overflow and division groups. Certification of
+F*-verified rule producers. It covers Basic/Arithmetic identities and the BV
+identity, structural, comparison, shift, conversion, overflow and division groups. Certification of
 a group does not imply complete parity with every native rule or parameter.
 
 ## Architecture and acceptance criteria
@@ -39,6 +39,107 @@ certification.
 The pilot's strict F* verification, stateless C11 build, two arena suites,
 SMT/CLI/Python smoke tests and byte-identical extraction passed before this
 expansion. Rounding excludes the unrepresentable `a=1, b=INT32_MIN` result.
+
+## Basic and Arithmetic identity expansion
+
+The following additional schemas have generated producers guarded by independent
+source/plan binding checks in their respective F* modules. Their soundness
+theorems prove equality of source and returned-plan values for every faithful
+valuation; the producer refinements and `lemma_reduce_extension_*` theorems
+connect those checks to the actual emitted plans. Boolean valuations are Boolean
+functions of node IDs; arithmetic valuations use unbounded mathematical integers
+or reals. Literal and nested-negation facts are explicit snapshot obligations,
+not assumptions about a proposed rewrite. The existing pilot proofs are unchanged.
+
+### Basic (Boolean operands/results only)
+
+| Source schema | Certified result |
+|---|---|
+| `not true`, `not false` | `false`, `true` |
+| Binary `and(x,x)`, `or(x,x)` | `x` |
+| Binary `and(x,true)`, `and(true,x)` | `x` |
+| Binary `and(x,false)`, `and(false,x)` | `false` |
+| Binary `or(x,false)`, `or(false,x)` | `x` |
+| Binary `or(x,true)`, `or(true,x)` | `true` |
+| Binary `xor(x,x)` | `false` |
+| Binary `xor(x,false)`, `xor(false,x)` | `x` |
+| `implies(x,x)`, `implies(false,x)`, `implies(x,true)` | `true` |
+| `implies(true,x)` | `x` |
+| Boolean `ite(true,x,y)`, `ite(false,x,y)` | `x`, `y` |
+| Boolean `ite(c,x,x)` | `x` |
+
+### Arithmetic (both Int and Real)
+
+| Source schema | Certified result |
+|---|---|
+| Binary `x * 1`, `1 * x` | `x` |
+| Binary `x * 0`, `0 * x` | The existing zero operand |
+| Binary `x - 0` | `x` |
+| Unary `-(-x)` | `x` |
+| Unary `-0` | The existing zero operand |
+
+All new checks validate current node IDs, child bindings, sorts, arities and
+parameter counts. They return only existing arena nodes or the existing Boolean
+constant construction recipe. There are no new arithmetic constructors, AST
+construction/export/import calls, native-rule invocations or parameter overrides
+in reduction. Rules without an accepted checked plan fail closed to native
+fallback. Internal IDs 300/301 identify these groups, not individual schemas or
+proof labels; declaration names still label deferred rewrite proofs.
+
+Limits: Boolean ITEs only; no n-ary AND/OR/XOR/MUL expansion, complemented operand
+cancellation, XOR-with-true, implication-with-false consequent, general numeral
+folding, arithmetic coefficient collection, or non-Boolean ITE certification is
+claimed. The separate `Z3ArenaPilot.check` API still checks only the four original
+pilot schemas; the expanded reducers have their own checked-plan predicates and
+semantic theorems.
+
+Validation for this expansion uses the unchanged strict
+`fstar\tools\build_arena_pilot.py` harness, F* v2026.12.06 Custard and the
+checkout's Z3 5.5.0 backend, with `--warn_error @1..999`. The complete eleven-module
+replay, including positive/malformed-view/wrong-plan regression controls, and
+four-module C extraction preserve the shared ABI, statelessness and SHA-256
+provenance checks. Unchanged BV dependency caches are reused, not replaced with
+unchecked assumptions. Artifacts are under `build\arena-certified-expansion`.
+The focused native regression source is
+`src\test\arena_certified_expansion.cpp`; it is registered in the regular
+unit-test suite and passes with the integrated native plugins.
+
+The isolated Windows ARM64 regression runner passes **72 direct certified
+applications and 28 native-fallback controls**, across proof-enabled/disabled
+modes. It checks the exact source/result, declaration-name proof labels,
+proof-checker acceptance, arena invariants, rollback and unchanged AST counts
+and arena import/export/materialization counters during `reduce`. The generated
+Basic/Arithmetic units compile as C11. A separate generated-C differential run
+passes 428 semantic instances from 102 accepted snapshots and 408 malformed-view
+rejections. All 20 provenance hashes match. Independent strict re-extraction of
+both expanded modules produces four byte-identical C/header files. These counts
+are tests of the schemas above, not additional certified rules or a rerun of the
+historical BV inventory. The parent integration owns the full CMake build and
+test registration; the isolated runner links existing library objects with fresh
+generated reducers and the updated view adapter, without building global targets.
+
+Exact strict regeneration command from a Windows PowerShell at the checkout root
+(the installed Custard toolchain is a Linux executable run through WSL):
+
+```powershell
+@'
+from pathlib import Path
+import subprocess
+r = Path.cwd()
+p = lambda *parts: str(r.joinpath(*parts))
+subprocess.run([
+    'python3', p('fstar', 'tools', 'build_arena_pilot.py'),
+    '--fstar', p('build', 'arena-pilot', 'tools', 'fstar', 'bin', 'fstar.exe'),
+    '--smt', p('build', 'z3.exe'),
+    '--build-dir', p('build', 'arena-certified-expansion')
+], check=True)
+'@ | wsl --exec python3 -
+```
+
+The final harness line is `Verified certified reducers, extracted C, and
+provenance agree.` The persistent isolated native runner is
+`build\arena-certified-expansion\focused.exe`; after parent test registration,
+the normal command is `build\test-z3.exe arena_certified_expansion`.
 
 ## BV expansion inventory
 
@@ -371,6 +472,8 @@ configured-div0 parity cases also pass. No fallback counts as certified success.
 | File | Responsibility |
 |---|---|
 | `fstar\Z3ArenaPilot.fst` | Shared views/plans and the original pilot checker/lemmas |
+| `fstar\Z3ArenaBasicRewriter.fst` | Basic pilot and Boolean identity producer, independent plan checks and valuation soundness |
+| `fstar\Z3ArenaArithRewriter.fst` | Arithmetic pilots and Int/Real identity producer, independent plan checks and valuation soundness |
 | `fstar\Z3ArenaBvRewriter.fst` | Generated BV matching, guarded plan selection and producer refinements |
 | `fstar\Z3ArenaBvSemantics.fst` | Expanded semantic proof development |
 | `fstar\Z3ArenaBvCertificateModel.fst` | Snapshot semantics, applicability/binding checks and plan interpretation |
@@ -381,6 +484,7 @@ configured-div0 parity cases also pass. No fallback counts as certified success.
 | `src\ast\arena\certified_bv_rewriter.cpp` | Family adapter and operand-theory equality hook |
 | `src\ast\arena\certified_rewrite_builder.cpp` | Fresh metadata and construction-plan interpretation |
 | `src\test\arena_rewriter.cpp` | Direct producer, source/result, proof, rollback and fallback tests |
+| `src\test\arena_certified_expansion.cpp` | Focused Basic/Arithmetic producer, arena-only reduction, proof and rollback regressions |
 | `fstar\tools\build_arena_pilot.py` | Strict verification, C extraction, shared ABI/provenance checks and reproducibility |
 
 ## Proof verification performance

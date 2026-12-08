@@ -1,0 +1,156 @@
+[
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/20170501-Heizmann-UltimateAutomizer/modulus_true-unreach-call_true-no-overflow.i_242.smt2",
+    "logic": "QF_BV",
+    "sha256": "2ed670c70f8dcc3113262fc037b27bad609c5836b0bcad3106b2cafd026e6729"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/20170531-Hansen-Check/division_by_zero0.smt2",
+    "logic": "QF_BV",
+    "sha256": "7a2bdc989891d1b8be21e94e84f4ece483334101f8246be752c74a15c7b7b184"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/2017-BuchwaldFried/counterexample.dump.ia32_Mul_base_disp--Add32.load32.Mul32.Mulh_u32.0005.smt2",
+    "logic": "QF_BV",
+    "sha256": "1a551f1f9618a0cef10d82e9524a10544acdf6716d587d4025a4133625e9996f"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/20190311-bv-term-small-rw-Noetzli/bv-term-small-rw_1481.smt2",
+    "logic": "QF_BV",
+    "sha256": "587269c9bafa39938884c8309c077337b1e4efc2ec12ba90b86291fbad1e02f6"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/20190429-UltimateAutomizerSvcomp2019/byte_add_1_true-unreach-call_true-no-overflow_true-termination.i_9.smt2",
+    "logic": "QF_BV",
+    "sha256": "2e14eea22edecada2979118e4993ba2be7746c56c3dc6ea709602db66829ebcc"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/20200415-Yurichev/t2.smt2",
+    "logic": "QF_BV",
+    "sha256": "5ebf8783061a05b618d94f55105d56c19e6be5ad64adc20c483a2ef829037bf4"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/calypto/problem_14.smt2",
+    "logic": "QF_BV",
+    "sha256": "a48a1ba8068c22b4b274a17ae813724df176ecab77b005685d16574880510a2d"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_BV/challenge/integerOverflow.smt2",
+    "logic": "QF_BV",
+    "sha256": "1e96ed11af58d1bcbcc957f3ad361aa84244777076aa094e8d578353486362e0"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/20220315-MathProblems/STC_0473.smt2",
+    "logic": "QF_NIA",
+    "sha256": "d7b9cfba2a59a6b9046746f6ee14c4514b19c45462818c4489b550a31144855b"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/20220315-MathProblems/STC_0670.smt2",
+    "logic": "QF_NIA",
+    "sha256": "6602756fea04c260b9bcbccc55fa204627c08d40ba97761b2c540810ba229df3"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/20220315-MathProblems/STC_0923.smt2",
+    "logic": "QF_NIA",
+    "sha256": "a91f5e0f4bc6410b64358ae4a9ccf4a340e3993ebd80d169d3fab2eccff75984"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/20230328-sqrtmodinv-hoenicke/sqrtStep5a.smt2",
+    "logic": "QF_NIA",
+    "sha256": "ecfa69a9d2affebc9c1f5529ec5b429db79f8b95378d7c3429ef8f085246e545"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/20230328-sqrtmodinv-hoenicke/sqrtStep7.smt2",
+    "logic": "QF_NIA",
+    "sha256": "26abdc25d0d22bb3b862deaaa219fc9f36e0947cf50f35311015ba064cd1e9a3"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/AProVE/aproveSMT1333000487120247408.smt2",
+    "logic": "QF_NIA",
+    "sha256": "8e9c33d59fec315a4853913768f76e15f98aea47938c6bb69ac484ece919219a"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/AProVE/aproveSMT4818931831757362735.smt2",
+    "logic": "QF_NIA",
+    "sha256": "4f299cd36252b5549e599b251f6542a26a919ac49b1a35569b9d4abd3ca17117"
+  },
+  {
+    "repo": "Z3Prover/z3test",
+    "commit": "5e26b0497f00582fbd9ee9dc0e1cc787684f25f5",
+    "path": "regressions/fstar-checker/smtlib-sample/QF_NIA/calypto/problem-006498.cvc.1.smt2",
+    "logic": "QF_NIA",
+    "sha256": "861d9a8d31e67f2807feb9ff6e8787d1fba8afa058dfc4e21b34798ca419bdec"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/REln/long/benchmark_long_v1_w02_n01.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "1212f91e3765c213ad93f7a5ff821d2c873de04d7644f4b2096a69bc23bcd705"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/REln/random/benchmark_random_v1_w02_n06.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "8c073202e5a83ccd01de5aafaf058f40e45698fbc8409c663527e16292f5d18a"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/REln/z3-hard/benchmark_hard_v1_w02_n01.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "bc8a840bff17eca89e40b241498f0ceda4549096b5cae5655b11e1debc49d604"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/RElnc/long/benchmark_long_v2_w02_n01.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "637c00d329312adb5b96a541e0a9bf7233d43827260d047c76c82d6b975cb42c"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/RElnc/random/benchmark_random_v2_w02_n08.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "3246b38ecd8852ba32818e80ca00c43dd2f3f5d9d1d8a41d82a6688548ecaaff"
+  },
+  {
+    "repo": "SMT-LIB/benchmark-submission",
+    "commit": "0a11c0ffd3e235b638bccbc715acbc6db3404211",
+    "path": "non-incremental/QF_SLIA/20260219-StringRegexesLengthToInt/RElnc/z3-hard/benchmark_hard_v2_w02_n05.smt2",
+    "logic": "QF_SLIA",
+    "sha256": "ce001636a659de91d0a6e550aa4fc22034e04ffb110d69152b73b5e71849483b"
+  }
+]

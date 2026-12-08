@@ -117,6 +117,65 @@ let bv_request : request = {
                        parameters = 2ul; constant = 1ul; value_valid = true };
 }
 
+let basic_binary (op:FStar.UInt32.t) : request = {
+  not_not with
+  source = { empty with id = 3ul; op = op; sort_tag = 0ul; arity = 2ul; arg0 = 1ul; arg1 = 2ul };
+  left = { empty with id = 1ul; sort_tag = 0ul };
+  right = { empty with id = 2ul; sort_tag = 0ul };
+}
+let bool_true : node = { empty with id = 2ul; sort_tag = 0ul; op = 82ul }
+let bool_false : node = { bool_true with op = 83ul }
+let bool_constant_right (op:FStar.UInt32.t) (n:node) : request =
+  { (basic_binary op) with right = n }
+let bool_self (op:FStar.UInt32.t) : request =
+  let p = basic_binary op in
+  { p with source = { p.source with arg1 = p.left.id }; right = p.left }
+
+let lemma_expansion_controls () : Lemma True =
+  let a = bool_constant_right 84ul bool_true in
+  assert_norm ((B.reduce a).result = 1ul /\ (B.reduce a).rule = 300ul);
+  assert_norm ((B.reduce (bool_constant_right 84ul bool_false)).result = 2ul);
+  assert_norm ((B.reduce (bool_constant_right 85ul bool_false)).result = 1ul);
+  assert_norm ((B.reduce (bool_constant_right 85ul bool_true)).result = 2ul);
+  assert_norm ((B.reduce (bool_self 84ul)).result = 1ul);
+  assert_norm ((B.reduce (bool_self 85ul)).result = 1ul);
+  assert_norm ((B.reduce (bool_self 86ul)).kind = 4ul /\ (B.reduce (bool_self 86ul)).number = I.zero);
+  assert_norm ((B.reduce (bool_constant_right 86ul bool_false)).result = 1ul);
+  assert_norm ((B.reduce (bool_self 87ul)).number = I.one);
+  assert_norm ((B.reduce (bool_constant_right 87ul bool_true)).number = I.one);
+  assert_norm ((B.reduce (basic_binary 84ul)).kind = 0ul);
+  assert_norm ((B.reduce (basic_binary 86ul)).kind = 0ul);
+  assert_norm ((B.reduce { a with source = { a.source with arity = 3ul } }).kind = 0ul);
+  assert_norm ((B.reduce { a with source = { a.source with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((B.reduce { a with source = { a.source with arg1 = 9ul } }).kind = 0ul);
+  assert_norm ((B.reduce { a with right = { a.right with sort_tag = 1ul } }).kind = 0ul);
+  assert_norm ((B.reduce { a with right = { a.right with id = 4294967295ul } }).kind = 0ul);
+  assert_norm (not (B.checked a (existing 300ul 2ul)));
+  let nt = { a with source = { a.source with op = 1ul; arity = 1ul; arg0 = 2ul }; left = bool_true } in
+  assert_norm ((B.reduce nt).kind = 4ul /\ (B.reduce nt).number = I.zero);
+  assert_norm ((B.reduce { nt with left = bool_false }).number = I.one);
+  let ite = { a with source = { a.source with op = 52ul; arity = 3ul; arg0 = 2ul; arg1 = 1ul; arg2 = 4ul };
+                    left = bool_true; right = a.left; third = { a.left with id = 4ul } } in
+  assert_norm ((B.reduce ite).result = 1ul);
+  assert_norm ((B.reduce { ite with left = bool_false }).result = 4ul);
+  assert_norm ((B.reduce { ite with left = { bool_true with op = 0ul } }).kind = 0ul);
+  let mul = { add_zero with source = { add_zero.source with op = 3ul } } in
+  assert_norm ((A.reduce mul).rule = 301ul /\ (A.reduce mul).result = 2ul);
+  assert_norm ((A.reduce { mul with right = { mul.right with op = 6ul; number = I.one } }).result = 1ul);
+  assert_norm ((A.reduce { mul with right = { mul.right with op = 6ul; number = I.int_to_t 2 } }).kind = 0ul);
+  assert_norm ((A.reduce { mul with right = { mul.right with number_valid = false } }).kind = 0ul);
+  assert_norm ((A.reduce { mul with source = { mul.source with arity = 3ul } }).kind = 0ul);
+  assert_norm ((A.reduce { mul with right = { mul.right with sort_tag = 2ul } }).kind = 0ul);
+  assert_norm (not (A.checked mul (existing 301ul 1ul)));
+  let sub = { mul with source = { mul.source with op = 80ul } } in
+  assert_norm ((A.reduce sub).result = 1ul);
+  let neg = { mul with source = { mul.source with op = 81ul; arity = 1ul };
+                      left = { mul.left with op = 81ul; arity = 1ul; arg0 = 4ul };
+                      factor = { mul.left with id = 4ul } } in
+  assert_norm ((A.reduce neg).result = 4ul);
+  assert_norm ((A.reduce { neg with factor = { neg.factor with sort_tag = 2ul } }).kind = 0ul);
+  assert_norm ((A.reduce { neg with factor = { neg.factor with id = 4294967295ul } }).kind = 0ul)
+
 let shifting : request = { bv_request with source = { bv_request.source with op = 22ul } }
 let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
 let signed_one : request = {

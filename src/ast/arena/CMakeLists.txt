@@ -6,21 +6,30 @@ z3_add_component(arena
     array_rewriter.cpp
     basic_rewriter.cpp
     bv_rewriter.cpp
+    char_rewriter.cpp
     certified_basic_rewriter.cpp
     certified_arith_rewriter.cpp
     certified_bv_rewriter.cpp
     certified_rewrite_builder.cpp
+    datatype_rewriter.cpp
+    dl_rewriter.cpp
+    ff_rewriter.cpp
+    finite_set_rewriter.cpp
+    fpa_rewriter.cpp
     generated/Z3ArenaBasicRewriter.c
     generated/Z3ArenaArithRewriter.c
     generated/Z3ArenaBvRewriter.c
     generated/Z3ArenaPilot.c
     proof_trace.cpp
+    pb_rewriter.cpp
     quantifier_rewriter.cpp
+    recfun_rewriter.cpp
     rewrite_builder.cpp
     rewrite_session.cpp
     rewrite_arena.cpp
     rewrite_arena_bridge.cpp
     rewrite_arena_proof.cpp
+    seq_rewriter.cpp
   COMPONENT_DEPENDENCIES
     ast
     rewriter

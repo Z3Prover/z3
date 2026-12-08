@@ -89,7 +89,15 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
     auto kind = b.a.get_kind(n) == AST_APP ? b.a.get_decl(n)->get_decl_kind() : LAST_BV_OP;
     bool bitop = b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR) || b.is_bv(n, OP_BNOT);
     bool arithmetic = low == 0 && (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BMUL) || b.is_bv(n, OP_BNEG));
-    if ((bitop || arithmetic) && m_params->get_bool("bv_extract_prop", false)) {
+    bool trim = arithmetic;
+    if (trim)
+        for (auto child : b.args_view(n))
+            if (!b.bv_numeral(child, value) && !b.is_bv(child, OP_CONCAT) &&
+                !b.is_bv(child, OP_ZERO_EXT) && !b.is_bv(child, OP_SIGN_EXT)) {
+                trim = false;
+                break;
+            }
+    if (trim || ((bitop || arithmetic) && m_params->get_bool("bv_extract_prop", false))) {
         vector<node_id> args;
         for (auto child : b.args_view(n)) args.push_back(extract(high, low, child));
         return b.mk_bv(kind, args);
@@ -191,6 +199,24 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
         if (!duplicate) symbolic.push_back(n);
     }
     if ((kind == OP_BAND && constant.is_zero()) || (kind == OP_BOR && constant == all)) return b.bv_number(constant, w);
+    if (kind == OP_BAND && constant != all)
+        for (auto n : symbolic) {
+            if (!b.is_bv(n, OP_BMUL)) continue;
+            unsigned zeros = 0;
+            for (auto factor : b.args_view(n)) {
+                rational value;
+                if (!b.bv_numeral(factor, value)) continue;
+                if (value.is_zero()) return b.bv_number(rational(0), w);
+                unsigned bits = 0;
+                while (bits < w - zeros && !value.get_bit(bits)) {
+                    if (!(bits & 255) && !b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                    ++bits;
+                }
+                zeros += bits;
+            }
+            if (zeros && constant < rational::power_of_two(zeros))
+                return b.bv_number(rational(0), w);
+        }
     bool identity = kind == OP_BAND ? constant == all : constant.is_zero();
     if (!identity || symbolic.empty()) symbolic.push_back(b.bv_number(constant, w));
     if (m_params->get_bool("bv_sort_ac", true))
@@ -397,6 +423,36 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     bool nx = b.bv_numeral(lhs, x), ny = b.bv_numeral(rhs, y);
     if (nx && ny) { result = b.boolean(x == y); return BR_DONE; }
     if (nx) { std::swap(lhs, rhs); std::swap(nx, ny); std::swap(x, y); }
+    if (ny && b.is_bv(lhs, OP_CONCAT)) {
+        bool constants = false;
+        rational value;
+        for (auto child : b.args_view(lhs)) constants |= b.bv_numeral(child, value);
+        if (constants) {
+            sbuffer<node_id, 3> pieces;
+            unsigned offset = w, remaining = 0;
+            rational expected(0);
+            for (auto child : b.args_view(lhs)) {
+                unsigned size = width(child);
+                offset -= size;
+                auto part = mod2k(div(y, rational::power_of_two(offset)), size);
+                if (b.bv_numeral(child, value)) {
+                    if (value != part) { result = b.boolean(false); return BR_DONE; }
+                }
+                else {
+                    pieces.push_back(child);
+                    remaining += size;
+                    expected = expected * rational::power_of_two(size) + part;
+                }
+            }
+            if (pieces.empty()) result = b.boolean(true);
+            else {
+                auto unknown = concat(pieces);
+                auto target = b.bv_number(expected, remaining);
+                result = b.mk_basic(OP_EQ, {unknown, target});
+            }
+            return BR_REWRITE_FULL;
+        }
+    }
     if (w == 1 && ny && m_params->get_bool("bit2bool", true)) {
         auto value = bit(lhs, 0);
         result = y.is_one() ? value : b.negate(value);
