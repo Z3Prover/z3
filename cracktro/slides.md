@@ -114,26 +114,41 @@ ranked: 2026-12-08
 why: Title names the setup rather than the finding that no single theory alone forces s; nine-line listing crowds the reveal.
 fix: visual-language highlight + mute context: dim asserts not in the current theory step; title 'No single theory pins s down; together they force "z3!"'.
 
-### Call it from your language {#z3-everywhere}
+### One wrong answer in the core becomes a wrong verdict in every tool {#z3-everywhere}
 
 #### Summary
 
-The languages Z3 can be called from: C, C++, Python, .NET, Java, JavaScript, OCaml, Go and Julia.
+Every Z3 binding (C++, Python, .NET, Java, JavaScript, OCaml, Go, and Julia via Z3.jl) reaches the same core through the one C function Z3_solver_check, so a wrong answer in the core becomes a wrong verdict in every tool built on Z3, and one fix in the core repairs them all.
 
 #### Keywords
 
-bindings, api, python, java, dotnet, javascript, ocaml, go, julia
+bindings, c api, z3_solver_check, python, java, dotnet, javascript, ocaml, go, julia, soundness, verifiers
 
 #### Captions
 
-- Do I need to write SMT-LIB by hand?
-- No: Z3 has bindings for nine languages, from C to Julia, so you call it from your own code.
+- So all these languages ship their own Z3?
+- No, they're thin wrappers. Every one of them ends at the same C entry point.
+- Then here's a question: what happens if the core is wrong just once?
+- Nobody upstream can tell. The verifier, the fuzzer, the type checker all believe it. That's the scary part.
+- And the good part?
+- One fix down in the core, one release, and everyone above it gets it for free.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A row of language names: C, C++, Python, .NET, Java, JavaScript, OCaml, Go and Julia."}
+  {"type": "text", "text": "A layered diagram, bottom to top. The core (src/smt, src/sat, theories) feeds one C API function, Z3_lbool Z3_solver_check(Z3_context c, Z3_solver s), declared in src/api/z3_api.h. Above it, eight binding chips name the call each one makes: C++ Z3_solver_check, Python Z3_solver_check_assumptions, .NET Native.Z3_solver_check, Java Native.solverCheck, JavaScript solver_check_assumptions, OCaml Z3native.solver_check, Go C.Z3_solver_check, and Julia, where Z3.jl wraps the C API. A bus connects them to four tool categories: program verifiers, symbolic execution, test generators and type checkers."},
+  {"type": "text", "text": "Step 3 shows an illustrative bug: the core says sat where unsat is right. Every layer turns orange and dashed with a cross mark, from the core up through the C API and every binding, and each tool shows a wrong verdict; none of them notice. Step 4 shows the fix: the core is repaired once, in one commit and one release, and the same path turns blue with check marks, so every tool shows the right verdict."}
 ]
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow
+narrative-pattern: anomaly
+techniques: flow-diagram, custom:layer-stack
+composition: single
+animation: progressive-reveal, staged-transition
+devices: predict-reveal, highlight, direct-labels, annotation
 
 #### Rank
 
