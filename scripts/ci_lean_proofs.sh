@@ -187,7 +187,7 @@ probe() {
 # own shard of shard_count * jobs, and print their logs in order once all are done.
 reconstruction_tests() {
     local i status=0 rc pids=() total=$(( shard_count * jobs )) first=$(( (shard_index - 1) * jobs + 1 ))
-    local args=(scripts/unittest_shard.py -s examples/python -p 'test_proof_to_lean*.py')
+    local args=(scripts/unittest_shard.py -s lean/python -p 'test_proof_to_lean*.py')
     if (( jobs == 1 )); then
         "$py" "${args[@]}" --shard "$shard_index/$shard_count"
         return

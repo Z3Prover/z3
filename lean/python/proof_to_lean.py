@@ -157,6 +157,31 @@ _NESTED_STEP_DEPTH = 32
 # assertion copies the field's type: the chunks' names and one chunk, not
 # every assertion.
 _INPUT_CHUNK = 32
+# The outlined lemmas of the propositional slice take their decidability
+# witnesses as one parameter too, `_witnesses : Witnesses ..`, a structure of
+# chunks of _WITNESS_CHUNK witnesses, each a structure `Witnesses_cK`; a lemma
+# uses a witness as its projection, `_witnesses.cK.dfN`, imports another as
+# `proof_step_N _inputs _witnesses`, and the theorem introduces a chunk at a
+# time (_witness_introductions). One parameter a witness, each lemma restated
+# the witnesses of the lemmas below it (2.84 of the 8.70 MB of a chain of
+# 1,600 and gates, 4,800 witnesses), and the theorem nested one `fun` a
+# witness: at 9,600 it ran out of heartbeats, at 6,401 of kernel memory.
+_WITNESS_CHUNK = 32
+# The arithmetic and uninterpreted slices take a witness classically in each
+# outlined lemma naming it, as `let _dfN := Classical.propDecidable F`. A lemma
+# naming more than _CLASSICAL_WITNESS_LETS witnesses writes each use as
+# `(Classical.propDecidable F)` instead: n lets nest n binders, and the lemma
+# applying the def_axiom of an and gate over n equalities nests n of them (a
+# certificate of 3,200 verified in 30.3 s, 8.9 s in place; at 6,400 that
+# lemma ran out of heartbeats). A witness used k times is written k times
+# (about 45 bytes a use against a 6-byte name), but it is nearly always used
+# once in its lemma (54,340 of the 54,491 lets of 150 sample texts), and each
+# of the 10 lemmas this rewrites in them shrank (one uses a witness 26 times).
+# A lemma that binds a name of a witness's shape itself (an array default
+# fact `have _dN`, today only in theory lemmas) keeps its lets, which that
+# binder shadows as before: in place, it would become the binder.
+_CLASSICAL_WITNESS_LETS = 64
+_WITNESS_BINDER = re.compile(r"\b(?:have|let|fun|intro|rename_i|obtain)\b[^:=]*?\b_df?\d+\b")
 # and-elim projects an operand by field notation, one `.2` per operand before
 # it, so eliminating every operand of a wide conjunction is quadratic: 250
 # projections out of a 600-operand conjunction (94,000 `.2`s in one outlined
@@ -165,6 +190,15 @@ _INPUT_CHUNK = 32
 # from the nearest such tail. (A conjunction above _CHUNKED_OPERANDS has
 # theorems for its tails, and nothing is bound: _and_elim.)
 _AND_ELIM_STRIDE = 32
+# The propositional prover refutes the disjuncts of a false disjunction of more
+# than _AND_ELIM_STRIDE disjuncts from a tail bound every _REFUTED_STRIDE of
+# them, and writes a refutation used once in its use instead of a `have`
+# (_PropositionalProver._refuted_tails, _needed_lines). With a `have` per
+# disjunct off a tail every _AND_ELIM_STRIDE, the cnf lemma of a clause of
+# 1,600 refuted bounds under a unit (wide_clause_under_a_unit) was 1,704
+# nested `have` steps, 39 of the certificate's 44 s in Lean at 3.2 GB, and at
+# 3,200 bounds over the prover's character budget.
+_REFUTED_STRIDE = 8
 # A conjunction of more operands than this (an and, the pairs of a distinct)
 # is defined in chunks of _AND_ELIM_STRIDE operands, each chunk a definition
 # ending in the next one's name, with a theorem per chunk that projects it
@@ -177,8 +211,19 @@ _AND_ELIM_STRIDE = 32
 # refuting the 21,736 pairs of a distinct over 209 constants from one pair
 # (QF_UF sokoban) ran out of heartbeats. Through the chunks' theorems a
 # projection passes at most a chunk, whose type is a chunk long: the cnf
-# and theory lemmas' prover and and-elim both start from them.
+# and theory lemmas' prover and and-elim both start from them. A `lemma`
+# step's clause of more literals than this is proved in pieces of as many
+# (_cases_lemma_pieces). An or of more disjuncts is defined in the same chunks,
+# which bound what Lean assigns a step of a proof of it from a disjunct.
 _CHUNKED_OPERANDS = 256
+# An unfold of more names than this is written over lines of at most as many
+# (_unfold_tactic). Lean parses a line of names in time quadratic in its
+# length: a cnf or theory lemma's fallback unfolds every definition its
+# statement reaches, and when that is a circuit asserted as one formula the
+# list on one line had thousands of names (QF_IDL MinMax_live_blmc002: 11
+# lines of 10,000 names, 127,000 characters each, 9.2 of its 12.3 s of Lean
+# parsing them).
+_UNFOLD_LINE_NAMES = 256
 _NORMALIZED_REWRITE_ATOMS = 16
 # Condition leaves (Boolean variables and linear atoms) an ite term of a
 # normalized rewrite may have to be keyed by its value table, which has one
@@ -229,6 +274,22 @@ _SIGN_SPLIT_FACTORS = 5
 _SPLIT_BOUNDED_RLIMIT = 20000000
 _SPLIT_RLIMIT = 5000000
 _SPLIT_MAGNITUDES = (1, None)
+# A lattice lemma with no such split is proved by a tree of splits
+# (_split_tree), given up past this many leaves or characters, or when one
+# of z3's checks over the rationals is not decided within its resource
+# limit or what is left of the tree's. Lean's cost grows faster than the
+# tree, and an exhausted heartbeat budget is not an error `first` catches,
+# so the fallbacks after the tree would not run. Trees for the cut of
+# cut_lemma_03_012 (2026-12-04) checked within 150,000 heartbeats with 26
+# leaves (204 kB), within 300,000 but not 200,000 with 39 (315 kB), within
+# 450,000 with 51 (408 kB), and within 1,000,000 but not 600,000 with 63
+# (512 kB), against the lemma's 1,000,000. The 26-leaf tree spent 6.5
+# million of the budget; dense random bounds the tree cannot close took z3
+# 22 to 33 s within it (48 to 70 s without it).
+_SPLIT_TREE_LEAVES = 64
+_SPLIT_TREE_CHARS = 300000
+_SPLIT_TREE_RLIMIT = 1000000
+_SPLIT_TREE_BUDGET = 20000000
 # The formulas a normalized rewrite's propositional lemma states over its
 # atoms (Boolean = is checked separately: its arguments must be formulas).
 _NORMALIZED_CONNECTIVES = (z3.Z3_OP_AND, z3.Z3_OP_OR, z3.Z3_OP_NOT, z3.Z3_OP_IMPLIES, z3.Z3_OP_IFF,
@@ -1610,6 +1671,12 @@ class _Graph:
         return wide
 
     @functools.cached_property
+    def wide_disjunctions(self):
+        """The number of disjuncts of every or defined in chunks (_CHUNKED_OPERANDS), by node."""
+        return {node: len(self.arguments(node)) for node in range(len(self.nodes))
+                if self.kind(node) == z3.Z3_OP_OR and len(self.arguments(node)) > _CHUNKED_OPERANDS}
+
+    @functools.cached_property
     def integer_products(self):
         """Whether some Int node is a product of two or more nonconstant factors (_is_product)."""
         return any(self.decl(node).range == "Int" and _is_product(self, node) for node in range(len(self.nodes)))
@@ -2829,8 +2896,8 @@ def _conjuncts(graph, node, term, formula):
 
 
 def _formula_names(graph, node):
-    """The definitions a Bool node unfolds through: its own, then the chunks of a wide conjunction."""
-    count = graph.wide_conjunctions.get(node, 0)
+    """The definitions a Bool node unfolds through: its own, then the chunks of a wide conjunction or or."""
+    count = graph.wide_conjunctions.get(node) or graph.wide_disjunctions.get(node, 0)
     return ["formula_%d" % node] + ["formula_%d_c%d" % (node, chunk)
                                     for chunk in range(1, (count + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE)]
 
@@ -2841,7 +2908,7 @@ def _chunk_tail(graph, node):
 
 
 def _formula_definitions(graph, node, signature, atom_indices):
-    """The definition of a Bool node; a wide conjunction (graph.wide_conjunctions) is defined in chunks.
+    """The definition of a Bool node; a wide conjunction or or (graph.wide_conjunctions, wide_disjunctions) in chunks.
 
     Chunk k is formula_N_ck: _AND_ELIM_STRIDE operands and then the next
     chunk by its name, the first chunk being formula_N itself, so the
@@ -2852,16 +2919,30 @@ def _formula_definitions(graph, node, signature, atom_indices):
     operand i in less than a chunk's projections from formula_N_t(i //
     _AND_ELIM_STRIDE) (_chunk_tail), over types a chunk long: see
     _CHUNKED_OPERANDS.
+
+    An or is defined in the same chunks, with no theorems. A proof of the
+    or from its disjunct k is k `Or.inr` deep (_inject), and Lean assigns
+    each one's metavariable what is left of the or: written out, the rest
+    of the or, so the proof cost Lean the square of k (the or gate's
+    clause (or S (not a)) of the last of 8,000 disjuncts,
+    false_disjunction_of_a_true_last_atom, ran out of heartbeats); in
+    chunks, at most a chunk and the next one's name.
     """
-    if node not in graph.wide_conjunctions:
+    if node in graph.wide_disjunctions:
+        operands, connective, unit = [_formula(graph, child) for child in graph.arguments(node)], "Or", "False"
+    elif node in graph.wide_conjunctions:
+        operands, connective, unit = _conjuncts(graph, node, lambda child: _term(graph, child),
+                                                lambda child: _formula(graph, child)), "And", "True"
+    else:
         return ["def formula_%d %s : Prop := %s" % (node, signature, _formula_body(graph, node, atom_indices))]
-    operands = _conjuncts(graph, node, lambda child: _term(graph, child), lambda child: _formula(graph, child))
     names = _formula_names(graph, node)
     applied = ["(%s _atoms%s)" % (name, graph.valuation) for name in names]
     lines = []
     for chunk in reversed(range(len(names))):  # a chunk's definition names the next one
         parts = operands[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE] + applied[chunk + 1:chunk + 2]
-        lines.append("def %s %s : Prop := %s" % (names[chunk], signature, _fold("And", parts, "True")))
+        lines.append("def %s %s : Prop := %s" % (names[chunk], signature, _fold(connective, parts, unit)))
+    if connective == "Or":
+        return lines
     tail = _chunk_tail(graph, node)
     for chunk in range(1, len(names)):
         lines.append("theorem formula_%d_t%d %s (_h : %s) : %s := %s%s" % (
@@ -2949,7 +3030,7 @@ def _pseudo_boolean_lemma(graph, node, prefix, atom_indices):
         "set_option linter.unusedSimpArgs false in",
         "private theorem %s_%d (_atoms : Nat -> Prop)" % (prefix, node),
         "    : %s := by" % " -> ".join(_formula(graph, formula) for formula in conclusions),
-        "  unfold " + " ".join(_definition_names(graph, reachable)),
+        "  " + _unfold_tactic(_definition_names(graph, reachable), 4),
     ]
     if any(graph.kind(formula) == z3.Z3_OP_NOT and graph.kind(parent) in _PSEUDO_BOOLEAN
            for parent in reachable for formula in graph.arguments(parent)):
@@ -3648,6 +3729,192 @@ def _gcd(left, right):
     return left
 
 
+# An euf lemma's congruence proof (_congruence_proof) nests congruences at most
+# _CONGRUENCE_DEPTH deep and has at most _CONGRUENCE_CHARS characters a literal
+# of its clause: a path repeats the path of an argument at every congruence
+# over it, which may grow exponentially with the nesting. Over the limits the
+# lemma is proved by grind alone.
+_CONGRUENCE_DEPTH = 64
+_CONGRUENCE_CHARS = 1000
+
+
+class _CongruenceLimit(Exception):
+    """An euf lemma's congruence proof would pass _CONGRUENCE_DEPTH or _CONGRUENCE_CHARS (_congruence_proof)."""
+
+
+def _congruence_application(graph, term):
+    """Whether _congruence_proof relates a term argument by argument: a read, a store, a function application,
+    a sum, difference, or product (each rendered by _term_body from its arguments in order)."""
+    return graph.kind(term) in (z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_MUL) or (
+        graph.kind(term) == z3.Z3_OP_UNINTERPRETED and bool(graph.arguments(term)))
+
+
+def _congruence_proof(graph, node, variable_indices):
+    """An euf lemma's clause proved as the congruence closure of its refuted equalities explains it.
+
+    An euf th-lemma is a conflict of Z3's egraph: its clause negates the
+    equalities the egraph merged and states one equality whose disequality
+    they refute. grind proves it, its definitions unfolded, in heartbeats
+    about the square of the clause's literals (QF_AX, a chain of n stores
+    between two reads: 5,000 thousand at 83 literals, 50,000 at 243, more
+    than the lemma's 1,000,000 at 963). Here the closure is computed in
+    Python: a union-find over the literals' terms and the arguments of their
+    applications (_congruence_application), the refuted equalities
+    merged first and then every two applications of one function whose
+    arguments are merged, each merge an edge of a proof forest. When a
+    positive equality's sides are merged, its proof is the forest's path
+    between them, Eq.trans over the edges: a refuted equality is its binder
+    `_hK`, a congruence one congrArg per argument the two applications
+    differ in, over an explicit function of that argument (congr against
+    the folded type misunifies, see _term_equality_congruence), ascribed
+    with their folded names, and the argument's own path. The clause is the
+    chain of _cases_lemma over the function of the refutations of its
+    literals (in pieces above _CHUNKED_OPERANDS literals), which binds a
+    refuted equality it uses as the equality (_CLASSICAL_NEGATION, where
+    `(classical_by_contradiction _nK)` at every use was a quarter of the
+    proofs' text over the sample's swap files) and applies the positive
+    literal's refutation to the path; no definition is unfolded but by
+    unification.
+    Lean checks the proof like any other and the grind proof stays the
+    fallback (_grind_lemma), taken when there is no such equality (a
+    conflict over Booleans, a distinct, or values; an ite is a leaf, as in
+    the egraph), or over the limits, or when Lean rejects the attempt.
+    Returns the declarations to write before the lemma (the pieces) and
+    the attempt's tactic lines, or ([], None).
+    """
+    if graph.decl(node).parameters[:1] != ("euf",) or graph.arguments(node)[:-1]:
+        return [], None
+    literals = graph.clause(graph.conclusion(node))
+    refuted, targets = {}, []
+    for position, literal in enumerate(literals):
+        negated = graph.kind(literal) == z3.Z3_OP_NOT
+        atom = graph.arguments(literal)[0] if negated else literal
+        sides = tuple(graph.arguments(atom))
+        if graph.kind(atom) == z3.Z3_OP_EQ and len(sides) == 2 and graph.is_term(sides[0]):
+            if negated:
+                refuted[position] = sides
+            else:
+                targets.append((position,) + sides)
+    if not targets:
+        return [], None
+    universe, pending = set(), [side for sides in list(refuted.values()) + [target[1:] for target in targets]
+                                for side in sides]
+    while pending:
+        term = pending.pop()
+        if term not in universe:
+            universe.add(term)
+            if _congruence_application(graph, term):
+                pending.extend(argument for argument in graph.arguments(term) if graph.is_term(argument))
+    classes, forest = {term: term for term in universe}, {}  # forest: term -> (its parent, the edge's reason)
+
+    def find(term):
+        while classes[term] != term:
+            classes[term] = classes[classes[term]]
+            term = classes[term]
+        return term
+
+    def merge(left, right, reason):
+        # left becomes the root of its tree, then a child of right.
+        child, link = left, forest.pop(left, None)
+        while link is not None:
+            parent, why = link
+            link = forest.pop(parent, None)
+            forest[parent] = (child, why)
+            child = parent
+        forest[left] = (right, reason)
+        classes[find(left)] = find(right)
+
+    for position, (left, right) in refuted.items():
+        if find(left) != find(right):
+            merge(left, right, position)
+    applications = sorted(term for term in universe if _congruence_application(graph, term))
+    changed = True
+    while changed:
+        changed, table = False, {}
+        for term in applications:
+            signature = (graph.nodes[term].declaration,) + tuple(
+                find(argument) if graph.is_term(argument) else (argument,) for argument in graph.arguments(term))
+            other = table.setdefault(signature, term)
+            if find(other) != find(term):
+                merge(other, term, None)
+                changed = True
+    target = next((target for target in targets if find(target[1]) == find(target[2])), None)
+    if target is None:
+        return [], None
+
+    def path(source, destination):
+        """The forest's edges from source to destination, each (from, to, reason)."""
+        ancestors, steps, term = {}, [], source
+        while term not in ancestors:
+            ancestors[term] = len(steps)
+            if term in forest:
+                steps.append((term,) + forest[term])
+                term = forest[term][0]
+        down, term = [], destination
+        while term not in ancestors:
+            parent, reason = forest[term]
+            down.append((parent, term, reason))
+            term = parent
+        return steps[:ancestors[term]] + down[::-1]
+
+    used, size = set(), [0]  # the refuted equalities the proof uses
+
+    def equality(source, destination, depth):
+        """The proof of source = destination."""
+        if depth > _CONGRUENCE_DEPTH:
+            raise _CongruenceLimit()
+        proofs = [edge(*step, depth) for step in path(source, destination)]
+        if not proofs:
+            return "rfl"
+        while len(proofs) > 1:  # balanced, as _transitivity
+            proofs = ["(Eq.trans %s %s)" % (proofs[index], proofs[index + 1]) if index + 1 < len(proofs)
+                      else proofs[index] for index in range(0, len(proofs), 2)]
+        return proofs[0]
+
+    def edge(source, destination, reason, depth):
+        if reason is not None:
+            used.add(reason)
+            proof = "_h%d" % reason if refuted[reason] == (source, destination) else "(Eq.symm _h%d)" % reason
+            own = len(proof)
+        else:
+            before, after = graph.arguments(source), graph.arguments(destination)
+            parts, own = [], 0
+            for index, (left, right) in enumerate(zip(before, after)):
+                if left == right:
+                    continue
+                # The arguments before this one are the destination's, those after it the source's.
+                rendered = [_term(graph, argument) if graph.is_term(argument) else _formula(graph, argument)
+                            for argument in tuple(after[:index]) + tuple(before[index + 1:])]
+                rendered.insert(index, "_x")
+                supplied = iter(rendered)
+                function = _term_body(graph, source, variable_indices, term=lambda _: next(supplied),
+                                      formula=lambda _: next(supplied))
+                inner = equality(left, right, depth + 1)
+                parts.append("(congrArg (fun (_x : %s) => %s) %s)" % (graph.lean_type(left), function, inner))
+                own -= len(inner)
+            proof = "(%s : %s = %s)" % (_fold("Eq.trans", parts, "rfl"), _term(graph, source),
+                                        _term(graph, destination))
+            own += len(proof)
+        size[0] += own
+        if size[0] > _CONGRUENCE_CHARS * len(literals):
+            raise _CongruenceLimit()
+        return proof
+
+    try:
+        proof = equality(target[1], target[2], 0)
+    except _CongruenceLimit:
+        return [], None
+    # A refuted equality's binder is the equality itself (_CLASSICAL_NEGATION),
+    # the positive literal's its refutation.
+    refutation = "(fun %s => (_n%d %s))" % (
+        " ".join("_h%d" % position if position in used else "_n%d" % position if position == target[0] else "_"
+                 for position in range(len(literals))), target[0], proof)
+    if len(literals) > _CHUNKED_OPERANDS:
+        declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation, used)
+        return declarations, ["exact " + term]
+    return [], ["exact " + _classical_chain(len(literals), refutation, used)]
+
+
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
     """Prove a conclusion over theory atoms with grind after unfolding its definitions.
 
@@ -3704,7 +3971,8 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     # are (below): the _t body of a store only a folded ite reaches cannot
     # meet the goal. dlx-regfile's euf lemmas stated 8,139 _t facts (1.75 MB),
     # 1,122 now (0.72 MB); its theory lemmas without the cnf one took 27 s
-    # and 2.2 GB of Lean, 19 s and 1.6 GB now.
+    # and 2.2 GB of Lean, 19 s and 1.6 GB now. (The proof below is the
+    # fallback of the path of the egraph's merges, _congruence_proof.)
     congruence = prefix == "th_lemma" and graph.decl(node).parameters[:1] == ("euf",)
     # An array lemma is one instance of an array axiom, built over the terms
     # of its literals (array::solver::assert_select_store_axiom reads the
@@ -3754,7 +4022,7 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             outside |= _reachable_outside(graph, formula, atoms)
         for atom in atoms:
             inside |= _reachable(graph, atom)[0]
-        lines.append("  unfold " + " ".join(_definition_names(graph, outside)))
+        lines.append("  " + _unfold_tactic(_definition_names(graph, outside), 4))
         facts, names = ([], []) if _combination_certified(graph, node) else _mod_bound_facts(graph, atoms)
         bridges, bridge_names = _atom_bridge_facts(graph, atoms)
         facts, names = facts + bridges, names + bridge_names
@@ -3818,7 +4086,11 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             gates.append("revert " + " ".join(gate_names))
             remaining = remaining | _reachable(graph, *sorted(gate_nodes))[0]
         roots = list(atoms) + sorted(gate_nodes)
-        unfold = full_unfold = ["unfold " + " ".join(_definition_names(graph, remaining, roots))] if remaining else []
+        # The tactics of an attempt are written at column 7 when first tries
+        # it and at column 2 when it is the only one: a long unfold goes on
+        # at column 9, past both.
+        unfold = full_unfold = ([_unfold_tactic(_definition_names(graph, remaining, roots), 9)]
+                                if remaining else [])
         fallback = []
         if gates:
             fallback.append("intro " + " ".join(gate_names))
@@ -3857,7 +4129,7 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
             for formula in conclusions + folded_roots:
                 outside |= _reachable_outside(graph, formula, ites)
             names = _definition_names(graph, outside, folded_roots)
-            unfold = ["unfold " + " ".join(names)] if names else []
+            unfold = [_unfold_tactic(names, 9)] if names else []
         # The store-identity alternative below keeps the full unfold: its simp
         # (_ARRAY_REWRITE_TACTIC, ite_self, _const_store_self) cannot rewrite
         # inside a folded ite definition. Its facts are still those of the scope:
@@ -4451,6 +4723,18 @@ def _definition_names(graph, nodes, roots=None):
         nodes = visible
     return [name for formula in sorted(nodes, reverse=True)
             for name in (["term_%d" % formula] if graph.is_term(formula) else _formula_names(graph, formula))]
+
+
+def _unfold_tactic(names, column):
+    """The tactic unfold of names, more than _UNFOLD_LINE_NAMES of them written over lines of as many.
+
+    The lines after the first start at the given column, which must lie past
+    the column of the tactic block the unfold is in: an argument of a tactic
+    at that column or before it is read as the start of the next tactic.
+    """
+    lines = [" ".join(names[start:start + _UNFOLD_LINE_NAMES])
+             for start in range(0, len(names), _UNFOLD_LINE_NAMES)]
+    return "unfold " + ("\n" + " " * column).join(lines)
 
 
 def _theory_helpers(graph, reachable, atom_indices, variable_indices, folded_arguments=False, array_facts=()):
@@ -6476,8 +6760,9 @@ def _split_combination(graph, node):
     bounded first (_SPLIT_MAGNITUDES); nothing it returns is
     trusted: Python checks the combinations, and Lean checks the case
     split on Int.lt_or_le and each combination as in _farkas_combination.
-    A lemma without a certificate gets no attempt, and one that does not
-    elaborate falls through to the generalized and unfolded proofs.
+    A lemma no split is found for gets a tree of splits (_split_tree), and
+    one without either gets no attempt; one that does not elaborate falls
+    through to the generalized and unfolded proofs.
     """
     if not _lattice_step(graph, node):
         return None
@@ -6490,7 +6775,7 @@ def _split_combination(graph, node):
         if certificate is not None:
             break
     else:
-        return None
+        return _split_tree(graph, premises, bounds)
     split, bound, below, above = certificate
     form = " + ".join("((%d : Int)) * %s" % (coefficient, _term(graph, key))
                       for key, coefficient in sorted(split.items())) or "((0 : Int))"
@@ -6553,27 +6838,223 @@ def _split_certificate(forms, equalities, magnitude=None):
     if solver.check() != z3.sat:
         return None
     model = solver.model()
-
-    def number(variable):
-        result = model.eval(variable, model_completion=True)
-        if z3.is_int_value(result):
-            return Fraction(result.as_long())
-        return Fraction(result.numerator_as_long(), result.denominator_as_long())
-
-    split = {key: int(number(variable)) for key, variable in split.items()}
+    split = {key: int(_model_number(model, variable)) for key, variable in split.items()}
     split = {key: coefficient for key, coefficient in split.items() if coefficient}
-    bound = int(number(bound))
-    below, above = [number(variable) for variable in below], [number(variable) for variable in above]
-    for multipliers, (total, constant) in ((below, ({key: -value for key, value in split.items()}, bound)),
-                                           (above, (dict(split), -bound - 1))):
-        for (terms, form_constant), multiplier in zip(forms, multipliers):
-            constant += multiplier * form_constant
-            for key, factor in terms.items():
-                total[key] = total.get(key, 0) + multiplier * factor
-        if any(total.values()) or constant >= 0 or any(
-                multiplier < 0 for multiplier, equality in zip(multipliers, equalities) if not equality):
+    bound = int(_model_number(model, bound))
+    below, above = [_model_number(model, variable) for variable in below], [_model_number(model, variable)
+                                                                            for variable in above]
+    for multipliers, side in ((below, ({key: -value for key, value in split.items()}, bound)),
+                              (above, (dict(split), -bound - 1))):
+        if not _refutes(forms + [side], equalities + [False], multipliers + [Fraction(1)]):
             return None
     return split, bound, below, above
+
+
+def _model_number(model, variable):
+    """The value of an Int or Real variable in a z3 model, as a Fraction."""
+    result = model.eval(variable, model_completion=True)
+    if z3.is_int_value(result):
+        return Fraction(result.as_long())
+    return Fraction(result.numerator_as_long(), result.denominator_as_long())
+
+
+def _refutes(forms, equalities, multipliers):
+    """Whether multipliers sum the facts 0 <= form to a negative constant, every atom cancelled.
+
+    An equality's multiplier may take either sign, the others must be nonnegative.
+    """
+    if not len(forms) == len(equalities) == len(multipliers):
+        return False
+    total, constant = {}, Fraction(0)
+    for (terms, form_constant), multiplier, equality in zip(forms, multipliers, equalities):
+        if multiplier < 0 and not equality:
+            return False
+        constant += multiplier * form_constant
+        for key, factor in terms.items():
+            total[key] = total.get(key, 0) + multiplier * factor
+    return constant < 0 and not any(total.values())
+
+
+class _SplitTreeAbandoned(Exception):
+    """A tree of splits (_split_tree) past its limits, or at a check z3 does not decide."""
+
+
+def _split_tree(graph, premises, bounds):
+    """Tactic lines proving an Int lattice lemma by a tree of splits on its atoms, or None.
+
+    For a lattice lemma no single split is found for (_split_combination):
+    one cut of QF_LIA cut_lemma_03_012 as z3 refutes it since upstream made
+    sat.branching.stale_lowest the default, 26 bounds over twenty atoms, has
+    none up to an rlimit of 500 million, and omega, given the bounds, ran
+    Lean past 12 GB within a minute. Branch and bound over the rationals: a
+    node holds the lemma's bounds and one bound on an atom per split above
+    it (atom <= k, or k + 1 <= atom from k < atom). A node without a
+    rational solution is a leaf, refuted by the combination z3 finds
+    (_rational_refutation, checked here); any other splits on an atom whose
+    value in the rational solution z3 gives is fractional, choosing the atom
+    with the most sides that have no rational solution (strong branching:
+    26 leaves for that cut, against 108 splitting on the first fractional
+    atom), the first such atom on a tie. A tree that would have more than
+    _SPLIT_TREE_LEAVES leaves or more than _SPLIT_TREE_CHARS characters, a
+    check z3 does not decide within _SPLIT_TREE_RLIMIT or within what is
+    left of the tree's _SPLIT_TREE_BUDGET, or an integer solution (the
+    lemma would not hold; z3 over the integers looks for one first,
+    _integer_solution) gives None. Lean checks the tree as
+    _split_combination's split: the identities first, with no hypothesis in
+    scope, then one term of nested `(Int.lt_or_le k atom).elim` with a
+    combination at each leaf.
+    """
+    forms, equalities = [bound[5] for bound in bounds], [bound[4] for bound in bounds]
+    if _integer_solution(forms, equalities):
+        return None
+    keys = sorted({key for terms, _ in forms for key in terms})
+    context = z3.Context()
+    atoms = {key: z3.Real("x%d" % key, context) for key in keys}
+
+    def fact(terms, constant, equality=False):
+        value = z3.Sum([z3.RealVal(str(factor), context) * atoms[key] for key, factor in sorted(terms.items())]
+                       + [z3.RealVal(str(constant), context)])
+        return value == 0 if equality else value >= 0
+
+    base = [fact(terms, constant, equality) for (terms, constant), equality in zip(forms, equalities)]
+    spent = [0]
+
+    def decide(solver):
+        """z3's verdict on solver within _SPLIT_TREE_RLIMIT and the rest of the tree's budget.
+
+        z3 counts resources per context, so the count after a check is
+        what every check of the tree has spent.
+        """
+        remaining = _SPLIT_TREE_BUDGET - spent[0]
+        if remaining <= 0:
+            raise _SplitTreeAbandoned()
+        solver.set("rlimit", min(_SPLIT_TREE_RLIMIT, remaining))
+        result = solver.check()
+        spent[0] = solver.statistics().get_key_value("rlimit count")
+        return result
+
+    def side(key, limit, above):
+        """The form of the fact 0 <= atom - (k + 1) above the split, 0 <= k - atom below."""
+        return ({key: Fraction(1)}, Fraction(-limit - 1)) if above else ({key: Fraction(-1)}, Fraction(limit))
+
+    def solution(path, model=False):
+        """Whether the bounds and the path's have a rational solution, and the solution if asked.
+
+        A fresh solver each time, so the answer does not depend on the checks
+        before it (an incremental solver's solutions gave that cut 35 leaves).
+        """
+        solver = z3.Solver(ctx=context)
+        solver.add(*base)
+        solver.add(*[fact(*side(key, limit, above)) for key, limit, above, _ in path])
+        result = decide(solver)
+        values = ({key: _model_number(solver.model(), atom) for key, atom in atoms.items()}
+                  if model and result == z3.sat else None)
+        if result == z3.unknown:
+            raise _SplitTreeAbandoned()
+        return result == z3.sat, values
+
+    identities, size = [], [0]
+
+    def leaf(path):
+        facts = bounds + [
+            (("((%d : Int))" % limit, _term(graph, key), True, "(Int.lt_iff_add_one_le.mp %s)" % name)
+             if above else (_term(graph, key), "((%d : Int))" % limit, False, name))
+            + (False, side(key, limit, above), set()) for key, limit, above, name in path]
+        multipliers = _rational_refutation([bound[5] for bound in facts], [bound[4] for bound in facts], context,
+                                           decide)
+        summed = None if multipliers is None else _combination_sum(facts, multipliers)
+        if summed is None:
+            raise _SplitTreeAbandoned()
+        combination, nonnegative, total, structure = summed
+        name = "_sum%d" % len(identities)
+        identities.append(_sum_identity(graph, name, combination, total, structure))
+        absurd = _combination_absurd(nonnegative, combination, name)
+        size[0] += len(identities[-1]) + len(absurd)
+        if size[0] > _SPLIT_TREE_CHARS:
+            raise _SplitTreeAbandoned()
+        return absurd
+
+    splits = itertools.count()
+
+    def tree(path):
+        feasible, values = solution(path, model=True)
+        if not feasible:
+            return leaf(path)
+        best = None
+        for key in keys:
+            if values[key].denominator == 1:
+                continue
+            limit = math.floor(values[key])
+            closed = sum(not solution(path + [(key, limit, above, None)])[0] for above in (True, False))
+            if best is None or closed > best[0]:
+                best = (closed, key, limit)
+            if closed == 2:
+                break
+        if best is None:
+            raise _SplitTreeAbandoned()  # an integer solution
+        # A tree has a leaf more than it has splits; bounding the splits
+        # bounds the depth too, on bounds whose rational solutions go on
+        # forever (2x - 2y = 1 has no integer solution, and no tree refutes it).
+        index = next(splits)
+        if index == _SPLIT_TREE_LEAVES - 1:
+            raise _SplitTreeAbandoned()
+        _, key, limit = best
+        name = "_s%d" % index
+        return "((Int.lt_or_le ((%d : Int)) %s).elim (fun %s => %s) (fun %s => %s))" % (
+            limit, _term(graph, key), name, tree(path + [(key, limit, True, name)]),
+            name, tree(path + [(key, limit, False, name)]))
+
+    try:
+        term = tree([])
+    except _SplitTreeAbandoned:
+        return None
+    lines = identities + ["exact %sClassical.byContradiction fun _hn => %s" % (
+        "".join("fun _p%d => " % position for position in range(premises)), term)]
+    return None if sum(map(len, lines)) > _SPLIT_TREE_CHARS else lines
+
+
+def _integer_solution(forms, equalities):
+    """Whether z3 finds an integer point of the facts 0 <= form (0 = form for an equality) within _SPLIT_TREE_RLIMIT.
+
+    Bounds with one (a cut resting on facts its hint does not list, as the
+    base-level bounds of a mod atom) have no tree of splits (_split_tree),
+    and the tree's search would go on to its limits: on dense random bounds
+    over twenty atoms it took 48 to 70 s, where z3 over the integers finds
+    such a point within 0.3 s. A context of its own keeps the tree's checks,
+    and so its shape, as they are without it.
+    """
+    context = z3.Context()
+    solver = z3.Solver(ctx=context)
+    solver.set("rlimit", _SPLIT_TREE_RLIMIT)
+    for (terms, constant), equality in zip(forms, equalities):
+        scale = functools.reduce(math.lcm, (Fraction(value).denominator for value in (*terms.values(), constant)), 1)
+        value = z3.Sum([z3.IntVal(int(factor * scale), context) * z3.Int("x%d" % key, context)
+                        for key, factor in sorted(terms.items())] + [z3.IntVal(int(constant * scale), context)])
+        solver.add(value == 0 if equality else value >= 0)
+    return solver.check() == z3.sat
+
+
+def _rational_refutation(forms, equalities, context, decide):
+    """Multipliers summing the facts 0 <= form to -1 over the rationals, every atom cancelled, by z3, or None.
+
+    An equality's multiplier may take either sign, the others are
+    nonnegative; the model is checked here (_refutes). decide runs z3 on the
+    problem within _split_tree's limits, and a problem it does not decide
+    gives None.
+    """
+    solver = z3.Solver(ctx=context)
+    multipliers = [z3.Real("y%d" % position, context) for position in range(len(forms))]
+    solver.add(*[multiplier >= 0 for multiplier, equality in zip(multipliers, equalities) if not equality])
+    for key in sorted({key for terms, _ in forms for key in terms}):
+        solver.add(z3.Sum([multiplier * z3.RealVal(str(terms[key]), context)
+                           for multiplier, (terms, _) in zip(multipliers, forms) if key in terms]) == 0)
+    solver.add(z3.Sum([multiplier * z3.RealVal(str(constant), context)
+                       for multiplier, (_, constant) in zip(multipliers, forms)]) == -1)
+    if decide(solver) != z3.sat:
+        return None
+    model = solver.model()
+    values = [_model_number(model, multiplier) for multiplier in multipliers]
+    return values if _refutes(forms, equalities, values) else None
 
 
 def _linear_structure(graph, node):
@@ -7368,6 +7849,19 @@ def _eliminate_or(proof, handlers):
     return "(Or.elim %s %s %s)" % (proof, handlers[0], result)
 
 
+# The cut of the disjunct after the first: p or the rest, without q. The
+# propositional prover applies it once per refuted disjunct after the one it
+# takes out of a wide true disjunction (_PropositionalProver._resolve_disjunct).
+# Written once per file, before the lemmas, when one of them names it; it
+# depends on no axiom.
+_RESOLVE_SECOND = "resolve_second"
+_RESOLVE_SECOND_LEMMA = (
+    "",
+    "private theorem %s {p q r : Prop} (h : p \\/ (q \\/ r)) (n : Not q) : p \\/ r :=" % _RESOLVE_SECOND,
+    "  Or.imp_right (fun t => t.resolve_left n) h",
+)
+
+
 def _bullets(branches):
     """Tactic lines focusing each branch's lines (one per open goal, in order) under a bullet."""
     lines = []
@@ -7414,7 +7908,7 @@ _PROVER_NAME = re.compile(r"\b_f\d+\b")
 _PROVER_HAVE = re.compile(r"have (_f\d+)\b")
 
 
-def _needed_lines(lines, rest=((), ())):
+def _needed_lines(lines, rest=((), ()), inline=frozenset()):
     """Drop the `have` steps of lines that neither a later line nor the rest needs.
 
     lines are a _PropositionalProver proof's own lines, the `have` steps
@@ -7423,19 +7917,44 @@ def _needed_lines(lines, rest=((), ())):
     define). Returns the kept lines followed by rest's lines, and the
     prover names the result uses but does not define. The prover's names
     (_f followed by digits) are fresh per prover, so a name is defined once.
+
+    The `have _fK := proof` steps whose names are in inline and that one
+    later line of lines uses once, the rest not at all, are not kept: their
+    proof is written in that use, where Lean elaborates it against the type
+    the use expects. Every `have` is checked under all the ones before it,
+    so a block of n of them costs Lean about n squared (the refutations of
+    a wide false disjunction's disjuncts, _consequences). The proof is
+    copied as text, so it may land under a binder of its use (the `fun _g`
+    of a contradiction): an inline proof must be parenthesized or a name,
+    and use no name other than block-level ones (prover names, hypotheses),
+    which no binder of a line rebinds.
     """
     needed = set(rest[1])
+    uses = {}  # a name of inline: [how often the kept lines use it, the index in kept of the last that does]
     kept = []
     for line in reversed(lines):
         match = _PROVER_HAVE.match(line)
         if match is None:
-            needed.update(_PROVER_NAME.findall(line))
-        elif match.group(1) in needed:
-            needed.discard(match.group(1))
-            needed.update(_PROVER_NAME.findall(line, match.end()))
-        else:
+            start, index = 0, len(kept)
+            kept.append(line)
+        elif match.group(1) not in needed:
             continue
-        kept.append(line)
+        else:
+            name = match.group(1)
+            needed.discard(name)
+            use = uses.get(name)
+            if use is not None and use[0] == 1 and name not in rest[1] and line.startswith(" := ", match.end()):
+                start, index = match.end() + len(" := "), use[1]
+                found = next(found for found in _PROVER_NAME.finditer(kept[index]) if found.group() == name)
+                kept[index] = kept[index][:found.start()] + line[start:] + kept[index][found.end():]
+            else:
+                start, index = match.end(), len(kept)
+                kept.append(line)
+        for used in _PROVER_NAME.findall(line, start):
+            needed.add(used)
+            if used in inline:
+                use = uses.setdefault(used, [0, index])
+                use[0] += 1
     kept.reverse()
     return kept + list(rest[0]), needed
 
@@ -7586,6 +8105,7 @@ class _PropositionalProver:
         self.bound = []  # the named structures bound by a tactic `let`, in order
         self.needed = set()
         self.names = set()
+        self.inline = set()  # the `have` names whose proof is written in their use if there is one (_needed_lines)
         self.fresh = 0
         self.steps = 0
         self.chars = 0
@@ -8421,12 +8941,12 @@ class _PropositionalProver:
             elif result is None:
                 return None  # a branch not proved fails the whole proof
             else:
-                proof = _needed_lines(result)  # (lines, the names they use but do not define)
+                proof = _needed_lines(result, inline=self.inline)  # (lines, the names they use but do not define)
                 while splits:
                     lines, branch_facts, state, header, names, branches = splits[-1]
                     if names[len(branches)] not in proof[1]:
                         splits.pop()  # backjump: the branch holds without its hypothesis
-                        proof = _needed_lines(lines, proof)
+                        proof = _needed_lines(lines, proof, self.inline)
                         continue
                     branches.append(proof)
                     if len(branches) < len(branch_facts):
@@ -8434,7 +8954,7 @@ class _PropositionalProver:
                     splits.pop()
                     used = set().union(*(branch[1] for branch in branches))
                     proof = _needed_lines(lines + [header(names)],
-                                          (_bullets([branch[0] for branch in branches]), used))
+                                          (_bullets([branch[0] for branch in branches]), used), self.inline)
                     proof = proof[0], proof[1] - set(names)  # the header binds the branches' hypotheses
                 if not splits:
                     return proof[0]
@@ -8518,13 +9038,15 @@ class _PropositionalProver:
                 best = ((unknown, position), structure, value[1])
         return None if best is None else best[1:]
 
-    def _assign(self, state, lines, pending, structure, truth, proof, decides=None, typed=True):
+    def _assign(self, state, lines, pending, structure, truth, proof, decides=None, typed=True, inline=False):
         """Record a truth value with its proof; return a proof of False if it contradicts the state.
 
         A value already recorded with the same truth is left alone and its
         proof is dropped; `decides` names the atom whose decidability the
         proof uses, recorded as needed only when the proof is kept; a proof
-        whose type Lean infers (typed False) gets a `have` without one.
+        whose type Lean infers (typed False) gets a `have` without one, and
+        with inline, that `have` is written in its use if it has only one
+        (_needed_lines).
         """
         if structure in state and state[structure][0] == truth:
             return None
@@ -8541,6 +9063,8 @@ class _PropositionalProver:
                 line = "have %s : %s := %s" % (name, rendered if truth else "(Not %s)" % rendered, proof)
             else:
                 line = "have %s := %s" % (name, proof)
+                if inline:
+                    self.inline.add(name)
             self.chars += len(line)
             lines.append(line)
             proof = name
@@ -8557,8 +9081,8 @@ class _PropositionalProver:
             if self._exhausted():
                 return None
             structure = pending.pop()
-            for target, truth, proof, decides, typed in self._consequences(state, structure, lines):
-                conflict = self._assign(state, lines, pending, target, truth, proof, decides, typed)
+            for target, truth, proof, decides, typed, inline in self._consequences(state, structure, lines):
+                conflict = self._assign(state, lines, pending, target, truth, proof, decides, typed, inline)
                 if conflict is not None:
                     return conflict
         return None
@@ -8587,32 +9111,71 @@ class _PropositionalProver:
             lines.append(line)
         return tails
 
-    def _refuted_tails(self, lines, proof, last):
-        """Bind the refutations of a false disjunction's tails from every _AND_ELIM_STRIDE-th operand on.
+    def _refuted_tails(self, lines, proof, last, stride=_AND_ELIM_STRIDE):
+        """Bind the refutations of a false disjunction's tails from every stride-th operand on.
 
         The mirror of _tails: each tail is refuted from the one before by
-        _AND_ELIM_STRIDE steps of mt Or.inr, so refuting every disjunct is
-        linear in the width; from the refutation itself, disjunct i took i
-        steps, and the 165 disjuncts of a flattened clock synchronization
-        rewrite took 270,000 characters. Returns the tail names by base.
+        stride steps of mt Or.inr, so refuting every disjunct is linear in
+        the width; from the refutation itself, disjunct i took i steps, and
+        the 165 disjuncts of a flattened clock synchronization rewrite took
+        270,000 characters. Returns the tail names by base.
         """
         tails = {0: proof}
-        for base in range(_AND_ELIM_STRIDE, last + 1, _AND_ELIM_STRIDE):
+        for base in range(stride, last + 1, stride):
             tails[base] = self.name()
-            line = "have %s := %s" % (tails[base], _reject_disjunct(_AND_ELIM_STRIDE, _AND_ELIM_STRIDE + 1,
-                                                                     tails[base - _AND_ELIM_STRIDE]))
+            line = "have %s := %s" % (tails[base], _reject_disjunct(stride, stride + 1, tails[base - stride]))
             self.chars += len(line)
             lines.append(line)
         return tails
 
+    def _resolve_disjunct(self, lines, proof, position, refutations):
+        """The disjunct at position of a true right-nested disjunction whose every other disjunct is refuted.
+
+        proof proves the disjunction and refutations[i] refutes disjunct i
+        (that at position is not read). Point-free, one application per
+        refuted disjunct: Or.resolve_left cuts those before position off the
+        front, resolve_second those after it but the last, and
+        Or.resolve_right the last; the term of every _AND_ELIM_STRIDE
+        applications is bound by a `have` (to lines) that the next ones
+        start from, and the rest is returned. As an Or.elim with a `fun _tail
+        =>` per disjunct (_eliminate_or), each binder under the ones before
+        it, the certificate whose cnf lemma takes the first of 1 + n
+        disjuncts out of a clause whose bounds are refuted
+        (wide_clause_under_a_unit) took Lean 34.9 s at n = 800 and 357 s at
+        n = 1,600; with the applications in one term, 90.5 s at 1,600 (their
+        implicit arguments are the tails left), and in pieces, as here,
+        11.0 and 42.9 s. Refutations to be written in their use (inline,
+        those of a wide false disjunction's disjuncts, each up to
+        _REFUTED_STRIDE steps of mt) are longer than names, and a piece holds
+        half as many applications then.
+        """
+        count = len(refutations)
+        steps = [("(Or.resolve_left %s %s)", i) for i in range(position)]
+        steps.extend(("(%s %%s %%s)" % _RESOLVE_SECOND, i) for i in range(position + 1, count - 1))
+        if position < count - 1:
+            steps.append(("(Or.resolve_right %s %s)", count - 1))
+        stride = _AND_ELIM_STRIDE // 2 if self.inline.intersection(refutations) else _AND_ELIM_STRIDE
+        term = proof
+        for index, (form, i) in enumerate(steps):
+            if index and index % stride == 0:
+                name = self.name()
+                line = "have %s := %s" % (name, term)
+                self.chars += len(line)
+                lines.append(line)
+                term = name
+            term = form % (term, refutations[i])
+        return term
+
     def _consequences(self, state, structure, lines):
         """The truth values one gate determines from its own value and its operands' values.
 
-        Each consequence is (structure, truth, proof, decides, typed) where
-        decides is the atom whose Decidable instance the proof uses, or
-        None, and typed is whether the proof's `have` must state its type.
-        The `have` lines binding the tails of a wide true conjunction go
-        to lines, ahead of the consequences that project from them.
+        Each consequence is (structure, truth, proof, decides, typed, inline)
+        where decides is the atom whose Decidable instance the proof uses,
+        or None, typed is whether the proof's `have` must state its type,
+        and inline whether it is written in its use if it has one only
+        (_assign). The `have` lines binding the tails of a wide true
+        conjunction go to lines, ahead of the consequences that project from
+        them.
         """
         kind = structure[0]
         if kind in ("not", "and", "or", "implies", "iff") and not self._relevant(structure):
@@ -8625,8 +9188,8 @@ class _PropositionalProver:
         count = len(children)
         out = []
 
-        def add(target, truth, proof, decides=None, typed=True):
-            out.append((target, truth, proof, decides, typed))
+        def add(target, truth, proof, decides=None, typed=True, inline=False):
+            out.append((target, truth, proof, decides, typed, inline))
 
         if kind == "not":
             (child,), (truth,), (proof,) = children, truths, proofs
@@ -8670,19 +9233,30 @@ class _PropositionalProver:
         elif kind == "or":
             if value is not None and not value[0]:
                 positions = [i for i in range(count) if truths[i] is not False]  # as for a true conjunction
-                tails = self._refuted_tails(lines, value[1], positions[-1]) if positions else {}
+                # Wide, a tail every _REFUTED_STRIDE disjuncts, and each
+                # refutation written in its use if it has only one.
+                wide = count > _AND_ELIM_STRIDE
+                stride = _REFUTED_STRIDE if wide else _AND_ELIM_STRIDE
+                tails = self._refuted_tails(lines, value[1], positions[-1], stride) if positions else {}
                 for i in positions:
-                    base = i // _AND_ELIM_STRIDE * _AND_ELIM_STRIDE
-                    add(children[i], False, _reject_disjunct(i - base, count - base, tails[base]), typed=False)
+                    base = i // stride * stride
+                    add(children[i], False, _reject_disjunct(i - base, count - base, tails[base]), typed=False,
+                        inline=wide)
             if value is not None and value[0] and truths.count(None) == 1 and True not in truths:
                 position = truths.index(None)
-                handlers = ["(fun _g => _g)" if i == position else "(fun _g => absurd _g %s)" % proof
-                            for i, proof in enumerate(proofs)]
-                add(children[position], True, _eliminate_or(value[1], handlers), typed=False)
+                if count > _AND_ELIM_STRIDE:
+                    add(children[position], True, self._resolve_disjunct(lines, value[1], position, proofs),
+                        typed=False)
+                else:
+                    handlers = ["(fun _g => _g)" if i == position else "(fun _g => absurd _g %s)" % proof
+                                for i, proof in enumerate(proofs)]
+                    add(children[position], True, _eliminate_or(value[1], handlers), typed=False)
             if True in truths:
                 position = truths.index(True)
                 add(structure, True, _inject(position, count, proofs[position]))  # typed: the operands follow
-            elif None not in truths:
+            elif None not in truths and (value is None or value[0]):
+                # Not when already false: _assign would drop it, and a false disjunction
+                # of n disjuncts is visited once for each disjunct refuted (quadratic).
                 add(structure, False, _reject_disjunction(proofs), typed=False)
         elif kind == "implies":
             (antecedent, consequent), (truth_a, truth_b), (proof_a, proof_b) = children, truths, proofs
@@ -9395,8 +9969,8 @@ def _rewrite_lemma(graph, node, atom_indices, variable_indices=None, terms=None)
         lines.extend("  " + line for line in proof)
         term = "(@rewrite_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _d%d" % atom for atom in atoms))
         return lines, atoms, term
-    lines.append("  unfold " + " ".join(name for formula in sorted(reachable, reverse=True)
-                                        for name in _formula_names(graph, formula)))
+    lines.append("  " + _unfold_tactic([name for formula in sorted(reachable, reverse=True)
+                                        for name in _formula_names(graph, formula)], 4))
     for atom in atoms:
         lines.extend([
             "  all_goals",
@@ -9451,10 +10025,23 @@ def _negated_distinct_rewrite(graph, node, left, right):
     a3) ... (= an-1 an)), the pairs in the order _formula_body renders the
     distinct's conjuncts (Not (ai = aj)). The proof peels one conjunct and
     one disjunct per step, De Morgan and a double negation (an equality
-    written (= aj ai) also takes eq_comm), so it is linear in the number of
-    pairs: grind over the unfolded sides ran out of heartbeats on the 780
-    pairs of a 40-term distinct over Int. None for any other shape, which
-    goes to grind as before.
+    written (= aj ai) also takes eq_comm): grind over the unfolded sides ran
+    out of heartbeats on the 780 pairs of a 40-term distinct over Int. None
+    for any other shape, which goes to grind as before.
+
+    Each step works on what is left of the goal, so in one tactic block over
+    every pair Lean's cost is the square of the pairs: 23,000 thousand
+    heartbeats at the 780 pairs of 40 terms, past the default 200,000 at the
+    3,160 of 80 (iter-148). Over a distinct defined in chunks
+    (graph.wide_conjunctions) the steps of chunk K are a theorem of their
+    own, rewrite_N_pK: (Not chunk K) iff rewrite_N_dK, the disjunction from
+    the same pair on, defined in the same chunks (each ending in the next
+    one's name), and proved from rewrite_N_p(K+1) after the chunk's steps,
+    so that no step sees more than a chunk of either side. Unfolded,
+    rewrite_N_d0 is the disjunction written out, as is the right side's own
+    definition (in the same chunks, graph.wide_disjunctions): rewrite_N is
+    rewrite_N_p0 by definitional unfolding. A
+    distinct of at most _CHUNKED_OPERANDS pairs keeps the one block.
     """
     if graph.kind(left) != z3.Z3_OP_NOT:
         return None
@@ -9479,13 +10066,37 @@ def _negated_distinct_rewrite(graph, node, left, right):
         else:
             return None
     conclusion = graph.conclusion(node)
-    lines = ["", "private theorem rewrite_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
-             "    : %s := by" % _formula(graph, conclusion),
-             "  unfold %s" % " ".join(name for formula in (conclusion, left, distinct, right)
-                                      for name in _formula_names(graph, formula))]
-    lines.extend("  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr %s ?_)" % congruence
-                 for congruence in congruences[:-1])
-    lines.append("  exact %s" % congruences[-1])
+    binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
+    step = "  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr %s ?_)"
+    chunks = _formula_names(graph, distinct)
+    if len(chunks) == 1:
+        lines = ["", "private theorem rewrite_%d %s" % (node, binder), "    : %s := by" % _formula(graph, conclusion),
+                 "  unfold %s" % " ".join(name for formula in (conclusion, left, distinct, right)
+                                          for name in _formula_names(graph, formula))]
+        lines.extend(step % congruence for congruence in congruences[:-1])
+        lines.append("  exact %s" % congruences[-1])
+        return lines
+    applied = " _atoms" + graph.valuation
+    tails = ["rewrite_%d_d%d" % (node, chunk) for chunk in range(len(chunks))]
+    rendered = [_formula(graph, disjunct) for disjunct in disjuncts]
+    lines = [""]
+    for chunk in reversed(range(len(chunks))):  # a tail's definition names the next one
+        parts = rendered[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE]
+        parts += ["(%s%s)" % (tail, applied) for tail in tails[chunk + 1:chunk + 2]]
+        lines.append("private def %s %s : Prop := %s" % (tails[chunk], binder, _fold("Or", parts, "False")))
+    for chunk in reversed(range(len(chunks))):
+        mine = congruences[chunk * _AND_ELIM_STRIDE:(chunk + 1) * _AND_ELIM_STRIDE]
+        lines.extend(["", "private theorem rewrite_%d_p%d %s" % (node, chunk, binder),
+                      "    : (Iff (Not (%s%s)) (%s%s)) := by" % (chunks[chunk], applied, tails[chunk], applied),
+                      "  unfold %s %s" % (chunks[chunk], tails[chunk])])
+        if chunk + 1 < len(chunks):
+            lines.extend(step % congruence for congruence in mine)
+            lines.append("  exact (rewrite_%d_p%d%s)" % (node, chunk + 1, applied))
+        else:
+            lines.extend(step % congruence for congruence in mine[:-1])
+            lines.append("  exact %s" % mine[-1])
+    lines.extend(["", "private theorem rewrite_%d %s" % (node, binder), "    : %s :=" % _formula(graph, conclusion),
+                  "  (rewrite_%d_p0%s)" % (node, applied)])
     return lines
 
 
@@ -10034,6 +10645,78 @@ def _gate_contradiction(graph, formula, truth, proof, fact):
     return None
 
 
+# The alldiff gate lemmas' helpers (_distinct_pairs_chain): a step of the
+# refutation of some_eq from d, and of the proof of d from the refutation of
+# some_eq, each over the pair at the head of what is left of the two (the
+# second step of each for a disjunct equating the pair flipped), and the flip
+# of the last pair's disequality. Each is written once per file, before the
+# lemmas, when one of them names it; none depends on an axiom.
+_DISTINCT_REFUTE = ("distinct_or_step", "distinct_or_symm")
+_DISTINCT_BUILD = ("distinct_and_step", "distinct_and_symm")
+_DISTINCT_LAST_SYMM = "distinct_ne_symm"
+_DISTINCT_LEMMAS = (
+    ("distinct_or_step", (
+        "",
+        "private theorem distinct_or_step {a r t : Prop} (k : r -> Not t) : (Not a /\\ r) -> Not (a \\/ t) :=",
+        "  fun h s => s.elim h.1 (k h.2)",
+    )),
+    ("distinct_or_symm", (
+        "",
+        "private theorem distinct_or_symm {T : Sort _} {x y : T} {r t : Prop} (k : r -> Not t) :",
+        "    (Not (x = y) /\\ r) -> Not ((y = x) \\/ t) :=",
+        "  fun h s => s.elim (fun e => h.1 e.symm) (k h.2)",
+    )),
+    ("distinct_and_step", (
+        "",
+        "private theorem distinct_and_step {a r t : Prop} (k : Not t -> r) : Not (a \\/ t) -> (Not a /\\ r) :=",
+        "  fun h => And.intro (fun e => h (Or.inl e)) (k (fun e => h (Or.inr e)))",
+    )),
+    ("distinct_and_symm", (
+        "",
+        "private theorem distinct_and_symm {T : Sort _} {x y : T} {r t : Prop} (k : Not t -> r) :",
+        "    Not ((y = x) \\/ t) -> (Not (x = y) /\\ r) :=",
+        "  fun h => And.intro (fun e => h (Or.inl e.symm)) (k (fun e => h (Or.inr e)))",
+    )),
+    (_DISTINCT_LAST_SYMM, (
+        "",
+        "private theorem %s {T : Sort _} {x y : T} : Not (x = y) -> Not (y = x) :=" % _DISTINCT_LAST_SYMM,
+        "  fun h e => h e.symm",
+    )),
+)
+
+
+def _distinct_pairs_chain(matches, count, steps):
+    """A point-free chain over the pairs of a distinct whose some_eq has them in order, or None.
+
+    matches holds (pair position, flipped) per disjunct of some_eq
+    (_distinct_gate_contradiction); the chain is written only when disjunct
+    i equates pair i, for each of the count pairs. With steps
+    _DISTINCT_REFUTE it is `k : d -> Not some_eq`, with _DISTINCT_BUILD
+    `k : Not some_eq -> d`: one step a pair, each taking the pair's conjunct
+    of d (or disjunct of some_eq) at the head of the tail the step before
+    passed on, the last pair by id or _DISTINCT_LAST_SYMM. Nothing is
+    projected from d's root and nothing is bound, so the text is linear in
+    the pairs, and over the chunks of a wide distinct (_CHUNKED_OPERANDS)
+    every tail is at most a chunk long. As one Or.elim a disjunct, each
+    under a `fun _tail =>` nested in the one before and refuted by its
+    pair projected from d's root, the lemma of a distinct of 40 constants
+    under an or (distinct_under_an_or, 780 pairs) was one line of 3.74 MB
+    and ran out of heartbeats from 30 constants on; as a chain, 15 kB.
+    The caller ascribes the chain the type of its d side only, `d -> _` or
+    `_ -> d`: each step's d operands are then known from the step around it
+    and each some_eq operand is a metavariable for the next step's, matched
+    against some_eq once, at the end. Unascribed (elaborated from its head,
+    every step's arguments metavariables for the next step's), the lemma of
+    3,160 pairs took Lean 10 s; ascribed some_eq too (each step's tail of
+    some_eq assigned to a metavariable, as long as the tail), 1.2 s, and
+    6.0 s at 7,140 pairs; ascribed its d side, 0.7 s at 7,140 pairs.
+    """
+    if len(matches) != count or any(position != index for index, (position, _) in enumerate(matches)):
+        return None
+    last = _DISTINCT_LAST_SYMM if matches[-1][1] else "id"
+    return "".join("(%s " % steps[flipped] for _, flipped in matches[:-1]) + last + ")" * (count - 1)
+
+
 def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, formulas):
     """Refute a distinct over terms against the disjunction of its pairwise equalities.
 
@@ -10044,11 +10727,18 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
     two arguments of d (in either orientation) and is refuted by the pair's
     conjunct; with both denied, every pair must have a disjunct, which
     builds d. Any other disjunct, or a missing pair, leaves the clause
-    unproved (the exporter accepts the same two shapes).
+    unproved (the exporter accepts the same two shapes). When the disjuncts
+    are the pairs in order, as Z3 writes some_eq, either proof is one chain
+    of a step a pair (_distinct_pairs_chain); otherwise each disjunct is
+    refuted under a binder of its own, by its pair projected from d's root,
+    or each pair is built from the disjunct injected into some_eq.
     """
     arguments = graph.arguments(distinct)
     pairs = [(terms[left], terms[right])
              for index, left in enumerate(arguments) for right in arguments[index + 1:]]
+    first = {}  # pair -> its first position
+    for position, pair in enumerate(pairs):
+        first.setdefault(pair, position)
     for key, other in facts.items():
         some_eq = formulas[key]
         if key[1] != truth or some_eq == distinct:
@@ -10062,14 +10752,17 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
             if graph.kind(disjunct) != z3.Z3_OP_EQ or len(operands) != 2 or not graph.is_term(operands[0]):
                 break
             left, right = terms[operands[0]], terms[operands[1]]
-            if (left, right) in pairs:
-                matches.append((pairs.index((left, right)), False))
-            elif (right, left) in pairs:
-                matches.append((pairs.index((right, left)), True))
+            if (left, right) in first:
+                matches.append((first[left, right], False))
+            elif (right, left) in first:
+                matches.append((first[right, left], True))
             else:
                 break
         else:
             if truth:
+                chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_REFUTE)
+                if chain is not None:
+                    return "((%s : %s -> _) %s %s)" % (chain, _formula(graph, distinct), proof, other)
                 refutations = ["(fun _eq => %s %s)" % (_project(position, len(pairs), proof),
                                                         "(Eq.symm _eq)" if flipped else "_eq")
                                for position, flipped in matches]
@@ -10077,6 +10770,9 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
                 for refutation in reversed(refutations[:-1]):
                     branch = "(fun _tail => Or.elim _tail %s %s)" % (refutation, branch)
                 return "(%s %s)" % (branch, other)
+            chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_BUILD)
+            if chain is not None:
+                return "(%s ((%s : _ -> %s) %s))" % (proof, chain, _formula(graph, distinct), other)
             covering = {}  # pair position -> (first disjunct index equating it, flipped)
             for index, (position, flipped) in enumerate(matches):
                 covering.setdefault(position, (index, flipped))
@@ -10265,9 +10961,117 @@ def _gate_key(graph, terms, node, cache):
     return key
 
 
+def _or_gate_lemma(graph, node):
+    """Prove the or gate's clause (or (not S) d1 ... dn) of S = (or d1 ... dn), or None for any other clause.
+
+    The clause renders as `Or (Not S) T` with T S's own body, so S proved
+    by contradiction from the clause's refutation injected left proves T:
+    `_not_clause (Or.inr s)`, and Lean unfolds S against T once. Nothing
+    is bound a disjunct. The general proof below binds every literal's
+    refutation, injected as deep as its position into the clause, and
+    refutes S by one Or.elim a disjunct, nested: text quadratic in the
+    width and Lean's time about cubic (true_disjunction_of_false_atoms,
+    2026-12-05: 15.5 s on the lemma at 300 atoms, out of heartbeats at
+    400; 46.5 MB of lemma at 3,200). Only the literals after (not S) being
+    S's arguments in order, which the sat.smt core writes, are proved
+    this way; any other order falls through.
+    """
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    if len(literals) < 2 or graph.kind(literals[0]) != z3.Z3_OP_NOT:
+        return None
+    gate = graph.arguments(literals[0])[0]
+    if graph.kind(gate) != z3.Z3_OP_OR or tuple(graph.arguments(gate)) != tuple(literals[1:]):
+        return None
+    return _clause_by_contradiction(graph, node, {conclusion, gate}, [
+        "  _not_clause (Or.inr (@Decidable.byContradiction %s _df%d (fun _value => _not_clause (Or.inl _value))))" % (
+            _formula(graph, gate), gate)])
+
+
+# The steps of the and gate's direct proof (_and_gate_lemma): from the
+# refutation of a tail (or (not a) t) of the clause, a by its decidability and
+# the and's rest from the refutation of t; the last operand from the
+# refutation of its (not a). Each is written once per file, before the lemmas,
+# when a lemma names it; neither depends on an axiom.
+_AND_GATE_STEP = "and_gate_step"
+_AND_GATE_LAST = "and_gate_last"
+_AND_GATE_LEMMAS = (
+    (_AND_GATE_STEP, (
+        "",
+        "private theorem %s {a r t : Prop} (d : Decidable a) (k : Not t -> r) :" % _AND_GATE_STEP,
+        "    Not (Not a \\/ t) -> (a /\\ r) :=",
+        "  fun h => And.intro (@Decidable.byContradiction a d (fun e => h (Or.inl e))) (k (fun e => h (Or.inr e)))",
+    )),
+    (_AND_GATE_LAST, (
+        "",
+        "private theorem %s {a : Prop} (d : Decidable a) : Not (Not a) -> a :=" % _AND_GATE_LAST,
+        "  fun h => @Decidable.byContradiction a d h",
+    )),
+)
+
+
+def _and_gate_lemma(graph, node):
+    """Prove the and gate's clause (or S (not a1) ... (not an)) of S = (and a1 ... an), or None for any other clause.
+
+    The clause renders as `Or S T`, T the refutations of S's operands in
+    order, so the refutation of T injected right builds S by one chain of
+    a step an operand (_AND_GATE_LEMMAS), each proving its operand by its
+    decidability from the head of the tail the step before passed on, and
+    S injected left refutes the clause. Nothing is bound a literal, so the
+    text is linear in the width. The chain is ascribed its S side only,
+    `_ -> S` (see _distinct_pairs_chain), which Lean unfolds through S's
+    chunks when S is wide (_CHUNKED_OPERANDS). The general proof below
+    binds every literal's refutation, injected as deep as its position
+    into the clause: text quadratic in the width, and Lean out of
+    heartbeats on the lemma from 400 operands (false_conjunction_of_true_atoms,
+    2026-12-05: 0.81 MB of lemma at 400 atoms, 46.8 MB at 3,200). Only the
+    literals after S being the negations of S's arguments in order, which
+    the sat.smt core writes, are proved this way; any other clause falls
+    through.
+    """
+    conclusion = graph.conclusion(node)
+    literals = graph.clause(conclusion)
+    if len(literals) < 3 or graph.kind(literals[0]) != z3.Z3_OP_AND:
+        return None
+    gate = literals[0]
+    operands = graph.arguments(gate)
+    if len(operands) + 1 != len(literals):
+        return None
+    for operand, literal in zip(operands, literals[1:]):
+        if graph.kind(literal) != z3.Z3_OP_NOT or graph.arguments(literal)[0] != operand:
+            return None
+    chain = "".join("(%s _df%d " % (_AND_GATE_STEP, operand) for operand in operands[:-1])
+    chain += "(%s _df%d)" % (_AND_GATE_LAST, operands[-1]) + ")" * (len(operands) - 1)
+    return _clause_by_contradiction(graph, node, {conclusion} | set(operands), [
+        "  _not_clause (Or.inl ((%s : _ -> %s) (fun _tail => _not_clause (Or.inr _tail))))" % (
+            chain, _formula(graph, gate))])
+
+
+def _clause_by_contradiction(graph, node, support, steps):
+    """The theorem def_axiom_N proving node's clause C by contradiction: (lines, support, term).
+
+    It takes a decidability witness _dfF of every formula F in support (C
+    among them), refutes C as `_not_clause`, and ends with steps, the lines
+    of the proof of False under it; term applies it as _def_axiom_lemma's
+    callers expect. The proofs of a clause by contradiction, the or and the
+    and gate's direct ones and the general one, state the theorem here.
+    """
+    conclusion = graph.conclusion(node)
+    support = sorted(support)
+    lines = ["", "private theorem def_axiom_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph))]
+    lines.extend("    [_df%d : Decidable %s]" % (formula, _formula(graph, formula)) for formula in support)
+    lines.extend([
+        "    : %s :=" % _formula(graph, conclusion),
+        "  @Decidable.byContradiction %s _df%d fun _not_clause =>" % (_formula(graph, conclusion), conclusion),
+    ])
+    lines.extend(steps)
+    term = "(@def_axiom_%d _atoms%s%s)" % (node, graph.valuation, "".join(" _df%d" % formula for formula in support))
+    return lines, support, term
+
+
 def _def_axiom_lemma(graph, terms, node):
     """Prove a Boolean gate clause independently of all input assertions."""
-    gate = _ite_gate_lemma(graph, terms, node)
+    gate = _ite_gate_lemma(graph, terms, node) or _or_gate_lemma(graph, node) or _and_gate_lemma(graph, node)
     if gate is not None:
         return gate
     conclusion = graph.conclusion(node)
@@ -10325,18 +11129,7 @@ def _def_axiom_lemma(graph, terms, node):
             break
     if contradiction is None:
         raise ReconstructionError("unsupported or invalid def-axiom clause at node %d" % node)
-    support = sorted(support)
-    lines = ["", "private theorem def_axiom_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph))]
-    lines.extend("    [_df%d : Decidable %s]" % (formula, _formula(graph, formula)) for formula in support)
-    lines.extend([
-        "    : %s :=" % _formula(graph, conclusion),
-        "  @Decidable.byContradiction %s _df%d fun _not_clause =>" % (_formula(graph, conclusion), conclusion),
-    ])
-    lines.extend(steps)
-    lines.append("  " + contradiction)
-    term = "(@def_axiom_%d _atoms%s%s)" % (node, graph.valuation,
-                                         "".join(" _df%d" % formula for formula in support))
-    return lines, support, term
+    return _clause_by_contradiction(graph, node, support, steps + ["  " + contradiction])
 
 
 def _linear_term(graph, node, scale, terms):
@@ -10671,20 +11464,34 @@ def _resolution(graph, terms, node):
             graph.kind(graph.conclusion(unit)) == z3.Z3_OP_NOT
             and terms[graph.arguments(graph.conclusion(unit))[0]] == terms[whole] for unit in units):
         literals = (whole,)
+    # A literal is eliminated by the first unit (in the order of units) that
+    # refutes it: (not X) for the literal X (True), or Y for the literal
+    # (not Y) (False), a unit that does both counting as (not X). The units
+    # are indexed by X and by their conclusion: comparing every literal with
+    # every unit was quadratic (a wide and gate's clause resolved against its
+    # n operands: 42 of 44 s of the reconstruction at 6,400 operands).
+    refuting, proving, trues = {}, {}, []
+    for order, unit in enumerate(units):
+        fact = graph.conclusion(unit)
+        if graph.kind(fact) == z3.Z3_OP_NOT:
+            refuting.setdefault(terms[graph.arguments(fact)[0]], []).append(order)
+        proving.setdefault(terms[fact], []).append(order)
+        if graph.kind(fact) == z3.Z3_OP_TRUE:
+            trues.append(unit)
     eliminations, matched_units = {}, set()
     for position, literal in enumerate(literals):
-        for unit in units:
-            fact = graph.conclusion(unit)
-            if graph.kind(fact) == z3.Z3_OP_NOT and terms[graph.arguments(fact)[0]] == terms[literal]:
-                eliminations.setdefault(position, (unit, True))
-                matched_units.add(unit)
-            elif graph.kind(literal) == z3.Z3_OP_NOT and terms[graph.arguments(literal)[0]] == terms[fact]:
-                eliminations.setdefault(position, (unit, False))
-                matched_units.add(unit)
-            elif graph.kind(literal) == z3.Z3_OP_FALSE and graph.kind(fact) == z3.Z3_OP_TRUE:
-                # The legacy core's theory axioms (or false l) resolved with
-                # the unit true; a false literal needs no unit (see branch).
-                matched_units.add(unit)
+        found = dict.fromkeys(refuting.get(terms[literal], ()), True)
+        if graph.kind(literal) == z3.Z3_OP_NOT:
+            for order in proving.get(terms[graph.arguments(literal)[0]], ()):
+                found.setdefault(order, False)
+        if found:
+            earliest = min(found)
+            eliminations[position] = (units[earliest], found[earliest])
+            matched_units.update(units[order] for order in found)
+    if any(graph.kind(literal) == z3.Z3_OP_FALSE for literal in literals):
+        # The legacy core's theory axioms (or false l) resolved with the unit
+        # true; a false literal needs no unit (see branch).
+        matched_units.update(trues)
     if set(units) != matched_units:
         raise ReconstructionError("unit-resolution has an unmatched unit at node %d" % node)
     kept = [pos for pos, lit in enumerate(literals) if pos not in eliminations and graph.kind(lit) != z3.Z3_OP_FALSE]
@@ -10875,23 +11682,27 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
     Its premise is a function from the hypotheses to False. With classical
     (the outlined lemmas of the arithmetic and uninterpreted slices, which
     take classical witnesses anyway) the clause is proved literal by literal
-    (_cases_lemma); otherwise by contradiction with the decidability witness
-    of the clause, each hypothesis refuted through the negated clause.
+    (_cases_lemma, in pieces above _CHUNKED_OPERANDS literals:
+    _cases_lemma_pieces); otherwise by contradiction with the decidability
+    witness of the clause, each hypothesis refuted through the negated
+    clause. Returns the term, the formulas whose witnesses it names, and
+    the declarations it names, which go before the outlined lemma holding
+    the step (empty but for the pieces).
     """
     premise, conclusion = graph.arguments(node)
     if graph.kind(graph.conclusion(premise)) != z3.Z3_OP_FALSE:
         raise ReconstructionError("lemma requires a proof of false at node %d" % node)
     if not hypotheses:
-        return "(False.elim _step_%d)" % premise, set()
+        return "(False.elim _step_%d)" % premise, set(), []
     if len(hypotheses) == 1:
         hypothesis = hypotheses[0]
         if (graph.kind(conclusion) == z3.Z3_OP_NOT
                 and terms[graph.arguments(conclusion)[0]] == terms[hypothesis]):
-            return "_step_%d" % premise, set()
+            return "_step_%d" % premise, set(), []
         if (graph.kind(hypothesis) == z3.Z3_OP_NOT
                 and terms[graph.arguments(hypothesis)[0]] == terms[conclusion]):
             return ("(@Decidable.byContradiction %s _df%d _step_%d)" % (
-                _formula(graph, conclusion), conclusion, premise)), {conclusion}
+                _formula(graph, conclusion), conclusion, premise)), {conclusion}, []
 
     literals = graph.clause(conclusion)
     arguments, decidable = [], {conclusion}
@@ -10929,8 +11740,11 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
             discharges.append((positive, False))
         else:
             discharges.append((negative, True))
+    if classical and len(literals) > _CHUNKED_OPERANDS:
+        declarations, term = _cases_lemma_pieces(graph, node, premise, literals, discharges)
+        return term, set(), declarations
     if classical:
-        return _cases_lemma(premise, len(literals), discharges), set()
+        return _cases_lemma(premise, len(literals), discharges), set(), []
     for hypothesis, (position, negated) in zip(hypotheses, discharges):
         if not negated:
             arguments.append(negated_literal(position))
@@ -10940,7 +11754,7 @@ def _lemma(graph, terms, node, hypotheses, classical=False):
             decidable.add(hypothesis)
     contradiction = "%s(_step_%d %s)" % ("".join(bindings), premise, " ".join(arguments))
     return ("(@Decidable.byContradiction %s _df%d (fun _not_clause => %s))" % (
-        _formula(graph, conclusion), conclusion, contradiction)), decidable
+        _formula(graph, conclusion), conclusion, contradiction)), decidable, []
 
 
 def _cases_lemma(premise, count, discharges):
@@ -10970,23 +11784,107 @@ def _cases_lemma(premise, count, discharges):
     QF_IDL vlsat3_c27 (7,539 clauses of up to 110 literals; 7.4 MB as
     chains) and 13 to 21% of the QF_UF gensys texts of 31.7 to 194.8 MB.
 
-    Nothing bounds or splits a chain, and Lean's time and memory on one
-    grow faster than its width: alone in a file, 2 s at 0.7 GB over 800
-    literals, 12 s at 1.6 GB over 1,600, 57 s at 4.9 GB over 3,200, and
-    over 4,800 the kernel stops at the 8 GB cap of check_lean.sh after 130
-    s (a rejection). The widest clause of a `lemma` step in the sample has
-    154 literals.
+    Lean's time and memory on one chain grow faster than its width: alone
+    in a file, 2 s at 0.7 GB over 800 literals, 12 s at 1.6 GB over 1,600,
+    57 s at 4.9 GB over 3,200, and over 4,800 the kernel stops at the 8 GB
+    cap of check_lean.sh after 130 s (a rejection). So a clause of more
+    than _CHUNKED_OPERANDS literals is proved in pieces instead
+    (_cases_lemma_pieces). The widest clause of a `lemma` step in the
+    sample had 154 literals on 2026-11-17, and 146 in the texts saved on
+    2026-12-04.
     """
+    return _classical_chain(count, _cases_refutation(premise, count, discharges))
+
+
+def _classical_chain(count, refuted, negations=()):
+    """A clause of count literals from refuted, the function from their refutations to False (_cases_lemma).
+
+    A literal at a position of negations is a negation (Not p) that refuted
+    takes as p itself (_CLASSICAL_NEGATION), not as the refutation Not (Not p).
+    """
+    levels = "".join("(%s " % (_CLASSICAL_NEGATION if position in negations else _CLASSICAL_DISJUNCT)
+                     for position in range(count - 1))
+    inner = _CLASSICAL_NEGATED_LAST if count - 1 in negations else _CLASSICAL_CONTRADICTION
+    if count == 1:
+        return "(%s %s)" % (inner, refuted)
+    return "%s%s%s %s)" % (levels, inner, ")" * (count - 2), refuted)
+
+
+def _cases_refutation(premise, count, discharges):
+    """The function from refutations `_nK` of a clause's count literals to False (_cases_lemma)."""
     needed = {position for position, _ in discharges}
     binders = " ".join("_n%d" % position if position in needed else "_" for position in range(count))
     arguments = " ".join(
         "(%s _n%d)" % (_CLASSICAL_CONTRADICTION, position) if negated else "_n%d" % position
         for position, negated in discharges)
-    refuted = "(fun %s => (_step_%d %s))" % (binders, premise, arguments)
-    if count == 1:
-        return "(%s %s)" % (_CLASSICAL_CONTRADICTION, refuted)
-    return "%s%s%s %s)" % (("(%s " % _CLASSICAL_DISJUNCT) * (count - 1), _CLASSICAL_CONTRADICTION,
-                           ")" * (count - 2), refuted)
+    return "(fun %s => (_step_%d %s))" % (binders, premise, arguments)
+
+
+def _cases_lemma_pieces(graph, node, premise, literals, discharges):
+    """A wide `lemma` step's clause proved by _cases_lemma's chain, cut every _AND_ELIM_STRIDE literals.
+
+    In one chain, each classical_or_intro's implicit arguments are the rest
+    of the clause and the type of the rest of the refutation, so Lean
+    assigns terms the clause's size at every level: on the negated distinct
+    of 56 and 80 pinned Int terms the steps' own declarations needed 9.4 and
+    16.3 thousand heartbeats a literal of their clauses of 1,539 and 3,159
+    literals, and at 100 terms (4,949 literals) the kernel ran out of memory
+    (iter-150). Here piece K of the clause L0 \\/ ... \\/ L(n-1) is the
+    theorem clause_N_pK : clause_N_rK -> clause_N_tK over two definitions,
+    the refutation's type from L(32K) on and the clause's tail from there,
+
+        clause_N_rK := (Not L(32K)) -> ... -> (Not L(32K+31)) -> clause_N_r(K+1)
+        clause_N_tK := (Or L(32K) (... (Or L(32K+31) clause_N_t(K+1))))
+
+    (the last ones end in False and in L(n-1)), proved by 32 levels of the
+    chain over clause_N_p(K+1), the last by contradiction. No implicit
+    argument holds more than a piece. Unfolded, clause_N_t0 is the clause's
+    own definition, and the step is clause_N_p0 applied to the refutation
+    of _cases_refutation, whose binders take their types from clause_N_r0.
+    The declarations are about 102 bytes a literal (the chain's 33), and
+    the 56- and 80-term certificates verify in 6.2 and 27.1 s at 1.62 and
+    2.54 GB (20.2 and 134.8 s at 3.06 and 5.79 GB as chains). Returns the
+    declarations and the step's term.
+    """
+    return _classical_pieces(graph, "clause_%d" % node, literals,
+                             _cases_refutation(premise, len(literals), discharges))
+
+
+def _classical_pieces(graph, name, literals, refuted, negations=()):
+    """The clause of literals from refuted in pieces named after name (_cases_lemma_pieces): declarations, term.
+
+    A literal at a position of negations is a negation refuted takes as its
+    argument (_classical_chain).
+    """
+    binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
+    applied = " _atoms" + graph.valuation
+    rendered = [_formula(graph, literal) for literal in literals]
+    refutations = [_formula(graph, graph.arguments(literal)[0]) if position in negations else "(Not %s)" % part
+                   for position, (literal, part) in enumerate(zip(literals, rendered))]
+    pieces = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
+    lines = []
+    for piece in reversed(range(pieces)):  # each piece names the next one
+        start = piece * _AND_ELIM_STRIDE
+        parts = rendered[start:start + _AND_ELIM_STRIDE]
+        if piece + 1 < pieces:
+            refutation, tail, inner = ("(%s_%s%d%s)" % (name, kind, piece + 1, applied) for kind in "rtp")
+            disjuncts = parts + [tail]
+        else:
+            refutation, disjuncts = "False", parts
+            inner = _CLASSICAL_NEGATED_LAST if len(rendered) - 1 in negations else _CLASSICAL_CONTRADICTION
+        levels = len(disjuncts) - 1
+        lines.extend([
+            "",
+            "private def %s_r%d %s : Prop :=" % (name, piece, binder),
+            "  %s" % " -> ".join(refutations[start:start + _AND_ELIM_STRIDE] + [refutation]),
+            "private def %s_t%d %s : Prop :=" % (name, piece, binder),
+            "  %s" % _fold("Or", disjuncts, "False"),
+            "private theorem %s_p%d %s" % (name, piece, binder),
+            "    : (%s_r%d%s) -> (%s_t%d%s) :=" % (name, piece, applied, name, piece, applied),
+            "  %s%s%s" % ("".join("(%s " % (_CLASSICAL_NEGATION if start + level in negations else _CLASSICAL_DISJUNCT)
+                                  for level in range(levels)), inner, ")" * levels),
+        ])
+    return lines, "(%s_p0%s %s)" % (name, applied, refuted)
 
 
 def _outline_weight(graph, node):
@@ -11086,6 +11984,54 @@ def _witness_formula(graph, name):
     return _formula(graph, int(name[3:])) if name.startswith("_df") else "(_atoms %d)" % int(name[2:])
 
 
+def _classical_witnesses_in_place(graph, body, conclusion, decidable):
+    """A classical lemma's lines with each witness written in place, above _CLASSICAL_WITNESS_LETS witnesses.
+
+    decidable: the witnesses the lines name. Returns the lines and the
+    witnesses still to bind by a let: all of them (lines unchanged) for a
+    lemma naming at most _CLASSICAL_WITNESS_LETS or binding a name of a
+    witness's shape itself (_WITNESS_BINDER), else none.
+    """
+    if (len(decidable) <= _CLASSICAL_WITNESS_LETS
+            or any(_WITNESS_BINDER.search(line) for line in body + conclusion)):
+        return body, conclusion, decidable
+    in_place = {name: "(Classical.propDecidable %s)" % _witness_formula(graph, name) for name in decidable}
+
+    def rewrite(lines):
+        return [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line) for line in lines]
+
+    return rewrite(body), rewrite(conclusion), []
+
+
+def _witness_definitions(graph, signature, chunks):
+    """The structures bundling the outlined lemmas' witnesses, a field a witness (_WITNESS_CHUNK)."""
+    lines = []
+    for index, chunk in enumerate(chunks):
+        lines.extend(["", "private structure Witnesses_c%d %s : Type where" % (index, signature)])
+        lines.extend("  %s : Decidable %s" % (name[1:], _witness_formula(graph, name)) for name in chunk)
+    lines.extend(["", "private structure Witnesses %s : Type where" % signature])
+    lines.extend("  c%d : Witnesses_c%d _atoms%s" % (index, index, graph.valuation) for index in range(len(chunks)))
+    return lines
+
+
+def _witness_introductions(graph, signature, chunks):
+    """The theorems introducing a chunk of witnesses each, constructively, for the theorem's continuation.
+
+    `refute_with_witnesses_cK` nests the chunk's refute_with_decidable, so
+    the theorem nests one `fun` a chunk, not one a witness (_WITNESS_CHUNK).
+    """
+    lines = []
+    for index, chunk in enumerate(chunks):
+        lines.extend([
+            "",
+            "private theorem refute_with_witnesses_c%d %s" % (index, signature),
+            "    (k : Witnesses_c%d _atoms%s -> False) : False :=" % (index, graph.valuation),
+        ])
+        lines.extend("  refute_with_decidable %s fun %s =>" % (_witness_formula(graph, name), name) for name in chunk)
+        lines.append("  k (Witnesses_c%d.mk%s)" % (index, "".join(" " + name for name in chunk)))
+    return lines
+
+
 # A unit resolution that keeps one literal is the clause's proof with every
 # other literal cut off by field notation, `(_step_N.resolve_left u)` and so on
 # (_resolution): Or.resolve_* infer its type from the clause's, the kept
@@ -11168,6 +12114,21 @@ _CLASSICAL_DISJUNCT_LEMMA = [
     "private theorem %s {p q r : Prop} (g : r -> q) (f : Not p -> r) : p \\/ q :=" % _CLASSICAL_DISJUNCT,
     "  @Decidable.byCases p (p \\/ q) (Classical.propDecidable p) (fun _p => Or.inl _p) (fun _n => Or.inr (g (f _n)))",
 ]
+# The same for a literal Not p whose refutation is taken as p itself (an euf
+# lemma's refuted equality, _congruence_proof), and the last such literal of a
+# clause: the refutation is the literal.
+_CLASSICAL_NEGATION = "classical_not_intro"
+_CLASSICAL_NEGATION_LEMMA = [
+    "",
+    "private theorem %s {p q r : Prop} (g : r -> q) (f : p -> r) : (Not p) \\/ q :=" % _CLASSICAL_NEGATION,
+    "  @Decidable.byCases p ((Not p) \\/ q) (Classical.propDecidable p) (fun _p => Or.inr (g (f _p)))"
+    " (fun _n => Or.inl _n)",
+]
+_CLASSICAL_NEGATED_LAST = "classical_not_last"
+_CLASSICAL_NEGATED_LAST_LEMMA = [
+    "",
+    "private theorem %s {p : Prop} (f : p -> False) : Not p := f" % _CLASSICAL_NEGATED_LAST,
+]
 
 
 def _classical_contradictions(graph, lines):
@@ -11177,7 +12138,8 @@ def _classical_contradictions(graph, lines):
     that the lemma binds by `let _dfN := Classical.propDecidable F`; the
     helper takes F from the expected type or from h. In the QF_IDL
     DTP_k2_n35 refutation these heads and lets were 1.9 MB of 27.7 MB.
-    A witness used otherwise (as an instance argument) keeps its let.
+    A witness used otherwise (as an instance argument) keeps its let, or is
+    written in place in a lemma naming many (_CLASSICAL_WITNESS_LETS).
     """
     text = "\n".join(lines)
     for formula in sorted({int(name) for name in re.findall(r"\b_df(\d+)\b", text)}):
@@ -11186,12 +12148,12 @@ def _classical_contradictions(graph, lines):
     return text.split("\n") if lines else lines
 
 
-def _import_value(node, classical, witnesses):
+def _import_value(node, witnesses):
     """The application of an outlined lemma that imports it into another."""
-    return "proof_step_%d _inputs%s" % (node, "" if classical else "".join(" " + name for name in witnesses[node]))
+    return "proof_step_%d _inputs%s" % (node, " _witnesses" if witnesses[node] else "")
 
 
-def _merge_single_imports(graph, dependencies, local, external, needed, body, conclusion, classical, witnesses):
+def _merge_single_imports(graph, dependencies, local, external, needed, body, conclusion, witnesses):
     """Return the lemmas an outlined lemma imports by a let, and its body and conclusion lines.
 
     A lemma used once in the lemma importing it is applied at that use,
@@ -11222,14 +12184,13 @@ def _merge_single_imports(graph, dependencies, local, external, needed, body, co
         node = int(match.group(3))
         if node not in merged:
             return match.group(0)
-        return "%slet _step_%d := %s%s" % (match.group(1), node, _import_value(node, classical, witnesses),
-                                           match.group(4))
+        return "%slet _step_%d := %s%s" % (match.group(1), node, _import_value(node, witnesses), match.group(4))
 
     def use(match):
         node = int(match.group(0)[6:])
         if node not in merged or dependencies[node]:
             return match.group(0)
-        return "(%s)" % _import_value(node, classical, witnesses)
+        return "(%s)" % _import_value(node, witnesses)
 
     def merge(lines):
         text = re.sub(r"^( *)let (_step_(\d+)) := \2((?: _hyp\d+)+)$", application, "\n".join(lines), flags=re.M)
@@ -11243,10 +12204,11 @@ def _merge_single_imports(graph, dependencies, local, external, needed, body, co
 # A step's application to its hypotheses inside the step using it: the
 # re-application of a step bound at the top level (`let _step_N := _step_N
 # _hyp...`) or of an imported lemma (`let _step_N := proof_step_N _inputs
-# _hyp...`, decidability witnesses before the hypotheses in the propositional
-# slice). Its arguments are hypotheses and witnesses only, never another
-# step, so no application substituted here names a step pending beside it.
-_REAPPLICATION = re.compile(r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp|df?)\d+)+)$")
+# _hyp...`, in the propositional slice the bundle of witnesses `_witnesses`
+# before the hypotheses; no single witness is passed). Its arguments are
+# hypotheses and that bundle only, never another step, so no application
+# substituted here names a step pending beside it.
+_REAPPLICATION = re.compile(r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp\d+|witnesses))+)$")
 
 
 def _reapplications_in_place(lines):
@@ -11281,21 +12243,28 @@ def _reapplications_in_place(lines):
     return result
 
 
-def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
+def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, declarations=None):
     """Check proof subgraphs separately instead of one enormous nested term.
 
-    Returns the Lean lines and the decidability witnesses the root lemma takes
-    as parameters. The arithmetic and uninterpreted slices already report the
-    standard axioms, so their lemmas take classical witnesses locally; the
-    propositional slice stays axiom-free by receiving every witness as a
-    parameter that the main theorem introduces constructively. Each lemma
+    Returns the Lean lines and the chunks of decidability witnesses the root
+    lemma takes (_WITNESS_CHUNK). The arithmetic and uninterpreted slices
+    already report the standard axioms, so their lemmas take classical
+    witnesses locally (a let each, or in place above _CLASSICAL_WITNESS_LETS);
+    the propositional slice stays axiom-free by receiving
+    every witness in one parameter, `_witnesses`, whose chunks the main
+    theorem introduces constructively. A witness is numbered where a lemma
+    first uses it, lemma by lemma, so its projection is written with the
+    lemma and the structures are inserted before the first one. Each lemma
     binds the conjunction tails its and-elims start from (tails, see
     _and_elim) after the premise they project. A step bound inside another
-    (_step_blocks) is part of that step's lines.
+    (_step_blocks) is part of that step's lines. declarations gives, by
+    step, the declarations its term names (_lemma), written before the
+    lemma holding the step.
     """
+    declarations = declarations or {}
     classical = bool(graph.arithmetic or graph.uninterpreted)
     lines = _input_definitions(graph, signature)
-    head = len(lines)
+    inputs = len(lines)
     # The interpretation is implicit in each lemma, determined by the type of
     # _inputs: a lemma is imported as `proof_step_N _inputs`.
     implicit = re.sub(r"\((_\w+ : [^()]*)\)", r"{\1}", signature)
@@ -11303,7 +12272,12 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
         # A binder whose type has parentheses would stay explicit, and every
         # `proof_step_N _inputs` import would be ill-typed.
         raise ReconstructionError("cannot make the interpretation implicit: %s" % signature)
-    witnesses = {}
+    # witnesses: whether each lemma takes `_witnesses`; order: the witnesses' numbers.
+    witnesses, order = {}, {}
+
+    def projection(match):
+        return "_witnesses.c%d.%s" % (order[match.group(0)] // _WITNESS_CHUNK, match.group(0)[1:])
+
     for root in sorted(boundaries):
         local, external, pending = set(), set(), [root]
         while pending:
@@ -11328,41 +12302,47 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries):
         else:
             conclusion = [line[2:] for line in steps[root][1:]]
         imports, body, conclusion = _merge_single_imports(graph, dependencies, local, external, needed,
-                                                          body, conclusion, classical, witnesses)
+                                                          body, conclusion, witnesses)
         body, conclusion = _reapplications_in_place(body), _reapplications_in_place(conclusion)
         if classical:
             body, conclusion = _classical_contradictions(graph, body), _classical_contradictions(graph, conclusion)
-        decidable = set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion)))
-        if not classical:
-            for node in external:
-                decidable.update(witnesses[node])
-        witnesses[root] = sorted(decidable, key=_witness_key)
+        decidable = sorted(set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion))), key=_witness_key)
+        if classical:
+            witnesses[root] = False
+            body, conclusion, decidable = _classical_witnesses_in_place(graph, body, conclusion, decidable)
+        else:
+            for name in decidable:
+                order.setdefault(name, len(order))
+            if decidable:
+                body = [re.sub(r"\b_df?\d+\b", projection, line) for line in body]
+                conclusion = [re.sub(r"\b_df?\d+\b", projection, line) for line in conclusion]
+            witnesses[root] = bool(decidable) or any(witnesses[node] for node in external)
         result = _formula(graph, graph.conclusion(root))
         for hypothesis in reversed(dependencies[root]):
             result = "(%s -> %s)" % (_formula(graph, hypothesis), result)
+        for node in sorted(local):
+            lines.extend(declarations.get(node, ()))
         lines.extend([
             "",
             "private theorem proof_step_%d %s" % (root, implicit),
             "    (_inputs : Inputs _atoms%s)" % graph.valuation,
         ])
+        if witnesses[root]:
+            lines.append("    (_witnesses : Witnesses _atoms%s)" % graph.valuation)
+        lines.append("    : %s :=" % result)
         if classical:
-            lines.append("    : %s :=" % result)
-            for name in witnesses[root]:
+            for name in decidable:
                 lines.append("  let %s := Classical.propDecidable %s" % (name, _witness_formula(graph, name)))
-        else:
-            lines.extend("    (%s : Decidable %s)" % (name, _witness_formula(graph, name))
-                         for name in witnesses[root])
-            lines.append("    : %s :=" % result)
         for node in imports:
-            lines.append("  let _step_%d := %s" % (node, _import_value(node, classical, witnesses)))
+            lines.append("  let _step_%d := %s" % (node, _import_value(node, witnesses)))
             lines.extend(_tail_lets(node, needed.get(node, 0)))
         lines.extend(body)
         lines.extend(conclusion)
-    if classical and any(_CLASSICAL_DISJUNCT in line for line in lines):
-        lines[head:head] = _CLASSICAL_DISJUNCT_LEMMA
-    if classical and any(_CLASSICAL_CONTRADICTION in line for line in lines):
-        lines[head:head] = _CLASSICAL_CONTRADICTION_LEMMA
-    return lines, ([] if classical else witnesses[graph.proof])
+    names = sorted(order, key=order.get)
+    chunks = [names[start:start + _WITNESS_CHUNK] for start in range(0, len(names), _WITNESS_CHUNK)]
+    if chunks:
+        lines[inputs:inputs] = _witness_definitions(graph, signature, chunks)
+    return lines, (chunks if witnesses[graph.proof] else [])
 
 
 def reconstruct(source, certificate):
@@ -11546,6 +12526,7 @@ def reconstruct(source, certificate):
             definitions.extend(_formula_definitions(graph, node, signature, atom_indices))
     if graph.generic:
         lines.extend(_generic_index_definitions(graph, signature) + late)
+    lemmas = len(lines)  # where the lemmas start, and the helpers they name go
     rewrites, def_axioms, th_lemmas, decidable_atoms, decidable_formulas = {}, {}, {}, set(), set()
     for node in range(len(graph.nodes)):
         if graph.kind(node) == z3.Z3_OP_PR_TH_LEMMA:
@@ -11555,11 +12536,14 @@ def reconstruct(source, certificate):
             elif graph.decl(node).parameters[0] == "pb":
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
             else:
+                pieces, congruence = _congruence_proof(graph, node, variable_indices)
                 lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
                                            opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(_farkas_combination(graph, node)
+                                           structural=(congruence
+                                                       or _farkas_combination(graph, node)
                                                        or _product_combination(graph, node)
                                                        or _split_combination(graph, node)))
+                lemma = pieces + lemma
             lines.extend(lemma)
             th_lemmas[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
@@ -11576,7 +12560,7 @@ def reconstruct(source, certificate):
     for position, assertion in enumerate(graph.assertions):
         assumptions.setdefault(terms[assertion], position)
     outline = sum(graph.decl(n).range == "Proof" for n in range(len(graph.nodes))) > _OUTLINE_PROOF_STEPS
-    step_terms = {}
+    step_terms, step_declarations = {}, {}
     tails = {}  # and-elim node -> the (premise, operand) tail it projects from
     hypothesis_formulas, dependencies = {}, {}
     ite_congruence = False
@@ -11602,8 +12586,9 @@ def reconstruct(source, certificate):
                 raise ReconstructionError("true-axiom must conclude true at node %d" % node)
             term = "True.intro"
         elif graph.kind(node) == z3.Z3_OP_PR_LEMMA:
-            term, support = _lemma(graph, terms, node, dependencies[node],
-                                   classical=outline and bool(graph.arithmetic or graph.uninterpreted))
+            term, support, step_declarations[node] = _lemma(
+                graph, terms, node, dependencies[node],
+                classical=outline and bool(graph.arithmetic or graph.uninterpreted))
             decidable_formulas.update(support)
             dependencies[node] = ()
         elif graph.kind(node) == z3.Z3_OP_PR_MODUS_PONENS:
@@ -11652,11 +12637,12 @@ def reconstruct(source, certificate):
     step_terms = _reference_hypotheses(step_terms, direct)
     boundaries = _outline_boundaries(graph, direct) if outline else set()
     step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | {premise for premise, _ in tails.values()})
-    witnesses = []
+    chunks = []
     if outline:
-        outlined, witnesses = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries)
+        outlined, chunks = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
+                                          step_declarations)
         lines.extend(outlined)
-    if witnesses or (not outline and (decidable_atoms or decidable_formulas)):
+    if chunks or (not outline and (decidable_atoms or decidable_formulas)):
         # A continuation ending in False can eliminate the temporary decidability
         # assumptions constructively, preserving the original theorem statement.
         lines.extend([
@@ -11665,16 +12651,17 @@ def reconstruct(source, certificate):
             "    (k : Decidable p -> False) : False :=",
             "  k (.isFalse (fun hp => k (.isTrue hp)))",
         ])
+    lines.extend(_witness_introductions(graph, signature, chunks))
     lines.extend(["", "theorem unsat " + signature])
     for position, assertion in enumerate(graph.assertions):
         lines.append("    (_h%d : %s)" % (position, _formula(graph, assertion)))
     lines.append("    : False :=")
     if outline:
-        for name in witnesses:
-            lines.append("  refute_with_decidable %s fun %s =>" % (_witness_formula(graph, name), name))
+        for index in range(len(chunks)):
+            lines.append("  refute_with_witnesses_c%d _atoms%s fun _w%d =>" % (index, graph.valuation, index))
         lines.append("  @proof_step_%d _atoms%s %s%s" % (
             graph.proof, graph.valuation, _input_term(len(graph.assertions)),
-            "".join(" " + name for name in witnesses)))
+            " (Witnesses.mk%s)" % "".join(" _w%d" % index for index in range(len(chunks))) if chunks else ""))
     else:
         for atom in sorted(decidable_atoms):
             lines.append("  refute_with_decidable (_atoms %d) fun _d%d =>" % (atom, atom))
@@ -11684,6 +12671,22 @@ def reconstruct(source, certificate):
         for node, block in step_blocks.items():
             lines.extend(_reapplications_in_place(block) + _tail_lets(node, needed.get(node, 0)))
         lines.append("  _step_%d" % graph.proof)
+    # The propositional prover's lemmas may name it, wherever they are written.
+    if any("(%s " % _RESOLVE_SECOND in line for line in lines[lemmas:]):
+        lines[lemmas:lemmas] = _RESOLVE_SECOND_LEMMA
+    # So may the outlined lemmas' clauses (_cases_lemma) and the euf lemmas'
+    # congruence proofs (_congruence_proof), the classical helpers.
+    for name, lemma in ((_CLASSICAL_NEGATED_LAST, _CLASSICAL_NEGATED_LAST_LEMMA),
+                        (_CLASSICAL_NEGATION, _CLASSICAL_NEGATION_LEMMA),
+                        (_CLASSICAL_DISJUNCT, _CLASSICAL_DISJUNCT_LEMMA),
+                        (_CLASSICAL_CONTRADICTION, _CLASSICAL_CONTRADICTION_LEMMA)):
+        if any(name in line for line in lines[lemmas:]):
+            lines[lemmas:lemmas] = lemma
+    # And the alldiff gate lemmas' chains (_distinct_pairs_chain) and the and
+    # gate's (_and_gate_lemma).
+    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS:
+        if any(name in line for line in lines[lemmas:]):
+            lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:

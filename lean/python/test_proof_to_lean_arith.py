@@ -1074,7 +1074,9 @@ def bridged_comparisons(count):
     Not b, b or 1 <= x, and x < 1 refute one another; the other count
     conjuncts, 1 <= yi or yi < 1, are not needed. Z3 logs 1 <= x as a unit
     (the clause under the asserted not b), which a cnf lemma ties to the
-    assertion, and the lemma's leaves are the comparisons of the whole
+    assertion (export_over_the_assertion; by default above 64 conjuncts
+    the lemma is over the two leaves that imply the unit), and the lemma's
+    leaves are the comparisons of the whole
     assertion: every pair 1 <= t and t < 1 is bridged (_leaf_bridges), as
     the 665 pairs of comparisons Z3 logged the other way round are in the
     cnf lemma of QF_LRA tta_startup simple_startup_15nodes.
@@ -1084,6 +1086,20 @@ def bridged_comparisons(count):
     lines.append("(assert (and (not b) (or b (<= 1.0 x)) (< x 1.0)")
     lines += ["  (or (<= 1.0 y%d) (< y%d 1.0))" % (index, index) for index in range(count)]
     return "\n".join(lines + ["))", "(check-sat)", ""])
+
+
+def export_over_the_assertion(source):
+    """The clause-log certificate of source with assumed clauses tied to the assertion, not its leaves.
+
+    Above _LEAF_FIRST_SOURCES the replay ties a clause to the leaf
+    conjuncts that imply it before it checks the whole and: (not b) and
+    (or b (<= 1.0 x)) for the unit of bridged_comparisons. A cnf lemma over
+    the assertion, which the replay still writes when no core of the leaves
+    is found or the core is a large part of the assertion, needs the ands
+    checked first.
+    """
+    with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+        return proof_certificate.export_clause_log_certificate(source)
 
 
 def _stated_fact_lemmas(certificate, text):
@@ -1135,7 +1151,10 @@ class TestNormalizedRewriteLinks(unittest.TestCase):
 
     def test_disjuncts_of_a_wide_false_disjunction_are_refuted_from_tails(self):
         # Refuting disjunct i from the disjunction itself took i steps of
-        # mt Or.inr; from the tail bound a stride before it, at most a stride.
+        # mt Or.inr; from the tail bound a stride before it, at most a stride
+        # (_REFUTED_STRIDE, the disjunction being wider than
+        # _AND_ELIM_STRIDE). Only the tails are bound: the two refutations
+        # used are written in their one use.
         width = 4 * proof_to_lean._AND_ELIM_STRIDE + 3
         leaves = [("leaf", index, "_atom%d" % index) for index in range(width)]
         # The last two disjuncts, assumed, are refuted from the negated disjunction.
@@ -1144,8 +1163,10 @@ class TestNormalizedRewriteLinks(unittest.TestCase):
         lines = prover.refutation(last, [(negation, "_h")])
         self.assertIsNotNone(lines)
         depths = [line.count("(mt (@Or.inr _ _)") for line in lines]
-        self.assertEqual(depths.count(proof_to_lean._AND_ELIM_STRIDE), 4)  # the tails
-        self.assertLessEqual(max(depths), proof_to_lean._AND_ELIM_STRIDE)
+        tails = width // proof_to_lean._REFUTED_STRIDE
+        self.assertEqual(depths.count(proof_to_lean._REFUTED_STRIDE), tails)
+        self.assertLessEqual(max(depths), proof_to_lean._REFUTED_STRIDE)
+        self.assertEqual(sum(line.startswith("have ") for line in lines), tails)
         source = ["theorem refuted (_atoms : Nat -> Prop)%s" % "".join(" (%s : Prop)" % name for _, _, name in leaves),
                   "    (_h : %s) : Not %s := by" % tuple(proof_to_lean._render_structure(structure)
                                                       for structure in (negation, last))]
@@ -2045,7 +2066,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         # than the 1,000,000 it has.
         count = 400
         source = bridged_comparisons(count)
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = export_over_the_assertion(source)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = _stated_fact_lemmas(certificate, text)
         self.assertEqual(len(lemmas), 2)
@@ -2160,7 +2181,7 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         # facts (7.3 s at 800 pairs, 14.4 s here), where the `have`s ran
         # both lemmas out of them at 800 pairs.
         source = bridged_comparisons(1600)
-        certificate = proof_certificate.export_clause_log_certificate(source)
+        certificate = export_over_the_assertion(source)
         text = proof_to_lean.reconstruct(source, certificate)
         lemmas = _stated_fact_lemmas(certificate, text)
         self.assertEqual([len(binders) for _, _, binders, _ in lemmas], [1601, 1601])
@@ -2181,7 +2202,9 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         certificate = proof_certificate.export_clause_log_certificate(source)
         text = proof_to_lean.reconstruct(source, certificate)
         ((name, lemma, binders, proofs),) = _stated_fact_lemmas(certificate, text)
-        self.assertGreater(len(binders), 500)
+        # 694 facts until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; 276 since
+        # (4.7 MB of Lean, verified in 64 s at a 4.0 GB peak on 2026-12-07).
+        self.assertGreater(len(binders), 250)
         self.assertEqual(len(proofs), len(binders))
         self.assertNotRegex(lemma, r"have _f\d+ : [^\n]* := by")
         _, report = lean_test_support.check(self, source, certificate, text=text)

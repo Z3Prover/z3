@@ -2847,17 +2847,28 @@ class TestClauseLogReplay(unittest.TestCase):
             checked.append(claim.decl().kind())
             return original(replay, claim)
 
-        def assume(literals):
+        def assume(literals, leaf_first_sources=proof_clause_log._LEAF_FIRST_SOURCES):
             assertions, fragment = proof_certificate.parse_assertions(source, context)
             replay = proof_clause_log._Replay(source, fragment, assertions, context)
             self.assertGreater(len(replay.assumption_sources), 2 * width - 2)
             checked.clear()
-            with patch.object(proof_clause_log._Replay, "_check", check):
+            with patch.object(proof_clause_log._Replay, "_check", check), \
+                    patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", leaf_first_sources):
                 self.assertIsNotNone(replay.assume(literals))
             return replay.dag.rule_counts
 
-        # Implied by the assertion, equivalent to no conjunct: one check.
+        # Implied by the assertion, equivalent to no conjunct: no check for
+        # equivalence. The assertion (599 sources) is above
+        # _LEAF_FIRST_SOURCES, so the leaves that imply the clause, (or p0 q)
+        # or (or p1 q), are found before it is checked: no solver check, and
+        # a lemma over one leaf.
         counts = assume([p[0], q, p[1]])
+        self.assertEqual(checked, [])
+        self.assertEqual((counts["th-lemma"], counts["asserted"]), (1, 1))
+        self.assertIn(counts["and-elim"], (1, 2))
+        # With the assertion checked before its leaves: one check, the
+        # implication, and a lemma over the assertion.
+        counts = assume([p[0], q, p[1]], proof_clause_log._CHECKED_CONJUNCTS)
         self.assertEqual(checked, [z3.Z3_OP_IMPLIES])
         self.assertEqual((counts["th-lemma"], counts["and-elim"]), (1, 0))
         # Equivalent to the conjunct over p5 and q, which the keys do not
@@ -2881,7 +2892,9 @@ class TestClauseLogReplay(unittest.TestCase):
         # check or a failed equivalence check that makes the clause false,
         # refutes that conjunct and every conjunct below it, and those are
         # skipped; the order of the checks, so the source chosen, is kept
-        # while every check is decided.
+        # while every check is decided. The whole assertion is checked
+        # before its leaves here (_LEAF_FIRST_SOURCES raised above its 599
+        # sources) up to the last part, which is the default.
         width = 300
         body = "(or p%d q)" % (width - 1)
         for i in reversed(range(width - 1)):
@@ -2910,13 +2923,14 @@ class TestClauseLogReplay(unittest.TestCase):
                     implications.append(str(claim.arg(0)))
             return original(replay, claim)
 
-        def assume(literals):
+        def assume(literals, leaf_first_sources=proof_clause_log._CHECKED_CONJUNCTS):
             assertions, fragment = proof_certificate.parse_assertions(source, context)
             replay = proof_clause_log._Replay(source, fragment, assertions, context)
             self.assertGreater(len(replay._candidate_sources(z3.Or(literals))), 2 * width - 4)
             checked.clear()
             implications.clear()
-            with patch.object(proof_clause_log._Replay, "_check", check):
+            with patch.object(proof_clause_log._Replay, "_check", check), \
+                    patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", leaf_first_sources):
                 self.assertIsNotNone(replay.assume(literals))
             return replay.dag.rule_counts
 
@@ -2956,6 +2970,20 @@ class TestClauseLogReplay(unittest.TestCase):
         self.assertEqual(checked, [(z3.Z3_OP_IMPLIES, z3.Z3_OP_AND)])
         self.assertEqual(counts["th-lemma"], 1)
         self.assertIn(counts["asserted"], (1, 2))
+        self.assertGreater(counts["and-elim"], 0)
+        cut_off_ands.clear()
+        # By default the assertion, above _LEAF_FIRST_SOURCES, is not
+        # checked at all when leaves imply the clause: the same lemma over
+        # two leaves after the one equivalence check, and the clause the
+        # whole assertion was found to imply first is tied to the leaves
+        # that imply it (the leaf over p7, q, r, or the two through p3).
+        default = proof_clause_log._LEAF_FIRST_SOURCES
+        counts = assume([p[7], q], default)
+        self.assertEqual(checked, [(z3.Z3_OP_EQ, z3.Z3_OP_OR)])
+        self.assertEqual((counts["th-lemma"], counts["asserted"], counts["and-elim"]), (1, 2, 8))
+        counts = assume([p[7], q, z3.Bool("r", context), s], default)
+        self.assertEqual(checked, [])
+        self.assertEqual(counts["th-lemma"], 1)
         self.assertGreater(counts["and-elim"], 0)
 
     def test_assumption_search_index_is_linear_on_deep_terms(self):
@@ -3237,11 +3265,138 @@ class TestClauseLogReplay(unittest.TestCase):
             with self.assertRaisesRegex(proof_certificate.ProofExportError, "does not match any original assertion"):
                 assume([p[9], t])
             self.assertTrue(tracked)
-        # Below the limit nothing changes: the whole assertion is checked,
-        # and implies the clause.
+        # Below the limit the assertion, above _LEAF_FIRST_SOURCES, is not
+        # checked either when its leaves imply the clause: the same lemma
+        # over the leaf (or p5 q).
         counts = assume([p[5], q, t])
+        self.assertEqual(checked, [])
+        self.assertEqual((counts["th-lemma"], counts["asserted"], counts["and-elim"]), (1, 1, 6))
+        # With the assertion checked before its leaves, it is checked whole,
+        # and implies the clause.
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            counts = assume([p[5], q, t])
         self.assertEqual(checked, [2 * width - 1])
         self.assertEqual((counts["th-lemma"], counts["asserted"], counts["and-elim"]), (1, 1, 0))
+
+    def test_leaves_first_step_has_its_own_solver_and_falls_back_to_the_and(self):
+        # Before an and above _LEAF_FIRST_SOURCES is checked, assume looks
+        # for leaves that imply the clause (_implying_leaves), over all
+        # leaves when those sharing a symbol with the clause do not. That
+        # check runs on a solver of its own, not on the search's: a check
+        # near the resource limit is decided or not depending on what its
+        # solver checked before, and with one solver for both QF_IDL
+        # qlock-4-10-9 no longer exported (a core over all leaves that the
+        # search finds without the step was cut off, 2026-12-04). A clause
+        # whose leaves the search has tried (an and above _CHECKED_CONJUNCTS
+        # came first) skips the step, and a step that finds no core leaves
+        # the search as it was: the and is checked whole. The input of
+        # test_and_above_the_solver_limit_is_tied_through_its_leaves, one
+        # assertion of 599 sources.
+        width, limit = 300, 100
+        leaves = ["(or p%d q)" % i for i in range(width)]
+        leaves[2], leaves[7] = "(not w)", "(or p7 q r)"
+        body = leaves[-1]
+        for leaf in reversed(leaves[:-1]):
+            body = "(and %s %s)" % (leaf, body)
+        source = ("".join("(declare-const %s Bool)" % name for name in "c q r s t w".split())
+                  + "".join("(declare-const p%d Bool)" % i for i in range(width))
+                  + "(assert %s)(assert (or (not p3) s))(assert (not r))(assert (or c w))" % body)
+        context = z3.Context()
+        q, t = z3.Bools("q t", context)
+        p = [z3.Bool("p%d" % i, context) for i in range(width)]
+        calls, checked = [], []
+        original_all = proof_clause_log._Replay._all_leaves_core
+        original_leaf = proof_clause_log._Replay._leaf_core
+        original_implying = proof_clause_log._Replay._implying_leaves
+        original_check = proof_clause_log._Replay._check
+        original_solver_check = z3.Solver.check
+        solvers = []  # the solvers that checked all leaves, in their order of first use
+
+        def all_leaves_core(replay, formula, first=False):
+            used = []
+
+            def solver_check(solver, *assumptions):
+                if not any(solver is seen for seen in solvers):
+                    solvers.append(solver)
+                used.append(next(index for index, seen in enumerate(solvers) if seen is solver))
+                return original_solver_check(solver, *assumptions)
+
+            with patch.object(z3.Solver, "check", solver_check):
+                result = original_all(replay, formula, first)
+            calls.append(("all leaves", first) + tuple(used))
+            return result
+
+        def leaf_core(replay, formula, given):
+            calls.append(("leaves", len(given)))
+            return original_leaf(replay, formula, given)
+
+        def check(replay, claim):
+            checked.append(sum(1 for _ in proof_clause_log._conjuncts(claim.arg(0))))
+            return original_check(replay, claim)
+
+        def replay_of_source():
+            assertions, fragment = proof_certificate.parse_assertions(source, context)
+            replay = proof_clause_log._Replay(source, fragment, assertions, context)
+            self.assertEqual(replay.source_sizes[0], 2 * width - 1)
+            return replay
+
+        def assume(replay, literals):
+            calls.clear()
+            checked.clear()
+            with patch.object(proof_clause_log._Replay, "_all_leaves_core", all_leaves_core), \
+                    patch.object(proof_clause_log._Replay, "_leaf_core", leaf_core), \
+                    patch.object(proof_clause_log._Replay, "_check", check):
+                return replay.assume(literals)
+
+        replay = replay_of_source()
+        # (or p7 q) needs the leaf over p7, q, r and the assertion (not r),
+        # which shares no symbol with the clause: the leaves-first step
+        # finds no core among the 299 leaves over p7 or q, then one over all
+        # leaves on its own solver, and shrinks it. The assertion is not
+        # checked; the one check is for equivalence with the leaf over p7,
+        # q, r.
+        self.assertIsNotNone(assume(replay, [p[7], q]))
+        self.assertEqual(checked, [1])
+        self.assertEqual(calls, [("leaves", 299), ("all leaves", True, 0), ("leaves", 2)])
+        with patch.object(proof_clause_log, "_CHECKED_CONJUNCTS", limit):
+            # Above the limit, on the same replay, the search's own try of
+            # the leaves ties (or p7 q t) the same way, on another solver
+            # (1, not the step's 0).
+            self.assertIsNotNone(assume(replay, [p[7], q, t]))
+            self.assertEqual(calls, [("leaves", 299), ("all leaves", False, 1), ("leaves", 2)])
+            # (or q t) is implied by no assertion. Its leaves are tried once:
+            # after the search's try, the ands of 65 to 100 sources below
+            # the assertion are checked whole without the step trying them
+            # again, and the last resort uses the search's solver.
+            with self.assertRaisesRegex(proof_certificate.ProofExportError, "does not match any original assertion"):
+                assume(replay, [q, t])
+            self.assertEqual([call for call in calls if call[0] == "leaves"], [("leaves", 299)])
+            self.assertEqual({call[1:] for call in calls if call[0] == "all leaves"}, {(False, 1)})
+            self.assertTrue(any(limit >= size > proof_clause_log._LEAF_FIRST_SOURCES for size in checked), checked)
+
+        # When the step finds no core (its checks cut off), the assertion
+        # is checked whole and implies (or p5 q t), as before the step: a
+        # lemma over the assertion.
+        def implying_leaves(replay, formula, candidates, first=False):
+            calls.append(("implying leaves", first))
+            return None if first else original_implying(replay, formula, candidates, first)
+
+        with patch.object(proof_clause_log._Replay, "_implying_leaves", implying_leaves):
+            replay = replay_of_source()
+            self.assertIsNotNone(assume(replay, [p[5], q, t]))
+            self.assertEqual(calls, [("implying leaves", True)])
+            self.assertEqual(checked, [2 * width - 1])
+            counts = replay.dag.rule_counts
+            self.assertEqual((counts["th-lemma"], counts["asserted"], counts["and-elim"]), (1, 1, 0))
+            # When that check is cut off too, the search tries the leaves
+            # itself and ties the clause to the leaf (or p5 q).
+            replay = replay_of_source()
+            calls.clear()
+            with patch.object(proof_clause_log._Replay, "_check", lambda replay, claim: (z3.unknown, None)):
+                self.assertIsNotNone(replay.assume([p[5], q, t]))
+            self.assertEqual(calls, [("implying leaves", True), ("implying leaves", False)])
+            counts = replay.dag.rule_counts
+            self.assertEqual((counts["th-lemma"], counts["asserted"], counts["and-elim"]), (1, 1, 6))
 
     def test_rewritten_assumptions_are_tied_to_their_assertions(self):
         source = ("(declare-const x Real)(declare-const y Real)"

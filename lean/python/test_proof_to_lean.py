@@ -1588,6 +1588,25 @@ class TestProofToLean(unittest.TestCase):
                                 "· exact _f6"])
         self.assertIn("_f1", used)
         self.assertNotIn("_f2", used)
+        # An inline step (a refutation of a wide false disjunction's
+        # disjunct) is written in its use when it has one: not when a later
+        # line uses it twice, nor when a branch uses it. One written in
+        # another is written where that one is.
+        lines = ["have _f3 := (mt (@Or.inr _ _) _f1)", "have _f4 := (mt (@Or.inl _ _) _f3)",
+                 "have _f5 := (mt (@Or.inl _ _) _f1)", "have _f6 := (mt (@Or.inl _ _) _f1)",
+                 "have _f7 := (resolve_second (resolve_second _f2 _f4) _f5)"]
+        self.assertEqual(proof_to_lean._needed_lines(lines + ["exact (False.elim (_f7 _f5))"],
+                                                     inline={"_f3", "_f4", "_f5", "_f6"}),
+                         (["have _f5 := (mt (@Or.inl _ _) _f1)",
+                           "have _f7 := (resolve_second (resolve_second _f2 (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f1)))"
+                           " _f5)", "exact (False.elim (_f7 _f5))"], {"_f1", "_f2"}))
+        kept, used = proof_to_lean._needed_lines(lines + ["refine (Or.elim _f7 (fun _f8 => ?_) (fun _f9 => ?_))"],
+                                                 (["· exact (_f8 _f6)", "· exact (_f9 _f5)"], {"_f5", "_f6"}),
+                                                 inline={"_f3", "_f4", "_f5", "_f6"})
+        self.assertEqual(kept[:3], ["have _f5 := (mt (@Or.inl _ _) _f1)", "have _f6 := (mt (@Or.inl _ _) _f1)",
+                                    "have _f7 := (resolve_second (resolve_second _f2 (mt (@Or.inl _ _) "
+                                    "(mt (@Or.inr _ _) _f1))) _f5)"])
+        self.assertEqual(used, {"_f1", "_f2", "_f8", "_f9"})  # the branch hypotheses too (see _prove)
 
     def test_prover_searches_again_over_the_gates_an_unsat_core_needs(self):
         # A cnf lemma refutes an assertion with a disjunction per time step

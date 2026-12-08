@@ -1154,9 +1154,12 @@ class TestFloorValidation(unittest.TestCase):
             facts = [fact for node in _th_lemma_nodes(certificate)
                      for fact in proof_to_lean._projection_facts(graph, node, indices, indices)]
             with self.subTest(core=core):
-                # The legacy core states the equality as two inequalities.
+                # The legacy core states the equality as two inequalities, with the
+                # floor of x - 5/4 first since upstream 29ae7f16b (#11718).
                 self.assertTrue(any(re.search(r"\(\(-?8 : Int\)\) \* .*\(\(-?12 : Int\)\) \* .*"
                                               r"\(\(-?15 : Int\)\)\) \(\(0 : Int\)\)$", fact)
+                                    or re.search(r"\(\(-?12 : Int\)\) \* .*\(\(-?8 : Int\)\) \* .*"
+                                                 r"\(\(-?15 : Int\)\)\) \(\(0 : Int\)\)$", fact)
                                     for fact in facts), facts)
 
     def test_projection_leaves_out_constraints_without_linear_form(self):

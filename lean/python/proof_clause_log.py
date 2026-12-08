@@ -113,6 +113,17 @@ _SEARCH_ALL_SOURCES = 64
 # decide (QF_IDL FISCHER6-4-ninc's assertion of 3,993 sources is the
 # largest seen), so that certificates tied to an and keep their shape.
 _CHECKED_CONJUNCTS = 8192
+# An and with more sources than this is tied to a clause through the leaf
+# conjuncts that imply it (_implying_leaves) before it is checked whole: a
+# cnf lemma over the and grows with it, and Lean proves it by projecting
+# every level the and nests. A link of a right-nested chain of n links got
+# a lemma over the whole assertion, quadratic Lean text (122 MB at 1,000
+# links, 2.9 MB over leaves) and one check of the assertion per clause.
+# Only when no core is found (the leaves do not imply the clause, or the
+# check is cut off) is the and checked whole. An and above
+# _CHECKED_CONJUNCTS is never checked, and its leaves are tried as before,
+# once: a clause whose leaves were tried that way skips this step.
+_LEAF_FIRST_SOURCES = 64
 # Limits of every z3 run below unless the caller passes its own: seconds (-T)
 # and megabytes (-memory). Z3 stops itself at either; a run that outlives its
 # time limit by _LIMIT_GRACE seconds anyway is killed.
@@ -1629,7 +1640,8 @@ class _Replay:
                 self.source_sizes[self.source_parents[position]] += self.source_sizes[position]
         self.largest_source = max(self.source_sizes, default=0)  # an assertion's: no source is larger than its root
         self.and_elim_nodes = {}  # position of a source below an and -> the and-elim node deriving it
-        self.leaf_solver = None   # (solver over every leaf conjunct, tracking literal id -> (literal, source))
+        # first (_all_leaves_core) -> (solver over every leaf conjunct, tracking literal id -> (literal, source))
+        self.leaf_solvers = {}
         self.assumptions_by_key = None
         self.sources_by_symbol = None  # declaration id (None: no symbol) -> source positions
         self.symbol_signatures = None  # source position -> hash of its symbol set, with the index
@@ -1776,9 +1788,11 @@ class _Replay:
         or conjunct (by canonical key, then by a bounded solver check) bridged
         with a rewrite, or an implying formula or conjunct bridged with a cnf
         theory lemma, for assertions that preprocessing split into clauses.
-        Once an and is not decided (its check is cut off, or it is above
-        _CHECKED_CONJUNCTS), leaf conjuncts that imply the clause together
-        (_implying_leaves), bridged with a cnf theory lemma too.
+        Before the first and above _LEAF_FIRST_SOURCES is checked (unless
+        the leaves were tried already), and once an and is not decided (its
+        check is cut off, or it is above _CHECKED_CONJUNCTS), leaf
+        conjuncts that imply the clause together (_implying_leaves),
+        bridged with a cnf theory lemma too.
         Tautological clauses need no source and become def-axiom nodes.
         """
         formula = self.clause_formula(literals)
@@ -1816,13 +1830,32 @@ class _Replay:
             if result == z3.sat and z3.is_false(solver.model().eval(formula, model_completion=True)):
                 # The conjunct holds and the clause does not: no implication either.
                 _refute_conjuncts(conjunct, refuted)
-        undecided = False
+        leaves_first = undecided = False
         for assertion, conjunct, position in candidates:
             if conjunct.get_id() in refuted:
                 continue
             if self.source_sizes[position] > _CHECKED_CONJUNCTS:
                 result = z3.unknown  # too large to hand to a solver, see _CHECKED_CONJUNCTS
             else:
+                if not leaves_first and not undecided and self.source_sizes[position] > _LEAF_FIRST_SOURCES:
+                    # A large and: the lemma is over the leaves that imply
+                    # the clause (Z3's core, shrunk; as many as it keeps),
+                    # each and-eliminated, or over the assertion when they
+                    # are more than a quarter of it (_leaf_sources), not
+                    # over the and. Without a core the search goes on as
+                    # before this step, its own try of the leaves included.
+                    # Once that try has run (an and above _CHECKED_CONJUNCTS
+                    # or a cut-off check came first), the leaves are not
+                    # tried again for the clause.
+                    # The step has a solver over all leaves of its own: a
+                    # check of them near the resource limit is decided or
+                    # not depending on what that solver checked before, and
+                    # sharing it cut off the core of a clause of QF_IDL
+                    # qlock-4-10-9 that the search finds without the step.
+                    leaves_first = True
+                    sources = self._implying_leaves(formula, candidates, first=True)
+                    if sources is not None:
+                        return self._cnf_lemma(sources, literals)
                 result, _ = self._check(z3.Implies(conjunct, formula))
             if result == z3.unsat:
                 source = self._derive_assumption(assertion, position, conjunct, conjunct)
@@ -1968,7 +2001,7 @@ class _Replay:
                     and self.source_sizes[source[2]] <= _CHECKED_CONJUNCTS)
                 or (self.source_leaves[source[2]] and (covering is None or source[2] in covering))]
 
-    def _implying_leaves(self, formula, candidates):
+    def _implying_leaves(self, formula, candidates, first=False):
         """Return (proof node, formula) sources from leaf conjuncts (not ands) that imply formula together, or None.
 
         An unsat core of the candidates' leaves with the negated formula
@@ -1977,7 +2010,7 @@ class _Replay:
         None when no core is found (the leaves do not imply the formula,
         or a check is cut off): the search then goes on as before. Lean
         proves the lemma over the sources returned (_leaf_sources), or the
-        certificate fails.
+        certificate fails. first: the leaves-first step of assume.
         """
         leaves = {}
         for source in candidates:
@@ -1985,7 +2018,7 @@ class _Replay:
                 leaves.setdefault(source[1].get_id(), source)
         core = self._leaf_core(formula, list(leaves.values()))
         if core is None and len(candidates) < len(self.assumption_sources):
-            core = self._all_leaves_core(formula)[1]
+            core = self._all_leaves_core(formula, first)[1]
         return None if core is None else self._leaf_sources(formula, core)
 
     def _leaf_sources(self, formula, core):
@@ -2029,14 +2062,16 @@ class _Replay:
         core = {literal.get_id() for literal in solver.unsat_core()}
         return [source for literal, source in zip(tracking, leaves) if literal.get_id() in core]
 
-    def _all_leaves_core(self, formula):
+    def _all_leaves_core(self, formula, first=False):
         """The result of checking the negated formula with every leaf conjunct, and the sources in its unsat core.
 
         One solver holds the leaves for the whole replay, each tracked;
-        a formula is checked between a push and a pop.
+        a formula is checked between a push and a pop. The leaves-first
+        step of assume (first) has a solver of its own, so that its checks
+        are not in the history of the other one.
         """
         self._check_deadline()
-        if self.leaf_solver is None:
+        if self.leaf_solvers.get(first) is None:
             leaves = {}
             for source in self.assumption_sources:
                 if self.source_leaves[source[2]]:
@@ -2048,8 +2083,8 @@ class _Replay:
                 literal = z3.FreshBool("cnf_source", self.context)
                 solver.assert_and_track(source[1], literal)
                 tracked[literal.get_id()] = (literal, source)
-            self.leaf_solver = solver, tracked
-        solver, tracked = self.leaf_solver
+            self.leaf_solvers[first] = solver, tracked
+        solver, tracked = self.leaf_solvers[first]
         solver.push()
         try:
             solver.add(z3.Not(formula))

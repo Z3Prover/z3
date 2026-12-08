@@ -826,8 +826,9 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn("structure Interpretation where\n  U : Type\n  elems : Nat -> U\n  funs : Nat -> List U -> U\n"
                       "  preds : Nat -> List U -> Prop\n  bool : Prop -> U\n\ndef ", text)
         signature = "(_atoms : Nat -> Prop) (_m : Interpretation)"
-        declarations = re.findall(r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable )\w+ (.*)$",
-                                  text, re.MULTILINE)
+        # The helpers over Prop alone (the euf lemmas' chains name classical_*) take no interpretation.
+        declarations = re.findall(r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable |classical_)"
+                                  r"\w+ (.*)$", text, re.MULTILINE)
         self.assertTrue(declarations)
         self.assertTrue(all(line.startswith(signature) for line in declarations), declarations)
         self.assertIn("theorem unsat " + signature + "\n", text)
@@ -1205,32 +1206,56 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertEqual(len(gates), 2)
         negated = next(node for node, clause in gates.items() if graph.kind(clause[0]) == z3.Z3_OP_NOT)
         positive = next(node for node in gates if node != negated)
-        # The shape of each lemma term, independent of the order of the
-        # literals and of the disjuncts in Z3's log. (not d) or (not some_eq):
-        # Or.elim over the three disjuncts, each refuted by one of the three
-        # conjuncts of d, projected from the decidability witness for d.
-        negated_text = text.split("private theorem def_axiom_%d " % negated, 1)[1].split("\nprivate", 1)[0]
+        some_eq = next(literal for literal in gates[positive] if graph.kind(literal) == z3.Z3_OP_OR)
+        distinct = next(literal for literal in gates[positive] if literal != some_eq)
+        disjuncts = graph.arguments(some_eq)
+        self.assertEqual(len(disjuncts), 3)
+
+        def lemma_text(text, node):
+            return text.split("private theorem def_axiom_%d " % node, 1)[1].split("\nprivate", 1)[0]
+
+        # Z3 writes some_eq's disjuncts in the order of the distinct's pairs,
+        # so each lemma is one chain of a step a pair (_distinct_pairs_chain),
+        # ascribed its type, whatever the order of the clause's literals.
+        arguments = graph.arguments(distinct)
+        self.assertEqual([sorted(graph.arguments(disjunct)) for disjunct in disjuncts],
+                         [sorted((left, right)) for index, left in enumerate(arguments) for right in arguments[index + 1:]])
+        d = re.escape(proof_to_lean._formula(graph, distinct))
+        chain = r"\(\(\(distinct_%s_(?:step|symm) \(distinct_%s_(?:step|symm) (?:id|distinct_ne_symm)\)\) : "
+        # (not d) or (not some_eq): some_eq refuted from the decidability witness for d.
+        self.assertRegex(lemma_text(text, negated), (chain % ("or", "or")) + r"%s -> _\) "
+                         r"\(@Decidable\.byContradiction %s " % (d, d))
+        # d or some_eq: d built from the refutation of some_eq, both literals of the clause.
+        self.assertRegex(lemma_text(text, positive), r"\(_lit\d " + (chain % ("and", "and")) + r"_ -> %s\) "
+                         r"_lit\d\)\)" % d)
+        self.assertNotIn("cnf", text)
+        # With the disjuncts in another order, the proofs are a disjunct at a
+        # time, as Lean checks. (not d) or (not some_eq): Or.elim over the
+        # three disjuncts, each refuted by one of the three conjuncts of d,
+        # projected from the decidability witness for d. d or some_eq: the
+        # three conjuncts of d, each injecting the pair's equality into one
+        # disjunct of some_eq.
+        reordered = copy.deepcopy(certificate)
+        reordered["nodes"][some_eq]["arguments"].reverse()
+        _, report = lean_test_support.check(self, source, reordered)
+        self.assertNotIn("sorryAx", report)
+        reordered_text = proof_to_lean.reconstruct(source, reordered)
+        self.assertNotIn("distinct_", reordered_text)
+        negated_text = lemma_text(reordered_text, negated)
         self.assertEqual(negated_text.count("Or.elim _tail"), 2)
         self.assertEqual(sorted(re.findall(r"\(fun _eq => \(((?:And\.(?:left|right) \()+)@Decidable\.byContradiction",
                                            negated_text)),
                          ["And.left (", "And.left (And.right (", "And.right (And.right ("])
-        # d or some_eq: the three conjuncts of d, each injecting the pair's equality
-        # into one disjunct of some_eq.
-        positive_text = text.split("private theorem def_axiom_%d " % positive, 1)[1].split("\nprivate", 1)[0]
+        positive_text = lemma_text(reordered_text, positive)
         self.assertEqual(positive_text.count("And.intro"), 2)
         self.assertEqual(sorted(re.findall(r"\(fun _eq => _lit\d \((Or\.in[lr](?: \(Or\.in[lr])*) _eq\)+\)", positive_text)),
                          ["Or.inl", "Or.inr (Or.inl", "Or.inr (Or.inr"])
-        self.assertNotIn("cnf", text)
         # Both clauses are checked against the pairs. The positive clause with a
         # single pair equality instead of some_eq is short of two pairs; the
         # negated clause with d in place of (not d) has the wrong polarity; a
         # negated clause over a disjunction with an equality that is no pair of
         # the distinct, the asserted (= a d), is appended as one more def-axiom.
-        some_eq = next(literal for literal in gates[positive] if graph.kind(literal) == z3.Z3_OP_OR)
-        distinct = next(literal for literal in gates[positive] if literal != some_eq)
         not_distinct, not_some_eq = gates[negated] if graph.arguments(gates[negated][0]) == (distinct,) else gates[negated][::-1]
-        disjuncts = graph.arguments(some_eq)
-        self.assertEqual(len(disjuncts), 3)
         foreign = next(node for node in range(some_eq) if graph.kind(node) == z3.Z3_OP_EQ
                        and graph.is_term(graph.arguments(node)[0]) and node not in disjuncts)
         nodes = certificate["nodes"]
@@ -1431,7 +1456,8 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn("my sort", {d["range"] for d in certificate["declarations"]})
         text = proof_to_lean.reconstruct(source, certificate)
         self.assertIn('-- Uninterpreted sort "my sort" is the type _m.U', text)
-        self.assertNotIn("|", text)
+        # No quoting bar; the bars of first's alternatives (an euf lemma's congruence path, then grind) aside.
+        self.assertNotIn("|", text.replace("\n    | (", "\n"))
 
     def test_several_sorts_share_one_lean_carrier(self):
         # The certificate keeps every sort name, so the proof graph is checked
@@ -1677,8 +1703,10 @@ class TestUninterpretedValidation(unittest.TestCase):
         for block in proved.values():
             self.assertIn(" := by\n  first\n    | (refine Iff.intro (fun (_f1 : (formula_", block)
             self.assertNotIn("refine (Or.elim (Classical.em", block)  # no case on an equality
-            # The theory tactic over the unfolded sides stays the fallback.
-            self.assertRegex(block, r"\n    \| \(unfold [^\n]*\n       %s\)$" % tactic)
+            # The theory tactic over the unfolded sides stays the fallback
+            # (an unfold of more than _UNFOLD_LINE_NAMES names goes on over
+            # lines of names at column 9).
+            self.assertRegex(block, r"\n    \| \(unfold [^\n]*(?:\n {9}[\w ]+)*\n       %s\)$" % tactic)
         # The tautologous clauses are facts.
         self.assertIn(":= (Or.elim (Classical.em (formula_", "".join(proved.values()))
         # The proof grows with the rewrite, not faster.
@@ -1690,7 +1718,7 @@ class TestUninterpretedValidation(unittest.TestCase):
             lemmas = rewrites(5, 15)[1]
         for name in proved:
             self.assertNotIn("first", lemmas[name])
-            self.assertRegex(lemmas[name], r" := by\n  unfold [^\n]*\n  %s$" % tactic)
+            self.assertRegex(lemmas[name], r" := by\n  unfold [^\n]*(?:\n {9}[\w ]+)*\n  %s$" % tactic)
         # The benchmark itself: three such rewrites.
         source = (_EXAMPLES / "data" / "QF_UF_QG_iso_brn041.smt2").read_text()
         text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
@@ -2112,7 +2140,9 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         self.assertIn("\nset_option Elab.async false\n", text)
         graph = proof_to_lean._validate_graph(source, certificate)
         cnf = [node for node in _th_lemma_nodes(certificate) if graph.decl(node).parameters == ("cnf",)]
-        self.assertEqual(len(cnf), 12)
+        # Twelve cnf lemmas until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; thirteen since (9.3 MB of Lean, verified
+        # in 80 s at a 3.2 GB peak on 2026-12-07).
+        self.assertEqual(len(cnf), 13)
         for node in cnf:
             lemma = text.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]
             structural = lemma.partition("\n  first\n")[2].split("\n    | (unfold ")[0]
@@ -2124,7 +2154,7 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
                 block, count = re.subn(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)", "", block)
                 dropped += count
             blocks.append(block)
-        self.assertEqual(dropped, 12)
+        self.assertEqual(dropped, len(cnf))
         checked = "\n\n".join(blocks)
         # The statement checks of self.check: one hypothesis per assertion.
         statement = text.split("theorem unsat", 1)[1].split(": False :=", 1)[0]
@@ -2267,7 +2297,8 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         certificate, report = self.check(source)
         self.assertIn(".unsat' depends on axioms: " + _STANDARD_AXIOMS, report)
         text = proof_to_lean.reconstruct(source, certificate)
-        self.assertEqual(len(structural_rewrites(text)), 4)
+        # Four regrouping rewrites until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; three since.
+        self.assertEqual(len(structural_rewrites(text)), 3)
 
     def test_quasigroup_certificate_verifies_as_a_chain_of_modules(self):
         # smtlib-sample qg5/iso_brn041 (0.54 MB of Lean) under a module limit of 150,000
@@ -2301,9 +2332,13 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         self.assertGreater(len(text), 3 * proof_to_lean._MODULE_CHARS)
         # Its 3,335 `lemma` steps (clauses of up to 48 literals) are 1.5 MB as chains
         # (proof_to_lean._cases_lemma) where they were 4.75 MB through the negated clause: the
-        # text was 31.7 MB in 32 modules, 111 s of Lean.
+        # text was 31.7 MB in 32 modules, 111 s of Lean. (Since 2026-12-05 its 2,000 euf lemmas
+        # are chains too, their congruence proofs (proof_to_lean._congruence_proof), written as
+        # their first alternative: 0.45 MB, not counted here; the `lemma` chains are 1.50 MB and
+        # the text is 28.97 MB.)
         self.assertLess(len(text), 29500000)
-        chains = [line for line in text.split("\n") if "(classical_or_intro " in line]
+        chains = [line for line in text.split("\n") if "(classical_or_intro " in line
+                  and not line.startswith("    | (exact ")]
         self.assertGreater(len(chains), 3000)
         self.assertLess(sum(len(line) for line in chains), 2000000)
         self.assertNotIn("(fun _not_clause => ", text)
@@ -2497,7 +2532,9 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         # a literal that negates them) are chains of classical_or_intro, linear in the clause:
         # 50 kB, where the refutations through the negated clause, an Or.inr per literal before
         # the hypothesis's own, were 92 kB.
-        chains = [line for line in text.split("\n") if "(classical_or_intro " in line]
+        # (Its euf lemmas' congruence paths are chains too, first alternatives of a first, not counted.)
+        chains = [line for line in text.split("\n")
+                  if "(classical_or_intro " in line and not line.startswith("    | (exact ")]
         self.assertGreater(len(chains), 100)
         self.assertGreater(max(line.count("(classical_or_intro ") for line in chains), 8)
         for line in chains:
