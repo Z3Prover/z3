@@ -5700,6 +5700,28 @@ dividing by a term, keeps Z3's clauses over `(rem t 0)`. Tests:
 certificates for 6670 and a truncating rem never published), and seven
 pins that asserted the old rejection.
 
+### Deeply nested terms take linear work (2026-12-06)
+
+Scale, not breadth. The walkers over nested arithmetic and Boolean terms
+recursed through the whole subterm at every level: the exporter's
+`constant_value`, asked of every subterm by the replay's `_linear`, was
+quadratic (161,214 calls for a chain of 400 `(+ t 1)`) and overflowed
+Python's stack at 2,000 levels as a `ctypes.ArgumentError` (its memo is the
+caller's, one walk of `_linear`: a module-level one kept every term and its
+context alive, and the gate's test processes ran past z3's 8 GB memory
+limit); the reconstructor's `_linear_term` read a product by a constant twice per
+level (`2^d x = 1`: 786,431 calls at depth 18, killed at depth 200); and
+the propositional prover wrote a negation out at every step (a chain of 400
+nots took 764 kB of Lean, and 500 overflowed the renderer). Now
+`constant_value` is iterative and memoized per walk, `_linear` walks an
+explicit stack, `_linear_term` reads each node's form once
+(`_linear_form_cached`, `_Graph.linear_forms`, bottom up), and the prover writes a
+negation read from a node by its definition (`_structure_names`'
+`rendered`) over an iterative `_shallow`. 2,000-deep chains of nots, Int
+and Real sums, and Int differences export and reconstruct (at most 186
+characters per level); 300-deep chains and 40-deep scaled products verify.
+Tests: `test_proof_to_lean_deep_terms.py`.
+
 ### Defaults of constant arrays and maps over any index sort (2026-12-06)
 
 `(default a)` over an index sort other than Int and Real (an uninterpreted

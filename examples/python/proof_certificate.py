@@ -560,30 +560,56 @@ def numeral_value(expr):
     return Fraction(str(expr.as_fraction()))
 
 
-def constant_value(expr):
-    """Return the rational value of a variable-free Real or Int term, or None."""
-    kind = expr.decl().kind()
-    if kind == z3.Z3_OP_ANUM:
-        return numeral_value(expr)
-    if kind not in _ARITH_OPERATORS:
-        return None
-    values = [constant_value(child) for child in expr.children()]
-    if any(value is None for value in values):
-        return None
-    if kind == z3.Z3_OP_ADD:
-        return sum(values, Fraction(0))
-    if kind == z3.Z3_OP_SUB:
-        return values[0] - sum(values[1:], Fraction(0))
-    if kind == z3.Z3_OP_UMINUS:
-        return -values[0]
-    if kind == z3.Z3_OP_MUL:
-        result = Fraction(1)
-        for value in values:
-            result *= value
-        return result
-    if values[1] == 0:
-        raise ProofExportError("division by zero")
-    return values[0] / values[1]
+def constant_value(expr, memo=None):
+    """Return the rational value of a variable-free Real or Int term, or None.
+
+    Iterative over an explicit stack (at 2,000 levels of (+ t 1) the
+    recursion overflowed Python's stack). memo, a dict by AST id the caller
+    keeps for one walk over a term it holds (so no id is reused meanwhile),
+    shares the values of subterms between calls: the clause-log replay asks
+    it of every subterm of a linear form (proof_clause_log's _linear), 161,214
+    calls on a chain of 400 (+ t 1) without one. A memo kept across walks
+    would keep every term and its context alive (a module-level one ran the
+    test process past its z3 memory limit).
+    """
+    values = {} if memo is None else memo
+    pending = [(expr, False)]
+    while pending:
+        current, expanded = pending.pop()
+        key = current.get_id()
+        if key in values:
+            continue
+        kind = current.decl().kind()
+        if kind == z3.Z3_OP_ANUM:
+            values[key] = numeral_value(current)
+            continue
+        if kind not in _ARITH_OPERATORS:
+            values[key] = None
+            continue
+        children = current.children()
+        if not expanded:
+            pending.append((current, True))
+            pending.extend((child, False) for child in children)
+            continue
+        parts = [values[child.get_id()] for child in children]
+        if any(part is None for part in parts):
+            value = None
+        elif kind == z3.Z3_OP_ADD:
+            value = sum(parts, Fraction(0))
+        elif kind == z3.Z3_OP_SUB:
+            value = parts[0] - sum(parts[1:], Fraction(0))
+        elif kind == z3.Z3_OP_UMINUS:
+            value = -parts[0]
+        elif kind == z3.Z3_OP_MUL:
+            value = Fraction(1)
+            for factor in parts:
+                value *= factor
+        elif parts[1] == 0:
+            raise ProofExportError("division by zero")
+        else:
+            value = parts[0] / parts[1]
+        values[key] = value
+    return values[expr.get_id()]
 
 
 def integer_divisor(expr):

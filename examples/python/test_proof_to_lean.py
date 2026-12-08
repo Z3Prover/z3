@@ -1354,10 +1354,13 @@ class TestProofToLean(unittest.TestCase):
         # The proof is a tactic script on the folded goal: the gates are
         # named by their definitions (no let, no unfold), and each direction
         # is a bullet under Iff.intro.
-        self.assertEqual(text.count("  refine Iff.intro (fun (_f1 : (formula_"), 3)
-        self.assertEqual(text.count("  refine Iff.intro (fun (_f1 : (Not (Not (_atoms 0)))) => ?_) (fun (_f3 : (_atoms 0)) => ?_)\n"
-                                    "  · have _f2 : (_atoms 0) := (Decidable.byContradiction (fun _g => _f1 _g))\n"
-                                    "    exact _f2\n"), 1)
+        # A negation is named by its definition too (_structure_names), so a
+        # chain of them costs a name per step, not the chain.
+        self.assertEqual(text.count("  refine Iff.intro (fun (_f1 : (formula_"), 4)
+        self.assertRegex(text, r"  refine Iff.intro \(fun \(_f1 : \(formula_\d+ _atoms\)\) => \?_\) "
+                               r"\(fun \(_f3 : \(_atoms 0\)\) => \?_\)\n"
+                               r"  · have _f2 : \(_atoms 0\) := \(Decidable.byContradiction \(fun _g => _f1 _g\)\)\n"
+                               r"    exact _f2\n")
         self.assertEqual(text.count("  refine Iff.intro (fun (_f1 : "), 4)
         self.assertNotIn("let _s0", text)
         self.assertNotIn("unfold", text)

@@ -1515,6 +1515,8 @@ class _Graph:
     polynomial_thresholds: dict = field(default_factory=dict, compare=False, repr=False)
     # The theorem of the fact the polynomial search proves of an Int comparison over products, by node (_product_fact).
     product_facts: dict = field(default_factory=dict, compare=False, repr=False)
+    # The linear form (atoms -> coefficient, constant) of each arithmetic node read so far (_linear_form_cached).
+    linear_forms: dict = field(default_factory=dict, compare=False, repr=False)
     # The polynomial searches _threshold_split spent on lemmas without a split refutation (_THRESHOLD_BUDGET).
     threshold_searches: list = field(default_factory=lambda: [0], compare=False, repr=False)
     # The same for the product facts (_product_fact), whose searches leave the lemmas' budget whole.
@@ -9802,7 +9804,7 @@ class _PropositionalProver:
     """
 
     def __init__(self, *roots, classical=False, names=None, tails=None, links=False, relevant=None, budget=1,
-                 joined=None, scope=None, decidable_leaves=False):
+                 joined=None, scope=None, decidable_leaves=False, rendered=None):
         if (relevant is not None or joined is not None) and not classical:
             raise ValueError("a relevant set splits gates by Classical.em, so it needs classical mode")
         if tails and names is None:
@@ -9815,6 +9817,8 @@ class _PropositionalProver:
         self.parents = {}
         self.order = []  # every structure, children before parents
         self.named = {}  # the and, or, implies and iff structures by their names
+        # Other structures written by the caller's names, negations (_structure_names).
+        self.rendered = rendered or {}
         # The conjunctions defined in chunks, with their tail theorems (_structure_names).
         self.tails = tails or {}
         self.bound = []  # the named structures bound by a tactic `let`, in order
@@ -9923,12 +9927,30 @@ class _PropositionalProver:
         """Render a structure inside the proof: a named one by its name, the rest one level over the names."""
         if structure in self.named:
             return self.named[structure]
+        if structure in self.rendered:
+            return self.rendered[structure]
         return self._shallow(structure)
 
     def _shallow(self, structure):
-        if structure[0] not in ("not", "and", "or", "implies", "iff"):
-            return _render_structure(structure)
-        return _render_connective(structure[0], [self._render(child) for child in _structure_children(structure)])
+        """A structure written over the names of its parts, those without a name written out, on an explicit
+        stack (a chain of 500 nots overflowed Python's stack)."""
+        written = {}
+        pending = [(structure, False)]
+        while pending:
+            current, expanded = pending.pop()
+            if id(current) in written:
+                continue
+            if current is not structure and (current in self.named or current in self.rendered):
+                written[id(current)] = self.named.get(current) or self.rendered[current]
+            elif current[0] not in ("not", "and", "or", "implies", "iff"):
+                written[id(current)] = _render_structure(current)
+            elif not expanded:
+                pending.append((current, True))
+                pending.extend((child, False) for child in _structure_children(current))
+            else:
+                written[id(current)] = _render_connective(
+                    current[0], [written[id(child)] for child in _structure_children(current)])
+        return written[id(structure)]
 
     def _bindings(self):
         """The tactic `let` lines binding the structures this prover named itself, children first."""
@@ -11006,14 +11028,18 @@ def _structure_names(graph, memo):
     chunks, with the format of their tail theorems (_chunk_tail), from
     which the prover projects their operands.
     """
-    names, tails = {}, {}
+    names, tails, rendered = {}, {}, {}
     for node, structure in memo.items():
+        if structure[0] == "not":
+            # Not a gate of the search, but written by its definition too: a
+            # chain of 400 nots written out at every step took 764 kB.
+            rendered.setdefault(structure, _formula(graph, node))
         if structure[0] in ("and", "or", "implies", "iff"):
             names[structure] = _formula(graph, node)
             tails.pop(structure, None)  # of the node that names it, not of another reading alike
             if structure[0] == "and" and graph.wide_conjunctions.get(node) == len(structure) - 1:
                 tails[structure] = _chunk_tail(graph, node)
-    return {"names": names, "tails": tails}
+    return {"names": names, "tails": tails, "rendered": rendered}
 
 
 def _structural_equivalence(graph, left, right, atom_indices):
@@ -13032,50 +13058,90 @@ def _linear_term(graph, node, scale, terms):
     solver has one variable for it); nothing ties it to its factors here,
     and Lean, whose * it is, normalizes polynomials in grind.
     """
-    kind = graph.kind(node)
-    arguments = graph.arguments(node)
-    if kind == z3.Z3_OP_ANUM:
-        return scale * Fraction(graph.decl(node).name)
-    if kind in _DIVISION_KINDS:
-        _integer_divisor(graph, node)
-    if kind in _LINEAR_ATOM_KINDS:
-        terms[node] = terms.get(node, Fraction(0)) + scale
-        return Fraction(0)
-    if kind == z3.Z3_OP_ADD:
-        return sum((_linear_term(graph, arg, scale, terms) for arg in arguments), Fraction(0))
-    if kind == z3.Z3_OP_SUB:
-        return (_linear_term(graph, arguments[0], scale, terms)
-                + sum((_linear_term(graph, arg, -scale, terms) for arg in arguments[1:]), Fraction(0)))
-    if kind == z3.Z3_OP_UMINUS:
-        return _linear_term(graph, arguments[0], -scale, terms)
-    if kind == z3.Z3_OP_MUL:
-        variable, factors = None, scale
-        for arg in arguments:
-            factor_terms = {}
-            factor = _linear_term(graph, arg, Fraction(1), factor_terms)
-            if factor_terms:
-                if variable is not None:
-                    # A second nonconstant factor: the product is an atom,
-                    # its numeral factors included.
-                    terms[node] = terms.get(node, Fraction(0)) + scale
-                    return Fraction(0)
-                variable = arg
+    form, constant = _linear_form_cached(graph, node)
+    for atom, coefficient in form.items():
+        terms[atom] = terms.get(atom, Fraction(0)) + scale * coefficient
+    return scale * constant
+
+
+def _linear_form_cached(graph, node):
+    """The linear form of a Real or Int node at scale 1, (atoms -> coefficient, constant), each node's once.
+
+    Zero coefficients are kept, as _linear_term kept them (unlike
+    _linear_form, which drops them for the division facts), and an
+    unsupported term raises.
+
+    Computed bottom up on an explicit stack and kept per node
+    (_Graph.linear_forms): read recursively at every scale, a product by a
+    constant read its factor twice (once to see that it is no constant),
+    and (* 2 (* 2 ... x)) of depth 18 took 786,431 calls; a chain of 500
+    sums overflowed Python's stack.
+    """
+    forms = graph.linear_forms
+    pending = [(node, False)]
+    while pending:
+        current, expanded = pending.pop()
+        if current in forms:
+            continue
+        kind, arguments = graph.kind(current), graph.arguments(current)
+        if kind == z3.Z3_OP_ANUM:
+            forms[current] = ({}, Fraction(graph.decl(current).name))
+            continue
+        if kind in _DIVISION_KINDS:
+            _integer_divisor(graph, current)
+        if kind in _LINEAR_ATOM_KINDS:
+            forms[current] = ({current: Fraction(1)}, Fraction(0))
+            continue
+        if kind not in (z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_UMINUS, z3.Z3_OP_MUL, z3.Z3_OP_DIV, z3.Z3_OP_TO_REAL):
+            raise ReconstructionError("unsupported arithmetic term in a theory lemma")
+        if not expanded:
+            pending.append((current, True))
+            pending.extend((argument, False) for argument in reversed(arguments) if argument not in forms)
+            continue
+        parts = [forms[argument] for argument in arguments]
+        terms, constant = {}, Fraction(0)
+
+        def add(part, scale):
+            nonlocal constant
+            for atom, coefficient in part[0].items():
+                terms[atom] = terms.get(atom, Fraction(0)) + scale * coefficient
+            constant += scale * part[1]
+
+        if kind == z3.Z3_OP_ADD:
+            for part in parts:
+                add(part, Fraction(1))
+        elif kind == z3.Z3_OP_SUB:
+            add(parts[0], Fraction(1))
+            for part in parts[1:]:
+                add(part, Fraction(-1))
+        elif kind in (z3.Z3_OP_UMINUS, z3.Z3_OP_TO_REAL):
+            # The injection commutes with sums and numeral products: (to_real t)
+            # has t's linear form, over t's Int atoms (see _cast_facts).
+            add(parts[0], Fraction(-1) if kind == z3.Z3_OP_UMINUS else Fraction(1))
+        elif kind == z3.Z3_OP_MUL:
+            variable, factors = None, Fraction(1)
+            for part in parts:
+                if part[0]:
+                    if variable is not None:
+                        # A second nonconstant factor: the product is an atom,
+                        # its numeral factors included.
+                        variable = False
+                        break
+                    variable = part
+                else:
+                    factors *= part[1]
+            if variable is False:
+                terms, constant = {current: Fraction(1)}, Fraction(0)
+            elif variable is None:
+                constant = factors
             else:
-                factors *= factor
-        scale = factors
-        if variable is None:
-            return scale
-        return _linear_term(graph, variable, scale, terms)
-    if kind == z3.Z3_OP_DIV:
-        divisor = _linear_term(graph, arguments[1], Fraction(1), {})
-        if divisor == 0:
-            raise ReconstructionError("division by zero in a theory lemma")
-        return _linear_term(graph, arguments[0], scale / divisor, terms)
-    if kind == z3.Z3_OP_TO_REAL:
-        # The injection commutes with sums and numeral products: (to_real t)
-        # has t's linear form, over t's Int atoms (see _cast_facts).
-        return _linear_term(graph, arguments[0], scale, terms)
-    raise ReconstructionError("unsupported arithmetic term in a theory lemma")
+                add(variable, factors)
+        else:  # Z3_OP_DIV, by its divisor's constant part (the input divides by numerals only)
+            if parts[1][1] == 0:
+                raise ReconstructionError("division by zero in a theory lemma")
+            add(parts[0], 1 / parts[1][1])
+        forms[current] = (terms, constant)
+    return forms[node]
 
 
 def _is_product(graph, node):

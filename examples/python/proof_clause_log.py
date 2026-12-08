@@ -1064,52 +1064,60 @@ def _linear(expr, terms=None, scale=Fraction(1)):
     state one over Real, of to_real terms, in a step Lean checks.
     """
     terms = {} if terms is None else terms
-    kind = expr.decl().kind()
-    value = constant_value(expr)
-    if value is not None:
-        return terms, scale * value
-    if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
-                z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_DT_ACCESSOR):
-        terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
-        return terms, Fraction(0)
     constant = Fraction(0)
-    if kind == z3.Z3_OP_ADD:
-        for child in expr.children():
-            terms, part = _linear(child, terms, scale)
-            constant += part
-    elif kind == z3.Z3_OP_SUB:
-        terms, constant = _linear(expr.arg(0), terms, scale)
-        for child in expr.children()[1:]:
-            terms, part = _linear(child, terms, -scale)
-            constant += part
-    elif kind == z3.Z3_OP_UMINUS:
-        terms, constant = _linear(expr.arg(0), terms, -scale)
-    elif kind == z3.Z3_OP_MUL:
-        factor, variable = Fraction(1), None
-        for child in expr.children():
-            child_value = constant_value(child)
-            if child_value is not None:
-                factor *= child_value
-            elif variable is None:
-                variable = child
+    # An explicit stack of (term, scale), children pushed in reverse so that
+    # they are read left to right as the recursion read them: a chain of
+    # 2,000 (+ t 1) overflowed Python's stack. The constant values of the
+    # subterms are shared within this walk (constant_value's memo).
+    values = {}
+    pending = [(expr, scale)]
+    while pending:
+        expr, scale = pending.pop()
+        kind = expr.decl().kind()
+        value = constant_value(expr, values)
+        if value is not None:
+            constant += scale * value
+            continue
+        if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
+                    z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT,
+                    z3.Z3_OP_DT_ACCESSOR):
+            terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
+            continue
+        if kind == z3.Z3_OP_ADD:
+            pending.extend((child, scale) for child in reversed(expr.children()))
+        elif kind == z3.Z3_OP_SUB:
+            children = expr.children()
+            pending.extend((child, -scale) for child in reversed(children[1:]))
+            pending.append((children[0], scale))
+        elif kind == z3.Z3_OP_UMINUS:
+            pending.append((expr.arg(0), -scale))
+        elif kind == z3.Z3_OP_MUL:
+            factor, variable = Fraction(1), None
+            for child in expr.children():
+                child_value = constant_value(child, values)
+                if child_value is not None:
+                    factor *= child_value
+                elif variable is None:
+                    variable = child
+                else:
+                    # A second nonconstant factor: the product is an atom, its
+                    # numeral factors included.
+                    terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
+                    break
             else:
-                # A second nonconstant factor: the product is an atom, its
-                # numeral factors included.
-                terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
-                return terms, Fraction(0)
-        terms, constant = _linear(variable, terms, scale * factor)
-    elif kind == z3.Z3_OP_DIV:
-        divisor = constant_value(expr.arg(1))
-        if divisor is None or divisor == 0:
-            raise ProofExportError("division is supported only by a nonzero constant")
-        terms, constant = _linear(expr.arg(0), terms, scale / divisor)
-    elif kind == z3.Z3_OP_TO_REAL:
-        # The injection of Int into Real commutes with sums and numeral
-        # products, so (to_real t) has t's linear form: Int and Real
-        # constraints over shared Int terms combine over the rationals.
-        terms, constant = _linear(expr.arg(0), terms, scale)
-    else:
-        raise ProofExportError("unsupported arithmetic term: %s" % expr.decl().name())
+                pending.append((variable, scale * factor))
+        elif kind == z3.Z3_OP_DIV:
+            divisor = constant_value(expr.arg(1), values)
+            if divisor is None or divisor == 0:
+                raise ProofExportError("division is supported only by a nonzero constant")
+            pending.append((expr.arg(0), scale / divisor))
+        elif kind == z3.Z3_OP_TO_REAL:
+            # The injection of Int into Real commutes with sums and numeral
+            # products, so (to_real t) has t's linear form: Int and Real
+            # constraints over shared Int terms combine over the rationals.
+            pending.append((expr.arg(0), scale))
+        else:
+            raise ProofExportError("unsupported arithmetic term: %s" % expr.decl().name())
     return terms, constant
 
 
