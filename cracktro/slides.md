@@ -62,6 +62,15 @@ smt-lib, sat, unsat, model, check-sat, get-model, query
   {"type": "text", "text": "Z3 answers sat, with the model x = 7, y = 0."}
 ]
 
+#### Rank
+
+total: 82.5
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence -, voice 3, memorability 2
+fingerprint: 659560cc4507
+rubric: 1
+ranked: 2026-12-08
+fix: Code ↔ consequence split: add a third step that flips one assert to show unsat with its core highlighted; title 'Z3 answers sat with a witness, or unsat with a proof'
+
 ### Eight theories, one solver {#z3-theories}
 
 #### Summary
@@ -82,6 +91,16 @@ theories, arithmetic, bit-vectors, arrays, strings, sequences, datatypes, quanti
 [
   {"type": "text", "text": "Eight cards, one per family of theories Z3 supports, from arithmetic to datatypes."}
 ]
+
+#### Rank
+
+total: 49.1
+scores: thesis 2, arc 1, focus 2, encoding 1, evidence -, voice 2, memorability 1
+fingerprint: f9593ec87296
+rubric: 1
+ranked: 2026-12-08
+why: Static grid of eight equal cards lists theories but never shows them mixing in one query; interchangeable with the bindings slide
+fix: Transform pipeline: step one real query that combines bit-vectors, arrays and strings, lighting each theory card as its term appears; title 'One formula, three theories, one answer'
 
 ### Call it from your language {#z3-everywhere}
 
@@ -104,6 +123,16 @@ bindings, api, python, java, dotnet, javascript, ocaml, go, julia
   {"type": "text", "text": "A row of language names: C, C++, Python, .NET, Java, JavaScript, OCaml, Go and Julia."}
 ]
 
+#### Rank
+
+total: 57.6
+scores: thesis 2, arc 2, focus 2, encoding 1, evidence 2, voice 1, memorability 2
+fingerprint: e8e94d7ba3b4
+rubric: 1
+ranked: 2026-12-08
+why: Captions stop at 'nine languages' and skip the peak 'bugs travel far'; chips and text cards don't draw the fan-out
+fix: Router / hub fan-out with travelling packets: C API hub → nine bindings → verifiers, then send one red 'wrong answer' packet outward; title 'One bug in the core becomes a wrong verdict in every language'
+
 ### More than yes or no {#z3-beyond-sat}
 
 #### Summary
@@ -125,6 +154,16 @@ optimize, maximize, tactics, strategy, simplify, solve-eqs
   {"type": "code", "text": "o = Optimize(); o.add(x + y <= 10, x >= 0, y >= 0); o.maximize(3 * x + 2 * y); o.check() gives sat; o.model() gives x = 10, y = 0."},
   {"type": "code", "text": "t = Then('simplify', 'solve-eqs', 'smt'); t(goal)"}
 ]
+
+#### Rank
+
+total: 43.9
+scores: thesis 2, arc 1, focus 1, encoding 1, evidence -, voice 2, memorability 1
+fingerprint: 3de47bea42fc
+rubric: 1
+ranked: 2026-12-08
+why: Two competing messages (Optimize and tactics) on static code cards with no step or visual showing why 'best' differs from 'any'
+fix: Predict, then reveal: plot the feasible triangle x+y≤10, show an arbitrary sat point, then slide the 3x+2y objective line to the (10,0) corner; move tactics elsewhere; title 'Optimize climbs from any answer to the best one'
 
 ### The agents {#the-agents}
 
@@ -162,6 +201,16 @@ codebase, lines of code, files, tests, ci, scale
   {"type": "table", "caption": "Z3 repository at a glance", "columns": ["Measure", "Value"], "rows": [["Lines of code", "about 796k"], ["Source files", "2,262"], ["Test sources", "209"], ["Plain CI workflows", "39"]]}
 ]
 
+#### Rank
+
+total: 42.4
+scores: thesis 2, arc 0, focus 2, encoding 1, evidence 2, voice 1, memorability 1
+fingerprint: c2e8cd79d311
+rubric: 1
+ranked: 2026-12-08
+why: Static row of four big-number cards with no build or Peak; 'small team' is claimed but no team size is shown, and captions recite the numbers.
+fix: Rescaled big number recipe: show ~796k lines, then step to a lines-per-maintainer ratio against the core maintainer count. Title: 'Each maintainer owns ~200k lines of prover'
+
 ### Three jobs nobody has time for {#z3-pain-points}
 
 #### Summary
@@ -182,6 +231,16 @@ maintenance, pain points, code quality, bugs, proofs
 [
   {"type": "text", "text": "Three cards, one per job that tends to slip: code quality, bug hunting and proof checks."}
 ]
+
+#### Rank
+
+total: 63.2
+scores: thesis 3, arc 2, focus 2, encoding 1, evidence -, voice 2, memorability 1
+fingerprint: 4844c427a229
+rubric: 1
+ranked: 2026-12-08
+why: Three text cards carry the message; nothing visual shows backlog growth or drift, so it reads like a generic chores list.
+fix: Threshold story or a stepped timeline: unread sanitizer, analyzer and benchmark reports pile above a 'read' line as each card is revealed. Title: 'Reports pile up faster than maintainers can read them'
 
 ### 18 agents, four jobs {#agent-inventory}
 
@@ -214,6 +273,16 @@ composition: panels
 animation: none
 devices: direct-labels
 
+#### Rank
+
+total: 47
+scores: thesis 2, arc 0, focus 1, encoding 2, evidence 2, voice 2, memorability 1
+fingerprint: 9d28db886865
+rubric: 1
+ranked: 2026-12-08
+why: 118 words appear at once in a static four-column table, and the heading is a count rather than a finding.
+fix: Drillable unit chart by question: show 18 cells, then group them into four jobs step by step and accent the single workflow that writes code. Title: '18 agents, and only one may write code'
+
 ### Agents ask, the solver checks {#inspire}
 
 #### Summary
@@ -241,6 +310,16 @@ slide-type: concept
 techniques: illustration
 composition: single
 animation: ambient
+
+#### Rank
+
+total: 68.4
+scores: thesis 2, arc 1, focus 3, encoding 2, evidence -, voice 2, memorability 3
+fingerprint: 96191715f08b
+rubric: 1
+ranked: 2026-12-08
+why: Single static beat: the question lands but no step answers it, and the tile mosaic shows no proposer-to-checker relationship.
+fix: Physical metaphor on canvas: agent tiles propose, check and shield tiles flip to verify them, then the camera turns to Z3 itself. Title: 'Agents propose, proofs check — who checks Z3?'
 
 ### Code quality {#code-quality}
 
@@ -288,6 +367,15 @@ composition: single
 animation: progressive-reveal
 devices: direct-labels, evidence-drill
 
+#### Rank
+
+total: 93.9
+scores: thesis 3, arc 3, focus 3, encoding 3, evidence 3, voice 2, memorability 2
+fingerprint: caddda48fa25
+rubric: 1
+ranked: 2026-12-08
+fix: Swimlane hand-off loop: colour only the single write path (safe output → human gate) and fix the 'skipped while a its' typo; title 'The agent's only write is a pull request a person must merge'
+
 ### One concrete issue, one long report {#code-conventions-analyzer}
 
 #### Summary
@@ -310,6 +398,16 @@ code conventions, clang-format, modern c++, initializer_list, issue, discussion
 [
   {"type": "text", "text": "Left: a checklist of convention areas. Right: two outputs, a primary issue for one initializer_list refactoring and a secondary analysis discussion."}
 ]
+
+#### Rank
+
+total: 51.5
+scores: thesis 2, arc 1, focus 2, encoding 1, evidence 2, voice 2, memorability 1
+fingerprint: 127317d8b2f4
+rubric: 1
+ranked: 2026-12-08
+why: Static checklist beside two cards; nothing shows the many-findings-to-one-issue funnel the captions describe.
+fix: Transform pipeline with progressive-reveal: checklist findings flow in, one survives as the issue, the rest drop into the discussion; title 'Five checks a day, only one becomes an issue'
 
 ### Old layer, new layer, one weekly diff {#tactic-to-simplifier}
 
@@ -342,6 +440,16 @@ techniques: code-listing
 composition: juxtaposed
 animation: progressive-reveal
 devices: direct-labels
+
+#### Rank
+
+total: 57.6
+scores: thesis 1, arc 2, focus 2, encoding 2, evidence 2, voice 2, memorability 1
+fingerprint: f7e48759a5ef
+rubric: 1
+ranked: 2026-12-08
+why: Heading is a label-like triad; the finding (a one-line wrapper migrates a tactic) only lands in the code block.
+fix: Code ↔ consequence split: highlight the wrapper line and show the tactic moving onto the simplifier layer; title 'One wrapper line moves a tactic onto the simplifier layer'
 
 ### Same feature, eight bindings {#api-coherence-checker}
 
@@ -379,6 +487,16 @@ techniques: heatmap
 composition: single
 animation: none
 devices: highlight
+
+#### Rank
+
+total: 57.6
+scores: thesis 1, arc 1, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: f85dd56f6761
+rubric: 1
+ranked: 2026-12-08
+why: Topic title and static grid: no step reveals the gaps, so the peak arrives all at once.
+fix: Heatmap with progressive-reveal (all ticks first, then gaps pop in the accent hue); title 'Eight bindings drift apart; the agent lists the gaps daily'
 
 ### Bug hunting {#bug-hunting}
 
@@ -424,6 +542,16 @@ composition: single
 animation: progressive-reveal
 devices: direct-labels, evidence-drill
 
+#### Rank
+
+total: 74.2
+scores: thesis 3, arc 2, focus 3, encoding 2, evidence 2, voice 2, memorability 1
+fingerprint: 46fa5e02b6ec
+rubric: 1
+ranked: 2026-12-08
+why: Same four-node pipeline as every other workflow slide; nothing shows what the agent adds over raw sanitizer logs.
+fix: Code ↔ consequence split: raw ASan log on the left morphs into the one-paragraph issue on the right as the Peak; title 'Sanitizers shout in logs; the agent files one issue you can read'.
+
 ### The agent runs the analyzer {#csa-analysis}
 
 #### Summary
@@ -445,6 +573,16 @@ clang static analyzer, scan-build, static analysis, weekly, discussion
   {"type": "code", "text": "scan-build cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Debug; scan-build -o /tmp/csa-report --html-title \"Z3 CSA Report\" ..."},
   {"type": "text", "text": "Fallback: clang --analyze through CMake flags. Output: a discussion of findings by checker."}
 ]
+
+#### Rank
+
+total: 45.5
+scores: thesis 1, arc 1, focus 2, encoding 1, evidence 2, voice 2, memorability 1
+fingerprint: a4e55b4150f4
+rubric: 1
+ranked: 2026-12-08
+why: Topic-like title over a command listing; the visual is a code dump with no consequence or peak.
+fix: Transform pipeline (scan-build → HTML report → discussion grouped by checker), fallback as a branch; title 'Three hours of scan-build nobody waits for, distilled into findings by checker'.
 
 ### Tool output in, triage out {#a3-python}
 
@@ -479,6 +617,16 @@ composition: single
 animation: progressive-reveal
 devices: direct-labels
 
+#### Rank
+
+total: 65.2
+scores: thesis 2, arc 2, focus 2, encoding 2, evidence 1, voice 3, memorability 2
+fingerprint: cff3139c37e2
+rubric: 1
+ranked: 2026-12-08
+why: Funnel widths are illustrative but carry no visible 'illustrative' label, and the last label overflows its bar.
+fix: §8 funnel recipe with a visible 'illustrative widths' tag (or real counts from a run) and fix the overflow; title 'The agent throws away the noise before it reaches the tracker'.
+
 ### Every 12 hours, look back 30 {#compare-stats-anomaly-reporter}
 
 #### Summary
@@ -512,6 +660,16 @@ composition: single
 animation: progressive-reveal
 devices: direct-labels
 
+#### Rank
+
+total: 36.4
+scores: thesis 2, arc 1, focus 1, encoding 0, evidence 1, voice 2, memorability 1
+fingerprint: 64fa2b1c6e6e
+rubric: 1
+ranked: 2026-12-08
+why: Timeline SVG does not render in the capture: axis ticks and window labels collapse into one line of text, so the overlap is never seen.
+fix: Stepped timeline with three overlapping 30 h bars on a 12 h tick axis, highlight the shared region as Peak, label as schedule not data; title 'Each 30-hour look-back overlaps the last, so no failure slips between runs'.
+
 ### Find new inputs, not new code {#smtlib-benchmark-finder}
 
 #### Summary
@@ -532,6 +690,16 @@ smt-lib, benchmarks, zenodo, community, monthly, cache memory
 [
   {"type": "text", "text": "Three cards: known official SMT-LIB benchmarks; searched community repositories; output, a monthly discussion that remembers what it already reported."}
 ]
+
+#### Rank
+
+total: 51.5
+scores: thesis 3, arc 0, focus 2, encoding 1, evidence 2, voice 2, memorability 1
+fingerprint: 27722d09416f
+rubric: 1
+ranked: 2026-12-08
+why: Static three-card fact list with no steps and mostly empty cards; nothing builds or lands a peak.
+fix: Boundary map with travelling packets: known SMT-LIB set as a muted region, community collections arrive outside it and only new ones reach the discussion; title 'New bugs hide in inputs nobody has run yet'.
 
 ### Proof checks {#proof-checks}
 
@@ -579,6 +747,15 @@ composition: single
 animation: progressive-reveal
 devices: direct-labels, evidence-drill
 
+#### Rank
+
+total: 78.8
+scores: thesis 2, arc 2, focus 3, encoding 2, evidence 3, voice 3, memorability 2
+fingerprint: e96e5d9435cf
+rubric: 1
+ranked: 2026-12-08
+fix: Transform pipeline archetype with a red-stamp on the gate that blocks a failed audit; title: 'No F* audit is posted until two gates pass'
+
 ### A prover inside a sandbox {#nfv-pr-review}
 
 #### Summary
@@ -608,6 +785,16 @@ composition: nested
 animation: progressive-reveal
 devices: direct-labels
 
+#### Rank
+
+total: 56.1
+scores: thesis 2, arc 1, focus 1, encoding 2, evidence 2, voice 2, memorability 2
+fingerprint: 57b4e00b5284
+rubric: 1
+ranked: 2026-12-08
+why: Nested boxes render cramped and overlapping with a large empty top band; two steps give no build to a peak
+fix: Boundary map with travelling packets: reveal context → sandbox → pinned provers one ring per step, packet of PR code stopping at each wall; title: 'Untrusted PR code meets the prover three walls deep'
+
 ### Compile an extract, never the PR {#sea-mlir-nfv-audit}
 
 #### Summary
@@ -628,6 +815,16 @@ seahorn, sea-mlir, clang, counterexample, extracts, trusted solver
 [
   {"type": "text", "text": "Toolchain: C/C++ extract, Clang 18, SeaHorn, sea-mlir, verdict. Rules: isolated extracts only; trusted release solver; verdict proved, counterexample or inconclusive."}
 ]
+
+#### Rank
+
+total: 69.7
+scores: thesis 3, arc 1, focus 2, encoding 2, evidence 2, voice 3, memorability 2
+fingerprint: ee17f8952ad5
+rubric: 1
+ranked: 2026-12-08
+why: Single static step; the caption's peak ('verifying a solver with itself') never appears on the slide
+fix: Side-by-side race / strike-out: strike 'PR-built Z3' and 'whole PR file', then light the extract pipeline; title: 'Never verify a solver with itself'
 
 ### A loop that refuses half-proofs {#pulse-checker-repair}
 
@@ -659,6 +856,16 @@ techniques: custom:cycle-diagram
 composition: single
 animation: progressive-reveal
 devices: direct-labels
+
+#### Rank
+
+total: 54.4
+scores: thesis 3, arc 2, focus 1, encoding 0, evidence -, voice 2, memorability 2
+fingerprint: c47823eed493
+rubric: 1
+ranked: 2026-12-08
+why: The cycle diagram renders as one run-on text line (labels collapsed, no nodes or arrows), so the loop is invisible
+fix: Swimlane hand-off loop / cycle-diagram with four positioned nodes and a returning arrow, PARTIAL badge stamped at peak; title: 'PARTIAL stays PARTIAL: the loop never relabels debt as a pass'
 
 ### Community {#community}
 
@@ -698,6 +905,16 @@ issues, backlog, triage, add-comment, discussion, noop
   {"type": "text", "text": "At most 20 comments per run. Output: an [Issue Backlog] discussion. Rule: You MUST call either create-discussion or noop before finishing."}
 ]
 
+#### Rank
+
+total: 57.6
+scores: thesis 2, arc 2, focus 2, encoding 1, evidence 2, voice 2, memorability 1
+fingerprint: ce09586a9d2d
+rubric: 1
+ranked: 2026-12-08
+why: Encoding: a big number beside two text cards; nothing visual shows the issue→comment/discussion flow or the noop rule; looks like the other workflow cards in the band.
+fix: Transform pipeline (slide-patterns) with a unit chart of open issues fanning to ≤20 comments + one discussion, noop as a dashed exit; title: 'Twenty notes at most, and silence must be declared'.
+
 ### A first draft, every week {#release-notes-updater}
 
 #### Notes
@@ -723,6 +940,16 @@ release notes, version, changelog, weekly, discussion
   {"type": "text", "text": "Reads: VERSION.txt, RELEASE_NOTES.md, changes since the last release."},
   {"type": "code", "text": "Illustrative draft: Version 4.x.y, with sections for new features, bug fixes and performance."}
 ]
+
+#### Rank
+
+total: 51.5
+scores: thesis 2, arc 1, focus 2, encoding 1, evidence 2, voice 2, memorability 1
+fingerprint: 552cbb7d4253
+rubric: 1
+ranked: 2026-12-08
+why: Arc/encoding: a static two-box list→template with no build or Peak; the draft is a placeholder skeleton so nothing surprising lands.
+fix: Code ↔ consequence split: step from the three sources to a real excerpt of a past draft beside the human-edited final; title: 'The agent drafts the notes, a maintainer signs them'.
 
 ### 18 agents, eight rhythms {#agent-cadence}
 
@@ -755,6 +982,16 @@ composition: single
 animation: progressive-reveal
 devices: highlight
 
+#### Rank
+
+total: 54.5
+scores: thesis 1, arc 1, focus 2, encoding 2, evidence 2, voice 2, memorability 2
+fingerprint: a78d590a599b
+rubric: 1
+ranked: 2026-12-08
+why: Thesis: '18 agents, eight rhythms' is a counted label, not a finding; the caption's point (an agent suggests new agents weekly) never appears on the slide, and the one-step reveal has no Peak.
+fix: Stepped timeline (slide-patterns) on a log-time axis, PR-triggered proof checks first, then highlight workflow-suggestion-agent as the Peak; title: 'Proofs run on every PR; the rest keep a calendar'.
+
 ### Who checks Z3? Agents propose. Maintainers decide. {#finale}
 
 #### Summary
@@ -771,3 +1008,13 @@ finale, recap, safe outputs, maintainers, agents propose
 - Agents propose: code, issues, proofs. Maintainers decide.
 - Thanks! Where can people look?
 - In the Z3 repository, under .github/workflows.
+
+#### Rank
+
+total: 68.4
+scores: thesis 3, arc 1, focus 3, encoding 1, evidence -, voice 3, memorability 2
+fingerprint: a04688d45ef6
+rubric: 1
+ranked: 2026-12-08
+why: Arc/encoding: a static text recap; the four verbs and three safeguards are chips and a sentence rather than a callback to visuals the audience already saw.
+fix: Static figure + fact list callback: four mini thumbnails (simplify/hunt/check/inform) converging on a human merge gate; keep title 'Who checks Z3? Agents propose. Maintainers decide.'
