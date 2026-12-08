@@ -26,7 +26,7 @@ Abstract:
 
 namespace {
     void recording_contract() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         ff_util ff(m);
         sort_ref field(ff.mk_sort(rational(7)), m);

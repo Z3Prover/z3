@@ -238,6 +238,8 @@ namespace opt {
         clear_state();
         reset_maxsmts();
         m_optsmt.reset();        
+        // the objectives of the last optimization refer to the state reset above.
+        m_objectives.reset();
         m_hard_constraints.reset();
     }
 
