@@ -939,26 +939,42 @@ ranked: 2026-12-08
 why: Broken render: the nested boundaries collapse, the sandbox line overlaps the Pinned provers box, large empty areas remain, and the 500/360 limits have no source.
 fix: slide-patterns.md nested-boundaries diagram (concentric boxes, each step adding one ring with its workflow-line evidence-drill); title 'Untrusted PR code meets the prover only three walls deep'.
 
-### Compile an extract, never the PR {#sea-mlir-nfv-audit}
+### Never let Z3 verify a build of itself {#sea-mlir-nfv-audit}
 
 #### Summary
 
-A toolchain of chips (C/C++ extract, Clang 18, SeaHorn, sea-mlir, verdict) and three rules: only isolated extracts, the bundled release solver rather than a PR-built Z3, and verdicts labelled proved, counterexample or inconclusive.
+Two tracks. The shortcut (build the PR, run its Z3, read a verdict) is struck out twice: the PR build is replaced by the audit track (diff read as text, at most three extracted functions, Clang 18, SeaHorn, sea-mlir), and the PR-built Z3 is swapped for the release Z3 from the pinned v0.9.1 bundle, with Bitwuzla as a second opinion. The verdict is proved, counterexample or inconclusive, and the scope is always PARTIAL.
 
 #### Keywords
 
-seahorn, sea-mlir, clang, counterexample, extracts, trusted solver
+seahorn, sea-mlir, clang, release solver, bitwuzla, extracts, partial
 
 #### Captions
 
-- Why not just build the PR and check it?
-- Because then you'd verify a solver with itself. It compiles small extracts and uses the release solver.
+- So the prover only sees the PR as text. Why not just build it and check?
+- Because the PR might change Z3 itself. Then Z3 would be grading a build of itself.
+- So the build is out?
+- Out. It lifts at most three functions, compiles them with a fixed Clang, and exports a model.
+- And who checks the model?
+- The release Z3, pinned. Bitwuzla checks too, and if they disagree, it's inconclusive.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Toolchain: C/C++ extract, Clang 18, SeaHorn, sea-mlir, verdict. Rules: isolated extracts only; trusted release solver; verdict proved, counterexample or inconclusive."}
+  {"type": "text", "text": "Step 1: The shortcut. Build the PR, run the Z3 it produced, read a verdict that proves nothing."},
+  {"type": "text", "text": "Step 2: Building the PR is struck out. Instead: the diff read as text, at most three extracted functions, Clang 18, SeaHorn, sea-mlir."},
+  {"type": "text", "text": "Step 3: The PR-built Z3 is struck out and swapped for the release Z3 from the pinned v0.9.1 bundle. Bitwuzla re-checks; disagreement means inconclusive."},
+  {"type": "text", "text": "Step 4: The verdict: proved, counterexample or inconclusive. The scope is always PARTIAL."}
 ]
+
+#### Visualization
+
+slide-type: diagram
+narrative-pattern: contrast
+techniques: flow-diagram, custom:strike-and-swap
+composition: juxtaposed
+animation: progressive-reveal
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
