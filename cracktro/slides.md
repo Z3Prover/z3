@@ -697,7 +697,7 @@ ranked: 2026-12-08
 why: Thesis reads more as a description than a finding, and the last step crowds bins, legend, report card and footnote together.
 fix: data-stories §8 'what changed' recipe: mute unchanged pages harder and let only new/resolved marks carry accent; title 'Only what changed since last week reaches the report'.
 
-### Tool output in, triage out {#a3-python}
+### The tracker gets one issue, not the analyzer's noise {#a3-python}
 
 #### Notes
 
@@ -705,30 +705,33 @@ illustrative
 
 #### Summary
 
-A narrowing funnel with illustrative widths: a3-python scans the Python bindings, the agent reads each finding, keeps likely true positives and files one issue only if several are found.
+An illustrative sieve of unit dots: a3 reports findings on the Python bindings; the agent drops most through the sieve as false positives (style only, intentional design, test or generated code, overly strict) and keeps a few; a gate opens an issue only for two or more, otherwise noop; the survivors become the bullets of one [a3-python] issue, with false positives and raw output collapsed. The threshold links to the prompt lines.
 
 #### Keywords
 
-a3-python, python, triage, false positives, funnel, issue
+a3-python, python, triage, false positives, threshold, issue
 
 #### Captions
 
-- Analyzers are noisy. Doesn't that flood the tracker?
-- Not here: the agent keeps likely true positives, and files an issue only when there are several.
+- Static analyzers are noisy. Doesn't a weekly scan flood the tracker?
+- No: the agent throws most findings out, and writes down why.
+- And one survivor isn't enough. Only two or more open a single issue, with the noise folded inside.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A funnel narrowing in four steps: a3 scans the bindings; the agent reads findings; keeps likely true positives; files one issue only if several. Widths are illustrative."}
+  {"type": "text", "text": "Illustrative sieve: a3 reports 32 findings on src/api/python/z3. The agent dismisses 29 as false positives (style only, intentional design, test or generated code, overly strict) and keeps 3 likely true positives. A gate opens an issue only for 2 or more; 0 or 1 ends in noop. The 3 become one [a3-python] issue labelled bug, automated-analysis and a3-python, with false positives and raw a3 output collapsed. The counts are made up; the reasons, rule and issue layout come from the prompt."}
 ]
 
 #### Visualization
 
 slide-type: diagram
-techniques: funnel
+analytical-intent: part-to-whole, flow
+narrative-pattern: transformation
+techniques: unit-chart, custom:sieve
 composition: single
-animation: progressive-reveal
-devices: direct-labels
+animation: morph, progressive-reveal
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
