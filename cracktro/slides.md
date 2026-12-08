@@ -418,28 +418,45 @@ rubric: 1
 ranked: 2026-12-08
 fix: Swimlane hand-off loop: colour only the single write path (safe output → human gate) and fix the 'skipped while a its' typo; title 'The agent's only write is a pull request a person must merge'
 
-### One concrete issue, one long report {#code-conventions-analyzer}
+### Only one pattern earns an issue {#code-conventions-analyzer}
+
+#### Notes
+
+illustrative
 
 #### Summary
 
-A checklist from the analyzer's prompt (naming, .clang-format, includes, error handling, C++20 features) beside its two outputs: one std::initializer_list refactoring issue and a discussion report.
+An illustrative sorting diagram: twelve made-up findings from the prompt's checklist areas meet one rule. The two array + size pairs become [Conventions] issues refactoring to std::initializer_list (create-issue max: 5 per run); the other ten fold into one Code Conventions Analysis discussion under four sections. Posting it closes the older report, and cache memory carries unresolved findings to the next run.
 
 #### Keywords
 
-code conventions, clang-format, modern c++, initializer_list, issue, discussion
+code conventions, clang-format, modern c++, initializer_list, issue, discussion, close-older-discussions, cache memory
 
 #### Captions
 
-- What does the conventions agent look for?
-- Naming, formatting, includes, error handling, and modern C++ features.
-- Does all of that become issues?
-- Just one concrete refactoring; the rest goes into a discussion.
+- The conventions agent checks naming, formatting, includes, modern C++ and more, every day. Does each finding become an issue?
+- No. One rule decides: only functions taking an array and a size, refactored to std::initializer_list, and at most five a run.
+- So what happens to everything else?
+- It all lands in one discussion, grouped into four sections.
+- And tomorrow, another report on top?
+- No, posting it closes the older one, and cache memory carries what's still unresolved.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Left: a checklist of convention areas. Right: two outputs, a primary issue for one initializer_list refactoring and a secondary analysis discussion."}
+  {"type": "text", "text": "An illustrative diagram, not measured data. Step 1: twelve made-up findings from the prompt's checklist areas. Step 2: one rule, array plus size parameter pair; the two that match become issues titled [Conventions], refactoring to std::initializer_list, in a tray capped at five per run. Step 3: the other ten land in one Code Conventions Analysis discussion. Step 4: posting it closes the older report, and cache memory keeps unresolved findings for the next run."},
+  {"type": "table", "caption": "Where the illustrative findings land", "columns": ["Destination", "Findings"], "rows": [["Issue: initializer_list refactoring", "2 (max 5 per run)"], ["Discussion: 1 Coding conventions", "3"], ["Discussion: 2 Modern C++", "3"], ["Discussion: 3 Standard library", "1"], ["Discussion: 4 Z3-specific", "3"]]}
 ]
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, part-to-whole
+narrative-pattern: transformation
+techniques: unit-chart, custom:routing-gate
+composition: single
+animation: morph, progressive-reveal
+devices: direct-labels, highlight, annotation, evidence-drill
 
 #### Rank
 
