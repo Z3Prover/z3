@@ -14,7 +14,7 @@ rational bv_rewriter::signed_value(rational const& value, unsigned w) const {
     return normalized >= rational::power_of_two(w - 1) ? normalized - rational::power_of_two(w) : normalized;
 }
 
-node_id bv_rewriter::concat(vector<node_id> const& args) {
+node_id bv_rewriter::concat(argument_view args) {
     vector<node_id> todo;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back(args[i - 1]);
     vector<node_id> pieces;
@@ -58,7 +58,7 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
     if (b.is_bv(n, OP_CONCAT)) {
         unsigned offset = width(n);
         vector<node_id> pieces;
-        for (auto child : b.args(n)) {
+        for (auto child : b.args_view(n)) {
             unsigned w = width(child); offset -= w;
             if (offset > high || offset + w <= low) continue;
             pieces.push_back(extract(std::min(high, offset + w - 1) - offset, std::max(low, offset) - offset, child));
@@ -91,7 +91,7 @@ node_id bv_rewriter::extract(unsigned high, unsigned low, node_id n) {
     bool arithmetic = low == 0 && (b.is_bv(n, OP_BADD) || b.is_bv(n, OP_BMUL) || b.is_bv(n, OP_BNEG));
     if ((bitop || arithmetic) && m_params->get_bool("bv_extract_prop", false)) {
         vector<node_id> args;
-        for (auto child : b.args(n)) args.push_back(extract(high, low, child));
+        for (auto child : b.args_view(n)) args.push_back(extract(high, low, child));
         return b.mk_bv(kind, args);
     }
     return b.mk_bv(OP_EXTRACT, {n}, 2, params);
@@ -129,16 +129,21 @@ node_id bv_rewriter::bit(node_id n, unsigned index) {
     if (b.is_bv(n, OP_EXTRACT)) return predicate(b.a.arg(n, 0), index + b.a.get_decl(n)->get_parameter(1).get_int());
     if (b.is_bv(n, OP_BNOT)) return b.negate(predicate(b.a.arg(n, 0), index));
     if (b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR)) {
-        vector<node_id> args;
-        for (auto child : b.args(n)) args.push_back(predicate(child, index));
         decl_kind kind = b.is_bv(n, OP_BAND) ? OP_AND : b.is_bv(n, OP_BOR) ? OP_OR : OP_XOR;
-        if (kind != OP_XOR) return b.mk_basic(kind, args);
-        auto result = args[0];
-        for (unsigned i = 1; i < args.size(); ++i) result = b.mk_basic(OP_XOR, {result, args[i]});
-        return result;
+        if (kind == OP_XOR) {
+            auto result = predicate(b.a.arg(n, 0), index);
+            for (unsigned i = 1, count = b.a.num_args(n); i < count; ++i) {
+                auto next = predicate(b.a.arg(n, i), index);
+                result = b.mk_basic(OP_XOR, {result, next});
+            }
+            return result;
+        }
+        sbuffer<node_id, 3> args;
+        for (auto child : b.args_view(n)) args.push_back(predicate(child, index));
+        return b.mk_basic(kind, args);
     }
     if (b.is_bv(n, OP_CONCAT)) {
-        auto args = b.args(n);
+        auto args = b.args_view(n);
         for (unsigned i = args.size(); i > 0; --i) {
             if (index < width(args[i - 1])) return predicate(args[i - 1], index);
             index -= width(args[i - 1]);
@@ -152,7 +157,7 @@ node_id bv_rewriter::bit(node_id n, unsigned index) {
     return b.mk_bv(OP_BIT2BOOL, {n}, 1, &position);
 }
 
-node_id bv_rewriter::bitwise(decl_kind kind, vector<node_id> const& args, unsigned w) {
+node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
     rational all = rational::power_of_two(w) - rational(1);
     rational constant = kind == OP_BAND ? all : rational(0);
     vector<node_id> todo, symbolic;
@@ -193,7 +198,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, vector<node_id> const& args, unsign
     return symbolic.size() == 1 ? symbolic[0] : b.mk_bv(kind, symbolic);
 }
 
-node_id bv_rewriter::polynomial(decl_kind kind, vector<node_id> const& args, unsigned w) {
+node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) {
     rational modulus = rational::power_of_two(w);
     auto render = [&](monomial const& term) {
         rational coefficient = mod(term.coefficient, modulus);
@@ -208,13 +213,15 @@ node_id bv_rewriter::polynomial(decl_kind kind, vector<node_id> const& args, uns
         }
         return b.mk_bv(OP_BMUL, {b.bv_number(coefficient, w), body});
     };
-    auto monomial_of = [&](vector<node_id> factors, rational coefficient) {
+    auto monomial_of = [&](argument_view args, rational coefficient) {
+        sbuffer<node_id, 3> factors;
+        for (auto arg : args) factors.push_back(arg);
         monomial result; result.coefficient = coefficient;
         while (!factors.empty()) {
             auto n = factors.back(); factors.pop_back();
             rational value;
             if (b.bv_numeral(n, value)) result.coefficient *= value;
-            else if (b.is_bv(n, OP_BMUL)) for (auto child : b.args(n)) factors.push_back(child);
+            else if (b.is_bv(n, OP_BMUL)) for (auto child : b.args_view(n)) factors.push_back(child);
             else if (b.is_bv(n, OP_BNEG)) { result.coefficient.neg(); factors.push_back(b.a.arg(n, 0)); }
             else result.factors.push_back(n);
         }
@@ -347,7 +354,7 @@ node_id bv_rewriter::rotate(bool left, unsigned amount, node_id n) {
     return concat({extract(amount - 1, 0, n), extract(w - 1, amount, n)});
 }
 
-node_id bv_rewriter::overflow(decl_kind kind, vector<node_id> const& args) {
+node_id bv_rewriter::overflow(decl_kind kind, argument_view args) {
     unsigned w = width(args[0]);
     auto minimum = b.bv_number(-rational::power_of_two(w - 1), w);
     if (kind == OP_BNEG_OVFL) return b.mk_basic(OP_EQ, {args[0], minimum});
@@ -397,7 +404,7 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     }
     if (m_params->get_bool("split_concat_eq", false) && (b.is_bv(lhs, OP_CONCAT) || b.is_bv(rhs, OP_CONCAT))) {
         vector<node_id> pieces;
-        auto sides = b.is_bv(lhs, OP_CONCAT) ? b.args(lhs) : b.args(rhs);
+        auto sides = b.args_view(b.is_bv(lhs, OP_CONCAT) ? lhs : rhs);
         auto opposite = b.is_bv(lhs, OP_CONCAT) ? rhs : lhs;
         unsigned offset = w;
         for (auto child : sides) {
@@ -417,7 +424,7 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
 
 br_status bv_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.bv.get_family_id()) return BR_FAILED;
-    auto args = b.args(n);
+    auto args = b.args_view(n);
     auto* decl = b.a.get_decl(n);
     auto kind = decl->get_decl_kind();
     rational x, y;
@@ -433,7 +440,7 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
         else if (b.is_bv(args[0], OP_BNOT)) result = b.a.arg(args[0], 0);
         else if (m_params->get_bool("bv_not_simpl", false) && b.is_bv(args[0], OP_CONCAT)) {
             vector<node_id> pieces;
-            for (auto child : b.args(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
+            for (auto child : b.args_view(args[0])) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
             result = concat(pieces);
         }
         else return BR_FAILED;
@@ -495,7 +502,7 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
         }
         else if (b.is_arith(args[0], OP_ADD) || b.is_arith(args[0], OP_MUL) || b.is_arith(args[0], OP_SUB) || b.is_arith(args[0], OP_UMINUS)) {
             vector<node_id> converted; parameter length(w);
-            for (auto child : b.args(args[0])) converted.push_back(b.mk_bv(OP_INT2BV, {child}, 1, &length));
+            for (auto child : b.args_view(args[0])) converted.push_back(b.mk_bv(OP_INT2BV, {child}, 1, &length));
             auto op = b.a.get_decl(args[0])->get_decl_kind();
             result = b.mk_bv(op == OP_ADD ? OP_BADD : op == OP_MUL ? OP_BMUL : op == OP_SUB ? OP_BSUB : OP_BNEG, converted);
         }
@@ -512,7 +519,7 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
         }
         else if (b.is_bv(args[0], OP_CONCAT)) {
             unsigned offset = width(args[0]); vector<node_id> summands;
-            for (auto child : b.args(args[0])) {
+            for (auto child : b.args_view(args[0])) {
                 offset -= width(child); auto value = b.mk_bv(OP_UBV2INT, {child});
                 if (offset) value = b.mk_arith(OP_MUL, {b.number(rational::power_of_two(offset), b.arith.mk_int()), value});
                 summands.push_back(value);

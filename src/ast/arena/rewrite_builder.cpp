@@ -7,10 +7,9 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-vector<node_id> rewrite_builder::args(node_id n) const {
+vector<node_id> rewrite_builder::copy_args(node_id n) const {
     vector<node_id> result;
-    for (unsigned i = 0; i < a.num_args(n); ++i)
-        result.push_back(a.arg(n, i));
+    for (auto child : args_view(n)) result.push_back(child);
     return result;
 }
 
@@ -113,24 +112,28 @@ int rewrite_builder::compare(node_id x, node_id y) const {
     return 0;
 }
 
-node_id rewrite_builder::mk(family_id family, decl_kind kind, vector<node_id> const& args,
+node_id rewrite_builder::mk(family_id family, decl_kind kind, argument_view args,
                             unsigned num_params, parameter const* params, sort* range) {
     return mk_core(false, family, kind, args, num_params, params, range);
 }
 
-node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, vector<node_id> const& args,
+node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, argument_view args,
                                    unsigned num_params, parameter const* params, sort* range) {
     return mk_core(true, family, kind, args, num_params, params, range);
 }
 
-node_id rewrite_builder::mk_core(bool shared, family_id family, decl_kind kind, vector<node_id> const& args,
+node_id rewrite_builder::mk_core(bool shared, family_id family, decl_kind kind, argument_view args,
                                 unsigned num_params, parameter const* params, sort* range) {
     if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-    ptr_vector<sort> domain;
+    ptr_buffer<sort, 3> domain;
+    sbuffer<node_id, 3> children;
     for (auto arg : args)
         domain.push_back(a.get_sort(arg));
+    if (!args.contiguous())
+        for (auto arg : args) children.push_back(arg);
     func_decl_ref decl(m.mk_func_decl(family, kind, num_params, params, domain.size(), domain.data(), range), m);
-    return shared ? a.mk_shared_app(decl, args) : a.mk_app(decl, args);
+    auto* data = args.contiguous() ? args.data() : children.data();
+    return shared ? a.mk_shared_app(decl, args.size(), data) : a.mk_app(decl, args.size(), data);
 }
 
 node_id rewrite_builder::number(rational const& value, sort* s) {

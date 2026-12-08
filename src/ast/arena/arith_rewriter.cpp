@@ -94,7 +94,7 @@ node_id arith_rewriter::render(vector<monomial> const& terms, sort* s) {
     return b.mk_arith(OP_ADD, args);
 }
 
-node_id arith_rewriter::sum(vector<node_id> const& args, sort* s) {
+node_id arith_rewriter::sum(argument_view args, sort* s) {
     vector<monomial> terms;
     for (auto n : args)
         collect(n, rational(1), terms);
@@ -134,42 +134,47 @@ node_id arith_rewriter::sum(vector<node_id> const& args, sort* s) {
     return render(terms, s);
 }
 
-node_id arith_rewriter::product(vector<node_id> const& args, sort* s, bool expand) {
+node_id arith_rewriter::product(argument_view args, sort* s, bool expand) {
     if (expand && m_params->get_bool("som", false)) {
-        vector<vector<node_id>> combinations;
-        combinations.push_back(vector<node_id>());
         bool distributed = false, allowed = true;
+        uint64_t combinations = 1;
         uint64_t limit = uint64_t(std::max(1u, args.size())) * m_params->get_uint("som_blowup", 10);
         for (auto n : args) {
-            vector<node_id> choices = b.is_arith(n, OP_ADD) ? b.args(n) : vector<node_id>{n};
-            distributed |= choices.size() > 1;
-            if (uint64_t(combinations.size()) * choices.size() > limit) { allowed = false; break; }
-            vector<vector<node_id>> next;
-            for (auto const& combination : combinations)
-                for (auto choice : choices) {
-                    auto factors = combination;
-                    factors.push_back(choice);
-                    next.push_back(std::move(factors));
-                }
-            combinations = std::move(next);
+            unsigned choices = b.is_arith(n, OP_ADD) ? b.a.num_args(n) : 1;
+            distributed |= choices > 1;
+            if (choices && combinations > limit / choices) { allowed = false; break; }
+            combinations *= choices;
         }
         if (distributed && allowed) {
             vector<node_id> monomials;
-            for (auto const& combination : combinations)
-                monomials.push_back(product(combination, s, false));
+            sbuffer<node_id, 3> factors;
+            factors.resize(args.size());
+            sbuffer<unsigned, 3> positions(args.size(), 0);
+            for (uint64_t i = 0; i < combinations; ++i) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                for (unsigned j = 0; j < args.size(); ++j)
+                    factors[j] = b.is_arith(args[j], OP_ADD) ? b.a.arg(args[j], positions[j]) : args[j];
+                monomials.push_back(product(factors, s, false));
+                for (unsigned j = args.size(); j-- > 0;) {
+                    unsigned choices = b.is_arith(args[j], OP_ADD) ? b.a.num_args(args[j]) : 1;
+                    if (++positions[j] < choices) break;
+                    positions[j] = 0;
+                }
+            }
             return sum(monomials, s);
         }
     }
     monomial term;
     term.coefficient = rational(1);
-    vector<node_id> todo = args;
+    sbuffer<node_id, 3> todo;
+    for (auto arg : args) todo.push_back(arg);
     while (!todo.empty()) {
         auto n = todo.back();
         todo.pop_back();
         rational value;
         if (b.numeral(n, value)) term.coefficient *= value;
         else if (b.is_arith(n, OP_MUL)) {
-            for (auto child : b.args(n)) todo.push_back(child);
+            for (auto child : b.args_view(n)) todo.push_back(child);
         }
         else if (b.is_arith(n, OP_UMINUS)) {
             term.coefficient.neg();
@@ -429,7 +434,7 @@ br_status arith_rewriter::transcendental(decl_kind kind, node_id arg, node_id& r
 
 br_status arith_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.arith.get_family_id()) return BR_FAILED;
-    auto args = b.args(n);
+    auto args = b.args_view(n);
     auto kind = b.a.get_decl(n)->get_decl_kind();
     sort* s = b.a.get_sort(n);
     rational value;
@@ -465,7 +470,7 @@ br_status arith_rewriter::reduce(node_id n, node_id& result) {
         else if (b.arith.is_real(b.a.get_sort(args[0]))) result = args[0];
         else if (m_params->get_bool("push_to_real", true) && (b.is_arith(args[0], OP_ADD) || b.is_arith(args[0], OP_MUL))) {
             vector<node_id> coerced;
-            for (auto child : b.args(args[0])) coerced.push_back(b.mk_arith(OP_TO_REAL, {child}));
+            for (auto child : b.args_view(args[0])) coerced.push_back(b.mk_arith(OP_TO_REAL, {child}));
             result = b.mk_arith(b.a.get_decl(args[0])->get_decl_kind(), coerced);
         }
         else return BR_FAILED;

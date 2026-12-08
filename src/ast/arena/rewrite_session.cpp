@@ -56,10 +56,10 @@ void rewrite_session::step() {
     ++m_steps;
 }
 
-vector<node_id> rewrite_session::postorder() const {
+template<typename Visit>
+void rewrite_session::for_each_postorder(Visit&& visit) const {
     struct frame { node_id id; unsigned next; };
     vector<frame> todo;
-    vector<node_id> result;
     u_map<bool> seen;
     for (unsigned i = 0; i < m_arena.num_root_slots(); ++i) {
         auto root = m_arena.root(i);
@@ -74,11 +74,16 @@ vector<node_id> rewrite_session::postorder() const {
             }
             else {
                 seen.insert(top.id.index, true);
-                result.push_back(top.id);
+                visit(top.id);
                 todo.pop_back();
             }
         }
     }
+}
+
+vector<node_id> rewrite_session::postorder() const {
+    vector<node_id> result;
+    for_each_postorder([&](node_id n) { result.push_back(n); });
     return result;
 }
 
@@ -122,13 +127,13 @@ rewrite_session::cost rewrite_session::measure() const {
     std::map<key, unsigned> canonical;
     u_map<unsigned> ids;
     cost result;
-    for (auto n : postorder()) {
+    for_each_postorder([&](node_id n) {
         key k{m_arena.get_decl(n)->get_id(), {}};
         for (unsigned i = 0; i < m_arena.num_args(n); ++i)
             k.second.push_back(ids.find(m_arena.arg(n, i).index));
         auto [it, fresh] = canonical.emplace(std::move(k), static_cast<unsigned>(canonical.size()));
         ids.insert(n.index, it->second);
-        if (!fresh) continue;
+        if (!fresh) return;
         ++result.nodes;
         unsigned arity = m_arena.num_args(n);
         result.edges += arity;
@@ -137,7 +142,7 @@ rewrite_session::cost rewrite_session::measure() const {
             result.bv_gates = add(result.bv_gates,
                 mul(mul(arity - 1, width), m_builder.is_bv(n, OP_BMUL) ? width : 1));
         }
-    }
+    });
     return result;
 }
 
@@ -176,7 +181,7 @@ void rewrite_session::compress_bv() {
                 if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 n = m_arena.find(n);
                 if (m_arena.get_decl(n) != p.decl || m_arena.num_args(n) < 3) continue;
-                auto args = m_builder.args(n);
+                auto args = m_builder.args_view(n);
                 unsigned x = args.size(), y = args.size();
                 for (unsigned i = 0; i < args.size(); ++i) {
                     if (x == args.size() && m_builder.equal(args[i], p.x)) x = i;
@@ -194,7 +199,7 @@ void rewrite_session::compress_bv() {
         for (auto n : nodes) {
             if (m_trials >= max_trials) break;
             if (!(m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL))) continue;
-            auto args = m_builder.args(n);
+            auto args = m_builder.copy_args(n);
             for (unsigned i = 0; i < args.size() && m_trials < max_trials; ++i) {
                 for (unsigned j = i + 1; j < args.size() && m_trials < max_trials; ++j) {
                     if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);

@@ -7,7 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-lbool array_rewriter::compare_indices(vector<node_id> const& x, vector<node_id> const& y, unsigned count) const {
+lbool array_rewriter::compare_indices(argument_view x, argument_view y, unsigned count) const {
     bool unknown = false;
     for (unsigned i = 1; i <= count; ++i) {
         if (b.equal(x[i], y[i])) continue;
@@ -21,15 +21,22 @@ lbool array_rewriter::compare_indices(vector<node_id> const& x, vector<node_id> 
     return unknown ? l_undef : l_true;
 }
 
-br_status array_rewriter::select(vector<node_id> args, node_id& result) {
+node_id array_rewriter::mk_with_array(decl_kind k, argument_view args, node_id array) {
+    sbuffer<node_id, 3> children;
+    children.push_back(array);
+    for (unsigned i = 1; i < args.size(); ++i) children.push_back(args[i]);
+    return mk(k, children);
+}
+
+br_status array_rewriter::select(argument_view args, node_id& result) {
     array_rewriter_params p(*m_params);
-    auto original = args[0];
-    while (is(args[0], OP_STORE)) {
+    auto current = args[0];
+    while (is(current, OP_STORE)) {
         if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto stored = b.args(args[0]);
+        auto stored = b.args_view(current);
         auto cmp = compare_indices(args, stored, args.size() - 1);
         if (cmp == l_true) { result = stored.back(); return BR_DONE; }
-        if (cmp == l_false) { args[0] = stored[0]; continue; }
+        if (cmp == l_false) { current = stored[0]; continue; }
         if (!m_params->get_bool("arena_private_store", false) &&
             (p.blast_select_store() ||
              (p.expand_select_store() && !is(stored[0], OP_STORE)) || is(stored[0], OP_CONST_ARRAY))) {
@@ -37,61 +44,55 @@ br_status array_rewriter::select(vector<node_id> args, node_id& result) {
             for (unsigned i = 1; i < args.size(); ++i)
                 equalities.push_back(b.mk_basic(OP_EQ, {stored[i], args[i]}));
             auto condition = equalities.size() == 1 ? equalities[0] : b.mk_basic(OP_AND, equalities);
-            args[0] = stored[0];
-            auto fallback = mk(OP_SELECT, args);
+            auto fallback = mk_with_array(OP_SELECT, args, stored[0]);
             result = b.mk_basic(OP_ITE, {condition, stored.back(), fallback});
             return BR_REWRITE_FULL;
         }
         break;
     }
-    if (is(args[0], OP_CONST_ARRAY)) { result = b.a.arg(args[0], 0); return BR_DONE; }
-    if (is(args[0], OP_ARRAY_MAP)) {
-        auto mapped = args[0];
+    if (is(current, OP_CONST_ARRAY)) { result = b.a.arg(current, 0); return BR_DONE; }
+    if (is(current, OP_ARRAY_MAP)) {
+        auto mapped = current;
         auto* f = arrays.get_map_func_decl(b.a.get_decl(mapped));
         vector<node_id> values;
-        for (auto array : b.args(mapped)) {
-            args[0] = array;
-            values.push_back(mk(OP_SELECT, args));
+        for (auto array : b.args_view(mapped)) {
+            values.push_back(mk_with_array(OP_SELECT, args, array));
         }
         result = b.a.mk_app(f, values);
         return BR_REWRITE_FULL;
     }
-    if (is(args[0], OP_AS_ARRAY)) {
-        auto* f = arrays.get_as_array_func_decl(b.a.get_decl(args[0]));
-        result = b.a.mk_app(f, args.size() - 1, args.data() + 1);
+    if (is(current, OP_AS_ARRAY)) {
+        auto* f = arrays.get_as_array_func_decl(b.a.get_decl(current));
+        sbuffer<node_id, 3> indices;
+        for (auto index : args.subview(1, args.size() - 1)) indices.push_back(index);
+        result = b.a.mk_app(f, indices.size(), indices.data());
         return BR_REWRITE1;
     }
-    if (b.is_basic(args[0], OP_ITE) && p.expand_select_ite()) {
-        auto branch = b.args(args[0]);
-        args[0] = branch[1];
-        auto yes = mk(OP_SELECT, args);
-        args[0] = branch[2];
-        auto no = mk(OP_SELECT, args);
+    if (b.is_basic(current, OP_ITE) && p.expand_select_ite()) {
+        auto branch = b.args_view(current);
+        auto yes = mk_with_array(OP_SELECT, args, branch[1]);
+        auto no = mk_with_array(OP_SELECT, args, branch[2]);
         result = b.mk_basic(OP_ITE, {branch[0], yes, no});
         return BR_REWRITE_FULL;
     }
-    if (original != args[0]) { result = mk(OP_SELECT, args); return BR_REWRITE1; }
+    if (current != args[0]) { result = mk_with_array(OP_SELECT, args, current); return BR_REWRITE1; }
     return BR_FAILED;
 }
 
-br_status array_rewriter::store(vector<node_id> const& args, node_id& result) {
+br_status array_rewriter::store(argument_view args, node_id& result) {
     if (is(args[0], OP_STORE)) {
-        auto nested = b.args(args[0]);
+        auto nested = b.args_view(args[0]);
         auto cmp = compare_indices(args, nested, args.size() - 2);
         if (cmp == l_true) {
-            auto values = args;
-            values[0] = nested[0];
-            result = mk(OP_STORE, values);
+            result = mk_with_array(OP_STORE, args, nested[0]);
             return BR_REWRITE_FULL;
         }
         if (cmp == l_false && array_rewriter_params(*m_params).sort_store()) {
             int order = 0;
             for (unsigned i = 1; !order && i + 1 < args.size(); ++i) order = b.compare(args[i], nested[i]);
             if (order < 0) {
-                auto inner = args;
-                inner[0] = nested[0];
-                nested[0] = mk(OP_STORE, inner);
-                result = mk(OP_STORE, nested);
+                auto inner = mk_with_array(OP_STORE, args, nested[0]);
+                result = mk_with_array(OP_STORE, nested, inner);
                 return BR_REWRITE_FULL;
             }
         }
@@ -101,7 +102,7 @@ br_status array_rewriter::store(vector<node_id> const& args, node_id& result) {
         return BR_DONE;
     }
     if (is(args.back(), OP_SELECT)) {
-        auto selected = b.args(args.back());
+        auto selected = b.args_view(args.back());
         if (selected.size() + 1 == args.size() && b.equal(args[0], selected[0]) &&
             compare_indices(args, selected, args.size() - 2) == l_true) {
             result = args[0];
@@ -113,7 +114,7 @@ br_status array_rewriter::store(vector<node_id> const& args, node_id& result) {
 
 br_status array_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id()) return BR_FAILED;
-    auto args = b.args(n);
+    auto args = b.args_view(n);
     switch (b.a.get_decl(n)->get_decl_kind()) {
     case OP_SELECT: return select(args, result);
     case OP_STORE: return store(args, result);
@@ -138,8 +139,9 @@ br_status array_rewriter::reduce(node_id n, node_id& result) {
             result = args[0];
             return BR_DONE;
         }
-        auto map = [&](decl_kind op, vector<node_id> const& operands) {
-            ptr_vector<sort> domain(operands.size(), b.m.mk_bool_sort());
+        auto map = [&](decl_kind op, argument_view operands) {
+            ptr_buffer<sort, 3> domain;
+            domain.resize(operands.size(), b.m.mk_bool_sort());
             func_decl_ref f(b.m.mk_func_decl(b.m.get_basic_family_id(), op, 0, nullptr,
                                            domain.size(), domain.data()), b.m);
             parameter param(f.get());
@@ -167,10 +169,9 @@ br_status array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     }
     if (!is(lhs, OP_STORE)) std::swap(lhs, rhs);
     if (is(lhs, OP_STORE) && b.equal(b.a.arg(lhs, 0), rhs)) {
-        auto args = b.args(lhs);
+        auto args = b.args_view(lhs);
         auto value = args.back();
-        args.pop_back();
-        auto selected = mk(OP_SELECT, args);
+        auto selected = mk(OP_SELECT, args.subview(0, args.size() - 1));
         result = b.mk_basic(OP_EQ, {selected, value});
         return BR_REWRITE_FULL;
     }
@@ -182,12 +183,10 @@ br_status array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
         if (!stores.empty() && b.equal(left, right)) {
             vector<node_id> equalities;
             for (auto st : stores) {
-                auto indices = b.args(st);
-                indices.pop_back();
-                indices[0] = lhs;
-                auto l = mk(OP_SELECT, indices);
-                indices[0] = rhs;
-                auto r = mk(OP_SELECT, indices);
+                auto args = b.args_view(st);
+                auto indices = args.subview(0, args.size() - 1);
+                auto l = mk_with_array(OP_SELECT, indices, lhs);
+                auto r = mk_with_array(OP_SELECT, indices, rhs);
                 equalities.push_back(b.mk_basic(OP_EQ, {l, r}));
             }
             result = equalities.size() == 1 ? equalities[0] : b.mk_basic(OP_AND, equalities);

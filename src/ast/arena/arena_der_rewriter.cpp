@@ -29,25 +29,32 @@ struct der {
         return depth + amount;
     }
 
-    vector<node_id> children(node_id n) {
-        auto args = b.args(n);
-        if (a.get_kind(n) == AST_QUANTIFIER) {
-            auto* q = a.get_quantifier_template(n);
-            for (unsigned i = 0; i < q->get_num_patterns(); ++i)
-                args.push_back(bridge.import_expr(q->get_pattern(i)));
-            for (unsigned i = 0; i < q->get_num_no_patterns(); ++i)
-                args.push_back(bridge.import_expr(q->get_no_pattern(i)));
-        }
-        return args;
+    unsigned num_children(node_id n) {
+        if (a.get_kind(n) != AST_QUANTIFIER) return a.num_args(n);
+        auto* q = a.get_quantifier_template(n);
+        return 1 + q->get_num_patterns() + q->get_num_no_patterns();
     }
 
-    node_id rebuild(node_id n, vector<node_id> const& old, vector<node_id> const& args) {
-        if (old == args) return n;
-        if (a.get_kind(n) != AST_QUANTIFIER) return a.mk_app(a.get_decl(n), args);
+    node_id child(node_id n, unsigned i) {
+        if (a.get_kind(n) != AST_QUANTIFIER || !i) return a.arg(n, i);
+        auto* q = a.get_quantifier_template(n);
+        --i;
+        return bridge.import_expr(i < q->get_num_patterns() ? q->get_pattern(i) :
+                                  q->get_no_pattern(i - q->get_num_patterns()));
+    }
+
+    vector<node_id> children(node_id n) {
+        vector<node_id> result;
+        for (unsigned i = 0, count = num_children(n); i < count; ++i) result.push_back(child(n, i));
+        return result;
+    }
+
+    node_id rebuild(node_id n, argument_view args) {
+        if (a.get_kind(n) != AST_QUANTIFIER) return a.mk_app(a.get_decl(n), args.size(), args.data());
         auto* q = a.get_quantifier_template(n);
         quantifier_ref metadata(q, b.m);
         bool annotations_changed = false;
-        for (unsigned i = 1; i < args.size(); ++i) annotations_changed |= args[i] != old[i];
+        for (unsigned i = 1; i < args.size(); ++i) annotations_changed |= args[i] != child(n, i);
         if (annotations_changed) {
             expr_ref_vector pats(b.m), no_pats(b.m);
             for (unsigned i = 0; i < q->get_num_patterns(); ++i)
@@ -59,19 +66,20 @@ struct der {
         return a.mk_quantifier(metadata, args[0]);
     }
 
-    vector<node_id> transform(vector<node_id> const& roots, mapper const& map, bool rewrite = false) {
+    template<typename Results>
+    void transform_into(argument_view roots, mapper const& map, Results& results, bool rewrite) {
         struct frame {
             node_id n;
             unsigned depth, next = 0;
-            vector<node_id> args, result;
+            vector<node_id> result;
+            bool changed = false;
         };
         auto key = [](node_id n, unsigned depth) { return (uint64_t(n.index) << 32) | depth; };
         u64_map<node_id> memo;
-        vector<node_id> results;
         vector<frame> todo;
         for (auto root : roots) {
             root = a.find(root);
-            todo.push_back({root, 0, 0, children(root), {}});
+            todo.push_back({root, 0});
             while (!todo.empty()) {
                 tick();
                 auto& f = todo.back();
@@ -82,30 +90,46 @@ struct der {
                     todo.pop_back();
                     continue;
                 }
-                if (f.next < f.args.size()) {
+                if (f.next < num_children(f.n)) {
                     unsigned depth = f.depth;
                     if (a.get_kind(f.n) == AST_QUANTIFIER)
                         depth = add_depth(depth, a.get_quantifier_template(f.n)->get_num_decls());
-                    auto child = a.find(f.args[f.next]);
+                    auto original = child(f.n, f.next);
+                    auto next = a.find(original);
                     node_id result;
-                    if (memo.find(key(child, depth), result)) {
-                        f.result.push_back(result);
+                    if (memo.find(key(next, depth), result)) {
+                        if (!f.changed && result != original) {
+                            f.changed = true;
+                            for (unsigned i = 0; i < f.next; ++i) f.result.push_back(child(f.n, i));
+                        }
+                        if (f.changed) f.result.push_back(result);
                         ++f.next;
                     }
-                    else todo.push_back({child, depth, 0, children(child), {}});
+                    else todo.push_back({next, depth});
                     continue;
                 }
-                auto result = rebuild(f.n, f.args, f.result);
+                auto result = f.changed ? rebuild(f.n, f.result) : f.n;
                 if (rewrite && a.get_kind(result) == AST_QUANTIFIER) result = eliminate(result);
                 memo.insert(k, result);
                 todo.pop_back();
             }
             results.push_back(memo.find(key(root, 0)));
         }
+    }
+
+    vector<node_id> transform(argument_view roots, mapper const& map, bool rewrite = false) {
+        vector<node_id> results;
+        transform_into(roots, map, results, rewrite);
         return results;
     }
 
-    template<typename F> void free_vars(vector<node_id> const& roots, F&& visit) {
+    node_id transform(node_id root, mapper const& map, bool rewrite = false) {
+        sbuffer<node_id, 3> results;
+        transform_into({root}, map, results, rewrite);
+        return results[0];
+    }
+
+    template<typename F> void free_vars(argument_view roots, F&& visit) {
         struct entry { node_id n; unsigned depth; };
         vector<entry> todo;
         u64_map<bool> seen;
@@ -124,11 +148,12 @@ struct der {
             }
             if (a.get_kind(n) == AST_QUANTIFIER)
                 depth = add_depth(depth, a.get_quantifier_template(n)->get_num_decls());
-            for (auto child : children(n)) todo.push_back({child, depth});
+            for (unsigned i = 0, count = num_children(n); i < count; ++i) todo.push_back({child(n, i), depth});
         }
     }
 
-    vector<node_id> substitute(vector<node_id> const& roots, vector<node_id> const& substitution) {
+    template<typename Roots>
+    auto substitute(Roots roots, argument_view substitution) {
         u64_map<node_id> shifted;
         return transform(roots, [&](node_id n, unsigned depth) {
             unsigned index = a.get_var_index(n);
@@ -140,10 +165,10 @@ struct der {
             uint64_t key = (uint64_t(slot) << 32) | depth;
             node_id result;
             if (shifted.find(key, result)) return result;
-            result = transform({replacement}, [&](node_id v, unsigned cutoff) {
+            result = transform(replacement, [&](node_id v, unsigned cutoff) {
                 unsigned idx = a.get_var_index(v);
                 return idx < cutoff ? v : a.mk_var(add_depth(idx, depth), a.get_sort(v));
-            })[0];
+            });
             shifted.insert(key, result);
             return result;
         });
@@ -253,13 +278,13 @@ struct der {
         }
         if (order.empty()) return n;
         vector<node_id> substitution(count);
-        for (unsigned i : order) substitution[i] = substitute({definitions[i]}, substitution)[0];
+        for (unsigned i : order) substitution[i] = substitute(definitions[i], substitution);
         vector<node_id> kept;
         for (unsigned i = 0; i < literals.size(); ++i)
             if (positions[i] == UINT_MAX || definitions[positions[i]] == node_id{}) kept.push_back(literals[i]);
         auto roots = children(n);
         roots[0] = junction(existential, kept);
-        roots = substitute(roots, substitution);
+        roots = substitute(argument_view(roots), substitution);
         unsigned_vector used;
         used.resize(count, 0);
         bool ground = true;
@@ -270,7 +295,7 @@ struct der {
         unsigned_vector renaming(count, UINT_MAX);
         unsigned remaining = 0;
         for (unsigned i = 0; i < count; ++i) if (used[i]) renaming[i] = remaining++;
-        roots = transform(ground ? vector<node_id>{roots[0]} : roots, [&](node_id v, unsigned depth) {
+        roots = transform(ground ? argument_view(1, roots.data()) : argument_view(roots), [&](node_id v, unsigned depth) {
             unsigned index = a.get_var_index(v);
             if (index < depth) return v;
             unsigned relative = index - depth;
@@ -306,7 +331,7 @@ struct der {
 
     node_id rewrite(node_id n) {
         for (;;) {
-            auto next = transform({n}, [](node_id v, unsigned) { return v; }, true)[0];
+            auto next = transform(n, [](node_id v, unsigned) { return v; }, true);
             if (next == n) return n;
             n = next;
         }

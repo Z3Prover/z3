@@ -13,10 +13,11 @@ class array_rewriter : public rewriter_plugin {
     rewrite_builder& b;
     array_util arrays;
     bool is(node_id n, decl_kind k) const { return b.is(n, get_family_id(), k); }
-    lbool compare_indices(vector<node_id> const& x, vector<node_id> const& y, unsigned count) const;
-    node_id mk(decl_kind k, vector<node_id> const& args) { return b.mk(get_family_id(), k, args); }
-    br_status select(vector<node_id> args, node_id& result);
-    br_status store(vector<node_id> const& args, node_id& result);
+    lbool compare_indices(argument_view x, argument_view y, unsigned count) const;
+    node_id mk(decl_kind k, argument_view args) { return b.mk(get_family_id(), k, args); }
+    node_id mk_with_array(decl_kind k, argument_view args, node_id array);
+    br_status select(argument_view args, node_id& result);
+    br_status store(argument_view args, node_id& result);
 public:
     explicit array_rewriter(rewrite_builder& builder, params_ref const& params = params_ref()):
         rewriter_plugin(params), b(builder), arrays(builder.m) {}

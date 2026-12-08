@@ -7,7 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
-node_id basic_rewriter::junction(decl_kind kind, vector<node_id> const& args) {
+node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
     bool conjunction = kind == OP_AND;
     vector<node_id> todo;
     for (unsigned i = args.size(); i > 0; --i)
@@ -123,7 +123,7 @@ node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
 br_status basic_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.m.get_basic_family_id())
         return BR_FAILED;
-    auto args = b.args(n);
+    auto args = b.args_view(n);
     switch (b.a.get_decl(n)->get_decl_kind()) {
     case OP_NOT: result = b.negate(args[0]); break;
     case OP_AND: case OP_OR: result = junction(b.a.get_decl(n)->get_decl_kind(), args); break;

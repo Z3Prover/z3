@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "util/map.h"
+#include "util/rlimit.h"
 #include <algorithm>
 #include <chrono>
 #include <random>
@@ -98,7 +99,7 @@ static void test_table_growth() {
     ENSURE(a.check_invariant());
 }
 
-static void test_forwarding_and_completion() {
+static void test_forwarding() {
     ast_manager m;
     sort_ref s(m.mk_uninterpreted_sort(symbol("S")), m);
     func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
@@ -108,19 +109,10 @@ static void test_forwarding_and_completion() {
     auto z = a.mk_var(2, s);
     auto p = a.mk_app(f, {x});
     auto q = a.mk_app(f, {p});
-    rewrite_arena::rewrite_context context{1, 2, 3};
-    for (node_id n : {x, y, z, p, q})
-        a.mark_complete(n, context);
-    ENSURE(!a.is_complete(q, {2, 2, 3}));
-    ENSURE(!a.is_complete(q, {1, 3, 3}));
-    ENSURE(!a.is_complete(q, {1, 2, 2}));
-    uint64_t old_revision = a.revision(q);
     a.push();
     a.replace(x, y);
-    ENSURE(!a.is_complete(p, context));
-    ENSURE(!a.is_complete(q, context));
-    ENSURE(a.is_complete(x, context));
-    ENSURE(a.revision(q) != old_revision);
+    ENSURE(a.arg(p, 0) == y);
+    ENSURE(a.arg(q, 0) == p);
     size_t records = a.num_undo_records();
     ENSURE(a.find(x) == y);
     ENSURE(a.num_undo_records() == records);
@@ -132,21 +124,23 @@ static void test_forwarding_and_completion() {
     ENSURE(a.find(x) == x && a.find(y) == y);
     ENSURE(a.arg(p, 0) == x);
     ENSURE(a.arg(q, 0) == p);
-    ENSURE(a.revision(q) == old_revision);
-    ENSURE(a.is_complete(q, context));
     ENSURE(a.check_invariant());
 
     a.push();
     auto replacement = a.mk_app(f, {z});
     a.replace(p, replacement);
-    ENSURE(!a.is_complete(q, context));
+    ENSURE(a.arg(q, 0) == replacement);
     a.push();
-    a.mark_complete(q, context);
-    ENSURE(a.is_complete(q, context));
+    a.replace(z, y);
+    ENSURE(a.arg(replacement, 0) == y);
+    ENSURE(a.arg(q, 0) == replacement);
     a.pop();
-    ENSURE(!a.is_complete(q, context));
+    ENSURE(a.arg(replacement, 0) == z);
+    ENSURE(a.arg(q, 0) == replacement);
     a.pop();
-    ENSURE(a.is_complete(q, context));
+    ENSURE(a.arg(q, 0) == p);
+    ENSURE(a.find(p) == p);
+    ENSURE(!a.contains(replacement));
     ENSURE(a.check_invariant());
 }
 
@@ -200,8 +194,6 @@ static void test_push_pop() {
     auto z = a.mk_var(2, s);
     auto p = a.mk_app(f, {x});
     auto q = a.mk_app(f, {p});
-    rewrite_arena::rewrite_context context{1, 2, 3};
-    a.mark_complete(q, context);
     size_t records = a.num_undo_records();
     a.push();
     a.replace(x, y);
@@ -218,7 +210,6 @@ static void test_push_pop() {
     ENSURE(a.arg(p, 0) == x);
     ENSURE(a.find(x) == x);
     ENSURE(!a.contains(temporary));
-    ENSURE(a.is_complete(q, context));
     ENSURE(a.num_undo_records() == records);
     ENSURE(a.check_invariant());
     rejects([&] { a.pop(); });
@@ -240,16 +231,11 @@ static void test_checkpoint_suffix() {
     auto z = a.mk_var(2, s);
     auto p = a.mk_app(f, {x});
     auto q = a.mk_app(f, {p});
-    rewrite_arena::rewrite_context context{1, 2, 3};
-    for (node_id n : {x, y, z, p, q})
-        a.mark_complete(n, context);
-    uint64_t old_revision = a.revision(q);
     size_t records = a.num_undo_records();
     auto base = a.mark();
     ENSURE(a.num_undo_records() == records);
     a.replace(x, y);
     auto first = a.mark();
-    uint64_t first_revision = a.revision(q);
     a.push();
     rejects([&] { a.rollback(first); });
     ENSURE(a.num_scopes() == 1);
@@ -257,14 +243,11 @@ static void test_checkpoint_suffix() {
     a.push();
     auto local = a.mark();
     a.replace(y, z);
-    a.mark_complete(q, context);
     a.rollback(local);
     ENSURE(a.num_scopes() == 2);
     ENSURE(a.contains(temporary));
     ENSURE(a.find(x) == y);
     ENSURE(a.arg(p, 0) == y);
-    ENSURE(a.revision(q) == first_revision);
-    ENSURE(!a.is_complete(q, context));
     ENSURE(a.check_invariant());
     a.replace(y, z);
     a.pop();
@@ -276,8 +259,6 @@ static void test_checkpoint_suffix() {
     a.rollback(base);
     ENSURE(a.find(x) == x);
     ENSURE(a.arg(p, 0) == x);
-    ENSURE(a.revision(q) == old_revision);
-    ENSURE(a.is_complete(q, context));
     ENSURE(a.check_invariant());
 
     a.replace(x, z);
@@ -309,14 +290,12 @@ static void test_index_reuse() {
     auto survivor = a.mk_var(0, s);
     a.push();
     auto old = a.mk_var(1, s);
-    uint64_t old_revision = a.revision(old);
     a.pop();
     for (unsigned i = 1; i <= 3; ++i) {
         a.push();
         auto temporary = a.mk_var(i, s);
         ENSURE(temporary == old);
-        ENSURE(a.revision(temporary) != old_revision);
-        old_revision = a.revision(temporary);
+        ENSURE(a.get_var_index(temporary) == i);
         ENSURE(a.contains(survivor));
         ENSURE(a.check_invariant());
         a.pop();
@@ -403,15 +382,14 @@ static void test_random_undo() {
         unsigned x = random() % leaves.size();
         unsigned y = random() % leaves.size();
         a.push();
-        switch (i % 5) {
+        switch (i % 4) {
         case 0: {
             auto replacement = a.mk_app(f, {leaves[x]});
             a.replace(parents[p], replacement);
             break;
         }
         case 1: a.replace(leaves[x], leaves[y]); break;
-        case 2: a.mark_complete(parents[p], {1, 0, 3}); break;
-        case 3: a.remove_root(random() % a.num_root_slots()); break;
+        case 2: a.remove_root(random() % a.num_root_slots()); break;
         default: a.add_root(parents[p]); break;
         }
         ENSURE(a.check_invariant());
@@ -981,7 +959,7 @@ static void test_construction_hashcons() {
     ENSURE(a.mk_shared_app(g, {y}) != gx);
     ENSURE(a.check_invariant());
 
-    // Rebuilding after rollback must recover construction keys, not rewritten slots.
+    // Rollback must preserve construction keys, not rewritten slots.
     auto checkpoint = a.mark();
     a.mk_shared_var(17, s);
     a.rollback(checkpoint);
@@ -1021,6 +999,39 @@ static void test_construction_hashcons() {
     quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 1, symbol("q1"), symbol::null, 1, patterns), m);
     ENSURE(a.mk_shared_quantifier(annotated, x) != binder);
 
+    ENSURE(a.check_invariant());
+}
+
+static void test_argument_views() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    auto x = a.mk_var(0, m.mk_bool_sort()), y = a.mk_var(1, m.mk_bool_sort());
+    for (unsigned count : {0u, 1u, 2u, 3u, 8u}) {
+        auto kind = count == 0 ? OP_TRUE : count == 1 ? OP_NOT : OP_AND;
+        vector<node_id> inputs(count, x);
+        if (count > 1) inputs.back() = y;
+        auto source = b.mk_basic(kind, inputs);
+        auto view = b.args_view(source);
+        auto snapshot = b.copy_args(source);
+        for (unsigned i = 0; i < 270; ++i) b.mk_basic(kind, inputs);
+        auto rebuilt = b.mk_basic(kind, view);
+        ENSURE(b.equal(source, rebuilt));
+        unsigned i = 0;
+        for (auto child : view) ENSURE(child == snapshot[i++]);
+        if (count) {
+            snapshot[0] = y;
+            ENSURE(view[0] == x);
+            auto tail = view.subview(count - 1, 1);
+            auto negated = b.mk_basic(OP_NOT, tail);
+            ENSURE(a.arg(negated, 0) == inputs.back());
+        }
+        if (count > 1) {
+            auto tail = view.subview(1, count - 1).subview(count - 2, 1);
+            ENSURE(a.arg(b.mk_basic(OP_NOT, tail), 0) == y);
+        }
+    }
     ENSURE(a.check_invariant());
 }
 
@@ -1098,6 +1109,92 @@ static void test_query_roots() {
     ENSURE(a.check_invariant());
 }
 
+static void test_incremental_caches() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(mode);
+        auto* s = m.mk_bool_sort();
+        sort* domain[] = {s, s, s, s, s};
+        func_decl_ref f(m.mk_func_decl(symbol("f"), 2, domain, s), m);
+        func_decl_ref g(m.mk_func_decl(symbol("g"), 5, domain, s), m);
+        rewrite_arena::statistics stats;
+        rewrite_arena a(m);
+        a.set_statistics(&stats);
+        auto x = a.mk_var(0, s), y = a.mk_var(1, s);
+        auto parent = a.mk_app(f, {x, x}), dormant = a.mk_app(f, {x, y});
+        a.add_root(parent);
+        vector<node_id> reachable = a.query_nodes();
+        auto visits = stats.query_visits;
+        auto base = a.mark();
+        a.push();
+        auto temporary = a.mk_var(17, s);
+        a.mk_var(0, s);
+        a.mk_app(f, {x, x});
+        a.mk_app(g, {y, y, y, y, y});
+        ENSURE(a.query_uses(x) == 2 && a.query_uses(dormant) == 0 && stats.query_visits == visits);
+        // Initialize the index inside a scope, including a duplicate and a variadic key.
+        ENSURE(a.find_var(17, s) == temporary && a.find_app(f, {x, x}) == parent);
+        auto indexed = stats.signature_visits;
+        a.pop();
+        ENSURE(a.find_var(17, s) == node_id{} && a.find_app(g, {y, y, y, y, y}) == node_id{});
+        ENSURE(a.find_var(0, s) == x && a.find_app(f, {x, x}) == parent);
+        ENSURE(stats.signature_visits == indexed && stats.query_visits == visits);
+        auto reused = a.mk_var(18, s);
+        ENSURE(reused == temporary && a.find_var(18, s) == reused && a.find_var(17, s) == node_id{});
+        a.rollback(base);
+        indexed = stats.signature_visits;
+        a.push();
+        a.replace(x, y);
+        ENSURE(a.query_uses(y) == 2 && a.query_uses(parent) == 1);
+        ENSURE(a.find_var(0, s) == x && a.find_app(f, {x, x}) == parent);
+        ENSURE(a.find_app(f, {y, y}) == node_id{});
+        a.push();
+        a.replace(parent, y);
+        ENSURE(a.query_nodes().size() == 1 && a.query_uses(y) == 1);
+        visits = stats.query_visits;
+        a.pop();
+        ENSURE(a.query_uses(parent) == 1 && a.query_uses(y) == 2 && stats.query_visits == visits);
+        a.pop();
+        ENSURE(a.query_uses(x) == 2 && a.query_uses(y) == 0 && stats.query_visits == visits);
+        ENSURE(a.query_nodes().size() == reachable.size());
+        for (unsigned i = 0; i < reachable.size(); ++i) ENSURE(a.query_nodes()[i] == reachable[i]);
+        ENSURE(a.find_app(f, {x, x}) == parent && stats.signature_visits == indexed);
+        a.push();
+        a.replace(dormant, y);
+        a.pop();
+        ENSURE(stats.query_visits == visits && a.query_uses(x) == 2);
+        ENSURE(a.check_invariant());
+    }
+}
+
+static void test_query_cancellation() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("f"), 2, domain, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s), y = a.mk_var(1, s), top = x;
+    for (unsigned i = 0; i < 8; ++i) top = a.mk_app(f, {top, x});
+    auto interrupted = [&](auto&& change) {
+        auto records = a.num_undo_records();
+        bool canceled = false;
+        {
+            scoped_rlimit limit(m.limit(), 2);
+            try { change(); }
+            catch (rewriter_exception const&) { canceled = true; }
+        }
+        ENSURE(canceled && a.num_undo_records() == records && a.check_invariant());
+    };
+    interrupted([&] { a.add_root(top); });
+    ENSURE(a.num_root_slots() == 0 && a.query_nodes().empty() && a.query_uses(x) == 0);
+    auto root = a.add_root(top);
+    vector<node_id> reachable = a.query_nodes();
+    interrupted([&] { a.remove_root(root); });
+    interrupted([&] { a.replace(top, y); });
+    ENSURE(a.root(root) == top && a.query_uses(x) == 9 && a.query_uses(y) == 0);
+    ENSURE(a.query_nodes().size() == reachable.size());
+    for (unsigned i = 0; i < reachable.size(); ++i) ENSURE(a.query_nodes()[i] == reachable[i]);
+}
+
 static void test_construction_baseline() {
     using clock = std::chrono::steady_clock;
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
@@ -1141,6 +1238,9 @@ static void test_construction_baseline() {
 }
 
 void tst_rewrite_arena() {
+    test_incremental_caches();
+    test_query_cancellation();
+    test_argument_views();
     test_dag_comparison();
     test_query_roots();
     test_construction_baseline();
@@ -1148,7 +1248,7 @@ void tst_rewrite_arena() {
     test_construction_hashcons();
     test_tables_and_rollback();
     test_table_growth();
-    test_forwarding_and_completion();
+    test_forwarding();
     test_cycles_sorts_and_removed_handles();
     test_push_pop();
     test_checkpoint_suffix();

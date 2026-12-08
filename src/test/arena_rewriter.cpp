@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/arena_rewriter.h"
+#include "ast/arena/arith_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/rewriter_plugin.h"
 #include "ast/arena/certified_rewrite_builder.h"
@@ -191,6 +192,26 @@ static void arithmetic_rules() {
     params_ref params;
     params.set_bool("som", true);
     check(m, arith.mk_mul(sum, sum), nullptr, params);
+    {
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        arena::rewrite_builder b(a);
+        auto first = bridge.import_expr(sum);
+        auto second = b.mk_arith(OP_ADD, {first, bridge.import_expr(one)});
+        auto source = b.mk_arith(OP_MUL, {first, second, bridge.import_expr(two)});
+        expr_ref before = bridge.export_expr(source);
+        for (unsigned limit : {0u, 1u, 2u}) {
+            params.set_uint("som_blowup", limit);
+            arena::arith_rewriter native(b, params);
+            auto mark = a.mark();
+            arena::node_id result;
+            ENSURE(native.reduce(source, result) != BR_FAILED);
+            ENSURE(b.is_arith(result, limit == 2 ? OP_ADD : OP_MUL));
+            expr_ref after = bridge.export_expr(result);
+            valid(m, m.mk_eq(before, after));
+            a.rollback(mark);
+        }
+    }
     params.reset();
     params.set_bool("hoist_mul", true);
     expr_ref xz(arith.mk_mul(x, y), m), xx(arith.mk_mul(x, x), m);

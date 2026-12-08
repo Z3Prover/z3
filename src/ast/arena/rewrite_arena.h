@@ -16,6 +16,7 @@ Abstract:
 #include "util/util.h"
 #include "util/vector.h"
 #include <cstdint>
+#include <initializer_list>
 
 namespace arena {
 
@@ -72,17 +73,11 @@ public:
         uint64_t m_scope = 0;
     };
 
-    struct rewrite_context {
-        uint64_t identity = 0;
-        uint64_t rule_epoch = 0;
-        unsigned coverage = 0;
-        bool operator==(rewrite_context const&) const = default;
-    };
-
     struct statistics {
         uint64_t allocations = 0, shared_hits = 0, replacements = 0, edge_patches = 0;
-        uint64_t ancestor_visits = 0, representative_hops = 0, comparison_pairs = 0;
+        uint64_t representative_hops = 0, comparison_pairs = 0;
         uint64_t import_visits = 0, export_visits = 0, materializations = 0;
+        uint64_t query_visits = 0, signature_visits = 0;
     };
 
     struct use { node_id parent; unsigned index; };
@@ -118,6 +113,9 @@ public:
     void rollback(checkpoint const& mark);
 
     node_id mk_app(func_decl* decl, unsigned num_args, node_id const* args);
+    node_id mk_app(func_decl* decl, std::initializer_list<node_id> args) {
+        return mk_app(decl, static_cast<unsigned>(args.size()), args.begin());
+    }
     node_id mk_app(func_decl* decl, vector<node_id> const& args) {
         return mk_app(decl, args.size(), args.data());
     }
@@ -128,12 +126,18 @@ public:
     // Exact construction signatures with child IDs as supplied, without following roots.
     // Misses return null; matches return the original handle, even after rewriting.
     node_id find_app(func_decl* decl, unsigned num_args, node_id const* args) const;
+    node_id find_app(func_decl* decl, std::initializer_list<node_id> args) const {
+        return find_app(decl, static_cast<unsigned>(args.size()), args.begin());
+    }
     node_id find_app(func_decl* decl, vector<node_id> const& args) const {
         return find_app(decl, args.size(), args.data());
     }
     node_id find_var(unsigned index, sort* s) const;
     node_id find_quantifier(quantifier* q, node_id body) const;
     node_id mk_shared_app(func_decl* decl, unsigned num_args, node_id const* args);
+    node_id mk_shared_app(func_decl* decl, std::initializer_list<node_id> args) {
+        return mk_shared_app(decl, static_cast<unsigned>(args.size()), args.begin());
+    }
     node_id mk_shared_app(func_decl* decl, vector<node_id> const& args) {
         return mk_shared_app(decl, args.size(), args.data());
     }
@@ -162,15 +166,12 @@ public:
     node_id root_origin(unsigned slot) const;
     // Counts root slots plus edges from reachable parents, excluding dormant rows.
     unsigned query_uses(node_id id) const;
-    // Borrowed until the next mutation or query-cache refresh.
+    // Borrowed until the next mutation.
     vector<node_id> const& query_nodes() const;
 
     // Replacements must be valid throughout the arena's rewriting context.
     // Rule labels are recorded now; tagged rewrite proofs are constructed during extraction.
     void replace(node_id from, node_id to, symbol const& rule = symbol::null);
-    void mark_complete(node_id id, rewrite_context const& context);
-    bool is_complete(node_id id, rewrite_context const& context) const;
-    uint64_t revision(node_id id) const;
 
     size_t num_nodes() const;
     size_t num_undo_records() const;

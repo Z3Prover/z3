@@ -21,6 +21,7 @@ class rewrite_session {
     rewrite_arena::statistics m_statistics;
     unsigned m_steps = 0, m_trials = 0;
     void step();
+    template<typename Visit> void for_each_postorder(Visit&& visit) const;
     vector<node_id> postorder() const;
     bool private_store(node_id n);
 public:

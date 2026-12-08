@@ -182,9 +182,9 @@ struct arena_rewriter::imp {
         br_status status = BR_FAILED;
         try {
             if (get_plugin(f->get_family_id()) || get_certified_plugin(f->get_family_id())) {
-                vector<node_id> children;
+                sbuffer<node_id, 3> children;
                 for (unsigned i = 0; i < count; ++i) children.push_back(bridge.import_expr(args[i]));
-                auto input = arena.mk_app(f, children);
+                auto input = arena.mk_app(f, children.size(), children.data());
                 node_id output;
                 symbol rule;
                 status = reduce(input, output, rule);

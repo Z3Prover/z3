@@ -10,7 +10,7 @@ namespace arena {
 
 class basic_rewriter : public rewriter_plugin {
     rewrite_builder& b;
-    node_id junction(decl_kind kind, vector<node_id> const& args);
+    node_id junction(decl_kind kind, argument_view args);
     node_id equality(node_id x, node_id y);
     node_id conditional(node_id c, node_id t, node_id e);
 public:

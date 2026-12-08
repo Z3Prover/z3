@@ -261,7 +261,7 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             parameter p(index);
             return b.mk_bv(OP_BIT2BOOL, {n}, 1, &p);
         };
-        auto concat = [&](vector<node_id> const& args) {
+        auto concat = [&](argument_view args) {
             if (args.empty()) throw std::invalid_argument("empty certified concatenation");
             return args.size() == 1 ? args[0] : b.mk_bv(OP_CONCAT, args);
         };
@@ -283,8 +283,9 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
         case 7: result = extract(plan.high, plan.low, x); break;
         case 8: result = extend(plan.opcode == 19, plan.high, x); break;
         case 100: {
-            vector<node_id> args = b.args(x);
-            auto original = b.args({plan.result});
+            sbuffer<node_id, 3> args;
+            for (auto child : b.args_view(x)) args.push_back(child);
+            auto original = b.args_view({plan.result});
             for (unsigned i = 1; i < original.size(); ++i) args.push_back(original[i]);
             result = b.mk_bv(bv_operator(plan.opcode), args);
             break;
@@ -295,15 +296,15 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 102: {
-            vector<node_id> args;
-            for (auto child : b.args(x)) args.push_back(b.mk_bv(OP_BNEG, {child}));
+            sbuffer<node_id, 3> args;
+            for (auto child : b.args_view(x)) args.push_back(b.mk_bv(OP_BNEG, {child}));
             result = b.mk_bv(OP_BADD, args);
             break;
         }
         case 105: {
-            vector<node_id> pieces;
+            sbuffer<node_id, 3> pieces;
             unsigned offset = width(x);
-            for (auto child : b.args(x)) {
+            for (auto child : b.args_view(x)) {
                 unsigned w = width(child);
                 offset -= w;
                 if (offset > plan.high || offset + w <= plan.low) continue;
@@ -348,8 +349,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 111: {
-            vector<node_id> args;
-            for (auto child : b.args(x)) args.push_back(extract(plan.high, plan.low, child));
+            sbuffer<node_id, 3> args;
+            for (auto child : b.args_view(x)) args.push_back(extract(plan.high, plan.low, child));
             result = b.mk_bv(b.a.get_decl(x)->get_decl_kind(), args);
             break;
         }
@@ -385,7 +386,7 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 118: {
-            vector<node_id> args(plan.high, x);
+            sbuffer<node_id, 3> args(plan.high, x);
             result = concat(args);
             break;
         }
@@ -403,7 +404,7 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 123: {
-            auto args = b.args(x);
+            auto args = b.args_view(x);
             unsigned index = plan.high;
             result = {};
             for (unsigned i = args.size(); i > 0; --i) {
@@ -420,19 +421,24 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 125: {
-            vector<node_id> args;
-            for (auto child : b.args(x)) args.push_back(bit(child, plan.high));
             auto kind = b.is_bv(x, OP_BAND) ? OP_AND : b.is_bv(x, OP_BOR) ? OP_OR : OP_XOR;
-            if (kind != OP_XOR) result = b.mk_basic(kind, args);
+            if (kind == OP_XOR) {
+                result = bit(b.a.arg(x, 0), plan.high);
+                for (unsigned i = 1, count = b.a.num_args(x); i < count; ++i) {
+                    auto next = bit(b.a.arg(x, i), plan.high);
+                    result = b.mk_basic(OP_XOR, {result, next});
+                }
+            }
             else {
-                result = args[0];
-                for (unsigned i = 1; i < args.size(); ++i) result = b.mk_basic(OP_XOR, {result, args[i]});
+                sbuffer<node_id, 3> args;
+                for (auto child : b.args_view(x)) args.push_back(bit(child, plan.high));
+                result = b.mk_basic(kind, args);
             }
             break;
         }
         case 126: {
-            auto args = b.args({source.index == node_id::null_index ? plan.result : source.index});
-            vector<node_id> pieces;
+            auto args = b.args_view({source.index == node_id::null_index ? plan.result : source.index});
+            sbuffer<node_id, 3> pieces;
             auto one = numeral(1, 1), zero = numeral(0, 1);
             for (unsigned i = args.size(); i > 0; --i) pieces.push_back(b.mk_basic(OP_ITE, {args[i - 1], one, zero}));
             result = concat(pieces);
@@ -440,10 +446,10 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
         }
         case 127: {
             bool left = b.is_bv(x, OP_CONCAT);
-            auto parts = b.args(left ? x : y);
+            auto parts = b.args_view(left ? x : y);
             auto opposite = left ? y : x;
             unsigned offset = width(opposite);
-            vector<node_id> conjuncts;
+            sbuffer<node_id, 3> conjuncts;
             for (auto part : parts) {
                 unsigned w = width(part);
                 offset -= w;
@@ -473,8 +479,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 130: {
-            vector<node_id> args;
-            for (auto child : b.args(x)) args.push_back(int2bv(child, plan.width));
+            sbuffer<node_id, 3> args;
+            for (auto child : b.args_view(x)) args.push_back(int2bv(child, plan.width));
             auto op = b.a.get_decl(x)->get_decl_kind();
             result = b.mk_bv(op == OP_ADD ? OP_BADD : op == OP_MUL ? OP_BMUL : op == OP_SUB ? OP_BSUB : OP_BNEG, args);
             break;
@@ -489,8 +495,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
         }
         case 132: {
             unsigned offset = width(x);
-            vector<node_id> summands;
-            for (auto child : b.args(x)) {
+            sbuffer<node_id, 3> summands;
+            for (auto child : b.args_view(x)) {
                 offset -= width(child);
                 auto value = b.mk_bv(OP_UBV2INT, {child});
                 if (offset) {
@@ -586,8 +592,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             break;
         }
         case 146: {
-            vector<node_id> pieces;
-            for (auto child : b.args(x)) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
+            sbuffer<node_id, 3> pieces;
+            for (auto child : b.args_view(x)) pieces.push_back(b.mk_bv(OP_BNOT, {child}));
             result = concat(pieces);
             break;
         }

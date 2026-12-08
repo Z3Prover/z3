@@ -17,8 +17,8 @@ class arith_rewriter : public rewriter_plugin {
     rewrite_builder& b;
     void collect(node_id n, rational const& coefficient, vector<monomial>& terms);
     node_id render(vector<monomial> const& terms, sort* s);
-    node_id sum(vector<node_id> const& args, sort* s);
-    node_id product(vector<node_id> const& args, sort* s, bool expand = true);
+    node_id sum(argument_view args, sort* s);
+    node_id product(argument_view args, sort* s, bool expand = true);
     br_status comparison(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status division(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status power(node_id base, node_id exponent, node_id& result);

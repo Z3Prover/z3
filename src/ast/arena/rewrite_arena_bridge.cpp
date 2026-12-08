@@ -11,6 +11,7 @@ Abstract:
 
 --*/
 #include "ast/arena/rewrite_arena_bridge.h"
+#include "util/buffer.h"
 #include "ast/rewriter/rewriter_types.h"
 #include "util/map.h"
 #include <stdexcept>
@@ -53,6 +54,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
     expr_ref root(e, m_manager);
     auto mark = m_arena.mark();
     ptr_vector<expr> todo;
+    sbuffer<rewrite_arena::node_id, 3> args;
     todo.push_back(e);
     try {
         while (!todo.empty()) {
@@ -64,7 +66,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
                 continue;
             }
             unsigned count = is_app(current) ? to_app(current)->get_num_args() : is_quantifier(current) ? 1 : 0;
-            vector<rewrite_arena::node_id> args(count);
+            args.resize(count);
             bool ready = true;
             for (unsigned i = 0; i < count; ++i) {
                 expr* child = is_app(current) ? to_app(current)->get_arg(i) : to_quantifier(current)->get_expr();
@@ -77,7 +79,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
                 continue;
             rewrite_arena::node_id id;
             switch (current->get_kind()) {
-            case AST_APP: id = m_arena.mk_app(to_app(current)->get_decl(), args); break;
+            case AST_APP: id = m_arena.mk_app(to_app(current)->get_decl(), count, args.data()); break;
             case AST_VAR: id = m_arena.mk_var(to_var(current)->get_idx(), current->get_sort()); break;
             case AST_QUANTIFIER: id = m_arena.mk_quantifier(to_quantifier(current), args[0]); break;
             default: throw std::invalid_argument("unsupported rewrite arena import");
@@ -98,6 +100,7 @@ expr_ref rewrite_arena_bridge::export_expr(rewrite_arena::node_id id) {
     u_map<expr*> memo;
     expr_ref_vector pins(m_manager);
     vector<rewrite_arena::node_id> todo;
+    ptr_buffer<expr, 3> args;
     todo.push_back(id);
     while (!todo.empty()) {
         m_arena.count(&rewrite_arena::statistics::export_visits);
@@ -108,7 +111,7 @@ expr_ref rewrite_arena_bridge::export_expr(rewrite_arena::node_id id) {
             continue;
         }
         unsigned count = m_arena.num_args(current);
-        ptr_vector<expr> args(count);
+        args.resize(count);
         bool ready = true;
         for (unsigned i = 0; i < count; ++i) {
             auto child = m_arena.arg(current, i);
