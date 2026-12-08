@@ -325,7 +325,7 @@ static void test_quantifier_metadata() {
     ENSURE(v.kind() == rewrite_arena::node_kind::var);
     ENSURE(n.kind() == rewrite_arena::node_kind::quantifier);
     ENSURE(a.get_kind(n) == AST_QUANTIFIER);
-    ENSURE(a.num_args(n) == 1);
+    ENSURE(a.num_args(n) == 2 && a.num_patterns(n) == 1);
     ENSURE(a.get_quantifier_template(n) == q);
     ENSURE(a.get_quantifier_template(n)->get_weight() == 7);
     ENSURE(a.get_quantifier_template(n)->get_num_patterns() == 1);
@@ -345,7 +345,7 @@ static void test_quantifier_metadata() {
     a.push();
     a.replace(v, alternate);
     ENSURE(a.arg(n, 0) == alternate);
-    ENSURE(a.num_args(n) == 1);
+    ENSURE(a.num_args(n) == 2 && a.num_patterns(n) == 1);
     ENSURE(a.get_quantifier_template(n)->get_pattern(0) == pattern.get());
     a.pop();
     ENSURE(a.arg(n, 0) == v);
@@ -453,8 +453,14 @@ static void test_bridge_rollback() {
     expr_ref root(m.mk_app(f, x.get()), m);
     expr_ref changed(m.mk_app(f, y.get()), m);
     rewrite_arena a(m);
+    rewrite_arena::statistics statistics;
+    a.set_statistics(&statistics);
     rewrite_arena_bridge bridge(a);
     auto n = bridge.import_expr(root);
+    ENSURE(bridge.export_expr(n) == root);
+    auto visits = statistics.export_visits;
+    ENSURE(bridge.export_expr(n) == root);
+    ENSURE(statistics.export_visits == visits + 1);
     auto leaf = a.arg(n, 0);
     auto mark = a.mark();
     unsigned imported = bridge.num_imported();
@@ -466,7 +472,9 @@ static void test_bridge_rollback() {
     ENSURE(bridge.num_imported() == imported + 1);
     a.rollback(mark);
     ENSURE(bridge.num_imported() == imported);
+    visits = statistics.export_visits;
     ENSURE(bridge.export_expr(n) == root);
+    ENSURE(statistics.export_visits == visits + 1);
     ENSURE(bridge.import_expr(x) == leaf);
     rejects([&] { bridge.export_expr(replacement); });
 
@@ -527,7 +535,7 @@ static void test_bridge_quantifiers() {
     for (quantifier* source : {q.get(), no_pattern.get(), lambda.get()}) {
         auto n = bridge.import_expr(source);
         ENSURE(bridge.export_expr(n) == source);
-        ENSURE(a.num_args(n) == 1);
+        ENSURE(a.num_args(n) == source->get_num_children());
         auto mark = a.mark();
         auto replacement = bridge.import_expr(alternate);
         auto modified = a.mk_quantifier(source, replacement);
@@ -679,6 +687,40 @@ static void test_quantifier_proofs() {
     }
 }
 
+static void test_annotation_proofs() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    auto* sort = m.mk_bool_sort();
+    symbol name("x");
+    expr_ref x(m.mk_var(0, sort), m), negated(m.mk_not(x), m);
+    expr_ref twice(m.mk_not(negated), m);
+    func_decl_ref predicate(m.mk_func_decl(symbol("annotation_p"), sort, sort), m);
+    app_ref term(m.mk_app(predicate, twice.get()), m), pattern(m.mk_pattern(term.get()), m);
+    app_ref expected_term(m.mk_app(predicate, x.get()), m), expected_pattern(m.mk_pattern(expected_term.get()), m);
+    expr* patterns[] = {pattern};
+    expr* expected_patterns[] = {expected_pattern};
+    for (bool body_changes : {false, true}) {
+        quantifier_ref source(m.mk_forall(1, &sort, &name, body_changes ? twice.get() : x.get(),
+                                         1, symbol::null, symbol::null, 1, patterns), m);
+        quantifier_ref expected(m.mk_forall(1, &sort, &name, x, 1, symbol::null,
+                                           symbol::null, 1, expected_patterns), m);
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        auto root = bridge.import_expr(source);
+        auto from = bridge.import_expr(twice), to = bridge.import_expr(x);
+        auto mark = a.mark();
+        symbol rule("basic:not");
+        a.replace(from, to, rule);
+        auto labels = a.explain(root);
+        ENSURE(labels.size() == 1 && labels[0] == rule);
+        ENSURE(bridge.export_expr(root) == expected);
+        proof_ref proof = a.extract_proof(root);
+        check_arena_proof(m, proof, source, expected);
+        a.rollback(mark);
+        ENSURE(a.explain(root).empty() && bridge.export_expr(root) == source && a.check_invariant());
+    }
+}
+
 static void test_deep_proof_context() {
     ast_manager m(PGM_ENABLED);
     reg_decl_plugins(m);
@@ -765,8 +807,8 @@ static void test_local_explanations(proof_gen_mode mode) {
     ENSURE(a.check_invariant());
 }
 
-static void test_lazy_snapshots() {
-    ast_manager m;
+static void test_lazy_snapshots(proof_gen_mode mode) {
+    ast_manager m(mode);
     reg_decl_plugins(m);
     auto* s = m.mk_bool_sort();
     func_decl_ref negate(m.mk_func_decl(m.get_basic_family_id(), OP_NOT, 0, nullptr, 1, &s), m);
@@ -1260,9 +1302,11 @@ void tst_rewrite_arena() {
     test_bridge_quantifiers();
     test_proof_journal();
     test_quantifier_proofs();
+    test_annotation_proofs();
     test_deep_proof_context();
     test_local_explanations(PGM_DISABLED);
     test_local_explanations(PGM_ENABLED);
-    test_lazy_snapshots();
+    test_lazy_snapshots(PGM_DISABLED);
+    test_lazy_snapshots(PGM_ENABLED);
     test_symbol_justifications();
 }
