@@ -459,9 +459,97 @@ break;
     //   (forall (x) (=> G (= (select A x) t)))     ==>  A := (lambda (x) (ite G t (select A' x)))   with A' fresh
     // where A is an uninterpreted constant not occurring in G or t, and the select
     // arguments are exactly the bound variables in binder order.
+    //
+    // The array solver gives up on a lambda that is an argument of an uninterpreted
+    // function: the table it builds for the lambda's equivalence class need not
+    // denote the lambda (issue #11735). A is therefore not solved when it occurs,
+    // directly or below if-then-else, as an argument of an uninterpreted function.
+    // The quantified definition is then left to the quantifier engine.
     class array_extract_eq : public extract_eq {
-        ast_manager& m;
-        array_util   a;
+        ast_manager&    m;
+        array_util      a;
+        expr_mark       m_uf_arg;   // array constants that are arguments of uninterpreted functions
+        expr_ref_vector m_pinned;
+
+        // the array constants that the array term e can be equal to by selecting if-then-else branches.
+        void get_array_consts(expr* e, ptr_vector<expr>& result) {
+            ptr_buffer<expr> todo;
+            expr_fast_mark2 visited;
+            todo.push_back(e);
+            while (!todo.empty()) {
+                e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e))
+                    continue;
+                visited.mark(e);
+                expr* c = nullptr, *th = nullptr, *el = nullptr;
+                if (m.is_ite(e, c, th, el)) {
+                    todo.push_back(th);
+                    todo.push_back(el);
+                }
+                else if (is_uninterp_const(e))
+                    result.push_back(e);
+            }
+        }
+
+        void mark_uf_arg(expr* e) {
+            if (m_uf_arg.is_marked(e))
+                return;
+            m_uf_arg.mark(e);
+            m_pinned.push_back(e);
+        }
+
+        void collect_uf_args(dependent_expr_state& fmls) {
+            m_uf_arg.reset();
+            m_pinned.reset();
+            ptr_vector<expr> todo, consts;
+            expr_fast_mark1 visited;
+            vector<std::pair<expr*, expr*>> aliases;
+            for (unsigned i = fmls.qhead(); i < fmls.qtail(); ++i)
+                todo.push_back(fmls[i].fml());
+            while (!todo.empty()) {
+                expr* e = todo.back();
+                todo.pop_back();
+                if (visited.is_marked(e))
+                    continue;
+                visited.mark(e);
+                if (is_quantifier(e)) {
+                    quantifier* q = to_quantifier(e);
+                    todo.push_back(q->get_expr());
+                    for (unsigned i = 0; i < q->get_num_patterns(); ++i)
+                        todo.push_back(q->get_pattern(i));
+                    continue;
+                }
+                if (!is_app(e))
+                    continue;
+                app* p = to_app(e);
+                expr* x = nullptr, *y = nullptr;
+                bool is_array_eq = m.is_eq(p, x, y) && a.is_array(x);
+                consts.reset();
+                for (expr* arg : *p) {
+                    todo.push_back(arg);
+                    if (a.is_array(arg) && (is_uninterp(p) || is_array_eq))
+                        get_array_consts(arg, consts);
+                }
+                if (is_uninterp(p))
+                    for (expr* c : consts)
+                        mark_uf_arg(c);
+                else
+                    for (unsigned i = 1; i < consts.size(); ++i)
+                        aliases.push_back({ consts[0], consts[i] });
+            }
+            // Solving an equation between array terms moves one side to the positions of the other.
+            for (bool change = true; change; ) {
+                change = false;
+                for (auto const& [x, y] : aliases) {
+                    if (m_uf_arg.is_marked(x) == m_uf_arg.is_marked(y))
+                        continue;
+                    mark_uf_arg(x);
+                    mark_uf_arg(y);
+                    change = true;
+                }
+            }
+        }
 
         bool is_select_of_vars(expr* e, unsigned n, app*& sel) {
             if (!a.is_select(e)) return false;
@@ -481,7 +569,11 @@ break;
         }
 
     public:
-        array_extract_eq(ast_manager& m): m(m), a(m) {}
+        array_extract_eq(ast_manager& m): m(m), a(m), m_pinned(m) {}
+
+        void pre_process(dependent_expr_state& fmls) override {
+            collect_uf_args(fmls);
+        }
 
         void get_eqs(dependent_expr const& e, dep_eq_vector& eqs) override {
             auto [f, p, d] = e();
@@ -513,6 +605,7 @@ break;
             else return;
             expr* A = sel->get_arg(0);
             if (!is_uninterp_const(A)) return;
+            if (m_uf_arg.is_marked(A)) return;
             if (occurs_in(A, def) || (guard && occurs_in(A, guard))) return;
             if (has_quantifiers(def) || (guard && has_quantifiers(guard))) return;
             expr_ref lam_body(def, m);
