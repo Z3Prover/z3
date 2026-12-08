@@ -7,9 +7,10 @@ const nodeTest = require("node:test");
 function registerPublisherTests(backend) {
     const test = (name, run) => nodeTest(`${backend}: ${name}`, run);
     const { publish, validatePayload } = require(`./publish-${backend}-audit.cjs`);
-    const extension = backend === "fstar" ? ".fst" : ".cpp";
-    const language = backend === "fstar" ? "fstar" : "cpp";
-    const source = backend === "fstar" ? "module PrAudit\n" : "int audit() { return 0; }\n";
+    const extension = { fstar: ".fst", vercors: ".cpp", "sea-mlir": ".mlir" }[backend];
+    const language = { fstar: "fstar", vercors: "cpp", "sea-mlir": "mlir" }[backend];
+    const source = { fstar: "module PrAudit\n", vercors: "int audit() { return 0; }\n",
+        "sea-mlir": "sea.program @main { sea.halt }\n" }[backend];
     const commitSources = backend === "vercors";
 
     const sha = "a".repeat(40);
@@ -201,8 +202,22 @@ function registerPublisherTests(backend) {
             assert.equal(commits[0].expectedHeadOid, sha);
     });
 
+    if (backend === "sea-mlir") {
+        test("manual dispatch publishes evidence for a non-default-base PR without committing", async t => {
+            const { args, commits, comments } = fixture(t, {
+                base: { ref: "proof-checker", sha: "b".repeat(40) },
+            });
+            args.context.eventName = "workflow_dispatch";
+            args.context.payload = { inputs: { pr_number: "7", head_sha: sha } };
+            assert.equal((await publish(args)).status, "artifact");
+            assert.equal(commits.length, 0);
+            assert.equal(comments.length, 1);
+        });
+    }
+
     test("manual dispatch rejects invalid, closed, stale, and wrong-base targets", async t => {
-        for (const kind of ["invalid-number", "invalid-sha", "closed", "stale", "wrong-base"]) {
+        for (const kind of ["invalid-number", "invalid-sha", "closed", "stale",
+            ...(backend === "sea-mlir" ? [] : ["wrong-base"])]) {
             const { args, pr, commits, comments, outputs } = fixture(t);
             args.context.eventName = "workflow_dispatch";
             args.context.payload = { inputs: { pr_number: "7", head_sha: sha } };
@@ -222,8 +237,47 @@ function registerPublisherTests(backend) {
     });
 }
 
-for (const backend of ["fstar", "vercors"])
+for (const backend of ["fstar", "vercors", "sea-mlir"])
     registerPublisherTests(backend);
+
+nodeTest("sea-mlir dispatch supports PRs targeting a non-default branch without branch writes", async t => {
+    const { resolvePullRequest } = require("./publish-formal-audit.cjs");
+    const sha = "a".repeat(40);
+    const pr = { state: "open", head: { sha }, base: { ref: "proof-checker" } };
+    const github = { rest: { pulls: { get: async () => ({ data: pr }) } } };
+    const context = { eventName: "workflow_dispatch", repo: {},
+        payload: { inputs: { pr_number: "7", head_sha: sha } } };
+    assert.equal(await resolvePullRequest(github, context, null), pr);
+    await assert.rejects(resolvePullRequest(github, context), /unsupported base/);
+});
+
+nodeTest("sea-mlir conclusive bundles require an MLIR model, not just a C extract", () => {
+    const { validatePayload } = require("./publish-sea-mlir-audit.cjs");
+    const data = { head_sha: "a".repeat(40), verdict: "proved", summary: "Selected extract",
+        report: "Scoped report", verification_log: "Checked",
+        files: [{ name: "Audit.c", content: "int main(void) { return 0; }" }] };
+    assert.throws(() => validatePayload(JSON.stringify(data), data.head_sha), /verification unit/);
+    data.files.push({ name: "Audit.mlir", content: "sea.program @main { sea.halt }" });
+    assert.equal(validatePayload(JSON.stringify(data), data.head_sha).files.length, 2);
+});
+
+nodeTest("sea-mlir normalizes filename/content maps while retaining all publication bounds", () => {
+    const { validatePayload } = require("./publish-sea-mlir-audit.cjs");
+    const data = { head_sha: "a".repeat(40), verdict: "inconclusive", summary: "Selected extract",
+        report: "Scoped report", verification_log: "Checked",
+        files: { "Audit.mlir": "sea.program @main { sea.halt }" } };
+    assert.deepEqual(validatePayload(JSON.stringify(data), data.head_sha).files,
+        [{ name: "Audit.mlir", content: data.files["Audit.mlir"] }]);
+    for (const files of [
+        { "../Audit.mlir": "model" },
+        { "Audit.mlir": "a", "AUDIT.mlir": "b" },
+        { "Audit.mlir": { content: "nested model" } },
+        { "Audit.mlir": "x".repeat(65537) },
+        Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`Audit${i}.mlir`, "model"])),
+        null, "Audit.mlir",
+    ])
+        assert.throws(() => validatePayload(JSON.stringify({ ...data, files }), data.head_sha));
+});
 
 nodeTest("VerCors accepts flat C++ headers but requires a verification unit for conclusive results", () => {
     const { validatePayload } = require("./publish-vercors-audit.cjs");
