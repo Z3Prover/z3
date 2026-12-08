@@ -23,16 +23,44 @@ Revision History:
 #include "ast/rewriter/maximize_ac_sharing.h"
 #include "ast/simplifiers/dependent_expr_state.h"
 #include "ast/rewriter/rewriter_def.h"
+#include "ast/arena/rewrite_session.h"
+#include "ast/ast_util.h"
 
 class max_bv_sharing : public dependent_expr_simplifier {
 
     maximize_bv_sharing_rw m_rewriter;    
     unsigned               m_num_steps = 0;
+    params_ref             m_params;
+    bool                   m_use_arena = false;
+
+    void reduce_arena() {
+        arena::rewrite_session session(m, m_params);
+        unsigned_vector indices, roots;
+        for (unsigned idx : this->indices()) {
+            expr* f = m_fmls[idx].fml();
+            if (!is_ground(f) || has_quantifiers(f)) continue;
+            indices.push_back(idx);
+            roots.push_back(session.add_root(f));
+        }
+        session.compress_bv();
+        vector<dependent_expr> results;
+        for (unsigned i = 0; i < roots.size(); ++i) {
+            if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto [curr, p, d] = m_fmls[indices[i]]();
+            expr_ref next = session.export_root(roots[i]);
+            proof_ref equality(m);
+            if (m.proofs_enabled() && curr != next) equality = session.proof(roots[i]);
+            results.push_back(dependent_expr(m, next, curr == next ? p : mp(p, equality), d));
+        }
+        for (unsigned i = 0; i < roots.size(); ++i)
+            if (m_fmls[indices[i]].fml() != results[i].fml()) m_fmls.update(indices[i], results[i]);
+        m_num_steps += session.num_steps();
+    }
         
 public:
     max_bv_sharing(ast_manager & m, params_ref const & p, dependent_expr_state& fmls):
         dependent_expr_simplifier(m, fmls),
-        m_rewriter(m) {
+        m_rewriter(m), m_params(p), m_use_arena(p.get_bool("arena", false)) {
     }       
 
     void reset_statistics() override {
@@ -44,8 +72,19 @@ public:
     }
 
     char const* name() const override { return "max-bv-sharing"; }
+    bool supports_proofs() const override { return m_use_arena; }
+    void updt_params(params_ref const& p) override {
+        m_params.append(p);
+        m_use_arena = m_params.get_bool("arena", false);
+    }
+    void collect_param_descrs(param_descrs& r) override {
+        r.insert("arena", CPK_BOOL, "use bounded goal-wide ground BV compression", "false");
+        r.insert("arena_max_steps", CPK_UINT, "maximum committed arena rewrite groups", "10000");
+        r.insert("arena_max_trials", CPK_UINT, "maximum arena compression candidate trials", "128");
+    }
 
     void reduce() override {
+        if (m_use_arena) { reduce_arena(); return; }
         expr_ref   new_curr(m);
         proof_ref  new_pr(m);
         for (unsigned idx : indices()) {
@@ -64,6 +103,9 @@ public:
 
     void translate(dependent_expr_simplifier const& src, ast_translation& tr) override {
         auto const& source = dynamic_cast<max_bv_sharing const&>(src);
+        m_params.reset();
+        m_params.append(source.m_params);
+        m_use_arena = source.m_use_arena;
         m_rewriter.translate(source.m_rewriter, tr);
     }
     

@@ -1,0 +1,49 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#pragma once
+
+#include "ast/arena/arena_rewriter.h"
+#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/arena/rewrite_builder.h"
+
+namespace arena {
+
+// Ground, unconditional transformations. The AST facade remains context-sensitive.
+class rewrite_session {
+    rewrite_arena m_arena;
+    rewrite_builder m_builder;
+    rewrite_arena_bridge m_bridge;
+    expr_ref_vector m_inputs;
+    arena_rewriter m_rewriter;
+    params_ref m_params;
+    rewrite_arena::statistics m_statistics;
+    unsigned m_steps = 0, m_trials = 0;
+    void step();
+    vector<node_id> postorder() const;
+    bool private_store(node_id n);
+public:
+    struct cost {
+        uint64_t bv_gates = 0, nodes = 0, edges = 0;
+        bool operator<(cost const& other) const;
+        bool operator==(cost const&) const = default;
+    };
+
+    explicit rewrite_session(ast_manager& m, params_ref const& params = params_ref());
+    unsigned add_root(expr* term);
+    void remove_root(unsigned slot) { m_arena.remove_root(slot); }
+    void push() { m_arena.push(); }
+    void pop(unsigned n = 1) { m_arena.pop(n); m_inputs.shrink(m_arena.num_root_slots()); }
+    void rewrite();
+    void compress_bv();
+    expr_ref export_root(unsigned slot) { return m_bridge.export_expr(m_arena.root(slot)); }
+    proof_ref proof(unsigned slot);
+    cost measure() const;
+    rewrite_arena const& arena() const { return m_arena; }
+    rewrite_arena::statistics const& statistics() const { return m_statistics; }
+    unsigned num_steps() const { return m_steps; }
+    unsigned num_trials() const { return m_trials; }
+};
+
+}

@@ -79,6 +79,31 @@ public:
         bool operator==(rewrite_context const&) const = default;
     };
 
+    struct statistics {
+        uint64_t allocations = 0, shared_hits = 0, replacements = 0, edge_patches = 0;
+        uint64_t ancestor_visits = 0, representative_hops = 0, comparison_pairs = 0;
+        uint64_t import_visits = 0, export_visits = 0, materializations = 0;
+    };
+
+    struct use { node_id parent; unsigned index; };
+    class use_iterator {
+        friend class rewrite_arena;
+        rewrite_arena const* m_arena;
+        use m_use;
+        use_iterator(rewrite_arena const* a, use u): m_arena(a), m_use(u) {}
+    public:
+        use operator*() const { return m_use; }
+        use_iterator& operator++();
+        bool operator!=(use_iterator const& other) const {
+            return m_use.parent != other.m_use.parent || m_use.index != other.m_use.index;
+        }
+    };
+    struct use_range {
+        use_iterator first, last;
+        use_iterator begin() const { return first; }
+        use_iterator end() const { return last; }
+    };
+
     explicit rewrite_arena(ast_manager& m);
     ~rewrite_arena();
     rewrite_arena(rewrite_arena const&) = delete;
@@ -126,6 +151,19 @@ public:
     node_id arg(node_id id, unsigned index) const;
     // One entry per argument occurrence, including repeated uses by a parent.
     vector<node_id> parents(node_id id) const;
+    // Occurrence iteration does not allocate; any mutation invalidates iterators.
+    use_range uses(node_id id) const;
+
+    // Root slots retain their original handle; root() resolves replacements.
+    unsigned add_root(node_id id);
+    void remove_root(unsigned slot);
+    unsigned num_root_slots() const;
+    node_id root(unsigned slot) const;
+    node_id root_origin(unsigned slot) const;
+    // Counts root slots plus edges from reachable parents, excluding dormant rows.
+    unsigned query_uses(node_id id) const;
+    // Borrowed until the next mutation or query-cache refresh.
+    vector<node_id> const& query_nodes() const;
 
     // Replacements must be valid throughout the arena's rewriting context.
     // Rule labels are recorded now; tagged rewrite proofs are constructed during extraction.
@@ -137,7 +175,12 @@ public:
     size_t num_nodes() const;
     size_t num_undo_records() const;
     unsigned num_proof_records() const;
-    // Snapshot expressions are borrowed and remain pinned until their records are rolled back.
+    size_t num_undo_bytes() const;
+    size_t num_history_bytes() const;
+    // Optional non-owning counters, cumulative across rollback.
+    void set_statistics(statistics* stats);
+    // Materializes snapshots on demand when recorded with proofs disabled.
+    // Expressions are borrowed and remain pinned until their records are rolled back.
     proof_record get_proof_record(unsigned index) const;
     // Prove the node's term at creation equals its current representative's term.
     // Requires a proof-enabled manager.
@@ -147,6 +190,7 @@ public:
     bool check_invariant() const;
 
 private:
+    void count(uint64_t statistics::* field) const;
     unsigned proof_version(node_id id) const;
     unsigned proof_origin(node_id id) const;
     unsigned proof_child(unsigned record, unsigned index) const;

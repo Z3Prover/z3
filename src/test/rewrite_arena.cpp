@@ -9,7 +9,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_builder.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "util/map.h"
 #include <algorithm>
+#include <chrono>
 #include <random>
 #include <stdexcept>
 
@@ -381,26 +383,44 @@ static void test_random_undo() {
         leaves.push_back(a.mk_var(i, s));
     for (node_id leaf : leaves)
         parents.push_back(a.mk_app(f, {leaf}));
+    for (auto parent : parents) a.add_root(parent);
+    auto check_query = [&] {
+        u_map<unsigned> counts;
+        vector<node_id> todo;
+        for (unsigned r = 0; r < a.num_root_slots(); ++r)
+            if (a.root(r) != node_id{}) todo.push_back(a.root(r));
+        while (!todo.empty()) {
+            auto n = todo.back(); todo.pop_back();
+            if (counts.insert_if_not_there(n.index, 0)++ == 0)
+                for (unsigned j = 0; j < a.num_args(n); ++j) todo.push_back(a.arg(n, j));
+        }
+        ENSURE(counts.size() == a.query_nodes().size());
+        for (auto const& entry : counts) ENSURE(a.query_uses({entry.m_key}) == entry.m_value);
+    };
     std::mt19937 random(17);
     for (unsigned i = 0; i < 120; ++i) {
         unsigned p = random() % parents.size();
         unsigned x = random() % leaves.size();
         unsigned y = random() % leaves.size();
         a.push();
-        switch (i % 3) {
+        switch (i % 5) {
         case 0: {
             auto replacement = a.mk_app(f, {leaves[x]});
             a.replace(parents[p], replacement);
             break;
         }
         case 1: a.replace(leaves[x], leaves[y]); break;
-        default: a.mark_complete(parents[p], {1, 0, 3}); break;
+        case 2: a.mark_complete(parents[p], {1, 0, 3}); break;
+        case 3: a.remove_root(random() % a.num_root_slots()); break;
+        default: a.add_root(parents[p]); break;
         }
         ENSURE(a.check_invariant());
+        check_query();
     }
     while (a.num_scopes() > 0) {
         a.pop();
         ENSURE(a.check_invariant());
+        check_query();
     }
     for (unsigned i = 0; i < leaves.size(); ++i) {
         ENSURE(a.find(leaves[i]) == leaves[i]);
@@ -712,8 +732,8 @@ static void test_deep_proof_context() {
     rejects([&] { unproved.extract_proof(v); });
 }
 
-static void test_local_explanations() {
-    ast_manager m(PGM_ENABLED);
+static void test_local_explanations(proof_gen_mode mode) {
+    ast_manager m(mode);
     reg_decl_plugins(m);
     expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
     expr_ref y(m.mk_const(symbol("y"), m.mk_bool_sort()), m);
@@ -746,6 +766,7 @@ static void test_local_explanations() {
     ENSURE(!reasons.contains(irrelevant));
     expr_ref expected_shared(m.mk_and(x, x), m);
     expr_ref expected(m.mk_or(x, expected_shared), m);
+    m.toggle_proof_mode(PGM_ENABLED);
     proof_ref proof = a.extract_proof(n);
     check_arena_proof(m, proof, root, expected);
     a.rollback(mark);
@@ -763,6 +784,74 @@ static void test_local_explanations() {
     proof = a.extract_proof(independent_node);
     ENSURE(m.get_rewrite_rule(proof) == direct);
     check_arena_proof(m, proof, independent, x);
+    ENSURE(a.check_invariant());
+}
+
+static void test_lazy_snapshots() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    auto* s = m.mk_bool_sort();
+    func_decl_ref negate(m.mk_func_decl(m.get_basic_family_id(), OP_NOT, 0, nullptr, 1, &s), m);
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("f"), 2, domain, s), m);
+    symbol name("x");
+    expr_ref body(m.mk_var(0, s), m);
+    quantifier_ref q(m.mk_forall(1, &s, &name, body), m);
+    quantifier_ref lambda(m.mk_lambda(1, &s, &name, body), m);
+    rewrite_arena a(m);
+    unsigned asts = m.get_num_asts();
+    auto x = a.mk_var(10, s);
+    auto negated = a.mk_app(negate, {x});
+    auto source = a.mk_app(negate, {negated});
+    auto root = source;
+    for (unsigned i = 0; i < 128; ++i)
+        root = a.mk_app(f, {root, root});
+    auto quantified = a.mk_quantifier(q, root);
+    auto abstraction = a.mk_quantifier(lambda, root);
+    auto mark = a.mark();
+    unsigned records = a.num_proof_records();
+    symbol rule("basic:not");
+    a.replace(source, x, rule);
+    ENSURE(a.check_invariant());
+    ENSURE(m.get_num_asts() == asts);
+    auto undo = a.num_undo_records();
+    auto replacement = a.get_proof_record(records);
+    ENSURE(replacement.tag == rewrite_arena::proof_record::kind::replacement);
+    expr_ref expected_negated(m.mk_not(m.mk_var(10, s)), m);
+    ENSURE(replacement.before == m.mk_not(expected_negated));
+    ENSURE(replacement.after == m.mk_var(10, s));
+    ENSURE(a.num_undo_records() == undo);
+    auto reasons = a.explain(quantified);
+    ENSURE(reasons.size() == 1 && reasons[0] == rule);
+    reasons = a.explain(abstraction);
+    ENSURE(reasons.size() == 1 && reasons[0] == rule);
+    m.toggle_proof_mode(PGM_ENABLED);
+    rewrite_arena_bridge bridge(a);
+    proof_ref proof = a.extract_proof(quantified);
+    body = replacement.before;
+    for (unsigned i = 0; i < 128; ++i)
+        body = m.mk_app(f, body.get(), body.get());
+    expr_ref before(m.update_quantifier(q, body), m);
+    check_arena_proof(m, proof, before, bridge.export_expr(quantified));
+    proof = a.extract_proof(abstraction);
+    expr_ref lambda_before(m.update_quantifier(lambda, body), m);
+    check_arena_proof(m, proof, lambda_before, bridge.export_expr(abstraction));
+    a.rollback(mark);
+    ENSURE(a.check_invariant() && a.explain(quantified).empty());
+    m.toggle_proof_mode(PGM_DISABLED);
+    asts = m.get_num_asts();
+    a.push();
+    auto temporary = a.mk_var(17, s);
+    auto reused = temporary;
+    a.replace(source, temporary, symbol("temporary"));
+    ENSURE(m.get_num_asts() == asts && a.check_invariant());
+    a.explain(quantified);
+    a.pop();
+    ENSURE(a.mk_var(18, s) == reused);
+    a.replace(source, x, rule);
+    m.toggle_proof_mode(PGM_ENABLED);
+    proof = a.extract_proof(quantified);
+    check_arena_proof(m, proof, before, bridge.export_expr(quantified));
     ENSURE(a.check_invariant());
 }
 
@@ -935,7 +1024,126 @@ static void test_construction_hashcons() {
     ENSURE(a.check_invariant());
 }
 
+static void test_dag_comparison() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
+    func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
+    sort* domain[] = {s, s};
+    func_decl_ref h(m.mk_func_decl(symbol("h"), 2, domain, s), m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    auto leaf = a.mk_var(0, s);
+    auto first = a.mk_app(f, {leaf});
+    for (unsigned i = 1; i < 32; ++i) a.mk_app(f, {leaf});
+    auto different = a.mk_app(g, {leaf});
+    auto duplicate = a.mk_app(f, {leaf});
+    auto left = a.mk_app(h, {different, first});
+    auto right = a.mk_app(h, {duplicate, duplicate});
+    ENSURE(!b.equal(left, right));
+    ENSURE(b.compare(left, right) != 0);
+
+    auto x = first, y = duplicate;
+    for (unsigned i = 0; i < 64; ++i) {
+        x = a.mk_app(h, {x, x});
+        y = a.mk_app(h, {y, y});
+    }
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    ENSURE(b.equal(x, y));
+    ENSURE(b.compare(x, y) == 0);
+    ENSURE(stats.comparison_pairs <= 132);
+    a.push();
+    a.replace(duplicate, different);
+    ENSURE(!b.equal(x, y));
+    ENSURE(b.compare(x, y) == -b.compare(y, x));
+    a.pop();
+    ENSURE(b.equal(x, y) && b.compare(x, y) == 0);
+}
+
+static void test_query_roots() {
+    ast_manager m;
+    auto* s = m.mk_bool_sort();
+    sort* domain[] = {s, s};
+    func_decl_ref f(m.mk_func_decl(symbol("f"), 2, domain, s), m);
+    rewrite_arena a(m);
+    auto x = a.mk_var(0, s), y = a.mk_var(1, s);
+    auto parent = a.mk_app(f, {x, x});
+    auto dormant = a.mk_app(f, {x, y});
+    auto base = a.mark();
+    auto r0 = a.add_root(parent), r1 = a.add_root(parent), r2 = a.add_root(x);
+    ENSURE(a.query_nodes().size() == 2 && a.query_uses(x) == 3 && a.query_uses(parent) == 2);
+    ENSURE(a.query_uses(dormant) == 0 && a.query_uses(y) == 0);
+    unsigned seen = 0;
+    auto undo = a.num_undo_records();
+    for (auto u : a.uses(x)) {
+        ENSURE(a.arg(u.parent, u.index) == x);
+        ++seen;
+    }
+    ENSURE(seen == 3 && a.num_undo_records() == undo);
+    a.push();
+    a.replace(x, y);
+    ENSURE(a.root(r2) == y && a.root_origin(r2) == x);
+    ENSURE(a.query_uses(y) == 3 && a.query_nodes().size() == 2);
+    a.remove_root(r0);
+    a.remove_root(r1);
+    ENSURE(a.query_uses(y) == 1 && a.query_uses(parent) == 0);
+    a.remove_root(r2);
+    ENSURE(a.query_nodes().empty());
+    a.pop();
+    ENSURE(a.root(r0) == parent && a.root(r2) == x && a.query_uses(x) == 3);
+    a.rollback(base);
+    ENSURE(a.num_root_slots() == 0 && a.query_nodes().empty());
+    ENSURE(a.add_root(y) == r0 && a.query_uses(y) == 1);
+    ENSURE(a.check_invariant());
+}
+
+static void test_construction_baseline() {
+    using clock = std::chrono::steady_clock;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        for (bool shared : {false, true}) {
+            ast_manager m(mode);
+            auto* s = m.mk_bool_sort();
+            sort* domain[] = {s, s};
+            func_decl_ref f(m.mk_func_decl(symbol("baseline-f"), 2, domain, s), m);
+            rewrite_arena a(m);
+            rewrite_arena::statistics stats;
+            a.set_statistics(&stats);
+            rewrite_arena_bridge bridge(a);
+            unsigned asts = m.get_num_asts();
+            auto start = clock::now();
+            auto x = a.mk_var(0, s), y = x;
+            for (unsigned i = 0; i < 128; ++i) {
+                x = shared ? a.mk_shared_app(f, {x, x}) : a.mk_app(f, {x, x});
+                y = shared ? a.mk_shared_app(f, {y, y}) : a.mk_app(f, {y, y});
+            }
+            auto constructed = clock::now();
+            unsigned construction_asts = m.get_num_asts() - asts;
+            a.add_root(x); a.add_root(y);
+            auto reachable = a.query_nodes().size();
+            expr_ref exported = bridge.export_expr(x);
+            ENSURE(bridge.export_expr(y) == exported);
+            auto exported_at = clock::now();
+            rewrite_arena imported(m);
+            rewrite_arena_bridge input(imported);
+            input.import_expr(exported);
+            auto end = clock::now();
+            ENSURE(reachable == (shared ? 129 : 257));
+            if (mode == PGM_DISABLED) ENSURE(construction_asts == 0);
+            auto us = [](auto a, auto b) { return std::chrono::duration_cast<std::chrono::microseconds>(b - a).count(); };
+            std::cout << "arena baseline proof=" << m.proofs_enabled() << " shared=" << shared
+                      << " nodes=" << reachable << " ASTs=" << construction_asts
+                      << " build-us=" << us(start, constructed) << " export-us=" << us(constructed, exported_at)
+                      << " import-us=" << us(exported_at, end) << " share-hits=" << stats.shared_hits
+                      << " undo-bytes=" << a.num_undo_bytes() << " history-bytes=" << a.num_history_bytes() << '\n';
+        }
+    }
+}
+
 void tst_rewrite_arena() {
+    test_dag_comparison();
+    test_query_roots();
+    test_construction_baseline();
     test_structural_lookup();
     test_construction_hashcons();
     test_tables_and_rollback();
@@ -953,6 +1161,8 @@ void tst_rewrite_arena() {
     test_proof_journal();
     test_quantifier_proofs();
     test_deep_proof_context();
-    test_local_explanations();
+    test_local_explanations(PGM_DISABLED);
+    test_local_explanations(PGM_ENABLED);
+    test_lazy_snapshots();
     test_symbol_justifications();
 }

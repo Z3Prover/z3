@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 #pragma once
 
 #include "ast/ast.h"
+#include "ast/arena/rewrite_arena.h"
 #include "util/params.h"
 
 class expr_substitution;
@@ -16,9 +17,11 @@ class rewriter_plugin;
 class certified_rewriter_plugin;
 
 class arena_rewriter {
+    friend class rewrite_session;
     scoped_ptr<rewrite_arena> m_owned_arena;
     struct imp;
     scoped_ptr<imp> m_imp;
+    bool reduce_node(rewrite_arena::node_id n, rewrite_arena::node_id& result, symbol& rule);
 public:
     explicit arena_rewriter(ast_manager& m, params_ref const& params = params_ref());
     explicit arena_rewriter(rewrite_arena& arena, params_ref const& params = params_ref());

@@ -1,0 +1,24 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#pragma once
+
+#include "ast/arena/rewrite_builder.h"
+
+namespace arena {
+
+class arena_der_rewriter {
+    rewrite_builder b;
+public:
+    explicit arena_der_rewriter(rewrite_arena& arena): b(arena) {}
+    explicit arena_der_rewriter(rewrite_builder& builder): b(builder.a) {}
+
+    // Build a candidate for one quantifier, without publishing any replacements.
+    br_status reduce(node_id n, node_id& result);
+    // Rewrite the whole DAG and record one equality at the supplied root.
+    void operator()(node_id root, node_id& result);
+    node_id operator()(node_id root) { node_id result; (*this)(root, result); return result; }
+};
+
+}

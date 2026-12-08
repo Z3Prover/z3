@@ -30,8 +30,9 @@ br_status array_rewriter::select(vector<node_id> args, node_id& result) {
         auto cmp = compare_indices(args, stored, args.size() - 1);
         if (cmp == l_true) { result = stored.back(); return BR_DONE; }
         if (cmp == l_false) { args[0] = stored[0]; continue; }
-        if (p.blast_select_store() ||
-            (p.expand_select_store() && !is(stored[0], OP_STORE)) || is(stored[0], OP_CONST_ARRAY)) {
+        if (!m_params->get_bool("arena_private_store", false) &&
+            (p.blast_select_store() ||
+             (p.expand_select_store() && !is(stored[0], OP_STORE)) || is(stored[0], OP_CONST_ARRAY))) {
             vector<node_id> equalities;
             for (unsigned i = 1; i < args.size(); ++i)
                 equalities.push_back(b.mk_basic(OP_EQ, {stored[i], args[i]}));

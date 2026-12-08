@@ -11,6 +11,7 @@ Abstract:
 
 --*/
 #include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/rewriter/rewriter_types.h"
 #include "util/map.h"
 #include <stdexcept>
 
@@ -55,6 +56,8 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
     todo.push_back(e);
     try {
         while (!todo.empty()) {
+            m_arena.count(&rewrite_arena::statistics::import_visits);
+            if (!m_manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             expr* current = todo.back();
             if (m_import.contains(current)) {
                 todo.pop_back();
@@ -97,6 +100,8 @@ expr_ref rewrite_arena_bridge::export_expr(rewrite_arena::node_id id) {
     vector<rewrite_arena::node_id> todo;
     todo.push_back(id);
     while (!todo.empty()) {
+        m_arena.count(&rewrite_arena::statistics::export_visits);
+        if (!m_manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = todo.back();
         if (memo.contains(current.index)) {
             todo.pop_back();

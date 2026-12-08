@@ -497,6 +497,9 @@ arena_rewriter::arena_rewriter(ast_manager& m, params_ref const& params):
 arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params):
     m_imp(alloc(imp, arena, params)) {}
 arena_rewriter::~arena_rewriter() = default;
+bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) {
+    return m_imp->reduce(n, result, rule) != BR_FAILED;
+}
 void arena_rewriter::register_plugin(rewriter_plugin* plugin) { m_imp->register_plugin(plugin); }
 void arena_rewriter::register_certified_plugin(certified_rewriter_plugin* plugin) { m_imp->register_certified_plugin(plugin); }
 void arena_rewriter::updt_params(params_ref const& params) {

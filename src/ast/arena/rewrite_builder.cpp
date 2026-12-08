@@ -49,10 +49,12 @@ bool rewrite_builder::equal(node_id x, node_id y) const {
         p.y = a.find(p.y);
         if (p.x == p.y)
             continue;
-        uint64_t key = (uint64_t(p.x.index) << 24) | p.y.index;
+        uint64_t key = (uint64_t(p.x.index) << 32) | p.y.index;
         if (seen.contains(key))
             continue;
         seen.insert(key, true);
+        a.count(&rewrite_arena::statistics::comparison_pairs);
+        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         if (a.get_sort(p.x) != a.get_sort(p.y) || a.get_kind(p.x) != a.get_kind(p.y) ||
             a.num_args(p.x) != a.num_args(p.y))
             return false;
@@ -80,6 +82,7 @@ int rewrite_builder::compare(node_id x, node_id y) const {
     struct pair { node_id x, y; };
     vector<pair> todo;
     todo.push_back({x, y});
+    u64_map<bool> seen;
     while (!todo.empty()) {
         auto p = todo.back();
         todo.pop_back();
@@ -87,6 +90,12 @@ int rewrite_builder::compare(node_id x, node_id y) const {
         p.y = a.find(p.y);
         if (p.x == p.y)
             continue;
+        uint64_t key = (uint64_t(p.x.index) << 32) | p.y.index;
+        if (seen.contains(key))
+            continue;
+        seen.insert(key, true);
+        a.count(&rewrite_arena::statistics::comparison_pairs);
+        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto kx = a.get_kind(p.x), ky = a.get_kind(p.y);
         if (kx != ky)
             return kx < ky ? -1 : 1;

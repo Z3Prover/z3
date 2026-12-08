@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/arena_rewriter.h"
+#include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/rewriter_plugin.h"
 #include "ast/arena/certified_rewrite_builder.h"
 #include "ast/arena/certified_basic_rewriter.h"
@@ -11,6 +12,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/generated/Z3ArenaPilot.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_arena_proof.h"
+#include "ast/arena/rewrite_session.h"
+#include "ast/simplifiers/max_bv_sharing.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
@@ -18,8 +21,10 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/ast_smt2_pp.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/der.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/var_subst.h"
+#include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "ast/expr_substitution.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
@@ -28,6 +33,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <chrono>
 
 using arena::rewrite_arena;
 using arena::rewrite_arena_bridge;
@@ -1169,6 +1175,248 @@ static void native_quantifier_rules() {
     check(m, singleton_sensitive, singleton_sensitive);
 }
 
+static void check_arena_der(ast_manager& m, expr* source, expr* expected = nullptr, bool use_oracle = true) {
+    expr_ref before(source, m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    arena::arena_der_rewriter rw(a);
+    auto root = bridge.import_expr(before);
+    auto variable = bridge.import_expr(m.mk_var(0, m.mk_bool_sort()));
+    auto mark = a.mark();
+    auto nodes = a.num_nodes(), records = a.num_undo_records();
+    arena::node_id candidate;
+    rw.reduce(root, candidate);
+    ENSURE(a.find(root) == root && a.find(variable) == variable);
+    a.rollback(mark);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == records);
+    a.push();
+    auto result = rw(root);
+    expr_ref after = bridge.export_expr(result);
+    if (expected && after != expected) {
+        std::cerr << "arena DER: " << mk_pp(before, m) << " -> " << mk_pp(after, m)
+                  << ", expected " << mk_pp(expected, m) << "\n";
+        ENSURE(after == expected);
+    }
+    valid(m, m.mk_eq(before, after));
+    if (use_oracle) {
+        der_rewriter reference(m);
+        expr_ref legacy(m);
+        proof_ref legacy_proof(m);
+        reference(before, legacy, legacy_proof);
+        valid(m, m.mk_eq(after, legacy));
+    }
+    ENSURE(a.find(variable) == variable && a.check_invariant());
+    bool proofs = m.proofs_enabled();
+    if (!proofs) m.toggle_proof_mode(PGM_ENABLED);
+    proof_ref proof = a.extract_proof(root);
+    ENSURE(m.get_fact(proof) == m.mk_eq(before, after));
+    proof_checker checker(m);
+    expr_ref_vector conditions(m);
+    ENSURE(checker.check(proof, conditions));
+    for (auto* condition : conditions) valid(m, condition);
+    if (!proofs) m.toggle_proof_mode(PGM_DISABLED);
+    auto rewritten_nodes = a.num_nodes(), rewritten_records = a.num_undo_records();
+    a.push();
+    ENSURE(rw(root) == a.find(result));
+    ENSURE(a.num_nodes() == rewritten_nodes && a.num_undo_records() == rewritten_records);
+    a.pop();
+    a.pop();
+    ENSURE(bridge.export_expr(root) == before && a.find(variable) == variable);
+    ENSURE(a.num_nodes() == nodes && a.num_undo_records() == records && a.check_invariant());
+    rw(root);
+    a.rollback(mark);
+    ENSURE(bridge.export_expr(root) == before && a.num_nodes() == nodes && a.check_invariant());
+}
+
+static void standalone_arena_der() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        auto* s = m.mk_uninterpreted_sort(symbol("arena_der_sort"));
+        auto* bs = m.mk_bool_sort();
+        symbol names[] = {symbol("x"), symbol("y"), symbol("z")};
+        sort* sorts[] = {s, s, s};
+        expr_ref x(m.mk_var(0, s), m), y(m.mk_var(1, s), m), z(m.mk_var(2, s), m);
+        expr_ref t(m.mk_const(symbol("der_value"), s), m), u(m.mk_const(symbol("der_other"), s), m);
+        func_decl_ref p(m.mk_func_decl(symbol("der_pred"), s, bs), m);
+        func_decl_ref f(m.mk_func_decl(symbol("der_fun"), s, s), m);
+        func_decl_ref pair(m.mk_func_decl(symbol("der_pair"), s, s, bs), m);
+        expr_ref px(m.mk_app(p, x.get()), m), py(m.mk_app(p, y.get()), m), pt(m.mk_app(p, t.get()), m);
+        expr_ref xt(m.mk_eq(x, t), m), xy(m.mk_eq(x, y), m), yt(m.mk_eq(y, t), m);
+        expr_ref not_xt(m.mk_not(xt), m), not_xy(m.mk_not(xy), m), not_yt(m.mk_not(yt), m);
+        expr_ref exists_body(m.mk_and(xt, px), m), forall_body(m.mk_or(not_xt, px), m);
+        quantifier_ref existential(m.mk_exists(1, &s, names, exists_body), m);
+        quantifier_ref universal(m.mk_forall(1, &s, names, forall_body), m);
+        check_arena_der(m, existential, pt);
+        check_arena_der(m, universal, pt);
+        check_arena_der(m, m.mk_forall(1, &s, names, xt));
+        expr* dependent[] = {xy, yt, px};
+        expr_ref conjunction(m.mk_and(dependent), m);
+        check_arena_der(m, m.mk_exists(2, sorts, names, conjunction), pt);
+        dependent[0] = not_xy; dependent[1] = not_yt;
+        expr_ref disjunction(m.mk_or(3, dependent), m);
+        check_arena_der(m, m.mk_forall(2, sorts, names, disjunction), pt);
+        expr_ref yx(m.mk_eq(y, x), m);
+        expr* cycle[] = {xy, yx, px};
+        expr_ref cycle_body(m.mk_and(cycle), m);
+        check_arena_der(m, m.mk_exists(2, sorts, names, cycle_body));
+        expr_ref fx(m.mk_app(f, x.get()), m), self_eq(m.mk_eq(x, fx), m);
+        expr_ref self_body(m.mk_and(self_eq, px), m);
+        quantifier_ref self(m.mk_exists(1, &s, names, self_body), m);
+        check_arena_der(m, self, self);
+        expr_ref xu(m.mk_eq(x, u), m), tu(m.mk_eq(t, u), m);
+        expr* duplicate[] = {xt, xu, px};
+        expr* duplicate_result[] = {tu, pt};
+        expr_ref duplicate_body(m.mk_and(duplicate), m), expected_duplicate(m.mk_and(duplicate_result), m);
+        check_arena_der(m, m.mk_exists(1, &s, names, duplicate_body), expected_duplicate);
+
+        // All Boolean definition polarities, including negated variables on either side.
+        expr_ref boolean(m.mk_var(0, bs), m), rhs(m.mk_const(symbol("der_bool_rhs"), bs), m);
+        expr_ref not_boolean(m.mk_not(boolean), m);
+        func_decl_ref bp(m.mk_func_decl(symbol("der_bool_pred"), bs, bs), m);
+        expr_ref bpv(m.mk_app(bp, boolean.get()), m);
+        for (bool exists : {false, true}) {
+            for (bool negative : {false, true}) {
+                expr_ref literal(negative ? not_boolean : boolean, m);
+                expr_ref body(exists ? m.mk_and(literal, bpv) : m.mk_or(literal, bpv), m);
+                expr_ref value(m.mk_bool_val(exists != negative), m);
+                expr_ref expected(m.mk_app(bp, value.get()), m);
+                check_arena_der(m, m.mk_quantifier(exists ? exists_k : forall_k, 1, &bs, names, body), expected);
+                for (bool swap : {false, true}) {
+                    expr_ref equality(swap ? m.mk_eq(rhs, literal) : m.mk_eq(literal, rhs), m);
+                    for (bool negate : {false, true}) {
+                        expr_ref defining(negate ? m.mk_not(equality) : equality.get(), m);
+                        body = exists ? m.mk_and(defining, bpv) : m.mk_or(defining, bpv);
+                        value = ((exists != negate) != negative) ? rhs.get() : m.mk_not(rhs);
+                        expected = m.mk_app(bp, value.get());
+                        check_arena_der(m, m.mk_quantifier(exists ? exists_k : forall_k, 1, &bs, names, body), expected);
+                    }
+                }
+            }
+        }
+
+        // Replacement y must stay free when it is inserted underneath z's binder.
+        expr_ref inner_pair(m.mk_app(pair, y.get(), x.get()), m);
+        quantifier_ref inner(m.mk_forall(1, &s, names + 2, inner_pair), m);
+        expr_ref capture_body(m.mk_and(xy, inner), m);
+        expr_ref expected_pair(m.mk_app(pair, y.get(), x.get()), m);
+        quantifier_ref expected_capture(m.mk_forall(1, &s, names + 2, expected_pair), m);
+        check_arena_der(m, m.mk_exists(1, &s, names, capture_body), expected_capture);
+
+        array_util arrays(m);
+        expr_ref lambda_body(m.mk_app(f, y.get()), m);
+        quantifier_ref lambda(m.mk_lambda(1, &s, names + 2, lambda_body), m);
+        expr_ref read(arrays.mk_select(lambda, t), m);
+        expr_ref lambda_use(m.mk_app(p, read.get()), m);
+        expr_ref lambda_scope(m.mk_and(xy, lambda_use), m);
+        check_arena_der(m, m.mk_exists(1, &s, names, lambda_scope));
+        check_arena_der(m, lambda, lambda);
+
+        // Quantified Boolean definitions are safe with binder-aware dependency analysis.
+        quantifier_ref quantified_rhs(m.mk_forall(1, &s, names, px), m);
+        expr_ref quantified_eq(m.mk_eq(boolean, quantified_rhs), m);
+        expr_ref quantified_body(m.mk_and(quantified_eq, bpv), m);
+        expr_ref quantified_expected(m.mk_app(bp, quantified_rhs.get()), m);
+        check_arena_der(m, m.mk_exists(1, &bs, names, quantified_body), quantified_expected);
+
+        // Declaration order, mixed sorts, outer-index lowering, and annotation substitution.
+        sort* mixed[] = {s, bs};
+        expr_ref mixed_x(m.mk_var(1, s), m), mixed_eq(m.mk_eq(mixed_x, t), m);
+        expr_ref mixed_pred(m.mk_app(p, mixed_x.get()), m);
+        expr_ref mixed_kept(m.mk_and(boolean, mixed_pred), m), mixed_body(m.mk_and(mixed_eq, mixed_kept), m);
+        expr_ref mixed_expected_body(m.mk_and(boolean, pt), m);
+        quantifier_ref mixed_expected(m.mk_forall(1, &bs, names + 1, mixed_expected_body), m);
+        expr_ref mixed_not_eq(m.mk_not(mixed_eq), m);
+        mixed_body = m.mk_or(mixed_not_eq, mixed_kept);
+        check_arena_der(m, m.mk_forall(2, mixed, names, mixed_body), mixed_expected);
+        expr_ref outer_eq(m.mk_eq(x, z), m), outer_body(m.mk_and(outer_eq, px), m);
+        expr_ref outer_expected(m.mk_app(p, y.get()), m);
+        check_arena_der(m, m.mk_exists(1, &s, names, outer_body), outer_expected);
+
+        app_ref pat_term(m.mk_app(pair, y.get(), x.get()), m), pattern(m.mk_pattern(pat_term.get()), m);
+        expr* patterns[] = {pattern};
+        expr_ref negated_yt(m.mk_not(yt), m), annotated_body(m.mk_or(negated_yt, px), m);
+        quantifier_ref annotated(m.mk_forall(2, sorts, names, annotated_body, 7, symbol("arena_der_qid"),
+                                            symbol("arena_der_skid"), 1, patterns), m);
+        app_ref new_pat_term(m.mk_app(pair, t.get(), x.get()), m), new_pattern(m.mk_pattern(new_pat_term.get()), m);
+        expr* new_patterns[] = {new_pattern};
+        quantifier_ref annotated_expected(m.mk_forall(1, &s, names + 1, px, 7, symbol("arena_der_qid"),
+                                                     symbol("arena_der_skid"), 1, new_patterns), m);
+        check_arena_der(m, annotated, annotated_expected);
+        expr* no_patterns[] = {pat_term};
+        expr* new_no_patterns[] = {new_pat_term};
+        quantifier_ref no_pattern(m.mk_forall(2, sorts, names, annotated_body, 5, symbol("arena_der_nopat"),
+                                             symbol::null, 0, nullptr, 1, no_patterns), m);
+        quantifier_ref no_pattern_expected(m.mk_forall(1, &s, names + 1, px, 5, symbol("arena_der_nopat"),
+                                                      symbol::null, 0, nullptr, 1, new_no_patterns), m);
+        check_arena_der(m, no_pattern, no_pattern_expected);
+        quantifier_ref annotated_terminal(m.mk_forall(2, sorts, names, negated_yt, 7, symbol::null,
+                                                     symbol::null, 1, patterns), m);
+        check_arena_der(m, annotated_terminal, m.mk_false());
+
+        expr_ref shared_scope(m.mk_app(bp, existential.get()), m);
+        check_arena_der(m, shared_scope, m.mk_app(bp, pt.get()));
+        expr_ref shared_junction(exists_body, m);
+        for (unsigned i = 0; i < 32; ++i) shared_junction = m.mk_and(shared_junction, shared_junction);
+        check_arena_der(m, m.mk_exists(1, &s, names, shared_junction), pt, false);
+
+        // Native bodies need not match the pinned metadata template's AST body.
+        {
+            rewrite_arena native(m);
+            rewrite_arena_bridge native_bridge(native);
+            arena::rewrite_builder b(native);
+            arena::arena_der_rewriter native_rw(native);
+            rewrite_arena::statistics statistics;
+            native.set_statistics(&statistics);
+            auto variable = native.mk_var(0, s), value = native_bridge.import_expr(t);
+            auto equality = b.mk_basic(OP_EQ, {variable, value});
+            auto guard = b.negate(equality);
+            auto predicate = native.mk_app(p, {variable});
+            auto body = b.mk_basic(OP_OR, {guard, predicate});
+            quantifier_ref metadata(m.mk_forall(1, &s, names, m.mk_false()), m);
+            auto root = native.mk_quantifier(metadata, body);
+            auto outside = native.mk_app(f, {variable});
+            auto result = native_rw(root);
+            if (!proofs) ENSURE(statistics.materializations == 0);
+            ENSURE(native.find(variable) == variable && native_bridge.export_expr(outside) == fx);
+            ENSURE(native_bridge.export_expr(result) == pt && native.check_invariant());
+            native.set_statistics(nullptr);
+        }
+
+        // Cancellation must restore partially built candidates and allow a clean retry.
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        arena::arena_der_rewriter rw(a);
+        auto root = bridge.import_expr(annotated);
+        auto nodes = a.num_nodes(), records = a.num_undo_records();
+        unsigned cancellations = 0;
+        for (unsigned budget : {1u, 20u, 80u, 200u, 600u}) {
+            auto mark = a.mark();
+            arena::node_id result;
+            try {
+                scoped_rlimit limit(m.limit(), budget);
+                rw(root, result);
+            }
+            catch (rewriter_exception const&) {
+                ++cancellations;
+                ENSURE(result == root && a.find(root) == root);
+                ENSURE(a.num_nodes() == nodes && a.num_undo_records() == records);
+            }
+            a.rollback(mark);
+            ENSURE(a.check_invariant());
+        }
+        ENSURE(cancellations > 0);
+        ENSURE(bridge.export_expr(rw(root)) == annotated_expected);
+
+        // Integration retains the facade's enable_der switch.
+        check(m, existential, pt);
+        check(m, universal, pt);
+        params_ref disabled;
+        disabled.set_bool("enable_der", false);
+        check(m, existential, existential, disabled);
+    }
+}
+
 static void independent_ast_traversal() {
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
@@ -1459,9 +1707,262 @@ static void native_ast_reductions() {
     ENSURE(result == p && m.get_rewrite_rule(pr) == symbol("not"));
 }
 
+static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* after) {
+    ENSURE(m.get_fact(p) == m.mk_eq(before, after));
+    proof_checker checker(m);
+    expr_ref_vector conditions(m);
+    ENSURE(checker.check(p, conditions));
+    for (auto* condition : conditions) valid(m, condition);
+}
+
+static void persistent_sessions() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        auto* s = m.mk_bool_sort();
+        expr_ref x(m.mk_const(symbol("session-x"), s), m), y(m.mk_const(symbol("session-y"), s), m);
+        expr_ref nx(m.mk_not(x), m), nnx(m.mk_not(nx), m);
+        expr_ref ny(m.mk_not(y), m), nny(m.mk_not(ny), m);
+        func_decl_ref f(m.mk_func_decl(symbol("session-f"), s, s, s), m);
+        expr_ref input(m.mk_app(f, nnx.get(), nny.get()), m), expected(m.mk_app(f, x.get(), y.get()), m);
+        arena::rewrite_session session(m);
+        auto root = session.add_root(input), duplicate = session.add_root(input);
+        auto imports = session.statistics().import_visits;
+        session.push();
+        session.rewrite();
+        ENSURE(session.export_root(root) == expected && session.export_root(duplicate) == expected);
+        ENSURE(session.statistics().import_visits == imports);
+        proof_ref published(m);
+        if (m.proofs_enabled()) {
+            published = session.proof(root);
+            check_session_proof(m, published, input, expected);
+        }
+        auto added_again = session.add_root(input);
+        expr_ref parent(m.mk_app(f, input.get(), x.get()), m), parent_expected(m.mk_app(f, expected.get(), x.get()), m);
+        auto added_parent = session.add_root(parent);
+        ENSURE(session.export_root(added_again) == expected && session.export_root(added_parent) == parent_expected);
+        if (m.proofs_enabled()) {
+            check_session_proof(m, session.proof(added_again), input, expected);
+            check_session_proof(m, session.proof(added_parent), parent, parent_expected);
+        }
+        session.pop();
+        ENSURE(session.export_root(root) == input && session.arena().check_invariant());
+        if (published) check_session_proof(m, published, input, expected);
+        {
+            scoped_rlimit limit(m.limit(), 2);
+            bool canceled = false;
+            try { session.rewrite(); }
+            catch (rewriter_exception const&) { canceled = true; }
+            ENSURE(canceled);
+        }
+        ENSURE(session.export_root(root) == input);
+        params_ref limited;
+        limited.set_uint("arena_max_steps", 1);
+        arena::rewrite_session bounded(m, limited);
+        auto r = bounded.add_root(input);
+        auto nodes = bounded.arena().num_nodes(), undo = bounded.arena().num_undo_records();
+        bool exhausted = false;
+        try { bounded.rewrite(); }
+        catch (rewriter_exception const&) { exhausted = true; }
+        ENSURE(exhausted && bounded.export_root(r) == input);
+        ENSURE(bounded.arena().num_nodes() == nodes && bounded.arena().num_undo_records() == undo);
+        expr_ref variable(m.mk_var(0, s), m);
+        bool rejected = false;
+        try { session.add_root(variable); }
+        catch (std::invalid_argument const&) { rejected = true; }
+        ENSURE(rejected);
+    }
+}
+
+static void session_private_store() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        array_util arrays(m);
+        sort_ref index_sort(m.mk_uninterpreted_sort(symbol("private-index")), m);
+        auto* s = index_sort.get();
+        sort_ref array_sort(arrays.mk_array_sort(s, s), m);
+        expr_ref a(m.mk_const(symbol("private-A"), array_sort), m);
+        expr_ref i(m.mk_const(symbol("private-i"), s), m), j(m.mk_const(symbol("private-j"), s), m);
+        expr_ref v(m.mk_const(symbol("private-v"), s), m);
+        expr* args[] = {a, i, v};
+        expr_ref store(arrays.mk_store(3, args), m), read(arrays.mk_select(store, j), m);
+        expr_ref eq(m.mk_eq(i, j), m), fallback(arrays.mk_select(a, j), m);
+        expr_ref expected(m.mk_ite(eq, v, fallback), m);
+        params_ref p;
+        p.set_bool("arena_private_store", true);
+        arena::rewrite_session session(m, p);
+        auto root = session.add_root(read), held = session.add_root(store);
+        session.rewrite();
+        ENSURE(session.export_root(root) == read);
+        session.push();
+        session.remove_root(held);
+        auto before = session.measure();
+        session.rewrite();
+        auto actual = session.export_root(root);
+        if (actual != expected || session.measure().nodes != before.nodes + 1)
+            std::cerr << "private store: " << mk_pp(actual, m) << " expected " << mk_pp(expected, m)
+                      << " nodes " << before.nodes << "->" << session.measure().nodes << '\n';
+        ENSURE(actual == expected && session.measure().nodes == before.nodes + 1);
+        if (m.proofs_enabled()) check_session_proof(m, session.proof(root), read, expected);
+        session.pop();
+        ENSURE(session.export_root(root) == read && session.export_root(held) == store);
+
+        arena::rewrite_session siblings(m, p);
+        auto first = siblings.add_root(read);
+        expr_ref known(arrays.mk_select(store, i), m);
+        auto second = siblings.add_root(known);
+        siblings.rewrite();
+        ENSURE(siblings.export_root(second) == v && siblings.export_root(first) == expected);
+        if (m.proofs_enabled()) check_session_proof(m, siblings.proof(first), read, expected);
+
+        arena::rewrite_session shared(m, p);
+        shared.add_root(read);
+        expr_ref k(m.mk_const(symbol("private-k"), s), m), other(arrays.mk_select(store, k), m);
+        auto other_root = shared.add_root(other);
+        shared.rewrite();
+        ENSURE(shared.export_root(other_root) == other);
+    }
+}
+
+static unsigned blasted_boolean_ops(ast_manager& m, expr* one, expr* two) {
+    bit_blaster_rewriter blast(m, params_ref());
+    expr_ref a(m), b(m);
+    proof_ref proof(m);
+    blast.start_rewrite();
+    blast(one, a, proof);
+    blast(two, b, proof);
+    expr_fast_mark1 seen;
+    ptr_vector<expr> todo;
+    todo.push_back(a); todo.push_back(b);
+    unsigned gates = 0;
+    while (!todo.empty()) {
+        auto* n = todo.back(); todo.pop_back();
+        if (seen.is_marked(n)) continue;
+        seen.mark(n);
+        if (!is_app(n)) continue;
+        auto* app = to_app(n);
+        if (app->get_num_args() && app->get_family_id() == m.get_basic_family_id()) ++gates;
+        for (auto* child : *app) todo.push_back(child);
+    }
+    return gates;
+}
+
+static int64_t session_solve_us(ast_manager& m, expr* one, expr* two) {
+    solver_ref solver = mk_smt_solver(m, params_ref(), symbol::null);
+    solver->assert_expr(one); solver->assert_expr(two);
+    auto start = std::chrono::steady_clock::now();
+    scoped_rlimit budget(m.limit(), 1000000);
+    ENSURE(solver->check_sat(0, nullptr) == l_true);
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+}
+
+static void session_bv_compression(bool prefix) {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        auto* s = bv.mk_sort(8);
+        expr_ref a(m.mk_const(symbol("compress-a"), s), m), b(m.mk_const(symbol("compress-b"), s), m);
+        expr_ref c(m.mk_const(symbol("compress-c"), s), m), d(m.mk_const(symbol("compress-d"), s), m);
+        expr_ref_vector left_args(m), right_args(m);
+        left_args.push_back(a); left_args.push_back(prefix ? b.get() : c.get()); left_args.push_back(prefix ? c.get() : b.get());
+        right_args.push_back(a); right_args.push_back(prefix ? b.get() : d.get()); right_args.push_back(prefix ? d.get() : b.get());
+        expr_ref left(bv.mk_bv_add(left_args), m), right(bv.mk_bv_add(right_args), m);
+        func_decl_ref f(m.mk_func_decl(symbol("compress-f"), s, m.mk_bool_sort()), m);
+        expr_ref one(m.mk_app(f, left.get()), m), two(m.mk_app(f, right.get()), m);
+        arena::rewrite_session session(m);
+        auto r0 = session.add_root(one), r1 = session.add_root(two);
+        auto before = session.measure();
+        session.push();
+        session.compress_bv();
+        auto after = session.measure();
+        ENSURE(after.bv_gates == 24 && before.bv_gates == 32 && after < before);
+        expr_ref result0 = session.export_root(r0), result1 = session.export_root(r1);
+        valid(m, m.mk_eq(one, result0));
+        valid(m, m.mk_eq(two, result1));
+        if (m.proofs_enabled()) {
+            check_session_proof(m, session.proof(r0), one, result0);
+            check_session_proof(m, session.proof(r1), two, result1);
+        }
+        auto nodes = session.arena().num_nodes(), undo = session.arena().num_undo_records();
+        session.compress_bv();
+        ENSURE(session.measure() == after && session.arena().num_nodes() == nodes);
+        ENSURE(session.arena().num_undo_records() == undo);
+        session.pop();
+        ENSURE(session.measure() == before && session.export_root(r0) == one);
+        ENSURE(session.arena().check_invariant());
+
+        params_ref one_trial;
+        unsigned trial_limit = prefix ? 1 : 2;
+        one_trial.set_uint("arena_max_trials", trial_limit);
+        arena::rewrite_session bounded(m, one_trial);
+        bounded.add_root(one); bounded.add_root(two);
+        bounded.compress_bv();
+        ENSURE(bounded.measure() < before && bounded.num_trials() == trial_limit);
+        one_trial.set_uint("arena_max_trials", 0);
+        arena::rewrite_session no_trials(m, one_trial);
+        auto unchanged = no_trials.add_root(one);
+        no_trials.add_root(two);
+        no_trials.compress_bv();
+        ENSURE(no_trials.measure() == before && no_trials.export_root(unchanged) == one);
+
+        bool interrupted_trial = false;
+        for (unsigned budget = 20; budget <= 400 && !interrupted_trial; budget += 20) {
+            arena::rewrite_session canceled(m);
+            auto saved = canceled.add_root(one);
+            canceled.add_root(two);
+            auto saved_nodes = canceled.arena().num_nodes(), saved_undo = canceled.arena().num_undo_records();
+            bool failed = false;
+            {
+                scoped_rlimit limit(m.limit(), budget);
+                try { canceled.compress_bv(); }
+                catch (rewriter_exception const&) { failed = true; }
+            }
+            if (failed) {
+                interrupted_trial = canceled.statistics().replacements > 0;
+                ENSURE(canceled.export_root(saved) == one && canceled.measure() == before);
+                ENSURE(canceled.arena().num_nodes() == saved_nodes && canceled.arena().num_undo_records() == saved_undo);
+            }
+        }
+        ENSURE(interrupted_trial);
+
+        base_dependent_expr_state state(m);
+        proof_ref p0(m.mk_asserted(one), m), p1(m.mk_asserted(two), m);
+        expr_dependency_ref dependency(m.mk_leaf(one), m);
+        state.add(dependent_expr(m, one, p0, dependency));
+        state.add(dependent_expr(m, two, p1, nullptr));
+        params_ref p;
+        p.set_bool("arena", true);
+        scoped_ptr<dependent_expr_simplifier> simplify(mk_max_bv_sharing(m, p, state));
+        simplify->reduce();
+        ENSURE(state[0].fml() == result0 && state[1].fml() == result1);
+        ENSURE(state[0].dep() == dependency);
+        if (m.proofs_enabled()) {
+            ENSURE(m.get_fact(state[0].pr()) == result0);
+            ENSURE(m.get_fact(state[1].pr()) == result1);
+        }
+        auto original_ops = blasted_boolean_ops(m, one, two);
+        auto compressed_ops = blasted_boolean_ops(m, result0, result1);
+        auto original_us = session_solve_us(m, one, two);
+        auto compressed_us = session_solve_us(m, result0, result1);
+        std::cout << "arena compression proof=" << m.proofs_enabled() << " prefix=" << prefix << " bv-cost=" << before.bv_gates
+                  << "->" << after.bv_gates << " nodes=" << before.nodes << "->" << after.nodes
+                  << " Boolean-ops=" << original_ops << "->" << compressed_ops
+                  << " solve-us=" << original_us << "->" << compressed_us
+                  << " undo-bytes=" << session.arena().num_undo_bytes()
+                  << " history-bytes=" << session.arena().num_history_bytes() << '\n';
+    }
+}
+
 void tst_arena_rewriter() {
+    persistent_sessions();
+    session_private_store();
+    session_bv_compression(false);
+    session_bv_compression(true);
     array_rules();
     native_quantifier_rules();
+    standalone_arena_der();
     independent_ast_traversal();
     native_ast_reductions();
     compatible_ast_interface();
