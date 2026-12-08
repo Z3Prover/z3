@@ -568,27 +568,46 @@ ranked: 2026-12-08
 why: Same four-node pipeline as every other workflow slide; nothing shows what the agent adds over raw sanitizer logs.
 fix: Code ↔ consequence split: raw ASan log on the left morphs into the one-paragraph issue on the right as the Peak; title 'Sanitizers shout in logs; the agent files one issue you can read'.
 
-### The agent runs the analyzer {#csa-analysis}
+### The analyzer's pages, sorted into what changed {#csa-analysis}
+
+#### Notes
+
+illustrative
 
 #### Summary
 
-Commands the agent runs weekly: scan-build around CMake configure and build, writing an HTML report; then a fallback card and a discussion output with reproduce steps.
+An illustrative sorting diagram: scan-build writes one HTML page per finding; the agent files them under checker families (core, cplusplus, unix, deadcode, security), marks what is new or resolved since the last run from cache memory, and posts one weekly discussion that closes the older one.
 
 #### Keywords
 
-clang static analyzer, scan-build, static analysis, weekly, discussion
+clang static analyzer, scan-build, static analysis, checker families, cache memory, weekly, discussion, close-older-discussions
 
 #### Captions
 
-- Static analysis on Z3 takes ages. Who waits for it?
-- The agent: weekly, up to three hours, under scan-build, then it writes up findings.
+- Static analysis on a codebase this size spits out a folder of report pages. Does anyone actually open them?
+- Rarely, so the agent does: every week it builds Z3 under scan-build and files each page under its checker family.
+- Okay, but a sorted pile is still a pile. What makes it worth reading?
+- The diff. It keeps last week's results in cache memory, so the report leads with what's new and what got fixed.
+- And where does that land?
+- In one discussion. The older one closes, and the agent never touches the code itself.
 
 #### Reading
 
 [
-  {"type": "code", "text": "scan-build cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Debug; scan-build -o /tmp/csa-report --html-title \"Z3 CSA Report\" ..."},
-  {"type": "text", "text": "Fallback: clang --analyze through CMake flags. Output: a discussion of findings by checker."}
+  {"type": "text", "text": "An illustrative diagram, not measured data. Step 1: scan-build writes one HTML page per finding into /tmp/csa-report. Step 2: the agent files every page under its checker family. Step 3: compared with the previous run kept in cache memory, some findings are marked new and some resolved. Step 4: one weekly discussion titled [CSA] Weekly Report; the older one is closed."},
+  {"type": "table", "caption": "Checker families the agent groups by (counts illustrative)", "columns": ["Family", "Covers", "Pages"], "rows": [["core.*", "null dereference, division by zero", "5"], ["cplusplus.*", "memory management, object lifetime", "6"], ["unix.*", "memory", "4"], ["deadcode.*", "dead code, logic errors", "7"], ["security.*", "security", "2"]]},
+  {"type": "text", "text": "Discussion sections: summary by checker family, changes since last run, high-priority findings, top affected files, the full report collapsed, and the command to reproduce locally."}
 ]
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: part-to-whole, comparison
+narrative-pattern: transformation
+techniques: unit-chart, custom:sorting-bins
+composition: single
+animation: morph, progressive-reveal
+devices: direct-labels, highlight, annotation, evidence-drill
 
 #### Rank
 
