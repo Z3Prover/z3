@@ -956,6 +956,43 @@ static void test_nary_probe() {
     Z3_del_context(ctx);
 }
 
+static void test_ignore_binder_names() {
+    for (char const* value : { "default", "false", "true" }) {
+        Z3_config cfg = Z3_mk_config();
+        if (strcmp(value, "default") != 0)
+            Z3_set_param_value(cfg, "ignore_binder_names", value);
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver,
+            "(declare-const p Bool)"
+            "(declare-fun P (Int Real) Bool)"
+            "(assert p)"
+            "(assert (=> p (exists ((a (Array Int Real))) (forall ((n Int)) (P n (select a n))))))"
+            "(assert (not (exists ((b (Array Int Real))) (forall ((m Int)) (P m (select b m))))))");
+        Z3_ast_vector assertions = Z3_solver_get_assertions(ctx, solver);
+        Z3_ast_vector_inc_ref(ctx, assertions);
+        Z3_ast implication = Z3_ast_vector_get(ctx, assertions, 1);
+        Z3_ast negation = Z3_ast_vector_get(ctx, assertions, 2);
+        Z3_ast q1 = Z3_get_app_arg(ctx, Z3_to_app(ctx, implication), 1);
+        Z3_ast q2 = Z3_get_app_arg(ctx, Z3_to_app(ctx, negation), 0);
+        bool enabled = strcmp(value, "true") == 0;
+        ENSURE(Z3_is_eq_ast(ctx, q1, q2) == enabled);
+        if (enabled) {
+            Z3_params params = Z3_mk_params(ctx);
+            Z3_params_inc_ref(ctx, params);
+            Z3_params_set_uint(ctx, params, Z3_mk_string_symbol(ctx, "rlimit"), 1000);
+            Z3_solver_set_params(ctx, solver, params);
+            ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+            Z3_params_dec_ref(ctx, params);
+        }
+        Z3_ast_vector_dec_ref(ctx, assertions);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_intblast_final_check_term_lifetime() {
     Z3_context ctx = Z3_mk_context_rc(nullptr);
     Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
@@ -1143,6 +1180,7 @@ static void test_get_objectives_after_pop() {
 static void test_intblast_bit_operators();
 
 void tst_api() {
+    test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_intblast_bit_operators();

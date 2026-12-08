@@ -605,7 +605,7 @@ static void check_simplifier_proofs(ast_manager& m, base_dependent_expr_state& s
 
 static void test_proof_mode_simplifier_pipeline() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref x(m.mk_const("pipeline-x", a.mk_int()), m);
@@ -744,7 +744,7 @@ static void test_asserted_formula_plugins() {
     }
     for (bool proofs : {false, true}) {
         for (bool quantified : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             arith_util a(m);
             sort* integer = a.mk_int();
@@ -795,7 +795,7 @@ static void test_asserted_formula_plugins() {
 }
 
 static void test_bit2int_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     bv_util bv(m);
@@ -911,7 +911,7 @@ static void test_bit2int_negative_numeral_qe() {
 
 static void test_bit2int_zero_divisor_qe() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         bv_util bv(m);
@@ -947,7 +947,7 @@ static void test_bit2int_zero_divisor_qe() {
 }
 
 static void test_solve_eqs_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const("p", m.mk_bool_sort()), m);
     expr_ref q(m.mk_const("q", m.mk_bool_sort()), m);
@@ -1160,7 +1160,7 @@ static void test_solve_eqs_tactic_keeps_params() {
 
 static void test_solve_eqs_proof_scope() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref x(m.mk_const("x", a.mk_int()), m);
@@ -1184,7 +1184,7 @@ static void test_solve_eqs_proof_scope() {
 }
 
 static void test_flatten_suffix_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const("p", m.mk_bool_sort()), m);
     expr_ref q(m.mk_const("q", m.mk_bool_sort()), m);
@@ -1209,7 +1209,7 @@ static void test_flatten_suffix_proofs() {
 // object via `proof_checker` (including, for `PR_DEMODULATION`, actually
 // re-deriving the substitution and comparing results structurally).
 static void test_lambda_simplifier_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     array_util au(m);
     arith_util a(m);
@@ -1268,7 +1268,7 @@ static void test_lambda_simplifier_proofs() {
 // `check_simplifier_proofs` independently re-checks every resulting proof
 // object via `proof_checker`.
 static void test_demodulator_simplifier_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     sort* I = a.mk_int();
@@ -1310,7 +1310,7 @@ static void test_demodulator_simplifier_proofs() {
 static void test_demodulator_quantified_proofs() {
     for (bool proofs : {false, true}) {
         for (bool nested : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             arith_util a(m);
             sort* integer = a.mk_int();
@@ -1353,7 +1353,7 @@ static void test_demodulator_quantified_proofs() {
 
 static void test_pull_nested_quantifier_proofs() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         sort* boolean = m.mk_bool_sort();
         symbol x_name("x"), y_name("y");
@@ -1397,7 +1397,7 @@ static void test_pull_nested_quantifier_proofs() {
 
 static void test_quantified_bool_literals() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         th_rewriter rw(m);
         sort* b = m.mk_bool_sort();
@@ -2734,7 +2734,7 @@ static void test_seq_regular() {
         ENSURE(state[0].fml() == cases.get(0));
     }
     {
-        ast_manager proof_m(PGM_ENABLED);
+        ast_manager proof_m(ast_config{PGM_ENABLED});
         reg_decl_plugins(proof_m);
         seq_util proof_u(proof_m);
         expr_ref x(proof_m.mk_const("regular-proof-x", proof_u.str.mk_string_sort()), proof_m);

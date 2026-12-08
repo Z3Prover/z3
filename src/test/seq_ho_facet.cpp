@@ -20,7 +20,7 @@ Abstract:
 #include <iostream>
 
 static void tst_unfolded_obligations(bool proofs) {
-    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
     reg_decl_plugins(m);
     trail_stack trail;
     seq_util seq(m);
@@ -109,7 +109,7 @@ static void tst_unfolded_obligations(bool proofs) {
 
 // len(fold(f, b, s)) = len(b) + c * len(s) when each step adds c elements.
 static void tst_fold_length_laws(bool proofs) {
-    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
     reg_decl_plugins(m);
     seq_util seq(m);
     arith_util arith(m);

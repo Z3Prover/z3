@@ -297,8 +297,12 @@ inconclusive (or `report_incomplete` if publication is impossible), not `noop`.
 The report must include the container readiness result, obligation table, source correspondence, assumptions,
 widths/bounds, exclusions, non-vacuity and replay evidence, both solver results,
 and reproducing commands. Include all final generated model dependencies in
-`files`: at most eight flat `.mlir`/`.c`/`.cpp`/`.h`/`.hpp` filenames, 64 KiB each,
-256 KiB for the whole payload. Conclusive bundles require at least one `.mlir`;
+`files`: at most eight flat `.mlir`/`.c`/`.cpp`/`.h`/`.hpp` filenames, 64 KiB each
+for C/C++ sources and headers, and 256 KiB for the whole payload. Generated MLIR
+may exceed 64 KiB per file within that payload budget: publish it unchanged, not
+as a shortened verification unit. The publisher truncates PR previews, explicitly
+labels oversized MLIR as preview-only, and retains full models in run artifacts
+for replay. Conclusive bundles require at least one `.mlir`;
 `compiled-source` requires a `.c`/`.cpp` unit AND its exported `.mlir`. Failed models
 may be included only as clearly identified inconclusive evidence. Keep the report
 under 48,000 characters, summary under 2,000, and logs compact enough to fit without

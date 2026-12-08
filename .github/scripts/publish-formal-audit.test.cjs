@@ -177,7 +177,9 @@ function registerPublisherTests(backend) {
         assert.throws(() => validatePayload(payload({ head_sha: "c".repeat(40) }), sha));
         assert.throws(() => validatePayload(payload({ files: [] }), sha));
         assert.throws(() => validatePayload(payload({ verdict: "safe" }), sha));
-        assert.throws(() => validatePayload(payload({ files: [{ ...file, content: "x".repeat(65537) }] }), sha));
+        assert.throws(() => validatePayload(payload({ verdict: "inconclusive", files: [{
+            name: backend === "sea-mlir" ? "PrAudit.cpp" : file.name, content: "x".repeat(65537),
+        }] }), sha));
         assert.throws(() => validatePayload("x".repeat(256 * 1024 + 1), sha));
         assert.equal(validatePayload(payload({ verdict: "inconclusive", files: [] }), sha).verdict, "inconclusive");
     });
@@ -203,6 +205,40 @@ function registerPublisherTests(backend) {
     });
 
     if (backend === "sea-mlir") {
+        test("oversized MLIR uses a bounded PR preview and preserves complete replay artifacts", async t => {
+            for (const translation of ["compiled-source", "handwritten-model"]) {
+                for (const content of ["x".repeat(65536), "x".repeat(65537), "\u00e9".repeat(54 * 1024)]) {
+                    const { args, comments } = fixture(t);
+                    const files = [
+                        ...(translation === "compiled-source"
+                            ? [{ name: "Audit.cpp", content: "int main() { return 0; }" }] : []),
+                        { name: "Audit.mlir", content },
+                    ];
+                    args.payload = payload({ translation, files: Object.fromEntries(
+                        files.map(file => [file.name, file.content])) });
+                    await publish(args);
+                    assert.equal(comments.length, 1);
+                    const body = comments[0].body;
+                    const oversized = Buffer.byteLength(content) > 65536;
+                    assert.equal(body.includes("Oversized MLIR (preview only)"), oversized);
+                    assert.ok(Buffer.byteLength(body) < 65536);
+                    assert.ok(!body.includes(content));
+                    if (oversized) {
+                        assert.ok(body.includes(`Audit.mlir\x60 (${Buffer.byteLength(content)} bytes)`));
+                        assert.ok(body.includes("truncated PR previews are not replayable"));
+                    }
+                    if (translation === "handwritten-model") {
+                        assert.ok(body.includes(`\n\x60\x60\x60mlir\n${content.slice(0, 5000)}\n\x60\x60\x60`));
+                        assert.ok(body.includes("Preview truncated"));
+                    }
+                    assert.equal(fs.readFileSync(path.join(args.artifactDir, "Audit.mlir"), "utf8"), content);
+                    const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
+                    assert.equal(manifest.files.find(file => file.name === "Audit.mlir").sha256,
+                        require("node:crypto").createHash("sha256").update(content).digest("hex"));
+                }
+            }
+        });
+
         test("the old MLIR-first audit does not suppress a source-first rerun", async t => {
             const { args, comments } = fixture(t);
             args.github.paginate = async () => [{
@@ -329,7 +365,7 @@ nodeTest("sea-mlir normalizes filename/content maps while retaining all publicat
         { "../Audit.mlir": "model" },
         { "Audit.mlir": "a", "AUDIT.mlir": "b" },
         { "Audit.mlir": { content: "nested model" } },
-        { "Audit.mlir": "x".repeat(65537) },
+        { "Audit.cpp": "x".repeat(65537) },
         Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`Audit${i}.mlir`, "model"])),
         null, "Audit.mlir",
     ])

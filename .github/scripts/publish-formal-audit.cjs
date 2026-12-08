@@ -53,7 +53,8 @@ function validatePayload(text, expectedSha, profile) {
             names.has(file.name.toLowerCase()))
             throw new Error("Invalid or duplicate proof module filename");
         if (typeof file.content !== "string" || !file.content.trim() ||
-            Buffer.byteLength(file.content) > 64 * 1024)
+            (Buffer.byteLength(file.content) > 64 * 1024 &&
+             !(profile.language === "mlir" && file.name.endsWith(".mlir"))))
             throw new Error("Empty or oversized proof module");
         names.add(file.name.toLowerCase());
     }
@@ -187,6 +188,8 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
         : "Download the audit sources, report, and log from the run artifacts; no branch writes were attempted.";
     const summary = data.summary.replace(/@/g, "@\u200b");
     const compiledSource = profile.language === "mlir" && data.translation === "compiled-source";
+    const oversizedModels = profile.language === "mlir" ? data.files.filter(file =>
+        file.name.endsWith(".mlir") && Buffer.byteLength(file.content) > 64 * 1024) : [];
     const previewFiles = compiledSource
         ? data.files.filter(file => /\.(?:c|cpp|h|hpp)$/.test(file.name)) : data.files;
     const modelCharacters = Array.from(previewFiles.map(file => file.content).join("\n\n"));
@@ -209,6 +212,9 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
                 ? "**MODEL ONLY: hand-written MLIR, not source verification.**"
                 : "**No completed source translation or model verification.**"] : []),
         `[Workflow run and downloadable evidence (30-day retention)](${runUrl})`,
+        ...(oversizedModels.length ? ["",
+            `**Oversized MLIR (preview only):** ${oversizedModels.map(file => `\`${file.name}\` (${Buffer.byteLength(file.content)} bytes)`).join(", ")}. Full, unmodified models are retained in the run artifacts; truncated PR previews are not replayable.`,
+        ] : []),
         ...modelPreview, "",
         profile.scope,
         "An inconclusive result or an unproved obligation is not evidence of correctness.",
