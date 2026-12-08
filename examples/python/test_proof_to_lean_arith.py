@@ -2202,7 +2202,9 @@ class TestArithmeticLeanIntegration(unittest.TestCase):
         certificate = proof_certificate.export_clause_log_certificate(source)
         text = proof_to_lean.reconstruct(source, certificate)
         ((name, lemma, binders, proofs),) = _stated_fact_lemmas(certificate, text)
-        self.assertGreater(len(binders), 500)
+        # 694 facts until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; 276 since
+        # (4.7 MB of Lean, verified in 64 s at a 4.0 GB peak on 2026-12-07).
+        self.assertGreater(len(binders), 250)
         self.assertEqual(len(proofs), len(binders))
         self.assertNotRegex(lemma, r"have _f\d+ : [^\n]* := by")
         _, report = lean_test_support.check(self, source, certificate, text=text)

@@ -4349,10 +4349,12 @@ class TestArrayValidation(unittest.TestCase):
         # the euf lemmas were 686,685 characters (3,592 _t facts), without
         # them 451,324 (1,817).
         self.assertGreater(hidden, 100)
-        # The bound holds on the grind proofs alone (230,284 characters on
-        # 2026-12-05) and on the lemmas as written, paths included (381,722).
+        # The grind proofs alone stay under 550,000 characters (230,284 on
+        # 2026-12-05 under the default search). The lemmas as written, paths
+        # included, were 381,722 there; on the proof _OLD_BRANCHING pins (since
+        # upstream 8d800bded) they are 845,344 (2026-12-07).
         self.assertLess(sum(len(lemmas[str(node)]) for node in congruences), 550000)
-        self.assertLess(sum(len(whole[str(node)]) for node in congruences), 550000)
+        self.assertLess(sum(len(whole[str(node)]) for node in congruences), 900000)
         # The array lemmas state their read facts, but no gates
         # (test_array_lemmas_keep_their_ites_folded).
         others = "".join(lemma for node, lemma in lemmas.items() if hints[int(node)] != "euf")

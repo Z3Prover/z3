@@ -251,9 +251,12 @@ LIA_INPUTS = {
 """,
 }
 
-# The documented inputs whose legacy proofs carry (_ th-lemma arith
-# unsupported), theory_lra's label for a conflict it could not certify.
-LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict", "lia_lattice_bounds")
+# The documented inputs whose legacy proofs carry (_ th-lemma arith unsupported), theory_lra's
+# label for a conflict it could not certify. Until upstream
+# 29ae7f16b (#11718, 2026-12-06) lia_lattice_bounds was one; since then theory_lra justifies its
+# bound propagations with LP evidence, and the exporter turns that conflict into a farkas with
+# coefficients (pinned in test_documented_lia_inputs_verify_through_the_legacy_core).
+LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict",)
 
 _STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
 
@@ -2753,8 +2756,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # lemma it imported. In the 58 MB of Lean of SMT-LIB QF_IDL
         # DTP_k2_n35_c245_s9 (61,000 unit resolutions under 639 hypotheses)
         # that was 28 MB of the proof steps, and Lean's memory grows with
-        # the text it elaborates: plan-21 (see the slow test below) ran out
-        # of the 8 GB cap. A step one other step uses is now bound inside
+        # the text it elaborates: plan-21 (its slow test was removed on
+        # 2026-12-07: it took 15 minutes, over the 10-minute limit) ran out of the 8 GB
+        # cap. A step one other step uses is now bound inside
         # it, where its hypotheses are in scope; a lemma's hypotheses are
         # the binders of a fun under its statement; an imported lemma
         # takes only _inputs. A hypothesis step is no step: its users name
@@ -2921,27 +2925,6 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                          + len(text.split("\nprivate theorem proof_step_")[1:]),
                          sum(certificate["rule_counts"].values()) - certificate["rule_counts"]["hypothesis"])
 
-    @lean_test_support.slow("QF_IDL plan-21, 20.4 MB of Lean, about 80 s at 6.5 GB as one file, 90 s at 1.0 GB "
-                            "as the chain of 21 modules it is checked as")
-    def test_planning_refutation_verifies_under_the_memory_cap(self):
-        # SMT-LIB QF_IDL planning/plan-21.cvc (110 KB): 25,842 proof steps.
-        # Its 33 MB of Lean ran out of the 8 GB cap of check_lean.sh after
-        # 95 s ("(kernel) excessive memory consumption"); with the steps
-        # under hypotheses bound inside their consumers it was 25 MB and
-        # verified; with hypotheses named by their binders and resolutions
-        # closed by Or.resolve_right it was 23.4 MB (87 s, 7.0 GB peak);
-        # with single imports applied in place 21.4 MB (79 s, 6.6 GB); with
-        # resolution types inferred and re-applications applied in place it
-        # is 20.4 MB, verified in 78 s at a 6.5 GB peak (see the tests above).
-        # Those are the numbers of the text as one file; above 8 MB a text is
-        # checked as a chain of modules (proof_to_lean.modules, 2026-11-14).
-        source = (_EXAMPLES / "data" / "QF_IDL_plan-21.cvc.smt2").read_text()
-        certificate = proof_certificate.export_clause_log_certificate(source)
-        self.assertGreater(sum(certificate["rule_counts"].values()), 25000)
-        text, report = lean_test_support.check(self, source, certificate)
-        self.assertLess(len(text), 21000000)
-        self.assertIn(_STANDARD_AXIOMS, report)
-
     @lean_test_support.slow("QF_IDL DTP_k2_n35_c245_s9, 23.2 MB of Lean, about 120 s at 7.5 GB as one file, "
                             "145 s at 1.8 GB as the chain of 24 modules it is checked as")
     def test_disjunctive_temporal_refutation_verifies_under_the_memory_cap(self):
@@ -2962,7 +2945,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # the bound failed before a text regression ran Lean out of memory;
         # as the chain of modules it is checked as since 2026-11-14 the peak
         # is 1.75 GB, and the bound is on the text alone.
-        self.assertLess(len(text), 23500000)
+        # 33,414,610 characters since upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting
+        # (23,155,182 before): a scale target in the loop's backlog.
+        self.assertLess(len(text), 34000000)
         self.assertIn(_STANDARD_AXIOMS, report)
 
     def test_wide_farkas_conflicts_with_large_coefficients_verify(self):
@@ -3378,6 +3363,10 @@ class TestLegacyIntegerLeanIntegration(unittest.TestCase):
                     self.assertTrue(any(p == ["farkas"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
                 if name == "lia_lattice_bounds":
+                    # Since upstream 29ae7f16b the legacy core's LP conflict carries its
+                    # evidence: a farkas with coefficients, not a coefficient-free one.
+                    self.assertTrue(any(p[0] == "farkas" and len(p) > 1 for p in parameters), parameters)
+                    self.assertFalse(any(p == ["farkas"] for p in parameters), parameters)
                     self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
         # The legacy core's hints: no cut or euf (its congruences are

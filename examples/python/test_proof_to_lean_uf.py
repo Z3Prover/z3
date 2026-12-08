@@ -2140,7 +2140,9 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         self.assertIn("\nset_option Elab.async false\n", text)
         graph = proof_to_lean._validate_graph(source, certificate)
         cnf = [node for node in _th_lemma_nodes(certificate) if graph.decl(node).parameters == ("cnf",)]
-        self.assertEqual(len(cnf), 12)
+        # Twelve cnf lemmas until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; thirteen since (9.3 MB of Lean, verified
+        # in 80 s at a 3.2 GB peak on 2026-12-07).
+        self.assertEqual(len(cnf), 13)
         for node in cnf:
             lemma = text.split("private theorem th_lemma_%d " % node, 1)[1].split("\n\n", 1)[0]
             structural = lemma.partition("\n  first\n")[2].split("\n    | (unfold ")[0]
@@ -2152,7 +2154,7 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
                 block, count = re.subn(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)", "", block)
                 dropped += count
             blocks.append(block)
-        self.assertEqual(dropped, 12)
+        self.assertEqual(dropped, len(cnf))
         checked = "\n\n".join(blocks)
         # The statement checks of self.check: one hypothesis per assertion.
         statement = text.split("theorem unsat", 1)[1].split(": False :=", 1)[0]
@@ -2295,7 +2297,8 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         certificate, report = self.check(source)
         self.assertIn(".unsat' depends on axioms: " + _STANDARD_AXIOMS, report)
         text = proof_to_lean.reconstruct(source, certificate)
-        self.assertEqual(len(structural_rewrites(text)), 4)
+        # Four regrouping rewrites until upstream 1d1e75344 (#11737, 2026-11-17), which restored solve_eqs' occurrence counting; three since.
+        self.assertEqual(len(structural_rewrites(text)), 3)
 
     def test_quasigroup_certificate_verifies_as_a_chain_of_modules(self):
         # smtlib-sample qg5/iso_brn041 (0.54 MB of Lean) under a module limit of 150,000
