@@ -1147,7 +1147,7 @@ namespace smt {
     }
 
     /**
-       \brief model for a partial order (and for a transitive closure) in closed form:
+       \brief model for a partial order in closed form:
 
           R(x, y) := x = y or Or_a (x = a and Or_b y = b)
 
@@ -1234,10 +1234,12 @@ namespace smt {
                 init_model_to(*kv.m_value, m);
                 break;
             case sr_po:
-            case sr_tc:
                 // finalize_model creates the model when it is checked against quantifiers
                 if (!ctx.internalized_quantifiers())
                     init_model_po(*kv.m_value, m, true);
+                break;
+            case sr_tc:
+                init_model_po(*kv.m_value, m, true);                
                 break;
             default:
                 // other 28 combinations of 0x1F
@@ -1246,14 +1248,10 @@ namespace smt {
         }
     }
 
-    void theory_special_relations::finalize_model(model_generator & m) {
-        if (!ctx.internalized_quantifiers())
-            return;
-        for (auto const& kv : m_relations) {
-            sr_property p = kv.m_value->m_property;
-            if (p == sr_po || p == sr_tc)
-                finalize_model_po(*kv.m_value, m);
-        }
+    void theory_special_relations::finalize_model(model_generator & mg) {
+        for (auto const& kv : m_relations)
+            if (kv.m_value->m_property == sr_po && ctx.internalized_quantifiers())
+                finalize_model_po(*kv.m_value, mg);
     }
 
     void theory_special_relations::display(std::ostream & out) const {

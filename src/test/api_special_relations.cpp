@@ -21,37 +21,6 @@ Notes:
 #include "util/debug.h"
 #include <string>
 
-static void tst_order_scopes(char const* order, bool combined_pop) {
-    Z3_config cfg = Z3_mk_config();
-    Z3_context ctx = Z3_mk_context(cfg);
-    Z3_del_config(cfg);
-
-    std::string input = R"(
-        (declare-const f0 Bool)
-        (declare-sort A 0)
-        (define-fun f1 ((x A) (y A)) Bool ((_ )";
-    input += order;
-    input += R"( 0) x y))
-        (assert (=> f0 (forall ((x A) (y A) (z A)) (f1 x y))))
-        (push 1)
-        (assert (not (forall ((x A) (y A) (z A)) (and (f1 x y) (f1 x z)))))
-        (push 1)
-        (check-sat)
-    )";
-    input += combined_pop ? "(pop 2)" : "(pop 1)(pop 1)";
-    input += "(check-sat)";
-    std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
-    ENSURE(result == "sat\nsat\n");
-    result = Z3_eval_smtlib2_string(ctx, R"(
-        (declare-const a A)
-        (declare-const b A)
-        (assert ((_ linear-order 1) a b))
-        (check-sat)
-    )");
-    ENSURE(result == "sat\n");
-    Z3_del_context(ctx);
-}
-
 // Quantified least and greatest elements of a partial order (#7592).
 // The resource limit turns a diverging check into "unknown".
 static void tst_quantified_partial_order() {
@@ -108,12 +77,43 @@ static void tst_quantified_partial_order() {
     Z3_del_context(ctx);
 }
 
+static void tst_order_scopes(char const* order, bool combined_pop) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    std::string input = R"(
+        (declare-const f0 Bool)
+        (declare-sort A 0)
+        (define-fun f1 ((x A) (y A)) Bool ((_ )";
+    input += order;
+    input += R"( 0) x y))
+        (assert (=> f0 (forall ((x A) (y A) (z A)) (f1 x y))))
+        (push 1)
+        (assert (not (forall ((x A) (y A) (z A)) (and (f1 x y) (f1 x z)))))
+        (push 1)
+        (check-sat)
+    )";
+    input += combined_pop ? "(pop 2)" : "(pop 1)(pop 1)";
+    input += "(check-sat)";
+    std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+    ENSURE(result == "sat\nsat\n");
+    result = Z3_eval_smtlib2_string(ctx, R"(
+        (declare-const a A)
+        (declare-const b A)
+        (assert ((_ linear-order 1) a b))
+        (check-sat)
+    )");
+    ENSURE(result == "sat\n");
+    Z3_del_context(ctx);
+}
+
 void tst_api_special_relations() {
+    tst_quantified_partial_order();
     for (char const* order : { "tree-order", "linear-order", "piecewise-linear-order" }) {
         tst_order_scopes(order, false);
         tst_order_scopes(order, true);
     }
-    tst_quantified_partial_order();
 
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);

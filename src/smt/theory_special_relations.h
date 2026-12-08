@@ -164,8 +164,8 @@ namespace smt {
         void init_model_lo(relation& r, model_generator& m);
         void init_model_to(relation& r, model_generator& m);
         void init_model_po(relation& r, model_generator& m, bool is_reflexive);
-        void init_model_plo(relation& r, model_generator& m);
         void finalize_model_po(relation& r, model_generator& m);
+        void init_model_plo(relation& r, model_generator& m);
         bool is_neighbour_edge(graph const& g, edge_id id) const;
         bool is_strict_neighbour_edge(graph const& g, edge_id id) const;
         bool disconnected(graph const& g, dl_var u, dl_var v) const;
