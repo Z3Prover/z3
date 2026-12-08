@@ -914,12 +914,16 @@ namespace euf {
     //
     void completion::add_definitions(unsigned sz) {
         // a definition is redundant if it is already asserted without dependencies.
+        // The formulas are pinned: a goal splits and drops formulas that are added to it.
         obj_hashtable<expr> asserted;
+        expr_ref_vector pinned(m);
         auto is_redundant = [&](expr* f, expr_dependency* d) {
             if (m.is_true(f) || asserted.contains(f))
                 return true;
-            if (!d)
+            if (!d) {
                 asserted.insert(f);
+                pinned.push_back(f);
+            }
             return false;
             };
         if (!m_replaced.empty()) {
