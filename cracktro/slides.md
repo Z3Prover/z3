@@ -868,25 +868,25 @@ ranked: 2026-12-08
 why: Clean left-to-right gate flow, but the five stages look alike, so nothing marks the Peak, the coverage-limits promise.
 fix: visual-language.md highlight: accent only the two gates and the 'states coverage limits' label at the last step; title 'Two gates stand between F* and your PR'.
 
-### A prover inside a sandbox {#nfv-pr-review}
+### The prover sees the PR only as text {#nfv-pr-review}
 
 #### Summary
 
-Three nested boundaries: the read-only nfv-source-context session, the agent sandbox driven by sandbox_driver.py (500 turns, 360 minutes), and pinned Dafny or Lean 4.19.0 at the core.
+Three nested walls keep untrusted PR code from ever running: a read-only nfv-source-context pass, the agent sandbox (no checkout, no tools, 500 turns, 360 minutes), and a pinned, hash-checked Dafny or Lean at the core. One verbatim comment comes out, reporting model refutations rather than confirmed bugs.
 
 #### Keywords
 
-nfv, dafny, lean, sandbox, workflow_call, prototype
+nfv, dafny, lean, sandbox, untrusted, prototype
 
 #### Captions
 
-- Running provers on untrusted PR code sounds risky.
-- So it's layered: a read-only context pass, a sandbox, then pinned provers inside.
+- Pointing a prover at a stranger's pull request is how you get owned, unless their code never executes.
+- So each layer strips it further, and what comes back is a hedged claim about a model, not a bug report.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Three nested rings: outer, nfv-source-context, a read-only workflow_call session; middle, the agent sandbox with up to 500 turns and 360 minutes; inner, pinned Dafny or Lean 4.19.0."}
+  {"type": "text", "text": "Nested walls around a pinned prover. Outside, a pull request of untrusted code. Wall one, nfv-source-context, reads the changed files as plain text. Wall two, the agent sandbox, has no checkout and no tools, capped at 500 turns and 360 minutes. Wall three is the prover: Dafny 4.11.0 with its bundled Z3 4.12.1, or Lean 4.19.0, both hash-checked. The PR crosses in only as text, then a frozen bundle; nothing from it ever runs. One comment comes out, posted verbatim: model refutations, not confirmed bugs."}
 ]
 
 #### Visualization
@@ -895,7 +895,7 @@ slide-type: diagram
 techniques: custom:nested-boundaries
 composition: nested
 animation: progressive-reveal
-devices: direct-labels
+devices: direct-labels, evidence-drill, highlight, annotation
 
 #### Rank
 
