@@ -62,17 +62,27 @@ namespace smt {
         //    m_params.m_model_compact = false;
         // }
         TRACE(setup, tout << "configuring logical context, logic: " << m_logic << " " << cm << "\n";);
-        
-        m_already_configured = true;
-        
-        switch (cm) {
-        case CFG_BASIC: setup_unknown(); break;
-        case CFG_LOGIC: setup_default(); break;
-        case CFG_AUTO:  setup_auto_config(); break;
-        }
-        setup_card();
-        setup_sls();
 
+        // reject an invalid string solver before theories are registered.
+        m_params.validate_string_solver(m_params.m_string_solver);
+
+        m_already_configured = true;
+
+        try {
+            switch (cm) {
+            case CFG_BASIC: setup_unknown(); break;
+            case CFG_LOGIC: setup_default(); break;
+            case CFG_AUTO:  setup_auto_config(); break;
+            }
+            setup_card();
+            setup_sls();
+        }
+        catch (...) {
+            // The context is not configured. A later push or check has to configure it,
+            // it cannot use the theories that were registered so far.
+            m_already_configured = false;
+            throw;
+        }
     }
 
     void setup::setup_ff() {
@@ -580,18 +590,12 @@ namespace smt {
             // Sequence axioms can introduce arithmetic and bit-vector terms.
             setup_unknown();
         }
-        else if (m_params.m_string_solver == "char") {
-            setup_QF_BV();
-            setup_char();
-        }
         else if (m_params.m_string_solver == "empty") {
             setup_seq_empty();
         }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
-        }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
         // m_params.m_phase_selection = PS_ALWAYS_TRUE;
     }
@@ -767,11 +771,9 @@ namespace smt {
         else if (m_params.m_string_solver == "empty") {
             setup_seq_empty();
         }
-        else if (m_params.m_string_solver == "none") {
-            // don't register any solver.
-        }
         else {
-            throw default_exception("invalid parameter for smt.string_solver, valid options are 'seq', 'nseq', 'auto'");
+            // don't register any solver.
+            SASSERT(m_params.m_string_solver == "none");
         }
     }
 

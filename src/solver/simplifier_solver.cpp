@@ -268,10 +268,11 @@ public:
     void push() override { 
         expr_ref_vector none(m);
         flush(none);
+        // push the solver first: no scope is created here if it throws.
+        s->push();
         m_preprocess_state.push();
         m_preprocess.push();
         m_preprocess_state.m_trail.push(restore_vector(m_fmls));
-        s->push(); 
     }
 
     void pop(unsigned n) override { 

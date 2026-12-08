@@ -8,6 +8,12 @@ Copyright (c) 2015 Microsoft Corporation
 #include "api/z3_private.h"
 #include "cmd_context/cmd_context.h"
 #include "parsers/smt2/smt2parser.h"
+#include "ast/reg_decl_plugins.h"
+#include "ast/arith_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
+#include "params/smt_params.h"
+#include "smt/smt_kernel.h"
+#include <cstring>
 #include <iostream>
 #include "util/util.h"
 #include "util/trace.h"
@@ -1140,6 +1146,240 @@ static void test_get_objectives_after_pop() {
     Z3_del_context(ctx);
 }
 
+// Issue #12024: smt.string_solver=z3str3 was accepted although theory_str has been removed, and
+// other invalid values were reported but stored anyway. smt::setup rejected the value only when
+// the solver was configured at the first push, after it had marked the context as configured and
+// registered other theories. The push failed, so the command context had a scope that the solver
+// did not have, and later checks ran without a sequence theory: sat on unsatisfiable string
+// constraints, or a crash on assertions that outlived the declarations of their scope.
+static void test_invalid_string_solver() {
+    // The parameters are global (module) parameters: do not leak them to other tests.
+    struct restore_params {
+        ~restore_params() {
+            Z3_global_param_set("smt.string_solver", "nseq");
+            Z3_global_param_set("smt.phase_selection", "3");
+        }
+    };
+    auto string_solver = []() {
+        Z3_string value = nullptr;
+        return Z3_global_param_get("smt.string_solver", &value) && value ? std::string(value) : std::string();
+    };
+    auto last_line = [](std::string const& response) {
+        size_t start = response.size() < 2 ? std::string::npos : response.rfind('\n', response.size() - 2);
+        return start == std::string::npos ? response : response.substr(start + 1);
+    };
+    auto contains = [](std::string const& s, char const* t) { return s.find(t) != std::string::npos; };
+    auto eval = [](std::string const& spec, bool& error) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, spec.c_str());
+        error = Z3_get_error_code(ctx) != Z3_OK;
+        Z3_del_context(ctx);
+        return response;
+    };
+    // unsat: s is the empty string
+    std::string const decls = "(declare-const r RegLan)(declare-const s String)";
+    std::string const fmls = "(assert (= r (str.to_re \"\")))(assert (str.in_re s r))(assert (>= (str.len s) 1))";
+    auto option = [](char const* value) { return std::string("(set-option :smt.string_solver ") + value + ")"; };
+    bool error = false;
+    { restore_params _defaults; }
+
+    // An invalid value is rejected by the set-option with the list of legal values. It is not
+    // stored: the solver that was selected before is used.
+    for (char const* value : { "z3str3", "char", "foo" }) {
+        for (char const* check : { "(push 1)(pop 1)(check-sat)", "(check-sat)", "(check-sat)(check-sat)" }) {
+            // the option is set before and after the declarations
+            for (std::string const& spec : { option(value) + decls + fmls + check, decls + option(value) + fmls + check }) {
+                restore_params _restore;
+                std::string response = eval(spec, error);
+                if (!error || last_line(response) != "unsat\n")
+                    std::cout << spec << "\n" << response << "\n";
+                ENSURE(error);
+                ENSURE(contains(response, (std::string("invalid value '") + value + "' for smt.string_solver").c_str()));
+                ENSURE(contains(response, "legal values are nseq, seq, auto, empty, none\""));
+                ENSURE(last_line(response) == "unsat\n");
+                ENSURE(string_solver() == "nseq");
+            }
+        }
+    }
+
+    // The second script of the issue: the assertion on x used to remain in the solver after
+    // the pop, without the datatype.
+    for (char const* value : { "z3str3", "foo" }) {
+        restore_params _restore;
+        std::string response = eval(option(value) + "(push 1)(declare-datatypes () ((S A B)))(declare-const x S)"
+                                    "(assert (= x A))(assert false)(pop 1)(check-sat)", error);
+        ENSURE(error);
+        ENSURE(last_line(response) == "sat\n");
+    }
+
+    // Other parameters are still rejected when the solver is set up, after a set-option that
+    // reports but stores the value. The solver is then not used with a part of its theories.
+    for (char const* check : { "(push 1)(pop 1)(check-sat)", "(check-sat)(check-sat)" }) {
+        restore_params _restore;
+        std::string response = eval(decls + "(set-option :smt.phase_selection 99)" + fmls + check, error);
+        ENSURE(error);
+        ENSURE(last_line(response) != "sat\n");
+    }
+    {
+        restore_params _restore;
+        std::string response = eval("(declare-const b Bool)(set-option :smt.phase_selection 99)(push 1)"
+                                    "(declare-datatypes () ((S A B)))(declare-const x S)(assert (= x A))(pop 1)(check-sat)", error);
+        ENSURE(error);
+        ENSURE(last_line(response) != "unsat\n");
+    }
+
+    // The legal values are accepted, also after declarations and around push and pop.
+    for (char const* value : { "nseq", "seq", "auto", "empty", "none" }) {
+        for (std::string const& spec : { option(value) + decls + fmls + "(push 1)(pop 1)(check-sat)",
+                                         decls + option(value) + fmls + "(push 1)(pop 1)(check-sat)",
+                                         option(value) + decls + fmls + "(check-sat)" }) {
+            restore_params _restore;
+            std::string response = eval(spec, error);
+            if (error)
+                std::cout << spec << "\n" << response << "\n";
+            ENSURE(!error);
+            if (strcmp(value, "empty") != 0 && strcmp(value, "none") != 0)
+                ENSURE(response == "unsat\n");
+        }
+    }
+
+    // Z3_solver_set_params: the invalid value is rejected, the solver is not modified.
+    for (char const* value : { "z3str3", "foo" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params params = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, params);
+        Z3_params_set_symbol(ctx, params, Z3_mk_string_symbol(ctx, "string_solver"), Z3_mk_string_symbol(ctx, value));
+        Z3_solver_set_params(ctx, solver, params);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_params_dec_ref(ctx, params);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Z3_solver_set_params before the solver is created: the parameters are checked when the
+    // solver is created. It is not created with an invalid value.
+    for (char const* value : { "z3str3", "foo" }) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_params params = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, params);
+        Z3_symbol name = Z3_mk_string_symbol(ctx, "string_solver");
+        Z3_params_set_symbol(ctx, params, name, Z3_mk_string_symbol(ctx, value));
+        Z3_solver_set_params(ctx, solver, params);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_UNDEF);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        // the solver is created once the value is legal
+        Z3_params_set_symbol(ctx, params, name, Z3_mk_string_symbol(ctx, "nseq"));
+        Z3_solver_set_params(ctx, solver, params);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_from_string(ctx, solver, "(declare-const r2 RegLan)(declare-const s2 String)(assert (= r2 (str.to_re \"\")))"
+                                           "(assert (str.in_re s2 r2))(assert (>= (str.len s2) 1))");
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_params_dec_ref(ctx, params);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // Z3_global_param_set: the invalid value is not stored (a warning is printed).
+    for (char const* value : { "z3str3", "foo" }) {
+        restore_params _restore;
+        Z3_global_param_set("smt.string_solver", "seq");
+        Z3_global_param_set("smt.string_solver", value);
+        ENSURE(string_solver() == "seq");
+        Z3_context ctx = Z3_mk_context(nullptr);
+        ENSURE(ctx);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, (decls + fmls).c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_pop(ctx, solver, 1);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_FALSE);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+
+    // smt::setup: a context that could not be configured stays unconfigured. Every push and check
+    // reports the error until the parameter is valid. The fields are set directly, they bypass
+    // the validation of parameters.
+    for (bool string_solver : { true, false }) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        seq_util seq(m);
+        arith_util arith(m);
+        smt_params params;
+        if (string_solver)
+            params.m_string_solver = symbol("z3str3");
+        else
+            params.m_array_mode = AR_MODEL_BASED; // rejected after the arithmetic solver is registered
+        smt::kernel ctx(m, params);
+        expr_ref s(m.mk_const("s", seq.str.mk_string_sort()), m);
+        ctx.assert_expr(seq.str.mk_prefix(seq.str.mk_string("a"), s));
+        ctx.assert_expr(m.mk_eq(seq.str.mk_length(s), arith.mk_int(0)));
+        for (unsigned i = 0; i < 3; ++i) {
+            bool rejected = false;
+            try {
+                if (i < 2)
+                    ctx.push();
+                else
+                    ctx.check();
+            }
+            catch (z3_exception&) {
+                rejected = true;
+            }
+            ENSURE(rejected);
+        }
+        params.m_string_solver = symbol("nseq");
+        params.m_array_mode = AR_FULL;
+        ctx.push();
+        ENSURE(ctx.check() == l_false);
+        ctx.pop(1);
+        ENSURE(ctx.check() == l_false);
+    }
+}
+
+// Issue #12024: a push that fails in the solver is not a scope of the command context either.
+// Assertions that were added after the failed push remained in the solver when the scope was
+// popped, in this case with a datatype that no longer existed.
+static void test_failed_push_is_retracted() {
+    Z3_context ctx = Z3_mk_context(nullptr);
+    Z3_set_error_handler(ctx, nullptr);
+    std::string response = Z3_eval_smtlib2_string(ctx,
+        "(declare-const b Bool)(declare-const c Bool)(assert (or b c))"
+        "(set-option :rlimit 1)(push 1)"
+        "(declare-datatypes () ((S A B)))(declare-const x S)(assert (= x A))"
+        "(pop 1)(set-option :rlimit 0)(check-sat)");
+    Z3_del_context(ctx);
+    Z3_global_param_set("rlimit", "0");
+    bool push_failed = response.find("push canceled") != std::string::npos;
+    if (!push_failed)
+        std::cout << "the push did not fail\n" << response << "\n";
+    ENSURE(push_failed);
+    ENSURE(response.find("invalid pop command") != std::string::npos);
+    ENSURE(response.size() >= 4 && response.substr(response.size() - 4) == "sat\n" &&
+           response.find("unsat") == std::string::npos);
+}
+
 void tst_api() {
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
@@ -1155,6 +1395,8 @@ void tst_api() {
     test_optimize_translate();
     test_optimize_arith_params();
     test_get_objectives_after_pop();
+    test_invalid_string_solver();
+    test_failed_push_is_retracted();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
     test_error_handler();
