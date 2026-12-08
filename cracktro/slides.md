@@ -527,42 +527,43 @@ ranked: 2026-12-08
 why: Heading is a label ('Old layer, new layer') that names a diff while captions say the agent files an issue; two static text cards plus a code block never show the migration happening.
 fix: slide-patterns.md before/after code archetype with visual-language.md morph from a tactic class to the dependent_expr_state_tactic wrapper; title: 'One wrapper line moves a tactic onto the simplifier layer'
 
-### Same feature, eight bindings {#api-coherence-checker}
-
-#### Notes
-
-illustrative
+### Every binding lags somewhere; the agent checks which gaps are real {#api-coherence-checker}
 
 #### Summary
 
-An illustrative grid of four placeholder features across eight bindings (Java, .NET, C++, Python, JS, OCaml, Go, Rust) with dashed gap cells, showing the shape of the agent's daily discussion.
+A measured, stepped heat map of seven API families across eight bindings: each cell is the share of the family's C functions the binding's source calls. Rows build up to the peak, where every binding's weakest family is below 80% and only 354 of 817 C functions reach all seven; the last step strikes a false gap (C++ floating point is a naming difference), which is why the daily agent verifies each gap before posting.
 
 #### Keywords
 
-api coherence, bindings, rust, python, java, gaps, discussion
+api coherence, bindings, java, dotnet, c++, python, javascript, ocaml, go, rust, heat map, gaps, floating point, discussion
 
 #### Captions
 
-- Nine languages call Z3. Do they all expose the same API?
-- Not quite. Daily, the agent compares a few APIs and lists the gaps.
-- Are these real gaps on the slide?
-- No, the grid is illustrative; the real list lives in the discussion.
+- Eight bindings wrap Z3's C API. Do they all expose the same features?
+- For the core, nearly: solver, bit-vectors and arrays are over eighty percent everywhere.
+- And further out?
+- Coverage drops: JavaScript calls only thirty-nine of eighty-one floating-point functions.
+- In fact every binding's weakest family is below eighty percent, and only three hundred fifty-four of eight hundred seventeen functions reach all seven we scanned.
+- So that's hundreds of gaps to file?
+- Not yet. C++ floating point looks like fifty-three percent, but it's one function under another name.
+- That's why the agent checks three to five families a day and posts only gaps it has verified.
 
 #### Reading
 
 [
-  {"type": "table", "caption": "Illustrative coherence grid (not real report data)", "columns": ["API", "Java", ".NET", "C++", "Python", "JS", "OCaml", "Go", "Rust"], "rows": [["Feature A", "yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"], ["Feature B", "yes", "yes", "yes", "yes", "gap", "yes", "yes", "gap"], ["Feature C", "yes", "yes", "yes", "yes", "yes", "yes", "gap", "yes"], ["Feature D", "yes", "gap", "yes", "yes", "yes", "yes", "yes", "yes"]]}
+  {"type": "text", "text": "A heat map built row by row. Solver, bit-vectors and arrays are over 80% in every binding. Datatypes in high-level JS reach 65% (11 of 17); floating point in high-level JS reaches 48% (39 of 81), with no fpa min, max or eq. Every binding's weakest family is below 80%, and only 354 of 817 C functions are called by all seven bindings. The last step strikes the C++ floating-point cell (53%): context::fpa_sort(e, s) covers the fpa_sort_single family, so it is a naming difference, not a gap. Rust is an external crate and was not scanned."},
+  {"type": "table", "caption": "Share of each API family's C functions that each binding calls (measured, grep of src/api at 477eea1)", "columns": ["Family", "C functions", "Java", ".NET", "C++", "Python", "JS", "OCaml", "Go", "Rust"], "rows": [["Solver", 40, "90%", "95%", "95%", "98%", "83%", "90%", "98%", "not scanned"], ["Bit-vectors", 40, "98%", "100%", "100%", "98%", "93%", "98%", "85%", "not scanned"], ["Arrays & sets", 22, "100%", "95%", "91%", "95%", "91%", "91%", "95%", "not scanned"], ["Optimize", 29, "93%", "93%", "90%", "100%", "90%", "79%", "86%", "not scanned"], ["Datatypes", 17, "100%", "100%", "94%", "76%", "65%", "88%", "82%", "not scanned"], ["Fixedpoint", 35, "69%", "69%", "63%", "77%", "66%", "63%", "83%", "not scanned"], ["Floating point", 81, "100%", "99%", "53%", "84%", "48%", "96%", "65%", "not scanned"]]}
 ]
 
 #### Visualization
 
 slide-type: data
 analytical-intent: comparison
-narrative-pattern: contrast
+narrative-pattern: accumulation, anomaly
 techniques: heatmap
 composition: single
-animation: none
-devices: highlight
+animation: progressive-reveal
+devices: highlight, annotation, direct-labels, evidence-drill
 
 #### Rank
 
