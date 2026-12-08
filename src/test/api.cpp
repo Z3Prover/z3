@@ -1052,7 +1052,100 @@ static void test_intblast_repeated_tactic_checks() {
     Z3_del_context(ctx);
 }
 
+// The result of euf-completion must be equivalent to the asserted formulas.
+// It has to retain the equalities it uses to simplify formulas: a formula must not be
+// simplified away by a merge that it justifies itself, such as (or (not p) false) after (assert p),
+// nor by a merge that no formula of the result justifies.
+static void test_euf_completion_preserves_equivalence() {
+    struct { char const* spec; char const* expected; } cases[] = {
+        // the rewritten formula (not p) is merged with true.
+        { "(set-simplifier euf-completion)"
+          "(declare-const p Bool)"
+          "(assert p)"
+          "(assert (or (not p) false))"
+          "(check-sat)", "unsat\n" },
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const p Bool)"
+          "(assert (or p false))"
+          "(check-sat)", "sat\n" },
+        { "(set-simplifier euf-completion)"
+          "(declare-fun x () String)"
+          "(declare-fun y () String)"
+          "(assert (str.in_re x (re.diff (re.* (str.to_re \"A\")) re.none)))"
+          "(assert (or (not (str.in_re x (re.* (str.to_re \"A\"))))"
+          " (str.in_re y (re.diff (re.* (str.to_re \"B\")) re.all))))"
+          "(check-sat)", "unsat\n" },
+        // arguments of formulas that are already true in later rounds have to be canonized.
+        { "(set-simplifier euf-completion)"
+          "(declare-fun u () String)"
+          "(declare-fun x () String)"
+          "(assert (= \"\" (str.++ u u)))"
+          "(assert (= (str.++ \"{\" u) (str.++ x \"\")))"
+          "(assert (str.in_re (str.++ x (str.++ x \"\")) (re.++ (re.* re.allchar) (re.++ (str.to_re \"3c\") (re.* re.allchar)))))"
+          "(check-sat)", "unsat\n" },
+        // the arithmetic plugin derives 2z = 2y from the two equations.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const x Int)"
+          "(declare-const y Int)"
+          "(declare-const z Int)"
+          "(assert (= (+ x (* 2 y)) 10))"
+          "(assert (= (+ x (* 2 z)) 10))"
+          "(assert (distinct y z))"
+          "(check-sat)", "unsat\n" },
+        // an equation between constants.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const a Int)"
+          "(declare-const b Int)"
+          "(assert (= a b))"
+          "(assert (> a 0))"
+          "(check-sat)", "sat\n" },
+        // the head of a conditional rule.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-const a Int)"
+          "(declare-const b Int)"
+          "(declare-fun p (Int) Bool)"
+          "(assert (p a))"
+          "(assert (=> (p a) (= a b)))"
+          "(assert (> a 5))"
+          "(check-sat)", "sat\n" },
+        // an instance of a quantifier.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-sort U)"
+          "(declare-const a U)"
+          "(declare-const b U)"
+          "(declare-fun p (U) Bool)"
+          "(assert (p a))"
+          "(assert (forall ((x U)) (! (=> (p x) (= x b)) :pattern ((p x)))))"
+          "(check-sat)", "sat\n" },
+        // a clause with an equality is a conditional rule: a = b follows only when q is false.
+        { "(set-option :model_validate true)"
+          "(set-simplifier euf-completion)"
+          "(declare-sort U)"
+          "(declare-const a U)"
+          "(declare-const b U)"
+          "(declare-const q Bool)"
+          "(assert q)"
+          "(assert (or q (= a b)))"
+          "(assert (distinct a b))"
+          "(check-sat)", "sat\n" },
+    };
+    for (auto const& c : cases) {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, c.spec);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == c.expected);
+        Z3_del_context(ctx);
+    }
+}
+
 void tst_api() {
+    test_euf_completion_preserves_equivalence();
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_eq2bv_recursive_definitions();
