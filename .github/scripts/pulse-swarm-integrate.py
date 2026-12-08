@@ -81,8 +81,24 @@ def fresh_build(image, root, source, phase, *, tests):
     work.mkdir()
     # This snapshot was built before any candidate F*/native/Python execution.
     shutil.copytree(root / 'trusted-cpp' / 'cpp', work / 'cpp', symlinks=True)
+    fstar = '/opt/fstar/bin/fstar.exe'
+    if phase == 'validation' and tests:
+        # Keep single-source dependency tasks without overlapping memory-heavy F* processes.
+        wrapper = work / 'serial-fstar'
+        wrapper.write_text('''#!/usr/bin/python3
+import fcntl
+import subprocess
+import sys
+
+with open('/work/fstar.lock', 'w') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    result = subprocess.run(['/opt/fstar/bin/fstar.exe', *sys.argv[1:]])
+sys.exit(result.returncode if result.returncode >= 0 else 128 - result.returncode)
+''', encoding='utf-8')
+        wrapper.chmod(0o700)
+        fstar = '/work/serial-fstar'
     command = ['pwsh', '-NoLogo', '-NoProfile', '-NonInteractive', '-File',
-               '/source/fstar/tools/build_ocaml_checker.ps1', '-FstarExe', '/opt/fstar/bin/fstar.exe',
+               '/source/fstar/tools/build_ocaml_checker.ps1', '-FstarExe', fstar,
                '-Z3WindowsBuildDir', '/work/cpp', '-Z3InstallDir', '/work/cpp/install',
                '-CacheDir', '/work/checked', '-ExtractDir', '/work/extract',
                '-WslBuildDir', '/work/native', '-ReportDir', '/work/reports', '-BuildJobs', '4',

@@ -239,6 +239,22 @@ test('combined replays preserve every query and every separately validated impro
     assert.equal(checkReplays(plan, f.before, f.after).improved_queries, 2);
 });
 
+test('combined certification measures reductions against its own baseline without losing ACCEPT claims', () => {
+    const target = {path: 'fstar/benchmarks/fstar-build/example.smt2', sha256: 'a'.repeat(64), expected_queries: 1};
+    const expected = {...target, query: 1, before_pending: 4, after_pending: 3};
+    const plan = {targets: [target], changes: [{queries: [expected]}]};
+    const rows = pending => [{...target, outcome: 'COMPLETED', queries: [{
+        query: 1, solver: 'unsat', verdict: pending === 0 ? 'ACCEPT' : 'PARTIAL', pending}]}];
+    assert.equal(checkReplays(plan, rows(5), rows(4)).improved_queries, 1);
+    assert.equal(checkReplays(plan, rows(3), rows(2)).improved_queries, 1);
+    expected.after_pending = 2;
+    assert.throws(() => checkReplays(plan, rows(3), rows(2)), /lost an individually validated improvement/);
+    expected.before_pending = 1;
+    expected.after_pending = 0;
+    assert.throws(() => checkReplays(plan, rows(3), rows(2)), /lost an individually validated improvement/);
+    assert.equal(checkReplays(plan, rows(3), rows(0)).improved_queries, 1);
+});
+
 test('failed combined gates, changed receipts, moved heads and non-fast-forward races never integrate', async t => {
     for (const variant of ['job', 'receipt', 'head', 'race', 'isolation']) await t.test(variant, async t => {
         const f = fixture(t); await f.prepare(); f.validate();
