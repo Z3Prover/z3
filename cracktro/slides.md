@@ -133,27 +133,39 @@ ranked: 2026-12-08
 why: Captions stop at 'nine languages' and skip the peak 'bugs travel far'; chips and text cards don't draw the fan-out
 fix: Router / hub fan-out with travelling packets: C API hub → nine bindings → verifiers, then send one red 'wrong answer' packet outward; title 'One bug in the core becomes a wrong verdict in every language'
 
-### More than yes or no {#z3-beyond-sat}
+### Optimize climbs from any answer to the best one {#z3-beyond-sat}
 
 #### Summary
 
-Two code cards: Optimize maximizes 3x + 2y subject to x + y ≤ 10, giving x = 10, y = 0 (verified); tactics compose simplify, solve-eqs and smt into a strategy.
+Over the integer triangle x + y ≤ 10, x, y ≥ 0, Solver returns the first model (0, 0), worth 0 under 3x + 2y; Optimize maximizes 3x + 2y and lands on the corner (10, 0), worth 30; asking for 3x + 2y > 30 is unsat, so 30 is the optimum (verified with the z3-solver package).
 
 #### Keywords
 
-optimize, maximize, tactics, strategy, simplify, solve-eqs
+optimize, maximize, objective, optimum, linear programming, level line, solver, model
 
 #### Captions
 
-- Is a yes or no all you get?
-- No: Optimize finds the best model, here x ten and y zero, and tactics let you script how Z3 solves.
+- Z3 handed us a model. Is it the best one?
+- Not always: plain Solver stopped at zero, zero, worth nothing. Guess where three x plus two y peaks.
+- The far corner? x ten, y zero, worth thirty.
+- Exactly. And it's proved: ask for more than thirty, and Z3 says unsat.
 
 #### Reading
 
 [
-  {"type": "code", "text": "o = Optimize(); o.add(x + y <= 10, x >= 0, y >= 0); o.maximize(3 * x + 2 * y); o.check() gives sat; o.model() gives x = 10, y = 0."},
-  {"type": "code", "text": "t = Then('simplify', 'solve-eqs', 'smt'); t(goal)"}
+  {"type": "text", "text": "A plot of the integer points with x + y ≤ 10 and x, y ≥ 0, a triangle. Solver returns (0, 0), where 3x + 2y = 0. A dashed level line of 3x + 2y sweeps up to the corner (10, 0), where Optimize finds the maximum 3x + 2y = 30. The half-plane 3x + 2y > 30 is hatched and unsat."},
+  {"type": "code", "text": "F = [x + y <= 10, x >= 0, y >= 0]\ns = Solver(); s.add(F)\ns.check()   # sat: x = 0, y = 0\no = Optimize(); o.add(F)\no.maximize(3*x + 2*y)\no.check()   # sat: x = 10, y = 0\ns.add(3*x + 2*y > 30)\ns.check()   # unsat"}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison
+narrative-pattern: reveal
+techniques: scatter-plot, code-listing
+composition: juxtaposed
+animation: staged-transition
+devices: predict-reveal, reference-line, direct-labels, annotation
 
 #### Rank
 
