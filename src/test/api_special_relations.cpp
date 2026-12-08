@@ -156,9 +156,9 @@ void tst_api_special_relations() {
 }
 
 // The sat.smt core (sat.euf=true) does not enforce the axioms of the special relations: it must
-// not answer sat when relation atoms are asserted (unknown is acceptable), see issue #12023.
-// Unsatisfiability that does not depend on the axioms, and scopes without relation atoms, are
-// not affected.
+// not answer sat when the assignment of the relation atoms depends on them (unknown is acceptable),
+// see issue #12023. Unsatisfiability that does not depend on the axioms, atoms that hold by
+// reflexivity, and scopes without relation atoms, are not affected.
 void tst_special_relations_sat_euf() {
     auto eval = [](std::string const& script) {
         Z3_config cfg = Z3_mk_config();
@@ -182,6 +182,10 @@ void tst_special_relations_sat_euf() {
         not_sat(r + "(assert (r I C))(assert (r C I))(assert (distinct I C))(check-sat)");
         not_sat(r + "(assert (not (r a a)))(check-sat)");
         not_sat(r + "(assert (r a b))(assert (r b C))(assert (not (r a C)))(check-sat)");
+        not_sat(r + "(assert (r a a))(assert (r I C))(assert (r C I))(check-sat)");
+        // reflexivity suffices
+        ENSURE(eval(r + "(assert (r a a))(check-sat)") == "sat\n");
+        ENSURE(eval(r + "(assert (or (= a b) p))(assert (not p))(assert (r a b))(assert (r b a))(check-sat)") == "sat\n");
         // congruence suffices
         ENSURE(eval(r + "(assert (or (= a b) p))(assert (not p))(assert (r a C))(assert (not (r b C)))(check-sat)") == "unsat\n");
         // the relation atom is removed by the pop

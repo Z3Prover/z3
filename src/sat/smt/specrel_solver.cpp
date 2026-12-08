@@ -39,12 +39,26 @@ namespace specrel {
     /**
        The axioms of the special relations (partial, linear, tree and piecewise linear orders,
        transitive closure) are not enforced by this solver: asserted() ignores the relation atoms.
-       They are treated as uninterpreted predicates, so a satisfying assignment is not a model.
-       Give up instead of claiming completeness when a relation atom is internalized.
+       They are treated as uninterpreted predicates, so a satisfying assignment is not a model in general.
+       The assignment is accepted only if every relation atom holds by reflexivity alone:
+       (r a b) is true and a = b, for a reflexive relation r. Such atoms are true in every order.
+       Otherwise give up instead of claiming completeness.
        Conflicts found by other solvers are not affected, the result is then still unsat.
     */
     sat::check_result solver::check() {
-        return m_has_relation ? sat::check_result::CR_GIVEUP : sat::check_result::CR_DONE;
+        if (!m_has_relation)
+            return sat::check_result::CR_DONE;
+        for (euf::enode* n : ctx.get_egraph().nodes()) {
+            expr* e = n->get_expr();
+            if (!sp.is_special_relation(e) || sp.is_ac(e))
+                continue;
+            bool is_reflexive = (sp.get_property(to_app(e)) & sr_reflexive) != 0;
+            if (!is_reflexive || n->num_args() != 2 || n->bool_var() == sat::null_bool_var)
+                return sat::check_result::CR_GIVEUP;
+            if (n->get_arg(0)->get_root() != n->get_arg(1)->get_root() || ctx.value(n) != l_true)
+                return sat::check_result::CR_GIVEUP;
+        }
+        return sat::check_result::CR_DONE;
     }
 
     std::ostream& solver::display(std::ostream& out) const {
