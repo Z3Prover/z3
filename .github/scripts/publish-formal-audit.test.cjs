@@ -261,6 +261,24 @@ nodeTest("sea-mlir conclusive bundles require an MLIR model, not just a C extrac
     assert.equal(validatePayload(JSON.stringify(data), data.head_sha).files.length, 2);
 });
 
+nodeTest("sea-mlir normalizes filename/content maps while retaining all publication bounds", () => {
+    const { validatePayload } = require("./publish-sea-mlir-audit.cjs");
+    const data = { head_sha: "a".repeat(40), verdict: "inconclusive", summary: "Selected extract",
+        report: "Scoped report", verification_log: "Checked",
+        files: { "Audit.mlir": "sea.program @main { sea.halt }" } };
+    assert.deepEqual(validatePayload(JSON.stringify(data), data.head_sha).files,
+        [{ name: "Audit.mlir", content: data.files["Audit.mlir"] }]);
+    for (const files of [
+        { "../Audit.mlir": "model" },
+        { "Audit.mlir": "a", "AUDIT.mlir": "b" },
+        { "Audit.mlir": { content: "nested model" } },
+        { "Audit.mlir": "x".repeat(65537) },
+        Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`Audit${i}.mlir`, "model"])),
+        null, "Audit.mlir",
+    ])
+        assert.throws(() => validatePayload(JSON.stringify({ ...data, files }), data.head_sha));
+});
+
 nodeTest("VerCors accepts flat C++ headers but requires a verification unit for conclusive results", () => {
     const { validatePayload } = require("./publish-vercors-audit.cjs");
     const header = { name: "Audit.hpp", content: "int audit();" };

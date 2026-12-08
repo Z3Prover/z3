@@ -40,6 +40,9 @@ function validatePayload(text, expectedSha, profile) {
     }
     if (data.summary.length > 2000 || data.report.length > 48000)
         throw new Error("Audit summary or report exceeds its limit");
+    if (profile.language === "mlir" && data.files &&
+        typeof data.files === "object" && !Array.isArray(data.files))
+        data.files = Object.entries(data.files).map(([name, content]) => ({ name, content }));
     if (!Array.isArray(data.files) || data.files.length > 8)
         throw new Error("Expected at most eight proof modules");
     const names = new Set();
