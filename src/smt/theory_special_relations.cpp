@@ -26,6 +26,7 @@ Notes:
 #include "ast/ast_pp.h"
 #include "ast/ast_util.h"
 #include "ast/rewriter/recfun_replace.h"
+#include "util/uint_set.h"
 #include "smt/smt_context.h"
 #include "smt/theory_arith.h"
 #include "smt/theory_special_relations.h"
@@ -1158,6 +1159,8 @@ namespace smt {
        they can only be unfolded on values. Model-based quantifier instantiation evaluates
        the relation on arguments that are not values. It requires the closed form.
        The size of the closed form is the size of the transitive closure of the asserted atoms.
+       If the resource limit is exhausted, no interpretation is registered. The model checker
+       then treats quantifiers over the relation as unsafe for MBQI.
      */
 
     void theory_special_relations::finalize_model_po(relation& r, model_generator& mg) {
@@ -1192,29 +1195,74 @@ namespace smt {
                 succ[src].push_back(dst);
         }
 
+        // Order the nodes such that successors precede their predecessors (DFS post-order).
+        // The asserted atoms are acyclic because the solver merges strongly connected
+        // components, but cycles are handled by iterating the propagation to a fixed point.
+        unsigned n = vals.size();
+        unsigned_vector order, state(n, 0u); // 0: unvisited, 1: on stack, 2: done
+        svector<std::pair<unsigned, unsigned>> stack;
+        bool is_cyclic = false;
+        for (unsigned root = 0; root < n; ++root) {
+            if (state[root] != 0)
+                continue;
+            state[root] = 1;
+            stack.push_back({ root, 0 });
+            while (!stack.empty()) {
+                unsigned v = stack.back().first;
+                unsigned i = stack.back().second;
+                if (i < succ[v].size()) {
+                    stack.back().second++;
+                    unsigned w = succ[v][i];
+                    if (state[w] == 0) {
+                        state[w] = 1;
+                        stack.push_back({ w, 0 });
+                    }
+                    else if (state[w] == 1)
+                        is_cyclic = true;
+                }
+                else {
+                    state[v] = 2;
+                    order.push_back(v);
+                    stack.pop_back();
+                }
+            }
+        }
+
+        // descendants of each node, computed from the descendants of its successors.
+        vector<uint_set> reach(n);
+        bool change = true;
+        while (change) {
+            change = false;
+            for (unsigned v : order) {
+                if (!m.inc())
+                    return;
+                uint_set& rv = reach[v];
+                for (unsigned w : succ[v]) {
+                    if (is_cyclic && rv.contains(w) && reach[w].subset_of(rv))
+                        continue;
+                    rv.insert(w);
+                    rv |= reach[w];
+                    change = true;
+                }
+            }
+            change &= is_cyclic;
+        }
+
         var_ref x(m.mk_var(0, s), m);
         var_ref y(m.mk_var(1, s), m);
         expr_ref_vector cases(m), targets(m);
-        unsigned_vector todo, visited(vals.size(), UINT_MAX);
         cases.push_back(m.mk_eq(x, y));
-        for (unsigned src = 0; src < vals.size(); ++src) {
-            if (succ[src].empty())
+        for (unsigned src = 0; src < n; ++src) {
+            if (reach[src].empty())
                 continue;
+            if (!m.inc())
+                return;
             targets.reset();
-            visited[src] = src;
-            todo.push_back(src);
-            while (!todo.empty()) {
-                unsigned v = todo.back();
-                todo.pop_back();
-                for (unsigned w : succ[v]) {
-                    if (visited[w] == src)
-                        continue;
-                    visited[w] = src;
+            for (unsigned w : reach[src])
+                if (w != src)
                     targets.push_back(m.mk_eq(y, vals.get(w)));
-                    todo.push_back(w);
-                }
-            }
-            cases.push_back(m.mk_and(m.mk_eq(x, vals.get(src)), mk_or(targets)));
+            if (!targets.empty())
+                cases.push_back(m.mk_and(m.mk_eq(x, vals.get(src)), mk_or(targets)));
         }
         func_interp* fi = alloc(func_interp, m, 2);
         fi->set_else(mk_or(cases));
