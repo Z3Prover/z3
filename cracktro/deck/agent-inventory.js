@@ -1,66 +1,103 @@
-// Agents: the 18 agentic workflows as a unit chart that regroups by job, then by what each may write.
+// Agents: 18 unnamed units drop onto a write-power ladder: 17 only report, 1 may propose code, 0 may push.
 window.CracktroDeck.slide({
   id: "agent-inventory",
   css: `
-    .z3-ai { display: block; width: 100%; height: 620px; overflow: visible; }
-    .z3-ai .t { transform: translate(var(--x0), var(--y0)); transition: transform .9s cubic-bezier(.65, 0, .35, 1) var(--d); }
-    .ct:not([data-step="0"]) .z3-ai .t { transform: translate(var(--x1), var(--y1)); }
-    .z3-ai .t rect { fill: #151b23; stroke: #3d444d; stroke-width: 2; transition: fill .5s, stroke .5s; }
-    .z3-ai .t .n { fill: #e6edf3; font: 500 18px var(--mono); transition: fill .5s; }
-    .z3-ai .t .o { fill: #9198a1; font: 400 18px var(--mono); opacity: 0; transition: opacity .5s, fill .5s; }
-    .ct:is([data-step="1"], [data-step="2"]) .z3-ai .t.q rect { stroke: #d2a8ff; }
-    .ct:is([data-step="1"], [data-step="2"]) .z3-ai .t.b rect { stroke: #e3b341; }
-    .ct:is([data-step="1"], [data-step="2"]) .z3-ai .t.p rect { stroke: #56d4dd; }
-    .ct:is([data-step="1"], [data-step="2"]) .z3-ai .t.c rect { stroke: #ffa657; }
-    .ct:is([data-step="2"], [data-step="3"]) .z3-ai .t .o { opacity: 1; }
-    .ct[data-step="3"] .z3-ai .t .n { fill: #8b949e; }
-    .ct[data-step="3"] .z3-ai .t.pr rect { fill: #5fed8326; stroke: var(--ac); stroke-width: 3; }
-    .ct[data-step="3"] .z3-ai .t.pr .n { fill: #f0f6fc; font-weight: 700; }
-    .ct[data-step="3"] .z3-ai .t.pr .o { fill: var(--ac); font-weight: 700; }
+    .z3-ai { display: block; width: 100%; height: auto; overflow: visible; }
+    .z3-ai .u { transform: translate(var(--x0), var(--y0)); transition: transform .9s cubic-bezier(.65, 0, .35, 1) var(--d); }
+    .ct:not([data-step="0"]) .z3-ai .u { transform: translate(var(--x1), var(--y1)); }
+    .ct:is([data-step="2"], [data-step="3"]) .z3-ai .u.pr { transform: translate(var(--x2), var(--y2)); }
+    .z3-ai .u rect { fill: #2a313c; stroke: #6e7681; stroke-width: 2; transition: fill .5s, stroke .5s; }
+    .ct[data-step="1"] .z3-ai .u.pr rect { fill: transparent; stroke: #c9d1d9; stroke-dasharray: 6 5; }
+    .ct:is([data-step="2"], [data-step="3"]) .z3-ai .u:not(.pr) rect { fill: #1c2128; stroke: #484f58; }
+    .ct:is([data-step="2"], [data-step="3"]) .z3-ai .u.pr rect { fill: var(--ac); stroke: var(--ac); }
+    .z3-ai .lane { fill: none; stroke: #30363d; stroke-width: 2; stroke-dasharray: 4 8; }
+    .z3-ai .ll { fill: #f0f6fc; font: 600 28px var(--sans); }
+    .z3-ai .ls { fill: #9198a1; font: 400 20px var(--mono); }
+    .z3-ai .cl { fill: #c9d1d9; font: 500 22px var(--mono); }
+    .z3-ai .cl tspan { fill: #f0f6fc; font-weight: 700; }
+    .z3-ai .intro { fill: #c9d1d9; font: 500 28px var(--sans); }
+    .z3-ai .q { fill: #f0f6fc; font: 700 40px var(--display); text-anchor: middle; }
+    .z3-ai .big { fill: var(--ac); font: 800 64px var(--display); }
+    .z3-ai .nm { fill: #f0f6fc; font: 600 26px var(--mono); }
+    .z3-ai .zero { fill: none; stroke: #8b949e; stroke-width: 2; stroke-dasharray: 6 5; }
+    .z3-ai .zn { fill: #f0f6fc; font: 800 64px var(--display); }
+    .z3-ai .zt { fill: #c9d1d9; font: 400 26px var(--sans); }
     .z3-ai .lay { opacity: 0; transition: opacity .5s; }
-    .ct[data-step="0"] .z3-ai .lay.s0, .ct:not([data-step="0"]) .z3-ai .lay.s1, .ct[data-step="3"] .z3-ai .lay.s3 { opacity: 1; }
-    .ct[data-step="3"] .z3-ai .lay.s1 { opacity: .55; }
-    .z3-ai .hd { font: 700 28px var(--display); }
-    .z3-ai .hd.q { fill: #d2a8ff; } .z3-ai .hd.b { fill: #e3b341; } .z3-ai .hd.p { fill: #56d4dd; } .z3-ai .hd.c { fill: #ffa657; }
-    .z3-ai .intro { fill: #9198a1; font: 400 24px var(--mono); }
-    .z3-ai .call { fill: var(--ac); font: 700 30px var(--display); }
-    .z3-ai .rest { fill: #c9d1d9; font: 400 24px var(--sans); }
-    .z3-ai .tick { fill: none; stroke: var(--ac); stroke-width: 3; }
-    @media (prefers-reduced-motion: reduce) { .z3-ai .t, .z3-ai .t rect, .z3-ai .t .n, .z3-ai .t .o, .z3-ai .lay { transition: none; } }
+    .ct[data-step="0"] .z3-ai .lay.s0,
+    .ct:not([data-step="0"]) .z3-ai .lay.s1,
+    .ct[data-step="1"] .z3-ai .lay.only1,
+    .ct:is([data-step="2"], [data-step="3"]) .z3-ai .lay.s2,
+    .ct[data-step="3"] .z3-ai .lay.s3 { opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .z3-ai .u, .z3-ai .u rect, .z3-ai .lay { transition: none; } }
   `,
-  build: ({ h, head, em, steps, stepped }) => {
-    const { aw } = window.CracktroDeck;
-    // safe-outputs of every .github/workflows/*.md at commit 477eea1 (8 Dec 2026); "artifact" = a custom job uploading a run artifact.
-    const JOBS = [
-      ["q", "Code quality", [["code-conventions-analyzer", "issue, discussion"], ["tactic-to-simplifier", "issue"], ["api-coherence-checker", "discussion"], ["code-simplifier", "pull request"]]],
-      ["b", "Bug hunting", [["memory-safety-report", "issue"], ["csa-analysis", "discussion"], ["a3-python", "issue"], ["compare-stats-anomaly-reporter", "discussion"], ["smtlib-benchmark-finder", "discussion"]]],
-      ["p", "Proof checks", [["fstar-nfv-audit", "PR comment, artifact"], ["sea-mlir-nfv-audit", "PR comment, artifact"], ["nfv-pr-review", "PR comment"], ["nfv-source-context", "artifact only"], ["pulse-checker-repair", "issue, artifact"]]],
-      ["c", "Community", [["issue-backlog-processor", "discussion, comment"], ["release-notes-updater", "discussion"], ["academic-citation-tracker", "discussion"], ["workflow-suggestion-agent", "discussion"]]],
+  build: ({ h, head, em, steps, stepped, blob }) => {
+    const { aw, evidence } = window.CracktroDeck;
+    // safe-outputs of every .github/workflows/*.md at commit 477eea1; channel = the first output each declares.
+    const WF = [
+      ["a3-python", "issue"], ["academic-citation-tracker", "discussion"], ["api-coherence-checker", "discussion"],
+      ["code-conventions-analyzer", "issue"], ["code-simplifier", "pr"], ["compare-stats-anomaly-reporter", "discussion"],
+      ["csa-analysis", "discussion"], ["fstar-nfv-audit", "comment"], ["issue-backlog-processor", "discussion"],
+      ["memory-safety-report", "issue"], ["nfv-pr-review", "comment"], ["nfv-source-context", "artifact"],
+      ["pulse-checker-repair", "issue"], ["release-notes-updater", "discussion"], ["sea-mlir-nfv-audit", "comment"],
+      ["smtlib-benchmark-finder", "discussion"], ["tactic-to-simplifier", "issue"], ["workflow-suggestion-agent", "discussion"],
     ];
-    const TW = 380, TH = 72, GX = 40, GY = 14, Y0 = 64, col = i => i * (TW + GX), row = r => Y0 + r * (TH + GY);
-    const all = JOBS.flatMap(([c], j) => JOBS[j][2].map(([n, o], r) => ({ c, n, o, x1: col(j), y1: row(r) })));
-    const az = [...all].sort((a, b) => a.n.localeCompare(b.n));
-    az.forEach((t, i) => Object.assign(t, { x0: col(i % 4), y0: row(Math.floor(i / 4)), d: i * 30 }));
-    const tiles = all.map(t => `<g class="t ${t.c}${t.o === "pull request" ? " pr" : ""}" style="--x0:${t.x0}px;--y0:${t.y0}px;--x1:${t.x1}px;--y1:${t.y1}px;--d:${t.d}ms">` +
-      `<rect width="${TW}" height="${TH}" rx="12"/><text class="n" x="16" y="30">${aw.esc(t.n)}</text><text class="o" x="16" y="58">→ ${aw.esc(t.o)}</text></g>`).join("");
-    const heads = JOBS.map(([c, name, ws], j) => `<text class="hd ${c}" x="${col(j)}" y="40">${aw.esc(name)} · ${ws.length}</text>`).join("");
-    const prY = row(3) + TH, cx = col(0) + TW / 2;
+    const CH = [["discussion", "discussion"], ["issue", "issue"], ["comment", "PR comment"], ["artifact", "artifact"]];
+    const U = 46, P = 56, GAP = 30, X0 = 420;
+    const LY = { push: 30, pr: 180, rep: 330 }, LH = 110, uy = k => LY[k] + (LH - U) / 2;
+    let x = X0, cl = "";
+    const pos = {};
+    for (const [c, label] of CH) {
+      const ws = WF.filter(w => w[1] === c);
+      cl += `<text class="cl" x="${x}" y="${LY.rep + LH + 34}"><tspan>${ws.length}</tspan> ${aw.esc(label)}</text>`;
+      ws.forEach(w => { pos[w[0]] = x; x += P; });
+      x += GAP;
+    }
+    const prX1 = x;
+    const units = WF.map(([n, c], i) => {
+      const x0 = X0 + i * P, y0 = uy("rep");
+      const x1 = c === "pr" ? prX1 : pos[n], y1 = uy("rep");
+      return `<g class="u${c === "pr" ? " pr" : ""}" style="--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px;--x2:${X0}px;--y2:${uy("pr")}px;--d:${i * 25}ms">` +
+        `<title>${aw.esc(n)}</title><rect width="${U}" height="${U}" rx="10"/></g>`;
+    }).join("");
+    const lane = (k, title, sub) => `<rect class="lane" x="${X0 - 24}" y="${LY[k]}" width="${1640 - X0 + 24}" height="${LH}" rx="16"/>` +
+      `<text class="ll" x="0" y="${LY[k] + 50}">${title}</text><text class="ls" x="0" y="${LY[k] + 82}">${sub}</text>`;
+    const g =
+      `<g class="lay s0"><text class="intro" x="${X0}" y="${LY.rep - 30}">18 agentic workflows in .github/workflows</text>` +
+      `<text class="q" x="820" y="${LY.pr + 40}">How many may change Z3's code?</text></g>` +
+      `<g class="lay s1">${lane("push", "Push to a branch", "rewrites code")}${lane("pr", "Open a pull request", "proposes code")}${lane("rep", "Report only", "writes about code")}${cl}</g>` +
+      `<g class="lay only1"><text class="cl" x="${prX1 + U / 2}" y="${LY.rep - 14}" text-anchor="middle"><tspan>? 1 left</tspan></text></g>` +
+      units +
+      `<g class="lay s2"><text class="nm" x="${X0 + U + 24}" y="${uy("pr") + 36}">code-simplifier</text>` +
+      `<text class="big" x="1640" y="${uy("pr") + 50}" text-anchor="end">1 of 18</text></g>` +
+      `<g class="lay s3"><rect class="zero" x="${X0}" y="${uy("push")}" width="${U}" height="${U}" rx="10"/>` +
+      `<text class="zn" x="${X0 + U + 24}" y="${uy("push") + 50}">0</text>` +
+      `<text class="zt" x="${X0 + U + 84}" y="${uy("push") + 38}">none may push to an existing branch</text></g>`;
     const labels = [
-      "Unit chart, step 1 of 4: 18 tiles, one per agentic workflow in .github/workflows, in alphabetical order.",
-      "Step 2 of 4: the tiles regroup into four jobs: code quality 4, bug hunting 5, proof checks 5, community 4.",
-      "Step 3 of 4: each tile shows what its safe outputs may write: 9 discussions, 5 issues, 4 comments, 4 run artifacts and 1 pull request.",
-      "Step 4 of 4: every tile greys out except code-simplifier. Only 1 of 18 workflows may open a pull request; the other 17 report through issues, discussions, comments or artifacts and never touch a branch.",
+      "Unit chart, step 1 of 4: 18 identical squares, one per agentic workflow in .github/workflows, ask how many may change Z3's code.",
+      "Step 2 of 4: a ladder of write power appears: push to a branch, open a pull request, report only. 17 squares settle on report only: 8 discussions, 5 issues, 3 PR comments, 1 artifact. One square is left over.",
+      "Step 3 of 4: the last square rises to open a pull request: code-simplifier, 1 of 18. The other 17 dim.",
+      "Step 4 of 4: the push rung stays empty: 0 workflows may push to an existing branch. Code changes reach Z3 only as one agent's pull request; 17 agents only report.",
     ];
-    const svg = aw.svg({ cls: "z3-ai", viewBox: "0 0 1640 620", label: labels[0] },
-      `<text class="lay s0 intro" x="0" y="40">18 agentic workflows in .github/workflows, A–Z</text>` +
-      `<g class="lay s1">${heads}</g>${tiles}` +
-      `<g class="lay s3"><path class="tick" d="M${cx} ${prY + 8} V${prY + 36}"/>` +
-      `<text class="call" x="${cx}" y="${prY + 72}" text-anchor="middle">1 of 18 opens a pull request</text>` +
-      `<text class="rest" x="0" y="${prY + 136}">The other 17 report through issues, discussions, comments or artifacts. None may push to a branch.</text></g>`);
+    const svg = aw.svg({ cls: "z3-ai", viewBox: "0 0 1640 520", label: labels[0] }, g);
+    const F = ".github/workflows/code-simplifier.md";
+    const ev = evidence({
+      kind: "markdown", title: "The only create-pull-request", file: F, first: 23, mark: [25, 29], href: blob(F, 23, 29),
+      lines: [
+        "safe-outputs:",
+        "  report-failure-as-issue: false",
+        "  create-pull-request:",
+        "    title-prefix: \"[code-simplifier] \"",
+        "    labels: [refactoring, code-quality, automation]",
+        "    reviewers: [copilot]",
+        "    expires: 1d",
+      ],
+      note: "No other workflow's safe-outputs declares create-pull-request or push-to-pull-request-branch.",
+    });
     const el = h("section", { class: "slide ct agents" },
-      head("Inventory", ["18 agents, only one ", em("may open a PR")]),
+      head("Inventory", ["17 agents report, ", em("one may propose code")]),
       h("div", { class: "ct-body" }, svg,
-        h("p", { class: "ct-src" }, "Source: the safe-outputs block of every .github/workflows/*.md at commit 477eea1."))
+        h("p", { class: "ct-src" }, "MEASURED · safe-outputs of 18 .github/workflows/*.md at 477eea1 · reports counted by first channel"),
+        ev)
     );
     const st = steps(el, 3);
     const sync = fn => (...a) => {
@@ -71,7 +108,7 @@ window.CracktroDeck.slide({
     const ctl = { enter: sync(st.enter), steps: st.steps, onNext: sync(st.onNext), onPrev: sync(st.onPrev) };
     return {
       id: "agent-inventory", group: "agents", el,
-      notes: "What: All 18 agentic workflows in .github/workflows/*.md at commit 477eea1 (8 Dec 2026), grouped into the four jobs the next bands cover, then labelled with what their safe-outputs block lets them write. Only code-simplifier declares create-pull-request; no workflow declares push-to-pull-request-branch. Custom safe-output jobs (the F*, SEA-MLIR, NFV source-context and Pulse workflows) upload run artifacts and post comments or issues, and say explicitly that they never modify branches.\nWhy: This is the shape of the factory before we zoom in: lots of reporting, one tightly gated code writer.\nWhen: Press → three times: group by job, show outputs, then spotlight the single pull request.",
+      notes: "What: All 18 agentic workflows in .github/workflows/*.md at commit 477eea1, placed by the strongest write their safe-outputs block allows. 17 only report: 8 discussions, 5 issues, 3 PR comments and 1 run artifact (counted under the first channel each declares; some also write a second kind). Only code-simplifier declares create-pull-request, with Copilot as reviewer; none may push to an existing branch.\nWhy: Many eyes, one tightly gated pen: agents mostly write about the code, and code itself arrives only as a pull request someone must review.\nWhen: Press → three times: the ladder and the 17 reporters, the one pull-request writer, then the empty push rung. Show evidence opens code-simplifier's safe-outputs.",
       ...stepped(ctl),
     };
   },

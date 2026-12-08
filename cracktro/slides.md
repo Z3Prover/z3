@@ -314,38 +314,38 @@ ranked: 2026-12-08
 why: Three text cards with half-empty bodies; nothing visual carries 'never runs out' and claims like 'pile up faster than anyone reads' are unsupported.
 fix: Backlog-growth recipe / accumulating-pile technique (visual-language): show measured unread sanitizer/CSA/benchmark reports stacking per week vs. reads — 'Reports pile up faster than two people can read them'.
 
-### 18 agents, only one may open a PR {#agent-inventory}
+### 17 agents report, one may propose code {#agent-inventory}
 
 #### Summary
 
-A unit chart of the 18 agentic workflows: the tiles regroup into four jobs (code quality, bug hunting, proof checks, community), then show what each may write; only code-simplifier can open a pull request, the rest report through issues, discussions, comments or artifacts.
+A unit chart of Z3's 18 agentic workflows dropped onto a ladder of write power: 17 only report (through discussions, issues, PR comments or artifacts), one, code-simplifier, may open a pull request, and none may push to a branch.
 
 #### Keywords
 
-inventory, workflows, safe outputs, pull request, code quality, bug hunting, proof checks, community, unit chart
+inventory, workflows, safe outputs, pull request, write permissions, code-simplifier, unit chart, one in N
 
 #### Captions
 
-- How many agents are watching Z3?
-- Eighteen. Sorted by job: code quality, bug hunting, proof checks and community.
-- And how many of them can change the code?
-- Just one, code-simplifier, and only by opening a pull request. The other seventeen write reports.
+- Eighteen agents now watch over Z3. Guess how many are allowed to touch the code itself.
+- Most of them never do. Seventeen only write about the code: a discussion here, an issue there, a comment on someone's pull request.
+- So the one exception is the code-simplifier, and even it can only ask, by opening a pull request that Copilot reviews.
+- And nobody gets the keys to a branch. Many eyes, one pen, and every change still waits at the door.
 
 #### Reading
 
 [
-  {"type": "table", "caption": "Agentic workflows in .github/workflows by job and permitted write (safe outputs at commit 477eea1)", "columns": ["Job", "Workflow", "May write"], "rows": [["Code quality", "code-conventions-analyzer", "issue, discussion"], ["Code quality", "tactic-to-simplifier", "issue"], ["Code quality", "api-coherence-checker", "discussion"], ["Code quality", "code-simplifier", "pull request"], ["Bug hunting", "memory-safety-report", "issue"], ["Bug hunting", "csa-analysis", "discussion"], ["Bug hunting", "a3-python", "issue"], ["Bug hunting", "compare-stats-anomaly-reporter", "discussion"], ["Bug hunting", "smtlib-benchmark-finder", "discussion"], ["Proof checks", "fstar-nfv-audit", "PR comment, artifact"], ["Proof checks", "sea-mlir-nfv-audit", "PR comment, artifact"], ["Proof checks", "nfv-pr-review", "PR comment"], ["Proof checks", "nfv-source-context", "artifact only"], ["Proof checks", "pulse-checker-repair", "issue, artifact"], ["Community", "issue-backlog-processor", "discussion, comment"], ["Community", "release-notes-updater", "discussion"], ["Community", "academic-citation-tracker", "discussion"], ["Community", "workflow-suggestion-agent", "discussion"]]},
-  {"type": "text", "text": "Only code-simplifier declares create-pull-request; no workflow may push to a branch."}
+  {"type": "table", "caption": "Agentic workflows in .github/workflows by the strongest write their safe outputs allow (commit 477eea1); reports counted under the first channel declared", "columns": ["Rung", "Channel", "Workflows", "Count"], "rows": [["Push to a branch", "-", "none", "0"], ["Open a pull request", "pull request", "code-simplifier", "1"], ["Report only", "discussion", "academic-citation-tracker, api-coherence-checker, compare-stats-anomaly-reporter, csa-analysis, issue-backlog-processor, release-notes-updater, smtlib-benchmark-finder, workflow-suggestion-agent", "8"], ["Report only", "issue", "a3-python, code-conventions-analyzer, memory-safety-report, pulse-checker-repair, tactic-to-simplifier", "5"], ["Report only", "PR comment", "fstar-nfv-audit, nfv-pr-review, sea-mlir-nfv-audit", "3"], ["Report only", "artifact", "nfv-source-context", "1"]]},
+  {"type": "text", "text": "Only code-simplifier declares create-pull-request; no workflow declares push-to-pull-request-branch."}
 ]
 
 #### Visualization
 
 slide-type: data
 analytical-intent: part-to-whole, comparison
-narrative-pattern: transformation, anomaly
+narrative-pattern: anomaly, reveal
 techniques: unit-chart
 composition: single
-animation: morph, progressive-reveal
+animation: progressive-reveal, morph
 devices: highlight, direct-labels, annotation
 
 #### Rank
