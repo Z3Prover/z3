@@ -2781,8 +2781,23 @@ let congruent_int_products (facts:list expr) (p q:expr) : bool =
      refutes (int_le p q :: int_ge p q :: facts) R.false_expr)
   | _, _ -> false
 
+(* A common nonnegative factor preserves an established order. The new
+   product bound must still refute the original, unchanged facts. *)
+let ordered_int_products (facts:list expr) (p q:expr) : bool =
+  match p, q with
+  | App f [x; y], App g [u; v] ->
+    f = g && (x = u || y = v || x = v || y = u) && p <> q &&
+    SI.classify f = SI.Calculate LA.Mul && D.scoped [] p && D.scoped [] q &&
+    (let a, b, common =
+       if x = u then (y, v, x) else if y = v then (x, u, y)
+       else if x = v then (y, u, x) else (x, v, y) in
+     refutes facts (int_bound true common) && refutes facts (int_le a b) &&
+     refutes (int_le p q :: facts) R.false_expr)
+  | _, _ -> false
+
 type int_congruence_witness (facts:list expr) =
-  pair:(expr & expr){congruent_int_products facts (fst pair) (snd pair)}
+  pair:(expr & expr){congruent_int_products facts (fst pair) (snd pair) ||
+                    ordered_int_products facts (fst pair) (snd pair)}
 
 let rec congruent_int_product_candidate (facts:list expr) (p:expr) (fuel:nat) (products:list expr)
   : Tot (option (int_congruence_witness facts)) (decreases fuel) =
@@ -2790,8 +2805,10 @@ let rec congruent_int_product_candidate (facts:list expr) (p:expr) (fuel:nat) (p
   else match products with
   | [] -> None
   | q :: rest ->
-    if congruent_int_products facts p q then Some (p, q)
-    else congruent_int_product_candidate facts p (fuel - 1) rest
+    let next : nat = fuel - 1 in
+    if congruent_int_products facts p q || ordered_int_products facts p q then Some (p, q)
+    else if ordered_int_products facts q p then Some (q, p)
+    else congruent_int_product_candidate facts p next rest
 
 let rec congruent_int_products_candidate (facts:list expr) (fuel:nat) (products:list expr)
   : Tot (option (int_congruence_witness facts)) (decreases fuel) =
@@ -2903,6 +2920,12 @@ let lemma_int_multiply_constant (x y n:int) (left:bool)
 
 let lemma_int_multiply_negative_gap (x y:int)
   : Lemma (requires x * y <= -1) (ensures x * y <= -x /\ x * y <= -y) = ()
+
+let lemma_int_multiply_order (a b c:int)
+  : Lemma (requires a <= b /\ 0 <= c) (ensures a * c <= b * c) = ()
+
+let lemma_int_multiply_commute (a b:int)
+  : Lemma (a * b == b * a) = ()
 
 let lemma_int_negate (x:int) : Lemma ((-1) * x == -x) = ()
 #pop-options
@@ -3170,6 +3193,46 @@ let lemma_congruent_int_products (#base:sort -> Type0) (s:S.checked_schema)
     lemma_refutes s bc eq other (int_le p q :: int_ge p q :: facts) R.false_expr
   | _, _ -> ()
 
+let lemma_ordered_int_products (#base:sort -> Type0) (s:S.checked_schema)
+                              (bc:S.boolean_carrier base) (eq:T.scalar_model base)
+                              (other:V.interpretation base (S.signature s))
+                              (facts:list expr) (p q:expr)
+  : Lemma (requires T.truths s bc eq other facts /\ ordered_int_products facts p q)
+          (ensures False) =
+  match p, q with
+  | App f [x; y], App g [u; v] ->
+    let rho = T.empty_environment (S.signature s) in
+    AR.lemma_int_binary s bc eq other [] rho f x y LA.Mul;
+    AR.lemma_int_binary s bc eq other [] rho g u v LA.Mul;
+    let a, b, common =
+      if x = u then (y, v, x) else if y = v then (x, u, y)
+      else if x = v then (y, u, x) else (x, v, y) in
+    lemma_int_bound s bc eq other facts true common;
+    lemma_product_equality_bounds a b;
+    assert (R.formula_clause (int_le a b) == [int_le a b]);
+    lemma_unit_refuted s bc eq other facts (int_le a b);
+    AR.lemma_int_comparison s bc eq other [] rho (int_le a b) LA.Le a b;
+    let va = integer_value s bc eq other a in
+    let vb = integer_value s bc eq other b in
+    let vc = integer_value s bc eq other common in
+    assert (va <= vb /\ 0 <= vc);
+    lemma_int_multiply_order va vb vc;
+    lemma_int_multiply_commute va vc;
+    lemma_int_multiply_commute vb vc;
+    if x = u then ()
+    else if y = v then ()
+    else if x = v then ()
+    else assert (y == u);
+    assert (integer_value s bc eq other p == va * vc /\
+            integer_value s bc eq other q == vb * vc);
+    lemma_product_equality_bounds p q;
+    AR.lemma_int_comparison s bc eq other [] rho (int_le p q) LA.Le p q;
+    assert (T.truth s bc eq other (int_le p q));
+    assert (T.truths s bc eq other (int_le p q :: facts));
+    assert_norm (R.formula_clause R.false_expr == []);
+    lemma_refutes s bc eq other (int_le p q :: facts) R.false_expr
+  | _, _ -> ()
+
 let lemma_negative_int_product_gap (#base:sort -> Type0) (s:S.checked_schema)
                                    (bc:S.boolean_carrier base) (eq:T.scalar_model base)
                                    (other:V.interpretation base (S.signature s))
@@ -3222,7 +3285,8 @@ let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S
   else if multiple_zero_products facts then lemma_multiple_zero_products s bc eq other facts
   else (
     let p, q = Some?.v (congruent_int_products_witness facts) in
-    lemma_congruent_int_products s bc eq other facts p q)
+    if congruent_int_products facts p q then lemma_congruent_int_products s bc eq other facts p q
+    else lemma_ordered_int_products s bc eq other facts p q)
 
 let integer_product_equality (facts:list expr) (conclusion:expr) : bool =
   if L.length facts > 29 then false
