@@ -455,6 +455,9 @@ namespace stx {
                 // dependency of their own - each contributing branch
                 // already recorded its own dependency when it hit its
                 // conflict - so there is nothing new to add to the vector.
+                // A cache hit counts as a leaf conflict: it carries the
+                // dependency of the core it matched, whose leaves need not
+                // occur in any conflict recorded so far.
                 if (dep)
                     m_conflict_deps.push_back(dep);
             }
@@ -577,7 +580,8 @@ namespace stx {
         // Each cache entry is an owned vector of constraint_store ids - an
         // over-approximate unsat core (no minimization pass), captured from
         // the active, non-vacuous, signature-contributing content of a node
-        // that just closed unsat.
+        // that just closed unsat - together with that node's conflict
+        // dependency, which justifies later hits (see core_dependency()).
         //
         // Lookup is a *subset* check via one-watched-literal bookkeeping
         // (mirroring SAT's two-watched-literal scheme, but detecting a set
@@ -652,6 +656,7 @@ namespace stx {
         struct unsat_core_entry {
             vector<unsigned> lits;   // over-approximate unsat core, as constraint-store ids
             unsigned         watch;  // index into lits currently registered in m_watch_list
+            dep_tracker      dep;    // conflict dependency of the node the core was taken from
         };
         vector<unsat_core_entry>                          m_unsat_cores;
         // constraint-store id -> indices (into m_unsat_cores) of cores
@@ -755,7 +760,9 @@ namespace stx {
         // node's full constraint set (see the watch-list comment above
         // `m_unsat_cache_enabled`). Ineligible/trivial (empty) nodes never
         // hit.
-        bool cache_lookup(node const& n) {
+        // On a hit, `hit_dep` justifies the conflict (see core_dependency()).
+        bool cache_lookup(node const& n, dep_tracker& hit_dep) {
+            hit_dep = nullptr;
             if (!m_unsat_cache_enabled || m_proof_tracker || !cache_eligible(n))
                 return false;
             vector<constraint_i const*> cs = compute_constraints(n);
@@ -777,6 +784,7 @@ namespace stx {
                     auto core_idx = m_watch_list[id][j];
                     if (!try_rewatch(core_idx, cs)) {
                         ++m_stats.m_num_cache_hits;
+                        hit_dep = core_dependency(core_idx, cs);
                         return true;
                     }
                 }                
@@ -884,8 +892,26 @@ namespace stx {
                 ids.push_back(m_constraint_store.intern(*c));
             unsigned idx = m_unsat_cores.size();
             unsigned watch_id = ids[0];
-            m_unsat_cores.push_back({ std::move(ids), 0 });
+            m_unsat_cores.push_back({ std::move(ids), 0, n.conflict_dep() });
             watch(watch_id, idx);
+        }
+
+        // Dependency of a hit on core `core_idx` at a node with
+        // constraints `cs`. The core matches by content, and the node's
+        // matching facts may rest on other leaves than those it was taken
+        // from, so their dependencies are joined in. The stored dependency
+        // adds the leaves of the original refutation that no fact carries,
+        // such as outer literals queried by a plugin. Those are fixed
+        // within the solve() that recorded the core, and the cache does
+        // not outlive it.
+        dep_tracker core_dependency(unsigned core_idx, vector<constraint_i const*> const& cs) {
+            unsat_core_entry const& e = m_unsat_cores[core_idx];
+            dep_tracker d = e.dep;
+            unsigned id;
+            for (constraint_i const* c : cs)
+                if (m_constraint_store.find(*c, id) && e.lits.contains(id))
+                    d = m_dep_mgr.mk_join(d, static_cast<dep_tracker>(c->dep_handle()));
+            return d;
         }
 
         unsigned unsat_cache_size() const {
@@ -1162,9 +1188,10 @@ namespace stx {
             simplify_result sr = propagate_to_fixpoint(n);
 
             bool cache_hit = false;
+            dep_tracker hit_dep = nullptr;
             if (!m_limit.is_canceled() && sr != simplify_result::conflict && sr != simplify_result::satisfied &&
-                cache_lookup(n)) {
-                n.set_conflict(br_children_failed, nullptr);
+                cache_lookup(n, hit_dep)) {
+                n.set_conflict(br_children_failed, hit_dep);
                 sr = simplify_result::conflict;
                 cache_hit = true;
             }

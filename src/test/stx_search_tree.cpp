@@ -438,7 +438,7 @@ namespace {
     // arithmetic backend behind seq::solver_facet. The root branches on
     // h := 1 and h := 2, giving two children with the same signature {A}.
 
-    enum toy_atom : unsigned { ATOM_BAD = 1, ATOM_A = 2, ATOM_DONE = 3 };
+    enum toy_atom : unsigned { ATOM_BAD = 1, ATOM_A = 2, ATOM_DONE = 3, ATOM_M = 4, ATOM_N = 5 };
 
     class atom_constraint : public stx::constraint_i {
         unsigned            m_atom;
@@ -488,7 +488,7 @@ namespace {
         bool contributes_to_signature() const override { return true; }
         // Ascending atom order, so a cached core {BAD, A} watches BAD.
         void append_constraints(vector<stx::constraint_i const*>& out) const override {
-            for (unsigned atom : { ATOM_BAD, ATOM_A, ATOM_DONE })
+            for (unsigned atom : { ATOM_BAD, ATOM_A, ATOM_DONE, ATOM_M, ATOM_N })
                 if (auto* c = find(atom))
                     out.push_back(c);
         }
@@ -658,6 +658,115 @@ namespace {
         ENSURE(tr.get_num_scopes() == 0);
     }
 
+    // --- dependencies of unsat-cache hits ---
+    //
+    // A hit matches a cached core by content. Its conflict must depend on
+    // the leaves of the hit node's own matching facts and on those of the
+    // refutation the core was taken from.
+
+    // While neither atom is present: branch atom1, then atom2.
+    class choose_atoms_split : public tree_t::split_plugin_i {
+        stx::facet_id       m_aid;
+        unsigned            m_atom1, m_atom2;
+        tree_t::dep_tracker m_dep1, m_dep2;
+        class iterator : public tree_t::split_iterator_i {
+            tree_t::node&       m_n;
+            stx::facet_id       m_aid;
+            unsigned            m_atom;
+            tree_t::dep_tracker m_dep;
+            bool                m_done = false;
+        public:
+            iterator(tree_t::node& n, stx::facet_id aid, unsigned atom, tree_t::dep_tracker dep) :
+                m_n(n), m_aid(aid), m_atom(atom), m_dep(dep) {}
+            bool next(tree_t::edge& out) override {
+                if (m_done)
+                    return false;
+                m_done = true;
+                m_n.facet_as<atom_facet>(m_aid).add(m_atom, m_dep);
+                out = tree_t::edge("atom2", nullptr, false, 0);
+                return true;
+            }
+        };
+    public:
+        choose_atoms_split(stx::facet_id aid, unsigned atom1, tree_t::dep_tracker dep1, unsigned atom2, tree_t::dep_tracker dep2) :
+            m_aid(aid), m_atom1(atom1), m_atom2(atom2), m_dep1(dep1), m_dep2(dep2) {}
+        char const* name() const override { return "choose-atoms"; }
+        scoped_ptr<tree_t::split_iterator_i> split(tree_t::node& n, unsigned cost, tree_t::edge& out, bool& has_more, bool& committed) override {
+            has_more = committed = false;
+            auto& af = n.facet_as<atom_facet>(m_aid);
+            if (cost != 0 || af.has(m_atom1) || af.has(m_atom2))
+                return nullptr;
+            af.add(m_atom1, m_dep1);
+            out = tree_t::edge("atom1", nullptr, false, 0);
+            committed = true;
+            return alloc(iterator, n, m_aid, m_atom2, m_dep2);
+        }
+    };
+
+    // Refutes A together with an outer leaf that no fact carries, like a
+    // plugin querying a bound literal, but only once M is present. M
+    // itself is not used.
+    class late_clash_propagation : public tree_t::propagation_plugin_i {
+        stx::facet_id          m_aid;
+        tree_t::dep_tracker    m_outer;
+        tree_t::dep_manager_t& m_dm;
+    public:
+        late_clash_propagation(stx::facet_id aid, tree_t::dep_tracker outer, tree_t::dep_manager_t& dm) :
+            m_aid(aid), m_outer(outer), m_dm(dm) {}
+        char const* name() const override { return "late-clash"; }
+        stx::simplify_result propagate(tree_t::node& n) override {
+            auto const& af = n.facet_as<atom_facet>(m_aid);
+            auto const* a = af.find(ATOM_A);
+            if (!a || !af.has(ATOM_M))
+                return stx::simplify_result::noop;
+            n.set_conflict(stx::br_plugin_base, m_dm.mk_join(a->dep(), m_outer));
+            return stx::simplify_result::conflict;
+        }
+    };
+
+    // The root branches A{1} | A{2}. Under A{1}, BAD is committed and
+    // refuted, caching the core {A}, which prunes the A{2} child. The
+    // root's conflict therefore rests on leaf 2 as well.
+    static void tst_cache_hit_fact_dependency() {
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        tree_t::node* root = tree.mk_root();
+        auto& dm = tree.dep_mgr();
+        stx::facet_id aid = tree.register_facet<atom_facet>(*root);
+        stx::facet_id hid = tree.register_facet<hidden_facet>(*root);
+        tree.add_propagation_plugin(alloc(bad_propagation, aid));
+        tree.add_split_plugin(alloc(choose_atoms_split, aid, ATOM_A, dm.mk_leaf(1), ATOM_A, dm.mk_leaf(2)));
+        tree.add_split_plugin(alloc(commit_split, aid, hid, true, nullptr, dm));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::unsat);
+        ENSURE(tree.get_stats().m_num_cache_hits == 1);
+        ENSURE(dm.contains(root->conflict_dep(), 1u));
+        ENSURE(dm.contains(root->conflict_dep(), 2u));
+        ENSURE(tr.get_num_scopes() == 0);
+    }
+
+    // The root holds A{1} and branches N | M. The first round cuts N off
+    // at the depth bound and refutes M by A and outer leaf 5, caching the
+    // core {A}. The second round prunes the root itself, so its conflict
+    // must carry leaf 5 from the stored refutation.
+    static void tst_cache_hit_stored_dependency() {
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        tree_t::node* root = tree.mk_root();
+        auto& dm = tree.dep_mgr();
+        stx::facet_id aid = tree.register_facet<atom_facet>(*root, ATOM_A, dm.mk_leaf(1));
+        tree.add_propagation_plugin(alloc(late_clash_propagation, aid, dm.mk_leaf(5), dm));
+        tree.add_split_plugin(alloc(choose_atoms_split, aid, ATOM_N, dm.mk_leaf(6), ATOM_M, dm.mk_leaf(7)));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::unsat);
+        ENSURE(tree.get_stats().m_num_cache_hits == 1);
+        ENSURE(dm.contains(root->conflict_dep(), 1u));
+        ENSURE(dm.contains(root->conflict_dep(), 5u));
+        ENSURE(tr.get_num_scopes() == 0);
+    }
+
 } // namespace
 
 void tst_stx_search_tree() {
@@ -678,5 +787,7 @@ void tst_stx_search_tree() {
     tst_cache_hidden_state(false, false);
     tst_cache_hidden_state(true, true);
     tst_cache_hidden_state(true, false);
+    tst_cache_hit_fact_dependency();
+    tst_cache_hit_stored_dependency();
     std::cout << "stx_search_tree: all tests passed\n";
 }
