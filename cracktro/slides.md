@@ -180,26 +180,42 @@ agents, agentic workflows, inventory, codebase
 - Next: the agents. Why would a solver need them?
 - Because the codebase is big, and a few maintainers can't read all of it every day.
 
-### A large codebase, a small team {#z3-codebase}
+### Two maintainers carry 796k lines {#z3-codebase}
 
 #### Summary
 
-Four figures about the repository: about 796k lines, 2,262 source files, 209 test sources and 39 plain CI workflows.
+A rescaled big number: Z3's src folder holds about 796k lines of C++; a unit chart of a year's human commits shows two core maintainers writing about four in five, roughly 400k lines of prover per core maintainer.
 
 #### Keywords
 
-codebase, lines of code, files, tests, ci, scale
+codebase, lines of code, commits, maintainers, team size, scale, unit chart
 
 #### Captions
 
-- How big is big?
-- Around 796 thousand lines across 2,262 files, with 209 test sources and 39 ordinary CI workflows.
+- How much code are we talking about?
+- Nearly 796 thousand lines of C++, and every one has to stay sound.
+- Big projects have big teams, though. Who writes it?
+- Sixty-eight people committed last year, but two maintainers wrote 81% of those commits.
+- So each of them looks after about 400 thousand lines?
+- Roughly. That is the gap agents are here to help with.
 
 #### Reading
 
 [
-  {"type": "table", "caption": "Z3 repository at a glance", "columns": ["Measure", "Value"], "rows": [["Lines of code", "about 796k"], ["Source files", "2,262"], ["Test sources", "209"], ["Plain CI workflows", "39"]]}
+  {"type": "text", "text": "Z3's src folder holds 795,945 lines of C++ in 2,262 .cpp and .h files (commit 477eea1, 8 Dec 2026)."},
+  {"type": "table", "caption": "Human-authored, non-merge commits to master, 12 months to 8 Dec 2026", "columns": ["Authors", "People", "Commits", "Share"], "rows": [["Core maintainers", "2", "1,503", "81%"], ["Everyone else", "66", "347", "19%"], ["Total", "68", "1,850", "100%"]]},
+  {"type": "text", "text": "Perspective: 796k lines divided between two core maintainers is about 398k lines each. Bot and Copilot-agent commits are excluded."}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, comparison
+narrative-pattern: contextualization, reveal
+techniques: unit-chart, big-number
+composition: single
+animation: progressive-reveal
+devices: highlight, perspective, annotation, direct-labels
 
 #### Rank
 
