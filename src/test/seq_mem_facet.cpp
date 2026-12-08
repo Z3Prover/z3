@@ -306,7 +306,7 @@ namespace {
         static ast_manager& init_plugins(ast_manager& m) { reg_decl_plugins(m); return m; }
 
         fixture(bool extract_witness = true, bool proofs = false) :
-            m(proofs ? PGM_ENABLED : PGM_DISABLED),
+            m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED}),
             u((init_plugins(m), m)), a(m), rw(m),
             ac(m, u, trail),
             tree(trail, m.limit()),

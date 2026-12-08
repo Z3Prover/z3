@@ -1035,13 +1035,14 @@ inline quantifier const * to_quantifier(ast const * n) { SASSERT(is_quantifier(n
 // -----------------------------------
 
 unsigned get_node_hash(ast const * n);
-bool compare_nodes(ast const * n1, ast const * n2);
+bool compare_nodes(ast const * n1, ast const * n2, bool ignore_binder_names = false);
 unsigned get_node_size(ast const * n);
 
 // This is the internal comparison functor for hash-consing AST nodes.
 struct ast_eq_proc {
+    bool m_ignore_binder_names = false;
     bool operator()(ast const * n1, ast const * n2) const {
-        return n1->hash() == n2->hash() && compare_nodes(n1, n2);
+        return n1->hash() == n2->hash() && compare_nodes(n1, n2, m_ignore_binder_names);
     }
 };
 
@@ -1049,7 +1050,7 @@ class ast_translation;
 
 class ast_table : public chashtable<ast*, obj_ptr_hash<ast>, ast_eq_proc> {
 public:
-    ast_table() : chashtable({}, {}, 512 * 1024, 8 * 1024) {}
+    ast_table(bool ignore_binder_names = false) : chashtable({}, { ignore_binder_names }, 512 * 1024, 8 * 1024) {}
     void push_erase(ast * n);
     ast* pop_erase();
 };
@@ -1511,6 +1512,12 @@ enum proof_gen_mode {
     PGM_ENABLED
 };
 
+struct ast_config {
+    proof_gen_mode m_proof_mode = PGM_DISABLED;
+    bool m_is_format_manager = false;
+    bool m_ignore_binder_names = false;
+};
+
 // -----------------------------------
 //
 // ast_manager
@@ -1574,6 +1581,7 @@ protected:
     ptr_vector<decl_plugin>   m_plugins;
     proof_gen_mode            m_proof_mode;
     bool                      m_int_real_coercions; // If true, use hack that automatically introduces to_int/to_real when needed.
+    bool const                m_ignore_binder_names;
     ast_table                 m_ast_table;
     id_gen                    m_expr_id_gen;
     id_gen                    m_decl_id_gen;
@@ -1603,8 +1611,8 @@ protected:
 
 
 public:
-    ast_manager(proof_gen_mode = PGM_DISABLED, char const * trace_file = nullptr, bool is_format_manager = false);
-    ast_manager(proof_gen_mode, std::fstream * trace_stream, bool is_format_manager = false);
+    ast_manager(ast_config const & config = {}, char const * trace_file = nullptr);
+    ast_manager(ast_config const & config, std::fstream * trace_stream);
     ast_manager(ast_manager const & src, bool disable_proofs = false);
     ~ast_manager();
 
