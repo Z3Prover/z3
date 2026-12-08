@@ -993,8 +993,6 @@ static void test_ignore_binder_names() {
     }
 }
 
-void tst_api() {
-    test_ignore_binder_names();
 static void test_intblast_final_check_term_lifetime() {
     Z3_context ctx = Z3_mk_context_rc(nullptr);
     Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
@@ -1092,6 +1090,7 @@ static void test_intblast_repeated_tactic_checks() {
 }
 
 void tst_api() {
+    test_ignore_binder_names();
     test_intblast_final_check_term_lifetime();
     test_intblast_repeated_tactic_checks();
     test_eq2bv_recursive_definitions();

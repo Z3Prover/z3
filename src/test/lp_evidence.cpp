@@ -135,7 +135,7 @@ namespace {
         evidence.set_input_fact(leaf, bound);
         manager::proof_expression e;
         evidence.reconstruct(leaf, e);
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref_vector variables(m);

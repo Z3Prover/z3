@@ -744,7 +744,7 @@ static void test_asserted_formula_plugins() {
     }
     for (bool proofs : {false, true}) {
         for (bool quantified : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             arith_util a(m);
             sort* integer = a.mk_int();
@@ -2734,7 +2734,7 @@ static void test_seq_regular() {
         ENSURE(state[0].fml() == cases.get(0));
     }
     {
-        ast_manager proof_m(PGM_ENABLED);
+        ast_manager proof_m(ast_config{PGM_ENABLED});
         reg_decl_plugins(proof_m);
         seq_util proof_u(proof_m);
         expr_ref x(proof_m.mk_const("regular-proof-x", proof_u.str.mk_string_sort()), proof_m);

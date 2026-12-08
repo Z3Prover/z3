@@ -138,7 +138,7 @@ static void check_nseq_bounded_replace_search() {
 }
 
 static void check_nseq_ambient_literal_proof() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     smt_params params;
@@ -192,7 +192,7 @@ static void check_nseq_ambient_literal_proof() {
 }
 
 static void check_nseq_ambient_bound_dependencies() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     arith_util a(m);
@@ -226,7 +226,7 @@ static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
         for (bool proofs : {false, true}) {
             for (lbool arith_lhs : {l_undef, l_false, l_true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 arith_util arith(m);
                 params_ref p;
@@ -275,7 +275,7 @@ static void check_nseq_symbolic_ncontains() {
     for (bool proofs : {false, true}) {
         for (bool suffix : {false, true}) {
             for (char const* constraint : constraints) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = "(declare-const x String)"
@@ -1524,7 +1524,7 @@ static void check_nseq_quantified_decompositions() {
     for (char const* input : inputs) {
         for (bool proofs : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(input);
@@ -1747,7 +1747,7 @@ static void check_nseq_shared_ite_model() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(
@@ -1792,7 +1792,7 @@ static void check_nseq_shared_ite_model() {
 static void check_nseq_nested_index_replace() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(R"(
@@ -1909,7 +1909,7 @@ static void check_nseq_binary_digit_reconciliation() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (bool substr : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string dx = substr ? "(str.substr x (- (str.len x) 1) 1)" :
@@ -2002,7 +2002,7 @@ static void check_nseq_generic_contains_regex() {
                 lambda_membership + "(assert (= (seq.len t) 0))",
             };
             for (unsigned i = 0; i < std::size(cases); ++i) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = std::string("(declare-const t (Seq ") +

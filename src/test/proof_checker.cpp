@@ -263,7 +263,7 @@ static void tst_demodulation() {
 }
 
 static void tst_farkas_integer_rounding_requires_integer_sides() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
@@ -300,7 +300,7 @@ static void tst_farkas_integer_rounding_requires_integer_sides() {
 }
 
 static void tst_unit_resolution_repeated_premises() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m.mk_const(symbol("a"), m.mk_bool_sort()), m);
     expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
     expr_ref c(m.mk_const(symbol("c"), m.mk_bool_sort()), m);
