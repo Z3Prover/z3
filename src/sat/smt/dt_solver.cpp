@@ -252,13 +252,15 @@ namespace dt {
         var_data* d = m_var_data[v];
         enode* recognizer = d->m_recognizers.get(non_rec_idx, nullptr);
         SASSERT(!d->m_constructor);
-        SASSERT(!recognizer || ctx.value(recognizer) == l_false || !is_final);
+        // with relevancy, a recognizer that is true but not relevant is not asserted to this solver
+        SASSERT(!recognizer || ctx.value(recognizer) == l_false || !is_final || ctx.relevancy_enabled());
         
         TRACE(dt, tout << ctx.bpp(n) << " non_rec_c: " << non_rec_c->get_name() << " #rec: " << d->m_recognizers.size() << "\n";);
 
         if (!recognizer && non_rec_c->get_arity() == 0) {
             sat::literal eq = eq_internalize(n->get_expr(), m.mk_const(non_rec_c));
             s().set_phase(eq);
+            ctx.mark_relevant(eq);
             if (s().value(eq) == l_false)
                 mk_enum_split(v);
         }
@@ -266,13 +268,21 @@ namespace dt {
             mk_recognizer_constructor_literal(non_rec_c, n);        
         else if (ctx.value(recognizer) == l_false) 
             mk_enum_split(v);
+        else
+            ctx.mark_relevant(ctx.enode2literal(recognizer));
     }
 
+    /**
+       \brief Create the atom (is_c n) for a case split and mark it as relevant:
+       the literal of a case split is in no clause, so with relevancy its assignment
+       reaches this solver only if it is marked.
+    */
     sat::literal solver::mk_recognizer_constructor_literal(func_decl* c, euf::enode* n) {
         func_decl* r = dt.get_constructor_is(c);
         app_ref r_app(m.mk_app(r, n->get_expr()), m);
         sat::literal lit = mk_literal(r_app);
         s().set_phase(lit);
+        ctx.mark_relevant(lit);
         return lit;
     }
 
@@ -290,8 +300,10 @@ namespace dt {
             func_decl* c = constructors[j];
             if (c->get_arity() > 0) {
                 enode* curr = d->m_recognizers.get(j, nullptr);
-                if (curr && ctx.value(curr) != l_false)
+                if (curr && ctx.value(curr) != l_false) {
+                    ctx.mark_relevant(ctx.enode2literal(curr));
                     return;
+                }
                 lit = mk_recognizer_constructor_literal(c, n);
                 if (!curr)                     
                     return;               
@@ -304,8 +316,10 @@ namespace dt {
                 switch (s().value(lit)) {
                 case l_undef:
                     s().set_phase(lit);
+                    ctx.mark_relevant(lit);
                     return;
                 case l_true:
+                    ctx.mark_relevant(lit);
                     return;
                 case l_false:
                     m_lits.push_back(~lit);
