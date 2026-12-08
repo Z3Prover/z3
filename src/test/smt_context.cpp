@@ -3084,6 +3084,35 @@ static void check_issue_12040_seq_validate() {
     }
 }
 
+// Issue #12040, part 2: seq.nth(s, i) is rewritten to an if-then-else over
+// nth_i and nth_u. Patterns are inferred over the nth_u terms, which are
+// not relevant while the index is within bounds, so E-matching found no
+// instance and the solver answered unknown.
+static void check_issue_12040_nth_patterns() {
+    char const* input =
+        "(declare-fun s () (Seq Int))"
+        "(declare-fun x () Int)"
+        "(declare-fun y () Int)"
+        "(assert (and (<= 0 x) (<= x y) (< y (seq.len s))))"
+        "(assert (forall ((i Int) (j Int))"
+        "  (=> (and (<= 0 i) (<= i j) (< j (seq.len s))) (<= (seq.nth s i) (seq.nth s j)))))"
+        "(assert (not (<= (seq.nth s x) (seq.nth s y))))";
+    for (bool mbqi : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("mbqi", mbqi);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3157,6 +3186,7 @@ void tst_smt_context()
     check_singleton_array_range_cardinality();
     check_expand_store_eq();
     check_issue_12040_seq_validate();
+    check_issue_12040_nth_patterns();
 
     smt_params params;
 
