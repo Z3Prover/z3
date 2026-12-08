@@ -643,27 +643,29 @@ ranked: 2026-12-08
 why: Funnel widths are illustrative but carry no visible 'illustrative' label, and the last label overflows its bar.
 fix: §8 funnel recipe with a visible 'illustrative widths' tag (or real counts from a run) and fix the overflow; title 'The agent throws away the noise before it reaches the tracker'.
 
-### Every 12 hours, look back 30 {#compare-stats-anomaly-reporter}
+### Each 30-hour look-back overlaps the last {#compare-stats-anomaly-reporter}
 
 #### Summary
 
-A timeline: runs at 30, 42 and 54 hours each read the previous 30 hours, so windows overlap; each run posts a discussion and close-older-discussions keeps only the newest.
+A stepped schedule timeline: runs every 12 hours each read the previous 30, so consecutive windows share 18 hours and every hour is read by two or three runs; each run opens a discussion and close-older-discussions closes the previous one.
 
 #### Keywords
 
-benchmarks, anomalies, crashes, cron, overlap, close-older-discussions
+benchmarks, anomalies, crashes, cron, schedule, overlap, look-back window, close-older-discussions
 
 #### Captions
 
-- It runs every twelve hours but reads thirty. Why?
-- So windows overlap and a transient failure between runs is still seen.
-- Won't that pile up duplicate threads?
-- No, older discussions are closed automatically.
+- It runs every twelve hours but reads thirty. Why the mismatch?
+- On purpose: each window overlaps the last by eighteen hours.
+- So every hour gets read by two or three runs, and a transient failure between runs is still seen.
+- Won't that pile up duplicate reports?
+- No, each run closes the older discussion, so only the newest stays open.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A timeline from 0 to 60 hours. Runs at 30, 42 and 54 hours each cover the previous 30 hours, so consecutive windows overlap by 18 hours."}
+  {"type": "text", "text": "A schedule timeline, not measured data, from 0 to 60 hours. Runs at 30, 42 and 54 hours each read the previous 30 hours, so consecutive windows overlap by 18 hours. Each run opens a discussion and the previous one is closed. A strip below shows that, with runs every 12 hours, every hour is read by 2 or 3 runs."},
+  {"type": "table", "caption": "Look-back windows (schedule)", "columns": ["Run at", "Reads", "Discussion"], "rows": [["30 h", "0 to 30 h", "closed by the next run"], ["42 h", "12 to 42 h", "closed by the next run"], ["54 h", "24 to 54 h", "open"]]}
 ]
 
 #### Visualization
@@ -674,7 +676,7 @@ narrative-pattern: accumulation
 techniques: timeline
 composition: single
 animation: progressive-reveal
-devices: direct-labels
+devices: direct-labels, highlight, annotation, evidence-drill
 
 #### Rank
 
