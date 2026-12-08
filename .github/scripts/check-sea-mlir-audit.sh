@@ -4,15 +4,19 @@ set -euo pipefail
 root=${SEA_MLIR_ROOT:-/tmp/gh-aw/sea-mlir}
 evidence=${1:?Pass a fresh smoke evidence directory}
 context=host
+network_namespace=$(readlink /proc/self/ns/net)
 if [[ "${2:-}" == --require-container ]]; then
-  if [[ ! -f /.dockerenv ]]; then
-    printf 'Expected an agent container; a host smoke check is insufficient.\n' >&2
+  host_evidence=${SEA_MLIR_EVIDENCE:-/tmp/gh-aw/agent/sea-mlir-toolchain}/host-source-smoke
+  if [[ ! -s "$host_evidence/network-namespace.txt" ]] ||
+     [[ "$network_namespace" == "$(cat "$host_evidence/network-namespace.txt")" ]]; then
+    printf 'Expected a separate agent network namespace, not the host smoke context.\n' >&2
     exit 1
   fi
   context=agent-container
 fi
 mkdir -p "$evidence"
 rm -f "$evidence/readiness.json"
+printf '%s\n' "$network_namespace" > "$evidence/network-namespace.txt"
 smoke_failed() {
   local status=$?
   printf 'Source smoke check failed (exit %s).\n' "$status" >&2
@@ -22,6 +26,7 @@ smoke_failed() {
 trap smoke_failed ERR
 {
   printf 'context: %s\n' "$context"
+  printf 'network namespace: %s\n' "$network_namespace"
   command -v clang-18 clang++-18 python3 timeout
   clang-18 --version
   clang++-18 --version

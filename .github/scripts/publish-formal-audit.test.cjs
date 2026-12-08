@@ -210,7 +210,7 @@ function registerPublisherTests(backend) {
             }];
             await publish(args);
             assert.equal(comments.length, 1);
-            assert.ok(comments[0].body.includes(`<!-- sea-mlir-nfv-audit:source-v1:${sha} -->`));
+            assert.ok(comments[0].body.includes(`<!-- sea-mlir-nfv-audit:source-v2:${sha} -->`));
             assert.ok(comments[0].body.includes("MODEL ONLY"));
             const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
             assert.equal(manifest.translation, "handwritten-model");
@@ -231,7 +231,7 @@ function registerPublisherTests(backend) {
             assert.ok(!comments[0].body.includes("MODEL ONLY"));
             const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
             assert.equal(manifest.translation, "compiled-source");
-            assert.equal(manifest.audit_version, "source-v1");
+            assert.equal(manifest.audit_version, "source-v2");
             for (const file of files) {
                 assert.equal(fs.readFileSync(path.join(args.artifactDir, file.name), "utf8"), file.content);
                 assert.equal(manifest.files.find(entry => entry.name === file.name).sha256,

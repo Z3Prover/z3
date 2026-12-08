@@ -122,7 +122,7 @@ steps:
           });
           if (comments.some(comment => comment.user?.type === "Bot" &&
               comment.body?.includes(marker(pr.head.sha))))
-            skip_reason = "A source-v1 audit already exists for this head SHA";
+            skip_reason = "A source-v2 audit already exists for this head SHA";
         }
         const dir = "/tmp/gh-aw/agent";
         fs.mkdirSync(dir, { recursive: true });
@@ -297,9 +297,9 @@ under 48,000 characters, summary under 2,000, and logs compact enough to fit wit
 omitting verdict-relevant evidence. Do not invent tool output.
 
 The trusted publisher rechecks the head, suppresses duplicate Bot comments using
-`sea-mlir-nfv-audit:source-v1:<head-sha>`, and publishes one revision-specific
+`sea-mlir-nfv-audit:source-v2:<head-sha>`, and publishes one revision-specific
 comment with a source/model preview, translation-kind label and downloadable
 sources, report, logs and a hash manifest. Old MLIR-first audits do not suppress
-this updated audit; repeated source-v1 audits of the same head are suppressed.
+this updated audit; repeated source-v2 audits of the same head are suppressed.
 Evidence is retained for 30 days. It makes no commits, including for same-repo
 PRs. Use only this configured safe output; no direct comments, issues or pushes.

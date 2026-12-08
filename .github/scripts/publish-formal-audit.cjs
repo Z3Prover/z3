@@ -20,7 +20,7 @@ const profiles = {
     "sea-mlir": {
         label: "sea-mlir", title: "sea-mlir NFV PR audit", language: "mlir",
         commitSources: false, anyBase: true,
-        markerVersion: "source-v1",
+        markerVersion: "source-v2",
         filename: /^[A-Za-z][A-Za-z0-9_]*\.(?:mlir|c|cpp|h|hpp)$/,
         preview: "sea-mlir audit models",
         scope: "This checks selected translated models with the pinned sea-mlir release, not the complete C++ implementation or the entire PR. Source correspondence, C++ undefined behavior, bounds, and environment assumptions remain explicit review obligations. Solver-backed unsat is not an independently checked proof certificate.",
