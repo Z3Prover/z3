@@ -3046,6 +3046,44 @@ static void check_elim_predicates_named_assertions() {
     }
 }
 
+// Runs a script with the default solver and returns what it prints. The
+// resource limit turns a search that no longer terminates into a wrong
+// answer instead of a hang. Models are validated by the solver and evaluated
+// on the assertions once more.
+static std::string run_issue_12040_script(std::string const& script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(5000000);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
+    if (!parse_smt2_commands(cmd, input))
+        return out.str() + "parse error";
+    if (out.str() == "sat\n") {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        if (!model)
+            return "no model";
+        for (expr* assertion : cmd.assertions())
+            if (!model->is_true(assertion))
+                return "invalid model";
+    }
+    return out.str();
+}
+
+// Issue #12040, part 3: smt.seq.validate belonged to the legacy sequence
+// solver. Scripts that set it must keep working.
+static void check_issue_12040_seq_validate() {
+    for (char const* value : {"true", "false"}) {
+        std::string script = "(set-option :smt.seq.validate " + std::string(value) + ")"
+                             "(declare-const s String)"
+                             "(assert (str.< s \"\"))";
+        ENSURE(run_issue_12040_script(script) == "unsat\n");
+    }
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3118,6 +3156,7 @@ void tst_smt_context()
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();
     check_expand_store_eq();
+    check_issue_12040_seq_validate();
 
     smt_params params;
 
