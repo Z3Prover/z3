@@ -906,36 +906,42 @@ ranked: 2026-12-08
 why: Single static step; the caption's peak ('verifying a solver with itself') never appears on the slide
 fix: Side-by-side race / strike-out: strike 'PR-built Z3' and 'whole PR file', then light the extract pipeline; title: 'Never verify a solver with itself'
 
-### A loop that refuses half-proofs {#pulse-checker-repair}
+### PARTIAL stays PARTIAL {#pulse-checker-repair}
 
 #### Summary
 
-A four-node loop: a Pulse CI run, the agent reading its evidence, an artifact-backed issue, and the checker re-tested on the next run; then two verdict badges: ACCEPT means obligation-free, PARTIAL is coverage debt.
+Three swimlanes trace the repair loop: a completed Pulse run carries ACCEPT (obligation-free) and PARTIAL (coverage debt) verdicts; the read-only agent reads its reports as data and fixes on the trusted base with no admit or new assumptions; a trusted publisher opens one artifact-backed issue for a maintainer; a returning arrow sends the next run back to re-measure, and PARTIAL is stamped not relabelled.
 
 #### Keywords
 
-pulse, fstar, checker, workflow_run, partial, coverage debt
+pulse, fstar, checker, workflow_run, partial, accept, coverage debt, swimlane, repair loop
 
 #### Captions
 
-- What does this agent repair?
-- The F* checker, using evidence from Pulse CI runs.
-- And if a proof is only partly done?
-- PARTIAL stays PARTIAL: it's debt, never relabelled as a pass.
+- A Pulse run comes back green. Does that mean every proof checked?
+- Not quite. PARTIAL is non-fatal, so a green run can still carry coverage debt, and the agent looks at those runs too.
+- So the agent patches the checker and flips PARTIAL to a pass?
+- Never. No admit, no new assumptions, and it isn't allowed to relabel a verdict. It reads the logs as data and proposes a fix.
+- Then who ships the fix?
+- A trusted publisher files one issue with the patch and evidence. A maintainer takes it from there, and only the next run can say ACCEPT.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A loop of four nodes: Pulse CI run, agent reads evidence, artifact-backed issue, checker re-tested. Badges: ACCEPT, obligation-free; PARTIAL, coverage debt."}
+  {"type": "text", "text": "Lane 1, Pulse CI: a regression run completes, on every run even when green, and after failed builds. Its verdicts are ACCEPT, obligation-free, and PARTIAL n, coverage debt that still exits non-fatally."},
+  {"type": "text", "text": "Lane 2, repair agent (read-only, 180-minute timeout): reads reports and logs as untrusted data, never runs them; fixes on the trusted base with no admit, new assume or axioms; status is verified, incomplete or no-fix."},
+  {"type": "text", "text": "Lane 3, maintainer: a trusted publisher uploads patch and evidence for 30 days and opens one artifact-backed issue, which a maintainer can assign to Copilot."},
+  {"type": "text", "text": "A returning arrow: the merged fstar change rebuilds and the next run re-measures. PARTIAL is stamped NOT RELABELLED: only a fresh run can earn ACCEPT."}
 ]
 
 #### Visualization
 
 slide-type: diagram
-techniques: custom:cycle-diagram
+analytical-intent: flow
+techniques: swimlane
 composition: single
 animation: progressive-reveal
-devices: direct-labels
+devices: direct-labels, annotation, highlight, evidence-drill
 
 #### Rank
 
