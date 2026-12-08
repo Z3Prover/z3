@@ -1891,6 +1891,44 @@ let sorted_integer_ordered_products () =
   check false (US.Unverified "assumed:nlsat") header ""
     "(or (not (<= a b)) (<= (* x a) (* b x)))"
 
+let sorted_integer_negative_double_gap () =
+  let check = check_sorted_product_clause in
+  let header = "(declare-const x Int)(declare-const y Int)" in
+  let rule = US.Unverified "assumed:nlsat" in
+  List.iter (fun product ->
+    check true rule header ""
+      ("(or (not (>= x 1)) (<= " ^ product ^ " (* (- 2) x)) (>= " ^
+       product ^ " (* (- 1) x)))")
+  ) ["(* x y)"; "(* y x)"];
+  check true rule header "(assert (>= x 1))"
+    "(or (<= (* x y) (* (- 2) x)) (>= (* x y) (* (- 1) x)))";
+  check false rule header ""
+    "(or (not (>= x 1)) (< (* x y) (* (- 2) x)) (>= (* x y) (* (- 1) x)))";
+  check false rule header ""
+    "(or (not (>= x 1)) (<= (* x y) (* (- 2) x)) (>= (* x y) 0))";
+  check false rule "(declare-const x Real)(declare-const y Real)" ""
+    "(or (not (>= x 1.0)) (<= (* x y) (* (- 2.0) x)) (>= (* x y) (* (- 1.0) x)))";
+  let sort = A.SortApp (A.IntSymbol, []) in
+  let variable name = A.App ({ A.decl_name = name; domain = []; range = sort;
+                              interp = None; int_params = [] }, []) in
+  let x = variable "x" and y = variable "y" in
+  let mul = { A.decl_name = "*"; domain = [sort; sort]; range = sort;
+              interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } in
+  let test f x y =
+    let p = A.App (f, [x; y]) in
+    let twice = A.App (f, [SP.int_constant (Z.of_int (-2)); x]) in
+    let neg = A.App (f, [SP.int_minus_one; x]) in
+    let facts = [SP.int_ge x SP.int_one; R.mk_not_expr (SP.int_le p twice);
+                 R.mk_not_expr (SP.int_ge p neg)] in
+    SP.negative_double_int_product_gap facts p true in
+  require (test mul x y) "strict negative double-multiple gap was not checked";
+  require (not (test { mul with A.interp = None } x y))
+    "uninterpreted multiplication admitted a discrete-multiple gap";
+  require (not (test { mul with A.domain = [A.bool_sort; sort] } x y))
+    "ill-sorted multiplication admitted a discrete-multiple gap";
+  require (not (test mul (A.Var (Z.zero, sort)) y))
+    "unbound factor admitted a discrete-multiple gap"
+
 let sorted_integer_congruent_products () =
   let check = check_sorted_product_clause in
   let rule = US.Unverified "th-lemma" in
@@ -2786,6 +2824,72 @@ let sorted_nnf_replay () =
   (match K.check_document_epsilon_diagnosed empty (document (with_ids [0])) with
    | Some n, PS.DocumentChecked _ -> require (Z.equal n Z.zero) "valid NNF certificate document left pending"
    | _ -> failwith "valid NNF certificate document was not checked")
+
+let sorted_quant_intro_scope_reuse () =
+  let module NR = Z3NnfReplay in
+  let module PI = Z3ProofIndex in
+  let term = A.BaseSort (String.make 256 't') in
+  let pred = { A.decl_name = "scope-predicate"; domain = [term]; range = A.bool_sort;
+               interp = None; int_params = [] } in
+  let atom = A.App (pred, [A.Var (Z.zero, term)]) in
+  let body = A.App ({ A.decl_name = "and"; domain = List.init 128 (fun _ -> A.bool_sort);
+                     range = A.bool_sort; interp = Some Z3OperatorTags.op_and; int_params = [] },
+                   List.init 128 (fun _ -> atom)) in
+  let entry name left right ids sorts =
+    { US.binder_name = name; binder_formula = R.mk_eq_expr left right;
+      binder_premises = List.map Z.of_int ids; binder_sorts = sorts } in
+  let quantify bs b = A.Quantifier (A.Forall_k, bs, A.bool_sort, b) in
+  let rec wrap n b entries =
+    if n = 8 then b, entries
+    else
+      let q = quantify [term] b in
+      wrap (n + 1) q (entries @ [entry "quant-intro" q q [n] (Some [term])]) in
+  let root, entries = wrap 0 body [entry "refl" body body [] None] in
+  let certificate = { US.binder_entries = entries; binder_root = Z.of_int 8 } in
+  let count = Z.of_int (List.length entries) in
+  (match NR.judgments_of entries PI.Empty Z.zero,
+         BS.binder_scopes (BS.binder_demand_limit count) (BS.binder_work_limit count) certificate with
+   | Some cache, Some (demands, work) ->
+       require (BS.scope_entries_checked demands cache Z.zero entries work = None)
+         "scope-reuse fixture did not exhaust the repeated traversal";
+       require (NR.scope_entries_checked true demands cache entries work <> None)
+         "quantifier scope evidence was not reused"
+   | _ -> failwith "scope-reuse fixture was malformed");
+  require (NR.replay [] certificate (US.Equal (root, root)) = NR.Replayed)
+    "quantifier scope-reuse certificate did not replay";
+  let mixed = [A.bool_sort; term] in
+  let q = quantify mixed atom in
+  let small right sorts =
+    let c = { US.binder_entries = [entry "refl" atom atom [] None;
+              entry "quant-intro" q right [0] (Some sorts)]; binder_root = Z.one } in
+    NR.replay [] c (US.Equal (q, right)) in
+  require (small q mixed = NR.Replayed) "minimal mixed-sort quantifier certificate did not replay";
+  require (small (quantify mixed R.false_expr) mixed = NR.Unreplayed)
+    "a false quantified near-neighbor was replayed";
+  require (small q (List.rev mixed) = NR.Unreplayed)
+    "a certificate with reversed binder sorts was replayed";
+  let known scopes = PI.index_put PI.Empty Z.zero (US.Equal (atom, atom), scopes) in
+  let step = entry "quant-intro" q q [0] (Some mixed) in
+  let check known step j = NR.quantifier_scope_at known step j [] (Z.of_int 100000) in
+  require (check (known [List.rev mixed]) step (US.Equal (q, q)) <> None)
+    "ordered mixed-sort child scope was not reused";
+  require (check (known [mixed]) step (US.Equal (q, q)) = None)
+    "a child fact at the wrong ordered scope was reused";
+  require (check (known [List.rev mixed]) { step with US.binder_sorts = Some (List.rev mixed) }
+             (US.Equal (q, q)) = None)
+    "a mismatched binder-sort list was reused";
+  let other = A.Quantifier (A.Exists_k, mixed, A.bool_sort, atom) in
+  require (check (known [List.rev mixed]) step (US.Equal (q, other)) = None)
+    "scope reuse accepted a quantifier-kind mismatch";
+  require (check PI.Empty step (US.Equal (q, q)) = None)
+    "scope reuse accepted an unavailable child fact";
+  let wrong = entry "quant-intro" q R.false_expr [0] (Some mixed) in
+  require (check (known [List.rev mixed]) wrong (US.Equal (q, R.false_expr)) = None)
+    "scope reuse accepted a false quantified endpoint";
+  let malformed = { certificate with US.binder_entries =
+    List.mapi (fun n e -> if n = 8 then { e with US.binder_premises = [Z.of_int 8] } else e) entries } in
+  require (NR.replay [] malformed (US.Equal (root, root)) = NR.Malformed)
+    "scope reuse accepted a self-referencing premise"
 
 (* The regrouping check of quant-intro rewrite leaves (Z3NnfReplay.regrouped) at native scale.
    The Pulse.Checker.Base-1 shape (or g1 g2 g3 deep) = (or (or g1 g2) (or g3 deep)), where `deep`
@@ -4473,6 +4577,7 @@ let () =
      "sorted-integer-product-equalities", sorted_integer_product_equalities;
      "sorted-integer-product-equality-clauses", sorted_integer_product_equality_clauses;
      "sorted-integer-ordered-products", sorted_integer_ordered_products;
+     "sorted-integer-negative-double-gap", sorted_integer_negative_double_gap;
      "sorted-integer-congruent-products", sorted_integer_congruent_products;
      "sorted-integer-crossed-products", sorted_integer_crossed_products;
      "sorted-real-product-equality-clauses", sorted_real_product_equality_clauses;
@@ -4490,6 +4595,7 @@ let () =
      "sorted-typed-epsilon-Skolemization", sorted_epsilon_skolemization;
      "sorted-dependent-Skolem-operand-budgets", sorted_dependent_skolem_operand_budgets;
      "sorted-NNF-certificate-replay", sorted_nnf_replay;
+     "sorted-quant-intro-scope-reuse", sorted_quant_intro_scope_reuse;
      "sorted-quant-intro-regrouping", sorted_quant_intro_regrouping;
      "sorted-quant-intro-ite-laws", sorted_quant_intro_ite_laws;
      "sorted-direct-ite-rewrites", sorted_direct_ite_rewrites;

@@ -2824,13 +2824,39 @@ let congruent_int_products_witness (facts:list expr) : option (int_congruence_wi
   congruent_int_products_candidate facts 32
     (distinct_products 32 (L.concatMap (integer_products 16) facts))
 
+let negative_double_int_product_gap (facts:list expr) (p:expr) (left:bool) : bool =
+  match p with
+  | App f [x; y] ->
+    SI.classify f = SI.Calculate LA.Mul && D.scoped [] p &&
+    (let factor = if left then x else y in
+     refutes facts (int_strict_bound true factor) &&
+     refutes facts (R.mk_not_expr (int_le p (App f [int_constant (-2); factor]))) &&
+     refutes (int_ge p (App f [int_minus_one; factor]) :: facts) R.false_expr)
+  | _ -> false
+
+let rec negative_double_int_product_candidate (facts:list expr) (products:list expr)
+  : Tot (option (w:(expr & bool){negative_double_int_product_gap facts (fst w) (snd w)}))
+        (decreases products) =
+  match products with
+  | [] -> None
+  | p :: rest ->
+    if negative_double_int_product_gap facts p true then Some (p, true)
+    else if negative_double_int_product_gap facts p false then Some (p, false)
+    else negative_double_int_product_candidate facts rest
+
+let negative_double_int_product_witness (facts:list expr)
+  : option (w:(expr & bool){negative_double_int_product_gap facts (fst w) (snd w)}) =
+  negative_double_int_product_candidate facts
+    (distinct_products 32 (L.concatMap (integer_products 16) facts))
+
 let integer_product_check (facts:list expr) : bool =
   if L.length facts > 30 then false
   else if not (integer_literals (L.map LA.positive_literal facts)) then false
   else if None? (arguments_budget 4096 facts) then false
   else
     (Some? (integer_product_witness facts) || Some? (constant_int_product_witness facts) ||
-     multiple_zero_products facts || Some? (congruent_int_products_witness facts))
+     multiple_zero_products facts || Some? (congruent_int_products_witness facts) ||
+     Some? (negative_double_int_product_witness facts))
 
 let integer_product (node:U.proof_node) : bool =
   node.kind = U.Unverified "th-lemma" && node.conclusion = U.Holds R.false_expr &&
@@ -2920,6 +2946,11 @@ let lemma_int_multiply_constant (x y n:int) (left:bool)
 
 let lemma_int_multiply_negative_gap (x y:int)
   : Lemma (requires x * y <= -1) (ensures x * y <= -x /\ x * y <= -y) = ()
+
+let lemma_int_negative_double_gap (x y:int)
+  : Lemma (requires 0 < x /\ (-2) * x < x * y)
+          (ensures -x <= x * y) =
+  if y <= -2 then () else ()
 
 let lemma_int_multiply_order (a b c:int)
   : Lemma (requires a <= b /\ 0 <= c) (ensures a * c <= b * c) = ()
@@ -3265,6 +3296,50 @@ let lemma_negative_int_product_gap (#base:sort -> Type0) (s:S.checked_schema)
     lemma_refutes s bc eq other (negative_product_bound f p factor :: facts) R.false_expr
   | _ -> ()
 
+let lemma_negative_double_int_product_gap (#base:sort -> Type0) (s:S.checked_schema)
+                                         (bc:S.boolean_carrier base) (eq:T.scalar_model base)
+                                         (other:V.interpretation base (S.signature s))
+                                         (facts:list expr) (p:expr) (left:bool)
+  : Lemma (requires T.truths s bc eq other facts /\ negative_double_int_product_gap facts p left)
+          (ensures False) =
+  match p with
+  | App f [x; y] ->
+    let rho = T.empty_environment (S.signature s) in
+    let factor = if left then x else y in
+    let twice = App f [int_constant (-2); factor] in
+    let neg = App f [int_minus_one; factor] in
+    let strict = R.mk_not_expr (int_le p twice) in
+    lemma_int_product_domain f x y;
+    lemma_int_constant_shape (-2);
+    lemma_int_strict_bound_shape true factor;
+    lemma_int_application_shape f (int_constant (-2)) factor;
+    lemma_int_application_shape f int_minus_one factor;
+    lemma_product_equality_bounds p twice;
+    assert_norm (R.not_decl.domain == [bool_sort]);
+    assert (D.scoped [] strict);
+    AR.lemma_int_binary s bc eq other [] rho f x y LA.Mul;
+    AR.lemma_int_binary s bc eq other [] rho f (int_constant (-2)) factor LA.Mul;
+    AR.lemma_int_binary s bc eq other [] rho f int_minus_one factor LA.Mul;
+    AR.lemma_int_numeral s bc eq other [] rho (-2) (int_constant (-2));
+    AR.lemma_int_numeral s bc eq other [] rho (-1) int_minus_one;
+    lemma_int_strict_bound s bc eq other facts true factor;
+    lemma_unit_refuted s bc eq other facts strict;
+    T.lemma_negation s bc eq other R.not_decl (int_le p twice);
+    AR.lemma_int_comparison s bc eq other [] rho (int_le p twice) LA.Le p twice;
+    let vx = integer_value s bc eq other x in
+    let vy = integer_value s bc eq other y in
+    if left then lemma_int_negative_double_gap vx vy
+    else (
+      lemma_int_multiply_commute vx vy;
+      lemma_int_negative_double_gap vy vx);
+    lemma_int_negate (integer_value s bc eq other factor);
+    lemma_product_equality_bounds p neg;
+    AR.lemma_int_comparison s bc eq other [] rho (int_ge p neg) LA.Ge p neg;
+    assert (T.truth s bc eq other (int_ge p neg));
+    assert_norm (R.formula_clause R.false_expr == []);
+    lemma_refutes s bc eq other (int_ge p neg :: facts) R.false_expr
+  | _ -> ()
+
 let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                 (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                                 (facts:list expr)
@@ -3283,10 +3358,13 @@ let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S
     let p, n, left = Some?.v (constant_int_product_witness facts) in
     lemma_constant_int_product s bc eq other facts p n left)
   else if multiple_zero_products facts then lemma_multiple_zero_products s bc eq other facts
-  else (
+  else if Some? (congruent_int_products_witness facts) then (
     let p, q = Some?.v (congruent_int_products_witness facts) in
     if congruent_int_products facts p q then lemma_congruent_int_products s bc eq other facts p q
     else lemma_ordered_int_products s bc eq other facts p q)
+  else (
+    let p, left = Some?.v (negative_double_int_product_witness facts) in
+    lemma_negative_double_int_product_gap s bc eq other facts p left)
 
 let integer_product_equality (facts:list expr) (conclusion:expr) : bool =
   if L.length facts > 29 then false
