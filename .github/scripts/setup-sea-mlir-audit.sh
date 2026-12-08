@@ -5,6 +5,8 @@ root=${SEA_MLIR_ROOT:-/tmp/gh-aw/sea-mlir}
 evidence=${SEA_MLIR_EVIDENCE:-/tmp/gh-aw/agent/sea-mlir-toolchain}
 archive="$RUNNER_TEMP/sea-mlir-bundle-0.9.1.tar.gz"
 mkdir -p "$root" "$evidence"
+timeout --version | tee "$evidence/timeout-version.txt"
+grep -q 'GNU coreutils' "$evidence/timeout-version.txt"
 curl --fail --location --retry 3 \
   https://github.com/seahorn/sea-mlir/releases/download/v0.9.1/sea-mlir-bundle-0.9.1-linux-x86_64.tar.gz \
   --output "$archive"
@@ -12,6 +14,13 @@ printf '%s  %s\n' \
   2e1d2bb3ff88fc8510f94642e0f2abbe626e1fddf5f27832e4d5312855fea94a \
   "$archive" | sha256sum --check | tee "$evidence/archive-check.txt"
 tar -xzf "$archive" -C "$root" --strip-components=1
+for tool in sea seahorn sea-vc sea-run sea-opt; do
+  test -x "$root/bin/$tool"
+  mv -- "$root/bin/$tool" "$root/bin/.$tool.unbounded"
+  install -m 755 .github/scripts/sea-mlir-tool.sh "$root/bin/$tool"
+done
+printf 'Per tool call: SIGTERM at 59 seconds; SIGKILL after 1 more second.\n' \
+  > "$evidence/runtime-limits.txt"
 for tool in sea-vc sea-run sea-opt; do
   "$root/bin/$tool" --version
 done | tee "$evidence/versions.txt"
@@ -49,21 +58,5 @@ done
 timeout 30 "$root/bin/sea-run" "$evidence/SmokeGood.mlir" --input=0=5 \
   > "$evidence/interpreter.log" 2>&1
 grep -qx 'status: halted' "$evidence/interpreter.log"
-cat > "$evidence/SmokeC.c" <<'C'
-#include "seahorn/seahorn.h"
-extern unsigned audit_input(void);
-int main(void) {
-  unsigned x = audit_input();
-  assume(x < 10);
-  sassert(x + x < 20);
-  return 0;
-}
-C
-timeout 60 "$root/bin/sea" yama -y sea-mlir-export -m64 \
-  --horn-sea-mlir-out="$evidence/SmokeC.mlir" "$evidence/SmokeC.c" \
-  > "$evidence/c-export.log" 2>&1
-grep -q 'sea.nondet' "$evidence/SmokeC.mlir"
-timeout 45 "$root/bin/sea-vc" "$evidence/SmokeC.mlir" \
-  --lower --timeout=30 --mem-limit=4 > "$evidence/c-verify.log" 2>&1
-grep -qx 'result: unsat' "$evidence/c-verify.log"
+bash .github/scripts/check-sea-mlir-audit.sh "$evidence/host-source-smoke"
 printf 'Pinned sea-mlir smoke checks passed with z3 and Bitwuzla.\n'

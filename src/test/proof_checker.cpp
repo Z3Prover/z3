@@ -12,7 +12,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include <iostream>
 
 void tst_checker1() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m);
     proof_ref p1(m), p2(m), p3(m), p4(m);
     expr_ref_vector side_conditions(m);
@@ -33,7 +33,7 @@ void tst_checker1() {
 }
 
 void tst_initializer_list_overloads() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m), b(m);
     proof_ref p1(m), p2(m), p3(m), p4(m);
     expr_ref_vector side_conditions(m);
@@ -138,7 +138,7 @@ static void tst_euf_negation_large_classes() {
 // `mk_quant_intro` a `q2` whose body isn't what `p0` proves now hits
 // that same `UNREACHABLE()` path instead of silently returning `true`.)
 static void tst_quant_intro() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     sort* Bs = B.get();
@@ -175,7 +175,7 @@ static void tst_quant_intro() {
 // that `distribute_forall_simplifier` also produces was entirely
 // unhandled.
 static void tst_push_quant() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     sort* Bs = B.get();
@@ -220,7 +220,7 @@ static void tst_push_quant() {
 // actually re-derived inside `check1_basic` via `expr_safe_replace` and
 // compared structurally against the claimed result.
 static void tst_demodulation() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     func_decl_ref f(m.mk_func_decl(symbol("f"), B, B, B, func_decl_info()), m);
@@ -263,7 +263,7 @@ static void tst_demodulation() {
 }
 
 static void tst_farkas_integer_rounding_requires_integer_sides() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
@@ -300,7 +300,7 @@ static void tst_farkas_integer_rounding_requires_integer_sides() {
 }
 
 static void tst_unit_resolution_repeated_premises() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m.mk_const(symbol("a"), m.mk_bool_sort()), m);
     expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
     expr_ref c(m.mk_const(symbol("c"), m.mk_bool_sort()), m);

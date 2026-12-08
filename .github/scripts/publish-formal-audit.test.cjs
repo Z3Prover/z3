@@ -6,7 +6,7 @@ const nodeTest = require("node:test");
 
 function registerPublisherTests(backend) {
     const test = (name, run) => nodeTest(`${backend}: ${name}`, run);
-    const { publish, validatePayload } = require(`./publish-${backend}-audit.cjs`);
+    const { publish, validatePayload, marker } = require(`./publish-${backend}-audit.cjs`);
     const extension = { fstar: ".fst", vercors: ".cpp", "sea-mlir": ".mlir" }[backend];
     const language = { fstar: "fstar", vercors: "cpp", "sea-mlir": "mlir" }[backend];
     const source = { fstar: "module PrAudit\n", vercors: "int audit() { return 0; }\n",
@@ -81,7 +81,7 @@ function registerPublisherTests(backend) {
         if (!commitSources)
             assert.ok(comments[0].body.includes("no branch writes"));
         assert.ok(comments[0].body.includes(`\`\`\`${language}\n${source}\n\`\`\``));
-        assert.ok(comments[0].body.includes(`<!-- ${backend}-nfv-audit:${sha} -->`));
+        assert.ok(comments[0].body.includes(marker(sha)));
     });
 
     test("forks receive artifacts and a comment without any commit", async t => {
@@ -144,7 +144,7 @@ function registerPublisherTests(backend) {
                 args.github.rest.pulls.get = async () => ({ data: { ...pr, state: "closed" } });
             else
                 args.github.paginate = async () => [{
-                    user: { type: "Bot" }, body: `<!-- ${backend}-nfv-audit:${sha} -->`,
+                    user: { type: "Bot" }, body: marker(sha),
                 }];
             assert.equal((await publish(args)).status, state === "duplicate" ? "duplicate" : "stale");
             assert.equal(commits.length + comments.length + outputs.length, 0);
@@ -177,7 +177,9 @@ function registerPublisherTests(backend) {
         assert.throws(() => validatePayload(payload({ head_sha: "c".repeat(40) }), sha));
         assert.throws(() => validatePayload(payload({ files: [] }), sha));
         assert.throws(() => validatePayload(payload({ verdict: "safe" }), sha));
-        assert.throws(() => validatePayload(payload({ files: [{ ...file, content: "x".repeat(65537) }] }), sha));
+        assert.throws(() => validatePayload(payload({ verdict: "inconclusive", files: [{
+            name: backend === "sea-mlir" ? "PrAudit.cpp" : file.name, content: "x".repeat(65537),
+        }] }), sha));
         assert.throws(() => validatePayload("x".repeat(256 * 1024 + 1), sha));
         assert.equal(validatePayload(payload({ verdict: "inconclusive", files: [] }), sha).verdict, "inconclusive");
     });
@@ -203,6 +205,91 @@ function registerPublisherTests(backend) {
     });
 
     if (backend === "sea-mlir") {
+        test("oversized MLIR uses a bounded PR preview and preserves complete replay artifacts", async t => {
+            for (const translation of ["compiled-source", "handwritten-model"]) {
+                for (const content of ["x".repeat(65536), "x".repeat(65537), "\u00e9".repeat(54 * 1024)]) {
+                    const { args, comments } = fixture(t);
+                    const files = [
+                        ...(translation === "compiled-source"
+                            ? [{ name: "Audit.cpp", content: "int main() { return 0; }" }] : []),
+                        { name: "Audit.mlir", content },
+                    ];
+                    args.payload = payload({ translation, files: Object.fromEntries(
+                        files.map(file => [file.name, file.content])) });
+                    await publish(args);
+                    assert.equal(comments.length, 1);
+                    const body = comments[0].body;
+                    const oversized = Buffer.byteLength(content) > 65536;
+                    assert.equal(body.includes("Oversized MLIR (preview only)"), oversized);
+                    assert.ok(Buffer.byteLength(body) < 65536);
+                    assert.ok(!body.includes(content));
+                    if (oversized) {
+                        assert.ok(body.includes(`Audit.mlir\x60 (${Buffer.byteLength(content)} bytes)`));
+                        assert.ok(body.includes("truncated PR previews are not replayable"));
+                    }
+                    if (translation === "handwritten-model") {
+                        assert.ok(body.includes(`\n\x60\x60\x60mlir\n${content.slice(0, 5000)}\n\x60\x60\x60`));
+                        assert.ok(body.includes("Preview truncated"));
+                    }
+                    assert.equal(fs.readFileSync(path.join(args.artifactDir, "Audit.mlir"), "utf8"), content);
+                    const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
+                    assert.equal(manifest.files.find(file => file.name === "Audit.mlir").sha256,
+                        require("node:crypto").createHash("sha256").update(content).digest("hex"));
+                }
+            }
+        });
+
+        test("the old MLIR-first audit does not suppress a source-first rerun", async t => {
+            const { args, comments } = fixture(t);
+            args.github.paginate = async () => [{
+                user: { type: "Bot" }, body: `<!-- sea-mlir-nfv-audit:${sha} -->`,
+            }];
+            await publish(args);
+            assert.equal(comments.length, 1);
+            assert.ok(comments[0].body.includes(`<!-- sea-mlir-nfv-audit:source-v3:${sha} -->`));
+            assert.ok(comments[0].body.includes("MODEL ONLY"));
+            const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
+            assert.equal(manifest.translation, "handwritten-model");
+        });
+
+        test("compiled-source publication preserves C++ dependencies and labels the evidence", async t => {
+            const { args, comments, commits } = fixture(t);
+            const files = [
+                { name: "Audit.cpp", content: '#include "Audit.hpp"\nint main() { return audit(); }\n' },
+                { name: "Audit.hpp", content: "int audit() { return 0; }\n" },
+                { name: "Audit.mlir", content: source },
+            ];
+            args.payload = payload({ translation: "compiled-source", files });
+            await publish(args);
+            assert.equal(commits.length, 0);
+            assert.ok(comments[0].body.includes("Evidence: compiled C/C++ extract"));
+            assert.ok(comments[0].body.includes(`\n\x60\x60\x60cpp\n${files[0].content}`));
+            assert.ok(!comments[0].body.includes("MODEL ONLY"));
+            const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
+            assert.equal(manifest.translation, "compiled-source");
+            assert.equal(manifest.audit_version, "source-v3");
+            for (const file of files) {
+                assert.equal(fs.readFileSync(path.join(args.artifactDir, file.name), "utf8"), file.content);
+                assert.equal(manifest.files.find(entry => entry.name === file.name).sha256,
+                    require("node:crypto").createHash("sha256").update(file.content).digest("hex"));
+            }
+        });
+
+        test("translation labels cannot claim compiled evidence without source and generated MLIR", () => {
+            const model = { name: "Audit.mlir", content: source };
+            const sourceUnit = { name: "Audit.cpp", content: "int main() { return 0; }" };
+            for (const verdict of ["proved", "inconclusive"]) {
+                for (const files of [[model], [sourceUnit], [model, { name: "Audit.hpp", content: "int audit();" }]])
+                    assert.throws(() => validatePayload(payload({ verdict, translation: "compiled-source", files }), sha));
+                assert.equal(validatePayload(payload({ verdict, translation: "compiled-source",
+                    files: [model, sourceUnit] }), sha).translation, "compiled-source");
+            }
+            assert.throws(() => validatePayload(payload({ translation: "source-proof" }), sha), /translation kind/);
+            assert.throws(() => validatePayload(payload({ translation: "unavailable" }), sha), /inconclusive/);
+            assert.equal(validatePayload(payload({ verdict: "inconclusive", translation: "unavailable", files: [] }), sha)
+                .translation, "unavailable");
+        });
+
         test("manual dispatch publishes evidence for a non-default-base PR without committing", async t => {
             const { args, commits, comments } = fixture(t, {
                 base: { ref: "proof-checker", sha: "b".repeat(40) },
@@ -240,6 +327,12 @@ function registerPublisherTests(backend) {
 for (const backend of ["fstar", "vercors", "sea-mlir"])
     registerPublisherTests(backend);
 
+nodeTest("sea-mlir tool calls preserve arguments and exits and kill unresponsive process trees within one minute",
+    { skip: process.platform === "win32", timeout: 75000 }, () => {
+        require("node:child_process").execFileSync("bash", [path.join(__dirname, "sea-mlir-tool.test.sh")],
+            { timeout: 70000, stdio: "pipe" });
+    });
+
 nodeTest("sea-mlir dispatch supports PRs targeting a non-default branch without branch writes", async t => {
     const { resolvePullRequest } = require("./publish-formal-audit.cjs");
     const sha = "a".repeat(40);
@@ -272,7 +365,7 @@ nodeTest("sea-mlir normalizes filename/content maps while retaining all publicat
         { "../Audit.mlir": "model" },
         { "Audit.mlir": "a", "AUDIT.mlir": "b" },
         { "Audit.mlir": { content: "nested model" } },
-        { "Audit.mlir": "x".repeat(65537) },
+        { "Audit.cpp": "x".repeat(65537) },
         Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`Audit${i}.mlir`, "model"])),
         null, "Audit.mlir",
     ])

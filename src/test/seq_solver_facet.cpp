@@ -31,7 +31,7 @@ Author:
 namespace {
 
     static void tst_ho_candidate_definitions(bool proofs, unsigned fail_at = 0, bool local_first = false) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         arith_util a(m);
