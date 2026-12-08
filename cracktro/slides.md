@@ -733,26 +733,40 @@ ranked: 2026-12-08
 why: Timeline SVG does not render in the capture: axis ticks and window labels collapse into one line of text, so the overlap is never seen.
 fix: Stepped timeline with three overlapping 30 h bars on a 12 h tick axis, highlight the shared region as Peak, label as schedule not data; title 'Each 30-hour look-back overlaps the last, so no failure slips between runs'.
 
-### Find new inputs, not new code {#smtlib-benchmark-finder}
+### New test inputs live outside the official set {#smtlib-benchmark-finder}
 
 #### Summary
 
-Three cards: the official SMT-LIB set (smtlib.org, Zenodo) as the known baseline; community repositories as the search space; a monthly discussion with cache memory to avoid repeats.
+An illustrative boundary map: a monthly GitHub search drops candidate SMT-LIB benchmark repositories next to the official set (smtlib.org, Zenodo, SMT-LIB/* repos); official ones are absorbed and skipped, unsure ones are kept, ones already reported move to cache memory, homework and empty repos are crossed out, and only new ones reach the monthly discussion.
 
 #### Keywords
 
-smt-lib, benchmarks, zenodo, community, monthly, cache memory
+smt-lib, benchmarks, zenodo, community, monthly, cache memory, exclusion, discussion
 
 #### Captions
 
-- Can an agent find bugs without reading code?
-- Yes: monthly it looks for new community benchmarks outside the official SMT-LIB set.
+- Can an agent find bugs without reading any code?
+- Yes, by finding new inputs. Once a month it searches GitHub for SMT-LIB benchmark repositories.
+- Anything in the official set is skipped. If it's unsure, it keeps the repo.
+- What about last month's finds? Cache memory remembers them, and homework or empty repos are dropped.
+- So the discussion lists only what's new, and those join the cache for next month.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Three cards: known official SMT-LIB benchmarks; searched community repositories; output, a monthly discussion that remembers what it already reported."}
+  {"type": "text", "text": "An illustrative boundary map; the dots are not real repositories. On the left, a dashed region holds the official SMT-LIB set: smtlib.org benchmark pages, the Zenodo smt-lib community, SMT-LIB/* repositories, and Z3 and its forks. A monthly GitHub search for SMT-LIB topics, .smt2 files and benchmark folders drops up to 200 candidates in the middle. Official ones move into the region and are skipped; an unsure one on the border is kept. Repositories reported in earlier months move to cache memory, and homework, empty or tiny repositories are crossed out. Only the new ones reach the monthly discussion, and then join cache memory."},
+  {"type": "table", "caption": "What happens to each candidate (workflow rules)", "columns": ["Candidate", "Outcome"], "rows": [["In the official set", "skipped"], ["Unsure whether official", "kept"], ["Already reported", "skipped (cache memory)"], ["Homework, empty or tiny", "filtered out"], ["New community repository", "listed in the discussion, then cached"]]}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: hierarchy, flow
+narrative-pattern: transformation
+techniques: custom:boundary-map, unit-chart
+composition: single
+animation: morph, progressive-reveal
+devices: annotation, direct-labels, highlight, evidence-drill
 
 #### Rank
 
