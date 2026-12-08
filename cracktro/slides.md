@@ -358,33 +358,41 @@ ranked: 2026-12-08
 why: Tiles are text boxes, so 18 names and outputs compete with the single highlighted PR writer; captions largely repeat on-slide labels.
 fix: Unit chart with highlight (slide-patterns 'one of N'): collapse tiles to unnamed squares coloured by output type, isolate code-simplifier — '17 agents report, one may propose code'.
 
-### Agents ask, the solver checks {#inspire}
+### Z3 checks everyone's reasoning; now agents check Z3 {#inspire}
 
 #### Summary
 
-A concept slide: a field of tiles mixing check and shield icons with sat, unsat, for-all and exists glyphs, standing for agents that propose and checks that verify.
+A role-reversal concept: four tool families (program verifiers, symbolic execution, test generators, type checkers) send questions to Z3 and get sat or unsat verdicts back; asked who checks Z3, the same tiles flip into the four agent jobs (code quality, bug hunting, proof checks, community) of the 18 agentic workflows, and the checks now point at Z3 itself.
 
 #### Keywords
 
-concept, inspiration, agents, solver, verification
+concept, role reversal, checker, verifiers, agents, code quality, bug hunting, proof checks, community
 
 #### Captions
 
-- Before the details, one idea: what do these agents have in common?
-- They propose; something stricter checks. Sometimes that's a person, sometimes it's a proof.
+- Verifiers, fuzzers, type checkers: they all hand their hardest questions to Z3. So who checks Z3?
+- Think about it. When Z3 says unsat, everyone above it just believes it.
+- Then the checker needs a checker of its own.
+- Right, and that's the flip. The same seats now hold agents: four jobs, eighteen workflows, every arrow pointing back at Z3.
+- Where do we start?
+- With the job closest to the code: keeping it clean.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A tiled pattern of check, shield, issue and pull request icons mixed with the words sat and unsat and the symbols for-all and exists."}
+  {"type": "text", "text": "Step 1: four tiles, program verifiers, symbolic execution, test generators and type checkers, around a Z3 disc; sat and unsat verdicts travel out from Z3 to each tool."},
+  {"type": "text", "text": "Step 2: the tools fade and the Z3 disc shows a question mark: who checks Z3?"},
+  {"type": "text", "text": "Step 3: the tiles flip into the four agent jobs: code quality 4 agents, bug hunting 5, proof checks 5, community 4, the 18 agentic workflows in .github/workflows. The arrows turn around and green checks travel in to Z3. Answer: now agents check Z3."},
+  {"type": "text", "text": "Step 4: the code quality tile stays lit: first job up."}
 ]
 
 #### Visualization
 
 slide-type: concept
-techniques: illustration
+techniques: custom:role-reversal, illustration
 composition: single
-animation: ambient
+animation: morph, progressive-reveal
+devices: predict-reveal, highlight, direct-labels, annotation
 
 #### Rank
 
