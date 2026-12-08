@@ -25,6 +25,9 @@ Notes:
 #include "util/union_find.h"
 #include "util/rational.h"
 
+class proto_model;
+class func_interp;
+
 namespace smt {
     class theory_special_relations : public theory {
 
@@ -132,6 +135,13 @@ namespace smt {
         special_relations_util         m_util;
         atoms                          m_atoms;
         unsigned_vector                m_atoms_lim;
+        // asserted equalities, they are added to relations that are created later.
+        struct eq_info {
+            literal    m_eq;
+            theory_var m_v1, m_v2;
+        };
+        svector<eq_info>               m_eqs;
+        unsigned_vector                m_eqs_lim;
         ptr_vector<app>                m_terms;
         obj_map<func_decl, relation*>  m_relations;
         bool_var2atom                  m_bool_var2atom;
@@ -166,7 +176,11 @@ namespace smt {
         void init_model_to(relation& r, model_generator& m);
         void init_model_po(relation& r, model_generator& m, bool is_reflexive);
         void init_model_plo(relation& r, model_generator& m);
-        void init_model_tc(relation& r, model_generator& m);
+        void init_model_tc(func_decl* tcf, model_generator& m, func_decl_set& done);
+        func_interp* mk_tc_table(func_decl* f, proto_model& mdl);
+        bool has_table_model(func_decl* f, proto_model& mdl) const;
+        bool is_reflexive_tc(func_decl* tcf) const;
+        bool is_transitive(func_decl* f) const;
         bool is_neighbour_edge(graph const& g, edge_id id) const;
         bool is_strict_neighbour_edge(graph const& g, edge_id id) const;
         bool disconnected(graph const& g, dl_var u, dl_var v) const;

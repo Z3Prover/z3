@@ -150,7 +150,18 @@ namespace smt {
         if (!m_relations.find(atm->get_decl(), r)) {
             r = alloc(relation, m_util.get_property(atm), atm->get_decl(), m);
             m_relations.insert(atm->get_decl(), r);
-            for (unsigned i = 0; i < m_atoms_lim.size(); ++i) r->push();
+            // the relation can be created during search, after equalities were asserted.
+            // They are added in the scopes where they were asserted.
+            unsigned j = 0;
+            for (unsigned i = 0; i <= m_atoms_lim.size(); ++i) {
+                unsigned lim = i < m_eqs_lim.size() ? m_eqs_lim[i] : m_eqs.size();
+                for (; j < lim; ++j) {
+                    auto const& e = m_eqs[j];
+                    r->new_eq_eh(e.m_eq, e.m_v1, e.m_v2);
+                }
+                if (i < m_atoms_lim.size())
+                    r->push();
+            }
         }
         expr* arg0 = atm->get_arg(0);
         expr* arg1 = atm->get_arg(1);
@@ -183,6 +194,7 @@ namespace smt {
         expr* t1 = get_expr(v1);
         expr* t2 = get_expr(v2);
         literal eq = mk_eq(t1, t2, false);
+        m_eqs.push_back({ eq, v1, v2 });
         for (auto const& kv : m_relations) {
             relation& r = *kv.m_value;
             if (!r.new_eq_eh(eq, v1, v2)) {
@@ -306,6 +318,29 @@ namespace smt {
                     r_graph.enable_edge(r_graph.add_edge(v1, v2, s_integer(0), ls));
                 }
             }
+        }
+
+        //
+        // A transitive relation is its own closure: TC(R)xy <=> Rxy.
+        // This holds for the other special relations and for nested closures.
+        // The theory of R decides the atoms.
+        //
+        if (is_transitive(f)) {
+            unsigned sz = r.m_asserted_atoms.size();
+            for (unsigned i = 0; i < sz; ++i) {
+                atom& a = *r.m_asserted_atoms[i];
+                expr_ref f_app(m.mk_app(f, get_expr(a.v1()), get_expr(a.v2())), m);
+                ensure_enode(f_app);
+                literal f_lit = ctx.get_literal(f_app);
+                ctx.mark_as_relevant(f_lit);
+                if (!a.phase())
+                    f_lit.neg();
+                if (ctx.get_assignment(f_lit) != l_true) {
+                    ctx.mk_th_axiom(get_id(), ~a.explanation(), f_lit);
+                    new_assertion = true;
+                }
+            }
+            return new_assertion ? l_false : l_true;
         }
 
         //
@@ -727,6 +762,7 @@ namespace smt {
             kv.m_value->push();
         }
         m_atoms_lim.push_back(m_atoms.size());
+        m_eqs_lim.push_back(m_eqs.size());
     }
 
     void theory_special_relations::pop_scope_eh(unsigned num_scopes) {
@@ -736,6 +772,8 @@ namespace smt {
         unsigned new_lvl = m_atoms_lim.size() - num_scopes;
         del_atoms(m_atoms_lim[new_lvl]);
         m_atoms_lim.shrink(new_lvl);
+        m_eqs.shrink(m_eqs_lim[new_lvl]);
+        m_eqs_lim.shrink(new_lvl);
         theory::pop_scope_eh(num_scopes);
     }
 
@@ -1224,23 +1262,92 @@ namespace smt {
     }
 
     void theory_special_relations::finalize_model(model_generator & mg) {
+        func_decl_set done;
         for (auto const& kv : m_relations)
             if (kv.m_value->m_property == sr_tc)
-                init_model_tc(*kv.m_value, mg);
+                init_model_tc(kv.m_value->decl(), mg, done);
     }
 
     /**
-       \brief model for the transitive closure of a relation f.
-       The interpretation of f is fixed to the finite set of pairs where f holds,
-       and the closure is the table of pairs connected by a non-empty path of f.
+       \brief the special relations over a Boolean range are transitive:
+       partial, linear, piecewise linear and tree orders, and transitive closures.
+     */
+    bool theory_special_relations::is_transitive(func_decl* f) const {
+        return m_util.is_special_relation(f) && !m_util.is_ac(f);
+    }
+
+    /**
+       \brief the closure of a partial, linear, piecewise linear or tree order is the order, it is reflexive.
+       For TC(TC(f)) it is the closure of f.
+     */
+    bool theory_special_relations::is_reflexive_tc(func_decl* tcf) const {
+        func_decl* f = m_util.get_relation(tcf);
+        while (m_util.is_tc(f))
+            f = m_util.get_relation(f);
+        return is_transitive(f);
+    }
+
+    /**
+       \brief the interpretation of an uninterpreted relation f is a finite table
+       when it has no else value or the else value is false.
+       It is not when f is a macro, the macros are added to the model after the theories.
+     */
+    bool theory_special_relations::has_table_model(func_decl* f, proto_model& mdl) const {
+        if (f->get_family_id() != null_family_id)
+            return false;
+        func_interp* fi = mdl.get_func_interp(f);
+        if (fi && !fi->is_partial() && !get_manager().is_false(fi->get_else()))
+            return false;
+        expr_ref def(get_manager());
+        for (unsigned i = 0; i < ctx.get_num_macros(); ++i)
+            if (ctx.get_macro_interpretation(i, def) == f)
+                return false;
+        return true;
+    }
+
+    /**
+       \brief model for the transitive closure tcf = TC(f).
+       When f is an uninterpreted relation, the interpretation of f is fixed to the finite set
+       of pairs where f holds, and the closure is the table of pairs connected by a non-empty path of f.
        Thus, the interpretation of the closure is exact with respect to the interpretation of f,
        and it can be used for model-based quantifier instantiation.
+       The closure is transitive, so TC(TC(g)) = TC(g): the model of TC(g) is built first and copied.
+       In the other cases, the base relation has no finite table in the model, and the closure
+       is approximated over the asserted TC atoms.
+       Quantifiers with such closures are not safe for MBQI, see model_checker::is_safe_for_mbqi.
      */
-    void theory_special_relations::init_model_tc(relation& r, model_generator& mg) {
-        ast_manager& m = get_manager();
-        func_decl* tcf = r.decl();
-        func_decl* f = to_func_decl(tcf->get_parameter(0).get_ast());
+    void theory_special_relations::init_model_tc(func_decl* tcf, model_generator& mg, func_decl_set& done) {
+        if (done.contains(tcf))
+            return;
+        done.insert(tcf);
+        func_decl* f = m_util.get_relation(tcf);
         proto_model& mdl = mg.get_model();
+        func_interp* tc = nullptr;
+        if (m_util.is_tc(f)) {
+            init_model_tc(f, mg, done);
+            if (func_interp* fi = mdl.get_func_interp(f))
+                tc = fi->copy();
+        }
+        else if (is_transitive(f)) {
+            // the order is its own closure.
+            if (mdl.get_func_interp(f)) {
+                ast_manager& m = get_manager();
+                sort* s = f->get_domain(0);
+                tc = alloc(func_interp, m, 2);
+                tc->set_else(m.mk_app(f, m.mk_var(0, s), m.mk_var(1, s)));
+            }
+        }
+        else if (has_table_model(f, mdl))
+            tc = mk_tc_table(f, mdl);
+
+        if (tc)
+            mdl.register_decl(tcf, tc);
+        else if (relation* r = nullptr; m_relations.find(tcf, r))
+            init_model_po(*r, mg, is_reflexive_tc(tcf));
+    }
+
+    func_interp* theory_special_relations::mk_tc_table(func_decl* f, proto_model& mdl) {
+        ast_manager& m = get_manager();
         func_interp* fi = mdl.get_func_interp(f);
         if (!fi) {
             fi = alloc(func_interp, m, 2);
@@ -1288,7 +1395,7 @@ namespace smt {
             }
         }
         tc->set_else(m.mk_false());
-        mdl.register_decl(tcf, tc);
+        return tc;
     }
 
     void theory_special_relations::display(std::ostream & out) const {
@@ -1320,8 +1427,10 @@ namespace smt {
         for (auto [f, r] : m_relations) {
             rels.insert(r->m_decl);
             // the model of the relation under a transitive closure is fixed by init_model_tc
-            if (r->m_property == sr_tc)
-                rels.insert(m_util.get_relation(r->m_decl));
+            for (func_decl* g = r->m_decl; m_util.is_tc(g); ) {
+                g = m_util.get_relation(g);
+                rels.insert(g);
+            }
         }
     }
 

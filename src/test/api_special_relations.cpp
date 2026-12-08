@@ -131,7 +131,86 @@ static void tst_tc_finite_domain(unsigned n, bool empty_relation) {
     Z3_del_context(ctx);
 }
 
+// Closures with a base relation that is not uninterpreted: TC(TC(R)) and TC(P) for a partial order P.
+// They cannot be written in SMT-LIB.
+static void tst_tc_bases() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_sort S = Z3_mk_uninterpreted_sort(ctx, Z3_mk_string_symbol(ctx, "S"));
+    Z3_sort domain[2] = { S, S };
+    Z3_func_decl R = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, "R"), 2, domain, Z3_mk_bool_sort(ctx));
+    Z3_func_decl TC = Z3_mk_transitive_closure(ctx, R);
+    Z3_func_decl TC2 = Z3_mk_transitive_closure(ctx, TC);
+    Z3_func_decl P = Z3_mk_partial_order(ctx, S, 0);
+    Z3_func_decl TCP = Z3_mk_transitive_closure(ctx, P);
+    Z3_ast a = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "a"), S);
+    Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), S);
+    Z3_ast c = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "c"), S);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), S);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), S);
+    auto app = [&](Z3_func_decl f, Z3_ast u, Z3_ast v) { Z3_ast args[2] = { u, v }; return Z3_mk_app(ctx, f, 2, args); };
+    auto forall_xy = [&](Z3_ast body) {
+        Z3_app bound[2] = { Z3_to_app(ctx, x), Z3_to_app(ctx, y) };
+        return Z3_mk_forall_const(ctx, 0, 2, bound, 0, nullptr, body);
+    };
+    // check the assertions, and that they evaluate to true in the model.
+    auto check = [&](std::vector<Z3_ast> const& fmls, Z3_lbool expected) {
+        Z3_solver s = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_params p = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, p);
+        Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "rlimit"), 500000);
+        Z3_solver_set_params(ctx, s, p);
+        Z3_params_dec_ref(ctx, p);
+        for (Z3_ast f : fmls)
+            Z3_solver_assert(ctx, s, f);
+        Z3_lbool r = Z3_solver_check(ctx, s);
+        if (r != expected)
+            std::cout << Z3_solver_to_string(ctx, s) << "\nproduced: " << r << " expected: " << expected
+                      << " " << (r == Z3_L_UNDEF ? Z3_solver_get_reason_unknown(ctx, s) : "") << "\n";
+        ENSURE(r == expected);
+        if (r == Z3_L_TRUE) {
+            Z3_model m = Z3_solver_get_model(ctx, s);
+            Z3_model_inc_ref(ctx, m);
+            for (Z3_ast f : fmls) {
+                if (Z3_is_quantifier_forall(ctx, f))
+                    continue;
+                Z3_ast v = nullptr;
+                ENSURE(Z3_model_eval(ctx, m, f, true, &v));
+                if (Z3_get_bool_value(ctx, v) != Z3_L_TRUE)
+                    std::cout << Z3_model_to_string(ctx, m) << "\n" << Z3_ast_to_string(ctx, f) << " evaluates to " << Z3_ast_to_string(ctx, v) << "\n";
+                ENSURE(Z3_get_bool_value(ctx, v) == Z3_L_TRUE);
+            }
+            Z3_model_dec_ref(ctx, m);
+        }
+        Z3_solver_dec_ref(ctx, s);
+    };
+
+    // the closure is transitive: TC(TC(R)) = TC(R).
+    check({ app(R, a, b), app(R, b, c), app(TC2, a, c), Z3_mk_not(ctx, app(TC2, c, a)), Z3_mk_not(ctx, app(TC2, a, a)) }, Z3_L_TRUE);
+    check({ app(TC2, a, b), app(TC2, b, c), Z3_mk_not(ctx, app(TC, a, c)) }, Z3_L_FALSE);
+    check({ app(TC2, a, b), Z3_mk_not(ctx, app(TC, a, b)) }, Z3_L_FALSE);
+    check({ app(TC2, a, b), Z3_mk_not(ctx, app(TC2, b, a)), Z3_mk_not(ctx, app(TC, b, a)) }, Z3_L_TRUE);
+    check({ app(TC2, a, b), forall_xy(Z3_mk_not(ctx, app(R, x, y))) }, Z3_L_FALSE);
+    check({ app(TC2, a, b), app(TC, b, c), forall_xy(Z3_mk_implies(ctx, app(TC2, x, y), app(TC, x, y))) }, Z3_L_TRUE);
+
+    // the closure of a partial order is the partial order, it is reflexive.
+    check({ Z3_mk_not(ctx, app(TCP, a, a)) }, Z3_L_FALSE);
+    check({ Z3_mk_not(ctx, app(TCP, a, b)), Z3_mk_eq(ctx, a, b) }, Z3_L_FALSE);
+    check({ app(TCP, a, a), app(TCP, a, b) }, Z3_L_TRUE);
+    check({ app(P, a, b), app(P, b, c), Z3_mk_not(ctx, app(TCP, a, c)) }, Z3_L_FALSE);
+    check({ app(P, a, b), app(P, b, c), app(TCP, a, c), Z3_mk_not(ctx, app(TCP, c, a)) }, Z3_L_TRUE);
+    check({ forall_xy(Z3_mk_not(ctx, app(TCP, x, y))) }, Z3_L_FALSE);
+    // the atoms of P are created after b = a is asserted, the equality is added to P.
+    check({ Z3_mk_not(ctx, app(TCP, b, a)), Z3_mk_or(ctx, 2, std::vector<Z3_ast>{ Z3_mk_eq(ctx, b, a), app(TCP, a, c) }.data()) }, Z3_L_TRUE);
+
+    Z3_del_context(ctx);
+}
+
 static void tst_transitive_closure() {
+    tst_tc_bases();
+
     for (unsigned n = 1; n <= 4; ++n) {
         tst_tc_finite_domain(n, false);
         tst_tc_finite_domain(n, true);
