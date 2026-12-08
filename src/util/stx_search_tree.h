@@ -187,6 +187,15 @@ namespace stx {
         virtual bool contributes_to_signature() const { return false; }
 
         virtual void append_constraints(vector<constraint_i const*>& out) const {}
+
+        // Monotone count of queries this facet answered from state outside
+        // the signature, e.g. an entailment proved by branch-local
+        // arithmetic facts. A non-contributing facet may report
+        // is_satisfied() while holding such state (consistent, not empty);
+        // ignoring it is sound only while no step is justified by it. The
+        // engine therefore does not cache the verdict of a node whose own
+        // steps raised this count, nor the verdicts of its ancestors.
+        virtual unsigned num_hidden_entailments() const { return 0; }
     };
 
     /**
@@ -524,6 +533,9 @@ namespace stx {
             scoped_ptr<split_iterator_i>           m_iter;                // resumable remaining branches, if any
             edge                                   m_last_edge;
             char const*                            m_split_rule = nullptr;
+            // cache_eligible() of a conflict raised inside a split's scope,
+            // evaluated before that scope is popped.
+            bool                                   m_split_conflict_eligible = false;
         };
 
         unsigned                              m_next_facet_id = 0;
@@ -544,6 +556,10 @@ namespace stx {
         // `depth_cutoff` instead of overflowing the native stack.
         unsigned                               m_raw_dfs_depth = 0;
         static const unsigned                  m_max_raw_dfs_depth = 3000;
+        // Hidden entailments (facet_i::num_hidden_entailments) already
+        // charged to returned dfs() calls; lets each call separate the
+        // queries made by its own steps from those of its descendants.
+        unsigned                               m_hidden_charged = 0;
         // Starting bound for solve()'s doubling loop. This is a
         // performance floor only; deeper retries still happen normally on
         // `depth_cutoff`.
@@ -651,6 +667,8 @@ namespace stx {
         // depend on that excluded state, so it must not be cached or used
         // to prune via the cache - the node simply opts out, forfeiting
         // its own caching benefit without risking an unsound hit elsewhere.
+        // A facet that is satisfied but not empty must in addition count
+        // every use of its state (see facet_i::num_hidden_entailments).
         bool cache_eligible(node const& n) const {
             for (facet_id id = 0; id < n.num_facets(); ++id) {
                 if (!n.has_facet(id))
@@ -660,6 +678,14 @@ namespace stx {
                     return false;
             }
             return true;
+        }
+
+        unsigned hidden_entailments(node const& n) const {
+            unsigned k = 0;
+            for (facet_id id = 0; id < n.num_facets(); ++id)
+                if (n.has_facet(id))
+                    k += n.facet(id).num_hidden_entailments();
+            return k;
         }
 
         // Canonical constraint list: concatenate every contributing
@@ -1034,6 +1060,7 @@ namespace stx {
                     if (m_proof_tracker)
                         m_proof_tracker->finish_step(n, sp->name(), committed);
                     if (n.is_conflict()) {
+                        frame.m_split_conflict_eligible = cache_eligible(n);
                         return false;
                     }
                     if (committed) {
@@ -1064,6 +1091,7 @@ namespace stx {
                     if (m_proof_tracker)
                         m_proof_tracker->finish_step(n, sp->name(), committed);
                     if (n.is_conflict()) {
+                        frame.m_split_conflict_eligible = cache_eligible(n);
                         return false;
                     }
                     if (committed) {
@@ -1113,6 +1141,17 @@ namespace stx {
             if (m_proof_tracker)
                 m_proof_tracker->begin(n, in_edge ? in_edge->rule_name() : nullptr);
 
+            // Hidden entailments raised by this node's own steps
+            // (propagation, splitting, resuming its split), i.e. excluding
+            // those already charged to child calls. A verdict justified by
+            // them is not a function of the signature: it is not cached and
+            // is reported impure to the parent.
+            unsigned const hidden_start = hidden_entailments(n);
+            unsigned const charged_start = m_hidden_charged;
+            auto own_hidden = [&]() {
+                return hidden_entailments(n) - hidden_start - (m_hidden_charged - charged_start);
+            };
+
             // --- dot trace: open this node's record, linked to the
             // current path via m_dot_stack, before any children recurse.
             int dot_id = dot_trace_open(in_edge);
@@ -1137,7 +1176,7 @@ namespace stx {
             }
             else if (sr == simplify_result::conflict) {
                 result = search_result::unsat;
-                pure_out = cache_eligible(n);
+                pure_out = cache_eligible(n) && own_hidden() == 0;
                 if (pure_out && !cache_hit)
                     cache_insert(n);
             }
@@ -1158,7 +1197,10 @@ namespace stx {
                     }
                     else if (n.is_conflict()) {
                         result = search_result::unsat;
-                        pure_out = cache_eligible(n);
+                        // The conflict was raised inside a split's scope,
+                        // which is gone now; its eligibility was checked
+                        // there (see extend_node).
+                        pure_out = frame.m_split_conflict_eligible && cache_eligible(n) && own_hidden() == 0;
                         if (pure_out)
                             cache_insert(n);
                     }
@@ -1205,13 +1247,14 @@ namespace stx {
                             for (dep_tracker d : n.conflict_deps())
                                 joined = m_dep_mgr.mk_join(joined, d);
                             n.set_conflict(br_children_failed, joined);
-                            pure_out = all_children_pure && cache_eligible(n);
+                            pure_out = all_children_pure && cache_eligible(n) && own_hidden() == 0;
                             if (pure_out)
                                 cache_insert(n);
                         }
                     }
                 }
             }
+            m_hidden_charged += own_hidden();
             dot_trace_close(dot_id, result, n);
             if (m_proof_tracker)
                 m_proof_tracker->end(n, result);

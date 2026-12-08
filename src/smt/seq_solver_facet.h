@@ -98,6 +98,7 @@ namespace seq {
         proof_manager*    m_dm;
         unsigned          m_pushed_at_scope = 0; // trail scope level at which the backend scope currently in effect was pushed (0 = none pushed yet)
         model_ref         m_model;                       // arithmetic model captured by clone() at a sat leaf
+        mutable unsigned  m_num_hidden_entailments = 0;  // positive implies() answers; monotone, not trailed
 
         // Pairs the backend push for a trail scope with the matching pop.
         class scope_trail : public ::trail {
@@ -152,7 +153,10 @@ namespace seq {
         eq_tree::dep_tracker conflict_dep() const override { return m_solver.unsat_core(); }
 
         // Probe whether `c` is implied without permanently asserting it.
+        // The backend's facts are not part of the cache signature, so every
+        // positive answer is counted as a hidden entailment.
         lbool implies(expr* c, eq_tree::dep_tracker* core = nullptr) const override;
+        unsigned num_hidden_entailments() const override { return m_num_hidden_entailments; }
         bool value(expr* e, rational& v) const override;
         bool value(expr* e, expr_ref& v) const override;
         std::ostream& display(std::ostream& out) const override;
