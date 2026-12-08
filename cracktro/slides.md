@@ -485,37 +485,40 @@ ranked: 2026-12-08
 why: At the last step the findings column is empty, leaving a dead left third, and 'CACHE MEMORY' is labelled twice, splitting attention.
 fix: data-stories.md §8 part-to-whole sorting recipe (unit chart that keeps the 12 finding units visible as they route) with one cache-memory annotation; title: 'Twelve findings in, two issues out, the rest in one report'
 
-### Old layer, new layer, one weekly diff {#tactic-to-simplifier}
+### Nine tactics became simplifiers {#tactic-to-simplifier}
 
 #### Summary
 
-Two cards contrast tactics (goal-based, ADD_TACTIC) with simplifiers (expression-based, ADD_SIMPLIFIER); a code block then shows the dependent_expr_state_tactic wrapper the agent proposes, from propagate_values2.
+A measured layer-lift timeline. Left, the der tactic's goal-walking class morphs into the PR #8730 wrapper that registers der_simplifier on the simplifier layer. Right, all 18 issues the weekly agent filed (Feb 21 to Apr 11 2026) appear as chips in the tactic layer; at the peak the 9 that became merged Copilot PRs lift into the simplifier layer. The last step rings nnf and normalize-bounds, each filed three times because the duplicate check searches open issues only.
 
 #### Keywords
 
-tactics, simplifiers, dependent_expr_state_tactic, migration, propagate_values
+tactics, simplifiers, dependent_expr_state_tactic, der, migration, issues, copilot, nnf, normalize-bounds, duplicates
 
 #### Captions
 
-- Z3 has tactics and simplifiers. What's the difference?
-- Tactics work on whole goals; simplifiers on single expressions, and they're newer.
-- So the agent migrates them?
-- It proposes one wrapper at a time, as an issue.
+- Z3 has two layers: tactics on whole goals, and newer simplifiers. What does this agent do with them?
+- Each week it names a tactic that has no simplifier, in an issue.
+- Take der: Copilot turned its eighty-seven line class into a wrapper around a new simplifier.
+- How often did that happen?
+- The agent filed eighteen issues from February to April.
+- And nine of the eighteen landed: Copilot wrote each port and a maintainer merged it.
+- What about the rest?
+- nnf and normalize-bounds came back three times each, because the duplicate check only searches open issues.
 
 #### Reading
 
-[
-  {"type": "text", "text": "Two cards: tactic, works on whole goals; simplifier, works on one expression."},
-  {"type": "code", "text": "return alloc(dependent_expr_state_tactic, m, p, [](auto& m, auto& p, auto &s) { return alloc(propagate_values, m, p, s); });"}
-]
+[{"type": "text", "text": "Left: der_tactic.cpp, a tactic class that walks the goal, morphs into the PR #8730 version: an inline mk_der_tactic that wraps der_simplifier in dependent_expr_state_tactic, with both ADD_TACTIC and ADD_SIMPLIFIER registrations (87 goal lines deleted, 42 added in der_simplifier.h). Right: a timeline of all 18 issues labelled tactic-to-simplifier, one chip per issue in the tactic layer. The 9 that led to merged pull requests, each written by Copilot and merged by a maintainer, rise into the simplifier layer. nnf and normalize-bounds were filed three times each because the duplicate check searches open issues only."}, {"type": "table", "caption": "Issues labelled tactic-to-simplifier, 2026 (measured, Z3Prover/z3, as of Dec 8 2026)", "columns": ["Issue", "Filed", "Tactic", "Merged PR"], "rows": [["#8716", "Feb 21", "der", "#8730"], ["#8717", "Feb 21", "nnf", "none"], ["#8718", "Feb 21", "bvarray2uf", "#8729"], ["#8719", "Feb 21", "max-bv-sharing", "#8727"], ["#8720", "Feb 21", "factor", "#8725"], ["#8721", "Feb 21", "cofactor-term-ite", "#8726"], ["#8777", "Feb 26", "blast-term-ite", "#8780"], ["#8778", "Feb 26", "bv1-blast", "#8779"], ["#8950", "Mar 12", "injectivity", "#8955"], ["#8951", "Mar 12", "purify-arith", "none"], ["#8952", "Mar 12", "special-relations", "#8954"], ["#9134", "Mar 26", "nnf", "none"], ["#9135", "Mar 26", "normalize-bounds", "none"], ["#9136", "Mar 26", "reduce-bv-size", "none"], ["#9229", "Apr 4", "nnf", "none"], ["#9230", "Apr 4", "fpa2bv", "none"], ["#9231", "Apr 4", "normalize-bounds", "none"], ["#9279", "Apr 11", "normalize-bounds", "none"]]}]
 
 #### Visualization
 
-slide-type: code
-techniques: code-listing
+slide-type: data
+analytical-intent: temporal, part-to-whole
+narrative-pattern: transformation, accumulation
+techniques: custom:layer-lift-timeline, code-listing
 composition: juxtaposed
-animation: progressive-reveal
-devices: direct-labels
+animation: morph, progressive-reveal
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
