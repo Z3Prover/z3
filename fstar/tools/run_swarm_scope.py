@@ -126,7 +126,7 @@ def accepted_receipts(path, context, lane, inputs):
 
 def measure(checker, source, paths, output, commit, *, fair=False, timeout_seconds=120, replay_fn=replay):
     args = SimpleNamespace(checker=checker, corpus=source, inputs=paths,
-                           corpus_commit=commit, output=output, max_cases=0, checker_arg=[] if fair else ['--readable'],
+                           corpus_commit=commit, output=output, max_cases=0, checker_arg=['--readable'],
                            solver_timeout_ms=10000, case_timeout_seconds=120,
                            total_timeout_seconds=600 if fair else timeout_seconds,
                            memory_limit_mb=4096, fair_share_timeout=fair)
@@ -182,7 +182,7 @@ def run(root, source, phase="baseline", *, replay_fn=replay):
                        "regressions": Path(__file__).with_name("run_checker_regressions.py"),
                        "bootstrap": root / "pulse-swarm-prepare-wsl.sh"}.items()},
                    "toolchain": toolchain_context(root, task),
-                   "checker_arguments": [], "solver_timeout_ms": 10000, "memory_limit_mb": 4096}
+                   "checker_arguments": ["--readable"], "solver_timeout_ms": 10000, "memory_limit_mb": 4096}
         accepted = accepted_receipts(root / "accepted-previous/accepted-benchmarks.json",
                                      context, task["lane"], inputs)
         archive = root / "accepted/accepted-benchmarks.json"

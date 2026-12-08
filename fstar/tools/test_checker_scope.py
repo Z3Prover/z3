@@ -648,7 +648,7 @@ class SwarmScopeTests(unittest.TestCase):
         root = self.make_round("first")
         self.execute(root)
         self.assertEqual(self.calls, [self.names, ["partial.smt2"]])
-        self.assertEqual(self.checker_args, [[], ["--readable"]])
+        self.assertEqual(self.checker_args, [["--readable"], ["--readable"]])
         ledger = run_swarm_scope.read_json(root / "accepted/accepted-benchmarks.json")
         self.assertEqual([entry["git_path"] for entry in ledger["accepted"]], ["accept.smt2", "later.smt2"])
         selected = run_swarm_scope.read_json(root / "output/selected-cases.json")
@@ -671,6 +671,41 @@ class SwarmScopeTests(unittest.TestCase):
         selected = run_swarm_scope.read_json(root / 'output/selected-cases.json')
         self.assertEqual(selected[0]['git_path'], 'later.smt2')
 
+    def test_mode_sensitive_pending_counts_reproduce_in_the_readable_context(self):
+        root = self.make_round("readable")
+
+        def mode_sensitive_replay(args):
+            self.fake_replay(args)
+            path = args.output / "results.jsonl"
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            for row in rows:
+                for query in row["queries"]:
+                    if query.get("verdict") == "PARTIAL":
+                        query["pending"] = 13 if "--readable" in args.checker_arg else 11
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+        with mock.patch.object(run_swarm_scope, "toolchain_context", return_value=self.chain):
+            run_swarm_scope.run(root, self.source, replay_fn=mode_sensitive_replay)
+        repair = run_swarm_scope.read_json(root / "output/repair-selection.json")
+        self.assertTrue(repair["needs_repair"])
+        self.assertEqual(repair["queries"][0]["pending"], 13)
+        baseline = json.loads((root / "output/baseline/results.jsonl").read_text())
+        self.assertEqual(repair["queries"], baseline["queries"])
+
+    def test_plain_mode_accept_receipts_cannot_skip_readable_scope_replays(self):
+        first = self.make_round("plain-receipts")
+        self.execute(first)
+        archive = first / "accepted/accepted-benchmarks.json"
+        ledger = run_swarm_scope.read_json(archive)
+        ledger["context"]["checker_arguments"] = []
+        run_swarm_scope.write_json(archive, ledger)
+        second = self.make_round("readable-scope", first)
+        self.calls.clear()
+        self.execute(second)
+        self.assertEqual(self.calls[0], self.names)
+        summary = run_swarm_scope.read_json(second / "output/scope/summary.json")
+        self.assertEqual(summary["skipped_accepted"], 0)
+
     def test_unstable_or_incomplete_selection_tries_the_next_partial_and_retains_evidence(self):
         self.partial_names.add("later.smt2")
         for name in ("unstable", "incomplete"):
@@ -685,7 +720,7 @@ class SwarmScopeTests(unittest.TestCase):
                 run_swarm_scope.write_json(root / "task.json", task)
                 self.execute(root)
                 self.assertEqual(self.calls, [self.names, ["partial.smt2"], ["later.smt2"]])
-                self.assertEqual(self.checker_args, [[], ["--readable"], ["--readable"]])
+                self.assertEqual(self.checker_args, [["--readable"], ["--readable"], ["--readable"]])
                 selected = run_swarm_scope.read_json(root / "output/selected-cases.json")
                 self.assertEqual([entry["git_path"] for entry in selected], ["later.smt2"])
                 summary = run_swarm_scope.read_json(root / "output/scope/summary.json")
