@@ -1057,7 +1057,7 @@ ranked: 2026-12-08
 why: Single static step: big number, output card and quote are laid side by side so nothing builds to the noop rule; encoding is cards, not a mechanism.
 fix: slide-patterns 'before/after' with progressive reveal: backlog column of issues → ≤20 comment marks land on a few → summary discussion → peak on the noop rule; title 'Twenty notes at most, and silence must be declared'
 
-### A first draft, every week {#release-notes-updater}
+### Commits in, a release-notes draft out {#release-notes-updater}
 
 #### Notes
 
@@ -1065,23 +1065,37 @@ illustrative
 
 #### Summary
 
-Three sources the agent reads (scripts/VERSION.txt, RELEASE_NOTES.md, changes since the last release) beside an illustrative draft shape posted as a [Release Notes] discussion.
+A flow: scripts/VERSION.txt, the commits since the last release tag (counted with git log) and RELEASE_NOTES.md merge into a read-only Copilot agent; real commit subjects become house-style bullets with pull request links in an illustrative [Release Notes] discussion, while a dependency bump is left out; a maintainer applies the draft to RELEASE_NOTES.md, which styles the next one.
 
 #### Keywords
 
-release notes, version, changelog, weekly, discussion
+release notes, version, changelog, weekly, discussion, commits
 
 #### Captions
 
-- Who writes release notes?
-- A person, but the agent keeps a weekly draft in the file's own style.
+- Release notes usually get written in a rush, right before a tag. What if a draft were already waiting?
+- Every week the agent reads three things: the next version, the last release, and every commit since.
+- Terse commit subjects come out as bullets in the file's own voice, each linked to its pull request, and the build noise stays out.
+- So does it ever edit the release notes?
+- Never. It can only post the discussion; a maintainer pastes it in, and that edit teaches next week's draft.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Reads: VERSION.txt, RELEASE_NOTES.md, changes since the last release."},
-  {"type": "code", "text": "Illustrative draft: Version 4.x.y, with sections for new features, bug fixes and performance."}
+  {"type": "table", "caption": "Inputs the agent reads, at commit 477eea1", "columns": ["Source", "Value", "Used for"], "rows": [["scripts/VERSION.txt", "5.5.0.0", "the version heading"], ["git log --no-merges z3-5.5.0..477eea1", "32 commits, Dec 4 to 8, 2026 (measured)", "the content"], ["RELEASE_NOTES.md", "opens with Version 5.5.0", "the last release and the house style"]]},
+  {"type": "code", "text": "[Release Notes] discussion (illustrative)\nVersion X.Y.Z\n==============\n- Drop the objectives of the last optimization on pop, fixes #12003, https://github.com/Z3Prover/z3/pull/12011\n- Opt-in alpha-equivalent quantifier interning, fixes #11906, https://github.com/Z3Prover/z3/pull/11916\n(left out: Bump pypa/gh-action-pypi-publish, a build tweak)"},
+  {"type": "text", "text": "The agent can only post the discussion; a maintainer applies it to RELEASE_NOTES.md, which sets the style of the next draft."}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: flow
+narrative-pattern: transformation, journey
+techniques: flow-diagram, unit-chart
+composition: single
+animation: progressive-reveal
+devices: highlight, annotation, evidence-drill
 
 #### Rank
 
