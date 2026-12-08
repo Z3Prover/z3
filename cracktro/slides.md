@@ -1201,22 +1201,47 @@ ranked: 2026-12-08
 why: Orange outlines box five of eight rows plus two chips, so the accent competes with itself and no one Peak stands out; one step despite a progressive-reveal classification.
 fix: visual-language 'timeline/strip plot on a log-frequency axis' (position before grouping), reveal fast→slow and accent only workflow-suggestion-agent as Peak; title 'Proofs on every PR, and an agent that proposes new agents weekly'
 
-### Who checks Z3? Agents propose. Maintainers decide. {#finale}
+### Agents propose. Maintainers decide. {#finale}
 
 #### Summary
 
-The recap: agents that simplify, hunt bugs, check proofs and inform the community; read-only agents, safe outputs and a human at every merge; a link to the workflows folder.
+A callback recap: the four agent jobs from the role reversal (code quality 4, bug hunting 5, proof checks 5, community 4: 18 agents) each hand over what their band showed: a pull request that expires after a day, issue #10704 (two crashes, one root cause), a PR comment where PARTIAL stays PARTIAL, a discussion or a declared noop. The shortcut, a push straight to Z3's branch, is struck (0 of 18 may push; 17 report, 1 may open a PR). The Peak: every proposal converges on one maintainer gate, the only arrow into master, and the question "Who checks Z3?" becomes "Agents propose. Maintainers decide."
 
 #### Keywords
 
-finale, recap, safe outputs, maintainers, agents propose
+finale, recap, callback, safe outputs, maintainers, agents propose, human gate
 
 #### Captions
 
-- So, who checks the checker?
-- Agents propose: code, issues, proofs. Maintainers decide.
-- Thanks! Where can people look?
-- In the Z3 repository, under .github/workflows.
+- So, who checks Z3? The same four jobs we flipped earlier: eighteen agents.
+- And what do they actually hand over?
+- What each band showed: a pull request that expires in a day, one issue for two crashes, a proof comment that keeps PARTIAL as PARTIAL, a discussion or a declared noop.
+- Couldn't one just push the fix?
+- None can. Zero of eighteen may push; seventeen only report, one may open a pull request.
+- So where does it all go?
+- Through one person. Every proposal lands on a maintainer, the only way into master. Agents propose; maintainers decide.
+- Where can people look?
+- The Z3 repository, under .github/workflows.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Step 1: Who checks Z3? Four job tiles: code quality 4 agents, bug hunting 5, proof checks 5, community 4, 18 agents in all; Z3's master branch waits on the right."},
+  {"type": "text", "text": "Step 2: each job hands over one proposal: a pull request that expires after a day, issue #10704 (two crashes, one root cause), a PR comment where PARTIAL stays PARTIAL, a discussion or a declared noop."},
+  {"type": "text", "text": "Step 3: a dashed shortcut from the proposals straight to Z3 is crossed out: push to a branch, 0 of 18; 17 report, 1 may open a PR."},
+  {"type": "text", "text": "Step 4, the Peak: all four proposals converge on one maintainer, who reviews and merges or not; only that arrow reaches Z3 master. The title becomes: Agents propose. Maintainers decide."},
+  {"type": "text", "text": "Step 5: Show evidence opens the code-simplifier safe output (create-pull-request, expires: 1d) beside a link to github.com/Z3Prover/z3 .github/workflows."}
+]
+
+#### Visualization
+
+slide-type: diagram
+analytical-intent: flow, part-to-whole
+narrative-pattern: accumulation, reveal
+techniques: flow-diagram, illustration
+composition: single
+animation: progressive-reveal, staged-transition
+devices: predict-reveal, highlight, direct-labels, evidence-drill
 
 #### Rank
 
