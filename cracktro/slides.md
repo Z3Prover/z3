@@ -1058,28 +1058,43 @@ community, issues, release notes, research, cadence
 - Last band: the community. Are these agents public-facing?
 - Yes, so they're the most carefully capped.
 
-### Read the backlog, answer in place {#issue-backlog-processor}
+### Twenty notes at most, and silence must be declared {#issue-backlog-processor}
 
 #### Summary
 
-A big number, at most 20 comments per run, beside the [Issue Backlog] discussion output; then a quoted rule from the prompt that every run must end with create-discussion or noop.
+A batch of 30 open issues, the most the agent reads per run every two days; speech bubbles land on at most 20 of them (add-comment max: 20), so at least 10 of every batch get no note; the whole batch rolls up into one [Issue Backlog] discussion that closes the previous one; the peak shows the only two ways a run may end, create-discussion or noop, with exiting silently crossed out.
 
 #### Keywords
 
-issues, backlog, triage, add-comment, discussion, noop
+issues, backlog, triage, add-comment, discussion, noop, cap, close-older-discussions
 
 #### Captions
 
-- Every two days it reads open issues. How chatty is it?
-- At most twenty comments a run, plus one summary discussion.
-- And if it finds nothing?
-- It must still say so: every run ends with a discussion or a noop.
+- Every two days it picks up thirty open issues. How many get an answer?
+- Twenty at most. The cap means a third of every batch hears nothing, which keeps inboxes quiet.
+- So where does the rest of what it learns go?
+- Into one backlog discussion for maintainers, and the previous one closes, so there's only ever one to read.
+- And a run that finds nothing worth saying?
+- It still has to say so. A run ends in a discussion or a noop; walking away silently isn't an exit.
 
 #### Reading
 
 [
-  {"type": "text", "text": "At most 20 comments per run. Output: an [Issue Backlog] discussion. Rule: You MUST call either create-discussion or noop before finishing."}
+  {"type": "text", "text": "Step 1: a grid of 30 issue tiles, one run's batch: up to 30 open issues every 2 days."},
+  {"type": "text", "text": "Step 2: speech bubbles appear on 20 tiles and the other 10 fade: at most 20 notes, so at least 10 of every 30 get none. Config limits, not a recorded run."},
+  {"type": "text", "text": "Step 3: the batch flows into one discussion, [Issue Backlog] Backlog Analysis - [Date], with sections Recommended for closure, Duplicates / merge candidates, Suggested fixes, Needs more information and Notable issues; close-older-discussions closes the previous report."},
+  {"type": "text", "text": "Step 4: two exits, create-discussion (findings posted) and noop (nothing to report); a third, exit silently, is crossed out. Quote: You MUST call either create-discussion or noop before finishing."}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole, flow
+narrative-pattern: accumulation, reveal
+techniques: unit-chart, custom:two-exits
+composition: single
+animation: progressive-reveal
+devices: highlight, direct-labels, annotation, evidence-drill
 
 #### Rank
 
