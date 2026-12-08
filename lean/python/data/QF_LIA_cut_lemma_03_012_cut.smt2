@@ -1,5 +1,5 @@
 ; The bounds of one cut lemma of z3test's QF_LIA cut_lemmas/20-vars/cut_lemma_03_012
-; (examples/python/data/QF_LIA_cut_lemma_03_012.smt2), as z3 refuted that file on
+; (lean/python/data/QF_LIA_cut_lemma_03_012.smt2), as z3 refuted that file on
 ; 2026-12-04 under its default search (sat.branching.stale_lowest true, upstream
 ; 04cb620f2): th-lemma 2447, a cut of 28 literals whose negations are the 26 distinct
 ; bounds below over twenty Int variables, with no coefficients in its hint. Each

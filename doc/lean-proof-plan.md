@@ -18,9 +18,9 @@ developed.
 
 ## Current integration status (2026-10-02)
 
-`examples/python/proof_certificate.py` saves a native Z3 proof as JSON.
-`examples/python/proof_to_lean.py` translates that proof into Lean source and
-checks it. `examples/python/proof_preprocessing.py` checks that simplification
+`lean/python/proof_certificate.py` saves a native Z3 proof as JSON.
+`lean/python/proof_to_lean.py` translates that proof into Lean source and
+checks it. `lean/python/proof_preprocessing.py` checks that simplification
 steps preserve proof evidence connecting the result to the original assertions.
 `scripts/check_lean.sh` invokes the Lean version specified in
 `lean/lean-toolchain`. These tools currently support selected proofs over
@@ -31,8 +31,8 @@ The Python script `scripts/proofs/proof_matrix.py` in
 runs input files through Z3 with different proof-generation and checking
 settings, then reports the results. Its automated tests and sample input files
 also live in that repository. With `--lean`, the script uses
-`examples/python/proof_certificate.py` to save a native Z3 proof and
-`examples/python/proof_to_lean.py` to check it with Lean.
+`lean/python/proof_certificate.py` to save a native Z3 proof and
+`lean/python/proof_to_lean.py` to check it with Lean.
 
 The `releaseClang` job in `.github/workflows/ci.yml` requires Lean to accept the
 proof for every Boolean example, reported as `lean-verified`. It saves the
@@ -302,12 +302,12 @@ order in which milestones 3 to 5 proceed.
 
 ## First milestone deliverables
 
-- `examples/python/proof_certificate.py`: opt-in CLI and Python exporter using
+- `lean/python/proof_certificate.py`: opt-in CLI and Python exporter using
   existing APIs; no solver algorithm or public API changes.
 - Versioned, topologically ordered JSON encoding of native ASTs, preserving
   declaration identity and complete arguments.
-- Documentation in `examples/python/README` and CMake example integration.
-- `examples/python/test_proof_certificate.py`: focused coverage of exact native
+- Documentation in `lean/python/README.md`.
+- `lean/python/test_proof_certificate.py`: focused coverage of exact native
   DAG preservation, source/assertion binding,
   sharing, Boolean operators, named assertions, lexer/query restrictions, CLI
   behavior, and error paths. Run this in the existing Python-wheel CI job,
@@ -330,7 +330,7 @@ Run `./scripts/check_lean.sh` to build/check it, or
 `.txt` inputs are accepted, and files may import `Z3Proofs`.
 
 The helper rechecks imported modules and enables warnings as errors. It checks
-Lean source, not JSON. The separate `examples/python/proof_to_lean.py` consumer
+Lean source, not JSON. The separate `lean/python/proof_to_lean.py` consumer
 validates JSON and invokes the helper before publishing generated Lean source.
 Installation and usage are documented in `lean/README.md`.
 
@@ -345,8 +345,8 @@ longer than an earlier one of the same text). So "rechecks imported modules"
 above holds for the modules of a chain only in that each was checked by the
 process that compiled it, in the same run.
 
-The reconstruction tests (`examples/python/test_proof_to_lean*.py`) check
-Lean through `examples/python/lean_test_support.py`. Most of their
+The reconstruction tests (`lean/python/test_proof_to_lean*.py`) check
+Lean through `lean/python/lean_test_support.py`. Most of their
 certificates check in a tenth of a second, while each run of the helper
 spends about half a second starting Lean, so the tests check each
 certificate once, with its `#print axioms` report in the same run; build
@@ -466,7 +466,7 @@ supported. Two resource cliffs remain, both on the Lean side:
   literals with `(h.resolve_left n)` instead of one `Or.elim` case split per
   literal; the old forms created metavariables per level and took 36 s
   (200-operand clause-log and-elim) and 9 s (260-literal resolution), now
-  about 7 s and under a second. `examples/python/test_proof_to_lean_wide.py`
+  about 7 s and under a second. `lean/python/test_proof_to_lean_wide.py`
   covers 200-260 operands through both cores. Still open: at 600 operands the
   outlined proof steps (more than 500 proof nodes) exceed the heartbeat limit
   on a step with a hundred quadratic `_inputs` projections, and
@@ -479,7 +479,7 @@ families are the benchmark for this fragment.
 ## Preprocessing evidence audit
 
 Before expanding the checker further, exercise native simplifiers explicitly.
-`examples/python/proof_preprocessing.py` compares the simplifier API
+`lean/python/proof_preprocessing.py` compares the simplifier API
 (`solve-eqs` wrapping `SimpleSolver`) with the `solve-eqs`/`smt` tactic chain,
 each with proof generation off and on. It records elimination and search
 statistics separately from proof validity and checks every available native
@@ -1712,7 +1712,7 @@ DAG. The BubbleSort file now exports in 10 s and verifies in about a minute
 of Lean (standard axioms); the lemma is a 1.1 MB script of 9,841 steps.
 Tests: `test_proof_to_lean_lia.py`
 (`test_bounded_model_checking_circuit_verifies_through_one_cnf_lemma`, the
-file itself under `examples/python/data`, through Lean),
+file itself under `lean/python/data`, through Lean),
 `test_proof_certificate.py` (interned keys), and the shape tests of
 `test_proof_to_lean.py`, `test_proof_to_lean_uf.py`,
 `test_proof_to_lean_uflia.py`, `test_proof_to_lean_arith.py` updated to the
@@ -2577,7 +2577,7 @@ where the old text needs more than 400,000;
 fact leaves the lemma to its fallback, and without the fallback, with a
 proof dropped, or with two proofs exchanged Lean rejects the certificate;
 slow: 1,600 pairs under the exporter's limit, and
-`simple_startup_15nodes` itself, copied to `examples/python/data`;
+`simple_startup_15nodes` itself, copied to `lean/python/data`;
 `test_a_fact_that_fails_under_a_bullet_or_is_left_open_is_caught`: a
 false fact whose tactic fails under a bullet and a fact whose proof stops
 with its goal open leave the lemma to its fallback when written by
@@ -2942,7 +2942,7 @@ at 600 operands (1,139,147 to 1,147,361 bytes), 0.6% at 1,200, and 0.2% at
 2,400, and Lean's time does not (2.7 s and 5.2 s before and after, 27.7 s
 before and 26.1 s after). No sample text grows.
 
-Tests: `examples/python/test_proof_to_lean_wide.py`:
+Tests: `lean/python/test_proof_to_lean_wide.py`:
 `test_and_elim_out_of_a_chunked_conjunction_starts_from_its_tail_theorems`
 (checked by Lean; 257 operands: the last operand alone in the last chunk,
 the one before it the last of its chunk; 288: both in a full last chunk),
@@ -3195,7 +3195,7 @@ Sokoban's export is otherwise unchanged (solve 0.7 s, trim 1.2 s, replay
 33.2 s). The texts of the four files that verified before grow by 0.04 to
 2.7% (the chunk names and theorems); Lean takes 17 to 67% less time on them.
 
-Tests: `examples/python/test_proof_to_lean_wide.py`
+Tests: `lean/python/test_proof_to_lean_wide.py`
 (`TestChunkedConjunctionDefinitions`, `TestChunkedConjunctionsClauseLog`;
 the 16,000-operand conjunction and the 8,000-operand and-elim are slow
 tests). They include the chunks of a term and of a Boolean distinct
@@ -4119,7 +4119,7 @@ the goal before the split, so the split and its other branches are dropped
 
 Results:
 
-- `tf_10` (now `examples/python/data/QF_IDL_ckt_PROP1_tf_10.smt2`) verifies
+- `tf_10` (now `lean/python/data/QF_IDL_ckt_PROP1_tf_10.smt2`) verifies
   in 3 s at 1 GB.
 - BubbleSort's cnf proof shrinks from about ten thousand steps to 853, and
   the file checks in 9 s at 1.8 GB (about a minute at 4.5 GB before).
@@ -5554,7 +5554,7 @@ still falls back to the untrimmed log with a warning. Every `lean` process of
 detected" instead of exhausting the machine. Tests: `test_proof_certificate.py`
 (`test_logs_of_a_few_kilobytes_are_trimmed`), `test_proof_to_lean_uf.py`
 (`test_moderate_logs_are_trimmed_by_default`, on the train-gate benchmark in
-`examples/python/data`), `scripts/tests/test_check_lean.py`.
+`lean/python/data`), `scripts/tests/test_check_lean.py`.
 
 More logs now reach the trimmer, and with them three open trimmer bugs, each
 handled by the untrimmed fallback (a `RuntimeWarning`, one wasted run):

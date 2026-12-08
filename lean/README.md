@@ -28,9 +28,9 @@ under `regressions/proofs/lean/`; the commands below assume a z3test checkout
 next to this repository. From the repository root:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_certificate.py \
+PYTHONPATH=build/python python3 lean/python/proof_certificate.py \
   ../z3test/regressions/proofs/lean/unit_resolution.smt2 > /tmp/unit_resolution.json
-PYTHONPATH=build/python python3 examples/python/proof_to_lean.py \
+PYTHONPATH=build/python python3 lean/python/proof_to_lean.py \
   ../z3test/regressions/proofs/lean/unit_resolution.smt2 /tmp/unit_resolution.json \
   -o /tmp/unit_resolution.lean
 ```
@@ -47,9 +47,9 @@ For linear real arithmetic the exporter rebuilds the `sat.smt` clause log and
 needs the z3 executable:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_certificate.py --z3 build/z3 \
+PYTHONPATH=build/python python3 lean/python/proof_certificate.py --z3 build/z3 \
   ../z3test/regressions/proofs/lean/lra_farkas.smt2 > /tmp/lra_farkas.json
-PYTHONPATH=build/python python3 examples/python/proof_to_lean.py \
+PYTHONPATH=build/python python3 lean/python/proof_to_lean.py \
   ../z3test/regressions/proofs/lean/lra_farkas.smt2 /tmp/lra_farkas.json \
   -o /tmp/lra_farkas.lean
 ```
@@ -133,7 +133,7 @@ witnesses as parameters so the split proof stays axiom-free. A rewrite that fall
 back to its truth table can exceed Lean's resource limits; failures never
 publish a proof.
 Parsing and SMT-to-Lean statement translation remain trusted frontend components.
-See [the exporter documentation](../examples/python/README) for the exact scope
+See [the exporter documentation](python/README.md) for the exact scope
 and trust boundary.
 
 ## Sequence and regex semantics (Z3SeqProofs)
@@ -186,7 +186,7 @@ above: `theory_nseq` now builds a real proof DAG for its search derivations
 `proof_tracker_i` callback hooked into the search engine itself, with
 fact-level derivations named per rule across essentially every facet, e.g.
 `"seq-mem-derivative"` and `"seq-mem-nullable"` for the two conflict kinds
-this library's `Derivatives.lean` models). But `examples/python/
+this library's `Derivatives.lean` models). But `lean/python/
 proof_to_lean.py` does not yet recognize a `Seq` fragment or generate
 certificates that invoke `Z3SeqProofs`'s theorems against that DAG. That
 extension is tracked as follow-up work; `OP_SEQ_PROOF`'s actual rule names
@@ -248,7 +248,7 @@ The opt-in harness distinguishes real preprocessing from a pass skipped in
 proof mode:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_preprocessing.py \
+PYTHONPATH=build/python python3 lean/python/proof_preprocessing.py \
   ../z3test/regressions/proofs/lean/boolean_solve_eqs.smt2 --require-search
 ```
 
