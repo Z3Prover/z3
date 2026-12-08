@@ -1,0 +1,773 @@
+# Cracktro slide list
+
+Ordered slides of this deck, linked by stable Id (`#<id>`), never by position. Format: one `###` section
+`<Heading> {#<id>}` per slide, then `####` fields Notes (optional: `illustrative`), Summary, Keywords, Captions,
+Visualization (optional, agent-only: `key: value` lines classifying the drawn visualization; see the skill's
+`visual-language.md`).
+Band headers are generated from `BANDS` in deck.js (they have no deck/ file); list them too, with a Summary starting `Band header (<band>):`.
+This deck is about the Z3 Theorem Prover and the agentic workflows in `.github/workflows/*.md` that help maintain it
+(one `deck/<id>.js` per slide, loaded by a script tag in index.html). Workflow facts are cited from the repository at a pinned commit.
+
+### z3 {#title}
+
+#### Summary
+
+The title: the Z3 Theorem Prover and the agents that help maintain it, with a link to the Z3Prover/z3 repository.
+
+#### Keywords
+
+z3, theorem prover, smt, agentic workflows, title
+
+#### Captions
+
+- Welcome! Today: Z3, and the agents that help keep it sharp. Where do we start?
+- With the solver itself, then the eighteen agentic workflows that run in its repository.
+
+### The solver {#z3}
+
+#### Summary
+
+Band header (product): what Z3 is, which theories it reasons about, where it runs and what it does beyond sat.
+
+#### Keywords
+
+z3, smt solver, product, overview
+
+#### Captions
+
+- First section: Z3 itself. What is it, in one sentence?
+- A solver that tells you whether constraints can all be true, and if so, shows you how.
+
+### Ask a question, get a model {#z3-sat-or-unsat}
+
+#### Summary
+
+A small SMT-LIB query with three constraints over two integers; Z3 answers sat and returns the model y = 0, x = 7, verified with the z3-solver package.
+
+#### Keywords
+
+smt-lib, sat, unsat, model, check-sat, get-model, query
+
+#### Captions
+
+- Here's a query: x greater than two, y less than ten, x plus two y equals seven. Is that possible?
+- Z3 says sat, and hands back a model: x is seven, y is zero.
+- And if it were impossible?
+- Then it says unsat, and that answer is a proof of impossibility.
+
+#### Reading
+
+[
+  {"type": "code", "text": "(declare-const x Int) (declare-const y Int) (assert (> x 2)) (assert (< y 10)) (assert (= (+ x (* 2 y)) 7)) (check-sat) (get-model)"},
+  {"type": "text", "text": "Z3 answers sat, with the model x = 7, y = 0."}
+]
+
+### Eight theories, one solver {#z3-theories}
+
+#### Summary
+
+A grid of eight cards naming the theories Z3 reasons about, such as integers, reals, bit-vectors, arrays, strings and datatypes.
+
+#### Keywords
+
+theories, arithmetic, bit-vectors, arrays, strings, sequences, datatypes, quantifiers
+
+#### Captions
+
+- So it's not just integers?
+- No: bit-vectors for machine code, arrays for memory, strings, datatypes, all in one solver.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Eight cards, one per family of theories Z3 supports, from arithmetic to datatypes."}
+]
+
+### Call it from your language {#z3-everywhere}
+
+#### Summary
+
+The languages Z3 can be called from: C, C++, Python, .NET, Java, JavaScript, OCaml, Go and Julia.
+
+#### Keywords
+
+bindings, api, python, java, dotnet, javascript, ocaml, go, julia
+
+#### Captions
+
+- Do I need to write SMT-LIB by hand?
+- No: Z3 has bindings for nine languages, from C to Julia, so you call it from your own code.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A row of language names: C, C++, Python, .NET, Java, JavaScript, OCaml, Go and Julia."}
+]
+
+### More than yes or no {#z3-beyond-sat}
+
+#### Summary
+
+Two code cards: Optimize maximizes 3x + 2y subject to x + y ≤ 10, giving x = 10, y = 0 (verified); tactics compose simplify, solve-eqs and smt into a strategy.
+
+#### Keywords
+
+optimize, maximize, tactics, strategy, simplify, solve-eqs
+
+#### Captions
+
+- Is a yes or no all you get?
+- No: Optimize finds the best model, here x ten and y zero, and tactics let you script how Z3 solves.
+
+#### Reading
+
+[
+  {"type": "code", "text": "o = Optimize(); o.add(x + y <= 10, x >= 0, y >= 0); o.maximize(3 * x + 2 * y); o.check() gives sat; o.model() gives x = 10, y = 0."},
+  {"type": "code", "text": "t = Then('simplify', 'solve-eqs', 'smt'); t(goal)"}
+]
+
+### The agents {#the-agents}
+
+#### Summary
+
+Band header (agents): the size of the Z3 codebase, the maintenance pain points and the inventory of 18 agentic workflows.
+
+#### Keywords
+
+agents, agentic workflows, inventory, codebase
+
+#### Captions
+
+- Next: the agents. Why would a solver need them?
+- Because the codebase is big, and a few maintainers can't read all of it every day.
+
+### A large codebase, a small team {#z3-codebase}
+
+#### Summary
+
+Four figures about the repository: about 796k lines, 2,262 source files, 209 test sources and 39 plain CI workflows.
+
+#### Keywords
+
+codebase, lines of code, files, tests, ci, scale
+
+#### Captions
+
+- How big is big?
+- Around 796 thousand lines across 2,262 files, with 209 test sources and 39 ordinary CI workflows.
+
+#### Reading
+
+[
+  {"type": "table", "caption": "Z3 repository at a glance", "columns": ["Measure", "Value"], "rows": [["Lines of code", "about 796k"], ["Source files", "2,262"], ["Test sources", "209"], ["Plain CI workflows", "39"]]}
+]
+
+### Three jobs nobody has time for {#z3-pain-points}
+
+#### Summary
+
+Three cards revealed in turn naming maintenance jobs that are easy to postpone: keeping code clean, hunting bugs and checking proofs.
+
+#### Keywords
+
+maintenance, pain points, code quality, bugs, proofs
+
+#### Captions
+
+- So what slips first?
+- Cleanup, bug hunting, and proof checking: important, never urgent.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Three cards, one per job that tends to slip: code quality, bug hunting and proof checks."}
+]
+
+### 18 agents, four jobs {#agent-inventory}
+
+#### Summary
+
+The 18 agentic workflows in .github/workflows grouped into four columns: code quality, bug hunting, proof checks and community.
+
+#### Keywords
+
+inventory, workflows, code quality, bug hunting, proof checks, community
+
+#### Captions
+
+- How many agents are there?
+- Eighteen, in four groups: quality, bugs, proofs and community. Each gets a section next.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Four columns list the 18 workflows: code quality, bug hunting, proof checks and community."}
+]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: part-to-whole
+narrative-pattern: overview-to-detail
+techniques: table
+composition: panels
+animation: none
+devices: direct-labels
+
+### Agents ask, the solver checks {#inspire}
+
+#### Summary
+
+A concept slide: a field of tiles mixing check and shield icons with sat, unsat, for-all and exists glyphs, standing for agents that propose and checks that verify.
+
+#### Keywords
+
+concept, inspiration, agents, solver, verification
+
+#### Captions
+
+- Before the details, one idea: what do these agents have in common?
+- They propose; something stricter checks. Sometimes that's a person, sometimes it's a proof.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A tiled pattern of check, shield, issue and pull request icons mixed with the words sat and unsat and the symbols for-all and exists."}
+]
+
+#### Visualization
+
+slide-type: concept
+techniques: illustration
+composition: single
+animation: ambient
+
+### Code quality {#code-quality}
+
+#### Summary
+
+Band header (quality): agents that simplify code, check conventions, migrate tactics and compare language bindings.
+
+#### Keywords
+
+code quality, refactoring, conventions, bindings
+
+#### Captions
+
+- First band of agents: code quality. Do they touch code?
+- One of them does, and only through a pull request.
+
+### The agent proposes, a maintainer merges {#code-simplifier-flow}
+
+#### Summary
+
+A five-stage flow: a daily schedule (skipped while a previous PR is open) starts a read-only Copilot agent; threat detection scans its patch; a create-pull-request safe output opens a labelled PR that expires after a day; a maintainer decides. Nodes link to the YAML lines.
+
+#### Keywords
+
+code-simplifier, safe outputs, pull request, read-only, threat detection, maintainer
+
+#### Captions
+
+- The code simplifier runs daily. Can it push to master?
+- No. The agent is read-only; its only write is one labelled pull request.
+- And if nobody reviews it?
+- It expires after a day, and a person decides either way.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A left-to-right flow: daily schedule, read-only Copilot agent, threat detection, pull request safe output, maintainer. The trigger, agent and pull request nodes open the matching lines of code-simplifier.md."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: flow-diagram
+composition: single
+animation: progressive-reveal
+devices: direct-labels, evidence-drill
+
+### One concrete issue, one long report {#code-conventions-analyzer}
+
+#### Summary
+
+A checklist from the analyzer's prompt (naming, .clang-format, includes, error handling, C++20 features) beside its two outputs: one std::initializer_list refactoring issue and a discussion report.
+
+#### Keywords
+
+code conventions, clang-format, modern c++, initializer_list, issue, discussion
+
+#### Captions
+
+- What does the conventions agent look for?
+- Naming, formatting, includes, error handling, and modern C++ features.
+- Does all of that become issues?
+- Just one concrete refactoring; the rest goes into a discussion.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Left: a checklist of convention areas. Right: two outputs, a primary issue for one initializer_list refactoring and a secondary analysis discussion."}
+]
+
+### Old layer, new layer, one weekly diff {#tactic-to-simplifier}
+
+#### Summary
+
+Two cards contrast tactics (goal-based, ADD_TACTIC) with simplifiers (expression-based, ADD_SIMPLIFIER); a code block then shows the dependent_expr_state_tactic wrapper the agent proposes, from propagate_values2.
+
+#### Keywords
+
+tactics, simplifiers, dependent_expr_state_tactic, migration, propagate_values
+
+#### Captions
+
+- Z3 has tactics and simplifiers. What's the difference?
+- Tactics work on whole goals; simplifiers on single expressions, and they're newer.
+- So the agent migrates them?
+- It proposes one wrapper at a time, as an issue.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Two cards: tactic, works on whole goals; simplifier, works on one expression."},
+  {"type": "code", "text": "return alloc(dependent_expr_state_tactic, m, p, [](auto& m, auto& p, auto &s) { return alloc(propagate_values, m, p, s); });"}
+]
+
+#### Visualization
+
+slide-type: code
+techniques: code-listing
+composition: juxtaposed
+animation: progressive-reveal
+devices: direct-labels
+
+### Same feature, eight bindings {#api-coherence-checker}
+
+#### Notes
+
+illustrative
+
+#### Summary
+
+An illustrative grid of four placeholder features across eight bindings (Java, .NET, C++, Python, JS, OCaml, Go, Rust) with dashed gap cells, showing the shape of the agent's daily discussion.
+
+#### Keywords
+
+api coherence, bindings, rust, python, java, gaps, discussion
+
+#### Captions
+
+- Nine languages call Z3. Do they all expose the same API?
+- Not quite. Daily, the agent compares a few APIs and lists the gaps.
+- Are these real gaps on the slide?
+- No, the grid is illustrative; the real list lives in the discussion.
+
+#### Reading
+
+[
+  {"type": "table", "caption": "Illustrative coherence grid (not real report data)", "columns": ["API", "Java", ".NET", "C++", "Python", "JS", "OCaml", "Go", "Rust"], "rows": [["Feature A", "yes", "yes", "yes", "yes", "yes", "yes", "yes", "yes"], ["Feature B", "yes", "yes", "yes", "yes", "gap", "yes", "yes", "gap"], ["Feature C", "yes", "yes", "yes", "yes", "yes", "yes", "gap", "yes"], ["Feature D", "yes", "gap", "yes", "yes", "yes", "yes", "yes", "yes"]]}
+]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison
+narrative-pattern: contrast
+techniques: heatmap
+composition: single
+animation: none
+devices: highlight
+
+### Bug hunting {#bug-hunting}
+
+#### Summary
+
+Band header (bugs): agents that read sanitizer logs, run static analyzers, triage tool output, watch benchmarks and look for new test inputs.
+
+#### Keywords
+
+bug hunting, sanitizers, static analysis, benchmarks
+
+#### Captions
+
+- Next band: bug hunting. Do the agents find bugs themselves?
+- Mostly they run or read tools, then decide what's worth a person's time.
+
+### CI finds it, an agent explains it {#memory-safety-report}
+
+#### Summary
+
+A four-stage flow: the Memory Safety Analysis CI workflow completes on master, workflow_run starts a Copilot agent that reads ASan and UBSan logs, and a safe output files at most one labelled issue. Nodes link to the YAML lines.
+
+#### Keywords
+
+memory safety, asan, ubsan, workflow_run, issue, sanitizers
+
+#### Captions
+
+- Sanitizers already run in CI. What does the agent add?
+- It starts when that run finishes, reads the logs, and writes one readable issue, at most.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A flow: Memory Safety Analysis CI, workflow_run trigger, Copilot agent, one issue. The trigger and issue nodes open lines of memory-safety-report.md."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: flow-diagram
+composition: single
+animation: progressive-reveal
+devices: direct-labels, evidence-drill
+
+### The agent runs the analyzer {#csa-analysis}
+
+#### Summary
+
+Commands the agent runs weekly: scan-build around CMake configure and build, writing an HTML report; then a fallback card and a discussion output with reproduce steps.
+
+#### Keywords
+
+clang static analyzer, scan-build, static analysis, weekly, discussion
+
+#### Captions
+
+- Static analysis on Z3 takes ages. Who waits for it?
+- The agent: weekly, up to three hours, under scan-build, then it writes up findings.
+
+#### Reading
+
+[
+  {"type": "code", "text": "scan-build cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Debug; scan-build -o /tmp/csa-report --html-title \"Z3 CSA Report\" ..."},
+  {"type": "text", "text": "Fallback: clang --analyze through CMake flags. Output: a discussion of findings by checker."}
+]
+
+### Tool output in, triage out {#a3-python}
+
+#### Notes
+
+illustrative
+
+#### Summary
+
+A narrowing funnel with illustrative widths: a3-python scans the Python bindings, the agent reads each finding, keeps likely true positives and files one issue only if several are found.
+
+#### Keywords
+
+a3-python, python, triage, false positives, funnel, issue
+
+#### Captions
+
+- Analyzers are noisy. Doesn't that flood the tracker?
+- Not here: the agent keeps likely true positives, and files an issue only when there are several.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A funnel narrowing in four steps: a3 scans the bindings; the agent reads findings; keeps likely true positives; files one issue only if several. Widths are illustrative."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: funnel
+composition: single
+animation: progressive-reveal
+devices: direct-labels
+
+### Every 12 hours, look back 30 {#compare-stats-anomaly-reporter}
+
+#### Summary
+
+A timeline: runs at 30, 42 and 54 hours each read the previous 30 hours, so windows overlap; each run posts a discussion and close-older-discussions keeps only the newest.
+
+#### Keywords
+
+benchmarks, anomalies, crashes, cron, overlap, close-older-discussions
+
+#### Captions
+
+- It runs every twelve hours but reads thirty. Why?
+- So windows overlap and a transient failure between runs is still seen.
+- Won't that pile up duplicate threads?
+- No, older discussions are closed automatically.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A timeline from 0 to 60 hours. Runs at 30, 42 and 54 hours each cover the previous 30 hours, so consecutive windows overlap by 18 hours."}
+]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal
+narrative-pattern: accumulation
+techniques: timeline
+composition: single
+animation: progressive-reveal
+devices: direct-labels
+
+### Find new inputs, not new code {#smtlib-benchmark-finder}
+
+#### Summary
+
+Three cards: the official SMT-LIB set (smtlib.org, Zenodo) as the known baseline; community repositories as the search space; a monthly discussion with cache memory to avoid repeats.
+
+#### Keywords
+
+smt-lib, benchmarks, zenodo, community, monthly, cache memory
+
+#### Captions
+
+- Can an agent find bugs without reading code?
+- Yes: monthly it looks for new community benchmarks outside the official SMT-LIB set.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Three cards: known official SMT-LIB benchmarks; searched community repositories; output, a monthly discussion that remembers what it already reported."}
+]
+
+### Proof checks {#proof-checks}
+
+#### Summary
+
+Band header (proof): agents that produce formal evidence on pull requests with F*, Dafny, Lean and SeaHorn, and one that repairs the F* checker from Pulse CI runs.
+
+#### Keywords
+
+proof, formal verification, fstar, dafny, lean, seahorn
+
+#### Captions
+
+- Now the deepest band: proofs. On a solver?
+- Yes: these agents check that changed solver code still means what it should.
+
+### Formal evidence on every PR {#fstar-nfv-audit}
+
+#### Summary
+
+A five-stage gate flow: a pull request touching src/** or fstar/** starts a Copilot agent with F* and no checkout; publishing requires the agent to succeed and threat detection to pass; a custom safe-output job posts artifacts and one PR comment. Nodes link to the YAML lines.
+
+#### Keywords
+
+fstar, formal verification, pull_request_target, safe outputs, threat detection, custom job
+
+#### Captions
+
+- An agent writes F* proofs on every PR?
+- On PRs that touch sources, yes, and it states what it didn't cover.
+- What stops a bad result from being posted?
+- Two gates: the agent must succeed and threat detection must pass.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A flow: pull request trigger, Copilot agent with F*, gate one agent succeeded, gate two threat detection, publish-fstar-audit job. The first and last nodes open lines of fstar-nfv-audit.md."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: flow-diagram
+composition: single
+animation: progressive-reveal
+devices: direct-labels, evidence-drill
+
+### A prover inside a sandbox {#nfv-pr-review}
+
+#### Summary
+
+Three nested boundaries: the read-only nfv-source-context session, the agent sandbox driven by sandbox_driver.py (500 turns, 360 minutes), and pinned Dafny or Lean 4.19.0 at the core.
+
+#### Keywords
+
+nfv, dafny, lean, sandbox, workflow_call, prototype
+
+#### Captions
+
+- Running provers on untrusted PR code sounds risky.
+- So it's layered: a read-only context pass, a sandbox, then pinned provers inside.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Three nested rings: outer, nfv-source-context, a read-only workflow_call session; middle, the agent sandbox with up to 500 turns and 360 minutes; inner, pinned Dafny or Lean 4.19.0."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: custom:nested-boundaries
+composition: nested
+animation: progressive-reveal
+devices: direct-labels
+
+### Compile an extract, never the PR {#sea-mlir-nfv-audit}
+
+#### Summary
+
+A toolchain of chips (C/C++ extract, Clang 18, SeaHorn, sea-mlir, verdict) and three rules: only isolated extracts, the bundled release solver rather than a PR-built Z3, and verdicts labelled proved, counterexample or inconclusive.
+
+#### Keywords
+
+seahorn, sea-mlir, clang, counterexample, extracts, trusted solver
+
+#### Captions
+
+- Why not just build the PR and check it?
+- Because then you'd verify a solver with itself. It compiles small extracts and uses the release solver.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Toolchain: C/C++ extract, Clang 18, SeaHorn, sea-mlir, verdict. Rules: isolated extracts only; trusted release solver; verdict proved, counterexample or inconclusive."}
+]
+
+### A loop that refuses half-proofs {#pulse-checker-repair}
+
+#### Summary
+
+A four-node loop: a Pulse CI run, the agent reading its evidence, an artifact-backed issue, and the checker re-tested on the next run; then two verdict badges: ACCEPT means obligation-free, PARTIAL is coverage debt.
+
+#### Keywords
+
+pulse, fstar, checker, workflow_run, partial, coverage debt
+
+#### Captions
+
+- What does this agent repair?
+- The F* checker, using evidence from Pulse CI runs.
+- And if a proof is only partly done?
+- PARTIAL stays PARTIAL: it's debt, never relabelled as a pass.
+
+#### Reading
+
+[
+  {"type": "text", "text": "A loop of four nodes: Pulse CI run, agent reads evidence, artifact-backed issue, checker re-tested. Badges: ACCEPT, obligation-free; PARTIAL, coverage debt."}
+]
+
+#### Visualization
+
+slide-type: diagram
+techniques: custom:cycle-diagram
+composition: single
+animation: progressive-reveal
+devices: direct-labels
+
+### Community {#community}
+
+#### Summary
+
+Band header (community): agents that triage the issue backlog, draft release notes, track research and suggest new agents, plus the cadence of all 18.
+
+#### Keywords
+
+community, issues, release notes, research, cadence
+
+#### Captions
+
+- Last band: the community. Are these agents public-facing?
+- Yes, so they're the most carefully capped.
+
+### Read the backlog, answer in place {#issue-backlog-processor}
+
+#### Summary
+
+A big number, at most 20 comments per run, beside the [Issue Backlog] discussion output; then a quoted rule from the prompt that every run must end with create-discussion or noop.
+
+#### Keywords
+
+issues, backlog, triage, add-comment, discussion, noop
+
+#### Captions
+
+- Every two days it reads open issues. How chatty is it?
+- At most twenty comments a run, plus one summary discussion.
+- And if it finds nothing?
+- It must still say so: every run ends with a discussion or a noop.
+
+#### Reading
+
+[
+  {"type": "text", "text": "At most 20 comments per run. Output: an [Issue Backlog] discussion. Rule: You MUST call either create-discussion or noop before finishing."}
+]
+
+### A first draft, every week {#release-notes-updater}
+
+#### Notes
+
+illustrative
+
+#### Summary
+
+Three sources the agent reads (scripts/VERSION.txt, RELEASE_NOTES.md, changes since the last release) beside an illustrative draft shape posted as a [Release Notes] discussion.
+
+#### Keywords
+
+release notes, version, changelog, weekly, discussion
+
+#### Captions
+
+- Who writes release notes?
+- A person, but the agent keeps a weekly draft in the file's own style.
+
+#### Reading
+
+[
+  {"type": "text", "text": "Reads: VERSION.txt, RELEASE_NOTES.md, changes since the last release."},
+  {"type": "code", "text": "Illustrative draft: Version 4.x.y, with sections for new features, bug fixes and performance."}
+]
+
+### 18 agents, eight rhythms {#agent-cadence}
+
+#### Summary
+
+All 18 agentic workflows grouped by trigger: every PR (3), after CI (2), when called (1), every 12 hours (1), daily (3), every 2 days (1), weekly (5), monthly (2); academic-citation-tracker and workflow-suggestion-agent are highlighted.
+
+#### Keywords
+
+cadence, schedule, triggers, academic citations, workflow suggestions
+
+#### Captions
+
+- When do all these agents run?
+- Proof checks on every PR, others daily to monthly. Even new agents get suggested weekly, by an agent.
+
+#### Reading
+
+[
+  {"type": "table", "caption": "The 18 agentic workflows by trigger", "columns": ["When", "Workflows"], "rows": [["Every PR", "fstar-nfv-audit, nfv-pr-review, sea-mlir-nfv-audit"], ["After CI", "memory-safety-report, pulse-checker-repair"], ["When called", "nfv-source-context"], ["Every 12 h", "compare-stats-anomaly-reporter"], ["Daily", "code-simplifier, code-conventions-analyzer, api-coherence-checker"], ["Every 2 days", "issue-backlog-processor"], ["Weekly", "csa-analysis, a3-python, tactic-to-simplifier, release-notes-updater, workflow-suggestion-agent"], ["Monthly", "smtlib-benchmark-finder, academic-citation-tracker"]]}
+]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: temporal
+narrative-pattern: overview-to-detail
+techniques: table
+composition: single
+animation: progressive-reveal
+devices: highlight
+
+### Who checks Z3? Agents propose. Maintainers decide. {#finale}
+
+#### Summary
+
+The recap: agents that simplify, hunt bugs, check proofs and inform the community; read-only agents, safe outputs and a human at every merge; a link to the workflows folder.
+
+#### Keywords
+
+finale, recap, safe outputs, maintainers, agents propose
+
+#### Captions
+
+- So, who checks the checker?
+- Agents propose: code, issues, proofs. Maintainers decide.
+- Thanks! Where can people look?
+- In the Z3 repository, under .github/workflows.

@@ -12,3 +12,5 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
+
+cracktro/** text=auto eol=lf
