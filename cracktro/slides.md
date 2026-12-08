@@ -618,34 +618,44 @@ bug hunting, sanitizers, static analysis, benchmarks
 - Next band: bug hunting. Do the agents find bugs themselves?
 - Mostly they run or read tools, then decide what's worth a person's time.
 
-### CI finds it, an agent explains it {#memory-safety-report}
+### Two crashes, one root cause, one fix {#memory-safety-report}
 
 #### Summary
 
-A four-stage flow: the Memory Safety Analysis CI workflow completes on master, workflow_run starts a Copilot agent that reads ASan and UBSan logs, and a safe output files at most one labelled issue. Nodes link to the YAML lines.
+Two real AddressSanitizer traces from the weekly Memory Safety Analysis run (PID 5482 in tst_seq_rewriter, PID 5494 in seq_monadic_test) show the same five heap-use-after-free frames; the shared frame asserted_formulas.cpp:176 lights up in both. The agent's one issue, #10704, names that line as the root cause, and a timeline shows Copilot's PR #10707 merging 18 h 23 m after the issue was filed. Evidence opens the issue body with the prompt lines behind it, and the one-issue safe output.
 
 #### Keywords
 
-memory safety, asan, ubsan, workflow_run, issue, sanitizers
+memory safety, asan, ubsan, heap-use-after-free, stack trace, root cause, asserted_formulas, expr_ref, workflow_run, issue 10704, pr 10707
 
 #### Captions
 
-- Sanitizers already run in CI. What does the agent add?
-- It starts when that run finishes, reads the logs, and writes one readable issue, at most.
+- Sanitizer CI already prints crash traces. What does an agent add on top?
+- It reads them side by side. Here two different tests crashed, and their traces share the same five frames.
+- So it's really one bug, not two?
+- One. The issue it filed points at line 176 of asserted_formulas.cpp, where has_quantifiers reads an expression the rewriter just freed.
+- And did anyone act on it?
+- Same day. Copilot opened a four-line fix that afternoon, and it merged eighteen hours after the issue was filed.
 
 #### Reading
 
 [
-  {"type": "text", "text": "A flow: Memory Safety Analysis CI, workflow_run trigger, Copilot agent, one issue. The trigger and issue nodes open lines of memory-safety-report.md."}
+  {"type": "text", "text": "Two AddressSanitizer traces from the Memory Safety Analysis run on 2026-08-31, both heap-use-after-free, READ of 4 bytes."},
+  {"type": "table", "caption": "Access frames, identical in both traces", "columns": ["Frame", "Function", "Location"], "rows": [["#0", "ast::get_kind() const", "ast.h:509:62"], ["#1", "is_app(ast const*)", "ast.h:973:54"], ["#2", "has_quantifiers(expr const*)", "ast.h:1465:12"], ["#3", "asserted_formulas::assert_expr(expr*, app*)", "asserted_formulas.cpp:176:26"], ["#4", "asserted_formulas::assert_expr(expr*)", "asserted_formulas.cpp:183:5"]]},
+  {"type": "text", "text": "PID 5482 came from tst_seq_rewriter and PID 5494 from seq_monadic_test. Frame #3 is highlighted in both."},
+  {"type": "text", "text": "The agent filed issue #10704, labelled bug, memory-safety and automated-analysis, naming one root cause: has_quantifiers(e) reads e after the rewriter freed it at asserted_formulas.cpp:176; fix by holding e in an expr_ref."},
+  {"type": "table", "caption": "Timeline, 2026-08-31 UTC", "columns": ["Time", "Event"], "rows": [["01:11", "Issue #10704 filed"], ["18:53", "Copilot opens PR #10707"], ["19:34", "PR merged (+4 −3), issue closed as completed"]]}
 ]
 
 #### Visualization
 
-slide-type: diagram
-techniques: flow-diagram
-composition: single
+slide-type: data
+analytical-intent: comparison, flow
+narrative-pattern: reveal, journey
+techniques: custom:trace-match, code-listing, timeline
+composition: juxtaposed
 animation: progressive-reveal
-devices: direct-labels, evidence-drill
+devices: highlight, annotation, direct-labels, evidence-drill
 
 #### Rank
 
