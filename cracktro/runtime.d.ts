@@ -300,6 +300,11 @@ declare namespace CracktroDeck {
     schedule(events: SynthEvent[], t: number): void;
   }
 
+  interface RevealOptions {
+    /** Called with the current step and the total after every change (construction, reset/enter, next, prev): sync step-driven state such as an aria-label or a visualization here instead of wrapping each hook. */
+    onStep?(step: number, total: number): void;
+  }
+
   /** Opt-in per-step emphasis; no timers or navigation listeners. */
   interface Reveal {
     /** Reset to step 0 (default), or to the end for a negative direction. */
@@ -338,6 +343,10 @@ declare namespace CracktroDeck {
     letters: API["letters"];
     resetIndex: API["resetIndex"];
     reveal: API["reveal"];
+    kbd: API["kbd"];
+    keys: API["keys"];
+    head: API["head"];
+    card: API["card"];
     font: API["font"];
     sound: Sound;
     current(): Slide | undefined;
@@ -1051,12 +1060,23 @@ declare namespace CracktroDeck {
   }
 
   interface API {
+    /** Create an SVG root. Use trusted markup or SVG DOM nodes for its children. */
+    h(tag: "svg", attrs?: Record<string, any>, ...children: Child[]): SVGSVGElement;
     /** Append children in order, recursively flattening arrays and omitting null and undefined. */
-    h(tag: string, attrs?: Record<string, any>, ...children: Child[]): HTMLElement;
+    h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs?: Record<string, any>, ...children: Child[]): HTMLElementTagNameMap[K];
+    h(tag: string, attrs?: Record<string, any>, ...children: Child[]): HTMLElement | SVGSVGElement;
     letters(text: string, className?: string): HTMLElement;
     resetIndex(): number;
-    /** Manage descendant data-step items (integer 0..n) with cr-reveal-item and exactly one cr-reveal-future/current/previous class. n is the consumable press count; omitted/0 keeps every item current and visible. Items are captured at construction. Throws on invalid counts or markers. */
-    reveal(el: HTMLElement, n?: number): Reveal;
+    /** A key cap: `<kbd class="cr-kbd">`. */
+    kbd(key: Child): HTMLElement;
+    /** Key caps side by side (`span.cr-keys`), one per key; arrays are flattened. */
+    keys(...keys: (Child | readonly Child[])[]): HTMLElement;
+    /** A slide heading, `header.cr-head`: an optional `.kicker`, an `h2` title and an optional `p.cr-lede`. */
+    head(kicker: Child, title: Child, lede?: Child): HTMLElement;
+    /** A card, `div.cr-card`: an optional `.cr-card-label`, an optional `h3` title, then the body. */
+    card(label: Child, title: Child, ...body: Child[]): HTMLElement;
+    /** Manage descendant data-step items (integer 0..n) with cr-reveal-item and exactly one cr-reveal-future/current/previous class, and toggle cr-reveal-lit on descendants whose data-lit lists the current step ("1 3"). Mirrors the step on `el.dataset.step` and calls `options.onStep(step, n)` after every change. n is the consumable press count; omitted/0 keeps every item current and visible. Items are captured at construction. Throws on invalid counts, markers or onStep. */
+    reveal(el: HTMLElement, n?: number, options?: RevealOptions): Reveal;
     /** A Show evidence button for a slide: it opens `cfg` in a modal panel and holds the slide (clock, tick, CSS animations) until Esc or Close returns focus to it; a linked presenter or audience window opens and closes the same panel. Throws on an invalid config. */
     evidence(cfg: Evidence): HTMLButtonElement;
     /** Opens `cfg` in a modal phone dialog over the deck (replacing an open one) and returns its close function. While open the page is inert and deck keys, clicks and swipes are swallowed; Esc, Done or a backdrop click closes it and returns focus. */

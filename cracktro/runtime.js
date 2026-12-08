@@ -6,7 +6,7 @@
   // this script's URL, readable only while it runs: lazily loaded engine files (pdf.js) sit beside it
   const RUNTIME_SRC = /** @type {HTMLScriptElement | null} */ (document.currentScript)?.src || "";
   // Release identity: the release bundle and the scaffold (from installer metadata) stamp this line; null is unversioned.
-  const RELEASE = /** @type {CracktroDeck.Release | null} */ ({"repo":"githubnext/cracktro","tag":"v0.1.12"}); // cracktro-release
+  const RELEASE = /** @type {CracktroDeck.Release | null} */ ({"repo":"githubnext/cracktro","tag":"v0.1.14"}); // cracktro-release
   // GitHub Pages serves every project site of an owner from one origin (owner.github.io/<repo>/), so saved viewer
   // preferences are keyed with the first path segment ("aw-skin@/repo/"); a deck at the site root keeps the bare name.
   // index.html's inline loader scripts (scaffold.mjs loaderBody, loaderAuto) apply the same rule.
@@ -56,23 +56,31 @@
   const dbgNav = debugLog("cracktro:nav");
   const dbgPdf = debugLog("cracktro:pdf");
   // ---------- helpers ----------
-  const h = (tag, attrs = {}, ...kids) => {
-    const el = document.createElement(tag);
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  /** @template {HTMLElement | SVGSVGElement} T @param {T} el */
+  const populateElement = (el, attrs, kids, svg = false) => {
     for (const [k, v] of Object.entries(attrs)) {
       if (k === "style" && typeof v === "object") for (const [p, x] of Object.entries(v)) p.startsWith("--") ? el.style.setProperty(p, x) : (el.style[p] = x);
       else if (k.startsWith("--")) el.style.setProperty(k, v);
-      else if (k in el && k !== "class") el[k] = v;
+      else if (k === "innerHTML" || k === "textContent" || (!svg && k in el && k !== "class")) el[k] = v;
       else el.setAttribute(k, v);
     }
     el.append(...kids.flat(Infinity).filter(k => k != null));
     return el;
   };
+  const h = (tag, attrs = {}, ...kids) => populateElement(document.createElement(tag), attrs, kids);
   // Only runtime chrome uses this builder. Public h(), slide classes and author CSS stay verbatim.
   const chromeClass = name => /^(?:(?:prv|fz|smp|shr|tmr|lby|tourp|awd|evd|evb|cc|kb|ph|ct-a11y)(?:-[\w-]+)?|bg|gridc|wash|progress|skt|dots|drow|stp|vnb|vnb-t|arrows|notes|snd|fzb|smb|ntb|ksb|ccb|vcb|pwb|tmb|wzb|shb|mob|drb|ink|ink-pad|proto|xbadge)$/.test(name) && !["cc-on", "evd-hold", "tmr-vt"].includes(name) ? `cr-${name}` : name;
   const chromeClasses = names => String(names).replace(/\S+/g, chromeClass);
   const chromeSelector = selector => selector.replace(/\.([a-zA-Z_][\w-]*)/g, (_, name) => `.${chromeClass(name)}`);
   const chromeElement = (tag, attrs = {}, ...kids) => h(tag, attrs.class == null ? attrs : { ...attrs, class: chromeClasses(attrs.class) }, ...kids);
-  const deckElement = h;
+  /** @overload @param {"svg"} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {SVGSVGElement} */
+  /** @template {keyof HTMLElementTagNameMap} K @overload @param {K} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {HTMLElementTagNameMap[K]} */
+  /** @overload @param {string} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids @returns {HTMLElement | SVGSVGElement} */
+  /** @param {string} tag @param {Record<string, any>} [attrs] @param {...CracktroDeck.Child} kids */
+  function deckElement(tag, attrs = {}, ...kids) {
+    return tag === "svg" ? populateElement(document.createElementNS(SVG_NS, tag), attrs, kids, true) : h(tag, attrs, ...kids);
+  }
 
   // A desktop mobile layout viewport, not a change to the deck's authoring coordinates.
   const desktopViewport = (config, search) => {
@@ -142,13 +150,29 @@
     );
   const resetIndex = () => (charIndex = 0);
 
-  /** @param {HTMLElement} el @param {number} [n] @returns {CracktroDeck.Reveal} */
-  const reveal = (el, n = 0) => {
+  // Slide parts: key caps, a slide heading and a labelled card. Runtime CSS styles them at zero specificity (:where).
+  const kbd = key => h("kbd", { class: "cr-kbd" }, key);
+  const keys = (...ks) => h("span", { class: "cr-keys" }, ks.flat(Infinity).map(kbd));
+  const head = (kicker, title, lede) =>
+    h("header", { class: "cr-head" }, kicker ? h("div", { class: "kicker" }, kicker) : null, h("h2", {}, title), lede ? h("p", { class: "cr-lede" }, lede) : null);
+  const card = (label, title, ...body) =>
+    h("div", { class: "cr-card" }, label ? h("div", { class: "cr-card-label" }, label) : null, title ? h("h3", {}, title) : null, ...body);
+
+  /** @param {HTMLElement} el @param {number} [n] @param {CracktroDeck.RevealOptions} [options] @returns {CracktroDeck.Reveal} */
+  const reveal = (el, n = 0, options = {}) => {
     if (!Number.isInteger(n) || n < 0) throw new Error("CracktroDeck.reveal: step count must be a nonnegative integer");
+    const { onStep } = options ?? {};
+    if (onStep != null && typeof onStep !== "function") throw new Error("CracktroDeck.reveal: onStep must be a function");
+    const valid = at => Number.isInteger(at) && at >= 0 && (n === 0 || at <= n);
     const items = [...el.querySelectorAll("[data-step]")].map(node => {
       const raw = node.getAttribute("data-step"), at = Number(raw);
-      if (!raw?.trim() || !Number.isInteger(at) || at < 0 || (n > 0 && at > n))
-        throw new Error(`CracktroDeck.reveal: invalid data-step "${raw}" for ${n} steps`);
+      if (!raw?.trim() || !valid(at)) throw new Error(`CracktroDeck.reveal: invalid data-step "${raw}" for ${n} steps`);
+      return { node, at };
+    });
+    // data-lit="1 3": lit (cr-reveal-lit) exactly at the listed steps, independent of the data-step reveal states.
+    const lit = [...el.querySelectorAll("[data-lit]")].map(node => {
+      const raw = node.getAttribute("data-lit") ?? "", at = raw.trim() ? raw.trim().split(/\s+/).map(Number) : [];
+      if (!at.every(valid)) throw new Error(`CracktroDeck.reveal: invalid data-lit "${raw}" for ${n} steps`);
       return { node, at };
     });
     let i = 0;
@@ -158,6 +182,9 @@
         node.classList.add("cr-reveal-item");
         for (const name of ["future", "current", "previous"]) node.classList.toggle(`cr-reveal-${name}`, name === state);
       }
+      for (const { node, at } of lit) node.classList.toggle("cr-reveal-lit", at.includes(i));
+      if (el.dataset) el.dataset.step = String(i);
+      onStep?.(i, n);
     };
     const reset = (dir = 1) => { i = dir < 0 ? n : 0; paint(); };
     reset();
@@ -737,7 +764,7 @@
   // An <svg> for a flow: class, viewBox and accessible name set, markup as its children.
   /** @param {{ cls?: string, viewBox?: string, label?: string }} o @param {string} [markup] */
   const awSvg = ({ cls = "fm-svg", viewBox, label }, markup = "") => {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const svg = document.createElementNS(SVG_NS, "svg");
     svg.setAttribute("class", cls);
     if (viewBox) svg.setAttribute("viewBox", viewBox);
     if (label) {
@@ -2252,6 +2279,16 @@
     .cr-reveal-item.cr-reveal-previous { opacity: 1; transform: none; }
     .cr-reveal-item.cr-reveal-current { opacity: 1; transform: translateY(-4px); outline: 2px solid var(--ac, #79c0ff); outline-offset: 4px; }
     @media (prefers-reduced-motion: reduce) { html .cr-reveal-item.cr-reveal-item { transition: none !important; transform: none; } }
+    :where(.cr-head) { display: grid; gap: 18px; align-content: start; }
+    :where(.cr-head > h2) { margin: 0; }
+    :where(.cr-lede) { margin: 0; max-width: 1380px; font-size: 34px; color: #c9d1d9; }
+    :where(.cr-card) { background: #151b23e0; border: 1px solid #30363d; border-radius: 22px; padding: 28px 34px; display: grid; gap: 14px; align-content: start; }
+    :where(.cr-card > h3) { margin: 0; font: 700 34px/1.2 var(--display); font-variation-settings: "wght" 700, "wdth" var(--wdth); color: #f0f6fc; }
+    :where(.cr-card p) { margin: 0; color: #c9d1d9; font-size: 28px; line-height: 1.4; }
+    :where(.cr-card-label) { font: 500 20px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ac, #79c0ff); }
+    :where(.cr-keys) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    :where(.cr-kbd) { display: inline-block; min-width: 1.6em; padding: 3px 12px 2px; border: 1px solid #3d444d; border-bottom-width: 4px; border-radius: 10px;
+      background: #0d1117; color: #f0f6fc; font: 500 24px/1.3 var(--mono); text-align: center; }
   /* safe-area insets (notch, home indicator) are 0 unless the page is drawn edge to edge (viewport-fit=cover) */
   :root { --mono: ui-monospace, Menlo, monospace; --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
   /* chrome tokens for dark bands (body.light keeps its own greys); a skin's tokens override them inline on <html> */
@@ -3641,7 +3678,7 @@
     }
     // the presenter window stays silent: the audience window plays the sound
     const sfx = (!EMBED && !PRESENTER && config.sound) || SILENT;
-    const services = { h: deckElement, letters, resetIndex, reveal, font, connect: htmlConnect, sound: sfx, current: () => slides[cur] };
+    const services = { h: deckElement, letters, resetIndex, reveal, kbd, keys, head, card, font, connect: htmlConnect, sound: sfx, current: () => slides[cur] };
     if (config.slides && MODULES.length) throw new Error("CracktroDeck.create: pass config.slides or register slides with CracktroDeck.slide, not both");
     // config.kit adds the deck's shared helpers and data to the services each slide builder receives.
     const kit = config.kit ? { ...services, ...config.kit(services) } : services;
@@ -9433,5 +9470,5 @@
     }
   }
 
-  window.CracktroDeck = { h, letters, resetIndex, reveal, evidence, phone, slide, create, synth, deck: () => DECK, font, reducedMotion, now, embed: EMBED, presenter: PRESENTER, aw, release: RELEASE && Object.freeze({ ...RELEASE }) };
+  window.CracktroDeck = { h: deckElement, letters, resetIndex, kbd, keys, head, card, reveal, evidence, phone, slide, create, synth, deck: () => DECK, font, reducedMotion, now, embed: EMBED, presenter: PRESENTER, aw, release: RELEASE && Object.freeze({ ...RELEASE }) };
 })();
