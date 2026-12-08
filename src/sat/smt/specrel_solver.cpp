@@ -36,8 +36,15 @@ namespace specrel {
 
     }
 
+    /**
+       The axioms of the special relations (partial, linear, tree and piecewise linear orders,
+       transitive closure) are not enforced by this solver: asserted() ignores the relation atoms.
+       They are treated as uninterpreted predicates, so a satisfying assignment is not a model.
+       Give up instead of claiming completeness when a relation atom is internalized.
+       Conflicts found by other solvers are not affected, the result is then still unsat.
+    */
     sat::check_result solver::check() {
-        return sat::check_result::CR_DONE;
+        return m_has_relation ? sat::check_result::CR_GIVEUP : sat::check_result::CR_DONE;
     }
 
     std::ostream& solver::display(std::ostream& out) const {
@@ -48,7 +55,9 @@ namespace specrel {
     }
 
     euf::th_solver* solver::clone(euf::solver& ctx) {
-        return alloc(solver, ctx, get_id());
+        auto* result = alloc(solver, ctx, get_id());
+        result->m_has_relation = m_has_relation;
+        return result;
     }
 
     void solver::new_eq_eh(euf::th_eq const& eq) {    
@@ -104,6 +113,10 @@ namespace specrel {
         SASSERT(!n->is_attached_to(get_id()));
         mk_var(n);
         TRACE(specrel, tout << ctx.bpp(n) << "\n");
+        if (!m_has_relation && sp.is_special_relation(term) && !sp.is_ac(term)) {
+            ctx.push(value_trail<bool>(m_has_relation));
+            m_has_relation = true;
+        }
         return true;
     }
 
