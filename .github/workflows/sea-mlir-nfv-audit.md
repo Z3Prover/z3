@@ -122,7 +122,7 @@ steps:
           });
           if (comments.some(comment => comment.user?.type === "Bot" &&
               comment.body?.includes(marker(pr.head.sha))))
-            skip_reason = "A source-v2 audit already exists for this head SHA";
+            skip_reason = "A source-v3 audit already exists for this head SHA";
         }
         const dir = "/tmp/gh-aw/agent";
         fs.mkdirSync(dir, { recursive: true });
@@ -201,12 +201,12 @@ Do not hand-edit exported MLIR and still call it compiled-source evidence.
 Use only reviewed audit-local includes plus the bundle's `seahorn/seahorn.h`
 and necessary trusted standard headers. Never include a raw fetched PR header,
 retain PR preprocessing directives, pass PR-supplied compiler flags, load plugins,
-or execute/link a resulting native executable. Limit compilation with an external
-`timeout 120` and `ulimit -v 4194304` in a subshell. Use the trusted frontend's
+or execute/link a resulting native executable. Limit compilation with
+`ulimit -v 4194304` in a subshell and the installed one-minute wrapper. Use the trusted frontend's
 fixed command, not a PR build system. The release selects clang++-18 for `.cpp`:
 
 ```sh
-(ulimit -v 4194304; timeout 120 /tmp/gh-aw/sea-mlir/bin/sea yama -y sea-mlir-export -m64 --horn-sea-mlir-out=Audit.mlir Audit.cpp)
+(ulimit -v 4194304; /tmp/gh-aw/sea-mlir/bin/sea yama -y sea-mlir-export -m64 --horn-sea-mlir-out=Audit.mlir Audit.cpp)
 ```
 
 Read SHIPPED frontend docs first. Unsupported templates, exceptions, allocation,
@@ -238,11 +238,19 @@ syntax, semantics, C import commands and assumptions; do not guess options.
 The toolchain manifest, versions and known-good sat/unsat smoke logs are in
 `/tmp/gh-aw/agent/sea-mlir-toolchain/`.
 
+Every installed `sea`, `seahorn`, `sea-vc`, `sea-run` and `sea-opt` entry point
+enforces a ONE-MINUTE wall-clock limit PER CALL: SIGTERM at 59 seconds, then
+SIGKILL after one more second. This includes compilation, lowering, encoding,
+solving and replay within that call; it does not cap the agent's total runtime.
+Always use these entry points. Never invoke the hidden `.unbounded` copies,
+bypass the wrappers, or extend the deadline. Record timeout exits (124 or 137)
+as inconclusive. The installed limits are recorded in `runtime-limits.txt`.
+
 1. Attempt a cheap refutation first using `sea-run --fuzz` with a fixed seed and
    bounded time/runs from its `--agent=fuzz` guide, or explicit boundary inputs.
    A failed proof, syntax error or timeout is NOT a counterexample.
-2. Run each final model with `sea-vc MODEL --solver=z3 --timeout=60 --mem-limit=4`,
-   under an external `timeout 120` that also bounds lowering and encoding. Use
+2. Run each final model with `sea-vc MODEL --solver=z3 --timeout=50 --mem-limit=4`,
+   through the installed one-minute wrapper that also bounds lowering and encoding. Use
    the bundled release solver, never a Z3 built from the PR. For scalar/BV models,
    repeat with `--solver=bitwuzla`: disagreement makes the obligation inconclusive.
    Record whether a non-Z3 backend independently corroborated each result.
@@ -297,9 +305,9 @@ under 48,000 characters, summary under 2,000, and logs compact enough to fit wit
 omitting verdict-relevant evidence. Do not invent tool output.
 
 The trusted publisher rechecks the head, suppresses duplicate Bot comments using
-`sea-mlir-nfv-audit:source-v2:<head-sha>`, and publishes one revision-specific
+`sea-mlir-nfv-audit:source-v3:<head-sha>`, and publishes one revision-specific
 comment with a source/model preview, translation-kind label and downloadable
 sources, report, logs and a hash manifest. Old MLIR-first audits do not suppress
-this updated audit; repeated source-v2 audits of the same head are suppressed.
+this updated audit; repeated source-v3 audits of the same head are suppressed.
 Evidence is retained for 30 days. It makes no commits, including for same-repo
 PRs. Use only this configured safe output; no direct comments, issues or pushes.

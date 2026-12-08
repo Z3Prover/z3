@@ -65,13 +65,13 @@ CPP
   sed 's/< 20/< 18/' "$evidence/Good.$language" > "$evidence/Bad.$language"
   for variant in Good Bad; do
     stem="$evidence/$variant-$language"
-    timeout 90 "$root/bin/sea" yama -y sea-mlir-export -m64 \
+    "$root/bin/sea" yama -y sea-mlir-export -m64 \
       --horn-sea-mlir-out="$stem.mlir" "$evidence/$variant.$language" \
       > "$stem-export.log" 2>&1
     grep -q 'sea.nondet' "$stem.mlir"
     grep -q 'sea.assert' "$stem.mlir"
     for solver in z3 bitwuzla; do
-      timeout 60 "$root/bin/sea-vc" "$stem.mlir" --lower \
+      "$root/bin/sea-vc" "$stem.mlir" --lower \
         --solver="$solver" --timeout=30 --mem-limit=4 > "$stem-$solver.log" 2>&1
       if [[ "$variant" == Good ]]; then
         grep -qx 'result: unsat' "$stem-$solver.log"

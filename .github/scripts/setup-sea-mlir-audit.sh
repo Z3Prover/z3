@@ -5,6 +5,8 @@ root=${SEA_MLIR_ROOT:-/tmp/gh-aw/sea-mlir}
 evidence=${SEA_MLIR_EVIDENCE:-/tmp/gh-aw/agent/sea-mlir-toolchain}
 archive="$RUNNER_TEMP/sea-mlir-bundle-0.9.1.tar.gz"
 mkdir -p "$root" "$evidence"
+timeout --version | tee "$evidence/timeout-version.txt"
+grep -q 'GNU coreutils' "$evidence/timeout-version.txt"
 curl --fail --location --retry 3 \
   https://github.com/seahorn/sea-mlir/releases/download/v0.9.1/sea-mlir-bundle-0.9.1-linux-x86_64.tar.gz \
   --output "$archive"
@@ -12,6 +14,13 @@ printf '%s  %s\n' \
   2e1d2bb3ff88fc8510f94642e0f2abbe626e1fddf5f27832e4d5312855fea94a \
   "$archive" | sha256sum --check | tee "$evidence/archive-check.txt"
 tar -xzf "$archive" -C "$root" --strip-components=1
+for tool in sea seahorn sea-vc sea-run sea-opt; do
+  test -x "$root/bin/$tool"
+  mv -- "$root/bin/$tool" "$root/bin/.$tool.unbounded"
+  install -m 755 .github/scripts/sea-mlir-tool.sh "$root/bin/$tool"
+done
+printf 'Per tool call: SIGTERM at 59 seconds; SIGKILL after 1 more second.\n' \
+  > "$evidence/runtime-limits.txt"
 for tool in sea-vc sea-run sea-opt; do
   "$root/bin/$tool" --version
 done | tee "$evidence/versions.txt"

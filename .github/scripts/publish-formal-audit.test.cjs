@@ -210,7 +210,7 @@ function registerPublisherTests(backend) {
             }];
             await publish(args);
             assert.equal(comments.length, 1);
-            assert.ok(comments[0].body.includes(`<!-- sea-mlir-nfv-audit:source-v2:${sha} -->`));
+            assert.ok(comments[0].body.includes(`<!-- sea-mlir-nfv-audit:source-v3:${sha} -->`));
             assert.ok(comments[0].body.includes("MODEL ONLY"));
             const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
             assert.equal(manifest.translation, "handwritten-model");
@@ -231,7 +231,7 @@ function registerPublisherTests(backend) {
             assert.ok(!comments[0].body.includes("MODEL ONLY"));
             const manifest = JSON.parse(fs.readFileSync(path.join(args.artifactDir, "manifest.json")));
             assert.equal(manifest.translation, "compiled-source");
-            assert.equal(manifest.audit_version, "source-v2");
+            assert.equal(manifest.audit_version, "source-v3");
             for (const file of files) {
                 assert.equal(fs.readFileSync(path.join(args.artifactDir, file.name), "utf8"), file.content);
                 assert.equal(manifest.files.find(entry => entry.name === file.name).sha256,
@@ -290,6 +290,12 @@ function registerPublisherTests(backend) {
 
 for (const backend of ["fstar", "vercors", "sea-mlir"])
     registerPublisherTests(backend);
+
+nodeTest("sea-mlir tool calls preserve arguments and exits and kill unresponsive process trees within one minute",
+    { skip: process.platform === "win32", timeout: 75000 }, () => {
+        require("node:child_process").execFileSync("bash", [path.join(__dirname, "sea-mlir-tool.test.sh")],
+            { timeout: 70000, stdio: "pipe" });
+    });
 
 nodeTest("sea-mlir dispatch supports PRs targeting a non-default branch without branch writes", async t => {
     const { resolvePullRequest } = require("./publish-formal-audit.cjs");
