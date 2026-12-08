@@ -898,6 +898,11 @@ namespace euf {
             else
                 m_replaced.shrink(num_replaced);
             CTRACE(euf_completion, g != f, tout << mk_bounded_pp(f, m) << " -> " << mk_bounded_pp(g, m) << "\n");
+            // a goal that became false needs no definitions; it may also have dropped its other formulas.
+            if (m_fmls.inconsistent()) {
+                m_replaced.reset();
+                return;
+            }
         }
         add_definitions(sz);
     }
