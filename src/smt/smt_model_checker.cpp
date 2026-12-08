@@ -496,16 +496,23 @@ namespace smt {
         if (!sp.has_special_relation())
             return true;
         ast_fast_mark1 visited;
+        // The interpretation of a special relation has to satisfy the axioms of the relation
+        // over the entire universe, not only on the terms that are known to the theory solver.
+        // This is the case for the interpretation of partial orders: it is the reflexive
+        // transitive closure of an acyclic set of edges.
         struct proc {
             special_relations_util& sp;
+            proto_model& mdl;
             bool found = false;
-            proc(special_relations_util& sp):sp(sp) {}
+            proc(special_relations_util& sp, proto_model& mdl):sp(sp), mdl(mdl) {}
             void operator()(app* f) {
-                found |= sp.is_special_relation(f);
+                if (!sp.is_special_relation(f))
+                    return;
+                found |= !sp.is_po(f) || !mdl.has_interpretation(f->get_decl());
             }
             void operator()(expr* e) {}
         };
-        proc p(sp);
+        proc p(sp, *m_curr_model);
         quick_for_each_expr(p, visited, q);
         return !p.found;
     }

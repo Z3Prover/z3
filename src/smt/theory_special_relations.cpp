@@ -24,6 +24,7 @@ Notes:
 #include "ast/datatype_decl_plugin.h"
 #include "ast/recfun_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/ast_util.h"
 #include "ast/rewriter/recfun_replace.h"
 #include "smt/smt_context.h"
 #include "smt/theory_arith.h"
@@ -1145,6 +1146,81 @@ namespace smt {
         }
     }
 
+    /**
+       \brief model for a partial order (and for a transitive closure) in closed form:
+
+          R(x, y) := x = y or Or_a (x = a and Or_b y = b)
+
+       where a ranges over the values that have successors and b ranges over the values
+       that are reachable from a using the asserted atoms.
+
+       The recursive functions created by init_model_po refer to terms of the solver and
+       they can only be unfolded on values. Model-based quantifier instantiation evaluates
+       the relation on arguments that are not values. It requires the closed form.
+       The size of the closed form is the size of the transitive closure of the asserted atoms.
+     */
+
+    void theory_special_relations::finalize_model_po(relation& r, model_generator& mg) {
+        ast_manager& m = get_manager();
+        sort* s = r.m_decl->get_domain(0);
+        obj_map<expr, unsigned> val2node;
+        expr_ref_vector vals(m);
+        vector<unsigned_vector> succ;
+
+        auto mk_node = [&](theory_var v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = n->get_expr();
+            app* val = nullptr;
+            if (mg.get_root2value().find(n, val))
+                e = val;
+            unsigned idx = vals.size();
+            if (val2node.find(e, idx))
+                return idx;
+            val2node.insert(e, idx);
+            vals.push_back(e);
+            succ.push_back(unsigned_vector());
+            return idx;
+        };
+
+        for (atom* ap : r.m_asserted_atoms) {
+            atom& a = *ap;
+            if (!a.phase())
+                continue;
+            unsigned src = mk_node(a.v1());
+            unsigned dst = mk_node(a.v2());
+            if (src != dst)
+                succ[src].push_back(dst);
+        }
+
+        var_ref x(m.mk_var(0, s), m);
+        var_ref y(m.mk_var(1, s), m);
+        expr_ref_vector cases(m), targets(m);
+        unsigned_vector todo, visited(vals.size(), UINT_MAX);
+        cases.push_back(m.mk_eq(x, y));
+        for (unsigned src = 0; src < vals.size(); ++src) {
+            if (succ[src].empty())
+                continue;
+            targets.reset();
+            visited[src] = src;
+            todo.push_back(src);
+            while (!todo.empty()) {
+                unsigned v = todo.back();
+                todo.pop_back();
+                for (unsigned w : succ[v]) {
+                    if (visited[w] == src)
+                        continue;
+                    visited[w] = src;
+                    targets.push_back(m.mk_eq(y, vals.get(w)));
+                    todo.push_back(w);
+                }
+            }
+            cases.push_back(m.mk_and(m.mk_eq(x, vals.get(src)), mk_or(targets)));
+        }
+        func_interp* fi = alloc(func_interp, m, 2);
+        fi->set_else(mk_or(cases));
+        mg.get_model().register_decl(r.decl(), fi);
+    }
+
     void theory_special_relations::init_model(model_generator & m) {
         for (auto const& kv : m_relations) {
             switch (kv.m_value->m_property) {
@@ -1158,15 +1234,25 @@ namespace smt {
                 init_model_to(*kv.m_value, m);
                 break;
             case sr_po:
-                init_model_po(*kv.m_value, m, true);
-                break;
             case sr_tc:
-                init_model_po(*kv.m_value, m, true);                
+                // finalize_model creates the model when it is checked against quantifiers
+                if (!ctx.internalized_quantifiers())
+                    init_model_po(*kv.m_value, m, true);
                 break;
             default:
                 // other 28 combinations of 0x1F
                 NOT_IMPLEMENTED_YET();
             }
+        }
+    }
+
+    void theory_special_relations::finalize_model(model_generator & m) {
+        if (!ctx.internalized_quantifiers())
+            return;
+        for (auto const& kv : m_relations) {
+            sr_property p = kv.m_value->m_property;
+            if (p == sr_po || p == sr_tc)
+                finalize_model_po(*kv.m_value, m);
         }
     }
 
