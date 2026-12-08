@@ -818,7 +818,7 @@ namespace dt {
        \brief Unfold the subterm predicate n := (sub a b) that is assigned to true,
        where con := (c b_1 ... b_k) is the constructor of b:
        (sub a b) & b = con => a = b or (sub a b_i) for an argument b_i of the sort of b.
-       Return false if the unfolding is already satisfied.
+       Return false if the unfolding is already satisfied by a relevant literal.
     */
     bool solver::unfold_subterm(enode* n, enode* con) {
         expr* a = n->get_arg(0)->get_expr(), *b = n->get_arg(1)->get_expr();
@@ -836,7 +836,9 @@ namespace dt {
             app_ref sub(m.mk_app(n->get_decl(), a, arg->get_expr()), m);
             m_lits.push_back(mk_literal(sub));
         }
-        if (any_of(m_lits, [&](literal lit) { return s().value(lit) == l_true; }))
+        // A literal that is true but not relevant is not asserted to the E-graph: a = b is then
+        // not merged. Adding the clause makes such a literal relevant.
+        if (any_of(m_lits, [&](literal lit) { return s().value(lit) == l_true && ctx.is_relevant(lit); }))
             return false;
         add_clause(m_lits);
         return true;
