@@ -222,8 +222,12 @@ function checkReplays(plan, before, after) {
     for (const change of plan.changes) for (const expected of change.queries) {
         const row = after.find(r => r.path === expected.path && r.sha256 === expected.sha256);
         const query = row?.queries.find(q => q.query === expected.query);
-        requireCondition(query?.solver === 'unsat' && query.pending <= expected.after_pending &&
-            (expected.after_verdict !== 'ACCEPT' || query.verdict === 'ACCEPT'),
+        const baseline = before.find(r => r.path === expected.path && r.sha256 === expected.sha256)
+            ?.queries.find(q => q.query === expected.query);
+        const reduction = expected.before_pending - expected.after_pending;
+        requireCondition(baseline?.solver === 'unsat' && query?.solver === 'unsat' &&
+            reduction > 0 && baseline.pending - query.pending >= reduction &&
+            ((expected.after_pending !== 0 && expected.after_verdict !== 'ACCEPT') || query.verdict === 'ACCEPT'),
         'Combined checker lost an individually validated improvement');
     }
     return progress;
