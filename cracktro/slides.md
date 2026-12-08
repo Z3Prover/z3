@@ -71,26 +71,37 @@ rubric: 1
 ranked: 2026-12-08
 fix: Code ↔ consequence split: add a third step that flips one assert to show unsat with its core highlighted; title 'Z3 answers sat with a witness, or unsat with a proof'
 
-### Eight theories, one solver {#z3-theories}
+### One formula, three theories, one answer {#z3-theories}
 
 #### Summary
 
-A grid of eight cards naming the theories Z3 reasons about, such as integers, reals, bit-vectors, arrays, strings and datatypes.
+One SMT-LIB query over a string s, an 8-bit bit-vector n and an array a from bit-vectors to strings; strings force len(s) ≥ 3, bit-vectors cap it at n = #x03, arrays fix s[2] = "!", and Z3 answers sat with the unique s = "z3!" (verified with the z3-solver package; dropping any one assert breaks uniqueness).
 
 #### Keywords
 
-theories, arithmetic, bit-vectors, arrays, strings, sequences, datatypes, quantifiers
+theories, theory combination, strings, bit-vectors, arrays, smt-lib, model, sat
 
 #### Captions
 
-- So it's not just integers?
-- No: bit-vectors for machine code, arrays for memory, strings, datatypes, all in one solver.
+- Do Z3 queries have to stick to one kind of math?
+- No. This one mixes a string, an 8-bit number and an array. Guess what s has to be.
+- Strings say it starts with z3 and has a third character; bit-vectors say exactly three characters.
+- And the array pins that third one to an exclamation mark. s is z3 bang, and no single theory could tell you that.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Eight cards, one per family of theories Z3 supports, from arithmetic to datatypes."}
+  {"type": "text", "text": "An SMT-LIB query declares a string s, an 8-bit bit-vector n and an array a from bit-vectors to strings, with six asserts. Step by step, each theory narrows s: strings say s starts with \"z3\" and s[2] is a character, so len(s) ≥ 3; bit-vectors say len(s) = n and n < 4, so n = #x03 and s has exactly 3 characters; arrays say a[#x03] = \"!\" and a[n] = s[2], so s[2] = \"!\". Z3 answers sat with s = \"z3!\", n = #x03; dropping any one assert leaves s unforced."},
+  {"type": "code", "text": "(declare-const s String)\n(declare-const n (_ BitVec 8))\n(declare-const a (Array (_ BitVec 8) String))\n(assert (str.prefixof \"z3\" s))\n(assert (= (str.len s) (bv2nat n)))\n(assert (bvult n #x04))\n(assert (= (select a n) (str.at s 2)))\n(assert (not (= (select a n) \"\")))\n(assert (= (select a #x03) \"!\"))\n(check-sat)        ; sat\n(get-value (s n))  ; \"z3!\" #x03"}
 ]
+
+#### Visualization
+
+slide-type: diagram
+techniques: custom:character-slots, code-listing, flow-diagram
+composition: juxtaposed
+animation: progressive-reveal
+devices: predict-reveal, highlight, direct-labels, annotation
 
 #### Rank
 
