@@ -17,6 +17,13 @@ const profiles = {
         preview: "VerCors C++ audit sources",
         scope: "This verifies selected annotated C++ extracts within VerCors's supported semantics, not the complete C++ implementation or the entire PR. Source correspondence and environment assumptions remain explicit review obligations.",
     },
+    "sea-mlir": {
+        label: "sea-mlir", title: "sea-mlir NFV PR audit", language: "mlir",
+        commitSources: false, anyBase: true,
+        filename: /^[A-Za-z][A-Za-z0-9_]*\.(?:mlir|c)$/,
+        preview: "sea-mlir audit models",
+        scope: "This checks selected translated models with the pinned sea-mlir release, not the complete C++ implementation or the entire PR. Source correspondence, C++ undefined behavior, bounds, and environment assumptions remain explicit review obligations. Solver-backed unsat is not an independently checked proof certificate.",
+    },
 };
 
 function validatePayload(text, expectedSha, profile) {
@@ -51,10 +58,13 @@ function validatePayload(text, expectedSha, profile) {
     if (profile.language === "cpp" && data.verdict !== "inconclusive" &&
         !data.files.some(file => file.name.endsWith(".cpp")))
         throw new Error("A conclusive C++ audit requires a .cpp verification unit");
+    if (profile.language === "mlir" && data.verdict !== "inconclusive" &&
+        !data.files.some(file => file.name.endsWith(".mlir")))
+        throw new Error("A conclusive sea-mlir audit requires a .mlir verification unit");
     return data;
 }
 
-async function resolvePullRequest(github, context) {
+async function resolvePullRequest(github, context, baseRef = "master") {
     if (context.eventName !== "workflow_dispatch")
         return context.payload.pull_request;
     const { pr_number, head_sha } = context.payload.inputs || {};
@@ -64,13 +74,14 @@ async function resolvePullRequest(github, context) {
     const { data: pr } = await github.rest.pulls.get({
         ...context.repo, pull_number: Number(pr_number),
     });
-    if (pr.state !== "open" || pr.base.ref !== "master" || pr.head.sha !== head_sha)
-        throw new Error("Manual audit target is closed, stale, or not based on master");
+    if (pr.state !== "open" || (baseRef && pr.base.ref !== baseRef) || pr.head.sha !== head_sha)
+        throw new Error("Manual audit target is closed, stale, or has an unsupported base");
     return pr;
 }
 
 async function publish({ github, context, core, payload, artifactDir, staged = false }, backend, profile) {
-    const eventPr = await resolvePullRequest(github, context);
+    const baseRef = profile.anyBase ? null : "master";
+    const eventPr = await resolvePullRequest(github, context, baseRef);
     if (!eventPr || !Number.isSafeInteger(eventPr.number) || eventPr.number < 1)
         throw new Error("Publication requires a triggering pull request");
     const data = validatePayload(payload, eventPr.head.sha, profile);
@@ -79,7 +90,8 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
         ...repo, pull_number: eventPr.number,
     });
     if (pr.state !== "open" || pr.head.sha !== eventPr.head.sha ||
-        pr.head.ref !== eventPr.head.ref || pr.base.ref !== "master" ||
+        pr.head.ref !== eventPr.head.ref || pr.base.ref !== eventPr.base.ref ||
+        (baseRef && pr.base.ref !== baseRef) ||
         pr.head.repo?.full_name !== eventPr.head.repo?.full_name) {
         core.info("Skipping stale or closed PR audit");
         return { status: "stale" };
