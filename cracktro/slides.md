@@ -258,36 +258,39 @@ ranked: 2026-12-08
 why: Three text cards carry the message; nothing visual shows backlog growth or drift, so it reads like a generic chores list.
 fix: Threshold story or a stepped timeline: unread sanitizer, analyzer and benchmark reports pile above a 'read' line as each card is revealed. Title: 'Reports pile up faster than maintainers can read them'
 
-### 18 agents, four jobs {#agent-inventory}
+### 18 agents, only one may open a PR {#agent-inventory}
 
 #### Summary
 
-The 18 agentic workflows in .github/workflows grouped into four columns: code quality, bug hunting, proof checks and community.
+A unit chart of the 18 agentic workflows: the tiles regroup into four jobs (code quality, bug hunting, proof checks, community), then show what each may write; only code-simplifier can open a pull request, the rest report through issues, discussions, comments or artifacts.
 
 #### Keywords
 
-inventory, workflows, code quality, bug hunting, proof checks, community
+inventory, workflows, safe outputs, pull request, code quality, bug hunting, proof checks, community, unit chart
 
 #### Captions
 
-- How many agents are there?
-- Eighteen, in four groups: quality, bugs, proofs and community. Each gets a section next.
+- How many agents are watching Z3?
+- Eighteen. Sorted by job: code quality, bug hunting, proof checks and community.
+- And how many of them can change the code?
+- Just one, code-simplifier, and only by opening a pull request. The other seventeen write reports.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Four columns list the 18 workflows: code quality, bug hunting, proof checks and community."}
+  {"type": "table", "caption": "Agentic workflows in .github/workflows by job and permitted write (safe outputs at commit 477eea1)", "columns": ["Job", "Workflow", "May write"], "rows": [["Code quality", "code-conventions-analyzer", "issue, discussion"], ["Code quality", "tactic-to-simplifier", "issue"], ["Code quality", "api-coherence-checker", "discussion"], ["Code quality", "code-simplifier", "pull request"], ["Bug hunting", "memory-safety-report", "issue"], ["Bug hunting", "csa-analysis", "discussion"], ["Bug hunting", "a3-python", "issue"], ["Bug hunting", "compare-stats-anomaly-reporter", "discussion"], ["Bug hunting", "smtlib-benchmark-finder", "discussion"], ["Proof checks", "fstar-nfv-audit", "PR comment, artifact"], ["Proof checks", "sea-mlir-nfv-audit", "PR comment, artifact"], ["Proof checks", "nfv-pr-review", "PR comment"], ["Proof checks", "nfv-source-context", "artifact only"], ["Proof checks", "pulse-checker-repair", "issue, artifact"], ["Community", "issue-backlog-processor", "discussion, comment"], ["Community", "release-notes-updater", "discussion"], ["Community", "academic-citation-tracker", "discussion"], ["Community", "workflow-suggestion-agent", "discussion"]]},
+  {"type": "text", "text": "Only code-simplifier declares create-pull-request; no workflow may push to a branch."}
 ]
 
 #### Visualization
 
 slide-type: data
-analytical-intent: part-to-whole
-narrative-pattern: overview-to-detail
-techniques: table
-composition: panels
-animation: none
-devices: direct-labels
+analytical-intent: part-to-whole, comparison
+narrative-pattern: transformation, anomaly
+techniques: unit-chart
+composition: single
+animation: morph, progressive-reveal
+devices: highlight, direct-labels, annotation
 
 #### Rank
 
