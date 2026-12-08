@@ -266,26 +266,43 @@ ranked: 2026-12-08
 why: Two competing big numbers plus a unit chart and four caption lines crowd one frame; the 398k rescale lands before the unit chart that justifies it.
 fix: Rescaled big number recipe (data-stories §8): reveal the unit chart first, then land 398k as the single Peak — 'Each maintainer carries 398k lines of prover'.
 
-### Three jobs nobody has time for {#z3-pain-points}
+### The issue queue refills as fast as it drains {#z3-pain-points}
 
 #### Summary
 
-Three cards revealed in turn naming maintenance jobs that are easy to postpone: keeping code clean, hunting bugs and checking proofs.
+A mirrored bar chart of Z3's GitHub issues per year from 2019 to 2025: about as many are closed as are opened every year, so the queue is cleared and refilled rather than worked down, and the chores nobody files as issues (sanitizer logs, binding drift, proofs for each change) wait behind it.
 
 #### Keywords
 
-maintenance, pain points, code quality, bugs, proofs
+maintenance, issues, issue queue, backlog, bug reports, opened, closed, pain points, mirrored bar chart
 
 #### Captions
 
-- So what slips first?
-- Cleanup, bug hunting, and proof checking: important, never urgent.
+- Two maintainers and a giant prover. So where does their year go?
+- Into the issue queue. More than four thousand issues arrived between 2019 and 2025.
+- Do they ever catch up?
+- They do, every year. Almost exactly as many get closed as come in.
+- So the queue never shrinks?
+- Net change over seven years: plus forty-one. It empties, then refills.
+- And the work nobody files as an issue?
+- That waits: sanitizer logs, drifting bindings, proofs for each change. That is where agents come in.
 
 #### Reading
 
 [
-  {"type": "text", "text": "Three cards, one per job that tends to slip: code quality, bug hunting and proof checks."}
+  {"type": "table", "caption": "Issues on Z3Prover/z3 per calendar year (GitHub issue search, pull requests excluded, run 8 Dec 2026)", "columns": ["Year", "Opened", "Closed", "Net"], "rows": [["2019", "657", "666", "-9"], ["2020", "1,857", "1,778", "+79"], ["2021", "532", "595", "-63"], ["2022", "464", "464", "0"], ["2023", "349", "337", "+12"], ["2024", "243", "217", "+26"], ["2025", "271", "275", "-4"], ["Total", "4,373", "4,332", "+41"]]},
+  {"type": "text", "text": "Closed counts are issues closed that year, whenever opened. Only 26 issues filed before 2026 remain open. Not measured: sanitizer logs, binding drift and proofs for each change never enter the queue."}
 ]
+
+#### Visualization
+
+slide-type: data
+analytical-intent: comparison, temporal
+narrative-pattern: contrast, reveal
+techniques: custom:mirrored-bar-chart, big-number
+composition: single
+animation: progressive-reveal
+devices: direct-labels, annotation, perspective, highlight
 
 #### Rank
 
