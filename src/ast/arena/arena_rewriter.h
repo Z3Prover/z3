@@ -9,6 +9,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "util/params.h"
 
 class expr_substitution;
+class statistics;
 
 namespace arena {
 
@@ -41,6 +42,8 @@ public:
     void set_order_eq(bool f);
     unsigned get_cache_size() const;
     unsigned get_num_steps() const;
+    void collect_statistics(::statistics& st) const;
+    void reset_statistics();
     void operator()(expr_ref& term);
     void operator()(expr* t, expr_ref& result);
     void operator()(expr* t, expr_ref& result, proof_ref& result_pr);

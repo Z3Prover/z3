@@ -28,6 +28,8 @@ public:
     family_id get_family_id() const override { return b.bv.get_family_id(); }
     br_status reduce(node_id n, node_id& result) override;
     br_status reduce_eq(node_id lhs, node_id rhs, node_id& result) override;
+    void get_candidates(node_id n, candidate_ids& candidates) const override;
+    bool apply_candidate(node_id n, unsigned id, node_id& result, symbol& rule) override;
 };
 
 }

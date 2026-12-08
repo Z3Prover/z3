@@ -30,6 +30,9 @@ class rewrite_arena {
     friend class rewrite_arena_proof_extractor;
     friend class rewrite_builder;
     friend class arena_rewriter;
+    friend class lookahead_rewriter;
+    struct node_limit {};
+    size_t exchange_node_limit(size_t limit);
     struct imp;
     scoped_ptr<imp> m_imp;
     ast_manager& manager() const;

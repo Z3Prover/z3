@@ -132,7 +132,7 @@ def compare_file(args):
     logic = re.search(r"^\s*\(set-logic\s+(\w+)\s*\)", text, re.MULTILINE)
     logic = logic.group(1) if logic else args.logic
     record = {"file": str(Path(args.worker).resolve()), "logic": logic,
-              "sha256": hashlib.sha256(content).hexdigest()}
+              "sha256": hashlib.sha256(content).hexdigest(), "lookahead": args.lookahead}
     if logic not in LOGICS:
         return dict(record, status="skipped", reason="missing/unsupported logic")
     heads = list(commands(text))
@@ -149,7 +149,10 @@ def compare_file(args):
 
     def apply(name, goal):
         start = time.perf_counter()
-        result = z3.TryFor(z3.Tactic(name, ctx=ctx), args.timeout * 1000)(goal)
+        tactic = z3.Tactic(name, ctx=ctx)
+        if name == "arena-simplify" and args.lookahead:
+            tactic = z3.With(tactic, arena_lookahead=True)
+        result = z3.TryFor(tactic, args.timeout * 1000)(goal)
         elapsed = (time.perf_counter() - start) * 1000
         if len(result) != 1:
             raise RuntimeError(f"{name} returned {len(result)} subgoals")
@@ -204,6 +207,7 @@ def main():
     parser.add_argument("--verify-timeout", type=int, default=5, help="seconds per equivalence check")
     parser.add_argument("--limit", type=int, default=0, help="maximum files (0: all)")
     parser.add_argument("--logic", choices=LOGICS, help="logic for files without set-logic")
+    parser.add_argument("--lookahead", action="store_true", help="enable bounded arena BV lookahead")
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.timeout <= 0 or args.verify_timeout <= 0 or args.limit < 0:
@@ -236,6 +240,8 @@ def main():
                        "--verify-timeout", str(args.verify_timeout)]
             if args.logic:
                 command.extend(("--logic", args.logic))
+            if args.lookahead:
+                command.append("--lookahead")
             if args.emit_gaps:
                 command.extend(("--emit-gaps", str(args.emit_gaps)))
             try:

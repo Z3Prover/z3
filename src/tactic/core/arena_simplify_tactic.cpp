@@ -13,6 +13,7 @@ class arena_simplify_tactic : public tactic {
     ast_manager& m;
     params_ref params;
     scoped_ptr<arena::arena_rewriter> rewriter;
+    statistics saved_statistics;
     unsigned steps = 0;
 public:
     arena_simplify_tactic(ast_manager& m, params_ref const& p): m(m), params(p) {}
@@ -21,14 +22,29 @@ public:
         if (rewriter) rewriter->updt_params(p);
     }
     void collect_param_descrs(param_descrs& r) override { arena::arena_rewriter::get_param_descrs(r); }
-    void collect_statistics(statistics& st) const override { st.update("arena-rewriter.steps", steps); }
-    void reset_statistics() override { steps = 0; }
-    void cleanup() override { rewriter = nullptr; }
+    void collect_statistics(statistics& st) const override {
+        st.update("arena-rewriter.steps", steps);
+        if (rewriter) rewriter->collect_statistics(st);
+        else st.copy(saved_statistics);
+    }
+    void reset_statistics() override {
+        steps = 0;
+        saved_statistics.reset();
+        if (rewriter) rewriter->reset_statistics();
+    }
+    void cleanup() override {
+        if (rewriter) {
+            saved_statistics.reset();
+            rewriter->collect_statistics(saved_statistics);
+            rewriter = nullptr;
+        }
+    }
     tactic* translate(ast_manager& target) override { return alloc(arena_simplify_tactic, target, params); }
     char const* name() const override { return "arena-simplify"; }
     void operator()(goal_ref const& input, goal_ref_buffer& result) override {
         tactic_report report("arena-simplify", *input);
         steps = 0;
+        saved_statistics.reset();
         try {
             if (!rewriter) rewriter = alloc(arena::arena_rewriter, m, params);
             expr_ref rewritten(m);

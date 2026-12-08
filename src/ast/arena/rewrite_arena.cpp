@@ -21,6 +21,7 @@ Abstract:
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <utility>
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_map>
@@ -287,6 +288,7 @@ struct rewrite_arena::imp {
 
     mutable std::unordered_map<signature, node_id, signature_hash, signature_equal> signatures;
     mutable std::array<unsigned, kind_count> signature_limits{};
+    size_t node_limit = SIZE_MAX;
 
     explicit imp(ast_manager& m): pins(m), proof_terms(m) {}
 
@@ -789,6 +791,7 @@ struct rewrite_arena::imp {
                      unsigned var_index, unsigned count, node_id const* args,
                      node_id binder_source = {}, unsigned patterns = ~0u,
                      unsigned num_decls = ~0u, unsigned const* declarations = nullptr) {
+        if (node_limit != SIZE_MAX && num_nodes() >= node_limit) throw rewrite_arena::node_limit{};
         if (size(k) > row_mask)
             throw std::overflow_error("rewrite arena node-kind limit exceeded");
         sbuffer<node_id, 3> children;
@@ -981,6 +984,7 @@ rewrite_arena::rewrite_arena(ast_manager& m): m_imp(alloc(imp, m)) {}
 rewrite_arena::~rewrite_arena() = default;
 
 ast_manager& rewrite_arena::manager() const { return m_imp->pins.get_manager(); }
+size_t rewrite_arena::exchange_node_limit(size_t limit) { return std::exchange(m_imp->node_limit, limit); }
 void rewrite_arena::attach(rewrite_arena_bridge* bridge) { m_imp->bridges.push_back(bridge); }
 void rewrite_arena::detach(rewrite_arena_bridge* bridge) {
     for (unsigned i = 0; i < m_imp->bridges.size(); ++i) {

@@ -412,11 +412,12 @@ The `arena` CMake component now also contains the following native implementatio
 | `rewrite_builder.h/.cpp` | Inspect node handles; compare arena terms iteratively; raw and optional shared typed application construction |
 | `arena_rewriter.h/.cpp` | AST boundary/cache, internalization, context-keyed arena normalization and certified-first/native local dispatch |
 | `proof_trace.h/.cpp` | Shared deferred proof recipes for arena rewriters; endpoint export and memoized Z3 proof construction occur only during extraction |
+| `lookahead_rewriter.h/.cpp` | Opt-in result-local candidate trials, isolated memoization, undo scopes, structural costing and guarded winner replay; no AST/proof extraction in trials |
 | `seq_rewriter.h/.cpp`, `char_rewriter.h/.cpp` | Native strings/sequences/regex and character reduction; precise coverage and remaining work in `ArenaPorting.md` |
 | `{datatype,dl,ff,finite_set,fpa,pb,recfun}_rewriter.h/.cpp` | Native initial coverage for the remaining theory families used by `th_rewriter`; unsupported cases remain unchanged |
 | `array_rewriter.h/.cpp` | Native arena select/store, constant-array, map/set and selected array-equality rules |
 | `arena_der_rewriter.h/.cpp`, `quantifier_rewriter.h/.cpp` | Standalone ID-based destructive multi-equality resolution and its local-dispatch adapter |
-| `rewriter_plugin.h` | Common theory-plugin interface: family ID, application reduction, optional equality reduction, boundary preparation and parameter updates |
+| `rewriter_plugin.h` | Common theory-plugin interface: family ID, application/equality reduction, boundary preparation, candidate enumeration/replay and parameter updates |
 | `basic_rewriter.h/.cpp` | Boolean constants, junction flattening, duplicates/complements/absorption, equality, conditionals, implication, XOR and distinct |
 | `arith_rewriter.h/.cpp` | Rational polynomial normalization, coefficient cancellation, products/distribution/factoring, comparisons and integer-bound rounding, div/mod/rem, conversions, powers and elementary transcendental identities |
 | `bv_rewriter.h/.cpp` | Modular polynomial and bitwise normalization, concat/extract/extensions, shifts/rotates, signed/unsigned division and comparisons, conversions, bit predicates and overflow predicates |
@@ -436,8 +437,13 @@ rewriter(expression, result, proof);
 `arena-simplify` exposes this boundary as an opt-in tactic with proof and
 unsat-core support. `scripts\arena_bench.py` compares it with `simplify` on
 QF_BV/QF_SLIA/QF_NIA inputs. See `ArenaPorting.md` for native parity and
-`ArenaRewritePlan.md` for benchmark gap mining and the proposed non-confluent
-lookahead architecture. These additions do not switch default legacy call sites.
+`ArenaRewritePlan.md` for benchmark gap mining and non-confluent lookahead status.
+`arena_lookahead=true` enables bounded result-local trials and checked replay for
+extraction, competing concat partitions, power-of-two multiplication and bitwise
+factoring. The default is off; local estimated gate reductions do not necessarily
+improve whole-query DAG size or actual bit-blast cost. Query-aware costing and
+recursive speculative chains remain planned. These additions do not switch
+default legacy call sites.
 
 The driver owns one native and one certified family-indexed plugin registry, shared by traversal and smart construction. Basic, arithmetic and BV plugins are registered in both. Native plugins also cover arrays, sequences/strings/regex, characters, datatypes, finite domains, finite fields, finite sets, floating point, pseudo-Booleans and recursive functions; optional families require their declaration plugin. Coverage and remaining rules are inventoried in `ArenaPorting.md`. Application reduction looks up the operator declaration's family ID and tries the certified reducer first. Certified success bypasses native reduction; failure rolls back that attempt's temporary work before trying the native fallback. Equality additionally tries the operand sort family's optional certified `reduce_eq` hook before the operator-family certified reducer, then the corresponding native hooks. An absent plugin leaves the application unchanged. New theories can be added through `register_plugin(plugin)` or `register_certified_plugin(plugin)` without editing dispatch: registration takes ownership even on failure, rejects duplicate or unknown families within that registry, supplies the accumulated parameters and invalidates the worklist cache. Parameter updates accumulate and are broadcast to both registries. Plugins construct candidates; the adapter retains the selected rule label without a temporary replacement or local proof extraction.
 

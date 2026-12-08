@@ -18,6 +18,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/quantifier_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/bv_rewriter.h"
+#include "ast/arena/lookahead_rewriter.h"
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
@@ -50,7 +51,7 @@ public:
 
 }
 
-struct arena_rewriter::imp {
+struct arena_rewriter::imp : lookahead_rewriter::reducer {
     struct ast_rewriter;
     rewrite_arena& arena;
     ast_manager& manager;
@@ -59,6 +60,7 @@ struct arena_rewriter::imp {
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
     params_ref params;
+    lookahead_rewriter lookahead;
     expr_substitution* substitution = nullptr;
     expr_dependency_ref used_dependencies;
     bool flat_and_or = false, order_eq = false;
@@ -68,7 +70,8 @@ struct arena_rewriter::imp {
     ~imp();
 
     imp(rewrite_arena& arena, params_ref const& params):
-        arena(arena), manager(arena.manager()), b(arena), bridge(arena), params(params), used_dependencies(manager) {
+        arena(arena), manager(arena.manager()), b(arena), bridge(arena), params(params),
+        lookahead(b, this->params), used_dependencies(manager) {
         register_plugin(alloc(basic_rewriter, b, params));
         register_plugin(alloc(arith_rewriter, b, params));
         register_plugin(alloc(bv_rewriter, b, params));
@@ -112,7 +115,19 @@ struct arena_rewriter::imp {
     }
     void register_plugin(rewriter_plugin* p) { register_plugin(p, plugins); }
     void register_certified_plugin(certified_rewriter_plugin* p) { register_plugin(p, certified_plugins); }
-    br_status reduce(node_id n, node_id& result, symbol& rule) {
+    br_status reduce(node_id n, node_id& result, symbol& rule, proof_trace* trace = nullptr, unsigned* reason = nullptr) {
+        if (params.get_bool("arena_lookahead", false) && arena.get_kind(n) == AST_APP) {
+            if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
+                unsigned justification = proof_trace::none;
+                if (lookahead.select(n, *plugin, *this, result, rule, trace, justification)) {
+                    if (reason) *reason = justification;
+                    return BR_REWRITE_FULL;
+                }
+            }
+        }
+        return reduce_core(n, result, rule);
+    }
+    br_status reduce_core(node_id n, node_id& result, symbol& rule) override {
         if (arena.get_kind(n) == AST_QUANTIFIER && rewriter_params(params).enable_der()) {
             rule = symbol("arena.der.eliminate");
             return quantifier_rewriter(b).reduce(n, result);
@@ -491,13 +506,15 @@ struct arena_rewriter::imp::ast_rewriter {
                 auto mark = a.mark();
                 node_id candidate;
                 symbol rule;
-                auto status = config.reduce(current, candidate, rule);
+                unsigned justification = proof_trace::none;
+                auto status = config.reduce(current, candidate, rule, proofs ? &trace : nullptr, &justification);
                 if (status == BR_FAILED || b.equal(current, candidate)) {
                     a.rollback(mark);
                     finish({current, prefix});
                     continue;
                 }
-                if (proofs) prefix = trace.transitivity(prefix, trace.rewrite(current, candidate, rule));
+                if (proofs) prefix = trace.transitivity(prefix, justification == proof_trace::none ?
+                    trace.rewrite(current, candidate, rule) : justification);
                 if (status == BR_DONE) { finish({candidate, prefix}); continue; }
                 f.prefix = prefix;
                 f.state = frame::revisit;
@@ -616,11 +633,18 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     array_rewriter_params::collect_param_descrs(r);
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
+    r.insert("arena_lookahead", CPK_BOOL, "try bounded result-local arena BV alternatives", "false");
+    r.insert("arena_lookahead_max_candidates", CPK_UINT, "maximum alternatives per arena node", "4");
+    r.insert("arena_lookahead_max_steps", CPK_UINT, "maximum normalization visits per lookahead trial", "64");
+    r.insert("arena_lookahead_max_nodes", CPK_UINT, "maximum additional live arena nodes per trial", "256");
+    r.insert("arena_lookahead_max_depth", CPK_UINT, "maximum new-node nesting and rewrite depth per trial", "16");
 }
 void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }
 void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }
 unsigned arena_rewriter::get_cache_size() const { return m_imp->ast_backend ? m_imp->ast_backend->get_cache_size() : 0; }
 unsigned arena_rewriter::get_num_steps() const { return m_imp->ast_backend ? m_imp->ast_backend->get_num_steps() : 0; }
+void arena_rewriter::collect_statistics(::statistics& st) const { m_imp->lookahead.collect_statistics(st); }
+void arena_rewriter::reset_statistics() { m_imp->lookahead.reset_statistics(); }
 void arena_rewriter::operator()(expr_ref& term) { expr_ref result(m()); operator()(term, result); term = result; }
 void arena_rewriter::operator()(expr* term, expr_ref& result) { proof_ref proof(m()); operator()(term, result, proof); }
 void arena_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {

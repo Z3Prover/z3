@@ -33,7 +33,7 @@ class ArenaRewriterTests(unittest.TestCase):
             for body in ("(check-sat)(check-sat)", "(push; comment\n1)(check-sat)",
                          "(reset-assertions)(check-sat)", "(check-sat)(assert true)"):
                 path.write_text("(set-logic QF_BV)\n" + body, encoding="utf-8")
-                args = SimpleNamespace(worker=path, build=ROOT / "build", logic=None)
+                args = SimpleNamespace(worker=path, build=ROOT / "build", logic=None, lookahead=False)
                 result = BENCH.compare_file(args)
                 self.assertEqual(result["status"], "skipped")
                 self.assertEqual(result["reason"], "incremental input")
@@ -47,6 +47,34 @@ class ArenaRewriterTests(unittest.TestCase):
         solver = z3.Solver()
         solver.add(z3.Xor(goal.as_expr(), result[0].as_expr()))
         self.assertEqual(solver.check(), z3.unsat)
+
+    def test_bv_lookahead(self):
+        x, y = z3.BitVecs("lookahead_x lookahead_y", 4)
+        q = z3.BitVec("lookahead_result", 8)
+        zero = z3.BitVecVal(0, 4)
+        source = z3.Concat(zero, x) & z3.Concat(y, zero)
+        goal = z3.Goal()
+        goal.add(q == source)
+        ordinary = z3.Tactic("arena-simplify")(goal)[0]
+        enabled = z3.With(z3.Tactic("arena-simplify"), arena_lookahead=True)(goal)[0]
+        bounded = z3.With(z3.Tactic("arena-simplify"), arena_lookahead=True,
+                          arena_lookahead_max_nodes=1)(goal)[0]
+        self.assertTrue(enabled.as_expr().eq(q == 0))
+        self.assertTrue(bounded.as_expr().eq(ordinary.as_expr()))
+        solver = z3.Solver()
+        solver.add(z3.Xor(goal.as_expr(), enabled.as_expr()))
+        self.assertEqual(solver.check(), z3.unsat)
+        args = SimpleNamespace(worker=ROOT / "examples" / "SMT-LIB2" / "arena" / "QF_BV" / "structural.smt2",
+                               build=ROOT / "build", logic=None, lookahead=True,
+                               timeout=5, verify_timeout=5, emit_gaps=None)
+        record = BENCH.compare_file(args)
+        self.assertEqual(record["status"], "ok")
+        self.assertTrue(record["lookahead"])
+        self.assertEqual(set(record["equivalence"].values()), {"unsat"})
+        solver = z3.Then(z3.With(z3.Tactic("arena-simplify"), arena_lookahead=True), z3.Tactic("smt")).solver()
+        solver.add(source != 0)
+        self.assertEqual(solver.check(), z3.unsat)
+        self.assertGreater(solver.statistics().get_key_value("arena-lookahead.accepted"), 0)
 
     def test_unverified_benchmarks_fail(self):
         with TemporaryDirectory() as directory:

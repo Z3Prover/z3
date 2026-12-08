@@ -478,6 +478,117 @@ br_status bv_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     return BR_FAILED;
 }
 
+void bv_rewriter::get_candidates(node_id n, candidate_ids& candidates) const {
+    if (b.is_bv(n, OP_EXTRACT)) {
+        auto child = b.a.arg(n, 0);
+        bool low = b.a.get_decl(n)->get_parameter(1).get_int() == 0;
+        if (b.is_bv(child, OP_BAND) || b.is_bv(child, OP_BOR) || b.is_bv(child, OP_BXOR) || b.is_bv(child, OP_BNOT) ||
+            (low && (b.is_bv(child, OP_BADD) || b.is_bv(child, OP_BMUL) || b.is_bv(child, OP_BNEG))))
+            candidates.push_back(0);
+    }
+    if (b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR))
+        for (auto child : b.args_view(n))
+            if (b.is_bv(child, OP_CONCAT)) { candidates.push_back(1); break; }
+    if ((b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR) || b.is_bv(n, OP_BXOR)) && b.a.num_args(n) == 2 &&
+        b.is_bv(b.a.arg(n, 0), OP_CONCAT) && b.is_bv(b.a.arg(n, 1), OP_CONCAT)) {
+        candidates.push_back(4); candidates.push_back(5);
+    }
+    if (b.is_bv(n, OP_BMUL) && b.a.num_args(n) == 2) {
+        rational value;
+        unsigned shift;
+        for (auto child : b.args_view(n))
+            if (b.bv_numeral(child, value) && value.is_power_of_two(shift) && shift)
+                candidates.push_back(2);
+    }
+    if ((b.is_bv(n, OP_BAND) || b.is_bv(n, OP_BOR)) && b.a.num_args(n) == 2) {
+        auto inner = b.is_bv(n, OP_BAND) ? OP_BOR : OP_BAND;
+        if (b.is_bv(b.a.arg(n, 0), inner) && b.is_bv(b.a.arg(n, 1), inner) &&
+            b.a.num_args(b.a.arg(n, 0)) == 2 && b.a.num_args(b.a.arg(n, 1)) == 2)
+            candidates.push_back(3);
+    }
+}
+
+bool bv_rewriter::apply_candidate(node_id n, unsigned id, node_id& result, symbol& rule) {
+    candidate_ids available;
+    get_candidates(n, available);
+    if (std::find(available.begin(), available.end(), id) == available.end()) return false;
+    if (id == 0) {
+        auto child = b.a.arg(n, 0);
+        sbuffer<node_id, 3> children;
+        for (auto operand : b.args_view(child)) {
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            children.push_back(b.mk_bv(OP_EXTRACT, {operand}, 2, b.a.get_decl(n)->get_parameters()));
+        }
+        result = b.mk_bv(b.a.get_decl(child)->get_decl_kind(), children);
+        rule = symbol("arena.bv.lookahead.extract");
+    }
+    else if (id == 1 || id == 4 || id == 5) {
+        unsigned w = width(n);
+        sbuffer<unsigned, 8> cuts;
+        cuts.push_back(0); cuts.push_back(w);
+        auto args = b.args_view(n);
+        for (unsigned index = 0; index < args.size(); ++index) {
+            if ((id == 4 && index != 0) || (id == 5 && index != 1)) continue;
+            auto child = args[index];
+            if (!b.is_bv(child, OP_CONCAT)) continue;
+            unsigned offset = w;
+            for (auto part : b.args_view(child)) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                offset -= width(part);
+                cuts.push_back(offset);
+                if (cuts.size() > m_params->get_uint("arena_lookahead_max_nodes", 256)) return false;
+            }
+        }
+        std::sort(cuts.begin(), cuts.end());
+        cuts.shrink(static_cast<unsigned>(std::unique(cuts.begin(), cuts.end()) - cuts.begin()));
+        sbuffer<node_id, 3> pieces;
+        for (unsigned i = cuts.size() - 1; i > 0; --i) {
+            parameter bounds[] = {parameter(cuts[i] - 1), parameter(cuts[i - 1])};
+            sbuffer<node_id, 3> children;
+            for (auto operand : b.args_view(n)) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                children.push_back(b.mk_bv(OP_EXTRACT, {operand}, 2, bounds));
+            }
+            pieces.push_back(b.mk_bv(b.a.get_decl(n)->get_decl_kind(), children));
+        }
+        result = b.mk_bv(OP_CONCAT, pieces);
+        rule = symbol(id == 4 ? "arena.bv.lookahead.concat.left" :
+                      id == 5 ? "arena.bv.lookahead.concat.right" : "arena.bv.lookahead.concat");
+    }
+    else if (id == 2) {
+        rational value;
+        unsigned shift = 0;
+        auto operand = b.a.arg(n, 1);
+        if (!b.bv_numeral(b.a.arg(n, 0), value)) {
+            operand = b.a.arg(n, 0);
+            b.bv_numeral(b.a.arg(n, 1), value);
+        }
+        if (!value.is_power_of_two(shift) || !shift || shift >= width(n)) return false;
+        parameter bounds[] = {parameter(width(n) - shift - 1), parameter(0)};
+        auto low = b.mk_bv(OP_EXTRACT, {operand}, 2, bounds);
+        auto zero = b.bv_number(rational(0), shift);
+        result = b.mk_bv(OP_CONCAT, {low, zero});
+        rule = symbol("arena.bv.lookahead.mul");
+    }
+    else {
+        auto lhs = b.a.arg(n, 0), rhs = b.a.arg(n, 1);
+        node_id common;
+        unsigned first = 0, second = 0;
+        for (unsigned i = 0; i < 2; ++i)
+            for (unsigned j = 0; j < 2; ++j) {
+                auto child = b.a.arg(lhs, i);
+                if (b.equal(child, b.a.arg(rhs, j)) && (common == node_id{} || b.compare(child, common) < 0)) {
+                    common = child; first = i; second = j;
+                }
+            }
+        if (common == node_id{}) return false;
+        auto rest = b.mk_bv(b.a.get_decl(n)->get_decl_kind(), {b.a.arg(lhs, 1 - first), b.a.arg(rhs, 1 - second)});
+        result = b.mk_bv(b.a.get_decl(lhs)->get_decl_kind(), {common, rest});
+        rule = symbol("arena.bv.lookahead.factor");
+    }
+    return true;
+}
+
 br_status bv_rewriter::reduce(node_id n, node_id& result) {
     if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != b.bv.get_family_id()) return BR_FAILED;
     auto args = b.args_view(n);

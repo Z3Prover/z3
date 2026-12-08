@@ -16,6 +16,7 @@ z3_add_component(arena
     ff_rewriter.cpp
     finite_set_rewriter.cpp
     fpa_rewriter.cpp
+    lookahead_rewriter.cpp
     generated/Z3ArenaBasicRewriter.c
     generated/Z3ArenaArithRewriter.c
     generated/Z3ArenaBvRewriter.c

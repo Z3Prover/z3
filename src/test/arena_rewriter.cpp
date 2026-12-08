@@ -5,6 +5,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/proof_trace.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
+#include "ast/arena/bv_rewriter.h"
+#include "ast/arena/lookahead_rewriter.h"
 #include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/rewriter_plugin.h"
@@ -130,6 +132,309 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     rewriter.reset();
     rewriter(before, again);
     ENSURE(again == after && rewriter.get_num_steps() == 0);
+}
+
+static unsigned lookahead_stat(arena_rewriter const& rw, char const* name) {
+    statistics st;
+    rw.collect_statistics(st);
+    for (unsigned i = 0; i < st.size(); ++i)
+        if (std::string(st.get_key(i)) == name) return st.get_uint_value(i);
+    return 0;
+}
+
+static void bounded_lookahead() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        params_ref enabled;
+        enabled.set_bool("arena_lookahead", true);
+        for (unsigned width = 1; width <= 4; ++width) {
+            expr_ref x(m.mk_const(symbol("lookahead_x"), bv.mk_sort(width)), m);
+            expr_ref y(m.mk_const(symbol("lookahead_y"), bv.mk_sort(width)), m);
+            ptr_vector<expr> finite; finite.push_back(x); finite.push_back(y);
+            expr_ref zero(bv.mk_numeral(rational(0), width), m);
+            expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
+            expr_ref source(bv.mk_bv_and(high, low), m), target(bv.mk_numeral(rational(0), 2 * width), m);
+            check(m, source, target, enabled, &finite);
+            expr_ref packed(bv.mk_concat(y, x), m);
+            check(m, bv.mk_bv_or(high, low), packed, enabled, &finite);
+            check(m, bv.mk_bv_xor(high, low), packed, enabled, &finite);
+            expr_ref ny(bv.mk_bv_not(y), m);
+            expr_ref xy(bv.mk_bv_or(x, y), m), xny(bv.mk_bv_or(x, ny), m);
+            check(m, bv.mk_bv_and(xy, xny), x, enabled, &finite);
+            xy = bv.mk_bv_and(x, y); xny = bv.mk_bv_and(x, ny);
+            check(m, bv.mk_bv_or(xy, xny), x, enabled, &finite);
+            if (width > 1) {
+                expr_ref two(bv.mk_numeral(rational(2), width), m);
+                expr_ref lower(bv.mk_extract(width - 2, 0, x), m), bit_zero(bv.mk_numeral(rational(0), 1), m);
+                expr_ref shifted(bv.mk_concat(lower, bit_zero), m);
+                check(m, bv.mk_bv_mul(two, x), shifted, enabled, &finite);
+                expr_ref sum(bv.mk_bv_add(x, y), m), other(bv.mk_extract(width - 2, 0, y), m);
+                expr_ref narrow(bv.mk_bv_add(lower, other), m);
+                check(m, bv.mk_extract(width - 2, 0, sum), narrow, enabled, &finite);
+                expr_ref product(bv.mk_bv_mul(x, y), m), narrow_product(bv.mk_bv_mul(lower, other), m);
+                check(m, bv.mk_extract(width - 2, 0, product), narrow_product, enabled, &finite);
+                expr_ref negated(bv.mk_bv_neg(x), m), narrow_negated(bv.mk_bv_neg(lower), m);
+                check(m, bv.mk_extract(width - 2, 0, negated), width == 2 ? lower.get() : narrow_negated.get(), enabled, &finite);
+                check(m, bv.mk_extract(width - 1, 1, sum), nullptr, enabled, &finite);
+                expr_ref complemented(bv.mk_bv_not(x), m), upper(bv.mk_extract(width - 1, 1, x), m);
+                expr_ref narrow_complement(bv.mk_bv_not(upper), m);
+                check(m, bv.mk_extract(width - 1, 1, complemented), narrow_complement, enabled, &finite);
+            }
+            arena_rewriter ordinary(m);
+            expr_ref baseline(m);
+            ordinary(source, baseline);
+            ENSURE(baseline != target);
+            for (char const* budget : {"arena_lookahead_max_candidates", "arena_lookahead_max_steps",
+                                       "arena_lookahead_max_depth", "arena_lookahead_max_nodes"}) {
+                params_ref disabled(enabled);
+                disabled.set_uint(budget, 0);
+                check(m, source, baseline, disabled, &finite);
+            }
+            params_ref limited(enabled);
+            limited.set_uint("arena_lookahead_max_nodes", 1);
+            check(m, source, baseline, limited, &finite);
+            for (char const* budget : {"arena_lookahead_max_steps", "arena_lookahead_max_depth"}) {
+                params_ref tiny(enabled);
+                tiny.set_uint(budget, 1);
+                check(m, source, baseline, tiny, &finite);
+            }
+            expr_ref z(m.mk_const(symbol("lookahead_opaque_z"), bv.mk_sort(2 * width)), m);
+            expr_ref joined(bv.mk_concat(x, y), m), no_gain(bv.mk_bv_and(joined, z), m);
+            ordinary(no_gain, baseline);
+            arena_rewriter rejected(m, enabled);
+            expr_ref rejected_result(m);
+            rejected(no_gain, rejected_result);
+            ENSURE(rejected_result == baseline && lookahead_stat(rejected, "arena-lookahead.tried") > 0);
+            ENSURE(lookahead_stat(rejected, "arena-lookahead.accepted") == 0);
+            ordinary(source, baseline);
+            params_ref caching(enabled);
+            caching.set_bool("cache_all", true);
+            arena_rewriter cached(m, caching);
+            expr_ref result(m);
+            cached(source, result);
+            ENSURE(result == target && lookahead_stat(cached, "arena-lookahead.accepted") > 0);
+            unsigned trials = lookahead_stat(cached, "arena-lookahead.tried");
+            cached(source, result);
+            ENSURE(cached.get_num_steps() == 0 && lookahead_stat(cached, "arena-lookahead.tried") == trials);
+            params_ref off;
+            off.set_bool("arena_lookahead", false);
+            cached.updt_params(off); cached(source, result);
+            ENSURE(result == baseline);
+            cached.updt_params(enabled); cached(source, result);
+            ENSURE(result == target);
+            cached.reset_statistics(); cached(source, result);
+            ENSURE(result == target && cached.get_num_steps() == 0 && lookahead_stat(cached, "arena-lookahead.tried") == 0);
+
+            arena::rewrite_session session(m, enabled);
+            auto slot = session.add_root(source);
+            session.push(); session.rewrite();
+            ENSURE(session.export_root(slot) == target);
+            session.pop();
+            ENSURE(session.export_root(slot) == source && session.arena().check_invariant());
+            session.rewrite();
+            ENSURE(session.export_root(slot) == target);
+            if (proofs) {
+                proof_ref proof = session.proof(slot);
+                proof_checker checker(m);
+                expr_ref_vector conditions(m);
+                ENSURE(checker.check(proof, conditions));
+                for (auto condition : conditions) valid(m, condition, &finite);
+            }
+        }
+        {
+            expr_ref x(m.mk_const(symbol("lookahead_cut_x"), bv.mk_sort(2)), m);
+            expr_ref y(m.mk_const(symbol("lookahead_cut_y"), bv.mk_sort(2)), m);
+            expr_ref zero(bv.mk_numeral(rational(0), 1), m);
+            expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
+            expr_ref source(bv.mk_bv_and(high, low), m);
+            expr_ref xbit(bv.mk_extract(1, 1, x), m), ybit(bv.mk_extract(0, 0, y), m);
+            expr_ref middle(bv.mk_bv_and(xbit, ybit), m);
+            expr* pieces[] = {zero, middle, zero};
+            expr_ref expected(bv.mk_concat(3, pieces), m);
+            ptr_vector<expr> finite; finite.push_back(x); finite.push_back(y);
+            params_ref unsorted(enabled);
+            unsorted.set_bool("bv_sort_ac", false);
+            check(m, source, expected, unsorted, &finite);
+            arena_rewriter rw(m, unsorted);
+            expr_ref result(m);
+            rw(source, result);
+            ENSURE(result == expected && lookahead_stat(rw, "arena-lookahead.tried") >= 3);
+        }
+        {
+            sort* sorts[] = {bv.mk_sort(4), bv.mk_sort(4)};
+            symbol names[] = {symbol("lookahead_bound_x"), symbol("lookahead_bound_y")};
+            expr_ref x(m.mk_var(0, sorts[0]), m), y(m.mk_var(1, sorts[1]), m);
+            expr_ref zero(bv.mk_numeral(rational(0), 4), m);
+            expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
+            expr_ref masked(bv.mk_bv_and(high, low), m), result(bv.mk_numeral(rational(0), 8), m);
+            expr_ref body(m.mk_eq(masked, result), m);
+            expr_ref source(m.mk_forall(2, sorts, names, body), m);
+            check(m, source, m.mk_true(), enabled);
+        }
+        expr_ref x(m.mk_const(symbol("lookahead_cancel_x"), bv.mk_sort(4)), m);
+        expr_ref y(m.mk_const(symbol("lookahead_cancel_y"), bv.mk_sort(4)), m);
+        expr_ref zero(bv.mk_numeral(rational(0), 4), m);
+        expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
+        expr_ref source(bv.mk_bv_and(high, low), m);
+        bool interrupted = false;
+        for (unsigned budget = 10; budget <= 800 && !interrupted; budget += 10) {
+            rewrite_arena a(m); rewrite_arena_bridge bridge(a);
+            auto root = bridge.import_expr(source);
+            auto nodes = a.num_nodes(), undo = a.num_undo_records();
+            arena_rewriter rw(a, enabled);
+            expr_ref output(m); proof_ref proof(m);
+            bool canceled = false;
+            {
+                scoped_rlimit limit(m.limit(), budget);
+                try { rw(source, output, proof); canceled = m.limit().is_canceled(); }
+                catch (rewriter_exception const&) { canceled = true; }
+            }
+            if (!canceled) continue;
+            interrupted = lookahead_stat(rw, "arena-lookahead.tried") > 0;
+            ENSURE(output == source && !proof && rw.get_cache_size() == 0);
+            ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo && a.check_invariant());
+            rw(source, output, proof);
+            ENSURE(bv.is_zero(output) && bridge.export_expr(root) == source);
+        }
+        ENSURE(interrupted);
+    }
+}
+
+class lookahead_probe : public arena::rewriter_plugin, public arena::lookahead_rewriter::reducer {
+    arena::rewrite_builder& b;
+    arena::bv_rewriter native;
+    bool reverse, cancel_replay;
+    unsigned mismatch;
+    unsigned applications = 0;
+public:
+    lookahead_probe(arena::rewrite_builder& b, bool reverse, unsigned mismatch, bool cancel_replay = false):
+        b(b), native(b), reverse(reverse), cancel_replay(cancel_replay), mismatch(mismatch) {}
+    family_id get_family_id() const override { return b.bv.get_family_id(); }
+    br_status reduce(arena::node_id n, arena::node_id& result) override { return native.reduce(n, result); }
+    br_status reduce_core(arena::node_id n, arena::node_id& result, symbol&) override {
+        if (mismatch != 4) return native.reduce(n, result);
+        auto zero = b.bv_number(rational(0), b.bv.get_bv_size(b.a.get_sort(n)));
+        result = b.mk_bv(OP_BXOR, {n, zero});
+        return BR_REWRITE_FULL;
+    }
+    void get_candidates(arena::node_id, candidate_ids& ids) const override {
+        ids.push_back(reverse ? 7 : 3); ids.push_back(reverse ? 3 : 7);
+    }
+    bool apply_candidate(arena::node_id n, unsigned id, arena::node_id& result, symbol& rule) override {
+        ++applications;
+        if (mismatch == 3) {
+            for (unsigned i = 0; i < 5; ++i) result = b.mk_bv(OP_BOR, {n, n});
+            return true;
+        }
+        if (mismatch == 5 && applications == 3) {
+            result = b.mk_bv(OP_BOR, {n, n});
+            return false;
+        }
+        if ((mismatch == 1 || mismatch == 2) && applications == 3) {
+            if (mismatch == 1) result = b.mk_bv(OP_BAND, {n, n});
+            else result = b.bv_number(rational(1), b.bv.get_bv_size(b.a.get_sort(n)));
+        }
+        else if (id == 3) {
+            auto zero = b.bv_number(rational(0), b.bv.get_bv_size(b.a.get_sort(n)));
+            result = b.mk_bv(OP_BAND, {n, zero});
+        }
+        else result = b.mk_bv(OP_BXOR, {n, n});
+        rule = symbol(id == 3 ? "lookahead.test.3" : "lookahead.test.7");
+        if (mismatch == 6 && applications == 3) rule = symbol("lookahead.changed.label");
+        if (cancel_replay && applications == 3) b.m.limit().cancel();
+        return true;
+    }
+};
+
+static void lookahead_trial_isolation() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const(symbol("lookahead_trial_x"), bv.mk_sort(4)), m);
+    expr_ref y(m.mk_const(symbol("lookahead_trial_y"), bv.mk_sort(4)), m);
+    expr_ref zero(bv.mk_numeral(rational(0), 4), m), zero8(bv.mk_numeral(rational(0), 8), m);
+    expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
+    expr_ref source(bv.mk_bv_and(high, low), m), warm(bv.mk_bv_xor(source, source), m);
+    rewrite_arena a(m); rewrite_arena_bridge bridge(a); arena::rewrite_builder b(a);
+    auto root = bridge.import_expr(source);
+    rewrite_arena::statistics counters;
+    a.set_statistics(&counters);
+    arena::proof_trace trace(m, bridge);
+    auto original_nodes = a.num_nodes(), original_undo = a.num_undo_records();
+    for (unsigned mismatch : {0u, 1u, 2u, 5u, 6u}) for (bool reverse : {false, true}) {
+        auto mark = a.mark();
+        auto proof_mark = trace.mark();
+        params_ref params;
+        arena::lookahead_rewriter engine(b, params);
+        lookahead_probe plugin(b, reverse, mismatch);
+        arena::node_id result;
+        symbol rule;
+        unsigned reason = arena::proof_trace::none;
+        unsigned asts = m.get_num_asts();
+        bool accepted = engine.select(root, plugin, plugin, result, rule, &trace, reason);
+        ENSURE(m.get_num_asts() == asts && !counters.materializations);
+        ENSURE(accepted == (mismatch == 0));
+        if (accepted) {
+            ENSURE(rule == symbol("lookahead.test.3") && b.equal(result, b.bv_number(rational(0), 8)));
+            proof_ref proof = trace.extract(reason);
+            expr_ref equality(m.mk_eq(source, zero8), m);
+            ENSURE(m.get_fact(proof) == equality);
+            proof_checker checker(m); expr_ref_vector conditions(m);
+            ENSURE(checker.check(proof, conditions));
+            for (auto condition : conditions) valid(m, condition);
+        }
+        else ENSURE(trace.mark() == proof_mark && a.num_nodes() == original_nodes && a.num_undo_records() == original_undo);
+        trace.rollback(proof_mark);
+        a.rollback(mark);
+        ENSURE(a.num_nodes() == original_nodes && a.num_undo_records() == original_undo && a.check_invariant());
+        // The next branch deliberately reuses rolled-back row indices.
+        auto scratch_mark = a.mark();
+        b.mk_bv(OP_BOR, {root, root});
+        a.rollback(scratch_mark);
+        counters.materializations = 0;
+    }
+    for (unsigned failure : {3u, 4u}) {
+        params_ref params;
+        params.set_uint("arena_lookahead_max_nodes", failure == 3 ? 4 : 32);
+        params.set_uint("arena_lookahead_max_steps", failure == 3 ? 64 : 4);
+        arena::lookahead_rewriter engine(b, params);
+        lookahead_probe plugin(b, false, failure);
+        arena::node_id result;
+        symbol rule;
+        unsigned reason = arena::proof_trace::none, proof_mark = trace.mark();
+        ENSURE(!engine.select(root, plugin, plugin, result, rule, &trace, reason));
+        statistics st;
+        engine.collect_statistics(st);
+        bool exhausted = false;
+        for (unsigned i = 0; i < st.size(); ++i)
+            exhausted |= std::string(st.get_key(i)) == "arena-lookahead.over-budget" && st.get_uint_value(i) > 0;
+        ENSURE(exhausted && trace.mark() == proof_mark);
+        ENSURE(a.num_nodes() == original_nodes && a.num_undo_records() == original_undo && a.check_invariant());
+    }
+    {
+        params_ref params;
+        params.set_uint("arena_lookahead_max_nodes", 8);
+        arena::lookahead_rewriter engine(b, params);
+        lookahead_probe plugin(b, false, 0, true);
+        arena::node_id result;
+        symbol rule;
+        unsigned reason = arena::proof_trace::none, proof_mark = trace.mark();
+        bool canceled = false;
+        {
+            scoped_rlimit limit(m.limit(), 0);
+            try { engine.select(root, plugin, plugin, result, rule, &trace, reason); }
+            catch (rewriter_exception const&) { canceled = true; }
+        }
+        ENSURE(canceled && trace.mark() == proof_mark);
+        ENSURE(a.num_nodes() == original_nodes && a.num_undo_records() == original_undo);
+        auto mark = a.mark();
+        for (unsigned i = 0; i < 9; ++i) b.mk_bv(OP_BOR, {root, root});
+        a.rollback(mark);
+        ENSURE(a.check_invariant());
+    }
+    a.set_statistics(nullptr);
 }
 
 static void boolean_rules() {
@@ -2372,6 +2677,8 @@ static void session_bv_compression(bool prefix) {
 }
 
 void tst_arena_rewriter() {
+    bounded_lookahead();
+    lookahead_trial_isolation();
     persistent_sessions();
     session_private_store();
     session_bv_compression(false);

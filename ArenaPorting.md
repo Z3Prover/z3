@@ -14,7 +14,7 @@ unchanged. Proof labels alone do not certify new native rules.
 | Basic / `bool_rewriter` | `basic_rewriter.h/.cpp` | Boolean constants, NOT, junction flattening/idempotence/complements/absorption, equality, ITE, implication, XOR, distinct, relevant Boolean ordering/flattening switches | Broader legacy pattern/parameter parity; contextual ITE propagation and DAG-aware choices |
 | Arithmetic / `arith_rewriter` | `arith_rewriter.h/.cpp` | Rational Int/Real folding, polynomial normalization, coefficient/monomial merging, bounded distribution/factoring, comparisons and integer rounding, div/mod/rem, powers, elementary transcendental identities, Int/Real conversions | Algebraic-number payload evaluation; broader divisibility/comparison/ITE normalization and exact parameter parity |
 | Arrays / `array_rewriter` | `array_rewriter.h/.cpp` | Select/store identities, numeric/Boolean index discrimination, constant arrays, maps/as-array, select-over-ITE, store overwrite/store-back and configured ordering, selected array equalities | Full multidimensional/store-chain/equality normalization and sharing-sensitive legacy heuristics |
-| Bit-vectors / `bv_rewriter` | `bv_rewriter.h/.cpp` | Modular constants/polynomials, Boolean BV operators, concat/extract/extensions/repeat, comparisons, shifts/rotates, div/rem, integer conversions, bit constructors/predicates and overflow; low arithmetic extraction over trimmable operands, known-low-zero multiplication masks and constant-field concat equality | Additive equality cancellation, disjoint-field OR packing, complete legacy rule/parameter parity; alternative costed forms and bounded lookahead (planned in `ArenaRewritePlan.md`) |
+| Bit-vectors / `bv_rewriter` | `bv_rewriter.h/.cpp` | Modular constants/polynomials, Boolean BV operators, concat/extract/extensions/repeat, comparisons, shifts/rotates, div/rem, integer conversions, bit constructors/predicates and overflow; low arithmetic extraction over trimmable operands, known-low-zero multiplication masks and constant-field concat equality; opt-in costed extraction, competing concat partitions, power-of-two multiplication and AND/OR factoring | Additive equality cancellation, broader/default disjoint-field packing and legacy rule/parameter parity; recursive speculative chains, calibrated cost and query-aware shared-user lookahead (see `ArenaRewritePlan.md`) |
 | Quantifiers / legacy binder/DER support | `arena_der_rewriter.h/.cpp`, `quantifier_rewriter.h/.cpp` | Arena-only unused-declaration elimination, capture-avoiding shifts, lambda reductions, annotations and destructive equality resolution | Broader contextual quantifier transformations; not a separate theory plugin |
 
 ## Added native families
@@ -65,9 +65,19 @@ case returns unsat instead of sat. The same input fails with explicit
 unchanged here. This failure is recorded separately from the passing native
 arena finite-set regressions, not hidden in the regular-suite count.
 
-The final pinned 25-input comparison proves all **100** equivalence obligations
+The default (no-lookahead) pinned 25-input comparison proves all **100** equivalence obligations
 and leaves two positive legacy-after-arena size gaps, both BV. Direct arena
 outputs total 1,319/195/1,106 DAG nodes for BV/SLIA/NIA, respectively, versus
 1,336/208/1,323 for legacy. These are size measurements, not speed claims:
 arena tactic setup/reduction is slower on this small sample. Details, a measured
 normal-form regression and remaining-rule priorities are in `ArenaRewritePlan.md`.
+
+Result-local lookahead is implemented behind `arena_lookahead=true`, with bounded
+trial construction/normalization, strict local cost improvement, isolated memo
+state, undo-safe guarded replay and deferred winner proofs. Validation includes
+seven Python regressions and 200 mixed BV composition checks alongside the passing
+regular suite and native proof tests. The enabled 25-input run also proves all
+100 equivalences, but grows the BV DAG total to 1,375 without reducing observed
+bit-blast Boolean sizes. It remains experimental and disabled by default;
+query-aware shared-user costing and multi-candidate speculative chains remain
+unimplemented.

@@ -65,7 +65,7 @@ and solver `unknown`; never silently include failed files in success counts.
 The runner exits unsuccessfully for counterexamples, execution failures, any
 unverified equivalence obligation, or a run with no successfully checked inputs.
 
-## Non-confluent BV lookahead integration (planned, not enabled)
+## Non-confluent BV lookahead integration (result-local stage implemented, opt-in)
 
 The requested local sea-mlir checkout was absent. The following is based on the
 public implementation pinned to commit
@@ -81,34 +81,74 @@ public implementation pinned to commit
   equality saturation. Joint shadow costing accounts for eliminated roots and
   shared uses; replay disagreement falls back to the single-step candidate.
 
-### Stage 1: result-local alternatives
+### Stage 1: implemented result-local alternatives
 
-1. Add an optional candidate-enumeration hook to `rewriter_plugin`, initially
-   for BV, alongside the existing deterministic `reduce`. Leave canonical and
-   certified-first dispatch unchanged by default. Candidates describe rule IDs,
-   existing operand bindings, guards and replayable construction actions, not
-   handles to speculative nodes that will be rolled back.
-2. Introduce a candidate scope over `rewrite_arena::mark/rollback`, with isolated
-   normalizer memo/shift/dependency state. Reuse already-internalized bindings,
-   substitutions and cached arena results; do not call the bridge or reconstruct
-   expressions inside trials. Rejecting a trial must discard every associated
-   node-keyed memo entry and recipe before arena indices are reused.
-3. Give rules explicit result-followup metadata, and bound candidates per node,
-   depth, steps and newly allocated nodes. Start with extract/concat versus
-   bitwise propagation, multiplication-by-powers-of-two versus shifts, and
-   algebraic factoring versus expansion. Allow temporary growth only inside a
-   bounded trial; require the complete selected chain to improve a well-founded
-   lexicographic potential (estimated BV gates, reachable DAG nodes/edges,
-   deterministic structural order). Resource accounting is not refunded.
-4. Record only replayable rule paths while exploring. After rollback, rebuild
-   and recheck the winner; emit its actual steps into shared `proof_trace` and
-   compose them by transitivity. Never extract proofs for losing alternatives,
-   and never retain rolled-back endpoint IDs. A changed guard/cost rejects the
-   replay and retains the deterministic baseline.
-5. Gate the feature behind a new opt-in parameter, initially disabled. Include
-   policy/budget settings in configuration invalidation. Keep initial scoring
-   independent of external fanout so AST result caches remain valid for the same
-   binding/substitution context.
+`lookahead_rewriter.h/.cpp` implements trial, local normalization, costing and
+winner replay. `rewriter_plugin::get_candidates` returns stable rule IDs;
+`apply_candidate` rematches the original node. Descriptors retain no speculative
+node handles. Matching must be read-only and candidate construction must not
+mutate existing nodes or persistent plugin state.
+
+The engine first evaluates ordinary certified-first/native normalization as its
+baseline, then tries each alternative in a separate arena rollback scope. Its
+iterative memo is private to that trial. Existing operands form an immutable frontier,
+and only newly constructed Boolean/BV expressions receive deterministic native
+followups. Trials neither consult nor insert AST-cache entries, bindings,
+substitution dependencies or bridge materializations. Enclosing binder/substitution
+normalization remains in the ordinary driver. Graphs containing embedded binders
+are conservatively skipped; BV nodes under an enclosing binder are supported.
+
+The current search is **one speculative rule plus bounded deterministic
+followups**, not recursive branching or sea-mlir's explicit `enables` graph.
+BV candidates cover extraction through bitwise/low arithmetic operations,
+bitwise partitioning at all concat boundaries or either operand's boundaries,
+power-of-two multiplication as concat/extract, and common-factor AND/OR forms.
+Different concat partitions are genuinely competing alternatives. A speculative
+form may temporarily grow and only become smaller after followup simplification.
+
+Scoring deduplicates structural DAG signatures independently of arena hash-consing
+and compares `(estimated BV gates, DAG nodes, edges)`. Multiplication uses a
+width-squared estimate; addition/bitwise/negation/equality use width-based
+estimates. Wiring is free. These are heuristics, not an actual bit-blast cost
+model. Acceptance requires strict improvement over **both** the original node
+and its ordinary normalized baseline. Stable ascending rule IDs break candidate
+ties; equal-cost candidates never displace the ordinary baseline. Cost traversal
+is separately bounded to four times the trial node budget.
+
+After all trials roll back, the winner is reconstructed and normalized again.
+The engine checks its guard, rule label, sort, complete structural DAG fingerprint and cost
+against the selected trial. Declaration/sort pins make fingerprint identities
+stable without retaining rolled-back nodes. Failed replay rolls back arena state
+and the shared proof-trace suffix before falling back to ordinary reduction.
+Only successful replay contributes actual rewrite/congruence/transitivity
+recipes; proof objects and expressions are still extracted after normalization.
+Persistent sessions use their ordinary combined rewrite journal entry for the
+replayed result. No proof objects are built for losing alternatives.
+
+| Parameter | Default | Meaning |
+|---|---:|---|
+| `arena_lookahead` | false | Enable result-local search in the facade, smart constructors and persistent sessions |
+| `arena_lookahead_max_candidates` | 4 | Maximum stable rule descriptors tried per node |
+| `arena_lookahead_max_steps` | 64 | Maximum normalization visits per trial |
+| `arena_lookahead_max_nodes` | 256 | Maximum additional live arena nodes, enforced before allocation |
+| `arena_lookahead_max_depth` | 16 | Maximum new-node/rewrite nesting depth |
+
+Any zero budget disables trials. Exhausting a local budget restores the trial
+and keeps ordinary reduction; cancellation propagates through the existing
+operation boundary. Manager resource charges are never refunded. The arena's
+private operational allocation quota is restored on every exit and does not
+change logical undo state. Parameter changes use existing lazy cache
+invalidation. Scoring never reads external fanout or query roots, so it adds no
+untracked policy dependency to ordinary result caches.
+
+The facade/tactic expose cumulative `arena-lookahead.tried`, `.accepted`,
+`.over-budget` and `.replay-mismatches` counters. Trials, including subsequently
+rolled-back operations, remain counted. Statistics can be reset independently
+of result caches.
+
+```python
+z3.With(z3.Tactic('arena-simplify'), arena_lookahead=True)(goal)
+```
 
 ### Stage 2: query-aware alternatives and scheduling
 
@@ -124,13 +164,24 @@ use lists, signature indexes, watchers, queues, proof recipes and cache inserts.
 
 ### Lookahead validation
 
-Compare alternatives in reversed enumeration order and require deterministic
-ties; exhaust small BV widths and check proof endpoints. Test chains that first
-grow and then shrink, non-confluent cycles, shared-user and multi-root examples,
-no-improvement rejection, stale guards, cancellation at every allocation stage,
-rollback/index reuse and cache preservation. Report candidates tried, estimated,
-replayed, rejected, over budget and replay mismatches, plus gate/DAG deltas and
-wall time. Enable by default only after held-out SMT-LIB evidence shows benefit.
+Focused native regressions exhaust widths 1-4 with proofs on/off, check exact
+results and rewrite-proof side conditions, and test low-extraction carry guards,
+competing misaligned concat partitions, bound variables, no-improvement
+rejection, cache hits and parameter invalidation, and persistent-session push/pop.
+Direct engine probes reverse descriptor enumeration, reject changed replay costs
+and equal-cost/different-shape replay, exhaust an actual allocation quota and
+cyclic-followup fuel, interrupt replay after recording a proof recipe, and reuse
+rolled-back row indices. Rejected trials preserve node/undo counts and proof-trace
+marks; warmed direct probes allocate no ASTs and perform no materialization.
+The Python regression exercises public parameters, statistics retention across
+tactic cleanup and `arena_bench.py --lookahead`. Another 200 deterministic random
+mixed BV expressions pass equivalence checks, half with proof production enabled.
+
+The 25-input enabled run discharges all 100 equivalence checks. It is not evidence
+for enabling the feature by default. Before doing so, add larger held-out inputs,
+warm/cold timings, memory, actual bit-blast costs, shared-user/multi-root quality
+metrics, and more interruption points. Query-aware costing and rule-to-rule
+speculative chains remain future work.
 
 ## Missing-rule priorities and measured results
 
@@ -159,7 +210,7 @@ the new theory plugins, but precedes the mined BV/string gap fixes.
 
 Artifacts are `build\arena-pilot\arena-before-gaps.jsonl`,
 `arena-after-gaps.jsonl`, and the corresponding `gaps-before`/`gaps-after`
-directories. The final library SHA-256 is
+directories. The pre-lookahead library SHA-256 is
 `2ecac188ae86b42cb4ea599b87c9d8d6862fc46566c3e88b1d823a93dd4605aa`;
 the embedded Git description identifies the preceding commit, not the uncommitted
 plugin changes. Gap snapshots contain all five forms, including changes without
@@ -187,7 +238,7 @@ proof modes, memory and actual solving on larger held-out inputs before tuning.
 Focused regressions cover proof modes, guards, small-width semantic checks,
 negative integer conversion, nested regexes, parameter controls and expression
 allocation barriers. The integrated suites and strict certification results are
-listed in `ArenaPorting.md`; the six Python regressions also cover benchmark
+listed in `ArenaPorting.md`; the seven Python regressions also cover benchmark
 command scanning, incremental-input rejection and failure on solver `unknown`.
 
 ### Remaining priorities
@@ -223,5 +274,29 @@ relations and roots, and consider avoiding duplicate predicates before goal
 export; do not misclassify duplicate elimination as a new nonlinear rule.
 
 Broader family parity is tracked in `ArenaPorting.md`; verified schemas and
-their exact trust boundary are tracked in `ArenaCertified.md`. Lookahead remains
-a design, disabled and unimplemented; no benchmark result here uses it.
+their exact trust boundary are tracked in `ArenaCertified.md`. The preceding
+mining results use the default deterministic rewriter. Result-local lookahead is
+implemented but disabled by default; its separate experiment follows.
+
+## Enabled-lookahead pilot
+
+```powershell
+python scripts\arena_bench.py examples\SMT-LIB2\arena build\arena-pilot\corpus --lookahead --output build\arena-pilot\arena-lookahead-validated.jsonl --emit-gaps build\arena-pilot\lookahead-validated-gaps --timeout 10 --verify-timeout 30
+```
+
+All 25 inputs complete and all 100 equivalence checks return unsat. The enabled
+BV DAG total is **1,375**, versus **1,319** with lookahead off; SLIA/NIA totals
+remain 195/1,106. The Buchwald sample changes 474 -> 470 and byte-add 47 -> 46,
+but Yurichev `t2.smt2` grows 719 -> 780, primarily through extra numeral nodes.
+There are still two positive legacy-after-arena size gaps. The Calypto
+multiplication/slice normal-form issue is not resolved by these initial candidates.
+
+For all three changed BV samples, direct `bit-blast` produces identical Boolean
+operator counts before/after: 28,234 (Buchwald), 430 (byte-add) and 89,814
+(Yurichev). Thus the heuristic's local gate improvement is **not** an observed
+bit-blast improvement on this corpus. This is precisely why the feature remains
+opt-in: local cost omits external sharing and its simple operator estimates can
+disagree with actual blasting. Calibrate numeral-aware and constant-multiplier
+costs, add larger-budget packing measurements and query-aware sharing before
+considering default enablement. These samples establish equivalence and search
+behavior, not a performance improvement.

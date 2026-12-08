@@ -39,6 +39,8 @@ private:
     scoped_ptr_vector<step> steps;
 public:
     proof_trace(ast_manager& m, rewrite_arena_bridge& bridge): m(m), bridge(bridge) {}
+    unsigned mark() const { return steps.size(); }
+    void rollback(unsigned mark) { SASSERT(mark <= steps.size()); steps.resize(mark); }
     unsigned add(kind k, node_id before, node_id after, unsigned n = 0,
                  unsigned const* premises = nullptr, symbol const& rule = symbol::null);
     unsigned rewrite(node_id before, node_id after, symbol const& rule = symbol::null);
