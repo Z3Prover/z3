@@ -501,7 +501,8 @@ namespace smt {
             bool found = false;
             proc(special_relations_util& sp):sp(sp) {}
             void operator()(app* f) {
-                found |= sp.is_special_relation(f);
+                // the interpretation of a transitive closure is exact, the other relations are only approximated.
+                found |= sp.is_special_relation(f) && !sp.is_tc(f);
             }
             void operator()(expr* e) {}
         };

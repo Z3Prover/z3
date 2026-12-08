@@ -145,6 +145,7 @@ namespace smt {
         lbool final_check_plo(relation& r);
         lbool final_check_to(relation& r);
         lbool final_check_tc(relation& r);
+        lbool final_check_tc_neg(relation& r);
         lbool propagate(relation& r);
         lbool enable(atom& a);
         bool  extract_equalities(relation& r);
@@ -165,6 +166,7 @@ namespace smt {
         void init_model_to(relation& r, model_generator& m);
         void init_model_po(relation& r, model_generator& m, bool is_reflexive);
         void init_model_plo(relation& r, model_generator& m);
+        void init_model_tc(relation& r, model_generator& m);
         bool is_neighbour_edge(graph const& g, edge_id id) const;
         bool is_strict_neighbour_edge(graph const& g, edge_id id) const;
         bool disconnected(graph const& g, dl_var u, dl_var v) const;
@@ -175,7 +177,7 @@ namespace smt {
 
         void collect_asserted_po_atoms(vector< std::pair<bool_var,bool> >& atoms) const;
         void display_atom(std::ostream & out, atom& a) const;
-        void internalize_next(func_decl* f, app * term);
+        void internalize_next(func_decl* f, literal tc, app * term);
 
     public:
         theory_special_relations(context& ctx, ast_manager& m);
@@ -198,6 +200,7 @@ namespace smt {
         void collect_statistics(::statistics & st) const override;
         model_value_proc * mk_value(enode * n, model_generator & mg) override;
         void init_model(model_generator & m) override;
+        void finalize_model(model_generator & m) override;
         bool can_propagate() override { return m_can_propagate; }
         void propagate() override;
         void display(std::ostream & out) const override;

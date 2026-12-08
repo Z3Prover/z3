@@ -2610,6 +2610,21 @@ namespace smt {
         cleanup_quantifier_infos(qs);
         m_dependencies.reset();
 
+        // Special relations are interpreted by their theory. They cannot be re-defined by macros.
+        func_decl_set specrels;
+        m_context->get_specrels(specrels);
+        if (!specrels.empty()) {
+            unsigned j = 0;
+            for (quantifier* q : qs) {
+                quantifier_info* qi = get_quantifier_info(q);
+                if (any_of(specrels, [&](func_decl* f) { return qi->contains_ng_decl(f); }))
+                    residue.push_back(q);
+                else
+                    qs[j++] = q;
+            }
+            qs.shrink(j);
+        }
+
         process_simple_macros(qs, residue, m);
         process_hint_macros(qs, residue, m);
         process_non_auf_macros(qs, residue, m);
