@@ -38,6 +38,8 @@ public:
     rewrite_arena::node_id import_expr(expr* e);
     expr_ref export_expr(rewrite_arena::node_id id);
     unsigned num_imported() const { return m_nodes.size(); }
+    rewrite_arena::node_id imported_node(unsigned i) const { return m_nodes[i]; }
+    expr* original(unsigned i) const { return m_originals.get(i); }
 };
 
 }

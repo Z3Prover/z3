@@ -97,7 +97,10 @@ struct rewrite_arena::imp {
     struct quantifier_row {
         node_state state;
         quantifier* q = nullptr;
-        argument body;
+        scoped_ptr<vector<argument>> args;
+        unsigned_vector declarations;
+        unsigned patterns = 0;
+        bool derived = false;
     };
 
     struct variadic_row {
@@ -302,11 +305,13 @@ struct rewrite_arena::imp {
 
     signature_probe make_signature(node_id id) const {
         auto k = id.kind();
+        // Template-only lookup must not alias a binder with arena-local metadata changes.
+        bool derived = k == node_kind::quantifier && quantifiers[row(id.index)].derived;
         return {k, k >= node_kind::nullary ? declaration(id.index) : nullptr,
                               k == node_kind::var ? sort_of(id.index) : nullptr,
                               k == node_kind::quantifier ? quantifiers[row(id.index)].q : nullptr,
-                              k == node_kind::var ? variables[row(id.index)].index : 0,
-                              arity(id.index), nullptr, this, id};
+                              k == node_kind::var ? variables[row(id.index)].index : derived ? row(id.index) + 1 : 0,
+                              k == node_kind::quantifier && !derived ? 1 : arity(id.index), nullptr, this, id};
     }
 
     node_id lookup(signature_probe const& key) const {
@@ -423,7 +428,7 @@ struct rewrite_arena::imp {
         case node_kind::unary: return 1;
         case node_kind::binary: return 2;
         case node_kind::ternary: return 3;
-        case node_kind::quantifier: return 1;
+        case node_kind::quantifier: return quantifiers[row(index)].args->size();
         case node_kind::variadic: return variadic[row(index)].args->size();
         default: throw std::invalid_argument("invalid rewrite arena node kind");
         }
@@ -435,7 +440,7 @@ struct rewrite_arena::imp {
         case node_kind::unary: return unary[r].args[u.argument_index];
         case node_kind::binary: return binary[r].args[u.argument_index];
         case node_kind::ternary: return ternary[r].args[u.argument_index];
-        case node_kind::quantifier: return quantifiers[r].body;
+        case node_kind::quantifier: return (*quantifiers[r].args)[u.argument_index];
         case node_kind::variadic: return (*variadic[r].args)[u.argument_index];
         default: throw std::invalid_argument("rewrite arena node has no arguments");
         }
@@ -631,12 +636,34 @@ struct rewrite_arena::imp {
 
     sort* expected_sort(unsigned index, unsigned i) const {
         if (kind(index) == node_kind::quantifier)
-            return quantifiers[row(index)].q->get_expr()->get_sort();
+            return i == 0 ? quantifiers[row(index)].q->get_expr()->get_sort() :
+                sort_of(slot({index, i}).original.index);
         func_decl* decl = declaration(index);
         return decl->get_domain(decl->is_associative() ? 0 : i);
     }
 
-    expr* version_term(unsigned version) {
+    expr_ref binder_term(node_id id, expr* const* args) {
+        auto const& row = quantifiers[imp::row(id.index)];
+        auto* q = row.q;
+        auto& m = pins.get_manager();
+        unsigned no_patterns = row.args->size() - row.patterns - 1;
+        if (row.declarations.empty())
+            return expr_ref(m.update_quantifier(q, row.patterns, args + 1, no_patterns,
+                                               args + 1 + row.patterns, args[0]), m);
+        ptr_buffer<sort, 3> sorts;
+        sbuffer<symbol, 3> names;
+        for (auto index : row.declarations) {
+            sorts.push_back(q->get_decl_sort(index));
+            names.push_back(q->get_decl_name(index));
+        }
+        return expr_ref(m.mk_quantifier(q->get_kind(), sorts.size(), sorts.data(), names.data(), args[0],
+            q->get_weight(), q->get_qid(), q->get_skid(), row.patterns, args + 1,
+            no_patterns, args + 1 + row.patterns), m);
+    }
+
+    expr* version_term(unsigned version, bool exporting = false) {
+        if (!pins.get_manager().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        if (exporting) count(&statistics::export_visits);
         if (proof_terms.get(version)) return proof_terms.get(version);
         struct frame { unsigned version; unsigned child = 0; };
         vector<frame> todo;
@@ -644,6 +671,7 @@ struct rewrite_arena::imp {
         ptr_buffer<expr, 3> args;
         ast_manager& m = pins.get_manager();
         while (!todo.empty()) {
+            if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             unsigned index = todo.back().version;
             if (proof_terms.get(index)) {
                 todo.pop_back();
@@ -673,42 +701,24 @@ struct rewrite_arena::imp {
                     result = m.mk_var(variables[row(id.index)].index, sort_of(id.index));
                     break;
                 case node_kind::quantifier:
-                    result = m.update_quantifier(quantifiers[row(id.index)].q, args[0]);
+                    result = binder_term(id, args.data());
                     break;
                 default:
                     result = m.mk_app(declaration(id.index), args.size(), args.data());
                     break;
                 }
                 proof_terms.set(index, result);
-                count(&statistics::materializations);
+                count(exporting ? &statistics::export_visits : &statistics::materializations);
             }
             todo.pop_back();
         }
         return proof_terms.get(version);
     }
 
-    expr* term(node_id id) { return version_term(state(find(id).index).proof_index); }
-
-    expr_ref materialize(node_id id) {
-        count(&statistics::materializations);
-        ast_manager& m = pins.get_manager();
-        ptr_buffer<expr, 3> args;
-        for (unsigned i = 0; i < arity(id.index); ++i)
-            args.push_back(term(slot({id.index, i}).target));
-        switch (id.kind()) {
-        case node_kind::var:
-            return expr_ref(m.mk_var(variables[row(id.index)].index, sort_of(id.index)), m);
-        case node_kind::quantifier:
-            return expr_ref(m.update_quantifier(quantifiers[row(id.index)].q, args[0]), m);
-        default:
-            return expr_ref(m.mk_app(declaration(id.index), args.size(), args.data()), m);
-        }
-    }
-
     unsigned record(proof_record::kind tag, node_id node, node_id target,
-                    expr* before, expr* after, symbol const& rule = symbol::null) {
+                    symbol const& rule = symbol::null) {
         save(proof_undo{proof_journal.size(), proof_terms.size(), proof_children.size()});
-        proof_terms.push_back(after);
+        proof_terms.push_back(nullptr);
         unsigned index = proof_journal.size();
         unsigned previous = state(node.index).proof_index;
         unsigned target_version = proof_record::no_premise;
@@ -718,7 +728,7 @@ struct rewrite_arena::imp {
         else
             for (unsigned i = 0; i < arity(node.index); ++i)
                 proof_children.push_back(state(find(slot({node.index, i}).target).index).proof_index);
-        proof_journal.push_back({tag, node, target, before, after, rule, previous,
+        proof_journal.push_back({tag, node, target, nullptr, nullptr, rule, previous,
                                  target_version, begin, proof_children.size() - begin});
         save_node(node.index);
         state(node.index).proof_index = index;
@@ -769,27 +779,23 @@ struct rewrite_arena::imp {
             }
             if (!ready)
                 continue;
-            expr* before = nullptr;
-            expr_ref after(pins.get_manager());
-            if (pins.get_manager().proofs_enabled()) {
-                before = term(id);
-                after = materialize(id);
-            }
-            if (!after || before != after)
-                record(proof_record::kind::congruence, id, {}, before, after);
+            record(proof_record::kind::congruence, id, {});
             visited.insert(row(id.index));
             todo.pop_back();
         }
     }
 
     node_id allocate(node_kind k, func_decl* decl, sort* s, quantifier* q,
-                         unsigned var_index, unsigned count, node_id const* args) {
+                     unsigned var_index, unsigned count, node_id const* args,
+                     node_id binder_source = {}, unsigned patterns = ~0u,
+                     unsigned num_decls = ~0u, unsigned const* declarations = nullptr) {
         if (size(k) > row_mask)
             throw std::overflow_error("rewrite arena node-kind limit exceeded");
         sbuffer<node_id, 3> children;
         for (unsigned i = 0; i < count; ++i) {
             node_id id = find(args[i]);
-            sort* expected = q ? q->get_expr()->get_sort() : decl->get_domain(decl->is_associative() ? 0 : i);
+            sort* expected = q ? (i == 0 ? q->get_expr()->get_sort() : sort_of(id.index)) :
+                decl->get_domain(decl->is_associative() ? 0 : i);
             if (sort_of(id.index) != expected)
                 throw std::invalid_argument("rewrite arena argument sort mismatch");
             children.push_back(id);
@@ -807,7 +813,17 @@ struct rewrite_arena::imp {
                 variables[r].index = var_index;
             }
             else if (k == node_kind::quantifier) {
-                quantifiers[r].q = q;
+                auto& row = quantifiers[r];
+                row.q = q;
+                row.args = alloc(vector<argument>, count);
+                row.patterns = patterns == ~0u ? q->get_num_patterns() : patterns;
+                row.derived = binder_source != node_id{};
+                if (row.derived) {
+                    auto const& source = quantifiers[imp::row(binder_source.index)];
+                    if (num_decls == ~0u) row.declarations = source.declarations;
+                    else for (unsigned i = 0; i < num_decls; ++i)
+                        row.declarations.push_back(source.declarations.empty() ? declarations[i] : source.declarations[declarations[i]]);
+                }
             }
             else {
                 declaration(id.index) = decl;
@@ -821,9 +837,7 @@ struct rewrite_arena::imp {
                 slot(u).target = children[i];
                 link(u);
             }
-            expr_ref definition(pins.get_manager());
-            if (pins.get_manager().proofs_enabled()) definition = materialize(id);
-            record(proof_record::kind::definition, id, {}, definition, definition);
+            record(proof_record::kind::definition, id, {});
             this->count(&statistics::allocations);
         });
         return id;
@@ -1016,7 +1030,73 @@ rewrite_arena::node_id rewrite_arena::mk_var(unsigned index, sort* s) {
 rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, node_id body) {
     if (!q)
         throw std::invalid_argument("invalid rewrite arena quantifier");
-    return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q, 0, 1, &body);
+    auto mark = this->mark();
+    try {
+        rewrite_arena_bridge bridge(*this);
+        sbuffer<node_id, 3> args;
+        args.push_back(body);
+        for (unsigned i = 0; i < q->get_num_patterns(); ++i) args.push_back(bridge.import_expr(q->get_pattern(i)));
+        for (unsigned i = 0; i < q->get_num_no_patterns(); ++i) args.push_back(bridge.import_expr(q->get_no_pattern(i)));
+        return mk_quantifier(q, args.size(), args.data());
+    }
+    catch (...) { rollback(mark); throw; }
+}
+
+rewrite_arena::node_id rewrite_arena::mk_quantifier(quantifier* q, unsigned count, node_id const* args) {
+    if (!q || !args || count != 1 + q->get_num_patterns() + q->get_num_no_patterns())
+        throw std::invalid_argument("invalid rewrite arena quantifier arguments");
+    return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q, 0, count, args);
+}
+
+rewrite_arena::node_id rewrite_arena::rebuild_quantifier(node_id source, unsigned count, node_id const* args,
+        unsigned patterns, unsigned declarations, unsigned const* indices) {
+    source = find(source);
+    auto* q = get_quantifier_template(source);
+    if (!count || !args || patterns >= count || declarations == 0 ||
+        (declarations != ~0u && (!indices || declarations > num_decls(source))))
+        throw std::invalid_argument("invalid arena binder metadata");
+    if (declarations != ~0u)
+        for (unsigned i = 0; i < declarations; ++i)
+            if (indices[i] >= num_decls(source) || (i && indices[i] <= indices[i - 1]) ||
+                (is_lambda(q) && (declarations != num_decls(source) || indices[i] != i)))
+                throw std::invalid_argument("invalid arena binder declaration");
+    return m_imp->allocate(node_kind::quantifier, nullptr, nullptr, q,
+                           0, count, args, source, patterns, declarations, indices);
+}
+
+unsigned rewrite_arena::num_decls(node_id id) const {
+    get_quantifier_template(id);
+    id = find(id);
+    auto const& row = m_imp->quantifiers[imp::row(id.index)];
+    return row.declarations.empty() ? row.q->get_num_decls() : row.declarations.size();
+}
+
+unsigned rewrite_arena::decl_index(node_id id, unsigned i) const {
+    if (i >= num_decls(id)) throw std::invalid_argument("invalid arena binder declaration");
+    id = find(id);
+    auto const& row = m_imp->quantifiers[imp::row(id.index)];
+    return row.declarations.empty() ? i : row.declarations[i];
+}
+
+unsigned rewrite_arena::num_patterns(node_id id) const {
+    get_quantifier_template(id);
+    return m_imp->quantifiers[imp::row(find(id).index)].patterns;
+}
+
+bool rewrite_arena::same_binder(node_id x, node_id y) const {
+    auto* a = get_quantifier_template(x);
+    auto* b = get_quantifier_template(y);
+    if (a->get_kind() != b->get_kind() || a->get_weight() != b->get_weight() || a->get_qid() != b->get_qid() ||
+        a->get_skid() != b->get_skid() || num_decls(x) != num_decls(y) ||
+        num_patterns(x) != num_patterns(y) || num_args(x) != num_args(y)) return false;
+    for (unsigned i = 0; i < num_decls(x); ++i)
+        if (a->get_decl_sort(decl_index(x, i)) != b->get_decl_sort(decl_index(y, i)) ||
+            a->get_decl_name(decl_index(x, i)) != b->get_decl_name(decl_index(y, i))) return false;
+    return true;
+}
+
+expr_ref rewrite_arena::export_term(node_id id) const {
+    return expr_ref(m_imp->version_term(proof_version(find(id)), true), manager());
 }
 
 rewrite_arena::node_id rewrite_arena::find_app(func_decl* decl, unsigned count, node_id const* args) const {
@@ -1160,14 +1240,7 @@ void rewrite_arena::replace(node_id from, node_id to, symbol const& rule) {
     auto affected = m_imp->affected(from);
     m_imp->mutate([&] {
         m_imp->count(&statistics::replacements);
-        expr* before = nullptr;
-        expr* after = nullptr;
-        if (manager().proofs_enabled()) {
-            before = m_imp->term(from);
-            after = m_imp->term(to);
-        }
-        m_imp->record(proof_record::kind::replacement, from, to,
-                      before, after, rule);
+        m_imp->record(proof_record::kind::replacement, from, to, rule);
         unsigned uses = m_imp->state(from.index).query_count;
         if (uses) {
             m_imp->adjust_query(to, uses, true);

@@ -33,7 +33,7 @@ public:
     void register_certified_plugin(certified_rewriter_plugin* plugin);
     void updt_params(params_ref const& params);
 
-    // AST traversal uses an explicit scoped worklist and transactional arena reductions.
+    // Internalize once, normalize arena nodes, then export expressions and proofs.
     ast_manager& m() const;
     static void get_param_descrs(param_descrs& r);
     void set_flat_and_or(bool f);
@@ -51,6 +51,7 @@ public:
     bool reduce_quantifier(quantifier* old_q, expr* new_body, expr* const* new_patterns,
                            expr* const* new_no_patterns, expr_ref& result, proof_ref& result_pr);
     void cleanup();
+    // Reset the installed substitution; unchanged contexts retain their cached results.
     void reset();
     void set_substitution(expr_substitution* s);
     expr_dependency* get_used_dependencies();

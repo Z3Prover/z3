@@ -63,7 +63,7 @@ bool rewrite_builder::equal(node_id x, node_id y) const {
                 return false;
             break;
         case AST_QUANTIFIER:
-            if (!rewrite_arena::same_binder(a.get_quantifier_template(p.x), a.get_quantifier_template(p.y)))
+            if (!a.same_binder(p.x, p.y))
                 return false;
             break;
         default:
@@ -98,6 +98,8 @@ int rewrite_builder::compare(node_id x, node_id y) const {
         auto kx = a.get_kind(p.x), ky = a.get_kind(p.y);
         if (kx != ky)
             return kx < ky ? -1 : 1;
+        if (kx == AST_QUANTIFIER && !a.same_binder(p.x, p.y))
+            return p.x.index < p.y.index ? -1 : 1;
         unsigned dx = kx == AST_APP ? a.get_decl(p.x)->get_id() :
                       kx == AST_VAR ? a.get_var_index(p.x) : a.get_quantifier_template(p.x)->get_id();
         unsigned dy = ky == AST_APP ? a.get_decl(p.y)->get_id() :

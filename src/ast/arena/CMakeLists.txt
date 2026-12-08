@@ -14,6 +14,7 @@ z3_add_component(arena
     generated/Z3ArenaArithRewriter.c
     generated/Z3ArenaBvRewriter.c
     generated/Z3ArenaPilot.c
+    proof_trace.cpp
     quantifier_rewriter.cpp
     rewrite_builder.cpp
     rewrite_session.cpp

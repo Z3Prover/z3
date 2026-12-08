@@ -120,8 +120,17 @@ public:
         return mk_app(decl, args.size(), args.data());
     }
     node_id mk_var(unsigned index, sort* s);
-    // The template pins binder metadata and annotations; the sole argument is the body.
+    // Arguments are the body, patterns, then no-patterns; metadata stays arena-local.
     node_id mk_quantifier(quantifier* q, node_id body);
+    node_id mk_quantifier(quantifier* q, unsigned num_args, node_id const* args);
+    // Optional declaration indices select retained declarations in source order.
+    node_id rebuild_quantifier(node_id source, unsigned num_args, node_id const* args,
+                               unsigned num_patterns, unsigned num_decls = ~0u,
+                               unsigned const* declarations = nullptr);
+    unsigned num_decls(node_id id) const;
+    unsigned decl_index(node_id id, unsigned index) const;
+    unsigned num_patterns(node_id id) const;
+    bool same_binder(node_id x, node_id y) const;
 
     // Exact construction signatures with child IDs as supplied, without following roots.
     // Misses return null; matches return the original handle, even after rewriting.
@@ -150,6 +159,7 @@ public:
     sort* get_sort(node_id id) const;
     func_decl* get_decl(node_id id) const;
     unsigned get_var_index(node_id id) const;
+    // Original immutable template; current declarations/annotations live in the arena.
     quantifier* get_quantifier_template(node_id id) const;
     unsigned num_args(node_id id) const;
     node_id arg(node_id id, unsigned index) const;
@@ -180,7 +190,7 @@ public:
     size_t num_history_bytes() const;
     // Optional non-owning counters, cumulative across rollback.
     void set_statistics(statistics* stats);
-    // Materializes snapshots on demand when recorded with proofs disabled.
+    // Materializes snapshots on demand in either proof mode.
     // Expressions are borrowed and remain pinned until their records are rolled back.
     proof_record get_proof_record(unsigned index) const;
     // Prove the node's term at creation equals its current representative's term.
@@ -195,6 +205,7 @@ private:
     unsigned proof_version(node_id id) const;
     unsigned proof_origin(node_id id) const;
     unsigned proof_child(unsigned record, unsigned index) const;
+    expr_ref export_term(node_id id) const;
 };
 
 }

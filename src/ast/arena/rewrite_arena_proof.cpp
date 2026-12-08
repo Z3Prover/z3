@@ -80,7 +80,8 @@ scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::
                 for (unsigned i = 0; i < to.child_count; ++i) {
                     unsigned a = m_arena.proof_child(current.from, i);
                     unsigned b = m_arena.proof_child(current.to, i);
-                    if (m_arena.get_proof_record(a).after != m_arena.get_proof_record(b).after)
+                    if ((i == 0 && is_quantifier(to.after)) ||
+                        m_arena.get_proof_record(a).after != m_arena.get_proof_record(b).after)
                         children.push_back({a, b});
                 }
             }

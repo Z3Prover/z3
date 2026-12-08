@@ -3,7 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/arena_der_rewriter.h"
-#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/array_decl_plugin.h"
 #include "util/map.h"
 #include <functional>
 #include <limits>
@@ -16,10 +16,9 @@ namespace {
 struct der {
     rewrite_builder& b;
     rewrite_arena& a;
-    rewrite_arena_bridge bridge;
     using mapper = std::function<node_id(node_id, unsigned)>;
 
-    explicit der(rewrite_builder& b): b(b), a(b.a), bridge(a) {}
+    explicit der(rewrite_builder& b): b(b), a(b.a) {}
 
     void tick() { if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG); }
 
@@ -30,17 +29,11 @@ struct der {
     }
 
     unsigned num_children(node_id n) {
-        if (a.get_kind(n) != AST_QUANTIFIER) return a.num_args(n);
-        auto* q = a.get_quantifier_template(n);
-        return 1 + q->get_num_patterns() + q->get_num_no_patterns();
+        return a.num_args(n);
     }
 
     node_id child(node_id n, unsigned i) {
-        if (a.get_kind(n) != AST_QUANTIFIER || !i) return a.arg(n, i);
-        auto* q = a.get_quantifier_template(n);
-        --i;
-        return bridge.import_expr(i < q->get_num_patterns() ? q->get_pattern(i) :
-                                  q->get_no_pattern(i - q->get_num_patterns()));
+        return a.arg(n, i);
     }
 
     vector<node_id> children(node_id n) {
@@ -51,19 +44,7 @@ struct der {
 
     node_id rebuild(node_id n, argument_view args) {
         if (a.get_kind(n) != AST_QUANTIFIER) return a.mk_app(a.get_decl(n), args.size(), args.data());
-        auto* q = a.get_quantifier_template(n);
-        quantifier_ref metadata(q, b.m);
-        bool annotations_changed = false;
-        for (unsigned i = 1; i < args.size(); ++i) annotations_changed |= args[i] != child(n, i);
-        if (annotations_changed) {
-            expr_ref_vector pats(b.m), no_pats(b.m);
-            for (unsigned i = 0; i < q->get_num_patterns(); ++i)
-                pats.push_back(bridge.export_expr(args[1 + i]));
-            for (unsigned i = 0; i < q->get_num_no_patterns(); ++i)
-                no_pats.push_back(bridge.export_expr(args[1 + q->get_num_patterns() + i]));
-            metadata = b.m.update_quantifier(q, pats.size(), pats.data(), no_pats.size(), no_pats.data(), q->get_expr());
-        }
-        return a.mk_quantifier(metadata, args[0]);
+        return a.rebuild_quantifier(n, args.size(), args.data(), a.num_patterns(n));
     }
 
     template<typename Results>
@@ -93,7 +74,7 @@ struct der {
                 if (f.next < num_children(f.n)) {
                     unsigned depth = f.depth;
                     if (a.get_kind(f.n) == AST_QUANTIFIER)
-                        depth = add_depth(depth, a.get_quantifier_template(f.n)->get_num_decls());
+                        depth = add_depth(depth, a.num_decls(f.n));
                     auto original = child(f.n, f.next);
                     auto next = a.find(original);
                     node_id result;
@@ -147,7 +128,7 @@ struct der {
                 continue;
             }
             if (a.get_kind(n) == AST_QUANTIFIER)
-                depth = add_depth(depth, a.get_quantifier_template(n)->get_num_decls());
+                depth = add_depth(depth, a.num_decls(n));
             for (unsigned i = 0, count = num_children(n); i < count; ++i) todo.push_back({child(n, i), depth});
         }
     }
@@ -223,7 +204,7 @@ struct der {
         auto* q = a.get_quantifier_template(n);
         if (is_lambda(q)) return n;
         bool existential = is_exists(q);
-        unsigned count = q->get_num_decls();
+        unsigned count = a.num_decls(n);
         vector<node_id> definitions(count), literals, todo{a.arg(n, 0)};
         unsigned_vector positions;
         u_map<bool> flattened;
@@ -285,17 +266,22 @@ struct der {
         auto roots = children(n);
         roots[0] = junction(existential, kept);
         roots = substitute(argument_view(roots), substitution);
+        return prune(n, roots);
+    }
+
+    node_id prune(node_id n, vector<node_id>& roots, bool ignore_patterns = true) {
+        unsigned count = a.num_decls(n);
         unsigned_vector used;
         used.resize(count, 0);
         bool ground = true;
         free_vars({roots[0]}, [&](unsigned index) { ground = false; if (index < count) used[index] = 1; });
-        if (!ground)
+        if (!ground || !ignore_patterns)
             for (unsigned i = 1; i < roots.size(); ++i)
                 free_vars({roots[i]}, [&](unsigned index) { if (index < count) used[index] = 1; });
         unsigned_vector renaming(count, UINT_MAX);
         unsigned remaining = 0;
         for (unsigned i = 0; i < count; ++i) if (used[i]) renaming[i] = remaining++;
-        roots = transform(ground ? argument_view(1, roots.data()) : argument_view(roots), [&](node_id v, unsigned depth) {
+        roots = transform(ground && ignore_patterns ? argument_view(1, roots.data()) : argument_view(roots), [&](node_id v, unsigned depth) {
             unsigned index = a.get_var_index(v);
             if (index < depth) return v;
             unsigned relative = index - depth;
@@ -305,18 +291,43 @@ struct der {
             return index == target ? v : a.mk_var(target, a.get_sort(v));
         });
         if (!remaining) return roots[0];
-        ptr_vector<sort> sorts;
-        svector<symbol> names;
+        unsigned_vector declarations;
         for (unsigned i = 0; i < count; ++i)
-            if (used[count - i - 1]) { sorts.push_back(q->get_decl_sort(i)); names.push_back(q->get_decl_name(i)); }
-        expr_ref_vector pats(b.m), no_pats(b.m);
-        for (unsigned i = 0; i < q->get_num_patterns(); ++i) pats.push_back(bridge.export_expr(roots[1 + i]));
-        for (unsigned i = 0; i < q->get_num_no_patterns(); ++i)
-            no_pats.push_back(bridge.export_expr(roots[1 + q->get_num_patterns() + i]));
-        // Only binder metadata is global: the transformed body remains in the arena.
-        quantifier_ref metadata(b.m.mk_quantifier(q->get_kind(), sorts.size(), sorts.data(), names.data(), b.m.mk_true(),
-            q->get_weight(), q->get_qid(), q->get_skid(), pats.size(), pats.data(), no_pats.size(), no_pats.data()), b.m);
-        return a.mk_quantifier(metadata, roots[0]);
+            if (used[count - i - 1]) declarations.push_back(i);
+        bool unchanged = remaining == count;
+        for (unsigned i = 0; unchanged && i < roots.size(); ++i) unchanged = roots[i] == child(n, i);
+        return unchanged ? n : a.rebuild_quantifier(n, roots.size(), roots.data(), a.num_patterns(n),
+                                                   declarations.size(), declarations.data());
+    }
+
+    node_id eliminate_unused(node_id n, bool ignore_patterns) {
+        auto roots = children(n);
+        return prune(n, roots, ignore_patterns);
+    }
+
+    node_id reduce_lambda(node_id n) {
+        auto body = a.arg(n, 0);
+        bool ground = true;
+        free_vars({body}, [&](unsigned) { ground = false; });
+        array_util arrays(b.m);
+        if (ground) {
+            parameter sort(a.get_sort(n));
+            return b.mk(arrays.get_family_id(), OP_CONST_ARRAY, {body}, 1, &sort);
+        }
+        if (!b.is(body, arrays.get_family_id(), OP_SELECT) || a.num_args(body) != a.num_decls(n) + 1) return n;
+        unsigned count = a.num_decls(n);
+        for (unsigned i = 0; i < count; ++i) {
+            auto index = a.arg(body, i + 1);
+            if (a.get_kind(index) != AST_VAR || a.get_var_index(index) != count - i - 1) return n;
+        }
+        auto array = a.arg(body, 0);
+        bool captured = false;
+        free_vars({array}, [&](unsigned index) { captured |= index < count; });
+        if (captured) return n;
+        return transform(array, [&](node_id v, unsigned depth) {
+            unsigned index = a.get_var_index(v);
+            return index < depth ? v : a.mk_var(index - count, a.get_sort(v));
+        });
     }
 
     node_id eliminate(node_id n) {
@@ -338,6 +349,17 @@ struct der {
     }
 };
 
+}
+
+node_id arena_der_rewriter::eliminate_unused(node_id n, bool ignore_patterns) { return der(b).eliminate_unused(n, ignore_patterns); }
+node_id arena_der_rewriter::reduce_lambda(node_id n) { return der(b).reduce_lambda(n); }
+node_id arena_der_rewriter::shift_vars(node_id n, unsigned amount) {
+    if (!amount) return n;
+    der d(b);
+    return d.transform(n, [&](node_id v, unsigned depth) {
+        unsigned index = b.a.get_var_index(v);
+        return index < depth ? v : b.a.mk_var(d.add_depth(index, amount), b.a.get_sort(v));
+    });
 }
 
 br_status arena_der_rewriter::reduce(node_id n, node_id& result) {

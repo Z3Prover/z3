@@ -7,27 +7,38 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arith_rewriter.h"
 #include "ast/arena/array_rewriter.h"
 #include "ast/arena/quantifier_rewriter.h"
+#include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/bv_rewriter.h"
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
+#include "ast/arena/proof_trace.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/expr_substitution.h"
-#include "ast/rewriter/expr_safe_replace.h"
-#include "ast/ast_util.h"
-#include "ast/rewriter/var_subst.h"
 #include "params/arith_rewriter_params.hpp"
 #include "params/array_rewriter_params.hpp"
 #include "params/bool_rewriter_params.hpp"
 #include "params/bv_rewriter_params.hpp"
 #include "params/poly_rewriter_params.hpp"
 #include "params/rewriter_params.hpp"
+#include "util/map.h"
 #include "util/scoped_ptr_vector.h"
-#include <limits>
 #include <stdexcept>
 #include <unordered_map>
 
 namespace arena {
+
+namespace {
+
+class transaction {
+    rewrite_arena& a;
+    rewrite_arena::checkpoint mark;
+public:
+    explicit transaction(rewrite_arena& a): a(a), mark(a.mark()) {}
+    ~transaction() { a.rollback(mark); }
+};
+
+}
 
 struct arena_rewriter::imp {
     struct ast_rewriter;
@@ -38,19 +49,16 @@ struct arena_rewriter::imp {
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
     params_ref params;
-    array_util arrays;
     expr_substitution* substitution = nullptr;
     expr_dependency_ref used_dependencies;
-    bool flat_and_or = false;
-    bool order_eq = false;
+    bool flat_and_or = false, order_eq = false;
     scoped_ptr<ast_rewriter> ast_backend;
     ast_rewriter& ast();
     void reset_cache();
     ~imp();
 
     imp(rewrite_arena& arena, params_ref const& params):
-        arena(arena), manager(arena.manager()), b(arena), bridge(arena), params(params),
-        arrays(manager), used_dependencies(manager) {
+        arena(arena), manager(arena.manager()), b(arena), bridge(arena), params(params), used_dependencies(manager) {
         register_plugin(alloc(basic_rewriter, b, params));
         register_plugin(alloc(arith_rewriter, b, params));
         register_plugin(alloc(bv_rewriter, b, params));
@@ -60,19 +68,15 @@ struct arena_rewriter::imp {
         register_certified_plugin(alloc(certified_bv_rewriter, b, params));
         update_basic();
     }
-
     rewriter_plugin* get_plugin(family_id family) const {
         return family < 0 ? nullptr : plugins.get(static_cast<unsigned>(family));
     }
-
     certified_rewriter_plugin* get_certified_plugin(family_id family) const {
         return family < 0 ? nullptr : certified_plugins.get(static_cast<unsigned>(family));
     }
-
-    template<class Plugin>
-    void register_plugin(Plugin* plugin, scoped_ptr_vector<Plugin>& registry) {
+    template<class Plugin> void register_plugin(Plugin* plugin, scoped_ptr_vector<Plugin>& registry) {
         scoped_ptr<Plugin> owned(plugin);
-        if (!plugin || !b.m.get_plugin(plugin->get_family_id()))
+        if (!plugin || !manager.get_plugin(plugin->get_family_id()))
             throw std::invalid_argument("unknown arena rewriter plugin family");
         auto family = plugin->get_family_id();
         if (registry.get(static_cast<unsigned>(family)))
@@ -83,60 +87,53 @@ struct arena_rewriter::imp {
         owned.detach();
         reset_cache();
     }
-
-    void register_plugin(rewriter_plugin* plugin) { register_plugin(plugin, plugins); }
-    void register_certified_plugin(certified_rewriter_plugin* plugin) { register_plugin(plugin, certified_plugins); }
-
+    void register_plugin(rewriter_plugin* p) { register_plugin(p, plugins); }
+    void register_certified_plugin(certified_rewriter_plugin* p) { register_plugin(p, certified_plugins); }
     br_status reduce(node_id n, node_id& result, symbol& rule) {
-        if (b.a.get_kind(n) == AST_QUANTIFIER && rewriter_params(params).enable_der()) {
+        if (arena.get_kind(n) == AST_QUANTIFIER && rewriter_params(params).enable_der()) {
             rule = symbol("arena.der.eliminate");
             return quantifier_rewriter(b).reduce(n, result);
         }
-        if (b.a.get_kind(n) != AST_APP) return BR_FAILED;
-        auto* decl = b.a.get_decl(n);
+        if (arena.get_kind(n) != AST_APP) return BR_FAILED;
+        auto* decl = arena.get_decl(n);
         rule = decl->get_name();
         auto certified = [&](certified_rewriter_plugin* plugin, bool equality) {
             if (!plugin) return BR_FAILED;
-            auto mark = b.a.mark();
-            auto status = equality ? plugin->reduce_eq(b.a.arg(n, 0), b.a.arg(n, 1), result, rule)
+            auto mark = arena.mark();
+            auto status = equality ? plugin->reduce_eq(arena.arg(n, 0), arena.arg(n, 1), result, rule)
                                    : plugin->reduce(n, result, rule);
-            if (status == BR_FAILED) b.a.rollback(mark);
+            if (status == BR_FAILED) arena.rollback(mark);
             return status;
         };
-
         if (b.is_basic(n, OP_EQ)) {
-            auto* theory = get_certified_plugin(b.a.get_sort(b.a.arg(n, 0))->get_family_id());
-            auto status = certified(theory, true);
+            auto status = certified(get_certified_plugin(arena.get_sort(arena.arg(n, 0))->get_family_id()), true);
             if (status != BR_FAILED) return status;
         }
         auto status = certified(get_certified_plugin(decl->get_family_id()), false);
         if (status != BR_FAILED) return status;
-        auto* plugin = get_plugin(decl->get_family_id());
         rule = decl->get_name();
         if (b.is_basic(n, OP_EQ)) {
-            auto lhs = b.a.arg(n, 0), rhs = b.a.arg(n, 1);
-            if (auto* theory = get_plugin(b.a.get_sort(lhs)->get_family_id())) {
+            auto lhs = arena.arg(n, 0), rhs = arena.arg(n, 1);
+            if (auto* theory = get_plugin(arena.get_sort(lhs)->get_family_id())) {
                 auto status = theory->reduce_eq(lhs, rhs, result);
                 if (status != BR_FAILED) return status;
             }
         }
+        auto* plugin = get_plugin(decl->get_family_id());
         return plugin ? plugin->reduce(n, result) : BR_FAILED;
     }
-
     void update_basic() {
         params_ref basic(params);
         basic.set_bool("flat", flat_and_or);
         basic.set_bool("sort_eq", order_eq);
         get_plugin(manager.get_basic_family_id())->updt_params(basic);
     }
-
     void updt_params(params_ref const& p) {
         params.append(p);
         for (auto* plugin : plugins) if (plugin) plugin->updt_params(params);
         for (auto* plugin : certified_plugins) if (plugin) plugin->updt_params(params);
         update_basic();
     }
-
     bool flat_assoc(func_decl* f) const {
         if (!poly_rewriter_params(params).flat()) return false;
         auto fid = f->get_family_id();
@@ -146,339 +143,426 @@ struct arena_rewriter::imp {
         if (fid == b.bv.get_family_id()) return k == OP_BADD || k == OP_BOR || k == OP_BAND || k == OP_BXOR;
         return false;
     }
-
-    bool cache_all_results() const { return rewriter_params(params).cache_all(); }
-    bool rewrite_patterns() const { return rewriter_params(params).rewrite_patterns(); }
-    bool max_steps_exceeded(unsigned steps) const {
+    void step(unsigned& steps) {
         rewriter_params p(params);
         if (memory::get_allocation_size() > megabytes_to_bytes(p.max_memory()))
             throw rewriter_exception(Z3_MAX_MEMORY_MSG);
-        return steps > p.max_steps();
+        if (steps == ~0u || ++steps > p.max_steps()) throw rewriter_exception(Z3_MAX_STEPS_MSG);
     }
-
-    bool get_subst(expr* source, expr*& result, proof*& pr) {
-        expr_dependency* dependency = nullptr;
-        if (!substitution || !substitution->find(source, result, pr, dependency)) return false;
-        used_dependencies = manager.mk_join(used_dependencies, dependency);
-        return true;
-    }
-
-    br_status reduce_app(func_decl* f, unsigned count, expr* const* args, expr_ref& result, proof_ref& pr) {
-        pr = nullptr;
-        if (!manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        if (count == 0 && f->get_family_id() == manager.get_basic_family_id()) {
-            auto k = f->get_decl_kind();
-            if (k == OP_AND || k == OP_OR || k == OP_XOR || k == OP_DISTINCT) {
-                result = manager.mk_bool_val(k == OP_AND || k == OP_DISTINCT);
-                if (manager.proofs_enabled()) {
-                    expr_ref source(manager.mk_app(f, 0u, nullptr), manager);
-                    pr = manager.mk_rewrite(source, result, f->get_name());
-                }
-                return BR_DONE;
+    node_id reduce_quantifier(node_id n, proof_trace* trace, unsigned& reason) {
+        arena_der_rewriter binder(b);
+        bool lambda = is_lambda(arena.get_quantifier_template(n));
+        auto result = lambda ? binder.reduce_lambda(n) :
+            binder.eliminate_unused(n, params.get_bool("ignore_patterns_on_ground_qbody", true));
+        if (trace && result != n)
+            reason = trace->transitivity(reason, trace->add(lambda ? proof_trace::kind::rewrite : proof_trace::kind::eliminate, n, result));
+        if (rewriter_params(params).enable_der() && arena.get_kind(result) == AST_QUANTIFIER &&
+            !is_lambda(arena.get_quantifier_template(result)) && !arena.num_patterns(result)) {
+            auto mark = arena.mark();
+            node_id output;
+            symbol rule;
+            if (reduce(result, output, rule) != BR_FAILED && !b.equal(result, output)) {
+                if (trace) reason = trace->transitivity(reason, trace->rewrite(result, output, rule));
+                result = output;
             }
+            else arena.rollback(mark);
         }
-        // The local transaction must not publish binder- or substitution-dependent forwards.
-        auto mark = arena.mark();
-        br_status status = BR_FAILED;
-        try {
-            if (get_plugin(f->get_family_id()) || get_certified_plugin(f->get_family_id())) {
-                sbuffer<node_id, 3> children;
-                for (unsigned i = 0; i < count; ++i) children.push_back(bridge.import_expr(args[i]));
-                auto input = arena.mk_app(f, children.size(), children.data());
-                node_id output;
-                symbol rule;
-                status = reduce(input, output, rule);
-                if (status != BR_FAILED && !b.equal(input, output)) {
-                    result = bridge.export_expr(output);
-                    if (manager.proofs_enabled()) {
-                        arena.replace(input, output, rule);
-                        pr = arena.extract_proof(input);
-                    }
-                }
-                else status = BR_FAILED;
-            }
-            arena.rollback(mark);
-        }
-        catch (...) {
-            arena.rollback(mark);
-            throw;
-        }
-        return status;
-    }
-
-    expr_ref mk_app(func_decl* f, unsigned count, expr* const* args) {
-        expr_ref result(manager);
-        proof_ref pr(manager);
-        if (reduce_app(f, count, args, result, pr) == BR_FAILED)
-            result = manager.mk_app(f, count, args);
         return result;
     }
-
-    bool reduce_quantifier(quantifier* q, expr* body, expr* const* patterns,
-                           expr* const* no_patterns, expr_ref& result, proof_ref& pr) {
-        pr = nullptr;
-        expr_ref_vector pats(manager, q->get_num_patterns(), patterns);
-        expr_ref_vector no_pats(manager, q->get_num_no_patterns(), no_patterns);
-        if (substitution && !substitution->empty() && (!pats.empty() || !no_pats.empty())) {
-            expr_safe_replace replace(manager);
-            for (auto const& entry : substitution->sub()) replace.insert(entry.m_key, entry.m_value);
-            replace(pats);
-            replace(no_pats);
+    expr_ref mk_app(func_decl* f, unsigned count, expr* const* args) {
+        transaction scope(arena);
+        sbuffer<node_id, 3> children;
+        for (unsigned i = 0; i < count; ++i) children.push_back(bridge.import_expr(args[i]));
+        if (!count && f->get_family_id() == manager.get_basic_family_id()) {
+            auto k = f->get_decl_kind();
+            if (k == OP_AND || k == OP_OR || k == OP_XOR || k == OP_DISTINCT)
+                return bridge.export_expr(b.boolean(k == OP_AND || k == OP_DISTINCT));
         }
-        quantifier_ref updated(manager.update_quantifier(q, pats.size(), pats.data(),
-                                   no_pats.size(), no_pats.data(), body), manager);
-        if (is_lambda(updated)) {
-            result = updated;
-            if (is_ground(body)) result = arrays.mk_const_array(q->get_sort(), body);
-            else if (arrays.is_select(body) && to_app(body)->get_num_args() == q->get_num_decls() + 1) {
-                auto* selected = to_app(body);
-                bool eta = true;
-                unsigned k = q->get_num_decls();
-                for (unsigned i = 0; i < k; ++i)
-                    eta &= is_var(selected->get_arg(i + 1)) && to_var(selected->get_arg(i + 1))->get_idx() == k - 1 - i;
-                expr_free_vars free(selected->get_arg(0));
-                for (unsigned i = 0; i < k; ++i) eta &= !free.contains(i);
-                if (eta) {
-                    inv_var_shifter shift(manager);
-                    shift(selected->get_arg(0), k, result);
-                }
-            }
-        }
-        else result = elim_unused_vars(manager, updated, params);
-        if (manager.proofs_enabled()) {
-            proof_ref update(manager), eliminate(manager);
-            if (q != updated) update = manager.mk_rewrite(q, updated);
-            if (updated.get() != result.get())
-                eliminate = is_lambda(updated) ? manager.mk_rewrite(updated, result)
-                                               : manager.mk_elim_unused_vars(updated, result);
-            pr = manager.mk_transitivity(update, eliminate);
-        }
-        if (rewriter_params(params).enable_der() && is_quantifier(result) && !is_lambda(result) &&
-            !to_quantifier(result)->has_patterns()) {
-            auto mark = arena.mark();
-            try {
-                auto input = bridge.import_expr(result);
-                node_id output;
-                symbol rule;
-                if (reduce(input, output, rule) != BR_FAILED && !b.equal(input, output)) {
-                    result = bridge.export_expr(output);
-                    if (manager.proofs_enabled()) {
-                        arena.replace(input, output, rule);
-                        proof_ref resolution = arena.extract_proof(input);
-                        pr = manager.mk_transitivity(pr, resolution);
-                    }
-                }
-                arena.rollback(mark);
-            }
-            catch (...) { arena.rollback(mark); throw; }
-        }
-        return true;
+        auto input = arena.mk_app(f, count, children.data());
+        node_id output;
+        symbol rule;
+        auto status = reduce(input, output, rule);
+        return bridge.export_expr(status == BR_FAILED ? input : output);
     }
 };
 
 struct arena_rewriter::imp::ast_rewriter {
-    static constexpr unsigned unbounded = std::numeric_limits<unsigned>::max();
+    static constexpr unsigned unbounded = ~0u;
+    struct cached {
+        expr_ref source, result;
+        proof_ref proof;
+        expr_dependency_ref dependency;
+        cached(ast_manager& m, expr* s, expr* r, ::proof* p, expr_dependency* d):
+            source(s, m), result(r, m), proof(p, m), dependency(d, m) {}
+    };
+    struct value { node_id node; unsigned reason = proof_trace::none; expr_dependency* dependency = nullptr; };
     struct key {
-        expr* term;
+        node_id node;
         unsigned scope, depth;
+        bool annotation;
         bool operator==(key const&) const = default;
     };
     struct key_hash {
         size_t operator()(key const& k) const {
-            size_t h = std::hash<expr*>()(k.term);
+            size_t h = k.node.index;
             h ^= k.scope + 0x9e3779b9u + (h << 6) + (h >> 2);
-            return h ^ (k.depth + 0x9e3779b9u + (h << 6) + (h >> 2));
+            h ^= k.depth + 0x9e3779b9u + (h << 6) + (h >> 2);
+            return h ^ static_cast<unsigned>(k.annotation);
         }
-    };
-    struct cached {
-        expr_ref source, result;
-        proof_ref proof;
-        cached(ast_manager& m, expr* s, expr* r, ::proof* p): source(s, m), result(r, m), proof(p, m) {}
-    };
-    struct frame {
-        expr_ref source;
-        proof_ref prefix;
-        unsigned scope, depth, base, next = 0;
-        enum { enter, children, revisit } state = enter;
-        bool cacheable;
-        frame(ast_manager& m, expr* t, unsigned s, unsigned d, unsigned b, bool cache):
-            source(t, m), prefix(m), scope(s), depth(d), base(b), cacheable(cache) {}
     };
     imp& config;
-    std::unordered_map<key, cached, key_hash> cache;
-    expr_ref_vector bindings;
+    std::unordered_map<expr*, cached> cache;
+    vector<expr*> cache_trail;
+    expr_ref_vector binding_context;
+    std::unordered_map<expr*, cached> substitution_context;
+    bool proof_mode;
+    bool invalidated = true;
     unsigned steps = 0;
-
-    ast_rewriter(imp& config): config(config), bindings(config.manager) {}
+    explicit ast_rewriter(imp& config): config(config), binding_context(config.manager),
+        proof_mode(config.manager.proofs_enabled()) {}
     unsigned get_cache_size() const { return static_cast<unsigned>(cache.size()); }
     unsigned get_num_steps() const { return steps; }
-    void reset() { cache.clear(); bindings.reset(); steps = 0; }
-
-    void run(expr* term, expr_ref& result, proof_ref& pr, bool proofs) {
-        auto& m = config.manager;
-        expr_ref_vector values(m);
-        proof_ref_vector reasons(m);
-        vector<frame> todo;
-        steps = 0;
-        auto push = [&](expr* t, unsigned scope, unsigned depth) {
-            bool cacheable = config.cache_all_results() || t->get_ref_count() > 1;
-            todo.push_back(frame(m, t, scope, depth, values.size(), cacheable));
-        };
-        auto finish = [&](expr* value, proof* reason) {
-            expr_ref v(value, m);
-            proof_ref p(reason, m);
-            auto const& f = todo.back();
-            if (f.cacheable && f.depth)
-                cache.emplace(key{f.source, f.scope, f.depth}, cached(m, f.source, v, p));
-            unsigned base = f.base;
-            todo.pop_back();
-            values.shrink(base);
-            reasons.shrink(base);
-            values.push_back(v);
-            reasons.push_back(p);
-        };
-        push(term, 0, unbounded);
-        while (!todo.empty()) {
-            auto& f = todo.back();
-            auto* source = f.source.get();
-            if (f.state == frame::enter) {
-                if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                expr* replacement = nullptr;
-                proof* substitution_proof = nullptr;
-                if (config.get_subst(source, replacement, substitution_proof)) {
-                    proof_ref p(substitution_proof, m);
-                    if (proofs && !p && source != replacement) p = m.mk_rewrite(source, replacement);
-                    finish(replacement, proofs ? p.get() : nullptr);
-                    continue;
-                }
-                auto it = cache.find(key{source, f.scope, f.depth});
-                if (f.depth && it != cache.end()) {
-                    finish(it->second.result, it->second.proof);
-                    continue;
-                }
-                if (!f.depth) { finish(source, nullptr); continue; }
-                if (is_var(source)) {
-                    unsigned index = to_var(source)->get_idx();
-                    expr_ref value(source, m);
-                    if (index >= f.scope && index - f.scope < bindings.size()) {
-                        auto* binding = bindings.get(bindings.size() - (index - f.scope) - 1);
-                        if (binding) {
-                            var_shifter shift(m);
-                            shift(binding, f.scope, value);
-                        }
-                    }
-                    finish(value, nullptr);
-                    continue;
-                }
-                if (steps == unbounded || config.max_steps_exceeded(++steps))
-                    throw rewriter_exception(Z3_MAX_STEPS_MSG);
-                f.state = frame::children;
-            }
-            if (f.state == frame::revisit) {
-                expr_ref value(values.get(f.base), m);
-                proof_ref p(m);
-                if (proofs) p = m.mk_transitivity(f.prefix, reasons.get(f.base));
-                finish(value, p);
-                continue;
-            }
-            unsigned count = is_app(source) ? to_app(source)->get_num_args() :
-                config.rewrite_patterns() ? to_quantifier(source)->get_num_children() : 1;
-            if (f.next < count) {
-                expr* child = is_app(source) ? to_app(source)->get_arg(f.next++) : to_quantifier(source)->get_child(f.next++);
-                unsigned scope = f.scope + (is_quantifier(source) ? to_quantifier(source)->get_num_decls() : 0);
-                unsigned depth = f.depth == unbounded ? unbounded : f.depth - 1;
-                push(child, scope, depth);
-                continue;
-            }
-            expr_ref current(source, m), candidate(m);
-            proof_ref prefix(m), local_proof(m);
-            br_status status = BR_DONE;
-            if (is_app(source)) {
-                auto* app = to_app(source);
-                current = m.mk_app(app->get_decl(), count, count ? values.data() + f.base : nullptr);
-                if (proofs && current != source) {
-                    ptr_vector<proof> premises;
-                    for (unsigned i = 0; i < count; ++i)
-                        if (auto* p = reasons.get(f.base + i)) premises.push_back(p);
-                    prefix = m.mk_congruence(app, to_app(current), premises.size(), premises.data());
-                }
-                if (config.flat_assoc(app->get_decl())) {
-                    ptr_vector<expr> pending, flat;
-                    for (unsigned i = count; i > 0; --i) pending.push_back(values.get(f.base + i - 1));
-                    while (!pending.empty()) {
-                        if (!m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                        auto* child = pending.back();
-                        pending.pop_back();
-                        if (is_app(child) && to_app(child)->get_decl() == app->get_decl()) {
-                            for (unsigned i = to_app(child)->get_num_args(); i > 0; --i)
-                                pending.push_back(to_app(child)->get_arg(i - 1));
-                        }
-                        else flat.push_back(child);
-                    }
-                    expr_ref flattened(m.mk_app(app->get_decl(), flat.size(), flat.data()), m);
-                    if (proofs && flattened != current) {
-                        proof_ref flatten(m.mk_rewrite(current, flattened), m);
-                        prefix = m.mk_transitivity(prefix, flatten);
-                    }
-                    current = flattened;
-                }
-                auto* application = to_app(current);
-                status = config.reduce_app(application->get_decl(), application->get_num_args(), application->get_args(), candidate, local_proof);
-                if (status == BR_FAILED || candidate == current) {
-                    finish(current, prefix);
-                    continue;
-                }
-            }
-            else {
-                auto* q = to_quantifier(source);
-                expr_ref_vector pats(m, q->get_num_patterns(), q->get_patterns());
-                expr_ref_vector no_pats(m, q->get_num_no_patterns(), q->get_no_patterns());
-                if (config.rewrite_patterns()) {
-                    for (unsigned i = 0; i < pats.size(); ++i) pats[i] = values.get(f.base + 1 + i);
-                    for (unsigned i = 0; i < no_pats.size(); ++i) no_pats[i] = values.get(f.base + 1 + pats.size() + i);
-                    unsigned j = 0;
-                    for (auto* p : pats) if (m.is_pattern(p)) pats[j++] = p;
-                    pats.shrink(j);
-                }
-                current = m.update_quantifier(q, pats.size(), pats.data(), no_pats.size(), no_pats.data(), values.get(f.base));
-                if (proofs && current != source) {
-                    if (reasons.get(f.base)) {
-                        proof_ref bound(m.mk_bind_proof(q, reasons.get(f.base)), m);
-                        prefix = m.mk_quant_intro(q, to_quantifier(current), bound);
-                    }
-                    else prefix = m.mk_rewrite(source, current);
-                }
-                config.reduce_quantifier(to_quantifier(current), values.get(f.base), pats.data(), no_pats.data(), candidate, local_proof);
-            }
-            if (proofs) {
-                if (!local_proof && candidate != current) local_proof = m.mk_rewrite(current, candidate);
-                prefix = m.mk_transitivity(prefix, local_proof);
-            }
-            if (status == BR_DONE) { finish(candidate, prefix); continue; }
-            f.prefix = prefix;
-            f.state = frame::revisit;
-            unsigned scope = f.scope;
-            unsigned depth = status == BR_REWRITE_FULL ? unbounded : static_cast<unsigned>(status) + 1;
-            values.shrink(f.base);
-            reasons.shrink(f.base);
-            push(candidate, scope, depth);
+    void reset() { steps = 0; }
+    void invalidate() { invalidated = true; reset(); }
+    bool same_context(bool proofs, unsigned count, expr* const* args) const {
+        if (invalidated || proofs != proof_mode || count != binding_context.size()) return false;
+        for (unsigned i = 0; i < count; ++i)
+            if (binding_context.get(i) != args[i]) return false;
+        auto* substitution = config.substitution;
+        if (substitution_context.size() != (substitution ? substitution->size() : 0)) return false;
+        for (auto const& [source, previous] : substitution_context) {
+            expr* result = nullptr;
+            proof* justification = nullptr;
+            expr_dependency* dependency = nullptr;
+            if (!substitution->find(source, result, justification, dependency) ||
+                result != previous.result || justification != previous.proof || dependency != previous.dependency)
+                return false;
         }
-        result = values.get(0);
-        pr = proofs ? reasons.get(0) : nullptr;
-        if (proofs && !pr) pr = m.mk_reflexivity(term);
+        return true;
+    }
+    void synchronize(bool proofs, unsigned count, expr* const* args) {
+        if (same_context(proofs, count, args)) return;
+        invalidated = true;
+        cache.clear();
+        cache_trail.reset();
+        binding_context.reset();
+        binding_context.append(count, args);
+        substitution_context.clear();
+        if (config.substitution)
+            for (auto const& entry : config.substitution->sub()) {
+                expr* result = nullptr;
+                proof* justification = nullptr;
+                expr_dependency* dependency = nullptr;
+                config.substitution->find(entry.m_key, result, justification, dependency);
+                substitution_context.emplace(entry.m_key, cached(config.manager, entry.m_key, result, justification, dependency));
+            }
+        proof_mode = proofs;
+        invalidated = false;
+    }
+    void rollback_cache(unsigned mark) {
+        while (cache_trail.size() > mark) {
+            cache.erase(cache_trail.back());
+            cache_trail.pop_back();
+        }
     }
 
+    struct normalization {
+        ast_rewriter& owner;
+        imp& config;
+        rewrite_arena& a;
+        rewrite_builder& b;
+        proof_trace trace;
+        bool proofs;
+        struct substitution { node_id source, result; proof* justification; expr_dependency* dependency; };
+        struct prepared { node_id result; proof* justification; expr_dependency* dependency; };
+        vector<substitution> substitutions;
+        sbuffer<node_id, 3> bindings;
+        u_map<prepared> ready;
+        u64_map<node_id> shifted;
+        expr_dependency_ref_vector dependency_pins;
+        std::unordered_map<key, value, key_hash> memo;
+
+        normalization(ast_rewriter& owner, bool proofs): owner(owner), config(owner.config), a(config.arena),
+            b(config.b), trace(config.manager, config.bridge), proofs(proofs), dependency_pins(config.manager) {}
+        expr_dependency* join(expr_dependency* first, expr_dependency* second) {
+            if (!first) return second;
+            if (!second || first == second) return first;
+            auto* result = b.m.mk_join(first, second);
+            dependency_pins.push_back(result);
+            return result;
+        }
+        void prepare(unsigned count, expr* const* args, bool reuse_cache = true) {
+            for (unsigned i = 0; i < count; ++i)
+                bindings.push_back(args[i] ? config.bridge.import_expr(args[i]) : node_id{});
+            if (config.substitution)
+                for (auto const& entry : config.substitution->sub()) {
+                    auto source = config.bridge.import_expr(entry.m_key);
+                    auto result = config.bridge.import_expr(entry.m_value);
+                    expr* ignored = nullptr;
+                    proof* proof = nullptr;
+                    expr_dependency* dependency = nullptr;
+                    config.substitution->find(entry.m_key, ignored, proof, dependency);
+                    substitutions.push_back({source, result, proof, dependency});
+                }
+            if (!reuse_cache) return;
+            unsigned imported = config.bridge.num_imported();
+            for (unsigned i = 0; i < imported; ++i) {
+                auto node = config.bridge.imported_node(i);
+                auto it = owner.cache.find(config.bridge.original(i));
+                if (it == owner.cache.end()) continue;
+                auto result = config.bridge.import_expr(it->second.result);
+                ready.insert(node.index, {result, it->second.proof, it->second.dependency});
+            }
+        }
+        bool substitute(key const& request, value& result) {
+            for (auto const& entry : substitutions)
+                if (request.node == entry.source || b.equal(request.node, entry.source)) {
+                    result = {entry.result};
+                    if (!request.annotation) {
+                        result.dependency = entry.dependency;
+                        config.used_dependencies = b.m.mk_join(config.used_dependencies, entry.dependency);
+                    }
+                    if (proofs) {
+                        result.reason = trace.given(entry.justification);
+                        if (result.reason == proof_trace::none && request.node != result.node)
+                            result.reason = trace.rewrite(request.node, result.node);
+                    }
+                    return true;
+                }
+            return false;
+        }
+        value normalize(node_id root, bool annotation = false) {
+            struct frame {
+                key request;
+                unsigned base, next = 0, prefix = proof_trace::none;
+                expr_dependency* dependency = nullptr;
+                enum { enter, children, revisit } state = enter;
+            };
+            vector<frame> todo;
+            vector<value> values;
+            auto push = [&](key const& request) { todo.push_back({request, values.size()}); };
+            auto finish = [&](value result) {
+                auto const& f = todo.back();
+                for (unsigned i = f.base; i < values.size(); ++i)
+                    result.dependency = join(result.dependency, values[i].dependency);
+                result.dependency = join(f.dependency, result.dependency);
+                memo.emplace(f.request, result);
+                unsigned base = f.base;
+                todo.pop_back();
+                values.shrink(base);
+                values.push_back(result);
+            };
+            push({root, 0, unbounded, annotation});
+            while (!todo.empty()) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                auto& f = todo.back();
+                auto request = f.request;
+                auto source = request.node;
+                auto kind = a.get_kind(source);
+                if (f.state == frame::enter) {
+                    value result;
+                    if (substitute(request, result)) { finish(result); continue; }
+                    auto it = memo.find(request);
+                    if (it != memo.end()) { finish(it->second); continue; }
+                    prepared cached;
+                    if (!request.annotation && (bindings.empty() || !request.scope) &&
+                        request.depth == unbounded && ready.find(source.index, cached)) {
+                        config.used_dependencies = b.m.mk_join(config.used_dependencies, cached.dependency);
+                        finish({cached.result, proofs ? trace.given(cached.justification) : proof_trace::none, cached.dependency});
+                        continue;
+                    }
+                    if (!request.depth) { finish({source}); continue; }
+                    if (kind == AST_VAR) {
+                        auto result = source;
+                        unsigned index = a.get_var_index(source);
+                        if (!request.annotation && index >= request.scope && index - request.scope < bindings.size()) {
+                            unsigned slot = bindings.size() - (index - request.scope) - 1;
+                            auto binding = bindings[slot];
+                            if (binding != node_id{}) {
+                                uint64_t k = (uint64_t(slot) << 32) | request.scope;
+                                if (!shifted.find(k, result)) {
+                                    result = arena_der_rewriter(b).shift_vars(binding, request.scope);
+                                    shifted.insert(k, result);
+                                }
+                            }
+                        }
+                        finish({result});
+                        continue;
+                    }
+                    if (!request.annotation) config.step(owner.steps);
+                    f.state = frame::children;
+                }
+                if (f.state == frame::revisit) {
+                    auto result = values[f.base];
+                    if (proofs) result.reason = trace.transitivity(f.prefix, result.reason);
+                    finish(result);
+                    continue;
+                }
+                unsigned count = a.num_args(source);
+                if (f.next < count) {
+                    unsigned index = f.next++;
+                    bool annotation_child = request.annotation || (kind == AST_QUANTIFIER && index &&
+                        !rewriter_params(config.params).rewrite_patterns());
+                    unsigned scope = request.scope;
+                    if (kind == AST_QUANTIFIER) {
+                        if (scope > unbounded - a.num_decls(source)) throw std::overflow_error("arena binder depth overflow");
+                        scope += a.num_decls(source);
+                    }
+                    unsigned depth = annotation_child || request.depth == unbounded ? unbounded : request.depth - 1;
+                    push({a.arg(source, index), scope, depth, annotation_child});
+                    continue;
+                }
+                sbuffer<node_id, 3> args;
+                sbuffer<unsigned, 3> reasons;
+                unsigned patterns = kind == AST_QUANTIFIER ? a.num_patterns(source) : 0;
+                unsigned kept_patterns = 0;
+                bool changed = false;
+                for (unsigned i = 0; i < count; ++i) {
+                    auto v = values[f.base + i];
+                    changed |= v.node != a.arg(source, i);
+                    if (kind == AST_QUANTIFIER && i && i <= patterns) {
+                        if (!b.is(v.node, pattern_family_id, OP_PATTERN)) { changed = true; continue; }
+                        ++kept_patterns;
+                    }
+                    args.push_back(v.node);
+                    reasons.push_back(v.reason);
+                }
+                node_id current = source;
+                if (changed) current = kind == AST_QUANTIFIER ?
+                    a.rebuild_quantifier(source, args.size(), args.data(), kept_patterns) :
+                    a.mk_app(a.get_decl(source), args.size(), args.data());
+                unsigned prefix = proof_trace::none;
+                if (proofs && changed) {
+                    if (kind == AST_APP)
+                        prefix = trace.add(proof_trace::kind::congruence, source, current, reasons.size(), reasons.data());
+                    else {
+                        unsigned body = reasons[0];
+                        prefix = trace.add(proof_trace::kind::quantifier, source, current, 1, &body);
+                    }
+                }
+                if (request.annotation) { finish({current, prefix}); continue; }
+                if (kind == AST_QUANTIFIER) {
+                    auto result = config.reduce_quantifier(current, proofs ? &trace : nullptr, prefix);
+                    finish({result, prefix});
+                    continue;
+                }
+                if (config.flat_assoc(a.get_decl(current))) {
+                    sbuffer<node_id, 3> flat, pending;
+                    for (unsigned i = args.size(); i-- > 0;) pending.push_back(args[i]);
+                    while (!pending.empty()) {
+                        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                        auto child = pending.back(); pending.pop_back();
+                        if (a.get_kind(child) == AST_APP && a.get_decl(child) == a.get_decl(current))
+                            for (unsigned i = a.num_args(child); i-- > 0;) pending.push_back(a.arg(child, i));
+                        else flat.push_back(child);
+                    }
+                    bool flattened = flat.size() != args.size();
+                    for (unsigned i = 0; !flattened && i < args.size(); ++i) flattened |= flat[i] != args[i];
+                    if (flattened) {
+                        auto result = a.mk_app(a.get_decl(current), flat.size(), flat.data());
+                        if (proofs) prefix = trace.transitivity(prefix, trace.rewrite(current, result));
+                        current = result;
+                    }
+                }
+                auto mark = a.mark();
+                node_id candidate;
+                symbol rule;
+                auto status = config.reduce(current, candidate, rule);
+                if (status == BR_FAILED || b.equal(current, candidate)) {
+                    a.rollback(mark);
+                    finish({current, prefix});
+                    continue;
+                }
+                if (proofs) prefix = trace.transitivity(prefix, trace.rewrite(current, candidate, rule));
+                if (status == BR_DONE) { finish({candidate, prefix}); continue; }
+                f.prefix = prefix;
+                f.state = frame::revisit;
+                for (unsigned i = f.base; i < values.size(); ++i)
+                    f.dependency = join(f.dependency, values[i].dependency);
+                unsigned base = f.base;
+                values.shrink(base);
+                push({candidate, request.scope,
+                      status == BR_REWRITE_FULL ? unbounded : static_cast<unsigned>(status) + 1, false});
+            }
+            return values[0];
+        }
+    };
+
+    void run(expr* term, expr_ref& result, proof_ref& pr, bool proofs, unsigned count = 0, expr* const* args = nullptr) {
+        expr_ref input(term, config.manager);
+        steps = 0;
+        if (!config.manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        synchronize(proofs, count, args);
+        struct cache_scope {
+            ast_rewriter& owner;
+            unsigned mark;
+            bool committed = false;
+            ~cache_scope() { if (!committed) owner.rollback_cache(mark); }
+        } updates{*this, cache_trail.size()};
+        auto it = cache.find(term);
+        if (it != cache.end()) {
+            config.used_dependencies = config.manager.mk_join(config.used_dependencies, it->second.dependency);
+            result = it->second.result;
+            pr = it->second.proof;
+            if (proofs && !pr) pr = config.manager.mk_reflexivity(input);
+            updates.committed = true;
+            return;
+        }
+        transaction scope(config.arena);
+        auto root = config.bridge.import_expr(input);
+        normalization work(*this, proofs);
+        work.prepare(count, args);
+        unsigned imported = config.bridge.num_imported();
+        auto normalized = work.normalize(root);
+        expr_ref output = config.bridge.export_expr(normalized.node);
+        proof_ref proof = proofs ? work.trace.extract(normalized.reason) : proof_ref(config.manager);
+        if (proofs && !proof) proof = config.manager.mk_reflexivity(input);
+        for (unsigned i = 0; i < imported; ++i) {
+            auto* source = config.bridge.original(i);
+            auto found = work.memo.find({config.bridge.imported_node(i), 0, unbounded, false});
+            if (found == work.memo.end() || cache.contains(source)) continue;
+            unsigned pins = 1 + 2 * static_cast<unsigned>(source == input.get());
+            if (!rewriter_params(config.params).cache_all() && source->get_ref_count() <= pins + 1) continue;
+            expr_ref cached_result = config.bridge.export_expr(found->second.node);
+            proof_ref cached_proof = proofs ? work.trace.extract(found->second.reason) : proof_ref(config.manager);
+            cache_trail.push_back(source);
+            try {
+                cache.emplace(source, cached(config.manager, source, cached_result, cached_proof, found->second.dependency));
+            }
+            catch (...) { cache_trail.pop_back(); throw; }
+        }
+        result = output;
+        pr = proof;
+        updates.committed = true;
+    }
     void operator()(expr* term, expr_ref& result, proof_ref& pr) { run(term, result, pr, config.manager.proofs_enabled()); }
     expr_ref operator()(expr* term, unsigned count, expr* const* args) {
-        reset();
-        bindings.append(count, args);
         expr_ref result(config.manager);
-        proof_ref pr(config.manager);
-        try { run(term, result, pr, false); }
-        catch (...) { reset(); throw; }
-        cache.clear();
-        bindings.reset();
+        proof_ref proof(config.manager);
+        run(term, result, proof, false, count, args);
         return result;
+    }
+    bool reduce_quantifier(quantifier* q, expr* body, expr* const* patterns, expr* const* no_patterns,
+                           expr_ref& result, proof_ref& pr) {
+        transaction scope(config.arena);
+        auto original = config.bridge.import_expr(q);
+        sbuffer<node_id, 3> args;
+        args.push_back(config.bridge.import_expr(body));
+        for (unsigned i = 0; i < q->get_num_patterns(); ++i) args.push_back(config.bridge.import_expr(patterns[i]));
+        for (unsigned i = 0; i < q->get_num_no_patterns(); ++i) args.push_back(config.bridge.import_expr(no_patterns[i]));
+        normalization work(*this, config.manager.proofs_enabled());
+        work.prepare(0, nullptr, false);
+        for (unsigned i = 1; i < args.size(); ++i) args[i] = work.normalize(args[i], true).node;
+        bool changed = false;
+        for (unsigned i = 0; i < args.size(); ++i) changed |= args[i] != config.arena.arg(original, i);
+        auto current = changed ? config.arena.rebuild_quantifier(original, args.size(), args.data(), q->get_num_patterns()) : original;
+        unsigned reason = work.proofs && changed ? work.trace.rewrite(original, current) : proof_trace::none;
+        auto reduced = config.reduce_quantifier(current, work.proofs ? &work.trace : nullptr, reason);
+        expr_ref output = config.bridge.export_expr(reduced);
+        proof_ref proof = work.proofs ? work.trace.extract(reason) : proof_ref(config.manager);
+        result = output;
+        pr = proof;
+        return true;
     }
 };
 
@@ -487,27 +571,16 @@ arena_rewriter::imp::ast_rewriter& arena_rewriter::imp::ast() {
     if (!ast_backend) ast_backend = alloc(ast_rewriter, *this);
     return *ast_backend;
 }
-void arena_rewriter::imp::reset_cache() {
-    if (ast_backend) ast_backend->reset();
-}
-
+void arena_rewriter::imp::reset_cache() { if (ast_backend) ast_backend->invalidate(); }
 arena_rewriter::arena_rewriter(ast_manager& m, params_ref const& params):
-    m_owned_arena(alloc(rewrite_arena, m)),
-    m_imp(alloc(imp, *m_owned_arena, params)) {}
-arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params):
-    m_imp(alloc(imp, arena, params)) {}
+    m_owned_arena(alloc(rewrite_arena, m)), m_imp(alloc(imp, *m_owned_arena, params)) {}
+arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params): m_imp(alloc(imp, arena, params)) {}
 arena_rewriter::~arena_rewriter() = default;
-bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) {
-    return m_imp->reduce(n, result, rule) != BR_FAILED;
-}
-void arena_rewriter::register_plugin(rewriter_plugin* plugin) { m_imp->register_plugin(plugin); }
-void arena_rewriter::register_certified_plugin(certified_rewriter_plugin* plugin) { m_imp->register_certified_plugin(plugin); }
-void arena_rewriter::updt_params(params_ref const& params) {
-    m_imp->reset_cache();
-    m_imp->updt_params(params);
-}
-
-ast_manager& arena_rewriter::m() const { return m_imp->b.m; }
+bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) { return m_imp->reduce(n, result, rule) != BR_FAILED; }
+void arena_rewriter::register_plugin(rewriter_plugin* p) { m_imp->register_plugin(p); }
+void arena_rewriter::register_certified_plugin(certified_rewriter_plugin* p) { m_imp->register_certified_plugin(p); }
+void arena_rewriter::updt_params(params_ref const& params) { m_imp->reset_cache(); m_imp->updt_params(params); }
+ast_manager& arena_rewriter::m() const { return m_imp->manager; }
 void arena_rewriter::get_param_descrs(param_descrs& r) {
     bool_rewriter_params::collect_param_descrs(r);
     poly_rewriter_params::collect_param_descrs(r);
@@ -516,40 +589,23 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     array_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
 }
-void arena_rewriter::set_flat_and_or(bool f) {
-    m_imp->reset_cache();
-    m_imp->flat_and_or = f;
-    m_imp->update_basic();
-}
-void arena_rewriter::set_order_eq(bool f) {
-    m_imp->reset_cache();
-    m_imp->order_eq = f;
-    m_imp->update_basic();
-}
+void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }
+void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }
 unsigned arena_rewriter::get_cache_size() const { return m_imp->ast_backend ? m_imp->ast_backend->get_cache_size() : 0; }
 unsigned arena_rewriter::get_num_steps() const { return m_imp->ast_backend ? m_imp->ast_backend->get_num_steps() : 0; }
-void arena_rewriter::operator()(expr_ref& term) {
-    expr_ref result(m());
-    operator()(term, result);
-    term = result;
-}
-void arena_rewriter::operator()(expr* t, expr_ref& result) {
-    proof_ref pr(m());
-    operator()(t, result, pr);
-}
-void arena_rewriter::operator()(expr* t, expr_ref& result, proof_ref& pr) {
-    try { m_imp->ast()(t, result, pr); }
+void arena_rewriter::operator()(expr_ref& term) { expr_ref result(m()); operator()(term, result); term = result; }
+void arena_rewriter::operator()(expr* term, expr_ref& result) { proof_ref proof(m()); operator()(term, result, proof); }
+void arena_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {
+    expr_ref input(term, m());
+    try { m_imp->ast()(input, result, pr); }
     catch (...) {
-        m_imp->reset_cache();
-        result = t;
+        result = input;
         pr = nullptr;
         if (!m().inc()) return;
         throw;
     }
 }
-expr_ref arena_rewriter::operator()(expr* n, unsigned count, expr* const* bindings) {
-    return m_imp->ast()(n, count, bindings);
-}
+expr_ref arena_rewriter::operator()(expr* n, unsigned count, expr* const* bindings) { return m_imp->ast()(n, count, bindings); }
 expr_ref arena_rewriter::mk_app(func_decl* f, unsigned count, expr* const* args) { return m_imp->mk_app(f, count, args); }
 expr_ref arena_rewriter::mk_eq(expr* a, expr* b) {
     sort* sorts[] = {a->get_sort(), b->get_sort()};
@@ -558,8 +614,8 @@ expr_ref arena_rewriter::mk_eq(expr* a, expr* b) {
     return mk_app(equality, 2, args);
 }
 bool arena_rewriter::reduce_quantifier(quantifier* q, expr* body, expr* const* patterns,
-                                       expr* const* no_patterns, expr_ref& result, proof_ref& pr) {
-    return m_imp->reduce_quantifier(q, body, patterns, no_patterns, result, pr);
+        expr* const* no_patterns, expr_ref& result, proof_ref& pr) {
+    return m_imp->ast().reduce_quantifier(q, body, patterns, no_patterns, result, pr);
 }
 void arena_rewriter::cleanup() {
     m_imp->ast_backend = nullptr;
@@ -570,19 +626,13 @@ void arena_rewriter::cleanup() {
     m_imp->update_basic();
 }
 void arena_rewriter::reset() {
-    m_imp->reset_cache();
+    if (m_imp->ast_backend) m_imp->ast_backend->reset();
     m_imp->substitution = nullptr;
 }
-void arena_rewriter::set_substitution(expr_substitution* s) {
-    m_imp->reset_cache();
-    m_imp->substitution = s;
-}
-expr_dependency* arena_rewriter::get_used_dependencies() {
-    return m_imp->used_dependencies.get();
-}
+void arena_rewriter::set_substitution(expr_substitution* s) { m_imp->substitution = s; }
+expr_dependency* arena_rewriter::get_used_dependencies() { return m_imp->used_dependencies.get(); }
 void arena_rewriter::reset_used_dependencies() {
     if (!get_used_dependencies()) return;
-    m_imp->reset_cache();
     m_imp->used_dependencies = nullptr;
 }
 

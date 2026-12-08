@@ -135,7 +135,7 @@ Use stable allocation for variadic blocks, not pointers into a growing vector. R
 
 If using raw argument-slot pointers instead, the owner can be recovered from the containing block header only when the slot's ordinal or allocation layout makes that header address recoverable. An arbitrary pointer into a variable-length block does not, by itself, reveal where the block begins. Prefer row-and-slot handles over scanning backward or searching argument ranges. A compact handle encoding must specify its row/arity limits and sentinel values.
 
-Rows are not moved or reused while undo records or use handles can reference them. An arity-changing transformation constructs a replacement node in the appropriate table rather than resizing the original row. This keeps owner recovery and rollback simple. A quantifier has exactly one inline argument, its body. Patterns, no-patterns and other annotations remain metadata in the pinned quantifier template, not additional argument slots; any future annotation rewriting is handled separately.
+Rows are not moved or reused while undo records or use handles can reference them. An arity-changing transformation constructs a replacement node in the appropriate table rather than resizing the original row. This keeps owner recovery and rollback simple. Quantifier slots contain the body, patterns and no-patterns, in that order. The pinned original template supplies immutable binder properties; arena-local declaration selections and pattern counts describe transformed binders without allocating quantifier ASTs.
 
 For Z3, the representation must be richer than the reference:
 
@@ -157,7 +157,7 @@ Maintain:
 ```text
 expr* -> node_id                 import memo
 node_id -> expr*                original AST, when applicable
-node_id -> expr_ref             call-local export memo
+immutable version -> expr_ref   undo-aligned export/snapshot cache
 decl_id / sort_id -> pinned AST
 ```
 
@@ -219,7 +219,7 @@ This is union-find-like, but representative selection follows the chosen rewrite
 
 ### Replacement caching versus traversal caching
 
-A representative names the current replacement; it does not say the term is fully simplified. The arena core has no completion stamps, content revisions or completion-invalidation walk. Traversal caches belong to their consumers: the AST worklist keys results by source/scope/revisit request, while persistent sessions traverse the current reachable DAG. Context-dependent replacements require context-specific nodes/arenas or cache entries; global representative links are only for equivalences valid throughout their arena context.
+A representative names the current replacement; it does not say the term is fully simplified. The arena core has no completion stamps, content revisions or completion-invalidation walk. Traversal caches belong to their consumers: normalization keys results by arena node, binder depth, revisit budget and annotation mode, while persistent sessions traverse the current reachable DAG. Context-dependent replacements require context-specific nodes/arenas or cache entries; global representative links are only for equivalences valid throughout their arena context.
 
 Representative links and proof history remain undoable. Clients must discard references to abandoned nodes and clear or undo any cache entries holding them before indices are reused. Checkpoint and journal-prefix serials remain separate, non-reused tokens for validating rollback boundaries, not content revisions.
 
@@ -340,21 +340,29 @@ The initial recorder produces existing Z3 proofs from immutable AST snapshots; r
 
 Journal definitions at node creation, direct replacements, and congruence changes to affected ancestors. Each record links to that node's preceding version. A replacement also links to the target's version at replacement time; a definition or congruence record retains the exact child-version indices. Congruence explanations therefore depend on the old/new child equalities they actually use, rather than a single global rewrite premise. Update ancestor versions bottom-up so shared parents see all updated child terms. Each row keeps only an operational index into the separate proof journal; it does not gain proof or snapshot pointers.
 
-With proofs disabled, construction and replacement record immutable version links
+In either proof mode, construction and replacement record immutable version links
 without constructing AST snapshots. Exact child versions and the pinned immutable
 row payloads suffice to reconstruct applications, variables and binders later.
-`get_proof_record`, `explain`, or proof extraction after enabling proofs materialize
+`get_proof_record`, `explain`, or proof extraction materialize
 only the snapshots they need, iteratively and memoized by version. The cache pins
 one resulting expression per materialized version and does not append undo records;
 rollback drops cache entries with discarded versions. Cached surviving versions
-remain valid. Proof-enabled rewriting retains eager snapshots. This avoids eager
-term-AST allocation in the proof-disabled core, not AST declaration construction,
+remain valid. This avoids eager term-AST allocation in the core, not AST declaration construction,
 explicit import/export, or the AST-facing adapter's result construction. Version
 records and ancestor propagation still incur storage and traversal costs.
 
 `extract_proof(node_id)` proves the node's term **at arena creation** equals the term of its current representative. Start from that node's definition and current representative version, then traverse only their equality explanations: local predecessor chains, representative links and child-version pairs required by congruence. There is no global journal scan. A replacement target's earlier history is excluded unless another dependency explicitly needs it. Compose steps with transitivity and lift the exact child equalities through applications using congruence, or through quantifiers/lambdas using binding and quantifier introduction. The traversal is iterative and memoizes version-pair goals. `explain(node_id)` returns an `svector<symbol>` containing only the distinct non-null rule labels in that dependency graph. Native proof construction requires a proof-enabled manager; rule extraction does not. Argument retargeting is private to replacement propagation, not a public mutation API. For an occurrence-specific rewrite, construct a modified parent and replace the old parent with it; shared child nodes remain unchanged and the parent rewrite participates in proof history.
 
 The semantic journal has its own pinned snapshots and metadata, but its lengths, pins and row indices are restored by the arena's existing undo journal. Same-scope rollback, scope pop and failed-operation rollback all restore proof history atomically with graph state. A returned `proof_ref` owns an immutable published proof and remains valid after arena rollback. `num_proof_records()` and `get_proof_record(index)` expose read-only records; borrowed expressions and journal indices must not be retained across rollback of their records. The separate `rewrite_arena_proof_extractor` class supplies the implementation behind the arena convenience method.
+
+For functional arena normalization, `proof_trace.h/.cpp` exposes the shared
+`arena::proof_trace` recipe recorder independently of `arena_rewriter`. Native
+rewriters can record local rewrites, application/quantifier congruence, binder
+elimination, supplied proofs and transitivity without constructing intermediate
+ASTs or proofs. `extract` exports endpoints and memoizes proof construction only
+after normalization. The manager and bridge must outlive the trace, and recorded
+nodes must remain valid and unchanged until extraction. This call-scoped utility
+does not replace the immutable-version extractor for mutable arena history.
 
 Also preserve Z3's substitution dependency tracking. An assumption-dependent rewrite is not an unconditional equality.
 
@@ -385,13 +393,13 @@ Validation should cover equivalence, sharing, scoped substitution, metadata inva
 
 `src\ast\arena\rewrite_arena.h` and `rewrite_arena.cpp` implement the storage and mutation layer as `arena::rewrite_arena`. Use `util/vector.h` containers and `scoped_ptr` ownership, not `std::vector` or `std::unique_ptr`. Seven typed page pools replace the generic node vector and separate argument tables. Each pool owns stable 256-row pages through `scoped_ptr_vector`. Fixed-arity rows store only the common operational state, declaration pointer and inline argument slots; variadic rows own separately allocated, fixed-size argument vectors through `scoped_ptr`.
 
-The core supports applications with exact declaration identity, de Bruijn variables, and quantifiers with a single inline body argument and a pinned template for binder metadata and annotations. It provides directed representative lookup, owner-free use handles, private argument retargeting, sort/cycle validation, ancestor proof recording, internal undo records, nested scopes and same-scope suffix rollback. Node IDs use 32-bit kind-tagged indices without generations; this initial implementation is single-threaded and does not use atomic increments. Representative lookup does not compress paths.
+The core supports applications with exact declaration identity, de Bruijn variables, and quantifiers with arena body/annotation slots, a pinned metadata template and an optional retained-declaration selection. It provides directed representative lookup, owner-free use handles, private argument retargeting, sort/cycle validation, ancestor proof recording, internal undo records, nested scopes and same-scope suffix rollback. Node IDs use 32-bit kind-tagged indices without generations; this initial implementation is single-threaded and does not use atomic increments. Representative lookup does not compress paths.
 
 The arena exposes `push()`, `pop(num_scopes)` and `num_scopes()`, with an e-graph-style tagged update vector and scope limits, plus `mark()` and `rollback(checkpoint)` for suffix rollback within the checkpoint's scope. Constructors return `node_id`; mutations return `void`. Checkpoints and journal-prefix serials validate rollback boundaries; operation entry positions remain private. Read-only queries do not append journal entries. Inverse records capture common node state, argument slots, a kind's allocation limit, or proof-journal and snapshot-pin limits; immutable row payloads need no separate update records. Field-level coalescing remains a later optimization. Cycle checks and ancestor discovery use one local `util/uint_set` bitmap per node kind, indexed by the row number. This avoids allocating bitmaps for gaps in the kind-tagged index space while using the repository's integer-set implementation.
 
 `rewrite_arena_bridge.h/.cpp` provide iterative `import_expr(expr*)` and `export_expr(node_id)` conversions. Import memoizes and pins original ASTs, preserving DAG sharing and returning the current representative on repeated imports. Each memo entry corresponds to a newly allocated arena node; a private rollback notification discards removed-node entries and releases their pins immediately, including on exception rollback. An import is atomic with respect to the arena journal. Bridges borrow their arena and must be destroyed before it.
 
-Export traverses current representatives bottom-up, using a call-local memo and AST pins. Unchanged terms regain their original AST identity through `ast_manager` canonicalization; changed applications and quantifier bodies are reconstructed through the manager. Quantifier annotations remain in their pinned templates. No persistent export cache survives a mutation or rollback, so revision-keyed export caching is deferred. Tests cover fixed and variadic arities, shared and deep DAGs, replacements, same-scope rollback, nested scopes, immediate index reuse, multiple bridges, and quantifier/lambda metadata.
+Export uses the arena's iterative immutable-version materializer and shares its pinned cache with proof snapshots. Repeated exports of an unchanged version are constant-time; replacement produces a different version rather than invalidating unrelated exports. Rollback truncates discarded cache versions alongside proof history and preserves surviving entries, including across index reuse. Applications, quantifier bodies, annotations and selected declarations are reconstructed only on export. Canonicalization recovers unchanged AST identity. Tests cover cache reuse, fixed and variadic arities, shared/deep DAGs, replacements, nested rollback, immediate index reuse, multiple bridges and binders.
 
 The core now maintains an undoable immutable-snapshot proof journal, and `rewrite_arena_proof.h/.cpp` extract native Z3 equality proofs. Replacements accept optional symbol rule labels. Tests check deferred proof allocation, label retention with proofs disabled, null and numeric labels, node-local label deduplication, replacement chains, shared/deep contexts, quantified and lambda bodies, published-proof lifetime across rollback, and occurrence-specific parent replacements that leave shared children untouched. They run Z3's proof checker and discharge its trusted rewrite side conditions with the existing theory rewriter for the selected examples.
 
@@ -402,7 +410,8 @@ The `arena` CMake component now also contains the following native implementatio
 | Files | Responsibility |
 |---|---|
 | `rewrite_builder.h/.cpp` | Inspect node handles; compare arena terms iteratively; raw and optional shared typed application construction |
-| `arena_rewriter.h/.cpp` | One AST worklist with scoped caches, a shared arena context and certified-first/native local dispatch |
+| `arena_rewriter.h/.cpp` | AST boundary/cache, internalization, context-keyed arena normalization and certified-first/native local dispatch |
+| `proof_trace.h/.cpp` | Shared deferred proof recipes for arena rewriters; endpoint export and memoized Z3 proof construction occur only during extraction |
 | `array_rewriter.h/.cpp` | Native arena select/store, constant-array, map/set and selected array-equality rules |
 | `arena_der_rewriter.h/.cpp`, `quantifier_rewriter.h/.cpp` | Standalone ID-based destructive multi-equality resolution and its local-dispatch adapter |
 | `rewriter_plugin.h` | Common theory-plugin interface: family ID, application reduction, optional equality reduction and parameter updates |
@@ -422,13 +431,29 @@ rewriter(expression, result, proof);
 // With a proof-enabled manager, proof establishes expression = result.
 ```
 
-The driver owns one native and one certified family-indexed plugin registry, shared by traversal and smart construction. Basic, arithmetic and BV plugins are registered in both; arrays have a native plugin. Application reduction looks up the operator declaration's family ID and tries the certified reducer first. Certified success bypasses native reduction; failure rolls back that attempt's temporary work before trying the native fallback. Equality additionally tries the operand sort family's optional certified `reduce_eq` hook before the operator-family certified reducer, then the corresponding native hooks. An absent plugin leaves the application unchanged. New theories can be added through `register_plugin(plugin)` or `register_certified_plugin(plugin)` without editing dispatch: registration takes ownership even on failure, rejects duplicate or unknown families within that registry, supplies the accumulated parameters and invalidates the worklist cache. Parameter updates accumulate and are broadcast to both registries. Plugins construct candidates; only the adapter records temporary replacements for proof extraction.
+The driver owns one native and one certified family-indexed plugin registry, shared by traversal and smart construction. Basic, arithmetic and BV plugins are registered in both; arrays have a native plugin. Application reduction looks up the operator declaration's family ID and tries the certified reducer first. Certified success bypasses native reduction; failure rolls back that attempt's temporary work before trying the native fallback. Equality additionally tries the operand sort family's optional certified `reduce_eq` hook before the operator-family certified reducer, then the corresponding native hooks. An absent plugin leaves the application unchanged. New theories can be added through `register_plugin(plugin)` or `register_certified_plugin(plugin)` without editing dispatch: registration takes ownership even on failure, rejects duplicate or unknown families within that registry, supplies the accumulated parameters and invalidates the worklist cache. Parameter updates accumulate and are broadcast to both registries. Plugins construct candidates; the adapter retains the selected rule label without a temporary replacement or local proof extraction.
 
-There is one iterative enter/children/revisit worklist, with status-driven bounded or full revisits. `reduce` is its private one-step dispatcher, also used by smart construction. The old public `rewrite(node_id)`/`num_steps()` API, depth-indexed FIFO scheduler, depth/revision memo, completion-context identity and driver rule epoch have been removed. The unused core completion API, per-node completion/context/revision fields and separate ancestor invalidation have also been removed; undo and proof facilities remain. Every local reduction rolls its arena transaction back, on success as well as failure, after exporting the candidate and any requested proof. Thus AST calls do not retain forwarding, allocations or proof records in a borrowed arena. Tagged proof leaves retain operator/rule labels, and published proofs survive rollback. The AST worklist composes these proofs with congruence, binder and revisit proofs. `max_steps` bounds uncached application/binder entries, reported by `get_num_steps()`; traversal and construction also check the manager's resource limit. Parameter changes and successful registration clear the sole worklist cache.
+There is one iterative enter/children/revisit worklist over arena node IDs, with status-driven bounded or full revisits. `reduce` is its private one-step dispatcher, also used by smart construction. The old public node-ID rewrite API and unused completion/context/revision machinery remain removed. An AST call opens one arena transaction for internalization, normalization and final extraction; it rolls back only after publishing independently owned AST/proof results. Failed local candidates roll back their allocations without exporting. `max_steps` bounds uncached application/binder entries, reported by `get_num_steps()`; traversal and construction also check the manager's resource limit. Parameter changes and successful registration request AST-cache invalidation at the next rewrite.
+
+The boundary first imports the input DAG, explicit substitutions, bindings and
+applicable cached results through the bridge. Normalization then operates only
+on arena nodes: child results, rebuilt applications, flattening, substitution,
+capture-avoiding shifts, binder pruning, annotation updates and revisits never
+construct expressions or call the bridge. Functional rebuilding avoids forwarding
+shared variables across binder contexts. Memo keys include scope, revisit budget
+and annotation-only mode. There is no per-reduction `current` expression.
+
+With proofs enabled, `proof_trace` retains arena endpoint handles and recipe
+dependencies, not rebuilt ASTs. After normalization finishes, the bridge exports
+the result and materializes requested proof endpoints through its version cache.
+Proofs and reusable AST results are published before the transaction rolls back;
+recipes are then released. Tagged leaves preserve rule labels and supplied
+substitution proofs are reused. Smart construction still performs just one local
+arena reduction, without recursively normalizing supplied arguments.
 
 `src\test\arena_rewriter.cpp` exercises native Boolean, arithmetic and BV normalization through the AST API, shared and deep DAGs, nested and depth-growing replacements, cache reuse and parameter invalidation, no-op allocation cleanup, cancellation/step-limit rollback, proof extraction and proof-checker side conditions. Test-only sequence plugins verify late registration through AST calls, certified-first/native fallback, equality hooks, cumulative parameters, cleanup without losing registrations and ownership on registration failure; the built-in array family follows the same duplicate-registration policy as other defaults. Small-width BV operations are exhaustively compared with the existing rewriter as a test oracle. Symbolic equalities are checked by the SMT solver; the mixed integer/BV conversion example and its proof leaves are validated over their complete small finite input domain.
 
-This is a native rule implementation, not a claim of complete rule/parameter parity with the established theory rewriters. Unsupported native operators and patterns are retained unchanged; algebraic-number folding, ID-only binder/substitution traversal and additional legacy optimizations remain extensions. Existing `th_rewriter` call sites have not been switched to arenas. Optional construction-time hash-consing and the independent AST-facing interface are implemented below; a marshal-free shared AST/arena local kernel, dirty-work scheduling and reversible reset/history release remain separate work. Callers supplying their own replacements must ensure validity throughout their arena context. Tagged trusted rewrite leaves are not automatic semantic verification of arbitrary replacements or rule annotations.
+This is a native rule implementation, not a claim of complete rule/parameter parity with the established theory rewriters. Unsupported native operators and patterns are retained unchanged; algebraic-number folding and additional legacy optimizations remain extensions. Existing `th_rewriter` call sites have not been switched to arenas. Optional construction-time hash-consing and the independent AST-facing interface are implemented below; a shared AST/arena local kernel, dirty-work scheduling and reversible reset/history release remain separate work. Callers supplying their own replacements must ensure validity throughout their arena context. Tagged trusted rewrite leaves are not automatic semantic verification of arbitrary replacements or rule annotations.
 
 ### Certified rewrite pilot
 
@@ -546,29 +571,30 @@ environment; never apply a binder-local replacement to all uses globally.
 and the complete AST-facing `th_rewriter` method surface are available in
 `src\ast\arena\arena_rewriter.h/.cpp`. There is no production include,
 allocation or call to `th_rewriter`. The first traversal lazily creates an
-explicit iterative worklist owned by `arena_rewriter`, not `rewriter_tpl` or
-the legacy theory dispatcher. Frames retain source terms, binder depth, revisit
-budget, child-stack position and prefix proofs. Cache keys include source,
-binder depth and revisit budget, so a bounded result cannot satisfy a full
+explicit iterative arena-node worklist owned by `arena_rewriter`, not `rewriter_tpl` or
+the legacy theory dispatcher. Frames retain source handles, binder depth, revisit
+budget, child-stack position and prefix recipe IDs. Memo keys include source,
+binder depth, annotation mode and revisit budget, so a bounded result cannot satisfy a full
 request or leak binding-sensitive results across scopes. The worklist handles
 substitution proofs and used dependencies, de Bruijn capture avoidance,
 annotation traversal, resource checks and bounded/unbounded revisits.
 
-Each local application reduction imports the supplied argument cones into a
-single shared arena, tries the certified-first/native Basic/Arithmetic/BV/Array
-dispatcher once, exports its candidate and extracts the labeled proof when
-requested. The local transaction always rolls back, including successful calls;
-published ASTs/proofs retain their own references. No binder-local or
-substitution-dependent forwarding survives in the scratch arena. Unchanged
-candidates report failure, preventing infinite full-revisit cycles. `mk_app`
-uses exactly this one dispatch, without argument traversal or substitution;
-`operator()` supplies the independent worklist. Zero-argument Boolean smart
+An AST call imports its DAG and contextual inputs once into a shared arena,
+normalizes handles using the certified-first/native Basic/Arithmetic/BV/Array
+dispatcher, then exports the final result and extracts requested proofs.
+No expression is built during normalization, including failed reductions and
+bounded/full revisits. The call transaction always rolls back, including success;
+published ASTs/proofs retain their own references. Functional child rebuilding
+prevents binder-local forwarding from escaping. Unchanged candidates report
+failure, preventing infinite full-revisit cycles. `mk_app` uses one local dispatch
+without argument normalization or substitution; `operator()` supplies the
+context-sensitive node worklist. Zero-argument Boolean smart
 constructors retain their identities without violating the raw arena allocator's
 positive-arity associative invariant.
 
 Array applications/equalities use `arena::array_rewriter` over stored arena
-nodes, not the AST array reducer. The AST binder boundary handles constant
-lambdas and eta-reduction using declaration utilities and variable shifting.
+nodes, not the AST array reducer. Arena binder transforms handle constant
+lambdas, eta-reduction and capture-avoiding variable shifting.
 Quantifier updates preserve metadata and annotations, apply installed
 substitutions to annotations, eliminate unused variables and try the guarded
 arena-native DER rules described in Section 12. There are no production
@@ -586,23 +612,35 @@ API. A single implementation owns the builder, bridge, cumulative parameters,
 substitution/dependency state and plugin registries; the worklist borrows it.
 Public plugin registration therefore affects AST traversal and smart
 construction immediately. `get_num_steps()` and `get_cache_size()` describe
-the sole worklist. Settings, substitutions and parameter updates invalidate its
-cache. `reset` clears caches and the installed substitution, preserving used
-dependencies until explicitly reset. `cleanup` additionally clears used
-dependencies and restores setter defaults, but retains registered plugins and
+the sole worklist. Settings and parameter updates request deferred invalidation.
+Before lookup, the cache compares binding values and the substitution's mappings,
+proofs and dependencies against pinned snapshots; pointer identity alone does
+not suffice, since installed maps may be edited in place. `reset` clears the
+installed substitution but preserves cache entries if the next rewrite has the
+same effective context. Reinstalling an equivalent map, restoring the same map
+after a reset, and repeating identical bindings therefore reuse cached results.
+Proof-mode changes also invalidate incompatible entries. `cleanup` clears cache
+state and used dependencies and restores setter defaults, but retains registered plugins and
 accumulated parameters. Neither operation erases caller-owned arena history.
-The adapter rolls back every local transaction to prevent binder-local or
+The adapter rolls back each complete AST call transaction to prevent binder-local or
 substitution-dependent replacements from leaking into shared native nodes.
 
-The AST API now owns its context-sensitive traversal and executes arena rules.
-It still shares variable-shifting, unused-variable elimination and annotation
-replacement utilities, so the CMake dependency on the `rewriter` component
-remains; this is not complete independence from every AST utility. There is no
-second ID-only driver or general ID-based binder-local substitution engine.
-The next performance stage is a marshal-free shared local
-kernel below, followed by fully ID-based context-sensitive traversal. Current
-per-dispatch cone import/export can repeat work on deep DAGs; this is a
-correctness-first migration, not a speedup claim.
+Each AST-cache insertion is trailed. A failed call erases only its inserted
+suffix, preserving earlier entries; a successful call retains its published
+AST/proof cache independently of the scratch arena rollback. Cached entries carry
+their own substitution dependencies, which are replayed on hits, so resetting
+the used-dependency accumulator does not flush reusable work. Binding-sensitive
+entries are reused only at their original binder scope; a scope-zero binding
+result cannot replace a bound variable under a quantifier. Arena export/snapshot
+cache versions continue to roll back individually with their version records.
+
+The AST API is now an internalization/extraction boundary around arena-only
+context-sensitive traversal. Binder shifts, unused-variable elimination and
+annotation substitution use arena transforms, not AST utilities. The separate
+ground session retains persistent roots; the facade retains its call-scoped
+semantics and persistent AST result cache. A shared local kernel for cheap
+AST smart construction remains a possible optimization, not a prerequisite
+for AST-free normalization or a measured speedup claim.
 
 Focused differential tests cover local construction versus traversal, vector
 constructor overloads, proofs, substitution/dependency reset, arrays, Boolean
@@ -704,10 +742,10 @@ allocated rows with uses in the optimized query.
 
 The core also has no `collect`/kill API: forwarded rows and obsolete history
 remain allocated. MFFC gain can predict *output* savings without immediately
-freeing those rows. It does not predict peak arena memory. Proof-disabled core
+freeing those rows. It does not predict peak arena memory. Core
 allocation and ancestor updates now retain immutable versions without eager AST
-snapshots; explicit explanations and proof-enabled updates materialize snapshots
-on demand or eagerly, respectively (Section 6). Explicit exports and the
+snapshots in either proof mode; explicit explanations and proof extraction
+materialize snapshots on demand (Section 6). Explicit exports and the
 AST-facing adapter still allocate results through the manager, so this alone
 does not provide an end-to-end no-global-AST speculative path. Roll back candidate
 proof records, indexes and policy state as well as nodes;
@@ -822,14 +860,14 @@ rewriting.
 
 | Priority | Path and evidence | Cost and recommended direction |
 |---|---|---|
-| Reduced for proofs disabled | `rewrite_arena.cpp`, `allocate`, `version_term`, `record`, `record_ancestors` | The proof-disabled core now records immutable versions without eager AST snapshots. Explicit record/explanation access lazily materializes and caches snapshots; proof-enabled updates remain eager. Version history and ancestor propagation still cost time/memory, and the AST-facing adapter still constructs exported results. |
-| Highest | `arena_rewriter.cpp`, `reduce_app`; `rewrite_arena_bridge.cpp`, import/export | Each local application dispatch imports its argument cones, exports the candidate and rolls back. The sole AST worklist avoids duplicate scheduling, but deep cones can still be repeatedly marshaled and snapshotted. Introduce a shared representation/kernel or persistent context-safe arena views before claiming arena-only traversal costs. |
-| High | `rewrite_arena.cpp`, `replace`, `affected`, `record_ancestors` | Core replacement walks ancestors for discovery and proof snapshots. The unused completion-invalidation walk has been removed. Changed wide ancestors require scanning their arguments. Reuse one affected closure and maintain dependency order. The AST adapter uses temporary replacements for proofs, not a persistent whole-query replacement scheduler. |
+| Reduced in both proof modes | `rewrite_arena.cpp`, `allocate`, `version_term`, `record`, `record_ancestors`; `arena_rewriter.cpp`, `proof_trace` | The core records immutable versions without eager AST snapshots. Proof recipes retain arena handles and are extracted only after normalization. Version history and ancestor propagation still cost time/memory; final exports construct requested ASTs. |
+| Removed per reduction | `arena_rewriter.cpp`, `normalization`, `run`; `rewrite_arena_bridge.cpp`, import/export | The boundary internalizes input/context DAGs before the node worklist starts. Reduction, rebuilding, binder changes and revisits operate only on arena nodes. Exports occur after normalization and reuse undo-aligned immutable-version caches. Boundary conversion and persistent-session retention remain measurable costs. |
+| High | `rewrite_arena.cpp`, `replace`, `affected`, `record_ancestors` | Core replacement walks ancestors for discovery and immutable proof-version dependencies. The unused completion-invalidation walk has been removed. Changed wide ancestors require scanning their arguments. Reuse one affected closure and maintain dependency order. The AST adapter dispatches local reductions without committing replacements; it is not a persistent whole-query replacement scheduler. |
 | High | `rewrite_builder.cpp`, `equal`, `compare`; raw `mk_app` | Default native builders still allocate structurally identical candidates and compare them with an explicit term walk before rolling back no-ops. Optional construction-time hash-consing is now available; benchmark before enabling it by default, and retain structural equality as a fallback. |
 | High | `basic_rewriter.cpp`, `junction`; `bv_rewriter.cpp`, `bitwise`, `polynomial`; `arith_rewriter.cpp`, `collect` | Duplicate/complement checks and monomial merging scan accumulated results, invoking structural comparisons. Wide junctions and sums can require quadratic comparisons. Bucket by exact structural term/factor keys, verify collisions, and preserve multiplicities and output ordering. |
 | Medium | `rewrite_arena.cpp`, `link`, `unlink`, `retarget`, `save_node`, `save_slot`, `record` | An edge move records several full slot/node inverses; a slot can be saved repeatedly within one operation. Full-state tagged union records also make small updates pay for the largest inverse payload. Measure undo bytes, then coalesce first writes within a well-defined operation boundary or specialize inverse payloads. |
 | Medium | `certified_rewrite_builder.cpp`, `describe`, `input`, `input_eq`; certified plugin adapters | Each attempt builds a multi-node request, classifies sorts/operators/numerals and reads parameters, including fields irrelevant to many rule cases. Equality dispatch may build several requests before native fallback. Add cheap operator/coverage filters and operation-specific views; keep classification faithful and rollback-safe. |
-| Medium | `rewrite_arena_bridge.cpp`, import/export; `rewrite_builder.cpp`, `args_view`, `mk`; variadic rows | Read-only argument copies have been replaced by borrowed views, common-arity construction scratch buffers are inline, and bridge buffers retain capacity within each call. Manager declaration lookup, variadic storage and call-local export memoization remain costs; consider revision-safe export reuse before changing stable storage. |
+| Medium | `rewrite_arena_bridge.cpp`, import/export; `rewrite_builder.cpp`, `args_view`, `mk`; variadic rows | Read-only argument copies have been replaced by borrowed views and common-arity construction scratch buffers are inline. Export now shares the rollback-safe version cache. Declaration lookup, variadic storage, import bookkeeping and retained export/history pins remain costs. |
 
 **Implemented argument-allocation cleanup:** `rewrite_builder::args_view` returns
 an indexed, iterable, non-owning range; `copy_args` explicitly takes a snapshot.
@@ -850,16 +888,17 @@ factor buffer instead of copying every partial product. Read-only session cost
 measurement streams postorder nodes; mutation passes retain explicit postorder
 and argument snapshots. Arena-backed views must not span replacement or
 rollback, and contiguous backing storage must outlive its view. These changes
-remove identified allocation sites, not every scratch allocation or the
-AST-facing facade's repeated cone import/export.
+remove identified allocation sites, not every scratch allocation. The later
+arena-only driver also removes per-reduction cone import/export.
 
 ### 10.1 Amplification and qualifications
 
-**One worklist does not eliminate boundary amplification.** The AST cache skips
-matching source/scope/revisit requests, but each uncached local dispatch imports
-its argument cones into a transaction that is then discarded. Deep contexts can
-therefore be re-imported at successive parents. The former depth/FIFO scheduler
-and its stale revision-tagged entries no longer exist. Independently, core
+**Boundary amplification has been removed from reduction.** The arena-node
+worklist retains its context-keyed memo throughout normalization; input/context
+DAGs are imported beforehand and results/proofs exported afterward. AST result
+caches avoid repeated calls and the version cache avoids repeated reconstruction.
+The former depth/FIFO scheduler and stale revision-tagged entries remain removed.
+Independently, core
 `replace` still discovers affected ancestors and `record_ancestors` scans child
 slots for proof dependency readiness. A future persistent arena driver would
 need incremental dirty scheduling; simply dropping an ancestor whose immediate
@@ -910,7 +949,7 @@ ancestor visits, materializations, construction
 attempts/no-ops, comparison pair visits, representative hops, certified misses,
 undo bytes and peak retained history. Measure import, rewrite, export and proof
 extraction separately in an optimized build, with proofs both enabled and
-disabled (snapshot materialization is lazy in the disabled core). Use fresh equivalent inputs for
+disabled (snapshot materialization is lazy in both modes). Use fresh equivalent inputs for
 first-run measurements and report completed-cache hits separately.
 
 Use bounded families for deep leaf rewrites, wide shared junctions/sums,
@@ -923,9 +962,10 @@ mechanism at a time. Do not increase semantic coverage or change scheduling
 policy during representation-only comparisons.
 
 The pair-key fix, call-local comparison memoization and initial counters are
-implemented. Next, avoid unchanged candidate allocation and add structural reuse;
-extend lazy snapshot materialization beyond the proof-disabled core if profiles justify it; unify
-ancestor propagation and dirty scheduling; replace quadratic rule scans;
+implemented. Lazy snapshots now cover both proof modes and AST-worklist proofs
+are deferred until simplification completes. Next, avoid unchanged candidate
+allocation and add structural reuse; unify ancestor propagation and dirty
+scheduling; replace quadratic rule scans;
 then tune certified views, temporary buffers and inverse-record layout based
 on the resulting profile. Dependency-sensitive rules below require explicit
 wake-ups even if the general scheduling optimization is deferred.
@@ -1080,9 +1120,10 @@ Application proofs compose non-reflexive child premises by congruence, then
 compose the arena rule proof and any requested revisit proof. Binder proofs
 lift body equalities with bind/quantifier-introduction proofs. Substitution
 values are terminal, while result revisits respect their separate depth budget.
-Cache invalidation follows parameter, setter, substitution, reset and failure
-boundaries. Binding-only calls use a fresh cache environment and return no proof,
-even with a proof-enabled manager.
+Cache invalidation is deferred until the effective binding/substitution context
+changes or settings require it. Failed calls undo only their cache insertions.
+Binding-only calls reuse matching contexts and return no proof, even with a
+proof-enabled manager.
 
 ### 12.1 Native array coverage
 
@@ -1156,15 +1197,15 @@ dependency analysis. No shared de Bruijn variable is globally forwarded.
 
 Bodies, dependency analysis, substitutions and reindexing stay in arena IDs;
 there are no production calls to legacy DER, AST substitution or a theory
-rewriter. The existing pinned-metadata representation requires importing and
-exporting annotation cones and constructing updated quantifier metadata; this
-is **not** an annotation-free/AST-free API. No whole-body marshal or eager
-proof snapshot is required when proofs are disabled.
+rewriter. Bodies and annotations are ordinary arena argument slots; retained
+declarations refer to the immutable original metadata. Transformed patterns,
+variables and quantifiers are reconstructed only by final bridge export or
+explicit proof extraction. Reduction itself is AST-free in either proof mode.
 
 The `quantifier_rewriter` adapter delegates local reduction to this service.
 The AST facade still honors `enable_der=false` and preserves its existing
 pattern gate for compatibility; direct standalone use supports annotations.
-Its other AST binder housekeeping is unchanged. The standalone service records
+Its other binder housekeeping now also runs on arena nodes. The standalone service records
 a trusted `arena.der` root equality; ordinary arena history/congruence supplies
 the explanation and supports later proof extraction after proof-disabled
 execution. This does **not** extend the F* certificate set.
@@ -1196,9 +1237,9 @@ iteration, pair-comparison fixes and a separate ground session are now present.
 another allocator redesign.** SeaHorn's arena is directly query-oriented: it
 tracks external roots, use counts, speculative candidates, collection and
 policy-dependency events. Our core has stronger general rollback support and
-richer Z3 terms, but the public rewriter currently imports/exports inside each
-local reduction and then rolls back. Owning an arena throughout an AST traversal
-does not yet make it a whole-query mutable DAG optimizer.
+richer Z3 terms. The public facade now imports once, normalizes arena nodes and
+exports afterward, then rolls back the call. It does not expose a persistent
+whole-query mutable DAG optimizer; that remains the separate root-aware session.
 
 ### 13.1 Contracts worth adopting, and contracts to keep distinct
 
@@ -1209,7 +1250,7 @@ does not yet make it a whole-query mutable DAG optimizer.
 | Structural reuse | [`mkShared`/`lookupShared`][sea-arena-mutation] search current structure, excluding forwarded answers; `hashcons` separately merges congruent live nodes | Our `find_*`/`mk_shared_*` index immutable construction children, may return rewritten rows and never resolve the returned handle. Preserve that API. If candidate costing needs current-graph reuse, introduce a separately named active-signature lookup, maintained on patches or rebuilt per trial. Never silently turn construction lookup into representative lookup. |
 | Replacement and cycles | `replace` patches edges and roots; a rank bound filters cycle searches, with a paranoid full-walk cross-check | Our `replace` resolves representatives, does a full reachability check, discovers ancestors and records proof versions. Consider a journaled rank fast path after measuring cycle-walk cost. Ranks must strictly dominate every active child, with upward repair on edge changes and correct restoration on undo; an unchecked or stale depth is not a sound cycle guard. |
 | Candidate transactions | [`Speculation`][sea-arena-speculation] allows tentative construction, not replacement of existing nodes; commit keeps reachable candidates and reject restores the construction state | Our `mark`/`rollback` also undo replacements and proof versions, and support nested scopes. Keep that stronger general facility. Add an exception-safe candidate-scope wrapper with explicit commit/reject, initially over the existing journal. A specialized append-only fast path is justified only by measured journal cost and must still undo use-list/index changes to old children. |
-| Cache dependencies | Term keys, export `epoch`, and cone-dirty tracking describe distinct invalidation domains | The unused core content revisions have been removed; the bridge uses call-local export memos, which are safe but not reusable across exports. Any future persistent term cache needs explicit dependency tracking, including use-count/root/context dependencies where appropriate. Persistent export caching additionally needs arena/context identity and rollback/index-reuse safety. |
+| Cache dependencies | Term keys, export `epoch`, and cone-dirty tracking describe distinct invalidation domains | The bridge shares an immutable-version AST cache with proof snapshots. Version identities and journal-aligned truncation preserve surviving entries and prevent index-reuse confusion. Policy-dependent term caches still need explicit dependencies, including use counts, roots and context where appropriate. |
 | Scheduling events | [`setFanoutWatch`, `setFanoutChangeWatch`, `setStaleWatch`][sea-arena-events] distinguish threshold crossings, watched use-count changes and term-key invalidation | There is no corresponding public notification path here. Add committed-event delivery and deduplicated wake-ups for waiting candidates, with queues/watches restored or rebuilt after rollback. Cover root changes and removal of dormant uses, not just argument retargeting. The header's threshold watch is specifically kill-driven; it is not by itself a complete Z3 dependency protocol. |
 | Collection and lifetime | `kill`/`collect` remove zero-use nodes and their fanout-free cones; logged IDs remain tombstones except rejected unlogged speculation | We retain rows and immutable history until rollback/destruction, and may reuse rolled-back indices. Separate active-query liveness, historical version retention and physical storage. Start with root-reachable costing without reclamation. Later add an explicit phase/history-release boundary or rebuild survivors into a fresh arena, with handle remapping and published-proof safety. Do not erase payloads still needed for lazy explanations. |
 | Reasons and logical effects | [`Reason`][sea-arena-reasons] is mandatory; fact IDs, firing hints and premises are explicit. `weaken` is distinct from equality replacement | Our optional symbol label identifies a trusted rewrite, and `replace` accepts only context-valid equalities. Require a reason at new transformation-session commit sites, while keeping congruence, certified steps and trusted steps distinguishable. Labels alone are not certificates. Introduce separate root/definition/elimination operations before using arenas for non-equational preprocessing. |
@@ -1226,8 +1267,8 @@ congruence explanations; it is not a change to `mk_shared_app`.
 Local evidence: `rewrite_arena.h` defines the public use/lookup/checkpoint APIs;
 `rewrite_arena.cpp` contains `argument`, `node_state`, `make_signature`,
 `restore`, `reaches`, `affected`, `record_ancestors` and `replace`;
-`rewrite_arena_bridge.cpp` contains import memoization and call-local export;
-`arena_rewriter.cpp:reduce_app` contains the per-dispatch transaction.
+`rewrite_arena_bridge.cpp` contains import memoization and version-cached export;
+`arena_rewriter.cpp:normalization` contains the arena-only context worklist.
 
 ### 13.2 Performance improvements suggested by the comparison
 

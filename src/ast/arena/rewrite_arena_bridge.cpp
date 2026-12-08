@@ -65,11 +65,12 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
                 todo.pop_back();
                 continue;
             }
-            unsigned count = is_app(current) ? to_app(current)->get_num_args() : is_quantifier(current) ? 1 : 0;
+            unsigned count = is_app(current) ? to_app(current)->get_num_args() :
+                is_quantifier(current) ? to_quantifier(current)->get_num_children() : 0;
             args.resize(count);
             bool ready = true;
             for (unsigned i = 0; i < count; ++i) {
-                expr* child = is_app(current) ? to_app(current)->get_arg(i) : to_quantifier(current)->get_expr();
+                expr* child = is_app(current) ? to_app(current)->get_arg(i) : to_quantifier(current)->get_child(i);
                 if (!m_import.find(child, args[i])) {
                     todo.push_back(child);
                     ready = false;
@@ -81,7 +82,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
             switch (current->get_kind()) {
             case AST_APP: id = m_arena.mk_app(to_app(current)->get_decl(), count, args.data()); break;
             case AST_VAR: id = m_arena.mk_var(to_var(current)->get_idx(), current->get_sort()); break;
-            case AST_QUANTIFIER: id = m_arena.mk_quantifier(to_quantifier(current), args[0]); break;
+            case AST_QUANTIFIER: id = m_arena.mk_quantifier(to_quantifier(current), count, args.data()); break;
             default: throw std::invalid_argument("unsupported rewrite arena import");
             }
             remember(current, id);
@@ -96,44 +97,7 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
 }
 
 expr_ref rewrite_arena_bridge::export_expr(rewrite_arena::node_id id) {
-    id = m_arena.find(id);
-    u_map<expr*> memo;
-    expr_ref_vector pins(m_manager);
-    vector<rewrite_arena::node_id> todo;
-    ptr_buffer<expr, 3> args;
-    todo.push_back(id);
-    while (!todo.empty()) {
-        m_arena.count(&rewrite_arena::statistics::export_visits);
-        if (!m_manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-        auto current = todo.back();
-        if (memo.contains(current.index)) {
-            todo.pop_back();
-            continue;
-        }
-        unsigned count = m_arena.num_args(current);
-        args.resize(count);
-        bool ready = true;
-        for (unsigned i = 0; i < count; ++i) {
-            auto child = m_arena.arg(current, i);
-            if (!memo.find(child.index, args[i])) {
-                todo.push_back(child);
-                ready = false;
-            }
-        }
-        if (!ready)
-            continue;
-        expr_ref result(m_manager);
-        switch (m_arena.get_kind(current)) {
-        case AST_APP: result = m_manager.mk_app(m_arena.get_decl(current), count, args.data()); break;
-        case AST_VAR: result = m_manager.mk_var(m_arena.get_var_index(current), m_arena.get_sort(current)); break;
-        case AST_QUANTIFIER: result = m_manager.update_quantifier(m_arena.get_quantifier_template(current), args[0]); break;
-        default: UNREACHABLE();
-        }
-        pins.push_back(result);
-        memo.insert(current.index, result.get());
-        todo.pop_back();
-    }
-    return expr_ref(memo.find(id.index), m_manager);
+    return m_arena.export_term(id);
 }
 
 }

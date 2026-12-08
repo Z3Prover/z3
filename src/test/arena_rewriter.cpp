@@ -2,8 +2,10 @@
 Copyright (c) 2026 Microsoft Corporation
 
 --*/
+#include "ast/arena/proof_trace.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/arith_rewriter.h"
+#include "ast/arena/basic_rewriter.h"
 #include "ast/arena/arena_der_rewriter.h"
 #include "ast/arena/rewriter_plugin.h"
 #include "ast/arena/certified_rewrite_builder.h"
@@ -127,7 +129,7 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     ENSURE(a.check_invariant());
     rewriter.reset();
     rewriter(before, again);
-    ENSURE(again == after && rewriter.get_num_steps() > 0);
+    ENSURE(again == after && rewriter.get_num_steps() == 0);
 }
 
 static void boolean_rules() {
@@ -1438,6 +1440,169 @@ static void standalone_arena_der() {
     }
 }
 
+class proof_barrier_plugin : public arena::rewriter_plugin {
+    arena::rewrite_builder b;
+    family_id family;
+    unsigned const& expected_asts;
+    unsigned& calls;
+    bool const& cancel;
+public:
+    proof_barrier_plugin(rewrite_arena& a, family_id family, unsigned const& asts, unsigned& calls, bool const& cancel):
+        b(a), family(family), expected_asts(asts), calls(calls), cancel(cancel) {}
+    family_id get_family_id() const override { return family; }
+    br_status reduce(arena::node_id n, arena::node_id&) override {
+        if (b.is(n, family, OP_SEQ_UNIT)) {
+            ENSURE(b.m.get_num_asts() == expected_asts);
+            ++calls;
+            if (cancel) b.m.limit().cancel();
+        }
+        return BR_FAILED;
+    }
+};
+
+static void shared_proof_trace() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    expr_ref x(m.mk_const(symbol("trace_x"), arith.mk_int()), m);
+    expr_ref zero(arith.mk_int(0), m), sum(arith.mk_add(x, zero), m);
+    expr_ref p(m.mk_const(symbol("trace_p"), m.mk_bool_sort()), m);
+    expr_ref negated(m.mk_not(p), m), doubled(m.mk_not(negated), m);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    arena::rewrite_builder builder(a);
+    arena::arith_rewriter arithmetic(builder);
+    arena::basic_rewriter boolean(builder);
+    arena::proof_trace trace(m, bridge);
+    auto sum_node = bridge.import_expr(sum), boolean_node = bridge.import_expr(doubled);
+    arena::node_id sum_result, boolean_result;
+    unsigned asts = m.get_num_asts();
+    ENSURE(arithmetic.reduce(sum_node, sum_result) != BR_FAILED);
+    auto sum_reason = trace.rewrite(sum_node, sum_result, symbol("trace.arith"));
+    ENSURE(boolean.reduce(boolean_node, boolean_result) != BR_FAILED);
+    auto boolean_reason = trace.rewrite(boolean_node, boolean_result, symbol("trace.basic"));
+    ENSURE(m.get_num_asts() == asts);
+    proof_ref sum_proof = trace.extract(sum_reason);
+    proof_ref boolean_proof = trace.extract(boolean_reason);
+    ENSURE(m.get_fact(sum_proof) == m.mk_eq(sum, x));
+    ENSURE(m.get_fact(boolean_proof) == m.mk_eq(doubled, p));
+    proof_checker checker(m);
+    for (auto* proof : {sum_proof.get(), boolean_proof.get()}) {
+        expr_ref_vector conditions(m);
+        ENSURE(checker.check(proof, conditions));
+        for (auto* condition : conditions) valid(m, condition);
+    }
+}
+
+static void deferred_proof_extraction() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        seq_util seq(m);
+        expr_ref x(m.mk_const(symbol("deferred_x"), arith.mk_int()), m);
+        expr_ref y(m.mk_const(symbol("deferred_y"), arith.mk_int()), m);
+        expr_ref zero(arith.mk_int(0), m), difference(arith.mk_sub(x, x), m);
+        expr_ref product(arith.mk_mul(difference, y), m);
+        func_decl_ref f(m.mk_func_decl(symbol("deferred_f"), arith.mk_int(), arith.mk_int()), m);
+        expr_ref wrapped(m.mk_app(f, product.get()), m), source(seq.str.mk_unit(wrapped), m);
+        rewrite_arena::statistics stats;
+        rewrite_arena a(m);
+        a.set_statistics(&stats);
+        params_ref params;
+        params.set_bool("cache_all", true);
+        arena_rewriter rw(a, params);
+        unsigned baseline = 0, calls = 0;
+        bool cancel = false;
+        rw.register_plugin(alloc(proof_barrier_plugin, a, seq.get_family_id(), baseline, calls, cancel));
+        baseline = m.get_num_asts();
+        expr_ref result(m);
+        proof_ref proof(m);
+        rw(source, result, proof);
+        expr_ref simplified(m.mk_app(f, zero.get()), m);
+        ENSURE(calls == 1 && result == seq.str.mk_unit(simplified));
+        ENSURE(a.num_nodes() == 0 && a.num_undo_records() == 0 && stats.materializations == 0);
+        if (proofs) {
+            ENSURE(m.get_fact(proof) == m.mk_eq(source, result));
+            proof_checker checker(m);
+            expr_ref_vector conditions(m);
+            ENSURE(checker.check(proof, conditions));
+            for (auto* condition : conditions) valid(m, condition);
+        }
+        else ENSURE(!proof);
+        rw(source, result, proof);
+        ENSURE(calls == 1 && rw.get_num_steps() == 0);
+        expr_ref length(seq.str.mk_length(source), m);
+        expr_ref expected(seq.str.mk_length(result), m);
+        rw(length, result, proof);
+        ENSURE(calls == 1 && result == expected);
+        if (proofs) {
+            ENSURE(m.get_fact(proof) == m.mk_eq(length, expected));
+            proof_checker checker(m);
+            expr_ref_vector conditions(m);
+            ENSURE(checker.check(proof, conditions));
+            for (auto* condition : conditions) valid(m, condition);
+        }
+        expr_ref variable(m.mk_var(0, arith.mk_int()), m);
+        expr* binding[] = {zero};
+        ENSURE(rw(variable, 1, binding) == zero);
+        if (proofs) {
+            expr_ref canceled(source, m);
+            source = nullptr;
+            length = nullptr;
+            proof = nullptr;
+            ENSURE(canceled->get_ref_count() == 1);
+            cancel = true;
+            baseline = m.get_num_asts();
+            rw(canceled, canceled, proof);
+            ENSURE(calls == 2 && is_app(canceled) && to_app(canceled)->get_arg(0) == wrapped && !proof);
+            ENSURE(a.num_nodes() == 0 && a.num_undo_records() == 0 && rw.get_cache_size() == 0);
+        }
+    }
+}
+
+static void arena_only_binder_normalization() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        seq_util seq(m);
+        arith_util arith(m);
+        auto* integer = arith.mk_int();
+        func_decl_ref predicate(m.mk_func_decl(symbol("binder_pred"), integer, m.mk_bool_sort()), m);
+        func_decl_ref f(m.mk_func_decl(symbol("binder_f"), integer, integer), m);
+        expr_ref variable(m.mk_var(1, integer), m), body(m.mk_app(predicate, variable.get()), m);
+        app_ref term(m.mk_app(f, variable.get()), m), pattern(m.mk_pattern(term.get()), m);
+        expr* patterns[] = {pattern};
+        sort* sorts[] = {integer, integer};
+        symbol names[] = {symbol("x"), symbol("unused")};
+        quantifier_ref quantified(m.mk_forall(2, sorts, names, body, 7, symbol("arena_only"), symbol::null, 1, patterns), m);
+        expr_ref source(seq.str.mk_unit(quantified), m), result(m);
+        rewrite_arena a(m);
+        arena_rewriter rw(a);
+        unsigned baseline = 0, calls = 0;
+        bool cancel = false;
+        rw.register_plugin(alloc(proof_barrier_plugin, a, seq.get_family_id(), baseline, calls, cancel));
+        baseline = m.get_num_asts();
+        proof_ref proof(m);
+        rw(source, result, proof);
+        ENSURE(calls == 1 && a.num_nodes() == 0);
+        variable = m.mk_var(0, integer);
+        body = m.mk_app(predicate, variable.get());
+        term = m.mk_app(f, variable.get());
+        pattern = m.mk_pattern(term.get());
+        patterns[0] = pattern;
+        quantified = m.mk_forall(1, sorts, names, body, 7, symbol("arena_only"), symbol::null, 1, patterns);
+        ENSURE(result == seq.str.mk_unit(quantified));
+        if (proofs) {
+            ENSURE(m.get_fact(proof) == m.mk_eq(source, result));
+            proof_checker checker(m);
+            expr_ref_vector conditions(m);
+            ENSURE(checker.check(proof, conditions));
+            for (auto* condition : conditions) valid(m, condition);
+        }
+    }
+}
+
 static void independent_ast_traversal() {
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
@@ -1474,13 +1639,14 @@ static void independent_ast_traversal() {
         rw(input, result, pr);
         ENSURE(result == expected && rw.get_num_steps() == 0 && rw.get_cache_size() > 0);
         rw.reset();
+        expr_ref uncached(m.mk_app(pair, input.get(), p.get()), m);
         {
             scoped_rlimit limit(m.limit(), 2);
-            rw(input, result, pr);
-            ENSURE(result == input && !pr);
+            rw(uncached, result, pr);
+            ENSURE(result == uncached && !pr);
         }
         rw(input, result, pr);
-        ENSURE(result == expected);
+        ENSURE(result == expected && rw.get_num_steps() == 0);
 
         func_decl_ref predicate(m.mk_func_decl(symbol("walk_predicate"), s, s), m);
         expr_ref atom(m.mk_app(predicate, bound.get()), m), not_atom(m.mk_not(atom), m);
@@ -1514,6 +1680,168 @@ static void independent_ast_traversal() {
         rw(deep, result, pr);
         ENSURE(result == deep);
     }
+}
+
+static void lazy_cache_contexts() {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        params_ref params;
+        params.set_bool("cache_all", true);
+        arena_rewriter rw(m, params);
+        auto* sort = m.mk_bool_sort();
+        expr_ref p(m.mk_const(symbol("cache_p"), sort), m), q(m.mk_const(symbol("cache_q"), sort), m);
+        expr_ref truth(m.mk_true(), m), bound(m.mk_var(0, sort), m), free(m.mk_var(1, sort), m);
+        func_decl_ref pair(m.mk_func_decl(symbol("cache_pair"), sort, sort, sort), m);
+        expr_ref source(m.mk_app(pair, p.get(), q.get()), m), result(m);
+        proof_ref proof(m);
+        rw(source, result, proof);
+        auto size = rw.get_cache_size();
+        rw.reset();
+        ENSURE(rw.get_cache_size() == size);
+        rw(source, result, proof);
+        ENSURE(result == source && rw.get_num_steps() == 0);
+
+        expr_substitution first(m, false, false), second(m, false, false);
+        rw.set_substitution(&first);
+        rw(source, result, proof);
+        ENSURE(result == source && rw.get_num_steps() == 0);
+        first.insert(p, q);
+        rw(source, result, proof);
+        expr_ref expected(m.mk_app(pair, q.get(), q.get()), m);
+        ENSURE(result == expected && rw.get_num_steps() > 0);
+        second.insert(p, q);
+        size = rw.get_cache_size();
+        rw.set_substitution(&second);
+        ENSURE(rw.get_cache_size() == size);
+        rw(source, result, proof);
+        ENSURE(result == expected && rw.get_num_steps() == 0);
+        rw.reset();
+        rw.set_substitution(&first);
+        rw(source, result, proof);
+        ENSURE(result == expected && rw.get_num_steps() == 0);
+        rw.set_substitution(&second);
+        second.insert(p, truth);
+        rw(source, result, proof);
+        expected = m.mk_app(pair, truth.get(), q.get());
+        ENSURE(result == expected && rw.get_num_steps() > 0);
+        second.insert(p, truth);
+        rw(source, result, proof);
+        ENSURE(result == expected && rw.get_num_steps() == 0);
+        second.erase(p);
+        rw(source, result, proof);
+        ENSURE(result == source && rw.get_num_steps() > 0);
+        second.insert(p, q);
+        rw(source, result, proof);
+        rw.reset();
+        rw(source, result, proof);
+        ENSURE(result == source && rw.get_num_steps() > 0);
+
+        expr* binding[] = {p};
+        ENSURE(rw(bound, 1, binding) == p);
+        expr_ref body(m.mk_app(pair, bound.get(), free.get()), m);
+        symbol name("b");
+        quantifier_ref quantified(m.mk_forall(1, &sort, &name, body), m);
+        expr_ref expected_body(m.mk_app(pair, bound.get(), p.get()), m);
+        quantifier_ref expected_quantifier(m.mk_forall(1, &sort, &name, expected_body), m);
+        ENSURE(rw(quantified, 1, binding) == expected_quantifier);
+        expr* same_binding[] = {p};
+        rw.reset();
+        ENSURE(rw(quantified, 1, same_binding) == expected_quantifier && rw.get_num_steps() == 0);
+        binding[0] = q;
+        expected_body = m.mk_app(pair, bound.get(), q.get());
+        expected_quantifier = m.mk_forall(1, &sort, &name, expected_body);
+        ENSURE(rw(quantified, 1, binding) == expected_quantifier && rw.get_num_steps() > 0);
+        binding[0] = nullptr;
+        ENSURE(rw(quantified, 1, binding) == quantified);
+        expr* multiple[] = {p, q};
+        ENSURE(rw(free, 2, multiple) == p);
+        ENSURE(rw(free, 1, binding) == free);
+        rw(quantified, result, proof);
+        ENSURE(result == quantified);
+    }
+}
+
+static void cached_dependencies() {
+    ast_manager m(PGM_ENABLED);
+    reg_decl_plugins(m);
+    params_ref params;
+    params.set_bool("cache_all", true);
+    arena_rewriter rw(m, params);
+    auto* sort = m.mk_bool_sort();
+    expr_ref p(m.mk_const(symbol("dep_p"), sort), m), q(m.mk_const(symbol("dep_q"), sort), m);
+    expr_ref r(m.mk_const(symbol("dep_r"), sort), m), truth(m.mk_true(), m), result(m);
+    expr_dependency_ref dp(m.mk_leaf(p), m), dq(m.mk_leaf(q), m), dr(m.mk_leaf(r), m);
+    expr_ref p_eq(m.mk_eq(p, truth), m), q_eq(m.mk_eq(q, r), m);
+    proof_ref hp(m.mk_hypothesis(p_eq), m), hq(m.mk_hypothesis(q_eq), m), proof(m);
+    expr_substitution substitution(m, true, true);
+    substitution.insert(p, truth, hp, dp);
+    substitution.insert(q, r, hq, dq);
+    rw.set_substitution(&substitution);
+    expr_ref source(m.mk_implies(p, q), m);
+    rw(source, result, proof);
+    ENSURE(result == r);
+    rw.reset_used_dependencies();
+    rw(source, result, proof);
+    ENSURE(rw.get_num_steps() == 0);
+    ptr_vector<expr> leaves;
+    m.linearize(rw.get_used_dependencies(), leaves);
+    ENSURE(leaves.size() == 2 && leaves.contains(p) && leaves.contains(q));
+    rw.reset_used_dependencies();
+    rw(p, result, proof);
+    ENSURE(result == truth && rw.get_used_dependencies() == dp);
+    rw.reset_used_dependencies();
+    rw(q, result, proof);
+    ENSURE(result == r && rw.get_used_dependencies() == dq);
+
+    substitution.insert(p, truth, hp, dr);
+    rw.reset_used_dependencies();
+    rw(p, result, proof);
+    ENSURE(result == truth && proof == hp && rw.get_used_dependencies() == dr);
+    expr_ref reversed(m.mk_eq(truth, p), m);
+    proof_ref assumption(m.mk_hypothesis(reversed), m);
+    proof_ref alternative(m.mk_symmetry(assumption), m);
+    substitution.insert(p, truth, alternative, dr);
+    rw(p, result, proof);
+    ENSURE(proof == alternative);
+}
+
+static void cache_insertion_rollback() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    rewrite_arena::statistics statistics;
+    a.set_statistics(&statistics);
+    params_ref params;
+    params.set_bool("cache_all", true);
+    arena_rewriter rw(a, params);
+    expr_ref saved(m.mk_const(symbol("saved_cache"), m.mk_bool_sort()), m);
+    expr_ref negated(m.mk_not(saved), m), before(m.mk_not(negated), m);
+    expr_ref x(m.mk_const(symbol("new_cache"), m.mk_bool_sort()), m), source(x, m), result(m);
+    for (unsigned i = 0; i < 4; ++i) source = m.mk_not(source);
+    proof_ref proof(m);
+    rw(before, result, proof);
+    ENSURE(result == saved);
+    unsigned size = rw.get_cache_size();
+    bool partial_insertions = false, completed = false;
+    for (unsigned budget = 1; budget < 512; ++budget) {
+        auto visits = statistics.export_visits;
+        {
+            scoped_rlimit limit(m.limit(), budget);
+            rw(source, result, proof);
+        }
+        if (result != source) {
+            ENSURE(result == x && rw.get_cache_size() > size);
+            completed = true;
+            break;
+        }
+        // A later export means at least one cache insertion has completed.
+        partial_insertions |= statistics.export_visits > visits + 3;
+        ENSURE(rw.get_cache_size() == size && a.num_nodes() == 0 && a.num_undo_records() == 0);
+        rw(before, result, proof);
+        ENSURE(result == saved && rw.get_num_steps() == 0);
+    }
+    ENSURE(partial_insertions && completed);
 }
 
 static void compatible_ast_interface() {
@@ -1713,6 +2041,12 @@ static void native_ast_reductions() {
     expr_ref expected_pattern_body(m.mk_app(g, zero.get(), q.get()), m);
     app_ref expected_pattern(m.mk_pattern(to_app(expected_pattern_body)), m);
     ENSURE(to_quantifier(result)->get_pattern(0) == expected_pattern);
+    rw(annotated, result, pr);
+    ENSURE(m.get_fact(pr) == m.mk_eq(annotated, result));
+    proof_checker annotation_checker(m);
+    expr_ref_vector annotation_conditions(m);
+    ENSURE(annotation_checker.check(pr, annotation_conditions));
+    ENSURE(annotation_conditions.empty());
     rw.reset();
 
     params_ref limit;
@@ -1984,7 +2318,13 @@ void tst_arena_rewriter() {
     array_rules();
     native_quantifier_rules();
     standalone_arena_der();
+    shared_proof_trace();
+    deferred_proof_extraction();
+    arena_only_binder_normalization();
     independent_ast_traversal();
+    lazy_cache_contexts();
+    cached_dependencies();
+    cache_insertion_rollback();
     native_ast_reductions();
     compatible_ast_interface();
     boolean_rules();
