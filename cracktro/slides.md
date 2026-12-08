@@ -1141,36 +1141,40 @@ ranked: 2026-12-08
 why: Static bullet list plus an elided mock; nothing shows the transformation, and it is interchangeable with the other community agent cards.
 fix: data-stories §8 'input → output' flow (visual-language: flow/sankey of three sources merging into the draft sections), revealed in steps; title 'Three files in, a release-notes draft out, every week'
 
-### 18 agents, eight rhythms {#agent-cadence}
+### Proofs on every PR, and an agent that proposes agents weekly {#agent-cadence}
 
 #### Summary
 
-All 18 agentic workflows grouped by trigger: every PR (3), after CI (2), when called (1), every 12 hours (1), daily (3), every 2 days (1), weekly (5), monthly (2); academic-citation-tracker and workflow-suggestion-agent are highlighted.
+All 18 agentic workflows by what wakes them: six on events (proof checks on every pull request, two after CI, one when called) and twelve on a clock, placed on a log scale of time between runs from every 12 hours to monthly. The Peak is workflow-suggestion-agent, which proposes new agents for Z3 every week.
 
 #### Keywords
 
-cadence, schedule, triggers, academic citations, workflow suggestions
+cadence, schedule, triggers, log scale, workflow suggestions, strip plot
 
 #### Captions
 
-- When do all these agents run?
-- Proof checks on every PR, others daily to monthly. Even new agents get suggested weekly, by an agent.
+- That's a lot of agents. When do they actually run?
+- Six don't keep time at all. Proof checks wake on every pull request, two wait for CI, one waits to be called.
+- And the other twelve?
+- On a clock. Every twelve hours, daily, every two days, then the gaps widen: weekly, monthly.
+- What's the one lit up in the weekly row?
+- My favourite: an agent whose job is suggesting new agents. Once a week it posts ideas, and a maintainer picks what to build.
 
 #### Reading
 
 [
-  {"type": "table", "caption": "The 18 agentic workflows by trigger", "columns": ["When", "Workflows"], "rows": [["Every PR", "fstar-nfv-audit, nfv-pr-review, sea-mlir-nfv-audit"], ["After CI", "memory-safety-report, pulse-checker-repair"], ["When called", "nfv-source-context"], ["Every 12 h", "compare-stats-anomaly-reporter"], ["Daily", "code-simplifier, code-conventions-analyzer, api-coherence-checker"], ["Every 2 days", "issue-backlog-processor"], ["Weekly", "csa-analysis, a3-python, tactic-to-simplifier, release-notes-updater, workflow-suggestion-agent"], ["Monthly", "smtlib-benchmark-finder, academic-citation-tracker"]]}
+  {"type": "table", "caption": "The 18 agentic workflows by trigger (schedule, not measured data)", "columns": ["When", "Runs per 30 days", "Workflows"], "rows": [["Every PR", "on event", "fstar-nfv-audit, nfv-pr-review, sea-mlir-nfv-audit"], ["After CI", "on event", "memory-safety-report, pulse-checker-repair"], ["When called", "on event", "nfv-source-context"], ["Every 12 h", "about 60", "compare-stats-anomaly-reporter"], ["Daily", "about 30", "code-simplifier, code-conventions-analyzer, api-coherence-checker"], ["Every 2 days", "about 15", "issue-backlog-processor"], ["Weekly", "about 4", "workflow-suggestion-agent (highlighted: proposes new agents), csa-analysis, a3-python, tactic-to-simplifier, release-notes-updater"], ["Monthly", "1", "smtlib-benchmark-finder, academic-citation-tracker"]]}
 ]
 
 #### Visualization
 
 slide-type: data
-analytical-intent: temporal
-narrative-pattern: overview-to-detail
-techniques: table
+analytical-intent: temporal, distribution
+narrative-pattern: rhythm, overview-to-detail
+techniques: strip-plot, timeline
 composition: single
 animation: progressive-reveal
-devices: highlight
+devices: highlight, annotation, direct-labels
 
 #### Rank
 
