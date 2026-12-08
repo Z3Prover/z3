@@ -21,6 +21,13 @@
 #     renderer (_render/_shallow) recurses: 500 nots raise a RecursionError,
 #     as 500 Real (+ t 1.0) do in _Graph.kind's callers.
 # Z3 solves every input below at once.
+#
+# Round 44's fix (dropped) named its cached linear form _linear_form and so
+# shadowed round 13's _linear_form (zero coefficients dropped, None for an
+# unsupported term), which the division facts read: a divisor whose form
+# has a zero-coefficient atom first, (+ (- z z) y), then raised
+# ZeroDivisionError. ZERO_COEFFICIENT_DIVISIONS pin those inputs, which
+# verify today.
 ############################################
 from pathlib import Path
 import sys
@@ -66,6 +73,14 @@ def nested_instance(shape, depth):
         return "(declare-const x Int)\n(assert (= %s 0))\n(check-sat)\n" % _nest("(* 3 (+ 1 {}))", "x", depth)
     raise ValueError(shape)
 
+
+_XYZ = "(declare-const x Int)\n(declare-const y Int)\n(declare-const z Int)\n"
+ZERO_COEFFICIENT_DIVISIONS = {
+    "divisor_with_a_cancelled_atom": _XYZ + "(assert (not (= y 0)))\n"
+                                            "(assert (not (= (div (* 3 (+ (- z z) y)) (+ (- z z) y)) 3)))\n(check-sat)\n",
+    "dividend_with_a_cancelled_atom": _XYZ + "(assert (not (= (mod (+ x (- z z) y) y) (mod (+ x (- z z)) y))))\n"
+                                             "(check-sat)\n",
+}
 
 CHAINS = ("not", "int_sum", "real_sum", "int_difference")
 PRODUCTS = ("scaled_product", "scaled_sum")
@@ -151,6 +166,14 @@ class TestDeepTerms(unittest.TestCase):
                 self.assertLessEqual(len(text), 600 * depth)
                 _, report = lean_test_support.check(self, source, certificate, text=text)
                 self.assertIn(_STANDARD_AXIOMS, report)
+    def test_divisions_by_forms_with_cancelled_atoms_verify(self):
+        # Division facts read linear forms without their zero coefficients.
+        for name, source in ZERO_COEFFICIENT_DIVISIONS.items():
+            with self.subTest(name=name):
+                certificate = _export(source)
+                _, report = lean_test_support.check(self, source, certificate)
+                self.assertIn(_STANDARD_AXIOMS, report)
+
 
 if __name__ == "__main__":
     unittest.main()
