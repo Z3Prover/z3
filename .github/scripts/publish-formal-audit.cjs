@@ -20,7 +20,8 @@ const profiles = {
     "sea-mlir": {
         label: "sea-mlir", title: "sea-mlir NFV PR audit", language: "mlir",
         commitSources: false, anyBase: true,
-        filename: /^[A-Za-z][A-Za-z0-9_]*\.(?:mlir|c)$/,
+        markerVersion: "source-v1",
+        filename: /^[A-Za-z][A-Za-z0-9_]*\.(?:mlir|c|cpp|h|hpp)$/,
         preview: "sea-mlir audit models",
         scope: "This checks selected translated models with the pinned sea-mlir release, not the complete C++ implementation or the entire PR. Source correspondence, C++ undefined behavior, bounds, and environment assumptions remain explicit review obligations. Solver-backed unsat is not an independently checked proof certificate.",
     },
@@ -64,7 +65,22 @@ function validatePayload(text, expectedSha, profile) {
     if (profile.language === "mlir" && data.verdict !== "inconclusive" &&
         !data.files.some(file => file.name.endsWith(".mlir")))
         throw new Error("A conclusive sea-mlir audit requires a .mlir verification unit");
+    if (profile.language === "mlir") {
+        data.translation ??= data.files.length ? "handwritten-model" : "unavailable";
+        if (!["compiled-source", "handwritten-model", "unavailable"].includes(data.translation))
+            throw new Error("Invalid sea-mlir translation kind");
+        if (data.translation === "compiled-source" &&
+            (!data.files.some(file => /\.(?:c|cpp)$/.test(file.name)) ||
+             !data.files.some(file => file.name.endsWith(".mlir"))))
+            throw new Error("Compiled-source evidence requires C/C++ source and generated MLIR");
+        if (data.translation === "unavailable" && data.verdict !== "inconclusive")
+            throw new Error("Unavailable translation must be inconclusive");
+    }
     return data;
+}
+
+function auditMarker(backend, profile, sha) {
+    return `<!-- ${backend}-nfv-audit:${profile.markerVersion ? profile.markerVersion + ":" : ""}${sha} -->`;
 }
 
 async function resolvePullRequest(github, context, baseRef = "master") {
@@ -99,7 +115,7 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
         core.info("Skipping stale or closed PR audit");
         return { status: "stale" };
     }
-    const marker = `<!-- ${backend}-nfv-audit:${data.head_sha} -->`;
+    const marker = auditMarker(backend, profile, data.head_sha);
     const comments = await github.paginate(github.rest.issues.listComments, {
         ...repo, issue_number: pr.number, per_page: 100,
     });
@@ -119,6 +135,9 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
         pull_request: pr.number, head_sha: data.head_sha,
         base_sha: eventPr.base.sha, path_prefix: prefix,
         verdict: data.verdict, run_url: runUrl,
+        ...(profile.language === "mlir" ? {
+            translation: data.translation, audit_version: profile.markerVersion,
+        } : {}),
         files: files.map(file => ({
             name: file.name,
             sha256: crypto.createHash("sha256").update(file.content).digest("hex"),
@@ -167,12 +186,16 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
         ? `Audit sources, report, and verification log: ${commitUrl}`
         : "Download the audit sources, report, and log from the run artifacts; no branch writes were attempted.";
     const summary = data.summary.replace(/@/g, "@\u200b");
-    const modelCharacters = Array.from(data.files.map(file => file.content).join("\n\n"));
+    const compiledSource = profile.language === "mlir" && data.translation === "compiled-source";
+    const previewFiles = compiledSource
+        ? data.files.filter(file => /\.(?:c|cpp|h|hpp)$/.test(file.name)) : data.files;
+    const modelCharacters = Array.from(previewFiles.map(file => file.content).join("\n\n"));
     const preview = modelCharacters.slice(0, 5000).join("");
     const fenceLength = Math.max(3, ...Array.from(preview.matchAll(/`+/g), match => match[0].length + 1));
     const fence = "`".repeat(fenceLength);
     const modelPreview = modelCharacters.length ? [
-        "", `### ${profile.preview}`, "", `${fence}${profile.language}`, preview, fence,
+        "", `### ${compiledSource ? "Compiled C/C++ audit extracts" : profile.preview}`, "",
+        `${fence}${compiledSource ? "cpp" : profile.language}`, preview, fence,
         ...(modelCharacters.length > 5000
             ? ["", "Preview truncated to 5,000 characters; full sources are linked above."]
             : []),
@@ -180,6 +203,11 @@ async function publish({ github, context, core, payload, artifactDir, staged = f
     const body = [
         marker, `## ${profile.label} NFV audit: ${data.verdict}`,
         `Audited head: \`${data.head_sha}\``, "", summary, "", evidence,
+        ...(profile.language === "mlir" ? ["", compiledSource
+            ? "**Evidence: compiled C/C++ extract -> Clang 18 -> SeaHorn -> sea-mlir.**"
+            : data.translation === "handwritten-model"
+                ? "**MODEL ONLY: hand-written MLIR, not source verification.**"
+                : "**No completed source translation or model verification.**"] : []),
         `[Workflow run and downloadable evidence (30-day retention)](${runUrl})`,
         ...modelPreview, "",
         profile.scope,
@@ -200,6 +228,7 @@ function forBackend(backend) {
     return {
         publish: args => publish(args, backend, profile),
         validatePayload: (text, expectedSha) => validatePayload(text, expectedSha, profile),
+        marker: sha => auditMarker(backend, profile, sha),
     };
 }
 

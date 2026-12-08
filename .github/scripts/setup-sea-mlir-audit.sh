@@ -49,21 +49,5 @@ done
 timeout 30 "$root/bin/sea-run" "$evidence/SmokeGood.mlir" --input=0=5 \
   > "$evidence/interpreter.log" 2>&1
 grep -qx 'status: halted' "$evidence/interpreter.log"
-cat > "$evidence/SmokeC.c" <<'C'
-#include "seahorn/seahorn.h"
-extern unsigned audit_input(void);
-int main(void) {
-  unsigned x = audit_input();
-  assume(x < 10);
-  sassert(x + x < 20);
-  return 0;
-}
-C
-timeout 60 "$root/bin/sea" yama -y sea-mlir-export -m64 \
-  --horn-sea-mlir-out="$evidence/SmokeC.mlir" "$evidence/SmokeC.c" \
-  > "$evidence/c-export.log" 2>&1
-grep -q 'sea.nondet' "$evidence/SmokeC.mlir"
-timeout 45 "$root/bin/sea-vc" "$evidence/SmokeC.mlir" \
-  --lower --timeout=30 --mem-limit=4 > "$evidence/c-verify.log" 2>&1
-grep -qx 'result: unsat' "$evidence/c-verify.log"
+bash .github/scripts/check-sea-mlir-audit.sh "$evidence/host-source-smoke"
 printf 'Pinned sea-mlir smoke checks passed with z3 and Bitwuzla.\n'

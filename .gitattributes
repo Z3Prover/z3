@@ -2,6 +2,7 @@
 * text=auto
 .github/scripts/pulse-swarm-prepare-wsl.sh text eol=lf
 .github/scripts/setup-sea-mlir-audit.sh text eol=lf
+.github/scripts/check-sea-mlir-audit.sh text eol=lf
 
 src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
