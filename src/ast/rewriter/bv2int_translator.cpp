@@ -343,6 +343,25 @@ void bv2int_translator::translate_bv(app* e) {
         r = mk_lt(product, a.mk_int(bv_size(bv_expr)));
         break;
     }
+    case OP_BSMUL_NO_OVFL:
+    case OP_BSMUL_NO_UDFL: {
+        // the product of the signed values is below 2^{sz-1} (no overflow),
+        // respectively at least -2^{sz-1} (no underflow).
+        bv_expr = e->get_arg(0);
+        rational N = bv_size(bv_expr);
+        auto signed_value = [&](unsigned i) {
+            expr_ref x(umod(bv_expr, i), m);
+            expr_ref is_neg(a.mk_ge(x, a.mk_int(N / 2)), m);
+            return expr_ref(m.mk_ite(is_neg, a.mk_sub(x, a.mk_int(N)), x), m);
+        };
+        expr_ref x = signed_value(0);
+        expr_ref product = mul(x, signed_value(1));
+        if (e->get_decl_kind() == OP_BSMUL_NO_OVFL)
+            r = mk_lt(product, a.mk_int(N / 2));
+        else
+            r = mk_ge(product, a.mk_int(-(N / 2)));
+        break;
+    }
     case OP_BSHL: {
         if (!a.is_numeral(arg(0)) && !a.is_numeral(arg(1)))
             r = a.mk_shl(bv.get_bv_size(e), arg(0), arg(1));
@@ -604,6 +623,25 @@ void bv2int_translator::translate_bv(app* e) {
         expr_ref all_ones(m.mk_eq(r, a.mk_int(N - 1)), m);
         expr_ref one(a.mk_int(1), m);
         r = m.mk_ite(all_ones, one, a.mk_int(0));
+        break;
+    }
+    case OP_BIT2BOOL: {
+        // bit i of x is set iff x mod 2^{i+1} >= 2^i
+        unsigned i = e->get_parameter(0).get_int();
+        expr_ref x(amod(e->get_arg(0), arg(0), rational::power_of_two(i + 1)), m);
+        r = mk_ge(x, a.mk_int(rational::power_of_two(i)));
+        break;
+    }
+    case OP_MKBV: {
+        // (mkbv b_0 ... b_{n-1}) assembles a bit-vector from Booleans, b_0 is the least significant bit.
+        // It is created by bit-blasting, for example of the bit-vectors that encode floating points.
+        expr_ref zero(a.mk_int(0), m);
+        r = zero;
+        for (unsigned i = 0; i < args.size(); ++i) {
+            expr_ref bit(a.mk_int(rational::power_of_two(i)), m);
+            bit = m.mk_ite(arg(i), bit, zero);
+            r = add(r, bit);
+        }
         break;
     }
     default:
