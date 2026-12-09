@@ -690,6 +690,10 @@ namespace euf {
 
         if (s().inconsistent())
             return sat::check_result::CR_CONTINUE;
+        // A theory set a literal or a term relevant without reporting progress:
+        // it is asserted to the E-graph by the next propagation.
+        if (m_relevancy.enabled() && m_relevancy.can_propagate())
+            cont = true;
         if (cont)
             return sat::check_result::CR_CONTINUE;
         if (m_qsolver && !m_config.m_arith_ignore_int)

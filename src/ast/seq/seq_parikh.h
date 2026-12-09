@@ -173,14 +173,16 @@ public:
     // complement, diff, xor, of_pred, reverse, derivative, ...), in which
     // case the caller keeps the coarser membership_constraints fallback.
     //
-    // The visit-count skolems are keyed on (str, re) and a per-encoding DFS
-    // index, so re-encoding the same membership reuses the same counters
-    // instead of leaking new constants on every call.
+    // The visit-count skolems are keyed on (str, re), the id of re and a
+    // per-encoding DFS index, so re-encoding the same membership reuses the
+    // same counters instead of leaking new constants on every call. The id
+    // keeps the counters of distinct regex terms apart even when a solver
+    // equates the terms.
     bool encode_length_set(expr* str, expr* re, expr_ref_vector& out);
 
 private:
     // Deterministic non-negative integer visit-count variable
-    //   seq.rc(str_key, root_re, idx++)
+    //   seq.rc(str_key, root_re, id(root_re), idx++)
     // pushes c >= 0 into out and bumps idx.
     expr_ref mk_count_var(expr_ref_vector& out, expr* str_key, expr* root_re, unsigned& idx);
 

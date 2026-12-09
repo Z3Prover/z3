@@ -22,7 +22,8 @@ should.
   (`residuesMod_sound`). It is sound for every modulus `1 ≤ q ≤ 64`, so the
   combinators are sound whichever modulus they pick; the choice only costs
   precision (`concatAt`, `uniteAt`, `meetAt`).
-* `gcdA` (`gcd()`): divides every member (`gcdA_dvd`).
+* `gcdA` (`gcd()`): divides every member (`gcdA_dvd`) and fits in `unsigned`
+  (`gcdA_le_uintMax`).
 * `concat`, `unite`, `meet`: sums, union and intersection (`concat_sound`,
   `unite_sound_left`, `unite_sound_right`, `meet_sound`).
 * `star`, `plus`, `opt`, `loop`: sums of members (`star_sound`,
@@ -43,15 +44,16 @@ Modelling choices:
   modelled by the set of bits they set (`orBits`), not by their iteration
   order. The lifting branch of `residues_mod` sets, for each residue `r`, the
   bits `r, r + p, …` below `q`; these are the `t < q` with `t mod p = r`.
-* `gcd()` scans the lengths `lo ..= min(hi, span)` with an `unsigned` counter,
-  where `span = lo + 2·period` unless that would exceed `UINT_MAX`, in which
-  case `span = UINT_MAX`. When the bound is `UINT_MAX` the loop condition
-  `n <= UINT_MAX` always holds: the counter wraps around, and the loop ends
-  only by returning `1` once the gcd reaches `1`; otherwise it does not
-  terminate (for instance on `len_abs(UINT_MAX - 1, UINT_MAX, 2, 1)`, the value
-  of `(a²)^{2³¹-1}·(a²)*`). `gcdA` answers `1` in that case, which is what the
-  C++ returns whenever it returns. Elsewhere the early exit at `g == 1` is not
-  modelled: once the gcd is `1` it stays `1`.
+* `gcd()` scans the lengths `lo ..= hs`, where `span = lo + 2·period`, and
+  `hs = span` if `hi = UINT_MAX` and `hs = min(hi, span)` otherwise. The
+  window, the counter and the gcd are 64-bit, so nothing wraps
+  (`span ≤ UINT_MAX + 128`), and the cast of the result back to `unsigned`
+  loses nothing (`gcdA_le_uintMax`). The early exit at `g == 1` is not
+  modelled: once the gcd is `1` it stays `1`, also after the final
+  `gcd(g, period)`. Before #12053 the window was clamped at `UINT_MAX` and
+  scanned with an `unsigned` counter, which wrapped around, so the loop did not
+  terminate on `len_abs(UINT_MAX - 1, UINT_MAX, 2, 1)`, the value of
+  `(a²)^{2³¹-1}·(a²)*`.
 * `residue_reachable` computes `d = gcd(g, period)` (or `period` if `g = 0`)
   but uses `d` only when `g ≠ 0`; the model inlines it there.
 -/
@@ -278,21 +280,19 @@ theorem residuesMod_sound {a : LenAbs} {q n : Nat} (wf : a.WF) (hq1 : 1 ≤ q) (
 
 /-! ## The gcd of the members -/
 
-/-- The end of the window that `gcd()` scans (`len_abs.cpp:109`). -/
-def span (a : LenAbs) : Nat :=
-  if (uintMax - a.lo) / 2 < a.period then uintMax else a.lo + 2 * a.period
+/-- The end of the window that `gcd()` scans (`len_abs.cpp:111`): two periods
+past the minimum. -/
+def span (a : LenAbs) : Nat := a.lo + 2 * a.period
 
-/-- The gcd of the members in `lo ..= hs` (`len_abs.cpp:111-116`). -/
+/-- The gcd of the members in `lo ..= hs` (`len_abs.cpp:113-118`). -/
 def gcdScan (a : LenAbs) (hs : Nat) : Nat :=
   ((window a.lo hs).filter fun n => a.res.testBit (n % a.period)).foldl Nat.gcd 0
 
-/-- `gcd()` (`len_abs.cpp:104-120`). If the scan bound `min(hi, span)` is
-`UINT_MAX` the C++ loop can only exit by returning `1` (see the module
-docstring). -/
+/-- `gcd()` (`len_abs.cpp:104-123`). The scan ends at `span` if the value is
+unbounded and at `min(hi, span)` otherwise (`len_abs.cpp:112`). -/
 def gcdA (a : LenAbs) : Nat :=
   if a.isEmpty then 0
-  else if min a.hi a.span = uintMax then 1
-  else if a.hi = uintMax then Nat.gcd (gcdScan a (min a.hi a.span)) a.period
+  else if a.hi = uintMax then Nat.gcd (gcdScan a a.span) a.period
   else gcdScan a (min a.hi a.span)
 
 theorem foldl_gcd_dvd : ∀ (l : List Nat) (init : Nat),
@@ -307,6 +307,20 @@ theorem foldl_gcd_dvd : ∀ (l : List Nat) (init : Nat),
     · exact Nat.dvd_trans h1 (Nat.gcd_dvd_right _ _)
     · exact h2 y hy
 
+theorem foldl_gcd_le {B : Nat} : ∀ (l : List Nat) (init : Nat), (∀ x ∈ l, x ≤ B) →
+    l.foldl Nat.gcd init ≤ max init B
+  | [], init, _ => Nat.le_max_left init B
+  | x :: l, init, h => by
+    rw [List.foldl_cons]
+    have ih := foldl_gcd_le l (Nat.gcd init x) fun y hy => h y (List.mem_cons_of_mem _ hy)
+    have hx := h x (List.mem_cons_self ..)
+    have hg : Nat.gcd init x ≤ max init B := by
+      rcases Nat.eq_zero_or_pos init with h0 | h0
+      · rw [h0, Nat.gcd_zero_left]
+        omega
+      · exact Nat.le_trans (Nat.gcd_le_left x h0) (Nat.le_max_left _ _)
+    omega
+
 theorem gcdScan_dvd {a : LenAbs} {hs n : Nat} (h1 : a.lo ≤ n) (h2 : n ≤ hs)
     (h3 : a.res.testBit (n % a.period) = true) : gcdScan a hs ∣ n :=
   (foldl_gcd_dvd _ 0).2 n (List.mem_filter.mpr ⟨mem_window.mpr ⟨h1, h2⟩, h3⟩)
@@ -316,16 +330,14 @@ modulo the period with `n₀ = lo + (m - lo) mod period`, and both `n₀` and
 `n₀ + period` are scanned. -/
 theorem gcdA_dvd {a : LenAbs} {m : Nat} (wf : a.WF) (hm : a.Mem m) : a.gcdA ∣ m := by
   have hp := wf.one_le
-  have hlo := wf.lo_le
-  have hhi := wf.hi_le
   obtain ⟨h1, h2, h3⟩ := hm
-  have key : min a.hi a.span ≠ uintMax → gcdScan a (min a.hi a.span) ∣ m := by
-    intro hs
-    by_cases hle : m ≤ min a.hi a.span
+  have key : ∀ hs, a.span ≤ hs ∨ m ≤ hs → gcdScan a hs ∣ m := by
+    intro hs hhs
+    by_cases hle : m ≤ hs
     · exact gcdScan_dvd h1 hle h3
-    · have hw : a.lo + 2 * a.period ≤ min a.hi a.span := by
-        unfold span at hs hle ⊢
-        split at hs <;> split at hle <;> split <;> omega
+    · have hw : a.lo + 2 * a.period ≤ hs := by
+        unfold span at hhs
+        omega
       obtain ⟨n0, hn0⟩ : ∃ n0, n0 = a.lo + (m - a.lo) % a.period := ⟨_, rfl⟩
       have hlt : (m - a.lo) % a.period < a.period := Nat.mod_lt _ (by omega)
       have hm' : m = n0 + a.period * ((m - a.lo) / a.period) := by
@@ -335,23 +347,43 @@ theorem gcdA_dvd {a : LenAbs} {m : Nat} (wf : a.WF) (hm : a.Mem m) : a.gcdA ∣ 
         rw [hm', Nat.add_mul_mod_self_left]
       have hmod' : (n0 + a.period) % a.period = m % a.period := by
         rw [Nat.add_mod_right, hmod]
-      have d0 : gcdScan a (min a.hi a.span) ∣ n0 :=
+      have d0 : gcdScan a hs ∣ n0 :=
         gcdScan_dvd (by omega) (by omega) (by rw [hmod]; exact h3)
-      have d1 : gcdScan a (min a.hi a.span) ∣ n0 + a.period :=
+      have d1 : gcdScan a hs ∣ n0 + a.period :=
         gcdScan_dvd (by omega) (by omega) (by rw [hmod']; exact h3)
-      have dp : gcdScan a (min a.hi a.span) ∣ a.period := (Nat.dvd_add_right d0).mp d1
+      have dp : gcdScan a hs ∣ a.period := (Nat.dvd_add_right d0).mp d1
       rw [hm']
       exact Nat.dvd_add d0 (Nat.dvd_trans dp (Nat.dvd_mul_right _ _))
   unfold gcdA
   split
   · rename_i c1
-    exact absurd ⟨h1, h2, h3⟩ (not_mem_of_isEmpty hlo c1)
+    exact absurd ⟨h1, h2, h3⟩ (not_mem_of_isEmpty wf.lo_le c1)
   · split
-    · exact Nat.one_dvd m
+    · exact Nat.dvd_trans (Nat.gcd_dvd_left _ _) (key _ (.inl (Nat.le_refl _)))
     · rename_i c2
-      split
-      · exact Nat.dvd_trans (Nat.gcd_dvd_left _ _) (key c2)
-      · exact key c2
+      exact key _ (by unfold span; omega)
+
+/-- `gcd()` fits in `unsigned`, so its final cast loses nothing
+(`len_abs.cpp:121-122`): for an unbounded value it divides the period, and
+otherwise it is at most `hi`. -/
+theorem gcdA_le_uintMax {a : LenAbs} (wf : a.WF) : a.gcdA ≤ uintMax := by
+  have hp := wf.one_le
+  have h64 := wf.le_64
+  have hhi := wf.hi_le
+  unfold gcdA
+  split
+  · exact Nat.zero_le _
+  · split
+    · have := Nat.le_of_dvd (by omega) (Nat.gcd_dvd_right (gcdScan a a.span) a.period)
+      rw [uintMax_eq]
+      omega
+    · have : gcdScan a (min a.hi a.span) ≤ max 0 (min a.hi a.span) :=
+        foldl_gcd_le _ 0 fun x hx => (mem_window.mp (List.mem_filter.mp hx).1).2
+      omega
+
+/-- The value `(a²)^{2³¹-1}·(a²)*` of #12053: the scan crosses `UINT_MAX`, and
+the gcd is `2`. -/
+example : gcdA ⟨uintMax - 1, uintMax, 2, 1⟩ = 2 := by decide
 
 /-! ## Sums of lengths -/
 
@@ -364,7 +396,7 @@ theorem mem_pairs {q : Nat} {ij : Nat × Nat} : ij ∈ pairs q ↔ ij.1 < q ∧ 
   simp [pairs, List.mem_flatMap, List.mem_map, List.mem_range]
 
 /-- The sumset of two residue masks modulo `q`: the double loops of `concat`
-(`len_abs.cpp:128-134`) and `loop` (`len_abs.cpp:209-215`). -/
+(`len_abs.cpp:131-137`) and `loop` (`len_abs.cpp:212-218`). -/
 def sumset (q x y : Nat) : Nat :=
   orBits (pairs q) (fun ij => x.testBit ij.1 && y.testBit ij.2) (fun ij => (ij.1 + ij.2) % q)
 
@@ -406,7 +438,7 @@ def addTrunc (a b : Nat) : Nat := min (a + b) uintMax
 /-- `mul_truncate` (`util.cpp:70-73`). -/
 def mulTrunc (a b : Nat) : Nat := min (a * b) uintMax
 
-/-- `concat` (`len_abs.cpp:122-139`) with its modulus `g` as a parameter. -/
+/-- `concat` (`len_abs.cpp:125-142`) with its modulus `g` as a parameter. -/
 def concatAt (g : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < g then
     ⟨addTrunc a.lo b.lo, addTrunc a.hi b.hi, g, sumset g (a.residuesMod g) (b.residuesMod g)⟩
@@ -415,7 +447,7 @@ def concatAt (g : Nat) (a b : LenAbs) : LenAbs :=
 /-- `concat`: the modulus is `gcd(eff_period(), other.eff_period())`. -/
 def concat (a b : LenAbs) : LenAbs := concatAt (Nat.gcd a.effPeriod b.effPeriod) a b
 
-/-- `unite` (`len_abs.cpp:141-149`) with its modulus `q` as a parameter. -/
+/-- `unite` (`len_abs.cpp:144-152`) with its modulus `q` as a parameter. -/
 def uniteAt (q : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < q then ⟨min a.lo b.lo, max a.hi b.hi, q, a.residuesMod q ||| b.residuesMod q⟩
   else ⟨min a.lo b.lo, max a.hi b.hi, 1, 1⟩
@@ -423,7 +455,7 @@ def uniteAt (q : Nat) (a b : LenAbs) : LenAbs :=
 /-- `unite`: the modulus is `common_period(eff_period(), other.eff_period())`. -/
 def unite (a b : LenAbs) : LenAbs := uniteAt (commonPeriod a.effPeriod b.effPeriod) a b
 
-/-- `meet` (`len_abs.cpp:151-159`) with its modulus `q` as a parameter. -/
+/-- `meet` (`len_abs.cpp:154-162`) with its modulus `q` as a parameter. -/
 def meetAt (q : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < q then ⟨max a.lo b.lo, min a.hi b.hi, q, a.residuesMod q &&& b.residuesMod q⟩
   else ⟨max a.lo b.lo, min a.hi b.hi, 1, 1⟩
@@ -435,16 +467,16 @@ def meet (a b : LenAbs) : LenAbs := meetAt (commonPeriod a.effPeriod b.effPeriod
 `1 < g ≤ max_period`, else `1`. Both come with the residue mask `1`. -/
 def gcdPeriod (g : Nat) : Nat := if 1 < g ∧ g ≤ 64 then g else 1
 
-/-- `star()` (`len_abs.cpp:161-170`). -/
+/-- `star()` (`len_abs.cpp:164-173`). -/
 def star (a : LenAbs) : LenAbs := ⟨0, if a.hi = 0 then 0 else uintMax, gcdPeriod a.gcdA, 1⟩
 
-/-- `plus()` (`len_abs.cpp:172-180`). -/
+/-- `plus()` (`len_abs.cpp:175-183`). -/
 def plus (a : LenAbs) : LenAbs := ⟨a.lo, if a.hi = 0 then 0 else uintMax, gcdPeriod a.gcdA, 1⟩
 
-/-- `opt()` (`len_abs.cpp:182-185`). -/
+/-- `opt()` (`len_abs.cpp:185-188`). -/
 def opt (a : LenAbs) : LenAbs := ⟨0, a.hi, a.period, a.res ||| 1⟩
 
-/-- One round `k` of the bounded loop of `loop` (`len_abs.cpp:205-217`): the
+/-- One round `k` of the bounded loop of `loop` (`len_abs.cpp:208-220`): the
 state is `(acc, cur)`. -/
 def loopStep (q base lower : Nat) (st : Nat × Nat) (k : Nat) : Nat × Nat :=
   (if lower ≤ k then st.1 ||| st.2 else st.1, sumset q st.2 base)
@@ -454,10 +486,10 @@ def loopStep (q base lower : Nat) (st : Nat × Nat) (k : Nat) : Nat × Nat :=
 def loopRes (q base lower upper : Nat) : Nat :=
   ((List.range (upper + 1)).foldl (loopStep q base lower) (0, 1)).1
 
-/-- The modulus of a bounded `loop` (`len_abs.cpp:202`). -/
+/-- The modulus of a bounded `loop` (`len_abs.cpp:205`). -/
 def loopPeriod (a : LenAbs) : Nat := if 1 < a.period then a.period else a.gcdA
 
-/-- `loop(lower, upper)` (`len_abs.cpp:187-223`). -/
+/-- `loop(lower, upper)` (`len_abs.cpp:190-226`). -/
 def loop (a : LenAbs) (lower upper : Nat) : LenAbs :=
   if upper = uintMax ∨ 64 < upper then
     ⟨mulTrunc a.lo lower, mulTrunc a.hi upper, gcdPeriod a.gcdA, 1⟩
@@ -466,7 +498,7 @@ def loop (a : LenAbs) (lower upper : Nat) : LenAbs :=
       loopRes a.loopPeriod (a.residuesMod a.loopPeriod) lower upper⟩
   else ⟨mulTrunc a.lo lower, mulTrunc a.hi upper, 1, 1⟩
 
-/-- `residue_reachable(period, residues, cst, g)` (`len_abs.cpp:240-258`):
+/-- `residue_reachable(period, residues, cst, g)` (`len_abs.cpp:243-261`):
 whether some length `cst + g·k` has its residue in the mask. -/
 def residueReachable (p res cst g : Nat) : Bool :=
   if p = 0 then true

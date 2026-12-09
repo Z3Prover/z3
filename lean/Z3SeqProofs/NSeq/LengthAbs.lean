@@ -75,9 +75,6 @@ Modelling choices:
   multiplicities of the distinct leaves in the order of its `obj_map`.
   `lengthShape` takes them in the order of `eraseDups`; the gcd does not
   depend on the order.
-* `info` of `re.*`, `re.+` and `re.loop` calls `gcd()` of `len_abs`, which
-  the model answers with `1` when its scan bound is `UINT_MAX`; there the C++
-  does not always terminate (`LenAbs.lean`).
 * A membership is read twice, as in the letter-count check
   (`LetterCount.lean`). Its fact is `w ∈ memb q`, while `info` reads the Z3
   regex `z` of the view (`m_state`). The caller vouches that `L(q) ⊆ L(z)`.
