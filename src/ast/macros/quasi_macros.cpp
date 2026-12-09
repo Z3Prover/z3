@@ -389,7 +389,7 @@ void quasi_macros::apply_macros(unsigned n, justified_expr const* fmls, vector<j
 bool quasi_macros::operator()(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls) {
     TRACE(quasi_macros, m_macro_manager.display(tout););
     m_macro_manager.unsafe_macros().reset();
-    m_macro_manager.mark_forbidden_parameters(n, fmls);
+    m_macro_manager.mark_forbidden_non_array_parameters(n, fmls);
     if (find_macros(n, fmls)) {
         apply_macros(n, fmls, new_fmls);
         m_macro_manager.revert_unsafe_macros(new_fmls);

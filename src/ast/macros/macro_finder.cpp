@@ -377,7 +377,7 @@ void macro_finder::revert_unsafe_macros(vector<justified_expr>& new_fmls) {
 void macro_finder::operator()(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls) {
     m_macro_manager.unsafe_macros().reset();
     TRACE(macro_finder, tout << "processing macros...\n";);
-    m_macro_manager.mark_forbidden_parameters(n, fmls);
+    m_macro_manager.mark_forbidden_non_array_parameters(n, fmls);
     vector<justified_expr> _new_fmls;
     if (expand_macros(n, fmls, _new_fmls)) {
         while (true) {

@@ -202,29 +202,14 @@ bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
 }
 
 namespace macro_manager_ns {
-    /**
-       \brief Apply proc(d, f) to the functions f that d refers to through its parameters, as f in
-       (_ as-array f), (_ map f) and (_ transitive-closure f). Such a reference is not an application of f.
-       A parameter can have parameters of its own, as in the closure of a closure.
-    */
-    template<typename Proc>
-    void for_each_parameter_decl(func_decl * d, Proc const & proc) {
-        for (parameter const & p : d->parameters()) {
-            if (!p.is_ast() || !is_func_decl(p.get_ast()))
-                continue;
-            func_decl * f = to_func_decl(p.get_ast());
-            proc(d, f);
-            for_each_parameter_decl(f, proc);
-        }
-    }
-
     struct proc {
         obj_hashtable<func_decl> &  m_forbidden_set;
         func_decl_ref_vector     &  m_forbidden;
         bool                        m_applications;         // mark the functions that are applied
-        family_id                   m_skip_fid;             // do not mark the parameters of the declarations of this family
-        proc(obj_hashtable<func_decl> & s, func_decl_ref_vector & v, bool applications, family_id skip_fid):
-            m_forbidden_set(s), m_forbidden(v), m_applications(applications), m_skip_fid(skip_fid) {}
+        bool                        m_array_parameters;     // mark the parameters of the array declarations too
+        family_id                   m_array_fid;
+        proc(obj_hashtable<func_decl> & s, func_decl_ref_vector & v, bool applications, bool array_parameters, family_id array_fid):
+            m_forbidden_set(s), m_forbidden(v), m_applications(applications), m_array_parameters(array_parameters), m_array_fid(array_fid) {}
         void mark(func_decl * d) {
             if (d->get_family_id() == null_family_id && !m_forbidden_set.contains(d)) {
                 m_forbidden_set.insert(d);
@@ -238,7 +223,7 @@ namespace macro_manager_ns {
             if (n->get_num_args() > 0 && m_applications)
                 mark(d);
             for_each_parameter_decl(d, [&](func_decl * owner, func_decl * f) {
-                if (owner->get_family_id() != m_skip_fid)
+                if (m_array_parameters || owner->get_family_id() != m_array_fid)
                     mark(f);
             });
         }
@@ -252,7 +237,7 @@ namespace macro_manager_ns {
 
 void macro_manager::mark_forbidden(unsigned n, justified_expr const * exprs) {
     expr_mark visited;
-    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, true, null_family_id);
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, true, true, m_array_fid);
     for (unsigned i = 0; i < n; ++i)
         for_each_expr(p, visited, exprs[i].fml());
 }
@@ -262,28 +247,29 @@ void macro_manager::mark_forbidden(unsigned n, justified_expr const * exprs) {
    The reference is not an application, so it is not replaced when the macro is expanded.
    The macro finders call it for the formulas where they search for macros: such a function keeps its definition.
 
-   The parameters of the array declarations (_ as-array f) and (_ map f) are not marked here:
-   the arrays are interpreted by the interpretation of f, so f can be a macro when its quantifier is
-   asserted too, see revert_unsafe_macros, and the macro is the interpretation of f in the model.
+   This is the version of the solver. The parameters of the array declarations (_ as-array f) and (_ map f)
+   are not marked: the arrays are interpreted by the interpretation of f, so f can be a macro when its
+   quantifier is asserted too, see revert_unsafe_macros, and the macro is the interpretation of f in the model.
    The interpretation of a special relation as (_ transitive-closure f) is built by its theory
    from the atoms of f. It is not the closure of the macro.
 */
 
-void macro_manager::mark_forbidden_parameters(unsigned n, justified_expr const * exprs) {
+void macro_manager::mark_forbidden_non_array_parameters(unsigned n, justified_expr const * exprs) {
     expr_mark visited;
-    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, m_array_fid);
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, false, m_array_fid);
     for (unsigned i = 0; i < n; ++i)
         for_each_expr(p, visited, exprs[i].fml());
 }
 
 /**
-   \brief The same for the macro finder tactics, including the parameters of the array declarations:
-   the tactics do not hand the macros to the solver, they have no use for a macro whose quantifier stays.
+   \brief The version of the macro finder tactics. It marks the parameters of all declarations, the array
+   declarations included: the tactics do not hand the macros to the solver, they have no use for a macro
+   whose quantifier stays.
 */
 
 void macro_manager::mark_forbidden_parameters(unsigned n, expr * const * exprs) {
     expr_mark visited;
-    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, null_family_id);
+    macro_manager_ns::proc p(m_forbidden_set, m_forbidden, false, true, m_array_fid);
     for (unsigned i = 0; i < n; ++i)
         for_each_expr(p, visited, exprs[i]);
 }
@@ -454,7 +440,7 @@ struct macro_manager::macro_expander_cfg : public default_rewriter_cfg {
         // A macro can also be referenced through a parameter of d, as f in (_ as-array f), (_ map f)
         // and (_ transitive-closure f). The reference is not an application of f and it is not expanded:
         // the quantifier that defines f has to be asserted again, see revert_unsafe_macros.
-        macro_manager_ns::for_each_parameter_decl(d, [&](func_decl * owner, func_decl * f) {
+        for_each_parameter_decl(d, [&](func_decl * owner, func_decl * f) {
             if (!mm.m_decl2macro.contains(f))
                 return;
             mm.unsafe_macros().insert(f);
@@ -530,7 +516,7 @@ void macro_manager::expand_macros(expr * n, proof * pr, expr_dependency * dep, e
    The reference still stands for f after the macros are expanded, so f needs its definition.
    The other macros are expanded in the quantifier of f: their quantifiers are not asserted.
 
-   The macro finders create such a macro for the parameter of an array declaration only, see mark_forbidden_parameters.
+   The macro finders create such a macro for the parameter of an array declaration only, see mark_forbidden_non_array_parameters.
    The other references are asserted after f became a macro. Then f is not interpreted by the macro in the model,
    see get_macro_interpretation, until the scope of the reference is popped: its quantifier is checked as any other.
 */

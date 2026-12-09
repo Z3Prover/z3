@@ -80,7 +80,7 @@ public:
     void pop_scope(unsigned num_scopes);
     void reset();
     void mark_forbidden(unsigned n, justified_expr const * exprs);
-    void mark_forbidden_parameters(unsigned n, justified_expr const * exprs);
+    void mark_forbidden_non_array_parameters(unsigned n, justified_expr const * exprs);
     void mark_forbidden_parameters(unsigned n, expr * const * exprs);
     bool is_forbidden(func_decl * d) const { return m_forbidden_set.contains(d); }
     obj_hashtable<func_decl> const & get_forbidden_set() const { return m_forbidden_set; }
