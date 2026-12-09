@@ -3155,6 +3155,138 @@ static void check_elim_predicates_named_assertions() {
     }
 }
 
+// Runs a script with the default solver and returns what it prints. The
+// resource limit turns a search that no longer terminates into a wrong
+// answer instead of a hang. Models are validated by the solver and evaluated
+// on the assertions once more.
+static std::string run_issue_12040_script(std::string const& script) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(5000000);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
+    if (!parse_smt2_commands(cmd, input))
+        return out.str() + "parse error";
+    if (out.str() == "sat\n") {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        if (!model)
+            return "no model";
+        for (expr* assertion : cmd.assertions())
+            if (!model->is_true(assertion))
+                return "invalid model";
+    }
+    return out.str();
+}
+
+// Issue #12040, part 3: smt.seq.validate belonged to the legacy sequence
+// solver. Scripts that set it must keep working.
+static void check_issue_12040_seq_validate() {
+    for (char const* value : {"true", "false"}) {
+        std::string script = "(set-option :smt.seq.validate " + std::string(value) + ")"
+                             "(declare-const s String)"
+                             "(assert (str.< s \"\"))";
+        ENSURE(run_issue_12040_script(script) == "unsat\n");
+    }
+}
+
+// Issue #12040, part 2: seq.nth(s, i) is rewritten to an if-then-else over
+// nth_i and nth_u. Patterns are inferred over the nth_u terms, which are
+// not relevant while the index is within bounds, so E-matching found no
+// instance and the solver answered unknown.
+static void check_issue_12040_nth_patterns() {
+    char const* input =
+        "(declare-fun s () (Seq Int))"
+        "(declare-fun x () Int)"
+        "(declare-fun y () Int)"
+        "(assert (and (<= 0 x) (<= x y) (< y (seq.len s))))"
+        "(assert (forall ((i Int) (j Int))"
+        "  (=> (and (<= 0 i) (<= i j) (< j (seq.len s))) (<= (seq.nth s i) (seq.nth s j)))))"
+        "(assert (not (<= (seq.nth s x) (seq.nth s y))))";
+    for (bool mbqi : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("mbqi", mbqi);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+// Issue #12040, part 1: memberships in regular expressions that mention
+// str.to_re of a term that is not a value. The regex procedures only handle
+// ground regular expressions, so such memberships were left undecided.
+static void check_issue_12040_non_ground_regex() {
+    std::string decls = "(declare-const a String)(declare-const b String)(declare-const c String)";
+    char const* sat[] = {
+        // #5121
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re (str.substr \"z\" 0 (str.len b))))))",
+        // #5134
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        // #5140
+        "(assert (str.in_re a (re.inter (re.union (str.to_re \"0\") (str.to_re \"1\"))"
+        " (re.comp (re.++ (re.* (str.to_re \"1\")) (str.to_re b))))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.diff (re.union (re.* (str.to_re \"b\")) (str.to_re \"z\"))"
+        " (re.++ (re.* (str.to_re \"z\")) (str.to_re b)))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.++ (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\"))"
+        " (re.++ (re.inter"
+        "   (re.++ (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\")) (str.to_re a))"
+        "   (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\")))))"
+        "  (str.to_re \"a\")))"
+        " (str.to_re (ite (str.in_re a (re.union (str.to_re \"b\"))) \"b\" \"a\"\"b\")))))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))"
+        "(assert (= (str.len a) (str.len b)))(assert (= (str.len a) 2))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))",
+        "(assert (str.in_re a (re.inter (re.comp (str.to_re b)) (re.++ (str.to_re \"q\") (str.to_re b)))))",
+    };
+    char const* unsat[] = {
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re b))))"
+        "(assert (not (= a \"z\")))(assert (not (= a b)))",
+        "(assert (str.in_re a (re.++ (re.* (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (str.suffixof b a)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")))))"
+        "(assert (not (str.prefixof b a)))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))(assert (= a b))",
+        "(assert (str.in_re a (re.diff (re.union (str.to_re b) (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (= a \"z\")))",
+        "(assert (str.in_re a (re.inter (str.to_re b) (str.to_re c))))(assert (not (= b c)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))"
+        "(assert (not (str.contains a \"xx\")))",
+        "(assert (str.in_re a (re.++ (re.+ (str.to_re \"ab\")) (str.to_re b))))"
+        "(assert (= (str.len a) 3))(assert (not (= (str.len b) 1)))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+    // #5122
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)(declare-fun b () String)(declare-fun c () String)"
+        "(declare-fun var_1 () String)(declare-fun var_2 () String)(declare-fun var_4 () String)"
+        "(assert (str.in_re (str.++ (str.replace var_1 (str.++ var_2 var_4) var_1) var_4)"
+        " (re.union (str.to_re (str.at c (+ (str.len (str.++ a var_4)) (- (str.len var_2)) 1)))"
+        "  (re.++ (str.to_re \"b\") (str.to_re (str.replace \"a\" c \"b\"))))))"
+        "(assert (str.suffixof var_1 c))"
+        "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3229,6 +3361,9 @@ void tst_smt_context()
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();
     check_expand_store_eq();
+    check_issue_12040_seq_validate();
+    check_issue_12040_nth_patterns();
+    check_issue_12040_non_ground_regex();
 
     smt_params params;
 

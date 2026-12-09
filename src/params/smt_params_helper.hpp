@@ -212,6 +212,7 @@ Abstract:
   BOOL_  (seq_regular,                             "seq.regular",                             true,                     "nseq: group regular string observations and take exact preimages before general rewriting") \
   UINT_  (seq_regular_max_steps,                   "seq.regular_max_steps",                   100000,                   "nseq: work limit for transactional grouped regular preprocessing") \
   BOOL_  (core_validate,                           "core.validate",                           false,                    "[internal] validate unsat core produced by SMT context. This option is intended for debugging") \
+  BOOL_  (seq_validate,                            "seq.validate",                            false,                    "deprecated and ignored: self-validation of theory axioms was a feature of the legacy seq solver. The option is still accepted so that existing scripts do not fail") \
   BOOL_  (seq_eq_approx,                           "seq.eq_approx",                           false,                    "nseq: enable eq_approx_split (c3's opt-in rule)") \
   BOOL_  (seq_power_trichotomy,                    "seq.power_trichotomy",                    true,                     "nseq: enable decomposition of power terms based on each other") \
   BOOL_  (seq_mem_parikh,                          "seq.mem_parikh",                          false,                    "nseq: enable mem_parikh_split (c3's Parikh feasibility check)") \
