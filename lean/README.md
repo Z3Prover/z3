@@ -271,6 +271,9 @@ so a conflict on facts with dependencies in `D` is impossible
 | `LengthRules.lean` | `seq-eq-position`, `seq-mem-disjoint-letter-length`, `mem_var_bounds_propagation` (`mk_loop_proper`), assumption literals | `WalkInv.eq_position`, `disjoint_letter_iff`, `WalkInv.disjoint_letter`, `L_varBoundsRE`, `WalkInv.mem_length_bounds`, `WalkInv.assume` |
 | `LengthSet.lean` | `encode_length_set`, the visit-count length encoding of a membership (`seq-mem-length-set`) | `enc_sound`, `encodeLengthSet_sound`, `wit_good`, `counters_wellOrdered`, `counterSkolems_append`, `WalkInv.mem_length_set` |
 | `EqApprox.lean` | `seq_eq_approx`, the regular abstraction of a word equation (`eq_approx_split`, `smt.seq.eq_approx`) | `bfs_sound`, `eq_closed_refutes`, `intersectNonempty_sound`, `segsHold_toSegments`, `WalkInv.eq_approx_conflict` |
+| `NielsenSplit.lean` | `word_eq_split::split`: length alignment, `seq-eq-char`, the five-way split and the block split, forward and backward | `fiveWay_exhaustive`, `blockSplit_exhaustive`, `WalkInv.fiveWay`, `WalkInv.blockSplit`, `WalkInv.charEq`, `WalkInv.lengthAlign` |
+| `EqRules.lean` | the substitution log (`apply_subst`, `eliminate`), `simplify_equation`, `reduce_eq` (`reduce_front`, `reduce_back`, `split_bag`), `eq_split` | `NodeInv`, `elim_sound`, `ReduceSound.andThen`, `WalkInv.reduce_clash`, `WalkInv.eqSplit`, `NodeInv.solve`, `NodeInv.fiveWay` |
+| `DeqRules.lean` | `deq_facet` (`simplify`, `deq_propagation`, `deq_split`) and the disequations of `new_diseq_eh` | `cancelDeq_neq_iff`, `deqSplit_exhaustive`, `deqSplit_sound`, `WalkInv.deqSplit`, `NodeInv.deqSplit`, `NodeInv.deqEmptySide` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -288,9 +291,14 @@ The length-set lemmas hold when the counters have their definitional values
 counters have distinct symbols (`counters_wellOrdered`). The regular
 abstraction of an equation assumes that `nullable` and `guard_set::eval`
 answer false only for states that are not nullable and for guards that no
-character satisfies (`NullSound`, `GuardSound`). Not modelled yet: the
-rules of the eq facet beyond substitution, `seq-eq-position` and
-`eq_approx_split`, powers (`seq.power`), and model construction.
+character satisfies (`NullSound`, `GuardSound`). The rules of the eq and
+deq facets assume the contract of `reduce_eq` (`ReduceSound`) and that
+`are_distinct` answers true only for distinct characters; their skolems
+(`nielsenSk`, `blockSk`, `eqSplitSk`, `deqSks`) hold when they have their
+definitional values. Not modelled yet: powers (`seq.power`) and their
+merging (`merge_adjacent`), the reductions of `reduce_eq` that only its
+contract covers, regex equations and disequations (`req_facet`), and model
+construction.
 
 ## Audit preprocessing
 
