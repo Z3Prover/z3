@@ -9,7 +9,8 @@ const {prepareIntegration, checkReplays, certify, publishIntegration} = require(
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 const branch = 'feat/fstar-independent-proof-checker';
 
-function fixture(t, {newModule = false} = {}) {
+function fixture(t, {newModule = false, sharedProduction = false, sharedTests = false,
+    conflictingProduction = false, deleteFirst = false, noFinalNewline = false, singleCandidate = false} = {}) {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-integration-test-'));
     t.after(() => fs.rmSync(root, {recursive: true, force: true}));
     const source = path.join(root, 'source'), directory = path.join(root, 'evidence');
@@ -17,7 +18,11 @@ function fixture(t, {newModule = false} = {}) {
     const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {cwd: source, encoding: 'utf8'}).trim();
     git('init', '-q'); git('config', 'user.name', 'test'); git('config', 'user.email', 'test@example.invalid');
     git('config', 'core.autocrlf', 'false');
-    for (let n = 1; n <= 2; n++) fs.writeFileSync(path.join(source, 'fstar', `Example${n}.fst`), `module Example${n}\n`);
+    for (let n = 1; n <= 2; n++) fs.writeFileSync(path.join(source, 'fstar', `Example${n}.fst`),
+        `module Example${n}${noFinalNewline ? '' : '\n'}`);
+    const native = path.join(source, 'fstar', 'tools', 'test_native_bridge.ml');
+    const nativeBase = 'let first = 0\nlet second = 0\n';
+    if (sharedTests) {fs.mkdirSync(path.dirname(native), {recursive: true}); fs.writeFileSync(native, nativeBase);}
     const benchmarks = path.join(root, 'pulse-corpus', 'regressions', 'fstar-checker', 'fstar-build', 'pulse');
     fs.mkdirSync(benchmarks, {recursive: true});
     for (let n = 1; n <= 4; n++) fs.writeFileSync(path.join(benchmarks, `${n}.smt2`), '(assert false)\n(check-sat)\n');
@@ -40,18 +45,28 @@ function fixture(t, {newModule = false} = {}) {
                 first_node: 7, shape: 'eq(x,x)', shape_truncated: false}]};
         const baseline = {...meta, corpus_sha: corpusSha, origin: 'immutable-pre-agent', assigned: 1, attempted: 1,
             skipped_accepted: 0, scope_complete: true, cases: [target], target};
-        const outcome = {...meta, status: n <= 2 ? 'improved-candidate' : 'no-repair', has_patch: n <= 2,
-            validation_passed: n <= 2, independently_certified: false, investigations: [],
-            query_changes: n <= 2 ? [{path: target.path, sha256: target.sha256, query: 1, before_pending: 2, after_pending: 1}] : [],
-            improved_rules: n <= 2 ? [{family: 'quant-intro', path: target.path, query: 1, before: 2, after: 1}] : []};
-        if (n <= 2) {
-            const filename = path.join(source, 'fstar', `Example${n}.fst`);
-            fs.appendFileSync(filename, 'let repair = 1\n');
+        const candidate = n <= (singleCandidate ? 1 : 2);
+        const outcome = {...meta, status: candidate ? 'improved-candidate' : 'no-repair', has_patch: candidate,
+            validation_passed: candidate, independently_certified: false, investigations: [],
+            query_changes: candidate ? [{path: target.path, sha256: target.sha256, query: 1, before_pending: 2, after_pending: 1}] : [],
+            improved_rules: candidate ? [{family: 'quant-intro', path: target.path, query: 1, before: 2, after: 1}] : []};
+        if (candidate) {
+            const number = sharedProduction ? 1 : n;
+            const filename = path.join(source, 'fstar', `Example${number}.fst`);
+            if (deleteFirst && n === 1) fs.rmSync(filename);
+            else fs.writeFileSync(filename, `module Example${number}\nlet repair = ${conflictingProduction ? n : 1}` +
+                (noFinalNewline ? '' : '\n'));
+            if (sharedTests) fs.writeFileSync(native, sharedTests === 'conflict' ?
+                nativeBase.replace('let first = 0', `let first = ${n}`) : sharedTests === 'overlap' ?
+                (n === 1 ? 'let both = 1\n' : nativeBase.replace('let second = 0', 'let second = 2')) :
+                nativeBase.replace('let second', `let lane_${n} = 1\nlet second`));
             let patch = execFileSync('git', ['diff', '--binary', 'HEAD'], {cwd: source});
-            if (newModule && n === 2) patch = Buffer.concat([patch, Buffer.from(
+            if (newModule && (n === 2 || ['shared', 'conflict'].includes(newModule))) patch = Buffer.concat([patch, Buffer.from(
                 'diff --git a/fstar/Added.fst b/fstar/Added.fst\nnew file mode 100644\n' +
-                '--- /dev/null\n+++ b/fstar/Added.fst\n@@ -0,0 +1 @@\n+module Added\n')]);
-            fs.writeFileSync(filename, `module Example${n}\n`);
+                '--- /dev/null\n+++ b/fstar/Added.fst\n@@ -0,0 +1 @@\n+module Added' +
+                (newModule === 'conflict' ? n : '') + '\n')]);
+            fs.writeFileSync(filename, `module Example${number}${noFinalNewline ? '' : '\n'}`);
+            if (sharedTests) fs.writeFileSync(native, nativeBase);
             const folder = path.join(directory, 'candidates', `pulse-swarm-candidate-${lane}`);
             fs.mkdirSync(folder, {recursive: true}); fs.writeFileSync(path.join(folder, 'change.patch'), patch);
             outcome.patch_sha256 = hash(patch);
@@ -145,6 +160,33 @@ test('assembles exact eligible patches, certifies combined replay and updates on
     assert.ok(tree.tree.every(v => v.content.endsWith('let repair = 1\n')));
 });
 
+test('a single flattened download retains exact candidate identity and all replay targets', async t => {
+    const f = fixture(t, {singleCandidate: true});
+    const root = path.join(f.directory, 'candidates'), folder = path.join(root, 'pulse-swarm-candidate-fstar-1');
+    fs.renameSync(path.join(folder, 'change.patch'), path.join(root, 'change.patch'));
+    fs.rmdirSync(folder);
+    const {plan} = await f.prepare();
+    assert.deepEqual(plan.changes.map(c => c.patch_sha256), [f.outcomes[0].patch_sha256]);
+    assert.equal(plan.targets.length, 4);
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Example1.fst'), 'utf8'),
+        'module Example1\nlet repair = 1\n');
+});
+
+test('flattened downloads reject ambiguous candidates, extra files and digest drift', async t => {
+    for (const variant of ['ambiguous', 'extra', 'digest']) await t.test(variant, async t => {
+        const f = fixture(t, {singleCandidate: variant !== 'ambiguous'});
+        const root = path.join(f.directory, 'candidates');
+        const folder = path.join(root, 'pulse-swarm-candidate-fstar-1');
+        fs.renameSync(path.join(folder, 'change.patch'), path.join(root, 'change.patch'));
+        fs.rmdirSync(folder);
+        if (variant === 'extra') fs.writeFileSync(path.join(root, 'extra.txt'), 'unexpected');
+        if (variant === 'digest') fs.appendFileSync(path.join(root, 'change.patch'), '\n');
+        await assert.rejects(f.prepare);
+        assert.equal(execFileSync('git', ['status', '--porcelain'], {cwd: f.source, encoding: 'utf8'}).trim(), '');
+        assert.equal(f.writes.length, 0);
+    });
+});
+
 test('integration rejects source drift, other rounds, changed digests and missing official verification', async t => {
     for (const variant of ['drift', 'active', 'digest', 'verification', 'provenance', 'corpus']) await t.test(variant, async t => {
         const f = fixture(t);
@@ -158,6 +200,71 @@ test('integration rejects source drift, other rounds, changed digests and missin
         await assert.rejects(f.prepare);
         assert.equal(f.writes.length, 0);
     });
+
+});
+
+test('excluded lanes with failed reproduction do not block validated candidates or lose retained replay targets', async t => {
+    for (const hasTarget of [true, false]) await t.test(`target=${hasTarget}`, async t => {
+        const f = fixture(t);
+        f.jobs[2].conclusion = 'failure';
+        f.jobs[2].steps[1].conclusion = 'failure';
+        if (!hasTarget) {
+            const baseline = {...f.baselines[2], target: null};
+            fs.writeFileSync(path.join(f.directory, 'baselines', 'pulse-swarm-accepted-fstar-3',
+                'baseline-analysis.json'), JSON.stringify(baseline));
+        }
+        const {plan} = await f.prepare();
+        assert.deepEqual(plan.changes.map(c => c.lane), ['fstar-1', 'fstar-2']);
+        assert.deepEqual(plan.targets.map(target => target.path),
+            f.baselines.filter((b, i) => hasTarget || i !== 2).map(b => b.target.path));
+        assert.equal(f.writes.length, 0);
+    });
+});
+
+test('candidate reproduction and every lane baseline verification remain mandatory', async t => {
+    for (const [lane, step] of [[0, 1], [2, 0]]) await t.test(`lane=${lane + 1}, step=${step}`, async t => {
+        const f = fixture(t);
+        f.jobs[lane].steps[step].conclusion = 'failure';
+        await assert.rejects(f.prepare, /Missing official baseline verification or reproduction/);
+        assert.equal(f.writes.length, 0);
+        assert.equal(execFileSync('git', ['status', '--porcelain'], {cwd: f.source, encoding: 'utf8'}).trim(), '');
+    });
+});
+
+test('identical production edits are applied once while all independently validated native tests are retained', async t => {
+    const f = fixture(t, {sharedProduction: true, sharedTests: true}), {plan} = await f.prepare();
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Example1.fst'), 'utf8'),
+        'module Example1\nlet repair = 1\n');
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'tools', 'test_native_bridge.ml'), 'utf8'),
+        'let first = 0\nlet lane_1 = 1\nlet lane_2 = 1\nlet second = 0\n');
+    assert.deepEqual(plan.changes.map(c => c.patch_sha256), f.outcomes.slice(0, 2).map(o => o.patch_sha256));
+    assert.equal(f.validate().improved_queries, 2);
+    assert.equal(await f.publish(), 'f'.repeat(40));
+});
+
+test('real production, native test and deletion conflicts fail before changing the checkout', async t => {
+    for (const options of [{sharedProduction: true, conflictingProduction: true},
+        {sharedTests: 'conflict'}, {sharedTests: 'overlap'}, {newModule: 'conflict'},
+        {sharedProduction: true, deleteFirst: true}]) await t.test(JSON.stringify(options), async t => {
+        const f = fixture(t, options);
+        await assert.rejects(f.prepare, /(?:Conflicting|Overlapping) candidate/);
+        assert.equal(execFileSync('git', ['status', '--porcelain'], {cwd: f.source, encoding: 'utf8'}).trim(), '');
+        assert.equal(f.writes.length, 0);
+    });
+});
+
+test('identical new regular modules are retained once without losing candidate provenance', async t => {
+    const f = fixture(t, {newModule: 'shared'}), {plan} = await f.prepare();
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Added.fst'), 'utf8'), 'module Added\n');
+    assert.deepEqual(plan.changes.map(c => c.patch_sha256), f.outcomes.slice(0, 2).map(o => o.patch_sha256));
+    assert.equal(f.validate().improved_queries, 2);
+});
+
+test('candidate text without a final newline remains byte-exact', async t => {
+    const f = fixture(t, {noFinalNewline: true}); await f.prepare();
+    assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Example1.fst'), 'utf8'),
+        'module Example1\nlet repair = 1');
+    assert.equal(f.validate().improved_queries, 2);
 });
 
 test('combined replays preserve every query and every separately validated improvement', async t => {
@@ -170,6 +277,22 @@ test('combined replays preserve every query and every separately validated impro
         assert.throws(() => checkReplays(plan, f.before, rows));
     }
     assert.equal(checkReplays(plan, f.before, f.after).improved_queries, 2);
+});
+
+test('combined certification measures reductions against its own baseline without losing ACCEPT claims', () => {
+    const target = {path: 'fstar/benchmarks/fstar-build/example.smt2', sha256: 'a'.repeat(64), expected_queries: 1};
+    const expected = {...target, query: 1, before_pending: 4, after_pending: 3};
+    const plan = {targets: [target], changes: [{queries: [expected]}]};
+    const rows = pending => [{...target, outcome: 'COMPLETED', queries: [{
+        query: 1, solver: 'unsat', verdict: pending === 0 ? 'ACCEPT' : 'PARTIAL', pending}]}];
+    assert.equal(checkReplays(plan, rows(5), rows(4)).improved_queries, 1);
+    assert.equal(checkReplays(plan, rows(3), rows(2)).improved_queries, 1);
+    expected.after_pending = 2;
+    assert.throws(() => checkReplays(plan, rows(3), rows(2)), /lost an individually validated improvement/);
+    expected.before_pending = 1;
+    expected.after_pending = 0;
+    assert.throws(() => checkReplays(plan, rows(3), rows(2)), /lost an individually validated improvement/);
+    assert.equal(checkReplays(plan, rows(3), rows(0)).improved_queries, 1);
 });
 
 test('failed combined gates, changed receipts, moved heads and non-fast-forward races never integrate', async t => {

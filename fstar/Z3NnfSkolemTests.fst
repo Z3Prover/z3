@@ -268,6 +268,106 @@ let falsified (u:TR.uninterpreted) (d:P.document) (i:TR.interp u sch) : prop =
 let closure_for (a b:expr) : option expr =
   match DS.definition_of sch a b with Some d -> Some (DS.closure d) | None -> None
 
+(* An equation can exceed the endpoint admission cap without either endpoint
+   exceeding it. Keep the dependent and closed collectors' bounds aligned. *)
+let rec admission_repeat (n:nat) (e:expr) : Tot (list expr) (decreases n) =
+  if n = 0 then [] else e :: admission_repeat (n - 1) e
+
+let admission_pred : func_decl = symbol "admission-predicate" [integer; integer] bool_sort
+let admission_sk : func_decl = symbol "admission-skolem" [integer] integer
+let admission_body (n:nat) : expr =
+  mk_and (admission_repeat n (App admission_pred [Var 0 integer; Var 1 integer]))
+let admission_instance (n:nat) : expr =
+  mk_and (admission_repeat n (App admission_pred [App admission_sk [Var 0 integer]; Var 0 integer]))
+let admission_source (n:nat) : expr =
+  neg (forall_ [integer] (neg (admission_body n)))
+let admission_step (n:nat) : U.binder_entry =
+  be "sk" (oeq (admission_source n) (admission_instance n)) []
+
+let dependent_endpoint_admission ()
+  : Lemma (expression_budget 4096 (admission_step 600).U.binder_formula == None /\
+           Some? (expression_budget 4096 (admission_source 600)) /\
+           Some? (expression_budget 4096 (admission_instance 600)) /\
+           Some? (SP.dependent_definition sch (admission_step 600))) =
+  assert (expression_budget 4096 (admission_step 600).U.binder_formula == None /\
+          Some? (expression_budget 4096 (admission_source 600)) /\
+          Some? (expression_budget 4096 (admission_instance 600)) /\
+          Some? (SP.dependent_definition sch (admission_step 600))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
+
+let dependent_endpoint_refusals ()
+  : Lemma (SP.dependent_definition sch (admission_step 1100) == None /\
+           SP.dependent_definition sch
+             (be "sk" (oeq (admission_source 600) (neg (admission_instance 600))) []) == None /\
+           SP.dependent_definition sch
+             (be "sk" (admission_step 600).U.binder_formula [0]) == None /\
+           SP.dependent_definition sch
+             (bq "sk" [integer] (admission_step 600).U.binder_formula []) == None) =
+  assert (SP.dependent_definition sch (admission_step 1100) == None /\
+          SP.dependent_definition sch
+            (be "sk" (oeq (admission_source 600) (neg (admission_instance 600))) []) == None /\
+          SP.dependent_definition sch
+            (be "sk" (admission_step 600).U.binder_formula [0]) == None /\
+          SP.dependent_definition sch
+            (bq "sk" [integer] (admission_step 600).U.binder_formula []) == None) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
+
+let admission_certificate : U.binder_certificate = cert [
+  admission_step 1;
+  bq "nnf-pos" [integer]
+    (oeq (forall_ [integer] (admission_source 1))
+         (forall_ [integer] (admission_instance 1))) [0]] 1
+
+let dependent_admission_replay ()
+  : Lemma (NR.replay [] admission_certificate
+             (U.Observational (forall_ [integer] (admission_source 1))
+                              (forall_ [integer] (admission_instance 1))) == NR.Unreplayed /\
+           (match SP.dependent_definition sch (admission_step 1) with
+            | Some d -> NR.replay [DS.closure d] admission_certificate
+                          (U.Observational (forall_ [integer] (admission_source 1))
+                                           (forall_ [integer] (admission_instance 1))) == NR.Replayed
+            | None -> False)) =
+  assert_norm (NR.replay [] admission_certificate
+                (U.Observational (forall_ [integer] (admission_source 1))
+                                 (forall_ [integer] (admission_instance 1))) == NR.Unreplayed);
+  assert_norm (match SP.dependent_definition sch (admission_step 1) with
+               | Some d -> NR.replay [DS.closure d] admission_certificate
+                             (U.Observational (forall_ [integer] (admission_source 1))
+                                              (forall_ [integer] (admission_instance 1))) == NR.Replayed
+               | None -> False)
+
+let admission_false_certificate : U.binder_certificate = cert [
+  be "sk" (oeq (admission_source 1) (neg (admission_instance 1))) [];
+  bq "nnf-pos" [integer]
+    (oeq (forall_ [integer] (admission_source 1))
+         (forall_ [integer] (neg (admission_instance 1)))) [0]] 1
+
+let dependent_admission_negative_replay ()
+  : Lemma ((match SP.dependent_definition sch (admission_step 1) with
+            | Some d -> NR.replay [DS.closure d] admission_false_certificate
+                          (U.Observational (forall_ [integer] (admission_source 1))
+                                           (forall_ [integer] (neg (admission_instance 1)))) == NR.Unreplayed
+            | None -> False) /\
+           NR.replay [] (cert [
+             admission_step 1;
+             bq "nnf-pos" [integer]
+               (oeq (forall_ [integer] (admission_source 1))
+                    (forall_ [integer] (admission_instance 1))) [1]] 1)
+             (U.Observational (forall_ [integer] (admission_source 1))
+                              (forall_ [integer] (admission_instance 1))) == NR.Malformed) =
+  assert_norm (match SP.dependent_definition sch (admission_step 1) with
+               | Some d -> NR.replay [DS.closure d] admission_false_certificate
+                             (U.Observational (forall_ [integer] (admission_source 1))
+                                              (forall_ [integer] (neg (admission_instance 1)))) == NR.Unreplayed
+               | None -> False);
+  assert_norm (NR.replay [] (cert [
+    admission_step 1;
+    bq "nnf-pos" [integer]
+      (oeq (forall_ [integer] (admission_source 1))
+           (forall_ [integer] (admission_instance 1))) [1]] 1)
+    (U.Observational (forall_ [integer] (admission_source 1))
+                     (forall_ [integer] (admission_instance 1))) == NR.Malformed)
+
 (* B1 = FStar.Nonempty query 2 node 92 (b3c1 producer, phase B2 diagnostic
    certificate b2/certificates/queries-FStar.Nonempty.smt2.q2-n92.cert.txt),
    transcribed entry by entry: an nnf-pos root over forall [Universe; Term]

@@ -78,6 +78,18 @@ let rec nonpositive_candidate (s:S.checked_schema) (facts:list expr) (fuel:nat) 
 let nested_candidate (s:S.checked_schema) (facts:list expr) : option expr =
   nonpositive_candidate s facts 32 (L.concatMap (products 16) facts)
 
+let rec positive_candidate (s:S.checked_schema) (facts:list expr) (fuel:nat) (rest:list expr)
+  : Tot (p:option expr{Some? p ==> positive_product s facts (Some?.v p)}) (decreases fuel) =
+  if fuel = 0 then None
+  else match rest with
+  | [] -> None
+  | p :: tail ->
+    if positive_product s facts p then Some p
+    else positive_candidate s facts (fuel - 1) tail
+
+let nested_positive_candidate (s:S.checked_schema) (facts:list expr) : option expr =
+  positive_candidate s facts 32 (L.concatMap (products 16) facts)
+
 let substituted_product (f:func_decl) (x y k:expr) (left:bool) : expr =
   App f [k; if left then y else x]
 
@@ -119,6 +131,7 @@ let check (s:S.checked_schema) (facts:list expr) : bool =
   if not (RL.real_primitive s) || L.length facts > 30 then false
   else if None? (arguments_budget 4096 facts) then false
   else Some? (candidate s facts facts) || Some? (nested_candidate s facts) ||
+       Some? (nested_positive_candidate s facts) ||
        Some? (constant_product_witness s facts)
 
 let equality_check (s:S.checked_schema) (facts:list expr) (a b:expr) : bool =

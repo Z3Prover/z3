@@ -112,3 +112,30 @@ let product_equality_mutants ()
 
 let literal_budget () : Lemma (not (P.check schema (repeat 31 (P.positive x)))) =
   assert_norm (not (P.check schema (repeat 31 (P.positive x))))
+
+let nested_positive_facts (weak:bool) (p:expr) : list expr =
+  let minus_one = App (RL.real_numeral_decl (-1) 1) [] in
+  let difference a b = App RL.real_plus_decl [a; mul minus_one b] in
+  [ge z P.zero; le z P.zero;
+   (if weak then ge x P.zero else neg (le x P.zero));
+   ge (difference (constant "opaque_product") p) P.zero;
+   ge (difference z (constant "opaque_product")) P.zero;
+   neg (ge (difference z y) P.zero)]
+
+let nested_positive_products ()
+  : Lemma (P.check schema (nested_positive_facts false (mul y x)) /\
+           P.check schema (nested_positive_facts false (mul x y))) =
+  assert_norm (P.check schema (nested_positive_facts false (mul y x)));
+  assert_norm (P.check schema (nested_positive_facts false (mul x y)))
+
+let nested_positive_mutants ()
+  : Lemma (not (P.check schema (nested_positive_facts true (mul y x))) /\
+           not (P.check schema (nested_positive_facts false (mul y z))) /\
+           not (P.check schema (nested_positive_facts false
+             (App ({ RL.real_times_decl with interp = None }) [y; x]))) /\
+           not (P.check schema (nested_positive_facts false (mul y (Var 0 A.real_s))))) =
+  assert_norm (not (P.check schema (nested_positive_facts true (mul y x))));
+  assert_norm (not (P.check schema (nested_positive_facts false (mul y z))));
+  assert_norm (not (P.check schema (nested_positive_facts false
+    (App ({ RL.real_times_decl with interp = None }) [y; x]))));
+  assert_norm (not (P.check schema (nested_positive_facts false (mul y (Var 0 A.real_s)))))

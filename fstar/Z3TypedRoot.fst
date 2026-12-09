@@ -46,15 +46,19 @@ module Z3TypedRoot
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
    to_real, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
-   datatype-free array sort, forall/exists over every sort. Everything else
+   datatype-free array sort, forall/exists over every sort, and recognized BV
+   primitives through the polymorphic Z3BvInterpretation adapter. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int abs, Int div
-   and mod by ZERO, n-ary distinct, const-array, array-ext, BV/FF/Seq/FP
+   and mod by ZERO, n-ary distinct, const-array, array-ext, FF/Seq/FP
    operators, real division by zero, ill-matched datatype selectors, and
    select/store/lambda at array sorts mentioning a datatype). Int div/mod
    were free at every divisor until the run e78cd96c model-contract change:
    the root class now fixes them at a nonzero divisor (and only there), so
    every model that interprets a canonical div or mod differently at a
    nonzero divisor, e.g. mod as the constant -1, left the class.
+   Likewise, recognized well-sorted BV primitives now have their bounded-integer
+   meaning; models assigning them other meanings no longer satisfy root_model.
+   Unrecognized or malformed BV metadata still falls through to symbols.
 
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
@@ -85,6 +89,7 @@ module LP = FStar.List.Tot.Properties
 module FE = FStar.FunctionalExtensionality
 module ID = FStar.IndefiniteDescription
 module IDV = Z3OperatorTags
+module BV = Z3BvInterpretation
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -268,7 +273,7 @@ type targuments (u:uninterpreted) (sch:S.checked_schema) (ts:list sort) =
 
 (* Every remaining choice of a model, with NO constraint: uninterpreted
    symbols, every operator outside the interpreted set below (including
-   integer div/mod, n-ary distinct, BV/FF/Seq/FP operators), real division by
+   integer div/mod, n-ary distinct, unrecognized BV/FF/Seq/FP operators), real division by
    zero, ill-matched datatype selectors, and select/store/lambda (and every
    other non-connective operator) at an array sort mentioning a datatype.
    `=` and `ite` at such a placeholder sort are NOT free: they are
@@ -531,6 +536,34 @@ let read (#a #b:Type0) (fn:func_space a b) (i:a) : GTot b = Z3ArrayTheory.semant
 let write (#a #b:Type0) (fn:func_space a b) (i:a) (v:b) : func_space a b =
   Z3ArrayTheory.semantic_store fn i v
 
+let bitvectors (u:uninterpreted) : BV.carrier (carrier u) = {
+  BV.encode_bool = (fun (b:bool) -> (b <: carrier u bool_sort));
+  BV.decode_bool = (fun (b:carrier u bool_sort) -> (b <: bool));
+  BV.encode_word = (fun (w:pos) (n:FStar.UInt.uint_t w) -> (n <: carrier u (Z3BvSyntax.bv_sort w)));
+  BV.decode_word = (fun (w:pos) (n:carrier u (Z3BvSyntax.bv_sort w)) -> (n <: FStar.UInt.uint_t w));
+  BV.isomorphisms = ();
+}
+
+let rec base_arguments (#u:uninterpreted) (#sigma:V.signature)
+                   (ss:list sort{not (V.contains_datatype_args sigma ss)})
+                   (xs:V.arguments (carrier u) sigma ss)
+  : Tot (BV.arguments (carrier u) ss) (decreases ss) =
+  match ss, xs with
+  | [], [] -> fun _ -> FStar.Pervasives.false_elim ()
+  | s :: rest, x :: tail ->
+    fun n -> if n = 0 then scalar #u #sigma s x
+             else base_arguments #u #sigma rest tail (n - 1)
+  | _, _ -> FStar.Pervasives.false_elim ()
+
+let bv_interpreted (u:uninterpreted) (sch:S.checked_schema)
+                   (f:func_decl) (xs:targuments u sch f.domain)
+  : Tot (option (tvalue u sch f.range)) =
+  let sigma = S.signature sch in
+  if V.datatype_sort sigma f.range || V.contains_datatype_args sigma f.domain then None
+  else match BV.application (bitvectors u) f (base_arguments #u #sigma f.domain xs) with
+  | Some v -> Some (make #u #sigma f.range v)
+  | None -> None
+
 (* The standard meaning of every interpreted operator, independent of the
    free choices. None exactly when SMT-LIB leaves the value unconstrained
    (an operator outside the interpreted set, or a real division by zero). *)
@@ -607,7 +640,7 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
        Some (make #u #sigma (ArraySort ds r)
          (write #(indices u ds) #(carrier u r) (scalar #u #sigma (ArraySort ds r) a) (fst p) (snd p)))
      | _ -> FStar.Pervasives.false_elim ())
-  | Other -> None
+  | Other -> bv_interpreted u sch f xs
 
 let theory_application (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
                        (f:func_decl) (xs:targuments u sch f.domain)
