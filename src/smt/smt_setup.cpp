@@ -50,7 +50,8 @@ namespace smt {
         m_context(c),
         m_manager(c.get_manager()),
         m_params(params),
-        m_already_configured(false) {
+        m_already_configured(false),
+        m_setup_failed(false) {
     }
 
     void setup::operator()(config_mode cm) {
@@ -63,9 +64,15 @@ namespace smt {
         // }
         TRACE(setup, tout << "configuring logical context, logic: " << m_logic << " " << cm << "\n";);
 
-        // reject an invalid string solver before theories are registered.
-        m_params.validate_string_solver(m_params.m_string_solver);
+        if (m_setup_failed)
+            throw default_exception("the logical context cannot be configured because an earlier configuration failed, use a new solver");
 
+        // reject invalid parameters before theories are registered.
+        validate_params();
+
+        // a failed setup restores the parameters and leaves the context unconfigured.
+        smt_params saved_params(m_params);
+        unsigned num_theories = m_context.theories().size();
         m_already_configured = true;
 
         try {
@@ -78,11 +85,20 @@ namespace smt {
             setup_sls();
         }
         catch (...) {
-            // The context is not configured. A later push or check has to configure it,
-            // it cannot use the theories that were registered so far.
             m_already_configured = false;
+            m_params = saved_params;
+            // Theories cannot be unregistered. A context that registered some of them is not
+            // configured again: a later setup would keep them, with the parameters of this one.
+            if (m_context.theories().size() != num_theories)
+                m_setup_failed = true;
             throw;
         }
+    }
+
+    void setup::validate_params() const {
+        m_params.validate_string_solver(m_params.m_string_solver);
+        if (m_params.m_array_mode == AR_MODEL_BASED)
+            throw default_exception("The model-based array theory solver is deprecated");
     }
 
     void setup::setup_ff() {
@@ -739,8 +755,8 @@ namespace smt {
             m_context.register_plugin(alloc(smt::theory_array, m_context));
             break;
         case AR_MODEL_BASED:
-             throw default_exception("The model-based array theory solver is deprecated");
-            break;
+            // rejected by validate_params before any theory is registered
+            throw default_exception("The model-based array theory solver is deprecated");
         case AR_FULL:
             m_context.register_plugin(alloc(smt::theory_array_full, m_context));
             break;

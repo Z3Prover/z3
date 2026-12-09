@@ -1357,18 +1357,22 @@ static void test_invalid_string_solver() {
     }
 
     // smt::setup: a context that could not be configured stays unconfigured. Every push and check
-    // reports the error until the parameter is valid. The fields are set directly, they bypass
-    // the validation of parameters.
-    for (bool string_solver : { true, false }) {
+    // reports the error until the parameters are valid. The fields are set directly, they bypass
+    // the validation of parameters. The invalid parameters are rejected before any theory is
+    // registered, so the theories of the successful setup use the corrected parameters (with
+    // AS_NO_ARITH, a dummy arithmetic solver registered by the failed setup would remain).
+    for (unsigned k = 0; k < 3; ++k) {
         ast_manager m;
         reg_decl_plugins(m);
         seq_util seq(m);
         arith_util arith(m);
         smt_params params;
-        if (string_solver)
+        if (k == 0)
             params.m_string_solver = symbol("z3str3");
         else
-            params.m_array_mode = AR_MODEL_BASED; // rejected after the arithmetic solver is registered
+            params.m_array_mode = AR_MODEL_BASED;
+        if (k == 2)
+            params.m_arith_mode = arith_solver_id::AS_NO_ARITH;
         smt::kernel ctx(m, params);
         expr_ref s(m.mk_const("s", seq.str.mk_string_sort()), m);
         ctx.assert_expr(seq.str.mk_prefix(seq.str.mk_string("a"), s));
@@ -1388,6 +1392,7 @@ static void test_invalid_string_solver() {
         }
         params.m_string_solver = symbol("nseq");
         params.m_array_mode = AR_FULL;
+        params.m_arith_mode = arith_solver_id::AS_NEW_ARITH;
         ctx.push();
         ENSURE(ctx.check() == l_false);
         ctx.pop(1);
