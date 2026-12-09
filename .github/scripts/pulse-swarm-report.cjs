@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {compareReplays, candidateDigest} = require('./pulse-swarm-worker.cjs');
+const {measureRows, normalizeMeasurements} = require('../swarm/site/progress.js');
 const modules = new Set(require('../../fstar/tools/checker_modules.json').modules);
 
 const repository = 'Z3Prover/z3';
@@ -29,7 +30,7 @@ function json(filename, optional = false) {
 function integer(value) { return Number.isSafeInteger(value) && value >= 0; }
 function hash(value) { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value); }
 function inputPath(value) {
-    return typeof value === 'string' && /^fstar\/benchmarks\/fstar-build\/[\w./-]+\.smt2$/.test(value) &&
+    return typeof value === 'string' && /^(?:fstar\/benchmarks|regressions\/fstar-checker)\/fstar-build\/[\w./-]+\.smt2$/.test(value) &&
         !value.split('/').includes('..');
 }
 function metadata(meta) {
@@ -123,9 +124,9 @@ function baselineReport({output, meta, origin = 'immutable-pre-agent'}) {
     const targetRows = scope?.selected_partial ? replay(path.join(output, 'baseline')) : [];
     const target = targetRows.length === 1 && targetRows[0].path === scope?.selected_partial
         ? describe(targetRows[0], path.join(output, 'baseline', 'replay')) : null;
-    return {...provenance, origin, assigned: inputs.size,
+    return {...provenance, ...(manifest.corpus_sha ? {corpus_sha: manifest.corpus_sha} : {}), origin, assigned: inputs.size,
         attempted: rows.filter(r => r.outcome !== 'NOT_RUN').length, skipped_accepted: skipped,
-        fresh, scope_complete: Boolean(scope?.scope_complete), cases, target: target || null};
+        fresh, scope_complete: Boolean(scope?.scope_complete), measurements: measureRows(rows), cases, target: target || null};
 }
 
 function failure(output, validation) {
@@ -203,6 +204,11 @@ function roundReport({runId, attempt, sourceSha, controlSha, baselines, outcomes
     requireCondition(/^[a-f0-9]{40}$/.test(generatorSha) && new Date(generatedAt).toISOString() === generatedAt);
     baselines = baselines.map(normalizeBaseline);
     outcomes = outcomes.map(normalizeOutcome);
+    const corpusShas = [...new Set(baselines.map(b => b.corpus_sha).filter(Boolean))];
+    requireCondition(corpusShas.length <= 1 && baselines.every(b =>
+        b.cases.every(c => !c.path.startsWith('regressions/fstar-checker/') ||
+            (b.corpus_sha !== undefined && b.corpus_sha === corpusShas[0]))),
+    'Corpus provenance mismatch');
     if (new Set(baselines.map(b => b.lane)).size !== baselines.length ||
         new Set(outcomes.map(o => o.lane)).size !== outcomes.length) throw new Error('Duplicate lane report');
     const lanes = [], totals = {assigned: 0, attempted: 0, skipped_accepted: 0};
@@ -236,6 +242,7 @@ function roundReport({runId, attempt, sourceSha, controlSha, baselines, outcomes
         lanes.push({id: lane, baseline: baseline || null, outcome: outcome || null});
     }
     return {schema_version: 1, repository, run_id: runId, attempt, source_sha: sourceSha, control_sha: controlSha,
+        ...(corpusShas.length ? {corpus_sha: corpusShas[0]} : {}),
         generator_sha: generatorSha, generated_at: generatedAt, totals, lanes};
 }
 
@@ -259,6 +266,7 @@ function normalizeCase(c) {
 }
 function normalizeBaseline(b) {
     const meta = metadata(b);
+    if (b.corpus_sha !== undefined) requireCondition(/^[a-f0-9]{40}$/.test(b.corpus_sha));
     requireCondition(['immutable-pre-agent', 'historical-backfill'].includes(b.origin) &&
         integer(b.assigned) && b.assigned <= 2000 && integer(b.attempted) && integer(b.skipped_accepted) &&
         typeof b.scope_complete === 'boolean' && Array.isArray(b.cases) && b.cases.length <= b.assigned &&
@@ -270,8 +278,9 @@ function normalizeBaseline(b) {
         cases.every(c => ['ACCEPT', 'PARTIAL', 'REJECT', 'NO_UNSAT'].includes(c.status))));
     const target = b.target ? normalizeCase(b.target) : null;
     requireCondition(!target || cases.some(c => c.path === target.path && c.sha256 === target.sha256 && target.status === 'PARTIAL'));
-    return {...meta, origin: b.origin, assigned: b.assigned, attempted: b.attempted,
-        skipped_accepted: b.skipped_accepted, scope_complete: b.scope_complete, fresh, cases, target};
+    return {...meta, ...(b.corpus_sha ? {corpus_sha: b.corpus_sha} : {}), origin: b.origin, assigned: b.assigned, attempted: b.attempted,
+        skipped_accepted: b.skipped_accepted, scope_complete: b.scope_complete, fresh, cases, target,
+        ...(b.measurements ? {measurements: normalizeMeasurements(b.measurements)} : {})};
 }
 function normalizeOutcome(o) {
     const meta = metadata(o);

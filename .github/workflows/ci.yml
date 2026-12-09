@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true  
 
 # This workflow migrates jobs from azure-pipelines.yml to GitHub Actions.
@@ -65,8 +65,8 @@ jobs:
           python - <src/api/python/z3test.py z3
           python - <src/api/python/z3test.py z3num
           python -m unittest discover -s examples/python -p test_division_congruence.py
-          python -m unittest discover -s examples/python -p test_proof_certificate.py
-          python -m unittest discover -s examples/python -p test_proof_to_lean.py
+          python -m unittest discover -s lean/python -p test_proof_certificate.py
+          python -m unittest discover -s lean/python -p test_proof_to_lean.py
 
   manylinux-python-arm64:
     name: "Python bindings (manylinux Centos ARM64 cross) build"
@@ -362,21 +362,6 @@ jobs:
             --timeout 30 \
             --out "${{ runner.temp }}/proof-canaries.jsonl" \
             z3test/regressions/proofs/canaries/*.txt
-
-      - name: Check native proofs in Lean
-        if: matrix.name == 'releaseClang' && false
-        run: scripts/ci_lean_proofs.sh --install-lean --z3 build/z3 --z3test z3test --out "${{ runner.temp }}"
-
-      - name: Upload native and Lean proof artifacts
-        if: always() && matrix.name == 'releaseClang' && false
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: lean-proof-certificates
-          path: |
-            ${{ runner.temp }}/lean-proof-artifacts/
-            ${{ runner.temp }}/lean-proof-matrix.jsonl
-            ${{ runner.temp }}/lean-proof-summary.md
-          if-no-files-found: warn
 
       - name: Run examples
         if: matrix.runTests

@@ -153,4 +153,4 @@ async function publishCandidates({github, report, jobs, directory}) {
     return results;
 }
 
-module.exports = {publishCandidates};
+module.exports = {publishCandidates, candidateTree};

@@ -8,6 +8,8 @@ import tempfile
 import threading
 import unittest
 
+REPAIR_CORPUS = Path(os.environ.get("Z3TEST_DIR", Path(__file__).resolve().parents[2] / "z3test")) / "regressions/fstar-checker/repair"
+
 
 NEGATIVE_NNF_CASES = (
     ("existential", "(declare-fun p (Int) Bool)"
@@ -453,6 +455,12 @@ INTEGER_PRODUCT_HEADER = (
     "(declare-const x Int)(declare-const y Int)(declare-const c Int)(declare-const d Int)"
 )
 SORTED_INTEGER_PRODUCT_CASES = (
+    ("equal-factor-chain", "(assert (<= y c))(assert (>= y c))"
+     "(assert (<= c d))(assert (>= c d))(assert (not (= (* x y) (* x d))))"),
+    ("equal-opaque-factor-chain", "(declare-fun f (Int) Int)(declare-fun g (Int) Int)"
+     "(assert (<= (f y) c))(assert (>= (f y) c))"
+     "(assert (<= c (g d)))(assert (>= c (g d)))"
+     "(assert (not (= (* x (f y)) (* x (g d)))))"),
     ("direct", "(assert (>= x 0))(assert (>= y 0))(assert (< c 0))(assert (<= (* x y) c))"),
     ("nested", "(assert (>= x 0))(assert (>= y 0))(assert (<= d 0))(assert (< c d))"
      "(assert (<= (+ (* x y) (* (- 1) c)) 0))"),
@@ -742,7 +750,7 @@ class DirectCheckerTests(unittest.TestCase):
         # the integers but not over the rationals, and z3 labels them `arith unsupported`: each lemma
         # needs rounding a row whose coefficients share a factor (after fixed variables are
         # substituted), then a Farkas refutation.
-        repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
+        repair = REPAIR_CORPUS
         for name in ("ring_2exp4_6vars_3ite_unsat.smt2", "ring_2exp8_6vars_2ite_unsat.smt2"):
             source = (repair / name).read_text()
             with self.subTest(name=name, interactive=False):
@@ -763,7 +771,7 @@ class DirectCheckerTests(unittest.TestCase):
     def test_bv_benchmarks_remain_pending_without_legacy_evaluation(self):
         # SMT-LIB QF_ABV/egt/egt-0160.smt2, egt-0218.smt2 and egt-4297.smt2 (Vijay Ganesh, Clark Barrett),
         # verbatim. Bit-vector rewrites and theory lemmas are not discharged by the sorted frontend.
-        repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
+        repair = REPAIR_CORPUS
         for name in ("egt-0160.smt2", "egt-0218.smt2", "egt-4297.smt2"):
             source = (repair / name).read_text()
             with self.subTest(name=name, interactive=False):
@@ -793,7 +801,7 @@ class DirectCheckerTests(unittest.TestCase):
         # same with a bare t when the numerals cancel, and the n-ary forms bvadd(bvadd(c1, t0, t1), c2) =
         # bvadd(c3, t0, t1), bvadd(bvadd(c1, t0), bvadd(c2, t1)) = bvadd(c3, t0, t1) and bvadd(c1, bvadd(c2, t0,
         # t1)) = bvadd(c3, t0, t1) remain pending without the legacy modular normalizer.
-        repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
+        repair = REPAIR_CORPUS
         reassociation = "eq(bvadd:BV32(bvadd:BV32("
         for name in ("egt-1513.smt2", "egt-4119.smt2", "egt-1341.smt2",
                      "try4_difret_functions_disjunctions_mv.hash_pjw.il.disjunctions_0.smt2"):
@@ -1001,6 +1009,8 @@ class DirectCheckerTests(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), "ACCEPT", result.stderr)
                     self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
         for body in (
+                "(assert (<= y c))(assert (<= c d))(assert (not (= (* x y) (* x d))))",
+                "(assert (= y c))(assert (= c d))(assert (not (= (* x y) (* c d))))",
                 "(assert (>= x 0))(assert (<= y 0))(assert (< c 0))(assert (<= (* x y) c))",
                 "(assert (= x 0))(assert (>= y 1))(assert (<= c 0))(assert (<= (* x y) c))",
                 "(assert (>= x 0))(assert (>= y 0))(assert (> c 0))(assert (>= (* x y) c))",
@@ -1118,7 +1128,7 @@ class DirectCheckerTests(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), "ACCEPT", result.stderr)
                         self.assertIn("semantics=sorted-datatype", result.stderr)
                     self.assertIn("diagnostic\tchecked\tpending=0", result.stderr)
-        repair = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
+        repair = REPAIR_CORPUS
         with self.subTest(case="fstar-integer-intervals-q4", interactive=True):
             result = self.run_checker((repair / FSTAR_INTEGER_INTERVALS_Q4).read_text(),
                                       "--interactive", "--diagnostics", "--stats")
@@ -1784,6 +1794,25 @@ class DirectCheckerTests(unittest.TestCase):
                 self.assertGreaterEqual(float(row[key]), 0)
         self.assertEqual(result.stderr, "")
 
+    def test_interactive_phase_markers_follow_actual_queries_including_sat_and_reset(self):
+        result = self.run_checker('(check-sat)(assert false)(check-sat)(reset)(check-sat)',
+                                  '--interactive', '--diagnostics', '--phase-timing')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        markers = re.findall(r'^proof-phase\tquery=(\d+)\tphase=([a-z]+)\tstarted=(\d+\.\d+)$',
+                             result.stderr, re.MULTILINE)
+        self.assertEqual([(int(q), phase) for q, phase, _ in markers],
+                         [(1, 'solve'), (1, 'complete'),
+                          (2, 'solve'), (2, 'marshal'), (2, 'check'), (2, 'diagnostics'), (2, 'complete'),
+                          (3, 'solve'), (3, 'complete')])
+        times = [float(started) for _, _, started in markers]
+        self.assertEqual(times, sorted(times))
+        self.assertEqual([line for line in result.stdout.splitlines()
+                          if line in ('sat', 'unsat')], ['sat', 'unsat', 'sat'])
+        self.assertEqual(result.stdout.count('; proof-check ACCEPT'), 1)
+        result = self.run_checker('(assert false)', '--phase-timing')
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn('--phase-timing requires --interactive', result.stderr)
+
     def test_interactive_errors_do_not_disable_certification(self):
         result = self.run_checker(
             "(set-option :produce-proofs false)"
@@ -1842,7 +1871,7 @@ class ReadableDiagnosticsTests(unittest.TestCase):
     """--readable adds bounded, lossless pending conditions after the unchanged machine diagnostics."""
     run_checker = DirectCheckerTests.run_checker
     NONLINEAR = "(declare-const x Real)(assert (= (* x x) 2))(assert (= (* x x x) 3))"
-    REPAIR = Path(__file__).resolve().parent.parent / "benchmarks" / "repair"
+    REPAIR = REPAIR_CORPUS
 
     def run_utf8(self, source, *args):
         checker = os.environ["Z3_FSTAR_CHECKER"]

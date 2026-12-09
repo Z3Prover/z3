@@ -249,7 +249,9 @@ jobs:
 
   ubuntu-build:
     name: "Ubuntu build"
-    runs-on: ubuntu-latest
+    # Pinned: the x64 binaries require the glibc of the runner image they are built on.
+    # ubuntu-24.04 has glibc 2.39; ubuntu-latest moves to newer images over time.
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - name: Checkout code
@@ -868,6 +870,18 @@ jobs:
           retention-days: 2
 
   # ============================================================================
+  # LEAN PROOFS
+  # ============================================================================
+
+  # Checks Z3's native proofs in Lean (lean-proofs.yml, with its defaults). Not a deployment
+  # prerequisite: a failure marks the nightly run red but does not hold back the release.
+  lean-proofs:
+    name: "Lean proofs"
+    permissions:
+      contents: read
+    uses: ./.github/workflows/lean-proofs.yml
+
+  # ============================================================================
   # DEPLOYMENT STAGE
   # ============================================================================
   
@@ -954,8 +968,8 @@ jobs:
           fi
 
           ls
-          # Maven rehearsal ZIPs are CI artifacts, not Nightly attachments.
-          find tmp -type f -not -path 'tmp/java-maven-*/*' \( -name "*.zip" -o -name "*.whl" -o -name "*.tar.gz" -o -name "*.nupkg" -o -name "*.snupkg" \) -print0 > release_files.txt
+          # Maven rehearsal ZIPs and the Lean proofs job's z3 build are CI artifacts, not Nightly attachments.
+          find tmp -type f -not -path 'tmp/java-maven-*/*' -not -path 'tmp/z3-build/*' \( -name "*.zip" -o -name "*.whl" -o -name "*.tar.gz" -o -name "*.nupkg" -o -name "*.snupkg" \) -print0 > release_files.txt
 
           # Deduplicate files - keep only first occurrence of each basename
           # Use NUL-delimited input/output to handle spaces in filenames safely
@@ -1014,7 +1028,7 @@ jobs:
           ls -l dist
       
       - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist
           repository-url: https://test.pypi.org/legacy/

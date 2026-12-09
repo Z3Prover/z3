@@ -6,6 +6,7 @@
   "source_repository": "Z3Prover/z3",
   "source_ref": "feat/fstar-independent-proof-checker",
   "credits_per_worker": 600,
+  "integrate_improvements": true,
   "copilot_version": "1.0.118",
   "lanes": [
     {"id": "fstar-1", "runner": "CPC-nbjor-HZLBA", "label": "pulse-swarm-fstar-1", "focus": "Improve F* benchmark checking coverage and performance on assigned shard 1 of 4"},

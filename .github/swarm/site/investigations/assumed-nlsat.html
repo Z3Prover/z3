@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>assumed:nlsat: recover a checked arithmetic justification</title><link rel="stylesheet" href="../style.css"></head><body><main>
+<p><a href="../">Dashboard and exact diagnostic examples</a> | <a href="th-lemma.html">Theory-dispatch triage</a></p>
+<h1>assumed:nlsat: identify the actual missing arithmetic evidence</h1>
+<p>Round 47557796945, source <code>2330c93b7647feac4955824644114c0920fba521</code>:
+160 attributed pending occurrences. A pinned example is
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/benchmarks/fstar-build/pulse/queries-Pulse.Lib.CancellableInvariant.smt2">CancellableInvariant</a>,
+query 41, node 235. Its truncated fingerprint is a 13-literal real-arithmetic clause involving
+division and products. That is not enough to reconstruct its polynomial certificate.</p>
+<h2>Why an easy wrapper is insufficient</h2>
+<p>The producer-family name identifies an unverified obligation, not a trusted proof rule. The
+checker must derive the exact clause from checked algebraic/interval facts, or verify a retained
+nonlinear certificate. An UNSAT answer or the name nlsat does not establish either condition.</p>
+<h2>Bounded next experiment</h2>
+<p>Capture the original native proof node before and after marshaling: rule parameters, all
+premises, exact rational polynomials, variable sorts, algebraic-number data if present and the
+complete conclusion. Compare the retained payload with
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NlaLemma.fst">Z3NlaLemma</a>
+and sorted arithmetic dispatch. Determine whether the needed certificate is absent in the
+producer, dropped by translation, present but rejected, or unnecessary because the clause fits
+an existing proved arithmetic shape. No one of these causes has been established for all 160.</p>
+<h2>Smallest sound repair</h2>
+<p>First replay one exact clause using already proved normalizations and sign/bound conditions.
+If native evidence was lost, preserve it and check it; if a new arithmetic shape is needed,
+prove that shape semantically. Do not start a full nonlinear decision procedure before this split.
+Negative cases must change a coefficient, strictness, algebraic endpoint, denominator condition,
+variable identity/sort or a required premise. Keep exact arithmetic; floating approximations are
+not proof. Validate against the same full incremental session, not a newly simplified standalone clause.</p>
+<p><a href="proof-timing.html">Solver unknowns and input deadlines do not count as attributed NLSAT gaps</a></p>
+</main></body></html>

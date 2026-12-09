@@ -581,16 +581,21 @@ for (const [failure, options, expected] of [
 
 test('four F* benchmark shards cover the pinned inputs exactly once with original blob hashes', t => {
     const f = fixture(t);
-    const corpus = path.join(f.source, 'fstar', 'benchmarks', 'fstar-build');
+    f.corpus = path.join(f.root, 'pulse-corpus');
+    const corpus = path.join(f.corpus, 'regressions', 'fstar-checker', 'fstar-build');
     fs.mkdirSync(corpus, {recursive: true});
     for (let i = 0; i < 9; ++i) fs.writeFileSync(path.join(corpus, `${i}.smt2`), `(assert (= ${i} ${i}))\n`);
-    f.git('add', '.');
-    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'corpus');
-    const plan = {...f.plan, source_sha: f.git('rev-parse', 'HEAD')};
+    const corpusGit = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args],
+        {cwd: f.corpus, encoding: 'utf8'}).trim();
+    corpusGit('init', '--quiet');
+    corpusGit('add', '.');
+    corpusGit('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'corpus');
+    const plan = {...f.plan, corpus_sha: corpusGit('rev-parse', 'HEAD')};
     const selections = Array.from({length: 4}, (_, i) => {
         const task = initialize({...f, plan, lane: `fstar-${i + 1}`});
         const selection = JSON.parse(fs.readFileSync(task.benchmark_selection, 'utf8'));
         assert.equal(selection.source_sha, plan.source_sha);
+        assert.equal(selection.corpus_sha, plan.corpus_sha);
         assert.equal(selection.shard, i);
         assert.equal(task.benchmark_input_count, selection.inputs.length);
         const selected = JSON.parse(fs.readFileSync(task.selected_cases, 'utf8'));
@@ -600,7 +605,12 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
     assert.deepEqual(selections.map(inputs => inputs.length), [3, 2, 2, 2]);
     const inputs = selections.flat();
     assert.equal(new Set(inputs.map(input => input.git_path)).size, 9);
-    for (const input of inputs) assert.equal(input.git_blob, f.git('rev-parse', `HEAD:${input.git_path}`));
+    for (const input of inputs) {
+        assert.equal(input.git_blob, corpusGit('rev-parse', `HEAD:${input.git_path}`));
+        assert.equal(input.source_path, path.join(f.corpus, ...input.git_path.split('/')));
+        assert.equal(fs.existsSync(path.join(f.source, ...input.git_path.split('/'))), false);
+    }
+    assert.throws(() => initialize({...f, plan: {...plan, corpus_sha: '0'.repeat(40)}, lane: 'fstar-1'}), /corpus does not match/);
     assert.throws(() => initialize({...f, plan, lane: 'fstar-5'}), /Invalid worker lane/);
     fs.mkdirSync(path.join(f.root, 'previous'));
     fs.writeFileSync(path.join(f.root, 'previous', 'selected-cases.json'), JSON.stringify([selections[0][0]]));
@@ -615,14 +625,15 @@ test('four F* benchmark shards cover the pinned inputs exactly once with origina
     const workflow = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
     assert.equal(workflow.checker_context, next.checker_context);
     fs.appendFileSync(path.join(corpus, '0.smt2'), '; original input changed\n');
-    f.git('add', '.');
-    f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'input');
-    const input = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
+    corpusGit('add', '.');
+    corpusGit('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'input');
+    const currentPlan = {...plan, source_sha: f.git('rev-parse', 'HEAD'), corpus_sha: corpusGit('rev-parse', 'HEAD')};
+    const input = initialize({...f, plan: currentPlan, lane: 'fstar-1'});
     assert.equal(input.checker_context, next.checker_context);
     fs.appendFileSync(path.join(f.source, 'fstar', 'Example.fst'), 'let repair = 1\n');
     f.git('add', '.');
     f.git('-c', 'user.name=Swarm Test', '-c', 'user.email=test@example.invalid', 'commit', '--quiet', '-m', 'checker');
-    const checker = initialize({...f, plan: {...plan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
+    const checker = initialize({...f, plan: {...currentPlan, source_sha: f.git('rev-parse', 'HEAD')}, lane: 'fstar-1'});
     assert.notEqual(checker.checker_context, next.checker_context);
 });
 

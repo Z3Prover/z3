@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'">
   <title>Z3 Pulse checker swarm</title>
   <link rel="stylesheet" href="style.css">
+  <script src="progress.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -21,17 +22,53 @@
       <div><strong>Repeated repair campaign</strong><span>coordinator advances reviewed feature-branch rounds</span></div>
       <div><strong>4 F* shards</strong><span>one job per Windows runner</span></div>
       <div><strong>270 min / work job</strong><span>40 min agent; 600 AI credits per worker, soft cap</span></div>
-      <div><strong>No auto-merge</strong><span>patches + validation + usage artifacts</span></div>
+      <div><strong>Gated integration</strong><span>combined verification + identical-input replay</span></div>
     </section>
     <section aria-labelledby="workers-title"><h2 id="workers-title">Workers</h2><div id="workers" class="workers"></div></section>
     <p class="note">Activity comes from public Actions jobs, including their active step. Idle/offline runner-service status is not exposed by GitHub's public API; "no active swarm job" does not mean online. Full reports, patches and usage remain linked artifacts.</p>
     <section aria-labelledby="analysis-title">
       <h2 id="analysis-title">Proof improvement outcomes</h2>
       <p id="analysis-status" role="status">Loading sanitized proof analysis...</p>
+      <h3>Latest integrated proof progress</h3>
+      <div id="integrated-proof-ticker" class="overview">
+        <div><strong>6</strong><span>pending obligations discharged in matched replay</span></div>
+        <div><strong>1</strong><span>complete proof query: PARTIAL to ACCEPT</span></div>
+        <div><strong>4 / 7</strong><span>ACCEPT proof queries in four complete selected inputs</span></div>
+        <div><strong>3</strong><span>pending obligations remaining in those inputs</span></div>
+      </div>
+      <p class="note"><a href="investigations/binder-replay.html#integration-47594485521">Verified combined integration, 2026-12-06</a>:
+        identical input hashes and query ordinals, base <code>1fc200e8e</code> to integrated <code>1af9d0a98</code>.
+        This selected-input result is not a new whole-corpus total or a lifetime sum.</p>
+      <p class="note"><a href="investigations/proof-timing.html#baseline-47604692809">Fresh four-scope baseline, round 47604692809</a>:
+        3,516 ACCEPT proof queries in complete sessions; 53 input deadlines interrupted proof checking.
+        All 583 assigned inputs were attempted, but UNKNOWN/TIMEOUT coverage remains incomplete.
+        These are baseline observations, not additional candidate gains.</p>
+      <h3>Round-local candidate progress ticker</h3>
+      <div id="proof-ticker" class="overview" aria-live="polite"></div>
+      <p class="note">Round-local, same-input candidate gains, not a lifetime sum or integrated coverage.
+        A discharged rule obligation is not necessarily a complete accepted proof. ACCEPT query totals
+        count only complete fresh input sessions and exclude historical cache skips and incomplete prefixes.</p>
+      <div id="proof-timing"></div>
       <div id="analysis-summary"></div>
       <div id="outcomes" class="workers"></div>
       <h2>Rule investigation reports</h2>
-      <p><a href="investigations/binder-replay.html#round-47455795384">2026-12-05 latest: three candidates pass validation; PR creation blocked by HTTP 403, candidate branches retained and continuation paused for review</a></p>
+      <p><a href="investigations/nnf-pos.html">nnf-pos: positive structural replay and exact guard checks</a> |
+        <a href="investigations/nnf-neg.html">nnf-neg: measured admission blockers and residual-node probes</a> |
+        <a href="investigations/quant-intro.html">quant-intro: measured repeated-scope-work blockers and repair criteria</a></p>
+      <p>Other currently pending families:
+        <a href="investigations/sk.html">sk</a> |
+        <a href="investigations/th-lemma.html">th-lemma</a> |
+        <a href="investigations/assumed-nlsat.html">assumed:nlsat</a> |
+        <a href="investigations/arith-bound.html">arith/bound</a> |
+        <a href="investigations/rewrite.html">rewrite</a> |
+        <a href="investigations/arith-lp-gomory.html">arith/lp-gomory</a> |
+        <a href="investigations/arith-lp-monomial-interval.html">arith/lp-monomial-interval</a>.
+        Each page distinguishes observed evidence from the next unexecuted localization probe.</p>
+      <p><a href="investigations/nnf.html#structural-blockers">Shared analysis method, evidence pins and complete node-by-node worklist</a> |
+        <a href="investigations/proof-timing.html">Timing and timeout measurement: definitions and attribution limits</a></p>
+      <p><a href="investigations/binder-replay.html#integration-47594485521">2026-12-06: three candidates integrated; six fewer pending obligations, one more ACCEPT proof, and one successor round</a></p>
+      <p><a href="investigations/binder-replay.html#round-47557796945">Earlier individual candidate evidence: four obligations discharged before combined validation</a></p>
+      <p><a href="investigations/binder-replay.html#round-47455795384">Earlier round: ITE integration and three unmerged scope/Skolem candidates</a></p>
       <p><a href="investigations/binder-replay.html#validated-cache-candidate">Match-3 scope-cache candidate: both queries ACCEPT; exact-evidence proof and remaining review boundaries</a></p>
       <p><a href="investigations/binder-replay.html#validated-ite-candidate">Integrated complementary ITE repair: all five RewritesTo queries ACCEPT</a></p>
       <p><a href="investigations/binder-replay.html#validated-scope-candidate">Earlier scope-reuse alternative: Match-5 pending 4 to 3; not integrated</a></p>

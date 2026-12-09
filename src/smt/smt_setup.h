@@ -44,6 +44,8 @@ namespace smt {
         smt_params &       m_params;
         symbol             m_logic;
         bool               m_already_configured;
+        bool               m_setup_failed;     // a setup failed after it registered theories
+        void validate_params() const;
         void setup_auto_config();
         void setup_default();
         //

@@ -32,6 +32,12 @@ callback and emits `; proof-check ACCEPT`, `PARTIAL n`, or `REJECT` after
 UNSAT answers. See [interactive mode](OCAML_CHECKER_REPORT.md#interactive-certifying-smt-lib-session)
 for protocol, ownership, and certification limits.
 
+Benchmark inputs are maintained separately in
+[Z3Prover/z3test](https://github.com/Z3Prover/z3test/tree/master/regressions/fstar-checker)
+under `regressions/fstar-checker`. CI and the proof factory fetch a pinned z3test
+checkout rather than vendoring these inputs here. Set `Z3TEST_DIR` to that checkout
+when running corpus-dependent tests locally.
+
 The checker uses sort-indexed interpretations (`Z3DatatypeValue` and
 `Z3TypedRoot`). The former restricted `Z3ValueTheory` domain, its checker
 implementations, and compatibility proof bridges have been removed. Both native

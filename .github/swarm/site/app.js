@@ -5,8 +5,14 @@ const refreshInterval = 5 * 60 * 1000;
 let lastRefresh = 0;
 let liveRunId;
 let analysisReport;
+let progressSnapshot;
 let analysisUnavailable = false;
 const reportRoot = 'https://raw.githubusercontent.com/Z3Prover/z3/pulse-swarm-reports';
+const {roundProgress} = typeof module !== 'undefined' ? require('./progress.js') : globalThis.PulseProgress;
+const rulePages = {'nnf-pos': 'nnf-pos.html', 'nnf-neg': 'nnf-neg.html', 'quant-intro': 'quant-intro.html',
+    'sk': 'sk.html', 'th-lemma': 'th-lemma.html', 'assumed:nlsat': 'assumed-nlsat.html',
+    'arith/bound': 'arith-bound.html', 'rewrite': 'rewrite.html', 'arith/lp-gomory': 'arith-lp-gomory.html',
+    'arith/lp-monomial-interval': 'arith-lp-monomial-interval.html'};
 const ruleGuidance = {
     'quant-intro': {files: ['Z3SortedQuantifier.fst', 'Z3NnfReplay.fst', 'Z3BinderScopeSyntax.fst'],
         note: 'Inspect binder scopes, nested replay and cumulative work limits. A quantifier rule can already exist but reject this certificate shape or exhaust its work budget.'},
@@ -39,9 +45,11 @@ function aggregateRules(report, filter = '') {
 }
 
 function sourceLink(report, filename, line) {
-    if (!/^[a-f0-9]{40}$/.test(report.source_sha) || !/^fstar\/[\w./-]+$/.test(filename) || filename.split('/').includes('..'))
+    const corpus = /^regressions\/fstar-checker\/[\w./-]+$/.test(filename);
+    const commit = corpus ? report.corpus_sha : report.source_sha;
+    if (!/^[a-f0-9]{40}$/.test(commit) || (!corpus && !/^fstar\/[\w./-]+$/.test(filename)) || filename.split('/').includes('..'))
         throw new Error('Invalid source reference');
-    return `https://github.com/Z3Prover/z3/blob/${report.source_sha}/${filename.split('/').map(encodeURIComponent).join('/')}${line ? `#L${Number(line)}` : ''}`;
+    return `https://github.com/Z3Prover/${corpus ? 'z3test' : 'z3'}/blob/${commit}/${filename.split('/').map(encodeURIComponent).join('/')}${line ? `#L${Number(line)}` : ''}`;
 }
 
 function markAnalysis() {
@@ -67,6 +75,11 @@ function renderRules() {
         const guidance = ruleGuidance[family.family];
         detail.append(node('p', guidance?.note || 'No specific cause has been established. Inspect the judgement, native translation, semantic checker guards and resource limits.'));
         const files = node('p', undefined, 'evidence-links');
+        if (rulePages[family.family]) {
+            const report = node('a', 'Detailed rule analysis and next experiments');
+            report.href = `investigations/${rulePages[family.family]}`;
+            files.append(report);
+        }
         for (const file of guidance?.files || ['Z3SortedProof.fst']) files.append(link(file, sourceLink(analysisReport, `fstar/${file}`)));
         detail.append(files);
         const cases = node('div', undefined, 'rule-cases');
@@ -83,11 +96,47 @@ function renderRules() {
     }
 }
 
+function renderProgress(report) {
+    const progress = roundProgress(report, progressSnapshot);
+    const ticker = document.getElementById('proof-ticker');
+    ticker.replaceChildren();
+    const measured = progress.measurements;
+    for (const [value, label] of [
+        [progress.discharged, 'pending rule obligations discharged'],
+        [progress.partial_to_accept, 'complete proofs: PARTIAL to ACCEPT'],
+        [measured?.accepted_queries ?? 'Not published', 'fresh ACCEPT proof queries in complete baseline inputs'],
+        [progress.accepted_inputs, 'known fully ACCEPT inputs (fresh + validated reuse)'],
+    ]) {
+        const card = node('div');
+        card.append(node('strong', String(value)), node('span', label));
+        ticker.append(card);
+    }
+    const timing = document.getElementById('proof-timing');
+    timing.replaceChildren(node('p', `${progress.rule_groups_cleared} rule-family/query groups have no remaining pending occurrences in validated candidates. ` +
+        'Counts apply to this round; separate candidates are not a combined checker.'));
+    if (!measured) {
+        timing.append(node('p', 'Proof timing/timeout phase measurements are unavailable for this snapshot; missing data is not zero.'));
+        return;
+    }
+    const seconds = ms => (ms / 1000).toFixed(3);
+    timing.append(node('p', `${measured.phase_reported_proofs} completed proof callbacks reported phase timings: ` +
+        `solve ${seconds(measured.solve_ms)} s; marshal ${seconds(measured.marshal_ms)} s; check ${seconds(measured.check_ms)} s. ` +
+        `Check time includes diagnosed semantic replay, not separately emitted readable diagnostics. ` +
+        `${progress.measurements_backfilled ? 'Backfilled from retained result artifacts. ' : ''}` +
+        'These are summed recorded durations, not parallel campaign wall time.'),
+    node('p', `${measured.timeout_total} input-session deadlines: ${measured.timeout_check} attributed to proof checking, ` +
+        `${measured.timeout_solve} during solving, ${measured.timeout_marshal} during marshaling, ` +
+        `${measured.timeout_diagnostics} during diagnostic output, ${measured.timeout_unattributed} unattributed. ` +
+        `Observed wall-clock time in interrupted check phases: ${measured.timeout_check ? measured.timeout_check_seconds.toFixed(3) + ' s' : measured.timeout_unattributed ? 'not measured' : 'no attributed check interruption'}. ` +
+        'Phase attribution requires new flushed markers; historical deadlines cannot be called proof-check timeouts.'));
+}
+
 function renderAnalysis(report) {
     if (report.schema_version !== 1 || report.repository !== 'Z3Prover/z3' || !Number.isSafeInteger(report.run_id) ||
         !Number.isSafeInteger(report.attempt) || !/^[a-f0-9]{40}$/.test(report.source_sha) || report.lanes?.length !== 4)
         throw new Error('Unsupported proof analysis');
     analysisReport = report;
+    renderProgress(report);
     const summary = document.getElementById('analysis-summary');
     summary.replaceChildren();
     const counts = report.totals;
@@ -126,7 +175,7 @@ function renderAnalysis(report) {
         if (!result) card.append(node('p', 'Outcome evidence unavailable. No improvement can be claimed.'));
         else {
             card.append(node('p', result.status.replaceAll('-', ' ')),
-                node('p', result.has_patch ? 'Candidate patch retained for review; not integrated.' : 'No source patch delivered.'));
+                node('p', result.has_patch ? 'Candidate patch retained. See the combined integration job and feature history for current integration status.' : 'No source patch delivered.'));
             if (result.failure) {
                 const reason = {
                     'fstar-resource-timeout': 'F* verification exhausted its SMT resource budget. The candidate is not validated.',
@@ -158,6 +207,12 @@ async function refreshAnalysis() {
         if (!response.ok) throw new Error(`Analysis HTTP ${response.status}`);
         const text = await response.text();
         if (text.length > 8 * 1024 * 1024) throw new Error('Oversized proof analysis');
+        progressSnapshot = await fetch('progress-snapshot.json', {cache: 'no-store'}).then(async response => {
+            if (!response.ok) return null;
+            const text = await response.text();
+            if (text.length > 65536) throw new Error('Oversized progress snapshot');
+            return JSON.parse(text);
+        }).catch(() => null);
         analysisUnavailable = false;
         renderAnalysis(JSON.parse(text));
     } catch (error) {

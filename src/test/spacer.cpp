@@ -4,7 +4,7 @@
 #include "muz/spacer/spacer_global_generalizer.h"
 
 static void tst_subsume_canceled() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     fp_params params;
@@ -57,7 +57,7 @@ static void tst_subsume_canceled() {
 
 void tst_spacer() {
     tst_subsume_canceled();
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     fp_params params;

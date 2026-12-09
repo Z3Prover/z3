@@ -688,6 +688,58 @@ static void test_subterm_merge() {
     }
 }
 
+// Subterm predicates are enforced by the sat.smt core (sat.euf=true), issue #12023.
+static void test_subterm_sat_euf() {
+    Z3_global_param_set("sat.euf", "true");
+    auto check = [](char const* declarations, char const* assertions, char const* expected) {
+        check_datatype_commands((std::string(declarations) + assertions).c_str(), expected);
+    };
+    char const* list =
+        "(declare-datatype L ((nil) (cons (hd Int) (tl L))) :subterm sub)\n"
+        "(declare-const x L)\n"
+        "(declare-const y L)\n"
+        "(declare-const z L)\n";
+    check(list, "(assert (= y (cons 1 (cons 2 nil))))\n(assert ((_ is cons) x))\n(assert (= (hd x) 3))\n"
+                "(assert (sub x y))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (= y (cons 1 (cons 2 nil))))\n(assert (= x (cons 2 nil)))\n(assert (sub x y))\n(check-sat)\n", "sat\n");
+    check(list, "(assert (= y (cons 1 (cons 2 nil))))\n(assert (= x (cons 2 nil)))\n(assert (not (sub x y)))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (= x (cons 2 nil)))\n(assert (= y (cons 1 nil)))\n(assert (not (sub x y)))\n(check-sat)\n", "sat\n");
+    check(list, "(assert (not (sub x x)))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (sub x y))\n(assert (sub y x))\n(assert (distinct x y))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (sub x y))\n(assert (sub y z))\n(assert (not (sub x z)))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (sub x y))\n(assert (sub y z))\n(assert (sub z x))\n(assert (distinct x z))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (sub (cons 1 x) x))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (not (sub nil x)))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert (sub x nil))\n(assert (distinct x nil))\n(check-sat)\n", "unsat\n");
+    check(list, "(assert ((_ is cons) x))\n(assert (sub x y))\n(assert (distinct x y))\n"
+                "(assert (distinct x (tl y)))\n(check-sat)\n", "sat\n");
+    check(list, "(assert (= x (cons 2 nil)))\n(assert (sub x y))\n"
+                "(push)\n(assert (= y nil))\n(check-sat)\n(pop)\n"
+                "(assert (= y (cons 1 x)))\n(check-sat)\n", "unsat\nsat\n");
+    char const* nat =
+        "(declare-datatype Nat ((Z) (S (pred Nat))) :subterm P)\n"
+        "(declare-const a Nat)\n"
+        "(declare-const b Nat)\n"
+        "(declare-const x Nat)\n"
+        "(assert (P Z a))\n"
+        "(assert (not (P x (S (S b)))))\n"
+        "(assert (= b (S (S a))))\n";
+    check(nat, "(check-sat)\n(push)\n(assert (= x Z))\n(check-sat)\n(pop)\n"
+               "(assert (= x (S (S (S b)))))\n(check-sat)\n", "sat\nunsat\nsat\n");
+    char const* tree =
+        "(declare-datatype T ((leaf (val Int)) (node (left T) (right T))) :subterm sub)\n"
+        "(declare-const t T)\n"
+        "(declare-const u T)\n"
+        "(assert (= t (node (leaf 1) (node (leaf 2) (leaf 3)))))\n";
+    check(tree, "(assert (sub (leaf 3) t))\n(check-sat)\n", "sat\n");
+    check(tree, "(assert (sub (leaf 4) t))\n(check-sat)\n", "unsat\n");
+    check(tree, "(assert (not (sub (node (leaf 2) (leaf 3)) t)))\n(check-sat)\n", "unsat\n");
+    check(tree, "(assert (sub u t))\n(assert ((_ is node) u))\n(assert (distinct u t))\n"
+                "(assert (not (sub (leaf 2) u)))\n(check-sat)\n", "unsat\n");
+    check(tree, "(assert (sub u t))\n(assert ((_ is leaf) u))\n(assert (> (val u) 2))\n(check-sat)\n", "sat\n");
+    Z3_global_param_set("sat.euf", "false");
+}
+
 static void test_non_recursive_recognizer_phases() {
     cmd_context ctx;
     std::stringstream input(
@@ -728,6 +780,7 @@ void tst_parametric_datatype() {
     test_nested_container_covariance();
     test_subterm_recursive_polarity();
     test_subterm_merge();
+    test_subterm_sat_euf();
     test_polymorphic_datatype_api();
     test_nested_datatype_declaration_printing();
     test_smt2_parametric_datatype_is_constructor();

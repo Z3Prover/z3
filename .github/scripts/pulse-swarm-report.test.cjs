@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {baselineReport, outcomeReport, roundReport, publishReport, readArtifacts, verifyJobEvidence, diagnostics} = require('./pulse-swarm-report.cjs');
 const {aggregateRules, sourceLink} = require('../swarm/site/app.js');
+const {measureRows, roundProgress, normalizeMeasurements} = require('../swarm/site/progress.js');
 
 function fixture(t) {
     const output = fs.mkdtempSync(path.join(os.tmpdir(), 'pulse-report-test-'));
@@ -84,6 +85,88 @@ test('all ACCEPT and all cached scopes report completion without a selected repl
     }
 });
 
+test('proof ticker distinguishes discharged obligations, complete proof acceptance and exact snapshot provenance', t => {
+    const f = fixture(t), report = f.round();
+    const outcome = report.lanes[0].outcome;
+    Object.assign(outcome, {validation_passed: true,
+        query_changes: [{path: f.row.path, sha256: f.row.sha256, query: 2, before_pending: 3, after_pending: 0}],
+        improved_rules: [{family: 'quant-intro', path: f.row.path, query: 2, before: 3, after: 0}]});
+    const snapshot = {schema_version: 1, run_id: report.run_id, attempt: report.attempt,
+        source_sha: report.source_sha, measurements: measureRows([f.row])};
+    const progress = roundProgress(report, snapshot);
+    assert.equal(progress.partial_to_accept, 1);
+    assert.equal(progress.discharged, 3);
+    assert.equal(progress.rule_groups_cleared, 1);
+    assert.equal(progress.measurements.accepted_queries, 1);
+    assert.equal(progress.measurements.partial_queries, 1);
+    report.totals.skipped_accepted = 3;
+    assert.equal(roundProgress(report, snapshot).accepted_inputs, 3);
+    snapshot.source_sha = 'f'.repeat(40);
+    assert.equal(roundProgress(report, snapshot).measurements, null);
+    report.lanes[1].outcome = structuredClone(outcome);
+    assert.throws(() => roundProgress(report), /Duplicate proof progress/);
+});
+
+test('proof measurements exclude incomplete ACCEPT prefixes and distinguish timeouts from unknown results', t => {
+    const f = fixture(t);
+    const row = {...f.row, outcome: 'TIMEOUT', wall_seconds: 10,
+        queries: [{query: 1, solver: 'unsat', verdict: 'ACCEPT', pending: 0}],
+        counts: {phase_reported_proofs: 1, phase_solve_ms: 2, phase_marshal_ms: 3, phase_check_ms: 4},
+        timeout: {phase: 'check', query: 2, phase_seconds: 7, budget_seconds: 10}};
+    const measured = measureRows([row, {...row, timeout: undefined},
+        {outcome: 'COMPLETED', queries: [{query: 1, solver: 'unknown'}]}]);
+    assert.equal(measured.accepted_queries, 0);
+    assert.equal(measured.timeout_total, 2);
+    assert.equal(measured.timeout_check, 1);
+    assert.equal(measured.timeout_unattributed, 1);
+    assert.equal(measured.timeout_check_seconds, 7);
+    assert.equal(measured.unknown_queries, 1);
+    assert.equal(measured.phase_reported_proofs, 2);
+    assert.equal(measured.check_ms, 8);
+    assert.throws(() => normalizeMeasurements({...measured, timeout_total: 1}), /Invalid proof measurements/);
+    assert.throws(() => normalizeMeasurements({...measured, check_ms: NaN}), /Invalid proof measurements/);
+    const baseline = f.baseline();
+    baseline.measurements.secret = 'DO-NOT-PUBLISH';
+    assert.equal(JSON.stringify(f.round(baseline)).includes('DO-NOT-PUBLISH'), false);
+    assert.equal(f.round(baseline).lanes[0].baseline.measurements.accepted_queries, 1);
+});
+
+test('browser renders the ticker, timing and rule links with or without incomplete inputs', t => {
+    const vm = require('node:vm'), f = fixture(t);
+    class Element {
+        children = [];
+        value = '';
+        textContent = '';
+        append(...items) { this.children.push(...items); }
+        replaceChildren(...items) { this.children = items; }
+    }
+    const site = path.resolve(__dirname, '../swarm/site');
+    const ids = [...fs.readFileSync(path.join(site, 'index.html'), 'utf8').matchAll(/\bid="([^"]+)"/g)];
+    const elements = new Map(ids.map(m => [m[1], new Element()]));
+    const context = vm.createContext({URL, PulseProgress: require('../swarm/site/progress.js')});
+    vm.runInContext(fs.readFileSync(path.join(site, 'app.js'), 'utf8'), context);
+    context.document = {createElement: () => new Element(), getElementById: id => {
+        assert.ok(elements.has(id), `Missing dashboard element ${id}`);
+        return elements.get(id);
+    }};
+    context.report = f.round();
+    context.snapshot = {schema_version: 1, run_id: context.report.run_id, attempt: context.report.attempt,
+        source_sha: context.report.source_sha, measurements: measureRows([f.row])};
+    for (const incomplete of [false, true]) {
+        if (incomplete) context.report.lanes[0].baseline.cases.push({...f.row,
+            status: 'UNKNOWN', groups: [], observed_queries: 1});
+        vm.runInContext('progressSnapshot = snapshot; renderAnalysis(report);', context);
+        assert.equal(elements.get('proof-ticker').children.length, 4);
+        assert.equal(elements.get('proof-ticker').children[2].children[0].textContent, '1');
+        assert.equal(elements.get('proof-timing').children.length, 3);
+        assert.equal(elements.get('outcomes').children.length, 4);
+        const text = el => [el.textContent || '', ...el.children.map(text)].join(' ');
+        assert.match(text(elements.get('proof-timing')), /completed proof callbacks/);
+        const hrefs = el => [el.href || '', ...el.children.flatMap(hrefs)];
+        assert.ok(hrefs(elements.get('rule-analysis')).includes('investigations/quant-intro.html'));
+    }
+});
+
 test('full F* resource failure preserves module/line but never credits prototype success', t => {
     const f = fixture(t);
     f.write('handoff.json', {has_patch: true});
@@ -151,6 +234,23 @@ test('publisher schema drops raw agent text and accepts only known investigation
     assert.match(report.lanes[0].outcome.investigations[0].attribution, /not a verified cause/);
     assert.equal(report.lanes[1].baseline, null);
     assert.throws(() => f.round({...baseline, source_sha: 'e'.repeat(40)}, outcome), /provenance mismatch/);
+});
+
+test('external benchmark reports preserve the corpus revision and link to z3test', t => {
+    const f = fixture(t), corpusSha = 'e'.repeat(40);
+    f.row.path = 'regressions/fstar-checker/fstar-build/pulse/example.smt2';
+    f.write('benchmark-selection.json', {source_sha: f.meta.source_sha, corpus_sha: corpusSha,
+        inputs: [{git_path: f.row.path, git_blob: 'd'.repeat(40)}]});
+    f.write('scope/summary.json', {assigned: 1, skipped_accepted: 0, scope_complete: true, selected_partial: f.row.path});
+    for (const dir of ['scope/replay', 'baseline']) f.write(`${dir}/results.jsonl`, JSON.stringify(f.row) + '\n');
+    const report = f.round();
+    assert.equal(report.corpus_sha, corpusSha);
+    assert.equal(report.lanes[0].baseline.corpus_sha, corpusSha);
+    assert.equal(sourceLink(report, f.row.path), `https://github.com/Z3Prover/z3test/blob/${corpusSha}/${f.row.path}`);
+    assert.throws(() => sourceLink({source_sha: f.meta.source_sha}, f.row.path), /Invalid source/);
+    const missingCorpus = f.baseline();
+    delete missingCorpus.corpus_sha;
+    assert.throws(() => f.round(missingCorpus), /Invalid public analysis schema/);
 });
 
 test('malformed paths, oversized logs, unexpected artifact files and attempts fail closed', t => {

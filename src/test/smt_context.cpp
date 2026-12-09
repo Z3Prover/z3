@@ -4,6 +4,7 @@ Copyright (c) 2015 Microsoft Corporation
 --*/
 
 #include "smt/smt_context.h"
+#include "smt/mam.h"
 #include "smt/smt_solver.h"
 #include "smt/smt_case_split_queue.h"
 #include "smt/theory_nseq.h"
@@ -71,8 +72,73 @@ static void check_sequence_solver_aliases() {
     }
 }
 
+static void check_nseq_incremental_length_model() {
+    for (char const* constraint : {
+             "(= 0 (str.len (str.replace x \"\" \"\")))",
+             "(= 0 (str.len x))",
+             "(= 2 (str.len x))"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::string input =
+            "(push 1)(declare-fun y () String)"
+            "(assert (> (str.len y) 0))(check-sat)"
+            "(declare-fun x () String)(assert " + std::string(constraint) + ")"
+            "(check-sat)(get-value (" + std::string(constraint) + "))";
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        ENSURE(out.str().find("sat\nsat\n") == 0);
+        ENSURE(out.str().find("true") != std::string::npos);
+    }
+}
+
+static void check_nseq_bounded_replace_search() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(500000);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input(R"(
+        (set-option :model_validate true)
+        (declare-fun a () String)
+        (declare-fun b () String)
+        (declare-fun c () String)
+        (assert (distinct (str.substr a 3 (str.len b)) ""))
+        (assert (distinct
+                 (ite (= (str.len (str.substr (str.replace a b "") 0 (- (str.len c)))) 1) 0 2)
+                 (ite (= (str.at (str.replace a b "") 2) "") 1 2)))
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, input));
+    ENSURE(out.str() == "sat\n");
+    auto check_model = [&]() {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        ENSURE(model);
+        for (expr* assertion : cmd.assertions())
+            ENSURE(model->is_true(assertion));
+    };
+    check_model();
+    out.str("");
+    std::istringstream scoped(R"(
+        (push 1)
+        (assert (= (str.len b) 1))
+        (check-sat)
+        (pop 1)
+        (check-sat)
+    )");
+    ENSURE(parse_smt2_commands(cmd, scoped));
+    ENSURE(out.str() == "unsat\nsat\n");
+    check_model();
+}
+
 static void check_nseq_ambient_literal_proof() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     smt_params params;
@@ -126,7 +192,7 @@ static void check_nseq_ambient_literal_proof() {
 }
 
 static void check_nseq_ambient_bound_dependencies() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     arith_util a(m);
@@ -160,7 +226,7 @@ static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
         for (bool proofs : {false, true}) {
             for (lbool arith_lhs : {l_undef, l_false, l_true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 arith_util arith(m);
                 params_ref p;
@@ -181,7 +247,7 @@ static void check_arithmetic_normalization() {
                 expr* lhs = nullptr, *rhs = nullptr;
                 VERIFY(m.is_eq(formulas.get_formula(0), lhs, rhs));
                 bool normalized = arith.is_zero(lhs) || arith.is_zero(rhs);
-                VERIFY(normalized == (arith_lhs == l_true));
+                VERIFY(normalized);
                 if (proofs) {
                     proof_checker checker(m);
                     expr_ref_vector side_conditions(m);
@@ -209,7 +275,7 @@ static void check_nseq_symbolic_ncontains() {
     for (bool proofs : {false, true}) {
         for (bool suffix : {false, true}) {
             for (char const* constraint : constraints) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = "(declare-const x String)"
@@ -279,7 +345,7 @@ static void check_case_split_relevant_first() {
 
 static void check_late_equality_justification() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -428,6 +494,32 @@ static void check_recfun_output(char const* input, char const* expected) {
     if (out.str() != expected)
         std::cout << "expected:\n" << expected << "got:\n" << out.str();
     VERIFY(out.str() == expected);
+}
+
+static void check_euf_completion_canonical() {
+    for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
+        for (char const* prefix : {
+            "",
+            "(check-sat)(reset-assertions)",
+            "(push)(assert (= 2.0 2.0))(check-sat)(pop)"
+        }) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input = prefix;
+            input += "(set-simplifier euf-completion)(assert (= 1.0 ";
+            input += term;
+            input += "))(check-sat)";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            std::string expected = *prefix ? "sat\n" : "";
+            expected += "sat\n";
+            VERIFY(out.str() == expected);
+        }
+    }
 }
 
 static void check_polymorphic_instance_chain() {
@@ -601,6 +693,75 @@ static bool get_uint_stat(statistics const& st, char const* key, unsigned& value
             return true;
         }
     return false;
+}
+
+static void check_ematching_parent_rlimit() {
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::ostringstream text;
+        text << "(declare-sort U 0)"
+             << "(declare-fun f (U U) U)(declare-fun g (U) U)"
+             << "(declare-const a U)(declare-const b U)"
+             << "(assert (forall ((x U) (y U))"
+             << " (! (= (f (g x) y) y) :pattern ((f (g x) y)))))"
+             << "(assert (= (g b) b))";
+        for (unsigned i = 0; i < 128; ++i)
+            text << "(declare-const b" << i << " U)"
+                 << "(assert (= (f a b" << i << ") b" << i << "))";
+        std::istringstream input(text.str());
+        ENSURE(parse_smt2_commands(cmd, input));
+        smt_params params;
+        params.m_relevancy_lvl = 0;
+        smt::context ctx(m, params);
+        for (unsigned i = 1; i < cmd.assertions().size(); ++i)
+            ctx.internalize(cmd.assertions()[i], false);
+        auto* q = to_quantifier(cmd.assertions()[0]);
+        smt::mam* matcher = smt::mk_mam(ctx);
+        matcher->add_pattern(q, to_app(q->get_pattern(0)));
+        app* g = to_app(to_app(cmd.assertions()[1])->get_arg(0));
+        app* f = to_app(to_app(cmd.assertions()[2])->get_arg(0));
+        auto* a = ctx.get_enode(f->get_arg(0));
+        auto* gb = ctx.get_enode(g);
+        unsigned parents = a->get_num_parents();
+        ENSURE(parents >= 128);
+        {
+            scoped_rlimit limit(m.limit(), 10);
+            uint64_t before = m.limit().count();
+            {
+                scoped_suspend_rlimit suspend(m.limit());
+                matcher->add_eq_eh(a, gb);
+                ENSURE(m.limit().not_canceled());
+            }
+            ENSURE(m.limit().count() - before >= parents);
+            ENSURE(m.limit().is_canceled());
+        }
+        dealloc(matcher);
+    }
+
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream input(
+        "(declare-fun l (Int Int) Int)"
+        "(assert (forall ((x Int) (y Int) (z Int))"
+        "  (= (l (l x y) z) (l 1 (l y z)))))"
+        "(assert (forall ((x Int)) (= 1 (l 1 0))))"
+        "(assert (distinct (l (l 10 20) 30) (l 1 (l 20 30))))");
+    ENSURE(parse_smt2_commands(cmd, input));
+    smt_params params;
+    smt::context ctx(m, params);
+    ctx.assert_expr(cmd.assertions()[0]);
+    ctx.assert_expr(cmd.assertions()[1]);
+    {
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(ctx.check() == l_undef);
+    }
+    ctx.push();
+    ctx.assert_expr(cmd.assertions()[2]);
+    ENSURE(ctx.check() == l_false);
+    ctx.pop(1);
 }
 
 static void check_legacy_arith_zero_product() {
@@ -1209,7 +1370,7 @@ static void check_array_index_dependencies() {
         for (unsigned backend = 0; backend < 3; ++backend) {
             bool sat_smt = backend == 2;
             auto mode = backend == 1 ? PGM_ENABLED : PGM_DISABLED;
-            ast_manager m(mode);
+            ast_manager m(ast_config{mode});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(input);
@@ -1363,7 +1524,7 @@ static void check_nseq_quantified_decompositions() {
     for (char const* input : inputs) {
         for (bool proofs : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(input);
@@ -1390,6 +1551,67 @@ static void check_nseq_quantified_decompositions() {
                 }
             }
         }
+    }
+}
+
+static void check_nseq_quantified_reverse_append() {
+    char const* input =
+        "(declare-sort E 0)"
+        "(declare-fun rev ((Seq E)) (Seq E))"
+        "(assert (forall ((xs (Seq E)))"
+        " (! (= (rev xs)"
+        "       (ite (= xs (as seq.empty (Seq E))) (as seq.empty (Seq E))"
+        "            (seq.++ (rev (seq.extract xs 1 (- (seq.len xs) 1)))"
+        "                    (seq.unit (seq.nth xs 0)))))"
+        "    :pattern ((rev xs)))))"
+        "(declare-const h E)(declare-const t (Seq E))(declare-const y (Seq E))"
+        "(assert (= (rev (seq.++ t y)) (seq.++ (rev y) (rev t))))"
+        "(assert (not (= (rev (seq.++ (seq.unit h) t y))"
+        "                (seq.++ (rev y) (rev (seq.++ (seq.unit h) t))))))";
+    for (unsigned seed : {0u, 1u, 2u, 7u}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_sym("string_solver", symbol("nseq"));
+        p.set_uint("random_seed", seed);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+static void check_nseq_quantified_word_scopes() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    std::istringstream is(
+        "(declare-sort E 0)"
+        "(declare-fun f (E) E)"
+        "(assert (forall ((a E)) (= (f a) a)))"
+        "(declare-const x (Seq E))(declare-const y (Seq E))"
+        "(declare-const z (Seq E))(declare-const t (Seq E))"
+        "(assert (= x (seq.++ y z)))"
+        "(assert (= t (seq.++ z y)))"
+        "(assert (not (= (seq.++ x y) (seq.++ y t))))");
+    ENSURE(parse_smt2_commands(cmd, is));
+    params_ref p;
+    p.set_sym("string_solver", symbol("nseq"));
+    ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+    for (unsigned i = 0; i + 1 < cmd.assertions().size(); ++i)
+        slv->assert_expr(cmd.assertions()[i]);
+    scoped_rlimit limit(m.limit(), 100000);
+    ENSURE(l_true == slv->check_sat(0, nullptr));
+    for (unsigned i = 0; i < 2; ++i) {
+        slv->push();
+        slv->assert_expr(cmd.assertions().back());
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+        slv->pop(1);
+        ENSURE(l_true == slv->check_sat(0, nullptr));
     }
 }
 
@@ -1525,7 +1747,7 @@ static void check_nseq_shared_ite_model() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(
@@ -1570,7 +1792,7 @@ static void check_nseq_shared_ite_model() {
 static void check_nseq_nested_index_replace() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(R"(
@@ -1687,7 +1909,7 @@ static void check_nseq_binary_digit_reconciliation() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (bool substr : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string dx = substr ? "(str.substr x (- (str.len x) 1) 1)" :
@@ -1780,7 +2002,7 @@ static void check_nseq_generic_contains_regex() {
                 lambda_membership + "(assert (= (seq.len t) 0))",
             };
             for (unsigned i = 0; i < std::size(cases); ++i) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = std::string("(declare-const t (Seq ") +
@@ -2132,7 +2354,7 @@ static void check_qsat_proofs() {
     };
     for (bool proofs : {false, true}) {
         for (auto const& test : cases) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(test.input);
@@ -2171,7 +2393,7 @@ static void check_qsat_proofs() {
 
 static void check_qe_rec_proofs() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -2221,7 +2443,7 @@ static void check_qe_rec_proofs() {
 }
 
 static void check_proof_mode_guards() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     tactic_manager tactics;
     install_tactics(tactics);
@@ -2394,7 +2616,7 @@ public:
 
 static void check_solver2tactic_proof_mode() {
     for (bool parent_converter : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         goal_ref g = alloc(goal, m, true, false, false);
         expr_ref a(m.mk_const("a", m.mk_bool_sort()), m);
@@ -2424,7 +2646,7 @@ static void check_solver2tactic_proof_mode() {
 }
 
 static void check_horn_proof_mode() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
@@ -2479,7 +2701,7 @@ static void check_proof_mode_compositions() {
         {"quasi-macros", false}, {"quasi-macros", true}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -2520,7 +2742,7 @@ static void check_proof_mode_compositions() {
         }
     }
 
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_real()), m);
@@ -2546,7 +2768,7 @@ static void check_proof_mode_sls() {
     for (char const* name : {"qfbv-sls", "sls-smt"}) {
         for (bool proofs : {false, true}) {
             for (bool satisfiable : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 tactic_manager tactics;
                 install_tactics(tactics);
@@ -2612,7 +2834,7 @@ static void check_proof_mode_fallbacks() {
                 " (and (>= (+ a b) 0.0) (<= b 0.0)))))"}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -2762,8 +2984,74 @@ static void check_intblast_constant_multiple_index() {
     }
 }
 
+static void check_elim_predicates_named_assertions() {
+    for (unsigned named = 0; named < 4; ++named) {
+        for (bool contradictory : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-option :model_validate true)\n"
+                "(set-simplifier elim-predicates)\n"
+                "(declare-const p Bool)\n"
+                "(declare-const y Int)\n";
+            input += named & 1 ? "(assert (! (= p (> y 0)) :named d))\n" : "(assert (= p (> y 0)))\n";
+            std::string body = contradictory ? "(and p (< y 0))" : "(and p (> y 0))";
+            input += named & 2 ? "(assert (! " + body + " :named g))\n" : "(assert " + body + ")\n";
+            input += "(check-sat)\n";
+            if (contradictory && named)
+                input += "(get-unsat-core)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            std::string output = out.str();
+            ENSURE(output.find(contradictory ? "unsat\n" : "sat\n") == 0);
+            if (contradictory && named) {
+                expr_ref_vector core(m);
+                cmd.get_check_sat_result()->get_unsat_core(core);
+                ENSURE(core.size() == ((named == 3) ? 2u : 1u));
+                if (named & 1) ENSURE(core.contains(cmd.assertion_names()[0]));
+                if (named & 2) ENSURE(core.contains(cmd.assertion_names()[1]));
+            }
+        }
+        for (char const* simplifier : {"simplify", "elim-predicates"}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+            std::ostringstream out;
+            cmd.set_regular_stream(out);
+            std::string input =
+                "(set-option :unsat_core true)\n"
+                "(set-simplifier " + std::string(simplifier) + ")\n"
+                "(declare-const p Bool)\n"
+                "(declare-const q Bool)\n"
+                "(assert (! (and p q) :named d))\n"
+                "(check-sat)\n"
+                "(check-sat)\n"
+                "(push)\n"
+                "(assert (! (not p) :named g))\n"
+                "(check-sat)\n"
+                "(get-unsat-core)\n"
+                "(pop)\n"
+                "(check-sat)\n";
+            std::istringstream stream(input);
+            ENSURE(parse_smt2_commands(cmd, stream));
+            ENSURE(out.str() == "sat\nsat\nunsat\n(d g)\nsat\n" ||
+                   out.str() == "sat\nsat\nunsat\n(g d)\nsat\n");
+        }
+    }
+}
+
 void tst_smt_context()
 {
+    check_ematching_parent_rlimit();
+    check_nseq_bounded_replace_search();
+    check_elim_predicates_named_assertions();
+    check_nseq_incremental_length_model();
     check_nseq_ambient_literal_proof();
     check_nseq_ambient_bound_dependencies();
     check_sequence_solver_aliases();
@@ -2772,7 +3060,10 @@ void tst_smt_context()
     check_nseq_ground_arithmetic_replay();
     check_nseq_fixed_itos();
     check_nseq_quantified_decompositions();
+    check_nseq_quantified_reverse_append();
+    check_nseq_quantified_word_scopes();
     check_inactive_nseq();
+    check_euf_completion_canonical();
     check_polymorphic_instance_chain();
     VERIFY(check_sat_smt_result(
         "(declare-const x Int)\n"

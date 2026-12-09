@@ -125,7 +125,7 @@ namespace {
     }
 
     void check_model(char const* input, bool proofs = false) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context ctx(false, &m);
         std::istringstream stream(input);

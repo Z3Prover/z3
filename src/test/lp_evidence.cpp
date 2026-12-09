@@ -27,7 +27,7 @@ namespace {
     using manager = lp::evidence_manager;
 
     void test_export(manager::proof_expression const& e) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref_vector variables(m);
@@ -112,7 +112,7 @@ namespace {
         evidence.set_input_fact(leaf, bound);
         manager::proof_expression e;
         evidence.reconstruct(leaf, e);
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref_vector variables(m);
@@ -135,7 +135,7 @@ namespace {
         evidence.set_input_fact(leaf, bound);
         manager::proof_expression e;
         evidence.reconstruct(leaf, e);
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         arith_util a(m);
         expr_ref_vector variables(m);
@@ -1142,7 +1142,7 @@ namespace {
 
     void test_native_arithmetic(char const *assertions, lbool expected_result, char const *expected = nullptr,
                                 bool nlsat = false) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         cmd.set_produce_proofs(true);

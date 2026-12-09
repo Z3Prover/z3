@@ -1,6 +1,10 @@
 # Set default behaviour, in case users don't have core.autocrlf set.
 * text=auto
 .github/scripts/pulse-swarm-prepare-wsl.sh text eol=lf
+.github/scripts/setup-sea-mlir-audit.sh text eol=lf
+.github/scripts/check-sea-mlir-audit.sh text eol=lf
+.github/scripts/sea-mlir-tool.sh text eol=lf
+.github/scripts/sea-mlir-tool.test.sh text eol=lf
 
 src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
@@ -8,3 +12,5 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
 # Use bd merge for beads JSONL files
 .beads/issues.jsonl merge=beads
+
+cracktro/** text=auto eol=lf

@@ -578,9 +578,11 @@ class SwarmScopeTests(unittest.TestCase):
         self.directory = Path(temporary.name)
         self.source = self.directory / "source"
         self.source.mkdir()
+        self.corpus = self.directory / "external-corpus"
+        self.corpus.mkdir()
         self.names = ["accept.smt2", "partial.smt2", "later.smt2", "timeout.smt2", "empty.smt2", "unknown.smt2"]
         for name in self.names:
-            (self.source / name).write_bytes(b"(set-logic QF_UF)" if name == "empty.smt2" else b"(check-sat)\n")
+            (self.corpus / name).write_bytes(b"(set-logic QF_UF)" if name == "empty.smt2" else b"(check-sat)\n")
         self.calls = []
         self.unstable = False
         self.partial_timeout = False
@@ -596,13 +598,15 @@ class SwarmScopeTests(unittest.TestCase):
             (root / checker).write_bytes(checker.encode())
         prepared = {"ready": True, "source_sha": sha, "checker_wsl": str(root / "baseline-checker")}
         task = {"mode": "work", "lane": "fstar-1", "source_sha": sha,
+                "corpus_sha": "c" * 40,
                 "checker_context": checker_context, "workflow_run_id": "42",
                 "prepared_checker": prepared,
                 "prepared_validation": {**prepared, "checker_wsl": str(root / "candidate-checker")}}
         run_swarm_scope.write_json(root / "task.json", task)
-        inputs = [{"git_path": name, "git_blob": run_swarm_scope.input_identity(self.source / name)[0],
-                   "source_path": str(self.source / name)} for name in self.names]
-        run_swarm_scope.write_json(root / "output/benchmark-selection.json", {"source_sha": sha, "inputs": inputs})
+        inputs = [{"git_path": name, "git_blob": run_swarm_scope.input_identity(self.corpus / name)[0],
+                   "source_path": str(self.corpus / name)} for name in self.names]
+        run_swarm_scope.write_json(root / "output/benchmark-selection.json", {
+            "source_sha": sha, "corpus_sha": task["corpus_sha"], "inputs": inputs})
         if previous:
             run_swarm_scope.write_json(root / "accepted-previous/accepted-benchmarks.json",
                                        run_swarm_scope.read_json(previous / "accepted/accepted-benchmarks.json"))
@@ -637,7 +641,7 @@ class SwarmScopeTests(unittest.TestCase):
 
     def execute(self, root, phase="baseline"):
         with mock.patch.object(run_swarm_scope, "toolchain_context", return_value=self.chain):
-            run_swarm_scope.run(root, self.source, phase, replay_fn=self.fake_replay)
+            run_swarm_scope.run(root, self.source, phase, corpus=self.corpus, replay_fn=self.fake_replay)
 
     def test_scans_every_input_past_the_first_partial_and_archives_only_complete_accepts(self):
         root = self.make_round("first")
@@ -654,7 +658,17 @@ class SwarmScopeTests(unittest.TestCase):
         summary = run_swarm_scope.read_json(root / "output/scope/summary.json")
         self.assertEqual((summary["assigned"], summary["attempted"], summary["skipped_accepted"]), (6, 6, 0))
         self.assertEqual(summary["fresh"]["UNKNOWN"], 1)
-        self.assertEqual((self.source / "partial.smt2").read_bytes(), b"(check-sat)\n")
+        self.assertEqual((self.corpus / "partial.smt2").read_bytes(), b"(check-sat)\n")
+        self.assertFalse((self.source / "partial.smt2").exists())
+
+    def test_scope_rejects_an_assignment_from_another_corpus_revision(self):
+        root = self.make_round("wrong-corpus")
+        assignment = run_swarm_scope.read_json(root / "output/benchmark-selection.json")
+        assignment["corpus_sha"] = "d" * 40
+        run_swarm_scope.write_json(root / "output/benchmark-selection.json", assignment)
+        with self.assertRaisesRegex(ValueError, "does not match the pinned corpus"):
+            self.execute(root)
+        self.assertEqual(self.calls, [])
 
     def test_next_round_rotates_to_another_reproducible_partial(self):
         self.partial_names.add('later.smt2')
@@ -680,7 +694,7 @@ class SwarmScopeTests(unittest.TestCase):
     def test_changed_input_checker_or_toolchain_invalidates_only_matching_historical_evidence(self):
         first = self.make_round("first")
         self.execute(first)
-        (self.source / "accept.smt2").write_bytes(b"; changed original input\n(check-sat)\n")
+        (self.corpus / "accept.smt2").write_bytes(b"; changed original input\n(check-sat)\n")
         changed = self.make_round("input", first)
         self.calls.clear()
         self.execute(changed)
@@ -979,7 +993,8 @@ class SwarmReplayWiringTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, temporary)
         source = temporary / "source"
         source.mkdir()
-        task = {"source_directory": str(source), "output_directory": str(temporary / "output")}
+        task = {"source_directory": str(source), "output_directory": str(temporary / "output"),
+                "corpus_directory": str(temporary / "external-corpus")}
         (temporary / "task.json").write_text(json.dumps(task))
         (temporary / "output").mkdir()
         (temporary / "output/handoff.json").write_text('{"has_patch": true}')
@@ -1015,6 +1030,7 @@ class SwarmReplayWiringTests(unittest.TestCase):
         arguments = json.loads((directory / "calls").read_text())
         self.assertEqual(arguments[:2], ["--exec", "python3"])
         self.assertTrue(arguments[2].endswith("run_swarm_scope.py"))
+        self.assertEqual(arguments[arguments.index("--corpus") + 1], str(directory / "external-corpus"))
         self.assertEqual(arguments[-2:], ["--phase", "baseline"])
         self.assertIn("needs-repair=true", (directory / "github-output").read_text())
 

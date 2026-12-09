@@ -2754,13 +2754,51 @@ let multiple_zero_products (facts:list expr) : bool =
   L.length pairs >= 2 && valid_zero_product_pairs facts pairs &&
   refutes (zero_product_bounds pairs @ facts) R.false_expr
 
+(* Lift a checked equality of opaque Int factors through a common product.
+   The inferred bounds still have to refute the original facts. *)
+let congruent_int_products (facts:list expr) (p q:expr) : bool =
+  match p, q with
+  | App f [x; y], App g [u; v] ->
+    f = g && (x = u || y = v) && p <> q && SI.classify f = SI.Calculate LA.Mul &&
+    D.scoped [] p && D.scoped [] q &&
+    (let a, b = if x = u then (y, v) else (x, u) in
+     refutes facts (int_le a b) && refutes facts (int_ge a b) &&
+     refutes (int_le p q :: int_ge p q :: facts) R.false_expr)
+  | _, _ -> false
+
+type int_congruence_witness (facts:list expr) =
+  pair:(expr & expr){congruent_int_products facts (fst pair) (snd pair)}
+
+let rec congruent_int_product_candidate (facts:list expr) (p:expr) (fuel:nat) (products:list expr)
+  : Tot (option (int_congruence_witness facts)) (decreases fuel) =
+  if fuel = 0 then None
+  else match products with
+  | [] -> None
+  | q :: rest ->
+    if congruent_int_products facts p q then Some (p, q)
+    else congruent_int_product_candidate facts p (fuel - 1) rest
+
+let rec congruent_int_products_candidate (facts:list expr) (fuel:nat) (products:list expr)
+  : Tot (option (int_congruence_witness facts)) (decreases fuel) =
+  if fuel = 0 then None
+  else match products with
+  | [] -> None
+  | p :: rest ->
+    (match congruent_int_product_candidate facts p 32 rest with
+     | Some pair -> Some pair
+     | None -> congruent_int_products_candidate facts (fuel - 1) rest)
+
+let congruent_int_products_witness (facts:list expr) : option (int_congruence_witness facts) =
+  congruent_int_products_candidate facts 32
+    (distinct_products 32 (L.concatMap (integer_products 16) facts))
+
 let integer_product_check (facts:list expr) : bool =
   if L.length facts > 30 then false
   else if not (integer_literals (L.map LA.positive_literal facts)) then false
   else if None? (arguments_budget 4096 facts) then false
   else
     (Some? (integer_product_witness facts) || Some? (constant_int_product_witness facts) ||
-     multiple_zero_products facts)
+     multiple_zero_products facts || Some? (congruent_int_products_witness facts))
 
 let integer_product (node:U.proof_node) : bool =
   node.kind = U.Unverified "th-lemma" && node.conclusion = U.Holds R.false_expr &&
@@ -3052,6 +3090,47 @@ let lemma_multiple_zero_products (#base:sort -> Type0) (s:S.checked_schema)
   assert_norm (R.formula_clause R.false_expr == []);
   lemma_refutes s bc eq other (zero_product_bounds pairs @ facts) R.false_expr
 
+let lemma_product_equality_bounds (x y:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == LA.int_s /\ get_sort y == LA.int_s)
+          (ensures D.scoped [] (int_le x y) /\ get_sort (int_le x y) == bool_sort /\
+                   D.scoped [] (int_ge x y) /\ get_sort (int_ge x y) == bool_sort /\
+                   LA.comparison (int_le x y) == Some (LA.Le, x, y) /\
+                   LA.comparison (int_ge x y) == Some (LA.Ge, x, y)) =
+  assert (LA.application
+    { decl_name = "<="; domain = [LA.int_s; LA.int_s]; range = bool_sort;
+      interp = Some Z3OperatorTags.op_arith_le; int_params = [] }
+    [x; y] bool_sort "<=" Z3OperatorTags.op_arith_le);
+  assert (LA.application
+    { decl_name = ">="; domain = [LA.int_s; LA.int_s]; range = bool_sort;
+      interp = Some Z3OperatorTags.op_arith_ge; int_params = [] }
+    [x; y] bool_sort ">=" Z3OperatorTags.op_arith_ge)
+
+let lemma_congruent_int_products (#base:sort -> Type0) (s:S.checked_schema)
+                                (bc:S.boolean_carrier base) (eq:T.scalar_model base)
+                                (other:V.interpretation base (S.signature s))
+                                (facts:list expr) (p q:expr)
+  : Lemma (requires T.truths s bc eq other facts /\ congruent_int_products facts p q)
+          (ensures False) =
+  match p, q with
+  | App f [x; y], App g [u; v] ->
+    let rho = T.empty_environment (S.signature s) in
+    AR.lemma_int_binary s bc eq other [] rho f x y LA.Mul;
+    AR.lemma_int_binary s bc eq other [] rho g u v LA.Mul;
+    let a, b = if x = u then (y, v) else (x, u) in
+    let equation = R.mk_eq_expr a b in
+    lemma_int_equation_shape a b;
+    assert (linear_consequence facts equation);
+    lemma_linear_consequence s bc eq other facts equation;
+    lemma_equation s bc eq other equation a b;
+    assert (integer_value s bc eq other p == integer_value s bc eq other q);
+    lemma_product_equality_bounds p q;
+    AR.lemma_int_comparison s bc eq other [] rho (int_le p q) LA.Le p q;
+    AR.lemma_int_comparison s bc eq other [] rho (int_ge p q) LA.Ge p q;
+    assert (T.truths s bc eq other (int_le p q :: int_ge p q :: facts));
+    assert_norm (R.formula_clause R.false_expr == []);
+    lemma_refutes s bc eq other (int_le p q :: int_ge p q :: facts) R.false_expr
+  | _, _ -> ()
+
 let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                 (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
                                 (facts:list expr)
@@ -3067,7 +3146,10 @@ let lemma_integer_product_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S
   else if Some? (constant_int_product_witness facts) then (
     let p, n, left = Some?.v (constant_int_product_witness facts) in
     lemma_constant_int_product s bc eq other facts p n left)
-  else lemma_multiple_zero_products s bc eq other facts
+  else if multiple_zero_products facts then lemma_multiple_zero_products s bc eq other facts
+  else (
+    let p, q = Some?.v (congruent_int_products_witness facts) in
+    lemma_congruent_int_products s bc eq other facts p q)
 
 let integer_product_equality (facts:list expr) (conclusion:expr) : bool =
   if L.length facts > 29 then false
@@ -3096,21 +3178,6 @@ let lemma_integer_product_unit (#base:sort -> Type0) (s:S.checked_schema) (bc:S.
   if not (T.truth s bc eq other c) then (
     T.lemma_negation s bc eq other R.not_decl c;
     lemma_integer_product_check s bc eq other (R.mk_not_expr c :: facts))
-
-let lemma_product_equality_bounds (x y:expr)
-  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == LA.int_s /\ get_sort y == LA.int_s)
-          (ensures D.scoped [] (int_le x y) /\ get_sort (int_le x y) == bool_sort /\
-                   D.scoped [] (int_ge x y) /\ get_sort (int_ge x y) == bool_sort /\
-                   LA.comparison (int_le x y) == Some (LA.Le, x, y) /\
-                   LA.comparison (int_ge x y) == Some (LA.Ge, x, y)) =
-  assert (LA.application
-    { decl_name = "<="; domain = [LA.int_s; LA.int_s]; range = bool_sort;
-      interp = Some Z3OperatorTags.op_arith_le; int_params = [] }
-    [x; y] bool_sort "<=" Z3OperatorTags.op_arith_le);
-  assert (LA.application
-    { decl_name = ">="; domain = [LA.int_s; LA.int_s]; range = bool_sort;
-      interp = Some Z3OperatorTags.op_arith_ge; int_params = [] }
-    [x; y] bool_sort ">=" Z3OperatorTags.op_arith_ge)
 
 let lemma_integer_product_equality (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                    (eq:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -3767,7 +3834,10 @@ let lemma_check_node_cached (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boo
     else if ite_rewrite node then lemma_ite_rewrite s bc eq other node
     else if product_rewrite node then lemma_product_rewrite s bc eq other node
     else if unused_elimination node then lemma_unused_elimination s bc eq other node
-    else lemma_der_rewrite s bc eq other node
+    else (
+      assert (node.kind == U.DestructiveEquality);
+      assert_norm (binder_rule U.DestructiveEquality);
+      lemma_der_rewrite s bc eq other node)
 
 let lemma_check_node_cached_array (#base:sort -> Type0) (s:S.checked_schema)
                      (bc:S.boolean_carrier base) (eq:T.scalar_model base)
@@ -4276,11 +4346,12 @@ let certified_context (s:S.checked_schema) (doc:P.document) (collected:option (l
    functions and open steps are never collected), and a formula in the
    schema context, which the elaborated assertions require. *)
 let inner_definition (s:S.checked_schema) (b:U.binder_entry) : option (E.definition s) =
-  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts ||
-     not (Some? (expression_budget 4096 b.U.binder_formula)) ||
-     not (D.scoped [] b.U.binder_formula && in_context s b.U.binder_formula) then None
+  if b.U.binder_name <> "sk" || b.U.binder_premises <> [] || Some? b.U.binder_sorts then None
   else match U.classify_fact b.U.binder_formula with
-  | Some (U.Observational x y) -> E.definition_of s x y
+  | Some (U.Observational x y) ->
+    if Some? (expression_budget 4096 x) && Some? (expression_budget 4096 y) &&
+       D.scoped [] b.U.binder_formula && in_context s b.U.binder_formula
+    then E.definition_of s x y else None
   | _ -> None
 
 let rec collect_inner (s:S.checked_schema) (defs:list SK.definition) (bs:list U.binder_entry)

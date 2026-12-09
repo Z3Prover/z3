@@ -5,6 +5,7 @@ from collections import Counter
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -25,8 +26,10 @@ UNSAT = b"; original source and license\n(set-info :status unsat)\n(assert false
 class CheckerSamplingTests(unittest.TestCase):
     def test_extended_cohort_matches_fixed_inputs_and_workflow_count(self):
         root = Path(__file__).resolve().parents[2]
-        corpus = root / "fstar" / "benchmarks" / "smtlib-sample"
+        corpus = Path(os.environ.get("Z3TEST_DIR", root / "z3test")) / "regressions/fstar-checker/smtlib-sample"
         manifest = corpus / "manifest.json"
+        if not manifest.is_file():
+            self.skipTest("requires the z3test F* checker benchmark corpus (set Z3TEST_DIR)")
         document = json.loads(manifest.read_text(encoding="utf-8"))
         counts = {entry["logic"]: count for entry, count in sampler.archive_specs(document)}
         self.assertEqual(counts, {
@@ -42,7 +45,7 @@ class CheckerSamplingTests(unittest.TestCase):
         for path in paths:
             self.assertRegex(path.read_bytes(), sampler.STATUS)
             # Leave room for the checkout directory under Windows MAX_PATH (260).
-            self.assertLessEqual(len(path.relative_to(root).as_posix()), 180)
+            self.assertLessEqual(len(path.relative_to(corpus.parents[2]).as_posix()), 180)
         workflow = (root / ".github" / "workflows" / "pulse-checker-regressions.yml").read_text()
         self.assertIn(f"--expected-cases {sum(counts.values()) - counts['QF_BV']} ", workflow)
         self.assertIn("--skip-logic QF_BV ", workflow)

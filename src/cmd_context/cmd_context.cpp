@@ -359,7 +359,7 @@ ast_manager * ast_context_params::mk_ast_manager() {
     if (m_manager)
         return m_manager;
     ast_manager * r = alloc(ast_manager,
-                            m_proof ? PGM_ENABLED : PGM_DISABLED,
+                            ast_config{m_proof ? PGM_ENABLED : PGM_DISABLED, false, m_ignore_binder_names},
                             m_trace ? m_trace_file_name.c_str() : nullptr);
     if (m_smtlib2_compliant)
         r->enable_int_real_coercions(false);
@@ -1824,9 +1824,12 @@ void cmd_context::push() {
     scoped_ctrl_c ctrlc(eh);
     scoped_timer timer(timeout, &eh);
     scoped_rlimit _rlimit(m().limit(), m_params.rlimit());
+    bool solver_pushed = false;
     try {
-        if (m_solver) 
+        if (m_solver) {
             m_solver->push();
+            solver_pushed = true;
+        }
         if (m_opt)
             m_opt->push();
     }
@@ -1834,6 +1837,14 @@ void cmd_context::push() {
         throw ex;
     }
     catch (z3_exception & ex) {
+        // The solver did not create the scope. Retract it here as well: assertions that are
+        // added to it would otherwise remain in the solver after the scope is popped.
+        if (solver_pushed)
+            m_solver->pop(1);
+        m_mcs.pop_back();
+        if (!m_global_decls)
+            pm().pop(1);
+        m_scopes.pop_back();
         throw cmd_exception(ex.what());
     }
 }

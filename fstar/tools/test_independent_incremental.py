@@ -6,12 +6,13 @@ import io
 import json
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from run_independent_incremental import query_count, run, summarize_log
+from run_independent_incremental import query_count, run, summarize_log, timeout_phase
 from run_checker_regressions import file_sha256
 
 
@@ -123,7 +124,7 @@ class IncrementalAccountingTests(unittest.TestCase):
             checker.write_text(
                 "import sys\n"
                 "assert sys.argv[1:] == ['--definition-replay', '--interactive', "
-                "'--diagnostics', '--timeout-ms', '5']\n"
+                "'--diagnostics', '--phase-timing', '--timeout-ms', '5']\n"
                 "assert '(assert false)' in sys.stdin.read()\n"
                 "print('unsat\\n; proof-check ACCEPT')\n")
             args = argparse.Namespace(
@@ -135,10 +136,52 @@ class IncrementalAccountingTests(unittest.TestCase):
                 self.assertEqual(run(args), 0)
             selection = json.loads((args.output / "selection.json").read_text())
             self.assertEqual(selection["checker_arguments"], args.checker_arg)
+            self.assertTrue(selection['phase_timing'])
             self.assertEqual(selection["checker_sha256"], file_sha256(Path(sys.executable)))
             summary = json.loads((args.output / "summary.json").read_text())
             self.assertEqual(summary["sessions_completed"], 1)
             self.assertEqual(summary["proof_accept"], 1)
+
+    def test_timeout_attribution_uses_the_last_flushed_phase_not_an_earlier_completed_proof(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'stderr'
+            for phase in ('solve', 'marshal', 'check', 'diagnostics'):
+                path.write_text('proof-phase\tquery=1\tphase=complete\tstarted=101.000000\n'
+                                f'proof-phase\tquery=2\tphase={phase}\tstarted=105.000000\n')
+                self.assertEqual(timeout_phase(path, 100, 110),
+                                 {'phase': phase, 'query': 2, 'phase_seconds': 5})
+            for last in ('', 'proof-phase\tquery=1\tphase=complete\tstarted=105.000000\n',
+                         'proof-phase\tquery=2\tphase=check\tstarted=99.000000\n',
+                         'proof-phase\tquery=2\tphase=check\tstarted=111.000000\n',
+                         'proof-phase\tmalformed\n'):
+                path.write_text(last)
+                self.assertEqual(timeout_phase(path, 100, 110), {'phase': 'unattributed'})
+
+    def test_deadline_retains_budget_phase_and_completed_prefix_without_claiming_session_completion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            corpus = root / 'inputs'
+            corpus.mkdir()
+            (corpus / 'case.smt2').write_text('(check-sat)(check-sat)')
+            args = argparse.Namespace(corpus=corpus, corpus_commit='test', checker=Path(sys.executable),
+                checker_arg=[], output=root / 'results', max_cases=0, solver_timeout_ms=5,
+                case_timeout_seconds=10, total_timeout_seconds=30, memory_limit_mb=0)
+
+            def timeout(command, **kwargs):
+                kwargs['stdout'].write(b'unsat\n; proof-check ACCEPT\n')
+                kwargs['stderr'].write(b'proof-phase\tquery=2\tphase=check\tstarted=105.000000\n')
+                raise subprocess.TimeoutExpired(command, kwargs['timeout'])
+
+            with mock.patch('run_independent_incremental.subprocess.run', side_effect=timeout), \
+                    mock.patch('run_independent_incremental.time.time', side_effect=[100, 110]), \
+                    mock.patch('run_independent_incremental.time.monotonic', return_value=0), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(run(args), 0)
+            row = json.loads((args.output / 'results.jsonl').read_text())
+            self.assertEqual(row['outcome'], 'TIMEOUT')
+            self.assertEqual(row['timeout'], {'phase': 'check', 'query': 2,
+                                              'phase_seconds': 5, 'budget_seconds': 10})
+            self.assertEqual(row['queries'], [{'query': 1, 'solver': 'unsat', 'verdict': 'ACCEPT', 'pending': 0}])
 
 
 if __name__ == "__main__":

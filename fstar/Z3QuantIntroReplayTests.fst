@@ -67,6 +67,8 @@ module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module Q = Z3SortedQuantifier
 module N = Z3BooleanNormalForm
+module BG = Z3BinderScopeSyntax
+module I = Z3ProofIndex
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -1815,3 +1817,75 @@ let c5_standard (u:TR.uninterpreted) (uf:TR.symbols u PT.core_schema)
   : Lemma (RD.root_holds u PT.core_schema (TR.standard u PT.core_schema uf) (eq n447_root_l n447_root_r)) =
   TR.lemma_standard_root u PT.core_schema uf;
   c5_valid u (TR.standard u PT.core_schema uf)
+
+let cscope_s : sort = BaseSort "Scope"
+let cscope_f : func_decl =
+  { decl_name = "scope-f"; domain = [cscope_s]; range = cscope_s;
+    interp = None; int_params = [] }
+let cscope_g : func_decl =
+  { decl_name = "scope-g"; domain = [cscope_s]; range = bool_sort;
+    interp = None; int_params = [] }
+let cscope_x : expr =
+  App cscope_f [App cscope_f [App cscope_f [App cscope_f [
+    App cscope_f [App cscope_f [App cscope_f [App cscope_f [Var 0 cscope_s]]]]]]]]
+let cscope_a : expr = App cscope_g [cscope_x]
+let cscope_j : U.judgment = U.Equal cscope_a cscope_a
+let cscope_entry (g:func_decl) (ps:list int) : U.binder_entry =
+  let a = App g [cscope_x] in
+  { U.binder_name = "monotonicity"; binder_formula = Z3ClauseSyntax.mk_eq_expr a a;
+    binder_premises = ps; binder_sorts = None }
+let cscope_fact : NR.congruence_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [cscope_s]
+    (U.Equal cscope_x cscope_x));
+  U.Equal cscope_x cscope_x, [[cscope_s]]
+let cscope_known = I.index_put I.Empty 0 cscope_fact
+let cscope_wrong_fact : NR.congruence_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [cscope_s;bool_sort]
+    (U.Equal cscope_x cscope_x));
+  U.Equal cscope_x cscope_x, [[cscope_s;bool_sort]]
+let cscope_wrong_known = I.index_put I.Empty 0 cscope_wrong_fact
+let cscope_bad_g : func_decl = { cscope_g with domain = [bool_sort] }
+let cscope_bad_a : expr = App cscope_bad_g [cscope_x]
+
+let cscope_budget ()
+  : Lemma (None? (BG.judgment_scoped_within 80 [cscope_s] 1 cscope_j) /\
+           Some? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 80)) =
+  assert_norm (None? (BG.judgment_scoped_within 80 [cscope_s] 1 cscope_j));
+  assert_norm (Some? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 80))
+
+let cscope_rejects ()
+  : Lemma (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_bad_g [0])
+                    (U.Equal cscope_bad_a cscope_bad_a) [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_wrong_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s;cscope_s] 500) /\
+           None? (NR.congruence_scope_at I.Empty (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0;0])
+                    cscope_j [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 0)) =
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_bad_g [0])
+    (U.Equal cscope_bad_a cscope_bad_a) [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_wrong_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s;cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at I.Empty (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0;0])
+    cscope_j [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 0))
+
+let cscope_q : expr = forall_ [cscope_s] cscope_a
+let cscope_entries : list U.binder_entry = [
+  be "refl" (eq cscope_x cscope_x) [];
+  cscope_entry cscope_g [0];
+  bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [1]]
+
+let cscope_certificate () : Lemma (replays (cert cscope_entries 2) cscope_q cscope_q /\
+  malformed (cert [cscope_entry cscope_g [0];
+    bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [0]] 1) cscope_q cscope_q) =
+  assert_norm (replays (cert cscope_entries 2) cscope_q cscope_q);
+  assert_norm (malformed (cert [cscope_entry cscope_g [0];
+    bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [0]] 1) cscope_q cscope_q)

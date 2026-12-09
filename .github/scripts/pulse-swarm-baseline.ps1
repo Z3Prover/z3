@@ -16,7 +16,7 @@ function WslPath([string]$Value) {
 
 $tool = Join-Path $env:GITHUB_WORKSPACE 'pulse-control\fstar\tools\run_swarm_scope.py'
 & wsl.exe --exec python3 (WslPath $tool) --root (WslPath $env:SWARM_ROOT) `
-    --source (WslPath $task.source_directory) --phase $Phase
+    --source (WslPath $task.source_directory) --corpus (WslPath $task.corpus_directory) --phase $Phase
 if ($LASTEXITCODE -ne 0) { throw "$Phase scope replay failed; see retained scope and replay logs." }
 if ($Phase -eq 'baseline') {
     $selection = Get-Content -LiteralPath (Join-Path $task.output_directory 'repair-selection.json') -Raw | ConvertFrom-Json

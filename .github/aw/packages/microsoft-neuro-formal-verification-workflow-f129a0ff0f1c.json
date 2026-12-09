@@ -1,19 +1,19 @@
 {
   "schemaVersion": 1,
   "package": "microsoft/neuro-formal-verification/workflow",
-  "source": "microsoft/neuro-formal-verification/workflow@599726579274cfeb1c0915414b911371527a9870",
-  "resolvedCommit": "599726579274cfeb1c0915414b911371527a9870",
-  "installer": "gh-aw v1.2.2",
+  "source": "microsoft/neuro-formal-verification/workflow@ea8bcabad0a96102a448269c6f76ee0b90fe6bcf",
+  "resolvedCommit": "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf",
+  "installer": "gh-aw v1.4.5",
   "files": [
     {
       "source": ".github/workflows/nfv-pr-review.md",
       "destination": ".github/workflows/nfv-pr-review.md",
-      "sha256": "80b53ba885ed10fed25e654443b8dc9d38fffc7167044c2d8e22bea32d96531d"
+      "sha256": "709ca2395108088f00b67e19e580ca75d6cd9704dfc09e776f33469b0ce6867e"
     },
     {
       "source": ".github/workflows/nfv-source-context.md",
       "destination": ".github/workflows/nfv-source-context.md",
-      "sha256": "811d4e10ad5cc4ea37f07fec2d39eff60f49329be93ade656ea4436bc0c78cfb"
+      "sha256": "9cbf2e8f8d1b4f61cbdff810276690c2f0341c82cf948a788bba449d06b6bbcb"
     }
   ]
 }

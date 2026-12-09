@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>quant-intro: scope evidence, not a missing quantifier law | Z3 Pulse swarm</title><link rel="stylesheet" href="../style.css"></head>
+<body><main>
+  <p><a href="../">Dashboard and proof ticker</a> | <a href="nnf-pos.html">nnf-pos</a> | <a href="nnf-neg.html">nnf-neg</a></p>
+  <h1>quant-intro: the body-equality theorem is already proved</h1>
+  <p><strong>Evidence:</strong> round 47557796945, source
+    <code>2330c93b7647feac4955824644114c0920fba521</code>, attributes 15 pending quant-intro
+    occurrences in complete diagnosed baselines. The measured cases below are not evidence that
+    all 15 have the same cause.</p>
+  <h2>What the small checker needs</h2>
+  <p>Let the body premise establish A=B at every environment of
+    <code>rev(bs) ++ scope</code>. For every outer environment, all tuples satisfy A iff all tuples
+    satisfy B, and a witness for A is also a witness for B in either direction. Therefore the two
+    forall bodies, or the two exists bodies, have equal truth under identical binder sorts and kind.
+    No fresh symbol or model extension is needed for this congruence step.</p>
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
+    checks the matching body premise and exact binder/kind/result-sort conditions.
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1693-L1731"><code>lemma_quantifier_ok</code></a>
+    already proves the environment-extension argument. A body fact at just the closed root scope,
+    or an environment with merely the same length, is insufficient.</p>
+  <p><strong>Combined validation update:</strong>
+    <a href="binder-replay.html#integration-47594485521">integrated revision 1af9d0a98</a> passes both
+    Match-3 queries. Match-5 now has only sk 66 pending; quant-intro 59/227 and nnf-neg 67 are absent.
+    This is measured complete replay, not a claim that every quant-intro certificate is supported.</p>
+  <h2>Measured pre-integration blockers and validated outcome</h2>
+  <table><thead><tr><th>Input / query 1</th><th>First failure and costs</th><th>Next action</th></tr></thead><tbody>
+    <tr><td>Match-3, outer 80</td><td>All 137 local rules pass. Internal monotonicity 133 has 74,923 after charges; left endpoint costs 60,872, leaving 14,051 for a right endpoint costing 61,027.</td><td>Both queries now ACCEPT in combined replay. The historical alternative cache patch was not added and is not needed to clear this observed trace. Preserve wrong-scope/sort refusal tests.</td></tr>
+    <tr><td>Match-5, outer 59</td><td>Local semantic replay passes. Internal 508/trans has 184,472 before its charge; endpoints individually cost 103,148 and 103,743.</td><td>Candidate e641bc7b is now integrated with the other improvements. Complete combined diagnostics have no pending quant-intro occurrence here.</td></tr>
+    <tr><td>Match-5, outer 227</td><td>Local semantic replay passes. Internal 128/quant-intro has 10,344 before its charge; either endpoint costs 101,052. Earlier application scope traversal costs 7,030,111.</td><td>The combined replay also has no pending quant-intro occurrence at 227; only top-level sk 66 remains. Localize its first failed guard instead of adding another body-equality theorem.</td></tr>
+  </tbody></table>
+  <p>These are work-counter charges, not timings. The baseline guard repeatedly traverses large
+    endpoints. The new refined application rule checks both domains and identical declarations,
+    consumes changed-argument premises in order, and reuses their exact-scope facts. Unchanged
+    arguments are checked once. A separate semantic congruence check still proves the endpoints
+    equal. The original pass remains first; the quant-intro-root fallback gets another bounded
+    attempt. Numeric limits are unchanged, but extra work is possible; no speedup is established.</p>
+  <h2>How to analyze another pending quant-intro</h2>
+  <ol>
+    <li>Extract the actual root and earlier premises. Check kind, ordered binder lists, body Boolean
+      sorts, exact body endpoints, scope extension and root judgment before proposing a new lemma.</li>
+    <li>Run backward demanded scopes, forward scope checks and local semantic replay independently
+      at their original bounds. Retain the first failing used inner index and complete ordered sorts.</li>
+    <li>If both endpoints pass alone but fail with cumulative remaining work, test reuse of already
+      proved scoped endpoints or derive parent scope from scoped children. Keep all semantic checks.</li>
+    <li>If local semantics fail, identify the exact inner recognizer or unavailable certified equation;
+      the root's easy quantifier theorem cannot repair an unjustified child step.</li>
+  </ol>
+  <h2>Acceptance and negative regressions</h2>
+  <p>Keep same-length different scopes, incorrect domains, non-Boolean bodies, reversed binders,
+    wrong quantifier kind, a wrong body premise, missing/extra premises, zero work and self/forward
+    indices in the refusal suite. Preserve the same incremental UNSAT/SAT queries and every previous
+    ACCEPT. The new Match-5 candidate passed fresh 381-source verification and native/85-CLI tests
+    separately, changing PARTIAL 4 to 2. Combined validation passes 381 sources and native/86-CLI tests,
+    with complete replay changing 4 to 1: sk 66 remains and nnf-neg 67 is cleared.</p>
+  <p><a href="binder-replay.html#round-47557796945">Exact Match-5 input hash, source links, patch and probe artifacts</a> |
+    <a href="binder-replay.html#validated-cache-candidate">Match-3 input hash and historical cache candidate</a> |
+    <a href="nnf.html#structural-blockers">Shared proof/diagnostic protocol</a></p>
+</main></body></html>
