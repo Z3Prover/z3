@@ -226,5 +226,7 @@ void tst_macro_decl_parameter() {
     for (char const* t : tactics) {
         tst_api(t, false, "(tc x y)");
         tst_api(t, true, "(tc x y)");
+        // the expansion of a macro depends on its definition
+        tst_api(t, true, "(r x y)");
     }
 }
