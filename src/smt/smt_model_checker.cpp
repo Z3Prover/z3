@@ -516,8 +516,13 @@ namespace smt {
                 func_interp* fi = mdl.get_func_interp(f);
                 return fi && fi->get_else() && m.is_false(fi->get_else());
             }
+            // the interpretation of a partial order is a partial order over the entire universe:
+            // the reflexive transitive closure of an acyclic set of edges.
+            bool is_po_model(app* f) const {
+                return sp.is_po(f) && mdl.has_interpretation(f->get_decl());
+            }
             void operator()(app* f) {
-                found |= sp.is_special_relation(f) && !(sp.is_tc(f) && is_exact(f->get_decl()));
+                found |= sp.is_special_relation(f) && !is_po_model(f) && !(sp.is_tc(f) && is_exact(f->get_decl()));
             }
             void operator()(expr* e) {}
         };
