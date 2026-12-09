@@ -153,3 +153,7 @@ fstar/build_cache/
 fstar/build_extract/
 
 /.github/cao/dashboard/
+
+# cracktro skill install and scratch
+.agents/skills/cracktro/
+.cracktro-work/

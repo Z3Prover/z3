@@ -247,7 +247,7 @@ static void check_arithmetic_normalization() {
                 expr* lhs = nullptr, *rhs = nullptr;
                 VERIFY(m.is_eq(formulas.get_formula(0), lhs, rhs));
                 bool normalized = arith.is_zero(lhs) || arith.is_zero(rhs);
-                VERIFY(normalized == (arith_lhs == l_true));
+                VERIFY(normalized);
                 if (proofs) {
                     proof_checker checker(m);
                     expr_ref_vector side_conditions(m);

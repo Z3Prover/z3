@@ -40,9 +40,9 @@ static void check_arith_ineq_lhs() {
     ast_manager m;
     reg_decl_plugins(m);
     arith_util a(m);
-    for (bool lhs : {false, true}) {
+    for (bool ineq_lhs : {false, true}) for (bool lhs : {false, true}) {
         params_ref p;
-        p.set_bool("arith_ineq_lhs", true);
+        p.set_bool("arith_ineq_lhs", ineq_lhs);
         p.set_bool("arith_lhs", lhs);
         th_rewriter rw(m, p);
         expr_ref eq = parse_fml(m, "(= (+ x y) (+ a b))");
@@ -51,9 +51,9 @@ static void check_arith_ineq_lhs() {
         rw(le);
         expr *left = nullptr, *right = nullptr;
         ENSURE(m.is_eq(eq, left, right));
-        ENSURE((a.is_numeral(left) || a.is_numeral(right)) == lhs);
+        ENSURE((a.is_numeral(left) || a.is_numeral(right)) == (lhs || ineq_lhs));
         ENSURE(a.is_le(le, left, right));
-        ENSURE(a.is_numeral(right));
+        ENSURE(a.is_numeral(right) == (lhs || ineq_lhs));
     }
 }
 
