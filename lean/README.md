@@ -264,6 +264,8 @@ so a conflict on facts with dependencies in `D` is impossible
 | `ViewProduct.lean` | `view_witness::check`, `product_nonempty`, `minimize_core` | `productCheck_sound`, `product_refutes`, `WalkInv.product_conflict` |
 | `MemSplit.lean` | `mem_monadic_split`, `mem_char_split`, the `is_dead` conflict | `memSplit_sound`, `run_exhaustive`, `WalkInv.memSplit`, `WalkInv.memSplit_conflict`, `WalkInv.charSplit` |
 | `Monadic.lean` | `seq::monadic`, `mem_leaf_split` | `monSearch_refutes`, `refuted_sound`, `CoreRun.spec`, `WalkInv.leaf_conflict`, `WalkInv.decline` |
+| `ProfileAbs.lean` | `seq::profile_abs`, the residues of `#σ(w) mod m` over the words of a regex | `run_sound`, `residuesIn_sound`, `memoOK_init` |
+| `LetterCount.lean` | `check_letter_conflict`, the letter-count refutation of the mem facet | `search_iff`, `check_sound`, `WalkInv.letter_conflict` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -271,7 +273,10 @@ contract of the cofactor functions (`Transitions.Contract`, which
 (`SplitOracle.Sound`, `MonOracle.Sound`). Among them, a live-state search
 that does not fail has found every live state (`LiveSound`,
 `LiveComplete`), and a run of `mem_split` that gives up is not a
-refutation (`run_cut`). Not modelled yet: the rules of the eq facet beyond
+refutation (`run_cut`). The letter-count check assumes that `is_range`
+classifies character classes correctly (`ClassInfoSound`), and that the
+language of each membership's view lies in that of the Z3 regex that
+`profile_abs` reads. Not modelled yet: the rules of the eq facet beyond
 substitution, powers (`seq.power`), and model construction.
 
 ## Audit preprocessing
