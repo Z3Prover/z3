@@ -47,26 +47,28 @@ module Z3QuantIntroReplayTests
    refinement error. *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
-module D = Z3Definitions
+module D = Z3DefinitionSyntax
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SR = Z3SortedRoot
 module SP = Z3SortedProof
 module DT = Z3SortedDatatype
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
 module NR = Z3NnfReplay
 module RD = Z3SortedRootDocument
 module PT = Z3SortedProofTests
-module BR = Z3BooleanRewrite
+module BR = Z3BooleanRewriteSyntax
 module B = Z3BoundedBoolEquiv
 module Q = Z3SortedQuantifier
 module N = Z3BooleanNormalForm
+module BG = Z3BinderScopeSyntax
+module I = Z3ProofIndex
 
 (* ---------------------------------------------------------------------- *)
 (* Shapes                                                                   *)
@@ -341,11 +343,16 @@ let a6_regrouped ()
   : Lemma (not (Z3SortedArithmetic.equivalent a6_l a6_r) /\ not (NR.propositional_at 2 a6_l a6_r) /\
            NR.regrouped a6_l a6_r /\ NR.rewrite_ok a6_l a6_r /\
            replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r)) =
-  assert_norm (not (Z3SortedArithmetic.equivalent a6_l a6_r));
-  assert_norm (not (NR.propositional_at 2 a6_l a6_r));
-  assert_norm (NR.regrouped a6_l a6_r);
-  assert_norm (NR.rewrite_ok a6_l a6_r);
-  assert_norm (replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r))
+  assert (not (Z3SortedArithmetic.equivalent a6_l a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.propositional_at 2 a6_l a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (NR.regrouped a6_l a6_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (NR.rewrite_ok a6_l a6_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (replays (a6_cert a6_l a6_r) (forall_ [term] a6_l) (forall_ [term] a6_r)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let a6_shapes : list (expr & expr) = [
   mk_or [g_ "g1"; g_ "g2"; g_ "g3"; g_ "g4"], mk_or [mk_or [g_ "g1"; g_ "g2"]; mk_or [g_ "g3"; g_ "g4"]];
@@ -444,8 +451,10 @@ let b15_shape (k:nat) : expr & expr =
 let b15_depth_admission ()
   : Lemma (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094)) /\
            not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095)))) =
-  assert_norm (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094)));
-  assert_norm (not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095))))
+  assert (NR.regrouped (fst (b15_shape 4094)) (snd (b15_shape 4094))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (not (NR.regrouped (fst (b15_shape 4095)) (snd (b15_shape 4095)))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 (* A7 the ITE laws of bool_rewriter::mk_ite_core (NR.ite_rewritten) at every
    result sort. First the captured term-ITE leaves of the 9af capture,
@@ -1113,8 +1122,10 @@ let a7_captured_n3021 ()
 let a7_captured_n3010 ()
   : Lemma (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs /\
            ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs) =
-  assert_norm (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs);
-  assert_norm (ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs)
+  assert (NR.ite_rewritten n3010_lhs n3010_rhs /\ NR.rewrite_ok n3010_lhs n3010_rhs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (ite_replays base1_bs (Var 0 term_s) n3010_lhs n3010_rhs) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let a7_captured_n447 ()
   : Lemma (NR.ite_rewritten n447_lhs n447_rhs /\ NR.rewrite_ok n447_lhs n447_rhs /\
@@ -1173,7 +1184,9 @@ let ite_laws (x y:expr) : list (expr & expr) = [
   ite_ ic1 (ite_ ic2 x y) y, ite_ (mk_and [ic1; ic2]) x y;
   ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [ic1; ic3; ic2]) x y;
   ite_ (mk_and [ic1; ic3]) (ite_ (mk_and [ic2; ic4]) x y) y, ite_ (mk_and [ic1; ic3; ic2; ic4]) x y;
-  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [mk_and [ic1; ic3]; ic2]) x y]
+  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) y, ite_ (mk_and [mk_and [ic1; ic3]; ic2]) x y;
+  ite_ ic1 (ite_ ic2 x y) x, ite_ (mk_and [ic1; neg ic2]) y x;
+  ite_ (mk_and [ic1; ic3]) (ite_ ic2 x y) x, ite_ (mk_and [ic1; ic3; neg ic2]) y x]
 
 let arr_s : sort = ArraySort [integer] term
 
@@ -1194,8 +1207,8 @@ let a7_ok (lr:expr & expr) : bool =
   ite_replays [term] (ite_h (fst lr)) (fst lr) (snd lr)
 
 let a7_every_sort ()
-  : Lemma (L.length ite_cases == 42 /\ L.for_all a7_ok ite_cases /\ L.for_all scoped_pair ite_cases) =
-  assert_norm (L.length ite_cases == 42);
+  : Lemma (L.length ite_cases == 54 /\ L.for_all a7_ok ite_cases /\ L.for_all scoped_pair ite_cases) =
+  assert_norm (L.length ite_cases == 54);
   assert_norm (L.for_all a7_ok ite_cases);
   assert_norm (L.for_all scoped_pair ite_cases)
 
@@ -1311,6 +1324,39 @@ let b16_ite_mutants ()
   assert_norm (L.for_all ite_refused b16_mutants);
   assert_norm (L.for_all scoped2 b16_mutants);
   assert_norm (ite_refused b16_inner_sort /\ not (D.scoped scope2 (fst b16_inner_sort)))
+
+let complement_merge_mutants : list (expr & expr) = [
+  ite_ mc1 (ite_ mc2 t0 t1) t0, ite_ (mk_and [mc1; mc2]) t1 t0;
+  ite_ mc1 (ite_ mc2 t0 t1) t0, ite_ (mk_and [mc1; neg mc2]) t0 t1;
+  ite_ mc1 (ite_ mc2 t0 t1) t1, ite_ (mk_and [mc1; neg mc2]) t1 t0;
+  ite_ mc1 (App twin_if [mc2; t0; t1]) t0, ite_ (mk_and [mc1; neg mc2]) t1 t0]
+
+let complement_merge_rejects_mutants ()
+  : Lemma (L.for_all ite_refused complement_merge_mutants /\
+           L.for_all scoped2 complement_merge_mutants) =
+  assert_norm (L.for_all ite_refused complement_merge_mutants);
+  assert_norm (L.for_all scoped2 complement_merge_mutants)
+
+let complement_bound_l : expr = ite_ rb_cond (ite_ mc2 t0 rb_a) t0
+let complement_bound_r : expr = ite_ (mk_and [rb_cond; neg mc2]) rb_a t0
+let complement_bound_cert : U.binder_certificate =
+  ite_cert [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r
+let complement_forward : U.binder_certificate =
+  cert (be "rewrite" (eq complement_bound_l complement_bound_r) [1] ::
+        L.tl complement_bound_cert.U.binder_entries) 2
+
+let complement_merge_preserves_certificate_guards ()
+  : Lemma (
+      ite_replays [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r /\
+      ite_pending [term; integer] (ite_h complement_bound_l) complement_bound_l complement_bound_r /\
+      malformed complement_forward
+        (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_l))
+        (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_r))) =
+  assert_norm (ite_replays [integer; term] (ite_h complement_bound_l) complement_bound_l complement_bound_r);
+  assert_norm (ite_pending [term; integer] (ite_h complement_bound_l) complement_bound_l complement_bound_r);
+  assert_norm (malformed complement_forward
+    (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_l))
+    (forall_ [integer; term] (eq (ite_h complement_bound_l) complement_bound_r)))
 
 (* ---------------------------------------------------------------------- *)
 (* B. Mutants: the actual replay verdicts                                   *)
@@ -1746,13 +1792,18 @@ let c5_ite_node ()
            RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified /\
            RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
              RD.RootPending 1) =
-  assert_norm (not (old_paths (qi_node n447_cert n447_root_l n447_root_r)));
-  assert_norm (SP.check_node PT.core_schema [] (qi_node n447_cert n447_root_l n447_root_r) ==
-               checked n447_root_l n447_root_r);
-  assert_norm (RD.certificate_covered (S.signature PT.core_schema) (U.QuantifierIntroduction n447_cert));
-  assert_norm (RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
-               RD.RootPending 1)
+  assert (not (old_paths (qi_node n447_cert n447_root_l n447_root_r))) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (SP.check_node PT.core_schema [] (qi_node n447_cert n447_root_l n447_root_r) ==
+               checked n447_root_l n447_root_r) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.certificate_covered (S.signature PT.core_schema) (U.QuantifierIntroduction n447_cert)) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema (refutation n447_cert n447_root_l n447_root_r) == RD.RootCertified) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ());
+  assert (RD.check_root_document PT.core_schema (refutation n447_mutant_cert n447_root_l n447_mutant_root) ==
+               RD.RootPending 1) by
+    (FStar.Tactics.V2.norm [nbe; delta; iota; zeta; primops]; FStar.Tactics.V2.trivial ())
 
 let c5_valid (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
   : Lemma (requires TR.root_model u PT.core_schema i)
@@ -1766,3 +1817,75 @@ let c5_standard (u:TR.uninterpreted) (uf:TR.symbols u PT.core_schema)
   : Lemma (RD.root_holds u PT.core_schema (TR.standard u PT.core_schema uf) (eq n447_root_l n447_root_r)) =
   TR.lemma_standard_root u PT.core_schema uf;
   c5_valid u (TR.standard u PT.core_schema uf)
+
+let cscope_s : sort = BaseSort "Scope"
+let cscope_f : func_decl =
+  { decl_name = "scope-f"; domain = [cscope_s]; range = cscope_s;
+    interp = None; int_params = [] }
+let cscope_g : func_decl =
+  { decl_name = "scope-g"; domain = [cscope_s]; range = bool_sort;
+    interp = None; int_params = [] }
+let cscope_x : expr =
+  App cscope_f [App cscope_f [App cscope_f [App cscope_f [
+    App cscope_f [App cscope_f [App cscope_f [App cscope_f [Var 0 cscope_s]]]]]]]]
+let cscope_a : expr = App cscope_g [cscope_x]
+let cscope_j : U.judgment = U.Equal cscope_a cscope_a
+let cscope_entry (g:func_decl) (ps:list int) : U.binder_entry =
+  let a = App g [cscope_x] in
+  { U.binder_name = "monotonicity"; binder_formula = Z3ClauseSyntax.mk_eq_expr a a;
+    binder_premises = ps; binder_sorts = None }
+let cscope_fact : NR.congruence_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [cscope_s]
+    (U.Equal cscope_x cscope_x));
+  U.Equal cscope_x cscope_x, [[cscope_s]]
+let cscope_known = I.index_put I.Empty 0 cscope_fact
+let cscope_wrong_fact : NR.congruence_scope_fact =
+  assert_norm (Z3BinderScopeIndependent.binder_judgment_scoped [cscope_s;bool_sort]
+    (U.Equal cscope_x cscope_x));
+  U.Equal cscope_x cscope_x, [[cscope_s;bool_sort]]
+let cscope_wrong_known = I.index_put I.Empty 0 cscope_wrong_fact
+let cscope_bad_g : func_decl = { cscope_g with domain = [bool_sort] }
+let cscope_bad_a : expr = App cscope_bad_g [cscope_x]
+
+let cscope_budget ()
+  : Lemma (None? (BG.judgment_scoped_within 80 [cscope_s] 1 cscope_j) /\
+           Some? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 80)) =
+  assert_norm (None? (BG.judgment_scoped_within 80 [cscope_s] 1 cscope_j));
+  assert_norm (Some? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 80))
+
+let cscope_rejects ()
+  : Lemma (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_bad_g [0])
+                    (U.Equal cscope_bad_a cscope_bad_a) [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_wrong_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s;cscope_s] 500) /\
+           None? (NR.congruence_scope_at I.Empty (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0;0])
+                    cscope_j [cscope_s] 500) /\
+           None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+                    cscope_j [cscope_s] 0)) =
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_bad_g [0])
+    (U.Equal cscope_bad_a cscope_bad_a) [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_wrong_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s;cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at I.Empty (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0;0])
+    cscope_j [cscope_s] 500));
+  assert_norm (None? (NR.congruence_scope_at cscope_known (cscope_entry cscope_g [0])
+    cscope_j [cscope_s] 0))
+
+let cscope_q : expr = forall_ [cscope_s] cscope_a
+let cscope_entries : list U.binder_entry = [
+  be "refl" (eq cscope_x cscope_x) [];
+  cscope_entry cscope_g [0];
+  bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [1]]
+
+let cscope_certificate () : Lemma (replays (cert cscope_entries 2) cscope_q cscope_q /\
+  malformed (cert [cscope_entry cscope_g [0];
+    bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [0]] 1) cscope_q cscope_q) =
+  assert_norm (replays (cert cscope_entries 2) cscope_q cscope_q);
+  assert_norm (malformed (cert [cscope_entry cscope_g [0];
+    bq "quant-intro" [cscope_s] (eq cscope_q cscope_q) [0]] 1) cscope_q cscope_q)

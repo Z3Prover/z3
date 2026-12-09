@@ -3,8 +3,8 @@ module Z3PulseArithmeticRewriteTests
 
 open Pulse.Lib.Pervasives
 open Z3AstTheory
-open Z3ValueTheory
-open Z3ResolutionProofTheory
+open Z3OperatorTags
+open Z3ClauseSyntax
 open Z3PulseProofChecker
 module A = Z3LinearArithmeticAst
 module C = Z3FocusedArithmeticRewrite

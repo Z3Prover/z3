@@ -187,6 +187,15 @@ namespace stx {
         virtual bool contributes_to_signature() const { return false; }
 
         virtual void append_constraints(vector<constraint_i const*>& out) const {}
+
+        // Monotone count of queries this facet answered from state outside
+        // the signature, e.g. an entailment proved by branch-local
+        // arithmetic facts. A non-contributing facet may report
+        // is_satisfied() while holding such state (consistent, not empty);
+        // ignoring it is sound only while no step is justified by it. The
+        // engine therefore does not cache the verdict of a node whose own
+        // steps raised this count, nor the verdicts of its ancestors.
+        virtual unsigned num_hidden_entailments() const { return 0; }
     };
 
     /**
@@ -248,10 +257,16 @@ namespace stx {
         //   - on failure (no more branches): must not touch the node, and
         //     returns false (the driver undoes the scope it pre-pushed for
         //     this call).
+        // After `next()` returns false the driver consults `gave_up()`.
+        // false: the branches are exhausted, so if all of them failed the
+        // node is refuted. true: the iterator stopped early (a resource
+        // bound, or a branch it could not decide), so the failed branches
+        // prove nothing and the node is reported as unknown.
         class split_iterator_i {
         public:
             virtual ~split_iterator_i() = default;
             virtual bool next(edge& out) = 0;
+            virtual bool gave_up() const { return false; }
         };
 
         // Deterministic, non-branching simplification. Must be confluent:
@@ -446,6 +461,9 @@ namespace stx {
                 // dependency of their own - each contributing branch
                 // already recorded its own dependency when it hit its
                 // conflict - so there is nothing new to add to the vector.
+                // A cache hit counts as a leaf conflict: it carries the
+                // dependency of the core it matched, whose leaves need not
+                // occur in any conflict recorded so far.
                 if (dep)
                     m_conflict_deps.push_back(dep);
             }
@@ -524,6 +542,9 @@ namespace stx {
             scoped_ptr<split_iterator_i>           m_iter;                // resumable remaining branches, if any
             edge                                   m_last_edge;
             char const*                            m_split_rule = nullptr;
+            // cache_eligible() of a conflict raised inside a split's scope,
+            // evaluated before that scope is popped.
+            bool                                   m_split_conflict_eligible = false;
         };
 
         unsigned                              m_next_facet_id = 0;
@@ -544,6 +565,10 @@ namespace stx {
         // `depth_cutoff` instead of overflowing the native stack.
         unsigned                               m_raw_dfs_depth = 0;
         static const unsigned                  m_max_raw_dfs_depth = 3000;
+        // Hidden entailments (facet_i::num_hidden_entailments) already
+        // charged to returned dfs() calls; lets each call separate the
+        // queries made by its own steps from those of its descendants.
+        unsigned                               m_hidden_charged = 0;
         // Starting bound for solve()'s doubling loop. This is a
         // performance floor only; deeper retries still happen normally on
         // `depth_cutoff`.
@@ -561,7 +586,8 @@ namespace stx {
         // Each cache entry is an owned vector of constraint_store ids - an
         // over-approximate unsat core (no minimization pass), captured from
         // the active, non-vacuous, signature-contributing content of a node
-        // that just closed unsat.
+        // that just closed unsat - together with that node's conflict
+        // dependency, which justifies later hits (see core_dependency()).
         //
         // Lookup is a *subset* check via one-watched-literal bookkeeping
         // (mirroring SAT's two-watched-literal scheme, but detecting a set
@@ -636,6 +662,7 @@ namespace stx {
         struct unsat_core_entry {
             vector<unsigned> lits;   // over-approximate unsat core, as constraint-store ids
             unsigned         watch;  // index into lits currently registered in m_watch_list
+            dep_tracker      dep;    // conflict dependency of the node the core was taken from
         };
         vector<unsat_core_entry>                          m_unsat_cores;
         // constraint-store id -> indices (into m_unsat_cores) of cores
@@ -651,6 +678,8 @@ namespace stx {
         // depend on that excluded state, so it must not be cached or used
         // to prune via the cache - the node simply opts out, forfeiting
         // its own caching benefit without risking an unsound hit elsewhere.
+        // A facet that is satisfied but not empty must in addition count
+        // every use of its state (see facet_i::num_hidden_entailments).
         bool cache_eligible(node const& n) const {
             for (facet_id id = 0; id < n.num_facets(); ++id) {
                 if (!n.has_facet(id))
@@ -660,6 +689,14 @@ namespace stx {
                     return false;
             }
             return true;
+        }
+
+        unsigned hidden_entailments(node const& n) const {
+            unsigned k = 0;
+            for (facet_id id = 0; id < n.num_facets(); ++id)
+                if (n.has_facet(id))
+                    k += n.facet(id).num_hidden_entailments();
+            return k;
         }
 
         // Canonical constraint list: concatenate every contributing
@@ -729,7 +766,9 @@ namespace stx {
         // node's full constraint set (see the watch-list comment above
         // `m_unsat_cache_enabled`). Ineligible/trivial (empty) nodes never
         // hit.
-        bool cache_lookup(node const& n) {
+        // On a hit, `hit_dep` justifies the conflict (see core_dependency()).
+        bool cache_lookup(node const& n, dep_tracker& hit_dep) {
+            hit_dep = nullptr;
             if (!m_unsat_cache_enabled || m_proof_tracker || !cache_eligible(n))
                 return false;
             vector<constraint_i const*> cs = compute_constraints(n);
@@ -751,6 +790,7 @@ namespace stx {
                     auto core_idx = m_watch_list[id][j];
                     if (!try_rewatch(core_idx, cs)) {
                         ++m_stats.m_num_cache_hits;
+                        hit_dep = core_dependency(core_idx, cs);
                         return true;
                     }
                 }                
@@ -858,8 +898,26 @@ namespace stx {
                 ids.push_back(m_constraint_store.intern(*c));
             unsigned idx = m_unsat_cores.size();
             unsigned watch_id = ids[0];
-            m_unsat_cores.push_back({ std::move(ids), 0 });
+            m_unsat_cores.push_back({ std::move(ids), 0, n.conflict_dep() });
             watch(watch_id, idx);
+        }
+
+        // Dependency of a hit on core `core_idx` at a node with
+        // constraints `cs`. The core matches by content, and the node's
+        // matching facts may rest on other leaves than those it was taken
+        // from, so their dependencies are joined in. The stored dependency
+        // adds the leaves of the original refutation that no fact carries,
+        // such as outer literals queried by a plugin. Those are fixed
+        // within the solve() that recorded the core, and the cache does
+        // not outlive it.
+        dep_tracker core_dependency(unsigned core_idx, vector<constraint_i const*> const& cs) {
+            unsat_core_entry const& e = m_unsat_cores[core_idx];
+            dep_tracker d = e.dep;
+            unsigned id;
+            for (constraint_i const* c : cs)
+                if (m_constraint_store.find(*c, id) && e.lits.contains(id))
+                    d = m_dep_mgr.mk_join(d, static_cast<dep_tracker>(c->dep_handle()));
+            return d;
         }
 
         unsigned unsat_cache_size() const {
@@ -1034,6 +1092,7 @@ namespace stx {
                     if (m_proof_tracker)
                         m_proof_tracker->finish_step(n, sp->name(), committed);
                     if (n.is_conflict()) {
+                        frame.m_split_conflict_eligible = cache_eligible(n);
                         return false;
                     }
                     if (committed) {
@@ -1064,6 +1123,7 @@ namespace stx {
                     if (m_proof_tracker)
                         m_proof_tracker->finish_step(n, sp->name(), committed);
                     if (n.is_conflict()) {
+                        frame.m_split_conflict_eligible = cache_eligible(n);
                         return false;
                     }
                     if (committed) {
@@ -1113,6 +1173,17 @@ namespace stx {
             if (m_proof_tracker)
                 m_proof_tracker->begin(n, in_edge ? in_edge->rule_name() : nullptr);
 
+            // Hidden entailments raised by this node's own steps
+            // (propagation, splitting, resuming its split), i.e. excluding
+            // those already charged to child calls. A verdict justified by
+            // them is not a function of the signature: it is not cached and
+            // is reported impure to the parent.
+            unsigned const hidden_start = hidden_entailments(n);
+            unsigned const charged_start = m_hidden_charged;
+            auto own_hidden = [&]() {
+                return hidden_entailments(n) - hidden_start - (m_hidden_charged - charged_start);
+            };
+
             // --- dot trace: open this node's record, linked to the
             // current path via m_dot_stack, before any children recurse.
             int dot_id = dot_trace_open(in_edge);
@@ -1123,9 +1194,10 @@ namespace stx {
             simplify_result sr = propagate_to_fixpoint(n);
 
             bool cache_hit = false;
+            dep_tracker hit_dep = nullptr;
             if (!m_limit.is_canceled() && sr != simplify_result::conflict && sr != simplify_result::satisfied &&
-                cache_lookup(n)) {
-                n.set_conflict(br_children_failed, nullptr);
+                cache_lookup(n, hit_dep)) {
+                n.set_conflict(br_children_failed, hit_dep);
                 sr = simplify_result::conflict;
                 cache_hit = true;
             }
@@ -1137,7 +1209,7 @@ namespace stx {
             }
             else if (sr == simplify_result::conflict) {
                 result = search_result::unsat;
-                pure_out = cache_eligible(n);
+                pure_out = cache_eligible(n) && own_hidden() == 0;
                 if (pure_out && !cache_hit)
                     cache_insert(n);
             }
@@ -1158,7 +1230,10 @@ namespace stx {
                     }
                     else if (n.is_conflict()) {
                         result = search_result::unsat;
-                        pure_out = cache_eligible(n);
+                        // The conflict was raised inside a split's scope,
+                        // which is gone now; its eligibility was checked
+                        // there (see extend_node).
+                        pure_out = frame.m_split_conflict_eligible && cache_eligible(n) && own_hidden() == 0;
                         if (pure_out)
                             cache_insert(n);
                     }
@@ -1194,6 +1269,8 @@ namespace stx {
                         else if (cr == search_result::unknown)
                             saw_unknown = true;
                         have_branch = frame.m_iter && advance_iter(*frame.m_iter, cur_edge, frame.m_split_rule);
+                        if (!have_branch && frame.m_iter && frame.m_iter->gave_up())
+                            saw_unknown = true;   // unexplored branches remain
                     }
                     if (result != search_result::sat) {
                         result = m_limit.is_canceled() ? search_result::unknown
@@ -1205,13 +1282,14 @@ namespace stx {
                             for (dep_tracker d : n.conflict_deps())
                                 joined = m_dep_mgr.mk_join(joined, d);
                             n.set_conflict(br_children_failed, joined);
-                            pure_out = all_children_pure && cache_eligible(n);
+                            pure_out = all_children_pure && cache_eligible(n) && own_hidden() == 0;
                             if (pure_out)
                                 cache_insert(n);
                         }
                     }
                 }
             }
+            m_hidden_charged += own_hidden();
             dot_trace_close(dot_id, result, n);
             if (m_proof_tracker)
                 m_proof_tracker->end(n, result);

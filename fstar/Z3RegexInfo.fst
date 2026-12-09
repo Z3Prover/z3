@@ -961,30 +961,30 @@ let rec lemma_compute_info_interpreted_sound (#a:eqtype) (sl sl':seq_lit a) (e:e
          | [r1; r2] ->
            lemma_compute_info_interpreted_sound sl sl' r1;
            lemma_compute_info_interpreted_sound sl sl' r2;
-           (match compute_info sl r1, compute_info sl r2, to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
-            | Some i1, Some i2, Some l1, Some l1', Some l2, Some l2' ->
-              if i1.interpreted && i2.interpreted then lemma_inter_cong l1 l1' l2 l2'
-            | _, _, _, _, _, _ -> ())
+           if is_interpreted (compute_info sl r1) && is_interpreted (compute_info sl r2) then
+             (match to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
+              | Some l1, Some l1', Some l2, Some l2' -> lemma_inter_cong l1 l1' l2 l2'
+              | _, _, _, _ -> ())
          | _ -> ())
       else if is_re_op f Re_diff then
         (match args with
          | [r1; r2] ->
            lemma_compute_info_interpreted_sound sl sl' r1;
            lemma_compute_info_interpreted_sound sl sl' r2;
-           (match compute_info sl r1, compute_info sl r2, to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
-            | Some i1, Some i2, Some l1, Some l1', Some l2, Some l2' ->
-              if i1.interpreted && i2.interpreted then lemma_diff_cong l1 l1' l2 l2'
-            | _, _, _, _, _, _ -> ())
+           if is_interpreted (compute_info sl r1) && is_interpreted (compute_info sl r2) then
+             (match to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
+              | Some l1, Some l1', Some l2, Some l2' -> lemma_diff_cong l1 l1' l2 l2'
+              | _, _, _, _ -> ())
          | _ -> ())
       else if is_re_op f Re_xor then
         (match args with
          | [r1; r2] ->
            lemma_compute_info_interpreted_sound sl sl' r1;
            lemma_compute_info_interpreted_sound sl sl' r2;
-           (match compute_info sl r1, compute_info sl r2, to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
-            | Some i1, Some i2, Some l1, Some l1', Some l2, Some l2' ->
-              if i1.interpreted && i2.interpreted then lemma_xor_cong l1 l1' l2 l2'
-            | _, _, _, _, _, _ -> ())
+           if is_interpreted (compute_info sl r1) && is_interpreted (compute_info sl r2) then
+             (match to_lang sl r1, to_lang sl' r1, to_lang sl r2, to_lang sl' r2 with
+              | Some l1, Some l1', Some l2, Some l2' -> lemma_xor_cong l1 l1' l2 l2'
+              | _, _, _, _ -> ())
          | _ -> ())
       else if is_re_op f Re_loop then
         (match args, f.int_params with

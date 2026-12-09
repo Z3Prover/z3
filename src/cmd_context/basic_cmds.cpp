@@ -401,6 +401,7 @@ protected:
     symbol      m_verbosity;
     symbol      m_global_decls;
     symbol      m_global_declarations;
+    symbol      m_allow_duplicate_declarations;
     symbol      m_numeral_as_real;
     symbol      m_error_behavior;
     symbol      m_int_real_coercions;
@@ -413,7 +414,8 @@ protected:
             s == m_produce_models || s == m_produce_assignments ||
             s == m_regular_output_channel || s == m_diagnostic_output_channel ||
             s == m_random_seed || s == m_verbosity || s == m_global_decls || s == m_global_declarations ||
-            s == m_produce_assertions || s == m_reproducible_resource_limit;
+            s == m_produce_assertions || s == m_reproducible_resource_limit ||
+            s == m_allow_duplicate_declarations;
     }
 
 public:
@@ -437,6 +439,7 @@ public:
         m_verbosity(":verbosity"),
         m_global_decls(":global-decls"),
         m_global_declarations(":global-declarations"),
+        m_allow_duplicate_declarations(":allow-duplicate-declarations"),
         m_numeral_as_real(":numeral-as-real"),
         m_error_behavior(":error-behavior"),
         m_int_real_coercions(":int-real-coercions"),
@@ -528,6 +531,9 @@ class set_option_cmd : public set_get_option_cmd {
                 check_not_initialized(ctx, m_global_decls);
                 ctx.set_global_decls(global_decls);
             }
+        }
+        else if (m_option == m_allow_duplicate_declarations) {
+            ctx.set_allow_duplicate_declarations(to_bool(value));
         }
         else if (m_option == m_numeral_as_real) {
             ctx.set_numeral_as_real(to_bool(value));
@@ -680,6 +686,9 @@ public:
         }
         else if (opt == m_global_decls || opt == m_global_declarations) {
             print_bool(ctx, ctx.global_decls());
+        }
+        else if (opt == m_allow_duplicate_declarations) {
+            print_bool(ctx, ctx.allow_duplicate_declarations());
         }
         else if (opt == m_random_seed) {
             print_unsigned(ctx, ctx.random_seed());

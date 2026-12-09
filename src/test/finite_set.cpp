@@ -897,7 +897,7 @@ static void tst_finite_set_simplify() {
 }
 
 static void tst_finite_set_rewriter_state(bool proofs) {
-    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
     reg_decl_plugins(m);
     finite_set_util fs(m);
     arith_util arith(m);

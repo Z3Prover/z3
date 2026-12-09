@@ -6,12 +6,13 @@ Copyright (c) 2015 Microsoft Corporation
 
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_ll_pp.h"
+#include "ast/arith_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
 #include "sat/smt/euf_proof_checker.h"
 #include <iostream>
 
 void tst_checker1() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m);
     proof_ref p1(m), p2(m), p3(m), p4(m);
     expr_ref_vector side_conditions(m);
@@ -32,7 +33,7 @@ void tst_checker1() {
 }
 
 void tst_initializer_list_overloads() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m), b(m);
     proof_ref p1(m), p2(m), p3(m), p4(m);
     expr_ref_vector side_conditions(m);
@@ -137,7 +138,7 @@ static void tst_euf_negation_large_classes() {
 // `mk_quant_intro` a `q2` whose body isn't what `p0` proves now hits
 // that same `UNREACHABLE()` path instead of silently returning `true`.)
 static void tst_quant_intro() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     sort* Bs = B.get();
@@ -174,7 +175,7 @@ static void tst_quant_intro() {
 // that `distribute_forall_simplifier` also produces was entirely
 // unhandled.
 static void tst_push_quant() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     sort* Bs = B.get();
@@ -219,7 +220,7 @@ static void tst_push_quant() {
 // actually re-derived inside `check1_basic` via `expr_safe_replace` and
 // compared structurally against the claimed result.
 static void tst_demodulation() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref B(m.mk_bool_sort(), m);
     func_decl_ref f(m.mk_func_decl(symbol("f"), B, B, B, func_decl_info()), m);
@@ -261,8 +262,45 @@ static void tst_demodulation() {
     }
 }
 
+static void tst_farkas_integer_rounding_requires_integer_sides() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util a(m);
+    expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
+    expr_ref z(m.mk_const(symbol("z"), a.mk_int()), m);
+    expr_ref y(m.mk_const(symbol("y"), a.mk_real()), m);
+    expr_ref to_real_x(a.mk_to_real(x), m);
+    expr_ref to_real_z(a.mk_to_real(z), m);
+    expr_ref one(a.mk_numeral(rational(1), false), m);
+
+    proof_checker checker(m);
+    auto check_pair = [&](expr* first, expr* second) {
+        proof_ref p1(m.mk_hypothesis(first), m);
+        proof_ref p2(m.mk_hypothesis(second), m);
+        proof* parents[] = { p1.get(), p2.get() };
+        parameter params[] = { parameter(symbol("farkas")), parameter(rational(1)),
+                               parameter(rational(1)) };
+        proof_ref contradiction(
+            m.mk_th_lemma(a.get_family_id(), m.mk_false(), 2, parents, 3, params), m);
+        expr_ref_vector side_conditions(m);
+        bool result = checker.check(contradiction.get(), side_conditions);
+        return result;
+    };
+
+    // This satisfiable pair used to pass: only the left side of the first
+    // Real comparison is integer-valued, so rounding that strict bound is invalid.
+    expr_ref first(a.mk_lt(to_real_x, y), m);
+    expr_ref second(a.mk_lt(y, a.mk_add(to_real_x, one)), m);
+    VERIFY(!check_pair(first, second));
+
+    // When both Real sides are integer-valued, strict-bound rounding remains valid.
+    expr_ref integer_upper(a.mk_lt(to_real_x, to_real_z), m);
+    expr_ref integer_lower(a.mk_le(to_real_z, to_real_x), m);
+    VERIFY(check_pair(integer_upper, integer_lower));
+}
+
 static void tst_unit_resolution_repeated_premises() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     expr_ref a(m.mk_const(symbol("a"), m.mk_bool_sort()), m);
     expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
     expr_ref c(m.mk_const(symbol("c"), m.mk_bool_sort()), m);
@@ -293,4 +331,5 @@ void tst_proof_checker() {
     tst_quant_intro();
     tst_push_quant();
     tst_demodulation();
+    tst_farkas_integer_rounding_requires_integer_sides();
 }

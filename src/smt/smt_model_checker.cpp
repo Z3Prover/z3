@@ -497,15 +497,31 @@ namespace smt {
             return true;
         ast_fast_mark1 visited;
         struct proc {
+            ast_manager& m;
             special_relations_util& sp;
+            proto_model& mdl;
             bool found = false;
-            proc(special_relations_util& sp):sp(sp) {}
+            proc(ast_manager& m, special_relations_util& sp, proto_model& mdl):m(m), sp(sp), mdl(mdl) {}
+            // The interpretation of a transitive closure TC(f) is exact when f is uninterpreted
+            // and its interpretation is a finite table, see theory_special_relations::init_model_tc.
+            // TC(TC(f)) is a copy of TC(f). The other relations are only approximated.
+            bool is_exact(func_decl* f) {
+                while (sp.is_tc(f)) {
+                    if (!mdl.get_func_interp(f))
+                        return false;
+                    f = sp.get_relation(f);
+                }
+                if (f->get_family_id() != null_family_id)
+                    return false;
+                func_interp* fi = mdl.get_func_interp(f);
+                return fi && fi->get_else() && m.is_false(fi->get_else());
+            }
             void operator()(app* f) {
-                found |= sp.is_special_relation(f);
+                found |= sp.is_special_relation(f) && !(sp.is_tc(f) && is_exact(f->get_decl()));
             }
             void operator()(expr* e) {}
         };
-        proc p(sp);
+        proc p(m, sp, *m_curr_model);
         quick_for_each_expr(p, visited, q);
         return !p.found;
     }

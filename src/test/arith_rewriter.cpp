@@ -40,9 +40,9 @@ static void check_arith_ineq_lhs() {
     ast_manager m;
     reg_decl_plugins(m);
     arith_util a(m);
-    for (bool lhs : {false, true}) {
+    for (bool ineq_lhs : {false, true}) for (bool lhs : {false, true}) {
         params_ref p;
-        p.set_bool("arith_ineq_lhs", true);
+        p.set_bool("arith_ineq_lhs", ineq_lhs);
         p.set_bool("arith_lhs", lhs);
         th_rewriter rw(m, p);
         expr_ref eq = parse_fml(m, "(= (+ x y) (+ a b))");
@@ -51,9 +51,9 @@ static void check_arith_ineq_lhs() {
         rw(le);
         expr *left = nullptr, *right = nullptr;
         ENSURE(m.is_eq(eq, left, right));
-        ENSURE((a.is_numeral(left) || a.is_numeral(right)) == lhs);
+        ENSURE((a.is_numeral(left) || a.is_numeral(right)) == (lhs || ineq_lhs));
         ENSURE(a.is_le(le, left, right));
-        ENSURE(a.is_numeral(right));
+        ENSURE(a.is_numeral(right) == (lhs || ineq_lhs));
     }
 }
 
@@ -186,7 +186,7 @@ static void check_power_declarations() {
 }
 
 static void check_real_zero_power() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     th_rewriter rw(m);
@@ -206,7 +206,7 @@ static void check_real_zero_power() {
 }
 
 static void check_total_real_power() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     th_rewriter rw(m);
     for (char const* formula : {
@@ -286,7 +286,7 @@ static void check_integer_power_lemmas() {
 
 static void tst_proof_associative_flattening() {
     for (bool conjunction : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         expr_ref_vector args(m);
         expr_ref input(m);

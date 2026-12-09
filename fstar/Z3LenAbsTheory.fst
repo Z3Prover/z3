@@ -281,7 +281,7 @@ let la_unite (a b:len_abs) : len_abs =
   if a.la_period <= 1 || b.la_period <= 1 then
     { la_lo = lo; la_hi = hi; la_period = 1; la_residues = (fun _ -> False); la_mult = 0 }
   else
-    let q = a.la_period * b.la_period in
+    let q : pos = a.la_period * b.la_period in
     let mult = if a.la_mult > 0 && b.la_mult > 0 then ngcd a.la_mult b.la_mult else 0 in
     { la_lo = lo; la_hi = hi; la_period = q;
       la_residues = (fun r -> a.la_residues (r % a.la_period) \/ b.la_residues (r % b.la_period));
@@ -369,7 +369,7 @@ let la_meet (a b:len_abs) : len_abs =
   if a.la_period <= 1 || b.la_period <= 1 then
     { la_lo = lo; la_hi = hi; la_period = 1; la_residues = (fun _ -> False); la_mult = 0 }
   else
-    let q = a.la_period * b.la_period in
+    let q : pos = a.la_period * b.la_period in
     let mult = if a.la_mult > 0 && b.la_mult > 0 then ngcd a.la_mult b.la_mult else 0 in
     { la_lo = lo; la_hi = hi; la_period = q;
       la_residues = (fun r -> a.la_residues (r % a.la_period) /\ b.la_residues (r % b.la_period));
@@ -457,7 +457,7 @@ let la_concat (a b:len_abs) : len_abs =
   if a.la_period <= 1 || b.la_period <= 1 then
     { la_lo = lo; la_hi = hi; la_period = 1; la_residues = (fun _ -> False); la_mult = 0 }
   else
-    let q = a.la_period * b.la_period in
+    let q : pos = a.la_period * b.la_period in
     let conv (r:nat) : prop =
       exists (i:nat) (j:nat).
         i < q /\ j < q /\ a.la_residues (i % a.la_period) /\ b.la_residues (j % b.la_period) /\ (i + j) % q == r
@@ -493,7 +493,6 @@ let lemma_la_mult_concat (abs1 abs2:len_abs)
                 lemma_mod_add_zero mult i j;
                 lemma_mod_via_period q mult (i + j)))
       in
-      Classical.forall_intro (Classical.move_requires aux);
       ML.lemma_mult_lt_left abs1.la_period 1 abs2.la_period;
       assert (q > 1);
       assert ((la_concat abs1 abs2).la_period == q);
@@ -501,7 +500,13 @@ let lemma_la_mult_concat (abs1 abs2:len_abs)
       assert (forall (r:nat). (la_concat abs1 abs2).la_residues r <==>
                               (exists (i:nat) (j:nat).
                                  i < q /\ j < q /\ abs1.la_residues (i % abs1.la_period) /\
-                                 abs2.la_residues (j % abs2.la_period) /\ (i + j) % q == r))
+                                 abs2.la_residues (j % abs2.la_period) /\ (i + j) % q == r));
+      let residue (r:nat)
+        : Lemma (requires r < q /\ (la_concat abs1 abs2).la_residues r)
+                (ensures r % mult == 0) =
+        aux r
+      in
+      Classical.forall_intro (Classical.move_requires residue)
     end
 #pop-options
 

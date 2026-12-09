@@ -12,15 +12,21 @@ The native fallback gains the corresponding legacy lowering.
 interpretations, using the arithmetic-shift decomposition theorem; generated
 code is produced from `Z3ArenaBvRewriter`, not from a rule-label whitelist.
 
-`Z3BvAddNormalize` additionally checks permutations of opaque summands with
+Following the master merge, `Z3BvSyntax` checks permutations of opaque summands with
 their multiplicities, while retaining the existing 512-occurrence input
 bound, width/sort/declaration checks, and modular constant comparison. Its
-new multiset algorithm and semantic theorem are separate from producer
+multiset algorithm and `Z3SortedBv` semantic theorem are separate from producer
 certification. `Z3FocusedBvRewrite` combines it with existing checked BV
 rewrites, and the Pulse suite checks accepted/rejected AST leaves plus actual
 generated shift plans. Widths 1, 4, 65 and 256 are exercised. Arithmetic-right
 shift plans are checked against faithful arena snapshots, not claimed as new
 syntax in the smaller AST proof-checker BV model.
+
+`Z3BvAddNormalize` and its untyped model stack are retired. The focused wrapper
+now proves equality of sort-indexed values using master's word rewrites,
+modular sums, and a multiply-by-one identity. All original focused Pulse AST
+and generated-plan cases, plus width/multiplicity regressions, verify strictly.
+This does not claim the full acceptance breadth of the retired BV wrapper.
 
 Current application counts, commands and trust boundaries are recorded in
 [ArenaCertified.md](../ArenaCertified.md). They do not update the historical

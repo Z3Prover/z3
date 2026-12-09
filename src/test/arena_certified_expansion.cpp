@@ -19,7 +19,7 @@ void tst_arena_certified_expansion() {
     unsigned arithmetic_applications = 0, arithmetic_fallbacks = 0;
     unsigned bv_applications = 0, bv_fallbacks = 0;
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arena::rewrite_arena a(m);
         arena::rewrite_arena_bridge bridge(a);

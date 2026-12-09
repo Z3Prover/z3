@@ -35,7 +35,12 @@ let mul_assoc (a b c:int)
   : Lemma ((a*b)*c == a*(b*c)) = ()
 
 let mul_four (a b c d:int)
-  : Lemma ((a*b)*(c*d) == (a*c)*(b*d)) = ()
+  : Lemma ((a*b)*(c*d) == (a*c)*(b*d)) =
+  mul_assoc a b (c*d);
+  mul_assoc b c d;
+  assert (b*c == c*b);
+  mul_assoc c b d;
+  mul_assoc a c (b*d)
 
 let rec power_add (x:int) (m n:nat)
   : Lemma (ensures power x (m+n) == power x m * power x n)

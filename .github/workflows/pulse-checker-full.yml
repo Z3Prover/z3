@@ -49,6 +49,7 @@ jobs:
       CHERRY_FSTAR_SHA256: 7910823f077f66d516d6901fafc78659a3c6a8f300caa7981cc56809a9f37994
       OPAM_SWITCH: fstar53
       CHECKER_BACKEND: ${{ matrix.backend }}
+      Z3TEST_DIR: ${{ github.workspace }}/pulse-corpus
     steps:
       - name: Checkout Z3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,11 +57,20 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
+      - name: Checkout pinned native checker regression inputs
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Z3Prover/z3test
+          ref: 10da0d11c4fec2a488bf65f629006e93bf835083
+          path: pulse-corpus
+          sparse-checkout: regressions/fstar-checker/repair
+          persist-credentials: false
+
       - name: Prepare verification report directory
         run: |
           mkdir -p "$RUNNER_TEMP/pulse-checker-full-report"
           echo "REPORT_DIR=$RUNNER_TEMP/pulse-checker-full-report" >> "$GITHUB_ENV"
-          printf '{"source_sha":"%s"}\n' "$(git rev-parse HEAD)" \
+          printf '{"source_sha":"%s","corpus_sha":"%s"}\n' "$(git rev-parse HEAD)" "$(git -C pulse-corpus rev-parse HEAD)" \
             > "$RUNNER_TEMP/pulse-checker-full-report/source.json"
 
       - name: Install pinned F*, Cherry, and OCaml toolchains

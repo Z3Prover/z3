@@ -28,9 +28,9 @@ under `regressions/proofs/lean/`; the commands below assume a z3test checkout
 next to this repository. From the repository root:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_certificate.py \
+PYTHONPATH=build/python python3 lean/python/proof_certificate.py \
   ../z3test/regressions/proofs/lean/unit_resolution.smt2 > /tmp/unit_resolution.json
-PYTHONPATH=build/python python3 examples/python/proof_to_lean.py \
+PYTHONPATH=build/python python3 lean/python/proof_to_lean.py \
   ../z3test/regressions/proofs/lean/unit_resolution.smt2 /tmp/unit_resolution.json \
   -o /tmp/unit_resolution.lean
 ```
@@ -47,9 +47,9 @@ For linear real arithmetic the exporter rebuilds the `sat.smt` clause log and
 needs the z3 executable:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_certificate.py --z3 build/z3 \
+PYTHONPATH=build/python python3 lean/python/proof_certificate.py --z3 build/z3 \
   ../z3test/regressions/proofs/lean/lra_farkas.smt2 > /tmp/lra_farkas.json
-PYTHONPATH=build/python python3 examples/python/proof_to_lean.py \
+PYTHONPATH=build/python python3 lean/python/proof_to_lean.py \
   ../z3test/regressions/proofs/lean/lra_farkas.smt2 /tmp/lra_farkas.json \
   -o /tmp/lra_farkas.lean
 ```
@@ -133,7 +133,7 @@ witnesses as parameters so the split proof stays axiom-free. A rewrite that fall
 back to its truth table can exceed Lean's resource limits; failures never
 publish a proof.
 Parsing and SMT-to-Lean statement translation remain trusted frontend components.
-See [the exporter documentation](../examples/python/README) for the exact scope
+See [the exporter documentation](python/README.md) for the exact scope
 and trust boundary.
 
 ## Sequence and regex semantics (Z3SeqProofs)
@@ -186,7 +186,7 @@ above: `theory_nseq` now builds a real proof DAG for its search derivations
 `proof_tracker_i` callback hooked into the search engine itself, with
 fact-level derivations named per rule across essentially every facet, e.g.
 `"seq-mem-derivative"` and `"seq-mem-nullable"` for the two conflict kinds
-this library's `Derivatives.lean` models). But `examples/python/
+this library's `Derivatives.lean` models). But `lean/python/
 proof_to_lean.py` does not yet recognize a `Seq` fragment or generate
 certificates that invoke `Z3SeqProofs`'s theorems against that DAG. That
 extension is tracked as follow-up work; `OP_SEQ_PROOF`'s actual rule names
@@ -242,13 +242,55 @@ for a related case, `A{0,l}·B` against `A*·B`. Z3's bounds are `unsigned`,
 so the products and sums in these rules need the `UINT_MAX` guards of the
 existing `mk_re_loop` rules.
 
+### The word-equation solver (NSeq)
+
+`Z3SeqProofs/NSeq/` models the search of the nseq solver (`theory_nseq`;
+`src/ast/seq/seq_eq_facet.*`, `seq_mem_facet.*`, `seq_monadic.*`). A search
+node holds word equations, memberships of words in views, and arithmetic
+and character facts, each with a dependency on input literals. A rule
+propagates facts, splits the node, or refutes it. `Constraint.lean` states
+the invariant of the walk down the search tree, `WalkInv`: under a
+valuation that satisfies the final dependency `D`, every fact whose
+dependency lies in `D` holds. A rule is sound when it keeps the invariant,
+so a conflict on facts with dependencies in `D` is impossible
+(`WalkInv.conflict`).
+
+| Module | C++ | Main results |
+| --- | --- | --- |
+| `Reach.lean` | reach views over the Brzozowski cofactors; the language lemmas of `mem_split` and `mem_char_split` | `viewB`, `chain_mem`, `split_reach_enum`, `reachA_iff_reachB`, `z3CofsS_contract` |
+| `LightAntimirov.lean` | `light_ant_derivative_cofactors` | `lantCofs_soundA`, `lantCofs_completeA`, `viewA_z3Lant` |
+| `Word.lean` | the token words of the eq facet, `subst_in` | `evalW_substW`, `evalW_setStr_substW`, `evalW_reverse` |
+| `Constraint.lean` | facts, dependencies, skolems, `broadcast_subst` | `WalkInv.derive`, `WalkInv.split`, `WalkInv.conflict`, `walkInv_substFacts`, `exists_skExt` |
+| `ViewProduct.lean` | `view_witness::check`, `product_nonempty`, `minimize_core` | `productCheck_sound`, `product_refutes`, `WalkInv.product_conflict` |
+| `MemSplit.lean` | `mem_monadic_split`, `mem_char_split`, the `is_dead` conflict | `memSplit_sound`, `run_exhaustive`, `WalkInv.memSplit`, `WalkInv.memSplit_conflict`, `WalkInv.charSplit` |
+| `Monadic.lean` | `seq::monadic`, `mem_leaf_split` | `monSearch_refutes`, `refuted_sound`, `CoreRun.spec`, `WalkInv.leaf_conflict`, `WalkInv.decline` |
+| `ProfileAbs.lean` | `seq::profile_abs`, the residues of `#σ(w) mod m` over the words of a regex | `run_sound`, `residuesIn_sound`, `memoOK_init` |
+| `LetterCount.lean` | `check_letter_conflict`, the letter-count refutation of the mem facet | `search_iff`, `check_sound`, `WalkInv.letter_conflict` |
+| `LenAbs.lean` | `len_abs`, the length abstraction of a regex: bounds, period and residues | `residuesMod_sound`, `gcdA_dvd`, `concat_sound`, `meet_sound`, `star_sound`, `loop_sound`, `wf_loop` |
+| `LengthAbs.lean` | `rex::info` (nullability and `len_abs`), the min- and max-length lemmas, `can_be_member`, `mem_parikh_split` | `nl_sound`, `infoLen_sound`, `canBeMember_sound`, `WalkInv.mem_min_length`, `WalkInv.mem_max_length`, `WalkInv.parikh_conflict` |
+| `LengthRules.lean` | `seq-eq-position`, `seq-mem-disjoint-letter-length`, `mem_var_bounds_propagation` (`mk_loop_proper`), assumption literals | `WalkInv.eq_position`, `disjoint_letter_iff`, `WalkInv.disjoint_letter`, `L_varBoundsRE`, `WalkInv.mem_length_bounds`, `WalkInv.assume` |
+
+What a proof assumes of the C++ is a hypothesis of its theorem: the
+contract of the cofactor functions (`Transitions.Contract`, which
+`z3Transitions` meets) and the contract of each oracle that a search calls
+(`SplitOracle.Sound`, `MonOracle.Sound`). Among them, a live-state search
+that does not fail has found every live state (`LiveSound`,
+`LiveComplete`), and a run of `mem_split` that gives up is not a
+refutation (`run_cut`). The letter-count check assumes that `is_range`
+classifies character classes correctly (`ClassInfoSound`), and that the
+language of each membership's view lies in that of the Z3 regex that
+`profile_abs` reads; the length rules assume the same of the Z3 regex that
+`rex::info` and `seq-mem-disjoint-letter-length` read. Not modelled yet: the
+rules of the eq facet beyond substitution and `seq-eq-position`, powers
+(`seq.power`), and model construction.
+
 ## Audit preprocessing
 
 The opt-in harness distinguishes real preprocessing from a pass skipped in
 proof mode:
 
 ```sh
-PYTHONPATH=build/python python3 examples/python/proof_preprocessing.py \
+PYTHONPATH=build/python python3 lean/python/proof_preprocessing.py \
   ../z3test/regressions/proofs/lean/boolean_solve_eqs.smt2 --require-search
 ```
 

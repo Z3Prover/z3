@@ -3,24 +3,19 @@ module Z3SortedRealProduct
 #set-options "--smtencoding.elim_box true --smtencoding.nl_arith_repr native"
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 open FStar.Real
 open FStar.List.Tot
 module A = Z3LinearArithmeticAst
 module B = Z3BoundedBoolEquiv
-module D = Z3Definitions
+module D = Z3ExprScope
 module L = FStar.List.Tot
 module LIN = Z3SortedRealLinear
-module R = Z3ResolutionProofTheory
+module R = Z3ClauseSyntax
 module RL = Z3SortedReal
 module S = Z3DatatypeSignature
 module T = Z3SortedSemantics
 module V = Z3DatatypeValue
-
-let zero : expr = App (RL.real_numeral_decl 0 1) []
-let positive (e:expr) : expr = App RL.real_gt_decl [e; zero]
-let bound (lower:bool) (e:expr) : expr =
-  App (if lower then RL.real_ge_decl else RL.real_le_decl) [e; zero]
 
 let lemma_positive_shape (e:expr)
   : Lemma (requires D.scoped [] e /\ get_sort e == A.real_s)
@@ -29,111 +24,6 @@ let lemma_positive_shape (e:expr)
                    R.formula_clause (positive e) == [positive e]) =
   assert_norm (get_sort zero == A.real_s);
   assert (A.application RL.real_gt_decl [e; zero] bool_sort ">" op_arith_gt)
-
-let positive_product (s:S.checked_schema) (facts:list expr) (p:expr) : bool =
-  match p with
-  | App f [x; y] ->
-    RL.classify f = RL.Calculate A.Mul &&
-    D.scoped [] p &&
-    LIN.refutes s facts (positive x) && LIN.refutes s facts (positive y) &&
-    LIN.refutes s (positive p :: facts) R.false_expr
-  | _ -> false
-
-let nonpositive_product (s:S.checked_schema) (facts:list expr) (p:expr) : bool =
-  match p with
-  | App f [x; y] ->
-    RL.classify f = RL.Calculate A.Mul && D.scoped [] p &&
-    ((LIN.refutes s facts (bound true x) && LIN.refutes s facts (bound false y)) ||
-     (LIN.refutes s facts (bound false x) && LIN.refutes s facts (bound true y))) &&
-    LIN.refutes s (bound false p :: facts) R.false_expr
-  | _ -> false
-
-let product (e:expr) : bool =
-  match e with App f [_; _] -> RL.classify f = RL.Calculate A.Mul | _ -> false
-
-let product_literal (e:expr) : option expr =
-  match A.literal 16 true e with
-  | Some (_, _, x, y) -> if product x then Some x else if product y then Some y else None
-  | None -> None
-
-let rec candidate (s:S.checked_schema) (facts rest:list expr)
-  : Tot (p:option expr{Some? p ==> positive_product s facts (Some?.v p)}) (decreases rest) =
-  match rest with
-  | [] -> None
-  | e :: tail ->
-    (match product_literal e with
-     | Some p -> if positive_product s facts p then Some p else candidate s facts tail
-     | None -> candidate s facts tail)
-
-let rec products (fuel:nat) (e:expr) : Tot (list expr) (decreases fuel) =
-  if fuel = 0 then []
-  else match e with
-  | App f args ->
-    (if RL.classify f = RL.Calculate A.Mul && L.length args = 2 then [e] else []) @
-    L.concatMap (products (fuel - 1)) args
-  | _ -> []
-
-let rec nonpositive_candidate (s:S.checked_schema) (facts:list expr) (fuel:nat) (rest:list expr)
-  : Tot (p:option expr{Some? p ==> nonpositive_product s facts (Some?.v p)}) (decreases fuel) =
-  if fuel = 0 then None
-  else match rest with
-  | [] -> None
-  | p :: tail ->
-    if nonpositive_product s facts p then Some p
-    else nonpositive_candidate s facts (fuel - 1) tail
-
-let nested_candidate (s:S.checked_schema) (facts:list expr) : option expr =
-  nonpositive_candidate s facts 32 (L.concatMap (products 16) facts)
-
-let substituted_product (f:func_decl) (x y k:expr) (left:bool) : expr =
-  App f [k; if left then y else x]
-
-let constant_product (s:S.checked_schema) (facts:list expr) (p k:expr) (left:bool) : bool =
-  match p with
-  | App f [x; y] ->
-    RL.classify f = RL.Calculate A.Mul && D.scoped [] p &&
-    LIN.implied_equality s facts (if left then x else y) k &&
-    LIN.refutes s (R.mk_eq_expr p (substituted_product f x y k left) :: facts) R.false_expr
-  | _ -> false
-
-type constant_witness (s:S.checked_schema) (facts:list expr) =
-  w:(expr & expr & bool){let p, k, left = w in constant_product s facts p k left}
-
-let rec constant_factor_candidate (s:S.checked_schema) (facts:list expr) (p:expr) (ns:list int)
-  : Tot (option (constant_witness s facts)) (decreases ns) =
-  match ns with
-  | [] -> None
-  | n :: rest ->
-    let k = App (RL.real_numeral_decl n 1) [] in
-    if constant_product s facts p k true then Some (p, k, true)
-    else if constant_product s facts p k false then Some (p, k, false)
-    else constant_factor_candidate s facts p rest
-
-let rec constant_candidate (s:S.checked_schema) (facts:list expr) (fuel:nat) (rest:list expr)
-  : Tot (option (constant_witness s facts)) (decreases fuel) =
-  if fuel = 0 then None
-  else match rest with
-  | [] -> None
-  | p :: tail ->
-    (match constant_factor_candidate s facts p [0; 1; 2; -1] with
-     | Some w -> Some w
-     | None -> constant_candidate s facts (fuel - 1) tail)
-
-let constant_product_witness (s:S.checked_schema) (facts:list expr) : option (constant_witness s facts) =
-  constant_candidate s facts 32 (L.concatMap (products 16) facts)
-
-let check (s:S.checked_schema) (facts:list expr) : bool =
-  if not (RL.real_primitive s) || L.length facts > 30 then false
-  else if None? (arguments_budget 4096 facts) then false
-  else Some? (candidate s facts facts) || Some? (nested_candidate s facts) ||
-       Some? (constant_product_witness s facts)
-
-let equality_check (s:S.checked_schema) (facts:list expr) (a b:expr) : bool =
-  if not (RL.real_primitive s) || L.length facts > 29 then false
-  else if None? (arguments_budget 4096 (a :: b :: facts)) then false
-  else get_sort a = A.real_s && get_sort b = A.real_s && D.scoped [] a && D.scoped [] b &&
-       check s (R.mk_not_expr (LIN.equality_bound true a b) :: facts) &&
-       check s (R.mk_not_expr (LIN.equality_bound false a b) :: facts)
 
 let lemma_positive_meaning (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                           (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

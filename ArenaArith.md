@@ -25,6 +25,13 @@ include wrong constants, a wrong distribution factor, and an off-by-one
 integer bound. See [ArenaCertified.md](ArenaCertified.md) for executable
 certification versus proof-certificate coverage and the remaining boundaries.
 
+After the master merge, the focused checker uses sort-indexed integer
+semantics and is integrated into `Z3SortedProof` for closed expressions.
+Its eight positive/three negative Pulse fixtures still pass. The retired
+wrapper's broader Real/product-sign acceptance is not asserted for this port;
+master's typed Real checker routes are separate. Generated producer coverage
+and the native inventory are unchanged by this checker migration.
+
 ## Scope and source references
 
 The inventory includes rules in the two requested modules and the polynomial rules inherited by the legacy module. It distinguishes direct rewrite implementation from equivalent results obtained after revisiting generated expressions. It does not count traversal, undo, proof journaling or plugins as arithmetic rules. Boolean simplification in another module is not attributed to either arithmetic module.

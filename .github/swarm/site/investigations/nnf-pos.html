@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>nnf-pos: structural proof analysis | Z3 Pulse swarm</title><link rel="stylesheet" href="../style.css"></head>
+<body><main>
+  <p><a href="../">Dashboard and proof ticker</a> | <a href="nnf-neg.html">nnf-neg</a> | <a href="quant-intro.html">quant-intro</a></p>
+  <h1>nnf-pos: the structural theorem already exists</h1>
+  <p><strong>Observation boundary:</strong> no pending nnf-pos occurrence is attributed in the four
+    immutable diagnosed baselines of <a href="https://github.com/Z3Prover/z3/actions/runs/47557796945">round 47557796945</a>,
+    source <code>2330c93b7647feac4955824644114c0920fba521</code>. This is not a completeness theorem:
+    timeouts, unknowns and missing diagnostics are excluded. Do not invent a failing node for this family.</p>
+  <h2>Why it should be easy</h2>
+  <p>For a fixed typed model and environment, positive NNF preserves the truth of its source.
+    Given the appropriate child facts, conjunction/disjunction compose directly, negation swaps
+    polarity, implication becomes a disjunction, and quantifiers lift the body argument under the
+    same ordered binder block. For example, from <code>not A ~ A'</code> and <code>B ~ B'</code>,
+    derive <code>(A implies B) ~ (A' or B')</code>. A small constructor/polarity check suffices for
+    this local step. Premise order, sorts and exact declarations are still part of that check.</p>
+  <h2>What the checker already proves</h2>
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L350-L386"><code>boolean_ok</code>,
+    <code>quantifier_ok</code> and <code>nnf_ok</code></a> recognize these cases.
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1072-L1142"><code>entry_ok</code></a>
+    uses <code>nnf_ok true</code> for nnf-pos. Existing semantic induction proves these recognizers
+    sound; another generic truth-table lemma is not the first missing component to assume.</p>
+  <h2>First experiment for any newly observed residual</h2>
+  <ol>
+    <li>Pin input SHA-256, actual query ordinal, source/patch revision, outer node and full inner
+      certificate. First establish a complete PARTIAL replay; a timeout is not an nnf-pos obligation.</li>
+    <li>Run the original indexing, root-judgment, backward-demand, forward-scope and local-replay
+      gates in order. Retain the first failed predicate, exact ordered scope, endpoint ASTs and
+      premise IDs. Compare isolated endpoint costs with the original remaining work.</li>
+    <li>If the failure is a local shape, test the exact shape against <code>nnf_ok true</code> with
+      the actual child judgments. A swapped child sign or an equivalent but differently grouped
+      formula is not evidence that the underlying Boolean law is false.</li>
+    <li>If an inner step is sk, trace certified equation/closure construction and fresh model
+      extension separately. If it is rewrite, der, pull-quant or elim-unused, inspect the root-dependent
+      scoped-mode restriction; do not enable a flag without proving its hypotheses.</li>
+  </ol>
+  <h2>Repair and refusal criteria</h2>
+  <p>A shape extension needs a typed pointwise semantic lemma, not trust in a producer name.
+    Scope reuse needs an actual earlier proof at the identical expression and complete environment,
+    not just a matching hash or scope length. A Skolem equation needs capture-free substitution,
+    fresh typed witnesses and preservation of original assertions under extension.</p>
+  <p>Pair the captured positive with wrong child polarity, swapped/missing/extra premises,
+    wrong binder kind/sorts, open indices and nonfresh witnesses. The full production certificate
+    must replay while malformed variants remain pending or rejected as appropriate. Run strict
+    verification/tests and the identical complete incremental input. These are proposed experiments,
+    not an executed nnf-pos repair.</p>
+  <p><a href="nnf.html#structural-blockers">Full shared diagnostic protocol and measured neighboring cases</a> |
+    <a href="proof-timing.html">Timing and timeout attribution</a></p>
+</main></body></html>

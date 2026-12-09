@@ -5,7 +5,58 @@ F*-verified rule producers. It covers Basic/Arithmetic identities and the BV
 identity, structural, comparison, shift, conversion, overflow and division groups. Certification of
 a group does not imply complete parity with every native rule or parameter.
 
-## Arithmetic and BV executable/proof-checker expansion
+## Integration with master's sort-indexed checker
+
+The master merge retires the untyped checker rather than restoring it. The
+focused arithmetic and BV checkers now prove equality of sort-indexed values
+using `Z3SortedArithmetic` and `Z3SortedBv`. The arithmetic route is integrated
+into `Z3SortedProof` for closed expressions; unsupported leaves remain proof
+obligations. Generated arena producers and their extracted C are unchanged.
+
+The focused arithmetic port handles Int polynomial equivalence, checked bound
+rounding, indivisible integer equations, binary distribution/factoring, and
+bounded matching application contexts. It preserves all eight original
+Int-sorted positive fixtures and three negative fixtures. It does not port
+the retired wrapper's generic Real/product-sign acceptance; master's separate
+typed Real routes remain available. This is not a claim of identical acceptance
+for every formula handled by the retired checker.
+
+Duplicate-preserving modular-sum matching now lives in `Z3BvSyntax`, with its
+value-preservation proof in `Z3SortedBv`; `Z3BvAddNormalize` is retired.
+The focused BV wrapper uses master's word rewrites, modular sums, and a proved
+multiply-by-one identity. It retains the eight positive/four negative AST
+fixtures and four positive/three negative generated-plan fixtures, but does
+not claim the entire retired BV wrapper's acceptance breadth.
+
+Strict F* verification passes for both focused checkers, the BV multiset
+theorem/tests, both Pulse fixture modules, `Z3SortedProof`, and its complete
+test module, including a valid distribution node and an invalid target that
+must remain an obligation. Array, NNF/ITE, and conditional-definition proofs
+in the dependency closure needed explicit sort/recognizer facts and branch-local
+reasoning; their executable checks and semantic contracts are unchanged.
+Focused and full sorted-kernel Custard OCaml extraction pass; the emitted
+kernel dispatches to the focused arithmetic checker, and the focused modules'
+runtime dependencies respect the build order. Six real F* carrier
+dependency regressions pass, including isolation from retired models.
+Verification uses F* 2026.12.06 with `--warn_error @1..999` and the native Linux
+checkout Z3 5.5.0 backend built at `ff227920a`, not a newly rebuilt merged Linux
+solver. No admissions, warning suppression, or weakened semantic contracts
+are used. No rebuilt native OCaml executable or fresh corpus replay is claimed.
+
+The merged Windows build of `shell`, `test-z3`, and
+`build_z3_python_bindings` succeeds. All **152 default native test modules
+pass**, with zero failures; CLI version/help and satisfiable-model checks and
+the checkout Python binding/model smoke also pass. Forty-six arena test
+constructor calls were migrated to master's `ast_config` API without changing
+their proof modes. Current logs and verified-source hashes are under
+`build\arena-master-port`; the proof verification/extraction workspace is on
+the native Linux filesystem to avoid Windows/WSL solver-pipe stalls.
+
+## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
+
+The following measurements and legacy checker references describe the completed
+pre-merge campaign. The integration above supersedes its checker architecture
+and proof-model boundaries, not its producer application counts.
 
 This round adds native subset-of-summands factoring under `hoist_mul`,
 positive integral power comparisons against zero, and fixed nonzero arithmetic

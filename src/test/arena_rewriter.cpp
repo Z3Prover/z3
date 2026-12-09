@@ -179,7 +179,7 @@ static void configurable_hash_consing() {
     ENSURE(a.check_invariant());
 
     for (bool proofs : {false, true}) {
-        ast_manager manager(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager manager(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(manager);
         arith_util arith(manager);
         auto* s = arith.mk_int();
@@ -220,7 +220,7 @@ static void configurable_hash_consing() {
 
 static void basic_ite_rules(bool hash_consing = false) {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util arith(m);
         bv_util bv(m);
@@ -310,7 +310,7 @@ static void basic_ite_rules(bool hash_consing = false) {
 
 static void arithmetic_porting_rules(bool hash_consing = false) {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util arith(m);
         expr_ref x(m.mk_const(symbol("port_x"), arith.mk_int()), m);
@@ -490,7 +490,7 @@ static void arithmetic_porting_rules(bool hash_consing = false) {
 
 static void bounded_lookahead(bool hash_consing = false) {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref enabled;
@@ -696,7 +696,7 @@ public:
 };
 
 static void lookahead_trial_isolation() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     bv_util bv(m);
     expr_ref x(m.mk_const(symbol("lookahead_trial_x"), bv.mk_sort(4)), m);
@@ -785,7 +785,7 @@ static void lookahead_trial_isolation() {
 }
 
 static void boolean_rules() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
     expr_ref q(m.mk_const(symbol("q"), m.mk_bool_sort()), m);
@@ -819,7 +819,7 @@ static void boolean_rules() {
 }
 
 static void arithmetic_rules() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     expr_ref x(m.mk_const(symbol("x"), arith.mk_int()), m);
@@ -877,7 +877,7 @@ static void arithmetic_rules() {
 
 static void mined_bv_gaps() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         bv_util bv(m);
         for (unsigned width = 2; width <= 5; ++width) {
@@ -945,7 +945,7 @@ static void bv_constants() {
 }
 
 static void bv_symbolic() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     bv_util bv(m);
     arith_util arith(m);
@@ -1045,7 +1045,7 @@ static void driver_state() {
 }
 
 static void nested_replacements() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
     expr_ref q(m.mk_const(symbol("q"), m.mk_bool_sort()), m);
@@ -1059,7 +1059,7 @@ static void nested_replacements() {
 }
 
 static void depth_growing_replacement() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m);
     expr_ref q(m.mk_const(symbol("q"), m.mk_bool_sort()), m);
@@ -1122,7 +1122,7 @@ public:
 };
 
 static void plugin_registration() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     test_seq_util seq(m);
     array_util arrays(m);
@@ -1256,7 +1256,7 @@ public:
 };
 
 static void certified_dispatch() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     test_seq_util seq(m);
     sort_ref s(seq.mk_seq(m.mk_bool_sort()), m);
@@ -1324,7 +1324,7 @@ static void certified_dispatch() {
 }
 
 static void verified_pilot() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     bv_util bv(m);
@@ -1482,7 +1482,7 @@ static void verified_pilot() {
 }
 
 static void labeled_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m), np(m.mk_not(p), m);
     expr_ref source(m.mk_not(np), m);
@@ -1500,7 +1500,7 @@ static void labeled_proofs() {
 }
 
 static void certified_bv_groups() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     rewrite_arena a(m);
     rewrite_arena_bridge bridge(a);
@@ -1805,7 +1805,7 @@ static void certified_bv_groups() {
 }
 
 static void array_rules() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     array_util arrays(m);
@@ -1904,7 +1904,7 @@ static void array_rules() {
 }
 
 static void native_quantifier_rules() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref s(m.mk_uninterpreted_sort(symbol("der_sort")), m);
     expr_ref x(m.mk_var(0, s), m), t(m.mk_const(symbol("der_t"), s), m);
@@ -1981,7 +1981,7 @@ static void check_arena_der(ast_manager& m, expr* source, expr* expected = nullp
 
 static void standalone_arena_der() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         auto* s = m.mk_uninterpreted_sort(symbol("arena_der_sort"));
         auto* bs = m.mk_bool_sort();
@@ -2189,7 +2189,7 @@ public:
 };
 
 static void shared_proof_trace() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     expr_ref x(m.mk_const(symbol("trace_x"), arith.mk_int()), m);
@@ -2224,7 +2224,7 @@ static void shared_proof_trace() {
 
 static void deferred_proof_extraction() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         arith_util arith(m);
         test_seq_util seq(m);
@@ -2291,7 +2291,7 @@ static void deferred_proof_extraction() {
 
 static void arena_only_binder_normalization() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         test_seq_util seq(m);
         arith_util arith(m);
@@ -2333,7 +2333,7 @@ static void arena_only_binder_normalization() {
 
 static void independent_ast_traversal() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         params_ref params;
         params.set_bool("cache_all", true);
@@ -2412,7 +2412,7 @@ static void independent_ast_traversal() {
 
 static void lazy_cache_contexts() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         params_ref params;
         params.set_bool("cache_all", true);
@@ -2491,7 +2491,7 @@ static void lazy_cache_contexts() {
 }
 
 static void cached_dependencies() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     params_ref params;
     params.set_bool("cache_all", true);
@@ -2573,7 +2573,7 @@ static void cache_insertion_rollback() {
 }
 
 static void compatible_ast_interface() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     array_util arrays(m);
@@ -2717,7 +2717,7 @@ static void compatible_ast_interface() {
 }
 
 static void native_ast_reductions() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arena_rewriter rw(m);
     auto* s = m.mk_bool_sort();
@@ -2800,7 +2800,7 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
 
 static void persistent_sessions() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         auto* s = m.mk_bool_sort();
         expr_ref x(m.mk_const(symbol("session-x"), s), m), y(m.mk_const(symbol("session-y"), s), m);
@@ -2859,7 +2859,7 @@ static void persistent_sessions() {
 
 static void session_private_store() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         array_util arrays(m);
         sort_ref index_sort(m.mk_uninterpreted_sort(symbol("private-index")), m);
@@ -2942,7 +2942,7 @@ static int64_t session_solve_us(ast_manager& m, expr* one, expr* two) {
 
 static void session_bv_compression(bool prefix) {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
         auto* s = bv.mk_sort(8);
@@ -3040,7 +3040,7 @@ static void session_bv_compression(bool prefix) {
 
 static void scoped_arena_equations() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         arith_util arith(m);
         params_ref params;
@@ -3167,7 +3167,7 @@ static void scoped_arena_equations() {
 
 static void arena_bv_equations() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref params;
@@ -3359,7 +3359,7 @@ static void arena_equation_planning() {
     using equations = arena::solve_eqs_arena;
     using policy = equations::policy;
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         bv_util bv(m);
         sort_ref sort(bv.mk_sort(4), m);
@@ -3653,7 +3653,7 @@ void tst_arena_rewriter() {
 }
 
 void tst_arena_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util arith(m);
     bv_util bv(m);

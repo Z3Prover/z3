@@ -575,7 +575,7 @@ static void check_arena_proof(ast_manager& m, proof* p, expr* before, expr* afte
 }
 
 static void test_proof_journal() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
     expr_ref truth(m.mk_true(), m);
@@ -652,7 +652,7 @@ static void test_proof_journal() {
 }
 
 static void test_quantifier_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     sort_ref s(m.mk_bool_sort(), m);
     sort* binder_sort = s.get();
@@ -688,7 +688,7 @@ static void test_quantifier_proofs() {
 }
 
 static void test_annotation_proofs() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     auto* sort = m.mk_bool_sort();
     symbol name("x");
@@ -722,7 +722,7 @@ static void test_annotation_proofs() {
 }
 
 static void test_deep_proof_context() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
     expr_ref negated(m.mk_not(x), m);
@@ -753,7 +753,7 @@ static void test_deep_proof_context() {
 }
 
 static void test_local_explanations(proof_gen_mode mode) {
-    ast_manager m(mode);
+    ast_manager m(ast_config{mode});
     reg_decl_plugins(m);
     expr_ref x(m.mk_const(symbol("x"), m.mk_bool_sort()), m);
     expr_ref y(m.mk_const(symbol("y"), m.mk_bool_sort()), m);
@@ -808,7 +808,7 @@ static void test_local_explanations(proof_gen_mode mode) {
 }
 
 static void test_lazy_snapshots(proof_gen_mode mode) {
-    ast_manager m(mode);
+    ast_manager m(ast_config{mode});
     reg_decl_plugins(m);
     auto* s = m.mk_bool_sort();
     func_decl_ref negate(m.mk_func_decl(m.get_basic_family_id(), OP_NOT, 0, nullptr, 1, &s), m);
@@ -903,7 +903,7 @@ static void test_symbol_justifications() {
 }
 
 static void test_structural_lookup() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     auto* s = m.mk_bool_sort();
     rewrite_arena a(m);
@@ -967,7 +967,7 @@ static void test_structural_lookup() {
 }
 
 static void test_construction_hashcons() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     auto* s = m.mk_bool_sort();
     func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
@@ -1153,7 +1153,7 @@ static void test_query_roots() {
 
 static void test_incremental_caches() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         auto* s = m.mk_bool_sort();
         sort* domain[] = {s, s, s, s, s};
         func_decl_ref f(m.mk_func_decl(symbol("f"), 2, domain, s), m);
@@ -1241,7 +1241,7 @@ static void test_construction_baseline() {
     using clock = std::chrono::steady_clock;
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         for (bool shared : {false, true}) {
-            ast_manager m(mode);
+            ast_manager m(ast_config{mode});
             auto* s = m.mk_bool_sort();
             sort* domain[] = {s, s};
             func_decl_ref f(m.mk_func_decl(symbol("baseline-f"), 2, domain, s), m);

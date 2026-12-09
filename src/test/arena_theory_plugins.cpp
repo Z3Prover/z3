@@ -370,7 +370,7 @@ void recfun_cache_context(ast_manager& m) {
 
 void tst_arena_theory_plugins() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
-        ast_manager m(mode);
+        ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
         fpa_rules(m); dl_rules(m); pb_rules(m); ff_rules(m);
         finite_set_rules(m); datatype_rules(m); recfun_rules(m); recfun_cache_context(m);

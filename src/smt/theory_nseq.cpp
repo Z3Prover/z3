@@ -435,6 +435,7 @@ namespace smt {
                 pr = mk_facet_proof(input, fact, "seq-eq-tokenize");
             }
             m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
+            mark_word_dirty();
             enforce_length_coherence(e1, e2);
         }
     }
@@ -494,6 +495,7 @@ namespace smt {
                 pr = mk_facet_proof(input, fact, "seq-deq-tokenize");
             }
             m_ambient->deq_facet(*m_root).add_disequation(lhs, rhs, dep, pr);
+            mark_word_dirty();
         }
     }
 
@@ -552,6 +554,7 @@ namespace smt {
                 rhs.push_back(f); // fresh existential
                 proof_ref pr = equation_proof(lhs, rhs, "seq-prefix-witness");
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
+                mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e2)) {
                     // E-matching and HO rewriting need the decomposition outside the private facet.
                     expr_ref concat(m_seq.str.mk_concat(e1, f), m);
@@ -578,6 +581,7 @@ namespace smt {
                 rhs.append(tokenize(dep, e1));
                 proof_ref pr = equation_proof(lhs, rhs, "seq-suffix-witness");
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
+                mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e2)) {
                     expr_ref concat(m_seq.str.mk_concat(f, e1), m);
                     propagate_eq(lit, e2, concat);
@@ -629,6 +633,7 @@ namespace smt {
                 rhs.push_back(y);
                 proof_ref pr = equation_proof(lhs, rhs, "seq-contains-witness");
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
+                mark_word_dirty();
                 if (ctx.has_quantifiers() || is_ho_input(e1)) {
                     // Quantified concatenations use the right-associated form.
                     expr_ref suffix(m_seq.str.mk_concat(e2, y), m);
@@ -683,6 +688,7 @@ namespace smt {
                 expr_ref_vector rhs = tokenize(dep, e2);
                 proof_ref pr = equation_proof(lhs, rhs, "seq-skolem-equality");
                 m_ambient->eq_facet(*m_root).add_equation(lhs, rhs, dep, pr);
+                mark_word_dirty();
                 propagate_eq(lit, e1, e2);
             }
             return;
@@ -879,8 +885,17 @@ namespace smt {
         return true;
     }
 
+    void theory_nseq::mark_word_dirty() {
+        if (!m_word_dirty) {
+            ctx.push_trail(value_trail<bool>(m_word_dirty));
+            m_word_dirty = true;
+        }
+    }
+
     bool theory_nseq::can_propagate() {
-        return m_axioms_head < m_axioms.size();
+        return m_axioms_head < m_axioms.size() ||
+               (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
+                m_pending_assumptions.empty());
     }
 
     void theory_nseq::propagate() {
@@ -889,6 +904,24 @@ namespace smt {
             dequeue_axiom(e);
             ctx.push_trail(value_trail<unsigned>(m_axioms_head));
             ++m_axioms_head;
+        }
+        if (m_word_dirty && ctx.has_quantifiers() && !m.proofs_enabled() &&
+            m_pending_assumptions.empty() && !ctx.inconsistent()) {
+            ctx.push_trail(value_trail<bool>(m_word_dirty));
+            m_word_dirty = false;
+            auto& eq = m_ambient->eq_facet(*m_root);
+            auto& deq = m_ambient->deq_facet(*m_root);
+            // Refute small word constraints before E-matching produces more
+            // instances, without invoking the arithmetic-backed tree search.
+            if (eq.equations().size() + deq.disequations().size() <= 64 && !deq.is_satisfied()) {
+                bool conflict = false;
+                seq::eq_tree::dep_tracker dep = nullptr;
+                eq.simplify(*m_root, *m_ambient, conflict, dep);
+                if (!conflict)
+                    deq.simplify(conflict, dep);
+                if (conflict && dep)
+                    report_conflict(dep);
+            }
         }
     }
 
@@ -925,7 +958,11 @@ namespace smt {
             unsigned idx = mk_dep(assumption(lit));
             seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
             proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
-            sf.add_constraint(e, dep, pr, symbol("seq-arith-input"));
+            // Pending assumptions already hold in the snapshot; other new
+            // arithmetic facts require a fresh sequence search.
+            if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input")) &&
+                !any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
+                m_pending_assumptions.reset();
         }
     }
 
@@ -1352,7 +1389,23 @@ namespace smt {
         if (!m_ambient->stoi_facet(*m_root).check_stoi_coherence(*m_ambient, true))
             return FC_CONTINUE;
         bool conversions = !m_ambient->stoi_facet(*m_root).terms().empty();
-        unsigned const fixed_length_head_start = 2048 + 128;
+        unsigned fixed_length_head_start = 2048 + 128;
+        if (!conversions) {
+            for (unsigned v = 0; v < get_num_vars() && m.inc(); ++v) {
+                expr* e = get_expr(v);
+                if (!m_seq.str.is_replace(e) || !ctx.is_relevant(get_enode(v)))
+                    continue;
+                expr_ref result_length(m_seq.str.mk_length(e), m);
+                expr_ref source_length(m_seq.str.mk_length(to_app(e)->get_arg(0)), m);
+                rational lo, hi;
+                if (upper_bound(result_length, hi) && hi.is_unsigned() && hi <= rational(20) &&
+                    lower_bound(source_length, lo) && lo > hi) {
+                    // A short shrinking replacement benefits from length witnesses before word search.
+                    fixed_length_head_start = 32;
+                    break;
+                }
+            }
+        }
         // Keep the head start cumulative across final checks; conversion coherence takes precedence.
         if (!conversions && m_tree.get_stats().m_num_dfs_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;

@@ -70,7 +70,7 @@ What the model leaves out:
   `length` (line 729, which `str.len s > 4096` reaches), only make the
   rewrite fail, so the model has none of them.
 * A `false` answer may leave `source` and `language` set. The callers (lines
-  1073 and 1326) read them only after `true`.
+  1073 and 1335) read them only after `true`.
 * `affine` is the oracle `lin`, with integer coefficients and constant, so
   the check `bound.is_int()` (line 1131) always passes. `l.terms ==
   expected.terms` (lines 1167 and 1170) compares two `std::map`s, which
@@ -226,13 +226,13 @@ and the tests that it makes of them. -/
 structure ReAlg (R σ : Type) where
   /-- The language of a regex. -/
   L : R → List σ → Prop
-  /-- `empty`: `re.empty` (line 1701). -/
+  /-- `empty`: `re.empty` (line 1710). -/
   empty : R
-  /-- `epsilon`: `str.to_re ""` (line 1702). -/
+  /-- `epsilon`: `str.to_re ""` (line 1711). -/
   epsilon : R
-  /-- `all`: `re.all` (line 1704). -/
+  /-- `all`: `re.all` (line 1713). -/
   all : R
-  /-- `character`: `re.allchar` (line 1703). -/
+  /-- `character`: `re.allchar` (line 1712). -/
   character : R
   /-- `lit` (lines 373–377): `str.to_re` of a literal. -/
   lit : List σ → R

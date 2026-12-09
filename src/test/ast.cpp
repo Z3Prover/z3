@@ -18,6 +18,7 @@ Revision History:
 --*/
 #include "ast/ast.h"
 #include "ast/ast_lt.h"
+#include "ast/ast_translation.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
@@ -188,7 +189,7 @@ static void tst_clause_event_arities() {
     };
     for (auto constructor : constructors) {
         for (bool certified_first : { false, true }) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             expr_ref fact(m.mk_true(), m);
             proof_ref certificate(m.mk_asserted(fact), m);
             proof_ref_vector events(m);
@@ -286,6 +287,62 @@ static void tst_sort_name_collision() {
     }
 }
 
+static void tst_ignore_binder_names() {
+    for (bool ignore_names : { false, true }) {
+        ast_manager m(ast_config{PGM_DISABLED, false, ignore_names});
+        reg_decl_plugins(m);
+        sort* s = m.mk_bool_sort();
+        symbol x("x"), y("y");
+        expr_ref body(m.mk_var(0, s), m);
+        for (quantifier_kind k : { forall_k, exists_k, lambda_k }) {
+            quantifier_ref q1(m.mk_quantifier(k, 1, &s, &x, body), m);
+            quantifier_ref q2(m.mk_quantifier(k, 1, &s, &y, body), m);
+            ENSURE((q1 == q2) == ignore_names);
+            ENSURE(q2->get_decl_name(0) == (ignore_names ? x : y));
+            m.compact_memory();
+            quantifier_ref q3(m.mk_quantifier(k, 1, &s, &y, body), m);
+            ENSURE(q2 == q3);
+
+            ast_manager copy(m);
+            ast_translation tr(m, copy);
+            quantifier_ref c1(tr(q1.get()), copy);
+            expr_ref copied_body(tr(body.get()), copy);
+            sort* copied_sort = copied_body->get_sort();
+            quantifier_ref c2(copy.mk_quantifier(k, 1, &copied_sort, &y, copied_body), copy);
+            ENSURE((c1 == c2) == ignore_names);
+        }
+
+        quantifier_ref q(m.mk_forall(1, &s, &x, body), m);
+        quantifier_ref exists(m.mk_exists(1, &s, &y, body), m);
+        expr_ref negated(m.mk_not(body), m);
+        quantifier_ref different_body(m.mk_forall(1, &s, &y, negated), m);
+        quantifier_ref weight(m.mk_forall(1, &s, &y, body, 2), m);
+        quantifier_ref qid(m.mk_forall(1, &s, &y, body, 0, symbol("qid")), m);
+        quantifier_ref skid(m.mk_forall(1, &s, &y, body, 0, symbol(), symbol("skid")), m);
+        ENSURE(q != exists && q != different_body && q != weight && q != qid && q != skid);
+        arith_util arith(m);
+        sort* integer = arith.mk_int();
+        quantifier_ref different_sort(m.mk_forall(1, &integer, &y, m.mk_true()), m);
+        quantifier_ref unused(m.mk_forall(1, &s, &x, m.mk_true()), m);
+        ENSURE(unused != different_sort);
+
+        func_decl_ref f(m.mk_func_decl(symbol("f"), 1, &s, s), m);
+        func_decl_ref g(m.mk_func_decl(symbol("g"), 1, &s, s), m);
+        expr_ref fx(m.mk_app(f.get(), body.get()), m);
+        expr_ref gx(m.mk_app(g.get(), body.get()), m);
+        expr_ref pattern1(m.mk_pattern(to_app(fx)), m);
+        expr_ref pattern2(m.mk_pattern(to_app(gx)), m);
+        expr* patterns1[] = { pattern1 };
+        expr* patterns2[] = { pattern2 };
+        quantifier_ref p1(m.mk_forall(1, &s, &x, fx, 0, symbol(), symbol(), 1, patterns1), m);
+        quantifier_ref p2(m.mk_forall(1, &s, &y, fx, 0, symbol(), symbol(), 1, patterns2), m);
+        expr* no_patterns[] = { fx };
+        quantifier_ref no_pattern(m.mk_forall(1, &s, &y, fx, 0, symbol(), symbol(), 0, nullptr, 1, no_patterns), m);
+        quantifier_ref no_annotation(m.mk_forall(1, &s, &x, fx), m);
+        ENSURE(p1 != p2 && p1 != no_annotation && no_pattern != no_annotation);
+    }
+}
+
 void tst_ast() {
     TRACE(ast, 
           tout << "sizeof(ast):  " << sizeof(ast) << "\n";
@@ -306,4 +363,5 @@ void tst_ast() {
     tst_bv_recognizers();
     tst_polymorphic_roots();
     tst_sort_name_collision();
+    tst_ignore_binder_names();
 }

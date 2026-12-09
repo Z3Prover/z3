@@ -3,11 +3,11 @@ module Z3PulseBvRewriteTests
 
 open Pulse.Lib.Pervasives
 open Z3AstTheory
-open Z3ValueTheory
-open Z3ResolutionProofTheory
+open Z3OperatorTags
+open Z3ClauseSyntax
 open Z3PulseProofChecker
 open Z3ArenaPilot
-module BV = Z3BvLemma
+module BV = Z3BvSyntax
 module C = Z3FocusedBvRewrite
 module V = Z3ArenaBvRewriter
 module P = Z3ArenaBvCertificates
@@ -17,7 +17,10 @@ module N = FStar.UInt32
 let variable (w:pos) (name:string) : expr =
   App { decl_name = name; domain = []; range = BV.bv_sort w;
         interp = None; int_params = [] } []
-let add (w:pos) (a b:expr) = BV.binary w BV.op_add a b
+let binary (w:pos) (op:decl_kind) (a b:expr) : expr =
+  App { decl_name = "binary"; domain = [BV.bv_sort w; BV.bv_sort w]; range = BV.bv_sort w;
+        interp = Some op; int_params = [w] } [a; b]
+let add (w:pos) (a b:expr) = binary w BV.op_add a b
 let num (w:pos) (n:int) = BV.literal w n
 let x = variable 4 "x"
 let y = variable 4 "y"
@@ -27,7 +30,7 @@ let reordered (w:pos) : bool =
 
 let lemma_cases () : Lemma (
   C.check (add 4 x (num 4 0)) x /\
-  C.check (BV.binary 4 BV.op_mul x (num 4 1)) x /\
+  C.check (binary 4 BV.op_mul x (num 4 1)) x /\
   C.check (add 4 (add 4 x (num 4 15)) (num 4 1)) x /\
   C.check (add 4 x y) (add 4 y x) /\
   reordered 1 /\ reordered 4 /\ reordered 65 /\ reordered 256 /\
@@ -36,7 +39,7 @@ let lemma_cases () : Lemma (
   not (C.check (add 4 (add 4 x y) x) (add 4 x y)) /\
   not (C.check (add 4 x (num 4 0)) (variable 5 "x"))) =
   assert_norm (C.check (add 4 x (num 4 0)) x);
-  assert_norm (C.check (BV.binary 4 BV.op_mul x (num 4 1)) x);
+  assert_norm (C.check (binary 4 BV.op_mul x (num 4 1)) x);
   assert_norm (C.check (add 4 (add 4 x (num 4 15)) (num 4 1)) x);
   assert_norm (C.check (add 4 x y) (add 4 y x));
   assert_norm (reordered 1);
@@ -55,7 +58,7 @@ fn test_ast_certificates ()
   lemma_cases ();
   let identity = check_bitvector_rewrite (add 4 x (num 4 0)) x;
   assert (pure identity);
-  let product = check_bitvector_rewrite (BV.binary 4 BV.op_mul x (num 4 1)) x;
+  let product = check_bitvector_rewrite (binary 4 BV.op_mul x (num 4 1)) x;
   assert (pure product);
   let wrap_fallback = check_bitvector_rewrite (add 4 (add 4 x (num 4 15)) (num 4 1)) x;
   assert (pure wrap_fallback);

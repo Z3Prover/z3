@@ -78,7 +78,7 @@ def module_description(path):
 def supported_fragments(source):
     """The fragments the reconstructor accepts, read from proof_to_lean.py without importing it."""
     try:
-        tree = ast.parse((source / "examples" / "python" / "proof_to_lean.py").read_text(encoding="utf-8"))
+        tree = ast.parse((source / "lean" / "python" / "proof_to_lean.py").read_text(encoding="utf-8"))
     except (OSError, SyntaxError):
         return []
     for node in tree.body:
@@ -187,10 +187,10 @@ def rule_summary(rules, limit=5):
 def scope_section(fragments, toolchain):
     lines = ["### What a lean-verified result means", ""]
     lines.append(
-        "z3 solved the unchanged SMT-LIB input with proofs enabled; `examples/python/proof_certificate.py` "
+        "z3 solved the unchanged SMT-LIB input with proofs enabled; `lean/python/proof_certificate.py` "
         "turned its native proof (the legacy proof object, or the `sat.smt` clause log with solve-eqs, "
         "propagate-values, elim-unconstrained, and bound-simplifier disabled) into a certificate; "
-        "`examples/python/proof_to_lean.py` rebuilt it as a Lean proof that the input's assertions are "
+        "`lean/python/proof_to_lean.py` rebuilt it as a Lean proof that the input's assertions are "
         "unsatisfiable; and the Lean kernel%s accepted that proof with `--trust=0` and warnings as errors, "
         "so `sorry` fails." % (" (%s)" % toolchain if toolchain else ""))
     lines += ["", "**Checked, not trusted:** z3's search, its proof object and clause log, the certificate, "
@@ -228,7 +228,7 @@ def unittest_section(checks, source, z3test):
         for module in sorted(modules):
             counts = modules[module]
             totals.update(counts)
-            path = next((p for p in (source / "examples" / "python" / (module + ".py"),
+            path = next((p for p in (source / "lean" / "python" / (module + ".py"),
                                      z3test / "scripts" / "proofs" / (module + ".py")) if p.is_file()), None)
             rows.append(["`%s`" % module, module_description(path) if path else "",
                          sum(counts.values()), counts["passed"],

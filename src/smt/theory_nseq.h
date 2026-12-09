@@ -89,6 +89,7 @@ namespace smt {
         expr_ref_vector     m_axioms;      // queue of terms awaiting axiomatization
         obj_hashtable<expr> m_axiom_set;   // dedup guard for m_axioms enqueues
         unsigned            m_axioms_head = 0; // index of first axiom still to add
+        bool                m_word_dirty = false;
         expr_ref_vector     m_ubv_strings;     // relevant ubv2s terms
         obj_hashtable<expr> m_ubv_done;        // ubv2s terms with added axioms
         obj_hashtable<expr> m_fixed_length_guards;
@@ -174,6 +175,7 @@ namespace smt {
         void pin(expr* e) { m_pin.push_back(e); ctx.push_trail(push_back_vector(m_pin)); }
         void enqueue_axiom(expr* e);
         void dequeue_axiom(expr* e);
+        void mark_word_dirty();
 
         // Forward relevant assigned literals into solver_facet's backend,
         // skipping quantified formulas and sequence-theory atoms handled by assign_eh.

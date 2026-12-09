@@ -2,7 +2,7 @@ module Z3SortedRootDocumentTests
 
 (* G2 document slice tests (PROTOTYPE, not in the default route).
 
-   The nine positive documents (B1-B9) are ACTUAL Z3ProofDocument.document
+   The nine positive documents (B1-B9) are ACTUAL Z3DocumentSyntax.document
    values run through the ACTUAL checker (Z3SortedProof.check_document, by
    normalization), gated by the root-specific
    Z3SortedRootDocument.check_root_document, and then falsified in EVERY
@@ -18,17 +18,17 @@ module Z3SortedRootDocumentTests
    Z3SortedProofTests are reused (same schemas and documents). *)
 
 open Z3AstTheory
-open Z3ValueTheory
+open Z3OperatorTags
 module V = Z3DatatypeValue
 module S = Z3DatatypeSignature
-module D = Z3Definitions
+module D = Z3ExprScope
 module L = FStar.List.Tot
 module TR = Z3TypedRoot
 module SP = Z3SortedProof
-module P = Z3ProofDocument
-module U = Z3UnifiedProof
-module R = Z3ResolutionProofTheory
-module BR = Z3BooleanRewrite
+module P = Z3DocumentSyntax
+module U = Z3UnifiedProofSyntax
+module R = Z3ClauseSyntax
+module BR = Z3BooleanRewriteSyntax
 module PT = Z3SortedProofTests
 module RD = Z3SortedRootDocument
 module Tac = FStar.Tactics.V2
@@ -620,7 +620,7 @@ let no_pi : expr = Quantifier Forall_k [integer] bool_sort (R.mk_not_expr (App p
 
 let epsilon_document (assertions:list expr) (witness:expr) : P.document =
   doc assertions
-      [entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (pi_at witness)) [];
+      [entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (pi_at witness)) [];
        entry U.Asserted some_pi [];
        entry U.ModusPonens (pi_at witness) [1; 0];
        entry (U.QuantifierInstantiation [witness])
@@ -686,7 +686,7 @@ let h4_reused_witness_pending ()
    is no Skolem definition, so the would-be refutation stays open. *)
 let h5_document : P.document =
   doc [some_pi; all_pi]
-      [entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (R.mk_not_expr (pi_at sk))) [];
+      [entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (R.mk_not_expr (pi_at sk))) [];
        entry U.Asserted some_pi [];
        entry U.ModusPonens (R.mk_not_expr (pi_at sk)) [1; 0];
        entry (U.QuantifierInstantiation [sk]) (qi_clause (pi_at sk)) [];
@@ -716,10 +716,10 @@ let h6_epsilon_tables_never_read (ds:list func_decl) (es:list expr)
 let q2_decl : func_decl =
   { decl_name = "q2"; domain = [integer; integer]; range = bool_sort; interp = None; int_params = [] }
 let sk2 : expr = const "sk2" integer
-let skolem_pi : P.entry = entry U.Skolemization (Z3ObservationalEquality.mk_oeq_expr some_pi (pi_at sk)) []
+let skolem_pi : P.entry = entry U.Skolemization (Z3ObservationalSyntax.mk_oeq_expr some_pi (pi_at sk)) []
 let skolem_q : P.entry =
   entry U.Skolemization
-    (Z3ObservationalEquality.mk_oeq_expr
+    (Z3ObservationalSyntax.mk_oeq_expr
        (Quantifier Exists_k [integer] bool_sort (App q2_decl [sk; Var 0 integer])) (App q2_decl [sk; sk2])) []
 
 let h7_later_reference_forward ()
@@ -780,10 +780,12 @@ let i2_certified () : Lemma (RD.check_root_document PT.core_schema i2_document =
   assert_norm (RD.check_root_document PT.core_schema i2_document == RD.RootCertified)
 
 let i3_certified () : Lemma (RD.check_root_document PT.core_schema i3_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema i3_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema i3_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let i4_certified () : Lemma (RD.check_root_document PT.core_schema i4_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema i4_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema i4_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 (* The certified documents are false in EVERY root model, and in the
    standard root model for every u and uf. *)
@@ -827,7 +829,8 @@ let i6_counterfeit_pending ()
 
 let i7_missing_bound_pending ()
   : Lemma (RD.check_root_document PT.core_schema (implied_document [0]) == RD.RootPending 1) =
-  assert_norm (RD.check_root_document PT.core_schema (implied_document [0]) == RD.RootPending 1)
+  assert (RD.check_root_document PT.core_schema (implied_document [0]) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let integer_product_clause_document (wrong_bound:bool) : P.document =
   let x = const "clause_x" integer in
@@ -918,11 +921,15 @@ let integer_product_equality_certified ()
            RD.check_root_document PT.core_schema (integer_product_equality_document true) == RD.RootPending 1 /\
            SP.check_document_epsilon PT.core_schema
              { (integer_product_equality_document false) with P.assertions = [] } == None) =
-  assert_norm (RD.check_root_document PT.core_schema (integer_product_equality_document false) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (RD.read_view (integer_product_equality_document false)) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (integer_product_equality_document true) == RD.RootPending 1);
-  assert_norm (SP.check_document_epsilon PT.core_schema
-    { (integer_product_equality_document false) with P.assertions = [] } == None)
+  assert (RD.check_root_document PT.core_schema (integer_product_equality_document false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document PT.core_schema (RD.read_view (integer_product_equality_document false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document PT.core_schema (integer_product_equality_document true) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.check_document_epsilon PT.core_schema
+    { (integer_product_equality_document false) with P.assertions = [] } == None) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let integer_product_equality_clause_document (wrong_bound:bool) : P.document =
   let x = const "clause_equality_x" integer in
@@ -943,11 +950,15 @@ let integer_product_equality_clause_certified ()
            RD.check_root_document PT.core_schema (integer_product_equality_clause_document true) == RD.RootPending 1 /\
            SP.check_document_epsilon PT.core_schema
              { (integer_product_equality_clause_document false) with P.assertions = [] } == None) =
-  assert_norm (RD.check_root_document PT.core_schema (integer_product_equality_clause_document false) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (RD.read_view (integer_product_equality_clause_document false)) == RD.RootCertified);
-  assert_norm (RD.check_root_document PT.core_schema (integer_product_equality_clause_document true) == RD.RootPending 1);
-  assert_norm (SP.check_document_epsilon PT.core_schema
-    { (integer_product_equality_clause_document false) with P.assertions = [] } == None)
+  assert (RD.check_root_document PT.core_schema (integer_product_equality_clause_document false) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document PT.core_schema (RD.read_view (integer_product_equality_clause_document false)) == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (RD.check_root_document PT.core_schema (integer_product_equality_clause_document true) == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ());
+  assert (SP.check_document_epsilon PT.core_schema
+    { (integer_product_equality_clause_document false) with P.assertions = [] } == None) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let integer_unit_document (bound:int) (premises:list int) : P.document =
   let term = App (TR.times_decl integer) [one; x_int] in
@@ -1073,13 +1084,15 @@ let k3_document : P.document =
   refute3 PT.commuted_antisymmetry (PT.not_eq PT.product PT.la) (PT.leq PT.cgap PT.izero) (PT.geq PT.cgap PT.izero)
 
 let k1_certified () : Lemma (RD.check_root_document PT.core_schema k1_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema k1_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema k1_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let k2_certified () : Lemma (RD.check_root_document PT.core_schema k2_document == RD.RootCertified) =
   assert_norm (RD.check_root_document PT.core_schema k2_document == RD.RootCertified)
 
 let k3_certified () : Lemma (RD.check_root_document PT.core_schema k3_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema k3_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema k3_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let commuted_documents_false (u:TR.uninterpreted) (i:TR.interp u PT.core_schema)
   : Lemma (requires TR.root_model u PT.core_schema i)
@@ -1121,7 +1134,8 @@ let k5_swapped_bounds_document : P.document =
 
 let k5_swapped_bounds_pending ()
   : Lemma (RD.check_root_document PT.core_schema k5_swapped_bounds_document == RD.RootPending 1) =
-  assert_norm (RD.check_root_document PT.core_schema k5_swapped_bounds_document == RD.RootPending 1)
+  assert (RD.check_root_document PT.core_schema k5_swapped_bounds_document == RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 (* ---------------------------------------------------------------------- *)
 (* L. Boolean or-gate definition axioms (same-model tautologies)           *)
@@ -1214,7 +1228,8 @@ let m2_document : P.document = linear_refutation PT.lin_tight PT.lin_tight_targe
 let m3_document : P.document = linear_conflict PT.lin_conflict
 
 let m1_certified () : Lemma (RD.check_root_document PT.core_schema m1_document == RD.RootCertified) =
-  assert_norm (RD.check_root_document PT.core_schema m1_document == RD.RootCertified)
+  assert (RD.check_root_document PT.core_schema m1_document == RD.RootCertified) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let m2_certified () : Lemma (RD.check_root_document PT.core_schema m2_document == RD.RootCertified) =
   assert_norm (RD.check_root_document PT.core_schema m2_document == RD.RootCertified)
@@ -1245,8 +1260,9 @@ let linear_documents_standard (u:TR.uninterpreted) (uf:TR.symbols u PT.core_sche
 let m4_dropped_pending ()
   : Lemma (RD.check_root_document PT.core_schema (linear_refutation PT.lin_dropped PT.lin_chain_target) ==
            RD.RootPending 1) =
-  assert_norm (RD.check_root_document PT.core_schema (linear_refutation PT.lin_dropped PT.lin_chain_target) ==
-               RD.RootPending 1)
+  assert (RD.check_root_document PT.core_schema (linear_refutation PT.lin_dropped PT.lin_chain_target) ==
+          RD.RootPending 1) by
+    (Tac.norm [nbe; delta; iota; zeta; primops]; Tac.trivial ())
 
 let m5_mixed_pending ()
   : Lemma (RD.check_root_document PT.core_schema (linear_refutation PT.lin_mixed PT.lin_chain_target) ==

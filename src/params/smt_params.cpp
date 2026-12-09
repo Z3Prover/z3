@@ -57,9 +57,10 @@ void smt_params::updt_local_params(params_ref const & _p) {
     m_sls_enable = p.sls_enable();
     m_sls_parallel = p.sls_parallel();
     m_logic = _p.get_sym("logic", m_logic);
+    // validate before updating: an invalid value must not replace a valid one.
+    validate_string_solver(p.string_solver());
     m_string_solver = p.string_solver();
     m_up_persist_clauses = p.up_persist_clauses();
-    validate_string_solver(m_string_solver);
     if (_p.get_bool("arith.greatest_error_pivot", false))
         m_arith_pivot_strategy = arith_pivot_strategy::ARITH_PIVOT_GREATEST_ERROR;
     else if (_p.get_bool("arith.least_error_pivot", false))
@@ -192,11 +193,15 @@ void smt_params::display(std::ostream & out) const {
     DISPLAY_PARAM(m_auto_config);
 }
 
-void smt_params::validate_string_solver(symbol const& s) const {
-    if (s == "z3str3" || s == "seq" || s == "nseq" || s == "empty" || s == "auto" || s == "none")
+void smt_params::validate_string_solver(symbol const& s) {
+    if (s == "nseq" || s == "seq" || s == "auto" || s == "empty" || s == "none")
         return;
-    throw default_exception("Invalid string solver value. Legal values are z3str3, seq, nseq, empty, auto, none");
+    throw default_exception("invalid value '" + s.str() + "' for smt.string_solver, legal values are nseq, seq, auto, empty, none");
 }
+
+// Reject an invalid smt.string_solver when the global parameter is set.
+static gparams::validator_registration g_string_solver_validator(
+    "smt", "string_solver", [](char const * value) { smt_params::validate_string_solver(symbol(value)); });
 
 void smt_params::setup_QF_UF() {
     m_relevancy_lvl           = 0;
