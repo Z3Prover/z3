@@ -72,6 +72,7 @@ namespace smt {
             quantifier * m_q;
             unsigned     m_generation;
             unsigned     m_bindings_offset;
+            unsigned     m_fallback_offset = UINT_MAX; // bindings to use when the context already has the instance.
             instance(quantifier * q, unsigned offset, unsigned gen):m_q(q), m_generation(gen), m_bindings_offset(offset) {}
         };
 
@@ -80,6 +81,7 @@ namespace smt {
         bool add_instance(quantifier * q, model * cex, expr_ref_vector & sks, bool use_inv);
         void reset_new_instances();
         void assert_new_instances();
+        bool assert_instance(quantifier * q, unsigned offset, unsigned gen);
 
         quantifier * get_flat_quantifier(quantifier * q);
 

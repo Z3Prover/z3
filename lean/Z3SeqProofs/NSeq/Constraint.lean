@@ -45,7 +45,9 @@ This module fixes the semantics that the rule lemmas build on.
   arguments) for the whole solve (`seq_ambient_context.h:152-164`). Each
   gets a definitional value, and any valuation extends to one that meets
   every definition without changing the base variables (`exists_skExt`,
-  `satDeps_skExt`).
+  `satDeps_skExt`). `Skolem.ofStr` and `Skolem.ofInt` build string and
+  integer skolems from a definitional value. A table with distinct symbols
+  that no definition reads is well-ordered (`skWellOrdered_of_nodup`).
 
 Modelling choices:
 
@@ -542,6 +544,24 @@ theorem satDeps_skExt {ks : List (Skolem σ S C I)} (hw : SkWellOrdered ks)
   ⟨Skolem.extend ks V, Skolem.extend_sat ks hw V,
     fun ℓ hℓ => hlit ℓ hℓ V _ (fun v hv => (Skolem.extend_agree ks V v hv).symm) (hD ℓ hℓ)⟩
 
+theorem SkSat.mono {ks ks' : List (Skolem σ S C I)} {V : Asg σ S C I} (h : SkSat ks V)
+    (hsub : ks' ⊆ ks) : SkSat ks' V :=
+  fun k hk => h k (hsub hk)
+
+/-- A table with distinct symbols, none of which a definition reads, is
+well-ordered in any order. -/
+theorem skWellOrdered_of_nodup {ks : List (Skolem σ S C I)} (hnd : (ks.map Skolem.var).Nodup)
+    (hreads : ∀ k ∈ ks, ∀ k' ∈ ks, k'.var ∉ k.reads) : SkWellOrdered ks :=
+  (List.pairwise_map.mp hnd).imp_of_mem fun hk hk' hne => ⟨Ne.symm hne, hreads _ hk _ hk'⟩
+
+/-- Younger skolems can join a well-ordered table if their symbols are
+fresh: no older skolem has or reads one of them. -/
+theorem SkWellOrdered.append {ks ks' : List (Skolem σ S C I)} (h : SkWellOrdered ks)
+    (h' : SkWellOrdered ks')
+    (hfresh : ∀ k ∈ ks, ∀ k' ∈ ks', k'.var ≠ k.var ∧ k'.var ∉ k.reads) :
+    SkWellOrdered (ks ++ ks') :=
+  List.pairwise_append.mpr ⟨h, h', hfresh⟩
+
 section SkolemStr
 variable [DecidableEq S]
 
@@ -581,6 +601,49 @@ def Skolem.ofStr (x : S) (reads : List (Var S C I)) (f : Asg σ S C I → List �
     exact hf V V' hr
 
 end SkolemStr
+
+section SkolemInt
+variable [DecidableEq I]
+
+def Asg.setInt (V : Asg σ S C I) (x : I) (n : Int) : Asg σ S C I :=
+  { V with int := fun y => if y = x then n else V.int y }
+
+theorem Asg.setInt_self (V : Asg σ S C I) (x : I) (n : Int) : (V.setInt x n).int x = n := by
+  show (if x = x then n else V.int x) = n
+  exact ite_eq_left rfl
+
+theorem Asg.setInt_agree (V : Asg σ S C I) (x : I) (n : Int) {v : Var S C I}
+    (h : v ≠ .int x) : (V.setInt x n).AgreeOn V v := by
+  cases v with
+  | str y => exact rfl
+  | ch y => exact rfl
+  | int y =>
+    show (if y = x then n else V.int y) = V.int y
+    exact ite_eq_right fun hy => h (congrArg Var.int hy)
+
+/-- An integer skolem `x` whose definitional value `f` reads only `reads`,
+which do not include `x`. -/
+def Skolem.ofInt (x : I) (reads : List (Var S C I)) (f : Asg σ S C I → Int)
+    (hx : Var.int x ∉ reads) (hf : ∀ V V', (∀ v ∈ reads, V.AgreeOn V' v) → f V = f V') :
+    Skolem σ S C I where
+  var := .int x
+  reads := reads
+  Def V := V.int x = f V
+  set V := V.setInt x (f V)
+  def_set V := by
+    show (V.setInt x (f V)).int x = f (V.setInt x (f V))
+    rw [Asg.setInt_self]
+    exact (hf (V.setInt x (f V)) V fun v hv =>
+      Asg.setInt_agree V x (f V) fun he => hx (he ▸ hv)).symm
+  set_agree V _ h := Asg.setInt_agree V x (f V) h
+  def_local V V' hxa hr hd := by
+    have hd' : V.int x = f V := hd
+    have hxa' : V.int x = V'.int x := hxa
+    show V'.int x = f V'
+    rw [← hxa', hd']
+    exact hf V V' hr
+
+end SkolemInt
 
 /-! ## Examples -/
 

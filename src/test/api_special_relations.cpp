@@ -23,6 +23,62 @@ Notes:
 #include <string>
 #include <vector>
 
+// Quantified least and greatest elements of a partial order (#7592).
+// The resource limit turns a diverging check into "unknown".
+static void tst_quantified_partial_order() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    std::string result = Z3_eval_smtlib2_string(ctx, R"(
+        (set-option :rlimit 200000)
+        (declare-sort T 0)
+        (declare-const bot T)
+        (declare-const top T)
+        (declare-const x T)
+        (declare-const y T)
+        (define-fun leq ((a T) (b T)) Bool ((_ partial-order 0) a b))
+        (assert (forall ((z T)) (leq bot z)))
+        (push)
+        (assert (leq bot x))
+        (check-sat)
+        (eval (leq bot x))
+        (eval (leq x bot))
+        (pop)
+        (push)
+        (assert (not (leq bot x)))
+        (check-sat)
+        (pop)
+        (push)
+        (assert (leq x bot))
+        (assert (not (= x bot)))
+        (check-sat)
+        (pop)
+        (assert (forall ((z T)) (leq z top)))
+        (push)
+        (assert (not (leq x y)))
+        (assert (not (leq y x)))
+        (check-sat)
+        (eval (leq bot top))
+        (eval (leq x top))
+        (eval (leq top y))
+        (eval (leq x y))
+        (pop)
+        (push)
+        (assert (leq top x))
+        (assert (leq y bot))
+        (assert (not (leq x y)))
+        (check-sat)
+        (eval (= x top))
+        (eval (= y bot))
+        (pop)
+        (assert (not (leq bot top)))
+        (check-sat)
+    )");
+    ENSURE(result == "sat\ntrue\nfalse\nunsat\nunsat\nsat\ntrue\ntrue\nfalse\nfalse\nsat\ntrue\ntrue\nunsat\n");
+    Z3_del_context(ctx);
+}
+
 static void tst_order_scopes(char const* order, bool combined_pop) {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -250,6 +306,7 @@ static void tst_transitive_closure() {
 }
 
 void tst_api_special_relations() {
+    tst_quantified_partial_order();
     for (char const* order : { "tree-order", "linear-order", "piecewise-linear-order" }) {
         tst_order_scopes(order, false);
         tst_order_scopes(order, true);

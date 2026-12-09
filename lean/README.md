@@ -269,6 +269,8 @@ so a conflict on facts with dependencies in `D` is impossible
 | `LenAbs.lean` | `len_abs`, the length abstraction of a regex: bounds, period and residues | `residuesMod_sound`, `gcdA_dvd`, `concat_sound`, `meet_sound`, `star_sound`, `loop_sound`, `wf_loop` |
 | `LengthAbs.lean` | `rex::info` (nullability and `len_abs`), the min- and max-length lemmas, `can_be_member`, `mem_parikh_split` | `nl_sound`, `infoLen_sound`, `canBeMember_sound`, `WalkInv.mem_min_length`, `WalkInv.mem_max_length`, `WalkInv.parikh_conflict` |
 | `LengthRules.lean` | `seq-eq-position`, `seq-mem-disjoint-letter-length`, `mem_var_bounds_propagation` (`mk_loop_proper`), assumption literals | `WalkInv.eq_position`, `disjoint_letter_iff`, `WalkInv.disjoint_letter`, `L_varBoundsRE`, `WalkInv.mem_length_bounds`, `WalkInv.assume` |
+| `LengthSet.lean` | `encode_length_set`, the visit-count length encoding of a membership (`seq-mem-length-set`) | `enc_sound`, `encodeLengthSet_sound`, `wit_good`, `counters_wellOrdered`, `counterSkolems_append`, `WalkInv.mem_length_set` |
+| `EqApprox.lean` | `seq_eq_approx`, the regular abstraction of a word equation (`eq_approx_split`, `smt.seq.eq_approx`) | `bfs_sound`, `eq_closed_refutes`, `intersectNonempty_sound`, `segsHold_toSegments`, `WalkInv.eq_approx_conflict` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -280,9 +282,15 @@ refutation (`run_cut`). The letter-count check assumes that `is_range`
 classifies character classes correctly (`ClassInfoSound`), and that the
 language of each membership's view lies in that of the Z3 regex that
 `profile_abs` reads; the length rules assume the same of the Z3 regex that
-`rex::info` and `seq-mem-disjoint-letter-length` read. Not modelled yet: the
-rules of the eq facet beyond substitution and `seq-eq-position`, powers
-(`seq.power`), and model construction.
+`rex::info`, `seq-mem-disjoint-letter-length` and `encode_length_set` read.
+The length-set lemmas hold when the counters have their definitional values
+(`counter_def_of_skSat`), which a skolem extension provides if distinct
+counters have distinct symbols (`counters_wellOrdered`). The regular
+abstraction of an equation assumes that `nullable` and `guard_set::eval`
+answer false only for states that are not nullable and for guards that no
+character satisfies (`NullSound`, `GuardSound`). Not modelled yet: the
+rules of the eq facet beyond substitution, `seq-eq-position` and
+`eq_approx_split`, powers (`seq.power`), and model construction.
 
 ## Audit preprocessing
 
