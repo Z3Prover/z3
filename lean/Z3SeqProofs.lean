@@ -73,4 +73,5 @@ import Z3SeqProofs.NSeq.LengthAbs
 import Z3SeqProofs.NSeq.LengthRules
 import Z3SeqProofs.NSeq.LengthSet
 import Z3SeqProofs.NSeq.EqApprox
+import Z3SeqProofs.NSeq.NielsenSplit
 import Z3SeqProofs.Example
