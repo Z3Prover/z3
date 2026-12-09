@@ -364,6 +364,7 @@ void quasi_macros::apply_macros(expr_ref_vector & exprs, proof_ref_vector & prs,
 
 bool quasi_macros::operator()(expr_ref_vector & exprs, proof_ref_vector & prs, expr_dependency_ref_vector & deps) {
     unsigned n = exprs.size();
+    m_macro_manager.mark_forbidden_parameters(n, exprs.data());
     if (find_macros(n, exprs.data())) {
         apply_macros(exprs, prs, deps);
         return true;
@@ -388,8 +389,11 @@ void quasi_macros::apply_macros(unsigned n, justified_expr const* fmls, vector<j
 
 bool quasi_macros::operator()(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls) {
     TRACE(quasi_macros, m_macro_manager.display(tout););
+    m_macro_manager.unsafe_macros().reset();
+    m_macro_manager.mark_forbidden_parameters(n, fmls);
     if (find_macros(n, fmls)) {
         apply_macros(n, fmls, new_fmls);
+        m_macro_manager.revert_unsafe_macros(new_fmls);
         return true;
     } 
     else {
