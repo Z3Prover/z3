@@ -38,7 +38,9 @@ has four steps, and this module proves each of them sound for the walk of
 Every branch substitutes with `broadcast_subst` (lines 386-413), which is
 `substFacts`, and adds its guard with the branch's dependency
 (`word_eq_split::iterator::next`, lines 415-426). `Branch.apply` does
-both.
+both. The substitutions of the two propagations are justified by
+`charEq_subst` and `lengthAlign_subst`; `EqRules.lean` reuses them for the
+substitution log of the facet.
 
 A backward step reads words from the end. `orient false` reverses a word,
 and `Asg.oriented false` reverses the value of every variable (`Asg.rev`),
@@ -412,6 +414,47 @@ theorem litDist_sound [DecidableEq σ] (V : Asg σ S C I) :
   | .lit _, .cvar _, h => absurd h Bool.false_ne_true
   | .cvar _, _, h => absurd h Bool.false_ne_true
 
+/-! ## Unit heads -/
+
+/-- The unit heads `a` and `b` of an equation that holds, read in direction
+`fwd`, have equal characters. -/
+theorem charEq_heads {V : Asg σ S C I} {fwd : Bool} {a b : CharTerm σ C} {L R : Word σ S C}
+    (h : evalW V (orient fwd (.ch a :: L)) = evalW V (orient fwd (.ch b :: R))) :
+    a.eval V = b.eval V := by
+  have e := (evalW_ch_cons_eq_iff _ a b L R).mp ((evalW_orient_eq_iff V fwd _ _).mp h)
+  exact (CharTerm.eval_oriented V fwd a).symm.trans (e.1.trans (CharTerm.eval_oriented V fwd b))
+
+/-- The substitution of `seq-eq-char`, one unit `t` by the other `t'`, is
+justified by `a = b`. -/
+theorem charEq_subst {V : Asg σ S C I} {a b t t' : CharTerm σ C} (hab : a.eval V = b.eval V)
+    (htt : t = a ∧ t' = b ∨ t = b ∧ t' = a) :
+    evalW V [.ch t'] = (Tok.ch t : Tok σ S C).eval V := by
+  rw [evalW_singleton]
+  rcases htt with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+  · exact congrArg (fun c => [c]) hab.symm
+  · exact congrArg (fun c => [c]) hab
+
+/-- The substitution of length alignment is justified: if `len(x) = len(c)`,
+the head `x` against the unit head `c` of an equation that holds, read in
+direction `fwd`, is `c`. -/
+theorem lengthAlign_subst {V : Asg σ S C I} {fwd : Bool} {x : S} {c : CharTerm σ C}
+    {r r' : Word σ S C}
+    (he : evalW V (orient fwd (.var x :: r)) = evalW V (orient fwd (.ch c :: r')))
+    (hl : lenW V [.var x] = lenW V [.ch c]) :
+    evalW V [.ch c] = (Tok.var x : Tok σ S C).eval V := by
+  have hlen : (V.str x).length = 1 := by
+    rw [lenW_var] at hl
+    exact hl
+  have e := (evalW_orient_eq_iff V fwd _ _).mp he
+  rw [evalW_cons, evalW_cons] at e
+  have hx : (V.oriented fwd).str x = [c.eval (V.oriented fwd)] :=
+    (List.append_inj e (by
+      show ((V.oriented fwd).str x).length = 1
+      rw [Asg.oriented_str, length_orient, hlen])).1
+  rw [Asg.oriented_str, CharTerm.eval_oriented] at hx
+  rw [evalW_singleton]
+  exact (orient_inj.mp (hx.trans (orient_singleton fwd _).symm)).symm
+
 /-! ## The steps keep the walk invariant -/
 
 section Walk
@@ -464,18 +507,11 @@ theorem WalkInv.charEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
       DFact α σ S C I Λ) ∈ fs)
     {t t' : CharTerm σ C} (htt : t = a ∧ t' = b ∨ t = b ∧ t' = a) :
     WalkInv T V D (⟨.chEq a b, d⟩ :: substFacts (.ch t) [.ch t'] d fs) := by
-  have hab : d ⊆ D → a.eval V = b.eval V := fun hdD => by
-    have e := (evalW_ch_cons_eq_iff _ a b L R).mp
-      ((evalW_orient_eq_iff V fwd _ _).mp (h _ hf hdD))
-    exact (CharTerm.eval_oriented V fwd a).symm.trans (e.1.trans (CharTerm.eval_oriented V fwd b))
+  have hab : d ⊆ D → a.eval V = b.eval V := fun hdD => charEq_heads (h _ hf hdD)
   intro f hf' hfD
   rcases List.mem_cons.mp hf' with rfl | hf'
   · exact hab hfD
-  · refine walkInv_substFacts h (fun hdD => ?_) f hf' hfD
-    rw [evalW_singleton]
-    rcases htt with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact congrArg (fun c => [c]) (hab hdD).symm
-    · exact congrArg (fun c => [c]) (hab hdD)
+  · exact walkInv_substFacts h (fun hdD => charEq_subst (hab hdD) htt) f hf' hfD
 
 omit [DecidableEq σ] [DecidableEq S] [DecidableEq C] in
 /-- The conflict of `seq-eq-char` (lines 541-544): two unit heads `a` and
@@ -487,10 +523,7 @@ theorem WalkInv.charEq_conflict {T : Transitions α} {V : Asg σ S C I} {D : Lis
       DFact α σ S C I Λ) ∈ fs)
     (hne : (⟨.chNe a b, d'⟩ : DFact α σ S C I Λ) ∈ fs) (hdD : d ++ d' ⊆ D) : False := by
   have hdD' := List.append_subset.mp hdD
-  have e := (evalW_ch_cons_eq_iff _ a b L R).mp
-    ((evalW_orient_eq_iff V fwd _ _).mp (h _ hf hdD'.1))
-  exact h _ hne hdD'.2
-    ((CharTerm.eval_oriented V fwd a).symm.trans (e.1.trans (CharTerm.eval_oriented V fwd b)))
+  exact h _ hne hdD'.2 (charEq_heads (h _ hf hdD'.1))
 
 /-- Length alignment (lines 434-476): if `len(x) = len(c)` holds with the
 dependency `dl` (`sf.implies`), the head `x` against the unit head `c` is
@@ -511,19 +544,7 @@ theorem WalkInv.lengthAlign {T : Transitions α} {V : Asg σ S C I} {D : List Λ
     rcases hf with hf | hf
     · exact h _ hf hdD'.1
     · exact Eq.symm (h _ hf hdD'.1)
-  have hlen : (V.str x).length = 1 := by
-    have e : lenW V [.var x] = lenW V [.ch c] := h _ hl hdD'.2
-    rw [lenW_var] at e
-    exact e
-  have e := (evalW_orient_eq_iff V fwd _ _).mp he
-  rw [evalW_cons, evalW_cons] at e
-  have hx : (V.oriented fwd).str x = [c.eval (V.oriented fwd)] :=
-    (List.append_inj e (by
-      show ((V.oriented fwd).str x).length = 1
-      rw [Asg.oriented_str, length_orient, hlen])).1
-  rw [Asg.oriented_str, CharTerm.eval_oriented] at hx
-  rw [evalW_singleton]
-  exact (orient_inj.mp (hx.trans (orient_singleton fwd _).symm)).symm
+  exact lengthAlign_subst he (h _ hl hdD'.2)
 
 end Walk
 
