@@ -257,10 +257,16 @@ namespace stx {
         //   - on failure (no more branches): must not touch the node, and
         //     returns false (the driver undoes the scope it pre-pushed for
         //     this call).
+        // After `next()` returns false the driver consults `gave_up()`.
+        // false: the branches are exhausted, so if all of them failed the
+        // node is refuted. true: the iterator stopped early (a resource
+        // bound, or a branch it could not decide), so the failed branches
+        // prove nothing and the node is reported as unknown.
         class split_iterator_i {
         public:
             virtual ~split_iterator_i() = default;
             virtual bool next(edge& out) = 0;
+            virtual bool gave_up() const { return false; }
         };
 
         // Deterministic, non-branching simplification. Must be confluent:
@@ -1263,6 +1269,8 @@ namespace stx {
                         else if (cr == search_result::unknown)
                             saw_unknown = true;
                         have_branch = frame.m_iter && advance_iter(*frame.m_iter, cur_edge, frame.m_split_rule);
+                        if (!have_branch && frame.m_iter && frame.m_iter->gave_up())
+                            saw_unknown = true;   // unexplored branches remain
                     }
                     if (result != search_result::sat) {
                         result = m_limit.is_canceled() ? search_result::unknown

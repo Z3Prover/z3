@@ -242,6 +242,42 @@ namespace {
         ENSURE(tree.solve() == stx::search_result::sat);
     }
 
+    // An iterator that stops early (gave_up()) leaves branches unexplored,
+    // so the failure of the branches it did produce must not refute the
+    // node: here the "+2" branch it never produces would reach the target.
+    static void tst_gave_up_iterator_is_not_exhausted() {
+        struct giveup_split : tree_t::split_plugin_i {
+            struct iterator : tree_t::split_iterator_i {
+                bool next(tree_t::edge&) override { return false; }
+                bool gave_up() const override { return true; }
+            };
+            stx::facet_id id;
+            explicit giveup_split(stx::facet_id id) : id(id) {}
+            char const* name() const override { return "giveup"; }
+            scoped_ptr<tree_t::split_iterator_i> split(tree_t::node& n, unsigned cost, tree_t::edge& out,
+                                                      bool& has_more, bool& committed) override {
+                has_more = committed = false;
+                if (cost != 0)
+                    return nullptr;
+                n.facet_as<counter_facet>(id).add(1);
+                out = tree_t::edge("+1", nullptr, false, 0);
+                committed = true;
+                return alloc(iterator);
+            }
+        };
+        counter_config cfg{ 3, { 1 } };
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        stx::facet_id id;
+        mk_root(tree, id, &cfg);
+        tree.add_propagation_plugin(alloc(overshoot_propagation, id, &cfg));
+        tree.add_split_plugin(alloc(giveup_split, id));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::unknown);
+        ENSURE(tr.get_num_scopes() == 0 && !tree.sat_snapshot());
+    }
+
     static void tst_sat() {
         counter_config cfg{ 5, { 3 } };
         trail_stack tr;
@@ -772,6 +808,7 @@ namespace {
 void tst_stx_search_tree() {
     tst_cancellation_dispatch();
     tst_canceled_iterator_is_not_exhausted();
+    tst_gave_up_iterator_is_not_exhausted();
     tst_sat();
     tst_unsat();
     tst_depth_cutoff();
