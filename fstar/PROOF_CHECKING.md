@@ -39,6 +39,30 @@ comparisons below describe the historical implementations; they are not alternat
 checker routes in the current source. `--sorted-core` is retained as a compatibility
 option in the OCaml and Cherry frontends; sort-indexed checking is always enabled.
 
+The BV layer separates three independent pieces: `Z3BvSemantics` contains
+the numeric/Boolean valuation contracts and pure soundness proofs;
+`Z3BvInterpretation` interprets primitives over an arbitrary sort-indexed
+carrier with Boolean and bounded-word isomorphisms; `Z3BvConversions` adds
+an integer carrier only for signed/unsigned integer-word conversions.
+Their dependency closures exclude the global datatype-value wrapper and
+the sorted array, integer and real theories. `Z3SortedBv` re-exports the
+pure proofs and retains the existing typed adapters.
+
+`Z3TypedRoot` instantiates the polymorphic BV interpreter in the shared
+carrier. This strengthens `root_model` at recognized BV primitives, without
+changing executable certificate recognition or accepted proof forms.
+Malformed or unrecognized metadata remains uninterpreted. `Z3BvRoot`
+derives the range, numeral, unary/binary operation and n-ary arithmetic
+laws, including the additive and arithmetic valuation contracts, from
+that root model without new axioms. The richer word/Boolean/order and
+exhaustive-check contracts remain explicit premises of the corresponding
+pure proofs; this bridge does not yet discharge those contracts as a whole.
+Regressions construct one interpretation satisfying both the BV arithmetic
+and polymorphic array contracts, rather than assuming independent theory
+models combine. Array reads can remain opaque BV leaves. The existing
+datatype trees and array algebra are unchanged. No Lean proof evidence or
+SeaHorn backend is imported by this refactoring.
+
 `Z3IndependentArrayRoot` supplies datatype-free one-dimensional array
 operations over the typed root carrier and proves read-over-write,
 constant-read, extensionality, and the difference-witness property. These

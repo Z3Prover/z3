@@ -798,6 +798,8 @@ let halves_i_body (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u 
   if int_v (ev u i sc rho'' (iadd y0i y0i)) = int_v vx then int_ext (ev u i sc rho'' (iadd y0i y0i)) vx
 
 (* mutation: over Int, forall x. exists y. y + y = x  is false (x = 1) *)
+let integer_double_not_one (n:int) : Lemma (n + n <> 1) = ()
+
 let forall_halving_int_false (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u scope)
   : Lemma (D.scoped scope fa_halving_i /\ bool_v (ev u i scope rho fa_halving_i) == false) =
   let inner = Quantifier Exists_k [int_s] bool_sort halves_i in
@@ -814,7 +816,7 @@ let forall_halving_int_false (u:TR.uninterpreted) (i:model u) (scope:list sort) 
     | [vy] ->
       halves_i_body u i scope rho vx vy;
       assert (int_v vx == 1);
-      assert (int_v vy + int_v vy <> int_v vx);
+      integer_double_not_one (int_v vy);
       assert (bool_v (ev u i (int_s :: int_s :: scope)
                 (V.extend sigma (int_s :: scope) [int_s] [vy] rho') halves_i) == false)
     | _ -> () in

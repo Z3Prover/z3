@@ -97,6 +97,15 @@ class DependencyOutputTests(unittest.TestCase):
 
 @unittest.skipUnless(FSTAR, "needs F* (set FSTAR_EXE)")
 class CarrierDependencyTests(unittest.TestCase):
+    def test_bv_semantics_are_independent_of_global_values_and_other_theories(self):
+        dependencies = checker_scope.dependency_closure(checker_scope.dependency_command(
+            FSTAR, ["Z3BvSemantics.fst", "Z3BvInterpretation.fst", "Z3BvConversions.fst"]))
+        self.assertFalse(dependencies & {
+            "Z3DatatypeValue.fst", "Z3DatatypeSignature.fst", "Z3SortedSemantics.fst",
+            "Z3TypedRoot.fst", "Z3ArrayTheory.fst", "Z3SeqTheory.fst",
+            "Z3SortedInteger.fst", "Z3SortedReal.fst",
+        }, dependencies)
+
     def test_modular_power_does_not_import_legacy_values(self):
         for module in ("Z3IndependentModPow.fsti", "Z3IndependentModPow.fst",
                        "Z3IndependentModOrder.fsti", "Z3IndependentModOrder.fst",
