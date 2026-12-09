@@ -175,10 +175,10 @@ struct goal2sat::imp : public sat::sat_internalizer {
 
     sat::bool_var add_var(bool is_ext, expr* n) {
         sat::bool_var v;
-        // A variable that is replayed after a pop has lost its expression.
-        // The proof hints of the clauses created for n refer to it.
         if (!m_expr2var_replay || !m_expr2var_replay->find(n, v))
             v = m_solver.add_var(is_ext);
+        // The proof hints of the clauses that define v refer to the expression of v.
+        // A replayed variable needs it too: the pop that kept the variable has reset it.
         if (!is_ext && m_euf && ensure_euf()->use_drat())
             ensure_euf()->set_bool_var2expr(v, n);
         return v;
