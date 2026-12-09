@@ -105,6 +105,12 @@ namespace sat {
     }
 
     void solver::set_extension(extension* ext) {
+        // push() records m_vars_lim, and pop() reads it back, only when there is an extension.
+        // Record it here for the search scopes that were opened without one, so that popping
+        // them frees none of the variables created so far, the same as without an extension.
+        if (!m_ext && ext)
+            for (unsigned i = num_scopes(); i-- > 0;)
+                m_vars_lim.push(m_active_vars.size());
         m_ext = ext;
         if (ext) {
             ext->set_solver(this);
