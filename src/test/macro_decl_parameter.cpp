@@ -184,6 +184,29 @@ namespace {
         }
     }
 
+    // reduce-args specializes a function for the values of its arguments, as r for (r A B) and (r A C).
+    // A function that is referenced through a parameter of a declaration keeps its arguments.
+    // ufbv runs reduce-args and the macro tactics.
+    void tst_reduce_args() {
+        std::string values = decls + "(assert (not (r A B)))(assert (not (r A C)))(assert (not (r A A)))" + tc_ac;
+        std::string neg = decls + "(assert (r A B))(assert (not (r A C)))(assert (not ((_ transitive-closure r) A B)))";
+        std::string map_values =
+            "(declare-fun f (Int Int) Int)(declare-const a (Array Int Int))(declare-const b (Array Int Int))"
+            "(assert (= (f 1 2) 3))(assert (= (f 1 4) 5))(assert (= (select a 0) 1))(assert (= (select b 0) 2))"
+            "(assert (not (= (select ((_ map f) a b) 0) 3)))";
+        for (char const* t : { "reduce-args", "reduce-args2", "ufbv" }) {
+            std::string check_sat = std::string("(check-sat-using (then ") + t + " smt))";
+            for (std::string const& fmls : { tc_quasi_macro, values, neg, map_values })
+                check(fmls + check_sat, "unsat\n");
+            check(decls + "(assert (r A B))(assert (r B C))" + tc_ac + check_sat, "sat\n");
+            check(decls + "(assert (r A B))(assert (not (r A C)))" + tc_ac + check_sat, "sat\n");
+        }
+        // r is still specialized when nothing refers to it through a parameter
+        std::string applied = decls + "(assert (r A B))(assert (not (r A C)))";
+        ENSURE(eval(applied + "(apply reduce-args)").find("(r A B)") == std::string::npos);
+        ENSURE(eval(applied + tc_ac + "(apply reduce-args)").find("(r A B)") != std::string::npos);
+    }
+
     // The reference and the definition are asserted in different rounds. push/pop makes the solver incremental
     // from the start. A function that is referenced by an earlier round cannot become a macro, and a reference
     // to a macro of an earlier round asserts the quantifier of the macro again, until the reference is popped.
@@ -293,6 +316,7 @@ namespace {
 void tst_macro_decl_parameter() {
     tst_smt();
     tst_tactics();
+    tst_reduce_args();
     tst_incremental();
     tst_api(nullptr, false, "(tc x y)");
     for (char const* t : tactics) {
