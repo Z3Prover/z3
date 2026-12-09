@@ -33,6 +33,7 @@ z3_add_component(arena
     rewrite_arena_proof.cpp
     seq_rewriter.cpp
     solve_eqs_arena.cpp
+    solve_eqs_plugin.cpp
   COMPONENT_DEPENDENCIES
     ast
     rewriter

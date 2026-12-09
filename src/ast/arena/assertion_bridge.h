@@ -51,6 +51,7 @@ public:
     unsigned log_size() const { return m_log.size(); }
     version const& at(unsigned id) const;
     void refresh();
+    void refresh(unsigned i);
     void flatten();
     unsigned retain(unsigned i);
     dependent_expr const& read(unsigned i) { return read_version(current(i)); }

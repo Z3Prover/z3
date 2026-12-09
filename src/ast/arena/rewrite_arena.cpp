@@ -1295,6 +1295,13 @@ rewrite_arena::proof_record rewrite_arena::proof_metadata(unsigned index) const 
     return m_imp->proof_journal[index];
 }
 
+func_decl* rewrite_arena::proof_decl(unsigned index) const {
+    auto r = proof_metadata(index);
+    while (r.tag == proof_record::kind::replacement) r = proof_metadata(r.target_version);
+    return r.node.kind() == node_kind::var || r.node.kind() == node_kind::quantifier ?
+        nullptr : m_imp->declaration(r.node.index);
+}
+
 void rewrite_arena::remember_import(node_id id, expr* original) {
     auto version = proof_origin(id);
     auto const record = m_imp->proof_journal[version];
@@ -1327,6 +1334,8 @@ unsigned rewrite_arena::proof_origin(node_id id) const {
     return version;
 }
 unsigned rewrite_arena::proof_child(unsigned record, unsigned index) const {
+    if (record >= num_proof_records())
+        throw std::out_of_range("rewrite arena proof record index");
     auto const& r = m_imp->proof_journal[record];
     if (index >= r.child_count)
         throw std::out_of_range("rewrite arena proof child index");

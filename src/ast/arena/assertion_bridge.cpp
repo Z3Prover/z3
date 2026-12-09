@@ -70,16 +70,18 @@ assertion_bridge::version const& assertion_bridge::at(unsigned id) const {
 }
 
 void assertion_bridge::refresh() {
-    for (unsigned i = 0; i < size(); ++i) {
-        auto const& old = at(current(i));
-        if (old.retained) continue;
-        auto node = a.find(old.node);
-        unsigned recipe = a.proof_version(node);
-        if (recipe == old.recipe) continue;
-        auto* v = alloc(version, node, recipe, old.root);
-        v->previous = current(i);
-        append(i, v);
-    }
+    for (unsigned i = 0; i < size(); ++i) refresh(i);
+}
+
+void assertion_bridge::refresh(unsigned i) {
+    auto const& old = at(current(i));
+    if (old.retained) return;
+    auto node = a.find(old.node);
+    unsigned recipe = a.proof_version(node);
+    if (recipe == old.recipe) return;
+    auto* v = alloc(version, node, recipe, old.root);
+    v->previous = current(i);
+    append(i, v);
 }
 
 unsigned assertion_bridge::retain(unsigned i) {

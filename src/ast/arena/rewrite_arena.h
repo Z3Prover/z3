@@ -200,6 +200,9 @@ public:
     proof_record get_proof_record(unsigned index) const;
     // Immutable version handles; retrieving metadata never materializes ASTs.
     proof_record proof_metadata(unsigned index) const;
+    // Inspect an immutable term version without following current replacements.
+    func_decl* proof_decl(unsigned record) const;
+    unsigned proof_child(unsigned record, unsigned index) const;
     unsigned proof_version(node_id id) const;
     unsigned proof_origin(node_id id) const;
     // Prove the node's term at creation equals its current representative's term.
@@ -213,7 +216,6 @@ private:
     void remember_import(node_id id, expr* original);
     void replace_core(node_id from, node_id to, symbol const& rule, unsigned assertion);
     void count(uint64_t statistics::* field) const;
-    unsigned proof_child(unsigned record, unsigned index) const;
     expr_ref export_term(node_id id) const;
 };
 

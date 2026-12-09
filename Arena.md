@@ -8,7 +8,10 @@
 enclosing scopes; normalization can split conjunctions into separate assertions.
 `read` returns a `dependent_expr` containing the formula, proof and dependency.
 Reduction operates on arena nodes; expression and proof reconstruction is deferred
-until reading results. Defining assertions remain in the output.
+until reading results. Standalone calls retain definitions by default. The
+`solve-eqs-arena` simplifier drops reconstructible definitions by default and
+installs their proof-carrying substitutions on the state's model reconstruction
+trail. Set `arena_solve_eqs_drop_defs=false` to keep equivalence-preserving output.
 
 `assertion_bridge.h/.cpp` is the reusable tracking layer. Unsigned version IDs
 index an append-only log. Updates invalidate the previous visible version without
@@ -19,14 +22,70 @@ input snapshot even when its children already have contextual replacements.
 `src\ast\simplifiers\solve_eqs_arena.h` registers `solve-eqs-arena` and adapts
 the bridge-backed reducer to `dependent_expr_state`.
 
-This is not feature parity with sea-mlir's `ArenaSolveEqs.cpp`: direct ground
-equalities, Boolean assumptions and fixed-orientation compound-term substitutions
-are supported, but BV unit-coefficient isolation, alternative-orientation planning,
-SCC-based batch selection, speculative cost evaluation, keep/may/must policies and
-definition dropping/model reconstruction are not. Retained definitions are frozen
-snapshots, not subsequently rewritten definitions. Tests cover both proof modes
-and hash-consing settings, delayed reconstruction, dependencies, late imports,
-multi-step substitution, conjunction splitting, occurs checks and nested scopes.
+`solve_eqs_plugin.h/.cpp` separates theory-specific extraction from the engine's
+use checks, occurs checks, assertion dependencies and transactional replacement.
+Plugins enumerate candidates and the cones of their prospective solved terms
+without allocating arena nodes. Terms are built only during a trial or commit.
+Additional plugins can be registered through `solve_eqs_arena::register_plugin`.
+
+The BV plugin isolates constants through addition, subtraction, negation,
+complement, XOR and multiplication by odd numerals, including nested expressions
+and either side of an equation. Odd factors are inverted modulo `2^width`;
+even factors are not treated as invertible. A theory orientation records an
+equivalence rewrite to `x = t` before retaining that assertion as the substitution
+premise. Proof construction remains deferred; rule labels alone are not proofs.
+
+The remaining equation-solving mechanisms from sea-mlir's `ArenaSolveEqs.cpp` are
+implemented:
+
+- **Cost-aware alternatives.** Direct written definitions and constant propagation
+  are selected first. Reverse definitions competing with BV isolation, theory
+  orientations and compound-term alternatives are compared by bounded, normalized
+  whole-query trials. Costs count structurally shared gates, nodes and edges,
+  including immutable retained definitions when requested. Rejected trials restore
+  graph state, assertion visibility and reconstruction metadata. A committed
+  costed batch is rebuilt and checked against its predicted cost. `set_cost`
+  accepts a pure query-level callback for position-sensitive or nonlinear costs;
+  custom costs also price original definitions rather than assuming them free.
+- **Acyclic batches.** Iterative SCC decomposition breaks mention cycles by
+  releasing a low-use, non-required orientation where possible, then retries
+  alternatives. Definitions are committed in dependency order and normalized once
+  per batch. Only a selected assertion's version is refreshed before retention;
+  other changed assertions are refreshed together after the batch.
+- **Elimination policies.** `set_policy(constant, policy::keep/may/must)` is scoped
+  by `push`/`pop`. `arena_solve_eqs_keep_others=true` supplies the projection policy
+  of keeping every other constant. Required orientations bypass profitability and
+  optional-trial limits; an unresolved required symbol fails the whole reduction
+  transaction rather than silently returning an incomplete projection. With
+  retained output, the requirement applies to the residual active assertions;
+  with dropping enabled it applies to the complete returned formula.
+- **Dropping and reconstruction.** `get_definitions` exports dropped equalities,
+  their proofs and dependencies in reconstruction-trail order. Dropped slots read
+  as proved `true`; standalone clients must apply the exported substitutions in
+  reverse order to extend a residual model. A closure check keeps any definition
+  whose variable still occurs in a retained compound equation or another kept
+  definition. Scopes and failed reductions restore both definitions and drops.
+  The simplifier respects frozen symbols, recursive-definition restrictions and
+  dependency labels, and its standard model trail replays substitutions for later
+  assertions and restores equalities when proof-enabled assumptions require it.
+
+`arena_solve_eqs_cost` and `arena_solve_eqs_batch` default to `true`;
+`arena_solve_eqs_max_trials=128` bounds optional trials per phase and
+`arena_solve_eqs_min_gain=1` sets the least lexicographic improvement.
+`arena_solve_eqs_cost_dropped=true` prices reconstructible definitions as absent,
+independently of the output policy. `arena_max_steps=10000` bounds committed
+rewrites/substitutions; cancellation applies during enumeration, graph analysis,
+costing and normalization. Simplifier statistics report phases, substitutions,
+orientations, trials, rejected costs, cycle breaks and drops.
+
+Retained definitions remain frozen snapshots. Selection is heuristic, not an
+optimal extraction or a complete quantifier-elimination procedure; even BV
+coefficients and other non-invertible forms still require theory-specific side
+conditions. The external SeaHorn certificate format and its search-only congruence
+census are not emitted. Tests cover both proof modes and hash-consing settings,
+cost choices and rejection, cyclic/overlapping batches, projected models, replayed
+dependencies, frozen prefixes, cancellation, nested scopes and 1-, 4- and 65-bit
+solving.
 
 Revamp the rewriter around a **private, ID-based term arena per rewrite session**, keeping Z3's `ast_manager` as the boundary to the rest of the solver. The goal is not merely faster allocation: it is to avoid constructing, hash-consing, reference-counting, and deleting globally managed ASTs for every intermediate rewrite.
 

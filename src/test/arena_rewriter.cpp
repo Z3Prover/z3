@@ -33,6 +33,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/var_subst.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "ast/expr_substitution.h"
+#include "ast/converters/generic_model_converter.h"
+#include "model/model.h"
 #include "solver/solver.h"
 #include "smt/smt_solver.h"
 #include <iostream>
@@ -3134,7 +3136,453 @@ static void scoped_arena_equations() {
     }
 }
 
+static void arena_bv_equations() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("bit2bool", false);
+        params.set_bool("arena_solve_eqs_cost", false);
+        params_ref algebra;
+        algebra.set_bool("som", true);
+        th_rewriter normalize(m, algebra);
+        for (unsigned width : {1u, 4u, 65u}) {
+            sort_ref sort(bv.mk_sort(width), m);
+            expr_ref x(m.mk_const("solve-bv-x", sort), m), y(m.mk_const("solve-bv-y", sort), m);
+            expr_ref z(m.mk_const("solve-bv-z", sort), m);
+            expr_ref three(bv.mk_numeral(rational(3), width), m), four(bv.mk_numeral(rational(4), width), m);
+            func_decl_ref predicate(m.mk_func_decl(symbol("solve-bv-p"), sort, m.mk_bool_sort()), m);
+            expr_ref use(m.mk_app(predicate, x.get()), m);
+            expr_ref dep0(m.mk_const("solve-bv-d0", m.mk_bool_sort()), m);
+            expr_ref dep1(m.mk_const("solve-bv-d1", m.mk_bool_sort()), m);
+            auto check_valid = [&](expr* formula) {
+                expr *left, *right, *a, *b;
+                if (m.is_eq(formula, left, right) && m.is_eq(left) && m.is_eq(right)) {
+                    // Check both implications by substitution instead of bit-blasting wide adders.
+                    bool checked = true;
+                    for (bool reverse : {false, true}) {
+                        VERIFY(m.is_eq(reverse ? right : left, a, b));
+                        if (!is_uninterp_const(a)) std::swap(a, b);
+                        expr_safe_replace substitute(m);
+                        substitute.insert(a, b);
+                        expr_ref consequence(reverse ? left : right, m);
+                        substitute(consequence);
+                        normalize(consequence);
+                        if (!m.is_true(consequence)) { checked = false; break; }
+                    }
+                    if (checked) return;
+                }
+                valid(m, formula);
+            };
+            auto check_proof = [&](dependent_expr const& d) {
+                if (!m.proofs_enabled()) { ENSURE(!d.pr()); return; }
+                ENSURE(d.pr() && m.get_fact(d.pr()) == d.fml());
+                proof_checker checker(m);
+                expr_ref_vector side(m);
+                ENSURE(checker.check(d.pr(), side));
+                for (expr* e : side) check_valid(e);
+            };
+            auto run = [&](expr* source, expr* expected, bool solved = true) {
+                expr_ref equation(source, m), term(expected, m);
+                if (solved) {
+                    rewrite_arena raw(m);
+                    rewrite_arena_bridge bridge(raw);
+                    arena::rewrite_builder builder(raw, params);
+                    auto input = bridge.import_original(equation);
+                    scoped_ptr_vector<arena::solve_eqs_plugin> plugins;
+                    arena::register_solve_eqs_plugins(plugins);
+                    bool found = false;
+                    for (auto* plugin : plugins) {
+                        vector<arena::solve_eqs_plugin::candidate> candidates;
+                        auto nodes = raw.num_nodes();
+                        plugin->get_candidates(builder, input, candidates);
+                        ENSURE(raw.num_nodes() == nodes);
+                        for (auto const& c : candidates) {
+                            if (c.rank != arena::solve_eqs_plugin::priority::theory ||
+                                raw.get_decl(c.variable) != to_app(x)->get_decl()) continue;
+                            found = true;
+                            symbol rule;
+                            auto result = plugin->solve(builder, input, c, rule);
+                            expr_ref rhs(bridge.export_expr(result), m);
+                            expr_ref extracted(m.mk_eq(x, rhs), m);
+                            expr_ref equivalent(m.mk_eq(equation, extracted), m);
+                            ENSURE(!rule.is_null());
+                            check_valid(equivalent);
+                        }
+                    }
+                    ENSURE(found);
+                }
+                arena::solve_eqs_arena s(m, params);
+                s.assert_expr(use, nullptr, m.mk_leaf(dep0));
+                s.push();
+                s.assert_expr(equation, nullptr, m.mk_leaf(dep1));
+                rewrite_arena::statistics statistics;
+                const_cast<rewrite_arena&>(s.arena()).set_statistics(&statistics);
+                s.reduce();
+                ENSURE(statistics.materializations == 0 && statistics.export_visits == 0);
+                expr_ref expected_use(m.mk_app(predicate, term.get()), m), actual(s.read(0).fml(), m);
+                normalize(expected_use);
+                normalize(actual);
+                ENSURE(actual == expected_use);
+                ptr_vector<expr> leaves;
+                m.linearize(s.read(0).dep(), leaves);
+                ENSURE(leaves.contains(dep0) && leaves.contains(dep1) == solved);
+                check_proof(s.read(0)); check_proof(s.read(1));
+                if (solved) {
+                    expr_ref solved_eq(m.mk_eq(x, term), m);
+                    expr_ref equivalent(m.mk_eq(equation, solved_eq), m);
+                    check_valid(equivalent);
+                }
+                auto log = s.assertions().log_size();
+                s.reduce();
+                ENSURE(s.assertions().log_size() == log && s.arena().check_invariant());
+                s.pop();
+                ENSURE(s.num_assertions() == 1 && s.read(0).fml() == use && s.arena().check_invariant());
+            };
+            expr_ref sum(bv.mk_bv_add(x, y), m), difference(bv.mk_bv_sub(y, x), m);
+            expr_ref product(bv.mk_bv_mul(three, x), m);
+            expr_ref equation(m.mk_eq(sum, z), m), expected(bv.mk_bv_sub(z, y), m);
+            run(equation, expected);
+            equation = m.mk_eq(z, sum);
+            run(equation, expected);
+            equation = m.mk_eq(difference, z);
+            expected = bv.mk_bv_sub(y, z);
+            run(equation, expected);
+            expr_ref negated(bv.mk_bv_neg(x), m);
+            equation = m.mk_eq(negated, z);
+            expected = bv.mk_bv_neg(z);
+            run(equation, expected);
+            expr_ref complemented(bv.mk_bv_not(x), m);
+            equation = m.mk_eq(complemented, z);
+            expected = bv.mk_bv_not(z);
+            run(equation, expected);
+            expr_ref exclusive(bv.mk_bv_xor(x, y), m);
+            equation = m.mk_eq(exclusive, z);
+            expected = bv.mk_bv_xor(z, y);
+            run(equation, expected);
+            rational inverse;
+            VERIFY(rational(3).mult_inverse(width, inverse));
+            expr_ref factor(bv.mk_numeral(inverse, width), m);
+            equation = m.mk_eq(product, z);
+            expected = bv.mk_bv_mul(factor, z);
+            run(equation, expected);
+            expr_ref nested(bv.mk_bv_add(product, y), m);
+            equation = m.mk_eq(nested, z);
+            expr_ref residual(bv.mk_bv_sub(z, y), m);
+            expected = bv.mk_bv_mul(factor, residual);
+            run(equation, expected);
+            if (width > 1) {
+                expr_ref even(bv.mk_bv_mul(four, x), m);
+                equation = m.mk_eq(even, z);
+                run(equation, x, false);
+            }
+            expr_ref recursive(bv.mk_bv_xor(x, y), m);
+            equation = m.mk_eq(sum, recursive);
+            run(equation, x, false);
+
+            arena::solve_eqs_arena alternative(m, params);
+            func_decl_ref function(m.mk_func_decl(symbol("solve-bv-f"), sort, sort), m);
+            expr_ref fx(m.mk_app(function, x.get()), m);
+            expr_ref first_use(m.mk_app(predicate, y.get()), m);
+            equation = m.mk_eq(sum, fx);
+            alternative.assert_expr(use);
+            alternative.assert_expr(first_use);
+            alternative.assert_expr(equation);
+            alternative.reduce();
+            expected = bv.mk_bv_sub(fx, x);
+            expr_ref alternative_use(m.mk_app(predicate, expected.get()), m);
+            normalize(alternative_use);
+            expr_ref actual(alternative.read(1).fml(), m);
+            normalize(actual);
+            ENSURE(actual == alternative_use && alternative.arena().check_invariant());
+            for (unsigned i = 0; i < alternative.num_assertions(); ++i) check_proof(alternative.read(i));
+
+            params_ref limited(params);
+            limited.set_uint("arena_max_steps", 0);
+            arena::solve_eqs_arena rollback(m, limited);
+            equation = m.mk_eq(sum, z);
+            rollback.assert_expr(use);
+            rollback.assert_expr(equation);
+            bool failed = false;
+            try { rollback.reduce(); } catch (rewriter_exception const&) { failed = true; }
+            ENSURE(failed && rollback.read(0).fml() == use && rollback.read(1).fml() == equation);
+            ENSURE(rollback.arena().check_invariant());
+
+            if (width > 1) {
+                limited.set_uint("arena_max_steps", 1);
+                arena::solve_eqs_arena committed_rollback(m, limited);
+                equation = m.mk_eq(product, three);
+                committed_rollback.assert_expr(use);
+                committed_rollback.assert_expr(equation);
+                failed = false;
+                try { committed_rollback.reduce(); } catch (rewriter_exception const&) { failed = true; }
+                ENSURE(failed && committed_rollback.assertions().log_size() > 2);
+                ENSURE(committed_rollback.read(0).fml() == use && committed_rollback.read(1).fml() == equation);
+                ENSURE(committed_rollback.arena().check_invariant());
+            }
+        }
+    }
+}
+
+static void arena_equation_planning() {
+    using equations = arena::solve_eqs_arena;
+    using policy = equations::policy;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        sort_ref sort(bv.mk_sort(4), m);
+        expr_ref x(m.mk_const("plan-x", sort), m), y(m.mk_const("plan-y", sort), m), z(m.mk_const("plan-z", sort), m);
+        expr_ref one(bv.mk_numeral(rational(1), 4), m), three(bv.mk_numeral(rational(3), 4), m);
+        expr_ref four(bv.mk_numeral(rational(4), 4), m), zero(bv.mk_numeral(rational(0), 4), m);
+        func_decl_ref predicate(m.mk_func_decl(symbol("plan-p"), sort, m.mk_bool_sort()), m);
+        func_decl_ref function(m.mk_func_decl(symbol("plan-f"), sort, sort), m);
+        expr_ref px(m.mk_app(predicate, x.get()), m), py(m.mk_app(predicate, y.get()), m);
+        expr_ref product(bv.mk_bv_mul(three, x), m), sum(bv.mk_bv_add(product, y), m);
+        expr_ref equation(m.mk_eq(sum, z), m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_solve_eqs_drop_defs", true);
+        auto check_fact = [&](dependent_expr const& d) {
+            if (!m.proofs_enabled()) { ENSURE(!d.pr()); return; }
+            ENSURE(d.pr() && m.get_fact(d.pr()) == d.fml());
+            proof_checker checker(m);
+            expr_ref_vector side(m);
+            ENSURE(checker.check(d.pr(), side));
+            for (expr* e : side) valid(m, e);
+        };
+        auto check_models = [&](equations& s, expr_ref_vector const& input) {
+            solver_ref original = mk_smt_solver(m, params_ref(), symbol::null);
+            solver_ref reduced = mk_smt_solver(m, params_ref(), symbol::null);
+            for (expr* e : input) original->assert_expr(e);
+            for (unsigned i = 0; i < s.num_assertions(); ++i) {
+                check_fact(s.read(i));
+                reduced->assert_expr(s.read(i).fml());
+            }
+            vector<dependent_expr> definitions;
+            s.get_definitions(definitions);
+            generic_model_converter converter(m, "arena-test");
+            for (auto const& d : definitions) {
+                expr *variable, *term;
+                ENSURE(m.is_eq(d.fml(), variable, term) && is_uninterp_const(variable));
+                check_fact(d);
+                converter.add(variable, term);
+            }
+            scoped_rlimit budget(m.limit(), 2000000);
+            auto result = original->check_sat(0, nullptr);
+            ENSURE(result != l_undef && reduced->check_sat(0, nullptr) == result);
+            if (result == l_true) {
+                model_ref model;
+                reduced->get_model(model);
+                converter(model);
+                model->reset_eval_cache();
+                for (expr* e : input) {
+                    expr_ref value(m);
+                    ENSURE(model->eval_expr(e, value, true) && m.is_true(value));
+                }
+            }
+            ENSURE(s.arena().check_invariant());
+        };
+        auto add = [&](equations& s, expr_ref_vector const& input) { for (expr* e : input) s.assert_expr(e); };
+        expr_ref_vector input(m);
+        input.push_back(equation); input.push_back(px); input.push_back(py);
+
+        equations cheap(m, params);
+        cheap.set_policy(z, policy::keep);
+        add(cheap, input);
+        cheap.reduce();
+        ENSURE(cheap.stats().trials >= 2 && cheap.num_definitions() == 1);
+        vector<dependent_expr> definitions;
+        cheap.get_definitions(definitions);
+        ENSURE(to_app(definitions[0].fml())->get_arg(0) == y);
+        check_models(cheap, input);
+
+        equations custom(m, params);
+        custom.set_policy(z, policy::keep);
+        custom.set_cost([&](equations const& s) {
+            auto cost = s.measure(true);
+            for (auto n : s.arena().query_nodes())
+                if (s.arena().get_kind(n) == AST_APP && s.arena().get_decl(n) == to_app(x)->get_decl())
+                    cost.gates += 1000;
+            return cost;
+        });
+        add(custom, input);
+        custom.reduce();
+        definitions.reset(); custom.get_definitions(definitions);
+        ENSURE(definitions.size() == 1 && to_app(definitions[0].fml())->get_arg(0) == x);
+        check_models(custom, input);
+
+        equations rejected(m, params);
+        rejected.set_policy(z, policy::keep);
+        rejected.set_cost([](equations const&) { return equations::cost{}; });
+        arena_rewriter pre_normalize(m, params);
+        expr_ref normalized(equation, m);
+        pre_normalize(normalized);
+        rejected.assert_expr(normalized); rejected.assert_expr(px); rejected.assert_expr(py);
+        auto nodes = rejected.arena().num_nodes();
+        auto versions = rejected.arena().num_proof_records();
+        unsigned initial = rejected.assertions().current(0);
+        rewrite_arena::statistics statistics;
+        const_cast<rewrite_arena&>(rejected.arena()).set_statistics(&statistics);
+        rejected.reduce();
+        ENSURE(rejected.stats().cost_rejected >= 2 && rejected.num_definitions() == 0);
+        ENSURE(rejected.arena().num_nodes() == nodes && rejected.arena().num_proof_records() == versions);
+        ENSURE(rejected.assertions().current(0) == initial && statistics.materializations == 0);
+        check_models(rejected, input);
+
+        equations interrupted(m, params);
+        interrupted.set_policy(z, policy::keep);
+        interrupted.assert_expr(normalized); interrupted.assert_expr(px); interrupted.assert_expr(py);
+        unsigned log = interrupted.assertions().log_size();
+        interrupted.set_cost([&](equations const& s) {
+            if (s.assertions().log_size() > log) throw rewriter_exception(Z3_CANCELED_MSG);
+            return s.measure(true);
+        });
+        bool canceled = false;
+        try { interrupted.reduce(); } catch (rewriter_exception const&) { canceled = true; }
+        ENSURE(canceled && interrupted.num_definitions() == 0 && interrupted.read(0).fml() == normalized);
+        ENSURE(interrupted.arena().num_nodes() == nodes && interrupted.arena().check_invariant());
+        interrupted.set_cost({});
+        interrupted.reduce();
+        check_models(interrupted, input);
+
+        params_ref no_trials(params);
+        no_trials.set_uint("arena_solve_eqs_max_trials", 0);
+        equations bounded(m, no_trials);
+        bounded.set_policy(z, policy::keep);
+        add(bounded, input); bounded.reduce();
+        ENSURE(bounded.stats().trials == 0 && bounded.num_definitions() == 0);
+        check_models(bounded, input);
+
+        params_ref projection(params);
+        projection.set_bool("arena_solve_eqs_keep_others", true);
+        projection.set_uint("arena_solve_eqs_max_trials", 0);
+        equations required(m, projection);
+        required.set_policy(x, policy::must);
+        add(required, input);
+        required.reduce();
+        ENSURE(required.num_definitions() == 1 && required.stats().trials == 0);
+        definitions.reset(); required.get_definitions(definitions);
+        ENSURE(to_app(definitions[0].fml())->get_arg(0) == x);
+        check_models(required, input);
+
+        equations impossible(m, projection);
+        impossible.set_policy(x, policy::must);
+        impossible.set_policy(y, policy::may);
+        expr_ref even(bv.mk_bv_mul(four, x), m), unsupported(m.mk_eq(even, z), m);
+        expr_ref other_definition(m.mk_eq(y, one), m);
+        impossible.assert_expr(unsupported); impossible.assert_expr(px); impossible.assert_expr(other_definition);
+        bool failed = false;
+        try { impossible.reduce(); } catch (default_exception const&) { failed = true; }
+        ENSURE(failed && impossible.num_definitions() == 0 && impossible.read(0).fml() == unsupported);
+        ENSURE(impossible.read(1).fml() == px && impossible.read(2).fml() == other_definition);
+        ENSURE(impossible.arena().check_invariant());
+
+        equations scoped(m, projection);
+        scoped.assert_expr(equation); scoped.assert_expr(px);
+        scoped.set_policy(x, policy::keep);
+        scoped.push(); scoped.set_policy(x, policy::must);
+        scoped.reduce();
+        ENSURE(scoped.num_definitions() == 1);
+        scoped.pop();
+        ENSURE(scoped.num_definitions() == 0 && scoped.read(0).fml() == equation);
+        scoped.reduce();
+        ENSURE(scoped.num_definitions() == 0 && scoped.read(1).fml() == px);
+
+        expr_ref fy(m.mk_app(function, y.get()), m), fz(m.mk_app(function, z.get()), m), fx(m.mk_app(function, x.get()), m);
+        input.reset();
+        input.push_back(m.mk_eq(x, fy)); input.push_back(m.mk_eq(y, fz)); input.push_back(m.mk_eq(z, fx)); input.push_back(px);
+        equations cyclic(m, params);
+        add(cyclic, input); cyclic.reduce();
+        ENSURE(cyclic.stats().cycle_breaks > 0 && cyclic.stats().substitutions == 2 && cyclic.stats().phases == 1);
+        check_models(cyclic, input);
+
+        input.reset();
+        input.push_back(m.mk_eq(x, fy)); input.push_back(m.mk_eq(y, fz)); input.push_back(px);
+        equations batch(m, params);
+        add(batch, input); batch.reduce();
+        ENSURE(batch.stats().substitutions == 2 && batch.stats().phases == 1 && batch.num_definitions() == 2);
+        check_models(batch, input);
+        params_ref single_params(params);
+        single_params.set_bool("arena_solve_eqs_batch", false);
+        equations single(m, single_params);
+        add(single, input); single.reduce();
+        ENSURE(single.stats().phases == 2);
+        check_models(single, input);
+
+        expr_ref xy(bv.mk_bv_add(x, y), m), pxy(m.mk_app(predicate, xy.get()), m);
+        input.reset();
+        input.push_back(m.mk_eq(xy, zero)); input.push_back(pxy); input.push_back(m.mk_eq(x, one));
+        equations closure(m, params);
+        add(closure, input); closure.reduce();
+        ENSURE(closure.num_definitions() == 0);
+        check_models(closure, input);
+
+        expr_ref flag(m.mk_const("plan-flag", m.mk_bool_sort()), m);
+        expr_ref not_flag(m.mk_not(flag), m), equal_xy(m.mk_eq(x, y), m);
+        expr_ref flag_or(m.mk_or(not_flag, equal_xy), m);
+        input.reset();
+        input.push_back(flag); input.push_back(flag_or); input.push_back(px); input.push_back(py);
+        equations booleans(m, params);
+        add(booleans, input); booleans.reduce();
+        ENSURE(booleans.num_definitions() >= 1);
+        check_models(booleans, input);
+
+        for (unsigned i = 0; i < 12; ++i) {
+            input.reset();
+            expr_ref offset(bv.mk_numeral(rational(i), 4), m);
+            expr_ref shifted(bv.mk_bv_add(y, offset), m), inverted(bv.mk_bv_sub(x, offset), m);
+            input.push_back(m.mk_eq(x, shifted));
+            input.push_back(m.mk_eq(y, inverted));
+            input.push_back(m.mk_eq(x, shifted));
+            input.push_back(m.mk_eq(product, z));
+            if (i % 3 == 0) input.push_back(m.mk_eq(x, y));
+            params_ref variant(params);
+            variant.set_bool("arena_solve_eqs_batch", i % 2 == 0);
+            variant.set_bool("arena_solve_eqs_drop_defs", i % 3 != 0);
+            equations overlapping(m, variant);
+            add(overlapping, input); overlapping.reduce();
+            check_models(overlapping, input);
+        }
+
+        base_dependent_expr_state state(m);
+        expr_ref definition(m.mk_eq(x, one), m), conflict(m.mk_not(definition), m);
+        expr_ref d0(m.mk_const("plan-d0", m.mk_bool_sort()), m), d1(m.mk_const("plan-d1", m.mk_bool_sort()), m);
+        state.add(dependent_expr(m, definition, m.mk_asserted(definition), m.mk_leaf(d0)));
+        solve_eqs_arena_simplifier simplifier(m, params, state);
+        simplifier.reduce();
+        ENSURE(m.is_true(state[0].fml()));
+        state.flatten_suffix(); state.advance_qhead();
+        state.add(dependent_expr(m, conflict, m.mk_asserted(conflict), m.mk_leaf(d1)));
+        expr_ref_vector assumptions(m);
+        state.replay(state.qhead(), assumptions);
+        simplifier.reduce();
+        ENSURE(state.inconsistent());
+        for (unsigned i = 0; i < state.qtail(); ++i) {
+            check_fact(state[i]);
+            if (m.is_false(state[i].fml())) {
+                ptr_vector<expr> leaves;
+                m.linearize(state[i].dep(), leaves);
+                ENSURE(leaves.contains(d0) && leaves.contains(d1));
+            }
+        }
+
+        base_dependent_expr_state frozen(m);
+        frozen.add(dependent_expr(m, px, m.mk_asserted(px), nullptr));
+        frozen.advance_qhead();
+        frozen.add(dependent_expr(m, definition, m.mk_asserted(definition), nullptr));
+        solve_eqs_arena_simplifier frozen_simplifier(m, params, frozen);
+        frozen_simplifier.reduce();
+        ENSURE(!m.is_true(frozen[1].fml()));
+        check_fact(frozen[1]);
+    }
+}
+
 void tst_arena_rewriter() {
+    arena_equation_planning();
+    arena_bv_equations();
     scoped_arena_equations();
     basic_ite_rules();
     basic_ite_rules(true);
