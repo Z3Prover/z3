@@ -504,10 +504,12 @@ break;
             m_pinned.reset();
             ptr_vector<expr> todo, consts;
             expr_fast_mark1 visited;
-            vector<std::pair<expr*, expr*>> aliases;
+            obj_map<expr, ptr_vector<expr>> aliases;   // array constants that an array equality can identify
             for (unsigned i = fmls.qhead(); i < fmls.qtail(); ++i)
                 todo.push_back(fmls[i].fml());
             while (!todo.empty()) {
+                if (!m.inc())
+                    return;
                 expr* e = todo.back();
                 todo.pop_back();
                 if (visited.is_marked(e))
@@ -535,18 +537,28 @@ break;
                     for (expr* c : consts)
                         mark_uf_arg(c);
                 else
-                    for (unsigned i = 1; i < consts.size(); ++i)
-                        aliases.push_back({ consts[0], consts[i] });
+                    for (unsigned i = 1; i < consts.size(); ++i) {
+                        aliases.insert_if_not_there(consts[0], ptr_vector<expr>()).push_back(consts[i]);
+                        aliases.insert_if_not_there(consts[i], ptr_vector<expr>()).push_back(consts[0]);
+                    }
             }
-            // Solving an equation between array terms moves one side to the positions of the other.
-            for (bool change = true; change; ) {
-                change = false;
-                for (auto const& [x, y] : aliases) {
-                    if (m_uf_arg.is_marked(x) == m_uf_arg.is_marked(y))
+            // Solving an equation between array terms moves one side to the positions of the other,
+            // so marks propagate along aliases. Each constant is marked, and its aliases visited, once.
+            todo.reset();
+            todo.append(m_pinned.size(), m_pinned.data());
+            while (!todo.empty()) {
+                if (!m.inc())
+                    return;
+                expr* e = todo.back();
+                todo.pop_back();
+                auto* es = aliases.find_core(e);
+                if (!es)
+                    continue;
+                for (expr* f : es->get_data().m_value) {
+                    if (m_uf_arg.is_marked(f))
                         continue;
-                    mark_uf_arg(x);
-                    mark_uf_arg(y);
-                    change = true;
+                    mark_uf_arg(f);
+                    todo.push_back(f);
                 }
             }
         }
