@@ -1993,14 +1993,11 @@ public:
 
             switch (check_nla(level)) {
             case FC_DONE:
-                // Nonlinear bound optimization may invalidate integer feasibility.
-                if (!use_nra_model() && lp().has_inf_int())
-                    return FC_CONTINUE;
-                // The model of the NRA solver takes the columns outside of the cone of influence
-                // of the nonlinear constraints from the LP solution, fractional integers included.
-                if (use_nra_model() && nra_model_has_inf_int()) {
+                // Nonlinear bound optimization may leave integer columns fractional, and the
+                // NRA model copies the LP values of columns outside nlsat's cone of influence.
+                if (use_nra_model() ? nra_model_has_inf_int() : lp().has_inf_int()) {
                     // check_lia repairs the LP solution in the next round.
-                    if (lp().has_inf_int())
+                    if (!use_nra_model() || lp().has_inf_int())
                         return FC_CONTINUE;
                     st = FC_GIVEUP;
                 }
