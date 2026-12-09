@@ -88,6 +88,37 @@ void tst_api_datalog() {
         ENSURE(!wrong_success);
     }
 
+    // Finite domain sorts in the SMT solver: f(0) != 0 requires a domain with two elements,
+    // also when relevancy propagation is disabled.
+    for (unsigned n = 1; n <= 2; ++n) {
+        for (unsigned relevancy : { 2u, 0u }) {
+            Z3_sort S = Z3_mk_finite_domain_sort(ctx, Z3_mk_string_symbol(ctx, "S"), n);
+            Z3_func_decl f = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, "f"), 1, &S, S);
+            Z3_ast zero = Z3_mk_unsigned_int64(ctx, 0, S);
+            Z3_ast f_zero = Z3_mk_app(ctx, f, 1, &zero);
+            Z3_solver s = Z3_mk_solver(ctx);
+            Z3_solver_inc_ref(ctx, s);
+            Z3_params params = Z3_mk_params(ctx);
+            Z3_params_inc_ref(ctx, params);
+            Z3_params_set_uint(ctx, params, Z3_mk_string_symbol(ctx, "smt.relevancy"), relevancy);
+            Z3_solver_set_params(ctx, s, params);
+            Z3_params_dec_ref(ctx, params);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            Z3_solver_assert(ctx, s, Z3_mk_not(ctx, Z3_mk_eq(ctx, f_zero, zero)));
+            Z3_lbool r = Z3_solver_check(ctx, s);
+            ENSURE(r == (n == 1 ? Z3_L_FALSE : Z3_L_TRUE));
+            if (r == Z3_L_TRUE) {
+                Z3_model m = Z3_solver_get_model(ctx, s);
+                Z3_model_inc_ref(ctx, m);
+                Z3_ast v = nullptr;
+                ENSURE(Z3_model_eval(ctx, m, f_zero, true, &v));
+                ENSURE(v == Z3_mk_unsigned_int64(ctx, 1, S));
+                Z3_model_dec_ref(ctx, m);
+            }
+            Z3_solver_dec_ref(ctx, s);
+        }
+    }
+
     // Test 2: Z3_mk_fixedpoint basic operations
     {
         Z3_fixedpoint fp = Z3_mk_fixedpoint(ctx);

@@ -2504,6 +2504,16 @@ namespace {
             (assert (<= (str.len x) 4294967296))
             (assert (str.in_re x (re.+ (str.to_re "aa"))))
         )");
+        // mem_monadic_split meets x's satisfying live state (|x| = 1) only
+        // after 255 failing ones, each costing 782 budget units: more than
+        // one shared budget allows. The disequation keeps mem_leaf_split
+        // from deciding the memberships first.
+        std::string input = "(declare-const x String)(declare-const y String)(declare-const z String)"
+                            "(assert (str.in_re (str.++ x \"" + std::string(781, 'a') + "\" y)"
+                            " (re.* ((_ re.loop 256 256) (re.union (str.to_re \"a\") (str.to_re \"b\"))))))"
+                            "(assert (str.in_re x ((_ re.loop 1 1) (re.union (str.to_re \"a\") (str.to_re \"b\")))))"
+                            "(assert (not (= z \"c\")))";
+        check_nseq_candidate_model(input.c_str(), true, nullptr, 10000000);
     }
 
     static void tst_nseq_large_witness_models() {

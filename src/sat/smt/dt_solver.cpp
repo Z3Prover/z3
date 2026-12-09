@@ -222,7 +222,7 @@ namespace dt {
         }
         else if (is_update_field(n)) 
             assert_update_field_axioms(n);        
-        else if (!is_recognizer(n)) {
+        else if (!is_recognizer(n) && !is_subterm_predicate(n)) {
             sort* s = n->get_sort();
             if (dt.get_datatype_num_constructors(s) == 1)
                 assert_is_constructor_axiom(n, dt.get_datatype_constructors(s)->get(0));
@@ -744,6 +744,153 @@ namespace dt {
             mk_split(v, true);
             r = sat::check_result::CR_CONTINUE;
         }
+        if (r == sat::check_result::CR_DONE)
+            r = check_subterms();
+        return r;
+    }
+
+    /**
+       \brief Check if a is below b:
+       - the constructor of a is a constant and all other constructors of the sort have an argument
+         of the sort: every term of the sort contains this constant, or
+       - there are terms t_0, ..., t_k with b = t_0 and t_k = a, such that for each i
+         - t_{i+1} is an argument, of the sort of b, of the constructor of t_i, or
+         - (sub t_{i+1} t_i) is assigned to true, and use_predicates is set.
+       Then a is a subterm of b. The literals and equalities that justify it are added to m_lits and m_used_eqs.
+    */
+    bool solver::is_below(enode* a, enode* b, bool use_predicates) {
+        sort* srt = a->get_sort();
+        enode* con_a = get_constructor(a);
+        auto has_arg = [&](func_decl* c) {
+            return any_of(*dt.get_constructor_accessors(c), [&](func_decl* acc) { return acc->get_range() == srt; });
+        };
+        if (con_a && con_a->num_args() == 0 &&
+            all_of(*dt.get_datatype_constructors(srt), [&](func_decl* c) { return c == con_a->get_decl() || has_arg(c); })) {
+            if (a != con_a)
+                m_used_eqs.push_back(enode_pair(a, con_a));
+            return true;
+        }
+        auto& steps = m_subterm_steps;
+        steps.reset();
+        clear_mark();
+        auto add_step = [&](enode* n, enode* from, unsigned parent) {
+            if (n->get_root()->is_marked1())
+                return;
+            n->get_root()->mark1();
+            m_to_unmark1.push_back(n->get_root());
+            steps.push_back({ n, from, parent });
+        };
+        add_step(b, nullptr, 0);
+        unsigned i = 0;
+        for (; i < steps.size() && steps[i].m_node->get_root() != a->get_root(); ++i) {
+            enode* n = steps[i].m_node, *con = get_constructor(n);
+            if (con)
+                for (enode* arg : euf::enode_args(con))
+                    if (arg->get_sort() == n->get_sort())
+                        add_step(arg, con, i);
+            if (!use_predicates)
+                continue;
+            // the parents of a class contain a representative of each congruence class of the predicates
+            for (enode* p : euf::enode_parents(n->get_root()))
+                if (is_subterm_predicate(p) && p->get_arg(1)->get_root() == n->get_root() && ctx.value(p) == l_true)
+                    add_step(p->get_arg(0), p, i);
+        }
+        clear_mark();
+        if (i == steps.size())
+            return false;
+        for (enode* n = a; ; ) {
+            auto const& st = steps[i];
+            if (n != st.m_node)
+                m_used_eqs.push_back(enode_pair(n, st.m_node));
+            if (!st.m_from)
+                break;
+            n = st.m_from;
+            if (is_subterm_predicate(n)) {
+                m_lits.push_back(ctx.enode2literal(n));
+                n = n->get_arg(1);
+            }
+            i = st.m_parent;
+        }
+        return true;
+    }
+
+    /**
+       \brief Unfold the subterm predicate n := (sub a b) that is assigned to true,
+       where con := (c b_1 ... b_k) is the constructor of b:
+       (sub a b) & b = con => a = b or (sub a b_i) for an argument b_i of the sort of b.
+       Return false if the unfolding is already satisfied.
+    */
+    bool solver::unfold_subterm(enode* n, enode* con) {
+        expr* a = n->get_arg(0)->get_expr(), *b = n->get_arg(1)->get_expr();
+        m_lits.reset();
+        m_lits.push_back(~ctx.enode2literal(n));
+        if (b != con->get_expr())
+            m_lits.push_back(~eq_internalize(b, con->get_expr()));
+        literal eq = eq_internalize(a, b);
+        // prefer a = b over the predicates for the arguments
+        s().set_phase(eq);
+        m_lits.push_back(eq);
+        for (enode* arg : euf::enode_args(con)) {
+            if (arg->get_sort() != b->get_sort())
+                continue;
+            app_ref sub(m.mk_app(n->get_decl(), a, arg->get_expr()), m);
+            m_lits.push_back(mk_literal(sub));
+        }
+        if (any_of(m_lits, [&](literal lit) { return s().value(lit) == l_true; }))
+            return false;
+        add_clause(m_lits);
+        return true;
+    }
+
+    /**
+       \brief Final check for subterm predicates. Every datatype term has a constructor at this point.
+       For n := (sub a b):
+       - n is false and a is below b: conflict.
+       - n is true and a is not below b using constructor arguments only: unfold n.
+       - n is true and b is below a: a = b.
+       If nothing applies, then the predicates that are true hold in the model by construction, and
+       the predicates that are false hold because different classes of datatype terms have different values.
+    */
+    sat::check_result solver::check_subterms() {
+        sat::check_result r = sat::check_result::CR_DONE;
+        ptr_vector<enode> preds;
+        for (unsigned v = 0; v < get_num_vars(); ++v)
+            if (is_subterm_predicate(var2enode(v)))
+                preds.push_back(var2enode(v));
+        if (preds.empty())
+            return r;
+        unsigned start = s().rand()();
+        for (unsigned i = 0; i < preds.size() && !s().inconsistent(); ++i) {
+            enode* n = preds[(i + start) % preds.size()];
+            lbool val = ctx.value(n);
+            literal lit = ctx.enode2literal(n);
+            enode* a = n->get_arg(0), *b = n->get_arg(1);
+            m_lits.reset();
+            m_used_eqs.reset();
+            if (val == l_false && is_below(a, b, true)) {
+                m_lits.push_back(~lit);
+                ctx.set_conflict(euf::th_explain::conflict(*this, m_lits, m_used_eqs, ctx.mk_smt_hint(name(), m_lits, m_used_eqs)));
+                return sat::check_result::CR_CONTINUE;
+            }
+            if (val != l_true || a->get_root() == b->get_root())
+                continue;
+            if (!is_below(a, b, false)) {
+                enode* con = get_constructor(b);
+                if (!con)
+                    return sat::check_result::CR_GIVEUP;
+                if (unfold_subterm(n, con))
+                    r = sat::check_result::CR_CONTINUE;
+                if (s().inconsistent())
+                    break;
+            }
+            m_lits.reset();
+            m_used_eqs.reset();
+            if (is_below(b, a, true)) {
+                m_lits.push_back(lit);
+                ctx.propagate(a, b, euf::th_explain::propagate(*this, m_lits, m_used_eqs, a, b));
+                return sat::check_result::CR_CONTINUE;
+            }
+        }
         return r;
     }
 
@@ -857,6 +1004,12 @@ namespace dt {
             enode* arg = n->get_arg(0);
             theory_var v = mk_var(arg);
             add_recognizer(v, n);
+        }
+        else if (is_subterm_predicate(term)) {
+            SASSERT(n->num_args() == 2);
+            mk_var(n->get_arg(0));
+            mk_var(n->get_arg(1));
+            mk_var(n);
         }
         else {
             SASSERT(is_accessor(term));

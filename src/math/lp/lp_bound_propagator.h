@@ -378,6 +378,49 @@ public:
         add_eq_on_columns(ex, j, v_j, true);
     }
 
+    void cheap_eq_on_rows(unsigned row_index, unsigned x) {
+        if (col_to_imp(x) == UINT_MAX)
+            return;
+        // Matching rows modulo fixed columns imply equal basic variables.
+        u_map<mpq> coeffs;
+        unsigned pivot = UINT_MAX;
+        for (auto const& c : lp().get_row(row_index)) {
+            if (c.var() == x || column_is_fixed(c.var()))
+                continue;
+            coeffs.insert(c.var(), c.coeff());
+            if (pivot == UINT_MAX || lp().get_column(c.var()).size() < lp().get_column(pivot).size())
+                pivot = c.var();
+        }
+        if (pivot == UINT_MAX)
+            return;
+        for (auto const& c : lp().get_column(pivot)) {
+            unsigned i = c.var();
+            if (i == row_index)
+                continue;
+            unsigned y = lp().get_base_column_in_row(i);
+            if (is_int(x) != is_int(y) || ival(x) != ival(y) || !eq_is_new(x, y))
+                continue;
+            unsigned count = 0;
+            bool same = true;
+            for (auto const& d : lp().get_row(i)) {
+                if (d.var() == y || column_is_fixed(d.var()))
+                    continue;
+                mpq coeff;
+                if (!coeffs.find(d.var(), coeff) || coeff != d.coeff()) {
+                    same = false;
+                    break;
+                }
+                ++count;
+            }
+            if (!same || count != coeffs.size())
+                continue;
+            explanation ex;
+            explain_fixed_in_row(row_index, ex);
+            explain_fixed_in_row(i, ex);
+            add_eq_on_columns(ex, x, y, false);
+        }
+    }
+
     void cheap_eq_on_nbase(unsigned row_index) {
         reset_cheap_eq _reset(*this);
         TRACE(eq, tout << "row_index = " << row_index << "\n";
@@ -387,7 +430,11 @@ public:
         unsigned x, y;
         int y_sign;
         unsigned nf = extract_non_fixed(row_index, x, y, y_sign);
-        if (nf == 0 || nf > 2)
+        if (nf > 2) {
+            cheap_eq_on_rows(row_index, x);
+            return;
+        }
+        if (nf == 0)
             return;
         if (nf == 1) {
             SASSERT(is_not_set(y));

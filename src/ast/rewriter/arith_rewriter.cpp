@@ -764,7 +764,7 @@ br_status arith_rewriter::mk_le_ge_eq_core(expr * arg1, expr * arg2, op_kind kin
     expr *orig_arg1 = arg1, *orig_arg2 = arg2;
     expr_ref new_arg1(m);
     expr_ref new_arg2(m);
-    bool arith_lhs = m_arith_lhs || (kind != EQ && m_arith_ineq_lhs);
+    bool arith_lhs = m_arith_lhs || m_arith_ineq_lhs;
     if ((is_zero(arg1) && is_reduce_power_target(arg2, kind == EQ)) ||
         (is_zero(arg2) && is_reduce_power_target(arg1, kind == EQ)))
         return reduce_power(arg1, arg2, kind, result);

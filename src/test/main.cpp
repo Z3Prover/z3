@@ -138,6 +138,7 @@
     X(api_ast_map) \
     X(api_bug) \
     X(api_special_relations) \
+    X(special_relations_sat_euf) \
     X(arith_rewriter) \
     X(range_predicate) \
     X(regex_range_collapse) \
