@@ -24,7 +24,9 @@ Notes:
 #include "ast/datatype_decl_plugin.h"
 #include "ast/recfun_decl_plugin.h"
 #include "ast/ast_pp.h"
+#include "ast/ast_util.h"
 #include "ast/rewriter/recfun_replace.h"
+#include "util/uint_set.h"
 #include "smt/smt_context.h"
 #include "smt/theory_arith.h"
 #include "smt/theory_special_relations.h"
@@ -1236,6 +1238,128 @@ namespace smt {
         }
     }
 
+    /**
+       \brief model for a partial order in closed form:
+
+          R(x, y) := x = y or Or_a (x = a and Or_b y = b)
+
+       where a ranges over the values that have successors and b ranges over the values
+       that are reachable from a using the asserted atoms.
+
+       The recursive functions created by init_model_po refer to terms of the solver and
+       they can only be unfolded on values. Model-based quantifier instantiation evaluates
+       the relation on arguments that are not values. It requires the closed form.
+       The size of the closed form is the size of the transitive closure of the asserted atoms.
+       If the resource limit is exhausted, no interpretation is registered. The model checker
+       then treats quantifiers over the relation as unsafe for MBQI.
+     */
+
+    void theory_special_relations::finalize_model_po(relation& r, model_generator& mg) {
+        ast_manager& m = get_manager();
+        sort* s = r.m_decl->get_domain(0);
+        obj_map<expr, unsigned> val2node;
+        expr_ref_vector vals(m);
+        vector<unsigned_vector> succ;
+
+        auto mk_node = [&](theory_var v) {
+            enode* n = get_enode(v)->get_root();
+            expr* e = n->get_expr();
+            app* val = nullptr;
+            if (mg.get_root2value().find(n, val))
+                e = val;
+            unsigned idx = vals.size();
+            if (val2node.find(e, idx))
+                return idx;
+            val2node.insert(e, idx);
+            vals.push_back(e);
+            succ.push_back(unsigned_vector());
+            return idx;
+        };
+
+        for (atom* ap : r.m_asserted_atoms) {
+            atom& a = *ap;
+            if (!a.phase())
+                continue;
+            unsigned src = mk_node(a.v1());
+            unsigned dst = mk_node(a.v2());
+            if (src != dst)
+                succ[src].push_back(dst);
+        }
+
+        // Order the nodes such that successors precede their predecessors (DFS post-order).
+        // The asserted atoms are acyclic because the solver merges strongly connected
+        // components, but cycles are handled by iterating the propagation to a fixed point.
+        unsigned n = vals.size();
+        unsigned_vector order, state(n, 0u); // 0: unvisited, 1: on stack, 2: done
+        svector<std::pair<unsigned, unsigned>> stack;
+        bool is_cyclic = false;
+        for (unsigned root = 0; root < n; ++root) {
+            if (state[root] != 0)
+                continue;
+            state[root] = 1;
+            stack.push_back({ root, 0 });
+            while (!stack.empty()) {
+                unsigned v = stack.back().first;
+                unsigned i = stack.back().second;
+                if (i < succ[v].size()) {
+                    stack.back().second++;
+                    unsigned w = succ[v][i];
+                    if (state[w] == 0) {
+                        state[w] = 1;
+                        stack.push_back({ w, 0 });
+                    }
+                    else if (state[w] == 1)
+                        is_cyclic = true;
+                }
+                else {
+                    state[v] = 2;
+                    order.push_back(v);
+                    stack.pop_back();
+                }
+            }
+        }
+
+        // descendants of each node, computed from the descendants of its successors.
+        vector<uint_set> reach(n);
+        bool change = true;
+        while (change) {
+            change = false;
+            for (unsigned v : order) {
+                if (!m.inc())
+                    return;
+                uint_set& rv = reach[v];
+                for (unsigned w : succ[v]) {
+                    if (is_cyclic && rv.contains(w) && reach[w].subset_of(rv))
+                        continue;
+                    rv.insert(w);
+                    rv |= reach[w];
+                    change = true;
+                }
+            }
+            change &= is_cyclic;
+        }
+
+        var_ref x(m.mk_var(0, s), m);
+        var_ref y(m.mk_var(1, s), m);
+        expr_ref_vector cases(m), targets(m);
+        cases.push_back(m.mk_eq(x, y));
+        for (unsigned src = 0; src < n; ++src) {
+            if (reach[src].empty())
+                continue;
+            if (!m.inc())
+                return;
+            targets.reset();
+            for (unsigned w : reach[src])
+                if (w != src)
+                    targets.push_back(m.mk_eq(y, vals.get(w)));
+            if (!targets.empty())
+                cases.push_back(m.mk_and(m.mk_eq(x, vals.get(src)), mk_or(targets)));
+        }
+        func_interp* fi = alloc(func_interp, m, 2);
+        fi->set_else(mk_or(cases));
+        mg.get_model().register_decl(r.decl(), fi);
+    }
+
     void theory_special_relations::init_model(model_generator & m) {
         for (auto const& kv : m_relations) {
             switch (kv.m_value->m_property) {
@@ -1249,7 +1373,9 @@ namespace smt {
                 init_model_to(*kv.m_value, m);
                 break;
             case sr_po:
-                init_model_po(*kv.m_value, m, true);
+                // finalize_model creates the model when it is checked against quantifiers
+                if (!ctx.internalized_quantifiers())
+                    init_model_po(*kv.m_value, m, true);
                 break;
             case sr_tc:
                 // built by finalize_model from the interpretation of the base relation.
@@ -1262,6 +1388,11 @@ namespace smt {
     }
 
     void theory_special_relations::finalize_model(model_generator & mg) {
+        // the partial orders come first: the closure of a partial order is the order itself,
+        // init_model_tc refers to its interpretation.
+        for (auto const& kv : m_relations)
+            if (kv.m_value->m_property == sr_po && ctx.internalized_quantifiers())
+                finalize_model_po(*kv.m_value, mg);
         func_decl_set done;
         for (auto const& kv : m_relations)
             if (kv.m_value->m_property == sr_tc)
