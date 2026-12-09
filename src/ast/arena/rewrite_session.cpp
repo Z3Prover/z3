@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/ast_util.h"
 #include "ast/array_decl_plugin.h"
 #include "util/map.h"
+#include "ast/arena/node_set.h"
 #include <map>
 #include <stdexcept>
 #include <tuple>
@@ -26,7 +27,7 @@ public:
 }
 
 rewrite_session::rewrite_session(ast_manager& m, params_ref const& p):
-    m_arena(m), m_builder(m_arena), m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p) {
+    m_arena(m), m_builder(m_arena, p), m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p) {
     m_arena.set_statistics(&m_statistics);
 }
 
@@ -60,20 +61,20 @@ template<typename Visit>
 void rewrite_session::for_each_postorder(Visit&& visit) const {
     struct frame { node_id id; unsigned next; };
     vector<frame> todo;
-    u_map<bool> seen;
+    node_set seen;
     for (unsigned i = 0; i < m_arena.num_root_slots(); ++i) {
         auto root = m_arena.root(i);
-        if (root == node_id{} || seen.contains(root.index)) continue;
+        if (root == node_id{} || seen.contains(root)) continue;
         todo.push_back({root, 0});
         while (!todo.empty()) {
             if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
             auto& top = todo.back();
             if (top.next < m_arena.num_args(top.id)) {
                 auto child = m_arena.arg(top.id, top.next++);
-                if (!seen.contains(child.index)) todo.push_back({child, 0});
+                if (!seen.contains(child)) todo.push_back({child, 0});
             }
             else {
-                seen.insert(top.id.index, true);
+                seen.insert(top.id);
                 visit(top.id);
                 todo.pop_back();
             }
@@ -158,7 +159,7 @@ bool rewrite_session::private_store(node_id n) {
     trial candidate(m_arena);
     auto stored_index = m_arena.arg(store, 1), index = m_arena.arg(n, 1);
     auto condition = m_builder.mk_basic(OP_EQ, {stored_index, index});
-    auto fallback = m_arena.mk_app(m_arena.get_decl(n), {m_arena.arg(store, 0), index});
+    auto fallback = m_builder.mk_app(m_arena.get_decl(n), {m_arena.arg(store, 0), index});
     auto result = m_builder.mk_basic(OP_ITE, {condition, m_arena.arg(store, 2), fallback});
     step();
     m_arena.replace(n, result, symbol("arena.array.private-store"));
@@ -176,7 +177,7 @@ void rewrite_session::compress_bv() {
         pair best{};
         auto nodes = postorder();
         auto apply = [&](pair const& p) {
-            auto shared = m_arena.mk_app(p.decl, {p.x, p.y});
+            auto shared = m_builder.mk_app(p.decl, {p.x, p.y});
             bool changed = false;
             for (auto n : nodes) {
                 if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -191,7 +192,7 @@ void rewrite_session::compress_bv() {
                 if (x == args.size() || y == args.size()) continue;
                 vector<node_id> next{shared};
                 for (unsigned i = 0; i < args.size(); ++i) if (i != x && i != y) next.push_back(args[i]);
-                auto replacement = m_arena.mk_app(p.decl, next);
+                auto replacement = m_builder.mk_app(p.decl, next);
                 m_arena.replace(n, replacement, symbol("arena.bv.share"));
                 changed = true;
             }

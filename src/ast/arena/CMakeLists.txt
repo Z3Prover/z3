@@ -2,6 +2,7 @@ z3_add_component(arena
   SOURCES
     arena_der_rewriter.cpp
     arena_rewriter.cpp
+    assertion_bridge.cpp
     arith_rewriter.cpp
     array_rewriter.cpp
     basic_rewriter.cpp
@@ -31,6 +32,7 @@ z3_add_component(arena
     rewrite_arena_bridge.cpp
     rewrite_arena_proof.cpp
     seq_rewriter.cpp
+    solve_eqs_arena.cpp
   COMPONENT_DEPENDENCIES
     ast
     rewriter

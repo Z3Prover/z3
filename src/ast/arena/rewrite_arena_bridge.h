@@ -36,6 +36,8 @@ public:
     rewrite_arena_bridge& operator=(rewrite_arena_bridge const&) = delete;
 
     rewrite_arena::node_id import_expr(expr* e);
+    // Retains the input's creation version even if representatives already changed.
+    rewrite_arena::node_id import_original(expr* e);
     expr_ref export_expr(rewrite_arena::node_id id);
     unsigned num_imported() const { return m_nodes.size(); }
     rewrite_arena::node_id imported_node(unsigned i) const { return m_nodes[i]; }

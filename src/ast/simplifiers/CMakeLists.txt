@@ -51,6 +51,7 @@ z3_add_component(simplifiers
     refine_inj_axiom.h
     rewriter_simplifier.h
     seq_regular_simplifier.h
+    solve_eqs_arena.h
   COMPONENT_DEPENDENCIES
     arena
     bit_blaster

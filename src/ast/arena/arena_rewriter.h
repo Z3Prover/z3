@@ -19,6 +19,7 @@ class certified_rewriter_plugin;
 
 class arena_rewriter {
     friend class rewrite_session;
+    friend class solve_eqs_arena;
     scoped_ptr<rewrite_arena> m_owned_arena;
     struct imp;
     scoped_ptr<imp> m_imp;

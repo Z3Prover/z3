@@ -126,7 +126,7 @@ br_status recfun_rewriter::reduce(node_id n, node_id& result) {
         else {
             vector<node_id> children;
             for (auto child : op.children) children.push_back(values[child]);
-            values.push_back(b.a.mk_app(op.decl, children));
+            values.push_back(b.mk_app(op.decl, children));
         }
     }
     result = values.back(); return BR_REWRITE_FULL;

@@ -9,6 +9,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/bv_decl_plugin.h"
 #include "ast/rewriter/rewriter_types.h"
 #include "util/buffer.h"
+#include "util/params.h"
 #include <initializer_list>
 
 namespace arena {
@@ -63,6 +64,7 @@ public:
 };
 
 class rewrite_builder {
+    bool m_hash_consing = false;
     node_id mk_core(bool shared, family_id family, decl_kind kind, argument_view args,
                     unsigned num_params, parameter const* params, sort* range);
 public:
@@ -71,7 +73,13 @@ public:
     arith_util arith;
     bv_util bv;
 
-    explicit rewrite_builder(rewrite_arena& arena): a(arena), m(arena.manager()), arith(m), bv(m) {}
+    explicit rewrite_builder(rewrite_arena& arena, params_ref const& params = params_ref()):
+        a(arena), m(arena.manager()), arith(m), bv(m) { updt_params(params); }
+    void updt_params(params_ref const& params) { m_hash_consing = params.get_bool("arena_hash_consing", false); }
+    node_id mk_app(func_decl* decl, argument_view args);
+    node_id mk_var(unsigned index, sort* s) {
+        return m_hash_consing ? a.mk_shared_var(index, s) : a.mk_var(index, s);
+    }
     argument_view args_view(node_id n) const { return argument_view(a, n); }
     vector<node_id> copy_args(node_id n) const;
     bool is(node_id n, family_id family, decl_kind kind) const;

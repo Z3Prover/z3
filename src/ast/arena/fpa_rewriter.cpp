@@ -36,7 +36,7 @@ bool fpa_rewriter::rounding(node_id n, mpf_rounding_mode& value) const {
 
 node_id fpa_rewriter::number(mpf const& value) {
     func_decl_ref f(u.plugin().mk_numeral_decl(value), b.m);
-    return b.a.mk_app(f, {});
+    return b.mk_app(f, {});
 }
 
 br_status fpa_rewriter::reduce(node_id n, node_id& result) {

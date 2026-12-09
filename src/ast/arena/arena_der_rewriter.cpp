@@ -43,7 +43,7 @@ struct der {
     }
 
     node_id rebuild(node_id n, argument_view args) {
-        if (a.get_kind(n) != AST_QUANTIFIER) return a.mk_app(a.get_decl(n), args.size(), args.data());
+        if (a.get_kind(n) != AST_QUANTIFIER) return b.mk_app(a.get_decl(n), args);
         return a.rebuild_quantifier(n, args.size(), args.data(), a.num_patterns(n));
     }
 
@@ -148,7 +148,7 @@ struct der {
             if (shifted.find(key, result)) return result;
             result = transform(replacement, [&](node_id v, unsigned cutoff) {
                 unsigned idx = a.get_var_index(v);
-                return idx < cutoff ? v : a.mk_var(add_depth(idx, depth), a.get_sort(v));
+                return idx < cutoff ? v : b.mk_var(add_depth(idx, depth), a.get_sort(v));
             });
             shifted.insert(key, result);
             return result;
@@ -288,7 +288,7 @@ struct der {
             unsigned renamed = relative < count ? renaming[relative] : relative - (count - remaining);
             if (renamed == UINT_MAX) throw std::logic_error("arena DER removed a used variable");
             unsigned target = add_depth(depth, renamed);
-            return index == target ? v : a.mk_var(target, a.get_sort(v));
+            return index == target ? v : b.mk_var(target, a.get_sort(v));
         });
         if (!remaining) return roots[0];
         unsigned_vector declarations;
@@ -326,7 +326,7 @@ struct der {
         if (captured) return n;
         return transform(array, [&](node_id v, unsigned depth) {
             unsigned index = a.get_var_index(v);
-            return index < depth ? v : a.mk_var(index - count, a.get_sort(v));
+            return index < depth ? v : b.mk_var(index - count, a.get_sort(v));
         });
     }
 
@@ -358,7 +358,7 @@ node_id arena_der_rewriter::shift_vars(node_id n, unsigned amount) {
     der d(b);
     return d.transform(n, [&](node_id v, unsigned depth) {
         unsigned index = b.a.get_var_index(v);
-        return index < depth ? v : b.a.mk_var(d.add_depth(index, amount), b.a.get_sort(v));
+        return index < depth ? v : b.mk_var(d.add_depth(index, amount), b.a.get_sort(v));
     });
 }
 

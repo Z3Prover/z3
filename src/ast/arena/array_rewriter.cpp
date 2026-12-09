@@ -58,14 +58,14 @@ br_status array_rewriter::select(argument_view args, node_id& result) {
         for (auto array : b.args_view(mapped)) {
             values.push_back(mk_with_array(OP_SELECT, args, array));
         }
-        result = b.a.mk_app(f, values);
+        result = b.mk_app(f, values);
         return BR_REWRITE_FULL;
     }
     if (is(current, OP_AS_ARRAY)) {
         auto* f = arrays.get_as_array_func_decl(b.a.get_decl(current));
         sbuffer<node_id, 3> indices;
         for (auto index : args.subview(1, args.size() - 1)) indices.push_back(index);
-        result = b.a.mk_app(f, indices.size(), indices.data());
+        result = b.mk_app(f, indices);
         return BR_REWRITE1;
     }
     if (b.is_basic(current, OP_ITE) && p.expand_select_ite()) {
@@ -124,7 +124,7 @@ br_status array_rewriter::reduce(node_id n, node_id& result) {
             if (!is(arg, OP_CONST_ARRAY)) return BR_FAILED;
             values.push_back(b.a.arg(arg, 0));
         }
-        auto value = b.a.mk_app(arrays.get_map_func_decl(b.a.get_decl(n)), values);
+        auto value = b.mk_app(arrays.get_map_func_decl(b.a.get_decl(n)), values);
         parameter s(b.a.get_sort(n));
         result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &s);
         return BR_REWRITE_FULL;

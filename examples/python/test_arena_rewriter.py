@@ -3,11 +3,13 @@
 import importlib.util
 import io
 import json
+from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
+import tarfile
 from unittest.mock import patch
 
 import z3
@@ -17,9 +19,88 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("arena_bench", ROOT / "scripts" / "arena_bench.py")
 BENCH = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(BENCH)
+CORPUS_SPEC = importlib.util.spec_from_file_location("arena_arith_corpus", ROOT / "scripts" / "arena_arith_corpus.py")
+CORPUS = importlib.util.module_from_spec(CORPUS_SPEC)
+CORPUS_SPEC.loader.exec_module(CORPUS)
+MINE_SPEC = importlib.util.spec_from_file_location("arena_arith_mine", ROOT / "scripts" / "arena_arith_mine.py")
+MINE = importlib.util.module_from_spec(MINE_SPEC)
+with patch.dict("sys.modules", {"arena_bench": BENCH}):
+    MINE_SPEC.loader.exec_module(MINE)
 
 
 class ArenaRewriterTests(unittest.TestCase):
+    def test_basic_ite_merging(self):
+        c, d = z3.Bools("basic_ite_c basic_ite_d")
+        sort = z3.DeclareSort("BasicIteValue")
+        x, y = z3.Consts("basic_ite_x basic_ite_y", sort)
+        predicate = z3.Function("basic_ite_predicate", sort, z3.BoolSort())
+        inner = z3.If(d, x, y)
+        cases = ((z3.If(c, inner, y), z3.If(z3.And(c, d), x, y)),
+                 (z3.If(c, x, inner), z3.If(z3.Or(c, d), x, y)),
+                 (z3.If(z3.Or(c, d, z3.Not(z3.Or(c, d))), x, y), x))
+        for sharing in (False, True):
+            tactic = z3.With(z3.Tactic("arena-simplify"), arena_hash_consing=sharing)
+            for source, expected in cases:
+                with self.subTest(sharing=sharing, source=source):
+                    goal = z3.Goal()
+                    goal.add(predicate(source))
+                    result = tactic(goal)[0].as_expr()
+                    self.assertTrue(result.eq(predicate(expected)))
+                    solver = z3.Solver()
+                    solver.add(z3.Xor(goal.as_expr(), result))
+                    self.assertEqual(solver.check(), z3.unsat)
+
+    def test_arithmetic_corpus_selection(self):
+        member = tarfile.TarInfo("non-incremental/QF_LIA/family/problem.smt2")
+        self.assertEqual(CORPUS.member_key(member, "QF_LIA"), ("family", "problem.smt2"))
+        for name in ("../problem.smt2", "/problem.smt2", "C:/problem.smt2", "..\\problem.smt2"):
+            self.assertIsNone(CORPUS.member_key(tarfile.TarInfo(name), "QF_LIA"))
+        entries = [dict(member=f"{family}/{i}.smt2", family=family)
+                   for family, count in (("a", 10), ("b", 10), ("c", 2)) for i in range(count)]
+        selected = CORPUS.select(entries, 9, "test")
+        self.assertEqual(selected, CORPUS.select(entries[::-1], 9, "test"))
+        self.assertEqual(Counter(e["family"] for e in selected), {"a": 4, "b": 3, "c": 2})
+        self.assertEqual(len(CORPUS.select(entries, 1000, "test")), len(entries))
+
+    def test_arithmetic_comparison_join(self):
+        before = dict(file="a", logic="QF_LIA", sha256="input", status="ok", arena=dict(nodes=10),
+                      equivalence={name: "unsat" for name in
+                                   ("arena", "legacy", "arena_after_legacy", "legacy_after_arena")})
+        after = dict(before, arena=dict(nodes=7))
+        joined = MINE.compare({"a": before}, {"a": after})["QF_LIA"]
+        self.assertEqual((joined["improved"], joined["nodes_saved"], joined["paired_verified"]), (1, 3, 1))
+        grown = dict(after, arena=dict(nodes=12))
+        joined = MINE.compare({"a": before}, {"a": grown})["QF_LIA"]
+        self.assertEqual((joined["regressed"], joined["nodes_saved"]), (1, -2))
+        self.assertEqual(joined["regressions"], [dict(file="a", before=10, after=12, added=2)])
+        with self.assertRaises(RuntimeError):
+            MINE.compare({"a": before}, {})
+        with self.assertRaises(RuntimeError):
+            MINE.compare({"a": before}, {"a": dict(after, sha256="different")})
+
+    def test_arithmetic_manifest_hashes(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "problem.smt2"
+            path.write_text("(set-logic QF_LIA)(assert true)(check-sat)", encoding="utf-8")
+            manifest = Path(directory) / "sample.json"
+            manifest.write_text(json.dumps({"files": [dict(file=str(path), sha256="wrong")]}), encoding="utf-8")
+            with patch.object(BENCH.sys, "argv", ["arena_bench.py", "--manifest", str(manifest)]):
+                with self.assertRaisesRegex(RuntimeError, "sample hash mismatch"):
+                    BENCH.main()
+
+    def test_arithmetic_rule_and_canonical_checks(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "factor.smt2"
+            path.write_text("(set-logic QF_NIA)(declare-const x Int)(declare-const y Int)"
+                            "(assert (= (- (* x y) x) 0))(check-sat)", encoding="utf-8")
+            args = SimpleNamespace(worker=path, build=ROOT / "build", logic=None, lookahead=False,
+                                   canonical_checks=True, timeout=5, verify_timeout=5, emit_gaps=None)
+            record = BENCH.compare_file(args)
+            self.assertEqual(record["status"], "ok")
+            self.assertEqual(set(record["equivalence"].values()), {"unsat"})
+            self.assertGreater(record["arena"]["operators"].get("or", 0), 0)
+            self.assertEqual(record["verification_mode"], "canonical+solver")
+
     def test_command_scanner(self):
         text = '; (push 1)\n(assert (= "(pop 1)" "a""(reset)"))(check-sat)(check-sat)'
         self.assertEqual(list(BENCH.commands(text)), ["assert", "check-sat", "check-sat"])
@@ -75,6 +156,26 @@ class ArenaRewriterTests(unittest.TestCase):
         solver.add(source != 0)
         self.assertEqual(solver.check(), z3.unsat)
         self.assertGreater(solver.statistics().get_key_value("arena-lookahead.accepted"), 0)
+
+    def test_hash_consing_parameter(self):
+        for proofs in (False, True):
+            ctx = z3.Context(proof=proofs)
+            x = z3.BitVec("hash_consing_x", 4, ctx)
+            y = z3.BitVec("hash_consing_y", 4, ctx)
+            q = z3.BitVec("hash_consing_q", 8, ctx)
+            zero = z3.BitVecVal(0, 4, ctx)
+            goal = z3.Goal(ctx=ctx)
+            goal.add(q == (z3.Concat(zero, x) & z3.Concat(y, zero)))
+            for sharing in (False, True):
+                with self.subTest(proofs=proofs, hash_consing=sharing):
+                    tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
+                                     arena_hash_consing=sharing, arena_lookahead=True)
+                    self.assertTrue(tactic(goal)[0].as_expr().eq(q == 0))
+                    solver = z3.Then(tactic, z3.Tactic("smt", ctx=ctx)).solver()
+                    solver.add(goal.as_expr(), q != 0)
+                    self.assertEqual(solver.check(), z3.unsat)
+                    if proofs:
+                        self.assertIsNotNone(solver.proof())
 
     def test_unverified_benchmarks_fail(self):
         with TemporaryDirectory() as directory:

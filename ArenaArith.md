@@ -1,6 +1,8 @@
 # Arithmetic rewriter rule inventory
 
-Comparison of the current working-tree implementations, inspected on 2026-12-06.
+Sections 1-7 compare the historical working-tree snapshot inspected on 2026-12-06.
+Section 8 tracks the subsequent implementation and benchmark campaign; historical
+line ranges and source fingerprints below refer to the original snapshot.
 
 **Summary:** the arena implementation covers rational polynomial normalization and a useful subset of arithmetic predicates, division, conversions, powers and transcendental identities. It is not a rule-complete replacement for the established AST rewriter. The legacy implementation has substantial additional rules; the arena also has several additional cases and different normalization policies. Sharing an operator dispatch case does not imply sharing all its rules.
 
@@ -270,3 +272,286 @@ When either arithmetic implementation changes:
 4. Update source ranges and snapshot hashes. Add differential semantic/output tests when implementing a missing rule; operator-presence tests alone are insufficient.
 
 No implementation changes, builds or solver runs were made for this documentation-only comparison. In particular, the report identifies gaps and potential parity hazards without silently changing either module.
+
+## 8. Arithmetic porting and benchmark campaign (2026-12-08)
+
+### Plan and reproducibility
+
+1. Audit L01-L38 against the current native plugin and legacy arithmetic and
+   polynomial rewriters; prioritize missing default QF_LIA/QF_NIA rules, while
+   retaining guards for zero divisors, integer rounding and powers.
+2. Obtain the checksum-pinned SMT-LIB 2025 non-incremental QF_LIA/QF_NIA archives
+   from Zenodo record `16740866`. Stream an index and extract a deterministic
+   family-balanced sample of at most 200 files per logic, restricted to inputs
+   of at most 256 KiB. Preserve archive checksums and selected-file SHA-256s.
+3. Run `arena-simplify`, `simplify`, and both cross-simplification orders in
+   isolated workers. Save sizes, timings, operator inventories, normal forms
+   and four equivalence obligations. Report errors/timeouts/unknown separately;
+   an unverified run is not successful validation.
+4. Mine local size-decreasing legacy reductions on arena output, rank missing
+   shapes and inspect representative examples. Implement useful native rules
+   through the arithmetic plugin dispatched by `arena_rewriter.cpp`, not an
+   AST-based fallback during reduction. Add semantic, proof and edge-case tests.
+5. Rebuild and rerun the identical hashed sample; join by path and verify hashes,
+   report all regressions as well as improvements, and distinguish structural
+   changes from timing evidence. Keep unresolved candidates in this section.
+
+Helpers: `scripts\arena_arith_corpus.py` downloads, verifies and samples archives;
+`scripts\arena_bench.py --manifest ... --jobs ...` runs the pinned sample;
+`scripts\arena_arith_mine.py` summarizes runs, mines local legacy improvements
+and joins before/after results without silently dropping unmatched inputs.
+
+### Ported rules and remaining parity
+
+Rules remain in `src\ast\arena\arith_rewriter.cpp`, the native arithmetic plugin
+registered by `arena_rewriter.cpp`. No call to the AST arithmetic rewriter was
+introduced during reduction. The original L identifiers remain historical
+inventory identifiers, not claims that these rows are still entirely absent.
+
+| Original IDs | Implemented in this campaign | Remaining limitation |
+|---|---|---|
+| L02 | Distribute a nonunit rational scalar over a sum without requiring `som`. Additionally, render coefficients and factors as one flat product (an arena-local construction optimization). | General product-of-sums expansion still uses its existing budget/parameter. |
+| L05 | Under `mul_to_power`, merge positive integral powers with matching bases and preserve Int powers as Int. | Symbolic exponents/common-exponent products (L06) remain unported. `som`/`expand_power` take precedence over compression to avoid rewrite cycles. |
+| L07 | Modulo bounds/equality rejection for every nonzero numeral modulus, including negative moduli and strict Int bounds. | No range assumption for a zero or symbolic modulus. |
+| L08-L10 | Paired factors, positive-base/even positive-integral powers, consecutive Int factors; sign-definite sums, zero products and zero positive powers. | Sequence-length sign facts and general parity-based inequality degree reduction remain. Consecutive-factor reasoning is deliberately Int-only. |
+| L11 | Factor a common nonlinear factor out of a zero equality into zero-factor alternatives. | Sign-sensitive nonlinear inequality factoring remains. |
+| L12 | `elim_to_real` lowers integral-coefficient predicates with recursively integral factors; round the resulting Int bound correctly. | General denominator clearing is not added. |
+| L13-L15 | Numeric-branch ITE comparisons/equalities, floor versus numeral predicates, positive-leading predicate orientation under the existing flags. | Nested value-ITE alternatives are not expanded, following the measured LIA growth regression. General single-reference ITE distribution is not copied: AST reference counts are not an arena use metric. |
+| L16 | Invert a coprime coefficient in a single nonconstant modular monomial, including a constant offset. | Cost-decreasing inverse scaling across multiple monomials remains. |
+| L17 | Cancel a positive numeric GCD across an Int numerator polynomial and a nonzero numeral divisor. | Symbolic common-factor cancellation, with its sign and undefined-zero guards, remains. |
+| L18-L23 | Guarded symbolic modulo idempotence; strip nested same-modulus terms under constant modulo; remove symbolic-modulus multiples; factor positive coefficients dividing a positive modulus; normalize `-y`; distribute over an ITE modulus. | No unguarded zero-divisor identity is introduced. Symbolic idempotence retains `mod(mod(x,0),0)` in the zero branch. |
+| L25 | Correct Int-power result sorts, numeral/zero/unit/parity/negative-exponent rules, guarded nested powers and bounded expansion. | Compression suppresses default small-power expansion to prevent oscillation. |
+| L27, L30 | Guarded symbolic negative Real exponents using a reciprocal base, `som` expansion on eligible bases, and the numeric reciprocal fallback. | Direct negative-outer nested-power folding (L29) remains a possible optimization; equivalent guarded reciprocal forms are available. |
+| L31-L32 | Integral subpolynomials can leave `to_int`; recognize compound integrality and lower unresolved `is_int` to its floor equality. | No new algebraic evaluator or root-integrality analysis. |
+
+Still separate work: L01 algebraic arithmetic, L03 subset factoring, L04 ITE
+summand hoisting, L06 symbolic integer-power products, L24 indexed arithmetic
+bitwise/shift operators, L26/L28 algebraic/rational roots and exponent splitting,
+L29 direct negative-outer nested Real powers, and L33-L38 extended
+trigonometric/hyperbolic/complex rules. These are not claimed as ported merely
+because a related dispatch case exists.
+
+### Mined candidates and implementation priorities
+
+Mining the 60 highest-gap baseline snapshots, after canonicalizing only parsed
+negative numerals and simplifying immediate children for attribution, finds:
+
+| Candidate | Observed local occurrences | Disposition |
+|---|---:|---|
+| `x*y - x = 0 -> x=0 or y=1` and other common-factor zero equalities | 154 | Implemented (L11); first observed in VeryMax/AProVE. |
+| Equality of a numeric ITE with a numeral | 65 (`32 + 31 + 2` ranked forms) | Implemented for non-nested alternatives (L13); nested alternatives remain deliberately guarded. Prevalent in RTCL and calypto. |
+| `ite(not(c),a,b) -> ite(c,b,a)` | 139 in the leading shape, plus 29 numeral/variable cases | Potential Basic-plugin follow-up, not attributed to arithmetic coverage. |
+| Repeated-condition ITE branch pruning | 65 in the leading ITE shape | Potential Basic-plugin follow-up; requires arena-local structural comparison, not AST reconstruction. |
+| Merge nested ITEs with a repeated value by combining conditions | 18 for the leading addition-valued shape, 9 multiplication-valued | Potential Basic-plugin follow-up; benchmark sharing/cost effects before enabling. |
+
+Local occurrence counts overlap and are **not additive DAG savings**. An ITE
+with arithmetic-valued branches is not itself an arithmetic-theory rule. The
+miner avoids attributing a parent's entire change to a local rule when only its
+children changed, and avoids treating SMT-LIB's parsed `(- n)` numeral syntax
+as a missing arithmetic normalization rule.
+
+Final-output mining of the 60 highest-gap snapshots leaves these actionable
+shapes. Frequencies are observations in the bounded traversal, not a census of
+the whole corpus; baseline/final snapshot rankings can differ.
+
+| Priority | Candidate and final local occurrences | Implementation plan |
+|---|---|---|
+| P1 | `ite(c,ite(d,t,e),e) -> ite(and(c,d),t,e)`: 48 in the leading RTCL shape | Add shared-value ITE merging in the Basic plugin; compare arena-local DAG cost before accepting. Keep it independent of arithmetic-valued branch sorts. |
+| P1 | `ite(c,t,ite(d,t,e)) -> ite(or(c,d),t,e)`: 18 addition-valued, 10 variable-valued, 9 multiplication-valued, 3 ITE-valued cases | Match repeated arena representatives, emit one condition combination, and test shared/multi-use branches with rollback, proofs and hash-consing on/off. |
+| P2 | Nested numeric ITE predicates: 2 equality-to-conjunction, 1 equality-to-condition, 1 inequality-to-disjunction | Replace the conservative nested-value-ITE exclusion only with a bounded cost-aware candidate. For example, `(= (ite c 0 (ite d 1 2)) 2) -> (and (not c) (not d))`. Reject alternatives that increase the shared decision DAG. |
+| P2 | Remaining negated-condition orientation: 3 in two leading final shapes | Port the Basic-plugin orientation, then rerun the identical sample to check interactions with shared-value merging. |
+| P3 | L03/L04/L06/L16/L17 and advanced root/algebraic rules | Implement the remaining inventory incrementally, driven by operator counts and positive gaps on a larger sample; require explicit zero/sign/Int-sort guards and differential semantic tests. Do not equate dispatch coverage with parity. |
+
+For every follow-up, first retain a minimized SMT2 witness and expected
+normalization, then implement the native match/build rule, run semantic/proof
+regressions and repeat this same manifest. A local reduction is only a candidate:
+it must survive whole-DAG sharing measurements and the existing rewrite flags.
+
+### Corpus and reproducible commands
+
+Source: [SMT-LIB 2025 non-incremental benchmarks, Zenodo record 16740866](https://zenodo.org/records/16740866).
+Archives and extracted samples are retained in `C:\smtlib-benchmarks`.
+
+| Logic | Archive bytes | Published archive MD5 | Total inputs | Eligible <=256 KiB | Selected / families |
+|---|---:|---|---:|---:|---:|
+| QF_LIA | 687,461,035 | `6b78b5c578394cf7a72b22087279f34f` | 13,306 | 10,293 | 200 / 31 |
+| QF_NIA | 191,228,625 | `6a3ae3b7eb10688070c44922ccd940aa` | 25,452 | 23,241 | 200 / 15 |
+
+The downloader verifies archive size/checksum, uses bounded range downloads and
+streams extraction without `extractall`. Sampling round-robins over families
+after deterministic SHA-256 ordering with seed `arena-arith-2026-12-08`.
+All 400 selected contents have distinct SHA-256s. All eligible families are
+represented; one additional LIA family has no input below the size cap. This
+is a family-balanced, size-capped sample, not a population-weighted estimate
+or coverage of large-input behavior. Python 3.14+ is needed for the downloader's
+standard-library Zstandard decompression.
+
+Run from the checkout root in PowerShell:
+
+```powershell
+python scripts\arena_arith_corpus.py --root C:\smtlib-benchmarks --limit 200 --max-bytes 262144
+python scripts\arena_bench.py --build build\arena-arith-baseline --manifest C:\smtlib-benchmarks\arena-arith-sample.json --jobs 4 --canonical-checks --timeout 5 --verify-timeout 5 --output build\arena-pilot\arena-arith-before-canonical.jsonl --emit-gaps build\arena-pilot\arena-arith-before-canonical-gaps
+python scripts\arena_bench.py --manifest C:\smtlib-benchmarks\arena-arith-sample.json --jobs 4 --canonical-checks --timeout 5 --verify-timeout 5 --output build\arena-pilot\arena-arith-final.jsonl --emit-gaps build\arena-pilot\arena-arith-final-gaps
+python scripts\arena_arith_mine.py build\arena-pilot\arena-arith-before-canonical.jsonl --after build\arena-pilot\arena-arith-final.jsonl --output build\arena-pilot\arena-arith-final-report.json
+python scripts\arena_arith_mine.py build\arena-pilot\arena-arith-final.jsonl --mine 60 --output build\arena-pilot\arena-arith-final-mining.json
+```
+
+The baseline DLL/bindings were preserved **before** arithmetic edits in
+`build\arena-arith-baseline`; rerunning a newly built library does not recreate
+that baseline. Both comparisons use default rewrite flags, without lookahead
+or hash-consing. Each input runs in an isolated worker; records identify input
+and DLL hashes. The manifest is verified before execution. Use the manifest,
+not recursive traversal of the sample directory, because unrelated/stale
+downloaded inputs can coexist there.
+
+`--canonical-checks` applies bounded legacy arithmetic canonicalization
+(`arith_lhs`, `sort_sums`, `som`) to each XOR equivalence obligation, then a
+timeout-bounded solver check. This affects validation only, not the measured
+rewriter output. A timeout/cancellation remains unverified, and the runner
+exits 1 for any unverified obligation. Both reported corpus commands therefore
+exit 1 despite completing all 400 inputs without tactic errors or crashes.
+
+### Measured structural results
+
+Counts below are unique **exported AST DAG nodes across each goal's assertions**,
+summed across inputs, not arena allocation counts. `legacy(arena)` and
+`arena(legacy)` denote a second simplification pass, not solver execution.
+
+| Metric | QF_LIA before | QF_LIA after | QF_NIA before | QF_NIA after |
+|---|---:|---:|---:|---:|
+| Inputs completed | 200 | 200 | 200 | 200 |
+| Input nodes | 576,455 | 576,455 | 260,892 | 260,892 |
+| Arena nodes | 485,964 | 485,847 | 269,500 | 263,879 |
+| Legacy nodes | 466,705 | 466,705 | 254,928 | 254,928 |
+| `legacy(arena)` nodes | 492,155 | 492,079 | 269,367 | 269,337 |
+| `arena(legacy)` nodes | 513,414 | 513,421 | 274,843 | 270,667 |
+| Inputs with positive legacy-after-arena size gap | 12 | 12 | 32 | 7 |
+| Sum of positive legacy gap nodes | 178 | 59 | 831 | 79 |
+| Inputs with all four equivalence checks proved | 186 | 184 | 200 | 200 |
+
+Net arena reductions are **117 LIA nodes (0.024%)** and **5,621 NIA nodes
+(2.086%)**. Positive remaining gap volume decreases **66.85%** and **90.49%**,
+respectively. This does not establish legacy parity: final arena outputs still
+exceed standalone legacy node totals, and NIA arena output is larger than its
+input total. A second simplifier can increase DAG size through a different
+normal form/sharing pattern; only positive gaps are counted as mining leads.
+
+LIA has 2 improved, 7 larger and 191 unchanged outputs; NIA has 136 improved,
+13 larger and 51 unchanged outputs. The joined report includes **every**
+regression's file, before/after counts and added nodes. Representative changes:
+
+| Input relative to the sample directory | Before -> after | Note |
+|---|---:|---|
+| `QF_NIA\AProVE\aproveSMT4509663316934202337.smt2` | 3,410 -> 2,743 | Largest NIA gain: 667 nodes. |
+| `QF_NIA\20170427-VeryMax\ITS\From_T2__rlft3.t2__p9054_terminationG_0.smt2` | 1,351 -> 1,197 | Mined zero-factor equality rules contribute. |
+| `QF_LIA\RTCL\b04_tf_20\ckt_PROP0_tf_20.smt2` | 919 -> 804 | Numeric-ITE predicates; whole-input equivalence remains timeout-limited. |
+| `QF_LIA\RTCL\b04_tf_15\ckt_PROP0_tf_15.smt2` | 674 -> 594 | Same qualification. |
+| `QF_NIA\AProVE\aproveSMT8883391353143430248.smt2` | 112 -> 123 | Largest NIA growth: 11 nodes. |
+| `QF_LIA\nec-smt\large\checkpass_pwd\prp-13-42.smt2` | 10,650 -> 10,662 | Six LIA regressions add 12 nodes each; one adds 6. |
+
+The initial numeric-ITE implementation grew the LIA total to 488,680 nodes.
+Inspection showed that expanding comparisons through nested value-ITE chains
+lost decision-DAG sharing. The final implementation declines that case, lowering
+the total to 485,847. Residual small growth is retained explicitly rather than
+hidden by reporting only successful candidates; cost-aware ITE handling is the
+highest-priority follow-up.
+
+### Timing, verification and fingerprints
+
+Single-pass tactic timings, milliseconds, on this shared Windows ARM64 machine:
+
+| Timing | QF_LIA before | QF_LIA after | QF_NIA before | QF_NIA after |
+|---|---:|---:|---:|---:|
+| Arena total | 13,771.846 | 14,080.636 | 10,530.241 | 10,053.997 |
+| Arena median | 13.130 | 15.340 | 2.437 | 2.585 |
+| Legacy total | 500.528 | 489.027 | 126.521 | 147.727 |
+| Legacy median | 0.519 | 0.492 | 0.288 | 0.329 |
+
+These are not repeated/pinned-core measurements; concurrent validation and
+machine load introduce noise. There is **no robust rewrite-speedup or
+end-to-end solve-time claim**. Arena rewriting remains substantially slower
+than legacy. The measured timer surrounds tactic construction/application;
+input parsing and equivalence checking are outside it.
+
+All 400 final inputs completed with no tactic errors, crashes or counterexamples.
+All **800 NIA obligations** proved equivalent (200 inputs x four checks). For
+LIA, **184/200 inputs** passed all four checks; **16** retained at least one
+5-second solver timeout. The final LIA per-obligation success counts are
+186 arena, 194 legacy, 184 legacy-after-arena and 192 arena-after-legacy.
+Six of these inputs time out even for standalone legacy output. Baseline LIA
+has 14 unresolved inputs; final has 16. The exact obligation status/reason is
+retained in JSONL. Timeout-limited size measurements are observations, **not
+whole-input equivalence certificates**.
+
+Final validation: 151/151 regular C++ unit tests, 12 Python harness/tactic tests,
+and 20 exported native proof checks pass. Arithmetic regressions run with
+proofs and hash-consing independently enabled/disabled, including zero moduli,
+negative divisors, integer rounding, fractional Real powers, multiprecision
+exponents, sort preservation and expansion/compression termination. Build,
+helper syntax checks, `git diff --check`, CLI version/help/basic SMT solving and
+checkout Python solving smoke tests pass. No new extracted F* certificates
+are claimed for these native rules.
+
+SHA-256 provenance (the build's Git version alone does not identify uncommitted
+arithmetic edits):
+
+```text
+baseline libz3.dll: 611460faf7b2b34bad638ba3e2e92003782ce74e93ca5391527462a466bfdcc9
+final libz3.dll:    404d7c55655babd4ac66b06455807c7ae2b5cb6bf0f4ac013fdee87753099305
+arith_rewriter.cpp: e6e85e9fb3a5b8a6cb0b3c5006e17c0c76c72aa75ee423609fa3aa642a2d2fd0
+sample manifest:    ac5798cdcadf3d5cba3f6bf199f807765b06fdee6f7f2e58e65f4e808476edbc
+```
+
+Detailed evidence is retained under `build\arena-pilot`: before/final JSONL,
+normal-form gap snapshots, `arena-arith-baseline-mining.json`,
+`arena-arith-final-mining.json`, `arena-arith-final-report.json`, and validation
+logs. The raw before/final records and manifest are the authoritative join keys;
+timings from intermediate binaries are not mixed into the final tables.
+
+## 9. Basic/ITE follow-up measurements
+
+The follow-up adds guarded common-value ITE merges:
+`ite(c,ite(d,t,e),e) -> ite(and(c,d),t,e)` and
+`ite(c,t,ite(d,t,e)) -> ite(or(c,d),t,e)`. It also rechecks identical
+branches after same-condition pruning, simplifies complementary Boolean branches,
+and detects flattened-junction complement coverage. Negated-condition orientation
+and same-condition pruning were already present; some mined orientation leads
+were artifacts of legacy-normalizing children before classifying a pattern.
+
+Merges respect `ite_extra_rules`, `elim_ite`, explicit retained roots and shared
+inner ITEs; the conjunction merge is disabled by `elim_and`. Conditions must
+contain no ITE or quantifier and have at most 64 distinct nodes. This guard matters:
+an initial implementation added 13,167 LIA nodes through interactions with nested
+state-machine value ITEs. The final guarded implementation removes those large
+regressions while preserving useful merges.
+
+On the identical 200 QF_LIA plus 200 QF_NIA manifest from section 8:
+
+| Metric | LIA before | LIA after | NIA before | NIA after |
+|---|---:|---:|---:|---:|
+| Arena nodes | 485,847 | 483,403 | 263,879 | 263,784 |
+| Positive legacy-after-arena gaps | 12 | 10 | 7 | 3 |
+| Sum of positive gap nodes | 59 | 38 | 79 | 11 |
+| Inputs with all four equivalence checks proved | 184 | 184 | 200 | 200 |
+
+The net additional reductions are **2,444 LIA nodes and 95 NIA nodes**.
+LIA has 10 improved inputs and one one-node increase; NIA has four improved
+inputs and no increases. Examples: RTCL `b04_tf_20` falls from 804 to 579 nodes;
+NIA calypto `problem-006546.cvc.1.smt2` falls from 244 to 180. All 400 tactic
+applications completed without errors or counterexamples; 16 LIA inputs retain
+timeout-limited equivalence checks. These are size observations, not an
+end-to-end performance claim or certificates for timeout-limited inputs.
+
+Evidence: `build\arena-pilot\arena-basic-final.jsonl`,
+`arena-basic-report.json`, `arena-basic-mining.json` and the gap snapshots.
+The measured DLL SHA-256 is
+`7e04218c571cc06ffb2f8c979df89eb6a14e1c4ef56b2d2087f0b0c0a209bfff`;
+later assertion-tracking edits are not part of this benchmark fingerprint.
+The pre-commit validation passes 151 native modules, 13 Python tests and 20
+arena proof checks. Residual mining still identifies nested numeric-ITE predicate
+opportunities; unrestricted distribution remains deferred because of DAG growth.
+
+Membership-only traversal sets use `arena::node_set`: one `uint_set` of row
+indices per node kind. Arena handles pack the kind into their high three bits,
+so using an unpartitioned bitset keyed by the raw handle causes sparse,
+very large allocations. Valued canonical-ID maps remain maps.

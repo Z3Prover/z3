@@ -1,5 +1,33 @@
 # Arena-based rewriter infrastructure
 
+## Scoped equation propagation: implementation status
+
+`src\ast\arena\solve_eqs_arena.h/.cpp` exposes `push`, `pop`,
+`assert_expr(expr*, proof*, expr_dependency*)`, `reduce`, `read(unsigned)` and
+`num_assertions`. Counts include all currently visible assertions, including
+enclosing scopes; normalization can split conjunctions into separate assertions.
+`read` returns a `dependent_expr` containing the formula, proof and dependency.
+Reduction operates on arena nodes; expression and proof reconstruction is deferred
+until reading results. Defining assertions remain in the output.
+
+`assertion_bridge.h/.cpp` is the reusable tracking layer. Unsigned version IDs
+index an append-only log. Updates invalidate the previous visible version without
+destroying its justification. Rollback restores visibility and arena state;
+popped version IDs are rejected and never reused. Replacement recipes distinguish
+theory-rule labels from assertion-version premises. Import preserves the original
+input snapshot even when its children already have contextual replacements.
+`src\ast\simplifiers\solve_eqs_arena.h` registers `solve-eqs-arena` and adapts
+the bridge-backed reducer to `dependent_expr_state`.
+
+This is not feature parity with sea-mlir's `ArenaSolveEqs.cpp`: direct ground
+equalities, Boolean assumptions and fixed-orientation compound-term substitutions
+are supported, but BV unit-coefficient isolation, alternative-orientation planning,
+SCC-based batch selection, speculative cost evaluation, keep/may/must policies and
+definition dropping/model reconstruction are not. Retained definitions are frozen
+snapshots, not subsequently rewritten definitions. Tests cover both proof modes
+and hash-consing settings, delayed reconstruction, dependencies, late imports,
+multi-step substitution, conjunction splitting, occurs checks and nested scopes.
+
 Revamp the rewriter around a **private, ID-based term arena per rewrite session**, keeping Z3's `ast_manager` as the boundary to the rest of the solver. The goal is not merely faster allocation: it is to avoid constructing, hash-consing, reference-counting, and deleting globally managed ASTs for every intermediate rewrite.
 
 The reference in `C:\sea-arena-lean` is the checker/replay side, not the original C++ rewriter. Its useful architectural ingredients are in `ArenaReplay\State.lean` and `docs\Replay.md`: node columns, an edge pool, intrusive use lists, signatures, and separate proof information.
@@ -188,6 +216,21 @@ Variables include index and sort. Binder comparison preserves kind, declaration
 names/sorts, weight, qid/skid, patterns and no-patterns; its original template
 body is deliberately replaced in the key by the supplied body handle. Hash collisions always
 receive exact key comparison, with no alpha-equivalence or AC normalization.
+
+Set `arena_hash_consing=true` to make the rewriter's builders reuse application
+and variable construction signatures; the default is `false`. For example:
+
+```python
+z3.With(z3.Tactic("arena-simplify"), arena_hash_consing=True)(goal)
+```
+
+The option covers native plugins, application rebuilding, smart constructors,
+lookahead and persistent-session builders. `arena_rewriter::updt_params` can
+toggle it and invalidates cached rewrite results. The setting is local to each
+rewriter/builder, not the shared arena. Raw arena constructors, bridge imports
+(which already preserve AST sharing), and binder reconstruction are unchanged.
+It does not merge existing nodes or perform congruence closure. Rollback uses
+the existing insertion-level signature-index undo.
 
 Each argument retains its immutable construction ID separately from its mutable
 active rewrite target. The hash-table key uses the former. Existing rewriting

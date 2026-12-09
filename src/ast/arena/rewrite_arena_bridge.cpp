@@ -85,15 +85,22 @@ rewrite_arena::node_id rewrite_arena_bridge::import_expr(expr* e) {
             case AST_QUANTIFIER: id = m_arena.mk_quantifier(to_quantifier(current), count, args.data()); break;
             default: throw std::invalid_argument("unsupported rewrite arena import");
             }
+            m_arena.remember_import(id, current);
             remember(current, id);
             todo.pop_back();
         }
+
         return m_arena.find(m_import.find(e));
     }
     catch (...) {
         m_arena.rollback(mark);
         throw;
     }
+}
+
+rewrite_arena::node_id rewrite_arena_bridge::import_original(expr* e) {
+    import_expr(e);
+    return m_import.find(e);
 }
 
 expr_ref rewrite_arena_bridge::export_expr(rewrite_arena::node_id id) {

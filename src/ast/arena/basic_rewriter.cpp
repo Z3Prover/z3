@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/basic_rewriter.h"
+#include "ast/arena/node_set.h"
 #include <algorithm>
 
 namespace arena {
@@ -37,6 +38,18 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
         }
         if (!duplicate)
             result.push_back(n);
+    }
+    // Flattening can hide the junction complemented by a remaining literal.
+    for (auto n : result) {
+        if (!b.is_basic(n, OP_NOT) || !b.is_basic(b.a.arg(n, 0), kind)) continue;
+        bool covered = true;
+        for (auto child : b.args_view(b.a.arg(n, 0))) {
+            bool found = false;
+            for (auto literal : result)
+                if (b.equal(child, literal)) { found = true; break; }
+            if (!found) { covered = false; break; }
+        }
+        if (covered) return b.boolean(!conjunction);
     }
     // Absorb an opposite junction containing an existing literal.
     vector<node_id> filtered;
@@ -92,6 +105,36 @@ node_id basic_rewriter::equality(node_id x, node_id y) {
     return b.mk_basic(OP_EQ, {x, y});
 }
 
+bool basic_rewriter::single_use(node_id n) const {
+    if (b.a.query_uses(n) > 1) return false;
+    n = b.a.find(n);
+    for (unsigned i = 0; i < b.a.num_root_slots(); ++i)
+        if (b.a.root(i) == n) return false;
+    unsigned count = 0;
+    for (auto const& use : b.a.uses(n)) {
+        (void)use;
+        if (++count > 1) return false;
+    }
+    return true;
+}
+
+bool basic_rewriter::simple_condition(node_id n) const {
+    sbuffer<node_id, 8> todo;
+    node_set seen;
+    unsigned count = 0;
+    todo.push_back(n);
+    while (!todo.empty()) {
+        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto current = b.a.find(todo.back()); todo.pop_back();
+        if (seen.contains(current)) continue;
+        seen.insert(current);
+        if (++count > 64 || b.is_basic(current, OP_ITE) || b.a.get_kind(current) == AST_QUANTIFIER)
+            return false;
+        for (auto child : b.args_view(current)) todo.push_back(child);
+    }
+    return true;
+}
+
 node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
     if (b.is_true(c)) return t;
     if (b.is_false(c)) return e;
@@ -102,6 +145,21 @@ node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
         t = b.a.arg(t, 1);
     if (b.is_basic(e, OP_ITE) && b.equal(c, b.a.arg(e, 0)))
         e = b.a.arg(e, 2);
+    if (b.equal(t, e)) return t;
+    if (m_params->get_bool("ite_extra_rules", true) && m_params->get_bool("elim_ite", true)) {
+        // Retaining the inner ITE elsewhere can turn a local merge into DAG growth.
+        if (b.is_basic(t, OP_ITE) && b.equal(e, b.a.arg(t, 2)) &&
+            !m_params->get_bool("elim_and", false) && single_use(t) &&
+            simple_condition(c) && simple_condition(b.a.arg(t, 0))) {
+            auto condition = junction(OP_AND, {c, b.a.arg(t, 0)});
+            return b.mk_basic(OP_ITE, {condition, b.a.arg(t, 1), e});
+        }
+        if (b.is_basic(e, OP_ITE) && b.equal(t, b.a.arg(e, 1)) && single_use(e) &&
+            simple_condition(c) && simple_condition(b.a.arg(e, 0))) {
+            auto condition = junction(OP_OR, {c, b.a.arg(e, 0)});
+            return b.mk_basic(OP_ITE, {condition, t, b.a.arg(e, 2)});
+        }
+    }
     if (b.is_bool(t)) {
         if (b.is_true(t) && b.is_false(e)) return c;
         if (b.is_false(t) && b.is_true(e)) return b.negate(c);
@@ -111,6 +169,10 @@ node_id basic_rewriter::conditional(node_id c, node_id t, node_id e) {
         if (b.is_false(e)) return junction(OP_AND, {c, t});
         if (b.equal(c, t)) return junction(OP_OR, {c, e});
         if (b.equal(c, e)) return junction(OP_AND, {c, t});
+        if (m_params->get_bool("elim_ite", true) &&
+            ((b.is_basic(t, OP_NOT) && b.equal(b.a.arg(t, 0), e)) ||
+             (b.is_basic(e, OP_NOT) && b.equal(b.a.arg(e, 0), t))))
+            return equality(c, t);
         if (m_params->get_bool("elim_ite", false)) {
             auto lhs = junction(OP_AND, {c, t});
             auto rhs = junction(OP_AND, {b.negate(c), e});

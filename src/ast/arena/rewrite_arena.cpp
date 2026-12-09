@@ -718,7 +718,7 @@ struct rewrite_arena::imp {
     }
 
     unsigned record(proof_record::kind tag, node_id node, node_id target,
-                    symbol const& rule = symbol::null) {
+                    symbol const& rule = symbol::null, unsigned assertion = proof_record::no_premise) {
         save(proof_undo{proof_journal.size(), proof_terms.size(), proof_children.size()});
         proof_terms.push_back(nullptr);
         unsigned index = proof_journal.size();
@@ -731,7 +731,7 @@ struct rewrite_arena::imp {
             for (unsigned i = 0; i < arity(node.index); ++i)
                 proof_children.push_back(state(find(slot({node.index, i}).target).index).proof_index);
         proof_journal.push_back({tag, node, target, nullptr, nullptr, rule, previous,
-                                 target_version, begin, proof_children.size() - begin});
+                                 target_version, begin, proof_children.size() - begin, assertion});
         save_node(node.index);
         state(node.index).proof_index = index;
         return index;
@@ -1235,6 +1235,16 @@ vector<rewrite_arena::node_id> const& rewrite_arena::query_nodes() const {
 }
 
 void rewrite_arena::replace(node_id from, node_id to, symbol const& rule) {
+    replace_core(from, to, rule, proof_record::no_premise);
+}
+
+void rewrite_arena::replace_asserted(node_id from, node_id to, unsigned assertion) {
+    if (assertion == proof_record::no_premise)
+        throw std::invalid_argument("invalid arena assertion justification");
+    replace_core(from, to, symbol::null, assertion);
+}
+
+void rewrite_arena::replace_core(node_id from, node_id to, symbol const& rule, unsigned assertion) {
     from = find(from);
     to = find(to);
     if (from == to)
@@ -1244,7 +1254,7 @@ void rewrite_arena::replace(node_id from, node_id to, symbol const& rule) {
     auto affected = m_imp->affected(from);
     m_imp->mutate([&] {
         m_imp->count(&statistics::replacements);
-        m_imp->record(proof_record::kind::replacement, from, to, rule);
+        m_imp->record(proof_record::kind::replacement, from, to, rule, assertion);
         unsigned uses = m_imp->state(from.index).query_count;
         if (uses) {
             m_imp->adjust_query(to, uses, true);
@@ -1278,6 +1288,26 @@ rewrite_arena::proof_record rewrite_arena::get_proof_record(unsigned index) cons
     result.before = result.tag == proof_record::kind::definition ? result.after :
         m_imp->version_term(result.previous);
     return result;
+}
+rewrite_arena::proof_record rewrite_arena::proof_metadata(unsigned index) const {
+    if (index >= num_proof_records())
+        throw std::out_of_range("rewrite arena proof record index");
+    return m_imp->proof_journal[index];
+}
+
+void rewrite_arena::remember_import(node_id id, expr* original) {
+    auto version = proof_origin(id);
+    auto const record = m_imp->proof_journal[version];
+    bool changed = false;
+    for (unsigned i = 0; i < record.child_count; ++i) {
+        auto child = m_imp->slot({id.index, i}).original;
+        unsigned origin = proof_origin(child);
+        changed |= origin != m_imp->proof_children[record.child_begin + i];
+        m_imp->proof_children[record.child_begin + i] = origin;
+    }
+    m_imp->proof_terms.set(version, original);
+    if (changed)
+        m_imp->record(proof_record::kind::congruence, id, {});
 }
 proof_ref rewrite_arena::extract_proof(node_id id) const {
     return rewrite_arena_proof_extractor(*this).extract(id);

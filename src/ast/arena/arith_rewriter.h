@@ -19,6 +19,10 @@ class arith_rewriter : public rewriter_plugin {
     node_id render(vector<monomial> const& terms, sort* s);
     node_id sum(argument_view args, sort* s);
     node_id product(argument_view args, sort* s, bool expand = true);
+    bool integral(node_id n) const;
+    bool nonnegative(monomial const& term, sort* s) const;
+    node_id zero_product(monomial const& term, sort* s);
+    br_status special_comparison(decl_kind kind, node_id lhs, rational const& bound, node_id& result);
     br_status comparison(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status division(decl_kind kind, node_id lhs, node_id rhs, node_id& result);
     br_status power(node_id base, node_id exponent, node_id& result);

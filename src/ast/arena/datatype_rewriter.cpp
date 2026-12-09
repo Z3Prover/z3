@@ -16,7 +16,7 @@ br_status datatype_rewriter::reduce(node_id n, node_id& result) {
             result = b.boolean(true); return BR_DONE;
         }
         if (is(arg, OP_DT_UPDATE_FIELD)) {
-            result = b.a.mk_app(f, {b.a.arg(arg, 0)}); return BR_REWRITE1;
+            result = b.mk_app(f, {b.a.arg(arg, 0)}); return BR_REWRITE1;
         }
         if (!is(arg, OP_DT_CONSTRUCTOR)) return BR_FAILED;
         result = b.boolean(b.a.get_decl(arg) == u.get_recognizer_constructor(f)); return BR_DONE;
@@ -24,7 +24,7 @@ br_status datatype_rewriter::reduce(node_id n, node_id& result) {
     if (k == OP_DT_ACCESSOR) {
         if (is(arg, OP_DT_UPDATE_FIELD) && u.get_datatype_num_constructors(b.a.get_sort(arg)) == 1) {
             result = f == u.get_update_accessor(b.a.get_decl(arg)) ? b.a.arg(arg, 1) :
-                b.a.mk_app(f, {b.a.arg(arg, 0)});
+                b.mk_app(f, {b.a.arg(arg, 0)});
             return BR_REWRITE1;
         }
         if (!is(arg, OP_DT_CONSTRUCTOR) || b.a.get_decl(arg) != u.get_accessor_constructor(f)) return BR_FAILED;
@@ -43,7 +43,7 @@ br_status datatype_rewriter::reduce(node_id n, node_id& result) {
         if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         args.push_back(accessors[i] == accessor ? b.a.arg(n, 1) : b.a.arg(arg, i));
     }
-    result = b.a.mk_app(constructor, args); return BR_REWRITE1;
+    result = b.mk_app(constructor, args); return BR_REWRITE1;
 }
 br_status datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result) {
     if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);

@@ -12,6 +12,7 @@ Abstract:
 --*/
 #include "ast/arena/rewrite_arena_proof.h"
 #include "util/map.h"
+#include "util/uint_set.h"
 #include <stdexcept>
 
 namespace arena {
@@ -25,20 +26,19 @@ struct rewrite_arena_proof_extractor::graph {
         symbol rule;
         unsigned begin;
         unsigned count;
+        unsigned assertion;
     };
     svector<equality> equalities;
     unsigned_vector dependencies;
     unsigned root = 0;
 };
 
-scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::build(rewrite_arena::node_id id) const {
-    if (!m_arena.contains(id))
-        throw std::invalid_argument("arena explanation requires a live node");
+scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::build(unsigned first, unsigned last) const {
     using kind = rewrite_arena::proof_record::kind;
     using equality_kind = graph::equality::kind;
     struct goal { unsigned from; unsigned to; };
     auto key = [](goal g) { return (uint64_t(g.from) << 32) | g.to; };
-    goal root{m_arena.proof_origin(id), m_arena.proof_version(m_arena.find(id))};
+    goal root{first, last};
     vector<goal> todo;
     todo.push_back(root);
     u64_map<unsigned> memo;
@@ -53,6 +53,7 @@ scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::
         auto to = m_arena.get_proof_record(current.to);
         equality_kind tag = equality_kind::reflexivity;
         symbol rule;
+        unsigned assertion = rewrite_arena::proof_record::no_premise;
         vector<goal> children;
         if (from.after != to.after) {
             if (from.node != to.node) {
@@ -74,6 +75,7 @@ scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::
             else if (to.tag == kind::replacement) {
                 tag = equality_kind::rewrite;
                 rule = to.rule;
+                assertion = to.assertion;
             }
             else if (to.tag == kind::congruence) {
                 tag = equality_kind::congruence;
@@ -101,7 +103,7 @@ scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::
         for (auto child : children)
             result->dependencies.push_back(memo.find(key(child)));
         unsigned index = result->equalities.size();
-        result->equalities.push_back({tag, from.after, to.after, rule, begin, children.size()});
+        result->equalities.push_back({tag, from.after, to.after, rule, begin, children.size(), assertion});
         memo.insert(key(current), index);
         todo.pop_back();
     }
@@ -110,10 +112,14 @@ scoped_ptr<rewrite_arena_proof_extractor::graph> rewrite_arena_proof_extractor::
 }
 
 proof_ref rewrite_arena_proof_extractor::extract(rewrite_arena::node_id id) const {
+    return extract(m_arena.proof_origin(id), m_arena.proof_version(m_arena.find(id)));
+}
+
+proof_ref rewrite_arena_proof_extractor::extract(unsigned from, unsigned to, assertion_proof_provider* assertions) const {
     ast_manager& m = m_arena.manager();
     if (!m.proofs_enabled())
         throw std::invalid_argument("arena proof extraction requires a proof-enabled manager");
-    auto explanation = build(id);
+    auto explanation = build(from, to);
     proof_ref_vector proofs(m);
     for (auto const& equality : explanation->equalities) {
         proof_ref result(m);
@@ -125,7 +131,12 @@ proof_ref rewrite_arena_proof_extractor::extract(rewrite_arena::node_id id) cons
             result = m.mk_reflexivity(equality.before);
             break;
         case graph::equality::kind::rewrite:
-            result = m.mk_rewrite(equality.before, equality.after, equality.rule);
+            if (equality.assertion != rewrite_arena::proof_record::no_premise) {
+                if (!assertions)
+                    throw std::invalid_argument("arena equality requires assertion justifications");
+                result = assertions->assertion_proof(equality.assertion, equality.before, equality.after);
+            }
+            else result = m.mk_rewrite(equality.before, equality.after, equality.rule);
             break;
         case graph::equality::kind::transitivity:
             result = m.mk_transitivity(premises.get(0), premises.get(1));
@@ -145,11 +156,51 @@ proof_ref rewrite_arena_proof_extractor::extract(rewrite_arena::node_id id) cons
 }
 
 svector<symbol> rewrite_arena_proof_extractor::justifications(rewrite_arena::node_id id) const {
-    auto explanation = build(id);
+    auto explanation = build(m_arena.proof_origin(id), m_arena.proof_version(m_arena.find(id)));
     svector<symbol> result;
     for (auto const& equality : explanation->equalities) {
         if (!equality.rule.is_null() && !result.contains(equality.rule))
             result.push_back(equality.rule);
+    }
+    return result;
+}
+
+unsigned_vector rewrite_arena_proof_extractor::assertions(unsigned from, unsigned to) const {
+    struct goal { unsigned from, to; };
+    vector<goal> todo;
+    unsigned_vector result;
+    u64_map<bool> seen;
+    uint_set found;
+    todo.push_back({from, to});
+    while (!todo.empty()) {
+        auto g = todo.back(); todo.pop_back();
+        uint64_t key = (uint64_t(g.from) << 32) | g.to;
+        if (g.from == g.to || seen.contains(key)) continue;
+        seen.insert(key, true);
+        auto f = m_arena.proof_metadata(g.from), r = m_arena.proof_metadata(g.to);
+        if (f.node != r.node) {
+            unsigned last = m_arena.proof_version(f.node);
+            auto link = m_arena.proof_metadata(last);
+            if (link.tag != rewrite_arena::proof_record::kind::replacement)
+                throw std::invalid_argument("disconnected arena assertion explanation");
+            todo.push_back({g.from, last});
+            todo.push_back({link.target_version, g.to});
+            continue;
+        }
+        if (r.previous != g.from) {
+            if (r.previous == rewrite_arena::proof_record::no_premise)
+                throw std::invalid_argument("invalid arena assertion version ancestry");
+            todo.push_back({g.from, r.previous});
+            todo.push_back({r.previous, g.to});
+            continue;
+        }
+        if (r.assertion != rewrite_arena::proof_record::no_premise && !found.contains(r.assertion)) {
+            found.insert(r.assertion);
+            result.push_back(r.assertion);
+        }
+        if (r.tag == rewrite_arena::proof_record::kind::congruence)
+            for (unsigned i = 0; i < r.child_count; ++i)
+                todo.push_back({m_arena.proof_child(g.from, i), m_arena.proof_child(g.to, i)});
     }
     return result;
 }

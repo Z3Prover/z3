@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewriter_plugin.h"
 #include "ast/arena/proof_trace.h"
 #include "util/statistics.h"
+#include "ast/arena/node_set.h"
 
 namespace arena {
 
@@ -27,9 +28,9 @@ private:
     rewrite_builder& b;
     params_ref const& params;
     unsigned tried = 0, accepted = 0, over_budget = 0, replay_mismatches = 0;
-    cost measure(node_id root, u_map<bool>* frontier = nullptr, svector<unsigned>* shape = nullptr,
+    cost measure(node_id root, node_set* frontier = nullptr, svector<unsigned>* shape = nullptr,
                  ast_ref_vector* declarations = nullptr);
-    value normalize(node_id root, node_id source, u_map<bool> const& frontier,
+    value normalize(node_id root, node_id source, node_set const& frontier,
                     reducer& reduce, proof_trace* trace);
 public:
     lookahead_rewriter(rewrite_builder& b, params_ref const& p): b(b), params(p) {}

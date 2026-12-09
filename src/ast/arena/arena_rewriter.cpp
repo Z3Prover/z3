@@ -70,7 +70,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     ~imp();
 
     imp(rewrite_arena& arena, params_ref const& params):
-        arena(arena), manager(arena.manager()), b(arena), bridge(arena), params(params),
+        arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params),
         lookahead(b, this->params), used_dependencies(manager) {
         register_plugin(alloc(basic_rewriter, b, params));
         register_plugin(alloc(arith_rewriter, b, params));
@@ -168,6 +168,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     }
     void updt_params(params_ref const& p) {
         params.append(p);
+        b.updt_params(params);
         for (auto* plugin : plugins) if (plugin) plugin->updt_params(params);
         for (auto* plugin : certified_plugins) if (plugin) plugin->updt_params(params);
         update_basic();
@@ -217,7 +218,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             if (k == OP_AND || k == OP_OR || k == OP_XOR || k == OP_DISTINCT)
                 return bridge.export_expr(b.boolean(k == OP_AND || k == OP_DISTINCT));
         }
-        auto input = arena.mk_app(f, count, children.data());
+        auto input = b.mk_app(f, {count, children.data()});
         node_id output;
         symbol rule;
         auto status = reduce(input, output, rule);
@@ -469,7 +470,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 node_id current = source;
                 if (changed) current = kind == AST_QUANTIFIER ?
                     a.rebuild_quantifier(source, args.size(), args.data(), kept_patterns) :
-                    a.mk_app(a.get_decl(source), args.size(), args.data());
+                    b.mk_app(a.get_decl(source), args);
                 unsigned prefix = proof_trace::none;
                 if (proofs && changed) {
                     if (kind == AST_APP)
@@ -498,7 +499,7 @@ struct arena_rewriter::imp::ast_rewriter {
                     bool flattened = flat.size() != args.size();
                     for (unsigned i = 0; !flattened && i < args.size(); ++i) flattened |= flat[i] != args[i];
                     if (flattened) {
-                        auto result = a.mk_app(a.get_decl(current), flat.size(), flat.data());
+                        auto result = b.mk_app(a.get_decl(current), flat);
                         if (proofs) prefix = trace.transitivity(prefix, trace.rewrite(current, result));
                         current = result;
                     }
@@ -633,6 +634,7 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     array_rewriter_params::collect_param_descrs(r);
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
+    r.insert("arena_hash_consing", CPK_BOOL, "reuse exact construction signatures for arena-built applications and variables", "false");
     r.insert("arena_lookahead", CPK_BOOL, "try bounded result-local arena BV alternatives", "false");
     r.insert("arena_lookahead_max_candidates", CPK_UINT, "maximum alternatives per arena node", "4");
     r.insert("arena_lookahead_max_steps", CPK_UINT, "maximum normalization visits per lookahead trial", "64");

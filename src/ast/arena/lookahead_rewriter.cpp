@@ -13,7 +13,7 @@ bool lookahead_rewriter::cost::operator<(cost const& other) const {
     return std::tie(gates, nodes, edges) < std::tie(other.gates, other.nodes, other.edges);
 }
 
-lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, u_map<bool>* frontier,
+lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* frontier,
         svector<unsigned>* shape, ast_ref_vector* declarations) {
     auto add = [](uint64_t x, uint64_t y) { return x > UINT64_MAX - y ? UINT64_MAX : x + y; };
     auto mul = [](uint64_t x, uint64_t y) { return y && x > UINT64_MAX / y ? UINT64_MAX : x * y; };
@@ -55,7 +55,7 @@ lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, u_map<bool>* 
         for (unsigned i = 0; i < count; ++i) children.push_back(ids.find(b.a.arg(n, i).index));
         auto [it, fresh] = canonical.emplace(key, static_cast<unsigned>(canonical.size()));
         ids.insert(n.index, it->second);
-        if (frontier) frontier->insert(n.index, true);
+        if (frontier) frontier->insert(n);
         if (!fresh) continue;
         if (shape) {
             declarations->push_back(kind == AST_APP ? static_cast<ast*>(b.a.get_decl(n)) : b.a.get_sort(n));
@@ -83,7 +83,7 @@ lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, u_map<bool>* 
 }
 
 lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id source,
-        u_map<bool> const& frontier, reducer& reduce, proof_trace* trace) {
+        node_set const& frontier, reducer& reduce, proof_trace* trace) {
     struct frame {
         node_id node;
         unsigned base, depth, next = 0, prefix = proof_trace::none;
@@ -111,7 +111,7 @@ lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id so
             if (trace) v.reason = trace->transitivity(f.prefix, v.reason);
             finish(v); continue;
         }
-        if (f.node != source && frontier.contains(f.node.index)) { finish({f.node}); continue; }
+        if (f.node != source && frontier.contains(f.node)) { finish({f.node}); continue; }
         if (f.depth > params.get_uint("arena_lookahead_max_depth", 16)) throw budget{};
         if (b.a.get_kind(f.node) != AST_APP) { finish({f.node}); continue; }
         auto* decl = b.a.get_decl(f.node);
@@ -130,7 +130,7 @@ lookahead_rewriter::value lookahead_rewriter::normalize(node_id root, node_id so
             changed |= values[i].node != b.a.arg(f.node, i - f.base);
             children.push_back(values[i].node); reasons.push_back(values[i].reason);
         }
-        auto current = changed ? b.a.mk_app(decl, children.size(), children.data()) : f.node;
+        auto current = changed ? b.mk_app(decl, children) : f.node;
         unsigned prefix = trace && changed ? trace->add(proof_trace::kind::congruence,
             f.node, current, reasons.size(), reasons.data()) : proof_trace::none;
         node_id candidate;
@@ -185,7 +185,7 @@ bool lookahead_rewriter::select(node_id source, rewriter_plugin& plugin, reducer
             a.rollback(mark);
         }
     };
-    u_map<bool> frontier;
+    node_set frontier;
     cost original, baseline, best;
     svector<unsigned> best_shape;
     ast_ref_vector declarations(b.m);

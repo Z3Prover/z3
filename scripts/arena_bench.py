@@ -7,6 +7,7 @@ cross-simplification gaps, DAG sizes, operator inventories and elapsed time.
 
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -18,7 +19,7 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 
-LOGICS = ("QF_BV", "QF_SLIA", "QF_NIA")
+LOGICS = ("QF_BV", "QF_SLIA", "QF_LIA", "QF_NIA")
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -171,7 +172,21 @@ def compare_file(args):
                          ("legacy_after_arena", after_arena), ("arena_after_legacy", after_legacy)):
         solver = z3.Solver(ctx=ctx)
         solver.set(timeout=args.verify_timeout * 1000)
-        solver.add(z3.Xor(original.as_expr(), result.as_expr()))
+        obligation = z3.Xor(original.as_expr(), result.as_expr())
+        if getattr(args, "canonical_checks", False):
+            goal = z3.Goal(ctx=ctx)
+            goal.add(obligation)
+            canonical = z3.With(z3.Tactic("simplify", ctx=ctx), arith_lhs=True, sort_sums=True, som=True)
+            try:
+                normalized = z3.TryFor(canonical, args.verify_timeout * 1000)(goal)
+                if len(normalized) != 1:
+                    raise RuntimeError("canonical equivalence normalization changed subgoal count")
+                obligation = normalized[0].as_expr()
+            except z3.Z3Exception as error:
+                checks[name] = "unknown"
+                checks[name + "_reason"] = str(error)
+                continue
+        solver.add(obligation)
         status = solver.check()
         checks[name] = str(status)
         if status == z3.sat:
@@ -179,6 +194,7 @@ def compare_file(args):
         elif status == z3.unknown:
             checks[name + "_reason"] = solver.reason_unknown()
     record["equivalence"] = checks
+    record["verification_mode"] = "canonical+solver" if getattr(args, "canonical_checks", False) else "solver"
     record["legacy_changes_arena"] = not arena.as_expr().eq(after_arena.as_expr())
     record["arena_changes_legacy"] = not legacy.as_expr().eq(after_legacy.as_expr())
     record["legacy_gap"] = record["arena"]["nodes"] - record["legacy_after_arena"]["nodes"]
@@ -206,12 +222,16 @@ def main():
     parser.add_argument("--timeout", type=int, default=15, help="seconds per tactic application")
     parser.add_argument("--verify-timeout", type=int, default=5, help="seconds per equivalence check")
     parser.add_argument("--limit", type=int, default=0, help="maximum files (0: all)")
+    parser.add_argument("--manifest", type=Path, help="JSON sample manifest with file and sha256 entries")
+    parser.add_argument("--jobs", type=int, default=1, help="maximum isolated workers")
     parser.add_argument("--logic", choices=LOGICS, help="logic for files without set-logic")
     parser.add_argument("--lookahead", action="store_true", help="enable bounded arena BV lookahead")
+    parser.add_argument("--canonical-checks", action="store_true",
+                        help="normalize equivalence obligations with bounded legacy arithmetic canonicalization")
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.timeout <= 0 or args.verify_timeout <= 0 or args.limit < 0:
-        parser.error("timeouts must be positive and --limit must be nonnegative")
+    if args.timeout <= 0 or args.verify_timeout <= 0 or args.limit < 0 or args.jobs <= 0:
+        parser.error("timeouts/jobs must be positive and --limit must be nonnegative")
     if args.worker:
         try:
             record = compare_file(args)
@@ -222,10 +242,17 @@ def main():
     if args.fetch_public:
         fetch_public(args.fetch_public)
         args.paths.append(args.fetch_public)
-    if not args.paths:
+    if not args.paths and not args.manifest:
         parser.error("provide SMT-LIB files or directories")
     files = sorted({file.resolve() for path in args.paths
                     for file in (path.rglob("*.smt2") if path.is_dir() else [path])})
+    if args.manifest:
+        entries = json.loads(args.manifest.read_text(encoding="utf-8"))["files"]
+        for entry in entries:
+            file = Path(entry["file"]).resolve()
+            if hashlib.sha256(file.read_bytes()).hexdigest() != entry["sha256"]:
+                raise RuntimeError(f"sample hash mismatch: {file}")
+        files = sorted(set(files) | {Path(entry["file"]).resolve() for entry in entries})
     if args.limit:
         files = files[:args.limit]
     binary = library_digest(args.build)
@@ -233,44 +260,59 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
     output = args.output.open("w", encoding="utf-8") if args.output else None
     summary, failures = Counter(), 0
-    try:
-        for file in files:
-            command = [sys.executable, str(Path(__file__).resolve()), "--worker", str(file),
-                       "--build", str(args.build), "--timeout", str(args.timeout),
-                       "--verify-timeout", str(args.verify_timeout)]
-            if args.logic:
-                command.extend(("--logic", args.logic))
-            if args.lookahead:
-                command.append("--lookahead")
-            if args.emit_gaps:
-                command.extend(("--emit-gaps", str(args.emit_gaps)))
-            try:
-                result = subprocess.run(command, capture_output=True, text=True,
-                                        timeout=4 * (args.timeout + args.verify_timeout) + 10)
-                if result.returncode:
-                    record = {"file": str(file), "status": "crash", "reason": result.stderr[-4000:]}
-                else:
-                    record = json.loads(result.stdout)
-            except subprocess.TimeoutExpired:
-                record = {"file": str(file), "status": "timeout"}
-            except (ValueError, OSError) as error:
-                record = {"file": str(file), "status": "error", "reason": str(error)}
-            record["library_sha256"] = binary
-            summary[record["status"]] += 1
-            if record["status"] not in ("ok", "skipped"):
-                failures += 1
-            if record["status"] == "ok":
-                summary[record["logic"]] += 1
-                summary["legacy_gaps"] += record["legacy_gap"] > 0
-                summary["arena_opportunities"] += record["arena_opportunity"] > 0
-                summary["unverified"] += any(record["equivalence"][name] != "unsat" for name in
-                                             ("arena", "legacy", "legacy_after_arena", "arena_after_legacy"))
-            line = json.dumps(record, sort_keys=True)
-            if output:
-                output.write(line + "\n")
-                output.flush()
+
+    def run(file):
+        command = [sys.executable, str(Path(__file__).resolve()), "--worker", str(file),
+                   "--build", str(args.build), "--timeout", str(args.timeout),
+                   "--verify-timeout", str(args.verify_timeout)]
+        if args.logic:
+            command.extend(("--logic", args.logic))
+        if args.lookahead:
+            command.append("--lookahead")
+        if args.canonical_checks:
+            command.append("--canonical-checks")
+        if args.emit_gaps:
+            command.extend(("--emit-gaps", str(args.emit_gaps)))
+        try:
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    timeout=4 * (args.timeout + args.verify_timeout * (2 if args.canonical_checks else 1)) + 10)
+            if result.returncode:
+                record = {"file": str(file), "status": "crash", "reason": result.stderr[-4000:]}
             else:
-                print(line)
+                record = json.loads(result.stdout)
+        except subprocess.TimeoutExpired:
+            record = {"file": str(file), "status": "timeout"}
+        except (ValueError, OSError) as error:
+            record = {"file": str(file), "status": "error", "reason": str(error)}
+        if "sha256" not in record or "logic" not in record:
+            try:
+                content = file.read_bytes()
+                record.setdefault("sha256", hashlib.sha256(content).hexdigest())
+                logic = re.search(rb"^\s*\(set-logic\s+(\w+)\s*\)", content, re.MULTILINE)
+                record.setdefault("logic", logic.group(1).decode("ascii") if logic else args.logic)
+            except OSError:
+                pass
+        record["library_sha256"] = binary
+        return record
+
+    try:
+        with ThreadPoolExecutor(max_workers=args.jobs) as workers:
+            for record in workers.map(run, files):
+                summary[record["status"]] += 1
+                if record["status"] not in ("ok", "skipped"):
+                    failures += 1
+                if record["status"] == "ok":
+                    summary[record["logic"]] += 1
+                    summary["legacy_gaps"] += record["legacy_gap"] > 0
+                    summary["arena_opportunities"] += record["arena_opportunity"] > 0
+                    summary["unverified"] += any(record["equivalence"][name] != "unsat" for name in
+                                                 ("arena", "legacy", "legacy_after_arena", "arena_after_legacy"))
+                line = json.dumps(record, sort_keys=True)
+                if output:
+                    output.write(line + "\n")
+                    output.flush()
+                else:
+                    print(line)
     finally:
         if output:
             output.close()

@@ -116,7 +116,15 @@ int rewrite_builder::compare(node_id x, node_id y) const {
 
 node_id rewrite_builder::mk(family_id family, decl_kind kind, argument_view args,
                             unsigned num_params, parameter const* params, sort* range) {
-    return mk_core(false, family, kind, args, num_params, params, range);
+    return mk_core(m_hash_consing, family, kind, args, num_params, params, range);
+}
+
+node_id rewrite_builder::mk_app(func_decl* decl, argument_view args) {
+    sbuffer<node_id, 3> children;
+    if (!args.contiguous())
+        for (auto arg : args) children.push_back(arg);
+    auto* data = args.contiguous() ? args.data() : children.data();
+    return m_hash_consing ? a.mk_shared_app(decl, args.size(), data) : a.mk_app(decl, args.size(), data);
 }
 
 node_id rewrite_builder::mk_shared(family_id family, decl_kind kind, argument_view args,

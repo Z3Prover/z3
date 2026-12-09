@@ -18,6 +18,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_arena_proof.h"
 #include "ast/arena/rewrite_session.h"
+#include "ast/arena/solve_eqs_arena.h"
+#include "ast/simplifiers/solve_eqs_arena.h"
 #include "ast/simplifiers/max_bv_sharing.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/array_decl_plugin.h"
@@ -142,13 +144,342 @@ static unsigned lookahead_stat(arena_rewriter const& rw, char const* name) {
     return 0;
 }
 
-static void bounded_lookahead() {
+static void configurable_hash_consing() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    params_ref enabled, disabled;
+    enabled.set_bool("arena_hash_consing", true);
+    disabled.set_bool("arena_hash_consing", false);
+    rewrite_arena a(m);
+    arena::rewrite_builder raw(a), shared(a, enabled);
+    auto x = raw.mk_var(0, m.mk_bool_sort());
+    ENSURE(raw.mk_var(0, m.mk_bool_sort()) != x);
+    ENSURE(shared.mk_var(0, m.mk_bool_sort()) == x);
+    auto first = shared.mk_basic(OP_NOT, {x});
+    ENSURE(shared.mk_basic(OP_NOT, {x}) == first);
+    ENSURE(shared.mk_app(a.get_decl(first), shared.args_view(first)) == first);
+    ENSURE(raw.mk_basic(OP_NOT, {x}) != first);
+    shared.updt_params(disabled);
+    ENSURE(shared.mk_basic(OP_NOT, {x}) != first);
+    shared.updt_params(enabled);
+    ENSURE(shared.mk_basic(OP_NOT, {x}) == first);
+    auto mark = a.mark();
+    auto fresh = shared.mk_var(7, m.mk_bool_sort());
+    auto temporary = shared.mk_basic(OP_NOT, {fresh});
+    ENSURE(shared.mk_basic(OP_NOT, {fresh}) == temporary);
+    a.rollback(mark);
+    auto recycled = raw.mk_var(8, m.mk_bool_sort());
+    ENSURE(recycled == fresh);
+    auto restored = shared.mk_var(7, m.mk_bool_sort());
+    ENSURE(restored != recycled && a.get_var_index(restored) == 7);
+    ENSURE(shared.mk_basic(OP_NOT, {x}) == first);
+    ENSURE(a.check_invariant());
+
+    for (bool proofs : {false, true}) {
+        ast_manager manager(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(manager);
+        arith_util arith(manager);
+        auto* s = arith.mk_int();
+        expr_ref one(arith.mk_numeral(rational(1), true), manager);
+        expr_ref two(arith.mk_numeral(rational(2), true), manager);
+        expr_ref sum(arith.mk_add(one, one), manager);
+        func_decl_ref f(manager.mk_func_decl(symbol("hash_consing_f"), s, s, s), manager);
+        expr_ref input(manager.mk_app(f.get(), sum.get(), two.get()), manager);
+        expr_ref expected(manager.mk_app(f.get(), two.get(), two.get()), manager);
+        rewrite_arena terms(manager);
+        rewrite_arena::statistics stats;
+        terms.set_statistics(&stats);
+        params_ref params;
+        params.set_bool("cache_all", true);
+        arena_rewriter rw(terms, params);
+        for (bool sharing : {false, true, false, true}) {
+            params.set_bool("arena_hash_consing", sharing);
+            rw.updt_params(params);
+            stats = {};
+            expr_ref result(manager);
+            proof_ref proof(manager);
+            rw(input, result, proof);
+            ENSURE(result == expected && rw.get_num_steps() > 0);
+            ENSURE((stats.shared_hits > 0) == sharing);
+            ENSURE(terms.check_invariant());
+            if (proofs) {
+                proof_checker checker(manager);
+                expr_ref_vector conditions(manager);
+                ENSURE(manager.get_fact(proof) == manager.mk_eq(input, result));
+                ENSURE(checker.check(proof, conditions));
+                for (auto condition : conditions) valid(manager, condition);
+            }
+            rw(input, result);
+            ENSURE(result == expected && rw.get_num_steps() == 0);
+        }
+    }
+}
+
+static void basic_ite_rules(bool hash_consing = false) {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        bv_util bv(m);
+        expr_ref c(m.mk_const(symbol("ite_c"), m.mk_bool_sort()), m);
+        expr_ref d(m.mk_const(symbol("ite_d"), m.mk_bool_sort()), m);
+        expr_ref z(m.mk_const(symbol("ite_z"), m.mk_bool_sort()), m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", hash_consing);
+        auto ite = [&](expr* condition, expr* t, expr* e) { return expr_ref(m.mk_ite(condition, t, e), m); };
+        auto expect = [&](expr* source, expr* target, params_ref const& settings) {
+            expr_ref expected(m);
+            arena_rewriter normalize(m, settings);
+            normalize(target, expected);
+            check(m, source, expected, settings);
+        };
+        sort_ref uninterpreted(m.mk_uninterpreted_sort(symbol("ite_sort")), m);
+        for (sort* s : {arith.mk_int(), bv.mk_sort(4), uninterpreted.get(), m.mk_bool_sort()}) {
+            expr_ref x(m.mk_const(symbol("ite_x"), s), m), y(m.mk_const(symbol("ite_y"), s), m);
+            auto inner = ite(d, x, y);
+            auto left = ite(c, inner, y), right = ite(c, x, inner);
+            expr_ref both(m.mk_and(c, d), m), either(m.mk_or(c, d), m);
+            auto merged_left = ite(both, x, y), merged_right = ite(either, x, y);
+            expect(left, merged_left, params);
+            expect(right, merged_right, params);
+            for (char const* flag : {"ite_extra_rules", "elim_ite"}) {
+                params_ref disabled(params);
+                disabled.set_bool(flag, false);
+                check(m, left, left, disabled);
+                check(m, right, right, disabled);
+            }
+            params_ref eliminate_and(params);
+            eliminate_and.set_bool("elim_and", true);
+            check(m, left, left, eliminate_and);
+            expr_ref negated(m.mk_not(c), m);
+            auto reversed = ite(negated, x, y), oriented = ite(c, y, x);
+            expect(reversed, oriented, params);
+            auto repeated = ite(c, x, y), prune_left = ite(c, repeated, y), prune_right = ite(c, x, repeated);
+            expect(prune_left, repeated, params);
+            expect(prune_right, repeated, params);
+            auto collapse = ite(c, repeated, x);
+            expect(collapse, x, params);
+            func_decl_ref pair(m.mk_func_decl(symbol("ite_pair"), s, s, s), m);
+            expr_ref shared_left(m.mk_app(pair.get(), left.get(), inner.get()), m);
+            expr_ref shared_right(m.mk_app(pair.get(), right.get(), inner.get()), m);
+            check(m, shared_left, shared_left, params);
+            check(m, shared_right, shared_right, params);
+            func_decl_ref predicate(m.mk_func_decl(symbol("ite_guard"), s, m.mk_bool_sort()), m);
+            auto state = ite(z, x, y);
+            expr_ref condition(m.mk_app(predicate.get(), state.get()), m);
+            auto guarded_left = ite(condition, inner, y), guarded_right = ite(condition, x, inner);
+            check(m, guarded_left, guarded_left, params);
+            check(m, guarded_right, guarded_right, params);
+
+            rewrite_arena a(m);
+            rewrite_arena_bridge bridge(a);
+            arena::rewrite_builder builder(a, params);
+            arena::basic_rewriter basic(builder, params);
+            auto root = bridge.import_expr(left), retained = bridge.import_expr(inner);
+            auto mark = a.mark();
+            a.add_root(retained);
+            arena::node_id result;
+            ENSURE(basic.reduce(root, result) != BR_FAILED && builder.equal(root, result));
+            a.rollback(mark);
+            ENSURE(basic.reduce(root, result) != BR_FAILED);
+            ENSURE(bridge.export_expr(result) == merged_left);
+            ENSURE(a.check_invariant());
+        }
+        expr_ref not_d(m.mk_not(d), m), not_c(m.mk_not(c), m);
+        auto complement = ite(c, d, not_d);
+        expr_ref same(m.mk_eq(c, d), m);
+        expect(complement, same, params);
+        auto inverse = ite(c, not_d, d);
+        expr_ref opposite(m.mk_eq(c, not_d), m);
+        expect(inverse, opposite, params);
+        for (bool conjunction : {false, true}) {
+            expr_ref group(conjunction ? m.mk_and(c, d) : m.mk_or(c, d), m);
+            expr_ref complement_group(m.mk_not(group), m);
+            expr* args[] = {c, d, complement_group, z};
+            expr_ref source(m.mk_app(m.get_basic_family_id(), conjunction ? OP_AND : OP_OR, 4, args), m);
+            expect(source, conjunction ? m.mk_false() : m.mk_true(), params);
+            expr* partial_args[] = {c, complement_group};
+            expr_ref partial(m.mk_app(m.get_basic_family_id(), conjunction ? OP_AND : OP_OR, 2, partial_args), m);
+            check(m, partial, nullptr, params);
+        }
+    }
+}
+
+static void arithmetic_porting_rules(bool hash_consing = false) {
+    for (bool proofs : {false, true}) {
+        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        expr_ref x(m.mk_const(symbol("port_x"), arith.mk_int()), m);
+        expr_ref y(m.mk_const(symbol("port_y"), arith.mk_int()), m);
+        expr_ref z(m.mk_const(symbol("port_z"), arith.mk_int()), m);
+        expr_ref r(m.mk_const(symbol("port_r"), arith.mk_real()), m);
+        expr_ref c(m.mk_const(symbol("port_c"), m.mk_bool_sort()), m);
+        auto num = [&](int value) { return expr_ref(arith.mk_int(value), m); };
+        auto real = [&](int value) { return expr_ref(arith.mk_real(value), m); };
+        auto add = [&](expr* a, expr* b) { return expr_ref(arith.mk_add(a, b), m); };
+        auto mul = [&](expr* a, expr* b) { return expr_ref(arith.mk_mul(a, b), m); };
+        auto mod = [&](expr* a, expr* b) { return expr_ref(arith.mk_mod(a, b), m); };
+        auto eq = [&](expr* a, expr* b) { return expr_ref(m.mk_eq(a, b), m); };
+        auto power = [&](expr* a, expr* b) { return expr_ref(arith.mk_power(a, b), m); };
+        auto expect = [&](expr* source, expr* target, params_ref const& params = params_ref()) {
+            params_ref settings(params);
+            settings.set_bool("arena_hash_consing", hash_consing);
+            expr_ref expected(m);
+            arena_rewriter normalize(m, settings);
+            normalize(target, expected);
+            check(m, source, expected, settings);
+        };
+        expr_ref zero = num(0), one = num(1), two = num(2), three = num(3), five = num(5), seven = num(7);
+        expr_ref xx = mul(x, x), yy = mul(y, y);
+        expr_ref xy = add(x, y), scaled = mul(two, xy);
+        expr_ref tx = mul(two, x), ty = mul(two, y), distributed = add(tx, ty);
+        expect(scaled, distributed);
+        params_ref oriented;
+        oriented.set_bool("arith_lhs", true);
+        oriented.set_bool("sort_sums", true);
+        auto negative_twice_x = mul(num(-2), x), positive_thrice_y = mul(three, y);
+        auto negative_thrice_y = mul(num(-3), y), lhs = add(negative_twice_x, positive_thrice_y);
+        auto oriented_lhs = add(tx, negative_thrice_y);
+        expr_ref oriented_source(arith.mk_le(lhs, seven), m), oriented_target(arith.mk_ge(oriented_lhs, num(-7)), m);
+        expect(oriented_source, oriented_target, oriented);
+        for (int divisor : {3, -3}) {
+            auto d = num(divisor);
+            auto remainder = mod(x, d);
+            expect(arith.mk_ge(remainder, zero), m.mk_true());
+            expect(arith.mk_le(remainder, two), m.mk_true());
+            expect(arith.mk_gt(remainder, two), m.mk_false());
+            auto negative = num(-1);
+            expect(eq(remainder, negative), m.mk_false());
+        }
+        auto mx = mod(x, five), my = mod(y, five);
+        auto m3y = mul(three, my), nested_sum = add(mx, m3y);
+        auto y3 = mul(three, y), plain_sum = add(x, y3);
+        auto stripped = mod(plain_sum, five);
+        expect(mod(nested_sum, five), stripped);
+        auto symbolic_sum = add(x, y3), symbolic_remainder = mod(x, y);
+        expect(mod(symbolic_sum, y), symbolic_remainder);
+        auto negative_y = mul(num(-1), y);
+        expect(mod(x, negative_y), symbolic_remainder);
+        auto small_mod = mod(x, three), factored_mod = mul(two, small_mod);
+        expect(mod(tx, num(6)), factored_mod);
+        expr_ref choice(m.mk_ite(c, three, five), m);
+        auto m3 = mod(x, three), m5 = mod(x, five);
+        expr_ref choice_result(m.mk_ite(c, m3, m5), m);
+        expect(mod(x, choice), choice_result);
+        auto symbolic_nested = mod(symbolic_remainder, y);
+        auto inner_zero = mod(x, zero), outer_zero = mod(inner_zero, zero), y_zero = eq(y, zero);
+        expr_ref guarded(m.mk_ite(y_zero, outer_zero, symbolic_remainder), m);
+        expect(symbolic_nested, guarded);
+        auto coefficient = mul(three, x), inverse_left = mod(coefficient, seven), inverse_right = mod(x, seven);
+        auto modular_equation = eq(inverse_left, two), solved_equation = eq(inverse_right, three);
+        expect(modular_equation, solved_equation);
+        auto six_x = mul(num(6), x), numerator = add(six_x, num(12));
+        auto reduced_numerator = add(tx, num(4));
+        for (int divisor : {9, -9}) {
+            expr_ref quotient(arith.mk_idiv(numerator, num(divisor)), m);
+            expr_ref reduced_quotient(arith.mk_idiv(reduced_numerator, num(divisor / 3)), m);
+            expect(quotient, reduced_quotient);
+        }
+        expect(arith.mk_ge(xx, zero), m.mk_true());
+        auto successor = add(x, one), consecutive = mul(x, successor);
+        expect(arith.mk_ge(consecutive, zero), m.mk_true());
+        auto squares = add(xx, yy);
+        expect(arith.mk_lt(squares, zero), m.mk_false());
+        auto x_zero = eq(x, zero), y_is_zero = eq(y, zero);
+        expr_ref both_zero(m.mk_and(x_zero, y_is_zero), m);
+        expect(eq(squares, zero), both_zero);
+        expr_ref either_zero(m.mk_or(x_zero, y_is_zero), m);
+        auto product = mul(x, y);
+        expect(eq(product, zero), either_zero);
+        auto negative_x = mul(num(-1), x), factored_sum = add(product, negative_x), y_one = eq(y, one);
+        expr_ref factor_result(m.mk_or(x_zero, y_one), m);
+        expect(eq(factored_sum, zero), factor_result);
+        auto n8 = num(8);
+        expect(power(two, three), n8);
+        expect(power(x, two), xx);
+        auto even_negative = power(x, num(-2));
+        auto x_one = eq(x, one), x_minus_one = eq(x, num(-1));
+        expr_ref minus_branch(m.mk_ite(x_minus_one, one, zero), m);
+        expr_ref negative_result(m.mk_ite(x_one, one, minus_branch), m);
+        expect(even_negative, negative_result);
+        auto parity = mod(y, two), parity_zero = eq(parity, zero);
+        expr_ref parity_result(m.mk_ite(parity_zero, one, num(-1)), m);
+        expect(power(num(-1), y), parity_result);
+        auto inner_power = power(x, y), nested_power = power(inner_power, z);
+        check(m, nested_power);
+        params_ref compress;
+        compress.set_bool("mul_to_power", true);
+        auto xxx = mul(xx, x), x_cubed = power(x, three);
+        expect(xxx, x_cubed, compress);
+        auto fourth = power(x, num(4)), fifth = power(x, five), nine = power(x, num(9));
+        expect(mul(fourth, fifth), nine, compress);
+        rational large = ::power(rational(2), 65);
+        expr_ref large_exponent(arith.mk_int(large), m), next_exponent(arith.mk_int(large + rational(1)), m);
+        expr_ref combined_exponent(arith.mk_int(large * rational(2) + rational(1)), m);
+        auto large_power = power(x, large_exponent), next_power = power(x, next_exponent);
+        auto large_product = mul(large_power, next_power), combined_power = power(x, combined_exponent);
+        expect(large_product, combined_power, compress);
+        compress.set_bool("som", true);
+        check(m, power(xy, two), nullptr, compress);
+        expr_ref rx(arith.mk_to_real(x), m), ry(arith.mk_to_real(y), m);
+        auto integer_sum = add(rx, ry), real_sum = add(integer_sum, r);
+        expr_ref floor_sum(arith.mk_to_int(real_sum), m), floor_r(arith.mk_to_int(r), m);
+        auto floor_expected = add(xy, floor_r);
+        expect(floor_sum, floor_expected);
+        auto integer_product = mul(rx, ry);
+        expr_ref floor_product(arith.mk_to_int(integer_product), m);
+        expect(floor_product, product);
+        expect(arith.mk_is_int(integer_sum), m.mk_true());
+        expr_ref restored_real(arith.mk_to_real(floor_r), m);
+        expr_ref integrality(arith.mk_is_int(r), m);
+        auto integrality_equation = eq(restored_real, r);
+        expect(integrality, integrality_equation);
+        auto real_two = real(2), real_three = real(3);
+        expr_ref lower(arith.mk_ge(r, real_two), m), upper(arith.mk_lt(r, real_three), m);
+        expr_ref interval(m.mk_and(lower, upper), m);
+        expect(eq(floor_r, two), interval);
+        expect(arith.mk_le(floor_r, two), upper);
+        params_ref eliminate;
+        eliminate.set_bool("elim_to_real", true);
+        expr_ref half(arith.mk_numeral(rational(3, 2), false), m);
+        expr_ref integer_bound(arith.mk_le(xy, one), m);
+        expect(arith.mk_le(integer_sum, half), integer_bound, eliminate);
+        auto real_zero = real(0), real_one = real(1), negative_two = real(-2);
+        auto reciprocal_power = power(r, negative_two);
+        expr_ref inverse_base(arith.mk_div(real_one, r), m);
+        auto inverse = power(inverse_base, real_two);
+        auto r_zero = eq(r, real_zero);
+        expr_ref real_guard(m.mk_ite(r_zero, real_zero, inverse), m);
+        expect(reciprocal_power, real_guard);
+        expr_ref negative_half(arith.mk_numeral(rational(-1, 2), false), m);
+        check(m, power(r, negative_half));
+        expr_ref numeral_choice(m.mk_ite(c, one, x), m);
+        expr_ref other_bound(arith.mk_le(x, zero), m);
+        expr_ref not_c(m.mk_not(c), m), choice_bound(m.mk_and(not_c, other_bound), m);
+        expect(arith.mk_le(numeral_choice, zero), choice_bound);
+        expr_ref d(m.mk_const(symbol("port_d"), m.mk_bool_sort()), m);
+        expr_ref nested_choice(m.mk_ite(d, two, numeral_choice), m);
+        auto nested_comparison = eq(nested_choice, three);
+        check(m, nested_comparison, nested_comparison);
+        expr_ref real_successor(arith.mk_add(r, real_one), m), real_consecutive(arith.mk_mul(r, real_successor), m);
+        check(m, arith.mk_ge(real_consecutive, real_zero));
+        arena_rewriter rw(m);
+        expr_ref undefined(m), nonnegative_zero(m);
+        undefined = arith.mk_mod(x, zero);
+        rw(arith.mk_ge(undefined, zero), nonnegative_zero);
+        ENSURE(!m.is_true(nonnegative_zero) && !m.is_false(nonnegative_zero));
+    }
+}
+
+static void bounded_lookahead(bool hash_consing = false) {
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
         bv_util bv(m);
         params_ref enabled;
         enabled.set_bool("arena_lookahead", true);
+        enabled.set_bool("arena_hash_consing", hash_consing);
         for (unsigned width = 1; width <= 4; ++width) {
             expr_ref x(m.mk_const(symbol("lookahead_x"), bv.mk_sort(width)), m);
             expr_ref y(m.mk_const(symbol("lookahead_y"), bv.mk_sort(width)), m);
@@ -2676,8 +3007,142 @@ static void session_bv_compression(bool prefix) {
     }
 }
 
+static void scoped_arena_equations() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(mode);
+        reg_decl_plugins(m);
+        arith_util arith(m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", shared);
+        expr_ref x(m.mk_const("solve-arena-x", arith.mk_int()), m);
+        expr_ref y(m.mk_const("solve-arena-y", arith.mk_int()), m);
+        expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m), two(arith.mk_int(2), m);
+        expr_ref positive(arith.mk_gt(x, zero), m);
+        expr_ref definition(m.mk_eq(x, one), m), other(m.mk_eq(x, two), m);
+        expr_ref d0(m.mk_const("solve-arena-d0", m.mk_bool_sort()), m);
+        expr_ref d1(m.mk_const("solve-arena-d1", m.mk_bool_sort()), m);
+        expr_ref d2(m.mk_const("solve-arena-d2", m.mk_bool_sort()), m);
+        auto add = [&](arena::solve_eqs_arena& s, expr* e, expr* dep) {
+            proof_ref p(m.proofs_enabled() ? m.mk_asserted(e) : nullptr, m);
+            expr_dependency_ref d(m.mk_leaf(dep), m);
+            s.assert_expr(e, p, d);
+        };
+        auto contains_dep = [&](dependent_expr const& d, expr* expected) {
+            ptr_vector<expr> leaves;
+            m.linearize(d.dep(), leaves);
+            return leaves.contains(expected);
+        };
+        auto check_fact = [&](dependent_expr const& d) {
+            if (!m.proofs_enabled()) { ENSURE(!d.pr()); return; }
+            ENSURE(d.pr() && m.get_fact(d.pr()) == d.fml());
+            proof_checker checker(m);
+            expr_ref_vector side(m);
+            ENSURE(checker.check(d.pr(), side));
+            for (expr* e : side) valid(m, e);
+        };
+        arena::solve_eqs_arena s(m, params);
+        add(s, positive, d0);
+        unsigned original = s.assertions().current(0);
+        s.push();
+        add(s, definition, d1);
+        rewrite_arena::statistics statistics;
+        const_cast<rewrite_arena&>(s.arena()).set_statistics(&statistics);
+        s.reduce();
+        ENSURE(s.arena().num_scopes() == 1 && s.num_assertions() == 2);
+        ENSURE(statistics.materializations == 0 && statistics.export_visits == 0);
+        ENSURE(!s.assertions().at(original).active);
+        ENSURE(m.is_true(s.read(0).fml()));
+        ENSURE(contains_dep(s.read(0), d0) && contains_dep(s.read(0), d1));
+        ENSURE(s.read(1).fml() == definition);
+        check_fact(s.read(0)); check_fact(s.read(1));
+        unsigned rewritten = s.assertions().current(0);
+        unsigned log = s.assertions().log_size();
+        s.reduce();
+        ENSURE(s.assertions().log_size() == log);
+        s.push();
+        add(s, other, d2);
+        s.reduce();
+        ENSURE(m.is_false(s.read(2).fml()));
+        ENSURE(contains_dep(s.read(2), d1) && contains_dep(s.read(2), d2));
+        check_fact(s.read(2));
+        s.pop();
+        ENSURE(s.num_assertions() == 2 && s.assertions().current(0) == rewritten);
+        s.pop();
+        ENSURE(s.arena().num_scopes() == 0 && s.num_assertions() == 1);
+        ENSURE(s.assertions().current(0) == original && s.assertions().at(original).active);
+        ENSURE(s.read(0).fml() == positive && !contains_dep(s.read(0), d1));
+        bool stale = false;
+        try { s.assertions().at(rewritten); } catch (std::out_of_range const&) { stale = true; }
+        ENSURE(stale);
+        s.push();
+        expr_ref negative(arith.mk_int(-1), m), negative_def(m.mk_eq(x, negative), m);
+        add(s, negative_def, d2);
+        s.reduce();
+        ENSURE(m.is_false(s.read(0).fml()));
+        ENSURE(contains_dep(s.read(0), d2) && !contains_dep(s.read(0), d1));
+        ENSURE(s.assertions().current(0) > rewritten);
+        check_fact(s.read(0));
+        s.pop();
+        ENSURE(s.arena().check_invariant());
+
+        arena::solve_eqs_arena chain(m, params);
+        expr_ref xy(m.mk_eq(x, y), m), y_one(m.mk_eq(y, one), m);
+        add(chain, positive, d0); add(chain, xy, d1); add(chain, y_one, d2);
+        chain.reduce();
+        ENSURE(m.is_true(chain.read(0).fml()));
+        ENSURE(contains_dep(chain.read(0), d0) && contains_dep(chain.read(0), d1) && contains_dep(chain.read(0), d2));
+        for (unsigned i = 0; i < chain.num_assertions(); ++i) check_fact(chain.read(i));
+
+        arena::solve_eqs_arena conjunction(m, params);
+        expr_ref both(m.mk_and(definition, positive), m);
+        add(conjunction, both, d0);
+        conjunction.reduce();
+        ENSURE(conjunction.num_assertions() == 2);
+        bool found_true = false;
+        for (unsigned i = 0; i < conjunction.num_assertions(); ++i) {
+            auto const& d = conjunction.read(i);
+            found_true |= m.is_true(d.fml());
+            check_fact(d);
+        }
+        ENSURE(found_true && conjunction.arena().check_invariant());
+
+        arena::solve_eqs_arena cyclic(m, params);
+        func_decl_ref f(m.mk_func_decl(symbol("solve-arena-f"), arith.mk_int(), arith.mk_int()), m);
+        expr_ref fx(m.mk_app(f, x.get()), m), cycle(m.mk_eq(x, fx), m);
+        add(cyclic, cycle, d0); add(cyclic, positive, d1);
+        cyclic.reduce();
+        ENSURE(cyclic.arena().check_invariant());
+        for (unsigned i = 0; i < cyclic.num_assertions(); ++i) check_fact(cyclic.read(i));
+
+        arena::solve_eqs_arena literals(m, params);
+        expr_ref p(m.mk_const("solve-arena-p", m.mk_bool_sort()), m);
+        expr_ref np(m.mk_not(p), m);
+        add(literals, p, d0); add(literals, np, d1);
+        literals.reduce();
+        ENSURE(m.is_false(literals.read(1).fml()));
+        check_fact(literals.read(0)); check_fact(literals.read(1));
+
+        base_dependent_expr_state state(m);
+        proof_ref pd(m.proofs_enabled() ? m.mk_asserted(definition) : nullptr, m);
+        proof_ref pp(m.proofs_enabled() ? m.mk_asserted(positive) : nullptr, m);
+        state.add(dependent_expr(m, definition, pd, nullptr));
+        state.add(dependent_expr(m, positive, pp, nullptr));
+        solve_eqs_arena_simplifier simplifier(m, params, state);
+        simplifier.reduce();
+        ENSURE(m.is_true(state[1].fml()));
+        check_fact(state[0]); check_fact(state[1]);
+    }
+}
+
 void tst_arena_rewriter() {
+    scoped_arena_equations();
+    basic_ite_rules();
+    basic_ite_rules(true);
+    configurable_hash_consing();
+    arithmetic_porting_rules();
+    arithmetic_porting_rules(true);
     bounded_lookahead();
+    bounded_lookahead(true);
     lookahead_trial_isolation();
     persistent_sessions();
     session_private_store();

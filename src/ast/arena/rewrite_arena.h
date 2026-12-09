@@ -65,6 +65,7 @@ public:
         unsigned target_version = no_premise;
         unsigned child_begin = 0;
         unsigned child_count = 0;
+        unsigned assertion = no_premise;
     };
 
     class checkpoint {
@@ -185,6 +186,7 @@ public:
     // Replacements must be valid throughout the arena's rewriting context.
     // Rule labels are recorded now; tagged rewrite proofs are constructed during extraction.
     void replace(node_id from, node_id to, symbol const& rule = symbol::null);
+    void replace_asserted(node_id from, node_id to, unsigned assertion);
 
     size_t num_nodes() const;
     size_t num_undo_records() const;
@@ -196,6 +198,10 @@ public:
     // Materializes snapshots on demand in either proof mode.
     // Expressions are borrowed and remain pinned until their records are rolled back.
     proof_record get_proof_record(unsigned index) const;
+    // Immutable version handles; retrieving metadata never materializes ASTs.
+    proof_record proof_metadata(unsigned index) const;
+    unsigned proof_version(node_id id) const;
+    unsigned proof_origin(node_id id) const;
     // Prove the node's term at creation equals its current representative's term.
     // Requires a proof-enabled manager.
     proof_ref extract_proof(node_id id) const;
@@ -204,9 +210,9 @@ public:
     bool check_invariant() const;
 
 private:
+    void remember_import(node_id id, expr* original);
+    void replace_core(node_id from, node_id to, symbol const& rule, unsigned assertion);
     void count(uint64_t statistics::* field) const;
-    unsigned proof_version(node_id id) const;
-    unsigned proof_origin(node_id id) const;
     unsigned proof_child(unsigned record, unsigned index) const;
     expr_ref export_term(node_id id) const;
 };
