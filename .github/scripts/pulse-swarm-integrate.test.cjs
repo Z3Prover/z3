@@ -191,6 +191,34 @@ test('integration rejects source drift, other rounds, changed digests and missin
 
 });
 
+test('excluded lanes with failed reproduction do not block validated candidates or lose retained replay targets', async t => {
+    for (const hasTarget of [true, false]) await t.test(`target=${hasTarget}`, async t => {
+        const f = fixture(t);
+        f.jobs[2].conclusion = 'failure';
+        f.jobs[2].steps[1].conclusion = 'failure';
+        if (!hasTarget) {
+            const baseline = {...f.baselines[2], target: null};
+            fs.writeFileSync(path.join(f.directory, 'baselines', 'pulse-swarm-accepted-fstar-3',
+                'baseline-analysis.json'), JSON.stringify(baseline));
+        }
+        const {plan} = await f.prepare();
+        assert.deepEqual(plan.changes.map(c => c.lane), ['fstar-1', 'fstar-2']);
+        assert.deepEqual(plan.targets.map(target => target.path),
+            f.baselines.filter((b, i) => hasTarget || i !== 2).map(b => b.target.path));
+        assert.equal(f.writes.length, 0);
+    });
+});
+
+test('candidate reproduction and every lane baseline verification remain mandatory', async t => {
+    for (const [lane, step] of [[0, 1], [2, 0]]) await t.test(`lane=${lane + 1}, step=${step}`, async t => {
+        const f = fixture(t);
+        f.jobs[lane].steps[step].conclusion = 'failure';
+        await assert.rejects(f.prepare, /Missing official baseline verification or reproduction/);
+        assert.equal(f.writes.length, 0);
+        assert.equal(execFileSync('git', ['status', '--porcelain'], {cwd: f.source, encoding: 'utf8'}).trim(), '');
+    });
+});
+
 test('identical production edits are applied once while all independently validated native tests are retained', async t => {
     const f = fixture(t, {sharedProduction: true, sharedTests: true}), {plan} = await f.prepare();
     assert.equal(fs.readFileSync(path.join(f.source, 'fstar', 'Example1.fst'), 'utf8'),
