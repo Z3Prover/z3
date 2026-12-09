@@ -142,7 +142,12 @@ namespace euf {
         enode_pair_vector                m_hint_eqs;
         sat::literal_vector              m_hint_lits;
         unsigned                         m_num_scopes = 0;
-        unsigned_vector                  m_var_trail;
+        // set_bool_var2expr records the expression that it replaces in m_var_trail,
+        // and pop puts it back. Invariant: m_bool_var2expr[v] is reset exactly when
+        // the scope of the first registration of v is popped. Popping a nested scope
+        // where v was registered again, such as by attach_lit for a connective that
+        // was clausified before, leaves it in place.
+        svector<std::pair<sat::bool_var, expr*>> m_var_trail;
         svector<scope>                   m_scopes;
         scoped_ptr_vector<th_solver>     m_solvers;
         ptr_vector<th_solver>            m_id2solver;
@@ -466,7 +471,7 @@ namespace euf {
         expr_ref mk_eq(euf::enode* n1, euf::enode* n2) { return mk_eq(n1->get_expr(), n2->get_expr()); }
         euf::enode* e_internalize(expr* e);
         euf::enode* mk_enode(expr* e, unsigned n, enode* const* args);
-        void set_bool_var2expr(sat::bool_var v, expr* e) { m_var_trail.push_back(v);  m_bool_var2expr.setx(v, e, nullptr); }
+        void set_bool_var2expr(sat::bool_var v, expr* e) { m_var_trail.push_back({v, bool_var2expr(v)});  m_bool_var2expr.setx(v, e, nullptr); }
         expr* bool_var2expr(sat::bool_var v) const { return m_bool_var2expr.get(v, nullptr); }
         expr* proof_var2expr(sat::bool_var v) const {
             expr* e = bool_var2expr(v);

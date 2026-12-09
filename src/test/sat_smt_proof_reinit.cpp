@@ -7,27 +7,27 @@ Module Name:
 
 Abstract:
 
-    Proof hints of Tseitin clauses that are created again when the sat.smt
-    core replays internalization after backtracking, issue #12063.
+    Proof hints of Tseitin clauses that are created by the sat.smt core
+    after backtracking, issue #12063.
 
 --*/
 #include "ast/reg_decl_plugins.h"
-#include "ast/arith_decl_plugin.h"
+#include "cmd_context/cmd_context.h"
+#include "parsers/smt2/smt2parser.h"
 #include "solver/solver.h"
 #include "tactic/user_propagator_base.h"
 #include "util/debug.h"
+#include <sstream>
 
-// (forall ((x Int)) (ite (= x 0) (= (f x) 1) (= (f x) 2)))
-// Quantifier instantiation adds instances of the body during search. Such an
-// instance is a Boolean ite below the root, so it gets a Tseitin variable.
-// When a conflict makes the solver backtrack over the scope that created the
-// variable, the variable is kept and the ite is internalized again. The
-// hints of the Tseitin clauses created then refer to that variable, which
-// had no expression at that point: building the hint dereferenced null.
-void tst_sat_smt_proof_reinit() {
+// Check the assertions of input with the sat.smt core while the clauses
+// and their proof hints are reported. Building a hint dereferences null
+// when a literal of the clause has no expression.
+static void check_hints(char const* input) {
     ast_manager m;
     reg_decl_plugins(m);
-    arith_util a(m);
+    cmd_context ctx(false, &m);
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(ctx, is));
     params_ref p;
     p.set_bool("smt", true);
     scoped_ptr<solver> s = mk_smt2_solver(m, p);
@@ -49,18 +49,35 @@ void tst_sat_smt_proof_reinit() {
             ENSURE(m.is_bool(arg));
     };
     s->register_on_clause(nullptr, on_clause);
-
-    sort* int_sort = a.mk_int();
-    func_decl_ref f(m.mk_func_decl(symbol("f"), int_sort, int_sort), m);
-    expr_ref x(m.mk_var(0, int_sort), m);
-    expr_ref fx(m.mk_app(f, x.get()), m);
-    expr_ref body(m.mk_ite(m.mk_eq(x, a.mk_int(0)),
-                           m.mk_eq(fx, a.mk_int(1)),
-                           m.mk_eq(fx, a.mk_int(2))), m);
-    symbol x_name("x");
-    expr_ref q(m.mk_forall(1, &int_sort, &x_name, body), m);
-    s->assert_expr(q);
+    for (expr* f : ctx.assertions())
+        s->assert_expr(f);
     ENSURE(s->check_sat() == l_true);
     ENSURE(clauses > 0);
     ENSURE(tseitin > 0);
+}
+
+void tst_sat_smt_proof_reinit() {
+    // Quantifier instantiation adds instances of the body during search. Such an
+    // instance is a Boolean ite below the root, so it gets a Tseitin variable.
+    // When a conflict makes the solver backtrack over the scope that created the
+    // variable, the variable is kept and the ite is internalized again. The
+    // hints of the Tseitin clauses created then refer to that variable, which
+    // had no expression at that point.
+    check_hints(R"(
+        (declare-fun f (Int) Int)
+        (assert (forall ((x Int)) (ite (= x 0) (= (f x) 1) (= (f x) 2))))
+    )");
+
+    // The Tseitin variable of a connective gets an expression in the scope where
+    // the connective is clausified. The connective is attached to an e-node within
+    // a nested scope later on, which sets the expression of the variable again.
+    // Backtracking over the nested scope has to leave the variable with its
+    // expression: clauses created after that still refer to it.
+    check_hints(R"(
+        (declare-fun g ((_ BitVec 4)) (_ BitVec 4))
+        (declare-const a (_ BitVec 4))
+        (declare-const b (_ BitVec 4))
+        (assert (forall ((x (_ BitVec 4)) (z (_ BitVec 4)))
+            (ite (= #x1 a) (bvule x z) (ite (bvule (g (bvnot z)) a) (= b (bvadd (g a) a)) true))))
+    )");
 }
