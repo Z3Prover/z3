@@ -149,6 +149,8 @@ bool macro_manager::insert(func_decl * f, quantifier * q, proof * pr, expr_depen
     // unfolded lazily by the recfun theory. If f occurs in such a body, eliminating
     // f from the assertions would leave those occurrences without their defining
     // axiom, so the resulting problem is weaker than the original (false 'sat').
+    // f also occurs in a body that refers to f through a parameter of a declaration,
+    // as (_ transitive-closure f), (_ as-array f) and (_ map f).
     if (occurs_in_recursive_definition(f)) {
         TRACE(macro_insert, tout << "cannot create macro for: " << f->get_name() << ", it occurs in a recursive function definition\n";);
         return false;
@@ -184,6 +186,20 @@ bool macro_manager::insert(func_decl * f, quantifier * q, proof * pr, expr_depen
     return true;
 }
 
+/**
+   \brief Return true if n refers to f through a parameter of a declaration.
+*/
+static bool occurs_as_parameter(ast_manager & m, func_decl * f, expr * n) {
+    bool found = false;
+    for (expr * t : subterms::all(expr_ref(n, m))) {
+        if (is_app(t))
+            for_each_parameter_decl(to_app(t)->get_decl(), [&](func_decl *, func_decl * g) { found |= f == g; });
+        if (found)
+            return true;
+    }
+    return false;
+}
+
 bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
     if (!m.has_plugin(symbol("recfun")))
         return false;
@@ -195,7 +211,7 @@ bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
         if (d.is_macro())
             continue;
         expr * rhs = d.get_rhs();
-        if (rhs && occurs(f, rhs))
+        if (rhs && (occurs(f, rhs) || occurs_as_parameter(m, f, rhs)))
             return true;
     }
     return false;

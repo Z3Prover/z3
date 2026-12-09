@@ -72,14 +72,34 @@ namespace {
     std::string map =
         "(declare-fun f (Int) Int)(declare-const a (Array Int Int))(assert (forall ((i Int)) (= (f i) (+ i 1))))"
         "(assert (= (select a 0) 7))(assert (= (select ((_ map f) a) 0) 5))";
+    // The reference is in the body of a recursive function. The body is not an asserted formula: the macros are not
+    // expanded in it and no quantifier is asserted again for it. The referenced function is not a macro,
+    // also when the reference is an array. The call has an argument that is not a value,
+    // a call with values is unfolded when it is asserted.
+    std::string reach(char const* target) {
+        return std::string("(define-fun-rec reach ((x N) (n Int)) Bool (ite (<= n 0) ((_ transitive-closure r) x ") + target +
+            ") (reach x (- n 1))))(declare-const n Int)(declare-const x N)"
+            "(assert (= x A))(assert (and (>= n 0) (<= n 2)))(assert (reach x n))";
+    }
+    std::string recfun_tc = decls + reach("C") + def_r;
+    std::string recfun_tc_quasi = decls + reach("C") + "(assert (forall ((a N)) (not (r a C))))";
+    std::string recfun_array(char const* array, char const* value) {
+        return std::string("(declare-fun f (Int) Int)(declare-const a (Array Int Int))(define-fun-rec h ((n Int)) Int "
+            "(ite (<= n 0) (select ") + array + " 0) (h (- n 1))))(declare-const n Int)(assert (and (>= n 0) (<= n 2)))"
+            "(assert (forall ((i Int)) (= (f i) (+ i 1))))(assert (= (select a 0) 7))(assert (= (h n) " + value + "))";
+    }
+    std::string recfun_as_array = recfun_array("(_ as-array f)", "5");
+    std::string recfun_map = recfun_array("((_ map f) a)", "5");
 
     void tst_smt() {
         std::string check_sat = "(check-sat)";
-        for (std::string const& fmls : { tc_macro, tc_neg, tc_chain1, tc_chain2, tc_chain3, as_array_chain, map }) {
+        for (std::string const& fmls : { tc_macro, tc_neg, tc_chain1, tc_chain2, tc_chain3, as_array_chain, map,
+                                         recfun_tc, recfun_as_array, recfun_map }) {
             check(macro_finder + fmls + check_sat, "unsat\n");
             check(proofs + (macro_finder + fmls) + check_sat, "unsat\n");
         }
-        for (std::string const& fmls : { tc_macro, tc_neg, tc_quasi_macro, tc_chain1, tc_chain2 }) {
+        for (std::string const& fmls : { tc_macro, tc_neg, tc_quasi_macro, tc_chain1, tc_chain2,
+                                         recfun_tc, recfun_tc_quasi, recfun_as_array, recfun_map }) {
             check(quasi_macros + fmls + check_sat, "unsat\n");
             check(proofs + (quasi_macros + fmls) + check_sat, "unsat\n");
         }
@@ -87,10 +107,14 @@ namespace {
         check(std::string(macro_finder) + quasi_macros + tc_macro +
               "(declare-fun k (Int Int) Int)(assert (forall ((i Int)) (= (k i 0) 3)))(assert (= (k 7 0) 3))(check-sat)", "unsat\n");
         // the default configuration turns the macro finder on for quantified problems with reals
-        check(tc_macro + "(declare-const e Real)(declare-const d Real)(assert (= (/ e d) 2.0))(check-sat)", "unsat\n");
+        for (std::string const& fmls : { tc_macro, recfun_tc })
+            check(fmls + "(declare-const e Real)(declare-const d Real)(assert (= (/ e d) 2.0))(check-sat)", "unsat\n");
         // the definition does not exclude the edge A -> B
         check(macro_finder + decls + def_r + "(assert ((_ transitive-closure r) A B))(check-sat)", "sat\n");
         check(quasi_macros + decls + "(assert (forall ((a N)) (not (r a C))))(assert ((_ transitive-closure r) A B))(check-sat)", "sat\n");
+        check(macro_finder + decls + reach("B") + def_r + check_sat, "sat\n");
+        check(macro_finder + recfun_array("(_ as-array f)", "1") + check_sat, "sat\n");
+        check(macro_finder + recfun_array("((_ map f) a)", "8") + check_sat, "sat\n");
         // f stays a macro when it is referenced by an array: the macro is the interpretation of f in the model.
         // Without the macro the solver does not find a model of the quantifier.
         check(macro_finder + std::string("(declare-fun f (Int) Int)(declare-const a (Array Int Int))(declare-const b (Array Int Int))"
@@ -104,7 +128,8 @@ namespace {
     void tst_tactics() {
         for (char const* t : tactics) {
             std::string check_sat = std::string("(check-sat-using (then ") + t + " smt))";
-            for (std::string const& fmls : { tc_macro, tc_neg, tc_quasi_macro, tc_chain1, tc_chain2, tc_chain3, as_array, as_array_chain, map }) {
+            for (std::string const& fmls : { tc_macro, tc_neg, tc_quasi_macro, tc_chain1, tc_chain2, tc_chain3, as_array, as_array_chain, map,
+                                             recfun_tc, recfun_tc_quasi }) {
                 check(fmls + check_sat, "unsat\n");
                 check(proofs + fmls + check_sat, "unsat\n");
             }
