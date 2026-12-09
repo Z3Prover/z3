@@ -266,6 +266,9 @@ so a conflict on facts with dependencies in `D` is impossible
 | `Monadic.lean` | `seq::monadic`, `mem_leaf_split` | `monSearch_refutes`, `refuted_sound`, `CoreRun.spec`, `WalkInv.leaf_conflict`, `WalkInv.decline` |
 | `ProfileAbs.lean` | `seq::profile_abs`, the residues of `#σ(w) mod m` over the words of a regex | `run_sound`, `residuesIn_sound`, `memoOK_init` |
 | `LetterCount.lean` | `check_letter_conflict`, the letter-count refutation of the mem facet | `search_iff`, `check_sound`, `WalkInv.letter_conflict` |
+| `LenAbs.lean` | `len_abs`, the length abstraction of a regex: bounds, period and residues | `residuesMod_sound`, `gcdA_dvd`, `concat_sound`, `meet_sound`, `star_sound`, `loop_sound`, `wf_loop` |
+| `LengthAbs.lean` | `rex::info` (nullability and `len_abs`), the min- and max-length lemmas, `can_be_member`, `mem_parikh_split` | `nl_sound`, `infoLen_sound`, `canBeMember_sound`, `WalkInv.mem_min_length`, `WalkInv.mem_max_length`, `WalkInv.parikh_conflict` |
+| `LengthRules.lean` | `seq-eq-position`, `seq-mem-disjoint-letter-length`, `mem_var_bounds_propagation` (`mk_loop_proper`), assumption literals | `WalkInv.eq_position`, `disjoint_letter_iff`, `WalkInv.disjoint_letter`, `L_varBoundsRE`, `WalkInv.mem_length_bounds`, `WalkInv.assume` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -276,8 +279,10 @@ that does not fail has found every live state (`LiveSound`,
 refutation (`run_cut`). The letter-count check assumes that `is_range`
 classifies character classes correctly (`ClassInfoSound`), and that the
 language of each membership's view lies in that of the Z3 regex that
-`profile_abs` reads. Not modelled yet: the rules of the eq facet beyond
-substitution, powers (`seq.power`), and model construction.
+`profile_abs` reads; the length rules assume the same of the Z3 regex that
+`rex::info` and `seq-mem-disjoint-letter-length` read. Not modelled yet: the
+rules of the eq facet beyond substitution and `seq-eq-position`, powers
+(`seq.power`), and model construction.
 
 ## Audit preprocessing
 

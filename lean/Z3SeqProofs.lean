@@ -68,4 +68,7 @@ import Z3SeqProofs.NSeq.MemSplit
 import Z3SeqProofs.NSeq.Monadic
 import Z3SeqProofs.NSeq.ProfileAbs
 import Z3SeqProofs.NSeq.LetterCount
+import Z3SeqProofs.NSeq.LenAbs
+import Z3SeqProofs.NSeq.LengthAbs
+import Z3SeqProofs.NSeq.LengthRules
 import Z3SeqProofs.Example
