@@ -4705,18 +4705,16 @@ public:
             st = lp::lp_status::FEASIBLE;
             return true;
         case FC_CONTINUE:
-            // NLA found the LP optimum violates nonlinear constraints.
-            // Restore x but return the LP optimum value and blocker
-            // as a bound for the optimizer to validate via check_bound().
+        case FC_GIVEUP:
+            // NLA found the LP optimum violates nonlinear constraints, or it
+            // could not decide. Restore x but return the LP optimum value and
+            // blocker as a bound for the optimizer to validate via check_bound().
+            // An undecided NLA check does not make the objective unbounded.
             lp().restore_x();
             blocker = mk_gt(v, lp_ival);
             result = lp_val_no_eps;
             st = lp::lp_status::FEASIBLE;
             return true;
-        case FC_GIVEUP:
-            lp().restore_x();
-            st = lp::lp_status::UNBOUNDED;
-            return false;
         }
         UNREACHABLE();
         return false;
