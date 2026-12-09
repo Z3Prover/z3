@@ -4222,8 +4222,6 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
         result = m().mk_ite(is_empty, m().mk_true(), in_b1);
         return BR_REWRITE_FULL;
     }
-    if (decompose_non_ground_in_regexp(a, b, result))
-        return BR_REWRITE_FULL;
     if (str().is_empty(a)) {
         result = is_nullable(b);
         if (str().is_in_re(result))
@@ -4231,6 +4229,8 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
         else
             return BR_REWRITE_FULL;
     }
+    if (decompose_non_ground_in_regexp(a, b, result))
+        return BR_REWRITE_FULL;
 
     if (!u().can_be_member(a, b)) {
         result = m().mk_false();
