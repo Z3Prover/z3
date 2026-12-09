@@ -323,6 +323,8 @@ namespace seq {
         if (core)
             *core = r == l_false ? m_solver.unsat_core() : nullptr;
         m_solver.pop(1);
+        if (r == l_false)
+            ++m_num_hidden_entailments;
         // If `not c` is UNSAT then `c` is implied; otherwise report unknown.
         return r == l_false ? l_true : l_undef;
     }

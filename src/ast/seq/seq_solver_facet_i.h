@@ -67,6 +67,9 @@ namespace seq {
         // currently implied by the asserted constraint set, without
         // adding it permanently.
         // On l_true, `*core` (if given) justifies the implication.
+        // The backend's facts are not in the unsat-cache signature, so
+        // implementations count every l_true answer in
+        // num_hidden_entailments() (see stx::facet_i).
         virtual lbool implies(expr* c, eq_tree::dep_tracker* core = nullptr) const = 0;
         // numeral value of `e` in the arithmetic model: the live one, or the one captured at a sat leaf
         virtual bool value(expr* e, rational& v) const = 0;

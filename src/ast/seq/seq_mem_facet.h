@@ -550,7 +550,8 @@ namespace seq {
         mem_split(ast_manager& m, seq_util& u, seq_rewriter& rw, live_states& live) :
             m(m), u(u), m_rw(rw), m_live(live), m_thrw(m), m_pin(m), m_atoms(m) {}
 
-        // Work budget for one iterate() call.
+        // Work budget for finding one branch: iterate() and the first
+        // next() share one allowance, and each later next() gets a fresh one.
         void set_budget(unsigned b) { m_budget_limit = b; }
 
         // True when `str` contains a seq.unit of a non-value, which this
@@ -599,10 +600,11 @@ namespace seq {
                 m_split(m, u, rw, live),
                 m_it(m_split.iterate(sm.m_str, sm.m_view)) {}
             bool next(eq_tree::edge& out) override;
-            // See mem_split::iterator's class comment on the same
             // `next()` returning no branch may mean either "refuted" or
-            // "gave up"; `gave_up()` disambiguates that for `split()`.
-            bool gave_up() const { return m_it.gave_up(); }
+            // "gave up" (see mem_split::iterator); `gave_up()` tells them
+            // apart for `split()` on the first branch and for the search
+            // driver on later ones.
+            bool gave_up() const override { return m_it.gave_up(); }
             eq_tree::dep_tracker dep() const { return m_dep; }
         };
 

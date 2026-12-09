@@ -79,23 +79,29 @@ namespace smt {
             app * mk_value(smt::model_generator & mg, expr_ref_vector const & ) override {
                 smt::context& ctx = m_th.get_context();
                 app* result = nullptr;
-                expr* n = m_node->get_expr();
-                sort* s = n->get_sort();
+                sort* s = m_node->get_expr()->get_sort();
                 func_decl* r, *v;
                 m_th.get_rep(s, r, v);
                 app_ref rep_of(m_th.m());
-                rep_of = m_th.m().mk_app(r, m_node->get_expr());
                 theory_id bv_id = m_th.m().mk_family_id("bv");
                 theory_bv* th_bv = dynamic_cast<theory_bv*>(ctx.get_theory(bv_id));
                 SASSERT(th_bv);
                 rational val;
-                if (ctx.e_internalized(rep_of) && th_bv && 
-                    th_bv->get_fixed_value(rep_of.get(), val)) {
-                    result = m_th.u().mk_numeral(val.get_int64(), s);
+                // the representation is attached to the relevant terms of the equivalence class,
+                // not necessarily to m_node.
+                smt::enode* n = m_node;
+                do {
+                    rep_of = m_th.m().mk_app(r, n->get_expr());
+                    if (ctx.e_internalized(rep_of) && th_bv &&
+                        th_bv->get_fixed_value(rep_of.get(), val)) {
+                        result = m_th.u().mk_numeral(val.get_int64(), s);
+                        break;
+                    }
+                    n = n->get_next();
                 }
-                else {
+                while (n != m_node);
+                if (!result)
                     result = m_th.u().mk_numeral(0, s);
-                }
                 TRACE(theory_dl, tout << mk_pp(result, m_th.m()) << "\n";);
                 return result;
             }        
@@ -182,11 +188,13 @@ namespace smt {
                 if (is_app(n) && to_app(n)->get_decl() != v) {
                     expr* rep = m().mk_app(r, n);
                     uint64_t vl;
+                    // n = val(rep(n)), such that terms with the same representation are equal.
+                    // It is also required for numerals: f(a) and the numeral 0 are equal when rep(f(a)) = 0.
+                    assert_cnstr(m().mk_eq(m().mk_app(v,rep), n));
                     if (u().is_numeral_ext(n, vl)) {
                         assert_cnstr(m().mk_eq(rep, mk_bv_constant(vl, s)));
                     }
                     else {
-                        assert_cnstr(m().mk_eq(m().mk_app(v,rep), n));
                         assert_cnstr(b().mk_ule(rep, max_value(s)));
                     }
                 }
@@ -233,6 +241,8 @@ namespace smt {
             TRACE(theory_dl, tout << mk_pp(n, m()) << "\n";);
             theory_var var = mk_var(e);
             ctx.attach_th_var(e, this, var);
+            if (!ctx.relevancy())
+                relevant_eh(n);
             return true;
         }
 
