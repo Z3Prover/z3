@@ -32,7 +32,7 @@ trusts the answers of `is_nullable` to be right in the same way. Where
 `is_nullable` gives no answer, the C++ gives up and the model goes on.
 
 `reverse` (line 792) is `seq_rewriter::mk_reverse` (`seq_rewriter.h`, lines
-390–395). It pushes the reversal inward with `mk_re_reverse`
+395–400). It pushes the reversal inward with `mk_re_reverse`
 (`seq_rewriter.cpp`, lines 3569–3668), and keeps a `re.reverse` node only
 around a node outside `ZRE`. `rev` does the same: a concatenation swaps its
 operands, a literal reverses its word, `re.empty`, `re.all`, `re.allchar` and

@@ -20,14 +20,14 @@ hypotheses (`CofsSound`, `CofsComplete`, `GuardsFunctional`, `BotSink`,
 `CofsNoBot`), which `z3CofsS` meets (`z3CofsS_contract`):
 
 * Theorem [View] for first-match views (`viewB`);
-* `mem_split` (`seq_mem_facet.cpp:1370-1530`): a membership or reach
+* `mem_split` (`seq_mem_facet.cpp:1372-1601`): a membership or reach
   constraint on `u ++ v` splits at a state that is live for the view
   (`LiveFor`, the `mark_live` search of `seq_regex_live.cpp:108-197`),
   once (`live_split_mem`, `live_split_reach`) or along a chain of views
   (`chain_mem`, `chain_reach`), and the chains are sound
   (`chain_sound_mem`, `chain_sound_reach`); a completed search enumerates
   every split state (`split_mem_enum`, `split_reach_enum`);
-* `mem_char_split` (`seq_mem_facet.cpp:1311-1366`): the cofactor branches
+* `mem_char_split` (`seq_mem_facet.cpp:1309-1370`): the cofactor branches
   are exhaustive and sound, and no cofactor at all is a conflict
   (`char_split_*`);
 * the light-Antimirov reachability `ReachA` of `seq::monadic` (`viewA`,
