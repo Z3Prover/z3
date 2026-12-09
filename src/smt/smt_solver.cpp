@@ -124,6 +124,8 @@ namespace {
             updated.copy(solver::get_params());
             updated.append(p);
             smt_params_helper requested(updated);
+            // reject an invalid string solver before the parameters are updated.
+            m_smt_params.validate_string_solver(requested.string_solver());
             if (requested.clause_proof() != m_smt_params.m_clause_proof &&
                 (m_context.size() != 0 || m_context.get_scope_level() != 0))
                 throw default_exception("clause_proof cannot be changed after assertions or push; reset the solver first");
