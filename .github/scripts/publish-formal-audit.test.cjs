@@ -135,6 +135,18 @@ function registerPublisherTests(backend) {
         assert.ok(!comments[0].body.includes("Preview truncated"));
     });
 
+    test("comments are collapsed and agent text cannot close the block early", async t => {
+        const { args, comments } = fixture(t);
+        args.payload = payload({ summary: "Checked.</details></SUMMARY> visible?" });
+        await publish(args);
+        const body = comments[0].body;
+        assert.ok(body.startsWith(`${marker(sha)}\n<details><summary><b>`));
+        assert.ok(body.includes(`NFV audit: proved</b> · head <code>${sha.slice(0, 12)}</code></summary>\n\n`));
+        assert.ok(body.includes("Checked.<\\/details><\\/SUMMARY> visible?"));
+        assert.equal(body.match(/<\/details>/g).length, 1);
+        assert.ok(/\n\n<\/details>\n\n<!-- gh-aw-workflow-id: [a-z-]+-nfv-audit -->$/.test(body));
+    });
+
     test("stale, closed, and duplicate audits do not publish", async t => {
         for (const state of ["stale", "closed", "duplicate"]) {
             const { args, pr, commits, comments, outputs } = fixture(t);
