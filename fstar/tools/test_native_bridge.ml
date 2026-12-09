@@ -7856,9 +7856,9 @@ let canonical_dispatch () =
 (* Modular normalization of bit-vector sums over opaque summands (Z3BvAddNormalize): the constant
    re-association rewrites of the QF_ABV pulse reports, bvadd(bvadd(c1, t), c2) = bvadd(c3, t) with
    c3 = c1 + c2 modulo 2^w over any term t, and the n-ary forms of the same flattening. The accepted cases
-   have, on both sides, the same sequence of non-numeral summands (any closed term of the sum's sort, taken
+   have, on both sides, the same multiset of non-numeral summands (any closed term of the sum's sort, taken
    as an opaque atom) and numerals with the same total modulo 2^w. The rejected ones differ in a numeral, an
-   atom, the sort or the width, or are valid but outside the normal form (reordered atoms, equal atoms
+   atom, the sort or the width, or are valid but outside the normal form (equal atoms
    merged into a product), or have a malformed declaration of a numeral or a sum; none of them is decided
    by another rule. The expected value is the kernel's decision on the marshaled ASTs. *)
 let bv_sum_normalization () =
@@ -7996,7 +7996,7 @@ let bv_sum_normalization () =
   accept (Printf.sprintf "(bvadd (bvadd %s big) (_ bv1 4096))" top4096) "big";
   (* An atom is any closed term of the sort of the sum: an array read, a product (egt-3244), a
      concatenation of reads (xstrcoll), a difference, an application, a conditional. The same atom
-     occurring twice is one atom. *)
+     occurring twice retains both occurrences. *)
   let sel n = Printf.sprintf "(select packet #x%08x)" n in
   let product = Printf.sprintf "(bvmul #x00000002 (concat #x000000 %s))" (sel 241) in
   accept (Printf.sprintf "(bvadd (bvadd #x00000004 %s) #x00000001)" product)
@@ -8048,10 +8048,11 @@ let bv_sum_normalization () =
   reject "(bvadd (bvadd #x00000002 (bvsub t u)) #x00000001)" "(bvadd #x00000003 (bvsub u t))";
   reject "(bvadd (bvadd #x00000002 (bvmul #x00000002 t)) #x00000001)"
     "(bvadd #x00000003 (bvmul #x00000003 t))";
-  (* Valid steps outside the normal form stay pending: the order of the atoms is kept (the reports never
-     reorder them), equal atoms are not merged into a product, a product is not distributed. Invalid:
+  accept "(bvadd (bvadd #x00000001 t) u)" "(bvadd #x00000001 u t)";
+  accept "(bvadd (bvadd t u) t)" "(bvadd (bvadd t t) u)";
+  (* Valid steps outside the normal form stay pending: equal atoms are not merged into a product,
+     a product is not distributed. Invalid:
      a high slice of a sum, whose carries differ from the sum of the slices. *)
-  beyond "(bvadd (bvadd #x00000001 t) u)" "(bvadd #x00000001 u t)";
   beyond "(bvadd (bvadd #x00000002 t) t)" "(bvadd #x00000002 (bvmul #x00000002 t))";
   beyond "(bvadd #x00000001 (bvadd t t))" "(bvadd #x00000001 (bvmul #x00000002 t))";
   beyond "(bvadd #x00000001 (bvsub t #x00000001))" "t";

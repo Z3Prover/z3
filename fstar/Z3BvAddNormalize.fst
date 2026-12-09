@@ -20,9 +20,9 @@ module BX = Z3BvExtract
    Both sides of an equation `a = b` of sort `BV<w>` are read as sums. A summand is a numeral, a nested
    `bvadd` (binary or n-ary, recognized by `Z3BvExtract.arith` from the declaration kind, its parameter
    and its argument sorts), or any other closed term of sort `BV<w>`, which is kept as an opaque atom. A
-   side is thus the sum of its numerals, taken modulo 2^w, and the sequence of its atoms, in the order
-   in which they occur. The step is accepted when both sides have the same width, the same numeral total
-   modulo 2^w and the same atoms in the same order. An atom is never evaluated: it is only required to
+   side is thus the sum of its numerals, taken modulo 2^w, and the multiset of its atoms.
+   The step is accepted when both sides have the same width, the same numeral total
+   modulo 2^w and the same atoms with the same multiplicities. An atom is never evaluated: it is only required to
    be the same term on both sides, so it has the same value there whatever that value is.
 
    A declaration of the kinds read here (a numeral or `bvadd`) that fails its recognizer is malformed and
@@ -72,9 +72,26 @@ let common_width (a b:expr) : option pos =
   | Some w -> Some w
   | None -> own_width b
 
+let rec remove_atom (x:expr) (ys:list expr) : Tot (option (list expr)) (decreases ys) =
+  match ys with
+  | [] -> None
+  | y :: rest -> if x = y then Some rest else
+    (match remove_atom x rest with
+     | None -> None
+     | Some tail -> Some (y :: tail))
+
+[@@"opaque_to_smt"]
+let rec same_atoms (xs ys:list expr) : Tot bool (decreases xs) =
+  match xs with
+  | [] -> ys = []
+  | x :: rest ->
+    (match remove_atom x ys with
+     | None -> false
+     | Some tail -> same_atoms rest tail)
+
 let same_sum (w:pos) (a b:expr) : bool =
   match summands w a, summands w b with
-  | Some (n, xs), Some (m, ys) -> n % pow2 w = m % pow2 w && xs = ys
+  | Some (n, xs), Some (m, ys) -> n % pow2 w = m % pow2 w && same_atoms xs ys
   | _, _ -> false
 
 (* The size bound is tested first and guards the rest, as a conditional so that the order also holds under
@@ -94,6 +111,32 @@ let rec atom_total (i:interpretation value) (rho:env value) (project:pos -> valu
   match atoms with
   | [] -> 0
   | a :: rest -> project w (eval i a rho) + atom_total i rho project w rest
+
+let rec lemma_remove_atom (i:interpretation value) (rho:env value) (project:pos -> value -> int)
+                          (w:pos) (x:expr) (ys tail:list expr)
+  : Lemma (requires remove_atom x ys == Some tail)
+          (ensures atom_total i rho project w ys ==
+                   project w (eval i x rho) + atom_total i rho project w tail)
+          (decreases ys)
+  = match ys with
+    | [] -> ()
+    | y :: rest -> if x = y then () else
+      (match remove_atom x rest with
+       | None -> ()
+       | Some remaining -> lemma_remove_atom i rho project w x rest remaining)
+
+let rec lemma_same_atoms (i:interpretation value) (rho:env value) (project:pos -> value -> int)
+                         (w:pos) (xs ys:list expr)
+  : Lemma (requires same_atoms xs ys)
+          (ensures atom_total i rho project w xs == atom_total i rho project w ys)
+          (decreases xs)
+  = reveal_opaque (`%same_atoms) (same_atoms xs ys);
+    match xs with
+    | [] -> ()
+    | x :: rest ->
+      let tail = Some?.v (remove_atom x ys) in
+      lemma_remove_atom i rho project w x ys tail;
+      lemma_same_atoms i rho project w rest tail
 
 let rec lemma_atom_total_append (i:interpretation value) (rho:env value) (project:pos -> value -> int)
                                 (w:pos) (xs ys:list expr)
@@ -197,6 +240,7 @@ let lemma_equivalent (a b:expr) (i:interpretation value) (rho:env value) (projec
     let (m, ys) = Some?.v (summands w b) in
     lemma_summands i rho project w a n xs;
     lemma_summands i rho project w b m ys;
+    lemma_same_atoms i rho project w xs ys;
     lemma_add_residues (pow2 w) n (atom_total i rho project w xs) m (atom_total i rho project w ys);
     BV.lemma_reflect i rho project w a b
 

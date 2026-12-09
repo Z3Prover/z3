@@ -14,6 +14,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
+#include "ast/arena/bv_rewriter.h"
 #include "ast/arena/generated/Z3ArenaPilot.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_arena_proof.h"
@@ -337,6 +338,19 @@ static void arithmetic_porting_rules(bool hash_consing = false) {
         expr_ref xy = add(x, y), scaled = mul(two, xy);
         expr_ref tx = mul(two, x), ty = mul(two, y), distributed = add(tx, ty);
         expect(scaled, distributed);
+        params_ref hoist;
+        hoist.set_bool("hoist_mul", true);
+        auto x_squared_y = mul(xx, y), x_squared_z = mul(xx, z);
+        auto subset = add(add(x_squared_y, x_squared_z), one);
+        auto factored_subset = add(mul(xx, add(y, z)), one);
+        expect(subset, factored_subset, hoist);
+        params_ref unhoisted;
+        expect(subset, subset, unhoisted);
+        auto odd_power = power(r, real(11)), even_power = power(r, real(12));
+        auto power_zero = real(0), square = power(r, real(2));
+        expect(arith.mk_le(odd_power, power_zero), arith.mk_le(r, power_zero));
+        expect(arith.mk_lt(even_power, power_zero), m.mk_false());
+        expect(arith.mk_gt(even_power, power_zero), arith.mk_gt(square, power_zero));
         params_ref oriented;
         oriented.set_bool("arith_lhs", true);
         oriented.set_bool("sort_sums", true);
@@ -1507,6 +1521,7 @@ static void certified_bv_groups() {
     };
     unsigned successful = 0;
     unsigned missing = 0;
+    unsigned fallback_controls = 0;
     ptr_vector<expr> const* finite = nullptr;
     ptr_vector<expr> const* boundaries = nullptr;
     auto validate = [&](expr* fact) {
@@ -1534,6 +1549,7 @@ static void certified_bv_groups() {
                                : certified.reduce(source, result, label);
         if (!succeeds) {
             ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
+            ++fallback_controls;
         }
         else if (status == BR_FAILED) {
             std::cerr << "Uncertified BV application " << successful + missing + 1 << ": " << mk_pp(before, m) << "\n";
@@ -1701,7 +1717,19 @@ static void certified_bv_groups() {
             for (auto operand : {sum, product, neg}) run(extract(w - 2, 0, operand));
             run(param(OP_INT2BV, w - 1, unsigned_int));
             finite = boundaries = nullptr;
-            run(bv(OP_BASHR, {x, amount}), false);
+            run(bv(OP_BASHR, {x, amount}));
+            run(bv(OP_BASHR, {x, b.bv_number(rational(w - 1), w)}));
+            run(bv(OP_BASHR, {x, y}), false);
+            arena::bv_rewriter native(b, params);
+            for (unsigned shift : {1u, w - 1}) {
+                auto source = bv(OP_BASHR, {x, b.bv_number(rational(shift), w)});
+                arena::node_id result;
+                ENSURE(native.reduce(source, result) != BR_FAILED);
+                ENSURE(b.is_bv(result, OP_CONCAT) && a.num_args(result) == 2);
+                expr_ref before = bridge.export_expr(source), after = bridge.export_expr(result);
+                expr_ref fact(m.mk_eq(before, after), m);
+                validate(fact);
+            }
         }
         run(bv(OP_BADD, {x, y}), false);
         run(bv(OP_ULEQ, {x, y}), false);
@@ -1771,6 +1799,7 @@ static void certified_bv_groups() {
         }
     }
     std::cout << "certified BV applications checked: " << successful << "\n";
+    std::cout << "BV native-fallback controls checked: " << fallback_controls << "\n";
     if (missing) std::cerr << "Missing certified BV applications: " << missing << "\n";
     ENSURE(missing == 0);
 }

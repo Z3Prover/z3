@@ -19,6 +19,7 @@ module AR = Z3ArithmeticRewrite
 module AF = Z3ArithmeticFactor
 module BX = Z3BvExtract
 module IR = Z3IntegerRewrite
+module FAR = Z3FocusedArithmeticRewrite
 module ID = Z3IntegerDivision
 module CR = Z3ConditionalRewrite
 module LP = Z3LpReplay
@@ -291,7 +292,7 @@ let relational_step (kind:rule) (concl:judgment) (facts:list judgment) : bool =
                       Z3DistinctEmbed.expansion_rewrite a b ||
                       constant_quantifier_rewrite a b ||
                      A.equivalent 64 a b || AR.equivalent a b ||
-                      AF.check a b || BX.check a b ||
+                      FAR.check 64 a b || AF.check a b || BX.check a b ||
                       QR.equivalent 64 a b || LR.rewrite a b ||
                       CR.equivalent a b || IR.equivalent a b || ID.equivalent a b ||
                       ID.equivalent b a || QV.equivalent 64 a b ||
@@ -1351,6 +1352,7 @@ let lemma_relational_step_sound (i:interpretation value) (rho:env value)
          else if constant_quantifier_rewrite a b then lemma_constant_quantifier_sound i rho a b
          else if A.equivalent 64 a b then A.lemma_equivalent_sound 64 i rho a b
          else if AR.equivalent a b then AR.lemma_equivalent_with_numeric_model a b i rho
+         else if FAR.check 64 a b then FAR.lemma_check 64 i rho a b
          else if AF.check a b then AF.lemma_check_sound a b i rho
          else if BX.check a b then BX.lemma_check_sound a b i rho
          else if QR.equivalent 64 a b then QR.lemma_equivalent 64 i rho a b

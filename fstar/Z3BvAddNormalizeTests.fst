@@ -33,6 +33,22 @@ let t8 : expr = constant (bv 8) "t"
 let t1 : expr = constant (bv 1) "t"
 let t66 : expr = constant (bv 66) "t"
 
+let permutation (w:pos) : bool =
+  let x = constant (bv w) "x" in
+  let y = constant (bv w) "y" in
+  E.equivalent (add w (add w x y) x) (add w x (add w x y))
+
+let lemma_permutation () : Lemma (
+  permutation 1 /\ permutation 4 /\ permutation 65 /\ permutation 256 /\
+  not (E.equivalent (add 32 t32 u32) (add 32 t32 t32)) /\
+  not (E.equivalent (add 32 (add 32 t32 u32) t32) (add 32 t32 u32))) =
+  assert_norm (permutation 1);
+  assert_norm (permutation 4);
+  assert_norm (permutation 65);
+  assert_norm (permutation 256);
+  assert_norm (not (E.equivalent (add 32 t32 u32) (add 32 t32 t32)));
+  assert_norm (not (E.equivalent (add 32 (add 32 t32 u32) t32) (add 32 t32 u32)))
+
 (* The shape of the pulse report family, bvadd(bvadd(c1, t), c2) = bvadd(c3, t) with c3 = c1 + c2 modulo
    2^w, at several widths, with sums that wrap: 4294967292 is -4 in 32 bits, 255 + 1 is 0 in 8 bits and
    2^66 - 1 is the largest 66-bit numeral. *)
@@ -109,8 +125,7 @@ let atoms ()
     assert_norm (E.equivalent (add 8 (add 8 (num 8 1) x) x) (nadd 8 [num 8 1; x; x]));
     assert_norm (E.equivalent (add 8 x x) (add 8 x x))
 
-(* A wrong numeral total, a dropped, extra, replaced or reordered atom, and the second occurrence of an atom
-   merged into a product are not certified. The reordered and merged sums are valid, but stay pending. *)
+(* Wrong totals and atom multiplicities fail; collecting duplicates into a product is still unsupported. *)
 let wrong_total ()
   : Lemma (not (reassociation 32 t32 2 1 4) /\ not (reassociation 8 t8 100 100 199) /\
            not (reassociation 66 t66 5 7 13) /\ not (reassociation 8 t8 255 1 1) /\
@@ -125,13 +140,13 @@ let wrong_atoms ()
   : Lemma (not (E.equivalent (add 32 (add 32 (num 32 1) t32) (num 32 2)) (num 32 3)) /\
            not (E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (add 32 (num 32 1) t32)) /\
            not (E.equivalent (add 32 (add 32 (num 32 1) t32) (num 32 2)) (add 32 (num 32 3) u32)) /\
-           not (E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (nadd 32 [num 32 1; u32; t32])) /\
+           E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (nadd 32 [num 32 1; u32; t32]) /\
            not (E.equivalent (add 8 (add 8 (num 8 2) x) (num 8 1)) (add 8 (num 8 3) other)) /\
            not (E.equivalent (add 32 (add 32 (num 32 2) t32) t32) (add 32 (num 32 2) (mul 32 (num 32 2) t32))))
   = assert_norm (not (E.equivalent (add 32 (add 32 (num 32 1) t32) (num 32 2)) (num 32 3)));
     assert_norm (not (E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (add 32 (num 32 1) t32)));
     assert_norm (not (E.equivalent (add 32 (add 32 (num 32 1) t32) (num 32 2)) (add 32 (num 32 3) u32)));
-    assert_norm (not (E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (nadd 32 [num 32 1; u32; t32])));
+    assert_norm (E.equivalent (add 32 (add 32 (num 32 1) t32) u32) (nadd 32 [num 32 1; u32; t32]));
     assert_norm (not (E.equivalent (add 8 (add 8 (num 8 2) x) (num 8 1)) (add 8 (num 8 3) other)));
     assert_norm (not (E.equivalent (add 32 (add 32 (num 32 2) t32) t32) (add 32 (num 32 2) (mul 32 (num 32 2) t32))))
 

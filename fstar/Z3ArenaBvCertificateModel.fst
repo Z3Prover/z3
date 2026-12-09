@@ -252,7 +252,7 @@ let source_value (p:request) (m:semantic_snapshot) : GTot int =
 let declaration_parameter (x:N.t) : Tot bool = N.lte x 2147483647ul
 
 // Every binding emitted by emit is checked, including unused zero fields.
-let emitted (r:plan) (kind:N.t{N.v kind<=147}) (operand second opcode high low width:N.t) (number:J.t) (result third:N.t)
+let emitted (r:plan) (kind:N.t{N.v kind<=148}) (operand second opcode high low width:N.t) (number:J.t) (result third:N.t)
   : Tot bool = r.kind=kind && r.rule=N.add 100ul kind && r.operand=operand &&
     r.second=second && r.opcode=opcode && r.high=high && r.low=low && r.width=width &&
     r.number=number && r.result=result && r.third=third
@@ -324,8 +324,8 @@ let extra_checked (p:request) (r:plan) : Tot bool =
   else if r.kind=113ul then bool_binary_shape p && p.source.op=51ul && unary p.left 10ul && unary p.right 10ul &&
     same_width p.factor p.left && same_width p.right0 p.right && p.left.arg0=p.factor.id && p.right.arg0=p.right0.id &&
     emitted r 113ul p.factor.id p.right0.id 51ul 0ul 0ul 0ul J.zero 0ul 0ul
-  else if r.kind=114ul || r.kind=115ul then binary_shape p &&
-    p.source.op=(if r.kind=114ul then 20ul else 21ul) && p.right.op=76ul &&
+  else if r.kind=114ul || r.kind=115ul || r.kind=148ul then binary_shape p &&
+    p.source.op=(if r.kind=114ul then 20ul else if r.kind=115ul then 21ul else 22ul) && p.right.op=76ul &&
     p.right.value_valid && p.right.arity=0ul && p.right.parameters=2ul &&
     N.gt p.right.value 0ul && N.lt p.right.value p.source.width && declaration_parameter p.source.width &&
     emitted r r.kind p.left.id p.right.id p.source.op p.right.value p.source.low p.source.width J.zero 0ul 0ul
@@ -604,7 +604,10 @@ let extra_plan_value (p:request) (r:plan) (m:semantic_snapshot) : GTot int =
     if N.v r.high=0 then 0 else
     let s:pos=N.v r.high in
     if s>=w then 0 else
-    U.from_vec #w (slice_plan_bits r.kind w s (U.to_vec #w (E.int2bv_value w raw_x)))
+    let a=U.to_vec #w (E.int2bv_value w raw_x) in
+    U.from_vec #w (if r.kind=148ul then
+      E.concat_bits s (w-s) (S.create s (S.index a 0)) (E.extract_bits w a (w-1) s)
+      else slice_plan_bits r.kind w s a)
 
 let basic_plan_value (p:request) (r:plan) (m:semantic_snapshot) : GTot int =
   if N.v p.source.width=0 then 0 else
@@ -767,7 +770,7 @@ let plan_value (p:request) (r:plan) (m:semantic_snapshot) : GTot int =
   else if r.kind=118ul then concat_value m (repeated_ids r.operand (N.v r.high))
   else if (r.kind=6ul && p.source.sort_tag=0ul) || r.kind=142ul || r.kind=143ul || r.kind=144ul || r.kind=145ul || r.kind=147ul || r.kind=135ul then extended_plan_value p r m else
   if r.kind=108ul || r.kind=112ul || r.kind=113ul || r.kind=114ul || r.kind=115ul || r.kind=117ul || r.kind=119ul ||
-    r.kind=122ul || r.kind=130ul || r.kind=131ul || r.kind=132ul || r.kind=138ul || r.kind=139ul || r.kind=140ul then extra_plan_value p r m
+    r.kind=122ul || r.kind=130ul || r.kind=131ul || r.kind=132ul || r.kind=138ul || r.kind=139ul || r.kind=140ul || r.kind=148ul then extra_plan_value p r m
   else basic_plan_value p r m
 
 // This is suitable for a producer return refinement. It is not a kind-range

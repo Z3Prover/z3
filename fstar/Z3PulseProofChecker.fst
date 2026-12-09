@@ -74,6 +74,24 @@ open Pulse.Lib.Pervasives
 open Z3AstTheory
 open Z3ProofTheory
 module L = FStar.List.Tot
+module Arithmetic = Z3FocusedArithmeticRewrite
+module BitVector = Z3FocusedBvRewrite
+
+fn check_arithmetic_rewrite (source target:expr)
+  requires emp
+  returns accepted:bool
+  ensures pure (accepted == Arithmetic.check 64 source target)
+{
+  Arithmetic.check 64 source target
+}
+
+fn check_bitvector_rewrite (source target:expr)
+  requires emp
+  returns accepted:bool
+  ensures pure (accepted == BitVector.check source target)
+{
+  BitVector.check source target
+}
 
 (* ----------------------------------------------------------------- *)
 (* The single-recursion encoding trick                                 *)

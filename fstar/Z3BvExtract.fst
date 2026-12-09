@@ -303,6 +303,8 @@ let lemma_concat_across (n:pos) (wx wy:pos) (x y:nat) (h l:nat)
           (ensures ((x * pow2 n + y) / pow2 l) % pow2 (wx + wy) ==
                    ((x / pow2 0) % pow2 wx) * pow2 wy + (y / pow2 l) % pow2 wy)
   = assert_norm (pow2 0 == 1);
+    assert (wy + l == n);
+    assert (x / pow2 0 == x);
     lemma_shift_concat wy l x y;
     M.lemma_div_lt_nat y n l;
     M.small_mod (y / pow2 l) (pow2 wy);

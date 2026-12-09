@@ -1,5 +1,27 @@
 # Checked arithmetic certificates: 2026-10-15
 
+## Later arena reducer/Pulse expansion
+
+The current arena work is a separate focused unit-test campaign, not a rerun
+of the historical 900-input corpus below. Generated arithmetic reducers now
+include additive cancellation, representable Int32 literal add/subtract/
+multiply/negate for Int/integral Real numerals, and scalar distribution.
+Their proofs quantify over unbounded mathematical Int/Real valuations and
+bind the actual emitted construction plans.
+
+`Z3FocusedArithmeticRewrite.fst` adds a semantically proved bounded context
+checker over existing arithmetic/integer leaf algorithms.
+`Z3PulseArithmeticRewriteTests.fst` invokes its real Pulse entry point on
+eight accepted and three rejected cases. Accepted cases include both
+generated-producer rules and native-fallback factoring, overflow-sized
+arithmetic, and integer GCD impossibility. Rejected cases change a constant,
+distribution factor, or rounded bound. Acceptance of a native-fallback proof
+leaf does not certify that native C++ implementation.
+
+See [ArenaCertified.md](../ArenaCertified.md) for current producer application
+counts, regeneration/validation evidence, and residual coverage. The legacy
+untyped-model premise gap described in this report is unchanged.
+
 This report preserves the arithmetic-integration evaluation. The subsequent
 [SMT-LIB cross-cut](SMTLIB_CROSSCUT_REPORT.md) records both the native-only
 baseline and the later coverage extensions on the same 900 inputs. The

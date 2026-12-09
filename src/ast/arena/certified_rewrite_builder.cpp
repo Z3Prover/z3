@@ -249,6 +249,13 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
         auto bound = b.number(rational(plan.number), b.arith.mk_int());
         result = b.mk_arith(OP_LE, {operand, bound});
     }
+    else if (plan.kind == 302)
+        result = b.number(rational(plan.number), b.a.get_sort(source));
+    else if (plan.kind == 303) {
+        auto left = b.mk_arith(OP_MUL, {{plan.operand}, {plan.second}});
+        auto right = b.mk_arith(OP_MUL, {{plan.operand}, {plan.third}});
+        result = b.mk_arith(OP_ADD, {left, right});
+    }
     else {
         node_id x{plan.operand}, y{plan.second};
         auto width = [&](node_id n) { return b.bv.get_bv_size(b.a.get_sort(n)); };
@@ -376,6 +383,13 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
             auto zero = numeral(0, plan.high);
             auto upper = extract(plan.width - 1, plan.high, x);
             result = concat({zero, upper});
+            break;
+        }
+        case 148: {
+            auto sign = extract(plan.width - 1, plan.width - 1, x);
+            auto fill = repeat(plan.high, sign);
+            auto upper = extract(plan.width - 1, plan.high, x);
+            result = concat({fill, upper});
             break;
         }
         case 116: case 137: {

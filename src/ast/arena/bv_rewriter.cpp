@@ -641,6 +641,14 @@ br_status bv_rewriter::reduce(node_id n, node_id& result) {
         }
         else if (ny && kind == OP_BSHL) result = concat({extract(w - y.get_unsigned() - 1, 0, args[0]), b.bv_number(rational(0), y.get_unsigned())});
         else if (ny && kind == OP_BLSHR) result = concat({b.bv_number(rational(0), y.get_unsigned()), extract(w - 1, y.get_unsigned(), args[0])});
+        else if (ny && kind == OP_BASHR) {
+            unsigned amount = y.get_unsigned();
+            auto sign = extract(w - 1, w - 1, args[0]);
+            parameter count(amount);
+            auto fill = amount == 1 ? sign : b.mk_bv(OP_REPEAT, {sign}, 1, &count);
+            auto upper = extract(w - 1, amount, args[0]);
+            result = concat({fill, upper});
+        }
         else return BR_FAILED;
         break;
     }

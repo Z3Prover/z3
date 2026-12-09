@@ -3,6 +3,30 @@
 See [`README.md`](README.md) for the top-level index of this F*
 formal-verification audit series.
 
+## Later arena executable-certification/Pulse expansion
+
+The arena producer now includes a checked plan for nonzero fixed arithmetic
+right shifts smaller than the width: sign replication followed by extraction.
+The native fallback gains the corresponding legacy lowering.
+`Z3ArenaBvCertificateExtra` proves equality of the actual source and plan
+interpretations, using the arithmetic-shift decomposition theorem; generated
+code is produced from `Z3ArenaBvRewriter`, not from a rule-label whitelist.
+
+`Z3BvAddNormalize` additionally checks permutations of opaque summands with
+their multiplicities, while retaining the existing 512-occurrence input
+bound, width/sort/declaration checks, and modular constant comparison. Its
+new multiset algorithm and semantic theorem are separate from producer
+certification. `Z3FocusedBvRewrite` combines it with existing checked BV
+rewrites, and the Pulse suite checks accepted/rejected AST leaves plus actual
+generated shift plans. Widths 1, 4, 65 and 256 are exercised. Arithmetic-right
+shift plans are checked against faithful arena snapshots, not claimed as new
+syntax in the smaller AST proof-checker BV model.
+
+Current application counts, commands and trust boundaries are recorded in
+[ArenaCertified.md](../ArenaCertified.md). They do not update the historical
+coverage census or toolchain results in the original audit below, nor imply
+full legacy parity, instrumented branch coverage, or a fresh corpus replay.
+
 `bv_rewriter.cpp` (3153 lines, ~90 `mk_*`/helper functions) is Z3's
 bit-vector term simplifier: given an applied bit-vector operator and its
 (already-simplified) arguments, it either folds numeral arguments, applies a

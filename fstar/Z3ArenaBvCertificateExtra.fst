@@ -125,37 +125,39 @@ let extra_overflow_sound (p:request) (r:plan) (m:semantic_snapshot)
     else E.unsigned_add_overflow_wrap w x (m.value p.right.id))
 
 let extra_shift_bindings (p:request) (r:plan)
-  : Lemma (requires extra_checked p r /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul))
+  : Lemma (requires extra_checked p r /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul \/ r.kind=148ul))
     (ensures bv_node p.source /\ same_width p.source p.left /\ r.width=p.source.width /\ r.operand=p.left.id /\
       0<N.v r.high /\ N.v r.high<N.v p.source.width /\
-      (r.kind=114ul \/ r.kind=115ul ==> binary_shape p /\ r.high=p.right.value) /\
+      (r.kind=114ul \/ r.kind=115ul \/ r.kind=148ul ==> binary_shape p /\ r.high=p.right.value) /\
       (r.kind=117ul \/ r.kind=119ul ==> N.v r.high=N.v p.source.high % N.v p.source.width)) = ()
 
 let extra_shift_values (p:request) (r:plan) (m:semantic_snapshot)
   (w:pos{w=N.v p.source.width}) (s:pos{s<w /\ s=N.v r.high})
-  : Lemma (requires extra_checked p r /\ extra_faithful p m /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul))
+  : Lemma (requires extra_checked p r /\ extra_faithful p m /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul \/ r.kind=148ul))
     (ensures
       (let a=U.to_vec #w (E.int2bv_value w (m.value p.left.id)) in
        source_value p m==U.from_vec #w
          (if r.kind=114ul then V.shift_left_vec #w a s
           else if r.kind=115ul then V.shift_right_vec #w a s
+          else if r.kind=148ul then V.shift_arithmetic_right_vec #w a s
           else if r.kind=117ul then V.rotate_left_vec #w a (N.v p.source.high)
           else V.rotate_right_vec #w a (N.v p.source.high)) /\
        plan_value p r m==U.from_vec #w
          (if r.kind=114ul then E.concat_bits (w-s) s (E.extract_bits w a (w-s-1) 0) (S.create s false)
           else if r.kind=115ul then E.concat_bits s (w-s) (S.create s false) (E.extract_bits w a (w-1) s)
+          else if r.kind=148ul then E.concat_bits s (w-s) (S.create s (S.index a 0)) (E.extract_bits w a (w-1) s)
           else if r.kind=117ul then E.concat_bits (w-s) s (E.extract_bits w a (w-s-1) 0) (E.extract_bits w a (w-1) (w-s))
           else E.concat_bits s (w-s) (E.extract_bits w a (s-1) 0) (E.extract_bits w a (w-1) s)))) =
   extra_shift_bindings p r;
   extra_source_value p r m;
   faithful_operand p m p.left;
-  if r.kind=114ul || r.kind=115ul then (
+  if r.kind=114ul || r.kind=115ul || r.kind=148ul then (
     faithful_operand p m p.right;
     assert (m.value p.right.id==s)) else ()
 
 #push-options "--fuel 1 --ifuel 0"
 let extra_shift_sound (p:request) (r:plan) (m:semantic_snapshot)
-  : Lemma (requires extra_checked p r /\ extra_faithful p m /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul))
+  : Lemma (requires extra_checked p r /\ extra_faithful p m /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul \/ r.kind=148ul))
     (ensures source_value p m==plan_value p r m) =
   extra_shift_bindings p r;
   let w=N.v p.source.width in let s=N.v r.high in
@@ -163,6 +165,7 @@ let extra_shift_sound (p:request) (r:plan) (m:semantic_snapshot)
   let a=U.to_vec #w (E.int2bv_value w (m.value p.left.id)) in
   if r.kind=114ul then E.shift_left_concat_decomposition w a s
   else if r.kind=115ul then E.shift_right_concat_decomposition w a s
+  else if r.kind=148ul then E.arithmetic_shift_concat_decomposition w a s
   else if r.kind=117ul then (E.rotate_left_modulo w a (N.v p.source.high); E.rotate_left_concat_decomposition w a s)
   else (E.rotate_right_modulo w a (N.v p.source.high); E.rotate_right_concat_decomposition w a s)
 #pop-options

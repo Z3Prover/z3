@@ -8,7 +8,7 @@ module I = FStar.Int32
 module C = Z3ArenaBvCertificates
 
 type produced = r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/
-                      (U.gte r.rule 101ul /\ U.lte r.rule 247ul /\ U.gt r.kind 0ul /\ U.lte r.kind 147ul)}
+                      (U.gte r.rule 101ul /\ U.lte r.rule 248ul /\ U.gt r.kind 0ul /\ U.lte r.kind 148ul)}
 
 let bv (n:node) = valid_id n && n.sort_tag = 3ul && U.gt n.width 0ul
 let same (a b:node) = bv a && bv b && a.width = b.width
@@ -41,7 +41,7 @@ let binary_bv (p:request) =
   p.source.width = p.left.width && p.source.parameters = 0ul
 let unary_same (p:request) = unary_bv p && p.source.width = p.left.width && p.source.parameters = 0ul
 
-let emit (kind:U.t{U.gt kind 0ul && U.lte kind 147ul})
+let emit (kind:U.t{U.gt kind 0ul && U.lte kind 148ul})
          (operand second opcode high low width:U.t) (number:I.t)
   : r:plan{r.kind = kind /\ r.rule = U.add 100ul kind /\ r.operand = operand /\
            r.second = second /\ r.opcode = opcode /\ r.high = high /\ r.low = low /\
@@ -67,7 +67,7 @@ let extraction (x high low:U.t)
 let extension (op x count:U.t)
   : r:produced{r.kind = 8ul /\ r.opcode = op /\ r.operand = x /\ r.high = count} =
   emit 8ul x 0ul op count 0ul 0ul I.zero
-let recipe (kind:U.t{U.gt kind 0ul && U.lte kind 147ul}) (p:request)
+let recipe (kind:U.t{U.gt kind 0ul && U.lte kind 148ul}) (p:request)
   : r:produced{r.kind = kind /\ r.operand = p.left.id /\ r.second = p.right.id /\
                r.opcode = p.source.op /\ r.high = p.source.high /\ r.low = p.source.low /\
                r.width = p.source.width /\ r.number = I.zero} =
@@ -219,8 +219,9 @@ let shifts (p:request) : produced =
         if op = 22ul then
           if U.lte p.source.width 2147483647ul then recipe 116ul p else failed ()
         else constant p.source.width I.zero
-      else if U.gt amount 0ul && op <> 22ul && U.lte p.source.width 2147483647ul then
-        let r = recipe (if op = 20ul then 114ul else 115ul) p in { r with high = amount }
+      else if U.gt amount 0ul && U.lte p.source.width 2147483647ul then
+        let r = recipe (if op = 20ul then 114ul else if op = 21ul then 115ul else 148ul) p in
+        { r with high = amount }
       else failed ()
     else failed ()
   else if unary_bv p && (op = 23ul || op = 24ul) && p.source.parameters = 1ul &&
@@ -321,7 +322,7 @@ let overflow (p:request) : produced =
 let candidate (p:request)
   : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/
            (r.rule = 4ul /\ r.kind = 1ul /\ check (realize p r) = 4ul) \/
-           (U.gte r.rule 101ul /\ U.lte r.rule 247ul /\ U.gt r.kind 0ul /\ U.lte r.kind 147ul)} =
+           (U.gte r.rule 101ul /\ U.lte r.rule 248ul /\ U.gt r.kind 0ul /\ U.lte r.kind 148ul)} =
   if classify p = 4ul then
     let r = existing 4ul p.left.id in
     lemma_realize_classify p r;

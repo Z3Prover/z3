@@ -158,7 +158,9 @@ let lemma_expansion_controls () : Lemma True =
                     left = bool_true; right = a.left; third = { a.left with id = 4ul } } in
   assert_norm ((B.reduce ite).result = 1ul);
   assert_norm ((B.reduce { ite with left = bool_false }).result = 4ul);
-  assert_norm ((B.reduce { ite with left = { bool_true with op = 0ul } }).kind = 0ul);
+  assert_norm ((B.reduce { ite with left = { bool_true with op = 0ul } }).kind = 0ul)
+
+let lemma_arithmetic_identity_controls () : Lemma True =
   let mul = { add_zero with source = { add_zero.source with op = 3ul } } in
   assert_norm ((A.reduce mul).rule = 301ul /\ (A.reduce mul).result = 2ul);
   assert_norm ((A.reduce { mul with right = { mul.right with op = 6ul; number = I.one } }).result = 1ul);
@@ -177,6 +179,25 @@ let lemma_expansion_controls () : Lemma True =
   assert_norm ((A.reduce { neg with factor = { neg.factor with id = 4294967295ul } }).kind = 0ul)
 
 let shifting : request = { bv_request with source = { bv_request.source with op = 22ul } }
+let lemma_arithmetic_expansion_controls () : Lemma True =
+  let numeral = { add_zero.right with op = 6ul; number = I.int_to_t 2 } in
+  let p = { add_zero with left = { numeral with id = 1ul }; right = numeral } in
+  assert_norm ((A.reduce p).kind = 302ul /\ (A.reduce p).number = I.int_to_t 4);
+  let mul = { p with source = { p.source with op = 3ul } } in
+  assert_norm ((A.reduce mul).number = I.int_to_t 4);
+  let sub = { p with source = { p.source with op = 80ul } } in
+  assert_norm ((A.reduce sub).kind = 302ul /\ (A.reduce sub).number = I.zero);
+  let large = { p with left = { p.left with number = I.int_to_t 2147483647 } } in
+  assert_norm ((A.reduce large).kind = 0ul);
+  assert_norm (not (A.literal_checked p (A.literal_plan I.zero)));
+  assert_norm ((A.reduce { p with right = { p.right with number_valid = false } }).kind = 0ul);
+  assert_norm ((A.reduce { p with source = { p.source with arg1 = 9ul } }).kind = 0ul);
+  let sum = { p.right with op = 2ul; arity = 2ul; parameters = 0ul; arg0 = 4ul; arg1 = 5ul } in
+  let d = { mul with right = sum; right0 = { p.left with id = 4ul; op = 0ul };
+                                 right1 = { p.left with id = 5ul; op = 0ul } } in
+  assert_norm ((A.reduce d).kind = 303ul);
+  assert_norm (not (A.distribution_checked d { (A.reduce d) with second = 6ul }));
+  assert_norm ((A.reduce { d with right0 = { d.right0 with sort_tag = 2ul } }).kind = 0ul)
 let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
 let signed_one : request = {
   bv_request with source = { bv_request.source with op = 38ul; width = 1ul };
@@ -291,13 +312,27 @@ let lemma_bv_candidate_controls () : Lemma True =
   assert_norm ((V.candidate wide_signed_concat).kind = 0ul);
   assert_norm ((V.candidate { wide_signed_concat with source = { wide_signed_concat.source with op = 49ul } }).kind = 132ul);
   assert_norm ((V.candidate shifting).kind = 1ul);
-  assert_norm ((V.candidate { shifting with right = { shifting.right with constant = 0ul; value = 1ul } }).kind = 0ul);
+  assert_norm ((V.candidate { shifting with right = { shifting.right with constant = 0ul; value = 1ul } }).kind = 148ul);
   assert_norm ((V.candidate dividing).kind = 3ul /\ (V.candidate dividing).number = I.int_to_t (-1));
   assert_norm ((V.candidate { dividing with hi_div0 = false }).kind = 134ul);
   assert_norm ((V.candidate signed_one).kind = 5ul /\ (V.candidate signed_one).opcode = 10ul);
   assert_norm ((V.candidate comparison).kind = 4ul /\ (V.candidate comparison).number = I.zero)
 
 let certified_identity : plan = V.reduce bv_request
+
+let fixed_ashr = { shifting with right = { shifting.right with constant = 0ul; value = 1ul } }
+let fixed_ashr_plan = V.reduce fixed_ashr
+
+let lemma_arithmetic_right_shift_controls () : Lemma True =
+  assert_norm (fixed_ashr_plan.kind = 148ul /\ fixed_ashr_plan.rule = 248ul /\ fixed_ashr_plan.high = 1ul);
+  assert_norm (C.checked fixed_ashr fixed_ashr_plan);
+  assert_norm (not (C.checked fixed_ashr { fixed_ashr_plan with high = 2ul }));
+  assert_norm (not (C.checked fixed_ashr { fixed_ashr_plan with opcode = 21ul }));
+  assert_norm (not (C.checked fixed_ashr { fixed_ashr_plan with operand = 9ul }));
+  assert_norm (not (C.checked fixed_ashr { fixed_ashr_plan with width = 4ul }));
+  assert_norm (not (C.checked fixed_ashr { fixed_ashr_plan with result = 1ul }));
+  assert_norm ((V.reduce { fixed_ashr with right = { fixed_ashr.right with value_valid = false } }).kind = 0ul);
+  assert_norm ((V.reduce { fixed_ashr with right = { fixed_ashr.right with width = 4ul } }).kind = 0ul)
 
 let lemma_bv_certificate_bindings () : Lemma True =
   assert_norm (certified_identity.kind = 1ul /\ certified_identity.result = 1ul);

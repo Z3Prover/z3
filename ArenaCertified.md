@@ -5,6 +5,112 @@ F*-verified rule producers. It covers Basic/Arithmetic identities and the BV
 identity, structural, comparison, shift, conversion, overflow and division groups. Certification of
 a group does not imply complete parity with every native rule or parameter.
 
+## Arithmetic and BV executable/proof-checker expansion
+
+This round adds native subset-of-summands factoring under `hoist_mul`,
+positive integral power comparisons against zero, and fixed nonzero arithmetic
+right shifts below the operand width. The BV lowering agrees with the legacy
+`mk_bv_ashr` rule: replicate the sign bit, then concatenate the retained slice.
+
+The generated arithmetic producer now additionally certifies `x-x`,
+`x+(-x)`, `(-x)+x`, representable Int32 literal addition/subtraction/
+multiplication/negation, and left-literal distribution over a binary sum.
+These apply to Int and integral-valued Real numerals. Int32 restricts literal
+recognition and result construction, not the mathematical Int/Real semantics.
+Int64 intermediates guard every literal operation; unrepresentable results
+fail closed. Plans 302 and 303 construct the numeral or distributed products
+without calling a native rewriter.
+
+BV plan 148 / internal rule 248 certifies `bvashr(x,k)` for `0<k<width`,
+with sign replication and extraction interpreted independently of the producer.
+Its checked applicability binds the source, amount, width, opcode, operands,
+and all unused plan fields. Widths and declaration parameters retain the
+existing native representability guards. Shift-by-zero and overshift continue
+to use the already-certified rules; symbolic amounts still fall back.
+
+### Proof certificates are measured separately
+
+`Z3FocusedArithmeticRewrite` checks arithmetic/integer normalization, product
+sign rewrites, and changed leaves inside matching application contexts, with
+depth fuel 64 at the Pulse entry point. Its semantic theorem is wired into
+`Z3UnifiedProof`. `Z3FocusedBvRewrite` combines checked BV leaf rewrites with
+modular-sum normalization, guarding both input trees at 512 occurrences.
+`Z3BvAddNormalize` now checks a multiset of opaque summands instead of their
+sequence: permutation is supported, but dropped/duplicated/substituted atoms
+are rejected. Its removal-based algorithm is quadratic in the bounded number
+of summands and has a value-preservation proof.
+
+The Pulse entry points refine those executable checks. The BV Pulse tests
+also check actual generated shift plans through the independent applicability
+checker and its universal source/plan theorem. This is separate from checking
+AST proof leaves: the focused AST BV fragment does **not** gain arithmetic-right
+shift syntax merely because the arena plan is certified. Failed plans are not
+accepted as rewrite evidence.
+
+### Validation and measured coverage
+
+| Check | Result |
+|---|---|
+| Direct arithmetic producer applications | 68 accepted; 32 native-fallback controls |
+| Existing/expanded direct BV inventory | 554 accepted; 17 native-fallback controls |
+| Focused BV shift suite, proofs off/on | 20 accepted; 8 native-fallback controls |
+| Arithmetic AST certificates through Pulse | 8 accepted; 3 rejected |
+| BV AST certificates through Pulse | 8 accepted; 4 rejected |
+| BV generated-plan certificates through Pulse | 4 accepted; 3 rejected |
+| Integrated `Z3UnifiedProof` kernel | Strict verification; all verification conditions discharged |
+| Default native unit suite | 151 modules passed; 0 failed |
+| Checker scope/registration tests | 14 passed; 4 platform-dependent tests skipped |
+
+These are test instances, not distinct rules or percentages of all rewriter
+code. The 68 arithmetic instances exercise 17 source patterns across Int/Real
+and proofs off/on; the focused arithmetic Pulse fixtures are Int-sorted.
+The focused BV shift cases overlap the larger BV inventory and must not be
+added to it as unique-rule coverage. The BV plan cases include width-one
+overshift plus the new below-width rule at widths 4, 65 and 256.
+
+Strict verification uses F* 2026.12.06 (Linux AArch64 under WSL), bundled Pulse,
+checkout Z3 5.5.0, and `--warn_error @1..999`. The producer driver
+`fstar\tools\build_arena_pilot.py` verifies all 11 producer/proof/test modules,
+extracts four C units, and checks shared ABI, statelessness and SHA-256
+provenance. Its `--check` mode replays byte-identical extraction. Focused
+checker semantic proofs, arithmetic/BV Pulse suites, modular-sum regressions,
+and the existing Pulse proof-calculus suite are verified separately.
+
+The integrated `Z3UnifiedProof` kernel also passes strict verification with
+`--z3rlimit 100`. Producer generation/replay and the focused suites use the
+Windows checkout solver. The final kernel check uses a native Linux build of
+the same checkout at `build\arena-certified-expansion\linux-smt\z3`, avoiding
+a Windows/WSL SMT pipe stall on the large final proof obligation. No warning
+suppression, admissions, or weakened model assumptions are introduced.
+
+Native validation builds `shell`, `test-z3`, and `build_z3_python_bindings`,
+runs `build\test-z3.exe /a`, then checks CLI version/help, a satisfiable Int
+formula with a model, and Python solving from `build\python`. Local logs are
+under `build\arena-certified-expansion`, including
+`native-all-tests.log`, `rewriter-pulse-verification.log`,
+`bv-regeneration-final.log`, `regeneration-check.log`, and
+`unified-linux-verification.log`.
+The optional determinism linter was not run: this Windows build has neither
+a built linter plugin nor clang-tidy available. No rebuilt OCaml checker or
+fresh full SMT-LIB corpus replay is claimed.
+
+These are schema/application-test coverage results, not instrumented C++/C
+line or branch coverage and not a complete legacy-rule census. Native parity
+tests do not certify the corresponding producer code. Full polynomial
+normalization, arbitrary rational/algebraic literal evaluation, general
+division/modulus/casts/powers/transcendentals, and most arithmetic native
+fallbacks remain outside the generated arithmetic reducer. BV coefficient
+collection, general numeral folding, and many equality/comparison heuristics
+also retain native fallback; modular-sum certificates do not collect duplicate
+atoms into coefficients or normalize arbitrary products.
+
+Producer theorems assume faithful native AST snapshots and correct native
+interpretation of emitted plans. Proof-leaf theorems assume the existing
+numeric/BV/Boolean model contracts. Extraction, the plan interpreter, the
+native bridge, and the previously documented global untyped-model foundation
+gap remain trust boundaries; no unconditional SMT-LIB soundness or complete
+proof-corpus certification is claimed.
+
 ## Architecture and acceptance criteria
 
 `arena_rewriter` owns separate family-indexed native and certified registries.
@@ -41,6 +147,9 @@ SMT/CLI/Python smoke tests and byte-identical extraction passed before this
 expansion. Rounding excludes the unrepresentable `a=1, b=INT32_MIN` result.
 
 ## Basic and Arithmetic identity expansion
+
+This section records the earlier identity-only stage; the expansion above
+supersedes its literal/distribution limits.
 
 The following additional schemas have generated producers guarded by independent
 source/plan binding checks in their respective F* modules. Their soundness

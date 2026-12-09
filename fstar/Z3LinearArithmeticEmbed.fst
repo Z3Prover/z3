@@ -332,6 +332,9 @@ let lemma_oriented (positive:bool) (rel:A.relation) (p q:A.poly)
           (ensures P.value (fst (A.oriented positive rel p q)) r ==
                    of_int (fst (A.oriented positive rel p q)).denom *.
                    difference positive rel x y) =
+  assert (fst (A.oriented positive rel p q) ==
+    (if reversed positive rel then P.add q (P.scale (-1) 1 p)
+     else P.add p (P.scale (-1) 1 q)));
   if reversed positive rel then (
     lemma_denotes_negative p x r;
     lemma_denotes_add q (P.scale (-1) 1 p) y (0.0R -. x) r)

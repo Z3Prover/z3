@@ -127,6 +127,40 @@ node_id arith_rewriter::sum(argument_view args, sort* s) {
             common.push_back(render(terms, s));
             return product(common, s, false);
         }
+        for (unsigned i = 0; i < terms.size(); ++i) {
+            if (terms[i].coefficient.is_zero()) continue;
+            for (unsigned j = i + 1; j < terms.size(); ++j) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (terms[j].coefficient.is_zero()) continue;
+                vector<node_id> shared;
+                auto remaining = terms[j].factors;
+                for (auto factor : terms[i].factors) {
+                    for (unsigned k = 0; k < remaining.size(); ++k) {
+                        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                        if (!b.equal(factor, remaining[k])) continue;
+                        shared.push_back(factor);
+                        remaining.erase(remaining.begin() + k);
+                        break;
+                    }
+                }
+                if (shared.empty()) continue;
+                vector<monomial> residual;
+                residual.push_back(terms[i]);
+                residual.push_back(terms[j]);
+                for (auto& term : residual)
+                    for (auto factor : shared)
+                        for (unsigned k = 0; k < term.factors.size(); ++k) {
+                            if (!b.equal(factor, term.factors[k])) continue;
+                            term.factors.erase(term.factors.begin() + k);
+                            break;
+                        }
+                shared.push_back(render(residual, s));
+                terms[i].coefficient = rational(1);
+                terms[i].factors = std::move(shared);
+                terms[j].coefficient = rational(0);
+                return render(terms, s);
+            }
+        }
     }
     return render(terms, s);
 }
@@ -285,6 +319,18 @@ br_status arith_rewriter::special_comparison(decl_kind kind, node_id lhs, ration
     auto predicate = [&](node_id x, node_id y) {
         return kind == equality_kind ? b.mk_basic(OP_EQ, {x, y}) : b.mk_arith(kind, {x, y});
     };
+    rational exponent;
+    if (bound.is_zero() && kind != equality_kind && b.is_arith(lhs, OP_POWER) &&
+        b.numeral(b.a.arg(lhs, 1), exponent) && exponent.is_int() && exponent > rational(2)) {
+        auto base = b.a.arg(lhs, 0);
+        if (exponent.is_even()) {
+            auto two = b.number(rational(2), b.a.get_sort(lhs));
+            base = b.mk_arith(OP_POWER, {base, two});
+        }
+        auto zero = b.number(rational(0), b.a.get_sort(lhs));
+        result = predicate(base, zero);
+        return BR_REWRITE_FULL;
+    }
     if (b.is_arith(lhs, OP_MOD)) {
         rational modulus;
         auto divisor = b.a.arg(lhs, 1);

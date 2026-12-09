@@ -656,13 +656,18 @@ static Z3ArenaPilot_plan Z3ArenaBvRewriter_shifts(Z3ArenaPilot_request p) {
           }
         }
         else {
-          if (((p.right.value > 0) && (p.source.op != 22)) && (p.source.width <= 2147483647U)) {
+          if ((p.right.value > 0) && (p.source.width <= 2147483647U)) {
             uint32_t _ct1;
             if (p.source.op == 20) {
               _ct1 = 114;
             }
             else {
-              _ct1 = 115;
+              if (p.source.op == 21) {
+                _ct1 = 115;
+              }
+              else {
+                _ct1 = 148;
+              }
             }
             Z3ArenaPilot_plan r = Z3ArenaBvRewriter_recipe(_ct1, p);
             return (Z3ArenaPilot_plan){ .rule = r.rule, .kind = r.kind, .result = r.result, .operand = r.operand, .number = r.number, .opcode = r.opcode, .second = r.second, .third = r.third, .width = r.width, .high = p.right.value, .low = r.low };
@@ -1223,7 +1228,7 @@ static bool Z3ArenaBvCertificateModel_extra_checked(Z3ArenaPilot_request p, Z3Ar
         return ((((((((Z3ArenaBvCertificateModel_bool_binary_shape(p) && (p.source.op == 51)) && Z3ArenaPilot_unary(p.left, 10)) && Z3ArenaPilot_unary(p.right, 10)) && Z3ArenaBvCertificateModel_same_width(p.factor, p.left)) && Z3ArenaBvCertificateModel_same_width(p.right0, p.right)) && (p.left.arg0 == p.factor.id)) && (p.right.arg0 == p.right0.id)) && Z3ArenaBvCertificateModel_emitted(r, 113, p.factor.id, p.right0.id, 51, 0, 0, 0, 0, 0, 0));
       }
       else {
-        if ((r.kind == 114) || (r.kind == 115)) {
+        if (((r.kind == 114) || (r.kind == 115)) || (r.kind == 148)) {
           bool _csc6 = Z3ArenaBvCertificateModel_binary_shape(p);
           if (_csc6) {
             uint32_t _ct5;
@@ -1231,7 +1236,12 @@ static bool Z3ArenaBvCertificateModel_extra_checked(Z3ArenaPilot_request p, Z3Ar
               _ct5 = 20;
             }
             else {
-              _ct5 = 21;
+              if (r.kind == 115) {
+                _ct5 = 21;
+              }
+              else {
+                _ct5 = 22;
+              }
             }
             _csc6 = (p.source.op == _ct5);
           }

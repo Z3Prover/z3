@@ -5,14 +5,19 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
+#include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
+#include "solver/solver.h"
+#include "smt/smt_solver.h"
 #include <iostream>
 
 void tst_arena_certified_expansion() {
     unsigned applications = 0, rejected = 0;
+    unsigned arithmetic_applications = 0, arithmetic_fallbacks = 0;
+    unsigned bv_applications = 0, bv_fallbacks = 0;
     for (bool proofs : {false, true}) {
         ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
         reg_decl_plugins(m);
@@ -24,6 +29,7 @@ void tst_arena_certified_expansion() {
         params_ref params;
         arena::certified_basic_rewriter basic(builder, params);
         arena::certified_arith_rewriter arithmetic(builder, params);
+        arena::certified_bv_rewriter bitvectors(builder, params);
         auto check = [&](arena::certified_rewriter_plugin& plugin, expr* source, expr* expected) {
             expr_ref before(source, m), after(expected, m);
             auto mark = a.mark();
@@ -42,6 +48,8 @@ void tst_arena_certified_expansion() {
             if (!expected) {
                 ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
                 ++rejected;
+                arithmetic_fallbacks += &plugin == &arithmetic;
+                bv_fallbacks += &plugin == &bitvectors;
             }
             else {
                 ENSURE(status != BR_FAILED && bridge.export_expr(result) == after);
@@ -58,10 +66,18 @@ void tst_arena_certified_expansion() {
                     for (expr* condition : conditions) {
                         expr_ref simplified(condition, m);
                         simplify(simplified);
-                        ENSURE(m.is_true(simplified));
+                        if (!m.is_true(simplified)) {
+                            solver_ref solver = mk_smt_solver(m, params_ref(), symbol::null);
+                            expr_ref negated(m.mk_not(simplified), m);
+                            solver->assert_expr(negated);
+                            scoped_rlimit limit(m.limit(), 1000000);
+                            ENSURE(solver->check_sat(0, nullptr) == l_false);
+                        }
                     }
                 }
                 ++applications;
+                arithmetic_applications += &plugin == &arithmetic;
+                bv_applications += &plugin == &bitvectors;
             }
             a.rollback(mark);
             ENSURE(a.num_nodes() == 0 && a.num_proof_records() == 0 && a.check_invariant());
@@ -108,6 +124,10 @@ void tst_arena_certified_expansion() {
             expr_ref one(arith.mk_numeral(rational(1), integer), m);
             expr_ref two(arith.mk_numeral(rational(2), integer), m);
             expr_ref negative(arith.mk_uminus(x), m);
+            expr_ref minus_two(arith.mk_numeral(rational(-2), integer), m);
+            expr_ref four(arith.mk_numeral(rational(4), integer), m);
+            check(arithmetic, arith.mk_add(x, zero), x);
+            check(arithmetic, arith.mk_add(zero, x), x);
             check(arithmetic, arith.mk_mul(x, one), x);
             check(arithmetic, arith.mk_mul(one, x), x);
             check(arithmetic, arith.mk_mul(x, zero), zero);
@@ -115,11 +135,48 @@ void tst_arena_certified_expansion() {
             check(arithmetic, arith.mk_sub(x, zero), x);
             check(arithmetic, arith.mk_uminus(negative), x);
             check(arithmetic, arith.mk_uminus(zero), zero);
+            check(arithmetic, arith.mk_sub(x, x), zero);
+            check(arithmetic, arith.mk_add(x, negative), zero);
+            check(arithmetic, arith.mk_add(negative, x), zero);
+            check(arithmetic, arith.mk_add(two, two), four);
+            check(arithmetic, arith.mk_sub(two, four), minus_two);
+            check(arithmetic, arith.mk_mul(two, two), four);
+            check(arithmetic, arith.mk_uminus(two), minus_two);
+            expr_ref large(arith.mk_numeral(rational(2147483647), integer), m);
+            expr_ref minimum(arith.mk_numeral(rational(-2147483647) - rational(1), integer), m);
+            check(arithmetic, arith.mk_add(large, one), nullptr);
+            check(arithmetic, arith.mk_mul(large, two), nullptr);
+            check(arithmetic, arith.mk_sub(minimum, one), nullptr);
+            check(arithmetic, arith.mk_uminus(minimum), nullptr);
+            expr_ref y(m.mk_const(symbol("expansion_y"), s), m);
+            expr_ref sum(arith.mk_add(x, y), m);
+            expr_ref tx(arith.mk_mul(two, x), m), ty(arith.mk_mul(two, y), m);
+            expr_ref distributed(arith.mk_add(tx, ty), m);
+            check(arithmetic, arith.mk_mul(two, sum), distributed);
             check(arithmetic, arith.mk_mul(x, two), nullptr);
             check(arithmetic, arith.mk_sub(zero, x), nullptr);
             check(arithmetic, arith.mk_uminus(x), nullptr);
             expr* factors[] = {x, one, two};
             check(arithmetic, arith.mk_mul(3, factors), nullptr);
+        }
+        bv_util bv(m);
+        for (unsigned w : {1u, 4u, 65u, 256u}) {
+            expr_ref x(m.mk_const(symbol("expansion_bv_x"), bv.mk_sort(w)), m);
+            expr_ref y(m.mk_const(symbol("expansion_bv_y"), bv.mk_sort(w)), m);
+            check(bitvectors, bv.mk_bv_ashr(x, y), nullptr);
+            expr_ref zero(bv.mk_numeral(rational(0), w), m);
+            check(bitvectors, bv.mk_bv_ashr(x, zero), x);
+            if (w == 1) continue;
+            expr_ref sign(bv.mk_extract(w - 1, w - 1, x), m);
+            for (unsigned amount : {1u, w - 1}) {
+                parameter count(amount);
+                expr* args[] = {sign};
+                expr_ref fill(amount == 1 ? sign.get() : m.mk_app(bv.get_family_id(), OP_REPEAT, 1, &count, 1, args), m);
+                expr_ref upper(bv.mk_extract(w - 1, amount, x), m);
+                expr_ref expected(bv.mk_concat(fill, upper), m);
+                expr_ref shift(bv.mk_numeral(rational(amount), w), m);
+                check(bitvectors, bv.mk_bv_ashr(x, shift), expected);
+            }
         }
         // The normal driver must retain rule-labelled, locally reconstructible proofs.
         arena::arena_rewriter rewriter(a, params);
@@ -132,6 +189,10 @@ void tst_arena_certified_expansion() {
             ENSURE(m.get_rewrite_rule(proof) == to_app(source)->get_decl()->get_name());
         }
     }
-    std::cout << "certified Basic/Arithmetic applications: " << applications
-              << ", native-fallback controls: " << rejected << "\n";
+    std::cout << "certified Basic/Arithmetic applications: " << applications - bv_applications
+              << ", native-fallback controls: " << rejected - bv_fallbacks << "\n";
+    std::cout << "arithmetic certified applications: " << arithmetic_applications
+              << ", native-fallback controls: " << arithmetic_fallbacks << "\n";
+    std::cout << "BV shift certified applications: " << bv_applications
+              << ", native-fallback controls: " << bv_fallbacks << "\n";
 }

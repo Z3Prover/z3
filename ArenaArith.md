@@ -6,6 +6,25 @@ line ranges and source fingerprints below refer to the original snapshot.
 
 **Summary:** the arena implementation covers rational polynomial normalization and a useful subset of arithmetic predicates, division, conversions, powers and transcendental identities. It is not a rule-complete replacement for the established AST rewriter. The legacy implementation has substantial additional rules; the arena also has several additional cases and different normalization policies. Sharing an operator dispatch case does not imply sharing all its rules.
 
+## Subsequent native/certified expansion
+
+`sum` now factors common factor multisets from a pair of summands when no
+factor is common to the entire sum, preserving the remaining summands. This
+is gated by `hoist_mul` and disabled under `som`, like whole-sum factoring.
+Zero-bound inequalities on positive integral powers above two now reduce to
+the base for odd exponents and to its square for even exponents. Native tests
+cover repeated shared factors, an unfactored residual constant, disabled
+hoisting, and both exponent parities.
+
+`Z3ArenaArithRewriter.fst` additionally supplies generated, semantically proved
+cancellation, bounded literal arithmetic, and scalar-distribution recipes.
+`Z3FocusedArithmeticRewrite.fst` checks arithmetic proof leaves independently,
+including native-fallback polynomial factoring and integer GCD impossibility,
+and descends through bounded matching application contexts. Its Pulse tests
+include wrong constants, a wrong distribution factor, and an off-by-one
+integer bound. See [ArenaCertified.md](ArenaCertified.md) for executable
+certification versus proof-certificate coverage and the remaining boundaries.
+
 ## Scope and source references
 
 The inventory includes rules in the two requested modules and the polynomial rules inherited by the legacy module. It distinguishes direct rewrite implementation from equivalent results obtained after revisiting generated expressions. It does not count traversal, undo, proof journaling or plugins as arithmetic rules. Boolean simplification in another module is not attributed to either arithmetic module.
