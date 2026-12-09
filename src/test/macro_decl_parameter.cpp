@@ -48,7 +48,7 @@ namespace {
     }
 
     void check(std::string const& script, char const* expected) {
-        std::string response = eval("(set-option :rlimit 5000000)" + script);
+        std::string response = eval("(set-option :rlimit 100000)" + script);
         if (response != expected)
             std::cerr << script << "\nproduced: " << response << "expected: " << expected;
         ENSURE(response == expected);
@@ -234,7 +234,8 @@ namespace {
     // tracked: the assertions are tracked by the Booleans p and q. The simplifier replaces the tracked implications
     // by their consequences, so the definition of r reaches the tactic with a dependency on p,
     // and the unsat core has to contain p and q.
-    void tst_api(char const* tactic, bool tracked, char const* ref_fml) {
+    // decls: further declarations, they precede the definition of r.
+    void tst_api(char const* tactic, bool tracked, char const* ref_fml, char const* decls = "") {
         scoped_macro_params _restore;
         if (!tactic)
             Z3_global_param_set("smt.macro_finder", "true");
@@ -252,8 +253,9 @@ namespace {
         Z3_symbol decl_names[2] = { Z3_mk_string_symbol(ctx, "r"), Z3_mk_string_symbol(ctx, "tc") };
         Z3_func_decl parser_decls[2] = { r, Z3_mk_transitive_closure(ctx, Z3_mk_transitive_closure(ctx, r)) };
         // the only edge of r is x -> x
-        std::string script = "(declare-const x S)(declare-const y S)"
-            "(assert (forall ((a S) (b S)) (= (r a b) (and (= a x) (= b x)))))(assert (and (distinct x y) ";
+        std::string script = "(declare-const x S)(declare-const y S)";
+        script += decls;
+        script += "(assert (forall ((a S) (b S)) (= (r a b) (and (= a x) (= b x)))))(assert (and (distinct x y) ";
         script += ref_fml;
         script += "))";
         Z3_ast_vector fmls = Z3_parse_smtlib2_string(ctx, script.c_str(), 1, &s_name, &S, 2, decl_names, parser_decls);
@@ -319,6 +321,9 @@ void tst_macro_decl_parameter() {
     tst_reduce_args();
     tst_incremental();
     tst_api(nullptr, false, "(tc x y)");
+    // the body of a recursive function refers to r through the parameter of a parameter
+    tst_api(nullptr, false, "(>= n 0) (<= n 2) (reach x n)",
+            "(declare-const n Int)(define-fun-rec reach ((a S) (k Int)) Bool (ite (<= k 0) (tc a y) (reach a (- k 1))))");
     for (char const* t : tactics) {
         tst_api(t, false, "(tc x y)");
         tst_api(t, true, "(tc x y)");

@@ -99,7 +99,7 @@ void dependent_expr_state::freeze_prefix() {
 }
 
 /**
-* Freeze functions in the unprocessed suffix that appear in dependencies and in as-array.
+* Freeze functions in the unprocessed suffix that appear in dependencies and as parameters of declarations.
 */
 void dependent_expr_state::freeze_suffix() {
     if (m_suffix_frozen)

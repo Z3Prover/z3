@@ -186,16 +186,31 @@ bool macro_manager::insert(func_decl * f, quantifier * q, proof * pr, expr_depen
     return true;
 }
 
+namespace {
+    struct found_decl {};
+    struct decl_occurs_proc {
+        func_decl * m_f;
+        decl_occurs_proc(func_decl * f): m_f(f) {}
+        void operator()(var *) {}
+        void operator()(quantifier *) {}
+        void operator()(app * t) {
+            if (t->get_decl() == m_f)
+                throw found_decl();
+            for_each_parameter_decl(t->get_decl(), [&](func_decl *, func_decl * g) { if (g == m_f) throw found_decl(); });
+        }
+    };
+}
+
 /**
-   \brief Return true if n refers to f through a parameter of a declaration.
+   \brief Return true if f is applied in n, or n refers to f through a parameter of a declaration.
 */
-static bool occurs_as_parameter(ast_manager & m, func_decl * f, expr * n) {
-    bool found = false;
-    for (expr * t : subterms::all(expr_ref(n, m))) {
-        if (is_app(t))
-            for_each_parameter_decl(to_app(t)->get_decl(), [&](func_decl *, func_decl * g) { found |= f == g; });
-        if (found)
-            return true;
+static bool occurs_or_is_parameter(func_decl * f, expr * n) {
+    decl_occurs_proc proc(f);
+    try {
+        quick_for_each_expr(proc, n);
+    }
+    catch (const found_decl &) {
+        return true;
     }
     return false;
 }
@@ -211,7 +226,7 @@ bool macro_manager::occurs_in_recursive_definition(func_decl * f) const {
         if (d.is_macro())
             continue;
         expr * rhs = d.get_rhs();
-        if (rhs && (occurs(f, rhs) || occurs_as_parameter(m, f, rhs)))
+        if (rhs && occurs_or_is_parameter(f, rhs))
             return true;
     }
     return false;
