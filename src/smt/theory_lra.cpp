@@ -202,6 +202,14 @@ class theory_lra::imp {
     bool use_nra_model() const {
         return m_nla && m_nla->use_nra_model();
     }
+
+    bool nra_model_has_inf_int() const {
+        auto& am = m_nla->am();
+        for (unsigned j = 0; j < lp().column_count(); ++j)
+            if (lp().column_is_int(j) && !am.is_int(m_nla->am_value(j)))
+                return true;
+        return false;
+    }
     
     struct var_value_hash {
         imp & m_th;
@@ -1985,9 +1993,14 @@ public:
 
             switch (check_nla(level)) {
             case FC_DONE:
-                // Nonlinear bound optimization may invalidate integer feasibility.
-                if (!use_nra_model() && lp().has_inf_int())
-                    return FC_CONTINUE;
+                // Nonlinear bound optimization may leave integer columns fractional, and the
+                // NRA model copies the LP values of columns outside nlsat's cone of influence.
+                if (use_nra_model() ? nra_model_has_inf_int() : lp().has_inf_int()) {
+                    // check_lia repairs the LP solution in the next round.
+                    if (!use_nra_model() || lp().has_inf_int())
+                        return FC_CONTINUE;
+                    st = FC_GIVEUP;
+                }
                 break;
             case FC_CONTINUE:
                 return FC_CONTINUE;

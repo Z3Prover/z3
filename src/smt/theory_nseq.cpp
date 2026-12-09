@@ -373,6 +373,12 @@ namespace smt {
 
         enode* en = ctx.e_internalized(term) ? ctx.get_enode(term) : ctx.mk_enode(term, false, m.is_bool(term), true);
         mk_var(en);
+        // seq.nth(s, i) is rewritten to ite(0 <= i < len(s), nth_i(s, i), nth_u(s, i)).
+        // The nth_u branch is not relevant while i is within bounds, but it can
+        // be the only term that an inferred pattern mentions. E-matching ignores
+        // terms that are not relevant, so keep nth_u relevant, as theory_seq did.
+        if (m_seq.str.is_nth_u(term))
+            ctx.mark_as_relevant(en);
         // If we disable relevancy propagation we do not axoimatize anything since we miss the callback
         if (!ctx.relevancy())
             relevant_eh(term);

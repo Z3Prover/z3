@@ -30,7 +30,7 @@ What the model leaves out:
 
 * Quantifiers (lines 96–188). `reduce` (`seq_regular_simplifier.cpp`, line
   1997) skips the formulas when any of them has a quantifier, and
-  `has_quantifiers` (`src/ast/ast.h`, line 1478) counts the lambdas as well,
+  `has_quantifiers` (`src/ast/ast.h`, line 1479) counts the lambdas as well,
   so that the terms in which the simplifier replaces have none. The model
   answers the terms that are not applications with themselves.
 * `push_scope`, `pop_scope`, `apply_substitution` and `reset`, which the

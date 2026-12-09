@@ -45,9 +45,10 @@ This module fixes the semantics that the rule lemmas build on.
   arguments) for the whole solve (`seq_ambient_context.h:152-164`). Each
   gets a definitional value, and any valuation extends to one that meets
   every definition without changing the base variables (`exists_skExt`,
-  `satDeps_skExt`). `Skolem.ofStr` and `Skolem.ofInt` build string and
-  integer skolems from a definitional value. A table with distinct symbols
-  that no definition reads is well-ordered (`skWellOrdered_of_nodup`).
+  `satDeps_skExt`). `Skolem.ofStr`, `Skolem.ofCh` and `Skolem.ofInt` build
+  string, character and integer skolems from a definitional value. A table
+  with distinct symbols that no definition reads is well-ordered
+  (`skWellOrdered_of_nodup`).
 
 Modelling choices:
 
@@ -644,6 +645,46 @@ def Skolem.ofInt (x : I) (reads : List (Var S C I)) (f : Asg σ S C I → Int)
     exact hf V V' hr
 
 end SkolemInt
+
+section SkolemCh
+variable [DecidableEq C]
+
+theorem Asg.setCh_self (V : Asg σ S C I) (x : C) (c : σ) : (V.setCh x c).ch x = c := by
+  show (if x = x then c else V.ch x) = c
+  exact ite_eq_left rfl
+
+theorem Asg.setCh_agree (V : Asg σ S C I) (x : C) (c : σ) {v : Var S C I}
+    (h : v ≠ .ch x) : (V.setCh x c).AgreeOn V v := by
+  cases v with
+  | str y => exact rfl
+  | ch y =>
+    show (if y = x then c else V.ch y) = V.ch y
+    exact ite_eq_right fun hy => h (congrArg Var.ch hy)
+  | int y => exact rfl
+
+/-- A character skolem `x` whose definitional value `f` reads only `reads`,
+which do not include `x`. -/
+def Skolem.ofCh (x : C) (reads : List (Var S C I)) (f : Asg σ S C I → σ)
+    (hx : Var.ch x ∉ reads) (hf : ∀ V V', (∀ v ∈ reads, V.AgreeOn V' v) → f V = f V') :
+    Skolem σ S C I where
+  var := .ch x
+  reads := reads
+  Def V := V.ch x = f V
+  set V := V.setCh x (f V)
+  def_set V := by
+    show (V.setCh x (f V)).ch x = f (V.setCh x (f V))
+    rw [Asg.setCh_self]
+    exact (hf (V.setCh x (f V)) V fun v hv =>
+      Asg.setCh_agree V x (f V) fun he => hx (he ▸ hv)).symm
+  set_agree V _ h := Asg.setCh_agree V x (f V) h
+  def_local V V' hxa hr hd := by
+    have hd' : V.ch x = f V := hd
+    have hxa' : V.ch x = V'.ch x := hxa
+    show V'.ch x = f V'
+    rw [← hxa', hd']
+    exact hf V V' hr
+
+end SkolemCh
 
 /-! ## Examples -/
 

@@ -6,7 +6,7 @@ import Z3SeqProofs.Reverse
 
 `seq::monadic` (`src/ast/seq/seq_monadic.cpp`) decides a conjunction of
 memberships `w₁ ∈ R₁, …, wₙ ∈ Rₙ` whose words share variables. The rule
-`mem_leaf_split` (`seq_mem_facet.cpp:1668-1927`) feeds it memberships of a
+`mem_leaf_split` (`seq_mem_facet.cpp:1674-1933`) feeds it memberships of a
 node, and turns its refutations into conflicts.
 
 ## The search
@@ -46,15 +46,15 @@ refutation of any attempt refutes the memberships. `minimize_core`
 
 ## The rule
 
-`mem_leaf_split::ask_core` (`seq_mem_facet.cpp:1686-1820`) feeds the plain
+`mem_leaf_split::ask_core` (`seq_mem_facet.cpp:1692-1826`) feeds the plain
 memberships, in some order and possibly after consuming their prefixes of
 literals (`normalize_prefix`), and caches its results by the fed
 memberships. A refutation is a conflict on the dependencies of the core, or
 of every fed membership when it comes from the cache
 (`WalkInv.leaf_conflict`). This covers both the root ask (`root_refute`,
-1835-1849) and the ask of a settled leaf. A solution splits the node: the
+1841-1855) and the ask of a settled leaf. A solution splits the node: the
 first child pins each variable to its witness, and the second declines
-(`mem_leaf_split::iterator::next`, 1822-1833) and is the node unchanged. The
+(`mem_leaf_split::iterator::next`, 1828-1839) and is the node unchanged. The
 split `mem-length-bounds` has the same two children. `WalkInv.decline`: the
 second child keeps the walk invariant, whatever the first one adds.
 
@@ -668,7 +668,7 @@ end Core
 
 /-- `Fed der w R p`: the membership `p` is `w ∈ R` after consuming a prefix
 of literals of `w` with the step `der` (`normalize_prefix`,
-`seq_mem_facet.cpp:1704-1715`). -/
+`seq_mem_facet.cpp:1710-1721`). -/
 inductive Fed (der : RE α → σ → RE α) : Word σ S C → RE α → Memb α σ S C → Prop
   | refl (w : Word σ S C) (R : RE α) : Fed der w R (w, R)
   | lit {w : Word σ S C} {R : RE α} {p : Memb α σ S C} (a : σ) :
@@ -702,12 +702,12 @@ end Fed
 section Leaf
 variable [EBA α σ] [DecidableEq α] [DecidableEq S]
 
-/-- The leaf cache (`seq_mem_facet.h:673-721`) answers `l_false` only for
+/-- The leaf cache (`seq_mem_facet.h:675-723`) answers `l_false` only for
 memberships with a refuted sub-list. -/
 def LeafCacheSound (T : Transitions α) (cache : List (Memb α σ S C) → Option Bool) : Prop :=
   ∀ key, cache key = some false → ∃ ms, Refuted T ms ∧ ∀ p ∈ ms, p ∈ key
 
-/-- How `ask_core` (`seq_mem_facet.cpp:1686-1820`) refutes the fed
+/-- How `ask_core` (`seq_mem_facet.cpp:1692-1826`) refutes the fed
 memberships, each with its dependency, and keeps those of `core`: the
 engine refutes them and `minimize_core` keeps `core`, or the cache holds a
 refutation and `core` is every fed membership. -/
@@ -727,8 +727,8 @@ theorem leafRefutes_sound {T : Transitions α} (hT : T.Contract (σ := σ))
     obtain ⟨ms, hms, hms'⟩ := hc key hk
     exact refuted_sound hT hms V (hs.mono fun p hp => hsub p (hms' p hp))
 
-/-- The conflict of `mem_leaf_split` (`split`, `seq_mem_facet.cpp:1851-1927`,
-and `root_refute`, 1835-1849) refutes the dependencies of the core: each
+/-- The conflict of `mem_leaf_split` (`split`, `seq_mem_facet.cpp:1857-1933`,
+and `root_refute`, 1841-1855) refutes the dependencies of the core: each
 fed membership comes from a plain membership of the node with its
 dependency. -/
 theorem WalkInv.leaf_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
@@ -779,8 +779,8 @@ section Decline
 variable [EBA α σ] [DecidableEq σ] [DecidableEq S] [DecidableEq C]
 
 /-- The splits `mem-leaf` and `mem-length-bounds` of `mem_leaf_split`
-(`seq_mem_facet.cpp:1851-1927`) keep the walk invariant: the first child
-adds facts, the second declines (`iterator::next`, 1822-1833) and is the
+(`seq_mem_facet.cpp:1857-1933`) keep the walk invariant: the first child
+adds facts, the second declines (`iterator::next`, 1828-1839) and is the
 node unchanged. -/
 theorem WalkInv.decline {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) (d : List Λ)
