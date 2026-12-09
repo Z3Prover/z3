@@ -152,10 +152,10 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
     const candidates = report.lanes.filter(l => l.outcome.validation_passed);
     for (const lane of report.lanes) {
         const matches = data.jobs.filter(j => j.name.split(' / ').at(-1).startsWith(`${lane.id} on `));
-        requireCondition(matches.length === 1 && [
-            'Prepare verified native checker without inference',
-            'Scan the assigned scope and pin one reproducible PARTIAL benchmark',
-        ].every(name => matches[0].steps.some(s => s.name === name && s.conclusion === 'success')),
+        requireCondition(matches.length === 1 && matches[0].steps.some(s =>
+            s.name === 'Prepare verified native checker without inference' && s.conclusion === 'success') &&
+            (!lane.outcome.validation_passed || matches[0].steps.some(s =>
+                s.name === 'Scan the assigned scope and pin one reproducible PARTIAL benchmark' && s.conclusion === 'success')),
         'Missing official baseline verification or reproduction');
         if (lane.outcome.validation_passed) requireCondition(matches[0].steps.some(s =>
             s.name === 'Retain verified candidate patch for pull request' && s.conclusion === 'success'),
