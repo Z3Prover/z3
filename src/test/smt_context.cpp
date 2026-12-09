@@ -2121,6 +2121,44 @@ static void check_nonlinear_to_int() {
     }
 }
 
+// The unrelated nonlinear assertion makes nlsat provide the model. That model takes the
+// integer column of to_int, which is not a variable of nlsat, from the LP solution.
+static void check_nonlinear_to_int_nra_model() {
+    for (unsigned seed = 0; seed < 40; ++seed) {
+        for (bool sat : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            // N * N mod 2 > 1 has no solution, N * N mod 2 >= 1 has the solutions 1 and 3.
+            std::string input =
+                "(declare-const x2 Bool)\n"
+                "(declare-const x Bool)\n"
+                "(declare-fun N () Int)\n"
+                "(assert (<= 1 N))\n"
+                "(assert (<= N 3))\n"
+                "(assert (" + std::string(sat ? ">=" : ">") + " (- (* (to_real N) (to_real N))"
+                " (* 2.0 (to_real (to_int (/ (* (to_real N) (to_real N)) 2.0))))) 1.0))\n"
+                "(declare-fun v () Real)\n"
+                "(declare-fun v5 () Real)\n"
+                "(assert (ite x (= 0 v) (= (or x2 (distinct 1.0 v5)) (< v5 (* v5 v v5)))))\n";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            for (expr* assertion : cmd.assertions())
+                slv->assert_expr(assertion);
+            VERIFY((sat ? l_true : l_false) == slv->check_sat(0, nullptr));
+            if (!sat)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            for (expr* assertion : cmd.assertions())
+                VERIFY(model->is_true(assertion));
+        }
+    }
+}
+
 static void check_real_power_bounds() {
     for (unsigned seed = 0; seed < 8; ++seed) {
         for (char const* input : {
@@ -3099,6 +3137,7 @@ void tst_smt_context()
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
     check_nonlinear_to_int();
+    check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
     check_symbolic_regex_substring();

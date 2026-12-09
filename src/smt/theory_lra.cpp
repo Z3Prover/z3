@@ -202,6 +202,14 @@ class theory_lra::imp {
     bool use_nra_model() const {
         return m_nla && m_nla->use_nra_model();
     }
+
+    bool nra_model_has_inf_int() const {
+        auto& am = m_nla->am();
+        for (unsigned j = 0; j < lp().column_count(); ++j)
+            if (lp().column_is_int(j) && !am.is_int(m_nla->am_value(j)))
+                return true;
+        return false;
+    }
     
     struct var_value_hash {
         imp & m_th;
@@ -1988,6 +1996,14 @@ public:
                 // Nonlinear bound optimization may invalidate integer feasibility.
                 if (!use_nra_model() && lp().has_inf_int())
                     return FC_CONTINUE;
+                // The model of the NRA solver takes the columns outside of the cone of influence
+                // of the nonlinear constraints from the LP solution, fractional integers included.
+                if (use_nra_model() && nra_model_has_inf_int()) {
+                    // check_lia repairs the LP solution in the next round.
+                    if (lp().has_inf_int())
+                        return FC_CONTINUE;
+                    st = FC_GIVEUP;
+                }
                 break;
             case FC_CONTINUE:
                 return FC_CONTINUE;
