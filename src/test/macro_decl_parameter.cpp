@@ -20,15 +20,30 @@ Abstract:
 
 namespace {
 
-    // smt.macro_finder and smt.quasi_macros are module parameters, set-option changes them globally
+    // smt.macro_finder and smt.quasi_macros are module parameters: set-option changes them for the process.
+    // Their values are restored. The other global parameters, as the ones of the command line of test-z3, are kept.
+    struct scoped_macro_params {
+        std::string m_macro_finder = get("smt.macro_finder");
+        std::string m_quasi_macros = get("smt.quasi_macros");
+        static std::string get(char const* id) {
+            Z3_string value = nullptr;
+            Z3_global_param_get(id, &value);
+            return value ? value : "false";
+        }
+        ~scoped_macro_params() {
+            Z3_global_param_set("smt.macro_finder", m_macro_finder.c_str());
+            Z3_global_param_set("smt.quasi_macros", m_quasi_macros.c_str());
+        }
+    };
+
     std::string eval(std::string const& script) {
+        scoped_macro_params _restore;
         Z3_config cfg = Z3_mk_config();
         Z3_context ctx = Z3_mk_context(cfg);
         Z3_del_config(cfg);
         Z3_set_error_handler(ctx, nullptr);
         std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
         Z3_del_context(ctx);
-        Z3_global_param_reset_all();
         return response;
     }
 
@@ -72,6 +87,25 @@ namespace {
     std::string map =
         "(declare-fun f (Int) Int)(declare-const a (Array Int Int))(assert (forall ((i Int)) (= (f i) (+ i 1))))"
         "(assert (= (select a 0) 7))(assert (= (select ((_ map f) a) 0) 5))";
+    // The solver simplifies the select of the arrays above to an application of f before it searches for macros,
+    // so they do not refer to f through a parameter any more. Here the array is an argument of P and the reference stays.
+    std::string array_arg(char const* def_f, char const* array) {
+        return std::string("(declare-fun f (Int) Int)(declare-fun h (Int) Int)(declare-fun P ((Array Int Int)) Bool)"
+            "(declare-const j Int)(declare-const a (Array Int Int))") + def_f + "(assert (P " + array + "))(assert (= (select a 0) 7))"
+            "(assert (forall ((b (Array Int Int))) (=> (P b) (= (select b j) 5))))(assert (= j 0))";
+    }
+    char const* def_f = "(assert (forall ((i Int)) (= (f i) (+ i 1))))";
+    std::string as_array_arg = array_arg(def_f, "(_ as-array f)");
+    std::string as_array_arg_chain =
+        array_arg("(assert (forall ((i Int)) (= (f i) (h i))))(assert (forall ((i Int)) (= (h i) (+ i 1))))", "(_ as-array f)");
+    std::string map_arg = array_arg(def_f, "((_ map f) a)");
+    // k is a quasi macro
+    std::string quasi_k = "(declare-fun k (Int Int) Int)(assert (forall ((i Int)) (= (k i 0) 3)))(assert (= (k 7 0) 3))";
+    // f is a quasi macro
+    std::string as_array_arg_quasi =
+        "(declare-fun f (Int Int) Int)(declare-fun P ((Array Int Int Int)) Bool)(declare-const j Int)"
+        "(assert (forall ((x Int)) (= (f x 0) 3)))(assert (P (_ as-array f)))"
+        "(assert (forall ((b (Array Int Int Int))) (=> (P b) (= (select b j 0) 5))))(assert (= j 7))";
     // The reference is in the body of a recursive function. The body is not an asserted formula: the macros are not
     // expanded in it and no quantifier is asserted again for it. The referenced function is not a macro,
     // also when the reference is an array. The call has an argument that is not a value,
@@ -103,9 +137,22 @@ namespace {
             check(quasi_macros + fmls + check_sat, "unsat\n");
             check(proofs + (quasi_macros + fmls) + check_sat, "unsat\n");
         }
-        // both passes, the quasi-macro pass expands the macros of the macro finder again
-        check(std::string(macro_finder) + quasi_macros + tc_macro +
-              "(declare-fun k (Int Int) Int)(assert (forall ((i Int)) (= (k i 0) 3)))(assert (= (k 7 0) 3))(check-sat)", "unsat\n");
+        // both passes: r is not a macro of either pass, k is a quasi macro
+        check(std::string(macro_finder) + quasi_macros + tc_macro + quasi_k + check_sat, "unsat\n");
+        // The solver keeps the macro of a function that is referenced by an array, and asserts its quantifier again:
+        // with its proof, and with the other macros expanded, as h in the quantifier of f
+        for (std::string const& fmls : { as_array_arg, as_array_arg_chain, map_arg }) {
+            check(macro_finder + fmls + check_sat, "unsat\n");
+            check(proofs + (macro_finder + fmls) + check_sat, "unsat\n");
+        }
+        // The quasi macro pass asserts the quantifier again too: for its own macros, and for the macro f of
+        // the macro finder when the pass expands the macros again because it found the quasi macro k
+        for (std::string const& fmls : { as_array_arg + quasi_k, as_array_arg_chain + quasi_k, map_arg + quasi_k, as_array_arg_quasi }) {
+            check(quasi_macros + fmls + check_sat, "unsat\n");
+            check(proofs + (quasi_macros + fmls) + check_sat, "unsat\n");
+            check(std::string(macro_finder) + quasi_macros + fmls + check_sat, "unsat\n");
+            check(proofs + (std::string(macro_finder) + quasi_macros + fmls) + check_sat, "unsat\n");
+        }
         // the default configuration turns the macro finder on for quantified problems with reals
         for (std::string const& fmls : { tc_macro, recfun_tc })
             check(fmls + "(declare-const e Real)(declare-const d Real)(assert (= (/ e d) 2.0))(check-sat)", "unsat\n");
@@ -165,6 +212,7 @@ namespace {
     // by their consequences, so the definition of r reaches the tactic with a dependency on p,
     // and the unsat core has to contain p and q.
     void tst_api(char const* tactic, bool tracked, char const* ref_fml) {
+        scoped_macro_params _restore;
         if (!tactic)
             Z3_global_param_set("smt.macro_finder", "true");
         Z3_config cfg = Z3_mk_config();
@@ -179,13 +227,13 @@ namespace {
         Z3_sort dom[2] = { S, S };
         Z3_func_decl r = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, "r"), 2, dom, B);
         Z3_symbol decl_names[2] = { Z3_mk_string_symbol(ctx, "r"), Z3_mk_string_symbol(ctx, "tc") };
-        Z3_func_decl decls[2] = { r, Z3_mk_transitive_closure(ctx, Z3_mk_transitive_closure(ctx, r)) };
+        Z3_func_decl parser_decls[2] = { r, Z3_mk_transitive_closure(ctx, Z3_mk_transitive_closure(ctx, r)) };
         // the only edge of r is x -> x
         std::string script = "(declare-const x S)(declare-const y S)"
             "(assert (forall ((a S) (b S)) (= (r a b) (and (= a x) (= b x)))))(assert (and (distinct x y) ";
         script += ref_fml;
         script += "))";
-        Z3_ast_vector fmls = Z3_parse_smtlib2_string(ctx, script.c_str(), 1, &s_name, &S, 2, decl_names, decls);
+        Z3_ast_vector fmls = Z3_parse_smtlib2_string(ctx, script.c_str(), 1, &s_name, &S, 2, decl_names, parser_decls);
         Z3_ast_vector_inc_ref(ctx, fmls);
         ENSURE(Z3_get_error_code(ctx) == Z3_OK);
         ENSURE(Z3_ast_vector_size(ctx, fmls) == 2);
@@ -239,7 +287,6 @@ namespace {
         Z3_solver_dec_ref(ctx, s);
         Z3_ast_vector_dec_ref(ctx, fmls);
         Z3_del_context(ctx);
-        Z3_global_param_reset_all();
     }
 }
 
