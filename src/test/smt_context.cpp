@@ -15,7 +15,9 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/arith_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/seq/seq_proof.h"
+#include "ast/ast_util.h"
 #include "ast/for_each_expr.h"
+#include "ast/rewriter/var_subst.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/converters/generic_model_converter.h"
 #include "cmd_context/cmd_context.h"
@@ -1210,6 +1212,75 @@ static void check_uninterpreted_lambda_arguments() {
             scoped_rlimit limit(m.limit(), 100000);
             cmd.check_sat(0, nullptr);
             VERIFY(cmd.cs_state() == cmd_context::css_unsat || cmd.cs_state() == cmd_context::css_unknown);
+        }
+    }
+}
+
+static void check_array_definitions_in_uninterpreted_arguments() {
+    // Regression for issue #12041, a benchmark from issue #4600.
+    // indx1 has a guarded pointwise definition and is an argument of length.
+    // Solving indx1 by a lambda puts a lambda below length, where the array
+    // solver gives up (issue #11735), so the quantifier has to be solved by MBQI.
+    std::string decls =
+        "(set-option :produce-models true)\n"
+        "(set-option :model_validate true)\n"
+        "(declare-fun length ((Array Int Int)) Int)\n"
+        "(declare-const lindx2 (Array Int Int))\n"
+        "(declare-const indx1 (Array Int Int))\n"
+        "(declare-const orig_findx1 (Array Int Int))\n";
+    std::string equal_prefix =
+        "(forall ((i Int) (j Int))\n"
+        "  (let ((a!1 (and (<= 0 i)\n"
+        "                  (<= i (- (length indx1) 1))\n"
+        "                  (<= 0 j)\n"
+        "                  (<= j (- (length orig_findx1) 1))\n"
+        "                  (= i j))))\n"
+        "    (=> a!1 (= (select indx1 i) (select orig_findx1 j)))))\n";
+    std::string definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25)) (= (select indx1 i) (- 1))))\n";
+    // The same definition in a form that solve-eqs does not solve.
+    std::string unsolved_definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25))\n"
+        "  (and (<= (select indx1 i) (- 1)) (>= (select indx1 i) (- 1)))))\n";
+    for (std::string const& input : {
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + definition + "))\n",
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + unsolved_definition + "))\n",
+            decls + "(assert " + definition + ")\n(assert (= (length indx1) 11))\n"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input + "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(out.str() == "sat\n");
+        model_ref md;
+        VERIFY(cmd.is_model_available(md));
+        md->set_model_completion(true);
+        // model_validate skips quantified assertions: evaluate their instances
+        // over a range of integers that contains the guards of the definition.
+        arith_util a(m);
+        expr_ref_vector fmls(m);
+        for (expr* e : cmd.assertions())
+            flatten_and(e, fmls);
+        for (expr* f : fmls) {
+            if (!is_forall(f)) {
+                VERIFY(md->is_true(f));
+                continue;
+            }
+            quantifier* q = to_quantifier(f);
+            unsigned n = q->get_num_decls();
+            VERIFY(n == 1 || n == 2);
+            for (int i = -2; i <= 40; ++i) {
+                for (int j = (n == 2 ? -2 : 0); j <= (n == 2 ? 40 : 0); ++j) {
+                    expr_ref_vector args(m);
+                    args.push_back(a.mk_int(i));
+                    if (n == 2)
+                        args.push_back(a.mk_int(j));
+                    VERIFY(md->is_true(instantiate(m, q, args.data())));
+                }
+            }
         }
     }
 }
@@ -3153,6 +3224,7 @@ void tst_smt_context()
     check_unknown_array_domains();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
+    check_array_definitions_in_uninterpreted_arguments();
     check_sat_array_lambdas();
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();

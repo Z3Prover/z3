@@ -175,6 +175,7 @@ namespace smt {
         void init_model_lo(relation& r, model_generator& m);
         void init_model_to(relation& r, model_generator& m);
         void init_model_po(relation& r, model_generator& m, bool is_reflexive);
+        void finalize_model_po(relation& r, model_generator& m);
         void init_model_plo(relation& r, model_generator& m);
         void init_model_tc(func_decl* tcf, model_generator& m, func_decl_set& done);
         func_interp* mk_tc_table(func_decl* f, proto_model& mdl);
