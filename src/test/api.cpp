@@ -1515,6 +1515,7 @@ static void test_failed_push_is_retracted() {
 }
 
 static void test_intblast_bit_operators();
+static void test_max_with_nl_blocker();
 
 void tst_api() {
     test_euf_completion_preserves_equivalence();
@@ -1538,6 +1539,7 @@ void tst_api() {
     test_failed_push_is_retracted();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
+    test_max_with_nl_blocker();
     test_error_handler();
     test_apply_result_subgoal_bounds();
     test_apply_keep_sat_subgoals_command();
@@ -1867,6 +1869,33 @@ static void test_intblast_bit_operators() {
         // intblast::solver, used by the incremental solver of sat.smt
         scoped_global_param sat_smt("sat.smt", "true");
         check(std::string("(push)") + c.spec + "(check-sat)", c.expected);
+    }
+}
+
+// Issue #12054: x < 1 follows from (1 - x) * y = 1 and y > 0, and x can get arbitrarily close to 1,
+// so every random seed has to report 1 - epsilon. theory_lra::max_with_nl returned the LP value saved
+// before check_nla but built the blocker from the column of x after it. For some seeds check_nla left
+// that column 1 above the last blocker (the model came from nlsat), the optimizer refuted the new
+// blocker and reported the returned value, 0.99994790..., as the maximum.
+static void test_max_with_nl_blocker() {
+    char const* spec =
+        "(declare-const x Real)(declare-const y Real)"
+        "(assert (= (* (- 1.0 x) y) 1.0))(assert (> y 0.0))"
+        "(assert (>= (* (- x 0.9) (- x 0.91)) 0.0))(assert (>= (* (- x 0.99) (- x 0.991)) 0.0))"
+        "(assert (>= (* (- x 0.999) (- x 0.9991)) 0.0))(assert (>= (* (- x 0.9999) (- x 0.99991)) 0.0))"
+        "(assert (>= (* (- x 0.99999) (- x 0.999991)) 0.0))"
+        "(maximize x)(check-sat)(get-objectives)";
+    char const* expected = "sat\n(objectives\n (x (+ 1.0 (* (- 1.0) epsilon)))\n)\n";
+    for (unsigned seed = 0; seed < 32; ++seed) {
+        scoped_global_param _seed("smt.random_seed", std::to_string(seed).c_str());
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string response = Z3_eval_smtlib2_string(ctx, spec);
+        if (Z3_get_error_code(ctx) != Z3_OK || response != expected)
+            std::cout << "smt.random_seed=" << seed << "\n" << response << "\n";
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(response == expected);
+        Z3_del_context(ctx);
     }
 }
 

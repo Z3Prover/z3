@@ -4694,8 +4694,13 @@ public:
         inf_eps lp_val_no_eps(lp_val.get_infinity(), inf_rational(lp_val.get_rational()));
         switch (nla_st) {
         case FC_DONE:
-            // NLA satisfied: keep the optimal assignment, return LP value
-            blocker = mk_gt(v);
+            // NLA satisfied: return the LP value with a blocker for that value.
+            // The column of v cannot be used for the blocker: check_nla can
+            // re-solve the LP (bound optimization of the monomial variables),
+            // and with a model from nlsat the LP columns are not a model.
+            // A blocker above the returned value lets the optimizer refute
+            // the gap between them and report the returned value as optimal.
+            blocker = mk_gt(v, lp_ival);
             result = lp_val_no_eps;
             st = lp::lp_status::FEASIBLE;
             return true;
@@ -4762,12 +4767,8 @@ public:
         return max_result(v, vi, term_max, st, blocker);
     }
 
-    expr_ref mk_gt(theory_var v) {
-        lp::impq val = get_ivalue(v);
-        return mk_gt(v, val);
-    }
-
-    // Overload: create blocker from a saved impq value (used when x has been restored)
+    // Create a blocker from a saved impq value. The current column of v is not
+    // used: x may have been restored or changed since the value was computed.
     expr_ref mk_gt(theory_var v, lp::impq const& val) {
         expr* obj = get_expr(v);
         rational r = val.x;
