@@ -64,7 +64,7 @@ namespace {
     }
 
     static void tst_seq_proof_constructor() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         expr_ref fact(m.mk_true(), m);
@@ -93,7 +93,7 @@ namespace {
     }
 
     static void tst_proof_source_growth() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq::proof_manager dm;
         dm.set_manager(m);
@@ -122,7 +122,7 @@ namespace {
     }
 
     static void tst_constraint_proofs() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         arith_util au(m);
@@ -198,7 +198,7 @@ namespace {
 
     static void tst_assumption_contexts() {
         for (bool external_first : {false, true}) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             reg_decl_plugins(m);
             seq_util u(m);
             trail_stack trail;
@@ -246,7 +246,7 @@ namespace {
     }
 
     static void tst_seq_proof_checker() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         proof_checker checker(m);
@@ -324,7 +324,7 @@ namespace {
 
     static void tst_split_coverage() {
         for (unsigned kind = 0; kind < 5; ++kind) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             reg_decl_plugins(m);
             scoped_rlimit limit(m.limit(), 1000000);
             seq_util u(m);
@@ -452,7 +452,7 @@ namespace {
 
     static void tst_balanced_split_coverage() {
         for (int kind : {-1, 0, 1}) {
-            ast_manager m(PGM_ENABLED);
+            ast_manager m(ast_config{PGM_ENABLED});
             reg_decl_plugins(m);
             seq_util u(m);
             arith_util a(m);
@@ -522,7 +522,7 @@ namespace {
     }
 
     static void tst_diseq_split_coverage() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         arith_util a(m);
@@ -605,7 +605,7 @@ namespace {
 
     static void tst_completion_fallback() {
         for (bool enabled : {false, true}) {
-            ast_manager m(enabled ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{enabled ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             scoped_rlimit limit(m.limit(), 1000000);
             seq_util u(m);
@@ -669,7 +669,7 @@ namespace {
     }
 
     static void tst_nseq_proof() {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         params_ref p;
@@ -727,7 +727,7 @@ namespace {
     }
 
     static void tst_stoi_reentrant_axioms(bool proofs = false) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         arith_util a(m);
@@ -1545,7 +1545,7 @@ namespace {
     // Shared variable forced equal to two different constants.
     // Exercises Nielsen splitting and backtracking before reporting unsat.
     static void tst_branch_then_unsat(bool track_proofs = false) {
-        ast_manager m(track_proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{track_proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         seq_util u(m);
         sort* s = u.str.mk_string_sort();
@@ -2271,7 +2271,7 @@ namespace {
     static void check_nseq_candidate_model(char const* input, bool require_sat = true, char const* scoped_integer = nullptr,
                                           unsigned budget = 1000000, char const* logic = "QF_SLIA", bool proofs = false,
                                           unsigned seed = 0) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         scoped_rlimit limit(m.limit(), budget);
         cmd_context cmd(false, &m);
@@ -2317,7 +2317,7 @@ namespace {
 
     static void check_nseq_unsat(char const* input, unsigned budget = 1000000,
                                  std::initializer_list<char const*> proof_rules = {}) {
-        ast_manager m(proof_rules.size() ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proof_rules.size() ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         scoped_rlimit limit(m.limit(), budget);
         cmd_context cmd(false, &m);
@@ -2504,6 +2504,16 @@ namespace {
             (assert (<= (str.len x) 4294967296))
             (assert (str.in_re x (re.+ (str.to_re "aa"))))
         )");
+        // mem_monadic_split meets x's satisfying live state (|x| = 1) only
+        // after 255 failing ones, each costing 782 budget units: more than
+        // one shared budget allows. The disequation keeps mem_leaf_split
+        // from deciding the memberships first.
+        std::string input = "(declare-const x String)(declare-const y String)(declare-const z String)"
+                            "(assert (str.in_re (str.++ x \"" + std::string(781, 'a') + "\" y)"
+                            " (re.* ((_ re.loop 256 256) (re.union (str.to_re \"a\") (str.to_re \"b\"))))))"
+                            "(assert (str.in_re x ((_ re.loop 1 1) (re.union (str.to_re \"a\") (str.to_re \"b\")))))"
+                            "(assert (not (= z \"c\")))";
+        check_nseq_candidate_model(input.c_str(), true, nullptr, 10000000);
     }
 
     static void tst_nseq_large_witness_models() {
@@ -2546,7 +2556,7 @@ namespace {
         };
         for (bool proofs : {false, true}) {
             for (char const* input : cases) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 scoped_rlimit limit(m.limit(), 100000);
                 cmd_context cmd(false, &m);
@@ -2597,7 +2607,7 @@ namespace {
                     predicate += kind == 2 ? mapped_s + " " + mapped_p : mapped_p + " " + mapped_s;
                     predicate += ")";
                     input += "(assert (not " + predicate + "))";
-                    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                     reg_decl_plugins(m);
                     scoped_rlimit limit(m.limit(), 4000000);
                     cmd_context cmd(false, &m);
@@ -3144,7 +3154,7 @@ namespace {
 
     static void tst_nseq_narrow_ubv_conversion() {
         for (bool proofs : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             seq_util u(m);
             bv_util bv(m);
@@ -3183,7 +3193,7 @@ namespace {
     static void tst_nseq_ubv_cancellation() {
         for (bool proofs : {false, true}) {
             for (unsigned budget : {256u, 512u, 1024u, 2048u, 4096u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 seq_util u(m);
                 bv_util bv(m);
@@ -3257,7 +3267,7 @@ namespace {
             for (bool proofs : {false, true}) {
                 unsigned interruptions = 0;
                 for (unsigned budget : {16u, 64u, 256u, 1024u, 4096u}) {
-                    ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                     reg_decl_plugins(m);
                     cmd_context cmd(false, &m);
                     std::istringstream is(input);

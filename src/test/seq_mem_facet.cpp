@@ -306,7 +306,7 @@ namespace {
         static ast_manager& init_plugins(ast_manager& m) { reg_decl_plugins(m); return m; }
 
         fixture(bool extract_witness = true, bool proofs = false) :
-            m(proofs ? PGM_ENABLED : PGM_DISABLED),
+            m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED}),
             u((init_plugins(m), m)), a(m), rw(m),
             ac(m, u, trail),
             tree(trail, m.limit()),
@@ -647,6 +647,35 @@ namespace {
         ENSURE(solve_mem(f, [&](seq::eq_tree::node* root) {
             root->facet_as<seq::mem_facet>(f.mem_id).add(seq::str_mem(f.m, term, seq::view::membership(re, f.m)));
         }, 16) == stx::search_result::sat);
+    }
+
+    // x . a^L . y in ((a|b)^N)* has one branch per live state of x, each
+    // costing L+1 budget units. The budget bounds the search for one branch,
+    // so all N branches are enumerated although they do not fit into a
+    // single budget, and the enumeration then ends exhausted, not given up.
+    static void tst_mem_split_budget_per_branch() {
+        fixture f;
+        unsigned const N = 8, L = 10;
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        expr_ref a(f.u.re.mk_to_re(f.u.str.mk_string(zstring("a"))), f.m);
+        expr_ref b(f.u.re.mk_to_re(f.u.str.mk_string(zstring("b"))), f.m);
+        expr_ref ab(f.u.re.mk_union(a, b), f.m);
+        expr_ref block(f.u.re.mk_loop(ab, N, N), f.m);
+        expr_ref re(f.u.re.mk_star(block), f.m);
+        sort* s = f.u.str.mk_string_sort();
+        expr_ref_vector str(f.m);
+        str.push_back(f.m.mk_fresh_const("x", s));
+        for (unsigned i = 0; i < L; ++i)
+            str.push_back(f.u.str.mk_unit(f.u.mk_char('a')));
+        str.push_back(f.m.mk_fresh_const("y", s));
+        seq::mem_split split(f.m, f.u, f.rw, mf.live());
+        split.set_budget(2 * (L + 1));
+        auto it = split.iterate(str, seq::view::membership(re, f.m));
+        seq::mem_split::branch br;
+        unsigned branches = 0;
+        while (it.next(br))
+            ++branches;
+        ENSURE(branches == N && !it.gave_up());
     }
 
     static void tst_root_refute_before_equation_substitution() {
@@ -1758,6 +1787,7 @@ void tst_seq_mem_facet() {
     tst_single_var_sat();
     tst_clone_active_memberships();
     tst_two_var_monadic_sat();
+    tst_mem_split_budget_per_branch();
     tst_symbolic_unit_reach(false);
     tst_symbolic_unit_reach(true);
     tst_root_refute_before_equation_substitution();

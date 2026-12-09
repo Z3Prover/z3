@@ -70,6 +70,7 @@ namespace euf {
         m_eargs(m),
         m_expr_trail(m),
         m_consequences(m),
+        m_replaced(m),
         m_canonical_proofs(m),
         // m_infer_patterns(m, m_smt_params),
         m_deps(m),
@@ -536,6 +537,7 @@ namespace euf {
             body.push_back(x);
         } 
         else if (m.is_or(f)) {
+            // the equality follows when the other disjuncts are false.
             for (auto arg : *to_app(f)) {
                 if (m.is_eq(arg)) {
                     if (head)
@@ -543,7 +545,7 @@ namespace euf {
                     head = arg;
                 }
                 else
-                    body.push_back(arg);
+                    body.push_back(mk_not(m, arg));
             }
             if (!head)
                 return;
@@ -885,6 +887,7 @@ namespace euf {
             auto [f, p, d] = m_fmls[i]();
             expr_dependency_ref dep(d, m);
             proof_ref pr(p, m);
+            unsigned num_replaced = m_replaced.size();
             expr_ref g = canonize_fml(f, pr, dep);
             if (g != f) {
                 m_fmls.update(i, dependent_expr(m, g, pr, dep));
@@ -892,8 +895,90 @@ namespace euf {
                 IF_VERBOSE(2, verbose_stream() << mk_bounded_pp(f, m, 3) << " -> " << mk_bounded_pp(g, m, 3) << "\n");
                 update_has_new_eq(g);
             }
+            else
+                m_replaced.shrink(num_replaced);
             CTRACE(euf_completion, g != f, tout << mk_bounded_pp(f, m) << " -> " << mk_bounded_pp(g, m) << "\n");
+            // a goal that became false needs no definitions; it may also have dropped its other formulas.
+            if (m_fmls.inconsistent()) {
+                m_replaced.reset();
+                return;
+            }
         }
+        add_definitions(sz);
+    }
+
+    //
+    // The canonical form of a formula replaces sub-terms by the canonical terms of their classes.
+    // It implies the formula only together with the equalities between the replaced sub-terms and
+    // their canonical terms. The other canonical forms do not imply these equalities when
+    // - the formula justifies them itself, such as p = true for the formula (or p false), or
+    // - they rely on merges that are not justified by an equation of the goal, such as theory axioms,
+    //   equalities inferred by theory plugins, heads of conditional rules and instances of quantifiers.
+    // Therefore assert, for every replaced sub-term t with canonical term c, that t with
+    // canonical arguments equals c, and justify the canonical arguments of t in the same way.
+    //
+    void completion::add_definitions(unsigned sz) {
+        // a definition is redundant if it is already asserted without dependencies.
+        // The formulas are pinned: a goal splits and drops formulas that are added to it.
+        obj_hashtable<expr> asserted;
+        expr_ref_vector pinned(m);
+        auto is_redundant = [&](expr* f, expr_dependency* d) {
+            if (m.is_true(f) || asserted.contains(f))
+                return true;
+            if (!d) {
+                asserted.insert(f);
+                pinned.push_back(f);
+            }
+            return false;
+            };
+        if (!m_replaced.empty()) {
+            for (unsigned i = qhead(); i < sz; ++i) {
+                auto [f, p, d] = m_fmls[i]();
+                if (m.is_and(f))
+                    for (expr* arg : *to_app(f))
+                        is_redundant(arg, d);
+                is_redundant(f, d);
+            }
+        }
+        expr_mark visited;
+        for (unsigned i = 0; i < m_replaced.size(); ++i) {
+            expr* t = m_replaced.get(i);
+            if (visited.is_marked(t) || !is_app(t))
+                continue;
+            visited.mark(t);
+            proof_ref pr(m);
+            expr_dependency_ref dep(m);
+            expr_ref c = get_canonical(t, pr, dep);
+            if (c == t)
+                continue;
+            expr_ref_vector args(m), prs(m);
+            bool change = false;
+            if (pr)
+                prs.push_back(pr);
+            for (expr* arg : *to_app(t)) {
+                proof_ref pr1(m);
+                args.push_back(get_canonical(arg, pr1, dep));
+                if (arg == args.back())
+                    continue;
+                change = true;
+                m_replaced.push_back(arg);
+                if (pr1)
+                    prs.push_back(pr1);
+            }
+            expr_ref s(t, m);
+            if (change)
+                s = m_rewriter.mk_app(to_app(t)->get_decl(), args.size(), args.data());
+            expr_ref def = m_rewriter.mk_eq(s, c);
+            if (is_redundant(def, dep))
+                continue;
+            if (m.proofs_enabled()) {
+                prs.push_back(def);
+                pr = m.mk_app(symbol("euf"), prs.size(), prs.data(), m.mk_proof_sort());
+            }
+            IF_VERBOSE(2, verbose_stream() << "define " << mk_bounded_pp(def, m, 3) << "\n");
+            m_fmls.add(dependent_expr(m, def, pr, dep));
+        }
+        m_replaced.reset();
     }
 
     bool completion::is_new_eq(expr* a, expr* b) {
@@ -1008,7 +1093,7 @@ namespace euf {
                 auto _seq1 = m_rewriter.mk_eq(x1, y1);
                 r = mk_and(_seq0, _seq1);
             }
-            if (x1 == y1)
+            else if (x1 == y1)
                 r = expr_ref(m.mk_true(), m);
             else {
                 auto c = get_canonical(x, pr3, d);
@@ -1062,23 +1147,27 @@ namespace euf {
         if (!is_app(f))
             return expr_ref(f, m); // todo could normalize ground expressions under quantifiers
 
-        m_eargs.reset();
+        // m_eargs is used by get_canonical when it has to compute canonical terms.
+        expr_ref_vector eargs(m);
         bool change = false;
         expr_ref_vector prs(m);
         for (expr* arg : *to_app(f)) {
             proof_ref pr1(m);
-            m_eargs.push_back(get_canonical(arg, pr1, d));
-            change |= arg != m_eargs.back();
-            if (arg != m_eargs.back() && pr1)
+            eargs.push_back(get_canonical(arg, pr1, d));
+            if (arg == eargs.back())
+                continue;
+            change = true;
+            m_replaced.push_back(arg);
+            if (pr1)
                 prs.push_back(pr1);
         }
         expr_ref r(m);
         if (m.is_eq(f))
-            r = m_rewriter.mk_eq(m_eargs.get(0), m_eargs.get(1));
+            r = m_rewriter.mk_eq(eargs.get(0), eargs.get(1));
         else if (!change)
             return expr_ref(f, m);
         else
-            r = expr_ref(m_rewriter.mk_app(to_app(f)->get_decl(), m_eargs.size(), m_eargs.data()), m);
+            r = expr_ref(m_rewriter.mk_app(to_app(f)->get_decl(), eargs.size(), eargs.data()), m);
         if (m.proofs_enabled()) {
             prs.push_back(r);
             pr = m.mk_app(symbol("euf"), prs.size(), prs.data(), m.mk_proof_sort());
@@ -1143,6 +1232,11 @@ namespace euf {
         enode* n = m_egraph.find(f);
         if (!n) n = mk_enode(f);
         enode* r = n->get_root();
+        if (!get_canonical(r)) {
+            // the class of r was not reached from the nodes that add_egraph queued for canonization.
+            m_nodes_to_canonize.push_back(r);
+            map_canonical();
+        }
         d = m.mk_join(d, explain_eq(n, r));
         d = m.mk_join(d, m_deps.get(r->get_id(), nullptr));
         if (m.proofs_enabled()) {
@@ -1150,8 +1244,8 @@ namespace euf {
             if (get_canonical_proof(r))
                 pr = m.mk_transitivity(pr, get_canonical_proof(r));
         }
-        expr* c = get_canonical(r);
-        return expr_ref(c ? c : r->get_expr(), m);
+        SASSERT(get_canonical(r));
+        return expr_ref(get_canonical(r), m);
     }
 
     expr* completion::get_canonical(enode* n) {
@@ -1303,7 +1397,7 @@ namespace euf {
             return;
         for (unsigned i = 0; i < m_nodes_to_canonize.size(); ++i) {
             enode* n = m_nodes_to_canonize[i]->get_root();
-            if (n->is_marked1())
+            if (n->is_marked1() || get_canonical(n))
                 continue;
             n->mark1();
             roots.push_back(n);
@@ -1317,12 +1411,14 @@ namespace euf {
             TRACE(euf_completion, tout << "rep " << m_egraph.bpp(n) << " -> " << m_egraph.bpp(rep) << "\n";
             for (enode* k : enode_class(n)) tout << m_egraph.bpp(k) << "\n";);
             m_todo.push_back(n->get_expr());
-            for (enode* arg : enode_args(n)) {
+            // the canonical term of n is built from the canonical terms of the arguments of rep.
+            for (enode* arg : enode_args(rep)) {
                 arg = arg->get_root();
                 if (!arg->is_marked1())
                     m_nodes_to_canonize.push_back(arg);
             }
         }
+        m_nodes_to_canonize.reset();
         for (enode* r : roots)
             r->unmark1();
 

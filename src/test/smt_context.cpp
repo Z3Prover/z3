@@ -138,7 +138,7 @@ static void check_nseq_bounded_replace_search() {
 }
 
 static void check_nseq_ambient_literal_proof() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     smt_params params;
@@ -192,7 +192,7 @@ static void check_nseq_ambient_literal_proof() {
 }
 
 static void check_nseq_ambient_bound_dependencies() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     seq_util u(m);
     arith_util a(m);
@@ -226,7 +226,7 @@ static void check_arithmetic_normalization() {
     for (char const* solver : {"auto", "seq", "nseq"}) {
         for (bool proofs : {false, true}) {
             for (lbool arith_lhs : {l_undef, l_false, l_true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 arith_util arith(m);
                 params_ref p;
@@ -247,7 +247,7 @@ static void check_arithmetic_normalization() {
                 expr* lhs = nullptr, *rhs = nullptr;
                 VERIFY(m.is_eq(formulas.get_formula(0), lhs, rhs));
                 bool normalized = arith.is_zero(lhs) || arith.is_zero(rhs);
-                VERIFY(normalized == (arith_lhs == l_true));
+                VERIFY(normalized);
                 if (proofs) {
                     proof_checker checker(m);
                     expr_ref_vector side_conditions(m);
@@ -275,7 +275,7 @@ static void check_nseq_symbolic_ncontains() {
     for (bool proofs : {false, true}) {
         for (bool suffix : {false, true}) {
             for (char const* constraint : constraints) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = "(declare-const x String)"
@@ -345,7 +345,7 @@ static void check_case_split_relevant_first() {
 
 static void check_late_equality_justification() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -1370,7 +1370,7 @@ static void check_array_index_dependencies() {
         for (unsigned backend = 0; backend < 3; ++backend) {
             bool sat_smt = backend == 2;
             auto mode = backend == 1 ? PGM_ENABLED : PGM_DISABLED;
-            ast_manager m(mode);
+            ast_manager m(ast_config{mode});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(input);
@@ -1524,7 +1524,7 @@ static void check_nseq_quantified_decompositions() {
     for (char const* input : inputs) {
         for (bool proofs : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(input);
@@ -1747,7 +1747,7 @@ static void check_nseq_shared_ite_model() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (unsigned relevancy : {0u, 2u}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::istringstream is(
@@ -1792,7 +1792,7 @@ static void check_nseq_shared_ite_model() {
 static void check_nseq_nested_index_replace() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(R"(
@@ -1909,7 +1909,7 @@ static void check_nseq_binary_digit_reconciliation() {
     for (bool proofs : {false, true}) {
         for (bool regular : {false, true}) {
             for (bool substr : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string dx = substr ? "(str.substr x (- (str.len x) 1) 1)" :
@@ -2002,7 +2002,7 @@ static void check_nseq_generic_contains_regex() {
                 lambda_membership + "(assert (= (seq.len t) 0))",
             };
             for (unsigned i = 0; i < std::size(cases); ++i) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 cmd_context cmd(false, &m);
                 std::string input = std::string("(declare-const t (Seq ") +
@@ -2354,7 +2354,7 @@ static void check_qsat_proofs() {
     };
     for (bool proofs : {false, true}) {
         for (auto const& test : cases) {
-            ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+            ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
             std::istringstream is(test.input);
@@ -2393,7 +2393,7 @@ static void check_qsat_proofs() {
 
 static void check_qe_rec_proofs() {
     for (bool proofs : {false, true}) {
-        ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+        ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
         cmd_context cmd(false, &m);
         std::istringstream is(
@@ -2443,7 +2443,7 @@ static void check_qe_rec_proofs() {
 }
 
 static void check_proof_mode_guards() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     tactic_manager tactics;
     install_tactics(tactics);
@@ -2616,7 +2616,7 @@ public:
 
 static void check_solver2tactic_proof_mode() {
     for (bool parent_converter : {false, true}) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         goal_ref g = alloc(goal, m, true, false, false);
         expr_ref a(m.mk_const("a", m.mk_bool_sort()), m);
@@ -2646,7 +2646,7 @@ static void check_solver2tactic_proof_mode() {
 }
 
 static void check_horn_proof_mode() {
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
@@ -2701,7 +2701,7 @@ static void check_proof_mode_compositions() {
         {"quasi-macros", false}, {"quasi-macros", true}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -2742,7 +2742,7 @@ static void check_proof_mode_compositions() {
         }
     }
 
-    ast_manager m(PGM_ENABLED);
+    ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
     arith_util a(m);
     expr_ref x(m.mk_const(symbol("x"), a.mk_real()), m);
@@ -2768,7 +2768,7 @@ static void check_proof_mode_sls() {
     for (char const* name : {"qfbv-sls", "sls-smt"}) {
         for (bool proofs : {false, true}) {
             for (bool satisfiable : {false, true}) {
-                ast_manager m(proofs ? PGM_ENABLED : PGM_DISABLED);
+                ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
                 reg_decl_plugins(m);
                 tactic_manager tactics;
                 install_tactics(tactics);
@@ -2834,7 +2834,7 @@ static void check_proof_mode_fallbacks() {
                 " (and (>= (+ a b) 0.0) (<= b 0.0)))))"}
     };
     for (auto const& test : cases) {
-        ast_manager m(PGM_ENABLED);
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         tactic_manager tactics;
         install_tactics(tactics);
@@ -2990,7 +2990,6 @@ static void check_elim_predicates_named_assertions() {
             ast_manager m;
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
-            install_tactics(cmd);
             cmd.set_solver_factory(mk_smt_strategic_solver_factory());
             std::ostringstream out;
             cmd.set_regular_stream(out);
@@ -3022,7 +3021,6 @@ static void check_elim_predicates_named_assertions() {
             ast_manager m;
             reg_decl_plugins(m);
             cmd_context cmd(false, &m);
-            install_tactics(cmd);
             cmd.set_solver_factory(mk_smt_strategic_solver_factory());
             std::ostringstream out;
             cmd.set_regular_stream(out);

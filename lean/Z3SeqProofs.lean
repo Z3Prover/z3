@@ -59,4 +59,13 @@ import Z3SeqProofs.SeqRegular.Compile
 import Z3SeqProofs.SeqRegular.Definitions
 import Z3SeqProofs.SeqRegular.Reduce
 import Z3SeqProofs.SeqRegular.Instance
+import Z3SeqProofs.NSeq.Reach
+import Z3SeqProofs.NSeq.LightAntimirov
+import Z3SeqProofs.NSeq.Word
+import Z3SeqProofs.NSeq.Constraint
+import Z3SeqProofs.NSeq.ViewProduct
+import Z3SeqProofs.NSeq.MemSplit
+import Z3SeqProofs.NSeq.Monadic
+import Z3SeqProofs.NSeq.ProfileAbs
+import Z3SeqProofs.NSeq.LetterCount
 import Z3SeqProofs.Example

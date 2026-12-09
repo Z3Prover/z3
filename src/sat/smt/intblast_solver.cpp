@@ -502,6 +502,7 @@ namespace intblast {
             value = n->get_expr();
         else if (to_app(n->get_expr())->get_family_id() == bv.get_family_id()) {
             bv_rewriter rw(m);
+            rw.set_mkbv2num(true);
             expr_ref_vector args(m);
             for (auto arg : euf::enode_args(n))
                 args.push_back(values.get(arg->get_root_id()));

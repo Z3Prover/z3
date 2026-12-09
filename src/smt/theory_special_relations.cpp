@@ -103,13 +103,16 @@ namespace smt {
     }
 
     /**
-       \brief for term := next(next(a,b),c) for relation f
-       assert f(term,c) or term != c
-       assert f(term,c) or term != next(a,b)
-       assert f(term,c) or term != b
-       assert f(term,c) or term != a
+       \brief for term := next(next(a,b),b) for relation f,
+       where tc is the literal TC(f)(next(a,b),b)
+       assert tc => f(next(a,b),b) or term != b
+       assert tc => f(next(a,b),b) or term != next(a,b)
+       assert tc => f(next(a,b),b) or term != a
+       The terms a, next(a,b), next(next(a,b),b) are different because
+       they are taken as successive nodes on a shortest path to b.
+       The axioms depend on tc: next(a,b) is unconstrained when a does not reach b.
      */
-    void theory_special_relations::internalize_next(func_decl* f, app* term) {
+    void theory_special_relations::internalize_next(func_decl* f, literal tc, app* term) {
         ast_manager& m = get_manager();
         func_decl* nxt = term->get_decl();
         expr* src = term->get_arg(0);
@@ -118,12 +121,16 @@ namespace smt {
         ensure_enode(term);
         ensure_enode(f_rel);
         literal f_lit = ctx.get_literal(f_rel);
-        src = term;
-        while (to_app(src)->get_decl() == nxt) {
-            dst = to_app(src)->get_arg(1);
+        auto add_diseq = [&](expr* t) {
+            literal eq = mk_eq(term, t, false);
+            ctx.mark_as_relevant(eq);
+            ctx.mk_th_axiom(get_id(), ~tc, f_lit, ~eq);
+        };
+        add_diseq(dst);
+        add_diseq(src);
+        while (is_app(src) && to_app(src)->get_decl() == nxt && to_app(src)->get_arg(1) == dst) {
             src = to_app(src)->get_arg(0);
-            ctx.mk_th_axiom(get_id(), f_lit, ~mk_eq(term, src, false));
-            ctx.mk_th_axiom(get_id(), f_lit, ~mk_eq(term, dst, false));
+            add_diseq(src);
         }
     }
 
@@ -143,7 +150,18 @@ namespace smt {
         if (!m_relations.find(atm->get_decl(), r)) {
             r = alloc(relation, m_util.get_property(atm), atm->get_decl(), m);
             m_relations.insert(atm->get_decl(), r);
-            for (unsigned i = 0; i < m_atoms_lim.size(); ++i) r->push();
+            // the relation can be created during search, after equalities were asserted.
+            // They are added in the scopes where they were asserted.
+            unsigned j = 0;
+            for (unsigned i = 0; i <= m_atoms_lim.size(); ++i) {
+                unsigned lim = i < m_eqs_lim.size() ? m_eqs_lim[i] : m_eqs.size();
+                for (; j < lim; ++j) {
+                    auto const& e = m_eqs[j];
+                    r->new_eq_eh(e.m_eq, e.m_v1, e.m_v2);
+                }
+                if (i < m_atoms_lim.size())
+                    r->push();
+            }
         }
         expr* arg0 = atm->get_arg(0);
         expr* arg1 = atm->get_arg(1);
@@ -163,7 +181,8 @@ namespace smt {
             ctx.internalize(e, false);
         enode * n = ctx.get_enode(e);
         theory_var v = n->get_th_var(get_id());
-        if (null_theory_var == v) {
+        // a root can inherit the variable of a node it is merged with. It is not a variable for e.
+        if (!is_attached_to_var(n)) {
             v = theory::mk_var(n);
             TRACE(special_relations, tout << "v" << v << " := " << mk_pp(e, get_manager()) << "\n";);
             ctx.attach_th_var(n, this, v);
@@ -175,6 +194,7 @@ namespace smt {
         expr* t1 = get_expr(v1);
         expr* t2 = get_expr(v2);
         literal eq = mk_eq(t1, t2, false);
+        m_eqs.push_back({ eq, v1, v2 });
         for (auto const& kv : m_relations) {
             relation& r = *kv.m_value;
             if (!r.new_eq_eh(eq, v1, v2)) {
@@ -301,6 +321,29 @@ namespace smt {
         }
 
         //
+        // A transitive relation is its own closure: TC(R)xy <=> Rxy.
+        // This holds for the other special relations and for nested closures.
+        // The theory of R decides the atoms.
+        //
+        if (is_transitive(f)) {
+            unsigned sz = r.m_asserted_atoms.size();
+            for (unsigned i = 0; i < sz; ++i) {
+                atom& a = *r.m_asserted_atoms[i];
+                expr_ref f_app(m.mk_app(f, get_expr(a.v1()), get_expr(a.v2())), m);
+                ensure_enode(f_app);
+                literal f_lit = ctx.get_literal(f_app);
+                ctx.mark_as_relevant(f_lit);
+                if (!a.phase())
+                    f_lit.neg();
+                if (ctx.get_assignment(f_lit) != l_true) {
+                    ctx.mk_th_axiom(get_id(), ~a.explanation(), f_lit);
+                    new_assertion = true;
+                }
+            }
+            return new_assertion ? l_false : l_true;
+        }
+
+        //
         // Ensure that  TC(R)xy -> Rxz1 Rz1z2 .. Rzky
         //
         // if not Rxy and no path in graph:
@@ -335,16 +378,21 @@ namespace smt {
                 literal f_lit = ctx.get_literal(f_app);
                 ctx.mark_as_relevant(f_lit);
                 switch (ctx.get_assignment(f_lit)) {
-                case l_true:
-                    SASSERT(new_assertion);
+                case l_true: {
+                    // R(x,y) was not relevant when the edges of r_graph were collected.
+                    r_graph.init_var(r1);
+                    r_graph.init_var(r2);
+                    literal_vector ls;
+                    r_graph.enable_edge(r_graph.add_edge(r1, r2, s_integer(0), ls));
                     break;
+                }
                 case l_false: {
                     //
                     // Add the axioms:
                     //  TC(R)(x,y) => R(x,y) or TC(R)(next(x,y),y) 
                     //  TC(R)(x,y) => R(x,y) or R(x,next(x,y))
-                    // R(x,y) or next(x,y) != x
-                    // R(x,y) or next(x,y) != y, 
+                    //  TC(R)(x,y) => R(x,y) or next(x,y) != x
+                    //  TC(R)(x,y) => R(x,y) or next(x,y) != y,
                     // and recursively on all next subterms of x.
                     // Add the literal R(next(x,y),y) - set case split preference to true.
                     //
@@ -352,7 +400,7 @@ namespace smt {
                     //
                     
                     app_ref next(r.next(arg1, arg2), m);
-                    internalize_next(f, next);
+                    internalize_next(f, literal(bv), next);
                     expr_ref a2next(m.mk_app(f, arg1, next), m);
                     expr_ref next2b(m.mk_app(tcf, next, arg2), m);
                     expr_ref next_b(m.mk_app(f, next, arg2), m);
@@ -366,24 +414,13 @@ namespace smt {
                     }
                     ctx.mk_th_axiom(get_id(), ~literal(bv), f_lit, a2next_l);
                     ctx.mk_th_axiom(get_id(), ~literal(bv), f_lit, next2b_l);
-                    expr* nxt = next;
-                    while (r.is_next(nxt)) {
-                        expr* left  = to_app(nxt)->get_arg(0);
-                        expr* right = to_app(nxt)->get_arg(1);
-                        literal eq1 = mk_eq(next, left,  false);
-                        literal eq2 = mk_eq(next, right, false);
-                        ctx.mark_as_relevant(eq1);
-                        ctx.mark_as_relevant(eq2);
-                        ctx.assign(~eq1, nullptr);
-                        ctx.assign(~eq2, nullptr);
-                        nxt = left;
-                    }
                     ctx.set_true_first_flag(ctx.get_literal(next_b).var());
                     new_assertion = true;
                     break;
                 }
                 case l_undef:
-                    ctx.set_true_first_flag(bv);
+                    // prefer the edge R(x,y) over a path with new nodes.
+                    ctx.set_true_first_flag(f_lit.var());
                     TRACE(special_relations, tout << f_app << " is undefined\n";);
                     new_assertion = true;
                     break;
@@ -394,7 +431,58 @@ namespace smt {
             TRACE(special_relations, tout << "new assertion\n";);
             return l_false;
         }
-        return final_check_po(r);
+        return final_check_tc_neg(r);
+    }
+
+    /**
+       \brief Ensure that not TC(R)xy is consistent with the asserted TC(R) atoms:
+       there is no path TC(R)xz1, TC(R)z1z2, .., TC(R)zky.
+       The transitive closure is not reflexive: a path contains at least one atom.
+       Paths are therefore searched over the asserted atoms modulo equalities
+       and not in r.m_graph, where equalities are edges.
+     */
+    lbool theory_special_relations::final_check_tc_neg(relation& r) {
+        graph tc_graph;
+        for (atom* ap : r.m_asserted_atoms) {
+            atom& a = *ap;
+            if (!a.phase())
+                continue;
+            theory_var v1 = get_representative(a.v1());
+            theory_var v2 = get_representative(a.v2());
+            tc_graph.init_var(v1);
+            tc_graph.init_var(v2);
+            literal_vector ls;
+            ls.push_back(a.explanation());
+            tc_graph.enable_edge(tc_graph.add_edge(v1, v2, s_integer(0), ls));
+        }
+        for (atom* ap : r.m_asserted_atoms) {
+            atom& a = *ap;
+            if (a.phase())
+                continue;
+            theory_var v1 = get_representative(a.v1());
+            theory_var v2 = get_representative(a.v2());
+            if (!tc_graph.can_reach(v1, v2))
+                continue;
+            r.m_explanation.reset();
+            VERIFY(tc_graph.find_shortest_reachable_path(v1, v2, tc_graph.get_timestamp(), r));
+            r.m_explanation.push_back(a.explanation());
+            literal_vector const& lits = r.m_explanation;
+            // the arguments of consecutive atoms on the path are equal to the same representative.
+            svector<enode_pair> eqs;
+            for (literal lit : lits) {
+                atom& b = *m_bool_var2atom[lit.var()];
+                for (theory_var v : { b.v1(), b.v2() })
+                    if (v != get_representative(v))
+                        eqs.push_back(enode_pair(get_enode(v), get_enode(get_representative(v))));
+            }
+            TRACE(special_relations, ctx.display_literals_verbose(tout << "check tc conflict\n", lits) << "\n";);
+            ctx.set_conflict(
+                ctx.mk_justification(
+                    ext_theory_conflict_justification(
+                        get_id(), ctx, lits.size(), lits.data(), eqs.size(), eqs.data())));
+            return l_false;
+        }
+        return l_true;
     }
 
 
@@ -674,6 +762,7 @@ namespace smt {
             kv.m_value->push();
         }
         m_atoms_lim.push_back(m_atoms.size());
+        m_eqs_lim.push_back(m_eqs.size());
     }
 
     void theory_special_relations::pop_scope_eh(unsigned num_scopes) {
@@ -683,6 +772,8 @@ namespace smt {
         unsigned new_lvl = m_atoms_lim.size() - num_scopes;
         del_atoms(m_atoms_lim[new_lvl]);
         m_atoms_lim.shrink(new_lvl);
+        m_eqs.shrink(m_eqs_lim[new_lvl]);
+        m_eqs_lim.shrink(new_lvl);
         theory::pop_scope_eh(num_scopes);
     }
 
@@ -1161,13 +1252,150 @@ namespace smt {
                 init_model_po(*kv.m_value, m, true);
                 break;
             case sr_tc:
-                init_model_po(*kv.m_value, m, true);                
+                // built by finalize_model from the interpretation of the base relation.
                 break;
             default:
                 // other 28 combinations of 0x1F
                 NOT_IMPLEMENTED_YET();
             }
         }
+    }
+
+    void theory_special_relations::finalize_model(model_generator & mg) {
+        func_decl_set done;
+        for (auto const& kv : m_relations)
+            if (kv.m_value->m_property == sr_tc)
+                init_model_tc(kv.m_value->decl(), mg, done);
+    }
+
+    /**
+       \brief the special relations over a Boolean range are transitive:
+       partial, linear, piecewise linear and tree orders, and transitive closures.
+     */
+    bool theory_special_relations::is_transitive(func_decl* f) const {
+        return m_util.is_special_relation(f) && !m_util.is_ac(f);
+    }
+
+    /**
+       \brief the closure of a partial, linear, piecewise linear or tree order is the order, it is reflexive.
+       For TC(TC(f)) it is the closure of f.
+     */
+    bool theory_special_relations::is_reflexive_tc(func_decl* tcf) const {
+        func_decl* f = m_util.get_relation(tcf);
+        while (m_util.is_tc(f))
+            f = m_util.get_relation(f);
+        return is_transitive(f);
+    }
+
+    /**
+       \brief the interpretation of an uninterpreted relation f is a finite table
+       when it has no else value or the else value is false.
+       It is not when f is a macro, the macros are added to the model after the theories.
+     */
+    bool theory_special_relations::has_table_model(func_decl* f, proto_model& mdl) const {
+        if (f->get_family_id() != null_family_id)
+            return false;
+        func_interp* fi = mdl.get_func_interp(f);
+        if (fi && !fi->is_partial() && !get_manager().is_false(fi->get_else()))
+            return false;
+        expr_ref def(get_manager());
+        for (unsigned i = 0; i < ctx.get_num_macros(); ++i)
+            if (ctx.get_macro_interpretation(i, def) == f)
+                return false;
+        return true;
+    }
+
+    /**
+       \brief model for the transitive closure tcf = TC(f).
+       When f is an uninterpreted relation, the interpretation of f is fixed to the finite set
+       of pairs where f holds, and the closure is the table of pairs connected by a non-empty path of f.
+       Thus, the interpretation of the closure is exact with respect to the interpretation of f,
+       and it can be used for model-based quantifier instantiation.
+       The closure is transitive, so TC(TC(g)) = TC(g): the model of TC(g) is built first and copied.
+       In the other cases, the base relation has no finite table in the model, and the closure
+       is approximated over the asserted TC atoms.
+       Quantifiers with such closures are not safe for MBQI, see model_checker::is_safe_for_mbqi.
+     */
+    void theory_special_relations::init_model_tc(func_decl* tcf, model_generator& mg, func_decl_set& done) {
+        if (done.contains(tcf))
+            return;
+        done.insert(tcf);
+        func_decl* f = m_util.get_relation(tcf);
+        proto_model& mdl = mg.get_model();
+        func_interp* tc = nullptr;
+        if (m_util.is_tc(f)) {
+            init_model_tc(f, mg, done);
+            if (func_interp* fi = mdl.get_func_interp(f))
+                tc = fi->copy();
+        }
+        else if (is_transitive(f)) {
+            // the order is its own closure.
+            if (mdl.get_func_interp(f)) {
+                ast_manager& m = get_manager();
+                sort* s = f->get_domain(0);
+                tc = alloc(func_interp, m, 2);
+                tc->set_else(m.mk_app(f, m.mk_var(0, s), m.mk_var(1, s)));
+            }
+        }
+        else if (has_table_model(f, mdl))
+            tc = mk_tc_table(f, mdl);
+
+        if (tc)
+            mdl.register_decl(tcf, tc);
+        else if (relation* r = nullptr; m_relations.find(tcf, r))
+            init_model_po(*r, mg, is_reflexive_tc(tcf));
+    }
+
+    func_interp* theory_special_relations::mk_tc_table(func_decl* f, proto_model& mdl) {
+        ast_manager& m = get_manager();
+        func_interp* fi = mdl.get_func_interp(f);
+        if (!fi) {
+            fi = alloc(func_interp, m, 2);
+            mdl.register_decl(f, fi);
+        }
+        if (fi->is_partial())
+            fi->set_else(m.mk_false());
+
+        obj_map<expr, unsigned> node2id;
+        ptr_vector<expr> nodes;
+        vector<unsigned_vector> succ;
+        auto mk_node = [&](expr* v) {
+            unsigned id = nodes.size();
+            if (!node2id.find(v, id)) {
+                node2id.insert(v, id);
+                nodes.push_back(v);
+                succ.push_back(unsigned_vector());
+            }
+            return id;
+        };
+        for (func_entry* e : *fi) {
+            if (!m.is_true(e->get_result()))
+                continue;
+            unsigned src = mk_node(e->get_arg(0));
+            unsigned dst = mk_node(e->get_arg(1));
+            succ[src].push_back(dst);
+        }
+
+        func_interp* tc = alloc(func_interp, m, 2);
+        unsigned_vector todo;
+        bool_vector reached;
+        for (unsigned src = 0; src < nodes.size(); ++src) {
+            reached.reset();
+            reached.resize(nodes.size(), false);
+            todo.append(succ[src]);
+            while (!todo.empty()) {
+                unsigned dst = todo.back();
+                todo.pop_back();
+                if (reached[dst])
+                    continue;
+                reached[dst] = true;
+                expr* args[2] = { nodes[src], nodes[dst] };
+                tc->insert_new_entry(args, m.mk_true());
+                todo.append(succ[dst]);
+            }
+        }
+        tc->set_else(m.mk_false());
+        return tc;
     }
 
     void theory_special_relations::display(std::ostream & out) const {
@@ -1196,8 +1424,14 @@ namespace smt {
 
 
     void theory_special_relations::get_specrels(func_decl_set& rels) const {
-        for (auto [f, r] : m_relations) 
+        for (auto [f, r] : m_relations) {
             rels.insert(r->m_decl);
+            // the model of the relation under a transitive closure is fixed by init_model_tc
+            for (func_decl* g = r->m_decl; m_util.is_tc(g); ) {
+                g = m_util.get_relation(g);
+                rels.insert(g);
+            }
+        }
     }
 
 }
