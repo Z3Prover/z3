@@ -64,7 +64,7 @@ node's own log is one under the full invariant (`refuted_full_of_rel`);
 `sigVis` is the visibility of the cache signature. The facets of
 equations, disequations, memberships and `str.contains` disequations
 contribute (`seq_eq_facet.h:238` and 461, `seq_mem_facet.h:192`,
-`seq_ncontains_facet.h:152`); the last is not modelled. The others keep
+`seq_ncontains_facet.h:167`); the last is not modelled. The others keep
 the default false (`stx_search_tree.h:187`): the signature lists only the
 constraints of contributing facets (709), and a node with an unsatisfied
 facet that does not contribute is not eligible (688). The `.ari` facts
