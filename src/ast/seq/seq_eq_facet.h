@@ -134,8 +134,10 @@ namespace seq {
             expr_ref_vector  m_repl;
             eq_tree::dep_tracker m_dep;
             proof_ref        m_proof;
-            subst_entry(ast_manager& m, expr* var, expr_ref_vector const& repl, eq_tree::dep_tracker dep, proof* pr) :
-                m_var(var, m), m_repl(repl), m_dep(dep), m_proof(pr, m) {}
+            unsigned         m_scope;   // trail scope at which the entry was recorded
+            subst_entry(ast_manager& m, expr* var, expr_ref_vector const& repl, eq_tree::dep_tracker dep, proof* pr,
+                        unsigned scope = 0) :
+                m_var(var, m), m_repl(repl), m_dep(dep), m_proof(pr, m), m_scope(scope) {}
         };
         struct equation : public stx::constraint_i {
             expr_ref_vector      m_lhs;
@@ -166,6 +168,9 @@ namespace seq {
         eq_tree::dep_manager_t& m_dm;
         vector<equation>      m_eqs;
         vector<subst_entry>   m_subst;
+        // Reads of substitution entries recorded at an outer scope; see
+        // num_hidden_entailments().
+        mutable unsigned      m_num_hidden_entailments = 0;
 
     public:
         eq_facet(trail_stack& trail, ast_manager& m, seq_util& u, eq_tree::dep_manager_t& dm) :
@@ -221,7 +226,9 @@ namespace seq {
         vector<subst_entry> const& substitutions() const { return m_subst; }
 
         // Append-only substitution table used during model construction.
-        // Walking it backwards yields the newest active binding.
+        // Walking it backwards yields the newest active binding. An entry
+        // recorded at an outer scope is not among this node's equations,
+        // so reading it counts as a hidden entailment.
         bool get_subst(expr* var, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
         void eliminate(expr* e, expr_ref_vector& out) const;
         void eliminate(expr_ref_vector const& in, expr_ref_vector& out, eq_tree::dep_tracker* dep = nullptr) const;
@@ -237,6 +244,7 @@ namespace seq {
         // Nielsen transformation, so they always participate.
         bool contributes_to_signature() const override { return true; }
         void append_constraints(vector<stx::constraint_i const*>& out) const override;
+        unsigned num_hidden_entailments() const override { return m_num_hidden_entailments; }
 
         // Deterministic simplification pass over all active equations.
         // On conflict, `conflict_dep` identifies the culprit equation.

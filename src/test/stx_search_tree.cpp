@@ -29,6 +29,7 @@ Author:
 #include "util/stx_search_tree.h"
 #include "util/util.h"
 #include "util/trail.h"
+#include <cstring>
 #include <iostream>
 #include <unordered_set>
 
@@ -803,6 +804,112 @@ namespace {
         ENSURE(tr.get_num_scopes() == 0);
     }
 
+    // --- conflicts on facts a node does not store ---
+    //
+    // A step may refute a node by a fact it derives and consumes itself,
+    // so the node's stored constraints need not entail the conflict;
+    // seq::eq_facet refutes a split-off element equation this way. Here
+    // the value of `h` set by the incoming edge plays that fact: it is
+    // part of the child's state before propagation, but not of its
+    // signature. Such a step marks the node uncacheable.
+
+    // Given A, refutes the node by A's dependency alone while h == 1, or,
+    // if `any_h`, while h != 0. It reads h itself, without an entailment
+    // query.
+    class unstored_clash_propagation : public tree_t::propagation_plugin_i {
+        stx::facet_id m_aid, m_hid;
+        bool          m_any_h;
+    public:
+        unstored_clash_propagation(stx::facet_id aid, stx::facet_id hid, bool any_h) : m_aid(aid), m_hid(hid), m_any_h(any_h) {}
+        char const* name() const override { return "unstored-clash"; }
+        stx::simplify_result propagate(tree_t::node& n) override {
+            auto const* a = n.facet_as<atom_facet>(m_aid).find(ATOM_A);
+            int h = n.facet_as<hidden_facet>(m_hid).h();
+            if (!a || (m_any_h ? h == 0 : h != 1))
+                return stx::simplify_result::noop;
+            n.mark_uncacheable();
+            n.set_conflict(stx::br_plugin_base, a->dep());
+            return stx::simplify_result::conflict;
+        }
+    };
+
+    // Given A: refutes the node inside its own scope while h == 1, like
+    // unstored_clash_propagation; commits DONE while h == 2.
+    class unstored_clash_split : public tree_t::split_plugin_i {
+        stx::facet_id m_aid, m_hid;
+    public:
+        unstored_clash_split(stx::facet_id aid, stx::facet_id hid) : m_aid(aid), m_hid(hid) {}
+        char const* name() const override { return "unstored-clash"; }
+        scoped_ptr<tree_t::split_iterator_i> split(tree_t::node& n, unsigned cost, tree_t::edge& out, bool& has_more, bool& committed) override {
+            has_more = committed = false;
+            auto& af = n.facet_as<atom_facet>(m_aid);
+            atom_constraint const* a = af.find(ATOM_A);
+            int h = n.facet_as<hidden_facet>(m_hid).h();
+            if (cost != 0 || !a || h == 0)
+                return nullptr;
+            if (h == 1) {
+                n.mark_uncacheable();
+                n.set_conflict(stx::br_plugin_base, a->dep());
+                return nullptr;
+            }
+            af.add(ATOM_DONE, a->dep());
+            out = tree_t::edge("done", nullptr, false, 0);
+            committed = true;
+            return nullptr;
+        }
+    };
+
+    static unsigned get_stat(tree_t const& tree, char const* key) {
+        ::statistics st;
+        tree.collect_statistics(st);
+        unsigned value = 0;
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (st.is_uint(i) && strcmp(st.get_key(i), key) == 0)
+                value += st.get_uint_value(i);
+        return value;
+    }
+
+    // The h := 1 child is refuted, by its propagation or inside its own
+    // split, while its signature {A} is satisfiable: the h := 2 child,
+    // with the same signature, must not be pruned.
+    static void tst_cache_uncacheable_conflict(bool split_conflict) {
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        tree_t::node* root = tree.mk_root();
+        auto& dm = tree.dep_mgr();
+        stx::facet_id aid = tree.register_facet<atom_facet>(*root, ATOM_A, dm.mk_leaf(1));
+        stx::facet_id hid = tree.register_facet<hidden_facet>(*root);
+        if (!split_conflict)
+            tree.add_propagation_plugin(alloc(unstored_clash_propagation, aid, hid, false));
+        tree.add_split_plugin(alloc(choose_h_split, hid));
+        tree.add_split_plugin(alloc(unstored_clash_split, aid, hid));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::sat);
+        ENSURE(tree.get_stats().m_num_cache_hits == 0);
+        ENSURE(tr.get_num_scopes() == 0);
+    }
+
+    // Both children of the h split are refuted that way. Neither is
+    // cached, but the root is: its state before propagation is refuted,
+    // and the mark does not make it impure.
+    static void tst_cache_uncacheable_parent() {
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        tree_t::node* root = tree.mk_root();
+        auto& dm = tree.dep_mgr();
+        stx::facet_id aid = tree.register_facet<atom_facet>(*root, ATOM_A, dm.mk_leaf(1));
+        stx::facet_id hid = tree.register_facet<hidden_facet>(*root);
+        tree.add_propagation_plugin(alloc(unstored_clash_propagation, aid, hid, true));
+        tree.add_split_plugin(alloc(choose_h_split, hid));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::unsat);
+        ENSURE(tree.get_stats().m_num_cache_hits == 0);
+        ENSURE(get_stat(tree, "seq-stx unsat-cache size") == 1);
+        ENSURE(tr.get_num_scopes() == 0);
+    }
+
 } // namespace
 
 void tst_stx_search_tree() {
@@ -826,5 +933,8 @@ void tst_stx_search_tree() {
     tst_cache_hidden_state(true, false);
     tst_cache_hit_fact_dependency();
     tst_cache_hit_stored_dependency();
+    tst_cache_uncacheable_conflict(false);
+    tst_cache_uncacheable_conflict(true);
+    tst_cache_uncacheable_parent();
     std::cout << "stx_search_tree: all tests passed\n";
 }

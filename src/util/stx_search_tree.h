@@ -195,6 +195,9 @@ namespace stx {
         // ignoring it is sound only while no step is justified by it. The
         // engine therefore does not cache the verdict of a node whose own
         // steps raised this count, nor the verdicts of its ancestors.
+        // A contributing facet also counts the steps it justifies by state
+        // kept beside its constraints (e.g. a substitution log) when that
+        // state was recorded at an outer scope, i.e. by an ancestor.
         virtual unsigned num_hidden_entailments() const { return 0; }
     };
 
@@ -395,6 +398,17 @@ namespace stx {
             // here rather than the domain's own `ambient_context_i`.
             ambient_context_base* m_ambient = nullptr;
 
+            // Set by a plugin right before it reports a conflict that rests
+            // on a fact this node does not store (e.g. one derived and
+            // consumed within the same step), so the stored constraints
+            // need not entail the conflict. Only this node's own verdict is
+            // then left out of the cache: its parent needs only that the
+            // node's state before propagation is refuted, which still
+            // holds, so the node stays pure for its ancestors. Not trailed,
+            // so a mark set inside a split's scope outlives the scope;
+            // reset with the status.
+            bool                 m_uncacheable = false;
+
             explicit node(unsigned num_facets) {
                 m_facets.resize(num_facets, nullptr);
             }
@@ -468,7 +482,16 @@ namespace stx {
                     m_conflict_deps.push_back(dep);
             }
             void set_satisfied() { m_status = node_status::satisfied; }
-            void clear_status() { m_status = node_status::unevaluated; m_reason = br_unevaluated; m_conflict_dep = nullptr; }
+            void clear_status() {
+                m_status = node_status::unevaluated;
+                m_reason = br_unevaluated;
+                m_conflict_dep = nullptr;
+                m_uncacheable = false;
+            }
+
+            // See m_uncacheable.
+            void mark_uncacheable() { m_uncacheable = true; }
+            bool is_uncacheable() const { return m_uncacheable; }
 
             // Called once by solve() before a new search begins; NOT by
             // clear_status(), which runs on every dfs() re-visit of this
@@ -492,6 +515,7 @@ namespace stx {
                 n->m_reason = m_reason;
                 n->m_conflict_dep = m_conflict_dep;
                 n->m_ambient = m_ambient;
+                n->m_uncacheable = m_uncacheable;
                 return n;
             }
         };
@@ -1210,7 +1234,7 @@ namespace stx {
             else if (sr == simplify_result::conflict) {
                 result = search_result::unsat;
                 pure_out = cache_eligible(n) && own_hidden() == 0;
-                if (pure_out && !cache_hit)
+                if (pure_out && !cache_hit && !n.is_uncacheable())
                     cache_insert(n);
             }
             else if (sr == simplify_result::satisfied) {
@@ -1234,7 +1258,7 @@ namespace stx {
                         // which is gone now; its eligibility was checked
                         // there (see extend_node).
                         pure_out = frame.m_split_conflict_eligible && cache_eligible(n) && own_hidden() == 0;
-                        if (pure_out)
+                        if (pure_out && !n.is_uncacheable())
                             cache_insert(n);
                     }
                     else if (n.is_satisfied()) {
