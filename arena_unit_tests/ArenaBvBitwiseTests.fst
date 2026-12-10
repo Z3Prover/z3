@@ -76,10 +76,95 @@ let lemma_xnor_cases () : Lemma True =
   assert_norm (not (K.check xnor_parameters target));
   assert_norm (not (K.check xnor_wrong_width target));
   assert_norm (not (K.check xnor_wide_source xnor_high_bit_wrong));
-  assert_norm (K.check_bit_with_xnor false 8 0 xnor_budget_source xnor_budget_atom);
-  assert_norm (not (K.check_bit_with_xnor true 8 0 xnor_budget_source xnor_budget_atom));
+  assert_norm (K.check_bit_expanded K.OpaqueAtoms 8 0 xnor_budget_source xnor_budget_atom);
+  assert_norm (not (K.check_bit_expanded K.NegatedBitwise 8 0 xnor_budget_source xnor_budget_atom));
   assert_norm (K.check xnor_budget_source xnor_budget_atom);
   assert_norm (not (K.check xnor_budget_source xnor_budget_wrong))
+
+let negated_target (w:pos) (op:decl_kind) (a b:expr) : expr =
+  T.unary w B.op_not (T.binary w op a b)
+
+let nand_source = nary 8 B.op_nand [x; y]
+let nand_target = negated_target 8 B.op_and x y
+let nand_demorgan = T.binary 8 B.op_or (T.unary 8 B.op_not x) (T.unary 8 B.op_not y)
+let nor_source = nary 8 B.op_nor [x; y]
+let nor_target = negated_target 8 B.op_or x y
+let xnor_binary_target = negated_target 8 B.op_xor x y
+
+let negated_cases (w:pos) : bool =
+  let a = T.variable w "a" in let b = T.variable w "b" in
+  let nand = nary w B.op_nand [a; b] in
+  let nor = nary w B.op_nor [a; b] in
+  let xnor = nary w B.op_xnor [a; b] in
+  K.check nand (negated_target w B.op_and a b) &&
+  K.check nor (negated_target w B.op_or a b) &&
+  K.check xnor (negated_target w B.op_xor a b) &&
+  K.check (negated_target w B.op_xor a b) xnor &&
+  K.check nand (T.binary w B.op_or (T.unary w B.op_not a) (T.unary w B.op_not b)) &&
+  K.check (T.binary w B.op_and nand (T.binary w B.op_and a b)) (T.num w 0)
+
+let negated_decl (op:decl_kind) : func_decl = {
+  decl_name = "negated"; domain = [B.bv_sort 8; B.bv_sort 8]; range = B.bv_sort 8;
+  interp = Some op; int_params = [8] }
+
+let negated_parameters (op:decl_kind) : expr = App { (negated_decl op) with int_params = [8; 0] } [x; y]
+let negated_width (op:decl_kind) : expr = App { (negated_decl op) with int_params = [4] } [x; y]
+let negated_domain (op:decl_kind) : expr = App { (negated_decl op) with domain = [B.bv_sort 8] } [x; y]
+let negated_range (op:decl_kind) : expr = App { (negated_decl op) with range = bool_sort } [x; y]
+
+let negated_high_bit_wrong (op:decl_kind) : expr =
+  let a = T.variable 65 "a" in let b = T.variable 65 "b" in
+  T.binary 65 B.op_xor (negated_target 65 op a b) (T.num 65 (pow2 64))
+
+let negated_mutations (op base:decl_kind) : bool =
+  let source = nary 8 op [x; y] in let target = negated_target 8 base x y in
+  not (K.check source (T.binary 8 base x y)) &&
+  not (K.check source (negated_target 8 base x x)) &&
+  not (K.check (negated_parameters op) target) &&
+  not (K.check (negated_width op) target) &&
+  not (K.check (negated_domain op) target) &&
+  not (K.check (negated_range op) target) &&
+  not (K.check (nary 8 op []) target) &&
+  not (K.check (nary 8 op [x; y; x]) target) &&
+  not (K.check (nary 65 op [T.variable 65 "a"; T.variable 65 "b"]) (negated_high_bit_wrong base))
+
+let negated_budget_atom (op:decl_kind) : expr = nary 8 op [nary 8 B.op_or many; x]
+let negated_budget_source (op:decl_kind) : expr = nary 8 B.op_xor [negated_budget_atom op; y; y]
+let negated_budget_cases (op:decl_kind) : bool =
+  let source = negated_budget_source op in let atom = negated_budget_atom op in
+  K.check_bit_expanded K.OpaqueAtoms 8 0 source atom &&
+  not (K.check_bit_expanded K.NegatedBitwise 8 0 source atom) && K.check source atom &&
+  not (K.check source (T.unary 8 B.op_not atom))
+
+let unary_budget_source (op:decl_kind) : expr = xnor 8 (negated_budget_atom op)
+let unary_budget_target (op:decl_kind) : expr = T.unary 8 B.op_not (negated_budget_atom op)
+let unary_budget_cases (op:decl_kind) : bool =
+  let source = unary_budget_source op in let target = unary_budget_target op in
+  not (K.check_bit_expanded K.OpaqueAtoms 8 0 source target) &&
+  not (K.check_bit_expanded K.NegatedBitwise 8 0 source target) &&
+  K.check_bit_expanded K.UnaryXnor 8 0 source target && K.check source target &&
+  not (K.check source (negated_budget_atom op))
+
+let lemma_negated_cases () : Lemma True =
+  assert_norm (negated_cases 1);
+  assert_norm (negated_cases 8);
+  assert_norm (negated_cases 65);
+  assert_norm (negated_cases 256);
+  assert_norm (negated_mutations B.op_nand B.op_and);
+  assert_norm (negated_mutations B.op_nor B.op_or);
+  assert_norm (negated_mutations B.op_xnor B.op_xor);
+  assert_norm (not (K.check nand_source nor_target));
+  assert_norm (not (K.check nor_source xnor_binary_target));
+  assert_norm (not (K.check xnor_binary nand_target));
+  assert_norm (not (K.check (nary 8 B.op_nand [x]) (T.unary 8 B.op_not x)));
+  assert_norm (not (K.check (nary 8 B.op_nor [x]) (T.unary 8 B.op_not x)));
+  assert_norm (K.cut 64 8 0 nand_source == Some (Z3BoundedBoolEquiv.Atom nand_source));
+  assert_norm (negated_budget_cases B.op_nand);
+  assert_norm (negated_budget_cases B.op_nor);
+  assert_norm (negated_budget_cases B.op_xnor);
+  assert_norm (unary_budget_cases B.op_nand);
+  assert_norm (unary_budget_cases B.op_nor);
+  assert_norm (unary_budget_cases B.op_xnor)
 
 let high_bit_wrong (w:pos) : bool =
   let a = T.variable w "a" in
@@ -113,6 +198,7 @@ fn test_bitwise_engine ()
 {
   lemma_cases ();
   lemma_xnor_cases ();
+  lemma_negated_cases ();
   let accepted = check_bitvector_rewrite masked target;
   assert (pure accepted);
   let wrong_atom = check_bitvector_rewrite (T.binary 8 B.op_and x y) x;

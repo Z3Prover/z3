@@ -383,6 +383,120 @@ fn run (index:I.t)
       let a = B.unsigned 256 B.op_ult x x;
       ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
     }
+    2094 -> { ArenaReplay.check (Rewrite W.nand_source W.nand_target) W.nand_source W.nand_target }
+    2095 -> { ArenaReplay.check (Rewrite W.nand_source W.nand_demorgan) W.nand_source W.nand_demorgan }
+    2096 -> { ArenaReplay.check (Rewrite W.nor_source W.nor_target) W.nor_source W.nor_target }
+    2097 -> { ArenaReplay.check (Rewrite W.xnor_binary W.xnor_binary_target) W.xnor_binary W.xnor_binary_target }
+    2098 -> {
+      let a = T.variable 65 "a"; let b = T.variable 65 "b";
+      let s = W.nary 65 B.op_nor [a; b]; let t = W.negated_target 65 B.op_or a b;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2099 -> {
+      let a = T.variable 256 "a"; let b = T.variable 256 "b";
+      let s = W.nary 256 B.op_xnor [a; b]; let t = W.negated_target 256 B.op_xor a b;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2100 -> {
+      let a = T.variable 1 "a"; let b = T.variable 1 "b";
+      let s = W.nary 1 B.op_nand [a; b]; let t = W.negated_target 1 B.op_and a b;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2101 -> {
+      let t = T.binary 8 B.op_and W.x W.y;
+      ArenaReplay.check (Rewrite W.nand_source t) W.nand_source t
+    }
+    2102 -> { ArenaReplay.check (Rewrite W.nor_source W.xnor_binary_target) W.nor_source W.xnor_binary_target }
+    2103 -> {
+      let t = W.negated_target 8 B.op_xor W.x W.x;
+      ArenaReplay.check (Rewrite W.xnor_binary t) W.xnor_binary t
+    }
+    2104 -> {
+      let s = W.negated_parameters B.op_nand;
+      ArenaReplay.check (Rewrite s W.nand_target) s W.nand_target
+    }
+    2105 -> {
+      let s = W.negated_range B.op_nor;
+      ArenaReplay.check (Rewrite s W.nor_target) s W.nor_target
+    }
+    2106 -> {
+      let s = W.negated_domain B.op_xnor;
+      ArenaReplay.check (Rewrite s W.xnor_binary_target) s W.xnor_binary_target
+    }
+    2107 -> {
+      let s = W.nary 8 B.op_nand [W.x; W.y; W.x];
+      ArenaReplay.check (Rewrite s W.nand_target) s W.nand_target
+    }
+    2108 -> {
+      let s = W.nary 8 B.op_nor [W.x; W.y; W.x];
+      ArenaReplay.check (Rewrite s W.nor_target) s W.nor_target
+    }
+    2109 -> {
+      let s = W.nary 8 B.op_xnor [W.x; W.y; W.x];
+      ArenaReplay.check (Rewrite s W.xnor_binary_target) s W.xnor_binary_target
+    }
+    2110 -> {
+      let s = W.nary 8 B.op_nand [W.x]; let t = T.unary 8 B.op_not W.x;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2111 -> {
+      let s = W.nary 8 B.op_nor [W.x]; let t = T.unary 8 B.op_not W.x;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2112 -> {
+      let s = W.nary 8 B.op_nand [];
+      ArenaReplay.check (Rewrite s W.nand_target) s W.nand_target
+    }
+    2113 -> {
+      let s = W.negated_width B.op_nand;
+      ArenaReplay.check (Rewrite s W.nand_target) s W.nand_target
+    }
+    2114 -> {
+      let s = W.nary 65 B.op_xnor [T.variable 65 "a"; T.variable 65 "b"];
+      let t = W.negated_high_bit_wrong B.op_xor;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2115 -> {
+      let s = W.negated_budget_source B.op_nand; let t = W.negated_budget_atom B.op_nand;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2116 -> {
+      let s = W.negated_budget_source B.op_nor; let t = W.negated_budget_atom B.op_nor;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2117 -> {
+      let s = W.negated_budget_source B.op_xnor; let t = W.negated_budget_atom B.op_xnor;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2118 -> {
+      let s = W.negated_budget_source B.op_nand; let t = T.unary 8 B.op_not (W.negated_budget_atom B.op_nand);
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2119 -> {
+      let s = W.nary 65 B.op_nor [T.variable 65 "a"; T.variable 65 "b"];
+      let t = W.negated_high_bit_wrong B.op_or;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2120 -> {
+      let s = W.negated_parameters B.op_xnor;
+      ArenaReplay.check (Rewrite s W.xnor_binary_target) s W.xnor_binary_target
+    }
+    2121 -> {
+      let s = W.unary_budget_source B.op_nand; let t = W.unary_budget_target B.op_nand;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2122 -> {
+      let s = W.unary_budget_source B.op_nor; let t = W.unary_budget_target B.op_nor;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2123 -> {
+      let s = W.unary_budget_source B.op_xnor; let t = W.unary_budget_target B.op_xnor;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2124 -> {
+      let s = W.unary_budget_source B.op_nand; let t = W.negated_budget_atom B.op_nand;
+      ArenaReplay.check (Rewrite s t) s t
+    }
     _ -> { 4294967295ul }
   }
 }

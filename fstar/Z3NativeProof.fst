@@ -124,6 +124,8 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Bvand -> Some BV.op_and | N.Bvor -> Some BV.op_or
   | N.Bvxor -> Some BV.op_xor | N.Bvnot -> Some BV.op_not
   | N.Bvxnor -> Some BV.op_xnor
+  | N.Bvnand -> Some BV.op_nand
+  | N.Bvnor -> Some BV.op_nor
   | N.Bvadd -> Some BV.op_add | N.Bvmul -> Some BV.op_mul
   | N.Bvsub -> Some BV.op_sub | N.Bvneg -> Some BV.op_neg
   | N.Bvudiv -> Some BV.op_udiv | N.Bvurem -> Some BV.op_urem

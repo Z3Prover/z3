@@ -15,6 +15,11 @@ type operation =
   | Nary : Q.nary_op -> operation
   | Complement
 
+type expansion =
+  | OpaqueAtoms
+  | UnaryXnor
+  | NegatedBitwise
+
 let bit (n:int) (k:nat) : bool = (n / pow2 k) % 2 <> 0
 
 let valuation (number:expr -> GTot int) (k:nat) (e:expr) : GTot bool = bit (number e) k
@@ -32,11 +37,24 @@ let classify (f:func_decl) (args:list expr) : option (pos & operation) =
     else None
   | _, _ -> None
 
-let classify_with_xnor (expand_xnor:bool) (f:func_decl) (args:list expr) : option (pos & operation) =
-  if expand_xnor && f.interp = Some B.op_xnor
-  then classify { f with interp = Some B.op_not } args else classify f args
+let negated_tag (f:func_decl) : bool =
+  f.interp = Some B.op_xnor || f.interp = Some B.op_nand || f.interp = Some B.op_nor
 
-let rec cut_with_xnor (expand_xnor:bool) (fuel:nat) (w:pos) (k:nat) (e:expr)
+let negate_result (expand:expansion) (f:func_decl) (args:list expr) : bool =
+  if expand = NegatedBitwise then negated_tag f && L.length args = 2 else false
+
+let classify_expanded (expand:expansion) (f:func_decl) (args:list expr) : option (pos & operation) =
+  if expand = OpaqueAtoms then classify f args
+  else if f.interp = Some B.op_xnor && L.length args = 1
+  then classify { f with interp = Some B.op_not } args
+  else if negate_result expand f args then
+    classify { f with interp = Some (if f.interp = Some B.op_nand then B.op_and
+                                    else if f.interp = Some B.op_nor then B.op_or else B.op_xor) } args
+  else classify f args
+
+let project_result (negate:bool) (p:Q.skeleton) : Q.skeleton = if negate then Q.Not p else p
+
+let rec cut_expanded (expand:expansion) (fuel:nat) (w:pos) (k:nat) (e:expr)
   : Tot (option Q.skeleton) (decreases %[fuel; 0]) =
   if fuel = 0 || k >= w || get_sort e <> B.bv_sort w then None
   else match B.numeral e with
@@ -44,54 +62,57 @@ let rec cut_with_xnor (expand_xnor:bool) (fuel:nat) (w:pos) (k:nat) (e:expr)
   | None ->
     (match e with
      | App f args ->
-       (match classify_with_xnor expand_xnor f args with
+       (match classify_expanded expand f args with
         | Some (q, Nary op) ->
           if q <> w then None
-          else (match cut_args_with_xnor expand_xnor (fuel - 1) w k args with
-                | Some ps -> Some (Q.Nary op ps)
+          else (match cut_args_expanded expand (fuel - 1) w k args with
+                | Some ps -> Some (project_result (negate_result expand f args) (Q.Nary op ps))
                 | None -> None)
         | Some (q, Complement) ->
           (match args with
            | [x] -> if q <> w then None
-                    else (match cut_with_xnor expand_xnor (fuel - 1) w k x with Some p -> Some (Q.Not p) | None -> None)
+                    else (match cut_expanded expand (fuel - 1) w k x with
+                          | Some p -> Some (project_result (negate_result expand f args) (Q.Not p))
+                          | None -> None)
            | _ -> None)
         | None -> Some (Q.Atom e))
      | _ -> Some (Q.Atom e))
 
-and cut_args_with_xnor (expand_xnor:bool) (fuel:nat) (w:pos) (k:nat) (args:list expr)
+and cut_args_expanded (expand:expansion) (fuel:nat) (w:pos) (k:nat) (args:list expr)
   : Tot (option (list Q.skeleton)) (decreases %[fuel; 1; args]) =
   match args with
   | [] -> Some []
   | e :: rest ->
-    (match cut_with_xnor expand_xnor fuel w k e, cut_args_with_xnor expand_xnor fuel w k rest with
+    (match cut_expanded expand fuel w k e, cut_args_expanded expand fuel w k rest with
      | Some p, Some ps -> Some (p :: ps)
      | _, _ -> None)
 
 let cut (fuel:nat) (w:pos) (k:nat) (e:expr) : option Q.skeleton =
-  cut_with_xnor false fuel w k e
+  cut_expanded OpaqueAtoms fuel w k e
 
-let check_bit_with_xnor (expand_xnor:bool) (w:pos) (k:nat) (a b:expr) : bool =
-  match cut_with_xnor expand_xnor 64 w k a, cut_with_xnor expand_xnor 64 w k b with
+let check_bit_expanded (expand:expansion) (w:pos) (k:nat) (a b:expr) : bool =
+  match cut_expanded expand 64 w k a, cut_expanded expand 64 w k b with
   | Some p, Some q ->
     let atoms = Q.unique (Q.support p @ Q.support q) in
     if L.length atoms > 8 || w * pow2 (L.length atoms) > 65536 then false
     else Q.check_rows atoms (fun _ -> false) p q
   | _, _ -> false
 
-let rec mentions_xnor (fuel:nat) (e:expr) : Tot bool (decreases %[fuel; 0]) =
+let rec mentions_negated (fuel:nat) (e:expr) : Tot bool (decreases %[fuel; 0]) =
   if fuel = 0 then false
   else match e with
-       | App f args -> f.interp = Some B.op_xnor || mentions_xnor_args (fuel - 1) args
+       | App f args -> negated_tag f || mentions_negated_args (fuel - 1) args
        | _ -> false
 
-and mentions_xnor_args (fuel:nat) (args:list expr) : Tot bool (decreases %[fuel; 1; args]) =
+and mentions_negated_args (fuel:nat) (args:list expr) : Tot bool (decreases %[fuel; 1; args]) =
   match args with
   | [] -> false
-  | e :: rest -> mentions_xnor fuel e || mentions_xnor_args fuel rest
+  | e :: rest -> mentions_negated fuel e || mentions_negated_args fuel rest
 
 let check_bit (w:pos) (k:nat) (a b:expr) : bool =
-  check_bit_with_xnor false w k a b ||
-  ((mentions_xnor 64 a || mentions_xnor 64 b) && check_bit_with_xnor true w k a b)
+  check_bit_expanded OpaqueAtoms w k a b ||
+  ((mentions_negated 64 a || mentions_negated 64 b) &&
+   (check_bit_expanded NegatedBitwise w k a b || check_bit_expanded UnaryXnor w k a b))
 
 let rec check_bits (w:pos) (start count:nat) (a b:expr)
   : Tot bool (decreases count) =
@@ -120,6 +141,9 @@ let calculate (op:operation) (xs:list bool) : bool =
   | Complement, [x] -> not x
   | _, _ -> false
 
+let calculate_expanded (expand:expansion) (f:func_decl) (args:list expr) (op:operation) (xs:list bool) : bool =
+  if negate_result expand f args then not (calculate op xs) else calculate op xs
+
 (* These are primitive pointwise operator meanings, not rewrite equations. *)
 let model (number:expr -> GTot int) : prop =
   BV.add_model number /\
@@ -127,19 +151,29 @@ let model (number:expr -> GTot int) : prop =
     D.scoped [] (App f args) /\ classify f args == Some (w, op) /\ k < w ==>
     bit (number (App f args)) k == calculate op (bits number k args))
   /\ (forall (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat).
-    D.scoped [] (App f args) /\ f.interp == Some B.op_xnor /\
-    classify_with_xnor true f args == Some (w, op) /\ k < w ==>
-    bit (number (App f args)) k == calculate op (bits number k args))
+    D.scoped [] (App f args) /\ negated_tag f /\
+    classify_expanded NegatedBitwise f args == Some (w, op) /\ k < w ==>
+    bit (number (App f args)) k == calculate_expanded NegatedBitwise f args op (bits number k args))
 
-let lemma_classified (number:expr -> GTot int) (expand_xnor:bool)
+let lemma_classified (number:expr -> GTot int) (expand:expansion)
                      (f:func_decl) (args:list expr) (w:pos) (op:operation) (k:nat)
   : Lemma (requires model number /\ D.scoped [] (App f args) /\
-                    classify_with_xnor expand_xnor f args == Some (w, op) /\ k < w)
-          (ensures bit (number (App f args)) k == calculate op (bits number k args)) =
-  if expand_xnor && f.interp = Some B.op_xnor then () else ()
+                    classify_expanded expand f args == Some (w, op) /\ k < w)
+          (ensures bit (number (App f args)) k == calculate_expanded expand f args op (bits number k args)) =
+  if expand = UnaryXnor && f.interp = Some B.op_xnor then (
+    assert (L.length args == 1);
+    assert (classify_expanded NegatedBitwise f args == Some (w, op));
+    assert (negated_tag f);
+    assert (bit (number (App f args)) k == calculate_expanded NegatedBitwise f args op (bits number k args));
+    assert (calculate_expanded NegatedBitwise f args op (bits number k args) == calculate op (bits number k args));
+    assert (calculate_expanded expand f args op (bits number k args) == calculate op (bits number k args));
+    assert (bit (number (App f args)) k == calculate_expanded expand f args op (bits number k args))
+      by (FStar.Tactics.V2.smt_sync' 0 0))
+  else if expand = NegatedBitwise && negated_tag f then ()
+  else assert (classify f args == Some (w, op))
 
-let rec lemma_cut (number:expr -> GTot int) (expand_xnor:bool) (fuel:nat) (w:pos) (k:nat) (e:expr) (p:Q.skeleton)
-  : Lemma (requires model number /\ D.scoped [] e /\ cut_with_xnor expand_xnor fuel w k e == Some p)
+let rec lemma_cut (number:expr -> GTot int) (expand:expansion) (fuel:nat) (w:pos) (k:nat) (e:expr) (p:Q.skeleton)
+  : Lemma (requires model number /\ D.scoped [] e /\ cut_expanded expand fuel w k e == Some p)
           (ensures get_sort e == B.bv_sort w /\ k < w /\
                    Q.geval (valuation number k) p == bit (number e) k)
           (decreases %[fuel; 0]) =
@@ -148,48 +182,50 @@ let rec lemma_cut (number:expr -> GTot int) (expand_xnor:bool) (fuel:nat) (w:pos
   | None ->
     (match e with
      | App f args ->
-       (match classify_with_xnor expand_xnor f args with
+       (match classify_expanded expand f args with
         | Some (q, Nary op) ->
           assert (q == w);
-          let ps = Some?.v (cut_args_with_xnor expand_xnor (fuel - 1) w k args) in
-          lemma_cut_args number expand_xnor (fuel - 1) w k op args ps;
-          lemma_classified number expand_xnor f args q (Nary op) k;
-          assert (bit (number (App f args)) k == calculate (Nary op) (bits number k args))
+          let ps = Some?.v (cut_args_expanded expand (fuel - 1) w k args) in
+          lemma_cut_args number expand (fuel - 1) w k op args ps;
+          lemma_classified number expand f args q (Nary op) k;
+          if negate_result expand f args then () else ()
         | Some (q, Complement) ->
           assert (q == w);
-          lemma_classified number expand_xnor f args q Complement k;
-          assert (bit (number (App f args)) k == calculate Complement (bits number k args));
+          lemma_classified number expand f args q Complement k;
           (match args with
-           | [x] -> lemma_cut number expand_xnor (fuel - 1) w k x (Some?.v (cut_with_xnor expand_xnor (fuel - 1) w k x))
+           | [x] ->
+             lemma_cut number expand (fuel - 1) w k x (Some?.v (cut_expanded expand (fuel - 1) w k x));
+             if negate_result expand f args then () else ()
            | _ -> ())
         | None -> ())
      | _ -> ())
 
-and lemma_cut_args (number:expr -> GTot int) (expand_xnor:bool) (fuel:nat) (w:pos) (k:nat) (op:Q.nary_op)
+and lemma_cut_args (number:expr -> GTot int) (expand:expansion) (fuel:nat) (w:pos) (k:nat) (op:Q.nary_op)
                    (args:list expr) (ps:list Q.skeleton)
-  : Lemma (requires model number /\ D.scoped_args [] args /\ cut_args_with_xnor expand_xnor fuel w k args == Some ps)
+  : Lemma (requires model number /\ D.scoped_args [] args /\ cut_args_expanded expand fuel w k args == Some ps)
           (ensures Q.geval_args (valuation number k) op ps == calculate_nary op (bits number k args))
           (decreases %[fuel; 1; args]) =
   match args with
   | [] -> ()
   | e :: rest ->
-    let p = Some?.v (cut_with_xnor expand_xnor fuel w k e) in
-    let tail = Some?.v (cut_args_with_xnor expand_xnor fuel w k rest) in
-    lemma_cut number expand_xnor fuel w k e p;
-    lemma_cut_args number expand_xnor fuel w k op rest tail
+    let p = Some?.v (cut_expanded expand fuel w k e) in
+    let tail = Some?.v (cut_args_expanded expand fuel w k rest) in
+    lemma_cut number expand fuel w k e p;
+    lemma_cut_args number expand fuel w k op rest tail
 
 let lemma_check_bit (number:expr -> GTot int) (w:pos) (k:nat) (a b:expr)
   : Lemma (requires model number /\ D.scoped [] a /\ D.scoped [] b /\ check_bit w k a b)
           (ensures bit (number a) k == bit (number b) k) =
-  let expand_xnor = not (check_bit_with_xnor false w k a b) in
-  assert (check_bit_with_xnor expand_xnor w k a b);
-  let p = Some?.v (cut_with_xnor expand_xnor 64 w k a) in
-  let q = Some?.v (cut_with_xnor expand_xnor 64 w k b) in
+  let expand = if check_bit_expanded OpaqueAtoms w k a b then OpaqueAtoms
+               else if check_bit_expanded NegatedBitwise w k a b then NegatedBitwise else UnaryXnor in
+  assert (check_bit_expanded expand w k a b);
+  let p = Some?.v (cut_expanded expand 64 w k a) in
+  let q = Some?.v (cut_expanded expand 64 w k b) in
   let atoms = Q.unique (Q.support p @ Q.support q) in
   Q.lemma_mem_append (Q.support p) (Q.support q);
   Q.lemma_unique_mem (Q.support p @ Q.support q);
-  lemma_cut number expand_xnor 64 w k a p;
-  lemma_cut number expand_xnor 64 w k b q;
+  lemma_cut number expand 64 w k a p;
+  lemma_cut number expand 64 w k b q;
   Q.lemma_check_rows_sound_ghost atoms (fun _ -> false) (valuation number k) p q;
   assert (bit (number a) k == bit (number b) k) by (FStar.Tactics.V2.smt_sync' 0 0)
 

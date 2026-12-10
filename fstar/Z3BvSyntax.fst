@@ -43,6 +43,8 @@ let op_ext_rotate_right : decl_kind = 125
 let op_ashr : decl_kind = 126
 let op_bit2bool : decl_kind = 127
 let op_xnor : decl_kind = 128
+let op_nand : decl_kind = 129
+let op_nor : decl_kind = 130
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

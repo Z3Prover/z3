@@ -91,7 +91,7 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2063: ("unary_xnor_complement_256", 0),
             2064: ("unary_xnor_missing_complement", 1),
             2065: ("unary_xnor_wrong_operand", 1),
-            2066: ("binary_xnor_not_unary", 1),
+            2066: ("binary_xnor_wrong_unary_complement", 1),
             2067: ("empty_xnor_not_unary", 1),
             2068: ("unary_xnor_extra_parameter", 1),
             2069: ("unary_xnor_wrong_width", 1),
@@ -118,7 +118,38 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2090: ("mixed_ite_wrong_connective", 1),
             2091: ("unsigned_width_limit_boundary", 0),
             2092: ("unsigned_unscoped_operand", 1),
-            2093: ("unsigned_256_bit_reflexivity", 0)}
+            2093: ("unsigned_256_bit_reflexivity", 0),
+            2094: ("binary_nand_complement", 0),
+            2095: ("binary_nand_demorgan", 0),
+            2096: ("binary_nor_complement", 0),
+            2097: ("binary_xnor_complement", 0),
+            2098: ("binary_nor_65_bit", 0),
+            2099: ("binary_xnor_256_bit", 0),
+            2100: ("binary_nand_one_bit", 0),
+            2101: ("binary_nand_missing_complement", 1),
+            2102: ("binary_nor_wrong_base", 1),
+            2103: ("binary_xnor_wrong_operand", 1),
+            2104: ("binary_nand_bad_parameters", 1),
+            2105: ("binary_nor_bad_range", 1),
+            2106: ("binary_xnor_bad_domain", 1),
+            2107: ("ternary_nand_opaque", 1),
+            2108: ("ternary_nor_opaque", 1),
+            2109: ("ternary_xnor_opaque", 1),
+            2110: ("unary_nand_opaque", 1),
+            2111: ("unary_nor_opaque", 1),
+            2112: ("empty_nand_opaque", 1),
+            2113: ("binary_nand_bad_width", 1),
+            2114: ("binary_xnor_wrong_high_bit", 1),
+            2115: ("binary_nand_opaque_budget_fallback", 0),
+            2116: ("binary_nor_opaque_budget_fallback", 0),
+            2117: ("binary_xnor_opaque_budget_fallback", 0),
+            2118: ("binary_nand_budget_wrong_complement", 1),
+            2119: ("binary_nor_wrong_high_bit", 1),
+            2120: ("binary_xnor_bad_parameters", 1),
+            2121: ("unary_xnor_over_opaque_nand_budget", 0),
+            2122: ("unary_xnor_over_opaque_nor_budget", 0),
+            2123: ("unary_xnor_over_opaque_binary_xnor_budget", 0),
+            2124: ("unary_xnor_opaque_binary_budget_wrong_complement", 1)}
 
 
 def sha256(path):
@@ -536,13 +567,17 @@ def progress_report(history):
               "to `Z3BoundedBoolEquiv` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "
               "a proved reconstruction lemma establishes word equality from all bits. "
+              "An opaque-first fallback additionally projects unary XNOR and exactly binary "
+              "NAND/NOR/XNOR; larger negated arities remain opaque. "
+              "The previous unary-XNOR-only projection is retained when binary expansion exceeds the atom budget. "
               "Primitive assumptions specify operator bit meanings, not accepted rewrite equations. "
               "Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, "
               "eight opaque atoms per bit, and `width * 2^atoms <= 65536`. "
               "These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.", "",
               "`arena_unit_tests\\ArenaBvBitwiseTests.fst` verifies algebraic identities and factoring "
               "at widths 1, 8, 65, and 256, mixed numeral masks, wrong atoms, high-bit-only "
-              "counterexamples, malformed declarations, out-of-range bit indices, and resource limits. "
+              "counterexamples, malformed declarations, out-of-range bit indices, and resource limits, "
+              "including binary negated operators and opaque-first budget regressions. "
               "It is also verified by the normal `pulse` command.", "",
               "The original canonical slice engine (`Z3BvSlice.fst`), inspired by "
               "[sea-arena-lean's slice procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Slice.lean), "

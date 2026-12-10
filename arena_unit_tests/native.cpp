@@ -153,6 +153,8 @@ struct exporter {
             case OP_BASHR: result = 126; break;
             case OP_BIT2BOOL: result = 127; break;
             case OP_BXNOR: result = 128; break;
+            case OP_BNAND: result = 129; break;
+            case OP_BNOR: result = 130; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
