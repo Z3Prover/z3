@@ -54,6 +54,8 @@ namespace {
         Z3_set_error_handler(ctx, nullptr);
         std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
         Z3_del_context(ctx);
+        // The scripts set rlimit. It is a global parameter: do not leave it to the tests that run later in this process.
+        Z3_global_param_set("rlimit", "0");
         return response;
     }
 
