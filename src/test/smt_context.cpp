@@ -3287,11 +3287,13 @@ static void check_issue_12040_non_ground_regex() {
         "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
 }
 
-// Issue #12066: div and mod by a divisor that is the negation of another symbolic
-// divisor. The solver is used incrementally, so that c = -b is not solved for c
-// before the search. Without the congruence lemma for negated divisors nlsat
-// enumerates values of the quotients and the unsatisfiable queries run into the
-// resource limit.
+// Issue #12066: mod by a divisor that is the negation of another symbolic divisor.
+// The solver is used incrementally, so that c = -b is not solved for c before the
+// search. Without the lemma mod(x, -y) = mod(x, y) nlsat enumerates values of the
+// quotients and the unsatisfiable queries run into the resource limit.
+// The lemma is produced from the current model. In the satisfiable queries below
+// the search has to pass through models where it applies, so that a lemma with a
+// wrong sign or without one of its guards makes them unsatisfiable.
 static void check_issue_12066_negated_divisor() {
     std::string decls = "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)";
     struct { char const* script; lbool expected; } cases[] = {
@@ -3300,8 +3302,8 @@ static void check_issue_12066_negated_divisor() {
         { "(assert (>= a 0))(assert (< b 0))(assert (= c (- b)))(assert (distinct (mod a c) (mod a b)))", l_false },
         // the divisors are opposite by a linear constraint, the dividends are equal by an equation
         { "(assert (= (+ b c) 0))(assert (= d a))(assert (> (mod d c) (mod a b)))", l_false },
-        // div(a, -b) = -div(a, b) and rem(a, -b) = -rem(a, b) for b != 0
-        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (div a c) (- (div a b))))", l_false },
+        // consequences of the equal remainders: c*div(a,c) = b*div(a,b), and rem(a, -b) = -rem(a, b) for b != 0
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (* c (div a c)) (* b (div a b))))", l_false },
         { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (rem a c) (- (rem a b))))", l_false },
         // the quotients are not equal, they are opposite
         { "(assert (= c (- b)))(assert (distinct (div a c) (div a b)))", l_true },
@@ -3311,6 +3313,15 @@ static void check_issue_12066_negated_divisor() {
         { "(assert (= c (- b)))(assert (distinct (mod a c) (mod (+ a 1) b)))", l_true },
         // the divisors are not opposite
         { "(assert (= c (- 1 b)))(assert (> b 2))(assert (distinct (mod a c) (mod a b)))", l_true },
+        // the remainders are equal, not opposite: rem(a, b) = -mod(a, c) for c = -b > 1
+        { "(assert (or (= c (- b)) (= c b)))(assert (> c 1))(assert (distinct (rem a b) (mod a c)))", l_true },
+        { "(assert (or (= c (- b)) (= c b)))(assert (= d a))(assert (< a 0))(assert (>= (rem d b) (div d c)))(assert (< (rem d b) (mod d c)))(assert (distinct (rem d b) (+ (div d 2) (- 1))))", l_true },
+        { "(assert (= c (- b)))(assert (= d a))(assert (distinct (rem a c) (mod a b)))", l_true },
+        // the divisors are opposite in some models only
+        { "(assert (<= (+ b c) 0))(assert (< (rem (* 2 a) (- c)) (+ (mod (* 2 a) (- c b)) (- 1))))(assert (> (+ (mod c b) b) 0))", l_true },
+        // the dividends are equal in some models only
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (distinct (mod a b) (mod d c)))", l_true },
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (= (mod d c) (+ (mod a b) 1)))", l_true },
     };
     for (auto const& test : cases) {
         for (unsigned seed = 0; seed < 5; ++seed) {
