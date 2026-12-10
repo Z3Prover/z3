@@ -948,28 +948,50 @@ namespace smt {
                sk.is_eq(atom, e1, e2);
     }
 
+    bool theory_nseq::add_root_literal(literal lit) {
+        SASSERT(ctx.get_assignment(lit) == l_true);
+        expr* atom = ctx.bool_var2expr(lit.var());
+        // The outer context instantiates quantifiers; this backend only needs ground facts.
+        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
+            return false;
+        expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
+        unsigned idx = mk_dep(assumption(lit));
+        seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
+        proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
+        return m_ambient->solver_facet(*m_root).add_constraint(e, dep, pr, symbol("seq-arith-input"));
+    }
+
     void theory_nseq::flush_assigned_literals() {
-        seq::solver_facet_i& sf = m_ambient->solver_facet(*m_root);
         literal_vector const& lits = ctx.assigned_literals();
         ctx.push_trail(value_trail<unsigned>(m_lits_qhead));
         for (; m_lits_qhead < lits.size(); ++m_lits_qhead) {
             literal lit = lits[m_lits_qhead];
             if (!ctx.is_relevant(lit))
                 continue;
-            expr* atom = ctx.bool_var2expr(lit.var());
-            // The outer context instantiates quantifiers; this backend only needs ground facts.
-            if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
-                continue;
-            expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
-            unsigned idx = mk_dep(assumption(lit));
-            seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
-            proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
             // Pending assumptions already hold in the snapshot; other new
             // arithmetic facts require a fresh sequence search.
-            if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input")) &&
+            if (add_root_literal(lit) &&
                 !any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
                 m_pending_assumptions.reset();
         }
+    }
+
+    void theory_nseq::add_rejected_assumption(literal lit) {
+        SASSERT(ctx.get_assignment(lit) == l_false);
+        // A fact that is one literal for the backend costs it no case split.
+        // The negation of a Boolean combination is a formula that the
+        // backend has to split on in every later check, so a rejected
+        // combination is left alone. The search can return its leaf again.
+        expr_ref atom(ctx.bool_var2expr(lit.var()), m);
+        m_th_rewriter(atom);
+        expr* t = atom, *x = nullptr, *y = nullptr;
+        while (m.is_not(t, t))
+            ;
+        if (!is_app(t))
+            return;
+        if (m.is_eq(t, x, y) ? m.is_bool(x) : to_app(t)->get_family_id() == m.get_basic_family_id())
+            return;
+        add_root_literal(~lit);
     }
 
     bool theory_nseq::is_shared(theory_var v) const {
@@ -1514,6 +1536,13 @@ namespace smt {
                     if (r == l_true)
                         continue;
                     if (r == l_false) {
+                        // The context rejects the leaf. The search needs the
+                        // literal, or it returns the same leaf again.
+                        // flush_assigned_literals skips a literal that is not
+                        // relevant when it passes it, and does not come back
+                        // to it; mk_literal has only now made this one
+                        // relevant.
+                        add_rejected_assumption(lit);
                         m_pending_assumptions.reset();
                         return FC_CONTINUE;
                     }

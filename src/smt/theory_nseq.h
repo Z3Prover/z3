@@ -182,6 +182,13 @@ namespace smt {
         // The cursor is trailed so backtracking replays literals in sync
         // with solver_facet's backend scopes.
         void flush_assigned_literals();
+        // Give one assigned literal to solver_facet's backend at the root.
+        // True if the backend got a new constraint.
+        bool add_root_literal(literal lit);
+        // `lit` is an assumption of a leaf that the context has assigned
+        // false. Give its negation to the root if it is a single literal
+        // for the backend.
+        void add_rejected_assumption(literal lit);
         bool assume_shared_equalities();
         expr_ref_vector tokenize(seq::eq_tree::dep_tracker& dep, expr* e);
         proof_ref mk_facet_proof(expr* input, expr* fact, char const* rule);

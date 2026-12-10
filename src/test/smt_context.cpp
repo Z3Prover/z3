@@ -3159,12 +3159,12 @@ static void check_elim_predicates_named_assertions() {
 // resource limit turns a search that no longer terminates into a wrong
 // answer instead of a hang. Models are validated by the solver and evaluated
 // on the assertions once more.
-static std::string run_issue_12040_script(std::string const& script) {
+static std::string run_issue_12040_script(std::string const& script, unsigned rlimit = 5000000) {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
-    cmd.params().set_rlimit(5000000);
+    cmd.params().set_rlimit(rlimit);
     std::ostringstream out;
     cmd.set_regular_stream(out);
     std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
@@ -3287,6 +3287,36 @@ static void check_issue_12040_non_ground_regex() {
         "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
 }
 
+// Issue #12040, part 1: the final check proposes the assumptions of a leaf
+// to the context. The context can have assigned one of them false while the
+// literal was not relevant. The search did not get that literal, returned the
+// same leaf again, and the final check repeated until a limit stopped it.
+static void check_issue_12040_rejected_leaf() {
+    // A bound on a length.
+    ENSURE(run_issue_12040_script(
+        "(declare-const a String)(declare-const b String)"
+        "(assert (not (str.contains a b)))(assert (str.contains b a))(assert (<= (str.len b) 1))") == "sat\n");
+    // #5134: a bound on the length of a term that the search introduces.
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)"
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        20000000) == "sat\n");
+    // A character of a word: the second check adds a membership whose first
+    // character the leaf of the search gets wrong.
+    ENSURE(run_issue_12040_script(
+        "(declare-const b String)(declare-const c String)(declare-const d String)(declare-const e String)"
+        "(declare-const s0 Bool)(declare-const s1 Bool)(declare-const s2 Bool)(declare-const s3 Bool)"
+        "(assert (=> s0 (or (= (str.len b) (str.len (str.++ \"ba\" \"abc\"))) (not (str.contains d \"ab\")))))"
+        "(assert (=> s1 (not (str.contains (str.++ (str.at d 1) (str.++ b c)) e))))"
+        "(assert (=> s2 (str.prefixof e d)))"
+        "(assert (=> s3 (str.in_re d (re.* (str.to_re \"a\")))))"
+        "(check-sat-assuming (s0 s1 s2))"
+        "(check-sat-assuming (s0 s1 s2 s3))") == "sat\nsat\nsat\n");
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3364,6 +3394,7 @@ void tst_smt_context()
     check_issue_12040_seq_validate();
     check_issue_12040_nth_patterns();
     check_issue_12040_non_ground_regex();
+    check_issue_12040_rejected_leaf();
 
     smt_params params;
 
