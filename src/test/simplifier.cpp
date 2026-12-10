@@ -2932,11 +2932,27 @@ static void test_sat_smt_quantifier_scope() {
                  "(push)(assert (forall ((x Int)) (! (> (h x) 0) :pattern ((h x)))))(check-sat)(pop)(check-sat)", "unknown\nsat\n");
 }
 
+// randomizer gives a function a new name, and the model trail rewrites the function to that name in the later rounds.
+// The new name occurs in the formulas of the earlier rounds: it is frozen and is not replaced by another name.
+static void test_randomizer_later_round() {
+    // The scripts have a resource limit. It does not stop a randomizer that loops without counting resources:
+    // the memory of the process is bounded for the time of the test.
+    scoped_global_param _memory("memory_max_size", "1024");
+    std::string rnd ="(set-simplifier randomizer)(declare-fun f (Int) Int)(declare-fun g (Int) Int)(declare-const c Int)";
+    check_script(rnd + "(assert (= (f 0) 1))(check-sat)(assert (= (f 0) 2))(check-sat)", "sat\nunsat\n");
+    check_script(rnd + "(assert (= (f 0) 1))(check-sat)(assert (= (f c) 2))(check-sat)(eval (f 0))(eval (f c))(assert (= c 0))(check-sat)",
+                 "sat\nsat\n1\n2\nunsat\n");
+    // the first round ends with the push
+    check_script(rnd + "(assert (= (f 0) 1))(push)(assert (= (g (f 0)) 5))(check-sat)(eval (g 1))(pop)(assert (= (g 1) 7))"
+                 "(assert (= (f 0) (- (g 1) 6)))(check-sat)(eval (f 0))(assert (= (f 0) 2))(check-sat)", "sat\n5\nsat\n1\nunsat\n");
+}
+
 void tst_simplifier() {
 
     test_elim_predicates_conditioned_macro();
     test_recfun_finder_argument_order();
     test_sat_smt_quantifier_scope();
+    test_randomizer_later_round();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();

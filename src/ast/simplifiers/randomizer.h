@@ -67,6 +67,12 @@ class randomizer_simplifier : public dependent_expr_simplifier {
         m_todo.pop_back();
     }
 
+    // The function that takes the place of f. An uninterpreted function gets a new name. A frozen function stays:
+    // the formulas of the earlier rounds use it, and they are not renamed again.
+    func_decl* get_new_decl(func_decl* f) {
+        return is_uninterp(f) && !m_fmls.frozen(f) ? get_random_func_decl(f) : f;
+    }
+
     expr* get_new_expr(expr* e) const {
         return m_new_exprs.get(e->get_id(), nullptr);
     }
@@ -78,10 +84,7 @@ class randomizer_simplifier : public dependent_expr_simplifier {
             if (get_new_expr(e)) 
                 m_todo.pop_back();            
             else if (is_app(e)) {
-                auto f = to_app(e)->get_decl();
-                // If uninterpreted function, rename
-                if (is_uninterp(f)) 
-                    f = get_random_func_decl(f);
+                auto f = get_new_decl(to_app(e)->get_decl());
                 m_args.reset();
                 auto arity = to_app(e)->get_num_args();
                 for (expr* arg : *to_app(e)) {
