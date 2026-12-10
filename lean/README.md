@@ -253,9 +253,7 @@ the invariant of the walk down the search tree, `WalkInv`: under a
 valuation that satisfies the final dependency `D`, every fact whose
 dependency lies in `D` holds. A rule is sound when it keeps the invariant,
 so a conflict on facts with dependencies in `D` is impossible
-(`WalkInv.conflict`). `Search.lean` and `Soundness.lean` lift the rules
-to the whole search: when `solve` reports unsat, the conflict clause that
-`theory_nseq` builds from its dependency is valid (`solve_valid`).
+(`WalkInv.conflict`).
 
 | Module | C++ | Main results |
 | --- | --- | --- |
@@ -277,9 +275,6 @@ to the whole search: when `solve` reports unsat, the conflict clause that
 | `EqRules.lean` | the substitution log (`apply_subst`, `eliminate`), `simplify_equation`, `reduce_eq` (`reduce_front`, `reduce_back`, `split_bag`), `eq_split` | `NodeInv`, `elim_sound`, `ReduceSound.andThen`, `WalkInv.reduce_clash`, `WalkInv.eqSplit`, `NodeInv.solve`, `NodeInv.fiveWay` |
 | `DeqRules.lean` | `deq_facet` (`simplify`, `deq_propagation`, `deq_split`) and the disequations of `new_diseq_eh` | `cancelDeq_neq_iff`, `deqSplit_exhaustive`, `deqSplit_sound`, `WalkInv.deqSplit`, `NodeInv.deqSplit`, `NodeInv.deqEmptySide` |
 | `MemRules.lean` | `mem_propagation::propagate`: `seq-mem-exclude-literal`, ground acceptance, the derivative scan and `seq-mem-nullable`, the `view_witness` checks with model lengths, the monadic endgame | `exclude_literal_iff`, `WalkInv.exclude_literal`, `WalkInv.ground_reject`, `ScanOracle.Sound.holds_nullable`, `WalkInv.nullable`, `WalkInv.assume_lens`, `WalkInv.vw_conflict`, `WalkInv.endgame_conflict` |
-| `Search.lean` | `stx::search_tree`: `dfs`, `solve` and its rounds, the unsat cache (`cache_lookup`, `cache_insert`), the aggregate dependency | `Refuted.sound`, `Dfs.post`, `Children.post`, `Solve.unsat`, `Solve.refutes` |
-| `Soundness.lean` | the nseq instance of the search: nodes with the substitution log, cache entries (`unsat_core_entry`, `filter_by_conflict_dep`, `core_dependency`), the conflict clause of `theory_nseq`; the cache hazards K3 and K4 | `refuted_iff`, `hit_conflict`, `valid_of_rel`, `NContract.contract`, `RootOK.steps`, `solve_valid`, `K3.naive_unsound`, `K4.reached_unsound` |
-| `SoundnessRules.lean` | the rules that discharge `NContract`: the writes and reads of a rule, the full and the relative invariant, `contributes_to_signature` | `split_of_exhaustive`, `split_fiveWay`, `split_memSplit`, `relInv_stable`, `rel_step_elimEq`, `rel_split_fiveWay`, `refuted_full_of_rel`, `K3.read_excluded` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -306,21 +301,11 @@ definitional values. The rules of `mem_propagation::propagate` assume that
 the verified `acceptsBy` meets on words of literals) and the contract of
 the derivative scan and of `is_nullable` (`ScanOracle.Sound`, which
 `modelScan` meets); a length `len(v) = k` of the arithmetic model has that
-literal as its dependency (`WalkInv.assume_lens`). The soundness of the
-search (`solve_valid`) assumes that the facts and log entries of the root
-are entailed by their dependencies (`RootOK`), that the skolem table is
-well-ordered and the literals of the dependency read no skolem, and the
-contract of the engine (`NContract`): its steps, splits and conflicts are
-rules of the node invariant, a lookup returns a hit, and every entry it
-caches covers the node it is taken at and is refuted relative to that
-node's log. By the audit of what the rules read, the C++ meets the last
-in runs without the latent cache hazards K3, K4 and K5 (`Soundness.lean`).
-The model of the engine assumes that a plugin raises at most one conflict
-per call and that the iterators raise none. Not modelled yet: powers
+literal as its dependency (`WalkInv.assume_lens`). Not modelled yet: powers
 (`seq.power`) and their merging (`merge_adjacent`), the reductions of
 `reduce_eq` that only its contract covers, regex equations and
-disequations (`req_facet`), `str.contains` disequations
-(`ncontains_facet`), `word_template_propagation`, and model construction.
+disequations (`req_facet`), `word_template_propagation`, and model
+construction.
 
 ## Audit preprocessing
 
