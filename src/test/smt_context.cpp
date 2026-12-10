@@ -442,22 +442,29 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
+// The helpers below have internal linkage: all tests are linked into one binary, and a helper
+// of the same name with a different layout in another test file (api.cpp has a similar
+// scoped_global_param) would violate the one definition rule.
+namespace {
+
 // Set a global parameter and restore its previous value on scope exit.
-struct scoped_global_param {
+struct scoped_set_gparam {
     char const* m_name;
     std::string m_old;
-    scoped_global_param(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
+    scoped_set_gparam(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
         gparams::set(name, value);
     }
-    ~scoped_global_param() {
+    ~scoped_set_gparam() {
         gparams::set(m_name, m_old.c_str());
     }
 };
 
 // Running into the unfolding budget is slow in debug builds. Use a small budget.
-struct scoped_recfun_unfold_limit : scoped_global_param {
-    scoped_recfun_unfold_limit(char const* limit): scoped_global_param("rewriter.max_recfun_unfoldings", limit) {}
+struct scoped_recfun_unfold_limit : scoped_set_gparam {
+    scoped_recfun_unfold_limit(char const* limit): scoped_set_gparam("rewriter.max_recfun_unfoldings", limit) {}
 };
+
+}
 
 static void check_recfun_rlimits() {
     scoped_recfun_unfold_limit _limit("1000");
@@ -513,7 +520,7 @@ static void check_recfun_output(char const* input, char const* expected) {
 // dropped only by a user pop, and a dropped guard leaves nothing behind.
 static void check_sat_core_recfun_user_pop() {
     for (char const* core : {"sat.euf", "sat.smt"}) {
-        scoped_global_param _core(core, "true");
+        scoped_set_gparam _core(core, "true");
         // The definition is replaced after the pop. This session comes first: without the fix
         // it reports the wrong answer, while the next one crashes.
         check_recfun_output(
