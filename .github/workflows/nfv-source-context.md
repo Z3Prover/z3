@@ -150,8 +150,8 @@ post-steps:
       name: nfv-source-context-validated
       path: nfv-context-validated/context.json
       if-no-files-found: error
-source: microsoft/neuro-formal-verification/workflow@ea8bcabad0a96102a448269c6f76ee0b90fe6bcf
-source-sha: "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf"
+source: microsoft/neuro-formal-verification/workflow@5914718394fcfda75615298f1541382eb623f8e1
+source-sha: "5914718394fcfda75615298f1541382eb623f8e1"
 ---
 
 # Source-context session

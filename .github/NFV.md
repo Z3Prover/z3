@@ -1,8 +1,8 @@
 # NFV PR reviewer operations
 
 Z3's reviewer and reusable source-context workflow are installed from
-[NFV v0.1.5](https://github.com/microsoft/neuro-formal-verification/releases/tag/v0.1.5),
-commit `ea8bcabad0a96102a448269c6f76ee0b90fe6bcf`, using gh-aw **v1.4.5**.
+[NFV v0.1.7](https://github.com/microsoft/neuro-formal-verification/releases/tag/v0.1.7),
+commit `5914718394fcfda75615298f1541382eb623f8e1`, using gh-aw **v1.4.5**.
 Both workflow package pins and the runtime repository variable
 `NFV_RELEASE_SHA` must match this commit before reviews are enabled.
 Merging workflow files does **not** update that variable.
@@ -14,6 +14,13 @@ credit/repair/time budgets when upgrading; do not reset them to release defaults
 Z3's workflow sources retain `copilot-requests: write` in all three billing
 scopes. This update does not switch the inference model or backend.
 `NFV_BACKEND` selects `dafny` (default when unset) or `lean`.
+
+The v0.1.7 runtime keeps the report headline and compact
+property/outcome/description table visible while collapsing the full supporting
+report. Its shorter admission comment still records the duplicate-prevention
+reservation and operational details. The workflow also passes through
+`NFV_REVIEW_MODE` (`auto` when unset) for the release's patch-aware extraction.
+No model, backend, billing, secret or budget setting is changed by this upgrade.
 
 ## Disable new reviews
 
@@ -44,7 +51,7 @@ If an immediate stop is necessary, cancel each explicitly identified run with
 `gh run cancel RUN_ID --repo Z3Prover/z3`. Cancellation can leave incomplete
 evidence and an already-reserved automatic attempt; it does not undo billing.
 
-## Activate v0.1.5 after the upgrade merges
+## Activate v0.1.7 after the upgrade merges
 
 Keep the reviewer disabled through the upgrade merge. Keep the upgrade PR draft
 until disablement is confirmed; marking it ready could otherwise trigger the
@@ -60,7 +67,7 @@ foreach ($file in @("nfv-pr-review.md", "nfv-source-context.md")) {
         throw "Cannot read merged NFV workflow; leave the reviewer disabled."
     }
     $source = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($record.content))
-    $pin = "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf"
+    $pin = "5914718394fcfda75615298f1541382eb623f8e1"
     if ($source -notmatch "(?m)^source: microsoft/neuro-formal-verification/workflow@$pin\r?$" -or
         $source -notmatch "(?m)^source-sha: `"$pin`"\r?$") {
         throw "Merged NFV package pin mismatch; leave the reviewer disabled."
@@ -73,12 +80,12 @@ Require both files to match, the paired generated locks to be merged, and no
 unfinished reviews before changing the runtime. Then run:
 
 ```text
-gh variable set NFV_RELEASE_SHA --repo Z3Prover/z3 --body ea8bcabad0a96102a448269c6f76ee0b90fe6bcf
+gh variable set NFV_RELEASE_SHA --repo Z3Prover/z3 --body 5914718394fcfda75615298f1541382eb623f8e1
 gh variable get NFV_RELEASE_SHA --repo Z3Prover/z3
 ```
 
 Require the read-back to be exactly
-`ea8bcabad0a96102a448269c6f76ee0b90fe6bcf`. If either command fails, the value
+`5914718394fcfda75615298f1541382eb623f8e1`. If either command fails, the value
 differs, or repository/organization variables cannot be inspected, stop and
 leave the reviewer disabled. Check that `NFV_MODEL` remains the approved model
 and preserve any applicable inherited variables and billing policy.
@@ -139,11 +146,11 @@ hardener:
 
 ```text
 gh aw compile nfv-source-context nfv-pr-review --approve
-python PATH_TO_TRUSTED_V015_INSTALL_PY --harden-locks
+python PATH_TO_TRUSTED_V017_INSTALL_PY --harden-locks
 python -m unittest scripts.tests.test_nfv_workflows
 ```
 
-`PATH_TO_TRUSTED_V015_INSTALL_PY` means `workflow/install.py` downloaded from
+`PATH_TO_TRUSTED_V017_INSTALL_PY` means `workflow/install.py` downloaded from
 the exact NFV commit above into a trusted tool directory, not a script from
 the PR being inspected. Do not run its initial-install or activation mode for
 this upgrade. Hardening removes unused generated OIDC grants; do not hand-edit
@@ -151,5 +158,5 @@ locks or grant the reusable caller `id-token: write`.
 Keep both authored workflows, compiled locks, package record and added action
 pins together, preserving unrelated shared AW files and existing pins.
 
-See the pinned release's [onboarding](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.5/workflow/ONBOARDING.md)
-and [configuration reference](https://github.com/microsoft/neuro-formal-verification/blob/v0.1.5/workflow/REFERENCE.md).
+See the pinned release's [onboarding](https://github.com/microsoft/neuro-formal-verification/blob/5914718394fcfda75615298f1541382eb623f8e1/workflow/ONBOARDING.md)
+and [configuration reference](https://github.com/microsoft/neuro-formal-verification/blob/5914718394fcfda75615298f1541382eb623f8e1/workflow/REFERENCE.md).
