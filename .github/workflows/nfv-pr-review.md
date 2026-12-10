@@ -196,6 +196,7 @@ steps:
       GH_TOKEN: ${{ github.token }}
       NFV_CONTEXT_MANIFEST: ${{ runner.temp }}/nfv-context/context.json
       NFV_MODEL: ${{ vars.NFV_MODEL }}
+      NFV_REVIEW_MODE: ${{ vars.NFV_REVIEW_MODE || 'auto' }}
       NFV_REVIEW_BUDGETS: ${{ vars.NFV_REVIEW_BUDGETS }}
       NFV_SYNTAX_ROUNDS: ${{ vars.NFV_SYNTAX_ROUNDS }}
       NFV_PROOF_ROUNDS: ${{ vars.NFV_PROOF_ROUNDS }}
@@ -250,10 +251,12 @@ steps:
       PY
       fi
       NFV_REVIEW_BUDGETS="$(python -c 'import json; from dataclasses import asdict; from nfv_workflow.cli import audit_limits, BUDGET_VARIABLES; limits = asdict(audit_limits()); print(json.dumps({field: limits[field] for _, field in BUDGET_VARIABLES}, separators=(",", ":")))')"
+      NFV_REVIEW_MODE="$(python -c 'from nfv_workflow.extraction import review_mode; print(review_mode())')"
       {
         echo "NFV_BUNDLE=$bundle"
         echo "NFV_COLLECTION_STATUS=$collection"
         echo "NFV_MODEL=$NFV_MODEL"
+        echo "NFV_REVIEW_MODE=$NFV_REVIEW_MODE"
         echo "NFV_REVIEW_BUDGETS=$NFV_REVIEW_BUDGETS"
         # Optional repair/time budget; empty values keep the reviewer defaults.
         echo "NFV_SYNTAX_ROUNDS=$NFV_SYNTAX_ROUNDS"
@@ -290,8 +293,8 @@ post-steps:
       name: nfv-evidence
       path: /tmp/gh-aw/sandbox/agent/logs/nfv
       if-no-files-found: warn
-source: microsoft/neuro-formal-verification/workflow@ea8bcabad0a96102a448269c6f76ee0b90fe6bcf
-source-sha: "ea8bcabad0a96102a448269c6f76ee0b90fe6bcf"
+source: microsoft/neuro-formal-verification/workflow@4ffae2ff7a3f82d16112ace1ac7783aefbf108c8
+source-sha: "4ffae2ff7a3f82d16112ace1ac7783aefbf108c8"
 ---
 
 # NFV PR reviewer
