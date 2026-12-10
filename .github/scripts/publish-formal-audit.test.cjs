@@ -296,6 +296,9 @@ function registerPublisherTests(backend) {
                 assert.equal(validatePayload(payload({ verdict, translation: "compiled-source",
                     files: [model, sourceUnit] }), sha).translation, "compiled-source");
             }
+            assert.equal(validatePayload(payload({
+                verdict: "inconclusive", translation: "compiled-source", files: [],
+            }), sha).translation, "unavailable");
             assert.throws(() => validatePayload(payload({ translation: "source-proof" }), sha), /translation kind/);
             assert.throws(() => validatePayload(payload({ translation: "unavailable" }), sha), /inconclusive/);
             assert.equal(validatePayload(payload({ verdict: "inconclusive", translation: "unavailable", files: [] }), sha)

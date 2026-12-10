@@ -70,10 +70,14 @@ function validatePayload(text, expectedSha, profile) {
         data.translation ??= data.files.length ? "handwritten-model" : "unavailable";
         if (!["compiled-source", "handwritten-model", "unavailable"].includes(data.translation))
             throw new Error("Invalid sea-mlir translation kind");
-        if (data.translation === "compiled-source" &&
-            (!data.files.some(file => /\.(?:c|cpp)$/.test(file.name)) ||
-             !data.files.some(file => file.name.endsWith(".mlir"))))
-            throw new Error("Compiled-source evidence requires C/C++ source and generated MLIR");
+        const hasCompiledSource = data.files.some(file => /\.(?:c|cpp)$/.test(file.name));
+        const hasMlir = data.files.some(file => file.name.endsWith(".mlir"));
+        if (data.translation === "compiled-source" && (!hasCompiledSource || !hasMlir)) {
+            if (data.verdict === "inconclusive" && data.files.length === 0)
+                data.translation = "unavailable";
+            else
+                throw new Error("Compiled-source evidence requires C/C++ source and generated MLIR");
+        }
         if (data.translation === "unavailable" && data.verdict !== "inconclusive")
             throw new Error("Unavailable translation must be inconclusive");
     }
