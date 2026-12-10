@@ -44,6 +44,8 @@ class model_reconstruction_trail {
         func_decl_ref                 m_decl;
         vector<std::tuple<func_decl_ref, expr_ref, expr_dependency_ref>> m_defs;
         bool                          m_active = true;
+        // the definition is one solution of the removed formulas, it is not equivalent to them
+        bool                          m_interpretation = false;
 
         entry(ast_manager& m, expr_substitution* s, vector<dependent_expr> const& rem, bool replay_constraints) :
             m_ty(replay_constraints ? loose_constraints : loose_subst), m_subst(s), m_removed(rem), m_decl(m) {}
@@ -172,6 +174,15 @@ public:
         m_trail.push_back(alloc(entry, m, f, def, dep, removed));
         m_trail_stack.push(push_back_vector(m_trail));
         add_model_var(f);
+    }
+
+    /**
+     * add an interpretation of f: def satisfies the constraints of f, it is not equivalent to them.
+     * A later formula that uses f is not rewritten by def: it gets the constraints back.
+     */
+    void push_interpretation(func_decl* f, expr* def, expr_dependency* dep, vector<dependent_expr> const& constraints) {
+        push(f, def, dep, constraints);
+        m_trail.back()->m_interpretation = true;
     }
 
     /**

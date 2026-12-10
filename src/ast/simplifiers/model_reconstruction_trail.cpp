@@ -111,7 +111,9 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
         for (auto const& [d, def, dep] : t->m_defs) 
             all_const &= d->get_arity() == 0;
 
-        if (t->is_loose() && (!t->is_def() || !all_const || t->is_subst())) {
+        // An interpretation is one solution of the formulas that it replaced. A formula that uses its function
+        // is not rewritten by the interpretation: the formulas come back.
+        if ((t->is_loose() && (!t->is_def() || !all_const || t->is_subst())) || t->m_interpretation) {
             for (auto r : t->m_removed) {
                 add_vars(r, free_vars);
                 TRACE(simplifier, tout << "replay removed " << r << "\n");
@@ -297,5 +299,6 @@ void model_reconstruction_trail::translate(model_reconstruction_trail const& src
             push(subst, removed, e->is_loose_constraint());
         }
         m_trail.back()->m_active = e->m_active;
+        m_trail.back()->m_interpretation = e->m_interpretation;
     }
 }

@@ -741,9 +741,16 @@ void eliminate_predicates::update_model(func_decl* p) {
         def = mk_and(fmls);
     }
 
+    // def is one interpretation of p that satisfies the clauses of p, it is not equivalent to them.
+    // The model trail asserts the clauses again for a later formula that uses p.
+    for (bool sign : { false, true })
+        for (auto* cl : m_use_list.get(p, sign))
+            if (cl->m_alive)
+                deleted.push_back(dependent_expr(m, cl->m_fml, nullptr, cl->m_dep));
+
     rewrite(def);
     TRACE(elim_predicates, tout << "insert " << p->get_name() << " " << def << "\n");
-    m_fmls.model_trail().push(p, def, dep, deleted);
+    m_fmls.model_trail().push_interpretation(p, def, dep, deleted);
 }
 
 /**

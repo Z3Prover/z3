@@ -2947,12 +2947,87 @@ static void test_randomizer_later_round() {
                  "(assert (= (f 0) (- (g 1) 6)))(check-sat)(eval (f 0))(assert (= (f 0) 2))(check-sat)", "sat\n5\nsat\n1\nunsat\n");
 }
 
+// elim-predicates eliminates a predicate by resolution and records one interpretation of it in the model trail.
+// The interpretation satisfies the clauses of the predicate, it is not equivalent to them:
+// a later formula or assumption that applies the predicate is not rewritten by it, the clauses are asserted again.
+static void test_elim_predicates_resolved_predicate() {
+    std::string ep = "(set-simplifier elim-predicates)";
+    std::string pqr = ep + "(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)";
+    // p occurs only positively, its interpretation is true
+    // the model has the value of p of the solver, not the interpretation
+    check_script(pqr + "(assert (or p q))(check-sat)(assert (not p))(check-sat)(eval p)(eval q)", "sat\nsat\nfalse\ntrue\n");
+    check_script(pqr + "(assert (or p q))(push)(assert (not p))(check-sat)(pop)(assert (not q))(check-sat)(eval p)", "sat\nsat\ntrue\n");
+    // p is applied by an assumption
+    check_script(pqr + "(assert (or p q r))(check-sat-assuming ((not p)))(assert (not p))(check-sat-assuming ((not q) (not r)))",
+                 "sat\nunsat\n");
+    // p is eliminated again with the formulas of the later rounds
+    check_script(pqr + "(assert (or p q))(check-sat)(assert (or (not p) (not q)))(check-sat)(push)(assert p)(assert q)(check-sat)"
+                 "(pop)(check-sat)", "sat\nsat\nunsat\nsat\n");
+    // a predicate with an argument
+    std::string u = ep + "(declare-fun u (Int) Bool)(declare-const a Bool)(assert (or (u 0) a))";
+    check_script(u + "(check-sat)(assert (not (u 0)))(check-sat)(eval a)", "sat\nsat\ntrue\n");
+    check_script(u + "(push)(assert (not (u 0)))(assert (u 1))(check-sat)(pop)(assert (not a))(check-sat)(eval (u 0))",
+                 "sat\nsat\ntrue\n");
+    // The pre-processing of the sat.smt solver eliminates predicates with smt.macro_finder.
+    // The solver is set up when the script starts: the parameters are set before.
+    scoped_global_param _sat_smt("sat.smt", "true"), _macro_finder("smt.macro_finder", "true");
+    check_script("(declare-fun u (Int) Bool)(assert (u 1))(push)(check-sat)(pop)(assert (not (u 0)))(check-sat)", "sat\nsat\n");
+    // The clauses of p are quantified. They are asserted again in the scope of (not (p (+ a 2))), and popped with it.
+    scoped_global_param _mbqi("smt.mbqi", "false");
+    check_script("(declare-fun p (Int) Bool)(declare-const a Int)"
+                 "(assert (forall ((x Int) (y Int)) (! (p (+ x y 2)) :pattern ((p (+ x y 2))))))"
+                 "(assert (forall ((x Int)) (! (p (+ x 2)) :pattern ((p (+ x 2))))))(assert (p (+ a 2)))"
+                 "(check-sat)(push)(assert (not (p (+ a 2))))(check-sat)(pop)(check-sat)", "sat\nunsat\nsat\n");
+}
+
+// The copy of a solver has the interpretation of p as an interpretation, not as a definition.
+static void test_elim_predicates_translate() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_set_param_value(cfg, "rlimit", "1000000");
+    Z3_context ctx = Z3_mk_context(cfg), ctx2 = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, nullptr);
+    Z3_set_error_handler(ctx2, nullptr);
+    char const* decls = "(declare-const p Bool)(declare-const q Bool)";
+    Z3_ast_vector fmls = Z3_parse_smtlib2_string(ctx, (std::string(decls) + "(assert (or p q))").c_str(), 0, nullptr, nullptr, 0, nullptr, nullptr);
+    Z3_ast_vector_inc_ref(ctx, fmls);
+    Z3_ast_vector fmls2 = Z3_parse_smtlib2_string(ctx2, (std::string(decls) + "(assert (not p))(assert (not q))").c_str(),
+                                                  0, nullptr, nullptr, 0, nullptr, nullptr);
+    Z3_ast_vector_inc_ref(ctx2, fmls2);
+    ENSURE(Z3_ast_vector_size(ctx, fmls) == 1 && Z3_ast_vector_size(ctx2, fmls2) == 2);
+    Z3_solver s0 = Z3_mk_simple_solver(ctx);
+    Z3_solver_inc_ref(ctx, s0);
+    Z3_simplifier simp = Z3_mk_simplifier(ctx, "elim-predicates");
+    Z3_simplifier_inc_ref(ctx, simp);
+    Z3_solver s = Z3_solver_add_simplifier(ctx, s0, simp);
+    Z3_solver_inc_ref(ctx, s);
+    Z3_solver_assert(ctx, s, Z3_ast_vector_get(ctx, fmls, 0));
+    ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+    Z3_solver s2 = Z3_solver_translate(ctx, s, ctx2);
+    Z3_solver_inc_ref(ctx2, s2);
+    ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+    Z3_solver_assert(ctx2, s2, Z3_ast_vector_get(ctx2, fmls2, 0));
+    ENSURE(Z3_solver_check(ctx2, s2) == Z3_L_TRUE);
+    Z3_solver_assert(ctx2, s2, Z3_ast_vector_get(ctx2, fmls2, 1));
+    ENSURE(Z3_solver_check(ctx2, s2) == Z3_L_FALSE);
+    Z3_solver_dec_ref(ctx2, s2);
+    Z3_solver_dec_ref(ctx, s);
+    Z3_simplifier_dec_ref(ctx, simp);
+    Z3_solver_dec_ref(ctx, s0);
+    Z3_ast_vector_dec_ref(ctx2, fmls2);
+    Z3_ast_vector_dec_ref(ctx, fmls);
+    Z3_del_context(ctx2);
+    Z3_del_context(ctx);
+}
+
 void tst_simplifier() {
 
     test_elim_predicates_conditioned_macro();
     test_recfun_finder_argument_order();
     test_sat_smt_quantifier_scope();
     test_randomizer_later_round();
+    test_elim_predicates_resolved_predicate();
+    test_elim_predicates_translate();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();
