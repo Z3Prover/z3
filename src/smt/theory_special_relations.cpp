@@ -68,10 +68,14 @@ namespace smt {
     }
 
     bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
-        ensure_var(v1);
-        ensure_var(v2);
         literal_vector ls;
         ls.push_back(l);        
+        return new_eq_eh(ls, v1, v2);
+    }
+
+    bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
+        ensure_var(v1);
+        ensure_var(v2);
         return m_graph.add_non_strict_edge(v1, v2, ls) && m_graph.add_non_strict_edge(v2, v1, ls);
     }
 
@@ -504,33 +508,13 @@ namespace smt {
     /**
        \brief append the explanations of the edges on a path from src to dst to r.m_explanation.
        The path is empty when src = dst.
-       All enabled edges are used, in contrast to dl_graph::find_shortest_reachable_path
-       that only follows the edges that are tight in the current assignment of the graph.
+       dl_graph::find_shortest_reachable_path follows the enabled edges that are tight in the assignment
+       of the graph. These are all enabled edges for the relations that only enable edges of weight 0,
+       the positive atoms and the equalities: partial orders, tree orders and the graphs of closures.
+       The assignment of their graphs is 0 for every node.
      */
     bool theory_special_relations::find_path(relation& r, theory_var src, theory_var dst) {
-        if (src == dst)
-            return true;
-        graph const& g = r.m_graph;
-        svector<edge_id> reached_by(g.get_num_nodes(), null_edge_id);
-        svector<theory_var> todo;
-        todo.push_back(src);
-        for (unsigned i = 0; i < todo.size(); ++i) {
-            for (edge_id e : g.get_out_edges(todo[i])) {
-                theory_var w = g.get_target(e);
-                if (!g.is_enabled(e) || w == src || reached_by[w] != null_edge_id)
-                    continue;
-                reached_by[w] = e;
-                todo.push_back(w);
-                if (w != dst)
-                    continue;
-                for (; w != src; w = g.get_source(e)) {
-                    e = reached_by[w];
-                    r.m_explanation.append(g.get_explanation(e));
-                }
-                return true;
-            }
-        }
-        return false;
+        return src == dst || r.m_graph.find_shortest_reachable_path(src, dst, r.m_graph.get_timestamp(), r);
     }
 
     /**
@@ -542,12 +526,32 @@ namespace smt {
        between theory variables (in both directions), and for the consequences that are added here.
        A negative atom not R(x,y)
        - is in conflict with a path from x to y,
-       - implies R(y,x) when x and y have a common successor.
-       The new edges create new paths and common successors: the rule is applied until fixpoint.
+       - implies R(s,x) for s = y and for the predecessors s of y, when s and x have a common successor:
+         the tree axiom orders s and x, and R(x,s) contradicts the atom because R(s,y).
+       The second rule decides the order of predecessors without a case split. It is not complete:
+       final_check_to_model handles the orders that are left open.
+       The new edges create new paths and common successors: the rules are applied until fixpoint.
+       The fixpoint is required. An edge can create a path between the arguments of an atom that was
+       visited before, and final_check_to_model has no explanation for a path of the graph.
+       (The context repeats the final check when a theory has a second final check level, as the
+       default arithmetic solver has. Then a missing fixpoint costs a round instead of the answer.)
      */
     lbool theory_special_relations::final_check_to(relation& r) {
         graph& g = r.m_graph;
-        uint_set succs1, succs2;
+        uint_set succs1, preds1, preds2, common, visited, none;
+        svector<theory_var> todo, todo2;
+        // add the nodes that reach a node of nodes to set.
+        auto add_preds = [&](svector<theory_var>& nodes, uint_set& set) {
+            for (unsigned i = 0; i < nodes.size(); ++i) {
+                for (edge_id e : g.get_in_edges(nodes[i])) {
+                    theory_var p = g.get_source(e);
+                    if (g.is_enabled(e) && !set.contains(p)) {
+                        set.insert(p);
+                        nodes.push_back(p);
+                    }
+                }
+            }
+        };
         for (bool change = true; change; ) {
             change = false;
             for (atom* ap : r.m_asserted_atoms) {
@@ -565,22 +569,72 @@ namespace smt {
                 }
                 if (g.can_reach(v2, v1))
                     continue;
-                // the nodes that are reachable from v1 are the targets for v2
-                succs2.reset();
-                g.reachable(v1, succs2, succs1, w);
-                if (!g.reachable(v2, succs1, succs2, w))
-                    continue;
-                // v1 <= w & v2 <= w & v1 !<= v2 -> v2 <= v1
-                VERIFY(find_path(r, v1, w));
-                VERIFY(find_path(r, v2, w));
-                r.m_explanation.push_back(a.explanation());
-                literal_vector lits(r.m_explanation);
-                TRACE(special_relations, tout << "added edge " << v2 << " <= " << v1 << "\n";);
-                if (!g.add_non_strict_edge(v2, v1, lits)) {
+                // s <= v2 & s <= w & v1 <= w & v1 !<= v2 -> s <= v1
+                auto add_edge = [&](theory_var s) {
+                    r.m_explanation.reset();
+                    VERIFY(find_path(r, s, v2));
+                    VERIFY(find_path(r, s, w));
+                    VERIFY(find_path(r, v1, w));
+                    r.m_explanation.push_back(a.explanation());
+                    literal_vector lits(r.m_explanation);
+                    TRACE(special_relations, tout << "added edge " << s << " <= " << v1 << "\n";);
+                    change = true;
+                    if (g.add_non_strict_edge(s, v1, lits))
+                        return true;
                     set_neg_cycle_conflict(r);
-                    return l_false;
+                    return false;
+                };
+                // the nodes that are reachable from v1 are the targets for v2 and for its predecessors
+                g.reachable(v1, none, succs1, w);
+                if (g.reachable(v2, succs1, visited, w)) {
+                    // it implies s <= v1 for the predecessors s of v2.
+                    if (!add_edge(v2))
+                        return l_false;
+                    continue;
                 }
-                change = true;
+                // The predecessors of v2 are visited top down. They are not successors of v1.
+                // preds1 are the nodes with a path to v1, common are the nodes with a path to a successor of v1.
+                todo.reset();
+                todo.push_back(v2);
+                preds2.reset();
+                preds2.insert(v2);
+                for (unsigned i = 0; i < todo.size(); ++i) {
+                    theory_var s = todo[i];
+                    if (i > 0 && preds1.contains(s))
+                        continue;
+                    if (i > 0 && common.contains(s)) {
+                        VERIFY(g.reachable(s, succs1, visited, w));
+                        if (!add_edge(s))
+                            return l_false;
+                        // s and the nodes below it have a path to v1 now.
+                        todo2.reset();
+                        todo2.push_back(s);
+                        preds1.insert(s);
+                        add_preds(todo2, preds1);
+                        continue;
+                    }
+                    for (edge_id e : g.get_in_edges(s)) {
+                        theory_var p = g.get_source(e);
+                        if (!g.is_enabled(e) || preds2.contains(p))
+                            continue;
+                        if (todo.size() == 1) {
+                            // v2 has a predecessor: the sets are needed.
+                            todo2.reset();
+                            todo2.push_back(v1);
+                            preds1.reset();
+                            preds1.insert(v1);
+                            add_preds(todo2, preds1);
+                            todo2.reset();
+                            for (unsigned v : succs1)
+                                todo2.push_back(v);
+                            common = succs1;
+                            common |= preds1;
+                            add_preds(todo2, common);
+                        }
+                        preds2.insert(p);
+                        todo.push_back(p);
+                    }
+                }
             }
         }
         return l_true;
@@ -592,6 +646,7 @@ namespace smt {
      */
     struct theory_special_relations::forest {
         // v1 and v2 are in different predecessors of the class of w, and v1 -> w is an edge.
+        // The edge of v2 enters the class at another node. Either node can be used as w: they are equal.
         struct choice {
             theory_var m_v1, m_v2, m_w;
         };
@@ -735,6 +790,10 @@ namespace smt {
 
        A branch without choices is a path of the graph. It is excluded by final_check_to.
        The forest is a function of the graph: finalize_model_to creates the same forest.
+
+       The axioms of the other choices are sound as well, but they only add case splits.
+       Marking the new atoms as relevant and trying the other order first are for the search:
+       it is told about the order in the next propagation, and it does not repeat the order that failed.
      */
     lbool theory_special_relations::final_check_to_model(relation& r) {
         if (all_of(r.m_asserted_atoms, [](atom* a) { return a->phase(); }))
@@ -780,6 +839,7 @@ namespace smt {
             ctx.mk_th_axiom(get_id(), lits.size(), lits.data());
             new_axiom = true;
         }
+        // l_undef: a negative atom is false on a branch without a choice. It is not expected, see above.
         return new_axiom ? l_false : l_undef;
     }
 
@@ -873,6 +933,20 @@ namespace smt {
                     eq_justification js(ctx.mk_justification(ext_theory_eq_propagation_justification(get_id(), ctx, lits.size(), lits.data(), 0, nullptr, 
                                                                                                      x, y)));
                     ctx.assign_eq(x, y, js);
+                    // The core does not call new_eq_eh for an equality that this theory propagated.
+                    // The other relations get it here. The literals of the cycle justify it:
+                    // the literal of the equality is not assigned before the core has merged x and y.
+                    literal_vector eq_lits(lits);
+                    theory_var v1 = i, v2 = j;
+                    for (auto const& kv : m_relations) {
+                        relation& r2 = *kv.m_value;
+                        if (&r2 != &r && !r2.new_eq_eh(eq_lits, v1, v2)) {
+                            set_neg_cycle_conflict(r2);
+                            break;
+                        }
+                    }
+                    // The relations that are created later get it from m_eqs, see internalize_atom.
+                    m_eqs.push_back({ mk_eq(x->get_expr(), y->get_expr(), false), v1, v2 });
                 }
             }
             else {
@@ -1285,6 +1359,9 @@ namespace smt {
         func_interp* hifi = alloc(func_interp, m, 1);
         for (unsigned v = 0; v < f.m_class.size(); ++v) {
             app* val = nullptr;
+            // the theory variables are shared by all relations, also by the relations over other sorts.
+            if (get_enode(v)->get_expr()->get_sort() != *ty)
+                continue;
             if (!mg.get_root2value().find(get_enode(v)->get_root(), val))
                 continue;
             expr* arg = val;

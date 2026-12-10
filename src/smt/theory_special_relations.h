@@ -119,6 +119,7 @@ namespace smt {
             void pop(unsigned num_scopes);
             void ensure_var(theory_var v);
             bool new_eq_eh(literal l, theory_var v1, theory_var v2);
+            bool new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2);
             void operator()(literal_vector const & ex) {
                 m_explanation.append(ex);
             }

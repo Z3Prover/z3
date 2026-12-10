@@ -19,7 +19,9 @@ Notes:
 #include "api/z3.h"
 #include "util/trace.h"
 #include "util/debug.h"
+#include <algorithm>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -353,6 +355,31 @@ static void tst_tree_order_script(char const* decls, std::vector<std::string> co
     Z3_del_context(ctx);
 }
 
+// The script is unsatisfiable and the unsat core is the given set of names.
+// Every proper subset of the core is satisfiable in the scripts: the core does not depend on the search.
+static void tst_special_relations_core(std::string const& script, std::vector<std::string> core) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string input = "(set-option :rlimit 500000)\n(set-option :produce-unsat-cores true)\n" + script + "(check-sat) (get-unsat-core)\n";
+    std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+    std::string prefix = "unsat\n(";
+    bool ok = result.compare(0, prefix.size(), prefix) == 0 && result.size() >= prefix.size() + 2 && result.compare(result.size() - 2, 2, ")\n") == 0;
+    std::vector<std::string> names;
+    if (ok) {
+        std::istringstream is(result.substr(prefix.size(), result.size() - prefix.size() - 2));
+        for (std::string name; is >> name; )
+            names.push_back(name);
+        std::sort(names.begin(), names.end());
+        std::sort(core.begin(), core.end());
+        ok = names == core;
+    }
+    if (!ok)
+        std::cout << input << "\nproduced: " << result << "\n";
+    ENSURE(ok);
+    Z3_del_context(ctx);
+}
+
 static void tst_tree_order() {
     char const* usort = "(declare-sort S 0) (declare-const a S) (declare-const b S) (declare-const c S) (declare-const d S)"
                         "(declare-const e S) (declare-const g S) (declare-const h S) (declare-fun f (S) S) (declare-const p Bool)\n";
@@ -412,6 +439,36 @@ static void tst_tree_order() {
     uunsat("(assert (R a c)) (assert (R d b)) (assert (not (R a b))) (assert (R g d)) (assert (R c h)) (assert (not (R g h)))"
            "(assert (R c e)) (assert (R d e)) (check-sat)");
 
+    // b <= a follows from (not (R a b)), then d <= (f b) follows from (not (R (f b) e)): g <= b <= a <= d <= (f b) <= h.
+    // The first atom is checked again after the edges of the other two are added.
+    // The context repeats the final check if a theory has a second level. The old arithmetic solver has one level.
+    for (char const* arith : { "2", "6" }) {
+        std::string decls = std::string("(set-option :smt.arith.solver ") + arith + ")\n" + usort;
+        tst_tree_order_script(decls.c_str(), uterms, "(assert (not (R g h))) (assert (R g b)) (assert (R a d)) (assert (R a c)) (assert (R b c))"
+                              "(assert (R d e)) (assert (R d (f a))) (assert (R (f b) (f a))) (assert (R (f b) h)) (assert (not (R a b)))"
+                              "(assert (not (R (f b) e))) (check-sat)", "unsat\n", false);
+    }
+
+    // The explanations of the conflict with a path, of the edge c <= b that is added for (not (R b c)),
+    // and of the edges d <= a and c <= g that are added for the predecessors d of b and c of h.
+    std::string named = usort;
+    auto core = [&](char const* script, std::vector<std::string> const& names) { tst_special_relations_core(named + script, names); };
+    named += "(define-fun R ((x S) (y S)) Bool ((_ tree-order 0) x y))\n";
+    core("(assert (! (R a b) :named h1)) (assert (! (R b c) :named h2)) (assert (! (not (R a c)) :named n1)) (assert (! (R d a) :named h3))",
+         { "h1", "h2", "n1" });
+    core("(assert (! (R b a) :named h1)) (assert (! (R c a) :named h2)) (assert (! (not (R b c)) :named n1)) (assert (! (not (R c b)) :named n2))",
+         { "h1", "h2", "n1", "n2" });
+    core("(assert (! (R c e) :named h1)) (assert (! (R d e) :named h2)) (assert (! (R a c) :named h3)) (assert (! (R d b) :named h4))"
+         "(assert (! (not (R a b)) :named n1)) (assert (! (R g d) :named h5)) (assert (! (R c h) :named h6)) (assert (! (not (R g h)) :named n2))",
+         { "h1", "h2", "h3", "h4", "n1", "h5", "h6", "n2" });
+    // The explanation of the instances of the tree axiom: b, c and c, d and d, a have a common successor,
+    // a, c and b, d are not ordered. No order of a pair follows from the atoms, every order of the three pairs fails.
+    core("(assert (! (R b e) :named h1)) (assert (! (R c e) :named h2)) (assert (! (R c g) :named h3)) (assert (! (R d g) :named h4))"
+         "(assert (! (R d h) :named h5)) (assert (! (R a h) :named h6)) (assert (! (R a (f a)) :named h7)) (assert (! (R b (f b)) :named h8))"
+         "(assert (! (R c (f c)) :named h9)) (assert (! (R d (f d)) :named h10)) (assert (! (not (R a (f c))) :named n1))"
+         "(assert (! (not (R c (f a))) :named n2)) (assert (! (not (R b (f d))) :named n3)) (assert (! (not (R d (f b))) :named n4))",
+         { "h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "h10", "n1", "n2", "n3", "n4" });
+
     // equalities are edges in both directions: b is not a common successor of 0 and a.
     isat("(assert (not (R 0 a))) (assert (not (R a 0))) (assert (= a b)) (assert (R b b)) (check-sat) (eval (R 0 b))", "sat\nfalse\n");
     // 0 = b - a is in the class of 0, with a theory variable of its own
@@ -419,6 +476,12 @@ static void tst_tree_order() {
     isat("(assert (R a (+ c 1))) (assert (R b (+ c 1))) (assert (not (R a b))) (assert (< c a)) (check-sat) (eval (R b a))", "sat\ntrue\n");
     iunsat("(assert (R a b)) (assert (R b (+ c 1))) (assert (R (+ c 1) a)) (assert (< a b)) (check-sat)");
     iunsat("(assert (not (R (+ a 1) (+ 1 b)))) (assert (R a b)) (assert (R b a)) (check-sat)");
+    // the intervals of the model are attached to the values of the classes, not to their terms.
+    isat("(assert (R a (+ b 1))) (check-sat) (eval (R a (+ b 1)))", "sat\ntrue\n");
+
+    // the closure of the tree order is the tree order, also on the pairs that are not asserted.
+    usat("(define-fun T ((x S) (y S)) Bool ((_ transitive-closure ((_ tree-order 0) (S S) Bool)) x y))"
+         "(assert (R a b)) (assert (R b c)) (assert (not (T c a))) (check-sat) (eval (T a c)) (eval (T c a)) (eval (T d d))", "sat\ntrue\nfalse\ntrue\n");
 
     // the model is a tree order on the elements that do not occur in the atoms
     esat("(assert (R e0 e1)) (check-sat) (eval (R e0 e1))", "sat\ntrue\n");
@@ -432,9 +495,64 @@ static void tst_tree_order() {
          "sat\nsat\ntrue\nunsat\nsat\ntrue\n");
 }
 
+// An equality that follows from the antisymmetry of one relation is an equality for the other relations.
+// R0 and R1 are tree orders, P is a partial order and L is a linear order over S.
+static void tst_tree_order_relations() {
+    char const* decls = "(declare-sort S 0) (declare-const a S) (declare-const b S) (declare-const c S) (declare-const d S)"
+                        "(define-fun R0 ((x S) (y S)) Bool ((_ tree-order 0) x y))\n"
+                        "(define-fun R1 ((x S) (y S)) Bool ((_ tree-order 1) x y))\n"
+                        "(define-fun P ((x S) (y S)) Bool ((_ partial-order 2) x y))\n"
+                        "(define-fun L ((x S) (y S)) Bool ((_ linear-order 3) x y))\n";
+    auto check = [&](char const* script, char const* expected) { tst_tc_script(decls, script, expected); };
+    // c = d in R1: d is a common successor of a and b in R0.
+    check("(assert (R1 c d)) (assert (R1 d c)) (assert (R0 a c)) (assert (R0 b d)) (assert (not (R0 a b)))"
+          "(check-sat) (eval (R0 b a)) (eval (= c d))", "sat\ntrue\ntrue\n");
+    check("(assert (R1 c d)) (assert (R1 d c)) (assert (R0 a c)) (assert (R0 b d)) (assert (not (R0 a b))) (assert (not (R0 b a))) (check-sat)", "unsat\n");
+    check("(assert (R1 a b)) (assert (R1 b a)) (assert (not (R0 a b))) (check-sat)", "unsat\n");
+    check("(assert (R1 a b)) (assert (R1 b a)) (assert (R0 c a)) (assert (not (R0 c b))) (check-sat)", "unsat\n");
+    check("(assert (R0 a b)) (assert (R0 b a)) (assert (not (P a b))) (check-sat)", "unsat\n");
+    check("(assert (P a b)) (assert (P b a)) (assert (not (R0 a b))) (check-sat)", "unsat\n");
+    check("(assert (L a b)) (assert (L b a)) (assert (not (R0 a b))) (check-sat)", "unsat\n");
+    check("(assert (R0 a b)) (assert (R0 b a)) (assert (not (L a b))) (check-sat)", "unsat\n");
+    // the equality is justified by the atoms of the cycle
+    tst_special_relations_core(std::string(decls) + "(assert (! (R1 a b) :named h1)) (assert (! (R1 b a) :named h2)) (assert (! (R1 c a) :named h3))"
+                               "(assert (! (not (R0 a b)) :named n1)) (assert (! (L c d) :named h4))", { "h1", "h2", "n1" });
+    // R0 is created by an instance of the quantifier: (k c d) matches the pattern after c = d was derived.
+    check("(declare-fun k (S S) S) (declare-fun q (S) Bool) (assert (R1 c d)) (assert (R1 d c)) (assert (= (k c d) a)) (assert (q c)) (assert (q d))"
+          "(assert (forall ((x S)) (! (=> (q x) (and (R0 a c) (R0 b d) (not (R0 a b)) (not (R0 b a)))) :pattern ((k x x))))) (check-sat)", "unsat\n");
+    // R0 gets its first atom in the second check
+    check("(push) (assert (R1 c d)) (assert (R1 d c)) (check-sat) (assert (R0 a c)) (assert (R0 b d)) (assert (not (R0 a b)))"
+          "(check-sat) (eval (R0 b a)) (assert (not (R0 b a))) (check-sat)", "sat\nsat\ntrue\nunsat\n");
+    // the equality is removed by the pop
+    check("(push) (assert (R1 c d)) (assert (R1 d c)) (assert (R0 a c)) (check-sat) (pop) (assert (R0 a c)) (assert (R0 b d))"
+          "(assert (not (R0 a b))) (assert (not (R0 b a))) (check-sat) (assert (R1 c d)) (assert (R1 d c)) (check-sat)",
+          "sat\nsat\nunsat\n");
+
+    // tree orders over two sorts: the model of a tree order has entries for the values of its own sort only.
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string result = Z3_eval_smtlib2_string(ctx, R"(
+        (declare-sort S 0) (declare-sort T 0)
+        (declare-const a S) (declare-const b S) (declare-const u T) (declare-const v T) (declare-const w T)
+        (assert ((_ tree-order 1) u v)) (assert (not ((_ tree-order 1) v u))) (assert ((_ tree-order 1) w v)) (assert (not ((_ tree-order 1) u w)))
+        (assert ((_ tree-order 0) a b)) (assert (not ((_ tree-order 0) b a)))
+        (check-sat)
+        (eval ((_ tree-order 1) w u)) (eval ((_ tree-order 0) a b))
+        (get-model)
+    )");
+    std::string prefix = "sat\ntrue\ntrue\n(";
+    if (result.compare(0, prefix.size(), prefix) != 0 || result.find("error") != std::string::npos)
+        std::cout << result << "\n";
+    ENSURE(result.compare(0, prefix.size(), prefix) == 0);
+    ENSURE(result.find("error") == std::string::npos);
+    Z3_del_context(ctx);
+}
+
 // Z3Prover/z3#12070: a tree order over integers with a transitive closure of a quantified relation.
-// Arithmetic terms join the equivalence classes of the tree order during model-based quantifier instantiation.
-// The search does not terminate: r has no finite table. The resource limit ends it.
+// Arithmetic terms join the equivalence classes of the tree order during model-based quantifier instantiation,
+// and the model builder of the tree order failed an assertion. The test only guards against that:
+// the search does not terminate, because r has no finite table. The resource limit ends it.
 static void tst_tree_order_closure() {
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
@@ -455,6 +573,7 @@ static void tst_tree_order_closure() {
 
 void tst_api_special_relations() {
     tst_tree_order();
+    tst_tree_order_relations();
     tst_tree_order_closure();
     tst_quantified_partial_order();
     for (char const* order : { "tree-order", "linear-order", "piecewise-linear-order" }) {
