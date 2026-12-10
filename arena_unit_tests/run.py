@@ -69,7 +69,15 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2041: ("packed_word_bit_selection", 0),
             2042: ("wrong_packed_bit_index", 1),
             2043: ("wide_packed_bit_selection", 0),
-            2044: ("truncated_packed_high_bit", 1)}
+            2044: ("truncated_packed_high_bit", 1),
+            2045: ("boolean_or_bit_projection", 0),
+            2046: ("boolean_xor_bit_projection", 0),
+            2047: ("nary_boolean_and_bit_projection", 0),
+            2048: ("confused_or_and_xor", 1),
+            2049: ("confused_and_and_or", 1),
+            2050: ("wide_boolean_connector_projection", 0),
+            2051: ("malformed_boolean_connector", 1),
+            2052: ("unsupported_ternary_boolean_or", 1)}
 
 
 def sha256(path):
@@ -576,8 +584,14 @@ def progress_report(history):
               "with guard, conditional, and slice normalization. Fixtures cover widths 1, 8, "
               "13, 65, and 256, reversed bit order, wrong selected indices, malformed metadata "
               "and argument sorts, and preservation of bit 64.", "",
-              "**Next certification steps:** normalize canonical Boolean connectors in guards, "
-              "extend modular-polynomial reasoning to nonlinear "
+              "Canonical Boolean connectors now compose with bit predicates and packed words: "
+              "n-ary AND and binary OR/XOR are normalized into the existing proved Boolean "
+              "engine. A structural induction establishes conjunction-list semantics. All "
+              "operator meanings already belong to the primitive model; no assumptions are "
+              "added. Noncanonical declarations and unsupported n-ary OR remain opaque. "
+              "Fixtures exercise widths 1, 8, 13, 65, and 256, empty/unary conjunction, "
+              "polarity and connector confusion, malformed metadata, and bit 64.", "",
+              "**Next certification steps:** extend modular-polynomial reasoning to nonlinear "
               "products, extend guard projection to wider word comparisons and add symbolic shift/rotation "
               "reasoning, then add a bit-blast fallback with independently "
               "checked LRAT refutations. These remaining steps are not implemented or counted "
@@ -661,13 +675,15 @@ def measurement_report(data, history):
               "truncating a wide shift count, changing a conditional guard, swapping conditional "
               "branches, truncating a conditional branch above bit 64, truncating a guard's bit "
               "index, inverting sign or equality guards, accepting malformed bit predicates, "
-              "reversing packed bit order, selecting the wrong packed bit, or dropping bit 64. Valid "
+              "reversing packed bit order, selecting the wrong packed bit, dropping bit 64, "
+              "confusing Boolean connectors, or accepting malformed or unsupported connectors. Valid "
               "extract/complement, low-extract/addition, repeat-expansion, constant-rotation "
               "expansion, wide-count rotation, arithmetic-shift expansion, and wide-count "
               "arithmetic-shift saturation, conditional-extract distribution, and wide conditional "
               "projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean "
               "bit-predicate equality, wide guard projection, opaque-guard budget fallback, "
-              f"packed-word concatenation and bit selection proofs must ACCEPT. All {len(CONTROLS)} controls are executed by the generated Pulse "
+              "packed-word concatenation and bit selection, and canonical Boolean connector "
+              f"projections must ACCEPT. All {len(CONTROLS)} controls are executed by the generated Pulse "
               "entry point and by the Python unit suite.", "",
               "Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths "
               "with your local toolchain; the cache is populated by verified dependencies):", "",

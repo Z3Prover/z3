@@ -785,3 +785,115 @@ fn test_packed_projections ()
   let truncated = check_bitvector_rewrite wide_packed_word (T.num 65 0);
   assert (pure (not truncated));
 }
+
+let boolean_and (args:list expr) = App (R.and_decl args) args
+let boolean_or (a b:expr) = App (R.or_decl [a; b]) [a; b]
+let boolean_xor (a b:expr) = App BS.boolean_xor_decl [a; b]
+let word_and (w:pos) (args:list expr) =
+  App { decl_name = "bvand"; domain = L.map get_sort args; range = B.bv_sort w;
+        interp = Some B.op_and; int_params = [w] } args
+
+let connector_cases (w:pos) : bool =
+  let k:nat = w - 1 in
+  let a = T.variable w "connector-a" in let b = T.variable w "connector-b" in
+  let c = T.variable w "connector-c" in
+  let pa = bit_predicate w k a in let pb = bit_predicate w k b in
+  let pc = bit_predicate w k c in
+  let disjunction = boolean_or pa pb in
+  let exclusive = boolean_xor pa pb in
+  let conjunction = boolean_and [pa; pb; pc] in
+  let word_or = bit_predicate w k (T.binary w B.op_or a b) in
+  let word_xor = bit_predicate w k (T.binary w B.op_xor a b) in
+  C.check word_or disjunction && C.check word_xor exclusive &&
+  C.check (bit_predicate w k (word_and w [a; b; c])) conjunction &&
+  C.check (choice w disjunction (T.num w (pow2 w - 1)) (T.num w 0))
+    (T.binary w B.op_or (choice w pa (T.num w (pow2 w - 1)) (T.num w 0))
+                       (choice w pb (T.num w (pow2 w - 1)) (T.num w 0))) &&
+  not (C.check word_or exclusive) && not (C.check word_xor disjunction) &&
+  not (C.check (bit_predicate w k (word_and w [a; b; c])) (boolean_or pa pb))
+
+let connector_a = T.variable 8 "connector-a"
+let connector_b = T.variable 8 "connector-b"
+let connector_c = T.variable 8 "connector-c"
+let connector_pa = bit_predicate 8 2 connector_a
+let connector_pb = bit_predicate 8 2 connector_b
+let connector_pc = bit_predicate 8 2 connector_c
+let connector_or_source = bit_predicate 8 2 (T.binary 8 B.op_or connector_a connector_b)
+let connector_or_target = boolean_or connector_pa connector_pb
+let connector_xor_source = bit_predicate 8 2 (T.binary 8 B.op_xor connector_a connector_b)
+let connector_xor_target = boolean_xor connector_pa connector_pb
+let connector_and_source = bit_predicate 8 2 (word_and 8 [connector_a; connector_b; connector_c])
+let connector_and_target = boolean_and [connector_pa; connector_pb; connector_pc]
+let connector_wide_source = bit_predicate 65 64
+  (T.binary 65 B.op_or (T.variable 65 "connector-a") (T.variable 65 "connector-b"))
+let connector_wide_target = boolean_or (bit_predicate 65 64 (T.variable 65 "connector-a"))
+  (bit_predicate 65 64 (T.variable 65 "connector-b"))
+let connector_bad_target =
+  App { (R.or_decl [connector_pa; connector_pb]) with int_params = [8] } [connector_pa; connector_pb]
+let connector_ternary_source =
+  bit_predicate 8 2 (App { decl_name = "bvor"; domain = [B.bv_sort 8; B.bv_sort 8; B.bv_sort 8];
+                          range = B.bv_sort 8; interp = Some B.op_or; int_params = [8] }
+                         [connector_a; connector_b; connector_c])
+let connector_ternary_target = App (R.or_decl [connector_pa; connector_pb; connector_pc])
+  [connector_pa; connector_pb; connector_pc]
+
+let connector_edge_cases : bool =
+  C.check (boolean_and []) R.true_expr &&
+  C.check (boolean_and [packed_p]) packed_p &&
+  C.check (boolean_and [packed_p; R.mk_not_expr packed_p; packed_q]) R.false_expr &&
+  C.check (boolean_or packed_p (R.mk_not_expr packed_p)) R.true_expr &&
+  C.check (boolean_xor packed_p packed_p) R.false_expr &&
+  C.check (pack [boolean_and [connector_pa; connector_pb; connector_pc]])
+    (word_and 1 [packed_piece connector_pa; packed_piece connector_pb; packed_piece connector_pc]) &&
+  not (C.check connector_or_source connector_bad_target) &&
+  not (C.check connector_ternary_source connector_ternary_target) &&
+  not (C.check (boolean_and [T.num 1 1]) R.true_expr)
+
+let lemma_connector_cases () : Lemma (
+  connector_cases 1 /\ connector_cases 8 /\ connector_cases 13 /\ connector_cases 65 /\
+  connector_cases 256 /\ connector_edge_cases /\
+  C.check connector_or_source connector_or_target /\
+  C.check connector_xor_source connector_xor_target /\
+  C.check connector_and_source connector_and_target /\
+  not (C.check connector_or_source connector_xor_target) /\
+  not (C.check connector_and_source connector_or_target) /\
+  C.check connector_wide_source connector_wide_target /\
+  not (C.check connector_or_source connector_bad_target) /\
+  not (C.check connector_ternary_source connector_ternary_target)) =
+  assert_norm (connector_cases 1);
+  assert_norm (connector_cases 8);
+  assert_norm (connector_cases 13);
+  assert_norm (connector_cases 65);
+  assert_norm (connector_cases 256);
+  assert_norm connector_edge_cases;
+  assert_norm (C.check connector_or_source connector_or_target);
+  assert_norm (C.check connector_xor_source connector_xor_target);
+  assert_norm (C.check connector_and_source connector_and_target);
+  assert_norm (not (C.check connector_or_source connector_xor_target));
+  assert_norm (not (C.check connector_and_source connector_or_target));
+  assert_norm (C.check connector_wide_source connector_wide_target);
+  assert_norm (not (C.check connector_or_source connector_bad_target));
+  assert_norm (not (C.check connector_ternary_source connector_ternary_target))
+
+fn test_connector_projections ()
+  requires emp
+  ensures emp
+{
+  lemma_connector_cases ();
+  let disjunction = check_bitvector_rewrite connector_or_source connector_or_target;
+  assert (pure disjunction);
+  let exclusive = check_bitvector_rewrite connector_xor_source connector_xor_target;
+  assert (pure exclusive);
+  let conjunction = check_bitvector_rewrite connector_and_source connector_and_target;
+  assert (pure conjunction);
+  let confused = check_bitvector_rewrite connector_or_source connector_xor_target;
+  assert (pure (not confused));
+  let wrong_and = check_bitvector_rewrite connector_and_source connector_or_target;
+  assert (pure (not wrong_and));
+  let wide = check_bitvector_rewrite connector_wide_source connector_wide_target;
+  assert (pure wide);
+  let malformed = check_bitvector_rewrite connector_or_source connector_bad_target;
+  assert (pure (not malformed));
+  let unsupported = check_bitvector_rewrite connector_ternary_source connector_ternary_target;
+  assert (pure (not unsupported));
+}

@@ -195,23 +195,38 @@ and normalize_guard (fuel:nat) (e:expr)
      | Some p -> p | None -> Q.Atom (Condition e))
   | None ->
     (match e with
-     | App f [x] ->
+     | App f args ->
+       if f = R.and_decl args && L.for_all (fun x -> get_sort x = bool_sort) args
+       then Q.Nary Q.And (normalize_guards (fuel - 1) args)
+       else (match args with
+     | [x] ->
        if f = R.not_decl && get_sort x = bool_sort
        then Q.Not (normalize_guard (fuel - 1) x) else Q.Atom (Condition e)
-     | App f [x; y] ->
+     | [x; y] ->
        if f = R.eq_decl bool_sort && get_sort x = bool_sort && get_sort y = bool_sort
        then Q.Eq (normalize_guard (fuel - 1) x) (normalize_guard (fuel - 1) y)
+       else if (f = R.or_decl [x; y] || f = BS.boolean_xor_decl) &&
+               get_sort x = bool_sort && get_sort y = bool_sort
+       then Q.Nary (if f = BS.boolean_xor_decl then Q.Xor else Q.Or)
+              [normalize_guard (fuel - 1) x; normalize_guard (fuel - 1) y]
        else if f = R.eq_decl (B.bv_sort 1) && get_sort x = B.bv_sort 1 && get_sort y = B.bv_sort 1
        then (match normalize_bit true (fuel - 1) 1 0 x, normalize_bit true (fuel - 1) 1 0 y with
              | Some p, Some q -> Q.Eq p q | _, _ -> Q.Atom (Condition e))
        else Q.Atom (Condition e)
-     | App f [c; t; u] ->
+     | [c; t; u] ->
        if f = BS.boolean_ite_decl && get_sort c = bool_sort &&
           get_sort t = bool_sort && get_sort u = bool_sort
        then Q.boolean_ite (normalize_guard (fuel - 1) c)
               (normalize_guard (fuel - 1) t) (normalize_guard (fuel - 1) u)
        else Q.Atom (Condition e)
      | _ -> Q.Atom (Condition e))
+     | _ -> Q.Atom (Condition e))
+
+and normalize_guards (fuel:nat) (args:list expr)
+  : Tot (list (Q.formula cell)) (decreases %[fuel; 4; args]) =
+  match args with
+  | [] -> []
+  | x :: rest -> normalize_guard fuel x :: normalize_guards fuel rest
 
 let equivalent (w:pos) (p q:Q.formula cell) : bool =
   if p = q then true
@@ -368,6 +383,21 @@ let lemma_packed_word (number:expr -> GTot int) (truth:expr -> GTot bool)
   BV.lemma_parts number truth e w args;
   lemma_packed_bit truth args k
 
+#push-options "--fuel 6"
+let lemma_binary_guard (rho:cell -> GTot bool) (op:Q.nary_op) (p q:Q.formula cell)
+  : Lemma (Q.geval rho (Q.Nary op [p; q]) == Q.combine op (Q.geval rho p) (Q.geval rho q)) = ()
+
+let lemma_guard_conjunction (fuel:pos) (args:list expr)
+  : Lemma (requires L.for_all (fun x -> get_sort x = bool_sort) args)
+          (ensures normalize_guard fuel (App (R.and_decl args) args) ==
+                   Q.Nary Q.And (normalize_guards (fuel - 1) args)) =
+  let e = App (R.and_decl args) args in
+  assert (get_sort e == bool_sort);
+  assert (e <> R.true_expr /\ e <> R.false_expr);
+  assert (bit_test e == None) by
+    (FStar.Tactics.V2.norm [delta_only [`%bit_test; `%R.and_decl]]; FStar.Tactics.V2.smt ())
+#pop-options
+
 let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (project_guards:bool) (fuel:nat) (w:pos) (k:nat) (e:expr) (c:Q.formula cell)
   : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
@@ -484,13 +514,25 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
      | None -> ())
   | None ->
     (match e with
-     | App f [x] ->
+     | App f args ->
+       if f = R.and_decl args && L.for_all (fun x -> get_sort x = bool_sort) args then (
+         lemma_normalize_guards number truth (fuel - 1) args;
+         assert (truth e == BV.truth_all truth args);
+         lemma_guard_conjunction fuel args)
+       else (match args with
+     | [x] ->
        if f = R.not_decl && get_sort x = bool_sort
        then lemma_normalize_guard number truth (fuel - 1) x
-     | App f [x; y] ->
+     | [x; y] ->
        if f = R.eq_decl bool_sort && get_sort x = bool_sort && get_sort y = bool_sort then (
          lemma_normalize_guard number truth (fuel - 1) x;
          lemma_normalize_guard number truth (fuel - 1) y)
+       else if (f = R.or_decl [x; y] || f = BS.boolean_xor_decl) &&
+               get_sort x = bool_sort && get_sort y = bool_sort then (
+         lemma_normalize_guard number truth (fuel - 1) x;
+         lemma_normalize_guard number truth (fuel - 1) y;
+         lemma_binary_guard (value number truth) (if f = BS.boolean_xor_decl then Q.Xor else Q.Or)
+           (normalize_guard (fuel - 1) x) (normalize_guard (fuel - 1) y))
        else if f = R.eq_decl (B.bv_sort 1) && get_sort x = B.bv_sort 1 && get_sort y = B.bv_sort 1
        then (match normalize_bit true (fuel - 1) 1 0 x, normalize_bit true (fuel - 1) 1 0 y with
              | Some p, Some q ->
@@ -498,7 +540,7 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
                lemma_normalize_bit number truth true (fuel - 1) 1 0 x p;
                lemma_normalize_bit number truth true (fuel - 1) 1 0 y q
              | _, _ -> ())
-     | App f [c; t; u] ->
+     | [c; t; u] ->
        if f = BS.boolean_ite_decl && get_sort c = bool_sort &&
           get_sort t = bool_sort && get_sort u = bool_sort then (
          lemma_normalize_guard number truth (fuel - 1) c;
@@ -506,7 +548,21 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
          lemma_normalize_guard number truth (fuel - 1) u;
          Q.lemma_boolean_ite_geval (value number truth) (normalize_guard (fuel - 1) c)
            (normalize_guard (fuel - 1) t) (normalize_guard (fuel - 1) u))
+     | _ -> ())
      | _ -> ()))
+
+and lemma_normalize_guards (number:expr -> GTot int) (truth:expr -> GTot bool)
+                           (fuel:nat) (args:list expr)
+  : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
+                    D.scoped_args [] args /\ L.for_all (fun e -> get_sort e = bool_sort) args)
+          (ensures Q.geval_args (value number truth) Q.And
+                     (normalize_guards fuel args) == BV.truth_all truth args)
+          (decreases %[fuel; 4; args]) =
+  match args with
+  | [] -> ()
+  | x :: rest ->
+    lemma_normalize_guard number truth fuel x;
+    lemma_normalize_guards number truth fuel rest
 
 let lemma_equivalent (rho:cell -> GTot bool) (w:pos) (p q:Q.formula cell)
   : Lemma (requires equivalent w p q) (ensures Q.geval rho p == Q.geval rho q) =

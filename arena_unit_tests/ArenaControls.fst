@@ -237,6 +237,46 @@ fn run (index:I.t)
       let b = ArenaBvLinearTests.num 65 0;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2045 -> {
+      let a = S.connector_or_source;
+      let b = S.connector_or_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2046 -> {
+      let a = S.connector_xor_source;
+      let b = S.connector_xor_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2047 -> {
+      let a = S.connector_and_source;
+      let b = S.connector_and_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2048 -> {
+      let a = S.connector_or_source;
+      let b = S.connector_xor_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2049 -> {
+      let a = S.connector_and_source;
+      let b = S.connector_or_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2050 -> {
+      let a = S.connector_wide_source;
+      let b = S.connector_wide_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2051 -> {
+      let a = S.connector_or_source;
+      let b = S.connector_bad_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2052 -> {
+      let a = S.connector_ternary_source;
+      let b = S.connector_ternary_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> { 4294967295ul }
   }
 }
