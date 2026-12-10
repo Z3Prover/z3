@@ -46,6 +46,9 @@ class model_reconstruction_trail {
         bool                          m_active = true;
         // the definition is one solution of the removed formulas, it is not equivalent to them
         bool                          m_interpretation = false;
+        // the definitions are asserted as formulas: replay has nothing more to do for the entry,
+        // the model converter still applies it
+        bool                          m_asserted = false;
 
         entry(ast_manager& m, expr_substitution* s, vector<dependent_expr> const& rem, bool replay_constraints) :
             m_ty(replay_constraints ? loose_constraints : loose_subst), m_subst(s), m_removed(rem), m_decl(m) {}
@@ -118,14 +121,21 @@ class model_reconstruction_trail {
 
     /**
     * walk the free functions of 'e' and add them to 'free_vars'.
+    * A function that 'e' refers to through a parameter of a declaration, as f in (_ as-array f),
+    * is free in 'e' too, and it is added to 'param_vars'.
     * record if there is an intersection with the model_vars that are
     * registered when updates are added to the trail.
     */
-    void add_vars(expr* e, ast_mark& free_vars);
+    void add_vars(expr* e, ast_mark& free_vars, ast_mark& param_vars);
     
-    void add_vars(dependent_expr const& d, ast_mark& free_vars) {
-        add_vars(d.fml(), free_vars);
+    void add_vars(dependent_expr const& d, ast_mark& free_vars, ast_mark& param_vars) {
+        add_vars(d.fml(), free_vars, param_vars);
     }
+
+    /**
+    * the definition of f as a formula, to assert it again.
+    */
+    expr_ref mk_definition(func_decl* f, expr* def);
 
     bool intersects(ast_mark const& free_vars, dependent_expr const& d) {
         expr_ref term(d.fml(), m);

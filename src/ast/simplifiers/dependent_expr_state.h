@@ -52,7 +52,6 @@ class dependent_expr_state {
     void freeze_prefix();
     void freeze_recfun();
     void freeze_terms(expr* term, bool only_decl_parameters, ast_mark& visited);
-    void freeze(func_decl* f);
     struct thaw : public trail {
         unsigned sz;
         dependent_expr_state& st;
@@ -94,6 +93,7 @@ public:
     /**
     * Freeze internal functions
     */
+    void freeze(func_decl* f);
     void freeze(expr* term);
     void freeze(expr_ref_vector const& terms) { for (expr* t : terms) freeze(t); }
     bool frozen(func_decl* f) const { return m_frozen.is_marked(f); }    

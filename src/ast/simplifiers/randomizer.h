@@ -51,11 +51,12 @@ class randomizer_simplifier : public dependent_expr_simplifier {
         m_trail.push(insert_obj_map(m_rename, f));
 
 
-        m_args.reset();
+        // not m_args: randomize collects the arguments of an application there
+        ptr_buffer<expr> args;
         for (unsigned i = 0; i < f->get_arity(); ++i)
-            m_args.push_back(m.mk_var(i, f->get_domain(i)));
+            args.push_back(m.mk_var(i, f->get_domain(i)));
         m_fmls.model_trail().hide(r);
-	    m_fmls.model_trail().push(f, m.mk_app(r, m_args), nullptr, {});
+	    m_fmls.model_trail().push(f, m.mk_app(r, args), nullptr, {});
         return r;        
     }
 
@@ -73,8 +74,12 @@ class randomizer_simplifier : public dependent_expr_simplifier {
         return is_uninterp(f) && !m_fmls.frozen(f) ? get_random_func_decl(f) : f;
     }
 
-    expr* get_new_expr(expr* e) const {
-        return m_new_exprs.get(e->get_id(), nullptr);
+    expr* get_new_expr(expr* e) {
+        expr* r = m_new_exprs.get(e->get_id(), nullptr);
+        // an application that was renamed before its function was frozen is not reused
+        if (r && is_app(e) && to_app(r)->get_decl() != get_new_decl(to_app(e)->get_decl()))
+            return nullptr;
+        return r;
     }
 
     void randomize(expr* e) {
@@ -143,7 +148,7 @@ public:
             if (!is_expr(a))
                 continue;
             expr* e = to_expr(a);
-            expr* r = source.get_new_expr(e);
+            expr* r = source.m_new_exprs.get(e->get_id(), nullptr);
             if (!r)
                 continue;
             expr* new_e = tr(e);
@@ -155,6 +160,8 @@ public:
     }
 
     void reduce() override {
+        // freeze the functions that the formulas refer to through a parameter of a declaration
+        m_fmls.freeze_suffix();
         for (unsigned idx : indices()) {
             auto d = m_fmls[idx];
             randomize(d.fml());
