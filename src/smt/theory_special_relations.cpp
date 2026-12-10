@@ -1565,4 +1565,82 @@ namespace smt {
         }
     }
 
+    /**
+       \brief the uninterpreted relations under a transitive closure that a macro may extend
+       after the model of the closure was built.
+
+       The model of TC(f) is the closure of the finite set of pairs where f holds, see init_model_tc.
+       Every asserted atom TC(f)(x,y) has a path of asserted atoms of f from x to y, see final_check_tc.
+       The closure is monotone in f: when pairs are added to f, the path remains and the atom
+       holds in the closure of the extended relation. Only an atom not TC(f)(x,y) can become false.
+       So f is a candidate when no negative atom of a closure over f is asserted.
+
+       The model finder takes a candidate only when the closures over it can be extended as well,
+       see extend_tc_models, and when no quantifier refers to a closure over it.
+     */
+    void theory_special_relations::get_extensible_specrels(func_decl_set& rels) const {
+        func_decl_set fixed;
+        for (auto [f, r] : m_relations) {
+            if (!m_util.is_tc(r->m_decl))
+                continue;
+            func_decl* g = r->m_decl;
+            while (m_util.is_tc(g))
+                g = m_util.get_relation(g);
+            if (g->get_family_id() != null_family_id)
+                continue;
+            if (any_of(r->m_asserted_atoms, [](atom* a) { return !a->phase(); }))
+                fixed.insert(g);
+            else
+                rels.insert(g);
+        }
+        // a relation can be under several closures, such as TC(f) and TC(TC(f)).
+        for (func_decl* g : fixed)
+            rels.remove(g);
+    }
+
+    /**
+       \brief the relations in rels are candidates of get_extensible_specrels that a macro has extended.
+       The model of a closure TC(f) is then still the closure of the table of f that was fixed by init_model_tc.
+       It is a subset of the closure of the extended f, and it contains the asserted atoms.
+       The pairs of the extended f are added to it. The result T contains f and is contained in the closure of f.
+       So T is the closure of f if and only if
+
+           T(x, y) & f(y, z) => T(x, z)
+
+       holds in the model. It does for f(x, y) := x < y. It does not for f(x, y) := y = x + 1 with the table
+       { (0, 1) }: T(0, 1) and f(1, 2) hold, T(0, 2) does not.
+       The caller has to check it, see model_checker::is_tc_closed, and to take the extension back otherwise.
+       A model with a closure that is not exact satisfies the asserted atoms, but it gives values to other
+       terms that the solver refutes, such as a = 2 for a = ite(TC(f)(0, 5), 1, 2).
+
+       The closures that were extended are added to tcs.
+       Returns false if a closure over an extended relation has no table to extend.
+     */
+    bool theory_special_relations::extend_tc_models(func_decl_set const& rels, proto_model& mdl, func_decl_ref_vector& tcs) const {
+        ast_manager& m = get_manager();
+        func_decl_set done;
+        for (auto [f, r] : m_relations) {
+            func_decl* g = f;
+            while (m_util.is_tc(g))
+                g = m_util.get_relation(g);
+            if (!rels.contains(g))
+                continue;
+            if (!mdl.get_func_interp(g))
+                return false;
+            // TC(TC(g)) is a copy of TC(g): every closure between f and g is extended.
+            for (func_decl* tcf = f; m_util.is_tc(tcf); tcf = m_util.get_relation(tcf)) {
+                if (done.contains(tcf))
+                    continue;
+                done.insert(tcf);
+                func_interp* tc = mdl.get_func_interp(tcf);
+                if (!tc || !tc->get_else() || !m.is_false(tc->get_else()))
+                    return false;
+                sort* s = g->get_domain(0);
+                tc->set_else(m.mk_app(g, m.mk_var(0, s), m.mk_var(1, s)));
+                tcs.push_back(tcf);
+            }
+        }
+        return true;
+    }
+
 }

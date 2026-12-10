@@ -35,6 +35,7 @@ Revision History:
 #include "smt/smt_context.h"
 #include "smt/smt_model_finder.h"
 #include "model/model_pp.h"
+#include "model/model_evaluator.h"
 #include <tuple>
 
 namespace smt {
@@ -595,6 +596,73 @@ namespace smt {
             p.set_bool("blast_select_store", true);
             m_aux_context = m_context->mk_fresh(&logic, m_fparams.get(), p);
         }
+    }
+
+    /**
+       \brief Return true if the interpretation of tc in mdl is closed under the interpretation of f:
+
+           tc(x, y) & f(y, z) => tc(x, z)   for all x, y, z.
+
+       An interpretation of the transitive closure of f that contains f and is contained in the closure
+       is the closure if and only if it is closed, see theory_special_relations::extend_tc_models.
+       The negation is checked with the interpretations of tc and f in place of the symbols.
+       It is ground over three constants. The answer is false when the check is not decided:
+       the caller takes true as a proof that the interpretation of tc is the closure.
+       The constants are not restricted to the universe of an uninterpreted sort: the check is stronger
+       than needed there, and it does not depend on elements that are added to the universe later.
+
+       The evaluator must not complete the model: mdl is a candidate, the caller can take the
+       interpretations of tc and f back, and the functions that are partial at this point are completed
+       later (auf_solver, proto_model::complete_partial_funcs). A partial function and a constant
+       without a value are therefore left as symbols of the check. The completion keeps the entries
+       of a partial function, so they are asserted; the function is not constrained elsewhere.
+       A check that fails for every interpretation of these symbols fails for the completion.
+     */
+    bool model_checker::is_tc_closed(proto_model & mdl, func_decl * tc, func_decl * f) {
+        if (!m_context)
+            return false;
+        init_aux_context();
+        sort * s = f->get_domain(0);
+        expr_ref x(m.mk_var(2, s), m), y(m.mk_var(1, s), m), z(m.mk_var(0, s), m);
+        expr_ref fml(m.mk_and(m.mk_app(tc, x, y), m.mk_app(f, y, z), m.mk_not(m.mk_app(tc, x, z))), m);
+        expr_ref tmp(m);
+        try {
+            model_evaluator ev(mdl);
+            ev.set_model_completion(false);
+            ev(fml, tmp);
+        }
+        catch (model_evaluator_exception &) {
+            return false;
+        }
+        // the entries of the partial functions that are left in the check
+        expr_ref_vector entries(m);
+        func_decl_set seen;
+        for (expr * e : subterms::all(tmp)) {
+            if (!is_app(e))
+                continue;
+            func_decl * d = to_app(e)->get_decl();
+            if (d->get_arity() == 0 || seen.contains(d))
+                continue;
+            seen.insert(d);
+            func_interp * fi = mdl.get_func_interp(d);
+            if (!fi || !fi->is_partial())
+                continue;
+            for (unsigned i = 0; i < fi->num_entries(); ++i) {
+                func_entry const * en = fi->get_entry(i);
+                entries.push_back(m.mk_eq(m.mk_app(d, d->get_arity(), en->get_args()), en->get_result()));
+            }
+        }
+        scoped_ctx_push _push(m_aux_context.get());
+        expr_ref_vector sks(m);
+        for (unsigned i = 0; i < 3; ++i)
+            sks.push_back(m.mk_fresh_const(nullptr, s));
+        var_subst subst(m);
+        m_aux_context->assert_expr(subst(tmp, sks.size(), sks.data()));
+        for (expr * e : entries)
+            m_aux_context->assert_expr(e);
+        flet<bool> l1(m_aux_context->get_fparams().m_array_fake_support, true);
+        flet<bool> l2(m_aux_context->get_fparams().m_preprocess, true);
+        return m_aux_context->check() == l_false;
     }
 
     bool model_checker::check(proto_model * md, obj_map<enode, app *> const & root2value) {

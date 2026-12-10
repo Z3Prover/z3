@@ -116,6 +116,8 @@ static void tst_tc_script(char const* decls, char const* script, char const* exp
     Z3_config cfg = Z3_mk_config();
     Z3_context ctx = Z3_mk_context(cfg);
     Z3_del_config(cfg);
+    // a command that needs a model after an answer other than sat is an error: it is part of the result.
+    Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
     std::string input = "(set-option :rlimit 500000)\n";
     input += decls;
     input += R"(
@@ -264,8 +266,201 @@ static void tst_tc_bases() {
     Z3_del_context(ctx);
 }
 
+// Z3Prover/z3#12070: the relation under the closure is defined by a quantifier.
+// Over an infinite sort the relation has no finite table, and model-based instantiation of the definition
+// does not terminate. The definition is solved as a macro when
+// - no negative atom of a closure over the relation is assigned,
+// - no quantifier mentions a closure over the relation,
+// - the closure of the table together with the pairs of the macro is the closure of the relation in the model.
+// Otherwise the table is searched by instantiation, as without a macro.
+static void tst_tc_defined_relation() {
+    char const* ints  = "(define-sort S () Int) (declare-const a S) (declare-const b S) (declare-const c S)";
+    char const* reals = "(define-sort S () Real) (declare-const a S) (declare-const b S) (declare-const c S)";
+    char const* bv32  = "(define-sort S () (_ BitVec 32)) (declare-const a S) (declare-const b S)";
+    char const* enum3 = "(declare-datatypes ((S 0)) (((a) (b) (c)))) (declare-const d S)";
+    char const* usort = "(declare-sort S 0) (declare-const a S) (declare-const b S) (declare-const c S)";
+    auto def = [](char const* body) { return std::string("(assert (forall ((x S) (y S)) (= (R x y) ") + body + ")))"; };
+    std::string lt = def("(< x y)"), succ = def("(= y (+ x 1))"), edge = def("(and (= x 0) (= y 1))");
+    std::string ab_bc = def("(or (and (= x a) (= y b)) (and (= x b) (= y c)))");
+    auto check = [](char const* decls, std::string const& script, char const* expected) { tst_tc_script(decls, script.c_str(), expected); };
+
+    // the input of the issue: a tree order next to the closure of x < y.
+    check(ints, lt + "(assert (TC 1 b)) (assert (not ((_ tree-order 0) 0 a))) (check-sat)", "sat\n");
+    // a transitive relation is its closure, also on the pairs that are not asserted.
+    check(ints, lt + "(assert (TC 1 b)) (check-sat) (eval (TC 1 b)) (eval (< 1 b)) (eval (TC 1 5)) (eval (TC 5 1))", "sat\ntrue\ntrue\ntrue\nfalse\n");
+    check(reals, lt + "(assert (TC a b)) (assert (TC b c)) (check-sat) (eval (and (< a b) (< b c) (TC a c)))", "sat\ntrue\n");
+    // the sort is finite, the relation has 2^63 - 2^31 pairs.
+    check(bv32, def("(bvult x y)") + "(assert (TC a #x00000005)) (check-sat) (eval (TC #x00000001 #x00000007)) (eval (TC #x00000007 #x00000001))",
+          "sat\ntrue\nfalse\n");
+    check(ints, edge + "(assert (TC a b)) (check-sat) (eval (and (= a 0) (= b 1)))", "sat\ntrue\n");
+    // the atoms of R that the search assigns have to agree with the definition.
+    check(ints, edge + "(assert (TC a b)) (assert (not (= a 0))) (check-sat)", "unsat\n");
+    // a negative atom of the closure: the definition is instantiated.
+    check(ints, edge + "(assert (not (TC 0 1))) (check-sat)", "unsat\n");
+    check(ints, edge + "(assert (not (TC 1 0))) (assert (TC a b)) (check-sat) (eval (TC 1 0))", "sat\nfalse\n");
+    check(ints, edge + "(assert (TC a b)) (check-sat) (assert (not (TC 0 1))) (check-sat)", "sat\nunsat\n");
+    // a quantifier over the closure
+    check(ints, edge + "(assert (forall ((x S)) (not (TC x 1)))) (check-sat)", "unsat\n");
+    check(ints, edge + "(assert (forall ((x S)) (not (TC x 0)))) (assert (TC a b)) (check-sat) (eval (TC 0 1))", "sat\ntrue\n");
+    // the relation is not transitive and the closure of the table lacks (a, c): the table is searched.
+    check(enum3, ab_bc + "(assert (TC a d)) (check-sat) (eval (TC a c)) (eval (TC c a))", "sat\ntrue\nfalse\n");
+    check(usort, "(assert (distinct a b c))" + ab_bc + "(assert (TC a b)) (check-sat) (eval (TC a c)) (eval (TC c a))", "sat\ntrue\nfalse\n");
+    // The pairs of the elements other than a and b are not closed: the macro is taken back and the table is searched.
+    // The macro solvers then start again from all quantifiers, also from those that do not mention R.
+    std::string rest = def("(or (and (= x a) (= y b)) (and (distinct x a) (distinct x b) (distinct y a) (distinct y b) (distinct x y)))");
+    check(usort, "(assert (distinct a b c))" + rest + "(assert (TC a b)) (check-sat) (eval (TC a b)) (eval (TC b a))", "sat\ntrue\nfalse\n");
+    check(usort, "(assert (distinct a b c))" + rest + "(assert (TC a b)) (declare-fun k (Int) Int) (declare-const n Int)"
+          "(assert (forall ((x Int)) (= (k x) (* 2 x)))) (assert (forall ((x Int)) (= (+ (k x) (k (- x))) 0))) (assert (> (k n) 1000))"
+          "(check-sat) (eval (TC a b)) (eval (k 7))", "sat\ntrue\n14\n");
+    // A function of the definition that has no else case in the candidate model: the test of the closure
+    // knows its entries only, and it leaves the function as it is, the quantifier of h still defines it.
+    std::string h_def = "(declare-fun h (S) S) (assert (forall ((x S)) (= (h x) (ite (= x 0) 5 (ite (= x 1) 7 9)))))";
+    check(ints, h_def + def("(and (= x 0) (= y 1) (< (h x) (h y)))") + "(assert (TC 0 b)) (check-sat) (eval (and (= b 1) (= (h 3) 9)))", "sat\ntrue\n");
+    check(ints, h_def + def("(< (h x) (h y))") + "(assert (TC 0 b)) (assert (= a (ite (TC 0 1) 1 2))) (assert (= c (ite (TC 1 0) 1 2)))"
+          "(check-sat) (eval (and (= a 1) (= c 2) (= (h 3) 9)))", "sat\ntrue\n");
+
+    // y = x + 1 is not transitive. The table { (0, 1) } with the pairs of the macro lacks (0, 5):
+    // a model with this closure gives a the value 2, and a = 2 is unsat. There is no answer, or a is 1.
+    // The same next to a relation that is its own closure, in both orders: each closure is checked on its own.
+    char const* decls2 = "(declare-fun R (S S) Bool) (define-fun TC ((x S) (y S)) Bool ((_ transitive-closure R) x y))"
+                         "(declare-fun Q (S S) Bool) (define-fun TCQ ((x S) (y S)) Bool ((_ transitive-closure Q) x y))";
+    char const* lt_q = "(assert (forall ((x S) (y S)) (= (Q x y) (< x y))))";
+    char const* succ_q = "(assert (forall ((x S) (y S)) (= (Q x y) (= y (+ x 1)))))";
+    std::string inputs[3] = {
+        succ + "(assert (TC 0 1)) (assert (= a (ite (TC 0 5) 1 2)))",
+        succ + lt_q + "(assert (TCQ 0 1)) (assert (TC 0 1)) (assert (= a (ite (TC 0 5) 1 2)))",
+        lt + succ_q + "(assert (TC 0 1)) (assert (TCQ 0 1)) (assert (= a (ite (TCQ 0 5) 1 2)))"
+    };
+    for (std::string const& fmls : inputs) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        // get-value is an error when there is no model.
+        Z3_set_error_handler(ctx, [](Z3_context, Z3_error_code) {});
+        std::string input = std::string("(set-option :rlimit 500000)") + ints + decls2 + fmls + "(check-sat) (get-value (a))";
+        std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+        bool ok = result.find("unknown\n") == 0 || result == "sat\n((a 1))\n";
+        if (!ok)
+            std::cout << input << "\nproduced: " << result;
+        ENSURE(ok);
+        Z3_del_context(ctx);
+    }
+
+    // A test of the closure that is not decided counts as a failed test. R x y = (x * y = #x3b) over 8 bits has
+    // the pairs (1, #x3b) and (#x3b, 1): (1, 1) is in the closure and a = 1 in every model. The table { (1, #x3b) }
+    // with the pairs of the macro lacks (1, 1), and the limit of one conflict leaves the test without an answer.
+    {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_solver s = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_params p = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, p);
+        Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "max_conflicts"), 1);
+        Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "rlimit"), 500000);
+        Z3_solver_set_params(ctx, s, p);
+        Z3_params_dec_ref(ctx, p);
+        Z3_solver_from_string(ctx, s, R"(
+            (define-sort S () (_ BitVec 8))
+            (declare-fun R (S S) Bool)
+            (declare-const a Int)
+            (assert (forall ((x S) (y S)) (= (R x y) (= (bvmul x y) #x3b))))
+            (assert ((_ transitive-closure R) #x01 #x3b))
+            (assert (= a (ite ((_ transitive-closure R) #x01 #x01) 1 2)))
+        )");
+        Z3_lbool r = Z3_solver_check(ctx, s);
+        if (r == Z3_L_TRUE) {
+            Z3_model m = Z3_solver_get_model(ctx, s);
+            Z3_model_inc_ref(ctx, m);
+            Z3_ast v = nullptr;
+            int val = 0;
+            ENSURE(Z3_model_eval(ctx, m, Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "a"), Z3_mk_int_sort(ctx)), true, &v));
+            ENSURE(Z3_get_numeral_int(ctx, v, &val));
+            if (val != 1)
+                std::cout << Z3_solver_to_string(ctx, s) << "\n" << Z3_model_to_string(ctx, m) << "\n";
+            ENSURE(val == 1);
+            Z3_model_dec_ref(ctx, m);
+        }
+        ENSURE(r != Z3_L_FALSE);
+        Z3_solver_dec_ref(ctx, s);
+        Z3_del_context(ctx);
+    }
+
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+
+    // TC(TC(R)) next to TC(R), with R x y = x < y. They cannot be written in SMT-LIB.
+    Z3_sort I = Z3_mk_int_sort(ctx);
+    Z3_sort domain[2] = { I, I };
+    Z3_func_decl R = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, "R"), 2, domain, Z3_mk_bool_sort(ctx));
+    Z3_func_decl TC = Z3_mk_transitive_closure(ctx, R);
+    Z3_func_decl TC2 = Z3_mk_transitive_closure(ctx, TC);
+    Z3_ast x = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "x"), I);
+    Z3_ast y = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "y"), I);
+    auto num = [&](int i) { return Z3_mk_int(ctx, i, I); };
+    auto app = [&](Z3_func_decl f, Z3_ast u, Z3_ast v) { Z3_ast args[2] = { u, v }; return Z3_mk_app(ctx, f, 2, args); };
+    Z3_app bound[2] = { Z3_to_app(ctx, x), Z3_to_app(ctx, y) };
+    Z3_ast lt_def = Z3_mk_forall_const(ctx, 0, 2, bound, 0, nullptr, Z3_mk_iff(ctx, app(R, x, y), Z3_mk_lt(ctx, x, y)));
+    // check the assertions, and that the formulas of evals are true in the model.
+    auto check_api = [&](std::vector<Z3_ast> const& fmls, Z3_lbool expected, std::vector<Z3_ast> const& evals) {
+        Z3_solver s = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_params p = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, p);
+        Z3_params_set_uint(ctx, p, Z3_mk_string_symbol(ctx, "rlimit"), 500000);
+        Z3_solver_set_params(ctx, s, p);
+        Z3_params_dec_ref(ctx, p);
+        for (Z3_ast f : fmls)
+            Z3_solver_assert(ctx, s, f);
+        Z3_lbool r = Z3_solver_check(ctx, s);
+        if (r != expected)
+            std::cout << Z3_solver_to_string(ctx, s) << "\nproduced: " << r << " expected: " << expected << "\n";
+        ENSURE(r == expected);
+        if (r == Z3_L_TRUE) {
+            Z3_model m = Z3_solver_get_model(ctx, s);
+            Z3_model_inc_ref(ctx, m);
+            for (Z3_ast f : evals) {
+                Z3_ast v = nullptr;
+                ENSURE(Z3_model_eval(ctx, m, f, true, &v));
+                if (Z3_get_bool_value(ctx, v) != Z3_L_TRUE)
+                    std::cout << Z3_model_to_string(ctx, m) << "\n" << Z3_ast_to_string(ctx, f) << " evaluates to " << Z3_ast_to_string(ctx, v) << "\n";
+                ENSURE(Z3_get_bool_value(ctx, v) == Z3_L_TRUE);
+            }
+            Z3_model_dec_ref(ctx, m);
+        }
+        Z3_solver_dec_ref(ctx, s);
+    };
+    // both closures are extended with R.
+    check_api({ lt_def, app(TC2, num(0), num(1)), app(TC, num(1), num(3)) }, Z3_L_TRUE,
+              { app(TC2, num(0), num(3)), app(TC2, num(5), num(7)), app(TC, num(5), num(7)), Z3_mk_not(ctx, app(TC2, num(3), num(0))) });
+    // R has the pairs (0, 1) and (2, 3), it is its closure.
+    Z3_ast a = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "a"), I);
+    Z3_ast b = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), I);
+    auto pair = [&](int i, int j) { Z3_ast args[2] = { Z3_mk_eq(ctx, x, num(i)), Z3_mk_eq(ctx, y, num(j)) }; return Z3_mk_and(ctx, 2, args); };
+    Z3_ast pairs[2] = { pair(0, 1), pair(2, 3) };
+    Z3_ast edges_def = Z3_mk_forall_const(ctx, 0, 2, bound, 0, nullptr, Z3_mk_iff(ctx, app(R, x, y), Z3_mk_or(ctx, 2, pairs)));
+    // a negative atom of one closure fixes R for the other closure as well.
+    check_api({ edges_def, app(TC2, num(0), num(1)), Z3_mk_not(ctx, app(TC, num(2), num(3))) }, Z3_L_FALSE, {});
+    check_api({ edges_def, app(TC, num(0), num(1)), Z3_mk_not(ctx, app(TC2, num(2), num(3))) }, Z3_L_FALSE, {});
+    check_api({ edges_def, app(TC2, a, b), Z3_mk_not(ctx, app(TC, num(1), num(0))) }, Z3_L_TRUE,
+              { app(TC2, a, b), app(TC, a, b), Z3_mk_not(ctx, app(TC, num(1), num(0))) });
+    // a quantifier over the closure of the closure fixes R.
+    Z3_ast no_pred_of_0 = Z3_mk_forall_const(ctx, 0, 1, bound, 0, nullptr, Z3_mk_not(ctx, app(TC2, x, num(0))));
+    check_api({ edges_def, no_pred_of_0, app(TC, a, b) }, Z3_L_TRUE, { app(TC2, a, b), app(TC, a, b) });
+    // a partial order under a closure is not defined by a macro: x < y is not reflexive.
+    Z3_func_decl P = Z3_mk_partial_order(ctx, I, 0);
+    Z3_func_decl TCP = Z3_mk_transitive_closure(ctx, P);
+    Z3_ast lt_def_p = Z3_mk_forall_const(ctx, 0, 2, bound, 0, nullptr, Z3_mk_iff(ctx, app(P, x, y), Z3_mk_lt(ctx, x, y)));
+    check_api({ lt_def_p, app(TCP, num(0), num(1)) }, Z3_L_FALSE, {});
+
+    Z3_del_context(ctx);
+}
+
 static void tst_transitive_closure() {
     tst_tc_bases();
+    tst_tc_defined_relation();
 
     for (unsigned n = 1; n <= 4; ++n) {
         tst_tc_finite_domain(n, false);
