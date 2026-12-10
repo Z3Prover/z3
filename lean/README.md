@@ -274,6 +274,7 @@ so a conflict on facts with dependencies in `D` is impossible
 | `NielsenSplit.lean` | `word_eq_split::split`: length alignment, `seq-eq-char`, the five-way split and the block split, forward and backward | `fiveWay_exhaustive`, `blockSplit_exhaustive`, `WalkInv.fiveWay`, `WalkInv.blockSplit`, `WalkInv.charEq`, `WalkInv.lengthAlign` |
 | `EqRules.lean` | the substitution log (`apply_subst`, `eliminate`), `simplify_equation`, `reduce_eq` (`reduce_front`, `reduce_back`, `split_bag`), `eq_split` | `NodeInv`, `elim_sound`, `ReduceSound.andThen`, `WalkInv.reduce_clash`, `WalkInv.eqSplit`, `NodeInv.solve`, `NodeInv.fiveWay` |
 | `DeqRules.lean` | `deq_facet` (`simplify`, `deq_propagation`, `deq_split`) and the disequations of `new_diseq_eh` | `cancelDeq_neq_iff`, `deqSplit_exhaustive`, `deqSplit_sound`, `WalkInv.deqSplit`, `NodeInv.deqSplit`, `NodeInv.deqEmptySide` |
+| `MemRules.lean` | `mem_propagation::propagate`: `seq-mem-exclude-literal`, ground acceptance, the derivative scan and `seq-mem-nullable`, the `view_witness` checks with model lengths, the monadic endgame | `exclude_literal_iff`, `WalkInv.exclude_literal`, `WalkInv.ground_reject`, `ScanOracle.Sound.holds_nullable`, `WalkInv.nullable`, `WalkInv.assume_lens`, `WalkInv.vw_conflict`, `WalkInv.endgame_conflict` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -295,9 +296,15 @@ character satisfies (`NullSound`, `GuardSound`). The rules of the eq and
 deq facets assume the contract of `reduce_eq` (`ReduceSound`) and that
 `are_distinct` answers true only for distinct characters; their skolems
 (`nielsenSk`, `blockSk`, `eqSplitSk`, `deqSks`) hold when they have their
-definitional values. Not modelled yet: powers (`seq.power`) and their
-merging (`merge_adjacent`), the reductions of `reduce_eq` that only its
-contract covers, regex equations and disequations (`req_facet`), and model
+definitional values. The rules of `mem_propagation::propagate` assume that
+`regex_witness::accepts` is right when it answers (`GroundAccSound`, which
+the verified `acceptsBy` meets on words of literals) and the contract of
+the derivative scan and of `is_nullable` (`ScanOracle.Sound`, which
+`modelScan` meets); a length `len(v) = k` of the arithmetic model has that
+literal as its dependency (`WalkInv.assume_lens`). Not modelled yet: powers
+(`seq.power`) and their merging (`merge_adjacent`), the reductions of
+`reduce_eq` that only its contract covers, regex equations and
+disequations (`req_facet`), `word_template_propagation`, and model
 construction.
 
 ## Audit preprocessing
