@@ -305,7 +305,157 @@ static void tst_transitive_closure() {
     tst_tc_script(enum1, "(assert (not (R c a))) (assert (TC a a)) (check-sat)", "unsat\n");
 }
 
+// Tree orders (#12070): partial orders where the predecessors of an element are linearly ordered,
+//    R(x,z) & R(y,z) => R(x,y) | R(y,x).
+// R abbreviates the tree order with index 0 over S. The script ends with a check-sat and evaluations.
+// With check_model, R is then evaluated on all pairs of the terms and the result is checked to be
+// a tree order on the values of the terms. The resource limit turns a diverging search into a failure.
+static void tst_tree_order_script(char const* decls, std::vector<std::string> const& terms, char const* script, char const* expected, bool check_model) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string input = "(set-option :rlimit 500000)\n";
+    input += decls;
+    input += "(define-fun R ((x S) (y S)) Bool ((_ tree-order 0) x y))\n";
+    input += script;
+    unsigned n = terms.size();
+    if (check_model)
+        for (unsigned i = 0; i < n; ++i)
+            for (unsigned j = 0; j < n; ++j)
+                input += "(eval (R " + terms[i] + " " + terms[j] + ") :completion true)(eval (= " + terms[i] + " " + terms[j] + ") :completion true)\n";
+    std::string result = Z3_eval_smtlib2_string(ctx, input.c_str());
+    std::string prefix(expected);
+    bool ok = result.compare(0, prefix.size(), prefix) == 0 && (check_model || result.size() == prefix.size());
+    std::vector<bool> leq, eq;
+    if (ok && check_model) {
+        size_t pos = prefix.size();
+        for (unsigned i = 0; ok && i < 2 * n * n; ++i) {
+            size_t end = result.find('\n', pos);
+            std::string v = result.substr(pos, end == std::string::npos ? end : end - pos);
+            ok = end != std::string::npos && (v == "true" || v == "false");
+            (i % 2 == 0 ? leq : eq).push_back(v == "true");
+            pos = end + 1;
+        }
+        ok = ok && pos == result.size();
+        auto R = [&](unsigned i, unsigned j) { return leq[i * n + j]; };
+        auto E = [&](unsigned i, unsigned j) { return eq[i * n + j]; };
+        for (unsigned i = 0; ok && i < n; ++i) {
+            for (unsigned j = 0; ok && j < n; ++j) {
+                ok = (!E(i, j) || R(i, j)) && (!R(i, j) || !R(j, i) || E(i, j));
+                for (unsigned k = 0; ok && k < n; ++k)
+                    ok = (!R(i, j) || !R(j, k) || R(i, k)) && (!R(i, k) || !R(j, k) || R(i, j) || R(j, i));
+            }
+        }
+    }
+    if (!ok)
+        std::cout << input << "\nproduced: " << result << "expected: " << expected << "\n";
+    ENSURE(ok);
+    Z3_del_context(ctx);
+}
+
+static void tst_tree_order() {
+    char const* usort = "(declare-sort S 0) (declare-const a S) (declare-const b S) (declare-const c S) (declare-const d S)"
+                        "(declare-const e S) (declare-const g S) (declare-const h S) (declare-fun f (S) S) (declare-const p Bool)\n";
+    char const* enum4 = "(declare-datatypes ((S 0)) (((e0) (e1) (e2) (e3)))) (declare-const a S) (declare-const b S) (declare-fun f (S) S)\n";
+    std::vector<std::string> uterms = { "a", "b", "c", "d", "e", "g", "h", "(f a)", "(f b)" };
+    char const* ints  = "(define-sort S () Int) (declare-const a S) (declare-const b S) (declare-const c S)\n";
+    std::vector<std::string> eterms = { "e0", "e1", "e2", "e3", "a", "b", "(f a)", "(f e0)" };
+    std::vector<std::string> iterms = { "0", "1", "a", "b", "c", "(- b a)", "(+ c 1)" };
+    auto usat = [&](char const* script, char const* expected) { tst_tree_order_script(usort, uterms, script, expected, true); };
+    auto uunsat = [&](char const* script) { tst_tree_order_script(usort, uterms, script, "unsat\n", false); };
+    auto esat = [&](char const* script, char const* expected) { tst_tree_order_script(enum4, eterms, script, expected, true); };
+    auto eunsat = [&](char const* script) { tst_tree_order_script(enum4, eterms, script, "unsat\n", false); };
+    auto isat = [&](char const* script, char const* expected) { tst_tree_order_script(ints, iterms, script, expected, true); };
+    auto iunsat = [&](char const* script) { tst_tree_order_script(ints, iterms, script, "unsat\n", false); };
+
+    // a = c by antisymmetry, d is a second predecessor of the class: the model builder failed to verify an edge.
+    usat("(assert (R c a)) (assert (R d a)) (assert (R a c)) (check-sat) (eval (R d c)) (eval (= a c))", "sat\ntrue\ntrue\n");
+    esat("(assert (R e2 a)) (assert (R e0 a)) (assert (R a e2)) (check-sat) (eval (R e0 e2)) (eval (R e2 e0))", "sat\ntrue\nfalse\n");
+    usat("(assert (not (R c a))) (assert (R a b)) (assert (R a c)) (assert (R b a)) (assert (R d a)) (check-sat) (eval (R d c)) (eval (R c d))",
+         "sat\ntrue\nfalse\n");
+    // predecessors that are attached to different members of a class
+    usat("(assert (R a (f c))) (assert (R d (f b))) (assert (= (f b) (f c))) (assert (not (R a d))) (check-sat) (eval (R d a))", "sat\ntrue\n");
+
+    // reflexivity and transitivity, modulo equalities
+    uunsat("(assert (not (R a a))) (check-sat)");
+    uunsat("(assert (= (f a) (f b))) (assert (not (R (f a) (f b)))) (check-sat)");
+    uunsat("(assert (R a b)) (assert (R b c)) (assert (not (R a c))) (check-sat)");
+    uunsat("(assert (R a (f c))) (assert (R (f b) d)) (assert (= (f b) (f c))) (assert (not (R a d))) (check-sat)");
+    // a = b = c by antisymmetry
+    uunsat("(assert (R a c)) (assert (R c b)) (assert (R b a)) (assert (not (R a b))) (check-sat)");
+    uunsat("(assert (R a b)) (assert (R b a)) (assert (distinct a b)) (check-sat)");
+    eunsat("(assert (R e0 a)) (assert (R a e1)) (assert (R e1 e0)) (check-sat)");
+    // b is one of the constructors: e1 is excluded by reflexivity, e0 by the asserted atom.
+    esat("(assert (R e0 e1)) (assert (not (R b e1))) (check-sat) (eval (R b e1)) (eval (or (= b e2) (= b e3)))", "sat\nfalse\ntrue\n");
+
+    // elements without a common successor are not ordered
+    usat("(assert (R b c)) (assert (not (R a b))) (assert (not (R b a))) (check-sat) (eval (R a b)) (eval (R b a)) (eval (R b c))",
+         "sat\nfalse\nfalse\ntrue\n");
+    usat("(assert (R a b)) (assert (R a c)) (assert (not (R b c))) (assert (not (R c b))) (check-sat) (eval (or (R b c) (R c b)))", "sat\nfalse\n");
+    // elements with a common successor are ordered
+    uunsat("(assert (R b a)) (assert (R c a)) (assert (not (R b c))) (assert (not (R c b))) (check-sat)");
+    uunsat("(assert (R b a)) (assert (R c d)) (assert (R a e)) (assert (R d e)) (assert (not (R b c))) (assert (not (R c b))) (check-sat)");
+    // c <= b follows from (not (R b c)), then d is a common successor of c and e
+    uunsat("(assert (R b a)) (assert (R c a)) (assert (R b d)) (assert (R e d)) (assert (not (R c e))) (assert (not (R e c))) (assert (not (R b c))) (check-sat)");
+    uunsat("(assert (R b a)) (assert (R c a)) (assert (R b d)) (assert (R e d)) (assert (not (R b c))) (assert (not (R c e))) (assert (not (R e c))) (check-sat)");
+    usat("(assert (R b a)) (assert (R c a)) (assert (R b d)) (assert (R e d)) (assert (not (R c e))) (assert (not (R b c))) (check-sat)"
+         "(eval (R c b)) (eval (R e c))", "sat\ntrue\ntrue\n");
+
+    // the predecessors c, d of e are ordered, c <= d is excluded by (not (R a b)): d <= c, and then d <= a <= c.
+    usat("(assert (R a c)) (assert (R d b)) (assert (not (R a b))) (assert (R c e)) (assert (R d e)) (check-sat)"
+         "(eval (R a b)) (eval (R d c)) (eval (R d a))", "sat\nfalse\ntrue\ntrue\n");
+    // two chained copies: the predecessors h, (f a) of (f b) are ordered as well, (f a) <= h, and then (f a) <= g.
+    usat("(assert (R a c)) (assert (R d b)) (assert (not (R a b))) (assert (R c e)) (assert (R d e)) (assert (R e g))"
+         "(assert (R g h)) (assert (R (f a) (f h))) (assert (not (R g (f h)))) (assert (R h (f b))) (assert (R (f a) (f b)))"
+         "(check-sat) (eval (R d c)) (eval (R (f a) h)) (eval (R (f a) g))", "sat\ntrue\ntrue\ntrue\n");
+    // both orders of c and d are excluded
+    uunsat("(assert (R a c)) (assert (R d b)) (assert (not (R a b))) (assert (R g d)) (assert (R c h)) (assert (not (R g h)))"
+           "(assert (R c e)) (assert (R d e)) (check-sat)");
+
+    // equalities are edges in both directions: b is not a common successor of 0 and a.
+    isat("(assert (not (R 0 a))) (assert (not (R a 0))) (assert (= a b)) (assert (R b b)) (check-sat) (eval (R 0 b))", "sat\nfalse\n");
+    // 0 = b - a is in the class of 0, with a theory variable of its own
+    isat("(assert (not (R 0 a))) (assert (= a b)) (assert (R b b)) (assert (R (- b a) (- b a))) (check-sat) (eval (R (- b a) a))", "sat\nfalse\n");
+    isat("(assert (R a (+ c 1))) (assert (R b (+ c 1))) (assert (not (R a b))) (assert (< c a)) (check-sat) (eval (R b a))", "sat\ntrue\n");
+    iunsat("(assert (R a b)) (assert (R b (+ c 1))) (assert (R (+ c 1) a)) (assert (< a b)) (check-sat)");
+    iunsat("(assert (not (R (+ a 1) (+ 1 b)))) (assert (R a b)) (assert (R b a)) (check-sat)");
+
+    // the model is a tree order on the elements that do not occur in the atoms
+    esat("(assert (R e0 e1)) (check-sat) (eval (R e0 e1))", "sat\ntrue\n");
+
+    // models are built repeatedly
+    usat("(assert (R a b)) (check-sat) (assert (or p (R b c))) (assert (not (R a c))) (check-sat) (eval (R a c))"
+         "(push) (assert (not p)) (check-sat) (pop) (assert (R c a)) (assert (R d a)) (check-sat) (eval (R c b)) (eval (R d b))",
+         "sat\nsat\nfalse\nunsat\nsat\ntrue\ntrue\n");
+    esat("(assert (R e2 a)) (assert (R e0 a)) (assert (R a e2)) (check-sat) (assert (or (R a e1) (= a e1))) (check-sat) (eval (R e0 e1))"
+         "(push) (assert (not (R e2 e1))) (check-sat) (pop) (assert (R e3 a)) (check-sat) (eval (or (R e0 e3) (R e3 e0)))",
+         "sat\nsat\ntrue\nunsat\nsat\ntrue\n");
+}
+
+// Z3Prover/z3#12070: a tree order over integers with a transitive closure of a quantified relation.
+// Arithmetic terms join the equivalence classes of the tree order during model-based quantifier instantiation.
+// The search does not terminate: r has no finite table. The resource limit ends it.
+static void tst_tree_order_closure() {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    std::string result = Z3_eval_smtlib2_string(ctx, R"(
+        (set-option :rlimit 100000)
+        (declare-const a Int)
+        (declare-const b Int)
+        (declare-fun r (Int Int) Bool)
+        (assert (forall ((x Int) (y Int)) (= (r x y) (< x y))))
+        (assert ((_ transitive-closure r) 1 b))
+        (assert (not ((_ tree-order 0) 0 a)))
+        (check-sat)
+    )");
+    ENSURE(result == "sat\n" || result == "unknown\n");
+    Z3_del_context(ctx);
+}
+
 void tst_api_special_relations() {
+    tst_tree_order();
+    tst_tree_order_closure();
     tst_quantified_partial_order();
     for (char const* order : { "tree-order", "linear-order", "piecewise-linear-order" }) {
         tst_order_scopes(order, false);
