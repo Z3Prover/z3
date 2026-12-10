@@ -625,7 +625,10 @@ namespace stx {
         //
         // The watch list is indexed by the small dense id constraint_store
         // (below) assigns each distinct constraint, so m_watch_list is a
-        // plain `vector<vector<unsigned>>` rather than a hash map.
+        // plain `vector<vector<unsigned>>` rather than a hash map. A node's
+        // facts and a core's literals are compared by these ids, i.e. by
+        // content (constraint_i::equals()), never by pointer: the store
+        // holds its own clones.
         bool                                    m_unsat_cache_enabled = true;
 
         // Maps a fact (any `constraint_i`) to a small, dense,
@@ -695,6 +698,12 @@ namespace stx {
         // watching it yet.
         vector<vector<unsigned>>                          m_watch_list;
 
+        // Store ids of the node that cache_lookup() is checking: id is
+        // among them iff m_active_stamp[id] == m_lookup_epoch. Each
+        // lookup takes a new epoch, so stale stamps never need clearing.
+        vector<unsigned>                                  m_active_stamp;
+        unsigned                                          m_lookup_epoch = 0;
+
         // True iff every facet NOT contributing to the signature currently
         // holds no live content (is_satisfied()). This is the soundness
         // gate: if some excluded facet (e.g. the arithmetic backend) has
@@ -745,41 +754,29 @@ namespace stx {
             m_watch_list[id].push_back(core_idx);
         }
 
-        // Remove one occurrence of `core_idx` from the watch bucket for
-        // `id` (the core's watch is always moved away from `id` right
-        // before this is called, so the bucket is left consistent).
-        void unwatch(unsigned id, unsigned core_idx) {
-            if (id >= m_watch_list.size())
-                return;
-            auto& bucket = m_watch_list[id];
-            auto pos = std::find(bucket.begin(), bucket.end(), core_idx);
-            if (pos != bucket.end())
-                bucket.erase(pos);
+        bool is_active_id(unsigned id) const {
+            return id < m_active_stamp.size() && m_active_stamp[id] == m_lookup_epoch;
         }
 
         // Precondition: m_unsat_cores[core_idx]'s watch literal is
-        // currently `active` (that's the only reason cache_lookup() is
+        // currently active (that's the only reason cache_lookup() is
         // inspecting it at all). Looks for another of the core's literals
-        // that is NOT active and moves the watch there.
+        // that is NOT active and moves the watch there; the caller drops
+        // the core from the old literal's bucket.
         // Returns true  - watch moved, core has not fired (still some
         //                 absent literal, just a different one now).
         // Returns false - no absent literal exists anywhere in the core:
         //                 every one of its literals is active right now,
         //                 so the core is fully contained in the current
         //                 node, which is therefore unsat.
-        bool try_rewatch(unsigned core_idx, vector<constraint_i const*> const& active) {
+        bool try_rewatch(unsigned core_idx) {
             unsat_core_entry& e = m_unsat_cores[core_idx];
-            unsigned old_id = e.lits[e.watch];
             for (unsigned i = 0; i < e.lits.size(); ++i) {
-                if (i == e.watch)
+                if (i == e.watch || is_active_id(e.lits[i]))
                     continue;
-                auto c = m_constraint_store[e.lits[i]];
-                if (!active.contains(c)) {             
-                    unwatch(old_id, core_idx);
-                    e.watch = i;
-                    watch(e.lits[i], core_idx);
-                    return true;
-                }
+                e.watch = i;
+                watch(e.lits[i], core_idx);
+                return true;
             }
             return false;
         }
@@ -804,20 +801,47 @@ namespace stx {
             // literals are themselves store-assigned ids - so this is a
             // pure query (find(), never intern()): a brand-new fact this
             // node happens to hold never grows the store on its own.
+            if (++m_lookup_epoch == 0) {
+                m_active_stamp.reset();
+                m_lookup_epoch = 1;
+            }
+            if (m_active_stamp.size() < m_constraint_store.size())
+                m_active_stamp.resize(m_constraint_store.size(), 0u);
+            vector<unsigned> active_ids;
             unsigned id;
             for (constraint_i const* c : cs) {
-                if (!m_constraint_store.find(*c, id))
+                if (!m_constraint_store.find(*c, id) || is_active_id(id))
                     continue;
-                if (id >= m_watch_list.size())
+                m_active_stamp[id] = m_lookup_epoch;
+                active_ids.push_back(id);
+            }
+            // A core contained in the node watches an active literal, so
+            // scanning the buckets of the active ids finds it. Each core
+            // scanned either moves its watch to an inactive literal, and so
+            // leaves the bucket, or is a hit. watch() never adds to these
+            // buckets, but may grow m_watch_list, so they are indexed
+            // rather than held by reference until the scan ends.
+            for (unsigned aid : active_ids) {
+                if (aid >= m_watch_list.size())
                     continue;
-                for (unsigned j = 0; j < m_watch_list[id].size(); ++j) {
-                    auto core_idx = m_watch_list[id][j];
-                    if (!try_rewatch(core_idx, cs)) {
-                        ++m_stats.m_num_cache_hits;
-                        hit_dep = core_dependency(core_idx, cs);
-                        return true;
-                    }
-                }                
+                unsigned sz = m_watch_list[aid].size();
+                for (unsigned j = 0; j < sz; ++j) {
+                    unsigned core_idx = m_watch_list[aid][j];
+                    if (try_rewatch(core_idx))
+                        continue;
+                    // Cores before j have moved; keep the rest.
+                    auto& bucket = m_watch_list[aid];
+                    SASSERT(bucket.size() == sz);
+                    unsigned k = 0;
+                    for (unsigned i = j; i < sz; ++i)
+                        bucket[k++] = bucket[i];
+                    bucket.shrink(k);
+                    ++m_stats.m_num_cache_hits;
+                    hit_dep = core_dependency(core_idx, cs);
+                    return true;
+                }
+                SASSERT(m_watch_list[aid].size() == sz);
+                m_watch_list[aid].reset();
             }
             return false;
         }

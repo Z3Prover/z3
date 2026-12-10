@@ -475,7 +475,7 @@ namespace {
     // arithmetic backend behind seq::solver_facet. The root branches on
     // h := 1 and h := 2, giving two children with the same signature {A}.
 
-    enum toy_atom : unsigned { ATOM_BAD = 1, ATOM_A = 2, ATOM_DONE = 3, ATOM_M = 4, ATOM_N = 5 };
+    enum toy_atom : unsigned { ATOM_BAD = 1, ATOM_A = 2, ATOM_DONE = 3, ATOM_M = 4, ATOM_N = 5, ATOM_T = 6 };
 
     class atom_constraint : public stx::constraint_i {
         unsigned            m_atom;
@@ -525,7 +525,7 @@ namespace {
         bool contributes_to_signature() const override { return true; }
         // Ascending atom order, so a cached core {BAD, A} watches BAD.
         void append_constraints(vector<stx::constraint_i const*>& out) const override {
-            for (unsigned atom : { ATOM_BAD, ATOM_A, ATOM_DONE, ATOM_M, ATOM_N })
+            for (unsigned atom : { ATOM_BAD, ATOM_A, ATOM_DONE, ATOM_M, ATOM_N, ATOM_T })
                 if (auto* c = find(atom))
                     out.push_back(c);
         }
@@ -910,6 +910,109 @@ namespace {
         ENSURE(tr.get_num_scopes() == 0);
     }
 
+    // --- cores of several facts ---
+    //
+    // A lookup matches each literal of a core by content, and scans the
+    // whole bucket of an active fact, also past a core whose watch moves.
+
+    struct atom_dep {
+        unsigned            atom;
+        tree_t::dep_tracker dep;
+    };
+    using atom_branch = vector<atom_dep>;
+
+    // At a node holding none of the branches' atoms: branches over the
+    // atom sets in order. The edges are progress edges, so the children
+    // are searched below the first depth bound.
+    class atom_branches_split : public tree_t::split_plugin_i {
+        stx::facet_id       m_aid;
+        vector<atom_branch> m_branches;
+        static void add_branch(tree_t::node& n, stx::facet_id aid, atom_branch const& b, tree_t::edge& out) {
+            auto& af = n.facet_as<atom_facet>(aid);
+            for (auto const& ad : b)
+                af.add(ad.atom, ad.dep);
+            out = tree_t::edge("branch", nullptr, true, 0);
+        }
+        class iterator : public tree_t::split_iterator_i {
+            tree_t::node&              m_n;
+            stx::facet_id              m_aid;
+            vector<atom_branch> const& m_branches;
+            unsigned                   m_next = 1;
+        public:
+            iterator(tree_t::node& n, stx::facet_id aid, vector<atom_branch> const& branches) :
+                m_n(n), m_aid(aid), m_branches(branches) {}
+            bool next(tree_t::edge& out) override {
+                if (m_next >= m_branches.size())
+                    return false;
+                add_branch(m_n, m_aid, m_branches[m_next++], out);
+                return true;
+            }
+        };
+    public:
+        atom_branches_split(stx::facet_id aid, vector<atom_branch> const& branches) : m_aid(aid), m_branches(branches) {}
+        char const* name() const override { return "atom-branches"; }
+        scoped_ptr<tree_t::split_iterator_i> split(tree_t::node& n, unsigned cost, tree_t::edge& out, bool& has_more, bool& committed) override {
+            has_more = committed = false;
+            auto const& af = n.facet_as<atom_facet>(m_aid);
+            if (cost != 0 || m_branches.empty())
+                return nullptr;
+            for (auto const& b : m_branches)
+                for (auto const& ad : b)
+                    if (af.has(ad.atom))
+                        return nullptr;
+            add_branch(n, m_aid, m_branches[0], out);
+            committed = true;
+            return alloc(iterator, n, m_aid, m_branches);
+        }
+    };
+
+    // Refutes a node holding A, T and M (or else N) by the dependencies of
+    // A and M (or N) alone: T only triggers the refutation.
+    class triggered_clash_propagation : public tree_t::propagation_plugin_i {
+        stx::facet_id          m_aid;
+        tree_t::dep_manager_t& m_dm;
+    public:
+        triggered_clash_propagation(stx::facet_id aid, tree_t::dep_manager_t& dm) : m_aid(aid), m_dm(dm) {}
+        char const* name() const override { return "triggered-clash"; }
+        stx::simplify_result propagate(tree_t::node& n) override {
+            auto const& af = n.facet_as<atom_facet>(m_aid);
+            auto const* a = af.find(ATOM_A);
+            if (!a || !af.has(ATOM_T))
+                return stx::simplify_result::noop;
+            for (unsigned atom : { ATOM_M, ATOM_N }) {
+                if (auto const* x = af.find(atom)) {
+                    n.set_conflict(stx::br_plugin_base, m_dm.mk_join(a->dep(), x->dep()));
+                    return stx::simplify_result::conflict;
+                }
+            }
+            return stx::simplify_result::noop;
+        }
+    };
+
+    // The root holds A{1} and branches {M{6}, T} | {N{7}, T} | {N{8}}.
+    // The first two children are refuted, caching the cores {A, M} and
+    // {A, N}, which both watch A. Nothing refutes the third child but the
+    // cache: there {A, M} moves its watch to M, and {A, N} hits.
+    static void tst_cache_hit_multi_literal() {
+        trail_stack tr;
+        reslimit lim;
+        tree_t tree(tr, lim);
+        tree_t::node* root = tree.mk_root();
+        auto& dm = tree.dep_mgr();
+        stx::facet_id aid = tree.register_facet<atom_facet>(*root, ATOM_A, dm.mk_leaf(1));
+        tree.add_propagation_plugin(alloc(triggered_clash_propagation, aid, dm));
+        vector<atom_branch> branches;
+        branches.push_back(atom_branch{ { ATOM_M, dm.mk_leaf(6) }, { ATOM_T, dm.mk_leaf(9) } });
+        branches.push_back(atom_branch{ { ATOM_N, dm.mk_leaf(7) }, { ATOM_T, dm.mk_leaf(9) } });
+        branches.push_back(atom_branch{ { ATOM_N, dm.mk_leaf(8) } });
+        tree.add_split_plugin(alloc(atom_branches_split, aid, branches));
+        tree.set_max_search_depth(10);
+        ENSURE(tree.solve() == stx::search_result::unsat);
+        ENSURE(tree.get_stats().m_num_cache_hits == 1);
+        ENSURE(dm.contains(root->conflict_dep(), 8u));
+        ENSURE(tr.get_num_scopes() == 0);
+    }
+
 } // namespace
 
 void tst_stx_search_tree() {
@@ -936,5 +1039,6 @@ void tst_stx_search_tree() {
     tst_cache_uncacheable_conflict(false);
     tst_cache_uncacheable_conflict(true);
     tst_cache_uncacheable_parent();
+    tst_cache_hit_multi_literal();
     std::cout << "stx_search_tree: all tests passed\n";
 }
