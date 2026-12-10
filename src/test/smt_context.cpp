@@ -498,6 +498,70 @@ static void check_recfun_output(char const* input, char const* expected) {
     VERIFY(out.str() == expected);
 }
 
+struct scoped_global_param {
+    char const* m_name;
+    std::string m_old;
+    scoped_global_param(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
+        gparams::set(name, value);
+    }
+    ~scoped_global_param() {
+        gparams::set(m_name, m_old.c_str());
+    }
+};
+
+// The recfun solver of the SAT/SMT core (sat.euf, sat.smt) kept the guards of case predicates
+// across a user pop. Guards of a recursive function defined inside the popped scope then
+// referred to a definition that was erased (crash in get_case_def) or replaced (the guard
+// conditions of the old definition were asserted for the new one: spurious unsat).
+static void check_sat_core_recfun_user_pop() {
+    for (char const* core : {"sat.euf", "sat.smt"}) {
+        scoped_global_param _core(core, "true");
+        // the definition is gone after the pop
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // the definition is replaced after the pop
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 5) 42 (+ 1 (f (- n 1)))))\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (f x) 42))\n"
+            "(assert (>= (g x) 1))\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // a definition of an outer scope is unfolded inside a scope and needed again after the pop
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(push)\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(assert (= (f x) 2))\n"
+            "(check-sat)\n"
+            "(push)\n"
+            "(assert (= (f (+ x 1)) 2))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\nunsat\nsat\n");
+    }
+}
+
 static void check_euf_completion_canonical() {
     for (char const* term : {"(cos 0.0)", "(^ 2.0 0.0)"}) {
         for (char const* prefix : {
@@ -3657,6 +3721,8 @@ void tst_smt_context()
         VERIFY(parse_smt2_commands(cmd, is));
         VERIFY(cmd.cs_state() == cmd_context::css_sat);
     }
+
+    check_sat_core_recfun_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"
