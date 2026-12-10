@@ -754,8 +754,9 @@ namespace euf {
         m_relevancy.pop(n);
         scope const & sc = m_scopes[m_scopes.size() - n];
         for (unsigned i = m_var_trail.size(); i-- > sc.m_var_lim; ) {
-            auto [v, e] = m_var_trail[i];
-            m_bool_var2expr[v] = e;
+            auto [v, registered] = m_var_trail[i];
+            if (!registered)
+                m_bool_var2expr[v] = nullptr;
             s().set_non_external(v);
         }
         m_var_trail.shrink(sc.m_var_lim);        
