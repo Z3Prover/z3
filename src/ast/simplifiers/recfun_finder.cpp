@@ -497,8 +497,9 @@ void recfun_finder::find_recfuns_core() {
         func_decl* f1 = pd.get_def()->get_decl();
         unsigned nargs = f->get_arity();
         expr_ref_vector args(m);
+        // in a definition of the model trail the variable with index k is the argument k of f
         for (unsigned k = 0; k < nargs; ++k)
-            args.push_back(m.mk_var(nargs - 1 - k, f->get_domain(k)));
+            args.push_back(m.mk_var(k, f->get_domain(k)));
         expr_ref rhs(m.mk_app(f1, args.size(), args.data()), m);
         model_defs.push_back(std::make_tuple(func_decl_ref(f, m), rhs, c.dep));
         m_fmls.model_trail().hide(f1);

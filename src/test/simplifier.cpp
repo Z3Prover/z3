@@ -2884,9 +2884,30 @@ static void test_elim_predicates_conditioned_macro() {
                  "(assert (p A))(check-sat)", "sat\nfalse\ntrue\nunsat\n");
 }
 
+// recfun-finder records f := f1(x) in the model trail for a function f that it turns into the recursive function f1.
+// The arguments of f1 are the arguments of f in their order.
+static void test_recfun_finder_argument_order() {
+    std::string rf = "(set-simplifier recfun-finder)";
+    // (g 1 5) is 15 and (g 5 1) is 51
+    std::string g2 = rf + "(declare-fun g (Int Int) Int)"
+        "(assert (forall ((i Int) (j Int)) (= (g i j) (ite (<= i 0) j (g (- i 1) (+ j 10))))))(check-sat)";
+    check_script(g2 + "(eval (g 1 5))(eval (g 5 1))", "sat\n15\n51\n");
+    check_script(g2 + "(assert (= (g 1 5) 15))(check-sat)", "sat\nsat\n");
+    check_script(g2 + "(assert (= (g 5 1) 15))(check-sat)", "sat\nunsat\n");
+    // arguments of different sorts: (g 1 true) is (g 0 false), which is 2
+    std::string gb = rf + "(declare-fun g (Int Bool) Int)"
+        "(assert (forall ((i Int) (b Bool)) (= (g i b) (ite (<= i 0) (ite b 1 2) (g (- i 1) (not b))))))(check-sat)";
+    check_script(gb + "(eval (g 1 true))(eval (g 2 true))(assert (= (g 1 true) 1))(check-sat)", "sat\n2\n1\nunsat\n");
+    // three arguments: (g 2 5 7) is (g 0 7 7), which is 707
+    std::string g3 = rf + "(declare-fun g (Int Int Int) Int)"
+        "(assert (forall ((i Int) (j Int) (k Int)) (= (g i j k) (ite (<= i 0) (+ j (* 100 k)) (g (- i 1) (+ j 1) k)))))(check-sat)";
+    check_script(g3 + "(eval (g 2 5 7))(assert (= (g 2 5 7) 707))(check-sat)", "sat\n707\nsat\n");
+}
+
 void tst_simplifier() {
 
     test_elim_predicates_conditioned_macro();
+    test_recfun_finder_argument_order();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();
