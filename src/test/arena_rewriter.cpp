@@ -1588,7 +1588,7 @@ static void certified_bv_groups() {
         run(bv(OP_BNEG, {neg}));
         run(param(OP_ZERO_EXT, 0, x));
         run(param(OP_SIGN_EXT, 0, x));
-        for (auto op : {OP_BADD, OP_BMUL}) {
+        for (auto op : {OP_BADD, OP_BMUL, OP_BAND, OP_BOR, OP_BXOR}) {
             expr* args[] = {ex};
             expr_ref unary(m.mk_app(b.bv.get_family_id(), op, 1, args), m);
             run(bridge.import_expr(unary));

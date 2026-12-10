@@ -95,7 +95,8 @@ let arithmetic (p:request) : produced =
 
 let bitwise (p:request) : produced =
   let op = p.source.op in
-  if unary_same p && op = 9ul && unary p.left 9ul && valid_id p.factor &&
+  if unary_same p && (op = 14ul || op = 15ul || op = 16ul) then selected p.left.id
+  else if unary_same p && op = 9ul && unary p.left 9ul && valid_id p.factor &&
      p.left.arg0 = p.factor.id && same p.factor p.source then selected p.factor.id
   else if unary_same p && op = 9ul && z p.left then constant p.source.width (I.int_to_t (-1))
   else if unary_same p && op = 9ul && ones p.left then constant p.source.width I.zero

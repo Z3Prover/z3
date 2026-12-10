@@ -163,7 +163,7 @@ void tst_arena_certified_expansion() {
         for (unsigned w : {1u, 4u, 65u, 256u}) {
             expr_ref x(m.mk_const(symbol("expansion_bv_x"), bv.mk_sort(w)), m);
             expr_ref y(m.mk_const(symbol("expansion_bv_y"), bv.mk_sort(w)), m);
-            for (auto op : {OP_BADD, OP_BMUL}) {
+            for (auto op : {OP_BADD, OP_BMUL, OP_BAND, OP_BOR, OP_BXOR}) {
                 expr* args[] = {x};
                 expr_ref source(m.mk_app(bv.get_family_id(), op, 1, args), m);
                 ENSURE(to_app(source)->get_num_args() == 1);

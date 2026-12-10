@@ -198,18 +198,18 @@ let lemma_arithmetic_expansion_controls () : Lemma True =
   assert_norm ((A.reduce d).kind = 303ul);
   assert_norm (not (A.distribution_checked d { (A.reduce d) with second = 6ul }));
   assert_norm ((A.reduce { d with right0 = { d.right0 with sort_tag = 2ul } }).kind = 0ul)
-let unary_arithmetic (op width:FStar.UInt32.t) : request = {
+let unary_bv_request (op width:FStar.UInt32.t) : request = {
   bv_request with
   source = { empty with id = 3ul; op = op; sort_tag = 3ul; width = width; arity = 1ul; arg0 = 1ul };
   left = { empty with id = 1ul; sort_tag = 3ul; width = width };
   right = empty;
 }
-let unary_add : request = unary_arithmetic 11ul 8ul
+let unary_add : request = unary_bv_request 11ul 8ul
 let unary_add_plan : plan = V.reduce unary_add
 
 let lemma_bv_unary_arithmetic_controls () : Lemma True =
   assert_norm (FStar.List.Tot.Base.for_all (fun w ->
-    let a = unary_arithmetic 11ul w in let m = unary_arithmetic 13ul w in
+    let a = unary_bv_request 11ul w in let m = unary_bv_request 13ul w in
     (V.reduce a).kind = 1ul && (V.reduce a).result = 1ul && C.checked a (V.reduce a) &&
     (V.reduce m).kind = 1ul && (V.reduce m).result = 1ul && C.checked m (V.reduce m))
     [1ul; 8ul; 65ul; 256ul]);
@@ -217,12 +217,34 @@ let lemma_bv_unary_arithmetic_controls () : Lemma True =
   assert_norm (not (C.checked unary_add { unary_add_plan with operand = 9ul }));
   assert_norm (not (C.checked { unary_add with source = { unary_add.source with arity = 2ul } } unary_add_plan));
   assert_norm (not (C.checked { unary_add with source = { unary_add.source with arg0 = 9ul } } unary_add_plan));
-  assert_norm ((V.reduce (unary_arithmetic 11ul 0ul)).kind = 0ul);
+  assert_norm ((V.reduce (unary_bv_request 11ul 0ul)).kind = 0ul);
   assert_norm ((V.reduce { unary_add with source = { unary_add.source with parameters = 1ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_add with source = { unary_add.source with arg0 = 9ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_add with left = { unary_add.left with width = 4ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_add with left = { unary_add.left with sort_tag = 1ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_add with left = { unary_add.left with id = 0ul } }).kind = 0ul)
+
+let unary_and : request = unary_bv_request 14ul 8ul
+let unary_and_plan : plan = V.reduce unary_and
+
+let lemma_bv_unary_bitwise_controls () : Lemma True =
+  assert_norm (FStar.List.Tot.Base.for_all (fun op ->
+    FStar.List.Tot.Base.for_all (fun w ->
+      let p = unary_bv_request op w in
+      (V.reduce p).kind = 1ul && (V.reduce p).result = 1ul && C.checked p (V.reduce p))
+      [1ul; 8ul; 65ul; 256ul]) [14ul; 15ul; 16ul]);
+  assert_norm (not (C.checked unary_and { unary_and_plan with result = 9ul }));
+  assert_norm (not (C.checked unary_and { unary_and_plan with operand = 9ul }));
+  assert_norm (not (C.checked { unary_and with source = { unary_and.source with op = 79ul } } unary_and_plan));
+  assert_norm (not (C.checked { unary_and with source = { unary_and.source with arg0 = 9ul } } unary_and_plan));
+  assert_norm (not (C.checked { unary_and with source = { unary_and.source with parameters = 1ul } } unary_and_plan));
+  assert_norm (not (C.checked { unary_and with left = { unary_and.left with width = 4ul } } unary_and_plan));
+  assert_norm ((V.reduce (unary_bv_request 14ul 0ul)).kind = 0ul);
+  assert_norm ((V.reduce (unary_bv_request 79ul 8ul)).kind = 0ul);
+  assert_norm ((V.reduce { unary_and with source = { unary_and.source with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_and with source = { unary_and.source with arg0 = 9ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_and with left = { unary_and.left with width = 4ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_and with left = { unary_and.left with sort_tag = 1ul } }).kind = 0ul)
 
 let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
 let signed_one : request = {
