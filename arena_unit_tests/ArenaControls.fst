@@ -9,6 +9,7 @@ module B = Z3BvSyntax
 module S = ArenaBvSliceTests
 module T = ArenaBvLinearTests
 module R = Z3ClauseSyntax
+module W = ArenaBvBitwiseTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -315,6 +316,30 @@ fn run (index:I.t)
       let a = S.connector_budget_source;
       let b = R.mk_not_expr S.connector_budget_guard;
       ArenaReplay.check (Rewrite a b) a b
+    }
+    2061 -> { ArenaReplay.check (Rewrite W.xnor_source W.target) W.xnor_source W.target }
+    2062 -> { ArenaReplay.check (Rewrite W.xnor_wide_source W.xnor_wide_target) W.xnor_wide_source W.xnor_wide_target }
+    2063 -> {
+      let a = T.variable 256 "a";
+      let s = W.xnor 256 a;
+      let t = T.unary 256 B.op_not a;
+      ArenaReplay.check (Rewrite s t) s t
+    }
+    2064 -> { ArenaReplay.check (Rewrite W.xnor_source W.x) W.xnor_source W.x }
+    2065 -> {
+      let t = T.unary 8 B.op_not W.y;
+      ArenaReplay.check (Rewrite W.xnor_source t) W.xnor_source t
+    }
+    2066 -> { ArenaReplay.check (Rewrite W.xnor_binary W.target) W.xnor_binary W.target }
+    2067 -> { ArenaReplay.check (Rewrite W.xnor_empty W.target) W.xnor_empty W.target }
+    2068 -> { ArenaReplay.check (Rewrite W.xnor_parameters W.target) W.xnor_parameters W.target }
+    2069 -> { ArenaReplay.check (Rewrite W.xnor_wrong_width W.target) W.xnor_wrong_width W.target }
+    2070 -> { ArenaReplay.check (Rewrite W.xnor_wide_source W.xnor_high_bit_wrong) W.xnor_wide_source W.xnor_high_bit_wrong }
+    2071 -> { ArenaReplay.check (Rewrite W.xnor_budget_source W.xnor_budget_atom) W.xnor_budget_source W.xnor_budget_atom }
+    2072 -> { ArenaReplay.check (Rewrite W.xnor_budget_source W.xnor_budget_wrong) W.xnor_budget_source W.xnor_budget_wrong }
+    2073 -> {
+      let t = T.num 8 0;
+      ArenaReplay.check (Rewrite W.xnor_nested_source t) W.xnor_nested_source t
     }
     _ -> { 4294967295ul }
   }

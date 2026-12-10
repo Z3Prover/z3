@@ -76,6 +76,18 @@ let shared_expressions () =
   Gc.full_major ();
   require (value == B.cached_expression again root) "cache failed after collection"
 
+let xnor_transport () =
+  let c = context () in
+  let assertions = parse c
+      "(declare-const x (_ BitVec 8))(assert (= (bvxnor x x) #xff))" in
+  let root = List.hd assertions in
+  let st = B.marshal_expressions (B.empty_state ()) [root] in
+  match B.cached_expression st root with
+  | A.App (_, [A.App (f, [_; _]); _]) ->
+      require (f.interp = Some Z3BvSyntax.op_xnor) "XNOR transport lost its operator tag";
+      require (f.int_params = [Z.of_int 8]) "XNOR transport lost its width"
+  | _ -> failwith "expected a binary XNOR application"
+
 let deep_expression () =
   let c = context () in
   let int_sort = Z3native.mk_int_sort c in
@@ -4026,6 +4038,7 @@ let () =
       test (); Printf.printf "PASS %s\n%!" name)
     ["structured-sort-identity", structured_sorts;
      "shared-expression-identity", shared_expressions;
+     "bitvector-xnor-transport", xnor_transport;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;
      "exact-native-numerals", exact_numerals;

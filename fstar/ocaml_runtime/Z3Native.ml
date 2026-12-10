@@ -3,7 +3,7 @@ type native_sort = Z3native.sort
 
 type operator =
   | Not | And | Or | Implies | Eq | Oeq | True | False | Ite | Xor | Distinct
-  | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvnot
+  | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvxnor | Bvnot
   | Bvadd | Bvmul | Bvsub | Bvneg | Bvudiv | Bvurem | Bvextract | Bvconcat | Bvmkbv
   | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Bvashr | Bvbit2bool | Concat
   | DatatypeConstructor | DatatypeRecognizer | DatatypeAccessor
@@ -127,7 +127,8 @@ let operator = function
   | Z3enums.OP_XOR -> Xor | Z3enums.OP_DISTINCT -> Distinct
   | Z3enums.OP_SELECT -> Select | Z3enums.OP_STORE -> Store
   | Z3enums.OP_ARRAY_EXT -> ArrayExt | Z3enums.OP_BAND -> Bvand
-  | Z3enums.OP_BOR -> Bvor | Z3enums.OP_BXOR -> Bvxor | Z3enums.OP_BNOT -> Bvnot
+  | Z3enums.OP_BOR -> Bvor | Z3enums.OP_BXOR -> Bvxor | Z3enums.OP_BXNOR -> Bvxnor
+  | Z3enums.OP_BNOT -> Bvnot
   | Z3enums.OP_BADD -> Bvadd | Z3enums.OP_BMUL -> Bvmul
   | Z3enums.OP_BSUB -> Bvsub | Z3enums.OP_BNEG -> Bvneg
   | Z3enums.OP_BUDIV -> Bvudiv | Z3enums.OP_BUREM -> Bvurem
@@ -313,7 +314,7 @@ let view_expression a =
                     else None in
       let range = Z3native.get_range c d in
       let parameters = match op with
-        | Bvand | Bvor | Bvxor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
+        | Bvand | Bvor | Bvxor | Bvxnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
           Bvextrotateleft | Bvextrotateright ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]

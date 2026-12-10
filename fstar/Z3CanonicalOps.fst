@@ -20,7 +20,7 @@
    application twice, once as a Boolean connective and once by the
    datatype or bit-vector contract that its tag selects, and the two can
    contradict each other. The canonical predicates below accept only the
-   Boolean tags, which are all below 100, while the bit-vector (100-127),
+   Boolean tags, which are all below 100, while the bit-vector (100-128),
    datatype (200-202) and finite-field tags are not, so no declaration is
    both a canonical connective and a declaration of another theory
    (`lemma_canonical_tag`).

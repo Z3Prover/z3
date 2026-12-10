@@ -85,7 +85,20 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2057: ("unary_boolean_or", 0),
             2058: ("nary_or_boolean_budget_fallback", 0),
             2059: ("nary_or_packed_budget_fallback", 0),
-            2060: ("inverted_nary_or_budget_fallback", 1)}
+            2060: ("inverted_nary_or_budget_fallback", 1),
+            2061: ("unary_xnor_complement", 0),
+            2062: ("unary_xnor_complement_wide", 0),
+            2063: ("unary_xnor_complement_256", 0),
+            2064: ("unary_xnor_missing_complement", 1),
+            2065: ("unary_xnor_wrong_operand", 1),
+            2066: ("binary_xnor_not_unary", 1),
+            2067: ("empty_xnor_not_unary", 1),
+            2068: ("unary_xnor_extra_parameter", 1),
+            2069: ("unary_xnor_wrong_width", 1),
+            2070: ("unary_xnor_wrong_high_bit", 1),
+            2071: ("unary_xnor_budget_fallback", 0),
+            2072: ("unary_xnor_inverted_budget_fallback", 1),
+            2073: ("nested_unary_xnor_complement", 0)}
 
 
 def sha256(path):
