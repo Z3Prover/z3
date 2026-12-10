@@ -77,4 +77,7 @@ import Z3SeqProofs.NSeq.NielsenSplit
 import Z3SeqProofs.NSeq.EqRules
 import Z3SeqProofs.NSeq.DeqRules
 import Z3SeqProofs.NSeq.MemRules
+import Z3SeqProofs.NSeq.Search
+import Z3SeqProofs.NSeq.Soundness
+import Z3SeqProofs.NSeq.SoundnessRules
 import Z3SeqProofs.Example
