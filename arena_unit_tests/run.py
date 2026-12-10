@@ -98,7 +98,27 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2070: ("unary_xnor_wrong_high_bit", 1),
             2071: ("unary_xnor_budget_fallback", 0),
             2072: ("unary_xnor_inverted_budget_fallback", 1),
-            2073: ("nested_unary_xnor_complement", 0)}
+            2073: ("nested_unary_xnor_complement", 0),
+            2074: ("unsigned_ule_reflexivity", 0),
+            2075: ("unsigned_ult_reflexivity", 0),
+            2076: ("wide_unsigned_uge_reflexivity", 0),
+            2077: ("unsigned_strict_normalization", 0),
+            2078: ("unsigned_greater_normalization", 0),
+            2079: ("unsigned_zero_lower_bound", 0),
+            2080: ("reverse_unsigned_normalization", 0),
+            2081: ("inverted_unsigned_reflexivity", 1),
+            2082: ("unsigned_strict_wrong_direction", 1),
+            2083: ("unsigned_extra_width_parameter", 1),
+            2084: ("unsigned_wrong_operand_width", 1),
+            2085: ("unsigned_wrong_result_sort", 1),
+            2086: ("unsigned_empty_arity", 1),
+            2087: ("unsigned_unknown_operator", 1),
+            2088: ("unsigned_width_over_limit", 1),
+            2089: ("mixed_ite_numeral_equality", 0),
+            2090: ("mixed_ite_wrong_connective", 1),
+            2091: ("unsigned_width_limit_boundary", 0),
+            2092: ("unsigned_unscoped_operand", 1),
+            2093: ("unsigned_256_bit_reflexivity", 0)}
 
 
 def sha256(path):

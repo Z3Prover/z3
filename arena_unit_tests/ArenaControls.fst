@@ -341,6 +341,48 @@ fn run (index:I.t)
       let t = T.num 8 0;
       ArenaReplay.check (Rewrite W.xnor_nested_source t) W.xnor_nested_source t
     }
+    2074 -> { ArenaReplay.check (Rewrite T.order_reflexive R.true_expr) T.order_reflexive R.true_expr }
+    2075 -> {
+      let a = B.unsigned 8 B.op_ult T.order_left T.order_left;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2076 -> {
+      let x = T.variable 65 "a";
+      let a = B.unsigned 65 B.op_uge x x;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2077 -> { ArenaReplay.check (Rewrite T.order_source T.order_target) T.order_source T.order_target }
+    2078 -> {
+      let a = B.unsigned 8 B.op_uge T.order_left T.order_right;
+      let b = B.unsigned 8 B.op_ule T.order_right T.order_left;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2079 -> {
+      let a = B.unsigned 8 B.op_ule (T.num 8 0) T.order_left;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2080 -> { ArenaReplay.check (Rewrite T.order_target T.order_source) T.order_target T.order_source }
+    2081 -> { ArenaReplay.check (Rewrite T.order_reflexive R.false_expr) T.order_reflexive R.false_expr }
+    2082 -> { ArenaReplay.check (Rewrite T.order_source T.order_wrong_direction) T.order_source T.order_wrong_direction }
+    2083 -> { ArenaReplay.check (Rewrite T.order_parameters R.true_expr) T.order_parameters R.true_expr }
+    2084 -> { ArenaReplay.check (Rewrite T.order_width R.true_expr) T.order_width R.true_expr }
+    2085 -> { ArenaReplay.check (Rewrite T.order_range R.true_expr) T.order_range R.true_expr }
+    2086 -> { ArenaReplay.check (Rewrite T.order_empty R.true_expr) T.order_empty R.true_expr }
+    2087 -> { ArenaReplay.check (Rewrite T.order_unknown R.true_expr) T.order_unknown R.true_expr }
+    2088 -> { ArenaReplay.check (Rewrite T.order_over_limit R.true_expr) T.order_over_limit R.true_expr }
+    2089 -> { ArenaReplay.check (Rewrite T.order_mixed_source T.order_mixed_target) T.order_mixed_source T.order_mixed_target }
+    2090 -> { ArenaReplay.check (Rewrite T.order_mixed_source T.order_mixed_wrong) T.order_mixed_source T.order_mixed_wrong }
+    2091 -> {
+      let x = T.variable 4096 "a";
+      let a = B.unsigned 4096 B.op_ule x x;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2092 -> { ArenaReplay.check (Rewrite T.order_unscoped R.true_expr) T.order_unscoped R.true_expr }
+    2093 -> {
+      let x = T.variable 256 "a";
+      let a = B.unsigned 256 B.op_ult x x;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
     _ -> { 4294967295ul }
   }
 }

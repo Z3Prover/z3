@@ -15,7 +15,9 @@ let check (a b:expr) : bool =
   if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
           D.scoped [] a && D.scoped [] b) then false
   else B.word_rewrite a = Some b || B.word_rewrite b = Some a || B.equivalent a b ||
-       Linear.check a b || Bitwise.check a b || Slice.check a b || Slice.check_boolean a b
+       Linear.check a b || Bitwise.check a b || Slice.check a b || Slice.check_boolean a b ||
+       (get_sort a = bool_sort && get_sort b = bool_sort &&
+        (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a))
 
 let lemma_engine_width (a b:expr)
   : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b)
@@ -42,6 +44,10 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
   if B.word_rewrite a = Some b then BV.lemma_word_rewrite_typed sigma i rho project bproject a b
   else if B.word_rewrite b = Some a then BV.lemma_word_rewrite_typed sigma i rho project bproject b a
   else if B.equivalent a b then BV.lemma_equivalent_typed sigma i rho project a b
+  else if B.order_rewrite_all a = Some b then
+    BV.lemma_order_rewrite_all_typed sigma i rho project bproject a b
+  else if B.order_rewrite_all b = Some a then
+    BV.lemma_order_rewrite_all_typed sigma i rho project bproject b a
   else if Slice.check_boolean a b then
     Slice.lemma_check_boolean (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else (

@@ -7,6 +7,7 @@ open Z3OperatorTags
 open Z3PulseProofChecker
 module BV = Z3BvSyntax
 module C = Z3FocusedBvRewrite
+module R = Z3ClauseSyntax
 
 let variable (w:pos) (name:string) : expr =
   App { decl_name = name; domain = []; range = BV.bv_sort w;
@@ -60,12 +61,61 @@ let lemma_pulse_cases () : Lemma (
   assert_norm (C.check (binary 4 BV.op_sub (add 4 x y) y) x);
   assert_norm (C.check (add 4 x (unary 4 BV.op_not x)) (num 4 15))
 
+let order_left = variable 8 "order-left"
+let order_right = variable 8 "order-right"
+let order_source = BV.unsigned 8 BV.op_ult order_left order_right
+let order_target = R.mk_not_expr (BV.unsigned 8 BV.op_ule order_right order_left)
+let order_wrong_direction = R.mk_not_expr (BV.unsigned 8 BV.op_ule order_left order_right)
+let order_reflexive = BV.unsigned 8 BV.op_ule order_left order_left
+let order_parameters = App { (App?.decl order_reflexive) with int_params = [8; 0] } [order_left; order_left]
+let order_width = BV.unsigned 4 BV.op_ule order_left order_left
+let order_range = App { (App?.decl order_reflexive) with range = BV.bv_sort 1 } [order_left; order_left]
+let order_empty = App { (App?.decl order_reflexive) with domain = [] } []
+let order_unknown = App { (App?.decl order_reflexive) with interp = None } [order_left; order_left]
+let order_over_limit = BV.unsigned 4097 BV.op_ule (variable 4097 "a") (variable 4097 "a")
+let order_unscoped = BV.unsigned 8 BV.op_ule (Var 0 (BV.bv_sort 8)) (Var 0 (BV.bv_sort 8))
+let order_guard = App { decl_name = "order-guard"; domain = []; range = bool_sort;
+                        interp = None; int_params = [] } []
+let order_mixed_source = R.mk_eq_expr
+  (App (BV.term_ite_decl (BV.bv_sort 8)) [order_guard; num 8 1; order_left]) (num 8 1)
+let order_mixed_target = BV.numeral_branch order_guard order_left (num 8 1) true
+let order_mixed_wrong = BV.numeral_branch order_guard order_left (num 8 1) false
+
+let order_cases (w:pos) : bool =
+  let a = variable w "a" in let b = variable w "b" in
+  C.check (BV.unsigned w BV.op_ule a a) R.true_expr &&
+  C.check (BV.unsigned w BV.op_ult a a) R.false_expr &&
+  C.check (BV.unsigned w BV.op_uge a a) R.true_expr &&
+  C.check (BV.unsigned w BV.op_ult a b) (R.mk_not_expr (BV.unsigned w BV.op_ule b a)) &&
+  C.check (BV.unsigned w BV.op_uge a b) (BV.unsigned w BV.op_ule b a) &&
+  C.check (BV.unsigned w BV.op_ule (num w 0) a) R.true_expr
+
+let lemma_order_cases () : Lemma True =
+  assert_norm (order_cases 1);
+  assert_norm (order_cases 8);
+  assert_norm (order_cases 65);
+  assert_norm (order_cases 256);
+  assert_norm (order_cases 4096);
+  assert_norm (C.check order_target order_source);
+  assert_norm (C.check order_mixed_source order_mixed_target);
+  assert_norm (not (C.check order_reflexive R.false_expr));
+  assert_norm (not (C.check order_source order_wrong_direction));
+  assert_norm (not (C.check order_parameters R.true_expr));
+  assert_norm (not (C.check order_width R.true_expr));
+  assert_norm (not (C.check order_range R.true_expr));
+  assert_norm (not (C.check order_empty R.true_expr));
+  assert_norm (not (C.check order_unknown R.true_expr));
+  assert_norm (not (C.check order_over_limit R.true_expr));
+  assert_norm (not (C.check order_unscoped R.true_expr));
+  assert_norm (not (C.check order_mixed_source order_mixed_wrong))
+
 fn test_linear_engine ()
   requires emp
   ensures emp
 {
   lemma_linear_cases ();
   lemma_pulse_cases ();
+  lemma_order_cases ();
   let collected = check_bitvector_rewrite (add 4 x x) (binary 4 BV.op_mul (num 4 2) x);
   assert (pure collected);
   let cancelled = check_bitvector_rewrite (binary 4 BV.op_sub (add 4 x y) y) x;
