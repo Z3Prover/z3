@@ -518,6 +518,9 @@ static void check_recfun_output(char const* input, char const* expected) {
 // The solver now drops the guards introduced in a popped user scope. The first two sessions
 // fail without that. The other sessions pin down what must not change with it: guards are
 // dropped only by a user pop, and a dropped guard leaves nothing behind.
+// Guards of the innermost user scope must survive the pops of the search too. No session
+// here detects a solver that drops them there by its answers; debug builds assert in
+// recfun::solver::pop that a guard is dropped only when its user scope is popped.
 static void check_sat_core_recfun_user_pop() {
     for (char const* core : {"sat.euf", "sat.smt"}) {
         scoped_set_gparam _core(core, "true");
@@ -576,29 +579,6 @@ static void check_sat_core_recfun_user_pop() {
             "(assert (and (distinct x 3) (distinct (q x) 11)))\n"
             "(check-sat)\n",
             "sat\n");
-        // Guards of the innermost user scope must survive the pops of the search too, also
-        // those to the base level of the search. A solver that drops them there does not
-        // finish the last check, so the checks are bounded by a resource limit and such a
-        // solver answers unknown. The limit is more than 500 times what the most expensive
-        // of the five checks needs (about 6500 units). f(n) is 2 for odd n and for n < 0,
-        // and 0 for even n >= 0, so the first assertion holds for x = 1 and (f (+ x 1)) is
-        // never 3.
-        check_recfun_output(
-            "(set-option :rlimit 5000000)\n"
-            "(declare-const x Int)\n"
-            "(declare-const y Int)\n"
-            "(assert (and (<= 0 x) (<= x 3)))\n"
-            "(assert (and (<= 0 y) (<= y 3)))\n"
-            "(define-fun-rec f ((n Int)) Int (ite (<= n -1) 2 (- 2 (f (- n 1)))))\n"
-            "(assert (or (= (f (f y)) (f (- x 1))) (= (f (f x)) 1)))\n"
-            "(push)\n"
-            "(check-sat)\n"
-            "(check-sat)\n"
-            "(check-sat)\n"
-            "(assert (= (f (+ x 1)) 3))\n"
-            "(check-sat)\n"
-            "(check-sat)\n",
-            "sat\nsat\nsat\nunsat\nunsat\n");
         // A dropped guard must not leave its entry in the map of pending guard conditions:
         // a guard that is created later at the same address would not be registered as
         // disabled. Whether this session detects such an entry depends on the allocator
@@ -624,6 +604,25 @@ static void check_sat_core_recfun_user_pop() {
             "(check-sat)\n"
             "(check-sat)\n",
             "sat\nsat\nsat\n");
+        // A dropped guard must not stay in the sets of disabled or enabled guards: it would
+        // be enabled again after the pop, when its pending conditions are gone.
+        // q(y) is 4, 4, 7, 10 for y = 0..3 and f(x) is 3, -2, 3, -2 for x = 0..3, so
+        // (<= (q y) (f x)) never holds.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (and (<= 0 x) (<= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n 1) 4 (+ 3 (q (- n 1)))))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 3 (- 1 (f (- n 1)))))\n"
+            "(assert (<= (q y) (f x)))\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(assert (or (distinct (f y) 0) (= (q (+ x y)) 8)))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(check-sat)\n",
+            "unsat\nunsat\nunsat\n");
     }
 }
 

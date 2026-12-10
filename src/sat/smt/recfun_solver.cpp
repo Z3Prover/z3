@@ -72,6 +72,8 @@ namespace recfun {
         unsigned num_scopes = m_num_scopes + m_var2enode_lim.size();
         SASSERT(num_scopes >= s().num_user_scopes());
         while (!m_guards.empty() && m_guard_user_scopes.back() > num_scopes) {
+            // Only a user pop drops a guard.
+            SASSERT(m_guard_user_scopes.back() > s().num_user_scopes());
             expr* g = m_guards.back();
             m_disabled_guards.erase(g);
             m_enabled_guards.erase(g);
