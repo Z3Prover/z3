@@ -1,0 +1,714 @@
+"""Extract exact rewrite proofs, replay them in Pulse, and update the matrix.
+
+Run the native phase on the host that built test-z3. The pulse phase runs on
+Linux (WSL is supported) with a Cherry-capable F* and GCC 15 or newer.
+"""
+
+import argparse
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import hashlib
+import importlib
+import importlib.util
+from functools import lru_cache
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import shlex
+import statistics
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+REPORT = ROOT / "ArenaCertified.md"
+REPLAYABLE = {"PASS", "MISMATCH", "NO_REWRITE"}
+CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
+            2002: ("missing_congruence_premise", 4294967295),
+            2003: ("wrong_advertised_root", 4294967295),
+            2004: ("false_rewrite_leaf", 1),
+            2005: ("distinct_bit_addresses", 1),
+            2006: ("complemented_zero_fill", 1),
+            2007: ("composed_bitwise_slice", 0),
+            2008: ("modular_arithmetic_projection", 0),
+            2009: ("lost_low_bit_carry", 1),
+            2010: ("insufficient_slice_precision", 1),
+            2011: ("lost_narrow_word_overflow", 1),
+            2012: ("periodic_slice_expansion", 0),
+            2013: ("incorrect_repeat_period", 1),
+            2014: ("truncated_repeat_high_bit", 1),
+            2015: ("constant_rotation_expansion", 0),
+            2016: ("incorrect_rotation_direction", 1),
+            2017: ("incorrect_rotation_modulus", 1),
+            2018: ("wide_rotation_amount", 0),
+            2019: ("truncated_rotation_amount", 1),
+            2020: ("arithmetic_shift_expansion", 0),
+            2021: ("incorrect_shift_sign_fill", 1),
+            2022: ("incorrectly_wrapped_shift_count", 1),
+            2023: ("wide_arithmetic_shift_saturation", 0),
+            2024: ("truncated_shift_count", 1),
+            2025: ("conditional_extract_distribution", 0),
+            2026: ("mismatched_conditional_guard", 1),
+            2027: ("swapped_conditional_branches", 1),
+            2028: ("truncated_conditional_branch", 1),
+            2029: ("wide_conditional_projection", 0),
+            2030: ("one_bit_equality_projection", 0),
+            2031: ("truncated_guard_bit_index", 1),
+            2032: ("conditional_arithmetic_sign_fill", 0),
+            2033: ("inverted_sign_guard", 1),
+            2034: ("boolean_bit_predicate_equality", 0),
+            2035: ("inverted_bit_predicate_equality", 1),
+            2036: ("wide_guard_projection", 0),
+            2037: ("malformed_bit_predicate", 1),
+            2038: ("opaque_guard_budget_fallback", 0),
+            2039: ("packed_word_concatenation", 0),
+            2040: ("reversed_packed_bit_order", 1),
+            2041: ("packed_word_bit_selection", 0),
+            2042: ("wrong_packed_bit_index", 1),
+            2043: ("wide_packed_bit_selection", 0),
+            2044: ("truncated_packed_high_bit", 1)}
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def source_hashes():
+    paths = sorted(p for p in HERE.iterdir() if p.suffix in (".py", ".cpp", ".h", ".fst"))
+    return {p.relative_to(ROOT).as_posix(): sha256(p) for p in paths}
+
+
+def validate_sources(data):
+    if data.get("sources_sha256") != source_hashes():
+        raise ValueError("Test sources changed; rerun extract and pulse before using these results")
+    for name, digest in data.get("dependencies_sha256", {}).items():
+        if sha256(ROOT / name) != digest:
+            raise ValueError(f"Checker source changed: {name}; rerun pulse")
+
+
+def validate_artifact(output, item, suffix):
+    path = output / "native" / (item["id"] + suffix)
+    if sha256(path) != item["artifacts_sha256"][suffix]:
+        raise ValueError(f"Changed proof artifact: {path}")
+    return path
+
+
+def matrix_rows(text):
+    rows = []
+    section = ""
+    for line_number, line in enumerate(text.splitlines()):
+        if line.startswith("## Integration"):
+            break
+        if line.startswith("### "):
+            section = line[4:]
+        if line.startswith("| ") and ("\u2713" in line or "\u2014" in line):
+            fields = line.strip().strip("|").split("|")
+            # Measured columns, when present, are not part of the rule identity.
+            if len(fields) not in (5, 6):
+                raise ValueError(f"Unexpected matrix shape at line {line_number + 1}")
+            rows.append(dict(row=len(rows) + 1, line=line_number, section=section,
+                             rule=fields[0].strip(), legacy=fields[1].strip(),
+                             arena=fields[2].strip(), certified=fields[3].strip(),
+                             unit_test=fields[4].strip()))
+    return rows
+
+
+@lru_cache(maxsize=1)
+def load_fixtures():
+    import fixtures
+    for name in ("cases_bv", "cases_seq", "cases_theories"):
+        if importlib.util.find_spec(name) is not None:
+            importlib.import_module(name).register()
+    return fixtures.CASES, fixtures.UNSUPPORTED
+
+
+def extract(args):
+    cases, unsupported = load_fixtures()
+    rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
+    selected = [r for r in rows if not args.rows or r["row"] in args.rows]
+    missing = {r["row"] for r in selected} - cases.keys() - unsupported.keys()
+    if missing:
+        raise ValueError("Unclassified rule rows: " + ", ".join(map(str, sorted(missing))))
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    native = output / "native"
+    native.mkdir(exist_ok=True)
+    for stale in ("extracted.json", "results.json", "replay.so"):
+        (output / stale).unlink(missing_ok=True)
+    manifest = []
+    lines = []
+    for row in selected:
+        number = row["row"]
+        item = dict(row, id=f"r{number:04}")
+        if number in unsupported:
+            item.update(status="UNSUPPORTED", reason=unsupported[number])
+        else:
+            fixture = cases[number]
+            item.update(fixture)
+            engine = fixture["engine"] or ("arena" if row["arena"] == "\u2713" else "legacy")
+            item["engine"] = engine
+            item["proof_origin"] = ("helper/local rewrite leaf wrapper" if
+                                    engine in ("native-helper", "legacy-local", "legacy-arith-local")
+                                    else "certified producer" if engine == "certified"
+                                    else "rewriter proof")
+            options = fixture["options"]
+            if fixture["exact"]:
+                options += " fixture_exact:true"
+            fields = (item["id"], engine, options, " ".join(fixture["prelude"].split()),
+                      fixture["source"], fixture["expected"])
+            if any("\t" in value or "\n" in value for value in fields):
+                raise ValueError(f"Multiline/tabbed fixture {item['id']}")
+            lines.append("\t".join(fields))
+            for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
+                (native / (item["id"] + suffix)).unlink(missing_ok=True)
+        manifest.append(item)
+    case_file = output / "cases.tsv"
+    case_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    binary = args.test_z3.resolve()
+    command = [str(binary), "/seq", "arena_unit_tests", str(case_file), str(native)]
+    result = subprocess.run(command, cwd=ROOT, text=True, encoding="utf-8", errors="replace",
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    (output / "native.log").write_text(result.stdout, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(f"Native harness failed ({result.returncode}); see {output / 'native.log'}")
+    measured = {}
+    for line in (native / "native.tsv").read_text(encoding="utf-8").splitlines():
+        identifier, status, detail, milliseconds = line.split("\t")
+        measured[identifier] = dict(status=status, native_ms=float(milliseconds), detail=detail)
+    if set(measured) != {item["id"] for item in manifest if "engine" in item}:
+        raise ValueError("Native runner did not return exactly the requested fixtures")
+    for item in manifest:
+        if item["id"] in measured:
+            item.update(measured[item["id"]])
+            proof = native / (item["id"] + ".proof")
+            if proof.is_file():
+                item["proof_sha256"] = sha256(proof)
+                item["proof_bytes"] = proof.stat().st_size
+            if item["status"] in REPLAYABLE:
+                item["artifacts_sha256"] = {
+                    suffix: sha256(native / (item["id"] + suffix))
+                    for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2")}
+                item["native_pending"] = int(item["detail"])
+    metadata = dict(timestamp=datetime.now(timezone.utc).isoformat(),
+                    revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
+                    test_z3=binary.relative_to(ROOT).as_posix() if binary.is_relative_to(ROOT) else str(binary),
+                    test_z3_sha256=sha256(binary), sources_sha256=source_hashes(), cases=manifest)
+    (output / "extracted.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(dict(Counter(item["status"] for item in manifest)), flush=True)
+    for item in manifest:
+        if item["status"] not in ("PASS", "UNSUPPORTED"):
+            print(item["id"], item["status"], item["detail"], flush=True)
+    for item in manifest:
+        expected = item.get("expected_status", "PASS")
+        if item["status"] not in (expected, "UNSUPPORTED"):
+            raise RuntimeError(f"Unexpected native outcome for {item['id']}: {item['status']}")
+        if "expected_error" in item and item["expected_error"] not in item["detail"]:
+            raise RuntimeError(f"Changed native failure for {item['id']}")
+        if "expected_actual" in item:
+            actual = (native / (item["id"] + ".actual.smt2")).read_text(encoding="utf-8").strip()
+            if actual != item["expected_actual"]:
+                raise RuntimeError(f"Changed native discrepancy for {item['id']}: {actual}")
+
+
+def command(args, *, cwd=None, log=None):
+    result = subprocess.run([str(x) for x in args], cwd=cwd, text=True, encoding="utf-8",
+                            errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if log:
+        Path(log).write_text(result.stdout, encoding="utf-8")
+    if result.returncode:
+        raise RuntimeError(f"Command failed ({result.returncode}): {' '.join(map(str, args))}\n{result.stdout[-6000:]}")
+    return result.stdout
+
+
+def prepare(args):
+    if sys.platform != "linux":
+        raise RuntimeError("Run F*/Pulse verification in Linux/WSL")
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    cache = args.cache.resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(ROOT / "fstar" / "tools"))
+    import checker_scope
+    sources = sorted(checker_scope.verification_closure(
+        checker_scope.dependency_command(str(args.fstar), ["Z3SortedProof.fst", "Z3PulseProofChecker.fst"])))
+    hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
+              for name in sources}
+    version = command([args.smt, "--version"]).strip()
+    match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
+    if not match:
+        raise RuntimeError("Cannot determine checkout SMT version")
+    identity = dict(sources=hashes, fstar=command([args.fstar, "--version"]).strip(),
+                    smt_sha256=sha256(args.smt), z3rlimit_factor=16)
+    stamp = cache / "arena-dependencies.json"
+    previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
+    checked = {name: sha256(cache / (name + ".checked")) for name in sources
+               if (cache / (name + ".checked")).is_file()}
+    if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
+        print(f"Verifying {len(sources)} checker dependencies", flush=True)
+        start = time.perf_counter()
+        wrapper = cache / "arena-verify-fstar"
+        wrapper.write_text("#!/bin/sh\nexec " + shlex.join([str(args.fstar), "--z3rlimit_factor", "16"]) + ' "$@"\n')
+        wrapper.chmod(0o700)
+        command([sys.executable, ROOT / "fstar" / "tools" / "verify_checker.py",
+                 "--fstar", wrapper, "--cache-dir", cache, "--smt", args.smt,
+                 "--z3version", match.group(1), "--jobs", args.jobs, *sources],
+                log=output / "dependency-verification.log")
+        previous = dict(identity=identity, seconds=time.perf_counter() - start,
+                        checked={name: sha256(cache / (name + ".checked")) for name in sources})
+        stamp.write_text(json.dumps(previous, indent=2) + "\n")
+    return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
+                z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
+
+
+def load_replay(output, data):
+    import ctypes
+    path = output / "replay.so"
+    if sha256(path) != data["replay_sha256"]:
+        raise ValueError("Replay library changed; rerun pulse")
+    replay = ctypes.CDLL(str(path))
+    initialize = replay.custard_init_globals
+    initialize.argtypes = []
+    initialize.restype = None
+    initialize()
+    run = replay.ArenaCases_run
+    run.argtypes = [ctypes.c_uint32]
+    run.restype = ctypes.c_uint32
+    return run
+
+
+def pulse(args):
+    if sys.platform != "linux":
+        raise RuntimeError("Run the pulse phase in Linux/WSL with the native phase's --output directory")
+    output = args.output.resolve()
+    data = json.loads((output / "extracted.json").read_text(encoding="utf-8"))
+    validate_sources(data)
+    (output / "results.json").unlink(missing_ok=True)
+    provenance, z3version = prepare(args)
+    successful = [item for item in data["cases"] if item["status"] in REPLAYABLE]
+    generated = output / "generated"
+    generated.mkdir(exist_ok=True)
+    source = generated / "ArenaCases.fst"
+    text = ["module ArenaCases", "#lang-pulse", "open Pulse.Lib.Pervasives",
+            "open Z3AstTheory", "open Z3ProofTheory", "module I = FStar.UInt32"]
+    for item in successful:
+        for suffix in item["artifacts_sha256"]:
+            validate_artifact(output, item, suffix)
+        text.append(validate_artifact(output, item, ".fst.inc").read_text(encoding="utf-8"))
+    text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
+             "  match I.v index {"]
+    for item in successful:
+        text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
+                 "      ArenaReplay.check p a b", "    }"]
+    text += ["    _ -> { ArenaControls.run index }", "  }", "}"]
+    source.write_text("\n".join(text) + "\n", encoding="utf-8")
+    cache = args.cache.resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    common = [args.fstar, "--message_format", "human", "--warn_error", "@1..999",
+              "--z3rlimit_factor", "16",
+              "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
+              "--include", ROOT / "fstar", "--include", HERE, "--include", generated,
+              "--smt", args.smt, "--z3version", z3version]
+    start = time.perf_counter()
+    command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
+    command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
+    command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
+    command(common + [HERE / "ArenaBvSliceTests.fst"], log=output / "bv-slice-verification.log")
+    command(common + [HERE / "ArenaControls.fst"], log=output / "control-verification.log")
+    command(common + [source], log=output / "fixture-verification.log")
+    verification_seconds = time.perf_counter() - start
+    command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
+                      "--odir", generated, "-o", generated / "ArenaCases.c", source],
+            log=output / "extraction.log")
+    library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
+    command([args.cc, "-std=c11", "-O2", "-fPIC", "-shared", "-DCHERRY_DEBUG",
+             "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
+             "-lm", "-o", output / "replay.so"], log=output / "compile.log")
+    data.update(replay_sha256=sha256(output / "replay.so"))
+    run = load_replay(output, data)
+    controls = []
+    for index, (name, expected) in CONTROLS.items():
+        result = run(index)
+        controls.append(dict(index=index, name=name, result=result))
+        if result != expected:
+            raise RuntimeError(f"Replay control {name}: expected {expected}, got {result}")
+    for item in successful:
+        pending = run(item["row"])
+        samples = []
+        for _ in range(args.repeat):
+            start = time.perf_counter_ns()
+            repeated = run(item["row"])
+            samples.append((time.perf_counter_ns() - start) / 1e6)
+            if repeated != pending:
+                raise RuntimeError(f"Nondeterministic checker outcome for {item['id']}")
+        item["pulse_ms"] = statistics.median(samples)
+        item["pending"] = pending if pending < 4294967294 else None
+        item["pulse"] = "ACCEPT" if pending == 0 else "PARTIAL" if pending < 4294967294 else "REJECT"
+    data.update(provenance,
+                compiler=command([args.cc, "--version"]).splitlines()[0],
+                verification_seconds=verification_seconds, replay_sha256=sha256(output / "replay.so"),
+                platform=platform.platform(), repeat=args.repeat, controls=controls,
+                pulse_timestamp=datetime.now(timezone.utc).isoformat(),
+                replay_source_sha256=sha256(source),
+                timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
+    (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
+    if any(item.get("pulse") == "REJECT" for item in successful):
+        raise RuntimeError("Pulse rejected an extracted proof; see results.json")
+
+
+def update(args):
+    data = json.loads((args.output / "results.json").read_text(encoding="utf-8"))
+    validate_sources(data)
+    text = REPORT.read_text(encoding="utf-8")
+    rows = matrix_rows(text)
+    results = {item["row"]: item for item in data["cases"]}
+    if set(results) != {item["row"] for item in rows}:
+        raise ValueError("Only a complete matrix run can update the report")
+    history = certification_history(data, args.round, args.round_note)
+    lines = text.splitlines()
+    for row in rows:
+        result = results[row["row"]]
+        if result["rule"] != row["rule"]:
+            raise ValueError(f"Rule identity changed for {result['id']}")
+        if "pulse" in result:
+            statistic = f"{result['pulse']} {result['pending']}; {result['pulse_ms']:.3f}"
+            if result["status"] != "PASS":
+                statistic = result["status"] + " / " + statistic
+        else:
+            statistic = "NATIVE ERROR" if result["status"] == "ERROR" else "UNAVAILABLE"
+        fields = lines[row["line"]].strip().strip("|").split("|")[:5]
+        if result["status"] == "PASS" and result.get("pulse") == "ACCEPT":
+            fields[4] = " \u2713 "
+        lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |"
+    # Only matrix tables precede this boundary; historical measurements stay intact.
+    boundary = next(i for i, line in enumerate(lines) if line.startswith("## Integration"))
+    for i in range(boundary):
+        if lines[i].startswith("| Rule") and "Pulse replay" not in lines[i]:
+            lines[i] += " Pulse replay (pending; ms) |"
+            lines[i + 1] += "---:|"
+    text = "\n".join(lines) + "\n"
+    start = "<!-- arena-unit-tests:start -->"
+    end = "<!-- arena-unit-tests:end -->"
+    if start in text:
+        first = text.index(start)
+        last = text.index(end, first) + len(end)
+        text = text[:first] + text[last:].lstrip("\n")
+    position = text.index("## Integration")
+    text = text[:position] + measurement_report(data, history) + "\n" + text[position:]
+    text = text.replace("The matrix records existing proof fixtures, not a new verification run.",
+                        "The matrix includes the measured native-proof replay campaign below; "
+                        "historical fixture evidence is retained.")
+    REPORT.write_text(text, encoding="utf-8")
+    omitted = {"prelude", "source", "expected", "options", "exact", "line", "legacy", "arena", "certified", "unit_test"}
+    snapshot = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted} for item in data["cases"]])
+    (HERE / "results.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+
+
+def certification_history(data, name=None, note=None, history=None):
+    if history is None:
+        history = json.loads((HERE / "certification_rounds.json").read_text(encoding="utf-8"))
+    identity = hashlib.sha256(json.dumps(
+        [item["rule"] for item in sorted(data["cases"], key=lambda item: item["row"])],
+        separators=(",", ":")).encode()).hexdigest()
+    if history["matrix_sha256"] != identity:
+        raise ValueError("Certification history belongs to different matrix rule identities")
+    checked = sorted(item["row"] for item in data["cases"]
+                     if item["status"] == "PASS" and item.get("pulse") == "ACCEPT")
+    bv = [item for item in data["cases"] if 287 <= item["row"] <= 548]
+    current = dict(checked_rows=checked, bv_checked_rows=[n for n in checked if 287 <= n <= 548],
+                   bv_partial=sum(item.get("pulse") == "PARTIAL" for item in bv),
+                   bv_unavailable=sum("pulse" not in item for item in bv))
+    previous = history["rounds"][-1]
+    if name and name != previous["round"]:
+        if any(entry["round"] == name for entry in history["rounds"]):
+            raise ValueError("A certification round name cannot be reused")
+        current.update(round=name, timestamp=data["pulse_timestamp"], revision=data["revision"], note=note or "")
+        history = dict(history, rounds=[*history["rounds"], current])
+    elif any(previous[key] != value for key, value in current.items()):
+        raise ValueError("Changed certification coverage requires a new --round name")
+    return history
+
+
+def progress_report(history):
+    lines = ["### Certification progress by round", "",
+             "Counts are matching native cases with zero pending semantic leaves, not producer certification. "
+             "Newly checked cases and regressions are set differences against the preceding round, "
+             "not net changes. Exact IDs and measurement timestamps are retained in "
+             "`arena_unit_tests\\certification_rounds.json`.", "",
+             "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    previous = None
+    for entry in history["rounds"]:
+        bv, all_checked = set(entry["bv_checked_rows"]), set(entry["checked_rows"])
+        old_bv = set(previous["bv_checked_rows"]) if previous else bv
+        old_all = set(previous["checked_rows"]) if previous else all_checked
+        lines.append(f"| {entry['round']} | {len(bv)} | {len(bv - old_bv)} | {len(old_bv - bv)} | "
+                     f"{entry['bv_partial']} | {len(all_checked)} | {len(all_checked - old_all)} | {len(old_all - all_checked)} |")
+        previous = entry
+    lines += ["", "**Latest round:** " + history["rounds"][-1]["note"], "",
+              "The modular-linear engine follows the design of "
+              "[sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): "
+              "normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, "
+              "and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. "
+              "The soundness theorem assumes primitive modular operator meanings and typed-value reflection, "
+              "not the truth of accepted rewrite schemas. Existing word/slice checks remain available. "
+              "These engines do not implement sea-arena-lean's full AC procedures or its "
+              "[bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); "
+              "remaining PARTIAL cases are not claimed certified.", ""]
+    lines += ["`arena_unit_tests\\ArenaBvLinearTests.fst` verifies coefficient collection, cancellation, "
+              "complement, distribution, and opaque nonlinear atoms at widths 1, 8, 65, and 256, "
+              "plus wrong coefficients/atoms, malformed arity, and exhausted fuel. "
+              "The normal `pulse` command verifies these fixtures on every run.", "",
+              "The pointwise bitwise engine (`Z3BvBitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
+              "to `Z3BoundedBoolEquiv` skeletons with a common, structurally identified atom set. "
+              "The existing verified Boolean truth-table checker establishes bit equality; "
+              "a proved reconstruction lemma establishes word equality from all bits. "
+              "Primitive assumptions specify operator bit meanings, not accepted rewrite equations. "
+              "Checks are bounded to 512 AST nodes per side, depth 64, widths 1 through 4096, "
+              "eight opaque atoms per bit, and `width * 2^atoms <= 65536`. "
+              "These are fail-closed coverage limits, not a claim of an unbounded SAT fallback.", "",
+              "`arena_unit_tests\\ArenaBvBitwiseTests.fst` verifies algebraic identities and factoring "
+              "at widths 1, 8, 65, and 256, mixed numeral masks, wrong atoms, high-bit-only "
+              "counterexamples, malformed declarations, out-of-range bit indices, and resource limits. "
+              "It is also verified by the normal `pulse` command.", "",
+              "The original canonical slice engine (`Z3BvSlice.fst`), inspired by "
+              "[sea-arena-lean's slice procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Slice.lean), "
+              "mapped each output position to a constant "
+              "or a structurally identified `(source expression, bit index)` address. Concat "
+              "children were normalized LSB-first; extract offsets and zero/sign-extension fill "
+              "composed into the same canonical bit-address sequence. It streamed the sequence "
+              "rather than enumerating assignments, and proved word equality from equality at "
+              "every output bit under primitive slice/extension meanings. Limits remain 512 AST "
+              "nodes per side, depth 64, and widths 1 through 4096. Native proof transport now "
+              "preserves sign-extension width and extension amount as well as zero extension.", "",
+              "`arena_unit_tests\\ArenaBvSliceTests.fst` verifies nested and crossing slices, concat "
+              "order and reconstruction, zero/sign/mixed extension fusion, sign fill, malformed "
+              "parameters, wrong source/offset/high bit, and resource limits, including widths "
+              "1, 8, 65, and 256. The normal `pulse` command verifies it.", "",
+              "Slice normalization now composes with AND/OR/XOR/NOT at arbitrary nesting depths "
+              "within the same bounds: each bit becomes a Boolean formula whose atoms retain "
+              "both source expression and bit index. The generalized, verified Boolean truth-table "
+              "checker compares these formulas, allowing bitwise distribution through concat, "
+              "extract, and extensions without rewrite-specific rules. Equal formulas bypass "
+              "enumeration; otherwise there are at most eight distinct addresses per bit and "
+              "`width * 2^addresses <= 65536`. Its theorem composes the existing primitive "
+              "bitwise and slice meanings; no rewrite-equivalence assumption was added. "
+              "The slice fixtures include mixed masks, sign/zero fill, and negative controls "
+              "for swapped sources, distinct indices into the same source, malformed nested "
+              "declarations, and address/work limits.", "",
+              "The modular-linear normalizer now also compares residues at a requested width "
+              "inside wider arithmetic terms. Low extraction and sufficiently wide concat "
+              "suffixes project into the same affine form; addition, subtraction, negation, "
+              "complement, and constant-scaled multiplication compose with those projections. "
+              "Matching nonzero-offset slices compare operand residues modulo `2^(high+1)`, "
+              "not just the output width, so all lower carry bits are retained. The theorem "
+              "uses the already-required primitive arithmetic and word models; no rewrite "
+              "equivalence is assumed. The slice fixtures verify widths 1, 8, 65, and 256, "
+              "including negative controls for lost carries, insufficient slice precision, lost narrow-word overflow, "
+              "wrong offsets, and projecting beyond the source width. Nonlinear products "
+              "remain opaque, and the 512-node, depth-64, width-4096 bounds still apply.", "",
+              "Repeat now has faithful native transport (input width plus repetition count) "
+              "and a primitive periodic bit-address meaning in the slice engine: output bit "
+              "`k` selects input bit `k mod input_width`. Positive counts, result width, domains, "
+              "and operand sorts are checked before normalization. The same engine consequently "
+              "composes repeat with concat, extract, sign fill, and Boolean operators; no "
+              "repeat-specific rewrite equations are assumed. Focused fixtures cover widths "
+              "1, 8, 65, and 256, nested repetition, malformed/zero counts, opaque lookalikes, "
+              "wrong periods, width limits, and a 65th-bit counterexample. Native F*/OCaml "
+              "operator constructors and tags are synchronized; the proof corpus exercises "
+              "the C++ exporter, while separate strict tag verification and ML syntax checks "
+              "cover the bridge changes, not a full OCaml native-bridge execution.", "",
+              "Constant rotations now use the same periodic bit-address engine: left rotation "
+              "by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation "
+              "maps it to `(k + n) mod width`. Both parameterized rotations and extended "
+              "rotations with canonical numeral counts are transported and checked; symbolic "
+              "counts remain opaque. Counts reduce modulo the actual word width, including "
+              "non-power-of-two widths, and are not truncated to a machine word. Native "
+              "parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's "
+              "signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, "
+              "composition, inverse rotations, XOR distribution, malformed declarations, "
+              "incorrect direction/modulus, and count and data bits above bit 64. No "
+              "rotation-specific rewrite equations are assumed.", "",
+              "Constant SHL, LSHR, and ASHR now normalize through the same bit-address "
+              "engine. SHL maps bit `k` to `k - n` when it is nonnegative, LSHR maps to "
+              "`k + n` when it is below the width, and their other output bits are zero. "
+              "ASHR maps to `min(k + n, width - 1)`, so oversized counts saturate at the "
+              "sign bit instead of wrapping or being masked to a machine word. ASHR has "
+              "faithful native transport; numeral counts must have the operand's width "
+              "and be canonical. Focused fixtures cover widths 1, 8, 13, 65, and 256, "
+              "nested shifts, extraction, Boolean composition, sign versus zero fill, "
+              "malformed counts, and valid and invalid 65-bit count cases. Symbolic "
+              "counts remain outside this engine; sign-controlled targets use the guard "
+              "projection described below. "
+              "The soundness proof uses primitive bit meanings, not shift-rewrite axioms.", "",
+              "Canonical BV conditionals now project each output bit through the proved Boolean "
+              "ITE constructor. Guards are structurally matched opaque Boolean atoms, distinct "
+              "from addressed word bits; the existing primitive `choice_model` supplies their "
+              "branch-selection meaning. Projection composes with NOT/AND/OR/XOR, concat, "
+              "extract, and sign/zero extension, including nested conditionals. If a branch "
+              "cannot be normalized within the fuel limit, the entire conditional remains "
+              "an opaque word atom. No conditional rewrite schema is assumed. "
+              "Focused fixtures cover widths 1, 8, 13, 65, and 256, malformed "
+              "declarations, mismatched guards, swapped branches, and high-bit preservation. "
+              "The next extension connects primitive guards to those addressed word bits.", "",
+              "Guard projection now faithfully transports native `bit2bool` with operand width "
+              "and bit index, and normalizes it through the same slice engine. One-bit word "
+              "equality becomes Boolean equality of the projected bits, proved from primitive "
+              "equality reflection and the word's range. Canonical Boolean constants, NOT, "
+              "equality, and ITE compose with those projections. The same bounded truth-table "
+              "engine now also checks Boolean-valued BV rewrites, with typed Boolean reflection "
+              "preserving the value-equality theorem. Only the primitive bit predicate meaning "
+              "is added to the model; no sign-fill or conditional rewrite schema is assumed. "
+              "Fixtures cover widths 1, 8, 13, 65, and 256, wrong bit addresses and polarity, "
+              "malformed metadata, wider-word equality that must not be truncated to one bit, "
+              "and high-bit guards above bit 64. Other guards remain opaque; broader word "
+              "comparison projection remains future work. The original opaque-guard pass runs "
+              "before projection, preserving its successes when projected guard atoms exceed "
+              "the truth-table budget; a nine-input guard fixture exercises this fallback.", "",
+              "Packed Boolean words (`mkbv`) now project each addressed bit to its Boolean "
+              "argument in least-significant-bit-first order. A proved induction over the "
+              "existing primitive word encoding connects list selection to numeric bit "
+              "selection; no model assumptions or rewrite schemas are added. Packing composes "
+              "with guard, conditional, and slice normalization. Fixtures cover widths 1, 8, "
+              "13, 65, and 256, reversed bit order, wrong selected indices, malformed metadata "
+              "and argument sorts, and preservation of bit 64.", "",
+              "**Next certification steps:** normalize canonical Boolean connectors in guards, "
+              "extend modular-polynomial reasoning to nonlinear "
+              "products, extend guard projection to wider word comparisons and add symbolic shift/rotation "
+              "reasoning, then add a bit-blast fallback with independently "
+              "checked LRAT refutations. These remaining steps are not implemented or counted "
+              "as certified here.", ""]
+    return "\n".join(lines)
+
+
+def measurement_report(data, history):
+    local_count = sum(item.get("engine") in ("legacy-local", "legacy-arith-local") for item in data["cases"])
+    lines = ["<!-- arena-unit-tests:start -->", "## Measured rewrite unit tests", "",
+             f"Measured {data['pulse_timestamp']} against base revision `{data['revision']}` "
+             "and the source/binary hashes in `arena_unit_tests\\results.json`.", "",
+             "Each matrix row has a named `test_rNNNN` in `arena_unit_tests\\test_rules.py`. "
+             "The fixtures cover one representative guarded instance per row, not all branches. "
+             "Native extraction checks the independently specified target (separately normalized "
+             "unless an exact retained form is required), native proof structure, and the actual "
+             "source/result conclusion. Targets allow alpha-renaming and, outside exact mode, "
+             "associative/commutative ordering. Original native proofs and transported proof "
+             "fixtures are saved under `build\\arena_unit_tests\\native`.", "",
+             "**New column:** `ACCEPT 0` means both the Pulse equality-calculus traversal/root "
+             "check and every semantic rewrite-leaf check passed. `PARTIAL n` means the same "
+             "structure/root checks passed but n leaf occurrences remain undischarged. "
+             "Pending leaves are not semantic acceptance, and the count expands shared DAG "
+             "occurrences. `MISMATCH` is an incorrect native result; `NATIVE ERROR` is a native "
+             "exception; `UNAVAILABLE` means no well-sorted input is representable through "
+             "the tested entry points. No checker time is reported when no proof was extracted. "
+             "The existing producer-certification column is unchanged; new certified-unit-test "
+             "ticks require a matching native result and zero pending leaves.", "",
+             "Semantic leaves use the existing Pulse focused arithmetic/BV entry points, then "
+             "`Z3SortedProof.check_node` with an empty datatype schema. Their existing typed "
+             "theory/model assumptions still apply. Unsupported operators/sorts remain opaque "
+             "and distinct; datatype schemas are not transported. Open binder leaves may remain "
+             "pending. Thus PARTIAL describes this replay adapter's coverage, not an assertion "
+             "that no other checker path can establish the rule. The C++ AST/proof transport "
+             "and Cherry/C toolchain are trusted, not newly proved by these tests. Fresh "
+             "refutation of the SMT input is never substituted for proof replay.", "",
+             f"Nine sequence-helper rows and {local_count} legacy local-reducer rows exercise the actual "
+             "native helper/reducer and wrap its returned equality in a rewrite leaf; those "
+             "helpers do not themselves return proofs. Their `proof_origin` is recorded "
+             "separately from ordinary driver-extracted and certified-producer proofs. Such "
+             "leaves still require semantic checking and are not accepted merely for having "
+             "a rewrite label.", "",
+             f"**Timing:** milliseconds are medians of {data['repeat']} warmed calls, including "
+             "fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes "
+             "overhead; F* verification and C compilation are excluded. This is checker "
+             "execution latency, not end-to-end solver time or a performance threshold. "
+             f"The generated fixture/control/adapter verification took {data['verification_seconds']:.2f} s; "
+             f"dependency verification took {data['dependency_verification_seconds']:.2f} s. "
+             f"Runtime: `{data['platform']}`; compiler: `{data['compiler']}`. "
+             f"F*: `{data['fstar'].splitlines()[0]}`; SMT: `{data['smt']}`. "
+             f"Verification uses strict warnings and an SMT resource-limit factor of {data['z3rlimit_factor']}, "
+             "without admitting modules or disabling proof obligations.", "",
+             "| Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    groups = defaultdict(list)
+    for item in data["cases"]:
+        groups[item["section"]].append(item)
+    groups["**Total**"] = data["cases"]
+    for name, items in groups.items():
+        counts = Counter(item.get("pulse", "NO_REPLAY") for item in items)
+        lines.append(f"| {name} | {len(items)} | {sum(i['status'] == 'PASS' for i in items)} | "
+                     f"{sum('pulse' in i for i in items)} | {counts['ACCEPT']} | {counts['PARTIAL']} | "
+                     f"{counts['NO_REPLAY']} | {sum(i.get('pulse_ms', 0) for i in items):.3f} |")
+    lines += ["", "**Known native failures (executed expected-failure tests):**"]
+    for item in data["cases"]:
+        if item.get("expected_failure"):
+            lines.append(f"- `{item['id']}`: {item['expected_failure']}")
+    lines += ["", "**Unavailable input shapes:**"]
+    for item in data["cases"]:
+        if item["status"] == "UNSUPPORTED":
+            lines.append(f"- `{item['id']}`: {item['reason']}")
+    lines += ["", "**Replay controls:** disconnected transitivity, missing congruence premises, "
+              "and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, "
+              "XOR of distinct bit addresses equaling zero, and complement commuting with zero "
+              "extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset "
+              "extract over addition while losing lower carry bits, discarding required high-bit "
+              "precision, discarding narrow-word overflow, using an incorrect repeat period, "
+              "truncating a repeated word above bit 64, reversing rotation direction, using "
+              "an incorrect rotation modulus, truncating a wide rotation count, replacing "
+              "arithmetic sign fill by zero fill, wrapping a shift count modulo the width, "
+              "truncating a wide shift count, changing a conditional guard, swapping conditional "
+              "branches, truncating a conditional branch above bit 64, truncating a guard's bit "
+              "index, inverting sign or equality guards, accepting malformed bit predicates, "
+              "reversing packed bit order, selecting the wrong packed bit, or dropping bit 64. Valid "
+              "extract/complement, low-extract/addition, repeat-expansion, constant-rotation "
+              "expansion, wide-count rotation, arithmetic-shift expansion, and wide-count "
+              "arithmetic-shift saturation, conditional-extract distribution, and wide conditional "
+              "projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean "
+              "bit-predicate equality, wide guard projection, opaque-guard budget fallback, "
+              f"packed-word concatenation and bit selection proofs must ACCEPT. All {len(CONTROLS)} controls are executed by the generated Pulse "
+              "entry point and by the Python unit suite.", "",
+              "Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths "
+              "with your local toolchain; the cache is populated by verified dependencies):", "",
+              "```powershell", "python arena_unit_tests\\run.py extract", "```", "",
+              "In Linux/WSL, with the same checkout/build artifacts:", "", "```text",
+              "python3 arena_unit_tests/run.py pulse --fstar <fstar.exe> --smt <checkout-z3> --cache <cache-dir>",
+              "python3 -m unittest discover -s arena_unit_tests",
+              "python3 arena_unit_tests/run.py update", "```", "",
+              "Use `--rows 1,2,...` and `--output` for focused extraction/replay; only a complete "
+              "1,145-row run can update this report. `ARENA_TEST_OUTPUT` selects the unit suite's "
+              "artifact directory. Stale source, proof-fragment, checker-dependency, and replay "
+              "library hashes are rejected. The suite calls the generated checker again for "
+              "each replayable row and checks that pending counts do not exceed the checked-in "
+              "baseline; it does not merely test the JSON snapshot. Baseline changes require "
+              "an intentional report update. Record a new measured round with "
+              "`update --round <name> --round-note <description>`.", "", progress_report(history),
+              "<!-- arena-unit-tests:end -->", ""]
+    return "\n".join(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", choices=("extract", "prepare", "pulse", "update"))
+    parser.add_argument("--output", type=Path, default=ROOT / "build" / "arena_unit_tests")
+    parser.add_argument("--test-z3", type=Path, default=ROOT / "build" / "test-z3.exe")
+    parser.add_argument("--rows", type=lambda s: {int(x) for x in s.split(",")})
+    parser.add_argument("--fstar", type=Path)
+    parser.add_argument("--smt", type=Path)
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--cc", default="gcc-15")
+    parser.add_argument("--jobs", type=int, default=2)
+    parser.add_argument("--repeat", type=int, default=5)
+    parser.add_argument("--round", help="Append a uniquely named measured certification round")
+    parser.add_argument("--round-note", help="Description of the checker changes in this round")
+    args = parser.parse_args()
+    if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):
+        parser.error("prepare/pulse require --fstar, --smt, and --cache")
+    if args.repeat < 1 or args.jobs < 1:
+        parser.error("--repeat and --jobs must be positive")
+    {"extract": extract, "prepare": prepare, "pulse": pulse, "update": update}[args.phase](args)
+
+
+if __name__ == "__main__":
+    main()

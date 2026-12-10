@@ -201,6 +201,7 @@
 
 #define FOR_EACH_EXTRA_TEST(X, X_ARGV) \
     X(arena_proofs) \
+    X_ARGV(arena_unit_tests) \
     X(seq_parikh_long) \
     X(seq_eq_approx_long) \
     X(opt_pareto_long) \

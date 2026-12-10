@@ -1,0 +1,508 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+--*/
+#include "ast/arena/arena_rewriter.h"
+#include "ast/arena/certified_basic_rewriter.h"
+#include "ast/arena/certified_arith_rewriter.h"
+#include "ast/arena/certified_bv_rewriter.h"
+#include "ast/arena/rewrite_arena_bridge.h"
+#include "ast/ast_smt2_pp.h"
+#include "ast/array_decl_plugin.h"
+#include "ast/bv_decl_plugin.h"
+#include "ast/seq_decl_plugin.h"
+#include "ast/proofs/proof_checker.h"
+#include "ast/reg_decl_plugins.h"
+#include "ast/rewriter/th_rewriter.h"
+#include "ast/rewriter/arith_rewriter.h"
+#include "ast/rewriter/expr_safe_replace.h"
+#include "parsers/smt2/smt2parser.h"
+#include "native_bv.h"
+#include "native_seq.h"
+#include "native_theories.h"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <map>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <algorithm>
+
+namespace {
+std::string quote(std::string const& s) {
+    std::ostringstream out;
+    out << std::quoted(s);
+    return out.str();
+}
+
+std::string normal_form_key(ast_manager& m, expr* e, bool allow_ac = true) {
+    std::ostringstream key;
+    if (is_var(e)) {
+        key << "v" << to_var(e)->get_idx() << ':' << e->get_sort()->get_id();
+        return key.str();
+    }
+    if (is_quantifier(e)) {
+        auto* q = to_quantifier(e);
+        key << "q" << q->get_kind() << ':';
+        for (unsigned j = 0; j < q->get_num_decls(); ++j) key << q->get_decl_sort(j)->get_id() << ',';
+        key << normal_form_key(m, q->get_expr(), allow_ac);
+        return key.str();
+    }
+    auto* a = to_app(e);
+    auto* d = a->get_decl();
+    auto k = d->get_decl_kind();
+    arith_util arith(m);
+    bv_util bv(m);
+    bool arithmetic_ac = d->get_family_id() == arith.get_family_id() && (k == OP_ADD || k == OP_MUL);
+    bool bv_ac = d->get_family_id() == bv.get_family_id() &&
+        (k == OP_BADD || k == OP_BMUL || k == OP_BAND || k == OP_BOR || k == OP_BXOR);
+    bool ac = allow_ac && (arithmetic_ac || bv_ac || (d->is_associative() && d->is_commutative()));
+    bool commutative = allow_ac && (ac || d->is_commutative() || m.is_eq(e));
+    std::vector<std::string> args;
+    ptr_vector<expr> todo;
+    for (expr* arg : *a) todo.push_back(arg);
+    while (!todo.empty()) {
+        expr* arg = todo.back(); todo.pop_back();
+        if (ac && is_app(arg) && to_app(arg)->get_family_id() == d->get_family_id() &&
+            to_app(arg)->get_decl_kind() == k && arg->get_sort() == e->get_sort())
+            for (expr* child : *to_app(arg)) todo.push_back(child);
+        else args.push_back(normal_form_key(m, arg, allow_ac));
+    }
+    if (commutative) std::sort(args.begin(), args.end());
+    else std::reverse(args.begin(), args.end());
+    if (ac) key << "ac" << d->get_family_id() << ':' << k << ':' << e->get_sort()->get_id();
+    else key << "d" << d->get_id();
+    key << '(';
+    for (auto const& arg : args) key << arg.size() << ':' << arg;
+    key << ')';
+    return key.str();
+}
+
+struct exporter {
+    ast_manager& m;
+    std::ostream& out;
+    arith_util arith;
+    bv_util bv;
+    array_util arrays;
+    seq_util seq;
+    std::set<unsigned> expressions, proofs;
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), seq(m) {}
+
+    std::string sort_text(sort* s) {
+        if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
+        if (arith.is_int(s)) return "(SortApp IntSymbol [])";
+        if (arith.is_real(s)) return "(SortApp RealSymbol [])";
+        if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
+        if (seq.is_char(s)) return "(SortApp CharSymbol [])";
+        if (seq.is_seq(s) || seq.is_re(s))
+            return "(SortApp " + std::string(seq.is_seq(s) ? "SeqSymbol" : "ReSymbol") +
+                " [" + sort_text(to_sort(s->get_parameter(0).get_ast())) + "])";
+        if (arrays.is_array(s)) {
+            std::string result = "(ArraySort [";
+            for (unsigned i = 0; i < get_array_arity(s); ++i) {
+                if (i) result += "; ";
+                result += sort_text(get_array_domain(s, i));
+            }
+            return result + "] " + sort_text(get_array_range(s)) + ")";
+        }
+        return "(BaseSort " + quote("sort!" + std::to_string(s->get_id())) + ")";
+    }
+
+    unsigned tag(app* a, std::vector<std::string>& params) {
+        auto* d = a->get_decl();
+        auto k = d->get_decl_kind();
+        if (d->get_family_id() == m.get_basic_family_id()) {
+            switch (k) {
+            case OP_NOT: return 1; case OP_EQ: return 7; case OP_TRUE: return 8;
+            case OP_FALSE: return 9; case OP_AND: return 13; case OP_OR: return 14;
+            case OP_IMPLIES: return 15; case OP_ITE: return 19; case OP_XOR: return 20;
+            case OP_DISTINCT: return 21; default: return 0;
+            }
+        }
+        rational n;
+        if (arith.is_numeral(a, n)) {
+            params = {numerator(n).to_string(), denominator(n).to_string()};
+            return 22;
+        }
+        if (d->get_family_id() == arith.get_family_id()) {
+            bool binary_int = a->get_num_args() == 2 && arith.is_int(a);
+            switch (k) {
+            case OP_ADD: return binary_int ? 2 : 23;
+            case OP_MUL: return binary_int ? 17 : 24;
+            case OP_SUB: case OP_UMINUS: return 25; case OP_DIV: return 26;
+            case OP_LE: return 27; case OP_LT: return 28;
+            case OP_GE: return 29; case OP_GT: return 30;
+            case OP_TO_REAL: return 31; case OP_IDIV: return 33; case OP_MOD: return 34;
+            default: return 0;
+            }
+        }
+        if (d->get_family_id() == bv.get_family_id()) {
+            unsigned result = 0;
+            switch (k) {
+            case OP_BAND: result = 100; break; case OP_BOR: result = 101; break;
+            case OP_BXOR: result = 102; break; case OP_BNOT: result = 103; break;
+            case OP_BADD: result = 104; break; case OP_BMUL: result = 105; break;
+            case OP_BSUB: result = 106; break; case OP_BNEG: result = 107; break;
+            case OP_BV_NUM: result = 108; break; case OP_BUDIV: result = 109; break;
+            case OP_BUREM: result = 110; break; case OP_EXTRACT: result = 111; break;
+            case OP_CONCAT: result = 112; break; case OP_MKBV: result = 113; break;
+            case OP_ULT: result = 114; break; case OP_ULEQ: result = 115; break;
+            case OP_UGEQ: result = 116; break; case OP_BSHL: result = 117; break;
+            case OP_BLSHR: result = 118; break; case OP_ZERO_EXT: result = 119; break;
+            case OP_BASHR: result = 126; break;
+            case OP_BIT2BOOL: result = 127; break;
+            case OP_SIGN_EXT: result = 120; break;
+            case OP_REPEAT: result = 121; break;
+            case OP_ROTATE_LEFT: result = 122; break;
+            case OP_ROTATE_RIGHT: result = 123; break;
+            case OP_EXT_ROTATE_LEFT: result = 124; break;
+            case OP_EXT_ROTATE_RIGHT: result = 125; break;
+            default: return 0;
+            }
+            if (!result) return 0;
+            if (result == 112) {
+                for (expr* arg : *a) params.push_back(std::to_string(bv.get_bv_size(arg)));
+            }
+            else {
+                bool parameterized = (result >= 119 && result <= 123) || result == 127;
+                unsigned width = parameterized || (result >= 111 && result <= 116 && result != 113) ?
+                    bv.get_bv_size(a->get_arg(0)) : bv.get_bv_size(a);
+                params.push_back(std::to_string(width));
+                if (result == 111 || parameterized)
+                    for (auto const& p : d->parameters())
+                        params.push_back(result == 122 || result == 123 ?
+                            std::to_string(static_cast<unsigned>(p.get_int())) : std::to_string(p.get_int()));
+                if (result == 108) {
+                    unsigned w;
+                    if (!bv.is_numeral(a, n, w)) throw std::runtime_error("invalid BV numeral");
+                    params.push_back(n.to_string());
+                }
+            }
+            return result;
+        }
+        if (d->get_family_id() == arrays.get_family_id()) {
+            switch (k) {
+            case OP_SELECT: return 3; case OP_STORE: return 4;
+            case OP_CONST_ARRAY: return 32; default: return 0;
+            }
+        }
+        return 0;
+    }
+
+    std::string expr_name(expr* e) {
+        std::string name = "e" + std::to_string(e->get_id());
+        if (!expressions.insert(e->get_id()).second) return name;
+        std::ostringstream value;
+        if (is_var(e)) value << "Var " << to_var(e)->get_idx() << ' ' << sort_text(e->get_sort());
+        else if (is_quantifier(e)) {
+            auto* q = to_quantifier(e);
+            std::string body = expr_name(q->get_expr());
+            value << "Quantifier " << (is_forall(q) ? "Forall_k" : is_exists(q) ? "Exists_k" : "Lambda_k") << " [";
+            for (unsigned i = 0; i < q->get_num_decls(); ++i) {
+                if (i) value << "; ";
+                value << sort_text(q->get_decl_sort(i));
+            }
+            value << "] " << sort_text(e->get_sort()) << ' ' << body;
+        }
+        else {
+            auto* a = to_app(e);
+            std::vector<std::string> args, params;
+            for (expr* arg : *a) args.push_back(expr_name(arg));
+            unsigned op = tag(a, params);
+            std::string declaration_name = a->get_decl()->get_name().str();
+            if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
+            value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
+            for (unsigned i = 0; i < a->get_num_args(); ++i) {
+                if (i) value << "; ";
+                value << sort_text(a->get_arg(i)->get_sort());
+            }
+            value << "]; range = " << sort_text(e->get_sort()) << "; interp = ";
+            if (op) value << "Some " << op; else value << "None";
+            value << "; int_params = [";
+            for (unsigned i = 0; i < params.size(); ++i) {
+                if (i) value << "; ";
+                value << params[i];
+            }
+            value << "] } [";
+            for (unsigned i = 0; i < args.size(); ++i) {
+                if (i) value << "; ";
+                value << args[i];
+            }
+            value << ']';
+        }
+        out << "  let " << name << " : expr = " << value.str() << " in\n";
+        return name;
+    }
+
+    std::string proof_name(proof* p) {
+        std::string name = "p" + std::to_string(p->get_id());
+        if (!proofs.insert(p->get_id()).second) return name;
+        expr *left = nullptr, *right = nullptr;
+        if (!m.is_eq(m.get_fact(p), left, right)) throw std::runtime_error("non-equality proof fact");
+        std::string lhs = expr_name(left), rhs = expr_name(right);
+        std::vector<std::string> children;
+        unsigned kind = p->get_decl_kind();
+        if (kind == PR_QUANT_INTRO) {
+            if (!is_quantifier(left) || !is_quantifier(right) || m.get_num_parents(p) != 1)
+                throw std::runtime_error("invalid quantifier introduction");
+            auto* bind = m.get_parent(p, 0);
+            if (bind->get_decl_kind() != PR_BIND || bind->get_num_args() != 1 || !is_lambda(bind->get_arg(0)))
+                throw std::runtime_error("unsupported quantifier certificate");
+            auto* body = to_quantifier(bind->get_arg(0))->get_expr();
+            if (!m.is_proof(body)) throw std::runtime_error("non-proof quantifier certificate");
+            std::string child = proof_name(to_app(body));
+            auto* q = to_quantifier(left);
+            out << "  let " << name << " : proof = QuantIntro "
+                << (is_forall(q) ? "Forall_k" : is_exists(q) ? "Exists_k" : "Lambda_k") << " [";
+            for (unsigned j = 0; j < q->get_num_decls(); ++j) {
+                if (j) out << "; ";
+                out << sort_text(q->get_decl_sort(j));
+            }
+            out << "] " << child << " in\n";
+            return name;
+        }
+        for (unsigned i = 0; i < m.get_num_parents(p); ++i) children.push_back(proof_name(m.get_parent(p, i)));
+        out << "  let " << name << " : proof = ";
+        switch (kind) {
+        case PR_REFLEXIVITY: out << "Refl " << lhs; break;
+        case PR_REWRITE: out << "Rewrite " << lhs << ' ' << rhs; break;
+        case PR_SYMMETRY:
+            if (children.size() != 1) throw std::runtime_error("invalid symmetry");
+            out << "Sym " << children[0]; break;
+        case PR_TRANSITIVITY:
+            if (children.size() != 2) throw std::runtime_error("invalid transitivity");
+            out << "Trans " << children[0] << ' ' << children[1]; break;
+        case PR_MONOTONICITY: {
+            if (!is_app(left) || !is_app(right) || to_app(left)->get_decl() != to_app(right)->get_decl())
+                throw std::runtime_error("non-application congruence");
+            out << "Congr (App?.decl " << lhs << ") (App?.args " << lhs << ") (App?.args " << rhs << ") [";
+            for (unsigned i = 0; i < children.size(); ++i) {
+                if (i) out << "; ";
+                out << children[i];
+            }
+            out << ']'; break;
+        }
+        default:
+            if (!children.empty()) throw std::runtime_error("unsupported proof kind " + std::to_string(kind));
+            out << "Rewrite " << lhs << ' ' << rhs;
+            break;
+        }
+        out << " in\n";
+        return name;
+    }
+};
+
+void test_rotation_parameters() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    expr_ref x(m.mk_const("rotation-x", bv.mk_sort(13)), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (auto [left, expected] : {std::pair{true, 122u}, std::pair{false, 123u}}) {
+        expr_ref rotated(left ? bv.mk_bv_rotate_left(x, 0xffffffffu) :
+                                bv.mk_bv_rotate_right(x, 0xffffffffu), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(rotated), parameters) != expected ||
+            parameters != std::vector<std::string>{"13", "4294967295"})
+            throw std::runtime_error("incorrect unsigned rotation parameter transport");
+    }
+
+}
+
+void test_bit_predicate_parameters() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (auto [width, index] : {std::pair{1u, 0u}, std::pair{13u, 12u}, std::pair{65u, 64u}}) {
+        expr_ref x(m.mk_const("bit-predicate-x", bv.mk_sort(width)), m);
+        expr_ref predicate(bv.mk_bit2bool(x, index), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(predicate), parameters) != 127 ||
+            parameters != std::vector<std::string>{std::to_string(width), std::to_string(index)})
+            throw std::runtime_error("incorrect bit predicate parameter transport");
+    }
+}
+}
+
+void tst_arena_unit_tests(char** argv, int argc, int& i) {
+    if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
+    test_rotation_parameters();
+    test_bit_predicate_parameters();
+    std::ifstream input(argv[++i]);
+    std::filesystem::path directory(argv[++i]);
+    if (!input) throw std::runtime_error("cannot open arena cases");
+    std::filesystem::create_directories(directory);
+    std::ofstream results(directory / "native.tsv");
+    std::string line;
+    while (std::getline(input, line)) {
+        std::vector<std::string> fields;
+        std::istringstream row(line);
+        for (std::string field; std::getline(row, field, '\t');) fields.push_back(field);
+        if (fields.size() != 6) throw std::runtime_error("invalid arena case row");
+        std::string const& id = fields[0];
+        auto start = std::chrono::steady_clock::now();
+        try {
+            ast_manager m(ast_config{PGM_ENABLED});
+            reg_decl_plugins(m);
+            scoped_rlimit limit(m.limit(), 2000000);
+            cmd_context ctx(false, &m);
+            ctx.set_ignore_check(true);
+            arith_util arith(m);
+            sort* integer = arith.mk_int();
+            sort* domains[] = {integer, integer};
+            parameter width(8), divisor(3);
+            for (auto [name, kind] : {std::pair{"arena_band8", OP_ARITH_BAND},
+                                     std::pair{"arena_shl8", OP_ARITH_SHL},
+                                     std::pair{"arena_lshr8", OP_ARITH_LSHR},
+                                     std::pair{"arena_ashr8", OP_ARITH_ASHR}}) {
+                func_decl_ref decl(m.mk_func_decl(arith.get_family_id(), kind, 1, &width, 2, domains, integer), m);
+                ctx.insert(symbol(name), decl);
+            }
+            func_decl_ref divides(m.mk_func_decl(arith.get_family_id(), OP_IDIVIDES, 1, &divisor, 1, domains, m.mk_bool_sort()), m);
+            ctx.insert(symbol("arena_divisible3"), divides);
+            std::istringstream script(fields[3] + "(assert (= " + fields[4] + " " + fields[5] + "))");
+            if (!parse_smt2_commands(ctx, script) || ctx.assertions().size() != 1)
+                throw std::runtime_error("fixture parse failed");
+            expr *source = nullptr, *expected = nullptr;
+            if (!m.is_eq(ctx.assertions().get(0), source, expected)) throw std::runtime_error("fixture is not equality");
+            params_ref params;
+            bool exact = false;
+            bool model_values = false;
+            unsigned native_fixture = 0;
+            std::istringstream options(fields[2]);
+            for (std::string option; options >> option;) {
+                auto colon = option.find(':');
+                auto key = option.substr(0, colon), value = option.substr(colon + 1);
+                if (key == "fixture_exact") { exact = value == "true"; continue; }
+                if (key == "fixture_model_values") { model_values = value == "true"; continue; }
+                if (key == "fixture_native") { native_fixture = std::stoul(value); continue; }
+                if (value == "true" || value == "false") params.set_bool(key.c_str(), value == "true");
+                else params.set_uint(key.c_str(), std::stoul(value));
+            }
+            expr_ref held_source(source, m), held_expected(expected, m);
+            if (native_fixture) {
+                if (!arena_bv_fixture(native_fixture, m, held_source, held_expected) &&
+                    !arena_seq_fixture(native_fixture, m, held_source, held_expected) &&
+                    !arena_theory_fixture(native_fixture, m, held_source, held_expected))
+                    throw std::runtime_error("unknown native fixture");
+                source = held_source; expected = held_expected;
+            }
+            if (model_values) {
+                expr_safe_replace replace(m);
+                ptr_vector<expr> todo;
+                todo.push_back(source); todo.push_back(expected);
+                expr_mark seen;
+                while (!todo.empty()) {
+                    expr* e = todo.back(); todo.pop_back();
+                    if (seen.is_marked(e)) continue;
+                    seen.mark(e, true);
+                    if (!is_app(e)) continue;
+                    auto* a = to_app(e);
+                    if (a->get_num_args() == 0 && a->get_family_id() == null_family_id) {
+                        auto name = a->get_decl()->get_name().str();
+                        if (name == "A" || name == "B") {
+                            expr_ref value(m.mk_model_value(name == "A" ? 0 : 1, e->get_sort()), m);
+                            replace.insert(e, value);
+                        }
+                    }
+                    for (expr* arg : *a) todo.push_back(arg);
+                }
+                replace(held_source); replace(held_expected);
+                source = held_source; expected = held_expected;
+            }
+            expr_ref actual(m), normalized_expected(m);
+            proof_ref proof(m);
+            if (fields[1] == "native-helper") {
+                if (!arena_seq_rewrite(native_fixture, m, source, actual, params))
+                    throw std::runtime_error("native helper declined fixture");
+                proof = m.mk_rewrite(source, actual);
+                normalized_expected = expected;
+            }
+            else if (fields[1] == "legacy-local") {
+                th_rewriter rw(m, params);
+                auto* a = to_app(source);
+                actual = rw.mk_app(a->get_decl(), a->get_num_args(), a->get_args());
+                proof = m.mk_rewrite(source, actual);
+                normalized_expected = expected;
+            }
+            else if (fields[1] == "legacy-arith-local") {
+                arith_rewriter rw(m, params);
+                auto* a = to_app(source);
+                br_status status = m.is_eq(source) ? rw.mk_eq_core(a->get_arg(0), a->get_arg(1), actual) :
+                    rw.mk_app_core(a->get_decl(), a->get_num_args(), a->get_args(), actual);
+                if (status == BR_FAILED) throw std::runtime_error("local arithmetic reducer declined fixture");
+                proof = m.mk_rewrite(source, actual);
+                normalized_expected = expected;
+            }
+            else if (fields[1] == "certified") {
+                arena::rewrite_arena a(m);
+                arena::rewrite_arena_bridge bridge(a);
+                arena::rewrite_builder builder(a);
+                arena::certified_basic_rewriter basic(builder, params);
+                arena::certified_arith_rewriter arithmetic(builder, params);
+                arena::certified_bv_rewriter bitvectors(builder, params);
+                auto id = bridge.import_expr(source);
+                auto family = to_app(source)->get_family_id();
+                arena::certified_rewriter_plugin* plugin = nullptr;
+                if (family == m.get_basic_family_id()) plugin = &basic;
+                if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
+                if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
+                if (!plugin) throw std::runtime_error("no certified producer for fixture family");
+                arena::node_id target;
+                symbol label;
+                if (plugin->reduce(id, target, label) == BR_FAILED) throw std::runtime_error("certified producer declined fixture");
+                actual = bridge.export_expr(target);
+                a.replace(id, target, label);
+                proof = a.extract_proof(id);
+                normalized_expected = expected;
+            }
+            else if (fields[1] == "arena") {
+                arena::arena_rewriter rw(m, params);
+                rw.set_order_eq(params.get_bool("sort_eq", false));
+                rw(source, actual, proof);
+                if (exact) normalized_expected = expected; else rw(expected, normalized_expected);
+            }
+            else {
+                th_rewriter rw(m, params);
+                rw(source, actual, proof);
+                if (exact) normalized_expected = expected; else rw(expected, normalized_expected);
+            }
+            params_ref pp;
+            pp.set_bool("flat_assoc", false);
+            pp.set_uint("max_depth", UINT_MAX);
+            pp.set_uint("max_num_lines", UINT_MAX);
+            std::ofstream display(directory / (id + ".actual.smt2"));
+            display << mk_ismt2_pp(actual, m, pp) << '\n';
+            std::ofstream expected_display(directory / (id + ".expected.smt2"));
+            expected_display << mk_ismt2_pp(normalized_expected, m, pp) << '\n';
+            std::ofstream source_display(directory / (id + ".source.smt2"));
+            source_display << mk_ismt2_pp(source, m, pp) << '\n';
+            bool matches = actual == normalized_expected || (!exact && m.are_equal(actual, normalized_expected)) ||
+                normal_form_key(m, actual, !exact) == normal_form_key(m, normalized_expected, !exact);
+            if (!proof || m.get_fact(proof) != m.mk_eq(source, actual)) throw std::runtime_error("wrong proof conclusion");
+            expr_ref_vector conditions(m);
+            proof_checker checker(m);
+            if (!checker.check(proof, conditions)) throw std::runtime_error("native proof checker rejected");
+            std::ofstream saved(directory / (id + ".proof"));
+            saved << mk_ismt2_pp(proof, m, pp) << '\n';
+            std::ostringstream fixture;
+            fixture << "let fixture_" << id << " () : (proof & expr & expr) =\n";
+            exporter replay(m, fixture);
+            std::string before = replay.expr_name(source), after = replay.expr_name(actual);
+            std::string root = replay.proof_name(proof);
+            fixture << "  (" << root << ", " << before << ", " << after << ")\n";
+            std::ofstream fst(directory / (id + ".fst.inc"));
+            fst << fixture.str();
+            results << id << '\t' << (!matches ? "MISMATCH" : actual == source ? "NO_REWRITE" : "PASS") << '\t' << conditions.size();
+        }
+        catch (z3_exception const& ex) { results << id << "\tERROR\t" << ex.what(); }
+        catch (std::exception const& ex) { results << id << "\tERROR\t" << ex.what(); }
+        auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+        results << '\t' << elapsed << '\n';
+        results.flush();
+    }
+}

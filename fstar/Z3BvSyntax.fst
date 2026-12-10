@@ -34,6 +34,14 @@ let op_uge : decl_kind = 116
 let op_shl : decl_kind = 117
 let op_lshr : decl_kind = 118
 let op_zero_extend : decl_kind = 119
+let op_sign_extend : decl_kind = 120
+let op_repeat : decl_kind = 121
+let op_rotate_left : decl_kind = 122
+let op_rotate_right : decl_kind = 123
+let op_ext_rotate_left : decl_kind = 124
+let op_ext_rotate_right : decl_kind = 125
+let op_ashr : decl_kind = 126
+let op_bit2bool : decl_kind = 127
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

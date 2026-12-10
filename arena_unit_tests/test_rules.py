@@ -1,0 +1,166 @@
+"""One actual native-proof/Pulse replay regression per ArenaCertified matrix row.
+
+Run extract and pulse first, then execute this suite in Linux/WSL. PARTIAL
+outcomes test structural replay and the measured pending baseline, not semantic
+certification. Known native bugs are expected failures, not passing rewrites.
+"""
+
+import json
+import copy
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+import run
+
+
+FIXTURES, UNAVAILABLE = run.load_fixtures()
+ROWS = run.matrix_rows(run.REPORT.read_text(encoding="utf-8"))
+
+
+class CertificationProgress(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
+        self.history = json.loads((run.HERE / "certification_rounds.json").read_text(encoding="utf-8"))
+
+    def test_round_deltas_and_idempotence(self):
+        previous = copy.deepcopy(self.history)
+        checked = set(previous["rounds"][-1]["bv_checked_rows"])
+        removed = next(item for item in self.data["cases"] if item["row"] in checked)
+        added = next(item for item in self.data["cases"]
+                     if 287 <= item["row"] <= 548 and item["status"] == "PASS" and item.get("pulse") == "PARTIAL")
+        removed["pulse"], added["pulse"] = "PARTIAL", "ACCEPT"
+        result = run.certification_history(self.data, "Test: replacement", "test", previous)
+        self.assertEqual(previous, self.history)
+        current = set(result["rounds"][-1]["bv_checked_rows"])
+        self.assertEqual(current - checked, {added["row"]})
+        self.assertEqual(checked - current, {removed["row"]})
+        self.assertIn(f"| Test: replacement | {len(checked)} | 1 | 1 |", run.progress_report(result))
+        self.assertEqual(run.certification_history(self.data, "Test: replacement", history=result), result)
+        with self.assertRaisesRegex(ValueError, "requires a new --round"):
+            run.certification_history(self.data, history=self.history)
+
+    def test_changed_rule_identities_rejected(self):
+        self.data["cases"][0]["rule"] += " changed"
+        with self.assertRaisesRegex(ValueError, "different matrix rule identities"):
+            run.certification_history(self.data, "Test: changed", history=self.history)
+
+    def test_progress_table_column_counts(self):
+        rows = [line for line in run.progress_report(self.history).splitlines() if line.startswith("|")]
+        columns = len(rows[0].strip("|").split("|"))
+        for row in rows[1:]:
+            with self.subTest(row=row):
+                self.assertEqual(len(row.strip("|").split("|")), columns)
+
+    def test_historical_round_cannot_be_overwritten(self):
+        result = run.certification_history(self.data, "Test: later", history=self.history)
+        with self.assertRaisesRegex(ValueError, "cannot be reused"):
+            run.certification_history(self.data, self.history["rounds"][0]["round"], history=result)
+
+
+class RewriteRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.output = Path(os.environ.get("ARENA_TEST_OUTPUT", run.ROOT / "build" / "arena_unit_tests")).resolve()
+        path = cls.output / "results.json"
+        if not path.is_file():
+            raise RuntimeError("Run arena_unit_tests/run.py extract and pulse before the unit suite")
+        cls.data = json.loads(path.read_text(encoding="utf-8"))
+        run.validate_sources(cls.data)
+        cls.results = {item["row"]: item for item in cls.data["cases"]}
+        baseline = run.HERE / "results.json"
+        baseline_data = json.loads(baseline.read_text(encoding="utf-8")) if baseline.is_file() else cls.data
+        cls.baseline = {item["row"]: item for item in baseline_data["cases"]}
+        if set(cls.results) != {row["row"] for row in ROWS}:
+            raise RuntimeError("The unit suite requires a complete matrix extraction/replay")
+        source = cls.output / "generated" / "ArenaCases.fst"
+        if run.sha256(source) != cls.data["replay_source_sha256"]:
+            raise RuntimeError("Generated proof corpus changed; rerun pulse")
+        # A function pointer must not become a bound Python method.
+        cls.replay = staticmethod(run.load_replay(cls.output, cls.data))
+
+    def test_complete_rule_coverage(self):
+        self.assertEqual(len(ROWS), 1145)
+        self.assertFalse(FIXTURES.keys() & UNAVAILABLE.keys())
+        self.assertEqual(FIXTURES.keys() | UNAVAILABLE.keys(), set(self.results))
+        for row in ROWS:
+            self.assertEqual(row["rule"], self.results[row["row"]]["rule"])
+
+    def test_native_binary_provenance(self):
+        binary = run.ROOT / self.data["test_z3"]
+        self.assertEqual(run.sha256(binary), self.data["test_z3_sha256"])
+
+    def test_known_failure_diagnostics(self):
+        for number, fixture in FIXTURES.items():
+            if "expected_failure" not in fixture:
+                continue
+            item = self.results[number]
+            with self.subTest(row=number):
+                self.assertEqual(item["status"], fixture["expected_status"])
+                if "expected_error" in fixture:
+                    self.assertIn(fixture["expected_error"], item["detail"])
+                if "expected_actual" in fixture:
+                    path = run.validate_artifact(self.output, item, ".actual.smt2")
+                    self.assertEqual(path.read_text().strip(), fixture["expected_actual"])
+
+    def test_stale_source_results_rejected(self):
+        with self.assertRaisesRegex(ValueError, "sources changed"):
+            run.validate_sources(dict(self.data, sources_sha256={}))
+
+    def test_changed_proof_artifact_rejected(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            native = output / "native"
+            native.mkdir()
+            path = native / "r0001.proof"
+            path.write_text("original proof")
+            item = dict(id="r0001", artifacts_sha256={".proof": run.sha256(path)})
+            path.write_text("changed proof")
+            with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
+                run.validate_artifact(output, item, ".proof")
+
+
+def rule_test(row):
+    number = row["row"]
+
+    def test(self):
+        item = self.results[number]
+        self.assertEqual(item["rule"], row["rule"])
+        if item["status"] in run.REPLAYABLE:
+            for suffix in item["artifacts_sha256"]:
+                run.validate_artifact(self.output, item, suffix)
+            self.assertGreater(item["proof_bytes"], 0)
+            outcome = self.replay(number)
+            expected = item["pending"] if item["pending"] is not None else 4294967295
+            self.assertEqual(outcome, expected)
+            self.assertLess(outcome, 4294967294, "Pulse rejected an extracted equality proof")
+            self.assertEqual(item["pulse"], "ACCEPT" if outcome == 0 else "PARTIAL")
+            baseline = self.baseline[number]
+            self.assertEqual(baseline["rule"], row["rule"])
+            if baseline.get("pending") is not None:
+                self.assertLessEqual(outcome, baseline["pending"], "Semantic coverage regressed")
+        self.assertEqual(item["status"], "PASS", item.get("expected_failure", item.get("detail")))
+
+    test.__doc__ = row["rule"]
+    if number in UNAVAILABLE:
+        test = unittest.skip(UNAVAILABLE[number])(test)
+    elif FIXTURES[number].get("expected_failure"):
+        test = unittest.expectedFailure(test)
+    return test
+
+
+def control_test(index, expected):
+    def test(self):
+        self.assertEqual(self.replay(index), expected)
+    return test
+
+
+for _row in ROWS:
+    setattr(RewriteRules, f"test_r{_row['row']:04}", rule_test(_row))
+for _index, (_name, _expected) in run.CONTROLS.items():
+    setattr(RewriteRules, "test_control_" + _name, control_test(_index, _expected))
+
+
+if __name__ == "__main__":
+    unittest.main()

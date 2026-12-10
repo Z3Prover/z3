@@ -1,0 +1,242 @@
+module ArenaControls
+#lang-pulse
+
+open Pulse.Lib.Pervasives
+open Z3AstTheory
+open Z3ProofTheory
+module I = FStar.UInt32
+module B = Z3BvSyntax
+module S = ArenaBvSliceTests
+module T = ArenaBvLinearTests
+
+let truth : expr = App {
+  decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
+  interp = Some 8; int_params = []
+} []
+
+let falsehood : expr = App {
+  decl_name = "false"; domain = []; range = SortApp BoolSymbol [];
+  interp = Some 9; int_params = []
+} []
+
+let negation : func_decl = {
+  decl_name = "not"; domain = [SortApp BoolSymbol []];
+  range = SortApp BoolSymbol []; interp = Some 1; int_params = []
+}
+
+fn run (index:I.t)
+  requires emp
+  returns result:I.t
+  ensures emp
+{
+  match I.v index {
+    2001 -> { ArenaReplay.check (Trans (Refl truth) (Refl falsehood)) truth falsehood }
+    2002 -> {
+      ArenaReplay.check (Congr negation [truth] [falsehood] [])
+        (App negation [truth]) (App negation [falsehood])
+    }
+    2003 -> { ArenaReplay.check (Refl truth) truth falsehood }
+    2004 -> { ArenaReplay.check (Rewrite truth falsehood) truth falsehood }
+    2005 -> {
+      let a = S.wrong_offsets_source;
+      let b = S.wrong_offsets_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2006 -> {
+      let a = S.extend false 8 3 (T.unary 8 B.op_not S.x);
+      let b = T.unary 11 B.op_not (S.extend false 8 3 S.x);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2007 -> {
+      let a = S.distributed_source;
+      let b = S.distributed_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2008 -> {
+      let a = S.arithmetic_source;
+      let b = S.arithmetic_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2009 -> {
+      let a = S.carry_source;
+      let b = S.carry_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2010 -> {
+      let a = S.precision_source;
+      let b = S.precision_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2011 -> {
+      let a = S.lost_overflow_source;
+      let b = S.lost_overflow_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2012 -> {
+      let a = S.repeat_source;
+      let b = S.repeat_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2013 -> {
+      let a = S.wrong_period_source;
+      let b = S.wrong_period_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2014 -> {
+      let a = S.repeat_high_source;
+      let b = S.repeat_high_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2015 -> {
+      let a = S.rotation_source;
+      let b = S.rotation_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2016 -> {
+      let a = S.rotation_source;
+      let b = S.wrong_rotation_direction;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2017 -> {
+      let a = S.rotation_source;
+      let b = S.wrong_rotation_period;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2018 -> {
+      let a = S.wide_rotation_source;
+      let b = S.wide_rotation_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2019 -> {
+      let a = S.wide_rotation_source;
+      let b = S.truncated_rotation_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2020 -> {
+      let a = S.shift_source;
+      let b = S.shift_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2021 -> {
+      let a = S.shift_source;
+      let b = S.logical_shift_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2022 -> {
+      let a = S.saturated_shift_source;
+      let b = S.masked_shift_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2023 -> {
+      let a = S.wide_shift_source;
+      let b = S.wide_shift_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2024 -> {
+      let a = S.wide_shift_source;
+      let b = S.truncated_shift_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2025 -> {
+      let a = S.choice_source;
+      let b = S.choice_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2026 -> {
+      let a = S.choice_source;
+      let b = S.wrong_choice_guard;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2027 -> {
+      let a = S.choice_source;
+      let b = S.swapped_choice_branches;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2028 -> {
+      let a = S.wide_choice_source;
+      let b = S.truncated_choice_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2029 -> {
+      let a = S.wide_choice_source;
+      let b = S.wide_choice_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2030 -> {
+      let a = S.guard_eq_source;
+      let b = S.guard_eq_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2031 -> {
+      let a = S.wide_guard_source;
+      let b = S.truncated_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2032 -> {
+      let a = S.saturated_shift_source;
+      let b = S.sign_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2033 -> {
+      let a = S.saturated_shift_source;
+      let b = S.inverted_sign_guard;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2034 -> {
+      let a = S.boolean_guard_source;
+      let b = S.boolean_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2035 -> {
+      let a = S.boolean_guard_source;
+      let b = S.inverted_boolean_guard;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2036 -> {
+      let a = S.wide_guard_source;
+      let b = S.wide_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2037 -> {
+      let a = S.malformed_guard_source;
+      let b = S.boolean_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2038 -> {
+      let a = S.opaque_guard_source;
+      let b = S.opaque_guard_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2039 -> {
+      let a = S.packed_source;
+      let b = S.packed_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2040 -> {
+      let a = S.packed_source;
+      let b = S.reversed_packed_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2041 -> {
+      let a = S.packed_select;
+      let b = S.packed_q;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2042 -> {
+      let a = S.packed_select;
+      let b = S.packed_p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2043 -> {
+      let a = S.wide_packed_select;
+      let b = S.packed_p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2044 -> {
+      let a = S.wide_packed_word;
+      let b = ArenaBvLinearTests.num 65 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    _ -> { 4294967295ul }
+  }
+}

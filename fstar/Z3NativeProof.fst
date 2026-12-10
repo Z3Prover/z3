@@ -130,7 +130,15 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Bvmkbv -> Some BV.op_mkbv
   | N.Bvult -> Some BV.op_ult | N.Bvule -> Some BV.op_ule | N.Bvuge -> Some BV.op_uge
   | N.Bvshl -> Some BV.op_shl | N.Bvlshr -> Some BV.op_lshr
+  | N.Bvashr -> Some BV.op_ashr
+  | N.Bvbit2bool -> Some BV.op_bit2bool
   | N.Bvzeroextend -> Some BV.op_zero_extend
+  | N.Bvsignextend -> Some BV.op_sign_extend
+  | N.Bvrepeat -> Some BV.op_repeat
+  | N.Bvrotateleft -> Some BV.op_rotate_left
+  | N.Bvrotateright -> Some BV.op_rotate_right
+  | N.Bvextrotateleft -> Some BV.op_ext_rotate_left
+  | N.Bvextrotateright -> Some BV.op_ext_rotate_right
   | N.BvNumeral -> Some BV.op_numeral
   | N.FfNum -> Some FF.op_ff_num | N.FfAdd -> Some FF.op_ff_add
   | N.FfMul -> Some FF.op_ff_mul | N.FfNeg -> Some FF.op_ff_neg

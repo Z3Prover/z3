@@ -820,6 +820,28 @@ let readable_edge_cases () =
   expect "zero extension shows its width"
     (text (operator ~params:[z 8; z 24] "zero_extend" Z3BvSyntax.op_zero_extend [bv8] bv32 [A.Var (z 0, bv8)]))
     "holds((zero_extend[8,24]:BV32 #0:BV8))";
+  expect "sign extension shows its width"
+    (text (operator ~params:[z 8; z 24] "sign_extend" Z3BvSyntax.op_sign_extend [bv8] bv32 [A.Var (z 0, bv8)]))
+    "holds((sign_extend[8,24]:BV32 #0:BV8))";
+  expect "repeat shows its input width and count"
+    (text (operator ~params:[z 8; z 3] "repeat" Z3BvSyntax.op_repeat [bv8] bv24 [A.Var (z 0, bv8)]))
+    "holds((repeat[8,3]:BV24 #0:BV8))";
+  expect "parameterized rotation shows its width and unsigned count"
+    (text (operator ~params:[z 8; Z.of_string "4294967295"] "rotate_left"
+     Z3BvSyntax.op_rotate_left [bv8] bv8 [A.Var (z 0, bv8)]))
+    "holds((rotate_left[8,4294967295] #0:BV8))";
+  expect "extended rotation preserves its count operand"
+    (text (operator ~params:[z 8] "ext_rotate_right"
+     Z3BvSyntax.op_ext_rotate_right [bv8; bv8] bv8 [A.Var (z 0, bv8); A.Var (z 1, bv8)]))
+    "holds((ext_rotate_right[8] #0:BV8 #1:BV8))";
+  expect "arithmetic shift preserves its count operand"
+    (text (operator ~params:[z 8] "bvashr" Z3BvSyntax.op_ashr
+      [bv8; bv8] bv8 [A.Var (z 0, bv8); A.Var (z 1, bv8)]))
+    "holds((bvashr[8] #0:BV8 #1:BV8))";
+  expect "bit predicate shows its operand width and bit index"
+    (text (operator ~params:[z 8; z 7] "bit2bool" Z3BvSyntax.op_bit2bool
+      [bv8] bool_sort [A.Var (z 0, bv8)]))
+    "holds((bit2bool[8,7]:Bool #0:BV8))";
   let t5 = base "sort!5:T" and t6 = base "sort!6:T" in
   expect "unknown interpreted head over one user sort"
     (text (operator "weird" (z 999) [t5] t5 [constant "decl!6:t" t5])) "holds((weird t#6:T#5))";

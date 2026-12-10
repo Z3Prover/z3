@@ -5,10 +5,12 @@ type operator =
   | Not | And | Or | Implies | Eq | Oeq | True | False | Ite | Xor | Distinct
   | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvnot
   | Bvadd | Bvmul | Bvsub | Bvneg | Bvudiv | Bvurem | Bvextract | Bvconcat | Bvmkbv
-  | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Concat
+  | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Bvashr | Bvbit2bool | Concat
   | DatatypeConstructor | DatatypeRecognizer | DatatypeAccessor
   | Add | Mul | Sub | Div | IDiv | Mod | Le | Lt | Ge | Gt | ToReal
-  | Rational | BvNumeral | Bvzeroextend | FfNum | FfAdd | FfMul | FfNeg | FfBitsum | Opaque
+  | Rational | BvNumeral | Bvzeroextend | Bvsignextend | Bvrepeat
+  | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
+  | FfNum | FfAdd | FfMul | FfNeg | FfBitsum | Opaque
 
 type sort_view =
   | Base of string
@@ -131,9 +133,17 @@ let operator = function
   | Z3enums.OP_BUDIV -> Bvudiv | Z3enums.OP_BUREM -> Bvurem
   | Z3enums.OP_EXTRACT -> Bvextract | Z3enums.OP_CONCAT -> Bvconcat
   | Z3enums.OP_ZERO_EXT -> Bvzeroextend
+  | Z3enums.OP_SIGN_EXT -> Bvsignextend
+  | Z3enums.OP_REPEAT -> Bvrepeat
+  | Z3enums.OP_ROTATE_LEFT -> Bvrotateleft
+  | Z3enums.OP_ROTATE_RIGHT -> Bvrotateright
+  | Z3enums.OP_EXT_ROTATE_LEFT -> Bvextrotateleft
+  | Z3enums.OP_EXT_ROTATE_RIGHT -> Bvextrotateright
   | Z3enums.OP_MKBV -> Bvmkbv
   | Z3enums.OP_ULT -> Bvult | Z3enums.OP_ULEQ -> Bvule | Z3enums.OP_UGEQ -> Bvuge
   | Z3enums.OP_BSHL -> Bvshl | Z3enums.OP_BLSHR -> Bvlshr
+  | Z3enums.OP_BASHR -> Bvashr
+  | Z3enums.OP_BIT2BOOL -> Bvbit2bool
   | Z3enums.OP_CONST_ARRAY -> ConstArray
   | Z3enums.OP_DT_CONSTRUCTOR -> DatatypeConstructor
   | Z3enums.OP_DT_RECOGNISER | Z3enums.OP_DT_IS -> DatatypeRecognizer
@@ -304,7 +314,8 @@ let view_expression a =
       let range = Z3native.get_range c d in
       let parameters = match op with
         | Bvand | Bvor | Bvxor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
-          Bvudiv | Bvurem | Bvshl | Bvlshr | BvNumeral | Bvmkbv ->
+          Bvudiv | Bvurem | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
+          Bvextrotateleft | Bvextrotateright ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]
         | Bvult | Bvule | Bvuge ->
             if Z3native.get_domain_size c d <> 2 then fail "Malformed native unsigned comparison";
@@ -317,14 +328,18 @@ let view_expression a =
             then fail "Malformed native bit-vector extraction";
             Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0)) ::
             List.init 2 (fun i -> Z.of_int (Z3native.get_decl_int_parameter c d i))
-        | Bvzeroextend ->
+        | Bvzeroextend | Bvsignextend | Bvrepeat | Bvrotateleft | Bvrotateright | Bvbit2bool ->
             if Z3native.get_decl_num_parameters c d <> 1 ||
                Z3native.get_domain_size c d <> 1 ||
                Z3enums.parameter_kind_of_int (Z3native.get_decl_parameter_kind c d 0) <>
                  Z3enums.PARAMETER_INT
-            then fail "Malformed native bit-vector zero extension";
+            then fail "Malformed native parameterized bit-vector operator";
+            let count = Z.of_int (Z3native.get_decl_int_parameter c d 0) in
+            (* Z3 stores unsigned rotation counts in signed integer parameters. *)
+            let count = if op = Bvrotateleft || op = Bvrotateright
+                        then Z.extract count 0 32 else count in
             [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0));
-             Z.of_int (Z3native.get_decl_int_parameter c d 0)]
+             count]
         | Bvconcat ->
             List.init (Z3native.get_domain_size c d) (fun i ->
               Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d i)))

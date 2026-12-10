@@ -269,7 +269,7 @@ let update (#a:eqtype) (rho:a -> bool) (x:a) (b:bool) : a -> bool =
 
 (* Stream the truth-table rows in a common variable order. No independent
    renaming or permutation of the two formulas' atoms is allowed. *)
-let rec check_rows (atoms:list expr) (rho:expr -> bool) (s t:skeleton)
+let rec check_rows (#a:eqtype) (atoms:list a) (rho:a -> bool) (s t:formula a)
   : Tot bool (decreases atoms)
 = match atoms with
   | [] -> eval rho s = eval rho t
@@ -441,14 +441,14 @@ let lemma_freeze_pair (#a:eqtype) (sigma:a -> GTot bool) (s t:formula a)
   lemma_freeze sigma (append (support s) (support t)) s;
   lemma_freeze sigma (append (support s) (support t)) t
 
-let agree_outside (atoms:list expr) (rho:expr -> bool) (sigma:expr -> GTot bool)
-    (s t:skeleton) : prop =
+let agree_outside (#a:eqtype) (atoms:list a) (rho:a -> bool) (sigma:a -> GTot bool)
+    (s t:formula a) : prop =
   forall x.
     (mem x (support s) \/ mem x (support t)) /\ not (mem x atoms)
     ==> rho x == sigma x
 
-let rec lemma_check_rows_sound (atoms:list expr) (rho sigma:expr -> bool)
-    (s t:skeleton)
+let rec lemma_check_rows_sound (#a:eqtype) (atoms:list a) (rho sigma:a -> bool)
+    (s t:formula a)
   : Lemma
       (requires check_rows atoms rho s t /\ agree_outside atoms rho sigma s t)
       (ensures eval sigma s == eval sigma t)
@@ -464,8 +464,8 @@ let rec lemma_check_rows_sound (atoms:list expr) (rho sigma:expr -> bool)
     else lemma_check_rows_sound tl next sigma s t
 
 (* The executable row check, for a ghost valuation. *)
-let rec lemma_check_rows_sound_ghost (atoms:list expr) (rho:expr -> bool) (sigma:expr -> GTot bool)
-    (s t:skeleton)
+let rec lemma_check_rows_sound_ghost (#a:eqtype) (atoms:list a) (rho:a -> bool) (sigma:a -> GTot bool)
+    (s t:formula a)
   : Lemma
       (requires check_rows atoms rho s t /\ agree_outside atoms rho sigma s t)
       (ensures geval sigma s == geval sigma t)

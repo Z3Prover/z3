@@ -10,11 +10,12 @@ type operator =
   | Not | And | Or | Implies | Eq | Oeq | True | False | Ite | Xor | Distinct
   | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvnot
   | Bvadd | Bvmul | Bvsub | Bvneg | Bvudiv | Bvurem | Bvextract | Bvconcat | Bvmkbv
-  | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Concat
+  | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Bvashr | Bvbit2bool | Concat
   | DatatypeConstructor | DatatypeRecognizer | DatatypeAccessor
   | Add | Mul | Sub | Div | IDiv | Mod | Le | Lt | Ge | Gt | ToReal
   | Rational | BvNumeral
-  | Bvzeroextend
+  | Bvzeroextend | Bvsignextend | Bvrepeat
+  | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Opaque
 
