@@ -442,15 +442,21 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
-// Running into the unfolding budget is slow in debug builds. Use a small budget.
-struct scoped_recfun_unfold_limit {
+// Set a global parameter and restore its previous value on scope exit.
+struct scoped_global_param {
+    char const* m_name;
     std::string m_old;
-    scoped_recfun_unfold_limit(char const* limit): m_old(gparams::get_value("rewriter.max_recfun_unfoldings")) {
-        gparams::set("rewriter.max_recfun_unfoldings", limit);
+    scoped_global_param(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
+        gparams::set(name, value);
     }
-    ~scoped_recfun_unfold_limit() {
-        gparams::set("rewriter.max_recfun_unfoldings", m_old.c_str());
+    ~scoped_global_param() {
+        gparams::set(m_name, m_old.c_str());
     }
+};
+
+// Running into the unfolding budget is slow in debug builds. Use a small budget.
+struct scoped_recfun_unfold_limit : scoped_global_param {
+    scoped_recfun_unfold_limit(char const* limit): scoped_global_param("rewriter.max_recfun_unfoldings", limit) {}
 };
 
 static void check_recfun_rlimits() {
@@ -498,36 +504,18 @@ static void check_recfun_output(char const* input, char const* expected) {
     VERIFY(out.str() == expected);
 }
 
-struct scoped_global_param {
-    char const* m_name;
-    std::string m_old;
-    scoped_global_param(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
-        gparams::set(name, value);
-    }
-    ~scoped_global_param() {
-        gparams::set(m_name, m_old.c_str());
-    }
-};
-
 // The recfun solver of the SAT/SMT core (sat.euf, sat.smt) kept the guards of case predicates
 // across a user pop. Guards of a recursive function defined inside the popped scope then
 // referred to a definition that was erased (crash in get_case_def) or replaced (the guard
 // conditions of the old definition were asserted for the new one: spurious unsat).
+// The solver now drops the guards introduced in a popped user scope. The first two sessions
+// fail without that. The other sessions pin down what must not change with it: guards are
+// dropped only by a user pop, and a dropped guard leaves nothing behind.
 static void check_sat_core_recfun_user_pop() {
     for (char const* core : {"sat.euf", "sat.smt"}) {
         scoped_global_param _core(core, "true");
-        // the definition is gone after the pop
-        check_recfun_output(
-            "(declare-const x Int)\n"
-            "(assert (or (= x 1) (= x 2)))\n"
-            "(push)\n"
-            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
-            "(assert (= (f x) 0))\n"
-            "(check-sat)\n"
-            "(pop)\n"
-            "(check-sat)\n",
-            "unsat\nsat\n");
-        // the definition is replaced after the pop
+        // The definition is replaced after the pop. This session comes first: without the fix
+        // it reports the wrong answer, while the next one crashes.
         check_recfun_output(
             "(declare-const x Int)\n"
             "(assert (or (= x 1) (= x 2)))\n"
@@ -542,7 +530,18 @@ static void check_sat_core_recfun_user_pop() {
             "(assert (>= (g x) 1))\n"
             "(check-sat)\n",
             "unsat\nsat\n");
-        // a definition of an outer scope is unfolded inside a scope and needed again after the pop
+        // The definition is gone after the pop.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // A definition of an outer scope is unfolded inside a scope and needed again after the pop.
         check_recfun_output(
             "(declare-const x Int)\n"
             "(assert (or (= x 1) (= x 2)))\n"
@@ -559,6 +558,65 @@ static void check_sat_core_recfun_user_pop() {
             "(pop)\n"
             "(check-sat)\n",
             "unsat\nsat\nunsat\nsat\n");
+        // Guards must survive the pops of the search: the unsat core of a round names disabled
+        // guards, and a guard that was dropped in between is no longer recognized there, so
+        // that the check can end with unsat. There is no user scope here. q(0) = 7, q(1) = 9,
+        // q(2) = 11, q(3) = 13, so x = 0 and x = 1 are solutions.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n -1) 5 (+ 2 (q (- n 1)))))\n"
+            "(assert (and (distinct x 3) (distinct (q x) 11)))\n"
+            "(check-sat)\n",
+            "sat\n");
+        // Guards of the innermost user scope must survive the pops of the search too, also
+        // those to the base level of the search. A solver that drops them there does not
+        // finish the last check, so the checks are bounded by a resource limit and such a
+        // solver answers unknown. The limit is more than 500 times what the most expensive
+        // of the five checks needs (about 6500 units). f(n) is 2 for odd n and for n < 0,
+        // and 0 for even n >= 0, so the first assertion holds for x = 1 and (f (+ x 1)) is
+        // never 3.
+        check_recfun_output(
+            "(set-option :rlimit 5000000)\n"
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (and (<= 0 x) (<= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n -1) 2 (- 2 (f (- n 1)))))\n"
+            "(assert (or (= (f (f y)) (f (- x 1))) (= (f (f x)) 1)))\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(check-sat)\n"
+            "(check-sat)\n"
+            "(assert (= (f (+ x 1)) 3))\n"
+            "(check-sat)\n"
+            "(check-sat)\n",
+            "sat\nsat\nsat\nunsat\nunsat\n");
+        // A dropped guard must not leave its entry in the map of pending guard conditions:
+        // a guard that is created later at the same address would not be registered as
+        // disabled. Whether this session detects such an entry depends on the allocator
+        // handing out the address of a dropped guard again, which it does for the term
+        // order of this session at the time of writing, and which the test cannot enforce.
+        // Debug builds check the size of the map in recfun::solver::pop instead.
+        // h(2) = 3, h(3) = 4, h(4) = 5, h(5) = 6, so x = 2, y = 2 is a solution.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec h ((n Int)) Int (ite (<= n 1) 2 (ite (>= n 6) 5 (+ 1 (h (- n 1))))))\n"
+            "(assert (distinct (h (+ x 2)) 6))\n"
+            "(push)\n"
+            "(pop)\n"
+            "(assert (=> (<= (h (+ x y)) 4) (= (h x) 4)))\n"
+            "(assert (not (= (h (h y)) 3)))\n"
+            "(push)\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(pop 2)\n"
+            "(check-sat)\n"
+            "(check-sat)\n",
+            "sat\nsat\nsat\n");
     }
 }
 

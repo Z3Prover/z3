@@ -66,7 +66,11 @@ namespace recfun {
      */
     void solver::pop(unsigned n) {
         th_euf_solver::pop(n);
+        // The scopes of a theory solver are the user scopes followed by the search scopes, so
+        // the scope count falls below a recorded user scope count exactly when that user scope
+        // is popped.
         unsigned num_scopes = m_num_scopes + m_var2enode_lim.size();
+        SASSERT(num_scopes >= s().num_user_scopes());
         while (!m_guards.empty() && m_guard_user_scopes.back() > num_scopes) {
             expr* g = m_guards.back();
             m_disabled_guards.erase(g);
@@ -79,6 +83,7 @@ namespace recfun {
             m_guards.pop_back();
             m_guard_user_scopes.pop_back();
         }
+        SASSERT(m_guards.size() == m_guard2pending.size());
     }
 
     expr_ref solver::apply_args(vars const & vars, expr_ref_vector const & args, expr * e) {
