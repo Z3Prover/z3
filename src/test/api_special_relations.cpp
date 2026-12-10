@@ -527,6 +527,10 @@ static void tst_tree_order_relations() {
     check("(push) (assert (R1 c d)) (assert (R1 d c)) (assert (R0 a c)) (check-sat) (pop) (assert (R0 a c)) (assert (R0 b d))"
           "(assert (not (R0 a b))) (assert (not (R0 b a))) (check-sat) (assert (R1 c d)) (assert (R1 d c)) (check-sat)",
           "sat\nsat\nunsat\n");
+    // and so is its record: it is not replayed for P, which gets its first atom after the pop
+    check("(assert (R0 a c)) (assert (R0 b c)) (push) (assert (R0 a b)) (assert (R0 b a)) (check-sat) (pop)"
+          "(check-sat) (assert (P a c)) (assert (not (P b c))) (check-sat) (eval (P a c)) (eval (P b c))",
+          "sat\nsat\nsat\ntrue\nfalse\n");
 
     // tree orders over two sorts: the model of a tree order has entries for the values of its own sort only.
     Z3_config cfg = Z3_mk_config();
