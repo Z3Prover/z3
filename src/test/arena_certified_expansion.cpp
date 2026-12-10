@@ -169,6 +169,11 @@ void tst_arena_certified_expansion() {
                 ENSURE(to_app(source)->get_num_args() == 1);
                 check(bitvectors, source, x);
             }
+            expr* unary_args[] = {x};
+            expr_ref unary_xnor(m.mk_app(bv.get_family_id(), OP_BXNOR, 1, unary_args), m);
+            expr_ref complemented(bv.mk_bv_not(x), m);
+            ENSURE(to_app(unary_xnor)->get_num_args() == 1);
+            check(bitvectors, unary_xnor, complemented);
             check(bitvectors, bv.mk_bv_ashr(x, y), nullptr);
             expr_ref zero(bv.mk_numeral(rational(0), w), m);
             check(bitvectors, bv.mk_bv_ashr(x, zero), x);

@@ -240,11 +240,37 @@ let lemma_bv_unary_bitwise_controls () : Lemma True =
   assert_norm (not (C.checked { unary_and with source = { unary_and.source with parameters = 1ul } } unary_and_plan));
   assert_norm (not (C.checked { unary_and with left = { unary_and.left with width = 4ul } } unary_and_plan));
   assert_norm ((V.reduce (unary_bv_request 14ul 0ul)).kind = 0ul);
-  assert_norm ((V.reduce (unary_bv_request 79ul 8ul)).kind = 0ul);
+  assert_norm ((V.reduce (unary_bv_request 77ul 8ul)).kind = 0ul);
   assert_norm ((V.reduce { unary_and with source = { unary_and.source with parameters = 1ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_and with source = { unary_and.source with arg0 = 9ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_and with left = { unary_and.left with width = 4ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_and with left = { unary_and.left with sort_tag = 1ul } }).kind = 0ul)
+
+let unary_xnor : request = unary_bv_request 79ul 8ul
+let unary_xnor_plan : plan = V.reduce unary_xnor
+
+let lemma_bv_unary_xnor_controls () : Lemma True =
+  assert_norm (FStar.List.Tot.Base.for_all (fun w ->
+    let p = unary_bv_request 79ul w in let r = V.reduce p in
+    r.kind = 5ul && r.opcode = 9ul && r.operand = 1ul && C.checked p r)
+    [1ul; 8ul; 65ul; 256ul]);
+  assert_norm (not (C.checked unary_xnor { unary_xnor_plan with opcode = 10ul }));
+  assert_norm (not (C.checked unary_xnor { unary_xnor_plan with operand = 9ul }));
+  assert_norm (not (C.checked unary_xnor { unary_xnor_plan with result = 1ul }));
+  assert_norm (not (C.checked unary_xnor { unary_xnor_plan with second = 1ul }));
+  assert_norm (not (C.checked unary_xnor { unary_xnor_plan with width = 8ul }));
+  assert_norm (not (C.checked { bv_request with source = { bv_request.source with op = 79ul } } unary_xnor_plan));
+  assert_norm (not (C.checked { unary_xnor with source = { unary_xnor.source with parameters = 1ul } } unary_xnor_plan));
+  assert_norm (not (C.checked { unary_xnor with source = { unary_xnor.source with arg0 = 9ul } } unary_xnor_plan));
+  assert_norm (not (C.checked { unary_xnor with left = { unary_xnor.left with width = 4ul } } unary_xnor_plan));
+  assert_norm (not (C.checked { unary_xnor with left = { unary_xnor.left with sort_tag = 1ul } } unary_xnor_plan));
+  assert_norm ((V.reduce (unary_bv_request 79ul 0ul)).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with source = { unary_xnor.source with arity = 0ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with source = { unary_xnor.source with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with source = { unary_xnor.source with arg0 = 9ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with left = { unary_xnor.left with width = 4ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with left = { unary_xnor.left with sort_tag = 1ul } }).kind = 0ul);
+  assert_norm ((V.reduce { unary_xnor with left = { unary_xnor.left with id = 0ul } }).kind = 0ul)
 
 let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
 let signed_one : request = {

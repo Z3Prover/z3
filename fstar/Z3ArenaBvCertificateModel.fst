@@ -462,6 +462,7 @@ let repeat_checked (p:request) (r:plan) : Tot bool =
 
 let extended_checked (p:request) (r:plan) : Tot bool =
   if r.kind=1ul then structural_selected p && selected_binding r p.left.id
+  else if r.kind=5ul then unary_shape p && p.source.op=79ul && unary_binding r 9ul p.left.id
   else if r.kind=100ul then concat_flatten_checked p r
   else if r.kind=118ul then repeat_checked p r
   else if r.kind=7ul then extraction_checked p r

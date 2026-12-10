@@ -150,6 +150,32 @@ let nand_plan_projection (p:request) (r:plan) (m:semantic_snapshot)
     (ensures plan_value p r m==nand_value w r.opcode
       (E.int2bv_value w (m.value r.operand)) (E.int2bv_value w (m.value r.second))) = ()
 
+let unary_xnor_bindings (p:request) (r:plan)
+  : Lemma (requires extended_checked p r /\ r.kind=5ul)
+    (ensures unary_shape p /\ p.source.op=79ul /\ r.opcode=9ul /\ r.operand=p.left.id) = ()
+let unary_xnor_plan (p:request) (r:plan) (m:semantic_snapshot) (w:pos{w=N.v p.source.width})
+  : Lemma (requires r.kind=5ul /\ r.opcode=9ul /\ r.operand=p.left.id)
+    (ensures plan_value p r m==U.lognot #w (E.int2bv_value w (m.value p.left.id))) = ()
+
+let unary_xnor_application (m:semantic_snapshot) (n:node) (ids:list N.t) (x:int)
+  (w:pos{w=N.v n.width})
+  : Lemma (requires n.sort_tag=3ul /\ n.op=79ul)
+    (ensures additional_operation_value m n ids [x]==U.lognot #w (E.int2bv_value w x)) =
+  nand_application m n ids [x] w;
+  E.bounded_mod_identity w 0;
+  E.xor_zero w (E.int2bv_value w x)
+
+let extended_unary_xnor_sound (p:request) (r:plan) (m:semantic_snapshot)
+  : Lemma (requires extended_checked p r /\ extra_faithful p m /\ r.kind=5ul)
+    (ensures source_value p m==plan_value p r m) =
+  unary_xnor_bindings p r;
+  unmodeled_source_value p m;
+  unary_operands p m;
+  let w=N.v p.source.width in
+  unary_xnor_application m p.source m.top_children (m.value p.left.id) w;
+  unary_xnor_plan p r m w;
+  assert (source_value p m==plan_value p r m) by (FStar.Tactics.V2.smt_sync' 0 0)
+
 #push-options "--fuel 0 --ifuel 0"
 let extended_nand_sound (p:request) (r:plan) (m:semantic_snapshot)
   : Lemma (requires extended_checked p r /\ extra_faithful p m /\ r.kind=147ul)
@@ -458,7 +484,9 @@ let structural_binary_identity_values (p:request) (m:semantic_snapshot) (w:pos{w
         (E.int2bv_value w (m.value p.left.id)) (E.int2bv_value w (m.value p.right.id)) /\
       E.int2bv_value w (m.value p.left.id)==m.value p.left.id) =
   unmodeled_source_value p m; normalize_views p m;
-  flag_values p.hi_div0 m p.left; flag_values p.hi_div0 m p.right
+  flag_values p.hi_div0 m p.left; flag_values p.hi_div0 m p.right;
+  if p.source.op=20ul then () else if p.source.op=21ul then ()
+  else if p.source.op=22ul then () else if p.source.op=25ul then () else ()
 
 let structural_identity_plan (p:request) (r:plan) (m:semantic_snapshot)
   : Lemma (requires r.kind=1ul) (ensures plan_value p r m==basic_plan_value p r m) = ()
@@ -881,6 +909,7 @@ let extended_checked_value_sound (p:request) (r:plan) (m:semantic_snapshot)
   if r.kind=1ul then structural_identity_sound p r m
   else if r.kind=3ul then extended_complement_sound p r m
   else if r.kind=4ul || r.kind=113ul then extended_comparison_sound p r m
+  else if r.kind=5ul then extended_unary_xnor_sound p r m
   else if r.kind=6ul then extended_binary_six_sound p r m
   else if r.kind=115ul || r.kind=135ul then extended_power_sound p r m
   else if r.kind=142ul || r.kind=143ul then extended_overflow_sound p r m
@@ -1537,7 +1566,10 @@ let final_neg_application (w:pos) (hardware:bool) (m:semantic_snapshot) (xs:list
 let final_low_source (p:request) (m:semantic_snapshot)
   : Lemma (requires extra_faithful p m /\ slice_shape p.source p.left /\ p.source.low=0ul)
     (ensures source_value p m==E.int2bv_value (N.v p.source.width) (m.value p.left.id)) =
-  extraction_operator_source p m
+  extraction_operator_source p m;
+  assert_norm (pow2 0 == 1);
+  assert (source_value p m==E.int2bv_value (N.v p.source.width) (m.value p.left.id))
+    by (FStar.Tactics.V2.smt_sync' 0 0)
 
 #push-options "--fuel 0 --ifuel 0"
 let final_low_arithmetic_sound (p:request) (r:plan) (m:semantic_snapshot)
