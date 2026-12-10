@@ -269,6 +269,7 @@ let hardware_or_nonzero (p:request) : Tot bool = N.gte p.source.op 41ul || p.hi_
 let hardware_division (p:request) : Tot bool = N.gte p.source.op 41ul || p.hi_div0
 
 let select_left_applicable (p:request) : Tot bool =
+  (unary_shape p && (p.source.op=11ul || p.source.op=13ul)) ||
   (binary_shape p &&
     (((p.source.op=11ul || p.source.op=12ul) && zero_flag p.right) ||
      (p.source.op=13ul && one_flag p.right) ||

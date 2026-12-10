@@ -111,6 +111,16 @@ let extra_overflow_bindings (p:request) (r:plan)
       (r.kind<>138ul ==> bool_binary_shape p) /\
       p.source.op=(if r.kind=138ul then 58ul else if r.kind=139ul then 59ul else 60ul)) = ()
 
+let unsigned_add_overflow_values (p:request) (r:plan) (m:semantic_snapshot)
+  (w:pos{w=N.v p.left.width})
+  : Lemma (requires extra_checked p r /\ extra_faithful p m /\ r.kind=140ul)
+    (ensures
+      (let x=E.int2bv_value w (m.value p.left.id) in
+       let y=E.int2bv_value w (m.value p.right.id) in
+       source_value p m==truth_value (E.unsigned_add_overflow w x y) /\
+       plan_value p r m==truth_value (U.add_mod #w x y<x))) =
+  extra_overflow_bindings p r; extra_source_value p r m
+
 let extra_overflow_sound (p:request) (r:plan) (m:semantic_snapshot)
   : Lemma (requires extra_checked p r /\ extra_faithful p m /\ (r.kind=138ul \/ r.kind=139ul \/ r.kind=140ul))
     (ensures source_value p m==plan_value p r m) =
@@ -122,7 +132,9 @@ let extra_overflow_sound (p:request) (r:plan) (m:semantic_snapshot)
     faithful_operand p m p.right;
     assert (0<=m.value p.right.id /\ m.value p.right.id<pow2 w);
     if r.kind=139ul then E.div_overflow_minimum_minus_one w x (m.value p.right.id)
-    else E.unsigned_add_overflow_wrap w x (m.value p.right.id))
+    else (
+      unsigned_add_overflow_values p r m w;
+      E.unsigned_add_overflow_wrap w x (m.value p.right.id)))
 
 let extra_shift_bindings (p:request) (r:plan)
   : Lemma (requires extra_checked p r /\ (r.kind=114ul \/ r.kind=115ul \/ r.kind=117ul \/ r.kind=119ul \/ r.kind=148ul))

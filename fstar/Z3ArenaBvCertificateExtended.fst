@@ -285,6 +285,7 @@ let extended_power_sound (p:request) (r:plan) (m:semantic_snapshot)
   else E.unsigned_remainder_power_two_mask w x k
 #pop-options
 
+#push-options "--using_facts_from 'Prims FStar Z3ArenaPilot Z3ArenaBvCertificateModel'"
 let extended_comparison_bindings (p:request) (r:plan)
   : Lemma (requires extended_checked p r /\ (r.kind=4ul \/ r.kind=113ul))
     (ensures bool_binary_shape p /\ N.v p.left.width>0 /\
@@ -298,7 +299,9 @@ let extended_comparison_bindings (p:request) (r:plan)
         (comparison_strict p.source.op /\ (minimum_flag p (comparison_b p) \/ maximum_flag p (comparison_a p)) /\ r.number=J.zero)) /\
       (r.kind=113ul ==> ~(comparison_strict p.source.op) /\
         (minimum_flag p (comparison_b p) \/ maximum_flag p (comparison_a p)) /\
-        r.operand=(comparison_a p).id /\ r.second=(comparison_b p).id)) = ()
+        r.operand=(comparison_a p).id /\ r.second=(comparison_b p).id)) =
+  if r.kind=113ul then () else ()
+#pop-options
 
 let comparison_application (m:semantic_snapshot) (n:node) (ids:list N.t) (xs:list int)
   (w:pos{w=m.width_of n.arg0})
@@ -732,6 +735,7 @@ let direct_checked_bindings (p:request) (r:plan)
   : Lemma (requires extended_checked p r /\ (r.kind=7ul \/ r.kind=8ul))
     (ensures (if r.kind=7ul then extraction_checked p r else extension_checked p r)) = ()
 
+#push-options "--using_facts_from 'Prims FStar Z3ArenaPilot Z3ArenaBvCertificateModel'"
 let rec joined_width (m:semantic_snapshot) (a b:list N.t)
   : Lemma (children_width m (L.append a b)==children_width m a+children_width m b)
     (decreases a) = match a with | [] -> () | _::tail -> joined_width m tail b
@@ -742,7 +746,11 @@ let rec joined_value (m:semantic_snapshot) (a b:list N.t)
     (decreases a) = match a with
   | [] -> ()
   | id::tail -> joined_width m tail b; joined_value m tail b;
-    M.pow2_plus (children_width m tail) (children_width m b)
+    M.pow2_plus (children_width m tail) (children_width m b);
+    M.paren_mul_right (m.value id) (pow2 (children_width m tail)) (pow2 (children_width m b));
+    M.distributivity_add_left (m.value id*pow2 (children_width m tail))
+      (concat_value m tail) (pow2 (children_width m b))
+#pop-options
 
 let rec repeated_width (m:semantic_snapshot) (id:N.t) (count:nat)
   : Lemma (children_width m (repeated_ids id count)==m.width_of id*count)

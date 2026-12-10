@@ -136,7 +136,7 @@ proof reconstruction, extraction and
 compilation remain explicit trust boundaries; this is not whole-arena
 verification or certification of arbitrary symbol-annotated proof leaves.
 See the certified-pilot section of `Arena.md` for exact coverage.
-The completed planned BV expansion is tracked in `ArenaCertified.md`: 548
+The completed planned BV expansion is tracked in `ArenaCertified.md`: 562
 direct certified applications pass, with native fallback retained for unported
 patterns. This is not complete parity with every legacy BV rewrite.
 The BV producer filters candidate plans through an independent applicability

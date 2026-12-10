@@ -58,6 +58,45 @@ class CertificationProgress(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot be reused"):
             run.certification_history(self.data, self.history["rounds"][0]["round"], history=result)
 
+    def test_producer_deltas_without_replay_changes(self):
+        rows = copy.deepcopy(ROWS)
+        baseline = run.certification_history(self.data, "Test: producer baseline", history=self.history,
+                                             producer_rows=rows)
+        previous = copy.deepcopy(baseline)
+        certified = set(baseline["rounds"][-1]["producer_certified_rows"])
+        removed = next(row for row in rows if 287 <= row["row"] <= 548 and row["row"] in certified)
+        added = next(row for row in rows if 287 <= row["row"] <= 548 and row["row"] not in certified)
+        removed["certified"], added["certified"] = "\u2014", "\u2713"
+        with self.assertRaisesRegex(ValueError, "requires a new --round"):
+            run.certification_history(self.data, history=baseline, producer_rows=rows)
+        result = run.certification_history(self.data, "Test: producer replacement", history=baseline,
+                                          producer_rows=rows)
+        self.assertEqual(baseline, previous)
+        current = result["rounds"][-1]
+        self.assertEqual(set(current["producer_certified_rows"]) - certified, {added["row"]})
+        self.assertEqual(certified - set(current["producer_certified_rows"]), {removed["row"]})
+        self.assertEqual(current["checked_rows"], baseline["rounds"][-1]["checked_rows"])
+        bv_count = sum(287 <= n <= 548 for n in certified)
+        self.assertIn(f"| {bv_count} (+1/-1) | {len(certified)} (+1/-1) |", run.progress_report(result))
+        self.assertEqual(run.certification_history(self.data, "Test: producer replacement", history=result,
+                                                  producer_rows=rows), result)
+
+    def test_unknown_producer_history_is_not_zero(self):
+        history = copy.deepcopy(self.history)
+        for entry in history["rounds"]:
+            entry.pop("producer_certified_rows", None)
+            entry.pop("producer_provenance_sha256", None)
+        self.assertIn("| \u2014 | \u2014 |", run.progress_report(history))
+        result = run.certification_history(self.data, "Test: first producer snapshot", history=history,
+                                          producer_rows=[])
+        self.assertIn("| 0 (\u2014/\u2014) | 0 (\u2014/\u2014) |", run.progress_report(result))
+
+    def test_measurement_tables_are_not_rule_rows(self):
+        text = ("| Native rule | \u2713 | \u2713 | \u2014 | \u2014 |\n"
+                "<!-- arena-unit-tests:start -->\n"
+                "| Earlier round | \u2014 | \u2014 |\n")
+        self.assertEqual([row["rule"] for row in run.matrix_rows(text)], ["Native rule"])
+
 
 class RewriteRules(unittest.TestCase):
     @classmethod

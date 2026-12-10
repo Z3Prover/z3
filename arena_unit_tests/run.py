@@ -116,7 +116,7 @@ def matrix_rows(text):
     rows = []
     section = ""
     for line_number, line in enumerate(text.splitlines()):
-        if line.startswith("## Integration"):
+        if line.startswith("## Integration") or line == "<!-- arena-unit-tests:start -->":
             break
         if line.startswith("### "):
             section = line[4:]
@@ -383,7 +383,7 @@ def update(args):
     results = {item["row"]: item for item in data["cases"]}
     if set(results) != {item["row"] for item in rows}:
         raise ValueError("Only a complete matrix run can update the report")
-    history = certification_history(data, args.round, args.round_note)
+    history = certification_history(data, args.round, args.round_note, producer_rows=rows)
     lines = text.splitlines()
     for row in rows:
         result = results[row["row"]]
@@ -424,7 +424,7 @@ def update(args):
     (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
 
 
-def certification_history(data, name=None, note=None, history=None):
+def certification_history(data, name=None, note=None, history=None, producer_rows=None):
     if history is None:
         history = json.loads((HERE / "certification_rounds.json").read_text(encoding="utf-8"))
     identity = hashlib.sha256(json.dumps(
@@ -435,35 +435,55 @@ def certification_history(data, name=None, note=None, history=None):
     checked = sorted(item["row"] for item in data["cases"]
                      if item["status"] == "PASS" and item.get("pulse") == "ACCEPT")
     bv = [item for item in data["cases"] if 287 <= item["row"] <= 548]
+    if producer_rows is None:
+        producer_rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
     current = dict(checked_rows=checked, bv_checked_rows=[n for n in checked if 287 <= n <= 548],
                    bv_partial=sum(item.get("pulse") == "PARTIAL" for item in bv),
-                   bv_unavailable=sum("pulse" not in item for item in bv))
+                   bv_unavailable=sum("pulse" not in item for item in bv),
+                   producer_certified_rows=sorted(row["row"] for row in producer_rows
+                                                  if row["certified"] == "\u2713"),
+                   producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3ArenaPilot.json"))
     previous = history["rounds"][-1]
     if name and name != previous["round"]:
         if any(entry["round"] == name for entry in history["rounds"]):
             raise ValueError("A certification round name cannot be reused")
         current.update(round=name, timestamp=data["pulse_timestamp"], revision=data["revision"], note=note or "")
         history = dict(history, rounds=[*history["rounds"], current])
-    elif any(previous[key] != value for key, value in current.items()):
+    elif any(previous.get(key) != value for key, value in current.items()):
         raise ValueError("Changed certification coverage requires a new --round name")
     return history
 
 
 def progress_report(history):
+    def producer_count(rows, previous, bv=False):
+        if rows is None:
+            return "\u2014"
+        current = {n for n in rows if not bv or 287 <= n <= 548}
+        if previous is None:
+            return f"{len(current)} (\u2014/\u2014)"
+        old = {n for n in previous if not bv or 287 <= n <= 548}
+        return f"{len(current)} (+{len(current - old)}/-{len(old - current)})"
+
     lines = ["### Certification progress by round", "",
-             "Counts are matching native cases with zero pending semantic leaves, not producer certification. "
+             "Checked counts are matching native cases with zero pending semantic leaves. "
              "Newly checked cases and regressions are set differences against the preceding round, "
-             "not net changes. Exact IDs and measurement timestamps are retained in "
+             "not net changes. Producer columns separately count matrix rows marked Certified, "
+             "not distinct generated rules or native test instances; parentheses show newly certified/regressed rows. "
+             "A dash means no recorded producer snapshot or preceding snapshot, not zero coverage. "
+             "Exact row IDs, generated-producer provenance hashes and measurement timestamps are retained in "
              "`arena_unit_tests\\certification_rounds.json`.", "",
-             "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall | BV producer rows (new/regressed) | All producer rows (new/regressed) |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     previous = None
     for entry in history["rounds"]:
         bv, all_checked = set(entry["bv_checked_rows"]), set(entry["checked_rows"])
         old_bv = set(previous["bv_checked_rows"]) if previous else bv
         old_all = set(previous["checked_rows"]) if previous else all_checked
+        producers = entry.get("producer_certified_rows")
+        old_producers = previous.get("producer_certified_rows") if previous else None
         lines.append(f"| {entry['round']} | {len(bv)} | {len(bv - old_bv)} | {len(old_bv - bv)} | "
-                     f"{entry['bv_partial']} | {len(all_checked)} | {len(all_checked - old_all)} | {len(old_all - all_checked)} |")
+                     f"{entry['bv_partial']} | {len(all_checked)} | {len(all_checked - old_all)} | {len(old_all - all_checked)} | "
+                     f"{producer_count(producers, old_producers, bv=True)} | {producer_count(producers, old_producers)} |")
         previous = entry
     lines += ["", "**Latest round:** " + history["rounds"][-1]["note"], "",
               "The modular-linear engine follows the design of "
@@ -602,7 +622,9 @@ def progress_report(history):
               "fixtures check this fallback. Noncanonical declarations remain opaque. Fixtures exercise widths 1, 8, 13, "
               "65, and 256, empty/unary junctions, dropped OR operands, polarity and connector "
               "confusion, malformed metadata and argument sorts, and bit 64.", "",
-              "**Next certification steps:** extend modular-polynomial reasoning to nonlinear "
+              "**Next certification steps:** extend verified generated BV producers to remaining native "
+              "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
+              "For replay, extend modular-polynomial reasoning to nonlinear "
               "products, extend guard projection to wider word comparisons and add symbolic shift/rotation "
               "reasoning, then add a bit-blast fallback with independently "
               "checked LRAT refutations. These remaining steps are not implemented or counted "
@@ -629,7 +651,7 @@ def measurement_report(data, history):
              "occurrences. `MISMATCH` is an incorrect native result; `NATIVE ERROR` is a native "
              "exception; `UNAVAILABLE` means no well-sorted input is representable through "
              "the tested entry points. No checker time is reported when no proof was extracted. "
-             "The existing producer-certification column is unchanged; new certified-unit-test "
+             "Replay does not change producer-certification ticks; new certified-unit-test "
              "ticks require a matching native result and zero pending leaves.", "",
              "Semantic leaves use the existing Pulse focused arithmetic/BV entry points, then "
              "`Z3SortedProof.check_node` with an empty datatype schema. Their existing typed "

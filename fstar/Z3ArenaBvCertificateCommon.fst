@@ -161,6 +161,9 @@ let selected_sound (p:request) (r:plan) (m:semantic_snapshot)
     unary_view_value p.hi_div0 m p.left;
     if p.source.op=9ul then E.double_complement w (m.value p.factor.id)
     else E.double_negation w (m.value p.factor.id))
+  else if unary_shape p && (p.source.op=11ul || p.source.op=13ul) then (
+    unary_operands p m; modeled_source p m; faithful_operand p m p.left;
+    E.binary_identity w (op_algebra p.source.op) (E.int2bv_value w (m.value p.left.id)))
   else (
     binary_source_value p m; normalize_views p m;
     let x = m.value p.left.id in

@@ -1588,6 +1588,11 @@ static void certified_bv_groups() {
         run(bv(OP_BNEG, {neg}));
         run(param(OP_ZERO_EXT, 0, x));
         run(param(OP_SIGN_EXT, 0, x));
+        for (auto op : {OP_BADD, OP_BMUL}) {
+            expr* args[] = {ex};
+            expr_ref unary(m.mk_app(b.bv.get_family_id(), op, 1, args), m);
+            run(bridge.import_expr(unary));
+        }
         run(bv(OP_BADD, {x, zero}));
         run(bv(OP_BADD, {zero, x}));
         run(bv(OP_BMUL, {x, one}));

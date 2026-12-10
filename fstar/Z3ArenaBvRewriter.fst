@@ -75,7 +75,8 @@ let recipe (kind:U.t{U.gt kind 0ul && U.lte kind 148ul}) (p:request)
 
 let arithmetic (p:request) : produced =
   let op = p.source.op in
-  if unary_same p && op = 10ul && unary p.left 10ul && valid_id p.factor &&
+  if unary_same p && (op = 11ul || op = 13ul) then selected p.left.id
+  else if unary_same p && op = 10ul && unary p.left 10ul && valid_id p.factor &&
      p.left.arg0 = p.factor.id && same p.factor p.source then selected p.factor.id
   else if binary_bv p && (op = 11ul || op = 12ul) && z p.right then selected p.left.id
   else if binary_bv p && op = 11ul && z p.left then selected p.right.id

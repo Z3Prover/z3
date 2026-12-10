@@ -163,6 +163,12 @@ void tst_arena_certified_expansion() {
         for (unsigned w : {1u, 4u, 65u, 256u}) {
             expr_ref x(m.mk_const(symbol("expansion_bv_x"), bv.mk_sort(w)), m);
             expr_ref y(m.mk_const(symbol("expansion_bv_y"), bv.mk_sort(w)), m);
+            for (auto op : {OP_BADD, OP_BMUL}) {
+                expr* args[] = {x};
+                expr_ref source(m.mk_app(bv.get_family_id(), op, 1, args), m);
+                ENSURE(to_app(source)->get_num_args() == 1);
+                check(bitvectors, source, x);
+            }
             check(bitvectors, bv.mk_bv_ashr(x, y), nullptr);
             expr_ref zero(bv.mk_numeral(rational(0), w), m);
             check(bitvectors, bv.mk_bv_ashr(x, zero), x);
@@ -193,6 +199,6 @@ void tst_arena_certified_expansion() {
               << ", native-fallback controls: " << rejected - bv_fallbacks << "\n";
     std::cout << "arithmetic certified applications: " << arithmetic_applications
               << ", native-fallback controls: " << arithmetic_fallbacks << "\n";
-    std::cout << "BV shift certified applications: " << bv_applications
+    std::cout << "BV certified applications: " << bv_applications
               << ", native-fallback controls: " << bv_fallbacks << "\n";
 }
