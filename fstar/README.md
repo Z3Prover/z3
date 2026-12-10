@@ -136,7 +136,7 @@ proof reconstruction, extraction and
 compilation remain explicit trust boundaries; this is not whole-arena
 verification or certification of arbitrary symbol-annotated proof leaves.
 See the certified-pilot section of `Arena.md` for exact coverage.
-The completed planned BV expansion is tracked in `ArenaCertified.md`: 578
+The completed planned BV expansion is tracked in `ArenaCertified.md`: 586
 direct certified applications pass, with native fallback retained for unported
 patterns. This is not complete parity with every legacy BV rewrite.
 The BV producer filters candidate plans through an independent applicability
@@ -150,6 +150,14 @@ The generator verifies these bottom-up using F*'s checked-module cache, records
 per-module wall times, and saves individual SMT query statistics in
 `verification.log`. Unchanged valid modules are reused; changing a rule-group
 proof does not require reproving unrelated groups or the semantic library.
+
+The generated BV arithmetic reducer also handles binary multiplication by
+`ALL` in either operand order when the width exceeds one, using the existing
+unary NEG plan. Its independent certificate follows from modular arithmetic
+(`mul_ones_negation`); it adds no plan kind or semantic assumption. Width-one
+identity behavior is retained. N-ary coefficient normalization is still native
+fallback, so `ArenaCertified.md` records this as partial producer coverage,
+separately from full-schema producer ticks and checked-proof replay counts.
 
 ### Standalone Cherry checker
 

@@ -83,6 +83,8 @@ let arithmetic (p:request) : produced =
   else if binary_bv p && op = 13ul && one p.right then selected p.left.id
   else if binary_bv p && op = 13ul && one p.left then selected p.right.id
   else if binary_bv p && op = 13ul && (z p.left || z p.right) then constant p.source.width I.zero
+  else if binary_bv p && op = 13ul && U.gt p.source.width 1ul && ones p.right then unary_plan 10ul p.left.id
+  else if binary_bv p && op = 13ul && U.gt p.source.width 1ul && ones p.left then unary_plan 10ul p.right.id
   else if binary_bv p && op = 12ul && p.left.id = p.right.id then constant p.source.width I.zero
   else if application p && bv p.source && bv p.left && p.source.width = p.left.width &&
           U.gte p.source.arity 2ul && p.source.parameters = 0ul &&

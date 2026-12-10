@@ -363,6 +363,8 @@ let basic_checked (p:request) (r:plan) : Tot bool =
   else if r.kind=5ul then
     (binary_shape p && p.source.op=16ul &&
       ((ones_flag p.right && unary_binding r 9ul p.left.id) || (ones_flag p.left && unary_binding r 9ul p.right.id))) ||
+    (binary_shape p && p.source.op=13ul && N.gt p.source.width 1ul &&
+      ((ones_flag p.right && unary_binding r 10ul p.left.id) || (ones_flag p.left && unary_binding r 10ul p.right.id))) ||
     (division_units p && not (unsigned_division p.source.op) && quotient p.source.op && ones_flag p.right && unary_binding r 10ul p.left.id)
   else if r.kind=100ul then flatten_applicable p &&
     emitted r 100ul p.left.id p.right.id p.source.op p.source.high p.source.low p.source.width J.zero p.source.id 0ul

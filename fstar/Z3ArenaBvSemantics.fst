@@ -121,6 +121,13 @@ let int2bv_mul (w:pos) (x y:int)
 let int2bv_neg (w:pos) (x:int)
   : Lemma (int2bv_value w (-x) == neg_value w (int2bv_value w x)) =
   M.lemma_mod_sub_distr 0 x (pow2 w)
+let mul_ones_negation (w:pos) (x:U.uint_t w)
+  : Lemma (U.mul_mod #w x (pow2 w-1) == neg_value w x /\
+           U.mul_mod #w (pow2 w-1) x == neg_value w x) =
+  M.lemma_mod_sub_0 (pow2 w);
+  bounded_mod_identity w x;
+  int2bv_mul w (-1) x;
+  int2bv_mul w x (-1)
 let signed_roundtrip_same (w:pos) (x:U.uint_t w)
   : Lemma (int2bv_value w (signed_value w x) == x) =
   if x < pow2 (w-1) then bounded_mod_identity w x

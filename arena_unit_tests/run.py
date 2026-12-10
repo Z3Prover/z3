@@ -506,6 +506,8 @@ def certification_history(data, name=None, note=None, history=None, producer_row
                    bv_unavailable=sum("pulse" not in item for item in bv),
                    producer_certified_rows=sorted(row["row"] for row in producer_rows
                                                   if row["certified"] == "\u2713"),
+                   producer_partial_rows=sorted(row["row"] for row in producer_rows
+                                               if row["certified"] == "partial"),
                    producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3ArenaPilot.json"))
     previous = history["rounds"][-1]
     if name and name != previous["round"]:
@@ -533,11 +535,12 @@ def progress_report(history):
              "Newly checked cases and regressions are set differences against the preceding round, "
              "not net changes. Producer columns separately count matrix rows marked Certified, "
              "not distinct generated rules or native test instances; parentheses show newly certified/regressed rows. "
+             "Partial producer columns separately count rows marked partial, whose documented subsets do not earn a full-schema tick. "
              "A dash means no recorded producer snapshot or preceding snapshot, not zero coverage. "
              "Exact row IDs, generated-producer provenance hashes and measurement timestamps are retained in "
              "`arena_unit_tests\\certification_rounds.json`.", "",
-             "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall | BV producer rows (new/regressed) | All producer rows (new/regressed) |",
-             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall | BV producer rows (new/regressed) | All producer rows (new/regressed) | BV partial producer rows (new/regressed) | All partial producer rows (new/regressed) |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     previous = None
     for entry in history["rounds"]:
         bv, all_checked = set(entry["bv_checked_rows"]), set(entry["checked_rows"])
@@ -545,9 +548,13 @@ def progress_report(history):
         old_all = set(previous["checked_rows"]) if previous else all_checked
         producers = entry.get("producer_certified_rows")
         old_producers = previous.get("producer_certified_rows") if previous else None
+        partial_producers = entry.get("producer_partial_rows")
+        old_partial_producers = previous.get("producer_partial_rows") if previous else None
         lines.append(f"| {entry['round']} | {len(bv)} | {len(bv - old_bv)} | {len(old_bv - bv)} | "
                      f"{entry['bv_partial']} | {len(all_checked)} | {len(all_checked - old_all)} | {len(old_all - all_checked)} | "
-                     f"{producer_count(producers, old_producers, bv=True)} | {producer_count(producers, old_producers)} |")
+                     f"{producer_count(producers, old_producers, bv=True)} | {producer_count(producers, old_producers)} | "
+                     f"{producer_count(partial_producers, old_partial_producers, bv=True)} | "
+                     f"{producer_count(partial_producers, old_partial_producers)} |")
         previous = entry
     lines += ["", "**Latest round:** " + history["rounds"][-1]["note"], "",
               "The modular-linear engine follows the design of "

@@ -1598,6 +1598,8 @@ static void certified_bv_groups() {
         run(bv(OP_BMUL, {x, one}));
         run(bv(OP_BMUL, {one, x}));
         run(bv(OP_BMUL, {x, zero}));
+        run(bv(OP_BMUL, {x, all}));
+        run(bv(OP_BMUL, {all, x}));
         run(bv(OP_BSUB, {x, x}));
         run(bv(OP_BSUB, {x, y}));
         for (auto op : {OP_BAND, OP_BOR, OP_BXOR}) {

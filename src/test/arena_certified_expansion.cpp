@@ -177,6 +177,16 @@ void tst_arena_certified_expansion() {
             check(bitvectors, bv.mk_bv_ashr(x, y), nullptr);
             expr_ref zero(bv.mk_numeral(rational(0), w), m);
             check(bitvectors, bv.mk_bv_ashr(x, zero), x);
+            expr_ref all(bv.mk_numeral(rational(-1), w), m);
+            expr_ref negative(bv.mk_bv_neg(x), m);
+            for (bool swap : {false, true}) {
+                expr* args[] = {swap ? all.get() : x.get(), swap ? x.get() : all.get()};
+                expr_ref source(m.mk_app(bv.get_family_id(), OP_BMUL, 2, args), m);
+                check(bitvectors, source, w == 1 ? x.get() : negative.get());
+            }
+            expr* factors[] = {all, x, y};
+            expr_ref product(m.mk_app(bv.get_family_id(), OP_BMUL, 3, factors), m);
+            check(bitvectors, product, nullptr);
             if (w == 1) continue;
             expr_ref sign(bv.mk_extract(w - 1, w - 1, x), m);
             for (unsigned amount : {1u, w - 1}) {

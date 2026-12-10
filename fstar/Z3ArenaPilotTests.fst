@@ -272,6 +272,49 @@ let lemma_bv_unary_xnor_controls () : Lemma True =
   assert_norm ((V.reduce { unary_xnor with left = { unary_xnor.left with sort_tag = 1ul } }).kind = 0ul);
   assert_norm ((V.reduce { unary_xnor with left = { unary_xnor.left with id = 0ul } }).kind = 0ul)
 
+let mul_all_request (width:FStar.UInt32.t) (swap:bool) : request =
+  let variable = { empty with id = (if swap then 2ul else 1ul); sort_tag = 3ul; width = width } in
+  let literal = { empty with id = (if swap then 1ul else 2ul); op = 76ul; sort_tag = 3ul;
+                 width = width; parameters = 2ul; constant = (if width = 1ul then 6ul else 4ul) } in
+  { bv_request with source = { bv_request.source with op = 13ul; width = width };
+                   left = (if swap then literal else variable); right = (if swap then variable else literal) }
+
+let mul_all : request = mul_all_request 8ul false
+let mul_all_plan : plan = V.reduce mul_all
+
+let lemma_bv_mul_all_controls () : Lemma True =
+  assert_norm (FStar.List.Tot.Base.for_all (fun w ->
+    FStar.List.Tot.Base.for_all (fun swap ->
+      let p = mul_all_request w swap in let r = V.reduce p in
+      r.kind = 5ul && r.opcode = 10ul && r.operand = (if swap then 2ul else 1ul) && C.checked p r)
+      [false; true]) [2ul; 8ul; 65ul; 256ul]);
+  assert_norm (FStar.List.Tot.Base.for_all (fun swap ->
+    let p = mul_all_request 1ul swap in let r = V.reduce p in
+    r.kind = 1ul && r.result = (if swap then 2ul else 1ul) && C.checked p r) [false; true]);
+  assert_norm (not (C.checked mul_all { mul_all_plan with opcode = 9ul }));
+  assert_norm (not (C.checked mul_all { mul_all_plan with operand = 2ul }));
+  assert_norm (not (C.checked mul_all { mul_all_plan with second = 2ul }));
+  assert_norm (not (C.checked mul_all { mul_all_plan with width = 8ul }));
+  assert_norm (not (C.checked mul_all { mul_all_plan with number = I.one }));
+  assert_norm (not (C.checked mul_all { mul_all_plan with rule = 104ul }));
+  assert_norm (not (C.checked { mul_all with source = { mul_all.source with op = 11ul } } mul_all_plan));
+  assert_norm (not (C.checked { mul_all with source = { mul_all.source with arity = 3ul } } mul_all_plan));
+  assert_norm (not (C.checked { mul_all with source = { mul_all.source with parameters = 1ul } } mul_all_plan));
+  assert_norm (not (C.checked { mul_all with source = { mul_all.source with arg1 = 9ul } } mul_all_plan));
+  assert_norm (not (C.checked { mul_all with left = { mul_all.left with width = 4ul } } mul_all_plan));
+  assert_norm (not (C.checked { mul_all with right = { mul_all.right with parameters = 0ul } } mul_all_plan));
+  assert_norm (not (C.checked (mul_all_request 1ul false) mul_all_plan));
+  assert_norm ((V.reduce (mul_all_request 0ul false)).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with source = { mul_all.source with arity = 3ul; arg2 = 1ul }; third = mul_all.left }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with source = { mul_all.source with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with source = { mul_all.source with arg1 = 9ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with left = { mul_all.left with width = 4ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with left = { mul_all.left with sort_tag = 1ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with right = { mul_all.right with op = 0ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with right = { mul_all.right with constant = 0ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with right = { mul_all.right with parameters = 0ul } }).kind = 0ul);
+  assert_norm ((V.reduce { mul_all with right = { mul_all.right with arity = 1ul } }).kind = 0ul)
+
 let dividing : request = { bv_request with source = { bv_request.source with op = 36ul } }
 let signed_one : request = {
   bv_request with source = { bv_request.source with op = 38ul; width = 1ul };

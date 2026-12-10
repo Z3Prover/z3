@@ -247,6 +247,10 @@ let unary_plan_sound (p:request) (r:plan) (m:semantic_snapshot)
   if p.source.op=16ul then (
     E.binary_commutative w E.Xor (m.value p.left.id) (m.value p.right.id);
     E.xor_ones w (m.value p.left.id); E.xor_ones w (m.value p.right.id))
+  else if p.source.op=13ul then (
+    flag_values p.hi_div0 m p.left; flag_values p.hi_div0 m p.right;
+    E.mul_ones_negation w (m.value p.left.id);
+    E.mul_ones_negation w (m.value p.right.id))
   else internal_division_unit_facts w p.source.op (m.value p.left.id)
 
 let rec convert_append (w:pos) (a b:list int)

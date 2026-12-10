@@ -91,6 +91,26 @@ class CertificationProgress(unittest.TestCase):
                                           producer_rows=[])
         self.assertIn("| 0 (\u2014/\u2014) | 0 (\u2014/\u2014) |", run.progress_report(result))
 
+    def test_partial_producers_are_separate_and_require_a_round(self):
+        rows = copy.deepcopy(ROWS)
+        row = next(row for row in rows if 287 <= row["row"] <= 548 and row["certified"] == "\u2014")
+        baseline = run.certification_history(self.data, "Test: partial baseline", history=self.history,
+                                             producer_rows=rows)
+        row["certified"] = "partial"
+        with self.assertRaisesRegex(ValueError, "requires a new --round"):
+            run.certification_history(self.data, history=baseline, producer_rows=rows)
+        result = run.certification_history(self.data, "Test: partial gain", history=baseline, producer_rows=rows)
+        previous, current = baseline["rounds"][-1], result["rounds"][-1]
+        self.assertEqual(set(current["producer_partial_rows"]) - set(previous["producer_partial_rows"]), {row["row"]})
+        self.assertEqual(current["producer_certified_rows"], previous["producer_certified_rows"])
+        self.assertEqual(current["checked_rows"], previous["checked_rows"])
+        count = len(current["producer_partial_rows"])
+        self.assertIn(f"| {count} (+1/-0) |", run.progress_report(result))
+        row["certified"] = "\u2713"
+        promoted = run.certification_history(self.data, "Test: partial promotion", history=result, producer_rows=rows)
+        self.assertNotIn(row["row"], promoted["rounds"][-1]["producer_partial_rows"])
+        self.assertIn(row["row"], promoted["rounds"][-1]["producer_certified_rows"])
+
     def test_measurement_tables_are_not_rule_rows(self):
         text = ("| Native rule | \u2713 | \u2713 | \u2014 | \u2014 |\n"
                 "<!-- arena-unit-tests:start -->\n"
