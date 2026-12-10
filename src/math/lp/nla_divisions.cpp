@@ -164,6 +164,7 @@ namespace nla {
 
         check_mod_mult();
         check_linear_divisibility();
+        check_mod_negated_divisor();
         check_mod_congruence();
     }
 
@@ -301,6 +302,51 @@ namespace nla {
                 lemma |= ineq(term(x, -cc, a), llc::NE, 0); // x - c*a != 0
                 lemma |= ineq(ra, llc::NE, 0);              // mod(a, y) != 0
                 lemma |= ineq(rx, llc::EQ, 0);              // mod(x, y) = 0
+                return;
+            }
+        }
+    }
+
+    // Congruence of mod under negation of a symbolic divisor: mod(x, -y) = mod(x, y).
+    //
+    // For y != 0, x = y*q + r with 0 <= r < |y| is also x = (-y)*(-q) + r with
+    // 0 <= r < |-y|, and the remainder is unique. For y = 0 the two divisors are
+    // equal, and mod is a function of its arguments.
+    // Congruence closure identifies the mod terms of divisors that are equal, and
+    // the rewriter handles a divisor that is syntactically a negation. This rule
+    // covers divisors that are opposite because of the constraints.
+    // For two facts rx = mod(x,y) and rs = mod(s,y2) with y2 = -y != 0, x = s and
+    // rx != rs in the current model, emit
+    //      y + y2 != 0  \/  x != s  \/  mod(x,y) = mod(s,y2).
+    // The clause is valid and all its literals are false in the current model.
+    // A pair of facts can be instantiated more than once: lemma_builder replaces
+    // a guard literal by the bounds that refute it, and the lemmas are retracted
+    // on backtracking.
+    void divisions::check_mod_negated_divisor() {
+        core& c = m_core;
+        unsigned sz = m_divisibility.size();
+        for (unsigned i = 0; i < sz; ++i) {
+            auto const& [rx, x, y, dx] = m_divisibility[i];
+            if (!c.is_relevant(rx))
+                continue;
+            auto neg_yval = -c.val(y);
+            if (neg_yval.is_zero())   // equal divisors: left to congruence closure
+                continue;
+            for (unsigned j = i + 1; j < sz; ++j) {
+                auto const& [rs, s, y2, ds] = m_divisibility[j];
+                if (!c.is_relevant(rs))
+                    continue;
+                if (c.val(y2) != neg_yval)   // opposite divisors (by value)
+                    continue;
+                if (s != x && c.val(s) != c.val(x)) // same dividend (by column or value)
+                    continue;
+                if (c.val(rx) == c.val(rs))   // the remainders agree: nothing to propagate
+                    continue;
+                lemma_builder lemma(c, "y2 = -y & x = s => mod(x,y) = mod(s,y2)");
+                lemma |= ineq(term(y, y2), llc::NE, 0);              // y + y2 != 0 (guard: divisors must be opposite symbolically)
+                if (s != x)
+                    lemma |= ineq(term(x, rational(-1), s), llc::NE, 0); // x != s (guard: dividends must coincide symbolically)
+                lemma |= ineq(term(rx, rational(-1), rs), llc::EQ, 0);   // mod(x,y) = mod(s,y2)
                 return;
             }
         }
