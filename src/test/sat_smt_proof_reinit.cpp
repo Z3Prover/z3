@@ -80,4 +80,18 @@ void tst_sat_smt_proof_reinit() {
         (assert (forall ((x (_ BitVec 4)) (z (_ BitVec 4)))
             (ite (= #x1 a) (bvule x z) (ite (bvule (g (bvnot z)) a) (= b (bvadd (g a) a)) true))))
     )");
+
+    // The same for the variable of false. It gets its expression when false is
+    // clausified and is attached to an e-node within a nested scope.
+    check_hints(R"(
+        (declare-fun f (Int) Int)
+        (declare-fun g (Int) Int)
+        (declare-const a Int)
+        (declare-const b Int)
+        (declare-const u Bool)
+        (declare-const w Bool)
+        (assert (forall ((x Int) (z Int)) (ite w (distinct (g x) 2 x) (distinct (f x) b))))
+        (assert (=> u (forall ((x Int)) (ite w (> 1 x) (= 0 (f 0))))))
+        (assert (= w (= (g 3) a)))
+    )");
 }
