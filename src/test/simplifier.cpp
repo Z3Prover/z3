@@ -2856,8 +2856,37 @@ static void test_macro_replacer_dependencies() {
     }
 }
 
+// Runs an SMT-LIB script in a fresh context, with a resource limit.
+static void check_script(std::string const& script, char const* expected) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, nullptr);
+    std::string response = Z3_eval_smtlib2_string(ctx, ("(set-option :rlimit 100000)" + script).c_str());
+    Z3_del_context(ctx);
+    if (response != expected)
+        std::cerr << script << "\nproduced: " << response << "expected: " << expected;
+    ENSURE(response == expected);
+}
+
+// A conditioned macro, (= (= (g x) C) (= x C)), adds a clause while the macro detection visits the clauses.
+static void test_elim_predicates_conditioned_macro() {
+    std::string decls = "(declare-datatypes () ((N A B C)))(declare-fun g (N) N)";
+    std::string def = "(assert (forall ((x N)) (= (= (g x) C) (= x C))))";
+    check_script("(set-simplifier (and-then simplify elim-predicates))" + decls + "(declare-const ak (Array N N N))" + def +
+                 "(assert (not (= (select ak B A) C)))(check-sat)(eval (g C))(eval (= (g A) C))", "sat\nC\nfalse\n");
+    check_script("(set-simplifier (and-then recfun-finder elim-predicates reduce-args))" + decls + "(declare-fun s (N N) Bool)" + def +
+                 "(assert (forall ((x N)) (s x x)))(check-sat)(eval (g C))(eval (s B B))", "sat\nC\ntrue\n");
+    // The fresh function of a predicate is a predicate, and the clause that is added is its definition:
+    // (p x) is (ite (= x C) (q x) (not (q x)))
+    check_script("(set-simplifier elim-predicates)(declare-datatypes () ((N A B C)))(declare-fun p (N) Bool)(declare-fun q (N) Bool)"
+                 "(assert (forall ((x N)) (= (= (p x) (q x)) (= x C))))(assert (q A))(check-sat)(eval (p A))(eval (= (p C) (q C)))"
+                 "(assert (p A))(check-sat)", "sat\nfalse\ntrue\nunsat\n");
+}
+
 void tst_simplifier() {
 
+    test_elim_predicates_conditioned_macro();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();

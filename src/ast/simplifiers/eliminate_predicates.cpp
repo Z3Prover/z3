@@ -609,8 +609,9 @@ void eliminate_predicates::try_find_macro(clause& cl) {
 void eliminate_predicates::find_definitions() {
     for (auto* p : m_predicates)
         try_resolve_definition(p);
-    for (auto* cl : m_clauses)
-        try_find_macro(*cl);
+    // a conditioned macro appends a clause to m_clauses
+    for (unsigned i = 0; i < m_clauses.size(); ++i)
+        try_find_macro(*m_clauses[i]);
 }
 
 void eliminate_predicates::rewrite(expr_ref& t) {
