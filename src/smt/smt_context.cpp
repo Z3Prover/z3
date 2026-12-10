@@ -2401,6 +2401,11 @@ namespace smt {
        \remark num_bool_vars contains the number of boolean variables alive
        after backtracking. So, a clause contains a dead variable if it
        contains a literal l where l.var() >= num_bool_vars.
+
+       \remark Internalizing an atom can throw an exception (a rewriter that runs out of
+       resources, the memory high watermark, a theory that rejects the atom). The clauses
+       that are not reinitialized at that point are removed from the reinit stack, see
+       del_clauses_to_reinit, and the exception is thrown again.
     */
     void context::reinit_clauses(unsigned num_scopes, unsigned num_bool_vars) {
         if (m_clauses_to_reinit.empty())
@@ -2410,9 +2415,28 @@ namespace smt {
             SASSERT(!m_clauses_to_reinit.empty());
             lim      = m_clauses_to_reinit.size() - 1;
         }
-        for (unsigned i = m_scope_lvl+1; i <= lim; ++i) {
+        unsigned i = m_scope_lvl + 1, k = 0;
+        bool detached = false;
+        try {
+            reinit_clauses_core(lim, num_bool_vars, i, k, detached);
+        }
+        catch (...) {
+            del_clauses_to_reinit(i, k, lim, num_bool_vars, detached);
+            throw;
+        }
+    }
+
+    /**
+       \brief The loop of reinit_clauses. It keeps its position in i, k and detached for the case
+       that it throws: clause k of level i of the reinit stack is the clause that is being
+       reinitialized, and detached is true while the watches and the literal occurrences of that
+       clause are removed.
+    */
+    void context::reinit_clauses_core(unsigned lim, unsigned num_bool_vars, unsigned & i, unsigned & k, bool & detached) {
+        for (; i <= lim; ++i) {
             clause_vector & v = m_clauses_to_reinit[i];
-            for (clause* cls : v) {
+            for (k = 0; k < v.size(); ++k) {
+                clause * cls = v[k];
                 if (cls->deleted()) {
                     cls->release_atoms(m);
                     cls->m_reinit              = false;
@@ -2437,6 +2461,7 @@ namespace smt {
                     unsigned num = cls->get_num_literals();
 
                     remove_lit_occs(*cls, num_bool_vars);
+                    detached = true;
 
                     unsigned ilvl       = 0;
                     (void)ilvl;
@@ -2470,6 +2495,7 @@ namespace smt {
                     add_watch_literal(cls, 1);
 
                     add_lit_occs(*cls);
+                    detached = false;
 
                     literal l1 = cls->get_literal(0);
                     literal l2 = cls->get_literal(1);
@@ -2520,6 +2546,73 @@ namespace smt {
         TRACE(reinit_clauses_bug, display_watch_lists(tout););
     }
 
+    /**
+       \brief Remove from the reinit stack the clauses that reinit_clauses did not reinitialize because of an
+       exception: clause idx of level lvl and the clauses after it, up to level lim.
+       The first of these clauses is the one that was being reinitialized. If detached is true, its watches and
+       literal occurrences are removed; otherwise it is attached.
+
+       Clauses whose atoms have to be internalized again are deleted: they can contain literals of boolean
+       variables that were deleted during backtracking. The other clauses (theory lemmas that were in conflict or
+       propagating) stay as lemmas, and are not checked again for a conflict or a propagation.
+       Only lemmas are in the reinit stack (see mk_clause) and none of them justifies a literal that is still
+       assigned after backtracking, so the logical context does not need them.
+
+       The first clause is not deleted if its atoms were already internalized again and it is attached:
+       it is a lemma over the new literals, and it can be the conflict or the justification of the literal that
+       it has just propagated. It stays as reinit_clauses keeps a reinitialized clause.
+    */
+    void context::del_clauses_to_reinit(unsigned lvl, unsigned idx, unsigned lim, unsigned num_bool_vars, bool detached) {
+        clause_set to_delete;
+        clause * reinitialized = nullptr;
+        for (unsigned i = lvl; i <= lim; ++i) {
+            clause_vector & v = m_clauses_to_reinit[i];
+            for (unsigned k = i == lvl ? idx : 0; k < v.size(); ++k) {
+                clause * cls = v[k];
+                bool first = i == lvl && k == idx;
+                if (cls->deleted() || !cls->reinternalize_atoms()) {
+                    // The literals of the clause were not deleted: it stays, but not in the reinit stack.
+                }
+                else if (first && !detached) {
+                    // Nothing throws before a clause is detached, so the clause was reinitialized and attached again.
+                    // Above the base level it stays in the reinit stack: its atoms are deleted with their scopes.
+                    if (m_scope_lvl > m_base_lvl) {
+                        reinitialized = cls;
+                        continue;
+                    }
+                }
+                else {
+                    if (!first) {
+                        // not reinitialized: the clause watches the literals that were not deleted
+                        for (unsigned j = 0; j < 2; ++j)
+                            if (cls->get_literal(j).var() < num_bool_vars)
+                                remove_watch_literal(cls, j);
+                        remove_lit_occs(*cls, num_bool_vars);
+                    }
+                    to_delete.insert(cls);
+                }
+                cls->release_atoms(m);
+                cls->m_reinit              = false;
+                cls->m_reinternalize_atoms = false;
+            }
+            v.reset();
+        }
+        if (!to_delete.empty()) {
+            unsigned j = 0;
+            for (clause * cls : m_lemmas) {
+                if (to_delete.contains(cls)) {
+                    cls->deallocate(m);
+                    m_stats.m_num_del_clause++;
+                }
+                else
+                    m_lemmas[j++] = cls;
+            }
+            m_lemmas.shrink(j);
+        }
+        if (reinitialized)
+            m_clauses_to_reinit[m_scope_lvl].push_back(reinitialized);
+    }
+
     void context::reassert_units(unsigned units_to_reassert_lim) {
         unsigned i  = units_to_reassert_lim;
         unsigned sz = m_units_to_reassert.size();
@@ -2545,6 +2638,10 @@ namespace smt {
        were deleted.
 
        \warning This method will not invoke reset_cache_generation.
+
+       \remark The scopes are always popped. Reinitializing the clauses and units of the
+       popped scopes can throw an exception; the logical context is consistent then,
+       without the lemmas whose atoms were not internalized again.
     */
     unsigned context::pop_scope_core(unsigned num_scopes) {
         unsigned units_to_reassert_lim = 0;
@@ -2625,12 +2722,24 @@ namespace smt {
             UNREACHABLE();
         }
 
-        // an exception can happen when axioms are reinitialized (because they are rewritten).
-
         unsigned num_bool_vars = get_num_bool_vars();
         // any variable >= num_bool_vars was deleted during backtracking.
-        reinit_clauses(num_scopes, num_bool_vars);
-        reassert_units(units_to_reassert_lim);
+        try {
+            // An exception can happen when clauses and units are reinitialized: their atoms are internalized
+            // again and marked relevant, which runs rewriters and theory callbacks.
+            reinit_clauses(num_scopes, num_bool_vars);
+            reassert_units(units_to_reassert_lim);
+        }
+        catch (...) {
+            // The scopes are popped, and reinit_clauses has removed from the reinit stack the clauses that
+            // it did not reinitialize.
+            // The units that were not reasserted stay for the next backtracking, but not at the base level:
+            // they can depend on a user scope that is popped next.
+            if (at_base_level())
+                m_units_to_reassert.reset();
+            reset_cache_generation();
+            throw;
+        }
         TRACE(pop_scope_detail, tout << "end of pop_scope: \n"; display(tout););
         CASSERT("context", check_invariant());
         return num_bool_vars;
@@ -3184,7 +3293,15 @@ namespace smt {
     void context::pop(unsigned num_scopes) {
         SASSERT (num_scopes > 0);
         if (num_scopes > m_scope_lvl) return;
-        pop_to_base_lvl();
+        try {
+            pop_to_base_lvl();
+        }
+        catch (z3_exception &) {
+            // Lemmas of the search could not be reinitialized, see pop_scope_core. The search scopes are
+            // popped and the user scopes must be popped too: the callers rely on it, and what the
+            // exception left behind at the base level is removed with these scopes.
+            // The exception is not passed on. This includes the memory limit; the next check reports it.
+        }
         pop_scope(num_scopes);
     }
 

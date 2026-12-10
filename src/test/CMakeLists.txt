@@ -188,6 +188,7 @@ add_executable(test-z3
   small_object_allocator.cpp
   smt2print_parse.cpp
   smt_context.cpp
+  smt_context_pop.cpp
   solver_pool.cpp
   sorting_network.cpp
   spacer.cpp
