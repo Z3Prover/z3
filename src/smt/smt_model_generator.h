@@ -63,7 +63,12 @@ namespace smt {
     //
     // Assumptions regarding dependencies:
     //
-    //  - They are acyclic.
+    //  - They are acyclic, after the procedures on a cycle gave up their optional dependencies
+    //    (model_value_proc::drop_optional_dependencies) and the fresh values on a cycle stopped
+    //    waiting for the roots that are built from them. Model construction fails with an exception
+    //    when a cycle is left. That does not mean that there is no model: the theories can choose
+    //    values that depend on each other where other values exist, for example the else value
+    //    that arrays connected by stores share.
     //
     //  - All dependencies are marked as relevant.
     //
@@ -153,6 +158,12 @@ namespace smt {
            \brief Return true if it is associated with a fresh value.
         */
         virtual bool is_fresh() const { return false; }
+        /**
+           \brief Remove the dependencies that mk_value can build a value without.
+           It is called when the value is on a dependency cycle.
+           Return true if a dependency was removed.
+        */
+        virtual bool drop_optional_dependencies() { return false; }
     };
     
     /**
@@ -187,6 +198,10 @@ namespace smt {
         ast_ref_vector                m_asts;
         ref<proto_model>              m_model;
         obj_hashtable<func_decl>      m_hidden_ufs;
+        bool                          m_dropped_dependency = false;
+        bool                          m_break_fresh_cycles = false;
+        svector<std::pair<extra_fresh_value *, enode *>> m_fresh_skip; // a fresh value does not wait for the root
+        svector<source>               m_path;       // the sources that are being visited, in the order of the visit
 
         void init_model();
         void mk_bool_model();
@@ -198,6 +213,9 @@ namespace smt {
         void display(std::ostream & out);
         void register_existing_model_values();
         void register_macros();
+
+        bool break_cycle(source const & s, obj_map<enode, model_value_proc *> const & root2proc);
+        bool skips_root(extra_fresh_value * f, enode * r) const;
 
         bool visit_children(source const & src, ptr_vector<enode> const & roots, obj_map<enode, model_value_proc *> const & root2proc, 
                             source2color & colors, obj_hashtable<sort> & already_traversed, svector<source> & todo);

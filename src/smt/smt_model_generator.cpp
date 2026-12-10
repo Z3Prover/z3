@@ -168,6 +168,48 @@ namespace smt {
             visited = false;
         }
     }
+
+    /**
+       \brief The source that is visited depends on s, and s is still being visited.
+       The sources that are being visited, from s to the last one, are on a dependency cycle.
+       Their procedures give up the dependencies that they can build a value without.
+       A fresh value on the cycle gives up its dependency on the next source of the cycle:
+       the value of that source is built from the fresh value, it is a different value.
+       Return true if a dependency was given up.
+    */
+    bool model_generator::break_cycle(source const & s,
+                                      obj_map<enode, model_value_proc *> const & root2proc) {
+        bool dropped = false;
+        enode * next = nullptr; // the source that follows curr on the cycle
+        for (unsigned i = m_path.size(); i-- > 0; ) {
+            source const & curr = m_path[i];
+            if (curr.is_fresh_value()) {
+                if (next && !skips_root(curr.get_value(), next)) {
+                    m_fresh_skip.push_back({ curr.get_value(), next });
+                    dropped = true;
+                }
+            }
+            else if (root2proc[curr.get_enode()]->drop_optional_dependencies())
+                dropped = true;
+            // Only the sources from s to the end of the path are on the cycle. A fresh value
+            // below s keeps waiting: the root that follows it is not known to be built from it.
+            if (source_eq_proc()(curr, s))
+                break;
+            next = curr.is_fresh_value() ? nullptr : curr.get_enode();
+        }
+        return dropped;
+    }
+
+    /**
+       \brief The fresh value f does not wait for the root r.
+       The pairs are recorded for the fresh values on a cycle only, a linear scan is enough.
+    */
+    bool model_generator::skips_root(extra_fresh_value * f, enode * r) const {
+        for (auto const & [f1, r1] : m_fresh_skip)
+            if (f1 == f && r1 == r)
+                return true;
+        return false;
+    }
     
     bool model_generator::visit_children(source const & src, 
                                          ptr_vector<enode> const & roots, 
@@ -184,6 +226,7 @@ namespace smt {
             if (already_traversed.contains(s))
                 return true;
             bool visited = true;
+            bool skipped = false;
             TRACE(mg_top_sort, tout << "fresh value of sort " << mk_pp(s, m) << "\n";
             for (enode* r : roots)
                 if (r->get_sort() == s)
@@ -196,10 +239,18 @@ namespace smt {
                 if (root2proc[r]->is_fresh()) 
                     continue; // r is associated with a fresh value...
                 TRACE(mg_top_sort, tout << "fresh!" << src.get_value()->get_idx() << " -> #" << r->get_owner_id() << " " << mk_pp(r->get_sort(), m) << "\n";);
+                if (skips_root(src.get_value(), r)) {
+                    // the value of r is built from this fresh value
+                    skipped = true;
+                    continue;
+                }
                 visit_child(source(r), colors, todo, visited);
                 TRACE(mg_top_sort, tout << "visited: " << visited << ", todo.size(): " << todo.size() << "\n";);
             }
-            already_traversed.insert(s);
+            // Only the fresh value that the skipped root is built from may be created before
+            // that root; the other fresh values of the sort still wait for it.
+            if (!skipped)
+                already_traversed.insert(s);
             return visited;
         }
         
@@ -212,6 +263,12 @@ namespace smt {
         buffer<model_value_dependency> dependencies;
         proc->get_dependencies(dependencies);
         for (model_value_dependency const& dep : dependencies) {
+            // A dependency on a root that is still being visited leaves n without the value of the root.
+            // For a fresh value that is still being visited mk_values takes some value of the sort,
+            // which need not be fresh. That is kept as long as the sort does not have to be repeated.
+            if (get_color(colors, dep) == Grey && (!dep.is_fresh_value() || m_break_fresh_cycles) &&
+                break_cycle(dep, root2proc))
+                m_dropped_dependency = true;
             visit_child(dep, colors, todo, visited);
         }
         TRACE(mg_top_sort,
@@ -246,11 +303,14 @@ namespace smt {
             switch (get_color(colors, curr)) {
             case White:
                 set_color(colors, curr, Grey);
+                m_path.push_back(curr);
                 visit_children(curr, roots, root2proc, colors, already_traversed, todo);
                 break;
             case Grey:
                 // SASSERT(visit_children(curr, roots, root2proc, colors, already_traversed, todo));
                 set_color(colors, curr, Black);
+                SASSERT(source_eq_proc()(m_path.back(), curr));
+                m_path.pop_back();
                 TRACE(mg_top_sort, tout << "append " << curr << "\n";);
                 sorted_sources.push_back(curr);
                 break;
@@ -276,6 +336,7 @@ namespace smt {
         // The following 'set' of sorts is used to avoid traversing roots looking for enodes of sort S.
         // That is, a sort S is in already_traversed, if all enodes of sort S in roots were already traversed.
         obj_hashtable<sort> already_traversed;
+        m_path.reset();
 
         // topological sort
 
@@ -305,7 +366,19 @@ namespace smt {
         buffer<model_value_dependency> dependencies;
         expr_ref_vector dependency_values(m);
         mk_value_procs(root2proc, roots, procs);
-        top_sort_sources(roots, root2proc, sources);
+        // The sort is repeated when a dependency on a dependency cycle was given up.
+        // A procedure gives up its dependencies at most once, and a fresh value
+        // gives up a dependency on a root at most once.
+        m_fresh_skip.reset();
+        m_break_fresh_cycles = false;
+        do {
+            m_dropped_dependency = false;
+            sources.reset();
+            top_sort_sources(roots, root2proc, sources);
+            if (m_dropped_dependency)
+                m_break_fresh_cycles = true;
+        }
+        while (m_dropped_dependency);
         TRACE(sorted_sources,
               for (source const& curr : sources) {
                   if (curr.is_fresh_value()) {
@@ -371,7 +444,14 @@ namespace smt {
                             TRACE(mg_top_sort, tout << "#" << n->get_owner_id() << " (" << mk_pp(n->get_expr(), m) << "): " 
                                   << mk_pp(child->get_expr(), m) << " " << mk_pp(child->get_root()->get_expr(), m) << "\n";);
                             child = child->get_root();
-                            dependency_values.push_back(m_root2value[child]);
+                            app * child_val = nullptr;
+                            // The dependencies are assumed to be acyclic. A cycle that could not be
+                            // broken leaves a dependency without a value. Either the theories accepted
+                            // a state without a model, where a value contains itself, or they chose
+                            // values that depend on each other although other values exist.
+                            if (!m_root2value.find(child, child_val))
+                                throw default_exception("model construction failed: a value depends on itself");
+                            dependency_values.push_back(child_val);
                         }
                     }
                     val = proc->mk_value(*this, dependency_values);
@@ -525,7 +605,14 @@ namespace smt {
         init_model();
         register_existing_model_values();
         mk_bool_model();
-        mk_values();
+        try {
+            mk_values();
+        }
+        catch (z3_exception &) {
+            // the theories release what they prepared in init_model
+            finalize_theory_models();
+            throw;
+        }
         mk_func_interps();
         finalize_theory_models();
         register_macros();
