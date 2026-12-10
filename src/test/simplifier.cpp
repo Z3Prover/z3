@@ -2869,6 +2869,21 @@ static void check_script(std::string const& script, char const* expected) {
     ENSURE(response == expected);
 }
 
+// Sets a global parameter and restores its value.
+// The name is local to this file: api.cpp has a class scoped_global_param with other members.
+namespace {
+    struct scoped_global_param {
+        std::string m_id, m_value;
+        scoped_global_param(char const* id, char const* value) : m_id(id) {
+            Z3_string old = nullptr;
+            Z3_global_param_get(id, &old);
+            m_value = old ? old : "false";
+            Z3_global_param_set(id, value);
+        }
+        ~scoped_global_param() { Z3_global_param_set(m_id.c_str(), m_value.c_str()); }
+    };
+}
+
 // A conditioned macro, (= (= (g x) C) (= x C)), adds a clause while the macro detection visits the clauses.
 static void test_elim_predicates_conditioned_macro() {
     std::string decls = "(declare-datatypes () ((N A B C)))(declare-fun g (N) N)";
@@ -2904,10 +2919,22 @@ static void test_recfun_finder_argument_order() {
     check_script(g3 + "(eval (g 2 5 7))(assert (= (g 2 5 7) 707))(check-sat)", "sat\n707\nsat\n");
 }
 
+// The quantifier solver of sat.smt stays when the scope of its quantifiers is popped.
+// It reports that it is incomplete only when a quantifier is asserted.
+static void test_sat_smt_quantifier_scope() {
+    scoped_global_param _sat_smt("sat.smt", "true"), _macro_finder("smt.macro_finder", "true"), _mbqi("smt.mbqi", "false");
+    // The definition of f is a macro, the solver does not get it. With it the assertions are not free of quantifiers:
+    // the answer is the one of the sat.smt solver.
+    check_script("(declare-fun f (Int) Int)(declare-fun h (Int) Int)"
+                 "(assert (forall ((x Int)) (= (f x) (+ x 1))))"
+                 "(push)(assert (forall ((x Int)) (! (> (h x) 0) :pattern ((h x)))))(check-sat)(pop)(check-sat)", "unknown\nsat\n");
+}
+
 void tst_simplifier() {
 
     test_elim_predicates_conditioned_macro();
     test_recfun_finder_argument_order();
+    test_sat_smt_quantifier_scope();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();
