@@ -164,6 +164,7 @@ namespace nla {
 
         check_mod_mult();
         check_linear_divisibility();
+        check_negated_divisor();
         check_mod_congruence();
     }
 
@@ -301,6 +302,62 @@ namespace nla {
                 lemma |= ineq(term(x, -cc, a), llc::NE, 0); // x - c*a != 0
                 lemma |= ineq(ra, llc::NE, 0);              // mod(a, y) != 0
                 lemma |= ineq(rx, llc::EQ, 0);              // mod(x, y) = 0
+                return;
+            }
+        }
+    }
+
+    // Congruence of div and mod under negation of a symbolic divisor.
+    //
+    // For y != 0 the Euclidean semantics gives
+    //      mod(x, -y) = mod(x, y)   and   div(x, -y) = -div(x, y):
+    // x = y*q + r with 0 <= r < |y| is also x = (-y)*(-q) + r with 0 <= r < |-y|,
+    // and the quotient and the remainder are unique.
+    // Congruence closure identifies the mod (and div) terms of divisors that are
+    // equal. Nothing does that for divisors that are negations of each other: the
+    // fact is then only reachable through the nonlinear identities
+    // x = y*div(x,y) + mod(x,y), by an argument that needs div(x,y) + div(x,-y),
+    // an integer of absolute value below 1, to be 0. nlsat branches on its own
+    // variables only, the sum is not one of them, and it can enumerate values of
+    // the quotients without terminating.
+    // For two facts (rx = mod(x,y), dx = div(x,y)) and (rs = mod(s,y2), ds = div(s,y2))
+    // with y2 = -y and x = s in the current model, emit
+    //      y = 0  \/  y + y2 != 0  \/  x != s  \/  mod(x,y) = mod(s,y2)
+    // or, when the remainders already agree,
+    //      y = 0  \/  y + y2 != 0  \/  x != s  \/  div(x,y) + div(s,y2) = 0.
+    // Both clauses are valid, and all their literals are false in the current model.
+    // There are at most two clauses for each pair of facts.
+    void divisions::check_negated_divisor() {
+        core& c = m_core;
+        unsigned sz = m_divisibility.size();
+        for (unsigned i = 0; i < sz; ++i) {
+            auto const& [rx, x, y, dx] = m_divisibility[i];
+            if (!c.is_relevant(rx))
+                continue;
+            auto yval = c.val(y);
+            if (yval.is_zero())   // mod/div uninterpreted when the divisor is 0
+                continue;
+            for (unsigned j = i + 1; j < sz; ++j) {
+                auto const& [rs, s, y2, ds] = m_divisibility[j];
+                if (!c.is_relevant(rs))
+                    continue;
+                if (c.val(y2) != -yval)   // opposite divisors (by value)
+                    continue;
+                if (s != x && c.val(s) != c.val(x)) // same dividend (by column or value)
+                    continue;
+                bool same_mod = c.val(rx) == c.val(rs);
+                bool opposite_div = c.val(dx) == -c.val(ds);
+                if (same_mod && opposite_div)
+                    continue;
+                lemma_builder lemma(c, "y != 0 & y2 = -y & x = s => mod(x,y) = mod(s,y2) & div(x,y) = -div(s,y2)");
+                lemma |= ineq(y, llc::EQ, 0);                        // y = 0 (guard: mod/div uninterpreted when divisor is 0)
+                lemma |= ineq(term(y, y2), llc::NE, 0);              // y + y2 != 0 (guard: divisors must be opposite symbolically)
+                if (s != x)
+                    lemma |= ineq(term(x, rational(-1), s), llc::NE, 0); // x != s (guard: dividends must coincide symbolically)
+                if (!same_mod)
+                    lemma |= ineq(term(rx, rational(-1), rs), llc::EQ, 0); // mod(x,y) = mod(s,y2)
+                else
+                    lemma |= ineq(term(dx, ds), llc::EQ, 0);         // div(x,y) + div(s,y2) = 0
                 return;
             }
         }

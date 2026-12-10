@@ -3287,6 +3287,57 @@ static void check_issue_12040_non_ground_regex() {
         "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
 }
 
+// Issue #12066: div and mod by a divisor that is the negation of another symbolic
+// divisor. The solver is used incrementally, so that c = -b is not solved for c
+// before the search. Without the congruence lemma for negated divisors nlsat
+// enumerates values of the quotients and the unsatisfiable queries run into the
+// resource limit.
+static void check_issue_12066_negated_divisor() {
+    std::string decls = "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)";
+    struct { char const* script; lbool expected; } cases[] = {
+        // the two queries of the issue
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod a (- b))))", l_false },
+        { "(assert (>= a 0))(assert (< b 0))(assert (= c (- b)))(assert (distinct (mod a c) (mod a b)))", l_false },
+        // the divisors are opposite by a linear constraint, the dividends are equal by an equation
+        { "(assert (= (+ b c) 0))(assert (= d a))(assert (> (mod d c) (mod a b)))", l_false },
+        // div(a, -b) = -div(a, b) and rem(a, -b) = -rem(a, b) for b != 0
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (div a c) (- (div a b))))", l_false },
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (rem a c) (- (rem a b))))", l_false },
+        // the quotients are not equal, they are opposite
+        { "(assert (= c (- b)))(assert (distinct (div a c) (div a b)))", l_true },
+        // b = c = 0: both terms are (div a 0), and a non-zero value differs from its negation
+        { "(assert (= c (- b)))(assert (distinct (div a c) (- (div a b))))", l_true },
+        // different dividends
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod (+ a 1) b)))", l_true },
+        // the divisors are not opposite
+        { "(assert (= c (- 1 b)))(assert (> b 2))(assert (distinct (mod a c) (mod a b)))", l_true },
+    };
+    for (auto const& test : cases) {
+        for (unsigned seed = 0; seed < 5; ++seed) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            std::istringstream is(decls + test.script);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            slv->push();
+            for (expr* e : cmd.assertions())
+                slv->assert_expr(e);
+            scoped_rlimit limit(m.limit(), 5000000);
+            VERIFY(test.expected == slv->check_sat(0, nullptr));
+            if (test.expected != l_true)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            VERIFY(model);
+            for (expr* e : cmd.assertions())
+                VERIFY(model->is_true(e));
+        }
+    }
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3364,6 +3415,7 @@ void tst_smt_context()
     check_issue_12040_seq_validate();
     check_issue_12040_nth_patterns();
     check_issue_12040_non_ground_regex();
+    check_issue_12066_negated_divisor();
 
     smt_params params;
 
