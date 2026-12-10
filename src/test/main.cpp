@@ -139,6 +139,7 @@
     X(api_bug) \
     X(api_special_relations) \
     X(special_relations_sat_euf) \
+    X(macro_decl_parameter) \
     X(arith_rewriter) \
     X(range_predicate) \
     X(regex_range_collapse) \

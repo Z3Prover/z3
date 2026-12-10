@@ -92,6 +92,7 @@ add_executable(test-z3
   len_abs.cpp
   list.cpp
   main.cpp
+  macro_decl_parameter.cpp
   map.cpp
   matcher.cpp
   memory.cpp

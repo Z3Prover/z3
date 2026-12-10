@@ -77,6 +77,8 @@ class macro_finder_tactic : public tactic {
             for (unsigned i = 0; i < num; ++i) {
                 expr_ref f_interp(mm.get_manager());
                 func_decl * f = mm.get_macro_interpretation(i, f_interp);
+                // a function that is referenced through a declaration parameter is not a macro of the tactic
+                SASSERT(f);
                 evmc->add(f, f_interp);
             }
             g->add(evmc);
