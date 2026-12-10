@@ -8,6 +8,7 @@ module I = FStar.UInt32
 module B = Z3BvSyntax
 module S = ArenaBvSliceTests
 module T = ArenaBvLinearTests
+module R = Z3ClauseSyntax
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -275,6 +276,44 @@ fn run (index:I.t)
     2052 -> {
       let a = S.connector_ternary_source;
       let b = S.connector_ternary_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2053 -> {
+      let a = S.connector_ternary_source;
+      let b = S.connector_or_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2054 -> {
+      let a = S.connector_wide_ternary_source;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2055 -> {
+      let a = S.connector_ternary_source;
+      let b = S.connector_bad_ternary_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2056 -> {
+      let a = S.connector_empty_or;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2057 -> {
+      let a = S.connector_unary_or;
+      let b = S.packed_p;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2058 -> {
+      let a = S.connector_budget_source;
+      let b = S.connector_budget_guard;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2059 -> {
+      let a = S.connector_budget_word_source;
+      let b = S.connector_budget_word_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2060 -> {
+      let a = S.connector_budget_source;
+      let b = R.mk_not_expr S.connector_budget_guard;
       ArenaReplay.check (Rewrite a b) a b
     }
     _ -> { 4294967295ul }

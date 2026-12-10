@@ -77,7 +77,15 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2049: ("confused_and_and_or", 1),
             2050: ("wide_boolean_connector_projection", 0),
             2051: ("malformed_boolean_connector", 1),
-            2052: ("unsupported_ternary_boolean_or", 1)}
+            2052: ("nary_boolean_or_bit_projection", 0),
+            2053: ("dropped_nary_or_operand", 1),
+            2054: ("wide_nary_or_high_bit", 0),
+            2055: ("malformed_nary_or_declaration", 1),
+            2056: ("empty_boolean_or", 0),
+            2057: ("unary_boolean_or", 0),
+            2058: ("nary_or_boolean_budget_fallback", 0),
+            2059: ("nary_or_packed_budget_fallback", 0),
+            2060: ("inverted_nary_or_budget_fallback", 1)}
 
 
 def sha256(path):
@@ -585,12 +593,15 @@ def progress_report(history):
               "13, 65, and 256, reversed bit order, wrong selected indices, malformed metadata "
               "and argument sorts, and preservation of bit 64.", "",
               "Canonical Boolean connectors now compose with bit predicates and packed words: "
-              "n-ary AND and binary OR/XOR are normalized into the existing proved Boolean "
-              "engine. A structural induction establishes conjunction-list semantics. All "
-              "operator meanings already belong to the primitive model; no assumptions are "
-              "added. Noncanonical declarations and unsupported n-ary OR remain opaque. "
-              "Fixtures exercise widths 1, 8, 13, 65, and 256, empty/unary conjunction, "
-              "polarity and connector confusion, malformed metadata, and bit 64.", "",
+              "n-ary AND/OR and binary XOR are normalized into the existing proved Boolean "
+              "engine. A structural induction establishes conjunction/disjunction-list semantics. "
+              "The primitive Boolean model now gives canonical OR its usual list semantics, "
+              "including false for an empty list; no rewrite-equivalence axiom is added. "
+              "The previous Boolean and opaque-guard passes run first, preserving coverage "
+              "when n-ary projection exceeds the atom budget; nine-input Boolean and packed-word "
+              "fixtures check this fallback. Noncanonical declarations remain opaque. Fixtures exercise widths 1, 8, 13, "
+              "65, and 256, empty/unary junctions, dropped OR operands, polarity and connector "
+              "confusion, malformed metadata and argument sorts, and bit 64.", "",
               "**Next certification steps:** extend modular-polynomial reasoning to nonlinear "
               "products, extend guard projection to wider word comparisons and add symbolic shift/rotation "
               "reasoning, then add a bit-blast fallback with independently "
@@ -676,7 +687,7 @@ def measurement_report(data, history):
               "branches, truncating a conditional branch above bit 64, truncating a guard's bit "
               "index, inverting sign or equality guards, accepting malformed bit predicates, "
               "reversing packed bit order, selecting the wrong packed bit, dropping bit 64, "
-              "confusing Boolean connectors, or accepting malformed or unsupported connectors. Valid "
+              "confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid "
               "extract/complement, low-extract/addition, repeat-expansion, constant-rotation "
               "expansion, wide-count rotation, arithmetic-shift expansion, and wide-count "
               "arithmetic-shift saturation, conditional-extract distribution, and wide conditional "

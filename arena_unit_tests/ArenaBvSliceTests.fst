@@ -124,7 +124,7 @@ let lemma_cases () : Lemma (
   not (C.check bad_concat x) /\ not (C.check bad_extract (T.num 1 0)) /\
   not (S.check (deep 64 x) x) /\
   not (S.check (T.variable 4097 "a") (T.variable 4097 "a")) /\
-  S.normalize_bit true 0 8 0 x == None /\ S.normalize_bit true 64 8 8 x == None) =
+  S.normalize_bit S.BooleanGuards 0 8 0 x == None /\ S.normalize_bit S.BooleanGuards 64 8 8 x == None) =
   assert_norm (cases 1);
   assert_norm (cases 8);
   assert_norm (cases 65);
@@ -151,8 +151,8 @@ let lemma_cases () : Lemma (
   assert_norm (not (C.check bad_extract (T.num 1 0)));
   assert_norm (not (S.check (deep 64 x) x));
   assert_norm (not (S.check (T.variable 4097 "a") (T.variable 4097 "a")));
-  assert_norm (S.normalize_bit true 0 8 0 x == None);
-  assert_norm (S.normalize_bit true 64 8 8 x == None)
+  assert_norm (S.normalize_bit S.BooleanGuards 0 8 0 x == None);
+  assert_norm (S.normalize_bit S.BooleanGuards 64 8 8 x == None)
 
 fn test_slice_engine ()
   requires emp
@@ -662,7 +662,7 @@ let lemma_guard_cases () : Lemma (
   C.check wide_guard_source wide_guard_target /\
   not (C.check wide_guard_source truncated_guard_target) /\
   not (C.check malformed_guard_source boolean_guard_target) /\
-  not (S.check_bit_mode true 1 0 opaque_guard_source opaque_guard_target) /\
+  not (S.check_bit_mode S.BooleanGuards 1 0 opaque_guard_source opaque_guard_target) /\
   C.check opaque_guard_source opaque_guard_target) =
   assert_norm (guard_cases 1);
   assert_norm (guard_cases 8);
@@ -678,7 +678,7 @@ let lemma_guard_cases () : Lemma (
   assert_norm (C.check wide_guard_source wide_guard_target);
   assert_norm (not (C.check wide_guard_source truncated_guard_target));
   assert_norm (not (C.check malformed_guard_source boolean_guard_target));
-  assert_norm (not (S.check_bit_mode true 1 0 opaque_guard_source opaque_guard_target));
+  assert_norm (not (S.check_bit_mode S.BooleanGuards 1 0 opaque_guard_source opaque_guard_target));
   assert_norm (C.check opaque_guard_source opaque_guard_target)
 
 fn test_guard_projections ()
@@ -792,6 +792,9 @@ let boolean_xor (a b:expr) = App BS.boolean_xor_decl [a; b]
 let word_and (w:pos) (args:list expr) =
   App { decl_name = "bvand"; domain = L.map get_sort args; range = B.bv_sort w;
         interp = Some B.op_and; int_params = [w] } args
+let word_or (w:pos) (args:list expr) =
+  App { decl_name = "bvor"; domain = L.map get_sort args; range = B.bv_sort w;
+        interp = Some B.op_or; int_params = [w] } args
 
 let connector_cases (w:pos) : bool =
   let k:nat = w - 1 in
@@ -802,14 +805,16 @@ let connector_cases (w:pos) : bool =
   let disjunction = boolean_or pa pb in
   let exclusive = boolean_xor pa pb in
   let conjunction = boolean_and [pa; pb; pc] in
-  let word_or = bit_predicate w k (T.binary w B.op_or a b) in
+  let word_or_bit = bit_predicate w k (T.binary w B.op_or a b) in
   let word_xor = bit_predicate w k (T.binary w B.op_xor a b) in
-  C.check word_or disjunction && C.check word_xor exclusive &&
+  C.check word_or_bit disjunction && C.check word_xor exclusive &&
+  C.check (bit_predicate w k (word_or w [a; b; c]))
+    (App (R.or_decl [pa; pb; pc]) [pa; pb; pc]) &&
   C.check (bit_predicate w k (word_and w [a; b; c])) conjunction &&
   C.check (choice w disjunction (T.num w (pow2 w - 1)) (T.num w 0))
     (T.binary w B.op_or (choice w pa (T.num w (pow2 w - 1)) (T.num w 0))
                        (choice w pb (T.num w (pow2 w - 1)) (T.num w 0))) &&
-  not (C.check word_or exclusive) && not (C.check word_xor disjunction) &&
+  not (C.check word_or_bit exclusive) && not (C.check word_xor disjunction) &&
   not (C.check (bit_predicate w k (word_and w [a; b; c])) (boolean_or pa pb))
 
 let connector_a = T.variable 8 "connector-a"
@@ -830,28 +835,54 @@ let connector_wide_target = boolean_or (bit_predicate 65 64 (T.variable 65 "conn
   (bit_predicate 65 64 (T.variable 65 "connector-b"))
 let connector_bad_target =
   App { (R.or_decl [connector_pa; connector_pb]) with int_params = [8] } [connector_pa; connector_pb]
-let connector_ternary_source =
-  bit_predicate 8 2 (App { decl_name = "bvor"; domain = [B.bv_sort 8; B.bv_sort 8; B.bv_sort 8];
-                          range = B.bv_sort 8; interp = Some B.op_or; int_params = [8] }
-                         [connector_a; connector_b; connector_c])
+let connector_ternary_source = bit_predicate 8 2 (word_or 8 [connector_a; connector_b; connector_c])
 let connector_ternary_target = App (R.or_decl [connector_pa; connector_pb; connector_pc])
   [connector_pa; connector_pb; connector_pc]
+let connector_wide_ternary_source = bit_predicate 65 64
+  (word_or 65 [T.variable 65 "connector-a"; T.variable 65 "connector-b"; T.num 65 (pow2 64)])
+let connector_bad_ternary_target =
+  App { (R.or_decl [connector_pa; connector_pb; connector_pc]) with domain = [bool_sort; bool_sort] }
+    [connector_pa; connector_pb; connector_pc]
+let connector_empty_or = App (R.or_decl []) []
+let connector_unary_or = App (R.or_decl [packed_p]) [packed_p]
+let connector_budget_guard =
+  let args = L.map condition ["or0"; "or1"; "or2"; "or3"; "or4"; "or5"; "or6"; "or7"; "or8"] in
+  App (R.or_decl args) args
+let connector_budget_source = boolean_or connector_budget_guard R.false_expr
+let connector_budget_word_source = pack [connector_budget_source]
+let connector_budget_word_target = pack [connector_budget_guard]
+
+let connector_budget_cases : bool =
+  not (S.equivalent 1 (S.normalize_guard S.NaryGuards 64 connector_budget_source)
+    (S.normalize_guard S.NaryGuards 64 connector_budget_guard)) &&
+  C.check connector_budget_source connector_budget_guard &&
+  not (C.check connector_budget_source (R.mk_not_expr connector_budget_guard)) &&
+  S.check_bit_mode S.BooleanGuards 1 0 connector_budget_word_source connector_budget_word_target &&
+  not (S.check_bit_mode S.NaryGuards 1 0 connector_budget_word_source connector_budget_word_target) &&
+  C.check connector_budget_word_source connector_budget_word_target
 
 let connector_edge_cases : bool =
   C.check (boolean_and []) R.true_expr &&
   C.check (boolean_and [packed_p]) packed_p &&
+  C.check connector_empty_or R.false_expr &&
+  C.check connector_unary_or packed_p &&
   C.check (boolean_and [packed_p; R.mk_not_expr packed_p; packed_q]) R.false_expr &&
   C.check (boolean_or packed_p (R.mk_not_expr packed_p)) R.true_expr &&
   C.check (boolean_xor packed_p packed_p) R.false_expr &&
   C.check (pack [boolean_and [connector_pa; connector_pb; connector_pc]])
     (word_and 1 [packed_piece connector_pa; packed_piece connector_pb; packed_piece connector_pc]) &&
   not (C.check connector_or_source connector_bad_target) &&
-  not (C.check connector_ternary_source connector_ternary_target) &&
+  C.check connector_ternary_source connector_ternary_target &&
+  not (C.check connector_ternary_source connector_or_target) &&
+  not (C.check connector_ternary_source connector_bad_ternary_target) &&
+  C.check connector_wide_ternary_source R.true_expr &&
+  not (C.check connector_wide_ternary_source R.false_expr) &&
+  not (C.check (App (R.or_decl [T.num 1 1]) [T.num 1 1]) R.true_expr) &&
   not (C.check (boolean_and [T.num 1 1]) R.true_expr)
 
 let lemma_connector_cases () : Lemma (
   connector_cases 1 /\ connector_cases 8 /\ connector_cases 13 /\ connector_cases 65 /\
-  connector_cases 256 /\ connector_edge_cases /\
+  connector_cases 256 /\ connector_edge_cases /\ connector_budget_cases /\
   C.check connector_or_source connector_or_target /\
   C.check connector_xor_source connector_xor_target /\
   C.check connector_and_source connector_and_target /\
@@ -859,13 +890,14 @@ let lemma_connector_cases () : Lemma (
   not (C.check connector_and_source connector_or_target) /\
   C.check connector_wide_source connector_wide_target /\
   not (C.check connector_or_source connector_bad_target) /\
-  not (C.check connector_ternary_source connector_ternary_target)) =
+  C.check connector_ternary_source connector_ternary_target) =
   assert_norm (connector_cases 1);
   assert_norm (connector_cases 8);
   assert_norm (connector_cases 13);
   assert_norm (connector_cases 65);
   assert_norm (connector_cases 256);
   assert_norm connector_edge_cases;
+  assert_norm connector_budget_cases;
   assert_norm (C.check connector_or_source connector_or_target);
   assert_norm (C.check connector_xor_source connector_xor_target);
   assert_norm (C.check connector_and_source connector_and_target);
@@ -873,7 +905,7 @@ let lemma_connector_cases () : Lemma (
   assert_norm (not (C.check connector_and_source connector_or_target));
   assert_norm (C.check connector_wide_source connector_wide_target);
   assert_norm (not (C.check connector_or_source connector_bad_target));
-  assert_norm (not (C.check connector_ternary_source connector_ternary_target))
+  assert_norm (C.check connector_ternary_source connector_ternary_target)
 
 fn test_connector_projections ()
   requires emp
@@ -894,6 +926,14 @@ fn test_connector_projections ()
   assert (pure wide);
   let malformed = check_bitvector_rewrite connector_or_source connector_bad_target;
   assert (pure (not malformed));
-  let unsupported = check_bitvector_rewrite connector_ternary_source connector_ternary_target;
-  assert (pure (not unsupported));
+  let ternary = check_bitvector_rewrite connector_ternary_source connector_ternary_target;
+  assert (pure ternary);
+  let dropped_operand = check_bitvector_rewrite connector_ternary_source connector_or_target;
+  assert (pure (not dropped_operand));
+  let wide_ternary = check_bitvector_rewrite connector_wide_ternary_source R.true_expr;
+  assert (pure wide_ternary);
+  let budget_fallback = check_bitvector_rewrite connector_budget_source connector_budget_guard;
+  assert (pure budget_fallback);
+  let packed_fallback = check_bitvector_rewrite connector_budget_word_source connector_budget_word_target;
+  assert (pure packed_fallback);
 }

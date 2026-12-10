@@ -63,6 +63,9 @@ let word_model (number:expr -> GTot int) (truth:expr -> GTot bool) : prop =
 let rec truth_all (truth:expr -> GTot bool) (args:list expr) : GTot bool (decreases args) =
   match args with [] -> true | e :: rest -> truth e && truth_all truth rest
 
+let rec truth_any (truth:expr -> GTot bool) (args:list expr) : GTot bool (decreases args) =
+  match args with [] -> false | e :: rest -> truth e || truth_any truth rest
+
 let boolean_model (truth:expr -> GTot bool) : prop =
   truth R.true_expr /\ not (truth R.false_expr) /\
   (forall (a:expr).
@@ -78,7 +81,8 @@ let boolean_model (truth:expr -> GTot bool) : prop =
     truth (App BS.boolean_ite_decl [c; a; b]) == (if truth c then truth a else truth b)) /\
   (forall (args:list expr).
     D.scoped_args [] args /\ L.for_all (fun e -> get_sort e = bool_sort) args ==>
-    truth (App (R.and_decl args) args) == truth_all truth args)
+    truth (App (R.and_decl args) args) == truth_all truth args /\
+    truth (App (R.or_decl args) args) == truth_any truth args)
 
 let order_model (number:expr -> GTot int) (truth:expr -> GTot bool) : prop =
   word_model number truth /\ boolean_model truth /\
@@ -1725,9 +1729,6 @@ let lemma_extract_check_typed (#base:sort -> Type0) (sigma:V.signature)
 (* The exhaustive evaluator needs only primitive ground Boolean, equality,
    zero-extension and BV operator laws.  It does not assume anything about
    the evaluator or its acceptance predicate. *)
-let rec truth_any (truth:expr -> GTot bool) (args:list expr) : GTot bool (decreases args) =
-  match args with [] -> false | e :: rest -> truth e || truth_any truth rest
-
 let exhaustive_model (number:expr -> GTot int) (truth:expr -> GTot bool) : prop =
   word_model number truth /\
   (forall (e:expr) (z:B.zero_extension).
