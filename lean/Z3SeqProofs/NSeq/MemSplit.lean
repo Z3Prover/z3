@@ -3,9 +3,9 @@ import Z3SeqProofs.NSeq.ViewProduct
 /-!
 # Splitting a membership on its variables
 
-`mem_monadic_split` (`seq_mem_facet.cpp:1597-1664`) splits a membership
+`mem_monadic_split` (`seq_mem_facet.cpp:1603-1670`) splits a membership
 `w ∈ v`, whose word `w` mixes character literals and variables, into one
-membership per variable. `mem_split` (1372-1595) searches its branches. It
+membership per variable. `mem_split` (1372-1601) searches its branches. It
 steps the view across the literals, and gives each variable `x` a reach view
 `View(R, t)`, one candidate for each state `t` that is live for the view in
 its current state `R`, and goes on from `t`. A variable that ends the word
@@ -359,7 +359,7 @@ end Search
 
 /-! ## Runs of the driver
 
-`mem_split::iterator::next` (1579-1595) returns the branches one pull at a
+`mem_split::iterator::next` (1579-1601) returns the branches one pull at a
 time, and `gave_up()` (`seq_mem_facet.h:467-480`) tells whether the search
 was complete. A search runs to its end and gives up iff it abandoned a
 candidate (`m_any_undef`), or it is cut, and then gives up: by the budget
@@ -418,7 +418,7 @@ end Run
 /-! ## The rule `mem_monadic_split` -/
 
 /-- The facts of a branch (`mem_monadic_split::iterator::next`,
-1623-1637): a membership `x ∈ view` for each variable. The iterator also
+1629-1643): a membership `x ∈ view` for each variable. The iterator also
 removes the membership it split. -/
 def SplitBranch.toBranch (b : SplitBranch α S) : Branch α σ S C I :=
   ⟨none, b.map fun e => .mem [.var e.1] e.2⟩
@@ -446,7 +446,7 @@ theorem memSplit_run_sound {T : Transitions α} (hT : T.Contract (σ := σ))
   memSplit_sound hT hO.der hO.null (run_sound hrun hb) hB
 
 /-- A run that does not give up and returns no branch refutes the
-dependency of the membership (`mem_monadic_split::split`, 1650-1657). -/
+dependency of the membership (`mem_monadic_split::split`, 1656-1663). -/
 theorem WalkInv.memSplit_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
     {O : SplitOracle α σ} (hO : O.Sound T) {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C} {v : View α .brz}

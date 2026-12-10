@@ -16,7 +16,7 @@ abstraction:
   membership's dependency. `re.min_length` and `re.max_length` are the bounds
   of `info` (`seq_decl_plugin.cpp:1181-1189`).
 * `can_be_member` (`seq_decl_plugin.cpp:933-940`), which the rewriter uses to
-  rewrite `str.in_re s R` to `false` (`seq_rewriter.cpp:4233`). The lengths of
+  rewrite `str.in_re s R` to `false` (`seq_rewriter.cpp:4235`). The lengths of
   `s` have the shape `cst + g·k` (`str.length_shape`); if none of them has a
   residue that the abstraction of `R` admits, `s ∉ R`.
 * `mem_parikh_split` (`seq_mem_facet.cpp:2011-2069`, off by default: the
@@ -642,7 +642,7 @@ theorem canBeMember_sound [DecidableEq S] [EBA α σ] {z : ZRE α σ} (hf : Fits
     rw [hk'] at h3
     exact LenAbs.residueReachable_sound (by omega) h3
 
-/-- The rewrite of `str.in_re s r` to `false` (`seq_rewriter.cpp:4233`) is
+/-- The rewrite of `str.in_re s r` to `false` (`seq_rewriter.cpp:4235`) is
 sound: no value of `s` is in `L(r)`. -/
 theorem not_L_of_canBeMember [DecidableEq S] [EBA α σ] {z : ZRE α σ} (hf : Fits z)
     (V : Asg σ S C I) {w : Word σ S C} (h : canBeMember z w = false) : ¬ z.L (evalW V w) :=

@@ -26,7 +26,10 @@ Author:
 #include "ast/seq/seq_ho_facet.h"
 #include "ast/array_decl_plugin.h"
 #include "smt/seq_solver_facet.h"
+#include "util/gparams.h"
+#include "util/warning.h"
 #include <iostream>
+#include <sstream>
 
 namespace {
 
@@ -130,6 +133,36 @@ namespace {
         ENSURE(solver.check() == l_false);
         solver.pop(1);
         ENSURE(solver.check() == l_true);
+    }
+
+    // Issue #12040: the arithmetic backend picked up smt.case_split from the
+    // global parameters and warned that it cannot be combined with automatic
+    // configuration, once per backend, on problems without any sequences.
+    static void tst_sub_solver_case_split_warning() {
+        struct scoped_setup {
+            std::string m_case_split = gparams::get_value("smt.case_split");
+            std::ostream* m_stream = warning_stream();
+            ~scoped_setup() {
+                gparams::set("smt.case_split", m_case_split.c_str());
+                set_warning_stream(m_stream);
+            }
+        };
+        for (char const* case_split : { "3", "4", "5" }) {
+            scoped_setup restore;
+            std::ostringstream warnings;
+            set_warning_stream(&warnings);
+            gparams::set("smt.case_split", case_split);
+            ast_manager m;
+            reg_decl_plugins(m);
+            arith_util a(m);
+            trail_stack tr;
+            seq::eq_tree tree(tr, m.limit());
+            seq::sub_solver solver(m, a, tree.dep_mgr());
+            expr_ref x(m.mk_fresh_const("x", a.mk_int()), m);
+            solver.assert_expr(a.mk_ge(x, a.mk_int(1)));
+            ENSURE(solver.check() == l_true);
+            ENSURE(warnings.str().empty());
+        }
     }
 
     static void tst_sub_solver_symbolic_division() {
@@ -273,6 +306,7 @@ void tst_seq_solver_facet() {
     tst_ho_candidate_definitions(false, 0, true);
     tst_ho_candidate_definitions(true, 0, true);
     tst_sub_solver_string_terms_are_abstract();
+    tst_sub_solver_case_split_warning();
     tst_sub_solver_symbolic_division();
     tst_arith_length_conflict();
     tst_solver_facet_does_not_break_eq_unsat();
