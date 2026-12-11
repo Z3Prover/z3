@@ -92,6 +92,7 @@ add_executable(test-z3
   len_abs.cpp
   list.cpp
   main.cpp
+  macro_decl_parameter.cpp
   map.cpp
   matcher.cpp
   memory.cpp
@@ -156,6 +157,7 @@ add_executable(test-z3
   sat_lookahead.cpp
   sat_stale_lowest.cpp
   sat_user_scope.cpp
+  sat_smt_proof_reinit.cpp
   sat_smt_proof_scope.cpp
   sat_unsat_core.cpp
   smt_proof_checker.cpp

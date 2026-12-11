@@ -272,7 +272,7 @@ bool quasi_macros::quasi_macro_to_macro(quantifier * q, app * a, expr * t, quant
     return true;
 }
 
-bool quasi_macros::find_macros(unsigned n, expr * const * exprs) {
+bool quasi_macros::find_macros(unsigned n, expr * const * exprs, expr_dependency * const * deps) {
     TRACE(quasi_macros, tout << "Finding quasi-macros in: " << std::endl;
                           for (unsigned i = 0 ; i < n ; ++i)
                               tout << i << ": " << mk_pp(exprs[i], m) << std::endl; );
@@ -301,8 +301,7 @@ bool quasi_macros::find_macros(unsigned n, expr * const * exprs) {
             proof * pr = nullptr;
             if (m.proofs_enabled())
                 pr = m.mk_def_axiom(macro);
-            expr_dependency * dep = nullptr;
-            if (m_macro_manager.insert(a->get_decl(), macro, pr, dep))
+            if (m_macro_manager.insert(a->get_decl(), macro, pr, deps[i]))
                 res = true;
         }
     }
@@ -364,7 +363,8 @@ void quasi_macros::apply_macros(expr_ref_vector & exprs, proof_ref_vector & prs,
 
 bool quasi_macros::operator()(expr_ref_vector & exprs, proof_ref_vector & prs, expr_dependency_ref_vector & deps) {
     unsigned n = exprs.size();
-    if (find_macros(n, exprs.data())) {
+    m_macro_manager.mark_forbidden_parameters(n, exprs.data());
+    if (find_macros(n, exprs.data(), deps.data())) {
         apply_macros(exprs, prs, deps);
         return true;
     }
@@ -388,8 +388,11 @@ void quasi_macros::apply_macros(unsigned n, justified_expr const* fmls, vector<j
 
 bool quasi_macros::operator()(unsigned n, justified_expr const* fmls, vector<justified_expr>& new_fmls) {
     TRACE(quasi_macros, m_macro_manager.display(tout););
+    m_macro_manager.unsafe_macros().reset();
+    m_macro_manager.mark_forbidden_non_array_parameters(n, fmls);
     if (find_macros(n, fmls)) {
         apply_macros(n, fmls, new_fmls);
+        m_macro_manager.revert_unsafe_macros(new_fmls);
         return true;
     } 
     else {
