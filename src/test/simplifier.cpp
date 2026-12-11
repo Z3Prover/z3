@@ -2894,11 +2894,16 @@ static void test_elim_predicates_conditioned_macro() {
                  "(assert (not (= (select ak B A) C)))(check-sat)(eval (g C))(eval (= (g A) C))", "sat\nC\nfalse\n");
     check_script("(set-simplifier (and-then recfun-finder elim-predicates reduce-args))" + decls + "(declare-fun s (N N) Bool)" + def +
                  "(assert (forall ((x N)) (s x x)))(check-sat)(eval (g C))(eval (s B B))", "sat\nC\ntrue\n");
-    // The fresh function of a predicate is a predicate, and the clause that is added is its definition:
-    // (p x) is (ite (= x C) (q x) (not (q x)))
+    // A conditioned macro of a predicate: (p x) is (ite (= x C) (q x) (k x)),
+    // and the rewritten quantifier keeps (not (= (k x) (q x))) for x other than C.
     check_script("(set-simplifier elim-predicates)(declare-datatypes () ((N A B C)))(declare-fun p (N) Bool)(declare-fun q (N) Bool)"
                  "(assert (forall ((x N)) (= (= (p x) (q x)) (= x C))))(assert (q A))(check-sat)(eval (p A))(eval (= (p C) (q C)))"
                  "(assert (p A))(check-sat)", "sat\nfalse\ntrue\nunsat\n");
+    // The added clause (not (= (k x) q)) has no bound variables. Taken as a macro it would define the constant q
+    // by (not (k x)), with x free, and the assertion q would become an open formula.
+    check_script("(set-simplifier elim-predicates)(declare-fun p (Int) Bool)(declare-fun q () Bool)"
+                 "(assert (forall ((x Int)) (= (= (p x) q) (= x 0))))(assert q)(check-sat)(eval q)(eval (p 0))(eval (p 1))",
+                 "sat\ntrue\ntrue\nfalse\n");
 }
 
 // recfun-finder records f := f1(x) in the model trail for a function f that it turns into the recursive function f1.
