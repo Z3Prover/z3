@@ -61,7 +61,7 @@ taken at, and is refuted relative to the log of that node (below).
 by their own dependencies (`RootOK`), that the skolem table is
 well-ordered, and that the literals of the dependency read no skolem. If
 `solve` reports unsat, no valuation satisfies its dependency, so the
-conflict clause that `theory_nseq.cpp:1539-1546` builds from it is valid.
+conflict clause that `theory_nseq.cpp:1583-1590` builds from it is valid.
 
 ## Relative purity
 

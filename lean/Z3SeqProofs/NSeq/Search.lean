@@ -5,7 +5,7 @@
 nseq runs on a node: a set of facts with their dependencies. This module
 models the search and proves it sound. When `solve()` returns unsat, the
 dependency of the root (`m_root->conflict_dep()`, which
-`theory_nseq.cpp:1539-1546` turns into a conflict clause) refutes the root.
+`theory_nseq.cpp:1583-1590` turns into a conflict clause) refutes the root.
 The model is generic in the nodes, the dependency leaves and the cache.
 `Soundness.lean` instantiates it with the nseq rules.
 

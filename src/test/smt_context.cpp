@@ -3158,18 +3158,21 @@ static void check_elim_predicates_named_assertions() {
 // Runs a script with the default solver and returns what it prints. The
 // resource limit turns a search that no longer terminates into a wrong
 // answer instead of a hang. Models are validated by the solver and evaluated
-// on the assertions once more.
-static std::string run_issue_12040_script(std::string const& script) {
+// on the assertions once more. `st` receives the statistics of the solver.
+static std::string run_issue_12040_script(std::string const& script, statistics* st = nullptr,
+                                          unsigned rlimit = 5000000) {
     ast_manager m;
     reg_decl_plugins(m);
     cmd_context cmd(false, &m);
     cmd.set_solver_factory(mk_smt_strategic_solver_factory());
-    cmd.params().set_rlimit(5000000);
+    cmd.params().set_rlimit(rlimit);
     std::ostringstream out;
     cmd.set_regular_stream(out);
     std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
     if (!parse_smt2_commands(cmd, input))
         return out.str() + "parse error";
+    if (st)
+        cmd.get_solver()->collect_statistics(*st);
     if (out.str() == "sat\n") {
         model_ref model;
         cmd.get_solver()->get_model(model);
@@ -3285,6 +3288,188 @@ static void check_issue_12040_non_ground_regex() {
         "  (re.++ (str.to_re \"b\") (str.to_re (str.replace \"a\" c \"b\"))))))"
         "(assert (str.suffixof var_1 c))"
         "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
+}
+
+// Issue #12040, part 1: the final check proposes the assumptions of a leaf
+// to the context. The context can have assigned one of them false while the
+// literal was not relevant. The search did not get that literal, returned the
+// same leaf again, and the final check repeated until a limit stopped it.
+static void check_issue_12040_rejected_leaf() {
+    // A bound on a length.
+    ENSURE(run_issue_12040_script(
+        "(declare-const a String)(declare-const b String)"
+        "(assert (not (str.contains a b)))(assert (str.contains b a))(assert (<= (str.len b) 1))") == "sat\n");
+    // #5134: a bound on the length of a term that the search introduces.
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)"
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        nullptr, 20000000) == "sat\n");
+    // A character of a word: the second check adds a membership whose first
+    // character the leaf of the search gets wrong.
+    ENSURE(run_issue_12040_script(
+        "(declare-const b String)(declare-const c String)(declare-const d String)(declare-const e String)"
+        "(declare-const s0 Bool)(declare-const s1 Bool)(declare-const s2 Bool)(declare-const s3 Bool)"
+        "(assert (=> s0 (or (= (str.len b) (str.len (str.++ \"ba\" \"abc\"))) (not (str.contains d \"ab\")))))"
+        "(assert (=> s1 (not (str.contains (str.++ (str.at d 1) (str.++ b c)) e))))"
+        "(assert (=> s2 (str.prefixof e d)))"
+        "(assert (=> s3 (str.in_re d (re.* (str.to_re \"a\")))))"
+        "(check-sat-assuming (s0 s1 s2))"
+        "(check-sat-assuming (s0 s1 s2 s3))") == "sat\nsat\nsat\n");
+}
+
+// Issue #12040, part 1: a negative containment with a symbolic needle was
+// left pending unless the needle was known to be longer than the haystack.
+// Words of the same length contain each other only if they are equal. A
+// search that is stuck is repeated with a step that compares the lengths.
+static void check_issue_12040_ncontains() {
+    std::string decls = "(declare-const a String)(declare-const b String)"
+                        "(declare-const c String)(declare-const d String)";
+    auto num_equal_splits = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "seq-ncontains-equal-split num splits", n);
+        return n;
+    };
+    auto num_equal_searches = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "nseq equal length searches", n);
+        return n;
+    };
+    // Every check answered sat or unknown, and the last one `last`.
+    auto not_refuted = [](std::string answer, char const* last = nullptr) {
+        std::string line;
+        while (!answer.empty()) {
+            size_t end = answer.find('\n');
+            line = answer.substr(0, end);
+            if (end == std::string::npos || (line != "sat" && line != "unknown"))
+                return false;
+            answer = answer.substr(end + 1);
+        }
+        return !line.empty() && (!last || line == last);
+    };
+    char const* sat[] = {
+        // #1953
+        "(assert (str.contains a b))(assert (str.contains a c))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))(assert (= (str.len a) 2))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))"
+        "(assert (not (str.contains a c)))(assert (not (str.contains c a)))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        // A reduction next to a negative containment of the input.
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))"
+        "(assert (= (str.indexof c d 0) (- 1)))(assert (= (str.len c) (str.len d)))(assert (> (str.len c) 0))",
+        // The first search answers these. It did so before the step existed
+        // and must go on doing so.
+        "(assert (not (str.contains a b)))(assert (str.contains b a))",
+        "(assert (not (str.contains \"ba\" (str.++ c b))))(assert (str.prefixof \"aa\" b))",
+        "(assert (not (str.contains (str.++ d b) (str.++ a b))))(assert (not (str.contains a d)))"
+        "(assert (not (str.contains (str.at d 0) a)))",
+        "(assert (or (= (str.len c) (str.len a)) (not (str.contains (str.++ a a) c))))"
+        "(assert (or (not (str.contains d a)) (not (str.contains c \"b\"))))"
+        "(assert (not (str.contains a d)))"
+        "(assert (or (<= (str.len a) (str.len d)) (str.contains d \"a\")))",
+    };
+    char const* unsat[] = {
+        "(assert (not (str.contains b c)))(assert (= (str.len b) (str.len c)))(assert (str.suffixof b c))",
+        "(assert (not (str.contains a b)))(assert (<= (str.len a) (str.len b)))"
+        "(assert (<= (str.len b) (str.len a)))(assert (str.prefixof a b))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+
+    // The three length cases are exhaustive. With equal lengths b is empty
+    // and the two words are equal, and the haystack is not shorter: the only
+    // models have a longer haystack, for example a = "x", b = "y". That
+    // case keeps the obligation, so the answer may be unknown, not unsat.
+    {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(
+            decls + "(assert (not (str.contains (str.++ a b a) (str.++ a a))))", &st)));
+        ENSURE(num_equal_splits(st) > 0);
+    }
+
+    // The case of a shorter haystack is refuted at once where the step
+    // runs, and still the step needs it. In the second check the lengths of
+    // the first model hold as decisions of the context, the haystack is not
+    // shorter under them, and the case of equal lengths fails. The conflict
+    // must depend on those decisions, or the second check is unsat.
+    ENSURE(run_issue_12040_script(
+        decls + "(push)(assert (= (str.len d) 0))"
+        "(assert (not (str.contains (str.++ d (str.++ d d)) (str.++ (str.++ c a) (str.++ c b)))))"
+        "(check-sat)(assert (= a \"\"))(assert (str.prefixof d c))") == "sat\nsat\n");
+
+    // A search that is stuck is repeated, with splits.
+    {
+        statistics st;
+        ENSURE(run_issue_12040_script(decls + sat[1], &st) == "sat\n");
+        ENSURE(num_equal_searches(st) > 0 && num_equal_splits(st) > 0);
+    }
+    // A negative containment that states the case "the pattern does not
+    // occur" of str.indexof, seq.last_indexof or str.replace does not get
+    // the step: a search with nothing else to do is not repeated.
+    char const* guards[] = {
+        "(assert (= (seq.last_indexof a b) (- 1)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (str.replace (str.++ a b) (str.++ b c) d) (str.++ a b)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (seq.last_indexof (str.++ a b) (str.++ b c)) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        // The case "this is the last occurrence": the rest of the word,
+        // which is a skolem term, does not contain the pattern again.
+        "(assert (= (seq.last_indexof a b) 0))(assert (= (str.len a) 2))(assert (= (str.len b) 1))",
+    };
+    for (char const* script : guards) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + script, &st)));
+        ENSURE(num_equal_splits(st) == 0 && num_equal_searches(st) == 0);
+    }
+
+    // The same containment is a guard if the context has the reduction, in
+    // whatever order it got the two, and is not a guard without it.
+    std::string lengths = "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))";
+    std::string negative = "(assert (not (str.contains (str.++ a b) (str.++ b c))))";
+    std::string reduction = "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))";
+    struct { std::string script; bool is_guard; } orders[] = {
+        { negative, false },
+        { negative + reduction, true },
+        { reduction + negative, true },
+        { "(push)" + reduction + "(check-sat)" + negative, true },
+        { "(push)" + reduction + "(check-sat)(pop)" + negative, false },
+    };
+    for (auto const& o : orders) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + o.script, &st), o.is_guard ? nullptr : "sat"));
+        ENSURE((num_equal_splits(st) == 0) == o.is_guard);
+    }
+    {
+        // The reduction comes after a check: no further split.
+        statistics before, after;
+        ENSURE(run_issue_12040_script(decls + lengths + "(push)" + negative, &before) == "sat\n");
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + "(push)" + negative + "(check-sat)" + reduction,
+                                                  &after)));
+        ENSURE(num_equal_splits(before) > 0 && num_equal_splits(before) == num_equal_splits(after));
+    }
+
+    // k containments have up to 3^k length cases. The repeated search has
+    // a node budget: a cycle of six words is not searched until the
+    // resource limit. The cycle has models, so the answer is not unsat.
+    std::string cycle;
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(declare-const x" + std::to_string(i) + " String)";
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(assert (not (str.contains x" + std::to_string(i) + " x" + std::to_string((i + 1) % 6) + ")))";
+    statistics st;
+    std::string answer = run_issue_12040_script(cycle + "(check-sat)(get-info :reason-unknown)", &st);
+    ENSURE(answer.find("unsat\n") != 0 && answer.find("\nunsat\n") == std::string::npos);
+    ENSURE(answer.find("canceled") == std::string::npos && answer.find("resource") == std::string::npos);
+    ENSURE(num_equal_searches(st) > 0);
 }
 
 // Issue #12066: mod by a divisor that is the negation of another symbolic divisor.
@@ -3426,6 +3611,8 @@ void tst_smt_context()
     check_issue_12040_seq_validate();
     check_issue_12040_nth_patterns();
     check_issue_12040_non_ground_regex();
+    check_issue_12040_rejected_leaf();
+    check_issue_12040_ncontains();
     check_issue_12066_negated_divisor();
 
     smt_params params;
