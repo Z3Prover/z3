@@ -2487,6 +2487,14 @@ namespace smt {
                             mark_as_relevant(l);
                     }
                     SASSERT(ilvl <= m_scope_lvl);
+                    if (m_scope_lvl > m_base_lvl) {
+                        // Make room for cls on the reinit stack of the current level now, while it is detached:
+                        // if an exception arrives once it is attached again, del_clauses_to_reinit puts it there
+                        // and must not allocate. Internalization above can push clauses there, so not earlier.
+                        clause_vector & cur = m_clauses_to_reinit[m_scope_lvl];
+                        cur.push_back(cls);
+                        cur.pop_back();
+                    }
                     int w1_idx = select_watch_lit(cls, 0);
                     cls->swap_lits(0, w1_idx);
                     int w2_idx = select_watch_lit(cls, 1);
@@ -2561,9 +2569,15 @@ namespace smt {
        The first clause is not deleted if its atoms were already internalized again and it is attached:
        it is a lemma over the new literals, and it can be the conflict or the justification of the literal that
        it has just propagated. It stays as reinit_clauses keeps a reinitialized clause.
+
+       This method does not allocate, so that an allocation failure cannot interrupt it: context::pop goes on
+       with the user pop after an exception, and deletes the lemmas of the user scope.
+       A clause to delete is marked with m_reinternalize_atoms set and m_reinit cleared, a combination that
+       does not occur otherwise; the room for the clause that stays in the reinit stack is made by
+       reinit_clauses_core.
     */
     void context::del_clauses_to_reinit(unsigned lvl, unsigned idx, unsigned lim, unsigned num_bool_vars, bool detached) {
-        clause_set to_delete;
+        unsigned num_to_delete = 0;
         clause * reinitialized = nullptr;
         for (unsigned i = lvl; i <= lim; ++i) {
             clause_vector & v = m_clauses_to_reinit[i];
@@ -2582,14 +2596,27 @@ namespace smt {
                     }
                 }
                 else {
-                    if (!first) {
+                    if (first) {
+                        // The clause was being attached again: if the exception interrupted the second
+                        // add_watch_literal, the first watch is installed. Its watch literals are either new
+                        // literals or literals of deleted variables, which it does not watch; removing a
+                        // watch that is not there does nothing.
+                        for (unsigned j = 0; j < 2; ++j)
+                            if (cls->get_literal(j).var() < get_num_bool_vars())
+                                remove_watch_literal(cls, j);
+                    }
+                    else {
                         // not reinitialized: the clause watches the literals that were not deleted
                         for (unsigned j = 0; j < 2; ++j)
                             if (cls->get_literal(j).var() < num_bool_vars)
                                 remove_watch_literal(cls, j);
                         remove_lit_occs(*cls, num_bool_vars);
                     }
-                    to_delete.insert(cls);
+                    // marked for deletion, see below
+                    cls->release_atoms(m);
+                    cls->m_reinit = false;
+                    ++num_to_delete;
+                    continue;
                 }
                 cls->release_atoms(m);
                 cls->m_reinit              = false;
@@ -2597,20 +2624,26 @@ namespace smt {
             }
             v.reset();
         }
-        if (!to_delete.empty()) {
+        if (num_to_delete > 0) {
             unsigned j = 0;
             for (clause * cls : m_lemmas) {
-                if (to_delete.contains(cls)) {
+                if (cls->reinternalize_atoms() && !cls->in_reinit_stack()) {
+                    cls->m_reinternalize_atoms = false;
                     cls->deallocate(m);
                     m_stats.m_num_del_clause++;
+                    --num_to_delete;
                 }
                 else
                     m_lemmas[j++] = cls;
             }
             m_lemmas.shrink(j);
+            SASSERT(num_to_delete == 0);
         }
-        if (reinitialized)
-            m_clauses_to_reinit[m_scope_lvl].push_back(reinitialized);
+        if (reinitialized) {
+            clause_vector & cur = m_clauses_to_reinit[m_scope_lvl];
+            SASSERT(cur.size() < cur.capacity());
+            cur.push_back(reinitialized);
+        }
     }
 
     void context::reassert_units(unsigned units_to_reassert_lim) {

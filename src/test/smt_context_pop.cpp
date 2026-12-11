@@ -35,6 +35,8 @@ namespace {
         using smt::context::pop_scope;
         using smt::context::pop_to_base_lvl;
         using smt::context::del_clauses_to_reinit;
+        using smt::context::remove_watch_literal;
+        using smt::context::remove_lit_occs;
         using smt::context::m_lemmas;
         using smt::context::m_clauses_to_reinit;
         using smt::context::m_units_to_reassert;
@@ -153,7 +155,8 @@ namespace {
             case atom_kind::fpa: {
                 fpa_util fu(m);
                 sort_ref s(fu.mk_float_sort(8, 24), m);
-                r = fu.mk_lt(m.mk_const(a, s), m.mk_const(b, s));
+                app_ref x(m.mk_const(a, s), m), y(m.mk_const(b, s), m);
+                r = fu.mk_lt(x, y);
                 break;
             }
             case atom_kind::throwing: {
@@ -323,6 +326,38 @@ namespace {
             EXPECT(ctx->consistent());
             return nullptr;
         }
+
+        // An allocation failure in the second add_watch_literal interrupts the clause that is being reinitialized
+        // when its first watch is installed again. The clause is deleted, and no watch list may keep it.
+        // This calls del_clauses_to_reinit on the state that reinit_clauses has there.
+        char const * run_half_attached() {
+            ctx->push();                    // user scope: the base level is 1
+            ctx->push_scope();
+            unsigned num_bool_vars = ctx->get_num_bool_vars();
+            mk_lemma(atom_kind::throwing);
+            smt::clause * cls = ctx->m_lemmas.back();
+            EXPECT(ctx->get_scope_level() == 2);
+            EXPECT(ctx->m_clauses_to_reinit.size() == 3 && ctx->m_clauses_to_reinit[2].size() == 1);
+            EXPECT(ctx->is_watched(cls, 0) && ctx->is_watched(cls, 1));
+            // as if level 3 was popped and cls, a clause of that level, was reinitialized at level 2 up to its
+            // first watch: its second watch and its literal occurrences are not there
+            ctx->remove_watch_literal(cls, 1);
+            ctx->remove_lit_occs(*cls, ctx->get_num_bool_vars());
+            ctx->m_clauses_to_reinit[2].reset();
+            ctx->m_clauses_to_reinit.reserve(4, smt::clause_vector());
+            ctx->m_clauses_to_reinit[3].push_back(cls);
+            ctx->del_clauses_to_reinit(3, 0, 3, num_bool_vars, true);
+            // it is deleted, and its first watch with it
+            EXPECT(ctx->m_lemmas.empty());
+            EXPECT(ctx->m_clauses_to_reinit[2].empty() && ctx->m_clauses_to_reinit[3].empty());
+            EXPECT(ctx->consistent());
+            EXPECT(ctx->watches_alive());
+            EXPECT(!pop(pop_kind::base));
+            EXPECT(!pop(pop_kind::user));
+            EXPECT(ctx->consistent());
+            EXPECT(ctx->watches_alive());
+            return nullptr;
+        }
 #undef EXPECT
     };
 
@@ -349,6 +384,15 @@ namespace {
             std::cerr << "smt_context_pop: clause attached again: failed " << failed << "\n";
         }
     }
+
+    void check_half_attached() {
+        pop_test t;
+        char const * failed = t.run_half_attached();
+        if (failed) {
+            ++num_failed;
+            std::cerr << "smt_context_pop: clause with one watch: failed " << failed << "\n";
+        }
+    }
 }
 
 void tst_smt_context_pop() {
@@ -364,5 +408,6 @@ void tst_smt_context_pop() {
             check(atom_kind::throwing, fault::theory, p, countdown);
     }
     check_attached();
+    check_half_attached();
     VERIFY(num_failed == 0);
 }
