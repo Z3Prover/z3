@@ -177,17 +177,21 @@
     // A left-to-right workflow pipeline: one stage per step (stage 0 shows first). A stage is an agent (engine),
     // a maintainer (person) or an output box (icon); `evidence` makes the node open its source excerpt.
     const pipe = (id, stages, label) => {
-      const { aw } = window.CracktroDeck;
+      const { aw, s } = window.CracktroDeck;
       const w = 1640, gap = w / stages.length, y = 120;
-      const body = stages.map((s, i) => {
+      const body = stages.map((stage, i) => {
         const x = Math.round(gap * i + gap / 2);
-        const node = s.engine ? aw.agent({ x, y, engine: s.engine, evidence: s.evidence, cls: "on" })
-          : s.person ? aw.maintainer({ x, y, w: 0, cls: "on" })
-          : aw.box({ x, y, icon: s.icon, evidence: s.evidence, cls: "on" });
-        const wire = i ? `<path class="z3-wire" d="M${Math.round(x - gap + 66)} ${y} H${x - 62}" marker-end="url(#${id}A)"/>` : "";
-        return `<g data-step="${i}">${wire}<text class="z3-k" x="${x}" y="${y - 74}" text-anchor="middle">${aw.esc(s.kicker || "")}</text>${node}<text class="z3-l" x="${x}" y="${y + 96}" text-anchor="middle">${aw.esc(s.label)}</text>${[].concat(s.sub || []).map((t, j) => `<text class="z3-s" x="${x}" y="${y + 132 + j * 28}" text-anchor="middle">${aw.esc(t)}</text>`).join("")}</g>`;
-      }).join("");
-      return aw.svg({ cls: "z3-flow", viewBox: `0 0 ${w} 330`, label }, `<defs>${aw.arrow(id + "A", "#8b949e")}</defs>${body}`);
+        const node = stage.engine ? aw.agent({ x, y, engine: stage.engine, evidence: stage.evidence, cls: "on" })
+          : stage.person ? aw.maintainer({ x, y, w: 0, cls: "on" })
+          : aw.box({ x, y, icon: stage.icon, evidence: stage.evidence, cls: "on" });
+        const wire = i ? s("path", { class: "z3-wire", d: `M${Math.round(x - gap + 66)} ${y} H${x - 62}`, "marker-end": `url(#${id}A)` }) : null;
+        return s("g", { "data-step": i }, wire,
+          s("text", { class: "z3-k", x, y: y - 74, "text-anchor": "middle" }, stage.kicker || ""),
+          node,
+          s("text", { class: "z3-l", x, y: y + 96, "text-anchor": "middle" }, stage.label),
+          [].concat(stage.sub || []).map((text, j) => s("text", { class: "z3-s", x, y: y + 132 + j * 28, "text-anchor": "middle" }, text)));
+      });
+      return aw.svg({ cls: "z3-flow", viewBox: `0 0 ${w} 330`, label }, s("defs", {}, aw.arrow(id + "A", "#8b949e")), ...body);
     };
     // Shared stepped-slide hooks: enter, steps, onNext and onPrev from steps().
     const stepped = st => ({ enter: d => st.enter(d), steps: st.steps, onNext: st.onNext, onPrev: st.onPrev });
