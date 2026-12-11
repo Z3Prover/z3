@@ -36,7 +36,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .z3-bm .dot, .z3-bm .junk path { transition: none; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     // ILLUSTRATIVE dots: the fates follow the workflow's rules; the counts are invented.
     const FATES = "nsoj nson jsnon osjn onsn".replace(/ /g, "").split("");
     const KIND = { o: "off", s: "seen", j: "junk", n: "new" };
@@ -52,36 +52,58 @@ window.CracktroDeck.slide({
     };
     // One unsure repo: sits on the border of the official set, and is kept.
     const BORDER = FATES.indexOf("n");
-    let dots = "";
-    FATES.forEach((f, i) => {
+    const dots = FATES.map((f, i) => {
       const k = KIND[f];
       const [fx, fy] = i === BORDER ? [552, 254] : field(i);
       const [dx, dy] = dest(k, i);
-      const x = k === "junk" ? `<path d="M-9 -9 L9 9 M9 -9 L-9 9"/>` : "";
-      const q = i === BORDER ? `<text class="q" y="8">?</text>` : "";
-      dots += `<g class="dot ${k}" style="--sx:${S[0]}px;--sy:${S[1]}px;--fx:${fx}px;--fy:${fy}px;--dx:${dx}px;--dy:${dy}px"><circle r="17"/>${x}${q}</g>`;
+      return s("g", { class: `dot ${k}`, style: `--sx:${S[0]}px;--sy:${S[1]}px;--fx:${fx}px;--fy:${fy}px;--dx:${dx}px;--dy:${dy}px` },
+        s("circle", { r: "17" }),
+        ...(k === "junk" ? [s("path", { d: "M-9 -9 L9 9 M9 -9 L-9 9" })] : []),
+        ...(i === BORDER ? [s("text", { class: "q", y: "8" }, "?")] : [])
+      );
     });
-    let g = "";
+    const g = [];
     // Step 0: the known region.
-    g += `<g data-step="0"><ellipse class="known" cx="270" cy="300" rx="250" ry="215"/>`
-      + `<text class="kk" x="270" y="166">ALREADY KNOWN · SKIPPED</text><text class="kt" x="270" y="206">Official SMT-LIB set</text>`
-      + `<text class="ks" x="270" y="238">smtlib.org benchmark pages</text><text class="ks" x="270" y="266">Zenodo smt-lib community</text><text class="ks" x="270" y="294">SMT-LIB/* repositories</text>`
-      + `<text class="ks" x="270" y="322">Z3 and its forks</text></g>`;
+    g.push(s("g", { "data-step": "0" },
+      s("ellipse", { class: "known", cx: "270", cy: "300", rx: "250", ry: "215" }),
+      s("text", { class: "kk", x: "270", y: "166" }, "ALREADY KNOWN · SKIPPED"),
+      s("text", { class: "kt", x: "270", y: "206" }, "Official SMT-LIB set"),
+      s("text", { class: "ks", x: "270", y: "238" }, "smtlib.org benchmark pages"),
+      s("text", { class: "ks", x: "270", y: "266" }, "Zenodo smt-lib community"),
+      s("text", { class: "ks", x: "270", y: "294" }, "SMT-LIB/* repositories"),
+      s("text", { class: "ks", x: "270", y: "322" }, "Z3 and its forks")
+    ));
     // Step 1: candidates arrive from search.
-    g += `<g data-step="1"><text class="src" x="${S[0]}" y="40">GITHUB SEARCH · MONTHLY</text><text class="srcs" x="${S[0]}" y="70">topic:smtlib · *.smt2 · benchmarks/ · up to 200 candidates</text>`
-      + `<text class="note" x="620" y="590"><tspan class="il">ILLUSTRATIVE</tspan> · dots are not real repositories</text></g>`;
+    g.push(s("g", { "data-step": "1" },
+      s("text", { class: "src", x: S[0], y: "40" }, "GITHUB SEARCH · MONTHLY"),
+      s("text", { class: "srcs", x: S[0], y: "70" }, "topic:smtlib · *.smt2 · benchmarks/ · up to 200 candidates"),
+      s("text", { class: "note", x: "620", y: "590" },
+        s("tspan", { class: "il" }, "ILLUSTRATIVE"), " · dots are not real repositories")
+    ));
     // Step 2: official ones absorbed; the unsure one stays out.
-    g += `<g data-step="2" class="unsure"><path class="lead" d="M552 230 C 552 140, 600 120, 640 118"/><text class="note" x="648" y="126"><tspan class="il">UNSURE?</tspan> keep it outside</text></g>`;
+    g.push(s("g", { "data-step": "2", class: "unsure" },
+      s("path", { class: "lead", d: "M552 230 C 552 140, 600 120, 640 118" }),
+      s("text", { class: "note", x: "648", y: "126" },
+        s("tspan", { class: "il" }, "UNSURE?"), " keep it outside")
+    ));
     // Step 3: cache memory and noise filter.
-    g += `<g data-step="3"><rect class="mem" x="590" y="462" width="420" height="76" rx="18"/><text class="ds" x="1024" y="494">cache memory:</text><text class="ds" x="1024" y="522">reported before</text>`
-      + `<text class="ds" x="1046" y="420">✕ homework,</text><text class="ds" x="1046" y="446">empty or tiny</text></g>`;
+    g.push(s("g", { "data-step": "3" },
+      s("rect", { class: "mem", x: "590", y: "462", width: "420", height: "76", rx: "18" }),
+      s("text", { class: "ds", x: "1024", y: "494" }, "cache memory:"),
+      s("text", { class: "ds", x: "1024", y: "522" }, "reported before"),
+      s("text", { class: "ds", x: "1046", y: "420" }, "✕ homework,"),
+      s("text", { class: "ds", x: "1046", y: "446" }, "empty or tiny")
+    ));
     // Step 4: the discussion gets only what's new.
-    g += `<g data-step="4"><rect class="disc" x="1240" y="196" width="380" height="250" rx="20"/>`
-      + `<text class="dk" x="1266" y="236">DISCUSSION · MONTHLY</text><text class="dt" x="1266" y="276">New this run</text>`
-      + `<text class="ds" x="1266" y="470">then added to cache memory</text>`
-      + `<text class="peak" x="1240" y="160">Only new repos reach the report</text></g>`;
+    g.push(s("g", { "data-step": "4" },
+      s("rect", { class: "disc", x: "1240", y: "196", width: "380", height: "250", rx: "20" }),
+      s("text", { class: "dk", x: "1266", y: "236" }, "DISCUSSION · MONTHLY"),
+      s("text", { class: "dt", x: "1266", y: "276" }, "New this run"),
+      s("text", { class: "ds", x: "1266", y: "470" }, "then added to cache memory"),
+      s("text", { class: "peak", x: "1240", y: "160" }, "Only new repos reach the report")
+    ));
     const label = "Illustrative boundary map, dots are not real repositories. A dashed region on the left is the official SMT-LIB set: smtlib.org pages, the Zenodo smt-lib community, SMT-LIB/* repositories, and Z3 and its forks. A monthly GitHub search drops candidate repositories into the middle. Official ones move into the region and are skipped; one unsure repository on the border, marked with a question mark, is kept and reaches the discussion. Repositories reported in earlier months move to cache memory, and homework, empty or tiny ones are crossed out. Only the new ones travel to the monthly discussion, then join cache memory.";
-    const svg = aw.svg({ cls: "z3-bm", viewBox: "0 0 1640 600", label }, g + dots);
+    const svg = aw.svg({ cls: "z3-bm", viewBox: "0 0 1640 600", label }, ...g, ...dots);
     const F = ".github/workflows/smtlib-benchmark-finder.md";
     const ev = evidence({
       kind: "markdown", title: "What the cache remembers", file: F, first: 321, mark: [325, 326], href: blob(F, 321, 326),
