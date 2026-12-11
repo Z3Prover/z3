@@ -15,17 +15,17 @@ window.CracktroDeck.slide({
     .ct:is([data-step="2"], [data-step="3"]) .z3-cb .u.rest { fill: none; stroke: #8b949e; }
     @media (prefers-reduced-motion: reduce) { .z3-cb .u { transition: none; } }
   `,
-  build: ({ h, head, em, steps, stepped }) => {
+  build: ({ h, s, head, em, steps, stepped }) => {
     const { aw } = window.CracktroDeck;
     // Human-authored, non-merge commits on master in the 12 months to 8 Dec 2026 (commit 477eea1); 1 square = 10 commits.
     const CORE = 150, REST = 35, ROWS = 5, P = 44, S = 36, GY = 330;
     const cells = [];
     for (let i = 0; i < CORE + REST; i++) {
       const c = Math.floor(i / ROWS), r = i % ROWS, core = i < CORE;
-      cells.push(`<rect class="u ${core ? "core" : "rest"}" style="--d:${core ? c * 18 : 0}ms" x="${c * P + 1}" y="${GY + r * P}" width="${S}" height="${S}" rx="6"/>`);
+      cells.push(s("rect", { class: `u ${core ? "core" : "rest"}`, "--d": `${core ? c * 18 : 0}ms`, x: c * P + 1, y: GY + r * P, width: S, height: S, rx: 6 }));
     }
     const xc = CORE / ROWS * P - (P - S), xr0 = CORE / ROWS * P, xr1 = (CORE + REST) / ROWS * P - (P - S);
-    const brk = (x0, x1, cls) => `<path class="brk ${cls}" d="M${x0 + 1} ${GY - 14} V${GY - 28} H${x1 + 1} V${GY - 14}"/>`;
+    const brk = (x0, x1, cls) => s("path", { class: `brk ${cls}`, d: `M${x0 + 1} ${GY - 14} V${GY - 28} H${x1 + 1} V${GY - 14}` });
     const labels = [
       "Unit chart, step 1 of 4: Z3's src folder holds 795,945 lines of C++ in 2,262 files.",
       "Step 2 of 4: 185 grey squares, one per 10 human-authored commits to master in the 12 months to 8 December 2026; 68 people made 1,850 commits.",
@@ -33,14 +33,21 @@ window.CracktroDeck.slide({
       "Step 4 of 4: shared between two core maintainers, 796k lines is about 398k lines each. Two people carry most of a very large prover.",
     ];
     const svg = aw.svg({ cls: "z3-cb", viewBox: "0 0 1640 600", label: labels[0] },
-      `<g data-step="0"><text class="big" x="0" y="100">795,945</text>` +
-      `<text class="sub" x="4" y="150">lines of C++ in src/, across 2,262 .cpp and .h files</text></g>` +
-      `<g data-step="3"><text class="big acc" x="1640" y="100" text-anchor="end">≈ 398k</text>` +
-      `<text class="sub" x="1636" y="150" text-anchor="end">lines per core maintainer (796k ÷ 2)</text></g>` +
-      `<g data-step="1"><text class="lbl" x="0" y="214">1,850 human commits in 12 months, from 68 people</text>${cells.join("")}` +
-      `<text class="sub" x="0" y="${GY + ROWS * P + 34}">■ = 10 commits · non-merge commits to master · bots and Copilot agents excluded</text></g>` +
-      `<g data-step="2">${brk(0, xc, "core")}<text class="lbl" x="0" y="${GY - 42}"><tspan class="acc">2 maintainers</tspan> · 1,503 commits · <tspan class="acc">81%</tspan></text>` +
-      `${brk(xr0, xr1, "")}<text class="lbl" x="${xr1 + 1}" y="${GY - 42}" text-anchor="end">66 others · 19%</text></g>`);
+      s("g", { "data-step": 0 },
+        s("text", { class: "big", x: 0, y: 100 }, "795,945"),
+        s("text", { class: "sub", x: 4, y: 150 }, "lines of C++ in src/, across 2,262 .cpp and .h files")),
+      s("g", { "data-step": 3 },
+        s("text", { class: "big acc", x: 1640, y: 100, "text-anchor": "end" }, "≈ 398k"),
+        s("text", { class: "sub", x: 1636, y: 150, "text-anchor": "end" }, "lines per core maintainer (796k ÷ 2)")),
+      s("g", { "data-step": 1 },
+        s("text", { class: "lbl", x: 0, y: 214 }, "1,850 human commits in 12 months, from 68 people"),
+        cells,
+        s("text", { class: "sub", x: 0, y: GY + ROWS * P + 34 }, "■ = 10 commits · non-merge commits to master · bots and Copilot agents excluded")),
+      s("g", { "data-step": 2 },
+        brk(0, xc, "core"),
+        s("text", { class: "lbl", x: 0, y: GY - 42 }, s("tspan", { class: "acc" }, "2 maintainers"), " · 1,503 commits · ", s("tspan", { class: "acc" }, "81%")),
+        brk(xr0, xr1, ""),
+        s("text", { class: "lbl", x: xr1 + 1, y: GY - 42, "text-anchor": "end" }, "66 others · 19%")));
     const el = h("section", { class: "slide ct agents" },
       head("The repository", ["Two maintainers carry ", em("796k lines")]),
       h("div", { class: "ct-body" }, svg,
