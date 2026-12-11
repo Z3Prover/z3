@@ -90,9 +90,17 @@ namespace euf {
         deps_t deps;
         user_sort us(*this, m_values, mdl);
         collect_dependencies(us, deps);
-        deps.topological_sort();
-        dependencies2values(us, deps, mdl);
-        values2model(deps, mdl);
+        try {
+            deps.topological_sort();
+            dependencies2values(us, deps, mdl);
+            values2model(deps, mdl);
+        }
+        catch (z3_exception &) {
+            // the solvers release what they prepared in init_model
+            for (auto* mb : m_solvers)
+                mb->finalize_model(*mdl);
+            throw;
+        }
         for (auto* mb : m_solvers)
             mb->finalize_model(*mdl);
         TRACE(model, tout << "created model " << *mdl << "\n";);

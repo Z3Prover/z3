@@ -172,29 +172,39 @@ namespace smt {
     /**
        \brief The source that is visited depends on s, and s is still being visited.
        The sources that are being visited, from s to the last one, are on a dependency cycle.
-       Their procedures give up the dependencies that they can build a value without.
-       A fresh value on the cycle gives up its dependency on the next source of the cycle:
-       the value of that source is built from the fresh value, it is a different value.
+       First the procedures on the cycle give up the dependencies that they can build a value without.
+       Only if none does, a fresh value on the cycle gives up its dependency on the next source of
+       the cycle: the value of that source is built from the fresh value, it is a different value.
+       A fresh value must not skip a root that does not depend on it after the drop, since the
+       two values could then coincide.
        Return true if a dependency was given up.
     */
     bool model_generator::break_cycle(source const & s,
                                       obj_map<enode, model_value_proc *> const & root2proc) {
+        // Only the sources from s to the end of the path are on the cycle.
+        unsigned start = m_path.size();
+        while (start-- > 0 && !source_eq_proc()(m_path[start], s))
+            ;
+        SASSERT(start < m_path.size());
         bool dropped = false;
-        enode * next = nullptr; // the source that follows curr on the cycle
-        for (unsigned i = m_path.size(); i-- > 0; ) {
+        for (unsigned i = start; i < m_path.size(); ++i) {
             source const & curr = m_path[i];
-            if (curr.is_fresh_value()) {
-                if (next && !skips_root(curr.get_value(), next)) {
-                    m_fresh_skip.push_back({ curr.get_value(), next });
-                    dropped = true;
-                }
-            }
-            else if (root2proc[curr.get_enode()]->drop_optional_dependencies())
+            if (!curr.is_fresh_value() && root2proc[curr.get_enode()]->drop_optional_dependencies())
                 dropped = true;
-            // Only the sources from s to the end of the path are on the cycle. A fresh value
-            // below s keeps waiting: the root that follows it is not known to be built from it.
-            if (source_eq_proc()(curr, s))
-                break;
+        }
+        if (dropped) {
+            // The graph changed: fresh values skip roots only on the cycles of the next pass.
+            m_dropped_optional_dependency = true;
+            return true;
+        }
+        enode * next = nullptr; // the source that follows curr on the cycle
+        for (unsigned i = m_path.size(); i-- > start; ) {
+            source const & curr = m_path[i];
+            if (curr.is_fresh_value() && next && !skips_root(curr.get_value(), next)) {
+                m_fresh_skip.push_back({ curr.get_value(), next });
+                dropped = true;
+            }
+            // A fresh value below s keeps waiting: the root that follows it is not known to be built from it.
             next = curr.is_fresh_value() ? nullptr : curr.get_enode();
         }
         return dropped;
@@ -367,16 +377,21 @@ namespace smt {
         expr_ref_vector dependency_values(m);
         mk_value_procs(root2proc, roots, procs);
         // The sort is repeated when a dependency on a dependency cycle was given up.
-        // A procedure gives up its dependencies at most once, and a fresh value
-        // gives up a dependency on a root at most once.
+        // A procedure gives up its dependencies at most once, and between two such drops
+        // a fresh value gives up a dependency on a root at most once.
+        // A fresh value skip rests on a cycle of the pass that recorded it. When a procedure gave up
+        // a dependency in a pass, that cycle may be gone, so the skips are recorded again.
         m_fresh_skip.reset();
         m_break_fresh_cycles = false;
         do {
             m_dropped_dependency = false;
+            m_dropped_optional_dependency = false;
             sources.reset();
             top_sort_sources(roots, root2proc, sources);
             if (m_dropped_dependency)
                 m_break_fresh_cycles = true;
+            if (m_dropped_optional_dependency)
+                m_fresh_skip.reset();
         }
         while (m_dropped_dependency);
         TRACE(sorted_sources,

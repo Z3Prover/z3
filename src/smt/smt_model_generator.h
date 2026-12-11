@@ -199,6 +199,7 @@ namespace smt {
         ref<proto_model>              m_model;
         obj_hashtable<func_decl>      m_hidden_ufs;
         bool                          m_dropped_dependency = false;
+        bool                          m_dropped_optional_dependency = false; // a procedure gave up a dependency in this pass
         bool                          m_break_fresh_cycles = false;
         svector<std::pair<extra_fresh_value *, enode *>> m_fresh_skip; // a fresh value does not wait for the root
         svector<source>               m_path;       // the sources that are being visited, in the order of the visit
