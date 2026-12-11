@@ -10,24 +10,25 @@
 
   // ---------- styles ----------
   // Prefix: ct- (starter). Families come from TYPE as var(--sans), var(--display) and var(--mono); never hard-code one.
+  // Band accents read optional skin tokens (--skin-ac, --skin-ac2, --skin-ac3) so a single-hue skin can recolour every band.
   const css = `
-    .ct { --ac: #79c0ff; --ac2: #4493f8; color: #e6edf3; font: 400 32px/1.4 var(--sans); box-sizing: border-box;
+    .ct { --ac: var(--skin-ac, #79c0ff); --ac2: var(--skin-ac2, #4493f8); color: #e6edf3; font: 400 32px/1.4 var(--sans); box-sizing: border-box;
       padding: 104px 140px 150px; display: grid; grid-template-rows: auto 1fr; gap: 44px; }
     .ct *, .ct *::before, .ct *::after { box-sizing: border-box; }
-    .ct.nav { --ac: #79c0ff; --ac2: #4493f8; }
-    .ct.show { --ac: #e3b341; --ac2: #d29922; }
-    .ct.build { --ac: #d2a8ff; --ac2: #ab7df8; }
-    .ct.features { --ac: #5fed83; --ac2: #0fbf3e; }
-    .ct.home { --ac: #5fed83; --ac2: #0fbf3e; }
-    .ct.product { --ac: #79c0ff; --ac2: #4493f8; }
-    .ct.agents { --ac: #5fed83; --ac2: #0fbf3e; }
-    .ct.quality { --ac: #d2a8ff; --ac2: #ab7df8; }
-    .ct.bugs { --ac: #e3b341; --ac2: #d29922; }
-    .ct.finale { --ac: #5fed83; --ac2: #0fbf3e; }
+    .ct.nav { --ac: var(--skin-ac, #79c0ff); --ac2: var(--skin-ac2, #4493f8); }
+    .ct.show { --ac: var(--skin-ac, #e3b341); --ac2: var(--skin-ac2, #d29922); }
+    .ct.build { --ac: var(--skin-ac, #d2a8ff); --ac2: var(--skin-ac2, #ab7df8); }
+    .ct.features { --ac: var(--skin-ac, #5fed83); --ac2: var(--skin-ac2, #0fbf3e); }
+    .ct.home { --ac: var(--skin-ac, #5fed83); --ac2: var(--skin-ac2, #0fbf3e); }
+    .ct.product { --ac: var(--skin-ac, #79c0ff); --ac2: var(--skin-ac2, #4493f8); }
+    .ct.agents { --ac: var(--skin-ac, #5fed83); --ac2: var(--skin-ac2, #0fbf3e); }
+    .ct.quality { --ac: var(--skin-ac, #d2a8ff); --ac2: var(--skin-ac2, #ab7df8); }
+    .ct.bugs { --ac: var(--skin-ac, #e3b341); --ac2: var(--skin-ac2, #d29922); }
+    .ct.finale { --ac: var(--skin-ac, #5fed83); --ac2: var(--skin-ac2, #0fbf3e); }
     .ct-list { margin: 0; padding-left: 1.1em; display: grid; gap: 10px; color: #c9d1d9; font-size: 27px; }
     .ct-list li::marker { color: var(--ac); }
-    .ct.proof { --ac: #56d4dd; --ac2: #39c5cf; }
-    .ct.community { --ac: #ffa657; --ac2: #db6d28; }
+    .ct.proof { --ac: var(--skin-ac, #56d4dd); --ac2: var(--skin-ac2, #39c5cf); }
+    .ct.community { --ac: var(--skin-ac, #ffa657); --ac2: var(--skin-ac2, #db6d28); }
     .ct-tag { display: inline-block; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--ac); color: var(--ac); font: 500 20px/1.3 var(--mono); letter-spacing: .04em; }
     .ct-illus { font: 500 19px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #e3b341; }
     .ct-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; align-items: stretch; }
@@ -75,8 +76,8 @@
 
     /* title and finale */
     .ct-title { display: grid; grid-template-rows: auto; place-content: center; justify-items: center; text-align: center; gap: 28px; padding: 0 120px 120px; overflow: hidden; }
-    .ct-title h1 { position: relative; max-width: 1600px; margin: 0; font: 800 124px/1.08 var(--display); color: #f0f6fc; --lg: #5fed83; }
-    .ct-title .kicker { position: relative; color: #8cf2a6; }
+    .ct-title h1 { position: relative; max-width: 1600px; margin: 0; font: 800 124px/1.08 var(--display); color: #f0f6fc; --lg: var(--skin-ac, #5fed83); }
+    .ct-title .kicker { position: relative; color: var(--skin-ac3, #8cf2a6); }
     .ct-title p { position: relative; margin: 0; max-width: 1300px; font-size: 34px; color: #c9d1d9; }
 
     /* stacked tiers (Prompt the skill) */
@@ -278,11 +279,32 @@
   };
   // Data-only looks: T / Shift+T cycle them, ?skin=<name> picks one. Design new ones with the /cracktro skill (theme.md).
   const SKINS = {
+    // Matches the Online Z3 Guide (microsoft.github.io/z3guide): Docusaurus charcoal surfaces, its single teal
+    // primary ramp (#25bac2) and its system-ui / SFMono type stacks.
     z3: {
       title: "Z3",
-      summary: "midnight blue with logic-grid crosses and a quiet triangle synth",
-      dark: { pattern: "cross", cell: 40, glow: 0.6, drift: 0.3 },
-      tokens: { "--ui-accent": "#79c0ff" },
+      summary: "Z3 Guide charcoal with teal logic-grid crosses and a quiet triangle synth",
+      dark: {
+        base: [27, 27, 29], pal: ["#0e3033", "#12282b", "#242526", "#0b2c30"],
+        grid: [37, 186, 194, 0.03, 0.07], pattern: "cross", cell: 40, glow: 0.5, drift: 0.3,
+        accent: ["#25bac2", "#1f9daa", "#4fd5e1", "#1a8092"],
+      },
+      light: {
+        base: [255, 255, 255], pal: ["#e3f6f7", "#edf8f9", "#f2f2f2", "#dcf2f4"],
+        grid: [26, 128, 146, 0.03, 0.06],
+        accent: ["#1a8092", "#17707f", "#0f5a66", "#25bac2"],
+      },
+      tokens: {
+        "--ui-accent": "#25bac2", "--ui-bg": "#242526cc", "--ui-line": "#444444",
+        "--ui-fg": "#a8abb0", "--ui-hi": "#e3e3e3",
+        "--skin-ac": "#25bac2", "--skin-ac2": "#1f9daa", "--skin-ac3": "#4fd5e1",
+      },
+      lightTokens: { "--ui-accent": "#1a8092", "--skin-ac": "#1a8092", "--skin-ac2": "#17707f", "--skin-ac3": "#0f5a66" },
+      type: {
+        sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", Helvetica, Arial, sans-serif',
+        display: 'system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, "Noto Sans", Helvetica, Arial, sans-serif',
+        mono: 'SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+      },
       sound: { wave: "triangle", echo: 0.6, volume: 0.8 },
     },
     night: { title: "Night", summary: "deep canvas, drifting glows and a grid" },
