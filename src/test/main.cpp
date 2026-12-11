@@ -157,6 +157,7 @@
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
+    X(sat_smt_proof_reinit) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \

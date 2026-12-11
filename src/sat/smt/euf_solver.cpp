@@ -754,8 +754,9 @@ namespace euf {
         m_relevancy.pop(n);
         scope const & sc = m_scopes[m_scopes.size() - n];
         for (unsigned i = m_var_trail.size(); i-- > sc.m_var_lim; ) {
-            bool_var v = m_var_trail[i];
-            m_bool_var2expr[v] = nullptr;
+            auto [v, registered] = m_var_trail[i];
+            if (!registered)
+                m_bool_var2expr[v] = nullptr;
             s().set_non_external(v);
         }
         m_var_trail.shrink(sc.m_var_lim);        
@@ -785,7 +786,7 @@ namespace euf {
             m_deleting_atoms.resize(m_bool_var2expr.size());
             auto const& sc = m_scopes[m_scopes.size() - n];
             for (unsigned i = sc.m_var_lim; i < m_var_trail.size(); ++i) {
-                auto v = m_var_trail[i];
+                auto v = m_var_trail[i].first;
                 m_deleting_atoms.set(v, bool_var2expr(v));
             }
         }
@@ -1087,7 +1088,8 @@ namespace euf {
     std::ostream& solver::display(std::ostream& out) const {
         m_egraph.display(out);
         out << "bool-vars\n";
-        for (unsigned v : m_var_trail) {
+        for (auto const& p : m_var_trail) {
+            bool_var v = p.first;
             expr* e = m_bool_var2expr[v];
             out << v << (is_relevant(v)?"":"n") << ": " << e->get_id() << " " << m_solver->value(v) << " " << mk_bounded_pp(e, m, 1);
             euf::enode* n = m_egraph.find(e);
