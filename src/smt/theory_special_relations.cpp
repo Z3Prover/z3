@@ -68,10 +68,14 @@ namespace smt {
     }
 
     bool theory_special_relations::relation::new_eq_eh(literal l, theory_var v1, theory_var v2) {
-        ensure_var(v1);
-        ensure_var(v2);
         literal_vector ls;
         ls.push_back(l);        
+        return new_eq_eh(ls, v1, v2);
+    }
+
+    bool theory_special_relations::relation::new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2) {
+        ensure_var(v1);
+        ensure_var(v2);
         return m_graph.add_non_strict_edge(v1, v2, ls) && m_graph.add_non_strict_edge(v2, v1, ls);
     }
 
@@ -231,9 +235,22 @@ namespace smt {
         if (new_equality) {
             return FC_CONTINUE;
         }
-        else if (!m_terms.empty()) 
+        // the strongly connected components of the graphs are equivalence classes now.
+        for (auto const& kv : m_relations) {
+            if (kv.m_value->m_property != sr_to)
+                continue;
+            switch (final_check_to_model(*kv.m_value)) {
+            case l_false:
+                return FC_CONTINUE;
+            case l_undef:
+                return FC_GIVEUP;
+            default:
+                break;
+            }
+        }
+        if (!m_terms.empty())
             return FC_GIVEUP;
-        else 
+        else
             return FC_DONE;
     }
 
@@ -488,67 +505,342 @@ namespace smt {
     }
 
 
+    /**
+       \brief append the explanations of the edges on a path from src to dst to r.m_explanation.
+       The path is empty when src = dst.
+       dl_graph::find_shortest_reachable_path follows the enabled edges that are tight in the assignment
+       of the graph. These are all enabled edges for the relations that only enable edges of weight 0,
+       the positive atoms and the equalities: partial orders, tree orders and the graphs of closures.
+       The assignment of their graphs is 0 for every node.
+     */
+    bool theory_special_relations::find_path(relation& r, theory_var src, theory_var dst) {
+        return src == dst || r.m_graph.find_shortest_reachable_path(src, dst, r.m_graph.get_timestamp(), r);
+    }
+
+    /**
+       \brief Tree orders are partial orders where the predecessors of an element are linearly ordered:
+
+          R(x,z) & R(y,z) => R(x,y) | R(y,x)
+
+       The graph of the relation has an edge x -> y for the asserted atoms R(x,y), for the equalities
+       between theory variables (in both directions), and for the consequences that are added here.
+       A negative atom not R(x,y)
+       - is in conflict with a path from x to y,
+       - implies R(s,x) for s = y and for the predecessors s of y, when s and x have a common successor:
+         the tree axiom orders s and x, and R(x,s) contradicts the atom because R(s,y).
+       The second rule decides the order of predecessors without a case split. It is not complete:
+       final_check_to_model handles the orders that are left open.
+       The new edges create new paths and common successors: the rules are applied until fixpoint.
+       The fixpoint is required. An edge can create a path between the arguments of an atom that was
+       visited before, and final_check_to_model has no explanation for a path of the graph.
+       (The context repeats the final check when a theory has a second final check level, as the
+       default arithmetic solver has. Then a missing fixpoint costs a round instead of the answer.)
+     */
     lbool theory_special_relations::final_check_to(relation& r) {
-        uint_set visited, target;
-        for (atom* ap : r.m_asserted_atoms) {
-            atom& a = *ap;
-            if (a.phase()) {
-                continue;
-            }
-            TRACE(special_relations, tout << a.v1() << " !<= " << a.v2() << "\n";);
-            target.reset();
-            theory_var w;
-            // v1 !<= v2 is asserted
-            target.insert(a.v1());
-            if (r.m_graph.reachable(a.v2(), target, visited, w)) {
-                // we already have v2 <= v1
-                TRACE(special_relations, tout << "already: " << a.v2() << " <= " << a.v1() << "\n";);
-                continue;
-            }
-            if (a.v1() == a.v2()) {
-                r.m_explanation.reset();
-                r.m_explanation.push_back(a.explanation());
-                set_conflict(r);                
-                return l_false;
-            }
-            // the nodes visited from v1 become target for v2
-            if (r.m_graph.reachable(a.v2(), visited, target, w)) {
-                //
-                // we have the following:
-                // v1 <= w
-                // v2 <= w
-                // v1 !<= v2
-                //
-                // enforce the assertion
-                //
-                //   v1 <= w & v2 <= w & v1 !<= v2 -> v2 <= v1
-                //
-                unsigned timestamp = r.m_graph.get_timestamp();
-                r.m_explanation.reset();
-                r.m_graph.find_shortest_reachable_path(a.v1(), w, timestamp, r);
-                r.m_graph.find_shortest_reachable_path(a.v2(), w, timestamp, r);
-                TRACE(special_relations, tout << "added edge\n";);
-                r.m_explanation.push_back(a.explanation());
-                literal_vector const& lits = r.m_explanation;
-                if (!r.m_graph.add_non_strict_edge(a.v2(), a.v1(), lits)) {
-                    set_neg_cycle_conflict(r);
-                    return l_false;
+        graph& g = r.m_graph;
+        uint_set succs1, preds1, preds2, common, visited, none;
+        svector<theory_var> todo, todo2;
+        // add the nodes that reach a node of nodes to set.
+        auto add_preds = [&](svector<theory_var>& nodes, uint_set& set) {
+            for (unsigned i = 0; i < nodes.size(); ++i) {
+                for (edge_id e : g.get_in_edges(nodes[i])) {
+                    theory_var p = g.get_source(e);
+                    if (g.is_enabled(e) && !set.contains(p)) {
+                        set.insert(p);
+                        nodes.push_back(p);
+                    }
                 }
             }
-            target.reset();
-            visited.reset();
-            target.insert(a.v2());
-            if (r.m_graph.reachable(a.v1(), target, visited, w)) {
-                // we have v1 <= v2
-                unsigned timestamp = r.m_graph.get_timestamp();
+        };
+        for (bool change = true; change; ) {
+            change = false;
+            for (atom* ap : r.m_asserted_atoms) {
+                atom& a = *ap;
+                if (a.phase())
+                    continue;
+                theory_var v1 = a.v1(), v2 = a.v2(), w = null_theory_var;
+                TRACE(special_relations, tout << v1 << " !<= " << v2 << "\n";);
                 r.m_explanation.reset();
-                r.m_graph.find_shortest_reachable_path(a.v1(), w, timestamp, r);
-                r.m_explanation.push_back(a.explanation());
-                set_conflict(r);                
+                if (find_path(r, v1, v2)) {
+                    // v1 <= v2
+                    r.m_explanation.push_back(a.explanation());
+                    set_conflict(r);
+                    return l_false;
+                }
+                if (g.can_reach(v2, v1))
+                    continue;
+                // s <= v2 & s <= w & v1 <= w & v1 !<= v2 -> s <= v1
+                auto add_edge = [&](theory_var s) {
+                    r.m_explanation.reset();
+                    VERIFY(find_path(r, s, v2));
+                    VERIFY(find_path(r, s, w));
+                    VERIFY(find_path(r, v1, w));
+                    r.m_explanation.push_back(a.explanation());
+                    literal_vector lits(r.m_explanation);
+                    TRACE(special_relations, tout << "added edge " << s << " <= " << v1 << "\n";);
+                    change = true;
+                    if (g.add_non_strict_edge(s, v1, lits))
+                        return true;
+                    set_neg_cycle_conflict(r);
+                    return false;
+                };
+                // the nodes that are reachable from v1 are the targets for v2 and for its predecessors
+                g.reachable(v1, none, succs1, w);
+                if (g.reachable(v2, succs1, visited, w)) {
+                    // it implies s <= v1 for the predecessors s of v2.
+                    if (!add_edge(v2))
+                        return l_false;
+                    continue;
+                }
+                // The predecessors of v2 are visited top down. They are not successors of v1.
+                // preds1 are the nodes with a path to v1, common are the nodes with a path to a successor of v1.
+                todo.reset();
+                todo.push_back(v2);
+                preds2.reset();
+                preds2.insert(v2);
+                for (unsigned i = 0; i < todo.size(); ++i) {
+                    theory_var s = todo[i];
+                    if (i > 0 && preds1.contains(s))
+                        continue;
+                    if (i > 0 && common.contains(s)) {
+                        VERIFY(g.reachable(s, succs1, visited, w));
+                        if (!add_edge(s))
+                            return l_false;
+                        // s and the nodes below it have a path to v1 now.
+                        todo2.reset();
+                        todo2.push_back(s);
+                        preds1.insert(s);
+                        add_preds(todo2, preds1);
+                        continue;
+                    }
+                    for (edge_id e : g.get_in_edges(s)) {
+                        theory_var p = g.get_source(e);
+                        if (!g.is_enabled(e) || preds2.contains(p))
+                            continue;
+                        if (todo.size() == 1) {
+                            // v2 has a predecessor: the sets are needed.
+                            todo2.reset();
+                            todo2.push_back(v1);
+                            preds1.reset();
+                            preds1.insert(v1);
+                            add_preds(todo2, preds1);
+                            todo2.reset();
+                            for (unsigned v : succs1)
+                                todo2.push_back(v);
+                            common = succs1;
+                            common |= preds1;
+                            add_preds(todo2, common);
+                        }
+                        preds2.insert(p);
+                        todo.push_back(p);
+                    }
+                }
             }
-
         }
         return l_true;
+    }
+
+    /**
+       \brief the model of a tree order is a forest. Its nodes are the equivalence classes of the
+       theory variables, and R(x,y) holds iff the class of x is the class of y or one of its ancestors.
+     */
+    struct theory_special_relations::forest {
+        // v1 and v2 are in different predecessors of the class of w, and v1 -> w is an edge.
+        // The edge of v2 enters the class at another node. Either node can be used as w: they are equal.
+        struct choice {
+            theory_var m_v1, m_v2, m_w;
+        };
+        unsigned_vector m_class;   // theory variable -> class
+        unsigned_vector m_parent;  // class -> parent, UINT_MAX for roots
+        unsigned_vector m_choice;  // class -> the choice that set its parent, UINT_MAX if the parent is a predecessor in the graph
+        unsigned_vector m_lo;      // class -> interval [lo, hi]. It contains the intervals of the descendants,
+        unsigned_vector m_hi;      // and it is disjoint from the intervals of the other classes.
+        svector<choice> m_choices; // the predecessors that were not ordered by the graph
+
+        bool is_ancestor(unsigned c1, unsigned c2) const {
+            while (c2 != c1 && c2 != UINT_MAX)
+                c2 = m_parent[c2];
+            return c2 == c1;
+        }
+    };
+
+    /**
+       \brief create the forest for the graph of a tree order.
+
+       1. The graph is acyclic on the equivalence classes: its cycles were merged by extract_equalities.
+          The classes are processed with predecessors first.
+       2. A class is placed below the lowest of its predecessors. The predecessors have to be on one
+          branch. If two of them are not, the branch of the second one is moved below the first one.
+          It preserves the ancestors that the classes have already.
+          These choices are recorded: they are not consequences of the graph.
+       3. The classes are numbered in post-order. The interval of a class starts with the
+          number of its first descendant and ends with its own number.
+
+       The forest does not use the assignment of the graph and it does not change the graph.
+     */
+    void theory_special_relations::mk_forest(relation& r, forest& f) {
+        graph const& g = r.m_graph;
+        unsigned num_vars = r.m_uf.get_num_vars();
+        u_map<unsigned> root2class;
+        unsigned num_classes = 0;
+        for (unsigned v = 0; v < num_vars; ++v) {
+            unsigned root = get_enode(v)->get_root()->get_owner_id(), c = num_classes;
+            if (!root2class.find(root, c))
+                root2class.insert(root, num_classes++);
+            f.m_class.push_back(c);
+        }
+
+        // the edge src -> dst enters the class of dst from the class m_class
+        struct pred {
+            unsigned   m_class;
+            theory_var m_src, m_dst;
+        };
+        vector<svector<pred>> preds(num_classes);
+        vector<unsigned_vector> succs(num_classes);
+        for (unsigned v = 0; v < num_vars; ++v) {
+            for (edge_id e : g.get_out_edges(v)) {
+                theory_var w = g.get_target(e);
+                if (!g.is_enabled(e) || static_cast<unsigned>(w) >= num_vars || f.m_class[v] == f.m_class[w])
+                    continue;
+                preds[f.m_class[w]].push_back({ f.m_class[v], static_cast<theory_var>(v), w });
+                succs[f.m_class[v]].push_back(f.m_class[w]);
+            }
+        }
+
+        unsigned_vector order, num_preds;
+        for (unsigned c = 0; c < num_classes; ++c) {
+            num_preds.push_back(preds[c].size());
+            if (preds[c].empty())
+                order.push_back(c);
+        }
+        for (unsigned i = 0; i < order.size(); ++i)
+            for (unsigned c : succs[order[i]])
+                if (--num_preds[c] == 0)
+                    order.push_back(c);
+        // There are cycles only when the model is requested before final check succeeded.
+        // The classes on cycles, and below them, are then placed in an arbitrary order.
+        for (unsigned c = 0; c < num_classes && order.size() < num_classes; ++c)
+            if (num_preds[c] > 0)
+                order.push_back(c);
+
+        f.m_parent.resize(num_classes, UINT_MAX);
+        f.m_choice.resize(num_classes, UINT_MAX);
+        bool_vector placed(num_classes, false);
+        for (unsigned c : order) {
+            pred const* lowest = nullptr;
+            for (pred const& p : preds[c]) {
+                if (!placed[p.m_class])
+                    continue;
+                if (!lowest || f.is_ancestor(lowest->m_class, p.m_class))
+                    lowest = &p;
+                else if (!f.is_ancestor(p.m_class, lowest->m_class)) {
+                    unsigned top = p.m_class;
+                    while (f.m_parent[top] != UINT_MAX && !f.is_ancestor(f.m_parent[top], lowest->m_class))
+                        top = f.m_parent[top];
+                    f.m_parent[top] = lowest->m_class;
+                    f.m_choice[top] = f.m_choices.size();
+                    f.m_choices.push_back({ lowest->m_src, p.m_src, lowest->m_dst });
+                    lowest = &p;
+                }
+            }
+            if (lowest)
+                f.m_parent[c] = lowest->m_class;
+            placed[c] = true;
+        }
+
+        vector<unsigned_vector> children(num_classes);
+        for (unsigned c = 0; c < num_classes; ++c)
+            if (f.m_parent[c] != UINT_MAX)
+                children[f.m_parent[c]].push_back(c);
+        f.m_lo.resize(num_classes, 0);
+        f.m_hi.resize(num_classes, 0);
+        unsigned next = 0;
+        svector<std::pair<unsigned, unsigned>> todo; // class, index of the child to visit next
+        for (unsigned root = 0; root < num_classes; ++root) {
+            if (f.m_parent[root] != UINT_MAX)
+                continue;
+            f.m_lo[root] = next;
+            todo.push_back({ root, 0 });
+            while (!todo.empty()) {
+                unsigned c = todo.back().first, i = todo.back().second++;
+                if (i < children[c].size()) {
+                    f.m_lo[children[c][i]] = next;
+                    todo.push_back({ children[c][i], 0 });
+                }
+                else {
+                    f.m_hi[c] = next++;
+                    todo.pop_back();
+                }
+            }
+        }
+    }
+
+    /**
+       \brief The forest of a tree order orders the predecessors of an element linearly.
+       The order is a choice when it does not follow from the graph, and the choice can be
+       inconsistent with the negative atoms. For example,
+
+          R(x,z), R(y,z), R(u,x), R(y,v), not R(u,v)
+
+       excludes R(x,y). If a negative atom not R(u,v) is false in the forest, the search decides the order:
+       for the predecessors x, y of z that were ordered by choice on the branch from u to v,
+       add the instance of the tree axiom
+
+          R(x,z) & R(y,z) => R(x,y) | R(y,x)
+
+       A branch without choices is a path of the graph. It is excluded by final_check_to.
+       The forest is a function of the graph: finalize_model_to creates the same forest.
+
+       The axioms of the other choices are sound as well, but they only add case splits.
+       Marking the new atoms as relevant and trying the other order first are for the search:
+       it is told about the order in the next propagation, and it does not repeat the order that failed.
+     */
+    lbool theory_special_relations::final_check_to_model(relation& r) {
+        if (all_of(r.m_asserted_atoms, [](atom* a) { return a->phase(); }))
+            return l_true;
+        forest f;
+        mk_forest(r, f);
+        uint_set choices;
+        bool is_model = true;
+        for (atom* a : r.m_asserted_atoms) {
+            unsigned c1 = f.m_class[a->v1()], c2 = f.m_class[a->v2()];
+            if (a->phase() || !f.is_ancestor(c1, c2))
+                continue;
+            is_model = false;
+            for (unsigned c = c2; c != c1; c = f.m_parent[c])
+                if (f.m_choice[c] != UINT_MAX)
+                    choices.insert(f.m_choice[c]);
+        }
+        if (is_model)
+            return l_true;
+        ast_manager& m = get_manager();
+        bool new_axiom = false;
+        for (unsigned idx : choices) {
+            auto const& c = f.m_choices[idx];
+            r.m_explanation.reset();
+            if (!find_path(r, c.m_v1, c.m_w) || !find_path(r, c.m_v2, c.m_w))
+                continue;
+            literal_vector lits;
+            for (literal lit : r.m_explanation)
+                lits.push_back(~lit);
+            for (bool flip : { false, true }) {
+                expr* x = get_expr(flip ? c.m_v2 : c.m_v1);
+                expr* y = get_expr(flip ? c.m_v1 : c.m_v2);
+                expr_ref atm(m.mk_app(r.decl(), x, y), m);
+                ensure_enode(atm);
+                literal lit = ctx.get_literal(atm);
+                ctx.mark_as_relevant(lit);
+                lits.push_back(lit);
+                // the forest has v1 <= v2 on a branch that violates a negative atom: try v2 <= v1 first.
+                if (flip)
+                    ctx.set_true_first_flag(lit.var());
+            }
+            TRACE(special_relations, ctx.display_literals_verbose(tout << "tree axiom ", lits) << "\n";);
+            ctx.mk_th_axiom(get_id(), lits.size(), lits.data());
+            new_axiom = true;
+        }
+        // l_undef: a negative atom is false on a branch without a choice. It is not expected, see above.
+        return new_axiom ? l_false : l_undef;
     }
 
     lbool theory_special_relations::enable(atom& a) {
@@ -641,6 +933,20 @@ namespace smt {
                     eq_justification js(ctx.mk_justification(ext_theory_eq_propagation_justification(get_id(), ctx, lits.size(), lits.data(), 0, nullptr, 
                                                                                                      x, y)));
                     ctx.assign_eq(x, y, js);
+                    // The core does not call new_eq_eh for an equality that this theory propagated.
+                    // The other relations get it here. The literals of the cycle justify it:
+                    // the literal of the equality is not assigned before the core has merged x and y.
+                    literal_vector eq_lits(lits);
+                    theory_var v1 = i, v2 = j;
+                    for (auto const& kv : m_relations) {
+                        relation& r2 = *kv.m_value;
+                        if (&r2 != &r && !r2.new_eq_eh(eq_lits, v1, v2)) {
+                            set_neg_cycle_conflict(r2);
+                            break;
+                        }
+                    }
+                    // The relations that are created later get it from m_eqs, see internalize_atom.
+                    m_eqs.push_back({ mk_eq(x->get_expr(), y->get_expr(), false), v1, v2 });
                 }
             }
             else {
@@ -816,64 +1122,6 @@ namespace smt {
         TRACE(special_relations, g.display(tout););
     }
 
-    /**
-       src1 <= i, src2 <= i, src1 != src2 => src1 !<= src2
-     */
-
-    void theory_special_relations::ensure_tree(graph& g) {
-        unsigned sz = g.get_num_nodes();
-        for (unsigned i = 0; i < sz; ++i) {
-            int_vector const& edges = g.get_in_edges(i);
-            for (unsigned j = 0; j < edges.size(); ++j) {
-                edge_id e1 = edges[j];
-                if (!g.is_enabled(e1)) continue;
-                SASSERT ((int)i == g.get_target(e1));
-                dl_var src1 = g.get_source(e1);
-                for (unsigned k = j + 1; k < edges.size(); ++k) {
-                    edge_id e2 = edges[k];
-                    if (!g.is_enabled(e2)) continue;
-                    dl_var src2 = g.get_source(e2);
-                    if (get_enode(src1)->get_root() != get_enode(src2)->get_root() && 
-                        disconnected(g, src1, src2)) {
-                        VERIFY(g.add_strict_edge(src1, src2, literal_vector()));
-                    }
-                }
-            }
-        }
-        TRACE(special_relations, g.display(tout););
-    }
-
-    bool theory_special_relations::disconnected(graph const& g, dl_var u, dl_var v) const {
-        s_integer val_u = g.get_assignment(u);
-        s_integer val_v = g.get_assignment(v);
-        if (val_u == val_v) 
-            return u != v;
-        if (val_u < val_v) {
-            std::swap(u, v);
-            std::swap(val_u, val_v);
-        }
-        SASSERT(val_u > val_v);
-        svector<dl_var> todo;
-        todo.push_back(u);
-        while (!todo.empty()) {
-            u = todo.back();
-            todo.pop_back();
-            if (u == v) {
-                return false;
-            }
-            SASSERT(g.get_assignment(u) <= val_u);
-            if (g.get_assignment(u) <= val_v) {
-                continue;
-            }
-            for (edge_id e : g.get_out_edges(u)) {
-                if (is_strict_neighbour_edge(g, e)) {
-                    todo.push_back(g.get_target(e));
-                }
-            }
-        }
-        return true;
-    }
-
     expr_ref theory_special_relations::mk_inj(relation& r, model_generator& mg) {
         ast_manager& m = get_manager();
         r.push();
@@ -919,36 +1167,6 @@ namespace smt {
         expr_ref lhs(m.mk_app(fn, m.mk_var(0, *ty)), m);
         expr_ref rhs(m.mk_app(fn, m.mk_var(1, *ty)), m);
         result = m.mk_eq(lhs, rhs);
-        return result;
-    }
-
-    expr_ref theory_special_relations::mk_interval(relation& r, model_generator& mg, unsigned_vector & lo, unsigned_vector& hi) {
-        ast_manager& m = get_manager();
-        expr_ref result(m);
-        func_decl_ref lofn(m), hifn(m);
-        arith_util arith(m);
-        func_interp* lofi = alloc(func_interp, m, 1);
-        func_interp* hifi = alloc(func_interp, m, 1);
-        sort* const* ty = r.decl()->get_domain();
-        lofn = m.mk_fresh_func_decl("lo", 1, ty, arith.mk_int());
-        hifn = m.mk_fresh_func_decl("hi", 1, ty, arith.mk_int());
-        unsigned sz = r.m_uf.get_num_vars();
-        for (unsigned i = 0; i < sz; ++i) {
-            expr* arg = get_expr(i);
-            lofi->insert_new_entry(&arg, arith.mk_numeral(rational(lo[i]), true));
-            hifi->insert_new_entry(&arg, arith.mk_numeral(rational(hi[i]), true));
-        }
-        lofi->set_else(arith.mk_numeral(rational(0), true));
-        hifi->set_else(arith.mk_numeral(rational(0), true));
-        mg.get_model().register_decl(lofn, lofi);
-        mg.get_model().register_decl(hifn, hifi);
-        expr_ref lo0(m.mk_app(lofn, m.mk_var(0, *ty)), m);
-        expr_ref lo1(m.mk_app(lofn, m.mk_var(1, *ty)), m);
-        expr_ref lower(arith.mk_le(lo0, lo1), m);
-        expr_ref hi1(m.mk_app(hifn, m.mk_var(1, *ty)), m);
-        expr_ref hi0(m.mk_app(hifn, m.mk_var(0, *ty)), m);
-        expr_ref upper(arith.mk_le(hi1, hi0), m);
-        result = m.mk_and(lower, upper);
         return result;
     }
 
@@ -1119,123 +1337,51 @@ namespace smt {
     }
 
     /**
-       \brief map each node to an interval of numbers, such that
-       the children are proper sub-intervals.
+       \brief map each element to an interval of numbers, such that the intervals of the
+       elements below it in the forest of the tree order are proper sub-intervals.
        Then the <= relation becomes interval containment.
+       The elements that are not values of theory variables are only related to themselves:
+       their interval is empty.
 
-       1. For each vertex, count the number of nodes below it in the transitive closure.
-          Store the result in num_children.
-       2. Identify each root.
-       3. Process children, assigning unique (and disjoint) intervals.
-       4. Extract interpretation.
-
-
+       The intervals are attached to the values of the equivalence classes. The classes without
+       a value have no relevant terms: the model does not fix the values of their terms.
      */
 
-    void theory_special_relations::init_model_to(relation& r, model_generator& mg) {
-        unsigned_vector num_children, lo, hi;
-        graph const& g = r.m_graph;
-        r.push();
-        ensure_strict(r.m_graph);
-        ensure_tree(r.m_graph);
-        count_children(g, num_children);
-        assign_interval(g, num_children, lo, hi);
-        expr_ref iv = mk_interval(r, mg, lo, hi);
-        r.pop(1);
-        func_interp* fi = alloc(func_interp, get_manager(), 2);
-        fi->set_else(iv);
-        mg.get_model().register_decl(r.decl(), fi);
-    }
-
-    bool theory_special_relations::is_neighbour_edge(graph const& g, edge_id edge) const {
-        CTRACE(special_relations_verbose, g.is_enabled(edge),
-              tout << edge << ": " << g.get_source(edge) << " " << g.get_target(edge) << " ";
-              tout << (g.get_assignment(g.get_target(edge)) - g.get_assignment(g.get_source(edge))) << "\n";);
-
-        return
-            g.is_enabled(edge) &&
-            g.get_assignment(g.get_source(edge)) - s_integer(1) == g.get_assignment(g.get_target(edge));
-    }
-
-    bool theory_special_relations::is_strict_neighbour_edge(graph const& g, edge_id e) const {
-        return is_neighbour_edge(g, e) && g.get_weight(e) != s_integer(0);
-    }
-
-    void theory_special_relations::count_children(graph const& g, unsigned_vector& num_children) {
-        unsigned sz = g.get_num_nodes();
-        svector<dl_var> nodes;
-        num_children.resize(sz, 0);
-        bool_vector processed(sz, false);
-        for (unsigned i = 0; i < sz; ++i) nodes.push_back(i);
-        while (!nodes.empty()) {
-            dl_var v = nodes.back();
-            if (processed[v]) {
-                nodes.pop_back();
+    void theory_special_relations::finalize_model_to(relation& r, model_generator& mg) {
+        ast_manager& m = get_manager();
+        arith_util arith(m);
+        forest f;
+        mk_forest(r, f);
+        sort* const* ty = r.decl()->get_domain();
+        func_decl_ref lofn(m.mk_fresh_func_decl("lo", 1, ty, arith.mk_int()), m);
+        func_decl_ref hifn(m.mk_fresh_func_decl("hi", 1, ty, arith.mk_int()), m);
+        func_interp* lofi = alloc(func_interp, m, 1);
+        func_interp* hifi = alloc(func_interp, m, 1);
+        for (unsigned v = 0; v < f.m_class.size(); ++v) {
+            app* val = nullptr;
+            // the theory variables are shared by all relations, also by the relations over other sorts.
+            if (get_enode(v)->get_expr()->get_sort() != *ty)
                 continue;
-            }
-            unsigned nc = 1;
-            bool all_p = true;
-            for (edge_id e : g.get_out_edges(v)) {
-                if (is_strict_neighbour_edge(g, e)) {
-                    dl_var dst = g.get_target(e);
-                    TRACE(special_relations, tout << v << " -> " << dst << "\n";);
-                    if (!processed[dst]) {
-                        all_p = false;
-                        nodes.push_back(dst);
-                    }
-                    nc += num_children[dst];
-                }
-            }
-            if (all_p) {
-                nodes.pop_back();
-                num_children[v] = nc;
-                processed[v] = true;
-            }
+            if (!mg.get_root2value().find(get_enode(v)->get_root(), val))
+                continue;
+            expr* arg = val;
+            if (lofi->get_entry(&arg))
+                continue;
+            unsigned c = f.m_class[v];
+            lofi->insert_new_entry(&arg, arith.mk_numeral(rational(f.m_lo[c]), true));
+            hifi->insert_new_entry(&arg, arith.mk_numeral(rational(f.m_hi[c]), true));
         }
-        TRACE(special_relations,
-              for (unsigned i = 0; i < sz; ++i) {
-                  tout << i << ": " << num_children[i] << "\n";
-              });
-    }
-
-    void theory_special_relations::assign_interval(graph const& g, unsigned_vector const& num_children, unsigned_vector& lo, unsigned_vector& hi) {
-        svector<dl_var> nodes;
-        unsigned sz = g.get_num_nodes();
-        lo.resize(sz, 0);
-        hi.resize(sz, 0);
-        unsigned offset = 0;
-        for (unsigned i = 0; i < sz; ++i) {
-            bool is_root = true;
-            int_vector const& edges = g.get_in_edges(i);
-            for (edge_id e_id : edges) {
-                is_root &= !g.is_enabled(e_id);
-            }
-            if (is_root) {
-                lo[i] = offset;
-                hi[i] = offset + num_children[i] - 1;
-                offset = hi[i] + 1;
-                nodes.push_back(i);
-            }
-        }
-        while (!nodes.empty()) {
-            dl_var v = nodes.back();
-            int_vector const& edges = g.get_out_edges(v);
-            unsigned l = lo[v];
-            unsigned h = hi[v];
-            (void)h;
-            nodes.pop_back();
-            for (unsigned i = 0; i < edges.size(); ++i) {
-                SASSERT(l <= h);
-                if (is_strict_neighbour_edge(g, edges[i])) {
-                    dl_var dst = g.get_target(edges[i]);
-                    lo[dst] = l;
-                    hi[dst] = l + num_children[dst] - 1;
-                    l = hi[dst] + 1;
-                    nodes.push_back(dst);
-                }
-            }
-            SASSERT(l == h);
-        }
+        lofi->set_else(arith.mk_numeral(rational(0), true));
+        hifi->set_else(arith.mk_numeral(rational(-1), true));
+        mg.get_model().register_decl(lofn, lofi);
+        mg.get_model().register_decl(hifn, hifi);
+        expr_ref x(m.mk_var(0, *ty), m), y(m.mk_var(1, *ty), m);
+        expr_ref lox(m.mk_app(lofn.get(), x.get()), m), hix(m.mk_app(hifn.get(), x.get()), m);
+        expr_ref loy(m.mk_app(lofn.get(), y.get()), m), hiy(m.mk_app(hifn.get(), y.get()), m);
+        expr_ref nested(m.mk_and(arith.mk_le(lox, loy), arith.mk_le(hiy, hix), arith.mk_le(loy, hiy)), m);
+        func_interp* fi = alloc(func_interp, m, 2);
+        fi->set_else(m.mk_or(m.mk_eq(x, y), nested));
+        mg.get_model().register_decl(r.decl(), fi);
     }
 
     /**
@@ -1370,7 +1516,7 @@ namespace smt {
                 init_model_plo(*kv.m_value, m);
                 break;
             case sr_to:
-                init_model_to(*kv.m_value, m);
+                // built by finalize_model from the values of the equivalence classes.
                 break;
             case sr_po:
                 // finalize_model creates the model when it is checked against quantifiers
@@ -1388,11 +1534,14 @@ namespace smt {
     }
 
     void theory_special_relations::finalize_model(model_generator & mg) {
-        // the partial orders come first: the closure of a partial order is the order itself,
+        // the partial orders and tree orders come first: the closure of an order is the order itself,
         // init_model_tc refers to its interpretation.
-        for (auto const& kv : m_relations)
+        for (auto const& kv : m_relations) {
             if (kv.m_value->m_property == sr_po && ctx.internalized_quantifiers())
                 finalize_model_po(*kv.m_value, mg);
+            else if (kv.m_value->m_property == sr_to)
+                finalize_model_to(*kv.m_value, mg);
+        }
         func_decl_set done;
         for (auto const& kv : m_relations)
             if (kv.m_value->m_property == sr_tc)

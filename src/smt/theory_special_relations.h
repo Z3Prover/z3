@@ -119,6 +119,7 @@ namespace smt {
             void pop(unsigned num_scopes);
             void ensure_var(theory_var v);
             bool new_eq_eh(literal l, theory_var v1, theory_var v2);
+            bool new_eq_eh(literal_vector const& ls, theory_var v1, theory_var v2);
             void operator()(literal_vector const & ex) {
                 m_explanation.append(ex);
             }
@@ -154,6 +155,7 @@ namespace smt {
         lbool final_check_lo(relation& r);
         lbool final_check_plo(relation& r);
         lbool final_check_to(relation& r);
+        lbool final_check_to_model(relation& r);
         lbool final_check_tc(relation& r);
         lbool final_check_tc_neg(relation& r);
         lbool propagate(relation& r);
@@ -165,26 +167,22 @@ namespace smt {
         lbool  propagate_po(atom& a); 
         lbool  propagate_tc(atom& a); 
         theory_var mk_var(expr* e);
-        void count_children(graph const& g, unsigned_vector& num_children);
         void ensure_strict(graph& g);
-        void ensure_tree(graph& g);
-        void assign_interval(graph const& g, unsigned_vector const& num_children, unsigned_vector& lo, unsigned_vector& hi);
+        struct forest;
+        void mk_forest(relation& r, forest& f);
+        bool find_path(relation& r, theory_var src, theory_var dst);
         expr_ref mk_inj(relation& r, model_generator& m);
         expr_ref mk_class(relation& r, model_generator& m);
-        expr_ref mk_interval(relation& r, model_generator& mg, unsigned_vector & lo, unsigned_vector& hi);
         void init_model_lo(relation& r, model_generator& m);
-        void init_model_to(relation& r, model_generator& m);
         void init_model_po(relation& r, model_generator& m, bool is_reflexive);
         void finalize_model_po(relation& r, model_generator& m);
+        void finalize_model_to(relation& r, model_generator& m);
         void init_model_plo(relation& r, model_generator& m);
         void init_model_tc(func_decl* tcf, model_generator& m, func_decl_set& done);
         func_interp* mk_tc_table(func_decl* f, proto_model& mdl);
         bool has_table_model(func_decl* f, proto_model& mdl) const;
         bool is_reflexive_tc(func_decl* tcf) const;
         bool is_transitive(func_decl* f) const;
-        bool is_neighbour_edge(graph const& g, edge_id id) const;
-        bool is_strict_neighbour_edge(graph const& g, edge_id id) const;
-        bool disconnected(graph const& g, dl_var u, dl_var v) const;
 
         literal mk_literal(expr* _e);
         enode* ensure_enode(expr* e);
