@@ -32,6 +32,7 @@ namespace recfun {
         m_util(m_plugin.u()), 
         m_disabled_guards(m),
         m_enabled_guards(m),
+        m_guards(m),
         m_preds(m) {
     }    
 
@@ -47,6 +48,44 @@ namespace recfun {
         for (auto & kv : m_guard2pending) 
             dealloc(kv.m_value);
         m_guard2pending.reset();
+        m_guards.reset();
+        m_guard_user_scopes.reset();
+    }
+
+    /**
+     * Guards persist across backtracking during search: add_assumptions and should_research
+     * consult them in the next round. Guards introduced within a user scope that is popped
+     * are stale: their case axioms are gone, and the recursive definitions they refer to may
+     * have been removed (get_case_def has no entry for the case predicate) or replaced by
+     * definitions with the same func_decl and case predicates (the pending guard conditions
+     * belong to the old definition). See also theory_recfun::pop_scope_eh.
+     *
+     * User scopes are the outermost scopes. A guard introduced when there were k user scopes
+     * is therefore stale when fewer than k scopes remain, and a pop during search never
+     * leaves fewer scopes than there are user scopes.
+     */
+    void solver::pop(unsigned n) {
+        th_euf_solver::pop(n);
+        // The scopes of a theory solver are the user scopes followed by the search scopes, so
+        // the scope count falls below a recorded user scope count exactly when that user scope
+        // is popped.
+        unsigned num_scopes = m_num_scopes + m_var2enode_lim.size();
+        SASSERT(num_scopes >= s().num_user_scopes());
+        while (!m_guards.empty() && m_guard_user_scopes.back() > num_scopes) {
+            // Only a user pop drops a guard.
+            SASSERT(m_guard_user_scopes.back() > s().num_user_scopes());
+            expr* g = m_guards.back();
+            m_disabled_guards.erase(g);
+            m_enabled_guards.erase(g);
+            expr_ref_vector* pending = nullptr;
+            if (m_guard2pending.find(g, pending)) {
+                dealloc(pending);
+                m_guard2pending.erase(g);
+            }
+            m_guards.pop_back();
+            m_guard_user_scopes.pop_back();
+        }
+        SASSERT(m_guards.size() == m_guard2pending.size());
     }
 
     expr_ref solver::apply_args(vars const & vars, expr_ref_vector const & args, expr * e) {
@@ -144,6 +183,8 @@ namespace recfun {
         core.push_back(guard);
         if (!m_guard2pending.contains(guard)) {
             m_disabled_guards.push_back(guard);
+            m_guards.push_back(guard);
+            m_guard_user_scopes.push_back(s().num_user_scopes());
             m_guard2pending.insert(guard, alloc(expr_ref_vector, guards));
         }
         TRACEFN("add clause\n" << core);
