@@ -22,7 +22,8 @@ import run_swarm_scope
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / "tools/checker_modules.json").read_text(encoding="utf-8"))
-OUTSIDE_CLOSURE = ["Z3ObservationalProof.fst"]
+OUTSIDE_CLOSURE = ["glue/proof/Z3.Proof.Observation.Soundness.fsti",
+                   "glue/proof/Z3.Proof.Observation.Soundness.fst"]
 
 
 def closure(*extra, without=OUTSIDE_CLOSURE):
@@ -63,6 +64,16 @@ def dep_output(directory, files, interfaces):
 
 
 class DependencyOutputTests(unittest.TestCase):
+    def test_source_search_paths_exclude_archived_audits(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            for name in ('ast/Z3.Ast.Syntax.fst', 'theories/bv/Z3.Bv.Syntax.fst', 'audits/Old.fst'):
+                path = directory / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            self.assertCountEqual(checker_scope.source_directories(directory),
+                                  [directory, directory / 'ast', directory / 'theories/bv'])
+
     def test_verification_closure_includes_hidden_implementations_and_their_dependencies(self):
         with tempfile.TemporaryDirectory() as directory:
             for name in ('Api.fst', 'Helper.fst'):
@@ -75,99 +86,108 @@ class DependencyOutputTests(unittest.TestCase):
             self.assertEqual(result, closure | {'Api.fst', 'Helper.fsti', 'Helper.fst'})
             self.assertEqual(discover.call_args.args[0][-2:], ['Api.fst', 'Helper.fst'])
 
+    def test_verification_closure_rejects_nonprogressing_dependency_analysis(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / 'theory').mkdir()
+            (directory / 'theory' / 'Api.fst').touch()
+            with mock.patch.object(checker_scope, 'dependency_closure', return_value={'theory/Api.fsti'}):
+                with self.assertRaisesRegex(RuntimeError, 'omitted requested implementations: theory/Api.fst'):
+                    checker_scope.verification_closure(['fstar', '--dep', 'full', 'theory/Api.fsti'], directory)
+
     def test_reads_only_this_directorys_sources_from_the_file_lists(self):
         output = dep_output(
             ROOT,
-            ["/opt/fstar/lib/fstar/ulib/FStar.List.Tot.Base.fst", "Z3List.fst",
-             str(ROOT / "Z3NativeProof.fst"), str(ROOT / "audits/Z3Elsewhere.fst")],
-            ["/opt/fstar/lib/fstar/ulib/FStar.All.fsti", "Z3Native.fsti"],
+            ["/opt/fstar/lib/fstar/ulib/FStar.List.Tot.Base.fst", "util/Z3.Util.List.fst",
+             str(ROOT / "glue/native/Z3.Native.Proof.fst"), str(ROOT / "audits/Z3Elsewhere.fst")],
+            ["/opt/fstar/lib/fstar/ulib/FStar.All.fsti", "glue/native/Z3.Native.Api.fsti"],
         )
         self.assertEqual(checker_scope.dependency_files(output, ROOT),
-                         {"Z3List.fst", "Z3NativeProof.fst", "Z3Native.fsti"})
+                         {"util/Z3.Util.List.fst", "glue/native/Z3.Native.Proof.fst", "glue/native/Z3.Native.Api.fsti"})
 
     def test_crlf_output_is_accepted(self):
-        output = dep_output(ROOT, ["Z3List.fst", "Z3AstTheory.fst"], ["Z3Native.fsti"])
+        output = dep_output(ROOT, ["util/Z3.Util.List.fst", "ast/Z3.Ast.Syntax.fst"], ["glue/native/Z3.Native.Api.fsti"])
         self.assertEqual(checker_scope.dependency_files(output.replace("\n", "\r\n"), ROOT),
-                         {"Z3List.fst", "Z3AstTheory.fst", "Z3Native.fsti"})
+                         {"util/Z3.Util.List.fst", "ast/Z3.Ast.Syntax.fst", "glue/native/Z3.Native.Api.fsti"})
 
     def test_output_without_file_lists_is_an_error(self):
         with self.assertRaisesRegex(RuntimeError, "ALL_FST_FILES"):
-            checker_scope.dependency_files("Z3List.fst.checked: \\\n\tZ3List.fst\n", ROOT)
+            checker_scope.dependency_files("util/Z3.Util.List.fst.checked: \\\n\tZ3List.fst\n", ROOT)
 
 
 @unittest.skipUnless(FSTAR, "needs F* (set FSTAR_EXE)")
 class CarrierDependencyTests(unittest.TestCase):
     def test_focused_arena_checkers_do_not_restore_retired_value_models(self):
-        dependencies = checker_scope.dependency_closure(
-            checker_scope.dependency_command(FSTAR, ["Z3FocusedArithmeticRewrite.fst",
-                                                     "Z3FocusedBvRewrite.fst"]))
-        self.assertTrue({"Z3SortedArithmetic.fst", "Z3SortedBv.fst"} <= dependencies)
+        dependencies = checker_scope.verification_closure(
+            checker_scope.dependency_command(FSTAR, ["theories/arith/Z3.Arith.RewriteDispatch.fst",
+                                                     "theories/bv/Z3.Bv.RewriteDispatch.fst"]))
+        self.assertTrue({"theories/arith/Z3.Arith.Soundness.fst", "theories/bv/Z3.Bv.Soundness.fst"} <= dependencies)
         self.assertFalse(dependencies & {"Z3ValueTheory.fst", "Z3ResolutionProofTheory.fst",
                                          "Z3UnifiedProof.fst", "Z3ArithmeticRewrite.fst",
                                          "Z3BvLemma.fst", "Z3BvAddNormalize.fst"})
 
     def test_modular_power_does_not_import_legacy_values(self):
-        for module in ("Z3IndependentModPow.fsti", "Z3IndependentModPow.fst",
-                       "Z3IndependentModOrder.fsti", "Z3IndependentModOrder.fst",
-                       "Z3IndependentModOrderTests.fst",
-                       "Z3IndependentModDivisor.fsti", "Z3IndependentModDivisor.fst",
-                       "Z3IndependentModDivisorTests.fst",
-                       "Z3IndependentPrimeDivisor.fsti", "Z3IndependentPrimeDivisor.fst",
-                       "Z3IndependentPrimeDivisorTests.fst",
-                       "Z3IndependentPrimeFactors.fsti", "Z3IndependentPrimeFactors.fst",
-                       "Z3IndependentPrimeFactorsTests.fst",
-                       "Z3IndependentCoprimePower.fsti", "Z3IndependentCoprimePower.fst",
-                       "Z3IndependentFactorPrime.fsti", "Z3IndependentFactorPrime.fst",
-                       "Z3IndependentPrimeEvidence.fsti", "Z3IndependentPrimeEvidence.fst"):
+        for module in ("theories/arith/integer/Z3.Arith.Integer.ModPow.fsti", "theories/arith/integer/Z3.Arith.Integer.ModPow.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.ModOrder.fsti", "theories/arith/integer/Z3.Arith.Integer.ModOrder.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.ModOrderTests.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.ModDivisor.fsti", "theories/arith/integer/Z3.Arith.Integer.ModDivisor.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.ModDivisorTests.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeDivisor.fsti", "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeDivisor.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeDivisorTests.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeFactors.fsti", "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeFactors.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeFactorsTests.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.CoprimePower.fsti", "theories/arith/number_theory/Z3.Arith.NumberTheory.CoprimePower.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.FactorPrime.fsti", "theories/arith/number_theory/Z3.Arith.NumberTheory.FactorPrime.fst",
+                       "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeEvidence.fsti", "theories/arith/number_theory/Z3.Arith.NumberTheory.PrimeEvidence.fst"):
             with self.subTest(module=module):
                 dependencies = checker_scope.dependency_closure(
                     checker_scope.dependency_command(FSTAR, [module]))
                 self.assertFalse(dependencies & {"Z3ValueTheory.fst", "Z3UnifiedProof.fst"})
 
     def test_independent_checker_has_no_legacy_value_dependency(self):
-        for module in ("Z3IndependentChecker.fsti", "Z3IndependentChecker.fst",
-                       "Z3IndependentCheckerTests.fst", "Z3ClauseProof.fst",
-                       "Z3SortedDistinct.fsti", "Z3SortedDistinct.fst",
-                       "Z3SortedDistinctTests.fst",
-                       "Z3SortedDistinctRoot.fsti", "Z3SortedDistinctRoot.fst",
-                       "Z3SortedDistinctRootTests.fst",
-                       "Z3IndependentDistinctReplay.fsti", "Z3IndependentDistinctReplay.fst",
-                       "Z3IndependentDistinctReplayTests.fst",
-                       "Z3IndependentSkolemReplay.fsti", "Z3IndependentSkolemReplay.fst",
-                       "Z3IndependentDependentReplay.fsti", "Z3IndependentDependentReplay.fst",
-                       "Z3IndependentBinderReplay.fsti", "Z3IndependentBinderReplay.fst",
-                       "Z3IndependentBinderElaboration.fsti", "Z3IndependentBinderElaboration.fst",
-                       "Z3IndependentDefinitionPair.fsti", "Z3IndependentDefinitionPair.fst",
-                       "Z3IndependentDefinitionModel.fsti", "Z3IndependentDefinitionModel.fst",
-                       "Z3IndependentDefinitionModelTests.fst",
-                       "Z3IndependentDefinitionInstance.fsti", "Z3IndependentDefinitionInstance.fst",
-                       "Z3IndependentDefinitionInstanceTests.fst",
-                       "Z3IndependentDefinitionEquivalence.fsti", "Z3IndependentDefinitionEquivalence.fst",
-                       "Z3IndependentDefinitionEquivalenceTests.fst",
-                       "Z3IndependentDefinitionContext.fsti", "Z3IndependentDefinitionContext.fst",
-                       "Z3IndependentDefinitionContextTests.fst",
-                       "Z3IndependentDefinitionContextEquivalence.fsti",
-                       "Z3IndependentDefinitionContextEquivalence.fst",
-                       "Z3IndependentDefinitionContextEquivalenceTests.fst",
-                       "Z3IndependentDefinitionNnf.fsti", "Z3IndependentDefinitionNnf.fst",
-                       "Z3IndependentDefinitionNnfTests.fst",
-                       "Z3IndependentDefinitionRoot.fsti", "Z3IndependentDefinitionRoot.fst",
-                       "Z3IndependentDefinitionSkolem.fsti", "Z3IndependentDefinitionSkolem.fst",
-                       "Z3IndependentDefinitionSkolemTests.fst",
-                       "Z3IndependentDefinitionDocument.fsti", "Z3IndependentDefinitionDocument.fst",
-                       "Z3IndependentDefinitionNnfDocument.fsti", "Z3IndependentDefinitionNnfDocument.fst",
-                       "Z3IndependentDefinitionNnfDocumentTests.fst",
-                       "Z3IndependentFiniteFieldReplay.fsti", "Z3IndependentFiniteFieldReplay.fst",
-                       "Z3IndependentFiniteFieldRoot.fsti", "Z3IndependentFiniteFieldRoot.fst", "Z3IndependentFiniteFieldRootTests.fst",
-                       "Z3IndependentFiniteFieldDocument.fsti", "Z3IndependentFiniteFieldDocument.fst",
-                       "Z3IndependentSkolemModel.fsti", "Z3IndependentSkolemModel.fst",
-                       "Z3IndependentDefinitionSkolemReplay.fsti",
-                       "Z3IndependentDefinitionSkolemReplay.fst",
-                       "Z3IndependentDefinitionSkolemDocument.fsti",
-                       "Z3IndependentDefinitionSkolemDocument.fst",
-                       "Z3IndependentSkolemRoot.fsti", "Z3IndependentSkolemRoot.fst",
-                       "Z3NativeProof.fst", "Z3IndependentNative.fsti",
-                       "Z3IndependentNative.fst"):
+        for module in ("glue/checker/Z3.Checker.Main.fsti", "glue/checker/Z3.Checker.Main.fst",
+                       "glue/checker/Z3.Checker.MainTests.fst", "glue/proof/Z3.Proof.ClauseSoundness.fst",
+                       "glue/proof/Z3.Proof.DistinctSoundness.fsti", "glue/proof/Z3.Proof.DistinctSoundness.fst",
+                       "glue/proof/Z3.Proof.DistinctSoundnessTests.fst",
+                       "glue/proof/Z3.Proof.DistinctRoot.fsti", "glue/proof/Z3.Proof.DistinctRoot.fst",
+                       "glue/proof/Z3.Proof.DistinctRootTests.fst",
+                       "glue/proof/Z3.Proof.DistinctReplay.fsti", "glue/proof/Z3.Proof.DistinctReplay.fst",
+                       "glue/proof/Z3.Proof.DistinctReplayTests.fst",
+                       "theories/quantifier/Z3.Quantifier.SkolemReplay.fsti", "theories/quantifier/Z3.Quantifier.SkolemReplay.fst",
+                       "glue/proof/Z3.Proof.DependentReplay.fsti", "glue/proof/Z3.Proof.DependentReplay.fst",
+                       "glue/proof/Z3.Proof.BinderReplay.fsti", "glue/proof/Z3.Proof.BinderReplay.fst",
+                       "glue/proof/Z3.Proof.BinderElaboration.fsti", "glue/proof/Z3.Proof.BinderElaboration.fst",
+                       "glue/definition/Z3.Definition.Pair.fsti", "glue/definition/Z3.Definition.Pair.fst",
+                       "glue/definition/Z3.Definition.Model.fsti", "glue/definition/Z3.Definition.Model.fst",
+                       "glue/definition/Z3.Definition.ModelTests.fst",
+                       "glue/definition/Z3.Definition.Instance.fsti", "glue/definition/Z3.Definition.Instance.fst",
+                       "glue/definition/Z3.Definition.InstanceTests.fst",
+                       "glue/definition/Z3.Definition.Equivalence.fsti", "glue/definition/Z3.Definition.Equivalence.fst",
+                       "glue/definition/Z3.Definition.EquivalenceTests.fst",
+                       "glue/definition/Z3.Definition.Context.fsti", "glue/definition/Z3.Definition.Context.fst",
+                       "glue/definition/Z3.Definition.ContextTests.fst",
+                       "glue/definition/Z3.Definition.ContextEquivalence.fsti",
+                       "glue/definition/Z3.Definition.ContextEquivalence.fst",
+                       "glue/definition/Z3.Definition.ContextEquivalenceTests.fst",
+                       "glue/definition/Z3.Definition.Nnf.fsti", "glue/definition/Z3.Definition.Nnf.fst",
+                       "glue/definition/Z3.Definition.NnfTests.fst",
+                       "glue/definition/Z3.Definition.Root.fsti", "glue/definition/Z3.Definition.Root.fst",
+                       "glue/definition/Z3.Definition.Skolem.fsti", "glue/definition/Z3.Definition.Skolem.fst",
+                       "glue/definition/Z3.Definition.SkolemTests.fst",
+                       "glue/definition/Z3.Definition.Document.fsti", "glue/definition/Z3.Definition.Document.fst",
+                       "glue/definition/Z3.Definition.NnfDocument.fsti", "glue/definition/Z3.Definition.NnfDocument.fst",
+                       "glue/definition/Z3.Definition.NnfDocumentTests.fst",
+                       "theories/finite_field/Z3.FiniteField.Replay.fsti", "theories/finite_field/Z3.FiniteField.Replay.fst",
+                       "theories/finite_field/Z3.FiniteField.Root.fsti", "theories/finite_field/Z3.FiniteField.Root.fst", "theories/finite_field/Z3.FiniteField.RootTests.fst",
+                       "theories/finite_field/Z3.FiniteField.Document.fsti", "theories/finite_field/Z3.FiniteField.Document.fst",
+                       "theories/quantifier/Z3.Quantifier.SkolemModel.fsti", "theories/quantifier/Z3.Quantifier.SkolemModel.fst",
+                       "glue/definition/Z3.Definition.SkolemReplay.fsti",
+                       "glue/definition/Z3.Definition.SkolemReplay.fst",
+                       "glue/definition/Z3.Definition.SkolemDocument.fsti",
+                       "glue/definition/Z3.Definition.SkolemDocument.fst",
+                       "theories/quantifier/Z3.Quantifier.SkolemRoot.fsti", "theories/quantifier/Z3.Quantifier.SkolemRoot.fst",
+                       "glue/native/Z3.Native.Proof.fst", "glue/native/Z3.Native.Checker.fsti",
+                       "glue/native/Z3.Native.Checker.fst"):
             with self.subTest(module=module):
                 dependencies = checker_scope.dependency_closure(
                     checker_scope.dependency_command(FSTAR, [module]))
@@ -175,89 +195,89 @@ class CarrierDependencyTests(unittest.TestCase):
 
     def test_sorted_vacuity_does_not_depend_on_nnf_replay(self):
         dependencies = checker_scope.dependency_closure(
-            checker_scope.dependency_command(FSTAR, ["Z3QuantifierVacuitySorted.fst"]))
-        self.assertNotIn("Z3NnfReplay.fst", dependencies)
+            checker_scope.dependency_command(FSTAR, ["theories/quantifier/Z3.Quantifier.VacuitySoundness.fst"]))
+        self.assertNotIn("theories/quantifier/Z3.Quantifier.NnfReplay.fst", dependencies)
 
     def test_carrier_independent_foundations_do_not_import_legacy_values(self):
-        for module in ("Z3OperatorTags.fst", "Z3CanonicalOps.fst", "Z3ClausalSemantics.fst",
-                       "Z3ObservationalSemantics.fst", "Z3ClauseSyntax.fst",
-                       "Z3ExprScope.fst", "Z3GroundScope.fst", "Z3DocumentScope.fst", "Z3SortedInstantiation.fst", "Z3DefinitionSyntax.fst", "Z3DefinitionExpansionScope.fst", "Z3DefinitionExpansionScopeTests.fst", "Z3DefinitionRecognition.fst", "Z3DefinitionRecognitionScope.fst", "Z3DefinitionRecognitionScopeTests.fst", "Z3DefinitionScope.fst", "Z3DefinitionScopeTests.fst",
-                       "Z3ExprBinding.fst", "Z3Substitution.fst", "Z3CommutativitySyntax.fst", "Z3SortedCommutativity.fst", "Z3SortedCommutativityTests.fst", "Z3QuantifierNnfSyntax.fst", "Z3QuantifierPullSyntax.fst", "Z3QuantifierVacuitySyntax.fst", "Z3QuantifierVacuitySemantics.fst", "Z3QuantifierVacuityScope.fst", "Z3QuantifierVacuitySorted.fst",
-                       "Z3QuantifierInstantiationSyntax.fst", "Z3QuantifierInstantiationSyntaxTests.fst",
-                       "Z3SubstitutionTests.fst", "Z3DatatypeSyntax.fst", "Z3DatatypeValue.fst",
-                       "Z3DatatypeSignature.fst", "Z3SortedInteger.fst", "Z3SortedSemantics.fst",
-                       "Z3SortedQuantifier.fst", "Z3SortedQuantifierInstantiation.fst",
-                       "Z3SortedQuantifierInstantiationTests.fst", "Z3BooleanSyntax.fst",
-                       "Z3BooleanSyntaxTests.fst", "Z3DistinctAst.fst", "Z3DistinctAstTests.fst", "Z3SortedDatatype.fst",
-                       "Z3DatatypeValueTests.fst", "Z3DatatypeNativeModelTests.fst",
-                       "Z3SkolemSyntax.fst", "Z3SkolemSyntaxTests.fst",
-                       "Z3SortedSkolem.fst", "Z3SortedDependentSkolem.fst",
-                       "Z3SortedSkolemTests.fst", "Z3PolynomialSemantics.fst",
-                       "Z3ArithmeticSyntax.fst", "Z3SortedArithmetic.fst",
-                       "Z3IntegerDivisionSyntax.fst", "Z3IntegerRewriteSyntax.fst", "Z3ConditionalRewriteSyntax.fst", "Z3ArithmeticFactorSyntax.fst", "Z3LpReplaySyntax.fst", "Z3SortedIntDivision.fst", "Z3SortedReal.fst",
-                       "Z3SortedRealLinear.fst", "Z3SortedRealOrder.fst",
-                       "Z3SortedRealProduct.fst", "Z3SortedRealTests.fst", "Z3SortedRealReplayTests.fst",
-                       "Z3SortedRealProductTests.fst", "Z3TypedRoot.fst",
-                       "Z3BooleanRewriteSyntax.fst", "Z3SortedBooleanRewrite.fst",
-                       "Z3SortedBooleanRewriteTests.fst",
-                       "Z3ArraySyntax.fst", "Z3ArrayEqualitySyntax.fst", "Z3SortedArray.fst",
-                       "Z3SortedArrayTests.fst", "Z3SortedArrayEquality.fst",
-                       "Z3BvSyntax.fst", "Z3BvFreshSyntax.fst", "Z3BvFreshScope.fst", "Z3BvFreshScopeTests.fst", "Z3SortedBv.fst", "Z3SortedBvTests.fst",
-                       "Z3SortedFiniteField.fst", "Z3FiniteFieldCertificate.fst", "Z3LpGomorySyntax.fst", "Z3TheoryNormalizeSyntax.fst", "Z3UnifiedProofSyntax.fst", "Z3HypothesisSemantics.fst", "Z3HypothesisSemanticsTests.fst", "Z3RelationalReachability.fst", "Z3RelationalReachabilityTests.fst", "Z3CongruenceSyntax.fst", "Z3RelationalRuleSyntax.fst", "Z3ModusPonensSyntax.fst", "Z3ModusPonensSyntaxTests.fst", "Z3SortedRelational.fst", "Z3SortedRelationalTests.fst", "Z3SortedLeafFacts.fst", "Z3SortedLeafFactsTests.fst", "Z3SortedHypothesisSemantics.fst", "Z3SortedLemmaFacts.fst", "Z3SortedLemmaFactsTests.fst", "Z3SortedModusPonens.fst", "Z3SortedModusPonensTests.fst", "Z3UnifiedNode.fst", "Z3UnifiedNodeTests.fst", "Z3DocumentSyntax.fst", "Z3DocumentPreparation.fst", "Z3DocumentFactSemantics.fst", "Z3DocumentReplay.fst", "Z3DocumentReplaySemantics.fst", "Z3DocumentReplaySemanticsTests.fst", "Z3BinderScopeSyntax.fst", "Z3BinderScopeIndependent.fst", "Z3NnfReplay.fst", "Z3SortedProof.fst", "Z3SortedProofTests.fst", "Z3SortedRootDocument.fst",
-                       "Z3SortedBinding.fst", "Z3SortedBindingTests.fst",
-                       "Z3LambdaSyntax.fst", "Z3LambdaSyntaxTests.fst",
-                       "Z3SortedLambda.fst", "Z3SortedLambdaTests.fst", "Z3SortedLambdaEquality.fst",
-                       "Z3SortedLambdaEqualityTests.fst",
-                       "Z3SortedLambdaRootTests.fst",
-                       "Z3SortedQuantifierInstantiationRootTests.fst",
-                       "Z3ObservationalSyntax.fst", "Z3ObservationalProof.fst",
-                       "Z3ObservationalSemanticsTests.fst"):
+        for module in ("ast/Z3.Ast.Tags.fst", "ast/Z3.Ast.Operators.fst", "glue/proof/Z3.Proof.ClausalSemantics.fst",
+                       "glue/proof/Z3.Proof.Observation.Semantics.fst", "glue/proof/Z3.Proof.Clause.fst",
+                       "ast/Z3.Ast.Scope.fst", "ast/Z3.Ast.GroundScope.fst", "glue/document/Z3.Document.Scope.fst", "semantics/Z3.Semantics.Instantiation.fst", "glue/definition/Z3.Definition.Syntax.fst", "glue/definition/Z3.Definition.ExpansionScope.fst", "glue/definition/Z3.Definition.ExpansionScopeTests.fst", "glue/definition/Z3.Definition.Recognition.fst", "glue/definition/Z3.Definition.RecognitionScope.fst", "glue/definition/Z3.Definition.RecognitionScopeTests.fst", "glue/definition/Z3.Definition.Scope.fst", "glue/definition/Z3.Definition.ScopeTests.fst",
+                       "ast/Z3.Ast.Binding.fst", "ast/Z3.Ast.Substitution.fst", "glue/proof/Z3.Proof.Commutativity.fst", "glue/proof/Z3.Proof.CommutativitySoundness.fst", "glue/proof/Z3.Proof.CommutativitySoundnessTests.fst", "theories/quantifier/Z3.Quantifier.Nnf.fst", "theories/quantifier/Z3.Quantifier.Pull.fst", "theories/quantifier/Z3.Quantifier.Vacuity.fst", "theories/quantifier/Z3.Quantifier.VacuitySemantics.fst", "theories/quantifier/Z3.Quantifier.VacuityScope.fst", "theories/quantifier/Z3.Quantifier.VacuitySoundness.fst",
+                       "theories/quantifier/Z3.Quantifier.Instantiation.fst", "theories/quantifier/Z3.Quantifier.InstantiationTests.fst",
+                       "ast/Z3.Ast.SubstitutionTests.fst", "theories/datatype/Z3.Datatype.Syntax.fst", "theories/datatype/Z3.Datatype.Value.fst",
+                       "theories/datatype/Z3.Datatype.Signature.fst", "theories/arith/integer/Z3.Arith.Integer.Semantics.fst", "semantics/Z3.Semantics.Core.fst",
+                       "theories/quantifier/Z3.Quantifier.Semantics.fst", "theories/quantifier/Z3.Quantifier.InstantiationSoundness.fst",
+                       "theories/quantifier/Z3.Quantifier.InstantiationSoundnessTests.fst", "theories/boolean/Z3.Bool.Syntax.fst",
+                       "theories/boolean/Z3.Bool.SyntaxTests.fst", "glue/proof/Z3.Proof.Distinct.fst", "glue/proof/Z3.Proof.DistinctTests.fst", "theories/datatype/Z3.Datatype.Soundness.fst",
+                       "theories/datatype/Z3.Datatype.ValueTests.fst", "theories/datatype/Z3.Datatype.NativeModelTests.fst",
+                       "theories/quantifier/Z3.Quantifier.Skolem.fst", "theories/quantifier/Z3.Quantifier.SkolemTests.fst",
+                       "theories/quantifier/Z3.Quantifier.SkolemSoundness.fst", "theories/quantifier/Z3.Quantifier.DependentSkolem.fst",
+                       "theories/quantifier/Z3.Quantifier.SkolemSoundnessTests.fst", "theories/arith/Z3.Arith.Polynomial.fst",
+                       "theories/arith/Z3.Arith.Syntax.fst", "theories/arith/Z3.Arith.Soundness.fst",
+                       "theories/arith/integer/Z3.Arith.Integer.Division.fst", "theories/arith/integer/Z3.Arith.Integer.Rewrite.fst", "glue/proof/Z3.Proof.ConditionalRewrite.fst", "theories/arith/Z3.Arith.Factor.fst", "theories/arith/linear/Z3.Arith.Linear.ReplaySyntax.fst", "theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fst", "theories/arith/real/Z3.Arith.Real.Semantics.fst",
+                       "theories/arith/real/Z3.Arith.Real.Linear.fst", "theories/arith/real/Z3.Arith.Real.Order.fst",
+                       "theories/arith/real/Z3.Arith.Real.Product.fst", "theories/arith/real/Z3.Arith.Real.SemanticsTests.fst", "theories/arith/real/Z3.Arith.Real.ReplayTests.fst",
+                       "theories/arith/real/Z3.Arith.Real.ProductTests.fst", "semantics/Z3.Semantics.Model.fst",
+                       "theories/boolean/Z3.Bool.Rewrite.fst", "theories/boolean/Z3.Bool.Soundness.fst",
+                       "theories/boolean/Z3.Bool.SoundnessTests.fst",
+                       "theories/array/Z3.Array.Syntax.fst", "theories/array/Z3.Array.EqualitySyntax.fst", "theories/array/Z3.Array.Soundness.fst",
+                       "theories/array/Z3.Array.SoundnessTests.fst", "theories/array/Z3.Array.EqualitySoundness.fst",
+                       "theories/bv/Z3.Bv.Syntax.fst", "theories/bv/Z3.Bv.FreshSyntax.fst", "theories/bv/Z3.Bv.FreshScope.fst", "theories/bv/Z3.Bv.FreshScopeTests.fst", "theories/bv/Z3.Bv.Soundness.fst", "theories/bv/Z3.Bv.SoundnessTests.fst",
+                       "theories/finite_field/Z3.FiniteField.Soundness.fst", "theories/finite_field/Z3.FiniteField.Certificate.fst", "theories/arith/linear/Z3.Arith.Linear.GomorySyntax.fst", "glue/proof/Z3.Proof.Normalize.fst", "glue/proof/Z3.Proof.Syntax.fst", "glue/proof/Z3.Proof.Hypotheses.fst", "glue/proof/Z3.Proof.HypothesesTests.fst", "util/Z3.Util.RelationalReachability.fst", "util/Z3.Util.RelationalReachabilityTests.fst", "glue/proof/Z3.Proof.CongruenceSyntax.fst", "glue/proof/Z3.Proof.RelationalRule.fst", "glue/proof/Z3.Proof.ModusPonens.fst", "glue/proof/Z3.Proof.ModusPonensTests.fst", "glue/proof/Z3.Proof.RelationalSoundness.fst", "glue/proof/Z3.Proof.RelationalSoundnessTests.fst", "glue/proof/Z3.Proof.LeafFacts.fst", "glue/proof/Z3.Proof.LeafFactsTests.fst", "glue/proof/Z3.Proof.HypothesesSoundness.fst", "glue/proof/Z3.Proof.LemmaFacts.fst", "glue/proof/Z3.Proof.LemmaFactsTests.fst", "glue/proof/Z3.Proof.ModusPonensSoundness.fst", "glue/proof/Z3.Proof.ModusPonensSoundnessTests.fst", "glue/proof/Z3.Proof.Node.fst", "glue/proof/Z3.Proof.NodeTests.fst", "glue/document/Z3.Document.Syntax.fst", "glue/document/Z3.Document.Preparation.fst", "glue/document/Z3.Document.FactSemantics.fst", "glue/document/Z3.Document.Replay.fst", "glue/document/Z3.Document.ReplaySemantics.fst", "glue/document/Z3.Document.ReplaySemanticsTests.fst", "glue/proof/Z3.Proof.BinderScope.fst", "glue/proof/Z3.Proof.BinderScopeSoundness.fst", "theories/quantifier/Z3.Quantifier.NnfReplay.fst", "glue/proof/Z3.Proof.Checker.fst", "glue/proof/Z3.Proof.CheckerTests.fst", "glue/document/Z3.Document.Soundness.fst",
+                       "semantics/Z3.Semantics.Binding.fst", "semantics/Z3.Semantics.BindingTests.fst",
+                       "theories/quantifier/Z3.Lambda.Syntax.fst", "theories/quantifier/Z3.Lambda.SyntaxTests.fst",
+                       "semantics/Z3.Semantics.Lambda.fst", "semantics/Z3.Semantics.LambdaTests.fst", "theories/quantifier/Z3.Lambda.EqualitySoundness.fst",
+                       "theories/quantifier/Z3.Lambda.EqualitySoundnessTests.fst",
+                       "theories/quantifier/Z3.Lambda.RootTests.fst",
+                       "theories/quantifier/Z3.Quantifier.InstantiationRootTests.fst",
+                       "glue/proof/Z3.Proof.Observation.Syntax.fst", "glue/proof/Z3.Proof.Observation.Soundness.fst",
+                       "glue/proof/Z3.Proof.Observation.SemanticsTests.fst"):
             with self.subTest(module=module):
                 dependencies = checker_scope.dependency_closure(
                     checker_scope.dependency_command(FSTAR, [module]))
-                self.assertIn("Z3AstTheory.fst", dependencies)
-                if module in {"Z3OperatorTags.fst", "Z3CanonicalOps.fst",
-                              "Z3ClausalSemantics.fst", "Z3ClauseSyntax.fst",
-                              "Z3SortedInteger.fst", "Z3SortedSemantics.fst",
-                              "Z3SortedQuantifier.fst", "Z3BooleanSyntax.fst",
-                              "Z3BooleanSyntaxTests.fst", "Z3DistinctAst.fst",
-                              "Z3SortedDatatype.fst"}:
-                    self.assertIn("Z3OperatorTags.fst", dependencies)
-                forbidden = {"Z3ValueTheory.fst", "Z3ArrayTheory.fst",
-                             "Z3SeqTheory.fst", "Z3BvTheory.fst",
+                self.assertIn("ast/Z3.Ast.Syntax.fst", dependencies)
+                if module in {"ast/Z3.Ast.Tags.fst", "ast/Z3.Ast.Operators.fst",
+                              "glue/proof/Z3.Proof.ClausalSemantics.fst", "glue/proof/Z3.Proof.Clause.fst",
+                              "theories/arith/integer/Z3.Arith.Integer.Semantics.fst", "semantics/Z3.Semantics.Core.fst",
+                              "theories/quantifier/Z3.Quantifier.Semantics.fst", "theories/boolean/Z3.Bool.Syntax.fst",
+                              "theories/boolean/Z3.Bool.SyntaxTests.fst", "glue/proof/Z3.Proof.Distinct.fst",
+                              "theories/datatype/Z3.Datatype.Soundness.fst"}:
+                    self.assertIn("ast/Z3.Ast.Tags.fst", dependencies)
+                forbidden = {"Z3ValueTheory.fst", "theories/array/Z3.Array.Semantics.fst",
+                             "theories/seq/Z3.Seq.Semantics.fst", "theories/bv/Z3.Bv.Semantics.fst",
                              "Z3ResolutionProofTheory.fst", "Z3DatatypeLemma.fst",
                              "Z3Definitions.fst", "Z3BooleanRewrite.fst",
                              "Z3BinderSubstitution.fst", "Z3QuantifierPull.fst"}
-                if module in {"Z3TypedRoot.fst", "Z3SortedRootDocument.fst", "Z3SortedRealReplayTests.fst", "Z3SortedArray.fst", "Z3SortedArrayTests.fst",
-                              "Z3SortedArrayEquality.fst", "Z3SortedFiniteField.fst",
-                              "Z3SortedLambdaRootTests.fst", "Z3SortedQuantifierInstantiationRootTests.fst",
-                              "Z3SubstitutionTests.fst", "Z3NnfReplay.fst",
-                              "Z3SortedProof.fst", "Z3SortedProofTests.fst"}:
-                    forbidden.remove("Z3ArrayTheory.fst")
-                if module in {"Z3TypedRoot.fst", "Z3SortedRootDocument.fst", "Z3SortedRealReplayTests.fst", "Z3BvSyntax.fst", "Z3SortedBv.fst",
-                              "Z3SortedBvTests.fst", "Z3SortedLambdaRootTests.fst",
-                              "Z3SortedQuantifierInstantiationRootTests.fst"}:
-                    forbidden.remove("Z3BvTheory.fst")
+                if module in {"semantics/Z3.Semantics.Model.fst", "glue/document/Z3.Document.Soundness.fst", "theories/arith/real/Z3.Arith.Real.ReplayTests.fst", "theories/array/Z3.Array.Soundness.fst", "theories/array/Z3.Array.SoundnessTests.fst",
+                              "theories/array/Z3.Array.EqualitySoundness.fst", "theories/finite_field/Z3.FiniteField.Soundness.fst",
+                              "theories/quantifier/Z3.Lambda.RootTests.fst", "theories/quantifier/Z3.Quantifier.InstantiationRootTests.fst",
+                              "ast/Z3.Ast.SubstitutionTests.fst", "theories/quantifier/Z3.Quantifier.NnfReplay.fst",
+                              "glue/proof/Z3.Proof.Checker.fst", "glue/proof/Z3.Proof.CheckerTests.fst"}:
+                    forbidden.remove("theories/array/Z3.Array.Semantics.fst")
+                if module in {"semantics/Z3.Semantics.Model.fst", "glue/document/Z3.Document.Soundness.fst", "theories/arith/real/Z3.Arith.Real.ReplayTests.fst", "theories/bv/Z3.Bv.Syntax.fst", "theories/bv/Z3.Bv.Soundness.fst",
+                              "theories/bv/Z3.Bv.SoundnessTests.fst", "theories/quantifier/Z3.Lambda.RootTests.fst",
+                              "theories/quantifier/Z3.Quantifier.InstantiationRootTests.fst"}:
+                    forbidden.remove("theories/bv/Z3.Bv.Semantics.fst")
                 self.assertFalse(dependencies & forbidden, dependencies)
 
     def test_sorted_checker_does_not_import_legacy_document_checker(self):
         dependencies = checker_scope.dependency_closure(
-            checker_scope.dependency_command(FSTAR, ["Z3SortedProof.fst"]))
-        self.assertIn("Z3DocumentPreparation.fst", dependencies)
+            checker_scope.dependency_command(FSTAR, ["glue/proof/Z3.Proof.Checker.fst"]))
+        self.assertIn("glue/document/Z3.Document.Preparation.fst", dependencies)
         self.assertFalse(dependencies & {"Z3ProofDocument.fst", "Z3UnifiedProof.fst",
                                          "Z3TheoryNormalize.fst", "Z3ValueTheory.fst"},
                          dependencies)
 
 
 class SelectionTests(unittest.TestCase):
-    roots = ["Z3SortedProof.fst", "Z3Native.fsti", "Z3NativeProof.fst"]
+    roots = ["glue/proof/Z3.Proof.Checker.fst", "glue/native/Z3.Native.Api.fsti", "glue/native/Z3.Native.Proof.fst"]
 
     def test_checker_scope_verifies_the_production_closure_in_manifest_order(self):
         modules, tests = checker_scope.select(MANIFEST, "ocaml", False, closure(), self.roots)
         self.assertEqual(modules, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
         self.assertEqual(tests, [])
-        self.assertIn("Z3SortedRealExtension.fst", modules)
-        self.assertNotIn("Z3IdTable-c.cherry.fst", modules)
+        self.assertIn("theories/arith/real/Z3.Arith.Real.ModelExtension.fst", modules)
+        self.assertNotIn("util/Z3.Util.IdTable-c.cherry.fst", modules)
 
     def test_full_scope_verifies_every_registered_module_and_test(self):
         modules, tests = checker_scope.select(MANIFEST, "ocaml", True, closure(), self.roots)
@@ -265,39 +285,41 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(tests, MANIFEST["tests"])
 
     def test_cherry_scopes_add_the_cherry_overrides_root_and_tests(self):
-        cherry = closure("Z3Cherry.fst")
-        modules, tests = checker_scope.select(MANIFEST, "cherry", False, cherry, ["Z3Cherry.fst"])
+        cherry = closure("glue/native/Z3.Native.Cherry.fsti", "glue/native/Z3.Native.Cherry.fst")
+        modules, tests = checker_scope.select(MANIFEST, "cherry", False, cherry, ["glue/native/Z3.Native.Cherry.fst"])
         self.assertEqual(modules, [m for m in MANIFEST["modules"] if m in cherry]
-                         + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"])
+                         + MANIFEST["cherry_modules"]
+                         + ["glue/native/Z3.Native.Cherry.fsti", "glue/native/Z3.Native.Cherry.fst"])
         self.assertEqual(tests, [])
-        modules, tests = checker_scope.select(MANIFEST, "cherry", True, cherry, ["Z3Cherry.fst"])
-        self.assertEqual(modules, MANIFEST["modules"] + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"])
-        self.assertEqual(tests, MANIFEST["tests"] + ["Z3CherryTests.fst"])
+        modules, tests = checker_scope.select(MANIFEST, "cherry", True, cherry, ["glue/native/Z3.Native.Cherry.fst"])
+        self.assertEqual(modules, MANIFEST["modules"] + MANIFEST["cherry_modules"]
+                         + ["glue/native/Z3.Native.Cherry.fsti", "glue/native/Z3.Native.Cherry.fst"])
+        self.assertEqual(tests, MANIFEST["tests"] + ["glue/native/Z3.Native.CherryTests.fst"])
 
     def test_a_test_module_in_the_checker_closure_fails_both_scopes(self):
         for full in (False, True):
-            with self.subTest(full=full), self.assertRaisesRegex(RuntimeError, "Z3RealPower.fst"):
-                checker_scope.select(MANIFEST, "ocaml", full, closure("Z3RealPower.fst"), self.roots)
+            with self.subTest(full=full), self.assertRaisesRegex(RuntimeError, "theories/arith/real/Z3.Arith.Real.Power.fst"):
+                checker_scope.select(MANIFEST, "ocaml", full, closure("theories/arith/real/Z3.Arith.Real.Power.fst"), self.roots)
 
     def test_an_unregistered_dependency_fails(self):
         with self.assertRaisesRegex(RuntimeError, "Z3Unregistered.fst"):
             checker_scope.select(MANIFEST, "ocaml", False, closure("Z3Unregistered.fst"), self.roots)
 
     def test_a_root_outside_the_closure_fails(self):
-        with self.assertRaisesRegex(RuntimeError, "Z3SortedProof.fst"):
+        with self.assertRaisesRegex(RuntimeError, "glue/proof/Z3.Proof.Checker.fst"):
             checker_scope.select(MANIFEST, "ocaml", False,
-                                 closure(without=OUTSIDE_CLOSURE + ["Z3SortedProof.fst"]), self.roots)
+                                 closure(without=OUTSIDE_CLOSURE + ["glue/proof/Z3.Proof.Checker.fst"]), self.roots)
 
     def test_checker_extraction_entries_are_the_closure_implementations(self):
         entries = checker_scope.extraction_entries(MANIFEST, closure(), False)
         self.assertEqual(entries, [m for m in MANIFEST["modules"]
                                    if m not in OUTSIDE_CLOSURE and not m.endswith(".fsti")])
-        self.assertNotIn("Z3Native.fsti", entries)
+        self.assertNotIn("glue/native/Z3.Native.Api.fsti", entries)
 
     def test_full_extraction_entries_are_every_registered_implementation(self):
         entries = checker_scope.extraction_entries(MANIFEST, closure(), True)
         self.assertEqual(entries, [m for m in MANIFEST["modules"] if not m.endswith(".fsti")])
-        self.assertTrue(set(OUTSIDE_CLOSURE) <= set(entries))
+        self.assertTrue({m for m in OUTSIDE_CLOSURE if m.endswith('.fst')} <= set(entries))
 
 
 class VerificationBatchTests(unittest.TestCase):
@@ -331,18 +353,18 @@ class VerificationBatchTests(unittest.TestCase):
         self.assertEqual(batches, list(checker_scope.verification_batches(modules + tests)))
 
     def test_priority_cli_discovers_test_dependencies_without_changing_full_scope(self):
-        roots = ["Z3SortedProof.fst", "Z3Native.fsti", "Z3NativeProof.fst"]
-        changed, helper = "Z3NnfSkolemTests.fst", "Z3SortedProofTests.fst"
+        roots = ["glue/proof/Z3.Proof.Checker.fst", "glue/native/Z3.Native.Api.fsti", "glue/native/Z3.Native.Proof.fst"]
+        changed, helper = "theories/quantifier/Z3.Quantifier.NnfSkolemTests.fst", "glue/proof/Z3.Proof.CheckerTests.fst"
         output = io.StringIO()
         arguments = ["checker_scope.py", "--fstar", "fake-fstar", "--backend", "ocaml",
-                     "--full", "--prioritize", "Z3SortedProof.fst", "--prioritize", changed, *roots]
+                     "--full", "--prioritize", "glue/proof/Z3.Proof.Checker.fst", "--prioritize", changed, *roots]
         with mock.patch.object(sys, "argv", arguments), redirect_stdout(output), \
              mock.patch.object(checker_scope, "dependency_closure",
                                side_effect=[closure(), closure(helper, changed)]) as discover:
             checker_scope.main()
         selected = json.loads(output.getvalue())
         self.assertEqual(discover.call_args_list[1].args[0],
-                         [Path("fake-fstar"), "--dep", "full", changed])
+                         checker_scope.dependency_command(Path("fake-fstar"), [changed]))
         self.assertEqual(selected["priority_tests"], [changed])
         self.assertCountEqual(selected["modules"] + selected["tests"],
                               MANIFEST["modules"] + MANIFEST["tests"])
@@ -350,7 +372,7 @@ class VerificationBatchTests(unittest.TestCase):
         self.assertEqual(len(priority_batches), 1)
         self.assertCountEqual(priority_batches[0], [helper, changed])
         self.assertLess(selected["tests"].index(changed),
-                        selected["tests"].index("Z3SortedRealDocumentTests.fst"))
+                        selected["tests"].index("theories/arith/real/Z3.Arith.Real.DocumentTests.fst"))
 
 
 class IndependentWorkflowSelectionTests(unittest.TestCase):
@@ -360,16 +382,16 @@ class IndependentWorkflowSelectionTests(unittest.TestCase):
             'manifest = json.loads(Path("fstar/tools/checker_modules.json").read_text())\n', 1)[1]
         script = textwrap.dedent(script.split("          checker_scope.write_report(", 1)[0])
         dependencies = ["Z3IndependentModel.fsti", "Z3IndependentModel.fst",
-                        "Z3IndependentNative.fsti", "Z3IndependentNative.fst"]
+                        "glue/native/Z3.Native.Checker.fsti", "glue/native/Z3.Native.Checker.fst"]
         namespace = {
             "checker_scope": checker_scope,
-            "manifest": {"modules": ["Z3List.fst"], "cherry_modules": [],
+            "manifest": {"modules": ["util/Z3.Util.List.fst"], "cherry_modules": [],
                          "tests": dependencies + ["Z3IndependentTests.fst"]},
-            "closure": {"Z3List.fst", *dependencies, *extra},
-            "roots": ["Z3IndependentNative.fst"],
+            "closure": {"util/Z3.Util.List.fst", *dependencies, *extra},
+            "roots": ["glue/native/Z3.Native.Checker.fst"],
         }
         exec(script, namespace)
-        return namespace, ["Z3List.fst", *dependencies]
+        return namespace, ["util/Z3.Util.List.fst", *dependencies]
 
     def test_registered_independent_dependencies_are_verified_without_unrelated_tests(self):
         selection, expected = self.select()
@@ -387,7 +409,7 @@ class IndependentWorkflowSelectionTests(unittest.TestCase):
         script = workflow.split("roots, modules, tests)\n", 1)[1]
         script = textwrap.dedent(script.split(
             '          subprocess.run([\n'
-            '              sys.executable, "fstar/tools/build_independent_checker.py"', 1)[0])
+            '              sys.executable, "fstar/tools/build_checker.py"', 1)[0])
         verifier = mock.Mock()
         exec(script, {**selection, "verify_checker": verifier, "fstar": "fstar",
                       "cache": "cache", "z3": "z3", "version": "5.4.1"})
@@ -793,11 +815,12 @@ class PowerShellWiringTests(unittest.TestCase):
         if isolated_extraction:
             flags += ("-ExtractDir", str(temporary / "extract"))
         fstar = temporary / "fstar"
-        shutil.copytree(ROOT / "ocaml_runtime", fstar / "ocaml_runtime")
+        shutil.copytree(ROOT / "runtime/ocaml", fstar / "runtime/ocaml")
         (fstar / "tools").mkdir()
         for name in ("build_ocaml_checker.ps1", "checker_scope.py", "checker_modules.json", "verify_checker.py"):
             shutil.copy(ROOT / "tools" / name, fstar / "tools" / name)
         for module in MANIFEST["modules"] + MANIFEST["cherry_modules"] + MANIFEST["tests"]:
+            (fstar / module).parent.mkdir(parents=True, exist_ok=True)
             (fstar / module).touch()
         subprocess.run(["git", "init", "-q"], cwd=temporary, check=True)
         subprocess.run(["git", "-c", "user.name=test", "-c", "user.email=test@example.com",
@@ -872,7 +895,7 @@ class PowerShellWiringTests(unittest.TestCase):
         result, verified, entries, native, report = self.build()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertCountEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE])
-        self.assertEqual(entries, [m[:-4] for m in MANIFEST["modules"]
+        self.assertEqual(entries, [Path(m).stem for m in MANIFEST["modules"]
                                    if m not in OUTSIDE_CLOSURE and m.endswith(".fst")])
         self.assertNotIn("--run-tests", native)
         self.assertNotIn("native-tests", native)
@@ -887,7 +910,7 @@ class PowerShellWiringTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Native checker CLI tests failed", result.stdout + result.stderr)
         self.assertCountEqual(verified, MANIFEST["modules"] + MANIFEST["tests"])
-        self.assertEqual(entries, [m[:-4] for m in MANIFEST["modules"] if m.endswith(".fst")])
+        self.assertEqual(entries, [Path(m).stem for m in MANIFEST["modules"] if m.endswith(".fst")])
         self.assertIn("--run-tests", native)
         self.assertIn("native-tests", native)
         self.assertEqual((report["mode"], report["registered_not_selected"]), ("full", []))
@@ -968,7 +991,7 @@ class PowerShellWiringTests(unittest.TestCase):
     def test_native_preparation_requires_runtime_code(self):
         result, verified, entries, native, report = self.build(isolated_extraction=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Z3DefinitionSyntax.fst", verified)
+        self.assertIn("glue/definition/Z3.Definition.Syntax.fst", verified)
         preparation, separator, _ = native.partition("eval $(opam env ")
         self.assertTrue(separator, "Cannot isolate native preparation from toolchain/build commands")
         output = Path(shlex.split(next(line for line in preparation.splitlines()
@@ -979,19 +1002,19 @@ class PowerShellWiringTests(unittest.TestCase):
         modules = shlex.split(preparation.split("for module in ", 1)[1].split("; do", 1)[0])
         for module in modules:
             (extracted / module).write_text("(* extracted fixture *)\nlet value = true\n")
-        (extracted / "Z3BinderScopeSyntax.ml").write_text(
+        (extracted / "Z3_Proof_BinderScope.ml").write_text(
             "(* extracted fixture *)\nlet name_length = "
             "(fun s -> BatList.init (BatUTF8.length s) (fun i -> BatUChar.code (BatUTF8.get s i)))\n")
         result = subprocess.run(["bash", "-c", preparation], capture_output=True,
                                 text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("FStar_String.list_of_string",
-                      (output / "Z3BinderScopeSyntax.ml").read_text())
-        (extracted / "Z3DefinitionRecognition.ml").unlink()
+                      (output / "Z3_Proof_BinderScope.ml").read_text())
+        (extracted / "Z3_Definition_Recognition.ml").unlink()
         result = subprocess.run(["bash", "-c", preparation], capture_output=True,
                                 text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Z3DefinitionRecognition.ml", result.stderr)
+        self.assertIn("Z3_Definition_Recognition.ml", result.stderr)
 
 
 @unittest.skipUnless(os.name == "posix" and PWSH and shutil.which("git"),

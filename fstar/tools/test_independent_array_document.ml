@@ -1,16 +1,16 @@
-module A = Z3AstTheory
-module U = Z3UnifiedProofSyntax
-module R = Z3ClauseSyntax
-module P = Z3DocumentSyntax
-module S = Z3DatatypeSignature
-module Tags = Z3OperatorTags
-module D = Z3IndependentArrayDocument
-module Checker = Z3IndependentChecker
-module Definition = Z3IndependentDefinitionDocument
-module ArrayDefinition = Z3IndependentArrayDefinitionDocument
-module ArrayGround = Z3IndependentArrayGroundDocument
-module Ground = Z3IndependentGroundDocument
-module Root = Z3SortedRootDocument
+module A = Z3_Ast_Syntax
+module U = Z3_Proof_Syntax
+module R = Z3_Proof_Clause
+module P = Z3_Document_Syntax
+module S = Z3_Datatype_Signature
+module Tags = Z3_Ast_Tags
+module D = Z3_Array_Document
+module Checker = Z3_Checker_Main
+module Definition = Z3_Definition_Document
+module ArrayDefinition = Z3_Array_DefinitionDocument
+module ArrayGround = Z3_Array_GroundDocument
+module Ground = Z3_Document_Ground
+module Root = Z3_Document_Soundness
 
 let require value message = if not value then failwith message
 let schema = { S.sorts = []; cases = [] }
@@ -125,7 +125,7 @@ let () =
   require (not (D.eligible_entry schema (leaf (U.Unverified "th-lemma") oversized_formula)))
     "array lemma above the new bound was selected";
   let oversized_rewrite_value = expanded 15 value in
-  require (not (Z3IndependentArrayReplay.rewrite [] oversized_rewrite_value oversized_rewrite_value))
+  require (not (Z3_Array_Replay.rewrite [] oversized_rewrite_value oversized_rewrite_value))
     "array rewrite above the new bound was selected";
   let other_index = constant "j" int_sort in
   let nested_store = A.App (store_decl, [stored; index; value]) in
@@ -137,7 +137,7 @@ let () =
   let rewrite_doc = { (doc rewrite_th) with
     P.assertions = [rewrite_negated];
     entries = [rewrite_th; leaf U.Asserted rewrite_negated; resolution] } in
-  require (not (Z3IndependentArrayReplay.clause [] rewrite_formula))
+  require (not (Z3_Array_Replay.clause [] rewrite_formula))
     "nested rewrite unexpectedly matched an array clause";
   require (D.has_candidates schema rewrite_doc) "array rewrite theory lemma was not selected";
   require (Root.check_root_document_epsilon schema rewrite_doc = Root.RootPending Z.one)

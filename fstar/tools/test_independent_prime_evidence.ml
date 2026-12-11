@@ -1,5 +1,5 @@
-module Cert = Z3IndependentPrimeEvidence
-module Factor = Z3IndependentFactorPrime
+module Cert = Z3_Arith_NumberTheory_PrimeEvidence
+module Factor = Z3_Arith_NumberTheory_FactorPrime
 
 let zi = Z.of_int
 

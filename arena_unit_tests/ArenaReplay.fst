@@ -2,15 +2,15 @@ module ArenaReplay
 #lang-pulse
 
 open Pulse.Lib.Pervasives
-open Z3AstTheory
-open Z3ProofTheory
-module P = Z3PulseProofChecker
-module K = Z3SortedProof
-module S = Z3DatatypeSignature
-module U = Z3UnifiedProofSyntax
+open Z3.Ast.Syntax
+open Z3.Proof.Semantics
+module P = Z3.Checker.InMemory
+module K = Z3.Proof.Checker
+module S = Z3.Datatype.Signature
+module U = Z3.Proof.Syntax
 module I = FStar.UInt32
-module A = Z3FocusedArithmeticRewrite
-module B = Z3FocusedBvRewrite
+module A = Z3.Arith.RewriteDispatch
+module B = Z3.Bv.RewriteDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in

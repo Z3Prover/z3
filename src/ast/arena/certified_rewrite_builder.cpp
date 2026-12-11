@@ -3,7 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/certified_rewrite_builder.h"
-#include "ast/arena/generated/Z3ArenaPilot.h"
+#include "ast/arena/generated/Z3_Arena_Protocol.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -51,8 +51,8 @@ static decl_kind bv_operator(unsigned op) {
     }
 }
 
-Z3ArenaPilot_node certified_rewrite_builder::view(node_id n) const {
-    Z3ArenaPilot_node result{};
+Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
+    Z3_Arena_Protocol_node result{};
     result.id = result.arg0 = result.arg1 = result.arg2 = node_id::null_index;
     result.sort_tag = 4;
     if (n.index == node_id::null_index) return result;
@@ -192,8 +192,8 @@ Z3ArenaPilot_node certified_rewrite_builder::view(node_id n) const {
     return result;
 }
 
-Z3ArenaPilot_request certified_rewrite_builder::describe(node_id source, node_id target) const {
-    Z3ArenaPilot_request p{};
+Z3_Arena_Protocol_request certified_rewrite_builder::describe(node_id source, node_id target) const {
+    Z3_Arena_Protocol_request p{};
     p.source = view(source);
     p.target = view(target);
     p.left = view({p.source.arg0});
@@ -207,11 +207,11 @@ Z3ArenaPilot_request certified_rewrite_builder::describe(node_id source, node_id
     return p;
 }
 
-Z3ArenaPilot_request certified_rewrite_builder::input(node_id source) const {
+Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const {
     return describe(source, source);
 }
 
-Z3ArenaPilot_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
+Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
     auto p = input(source);
     p.flat = params.get_bool("flat", true);
     p.extract_prop = params.get_bool("bv_extract_prop", false);
@@ -223,7 +223,7 @@ Z3ArenaPilot_request certified_rewrite_builder::input(node_id source, params_ref
     return p;
 }
 
-Z3ArenaPilot_request certified_rewrite_builder::input_eq(node_id lhs, node_id rhs, params_ref const& params) const {
+Z3_Arena_Protocol_request certified_rewrite_builder::input_eq(node_id lhs, node_id rhs, params_ref const& params) const {
     auto p = input(lhs, params);
     p.source = {};
     p.left = view(lhs);
@@ -241,7 +241,7 @@ Z3ArenaPilot_request certified_rewrite_builder::input_eq(node_id lhs, node_id rh
     return p;
 }
 
-br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan const& plan, node_id& result, symbol& rule) {
+br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_plan const& plan, node_id& result, symbol& rule) {
     if (plan.kind == 0) return BR_FAILED;
     if (plan.kind == 1) result = b.a.find({plan.result});
     else if (plan.kind == 2) {
@@ -631,7 +631,7 @@ br_status certified_rewrite_builder::apply(node_id source, Z3ArenaPilot_plan con
 }
 
 verified_rule certified_rewrite_builder::check(node_id source, node_id target) const {
-    return static_cast<verified_rule>(Z3ArenaPilot_check(describe(source, target)));
+    return static_cast<verified_rule>(Z3_Arena_Protocol_check(describe(source, target)));
 }
 
 }

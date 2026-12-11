@@ -1,6 +1,6 @@
 [
   {
-    "module": "Z3LawArrayReadAfterWriteSameIndex",
+    "module": "Z3.Array.Law.ReadAfterWriteSameIndex",
     "theory": "array",
     "name": "ReadAfterWriteSameIndex",
     "law": "For all index sorts I, element sorts E, arrays A : Array(I,E), indices i : I, and values v : E, the array model satisfies v = select(store(A, i, v), i).",
@@ -9,7 +9,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvConcatAppend",
+    "module": "Z3.Bv.Law.ConcatAppend",
     "theory": "bitvector",
     "name": "ConcatAppend",
     "law": "Let C(S) concatenate a nonempty sequence of positive-width bitvectors from most to least significant, with C([x]) = x. For any two such sequences U and V, concat(C(U), C(V)) = C(U ++ V), where ++ appends V after U without reordering.",
@@ -18,7 +18,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvExtractLowAcrossConcat",
+    "module": "Z3.Bv.Law.ExtractLowAcrossConcat",
     "theory": "bitvector",
     "name": "ExtractLowAcrossConcat",
     "law": "For positive widths m and n, any integer k with 1 ≤ k ≤ m, and all x : BV(m) and y : BV(n), extract[m+n,n+k−1,0](concat[m,n](x,y)) = concat[k,n](extract[m,k−1,0](x), y).",
@@ -27,7 +27,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvExtractLowProduct",
+    "module": "Z3.Bv.Law.ExtractLowProduct",
     "theory": "bitvector",
     "name": "ExtractLowProduct",
     "law": "For all widths 1 ≤ k ≤ w and all x, y : BV(w), let low(t) = extract[w,k−1,0](t). Then low(bvmul[w](x,y)) = bvmul[k](low(x),low(y)).",
@@ -36,7 +36,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvExtractNumeral",
+    "module": "Z3.Bv.Law.ExtractNumeral",
     "theory": "bitvector",
     "name": "ExtractNumeral",
     "law": "Let bv(k,w) denote the width-w numeral for k. For every positive width w, integer 0 ≤ n < 2^w, and bit indices 0 ≤ lo ≤ hi < w, set d = hi − lo + 1. Then extract[w,hi,lo](bv(n,w)) = bv(floor(n / 2^lo) mod 2^d, d).",
@@ -45,7 +45,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvExtractWithinConcatLow",
+    "module": "Z3.Bv.Law.ExtractWithinConcatLow",
     "theory": "bitvector",
     "name": "ExtractWithinConcatLow",
     "law": "For positive widths m and n, x : BV(m), y : BV(n), and bit indices 0 ≤ lo ≤ hi < n, extract[m+n,hi,lo](concat[m,n](x,y)) = extract[n,hi,lo](y).",
@@ -54,7 +54,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvFactorCommonRightOperand",
+    "module": "Z3.Bv.Law.FactorCommonRightOperand",
     "theory": "bitvector",
     "name": "FactorCommonRightOperand",
     "law": "For every positive width w and all a, b, x : BV(w), bvadd[w](bvmul[w](a,x), bvmul[w](b,x)) = bvmul[w](bvadd[w](a,b), x). All operations are modulo 2^w.",
@@ -63,7 +63,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvSubAsAddMinusOneMul",
+    "module": "Z3.Bv.Law.SubAsAddMinusOneMul",
     "theory": "bitvector",
     "name": "SubAsAddMinusOneMul",
     "law": "For every positive width w and all x, y : BV(w), bvsub[w](x,y) = bvadd[w](x, bvmul[w](bv(2^w − 1,w), y)), where bv(2^w − 1,w) is the w-bit all-ones numeral.",
@@ -72,7 +72,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawBvZeroExtendAsConcat",
+    "module": "Z3.Bv.Law.ZeroExtendAsConcat",
     "theory": "bitvector",
     "name": "ZeroExtendAsConcat",
     "law": "For all positive widths w and k and every x : BV(w), zero_extend[w,k](x) = concat[k,w](bv(0,k), x), where bv(0,k) is the k-bit zero.",
@@ -81,7 +81,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawFiniteFieldMulCommutative",
+    "module": "Z3.FiniteField.Law.MulCommutative",
     "theory": "finitefield",
     "name": "MulCommutative",
     "law": "For every prime p and all x, y in F_p, ff.mul[p](y, x) = ff.mul[p](x, y).",
@@ -90,7 +90,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawFiniteFieldMulZeroLeft",
+    "module": "Z3.FiniteField.Law.MulZeroLeft",
     "theory": "finitefield",
     "name": "MulZeroLeft",
     "law": "For every prime p and every element x of F_p, ff.mul[p](ff[p,0], x) = ff[p,0].",
@@ -99,7 +99,7 @@
     "base": "6573c5aaa5e93100ad501039453cc78a3852644d"
   },
   {
-    "module": "Z3LawFiniteFieldNegAsMinusOneMul",
+    "module": "Z3.FiniteField.Law.NegAsMinusOneMul",
     "theory": "finitefield",
     "name": "NegAsMinusOneMul",
     "law": "For every prime p and every element x of the prime field F_p, ff.neg[p](x) = ff.mul[p](ff[p,p-1], x), where ff[p,p-1] denotes the residue of p-1 in F_p.",

@@ -4,9 +4,9 @@ This directory contains three related activities:
 
 | Activity | Purpose | Details and reports |
 |---|---|---|
-| **1. Formalization of SMT theories** | Define abstract, value-level semantics and mechanically prove theory laws in F*. | [Formalization](FORMALIZATION.md) |
-| **2. Neuro-Formal audits of Z3 source code** | Examine selected C++ implementations against the formalized semantics, verify their semantic obligations, and document findings and scope limits. | [Source audits](SOURCE_AUDITS.md) |
-| **3. Proof checking of Z3 proofs** | Build verified checkers that validate proof steps and certificates using the formalized semantics and lemmas. | [Proof checking](PROOF_CHECKING.md); [technical report](TECHNICAL_CHECKER_REPORT.md) ([LaTeX](TECHNICAL_CHECKER_REPORT.tex), [PDF](TECHNICAL_CHECKER_REPORT.pdf)); independent checker architecture ([LaTeX](INDEPENDENT_CHECKER_REPORT.tex), [PDF](INDEPENDENT_CHECKER_REPORT.pdf)) |
+| **1. Formalization of SMT theories** | Define abstract, value-level semantics and mechanically prove theory laws in F*. | [Formalization](docs/FORMALIZATION.md) |
+| **2. Neuro-Formal audits of Z3 source code** | Examine selected C++ implementations against the formalized semantics, verify their semantic obligations, and document findings and scope limits. | [Source audits](docs/SOURCE_AUDITS.md) |
+| **3. Proof checking of Z3 proofs** | Build verified checkers that validate proof steps and certificates using the formalized semantics and lemmas. | [Proof checking](docs/PROOF_CHECKING.md); [technical report](docs/TECHNICAL_CHECKER_REPORT.md) ([LaTeX](docs/TECHNICAL_CHECKER_REPORT.tex), [PDF](docs/TECHNICAL_CHECKER_REPORT.pdf)); independent checker architecture ([LaTeX](docs/INDEPENDENT_CHECKER_REPORT.tex), [PDF](docs/INDEPENDENT_CHECKER_REPORT.pdf)) |
 
 The formalization is the shared foundation. **Source audits and proof
 checking are independent activities**: both depend on the formalization,
@@ -25,11 +25,11 @@ does not replace checking a proof, and checking a proof does not establish
 correctness of the C++ implementation that produced it. The activity pages
 link the relevant modules, reports, coverage results, and limitations.
 For the current single-executable SMT-LIB workflow, see
-[direct native checking](PROOF_CHECKING.md#extraction-and-execution).
+[direct native checking](docs/PROOF_CHECKING.md#extraction-and-execution).
 For incremental SMT-LIB sessions, run the built executable with
 `--interactive`. It registers the extracted F* checker through Z3's proof
 callback and emits `; proof-check ACCEPT`, `PARTIAL n`, or `REJECT` after
-UNSAT answers. See [interactive mode](OCAML_CHECKER_REPORT.md#interactive-certifying-smt-lib-session)
+UNSAT answers. See [interactive mode](docs/OCAML_CHECKER_REPORT.md#interactive-certifying-smt-lib-session)
 for protocol, ownership, and certification limits.
 
 Benchmark inputs are maintained separately in
@@ -38,12 +38,54 @@ under `regressions/fstar-checker`. CI and the proof factory fetch a pinned z3tes
 checkout rather than vendoring these inputs here. Set `Z3TEST_DIR` to that checkout
 when running corpus-dependent tests locally.
 
-The checker uses sort-indexed interpretations (`Z3DatatypeValue` and
-`Z3TypedRoot`). The former restricted `Z3ValueTheory` domain, its checker
+The checker uses sort-indexed interpretations (`Z3.Datatype.Value` and
+`Z3.Semantics.Model`). The former restricted `Z3ValueTheory` domain, its checker
 implementations, and compatibility proof bridges have been removed. Both native
 frontends use sort-indexed checking for all documents; `--sorted-core` remains
 a compatibility option. Historical reports may still describe the removed model.
 Steps supported only by the removed checker now remain explicit `PARTIAL` obligations.
+
+## Source layout and namespaces
+
+F* filenames match their dotted module names. Names describe a module's role,
+not successive versions of the expression or model representation.
+
+| Directory | Contents | Namespace examples |
+|---|---|---|
+| `ast/` | Shared syntax, operator tags, scopes, and binding | `Z3.Ast.Syntax`, `Z3.Ast.Binding` |
+| `semantics/` | Shared interpretations and model agreement | `Z3.Semantics.Core`, `Z3.Semantics.Model` |
+| `util/` | Theory-independent data structures and lemmas | `Z3.Util.List`, `Z3.Util.IdTable` |
+| `theories/<theory>/` | Theory syntax, semantics, laws, and soundness proofs | `Z3.Bv.Soundness`, `Z3.Arith.Integer.Semantics` |
+| `glue/<component>/` | Proof composition, documents, checkers, native bridges, and Arena producers | `Z3.Proof.Checker`, `Z3.Checker.Main`, `Z3.Arena.Bv.Rewriter` |
+| `runtime/ocaml/`, `runtime/cherry/` | Handwritten extraction runtimes and native frontends | `Z3_Native_Api.ml` |
+| `tools/`, `docs/`, `audits/` | Build/test tools, reports, and archival source audits | |
+
+Tests live beside the modules they exercise and normally end in `Tests`.
+Standalone theory laws live in their theory's `laws/` directory. Arithmetic
+has subdirectories for integer, real, linear, nonlinear, number-theoretic,
+power, and Swine developments. Glue depends on theory modules; reusable theory
+semantics and utilities do not depend on the integrated checkers.
+
+`tools/checker_scope.py` supplies the source search paths used by verification
+and extraction. `tools/checker_modules.json` records root-relative source paths
+and preserves interface/implementation dependencies. F* caches retain flat
+filenames such as `Z3.Ast.Syntax.fst.checked`. Extraction encodes dots as
+underscores: `Z3.Arena.Protocol` produces `Z3_Arena_Protocol.c`, and OCaml
+uses module names such as `Z3_Proof_Checker`. Generated artifacts must be
+regenerated with the corresponding build tool rather than renamed by hand.
+
+Interfaces expose types, contracts, and definitions needed by client normalization;
+proof implementations belong in the matching `.fst` file. Keep a computation
+transparent when clients use `assert_norm` or delta reduction on it. Export
+soundness lemmas by their contracts instead of their proof bodies where possible.
+Checking an interface alone is not certification: the build must also check its
+local implementation before extraction. A proof-body-only edit should not
+invalidate already checked interfaces or clients.
+
+The legacy `Z3.Arith.Rewriter.Cast`, `Z3.Arith.Rewriter.Order`, and
+`Z3.Arith.Nonlinear.Semantics` developments are interface-only specifications.
+Their pre-existing assumptions remain explicit; they are outside the strict
+checker/certified-producer closure and are not counted as checked implementations.
 
 ## Shared toolchain
 
@@ -83,12 +125,12 @@ alternate implementations are verified separately from their defaults.
 
 The Windows installation is local to the build directory. The native
 OCaml producer is separately built and installed in WSL, then linked
-from that installation. See [build options and prerequisites](OCAML_CHECKER_REPORT.md#build-status-and-trust-boundary).
+from that installation. See [build options and prerequisites](docs/OCAML_CHECKER_REPORT.md#build-status-and-trust-boundary).
 
 ### Certified arena rewrite pilot
 
-`Z3ArenaPilot.fst`, the Basic/Arith/Bv rewriter modules and
-`Z3ArenaPilotTests.fst` began as a standalone four-rule development, independent of
+`glue/arena/Z3.Arena.Protocol.fst`, the Basic/Arith/Bv rewriter modules and
+`glue/arena/Z3.Arena.RewriterTests.fst` began as a standalone four-rule development, independent of
 the legacy checker model contracts. The initial theory modules provide certified
 `reduce` producers for Boolean double negation, binary Int/Real zero
 elimination, positive-coefficient Int bound rounding and full-width BV
@@ -163,7 +205,7 @@ separately from full-schema producer ticks and checked-proof replay counts.
 
 The native checker also has a **Cherry-generated C kernel and C++ frontend**,
 with no OCaml runtime or OCaml bindings. It extracts the same
-`Z3NativeProof` marshaler, document checker, and sort-indexed datatype checker.
+`Z3.Native.Proof` marshaler, document checker, and sort-indexed datatype checker.
 The handwritten C++ foreign adapter supplies Z3 handles and candidate proof
 metadata; it cannot construct checked facts. Both executables link static Z3
 and solve, marshal, and check in process. Their input options, incremental
@@ -174,8 +216,8 @@ Cherry-capable F*. CI pins **nightly-2026-10-30**, commit
 `c68959fe1f070cd66a5ed2e92965185505f109ce`, separately from the OCaml verifier.
 `tools/checker_modules.json` supplies the dependency-ordered shared module and
 test lists to both build paths. Its `cherry_modules` list names Cherry-only
-implementations, such as `Z3IdTable-c.cherry.fst` (the proof-id caches as
-immutable arrays instead of `Z3IdTable.fst`'s binary trie), which F* selects
+implementations, such as `util/Z3.Util.IdTable-c.cherry.fst` (the proof-id caches as
+immutable arrays instead of `util/Z3.Util.IdTable.fst`'s binary trie), which F* selects
 over the default implementation when generating Cherry code. Every source is
 verified before extraction; the installed checkout Z3 is explicitly selected as
 the SMT backend.
@@ -197,13 +239,13 @@ python3 fstar/tools/build_cherry_checker.py \
 /path/to/cherry-checker/checker --stats input.smt2
 ```
 
-Without `--run-tests`, only the dependency closure of `Z3Cherry.fst` is
+Without `--run-tests`, only the dependency closure of `glue/native/Z3.Native.Cherry.fst` is
 verified and no Cherry test executable is built.
 
 The installed prefix must contain `bin/z3`, `include/z3.h`, and `lib/libz3.a`.
 Use `--sanitize` for an ASan/UBSan build. The generated kernel retains Cherry
 debug checks and guaranteed tail calls; neither verification nor runtime
-safety checks are disabled. `Z3CherryTests` and native bridge tests exercise
+safety checks are disabled. `Z3.Native.CherryTests` and native bridge tests exercise
 accepted, unsupported, and malformed proof documents, including mismatched
 original assertions. The shared CLI suite covers batch and interactive
 checking, clause proofs, datatypes, arrays, bit-vectors, exact arithmetic,
@@ -230,15 +272,15 @@ specification module cannot delay the checker packages.
 is the checker-only build. It builds and installs that checkout's Z3 and runs
 `build_ocaml_checker.ps1 -BuildCherry` without `-RunTests`. F* verifies only
 the registered production modules in its own dependency closure of the
-checker roots: every extracted OCaml module, `Z3Native.fsti` (implemented by
-the OCaml runtime), and `Z3Cherry.fst`. Dependencies are verified before
+checker roots: every extracted OCaml module, `glue/native/Z3.Native.Api.fsti` (implemented by
+the OCaml runtime), and `glue/native/Z3.Native.Cherry.fst`. Dependencies are verified before
 erasure, including ghost-only modules; a repository module in that closure
 that is not a registered production module fails both workflows. The build
 then extracts and links both executables, packages them, and smoke-tests
 each package in a clean environment. It does **not** verify the `tests`
 list (the F*/Pulse regressions, Root and power specifications, and in-memory
 Pulse checkers), production modules outside the executable closure,
-`Z3CherryTests`, or the native bridge and
+`Z3.Native.CherryTests`, or the native bridge and
 CLI tests. F* and enabled OCaml compiler warnings fail the build. The OCaml
 checker is extracted in one whole-program Custard run
 (`--codegen OCaml --custard_split`) with the closure's implementation modules
@@ -251,7 +293,7 @@ runs OCaml and Cherry verification in parallel jobs: the OCaml job uses
 `build_ocaml_checker.ps1 -RunTests`, and the Cherry job uses
 `build_cherry_checker.py --run-tests`. On both pinned F*
 versions it verifies every module and test registered in
-`tools/checker_modules.json` (plus `Z3Cherry` and `Z3CherryTests` for Cherry),
+`tools/checker_modules.json` (plus `Z3.Native.Cherry` and `Z3.Native.CherryTests` for Cherry),
 then extracts every registered production module as before, links the same
 modules as the checker-only build, and runs the native bridge,
 CLI, and Cherry test suites. Both jobs build their own checkout Z3 and retain
@@ -471,14 +513,14 @@ After the harness has installed Z3, a standalone module can use it explicitly:
 ```powershell
 $z3 = Join-Path (Resolve-Path '..') 'build\install\bin\z3.exe'
 $version = [regex]::Match((& $z3 -version), 'Z3 version (\d+\.\d+\.\d+)').Groups[1].Value
-C:\fstar\fstar\bin\fstar.exe --smt $z3 --z3version $version --include $PWD Z3AstTheory.fst
+C:\fstar\fstar\bin\fstar.exe --smt $z3 --z3version $version --include $PWD ast/Z3.Ast.Syntax.fst
 ```
 
 Consult each report for its verification results, assumptions, and scope.
-In particular, [`Z3NlArith.fst`](Z3NlArith.fst) uses nine explicitly
+In particular, [`theories/arith/nonlinear/Z3.Arith.Nonlinear.Semantics.fsti`](theories/arith/nonlinear/Z3.Arith.Nonlinear.Semantics.fsti) uses nine explicitly
 labeled real-analysis assumptions about `exp`/`log`/`sin`/`cos`/`atan2`;
-see the [non-linear arithmetic report](NL_ARITH_REPORT.md).
-[`Z3Native.fsti`](Z3Native.fsti) separately declares the foreign Z3 API
+see the [non-linear arithmetic report](docs/NL_ARITH_REPORT.md).
+[`glue/native/Z3.Native.Api.fsti`](glue/native/Z3.Native.Api.fsti) separately declares the foreign Z3 API
 boundary; its implementation is trusted native interoperability, not an
 arithmetic or proof-validity axiom. The [arithmetic certificate
 report](ARITHMETIC_CERTIFICATE_REPORT.md) documents the remaining

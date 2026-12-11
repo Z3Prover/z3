@@ -2,13 +2,13 @@ module ArenaControls
 #lang-pulse
 
 open Pulse.Lib.Pervasives
-open Z3AstTheory
-open Z3ProofTheory
+open Z3.Ast.Syntax
+open Z3.Proof.Semantics
 module I = FStar.UInt32
-module B = Z3BvSyntax
+module B = Z3.Bv.Syntax
 module S = ArenaBvSliceTests
 module T = ArenaBvLinearTests
-module R = Z3ClauseSyntax
+module R = Z3.Proof.Clause
 module W = ArenaBvBitwiseTests
 
 let truth : expr = App {

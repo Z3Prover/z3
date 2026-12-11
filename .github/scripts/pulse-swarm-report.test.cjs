@@ -172,13 +172,16 @@ test('full F* resource failure preserves module/line but never credits prototype
     f.write('handoff.json', {has_patch: true});
     f.write('progress.json', {status: 'unvalidated-candidate'});
     f.write('validation-preparation.json', {ready: false});
-    f.write('validation-build.log', '* Error 19 at Z3SortedBv.fst(456,2-456,8):\nThe SMT query timed out');
+    f.write('validation-build.log', '* Error 19 at theories/bv/Z3.Bv.Soundness.fst(456,2-456,8):\nThe SMT query timed out');
     const outcome = f.outcome();
-    assert.equal(outcome.failure.module, 'fstar/Z3SortedBv.fst');
+    assert.equal(outcome.failure.module, 'fstar/theories/bv/Z3.Bv.Soundness.fst');
     assert.equal(outcome.failure.line, 456);
     assert.equal(outcome.failure.code, 'fstar-resource-timeout');
     assert.equal(outcome.validation_passed, false);
     assert.deepEqual(outcome.improved_rules, []);
+    f.write('validation-build.log', '* Error 19 at Z3.Bv.Soundness.fsti(123,2-123,8):\nThe SMT query timed out');
+    assert.equal(f.outcome().failure.module, 'fstar/theories/bv/Z3.Bv.Soundness.fsti');
+    assert.equal(f.outcome().failure.line, 123);
     f.write('progress.json', {status: 'improved-candidate'});
     assert.throws(f.outcome, /fresh-cache validation/);
 });

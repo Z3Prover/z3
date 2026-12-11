@@ -9,15 +9,22 @@ import shutil
 import subprocess
 import time
 
+import checker_scope
+
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = ROOT / "fstar" / "Z3ArenaPilot.fst"
-TESTS = ROOT / "fstar" / "Z3ArenaPilotTests.fst"
+MODULE = ROOT / "fstar" / "glue/arena/Z3.Arena.Protocol.fst"
+TESTS = ROOT / "fstar" / "glue/arena/Z3.Arena.RewriterTests.fst"
 DESTINATION = ROOT / "src" / "ast" / "arena" / "generated"
-PRODUCERS = [MODULE.parent / f"Z3Arena{theory}Rewriter.fst" for theory in ("Basic", "Arith", "Bv")]
-PROOFS = [MODULE.parent / f"Z3ArenaBv{name}.fst" for name in (
-    "Semantics", "CertificateModel", "CertificateCommon", "CertificateExtra",
-    "CertificateExtended", "Certificates")]
+PRODUCERS = [MODULE.parent / theory.lower() / f"Z3.Arena.{theory}.Rewriter.fst"
+             for theory in ("Bool", "Arith", "Bv")]
+PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
+    "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
+    "OperatorCertificates", "Certificates")]
+
+
+def output_name(module, suffix):
+    return module.stem.replace(".", "_") + "." + suffix
 
 
 def digest(path):
@@ -43,35 +50,38 @@ def build(args):
     if not match:
         raise RuntimeError(f"Cannot determine SMT backend version: {version}")
     common = [fstar, "--message_format", "human", "--warn_error", "@1..999",
-              "--cache_dir", cache, "--include", cache, "--include", MODULE.parent,
+              "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(ROOT / "fstar"),
               "--smt", smt, "--z3version", match.group(1)]
     log = [run([fstar, "--version"]).strip(), version]
-    for module in (MODULE, *PROOFS, *PRODUCERS, TESTS):
+    modules = (MODULE, *PROOFS, *PRODUCERS, TESTS)
+    sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
+               if source.is_file()]
+    for module in sources:
         start = time.monotonic()
         log.append(run([*common, "--query_stats", "--cache_checked_modules", module]))
-        timing = f"Verified {module.stem} in {time.monotonic() - start:.2f}s"
+        timing = f"Verified {module.name} in {time.monotonic() - start:.2f}s"
         log.append(timing)
         print(timing, flush=True)
     for module in (MODULE, *PRODUCERS):
-        entries = (["Z3ArenaPilot.classify", "Z3ArenaPilot.check", "Z3ArenaPilot.failed"]
+        entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else [f"{module.stem}.reduce"])
         command = [*common, "--codegen", "C", "--odir", generated,
-                   "-o", generated / f"{module.stem}.c"]
+                   "-o", generated / output_name(module, "c")]
         for entry in entries:
             command += ["--custard_entry", entry]
         log.append(run([*command, module]))
-    names = [f"{module.stem}.{suffix}" for module in (MODULE, *PRODUCERS) for suffix in ("c", "h")]
+    names = [output_name(module, suffix) for module in (MODULE, *PRODUCERS) for suffix in ("c", "h")]
     for name in names:
         if name.endswith(".c") and "custard_init_globals" in (generated / name).read_text(encoding="utf-8"):
             raise RuntimeError(f"{name} requires mutable global initialization")
     layouts = []
     for module in (MODULE, *PRODUCERS):
-        header = (generated / f"{module.stem}.h").read_text(encoding="utf-8")
-        layouts.append(dict(re.findall(r"struct (Z3ArenaPilot_\w+_s) (\{.*?\};)", header, re.S)))
+        header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
+        layouts.append(dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S)))
     if not layouts[0] or any(layout != layouts[0] for layout in layouts[1:]):
         raise RuntimeError("Generated theory modules disagree on the shared view/plan C ABI")
     files = {path.relative_to(ROOT).as_posix(): digest(path)
-             for path in (MODULE, *PROOFS, *PRODUCERS, TESTS, Path(__file__).resolve())}
+             for path in (*sources, Path(__file__).resolve(), Path(checker_scope.__file__).resolve())}
     files.update({(DESTINATION / name).relative_to(ROOT).as_posix(): digest(generated / name)
                   for name in names})
     metadata = {
@@ -86,14 +96,14 @@ def build(args):
         for name in names:
             if (generated / name).read_bytes() != (DESTINATION / name).read_bytes():
                 raise RuntimeError(f"Regenerated {name} differs from the checked-in checker")
-        existing = json.loads((DESTINATION / "Z3ArenaPilot.json").read_text(encoding="utf-8"))
+        existing = json.loads((DESTINATION / "Z3_Arena_Protocol.json").read_text(encoding="utf-8"))
         if metadata["files"] != existing["files"]:
             raise RuntimeError("Certified reducer source/generated-file provenance differs")
     else:
         DESTINATION.mkdir(parents=True, exist_ok=True)
         for name in names:
             shutil.copyfile(generated / name, DESTINATION / name)
-        (DESTINATION / "Z3ArenaPilot.json").write_text(
+        (DESTINATION / "Z3_Arena_Protocol.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print("Verified certified reducers, extracted C, and provenance agree.", flush=True)
 

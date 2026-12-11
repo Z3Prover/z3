@@ -1,15 +1,15 @@
-module A = Z3AstTheory
-module T = Z3OperatorTags
-module R = Z3ClauseSyntax
-module S = Z3DatatypeSignature
-module U = Z3UnifiedProofSyntax
-module SP = Z3SortedProof
-module IB = Z3IndependentIntBounds
-module RB = Z3IndependentRealBounds
-module RDC = Z3IndependentRealDivisionClause
-module IQ = Z3IndependentIntQuotientClause
-module CD = Z3IndependentConditionalDefinition
-module IA = Z3IndependentIteAdd
+module A = Z3_Ast_Syntax
+module T = Z3_Ast_Tags
+module R = Z3_Proof_Clause
+module S = Z3_Datatype_Signature
+module U = Z3_Proof_Syntax
+module SP = Z3_Proof_Checker
+module IB = Z3_Arith_Integer_Bounds
+module RB = Z3_Arith_Real_Bounds
+module RDC = Z3_Arith_Real_DivisionClause
+module IQ = Z3_Arith_Integer_QuotientClause
+module CD = Z3_Definition_Conditional
+module IA = Z3_Arith_IteAdd
 
 let require value message = if not value then failwith message
 let schema = { S.sorts = []; cases = [] }

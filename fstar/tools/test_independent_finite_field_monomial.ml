@@ -1,4 +1,4 @@
-module M = Z3IndependentFiniteFieldMonomial
+module M = Z3_FiniteField_Monomial
 
 let zi = Z.of_int
 

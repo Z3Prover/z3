@@ -18,22 +18,22 @@ import package_checker
 
 MANIFEST = json.loads((Path(__file__).resolve().parents[1] / "tools/checker_modules.json")
                       .read_text(encoding="utf-8"))
-OUTSIDE_CLOSURE = ["Z3ProofTheory.fst"]
+OUTSIDE_CLOSURE = ["glue/proof/Z3.Proof.Semantics.fsti", "glue/proof/Z3.Proof.Semantics.fst"]
 
 
 class CherryBuildTests(unittest.TestCase):
     def test_failure_stubs_preserve_each_monomorphic_return_type(self):
         generated = (
-            "extern Z3AstTheory_expr Z3Native_fail__expr(cherry_string);\n"
-            "extern cherry_int Z3Native_fail__int(cherry_string);\n"
-            "extern cherry_int Z3Native_fail__int(cherry_string);\n"
-            "extern cherry_int Z3Native_ast_id(Z3_ast);\n"
+            "extern Z3_Ast_Syntax_expr Z3_Native_Api_fail__expr(cherry_string);\n"
+            "extern cherry_int Z3_Native_Api_fail__int(cherry_string);\n"
+            "extern cherry_int Z3_Native_Api_fail__int(cherry_string);\n"
+            "extern cherry_int Z3_Native_Api_ast_id(Z3_ast);\n"
         )
         stubs = failure_stubs(generated)
-        self.assertIn('extern "C" Z3AstTheory_expr Z3Native_fail__expr', stubs)
-        self.assertIn('extern "C" cherry_int Z3Native_fail__int', stubs)
+        self.assertIn('extern "C" Z3_Ast_Syntax_expr Z3_Native_Api_fail__expr', stubs)
+        self.assertIn('extern "C" cherry_int Z3_Native_Api_fail__int', stubs)
         self.assertEqual(stubs.count("checker::fail(message);"), 2)
-        self.assertNotIn("Z3Native_ast_id", stubs)
+        self.assertNotIn("Z3_Native_Api_ast_id", stubs)
 
     def test_missing_failure_interface_is_an_explicit_error(self):
         with self.assertRaisesRegex(RuntimeError, "native failure interface"):
@@ -47,9 +47,11 @@ class CherryBuildTests(unittest.TestCase):
         for module in modules:
             with self.subTest(module=module):
                 self.assertTrue((root / module).is_file())
-        self.assertLess(modules.index("Z3DocumentSyntax.fst"), modules.index("Z3NativeProof.fst"))
-        self.assertLess(modules.index("Z3SortedProof.fst"), modules.index("Z3NativeProof.fst"))
-        self.assertEqual(manifest["modules"][-2:], ["Z3Native.fsti", "Z3NativeProof.fst"])
+        self.assertLess(modules.index("glue/document/Z3.Document.Syntax.fst"), modules.index("glue/native/Z3.Native.Proof.fst"))
+        self.assertLess(modules.index("glue/proof/Z3.Proof.Checker.fst"), modules.index("glue/native/Z3.Native.Proof.fst"))
+        self.assertEqual(manifest["modules"][-3:], ["glue/native/Z3.Native.Api.fsti",
+                                                 "glue/native/Z3.Native.Proof.fsti",
+                                                 "glue/native/Z3.Native.Proof.fst"])
 
 
 class CherryScopeWiringTests(unittest.TestCase):
@@ -70,14 +72,14 @@ class CherryScopeWiringTests(unittest.TestCase):
             stdout = {"-version": "Z3 version 5.4.0 - 64 bit", "-dumpfullversion": "15.2.0",
                       "--locate_lib": str(temporary / "fstar")}.get(command[-1], "tool 15.2.0")
             if "--codegen" in command:
-                (output / "generated/Z3Cherry.c").write_text(
-                    "extern cherry_int Z3Native_fail__int(cherry_string);\n", encoding="utf-8")
+                (output / "generated/Z3_Native_Cherry.c").write_text(
+                    "extern cherry_int Z3_Native_Api_fail__int(cherry_string);\n", encoding="utf-8")
             elif "-o" in command:
                 Path(command[command.index("-o") + 1]).write_bytes(b"binary")
             return subprocess.CompletedProcess(command, 0, stdout, "")
 
         closure = ({m for m in MANIFEST["modules"] + MANIFEST["cherry_modules"] if m not in OUTSIDE_CLOSURE}
-                   | {"Z3Cherry.fst"})
+                   | {"glue/native/Z3.Native.Cherry.fst"})
         args = argparse.Namespace(
             fstar=temporary / "fstar/bin/fstar.exe", z3_install=temporary / "install",
             build_dir=output, cache_dir=None, cc="gcc-15", cxx="g++-15",
@@ -101,8 +103,8 @@ class CherryScopeWiringTests(unittest.TestCase):
             build_cherry_checker.build(args)
         self.dependency_command = [str(arg) for arg in dependencies.call_args.args[0]]
         self.assertIn("--dep", self.dependency_command)
-        self.assertEqual(Path(self.dependency_command[-1]).name, "Z3Cherry.fst")
-        verified = [Path(arg).name for c in commands if "--cache_checked_modules" in c
+        self.assertEqual(Path(self.dependency_command[-1]).as_posix(), "glue/native/Z3.Native.Cherry.fst")
+        verified = [Path(arg).relative_to(build_cherry_checker.ROOT).as_posix() for c in commands if "--cache_checked_modules" in c
                     for arg in c if arg.endswith((".fst", ".fsti"))]
         extraction = next(c for c in commands if "--codegen" in c)
         metadata = json.loads((output / "build.json").read_text(encoding="utf-8"))
@@ -113,9 +115,9 @@ class CherryScopeWiringTests(unittest.TestCase):
     def test_checker_scope_verifies_the_closure_and_builds_no_tests(self):
         commands, verified, extraction, metadata, report = self.build(False)
         self.assertEqual(verified, [m for m in MANIFEST["modules"] if m not in OUTSIDE_CLOSURE]
-                         + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"])
-        self.assertEqual(Path(extraction[-1]).name, "Z3Cherry.fst")
-        self.assertNotIn("Z3CherryTests.run", extraction)
+                         + MANIFEST["cherry_modules"] + ["glue/native/Z3.Native.Cherry.fst"])
+        self.assertEqual(Path(extraction[-1]).relative_to(build_cherry_checker.ROOT).as_posix(), "glue/native/Z3.Native.Cherry.fst")
+        self.assertNotIn("Z3.Native.CherryTests.run", extraction)
         self.assertFalse(any(c[-1].endswith("checker-tests") for c in commands))
         self.assertFalse(any("test_native_checker.py" in " ".join(c) for c in commands))
         self.assertEqual((metadata["mode"], metadata["verified_modules"]), ("checker", len(verified)))
@@ -126,17 +128,18 @@ class CherryScopeWiringTests(unittest.TestCase):
             with self.subTest(run_tests=run_tests):
                 commands, verified, _, _, _ = self.build(run_tests)
                 for flag in ("--warn_error", "--cache_dir", "--cache_checked_modules",
-                             "--include", "--smt", "--z3version", "--timing"):
+                             "--smt", "--z3version", "--timing"):
                     self.assertNotIn(flag, self.dependency_command)
                 verification = [c for c in commands if "--cache_checked_modules" in c]
-                self.assertLess(len(verification), len(verified))
+                self.assertEqual(len(verification), len(list(
+                    build_cherry_checker.checker_scope.verification_batches(verified))))
                 for command in verification:
                     self.assertEqual(command[command.index("--warn_error") + 1], "@1..999")
                     sources = [arg for arg in command if arg.endswith((".fst", ".fsti"))]
                     if len(sources) > 1:
                         self.assertEqual(command[command.index("--ext") + 1], "fly_deps=0")
                     for module in MANIFEST["cherry_modules"]:
-                        if any(Path(arg).name == module for arg in sources):
+                        if any(Path(arg).relative_to(build_cherry_checker.ROOT).as_posix() == module for arg in sources):
                             self.assertEqual(len(sources), 1)
                     for source in sources:
                         if source.endswith(".fsti") or Path(source).with_suffix(".fsti").is_file():
@@ -150,10 +153,10 @@ class CherryScopeWiringTests(unittest.TestCase):
 
     def test_run_tests_verifies_every_module_and_test_then_runs_both_suites(self):
         commands, verified, extraction, metadata, report = self.build(True)
-        self.assertEqual(verified, MANIFEST["modules"] + MANIFEST["cherry_modules"] + ["Z3Cherry.fst"]
-                         + MANIFEST["tests"] + ["Z3CherryTests.fst"])
-        self.assertEqual(Path(extraction[-1]).name, "Z3CherryTests.fst")
-        self.assertIn("Z3CherryTests.run", extraction)
+        self.assertEqual(verified, MANIFEST["modules"] + MANIFEST["cherry_modules"] + ["glue/native/Z3.Native.Cherry.fst"]
+                         + MANIFEST["tests"] + ["glue/native/Z3.Native.CherryTests.fst"])
+        self.assertEqual(Path(extraction[-1]).relative_to(build_cherry_checker.ROOT).as_posix(), "glue/native/Z3.Native.CherryTests.fst")
+        self.assertIn("Z3.Native.CherryTests.run", extraction)
         self.assertTrue(any(c[-1].endswith("checker-tests") for c in commands))
         self.assertTrue(any("test_native_checker.py" in " ".join(c) for c in commands))
         self.assertEqual((metadata["mode"], report["registered_not_selected"]), ("full", []))

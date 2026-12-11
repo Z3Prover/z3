@@ -1,12 +1,12 @@
-module A = Z3AstTheory
-module P = Z3DocumentSyntax
-module U = Z3UnifiedProofSyntax
-module S = Z3DatatypeSignature
-module Old = Z3SortedProof
-module New = Z3IndependentSkolemReplay
-module Root = Z3SortedRootDocument
-module Checker = Z3IndependentChecker
-module R = Z3ClauseSyntax
+module A = Z3_Ast_Syntax
+module P = Z3_Document_Syntax
+module U = Z3_Proof_Syntax
+module S = Z3_Datatype_Signature
+module Old = Z3_Proof_Checker
+module New = Z3_Quantifier_SkolemReplay
+module Root = Z3_Document_Soundness
+module Checker = Z3_Checker_Main
+module R = Z3_Proof_Clause
 
 let require value message = if not value then failwith message
 
@@ -23,7 +23,7 @@ let document n =
                              A.App (pred, List.init n (fun _ -> A.Var (Z.zero, int_sort)))) in
   let inst = A.App (pred, List.init n (fun _ -> A.App (witness, []))) in
   let entry = { P.rule = U.Skolemization;
-                formula = A.App (Z3ObservationalSyntax.typed_oeq_decl A.bool_sort, [source; inst]);
+                formula = A.App (Z3_Proof_Observation_Syntax.typed_oeq_decl A.bool_sort, [source; inst]);
                 premise_ids = [] } in
   let doc = { P.declarations = []; expressions = []; assertions = []; entries = [entry]; root = Z.zero } in
   doc, entry, inst

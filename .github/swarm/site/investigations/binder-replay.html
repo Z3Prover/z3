@@ -50,7 +50,7 @@
     attempt timed out proving the existing existential-model precondition at the destructive-equality
     fallback of <code>lemma_check_node_cached</code>. This was an F* verification timeout, not a
     timed-out native proof callback. The
-    <a href="https://github.com/Z3Prover/z3/blob/1fc200e8eeff0ac547b4301075b7b6c030e58e83/fstar/Z3SortedProof.fst#L3770-L3773">proof-only cut</a>
+    <a href="https://github.com/Z3Prover/z3/blob/1fc200e8eeff0ac547b4301075b7b6c030e58e83/fstar/glue/proof/Z3.Proof.Checker.fst#L3770-L3773">proof-only cut</a>
     first exposes <code>node.kind == DestructiveEquality</code>, then normalizes
     <code>binder_rule DestructiveEquality</code>. The unchanged conditional model assumption then
     supplies the needed quantifier laws. The unfixed local diagnostic reproduced the failure; the cut
@@ -108,7 +108,7 @@
     This is equality in the existing model, hence preserves truth and satisfiability in
     any context; no cancellation or interpretation of the opaque factors is required.</p>
   <p>The pinned
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L2757"><code>integer_product_check</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/glue/proof/Z3.Proof.Checker.fst#L2757"><code>integer_product_check</code></a>
     lacked arbitrary equal-factor congruence. The candidate uses checked linear consequences
     to prove the nonshared factors equal, typed multiplication semantics to prove both product
     bounds, and the existing checked contradiction to finish the unchanged equality-clause
@@ -135,7 +135,7 @@
     application monotonicity consumes 7,030,111 units. These local measurements refine the
     resource cause; they are not independently rebuilt production verdicts.</p>
   <p>The pinned
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1240-L1270">replay scope guard</a>
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1240-L1270">replay scope guard</a>
     structurally revisits application arguments. The candidate's refined argument-list
     induction derives both application endpoints scoped from earlier checked argument edges
     at the exact ordered scope. Unchanged arguments are scoped once; declarations and both
@@ -159,7 +159,7 @@
     occurrences. Diagnostic scope, context, syntax and semantic-definition gates pass, but
     the aggregate 4,096-occurrence gate fails. Each operand individually fits that bound.</p>
   <p>The candidate changes only inner admission in pinned
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst#L4278-L4284"><code>inner_definition</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/glue/proof/Z3.Proof.Checker.fst#L4278-L4284"><code>inner_definition</code></a>
     to 4,096 occurrences per operand, at most 8,193 for the wrapper. This intentionally
     admits a larger bounded aggregate; it is not an unchanged total resource limit.
     Closed scopes, exact substitution, fresh typed witnesses, ordered disjoint definitions,
@@ -260,7 +260,7 @@
     semantic replay. The transformation preserves truth and hence satisfiability in the same
     model, with no Skolem constants or interpretation extension.</p>
   <p><strong>Checker comparison:</strong> the pinned
-    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3BinderScopeSyntax.fst#L435-L468">forward scope guard</a>
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/glue/proof/Z3.Proof.BinderScope.fst#L435-L468">forward scope guard</a>
     rewalks endpoints. The candidate stores at most eight success-only
     <code>checked_scope</code> records whose refinements retain an actual successful
     <code>scoped_within</code> call. <code>lemma_find_checked_scope</code> proves exact expression,
@@ -301,7 +301,7 @@
     for Exists. Thus truth, and consequently satisfiability, is preserved without model extension.
     The new scope inference does not itself prove the body equality.</p>
   <p><strong>Checker comparison:</strong> pinned
-    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
     checks quantifier kind, binder lists, Boolean quantifier results and the exact body premise;
     body Boolean sorts are supplied by the existing structural scope traversal. The candidate
     explicitly checks those body sorts before replacing repeated traversal with a proved
@@ -341,9 +341,9 @@
     and restriction preserves the originals: equisatisfiability, not equality under arbitrary
     interpretations of the new constants. Coordinates cannot be selected independently.</p>
   <p><strong>Checker comparison and proof method:</strong> pinned
-    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3SortedProof.fst#L4225-L4232"><code>epsilon_definition</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/glue/proof/Z3.Proof.Checker.fst#L4225-L4232"><code>epsilon_definition</code></a>
     is the modified resource gate. The unchanged
-    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/Z3SortedSkolem.fst#L19-L90">typed Skolem recognizer and joint ghost choice</a>
+    <a href="https://github.com/Z3Prover/z3/blob/5e63059c0fb3281523599e03acf42585260933f5/fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst#L19-L90">typed Skolem recognizer and joint ghost choice</a>
     still require safe closed witness constants, no dependencies, correct sorts and distinct
     coordinates, exact generic substitution and closed endpoints. The existing proofs
     <code>lemma_source_goal</code>, <code>lemma_instance_value</code> and
@@ -390,10 +390,10 @@
     quantifier congruence. Equality in every typed environment implies equisatisfiability, but this
     repair introduces neither a Skolem witness nor a new rule for nnf-neg.</p>
   <h3>Comparison with the implementation and regression guards</h3>
-  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope pass</a>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/glue/proof/Z3.Proof.BinderScope.fst#L435-L469">scope pass</a>
     retraverses judgment endpoints. The candidate adds refined <code>scope_reuse_item</code>
     evidence and an inductively proved <code>scope_entries_reusing</code> alternative in
-    <code>Z3NnfReplay.fst</code>. Its result establishes the same <code>BS.entries_scoped</code>
+    <code>theories/quantifier/Z3.Quantifier.NnfReplay.fst</code>. Its result establishes the same <code>BS.entries_scoped</code>
     specification consumed by the existing semantic replay theorem; coverage and replay use the
     same proved gate. The original traversal remains the first alternative, with reuse enabled
     only for quant-intro roots. The fallback can perform additional bounded work after the first
@@ -402,7 +402,7 @@
     not merely a scope with the same length or printed sort names. Exact endpoint/middle-term
     identities, premise arity, payload restrictions and backward scope demands remain checked.
     The evidence table starts empty for each certificate. Local semantic and Skolem checks remain
-    separate and unchanged. New <code>Z3QuantIntroReplayTests.fst</code> cases distinguish fixed-budget
+    separate and unchanged. New <code>theories/quantifier/Z3.Quantifier.IntroductionReplayTests.fst</code> cases distinguish fixed-budget
     recovery from zero-work refusal, reject a different same-length scope and wrong endpoints,
     and classify a self premise as malformed. Neither test expectations nor budgets are relaxed.</p>
   <h3>Fresh validation, remaining obstacles and integration boundary</h3>
@@ -422,7 +422,7 @@
     scope results under the same budget, then separate scope failure from local semantic failure;
     do not extrapolate node 59's diagnosis to it or to the remaining nnf-neg/sk obligations.</p>
   <p><strong>Round and integration status:</strong> both candidates modify
-    <code>Z3NnfReplay.fst</code> and <code>Z3QuantIntroReplayTests.fst</code>. They were validated
+    <code>theories/quantifier/Z3.Quantifier.NnfReplay.fst</code> and <code>theories/quantifier/Z3.Quantifier.IntroductionReplayTests.fst</code>. They were validated
     separately against the same pinned base, not together or rebased onto the latest branch.
     Neither patch was integrated or independently certified at that point; the ITE patch has since
     been integrated as recorded above. Two other workers timed out during
@@ -458,14 +458,14 @@
     binder context. The guard join must be canonical AND with canonical NOT, preserving every
     conjunct. Equal printed operator names or a guessed binder shape are insufficient.</p>
   <h3>Comparison with the checker and regression protection</h3>
-  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/Z3NnfReplay.fst#L497-L547">ITE recognizer</a>
+  <p>The pinned <a href="https://github.com/Z3Prover/z3/blob/9254e58bc84bd04295a742b6437a574225462881/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L497-L547">ITE recognizer</a>
     covers other shared-branch merges but lacks this complemented guard and swapped-branch case.
     The patch adds <code>ite_merged_else_complement</code> and
-    <code>lemma_ite_merged_else_complement_at</code> in <code>Z3NnfReplay.fst</code>.
+    <code>lemma_ite_merged_else_complement_at</code> in <code>theories/quantifier/Z3.Quantifier.NnfReplay.fst</code>.
     The scope-polymorphic proof instantiates existing ITE value, NOT truth and joined-AND lemmas,
     then concludes the same typed value with <code>lemma_same_at</code>. Replay dispatch uses the
     proved case without removing declaration, scope, certificate-index or work-limit gates.</p>
-  <p><code>Z3QuantIntroReplayTests.fst</code> adds 12 binary/flattened-guard certificates across
+  <p><code>theories/quantifier/Z3.Quantifier.IntroductionReplayTests.fst</code> adds 12 binary/flattened-guard certificates across
     six result sorts. Wrong guard polarity, unswapped branches, a changed shared branch and a
     forged inner declaration remain refused. Heterogeneous binders test correct-order replay,
     reversed-order refusal and malformed forward premises. The native regression matrix moves
@@ -496,12 +496,12 @@
     native build and tests in 10 minutes 30 seconds with its matching checked cache. The candidate
     used a separate fresh F* cache. Both used the same installed Z3; the validation log explicitly
     reports <code>ninja: no work to do.</code> This was not a second C++ compilation.</p>
-  <p><strong>Attribution:</strong> the retained patch changes <code>Z3SortedProof.fst</code> and adds
-    <code>sharing_guard_regression</code> to <code>Z3NnfSkolemTests.fst</code>. F* Error 19 is at
-    candidate line 142, inside that new test: an expected <code>Z3SortedSkolem.definition sch</code>
-    is compared with the raw <code>Z3SkolemSyntax.definition</code> value <code>da_def</code> without
-    establishing <code>Z3SortedSkolem.eligible sch da_def</code>. The required
-    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedSkolem.fst#L41-L48">schema-indexed refinement</a>
+  <p><strong>Attribution:</strong> the retained patch changes <code>glue/proof/Z3.Proof.Checker.fst</code> and adds
+    <code>sharing_guard_regression</code> to <code>theories/quantifier/Z3.Quantifier.NnfSkolemTests.fst</code>. F* Error 19 is at
+    candidate line 142, inside that new test: an expected <code>Z3.Quantifier.SkolemSoundness.definition sch</code>
+    is compared with the raw <code>Z3.Quantifier.Skolem.definition</code> value <code>da_def</code> without
+    establishing <code>Z3.Quantifier.SkolemSoundness.eligible sch da_def</code>. The required
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst#L41-L48">schema-indexed refinement</a>
     already exists in the baseline. The failing assertion does not. This specific failure is
     agent-introduced, not a pre-existing branch test failure; no baseline proof was changed to hide it.</p>
   <p><strong>Repair obligation:</strong> first construct a separately verified schema-indexed expected
@@ -514,7 +514,7 @@
     fresh full validation stopped before the trusted post-change replay. The proposal therefore
     remains an unvalidated candidate, not an improved proof rule or an ACCEPT result.</p>
   <p><strong>Build optimization:</strong> declaration profiles account for about 582 seconds in
-    <code>Z3SortedRealDocumentTests</code> and 228 seconds in <code>Z3NnfReplayTests</code> before the
+    <code>Z3.Arith.Real.DocumentTests</code> and 228 seconds in <code>Z3.Quantifier.NnfReplayTests</code> before the
     failure. The actual F* dependency graph does not require either module for the edited regression.
     Candidate validation now schedules changed tests and their test dependencies before unrelated
     tests, while retaining every registered module and test, strict checking and separate fresh
@@ -554,13 +554,13 @@
     aggregate <code>steps_ok</code> result: its work charges and separate Skolem-scope checks were not
     exercised by that loop. The diagnostic executable was not independently rebuilt.</p>
   <p>The production
-    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3NnfReplay.fst#L1232-L1249">replay gate</a>
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1232-L1249">replay gate</a>
     requires forward scope validation before acceptance. Its
-    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope-entry checker</a>
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/glue/proof/Z3.Proof.BinderScope.fst#L435-L469">scope-entry checker</a>
     returns None for several distinct causes: judgment typing failure, premise-scope disagreement
     or exhausted work. Unlike the Abs-10 measurements, this probe has not distinguished them.
     It uses the raw marshaled document, not the extended assertion context of
-    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/Z3SortedProof.fst#L4450-L4505">epsilon elaboration</a>;
+    <a href="https://github.com/Z3Prover/z3/blob/8e020a50da624a3ad53494292f74f24d616d22c9/fstar/glue/proof/Z3.Proof.Checker.fst#L4450-L4505">epsilon elaboration</a>;
     the quant-intro certificate is unchanged by that elaboration, but local probe success must not
     be presented as complete production acceptance.</p>
   <p><strong>Next proof task:</strong> instrument the first failed forward entry in production replay,
@@ -597,7 +597,7 @@ n211 = ite(n210,Y,X)</pre>
     The three-case proof in section 3 applies under the same typed environment.
     The outer result is Term-valued, not a Boolean implication.</p>
   <p>The existing
-    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L490-L545">joined and ITE recognizers</a>
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L490-L545">joined and ITE recognizers</a>
     support the flattened conjunction but not this complementary branch arrangement:
     <code>ite_merged_else</code> requires the inner else branch to equal the outer else branch;
     here the inner then branch equals it. A narrow complementary-merge predicate and a
@@ -615,15 +615,15 @@ n211 = ite(n210,Y,X)</pre>
     failing typed entry is trans 93 with one scope and 579,120 pre-charge work.
     Direct judgment validation reports the budget-exhaustion branch, not a successful traversal
     returning false for a malformed index or sort.</p>
-  <p><a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L280-L335">Bounded scoped traversal</a>
+  <p><a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/glue/proof/Z3.Proof.BinderScope.fst#L280-L335">Bounded scoped traversal</a>
     meters endpoints, sorts and binder work;
-    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3BinderScopeSyntax.fst#L435-L469">scope_entries_checked</a>
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/glue/proof/Z3.Proof.BinderScope.fst#L435-L469">scope_entries_checked</a>
     spends that work cumulatively. Thus a new disjunction-commutativity lemma is not the measured
     missing piece. The local-steps probe used empty assertions and is not production acceptance;
     the complete typed gate remains mandatory.</p>
   <p>Measure unique versus repeated visits keyed by exact expression and demanded sort environment.
     If reuse dominates, prove a bounded memo invariant: each reused positive result implies
-    <code>Z3DefinitionSyntax.scoped scope expression</code> at that same environment. Prove lookup,
+    <code>Z3.Definition.Syntax.scoped scope expression</code> at that same environment. Prove lookup,
     insertion and judgment lifting before using the existing replay soundness theorem.
     Reusing evidence across different environments, wrong indices or binder sorts must fail.
     Sharing as the cause of the excess remains a hypothesis; no memo or larger budget was added.</p>
@@ -633,9 +633,9 @@ n211 = ite(n210,Y,X)</pre>
     replay fails at inner sk entries 1, 7, 13 and 79. All four report
     <code>budget=false, closed=true, context=true, syntax=true, sorted=true, collected=false</code>.
     The production
-    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3SortedProof.fst#L4278-L4285">inner_definition</a>
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/glue/proof/Z3.Proof.Checker.fst#L4278-L4285">inner_definition</a>
     excludes them at its 4096 expanded-occurrence guard;
-    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/Z3NnfReplay.fst#L1110-L1136">local sk replay</a>
+    <a href="https://github.com/Z3Prover/z3/blob/ed26e60ad9d04f898ebaa7063d9606fda09ddbb7/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1110-L1136">local sk replay</a>
     consequently cannot find the required equation or closure among elaborated assertions.</p>
   <p>This refines the earlier unresolved node-784 diagnosis. The root combines De Morgan and
     negative-universal choice; the exact tuple and polarity of every inner equation were not
@@ -674,9 +674,9 @@ n211 = ite(n210,Y,X)</pre>
   <p>The retained probe reports <code>budget=false, epsilon=false, syntax=true, sorted=true</code>
     for node 783, with 119 other collected closed definitions. This distinguishes the immediate
     gate from merely guessing from the <code>sk</code> label. The source agrees:
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4225-L4230">epsilon_definition</a>
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/glue/proof/Z3.Proof.Checker.fst#L4225-L4230">epsilon_definition</a>
     checks <code>expression_budget 4096</code> before calling the sorted definition recognizer.
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3AstTheory.fst#L193-L209">expression_budget</a>
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/ast/Z3.Ast.Syntax.fst#L193-L209">expression_budget</a>
     counts expanded expression occurrences, not distinct shared DAG nodes. Its failure is not
     a wall-clock timeout or a proof that the underlying transformation is invalid.</p>
   <h3>Semantic statement and informal correctness proof</h3>
@@ -694,9 +694,9 @@ n211 = ite(n210,Y,X)</pre>
     sorts, freshness in original assertions, and coherent ordering of multiple definitions are
     essential. An outer dependency cannot be silently replaced by a global constant.</p>
   <h3>Existing proof machinery and remaining obstacle</h3>
-  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L19-L49">constant_safe, eligible and definition_of</a>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst#L19-L49">constant_safe, eligible and definition_of</a>
     already check closed, sorted, dependency-free definitions and substitution agreement.
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedSkolem.fst#L52-L95">Ghost choice</a>
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst#L52-L95">Ghost choice</a>
     selects a whole typed tuple using the existing library API; substitution and negative-universal
     semantic lemmas are already present in the same module. There is no demonstrated missing
     semantic theorem at this local step.</p>
@@ -704,7 +704,7 @@ n211 = ite(n210,Y,X)</pre>
     exact equation. A bounded sharing-aware certificate/recognizer path is a possible proof task,
     not a finished optimization. It must preserve the typed substitution and model-extension
     theorems while bounding actual work. Then test
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3SortedProof.fst#L4257-L4271">global ordering and input freshness</a>
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/glue/proof/Z3.Proof.Checker.fst#L4257-L4271">global ordering and input freshness</a>
     and downstream replay. Those global gates were not tested with the excluded definition added.
     Simply increasing 4096 is not the proposed repair.</p>
   <p><strong>Separate unresolved obligation:</strong> node 784's nnf-neg failure was not isolated
@@ -726,8 +726,8 @@ n211 = ite(n210,Y,X)</pre>
     Pointwise equality survives surrounding term contexts and universal closure, so it preserves
     satisfaction in both directions. This law alone does <em>not</em> explain the observed C' or Y'.</p>
   <p>The pinned checker already has
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L502-L541">several exact ITE laws</a>.
-    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L858-L912">rewrite_ok and conditional replay</a>
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L502-L541">several exact ITE laws</a>.
+    <a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L858-L912">rewrite_ok and conditional replay</a>
     show two important limits: the general propositional fallback requires Boolean results, and
     conditional folding/replacement uses explicit closed-scope checks. Neither justifies
     arbitrary Term-valued branch equality under an open binder.</p>
@@ -747,7 +747,7 @@ n211 = ite(n210,Y,X)</pre>
     environment; quantifying over the same domain preserves equivalence. But bounded renderings
     do not establish those premises, and Boolean regrouping is already implemented. Adding a
     duplicate commutativity lemma without finding the internal failure would be speculative.</p>
-  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/Z3NnfReplay.fst#L1232-L1249">replay_with</a>
+  <p><a href="https://github.com/Z3Prover/z3/blob/9d66945c5d883927065ece1ba318d96e8c9b0c4d/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1232-L1249">replay_with</a>
     can return Unreplayed for classification, root/judgment, scope, typing, local-rule or work
     failures. Retain the actual marshaled certificate and identify the first unsuccessful gate,
     its entry, scope and remaining work before proposing a semantic patch. No particular missing

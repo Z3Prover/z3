@@ -10,6 +10,31 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_ROOTS = ("ast", "semantics", "util", "theories", "glue")
+
+
+def source_directories(directory=ROOT):
+    directory = Path(directory).resolve()
+    paths = {directory}
+    for name in SOURCE_ROOTS:
+        root = directory / name
+        paths.update(path.parent for path in root.rglob("*") if path.suffix in (".fst", ".fsti"))
+    return sorted(paths)
+
+
+def include_arguments(directory=ROOT):
+    return [arg for path in source_directories(directory) for arg in ("--include", str(path))]
+
+
+def relative_source(path, directory=ROOT):
+    directory = Path(directory).resolve()
+    path = (directory / path).resolve()
+    if not path.is_relative_to(directory):
+        return None
+    relative = path.relative_to(directory)
+    if len(relative.parts) > 1 and relative.parts[0] not in SOURCE_ROOTS:
+        return None
+    return relative.as_posix()
 
 
 def dependency_files(output, directory):
@@ -22,15 +47,15 @@ def dependency_files(output, directory):
         if not match:
             raise RuntimeError(f"F* dependency output lacks {variable}")
         for entry in match.group(1).replace("\\\n", " ").split():
-            path = directory / entry
-            if path.resolve().parent == directory:
-                names.add(path.name)
+            name = relative_source(entry, directory)
+            if name is not None:
+                names.add(name)
     return names
 
 
-def dependency_command(fstar, roots):
-    """F* dependency discovery takes no verification flags: they only make it fail on library paths."""
-    return [fstar, "--dep", "full", *roots]
+def dependency_command(fstar, roots, directory=ROOT):
+    """Discover dependencies with source search paths but no verification flags."""
+    return [fstar, *include_arguments(directory), "--dep", "full", *(str(Path(root)) for root in roots)]
 
 
 def dependency_closure(command, directory=ROOT):
@@ -52,13 +77,19 @@ def verification_closure(command, directory=ROOT):
                                  and (Path(directory) / module[:-1]).is_file())
         if not implementations:
             return closure
-        command.extend(implementations)
+        requested = {str(Path(str(arg))) for arg in command}
+        additions = [source for source in implementations if str(Path(source)) not in requested]
+        if not additions:
+            raise RuntimeError('Dependency analysis omitted requested implementations: '
+                               + ', '.join(implementations))
+        command.extend(additions)
 
 
 def backend_lists(manifest, backend):
     if backend == "cherry":
-        return (manifest["modules"] + manifest["cherry_modules"] + ["Z3Cherry.fst"],
-                manifest["tests"] + ["Z3CherryTests.fst"])
+        return (manifest["modules"] + manifest["cherry_modules"]
+                + ["glue/native/Z3.Native.Cherry.fsti", "glue/native/Z3.Native.Cherry.fst"],
+                manifest["tests"] + ["glue/native/Z3.Native.CherryTests.fst"])
     return manifest["modules"], manifest["tests"]
 
 
@@ -161,7 +192,8 @@ def main():
         parser.exit(1, f"ERROR {error}\n")
     print(json.dumps({"modules": modules, "tests": tests,
                       "batches": batches, "priority_tests": priority_roots,
-                      "entries": extraction_entries(manifest, closure, args.full)}))
+                      "entries": extraction_entries(manifest, closure, args.full),
+                      "include_dirs": [str(path) for path in source_directories()]}))
 
 
 if __name__ == "__main__":

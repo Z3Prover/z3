@@ -511,7 +511,7 @@ namespace smt {
                             // produces for literal `(_ NaN eb sb)` numerals) makes that
                             // congruence closure correct "for free", with no FP-theory-
                             // specific reasoning required downstream. See
-                            // fstar/Z3FpaNanWrap.fst for the formal argument.
+                            // fstar/theories/fp/Z3.Fp.NanWrap.fst for the formal argument.
                             expr* exp_c = conv_a->get_arg(1);
                             expr* sig_c = conv_a->get_arg(2);
                             unsigned ebits = m_bv_util.get_bv_size(exp_c);

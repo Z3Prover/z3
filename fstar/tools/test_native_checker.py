@@ -37,7 +37,7 @@ NEGATIVE_NNF_CASES = (
 # Negation-normal-form shapes the producer emits under nnf-neg/nnf-pos certificates beyond the
 # cases above: quantified ite/iff/xor branches, xor under a universal, an implication inside a
 # universal and nested heterogeneous duality with a shadowed binder (the Sorted route replays
-# them, Z3NnfReplay). No input fixes a Boolean by a unit assertion, so preprocessing cannot
+# them, Z3.Quantifier.NnfReplay). No input fixes a Boolean by a unit assertion, so preprocessing cannot
 # simplify the connective away before NNF: each proof carries an NNF-rooted certificate.
 SORTED_NNF_CASES = (
     ("ite", "(declare-fun p (Int) Bool)(declare-const c Bool)"
@@ -487,7 +487,7 @@ SORTED_INTEGER_PRODUCT_CASES = (
 
 # Sort-generic ITE laws on the Sorted route: the producer's premise-free closed `rewrite` steps
 # (ite c (ite d x y) y) = (ite (and c d) x y) and (ite c x (ite d x y)) = (ite (or c d) x y) (the direct
-# path Z3SortedProof.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
+# path Z3.Proof.Checker.ite_rewrite) and the same laws as leaves of a `quant-intro` certificate, at an
 # uninterpreted sort, Int, Real and a datatype (whose metadata selects the sorted-datatype semantics on
 # the default route). The satisfiable mutants stay SAT.
 ITE_HEADER = "(declare-const c Bool)(declare-const d Bool)"
@@ -2182,41 +2182,41 @@ class ReadableTagTests(unittest.TestCase):
         # The extracted Cherry checker exports the datatype and rational tags, not this one.
         root = Path(__file__).resolve().parent.parent
         tag = re.search(r"let op_numeral : decl_kind = (\d+)",
-                        (root / "Z3BvSyntax.fst").read_text(encoding="utf-8")).group(1)
-        header = (root / "cherry_runtime" / "readable.h").read_text(encoding="utf-8")
+                        (root / "theories/bv/Z3.Bv.Syntax.fsti").read_text(encoding="utf-8")).group(1)
+        header = (root / "runtime/cherry" / "readable.h").read_text(encoding="utf-8")
         self.assertRegex(header, r"bv_numeral_op\(\) \{ return CHERRY_INT_SMALL\(%s\); \}" % tag)
 
     def test_cherry_expression_rows_use_the_operator_tags_of_the_f_star_source(self):
-        # Pretty in the Cherry driver mirrors Z3NativeMain.pretty_judgment for the `expression` rows; the extracted checker does not
-        # export these Z3OperatorTags tags. The printer never references a checking or marshaling entry point.
+        # Pretty in the Cherry driver mirrors Z3.Native.Cli.pretty_judgment for the `expression` rows; the extracted checker does not
+        # export these Z3.Ast.Tags tags. The printer never references a checking or marshaling entry point.
         root = Path(__file__).resolve().parent.parent
         values = dict(re.findall(r"let (op_\w+) : decl_kind = (\d+)",
-                                 (root / "Z3OperatorTags.fst").read_text(encoding="utf-8")))
-        main = (root / "cherry_runtime" / "main.cpp").read_text(encoding="utf-8")
+                                 (root / "ast/Z3.Ast.Tags.fsti").read_text(encoding="utf-8")))
+        main = (root / "runtime/cherry" / "main.cpp").read_text(encoding="utf-8")
         pretty = main[main.index("class Pretty {"):main.index("static std::string rule_name(")]
         tags = re.findall(r"static constexpr int64_t (op_\w+) = (\d+);", pretty)
         self.assertEqual(len(tags), 14)
         for name, value in tags:
             self.assertEqual(values.get(name), value, name)
-        self.assertNotRegex(pretty, r"Z3Cherry_(check|diagnose|marshal)\b")
+        self.assertNotRegex(pretty, r"Z3_Native_Cherry_(check|diagnose|marshal)\b")
 
     def test_the_printers_cannot_call_the_checker(self):
         # --readable renders the diagnostic the one diagnosed check produced; a second check would double the work and could not be
         # told from the first by a verdict. The printers (OCaml Readable module, Cherry readable.h and readable_report) never reference
         # a checking or marshaling entry point, and each driver has exactly one diagnosed-check call site.
         root = Path(__file__).resolve().parent.parent
-        header = (root / "cherry_runtime" / "readable.h").read_text(encoding="utf-8")
-        main = (root / "cherry_runtime" / "main.cpp").read_text(encoding="utf-8")
+        header = (root / "runtime/cherry" / "readable.h").read_text(encoding="utf-8")
+        main = (root / "runtime/cherry" / "main.cpp").read_text(encoding="utf-8")
         report = main[main.index("static std::string readable_report("):main.index("struct Report {")]
         for text in (header, report):
-            self.assertNotRegex(text, r"Z3Cherry_(check|diagnose|marshal)\b")
-        self.assertEqual(len(re.findall(r"Z3Cherry_diagnose\(", main)), 1)
-        self.assertEqual(len(re.findall(r"Z3Cherry_check\(", main)), 1)
-        ocaml = (root / "ocaml_runtime" / "Z3NativeMain.ml").read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"Z3_Native_Cherry_(check|diagnose|marshal)\b")
+        self.assertEqual(len(re.findall(r"Z3_Native_Cherry_diagnose\(", main)), 1)
+        self.assertEqual(len(re.findall(r"Z3_Native_Cherry_check\(", main)), 1)
+        ocaml = (root / "runtime/ocaml" / "Z3_Native_Cli.ml").read_text(encoding="utf-8")
         printer = ocaml[ocaml.index("module Readable = struct"):ocaml.index("let check_proof ")]
-        self.assertNotRegex(printer, r"check_document|diagnose_document|check_proof|Z3SortedProof|Z3NativeProof")
+        self.assertNotRegex(printer, r"check_document|diagnose_document|check_proof|Z3_Proof_Checker|Z3_Native_Proof")
         self.assertEqual(len(re.findall(r"check_document(?:_epsilon)?_diagnosed", ocaml)), 1)
-        self.assertEqual(len(re.findall(r"Z3SortedProof\.check_document_epsilon_diagnosed\b", ocaml)), 1)
+        self.assertEqual(len(re.findall(r"Z3_Proof_Checker\.check_document_epsilon_diagnosed\b", ocaml)), 1)
         self.assertEqual(len(re.findall(r"Readable\.report\b", ocaml)), 1)
 
 

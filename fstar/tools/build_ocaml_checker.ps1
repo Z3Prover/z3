@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds the standalone, self-contained native proof-checker executable
-  described in fstar/OCAML_CHECKER_REPORT.md.
+  described in fstar/docs/OCAML_CHECKER_REPORT.md.
 
 .DESCRIPTION
   This pipeline runs on Windows (with WSL) or directly on Linux:
@@ -21,8 +21,8 @@
 
     Phase 2 (WSL, CMake + ocamlfind ocamlopt): build and install static libz3 and
     its official OCaml bindings from this checkout, then compile the extracted `.ml`
-    files together with the Z3Native foreign implementation and runtime shim
-    (`fstar/ocaml_runtime/*.ml` -- see OCAML_CHECKER_REPORT.md for why a
+    files together with the Z3.Native.Api foreign implementation and runtime shim
+    (`fstar/runtime/ocaml/*.ml` -- see OCAML_CHECKER_REPORT.md for why a
     hand-written shim is used instead of linking the bundled
     `fstar.cmxa`) and `main.ml` (the stdin/file CLI wrapper) into one
     native executable that solves, marshals, and checks in process
@@ -173,43 +173,53 @@ try {
   $order = @(
     "prims.ml", "Custard_Prims.ml", "fStar_Pervasives.ml", "fStar_Pervasives_Native.ml", "fStar_List_Tot_Base.ml", "fStar_String.ml",
     "fStar_UInt.ml", "fStar_FunctionalExtensionality.ml",
-    "Z3List.ml",
-    "Z3AstTheory.ml", "Z3OperatorTags.ml", "Z3ExprScope.ml", "Z3ExprBinding.ml", "Z3Substitution.ml", "Z3DatatypeSyntax.ml", "Z3ArrayTheory.ml", "Z3SeqTheory.ml", "Z3BvTheory.ml", "Z3CanonicalOps.ml",
-    "Z3ProofTheory.ml", "Z3ProofIndex.ml", "Z3DefinitionSyntax.ml", "Z3IdTable.ml", "Z3ProofSet.ml",
-    "Z3ClausalSemantics.ml", "Z3ClauseSyntax.ml", "Z3ObservationalSyntax.ml",
-    "Z3BasicExprTheory.ml", "Z3BoundedBoolEquiv.ml", "Z3BooleanSyntax.ml", "Z3BooleanNormalForm.ml", "Z3BooleanRewriteSyntax.ml",
-    "Z3CommutativitySyntax.ml", "Z3DistinctAst.ml", "Z3ArraySyntax.ml",
-    "Z3DefinitionRecognition.ml",
-    "Z3LinearArithmeticTheory.ml", "Z3LinearArithmeticAst.ml", "Z3PolynomialSemantics.ml", "Z3ArithmeticSyntax.ml", "Z3ArrayEqualitySyntax.ml",
-    "Z3IntegerRewriteSyntax.ml", "Z3ConditionalRewriteSyntax.ml",
-    "Z3NlaLemma.ml", "Z3ArithmeticFactorSyntax.ml", "Z3LpCertificate.ml", "Z3LpReplaySyntax.ml", "Z3LpGomorySyntax.ml", "Z3IndependentIntegerLatticeSyntax.ml", "Z3LpIntegerCutSyntax.ml", "Z3IntegerDivisionSyntax.ml", "Z3FiniteFieldCertificate.ml",
-    "Z3QuantifierNnfSyntax.ml", "Z3QuantifierVacuitySyntax.ml", "Z3QuantifierPullSyntax.ml",
-    "Z3QuantifierInstantiationSyntax.ml",
-    "Z3SkolemSyntax.ml",
-    "Z3LambdaSyntax.ml", "Z3BvSyntax.ml", "Z3FocusedBvRewrite.ml", "Z3BvFreshSyntax.ml",
-    "Z3DatatypeValue.ml", "Z3DatatypeSignature.ml", "Z3TheoryNormalizeSyntax.ml",
-    "Z3UnifiedProofSyntax.ml", "Z3CongruenceSyntax.ml", "Z3RelationalRuleSyntax.ml", "Z3ModusPonensSyntax.ml", "Z3UnifiedNode.ml", "Z3DocumentSyntax.ml", "Z3DocumentPreparation.ml", "Z3DocumentReplay.ml", "Z3BinderScopeSyntax.ml", "Z3ClauseProof.ml",
-    "Z3SortedInteger.ml", "Z3SortedSemantics.ml", "Z3SortedArithmetic.ml", "Z3FocusedArithmeticRewrite.ml", "Z3IndependentIntegerSplitReplay.ml", "Z3SortedIntDivision.ml", "Z3SortedReal.ml", "Z3SortedRealLinear.ml", "Z3SortedRealOrder.ml",
-    "Z3SortedRealProduct.ml", "Z3SortedQuantifier.ml", "Z3SortedDatatype.ml", "Z3SortedSkolem.ml", "Z3SortedDependentSkolem.ml", "Z3NnfReplay.ml", "Z3IndependentExistentialDer.ml", "Z3IndependentIntBounds.ml", "Z3IndependentRealBounds.ml", "Z3IndependentRealNonnegative.ml", "Z3IndependentRealGreaterOne.ml", "Z3IndependentRealDivisionClause.ml", "Z3IndependentIntQuotientClause.ml", "Z3IndependentConditionalDefinition.ml", "Z3IndependentIteAdd.ml", "Z3SortedProof.ml",
-    "Z3FiniteFieldTags.ml", "Z3Native.ml", "Z3NativeProof.ml", "Z3NativeMain.ml", "main.ml"
+    "Z3_Util_List.ml",
+    "Z3_Ast_Syntax.ml", "Z3_Ast_Tags.ml", "Z3_Ast_Scope.ml", "Z3_Ast_Binding.ml", "Z3_Ast_Substitution.ml", "Z3_Datatype_Syntax.ml", "Z3_Array_Semantics.ml", "Z3_Seq_Semantics.ml", "Z3_Bv_Semantics.ml", "Z3_Ast_Operators.ml",
+    "Z3_Proof_Semantics.ml", "Z3_Proof_Index.ml", "Z3_Definition_Syntax.ml", "Z3_Util_IdTable.ml", "Z3_Util_ProofSet.ml",
+    "Z3_Proof_ClausalSemantics.ml", "Z3_Proof_Clause.ml", "Z3_Proof_Observation_Syntax.ml",
+    "Z3_Bool_Semantics.ml", "Z3_Bool_TruthTable.ml", "Z3_Bool_Syntax.ml", "Z3_Bool_NormalForm.ml", "Z3_Bool_Rewrite.ml",
+    "Z3_Proof_Commutativity.ml", "Z3_Proof_Distinct.ml", "Z3_Array_Syntax.ml",
+    "Z3_Definition_Recognition.ml",
+    "Z3_Arith_Linear_Semantics.ml", "Z3_Arith_Linear_Syntax.ml", "Z3_Arith_Polynomial.ml", "Z3_Arith_Syntax.ml", "Z3_Array_EqualitySyntax.ml",
+    "Z3_Arith_Integer_Rewrite.ml", "Z3_Proof_ConditionalRewrite.ml",
+    "Z3_Arith_Nonlinear_Lemma.ml", "Z3_Arith_Factor.ml", "Z3_Arith_Linear_Certificate.ml", "Z3_Arith_Linear_ReplaySyntax.ml", "Z3_Arith_Linear_GomorySyntax.ml", "Z3_Arith_Integer_Lattice.ml", "Z3_Arith_Linear_IntegerCutSyntax.ml", "Z3_Arith_Integer_Division.ml", "Z3_FiniteField_Certificate.ml",
+    "Z3_Quantifier_Nnf.ml", "Z3_Quantifier_Vacuity.ml", "Z3_Quantifier_Pull.ml",
+    "Z3_Quantifier_Instantiation.ml",
+    "Z3_Quantifier_Skolem.ml",
+    "Z3_Lambda_Syntax.ml", "Z3_Bv_Syntax.ml", "Z3_Bv_Linear.ml", "Z3_Bv_Bitwise.ml", "Z3_Bv_Slice.ml", "Z3_Bv_RewriteDispatch.ml", "Z3_Bv_FreshSyntax.ml",
+    "Z3_Datatype_Value.ml", "Z3_Datatype_Signature.ml", "Z3_Proof_Normalize.ml",
+    "Z3_Proof_Syntax.ml", "Z3_Proof_CongruenceSyntax.ml", "Z3_Proof_RelationalRule.ml", "Z3_Proof_ModusPonens.ml", "Z3_Proof_Node.ml", "Z3_Document_Syntax.ml", "Z3_Document_Preparation.ml", "Z3_Document_Replay.ml", "Z3_Proof_BinderScope.ml", "Z3_Proof_ClauseSoundness.ml",
+    "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml", "Z3_Arith_Real_Semantics.ml", "Z3_Arith_Real_Linear.ml", "Z3_Arith_Real_Order.ml",
+    "Z3_Arith_Real_Product.ml", "Z3_Quantifier_Semantics.ml", "Z3_Datatype_Soundness.ml", "Z3_Quantifier_SkolemSoundness.ml", "Z3_Quantifier_DependentSkolem.ml", "Z3_Quantifier_NnfReplay.ml", "Z3_Quantifier_ExistentialDer.ml", "Z3_Arith_Integer_Bounds.ml", "Z3_Arith_Real_Bounds.ml", "Z3_Arith_Real_Nonnegative.ml", "Z3_Arith_Real_GreaterOne.ml", "Z3_Arith_Real_DivisionClause.ml", "Z3_Arith_Integer_QuotientClause.ml", "Z3_Definition_Conditional.ml", "Z3_Arith_IteAdd.ml", "Z3_Proof_Checker.ml",
+    "Z3_FiniteField_Tags.ml", "Z3_Native_Api.ml", "Z3_Native_Proof.ml", "Z3_Native_Cli.ml", "main.ml"
   )
-  if ($ProfileChecker) { $order = @("Z3Profile.ml") + $order }
+  if ($ProfileChecker) { $order = @("Z3_Util_Profile.ml") + $order }
   $extracted = @($order | Where-Object {
-    -not (Test-Path (Join-Path (Join-Path $fstarDir "ocaml_runtime") $_))
+    -not (Test-Path (Join-Path (Join-Path $fstarDir "runtime/ocaml") $_))
   })
 
   # The extracted modules and the interface the OCaml runtime implements are the checker's
   # roots; their F* dependency closure must be verified before extraction.
+  $manifest = Get-Content (Join-Path $PSScriptRoot "checker_modules.json") -Raw | ConvertFrom-Json
+  $byName = @{}
+  foreach ($source in (@($manifest.modules) + @($manifest.tests))) {
+    if ($source.EndsWith('.fst')) {
+      $name = [IO.Path]::GetFileNameWithoutExtension($source).Replace('.', '_')
+      $byName[$name] = $source
+    }
+  }
   $roots = @($extracted | ForEach-Object {
     $name = $_ -replace '\.ml$', ''
-    if (Test-Path (Join-Path $fstarDir "$name.fst")) { "$name.fst" } else { "$name.fsti" }
-  }) + @("Z3Native.fsti")
+    if (-not $byName.ContainsKey($name)) { throw "Unregistered OCaml root: $name" }
+    $byName[$name]
+  }) + @("glue/native/Z3.Native.Api.fsti")
   $python = if ($windowsHost) { "python" } else { "python3" }
   $scopeArgs = @("--fstar", $FstarExe, "--backend", "ocaml")
   if ($RunTests) { $scopeArgs += "--full" }
   if ($PriorityModules) {
     foreach ($module in ($PriorityModules -split ',')) {
-      if ($module -notmatch '^[A-Za-z][A-Za-z0-9_.-]*\.fsti?$') { throw "Invalid priority module" }
+      $module = $module.Replace('\', '/')
+      if ($module -notin $manifest.tests -and $module -notin $manifest.modules) { throw "Invalid priority module" }
       $scopeArgs += @("--prioritize", $module)
     }
   }
@@ -229,7 +239,9 @@ try {
   & $python (Join-Path $PSScriptRoot "verify_checker.py") --fstar $FstarExe `
       --cache-dir $CacheDir --smt $Z3Exe --z3version $z3Version --jobs $VerificationJobs @sources
   if ($LASTEXITCODE -ne 0) { throw "F* verification failed" }
-  $missing = $sources | Where-Object { -not (Test-Path (Join-Path $CacheDir "$_.checked")) }
+  $missing = $sources | Where-Object {
+    -not (Test-Path (Join-Path $CacheDir "$([IO.Path]::GetFileName($_)).checked"))
+  }
   if ($missing) { throw "Failed to cache: $($missing -join ', ')" }
 
   Write-Host "=== Phase 1b: extract to OCaml ==="
@@ -238,10 +250,17 @@ try {
   # OCaml driver can use any of its definitions;
   # --custard_split keeps one OCaml module per F* module, which the driver and the link
   # order below rely on.
-  $entryModules = $scope.entries | ForEach-Object { "--custard_entry_module"; $_ -replace '\.fst$', '' }
+  $entryModules = $scope.entries | ForEach-Object { "--custard_entry_module"; [IO.Path]::GetFileNameWithoutExtension($_) }
+  $sourceIncludes = $scope.include_dirs | ForEach-Object { "--include"; $_ }
   & $FstarExe --warn_error '@1..999' --codegen OCaml --custard_split --cache_dir $CacheDir --include $CacheDir `
-      --odir $extractDir --smt $Z3Exe --z3version $z3Version @entryModules Z3NativeProof.fst
+      @sourceIncludes --odir $extractDir --smt $Z3Exe --z3version $z3Version @entryModules (Join-Path $fstarDir 'glue/native/Z3.Native.Proof.fst')
   if ($LASTEXITCODE -ne 0) { throw "OCaml extraction failed" }
+
+  # Custard can inline the IdTable adapter entirely into Proof.Index.
+  if (-not (Test-Path (Join-Path $extractDir "Z3_Util_IdTable.ml"))) {
+    $order = @($order | Where-Object { $_ -ne "Z3_Util_IdTable.ml" })
+    $extracted = @($extracted | Where-Object { $_ -ne "Z3_Util_IdTable.ml" })
+  }
 
   Write-Host "=== Phase 2: compile native checker ==="
   if ($windowsHost) {
@@ -272,7 +291,7 @@ ocamlfind ocamlopt -warn-error +a -package zarith,unix -linkpkg -I "`$z3_install
 
 cp "$wslFstarDir/tools/test_ocaml_profile.ml" .
 ocamlfind ocamlopt -warn-error +a -package unix -linkpkg \
-  Z3Profile.cmx test_ocaml_profile.ml -o profile-tests
+  Z3_Util_Profile.cmx test_ocaml_profile.ml -o profile-tests
 Z3_FSTAR_PROFILE=1 ./profile-tests
 "@
     }
@@ -332,8 +351,8 @@ set -euo pipefail
 export PATH="`$HOME/bin:`$PATH"
 mkdir -p "$shellBuildDir"
 for module in $orderStr; do
-  if [ -f "$wslFstarDir/ocaml_runtime/`$module" ]; then
-    cp "$wslFstarDir/ocaml_runtime/`$module" "$shellBuildDir/"
+  if [ -f "$wslFstarDir/runtime/ocaml/`$module" ]; then
+    cp "$wslFstarDir/runtime/ocaml/`$module" "$shellBuildDir/"
   else
     cp "$wslExtractDir/`$module" "$shellBuildDir/"
   fi
@@ -348,17 +367,17 @@ for module in $extractedOrderStr; do
 done
 # F*'s OCaml realization of FStar.String.list_of_string (ulib FStar.String-ocaml.fst) uses
 # Batteries, which this build does not link. Its one use, the binder guard's name count
-# (Z3BinderScopeSyntax.name_length), calls the stand-in ocaml_runtime/fStar_String.ml instead, which
+# (Z3.Proof.BinderScope.name_length), calls the stand-in runtime/ocaml/fStar_String.ml instead, which
 # decodes like the Cherry runtime's FStar.String, in a loop. A changed realization, another use
 # of it, or any other use of Batteries stops the build here.
 list_of_string='(fun s -> BatList.init (BatUTF8.length s) (fun i -> BatUChar.code (BatUTF8.get s i)))'
 users=`$(grep -lF "`$list_of_string" $extractedOrderStr || true)
 uses=`$(cat $extractedOrderStr | grep -oF "`$list_of_string" | wc -l || true)
-if [ "`$users" != Z3BinderScopeSyntax.ml ] || [ "`$uses" != 1 ]; then
-  echo "expected one Batteries list_of_string, in Z3BinderScopeSyntax.ml; found `$uses in: `$users" >&2
+if [ "`$users" != Z3_Proof_BinderScope.ml ] || [ "`$uses" != 1 ]; then
+  echo "expected one Batteries list_of_string, in Z3_Proof_BinderScope.ml; found `$uses in: `$users" >&2
   exit 1
 fi
-sed -i 's/(fun s -> BatList\.init (BatUTF8\.length s) (fun i -> BatUChar\.code (BatUTF8\.get s i)))/FStar_String.list_of_string/' Z3BinderScopeSyntax.ml
+sed -i 's/(fun s -> BatList\.init (BatUTF8\.length s) (fun i -> BatUChar\.code (BatUTF8\.get s i)))/FStar_String.list_of_string/' Z3_Proof_BinderScope.ml
 if grep -n 'Bat[A-Z][A-Za-z0-9_]*\.' $extractedOrderStr; then
   echo "extracted code uses Batteries, which this build does not link" >&2
   exit 1

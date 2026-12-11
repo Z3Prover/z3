@@ -18,10 +18,10 @@ z3_add_component(arena
     finite_set_rewriter.cpp
     fpa_rewriter.cpp
     lookahead_rewriter.cpp
-    generated/Z3ArenaBasicRewriter.c
-    generated/Z3ArenaArithRewriter.c
-    generated/Z3ArenaBvRewriter.c
-    generated/Z3ArenaPilot.c
+    generated/Z3_Arena_Bool_Rewriter.c
+    generated/Z3_Arena_Arith_Rewriter.c
+    generated/Z3_Arena_Bv_Rewriter.c
+    generated/Z3_Arena_Protocol.c
     proof_trace.cpp
     pb_rewriter.cpp
     quantifier_rewriter.cpp
@@ -42,9 +42,9 @@ z3_add_component(arena
 
 set_target_properties(arena PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3ArenaPilot.json" pilot_provenance)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3_Arena_Protocol.json" pilot_provenance)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-             "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3ArenaPilot.json")
+             "${CMAKE_CURRENT_SOURCE_DIR}/generated/Z3_Arena_Protocol.json")
 string(JSON verified GET "${pilot_provenance}" verified)
 if(NOT verified)
   message(FATAL_ERROR "Arena reducers were not verified")

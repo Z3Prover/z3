@@ -1,5 +1,5 @@
-module P = Z3IndependentFiniteFieldPolynomial
-module M = Z3IndependentFiniteFieldMonomial
+module P = Z3_FiniteField_Polynomial
+module M = Z3_FiniteField_Monomial
 
 let zi = Z.of_int
 let to_z q = List.map (fun (m, c) -> List.map zi m, zi c) q

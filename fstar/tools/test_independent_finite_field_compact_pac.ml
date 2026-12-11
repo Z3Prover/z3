@@ -1,10 +1,10 @@
-module A = Z3AstTheory
-module T = Z3OperatorTags
-module F = Z3SortedFiniteField
-module C = Z3FiniteFieldCertificate
-module I = Z3ProofIndex
-module R = Z3IndependentFiniteFieldCompactReplay
-module P = Z3IndependentFiniteFieldCompactPac
+module A = Z3_Ast_Syntax
+module T = Z3_Ast_Tags
+module F = Z3_FiniteField_Soundness
+module C = Z3_FiniteField_Certificate
+module I = Z3_Proof_Index
+module R = Z3_FiniteField_CompactReplay
+module P = Z3_FiniteField_CompactPac
 
 let zi = Z.of_int
 let some = function Some x -> x | None -> failwith "expected PAC step"

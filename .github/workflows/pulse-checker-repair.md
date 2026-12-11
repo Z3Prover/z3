@@ -310,7 +310,7 @@ Run baseline and patched native checker/bridge/CLI tests, then replay the same
 selected inputs with `run_checker_regressions.py` and compare verdicts and
 unresolved obligations. Use fresh F* caches for final validation.
 
-Prior rounds repeatedly stopped at `Z3SortedRootDocumentTests.i3_certified`
+Prior rounds repeatedly stopped at `Z3.Document.SoundnessTests.i3_certified`
 with exit 137 before extraction or replay. If this blocker reproduces, prioritize
 diagnosing it before adding another proof rule. Record the actual memory limit
 and peak usage; exit 137 alone does not establish an out-of-memory failure.

@@ -313,7 +313,7 @@ def prepare(args):
     sys.path.insert(0, str(ROOT / "fstar" / "tools"))
     import checker_scope
     sources = sorted(checker_scope.verification_closure(
-        checker_scope.dependency_command(str(args.fstar), ["Z3SortedProof.fst", "Z3PulseProofChecker.fst"])))
+        checker_scope.dependency_command(str(args.fstar), ["glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -324,8 +324,8 @@ def prepare(args):
                     smt_sha256=sha256(args.smt), z3rlimit_factor=16)
     stamp = cache / "arena-dependencies.json"
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
-    checked = {name: sha256(cache / (name + ".checked")) for name in sources
-               if (cache / (name + ".checked")).is_file()}
+    checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
+               if (cache / (Path(name).name + ".checked")).is_file()}
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
@@ -337,7 +337,7 @@ def prepare(args):
                  "--z3version", match.group(1), "--jobs", args.jobs, *sources],
                 log=output / "dependency-verification.log")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
-                        checked={name: sha256(cache / (name + ".checked")) for name in sources})
+                        checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
     return dict(dependencies_sha256=hashes, fstar=identity["fstar"], smt=version,
                 z3rlimit_factor=16, dependency_verification_seconds=previous["seconds"]), match.group(1)
@@ -367,12 +367,13 @@ def pulse(args):
     validate_sources(data)
     (output / "results.json").unlink(missing_ok=True)
     provenance, z3version = prepare(args)
+    import checker_scope
     successful = [item for item in data["cases"] if item["status"] in REPLAYABLE]
     generated = output / "generated"
     generated.mkdir(exist_ok=True)
     source = generated / "ArenaCases.fst"
     text = ["module ArenaCases", "#lang-pulse", "open Pulse.Lib.Pervasives",
-            "open Z3AstTheory", "open Z3ProofTheory", "module I = FStar.UInt32"]
+            "open Z3.Ast.Syntax", "open Z3.Proof.Semantics", "module I = FStar.UInt32"]
     for item in successful:
         for suffix in item["artifacts_sha256"]:
             validate_artifact(output, item, suffix)
@@ -389,7 +390,7 @@ def pulse(args):
     common = [args.fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
-              "--include", ROOT / "fstar", "--include", HERE, "--include", generated,
+              *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
@@ -508,7 +509,7 @@ def certification_history(data, name=None, note=None, history=None, producer_row
                                                   if row["certified"] == "\u2713"),
                    producer_partial_rows=sorted(row["row"] for row in producer_rows
                                                if row["certified"] == "partial"),
-                   producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3ArenaPilot.json"))
+                   producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3_Arena_Protocol.json"))
     previous = history["rounds"][-1]
     if name and name != previous["round"]:
         if any(entry["round"] == name for entry in history["rounds"]):
@@ -570,8 +571,8 @@ def progress_report(history):
               "complement, distribution, and opaque nonlinear atoms at widths 1, 8, 65, and 256, "
               "plus wrong coefficients/atoms, malformed arity, and exhausted fuel. "
               "The normal `pulse` command verifies these fixtures on every run.", "",
-              "The pointwise bitwise engine (`Z3BvBitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
-              "to `Z3BoundedBoolEquiv` skeletons with a common, structurally identified atom set. "
+              "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
+              "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "
               "a proved reconstruction lemma establishes word equality from all bits. "
               "An opaque-first fallback additionally projects unary XNOR and exactly binary "
@@ -586,7 +587,7 @@ def progress_report(history):
               "counterexamples, malformed declarations, out-of-range bit indices, and resource limits, "
               "including binary negated operators and opaque-first budget regressions. "
               "It is also verified by the normal `pulse` command.", "",
-              "The original canonical slice engine (`Z3BvSlice.fst`), inspired by "
+              "The original canonical slice engine (`theories/bv/Z3.Bv.Slice.fst`), inspired by "
               "[sea-arena-lean's slice procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Slice.lean), "
               "mapped each output position to a constant "
               "or a structurally identified `(source expression, bit index)` address. Concat "
@@ -729,7 +730,7 @@ def measurement_report(data, history):
              "Replay does not change producer-certification ticks; new certified-unit-test "
              "ticks require a matching native result and zero pending leaves.", "",
              "Semantic leaves use the existing Pulse focused arithmetic/BV entry points, then "
-             "`Z3SortedProof.check_node` with an empty datatype schema. Their existing typed "
+             "`Z3.Proof.Checker.check_node` with an empty datatype schema. Their existing typed "
              "theory/model assumptions still apply. Unsupported operators/sorts remain opaque "
              "and distinct; datatype schemas are not transported. Open binder leaves may remain "
              "pending. Thus PARTIAL describes this replay adapter's coverage, not an assertion "

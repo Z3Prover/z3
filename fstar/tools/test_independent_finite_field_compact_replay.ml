@@ -1,4 +1,4 @@
-module R = Z3IndependentFiniteFieldCompactReplay
+module R = Z3_FiniteField_CompactReplay
 
 let zi = Z.of_int
 let some = function Some x -> x | None -> failwith "expected replay step"

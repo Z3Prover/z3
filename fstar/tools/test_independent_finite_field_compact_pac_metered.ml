@@ -1,13 +1,13 @@
-module C = Z3FiniteFieldCertificate
-module I = Z3ProofIndex
-module R = Z3IndependentFiniteFieldCompactReplay
-module P = Z3IndependentFiniteFieldCompactPac
-module M = Z3IndependentFiniteFieldCompactPacMetered
-module A = Z3AstTheory
-module T = Z3OperatorTags
-module W = Z3IndependentFiniteFieldWitness
-module F = Z3SortedFiniteField
-module CoreMetered = Z3IndependentFiniteFieldCompactMetered
+module C = Z3_FiniteField_Certificate
+module I = Z3_Proof_Index
+module R = Z3_FiniteField_CompactReplay
+module P = Z3_FiniteField_CompactPac
+module M = Z3_FiniteField_CompactPacMetered
+module A = Z3_Ast_Syntax
+module T = Z3_Ast_Tags
+module W = Z3_FiniteField_Witness
+module F = Z3_FiniteField_Soundness
+module CoreMetered = Z3_FiniteField_CompactMetered
 
 let zi = Z.of_int
 let some = function Some value -> value | None -> failwith "expected input"

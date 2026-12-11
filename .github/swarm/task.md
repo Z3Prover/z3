@@ -150,7 +150,7 @@ The build harness accepts -ExtractDir; use it for generated OCaml too.
 Run only one build at once, with at most task.json build_jobs threads (pass
 -BuildJobs explicitly). Prefer CMake/Ninja. Use the checkout-built installed Z3
 explicitly for F* and native linking. Use existing build_ocaml_checker.ps1 and/or
-build_independent_checker.py instructions appropriate to the selected checker.
+build_checker.py instructions appropriate to the selected checker.
 Reuse prepared_checker.arguments for the existing Z3 build/install directories;
 use -ExtractDir for extraction outside the source checkout, rather than a git
 archive or provenance override. For final validation use a NEW CacheDir and

@@ -15,9 +15,9 @@
     satisfy B, and a witness for A is also a witness for B in either direction. Therefore the two
     forall bodies, or the two exists bodies, have equal truth under identical binder sorts and kind.
     No fresh symbol or model extension is needed for this congruence step.</p>
-  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
+  <p>Pinned <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L375-L380"><code>quantifier_ok</code></a>
     checks the matching body premise and exact binder/kind/result-sort conditions.
-    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3NnfReplay.fst#L1693-L1731"><code>lemma_quantifier_ok</code></a>
+    <a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst#L1693-L1731"><code>lemma_quantifier_ok</code></a>
     already proves the environment-extension argument. A body fact at just the closed root scope,
     or an environment with merely the same length, is insufficient.</p>
   <p><strong>Combined validation update:</strong>

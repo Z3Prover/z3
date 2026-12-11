@@ -1,15 +1,15 @@
-module A = Z3AstTheory
-module U = Z3UnifiedProofSyntax
-module R = Z3ClauseSyntax
-module P = Z3DocumentSyntax
-module S = Z3DatatypeSignature
-module F = Z3IndependentFiniteFieldDocument
-module Checker = Z3IndependentChecker
-module Root = Z3SortedRootDocument
-module FC = Z3FiniteFieldCertificate
-module Replay = Z3IndependentFiniteFieldReplay
-module Witness = Z3IndependentFiniteFieldWitness
-module SortedField = Z3SortedFiniteField
+module A = Z3_Ast_Syntax
+module U = Z3_Proof_Syntax
+module R = Z3_Proof_Clause
+module P = Z3_Document_Syntax
+module S = Z3_Datatype_Signature
+module F = Z3_FiniteField_Document
+module Checker = Z3_Checker_Main
+module Root = Z3_Document_Soundness
+module FC = Z3_FiniteField_Certificate
+module Replay = Z3_FiniteField_Replay
+module Witness = Z3_FiniteField_Witness
+module SortedField = Z3_FiniteField_Soundness
 
 let require value message = if not value then failwith message
 let p = Z.of_int 5

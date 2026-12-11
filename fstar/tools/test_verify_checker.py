@@ -21,6 +21,12 @@ def rules(graph):
 
 
 class DependencyGraphTests(unittest.TestCase):
+    def test_nested_namespace_dependencies_preserve_relative_paths(self):
+        graph = {'ast/Z3.Ast.Syntax.fsti': set(),
+                 'ast/Z3.Ast.Syntax.fst': {'ast/Z3.Ast.Syntax.fsti'},
+                 'glue/proof/Z3.Proof.Checker.fst': {'ast/Z3.Ast.Syntax.fsti'}}
+        self.assertEqual(verify_checker.dependency_graph(rules(graph), list(graph)), graph)
+
     def test_interfaces_and_implementations_have_distinct_dependency_edges(self):
         graph = {'Api.fsti': set(), 'Api.fst': {'Api.fsti'}, 'Client.fst': {'Api.fsti'}}
         output = rules(graph).replace(': ', ': \\\r\n\t')
@@ -47,23 +53,25 @@ class VerificationTests(unittest.TestCase):
             commands = []
             lock = threading.Lock()
             for name in graph:
+                (directory / name).parent.mkdir(parents=True, exist_ok=True)
                 (directory / name).touch()
 
             def run(command, **kwargs):
                 if '--dep' in command:
                     return subprocess.CompletedProcess(command, 0, rules(graph), '')
-                names = [name for name in command if name in graph]
+                names = [name for arg in command
+                         if (name := verify_checker.checker_scope.relative_source(arg, directory)) in graph]
                 with lock:
                     commands.append(names)
                 self.assertEqual(command[command.index('--warn_error') + 1], '@1..999')
                 self.assertNotIn('--expose_interfaces', command)
                 for name in names:
                     for dependency in graph[name]:
-                        self.assertTrue((cache / (dependency + '.checked')).is_file(), (name, dependency))
+                        self.assertTrue((cache / (Path(dependency).name + '.checked')).is_file(), (name, dependency))
                     status = behavior(name) if behavior else 0
                     if status:
                         return subprocess.CompletedProcess(command, status, 'failed\n')
-                    (cache / (name + '.checked')).touch()
+                    (cache / (Path(name).name + '.checked')).touch()
                 return subprocess.CompletedProcess(command, 0, 'verified\n')
 
             with mock.patch.object(verify_checker.subprocess, 'run', side_effect=run), redirect_stdout(io.StringIO()):
@@ -88,6 +96,11 @@ class VerificationTests(unittest.TestCase):
         commands = self.verify(graph, behavior=behavior)
         self.assertEqual(commands[0], ['Api.fsti'])
         self.assertCountEqual([name for batch in commands for name in batch], graph)
+
+    def test_nested_sources_use_flat_checked_file_names(self):
+        graph = {'ast/Z3.Ast.Syntax.fsti': set(),
+                 'glue/proof/Z3.Proof.Checker.fst': {'ast/Z3.Ast.Syntax.fsti'}}
+        self.assertEqual(self.verify(graph), [[name] for name in graph])
 
     def test_serial_mode_preserves_interface_safe_batching(self):
         graph = {'Api.fsti': set(), 'Api.fst': {'Api.fsti'}, 'Client.fst': {'Api.fsti'},
@@ -164,7 +177,7 @@ class CompilerIntegrationTests(unittest.TestCase):
                 sources, version = self.fixture(directory)
                 closure = verify_checker.checker_scope.verification_closure(
                     verify_checker.checker_scope.dependency_command(
-                        os.environ['FSTAR_EXE'], ['FixtureClient.fst']), directory)
+                        os.environ['FSTAR_EXE'], ['FixtureClient.fst'], directory), directory)
                 self.assertEqual(closure, set(sources) - {'FixtureTail.fst'})
                 verify_checker.verify(sources, os.environ['FSTAR_EXE'], directory / 'cache',
                                       os.environ['Z3_EXE'], version, jobs, directory)
@@ -178,6 +191,23 @@ class CompilerIntegrationTests(unittest.TestCase):
                 verify_checker.verify(sources, os.environ['FSTAR_EXE'], directory / 'cache',
                                       os.environ['Z3_EXE'], version, 2, directory)
             self.assertFalse((directory / 'cache' / 'FixtureApi.fst.checked').exists())
+
+    def test_proof_implementation_edits_reuse_checked_interfaces_and_clients(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            sources, version = self.fixture(directory)
+            cache = directory / 'cache'
+            verify_checker.verify(sources, os.environ['FSTAR_EXE'], cache,
+                                  os.environ['Z3_EXE'], version, 2, directory)
+            unchanged = ['FixtureApi.fsti', 'FixtureClient.fst', 'FixtureTail.fst']
+            stamps = {name: (cache / (name + '.checked')).stat().st_mtime_ns for name in unchanged}
+            implementation = directory / 'FixtureApi.fst'
+            implementation.write_text(implementation.read_text(encoding='utf-8').replace(
+                '= ()', '= assert_norm (value == 42)'), encoding='utf-8')
+            verify_checker.verify(sources, os.environ['FSTAR_EXE'], cache,
+                                  os.environ['Z3_EXE'], version, 2, directory)
+            self.assertEqual(stamps, {name: (cache / (name + '.checked')).stat().st_mtime_ns
+                                      for name in unchanged})
 
 
 if __name__ == '__main__':

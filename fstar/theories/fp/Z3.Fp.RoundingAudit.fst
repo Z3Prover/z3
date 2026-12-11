@@ -1,0 +1,90 @@
+module Z3.Fp.RoundingAudit
+
+open Z3.Fp.Converter   // reuse the self-contained `pow2`
+
+(* ----------------------------------------------------------------- *)
+(* A minimal, self-contained rational-number theory -- just enough to  *)
+(* state and compare grid points and midpoints exactly (no floating-   *)
+(* point or real-number axioms needed).                                *)
+(* ----------------------------------------------------------------- *)
+
+let lemma_old_implies_new (r gap_lo gap_hi:rat) (is_even:bool) (x:rat)
+  : Lemma (requires rat_pos gap_lo /\ rat_pos gap_hi /\ exact_roundtrip r x)
+          (ensures round_nearest_even r gap_lo gap_hi is_even x)
+  = ()
+
+(* ----------------------------------------------------------------- *)
+(* Theorem 2 (strictness / the actual bug): the converse fails. There   *)
+(* is a concrete model of the NEW (correct) constraint -- a genuine     *)
+(* "round up to the midpoint, tie-to-even" scenario -- that is *not* a  *)
+(* model of the OLD constraint. This is the formal content of issues    *)
+(* #10881 and #10931: the old encoding is satisfiable on strictly       *)
+(* fewer models than the true rounding relation, so a solver using it   *)
+(* can return `unsat` on queries whose only models are inexact          *)
+(* roundings.                                                           *)
+(*                                                                      *)
+(* Witness: r = 0, gap_lo = gap_hi = 2 (an arbitrary positive gap on     *)
+(* both sides), is_even = true, x = 1 (the exact upper midpoint,         *)
+(* "tie_hi"). round_nearest_even accepts this (it is a tie, broken by    *)
+(* is_even = true); exact_roundtrip rejects it (1 <> 0).                 *)
+(* ----------------------------------------------------------------- *)
+
+let lemma_new_not_implies_old ()
+  : Lemma (let r = mk_int 0 in let gap = mk_int 2 in let x = mk_int 1 in
+           round_nearest_even r gap gap true x /\ ~(exact_roundtrip r x))
+  = ()
+
+(* ----------------------------------------------------------------- *)
+(* Concrete corollary mirroring issue #10931's literal numbers: the     *)
+(* binade-carry example `r = 2.0`, format (8,24) so the ulp just below  *)
+(* 2.0 is `2^-23` (gap_lo) and the ulp at/above 2.0 is `2^-22`           *)
+(* (gap_hi) -- i.e. the gap *below* a power-of-two boundary is half the *)
+(* gap *above* it, exactly PR #10888's special-cased `gap_down`/`gap_up`*)
+(* relationship. `x = 2 - 2^-24` genuinely rounds up to 2.0 under RNE    *)
+(* (distance 2^-24 below vs. 2^22 - 2^-24 above -- clearly nearer 2.0,   *)
+(* no tie), confirming the sat witness from the issue report, while the  *)
+(* old exact-equality encoding would reject it (x <> r).                 *)
+(* ----------------------------------------------------------------- *)
+
+let lemma_binade_carry_witness ()
+  : Lemma (let r      = mk_int 2 in
+           let gap_lo = mk_frac 1 (pow2 23) in   // ulp just below 2.0
+           let gap_hi = mk_frac 1 (pow2 22) in   // ulp at/above 2.0
+           let x      = mk_frac (2 * pow2 24 - 1) (pow2 24) in  // 2 - 2^-24
+           round_nearest_even r gap_lo gap_hi true x /\ ~(exact_roundtrip r x))
+  = ()
+
+(* ----------------------------------------------------------------- *)
+(* The GRS ("guard/round/sticky") bracketing used by PR #10938 at the   *)
+(* *pre-round* intermediate precision. Rather than linking x to the     *)
+(* final rounded result directly, PR #10938 brackets |x| between a      *)
+(* truncation grid point `grid_lo` and its successor `grid_hi`, with a  *)
+(* boolean `sticky` recording whether the bracketing is exact.          *)
+(* This is the same bracketing *idea* as `round_nearest_even` above,    *)
+(* applied one layer earlier in the pipeline (before `round()`'s own    *)
+(* nearest/tie-break/renormalize logic runs on the extracted guard/     *)
+(* round/sticky bits).                                                  *)
+(* ----------------------------------------------------------------- *)
+
+let lemma_grs_satisfiable (grid_lo grid_hi x:rat)
+  : Lemma (requires rat_le grid_lo x /\ rat_lt x grid_hi)
+          (ensures grs_brackets grid_lo grid_hi (not (rat_eq x grid_lo)) x)
+  = ()
+
+(* ----------------------------------------------------------------- *)
+(* Honest limitation (documented, not silently elided): the lemmas      *)
+(* above establish that both PRs' *linking constraints* are, in         *)
+(* isolation, strictly more permissive than the old exact-equality       *)
+(* constraint (the fix's necessary condition for soundness). They do    *)
+(* NOT establish that the downstream bit-precise machinery each PR       *)
+(* relies on -- PR #10888's explicit midpoint/tie arithmetic over the    *)
+(* *final* (sgn, exp, sig) bit-fields, or PR #10938's existing (and      *)
+(* independently un-reverified) `round()` routine acting on the GRS      *)
+(* bits -- correctly reconstructs `round_nearest_even`/`grs_brackets`    *)
+(* for *every* bit-vector instantiation (e.g. subnormal boundaries,       *)
+(* overflow-to-infinity, directed-rounding modes). That remains out of   *)
+(* scope here, exactly as `unpack`/`round`/`mk_leading_zeros` were out   *)
+(* of scope for the base FPA audit (see FPA_REPORT.md) -- it is a        *)
+(* bit-precise circuit-correctness question, not the logical-rewrite      *)
+(* question this audit targets.                                         *)
+(* ----------------------------------------------------------------- *)

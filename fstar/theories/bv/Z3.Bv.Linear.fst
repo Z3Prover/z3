@@ -1,0 +1,240 @@
+module Z3.Bv.Linear
+
+#set-options "--fuel 3 --ifuel 1 --z3rlimit 10 --smtencoding.nl_arith_repr native"
+
+open Z3.Ast.Syntax
+open Z3.Bv.Syntax
+open FStar.List.Tot
+module B = Z3.Bv.Syntax
+module BV = Z3.Bv.Soundness
+module D = Z3.Ast.Scope
+module L = FStar.List.Tot
+module M = FStar.Math.Lemmas
+module P = Z3.Arith.Linear.Semantics
+
+let lemma_application (number:expr -> GTot int) (f:func_decl) (args:list expr) (w:pos) (op:operation)
+  : Lemma (requires model number /\ D.scoped [] (App f args) /\ classify f args == Some (w, op))
+          (ensures number (App f args) == calculate op (numbers args number) % pow2 w) =
+  assert_norm (model number <==>
+    (BV.add_model number /\
+     (forall (g:func_decl) (xs:list expr) (q:pos) (oper:operation).
+       D.scoped [] (App g xs) /\ classify g xs == Some (q, oper) ==>
+       number (App g xs) == calculate oper (numbers xs number) % pow2 q)));
+  let law : squash (forall (g:func_decl) (xs:list expr) (q:pos) (oper:operation).
+    D.scoped [] (App g xs) /\ classify g xs == Some (q, oper) ==>
+    number (App g xs) == calculate oper (numbers xs number) % pow2 q) = () in
+  let at_f = FStar.Classical.Sugar.forall_elim f law in
+  let at_args = FStar.Classical.Sugar.forall_elim args at_f in
+  let at_width = FStar.Classical.Sugar.forall_elim w at_args in
+  let _ = FStar.Classical.Sugar.forall_elim op at_width in ()
+
+let rec lemma_append (xs ys:list (int & expr)) (number:expr -> GTot int)
+  : Lemma (terms_value (xs @ ys) number == terms_value xs number + terms_value ys number)
+          (decreases xs) =
+  match xs with [] -> () | _ :: rest -> lemma_append rest ys number
+
+let rec lemma_scale (k:int) (ms:list (int & expr)) (number:expr -> GTot int)
+  : Lemma (terms_value (L.map (fun (c, e) -> (k * c, e)) ms) number == k * terms_value ms number)
+          (decreases ms) =
+  match ms with [] -> () | _ :: rest -> lemma_scale k rest number
+
+let lemma_add (p q:form) (number:expr -> GTot int)
+  : Lemma (value (add p q) number == value p number + value q number) =
+  lemma_append p.terms q.terms number
+
+let lemma_scaled (k:int) (p:form) (number:expr -> GTot int)
+  : Lemma (value (scale k p) number == k * value p number) = (
+  assert_norm (value (scale k p) number ==
+    k * p.cst + terms_value (L.map (fun (c, e) -> (k * c, e)) p.terms) number);
+  lemma_scale k p.terms number
+); ()
+
+let rec lemma_sum (ps:list form) (number:expr -> GTot int)
+  : Lemma (value (sum ps) number == isum (values ps number))
+          (decreases ps) =
+  match ps with [] -> () | p :: rest -> lemma_sum rest number; lemma_add p (sum rest) number
+
+let rec lemma_product (ps:list form) (p:form) (number:expr -> GTot int)
+  : Lemma (requires product ps == Some p)
+          (ensures value p number == iproduct (values ps number))
+          (decreases ps) =
+  match ps with
+  | [] -> ()
+  | q :: rest ->
+    let r = Some?.v (product rest) in
+    lemma_product rest r number;
+    if q.terms = [] then lemma_scaled q.cst r number else lemma_scaled r.cst q number
+
+let lemma_combine (op:operation) (ps:list form) (p:form) (number:expr -> GTot int)
+  : Lemma (requires combine op ps == Some p)
+          (ensures value p number == calculate op (values ps number)) =
+  match op, ps with
+  | Add, _ -> lemma_sum ps number
+  | Mul, _ -> lemma_product ps p number
+  | Neg, [q] -> lemma_scaled (-1) q number
+  | Complement, [q] -> lemma_scaled (-1) q number; lemma_add (scale (-1) q) (constant (-1)) number
+  | Sub, [q; r] -> lemma_scaled (-1) r number; lemma_add q (scale (-1) r) number
+  | _, _ -> ()
+
+let lemma_mul_residues (m:pos) (a b x y:int)
+  : Lemma (requires a % m == x % m /\ b % m == y % m)
+          (ensures (a * b) % m == (x * y) % m) =
+  M.lemma_mod_mul_distr_l a b m;
+  M.lemma_mod_mul_distr_r (a % m) b m;
+  M.lemma_mod_mul_distr_l x y m;
+  M.lemma_mod_mul_distr_r (x % m) y m
+
+let rec lemma_sum_residues (m:pos) (xs ys:list int)
+  : Lemma (requires residues m xs ys) (ensures isum xs % m == isum ys % m)
+          (decreases xs) =
+  match xs, ys with
+  | x :: rest, y :: tail ->
+    lemma_sum_residues m rest tail;
+    BV.lemma_add_residues m x (isum rest) y (isum tail)
+  | _, _ -> ()
+
+let rec lemma_product_residues (m:pos) (xs ys:list int)
+  : Lemma (requires residues m xs ys) (ensures iproduct xs % m == iproduct ys % m)
+          (decreases xs) =
+  match xs, ys with
+  | x :: rest, y :: tail ->
+    lemma_product_residues m rest tail;
+    lemma_mul_residues m x (iproduct rest) y (iproduct tail)
+  | _, _ -> ()
+
+let lemma_calculate_residues (m:pos) (op:operation) (xs ys:list int)
+  : Lemma (requires residues m xs ys)
+          (ensures calculate op xs % m == calculate op ys % m) =
+  match op, xs, ys with
+  | Add, _, _ -> lemma_sum_residues m xs ys
+  | Mul, _, _ -> lemma_product_residues m xs ys
+  | Neg, [x], [y] -> lemma_mul_residues m (-1) x (-1) y
+  | Complement, [x], [y] ->
+    lemma_mul_residues m (-1) x (-1) y;
+    BV.lemma_add_residues m (-x) (-1) (-y) (-1)
+  | Sub, [x; y], [a; b] ->
+    lemma_mul_residues m (-1) y (-1) b;
+    BV.lemma_add_residues m x (-y) a (-b)
+  | _, _, _ -> ()
+
+let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
+                     (w:pos) (e x:expr)
+  : Lemma (requires BV.word_model number truth /\ D.scoped [] e /\ projection w e == Some x)
+          (ensures D.scoped [] x /\ wide_enough w x /\ number e % pow2 w == number x % pow2 w) =
+  match B.extract_parts e with
+  | Some s ->
+    assert (number e == (number s.operand / pow2 s.low) % pow2 (s.high - s.low + 1));
+    assert_norm (pow2 0 == 1);
+    BV.lemma_div_one (number s.operand);
+    M.pow2_modulo_modulo_lemma_1 (number s.operand) w (s.high + 1)
+  | _ ->
+    let c = Some?.v (B.concat_parts e) in
+    assert (number e == number c.left * pow2 c.right_width + number c.right);
+    M.pow2_multiplication_modulo_lemma_1 (number c.left) w c.right_width;
+    BV.lemma_add_residues (pow2 w) (number c.left * pow2 c.right_width) (number c.right)
+                         0 (number c.right)
+
+let rec lemma_reify (number:expr -> GTot int) (truth:expr -> GTot bool)
+                    (fuel:nat) (w:pos) (e:expr) (p:form)
+  : Lemma (requires model number /\ BV.word_model number truth /\ D.scoped [] e /\
+                    normalize fuel w e == Some p)
+          (ensures number e % pow2 w == value p number % pow2 w)
+          (decreases %[fuel; 0]) =
+  match B.numeral e with
+  | Some _ -> ()
+  | None ->
+    (match projection w e with
+     | Some x ->
+       lemma_projection number truth w e x;
+       lemma_reify number truth (fuel - 1) w x p
+     | None -> (match e with
+     | App f args ->
+       (match classify f args with
+        | Some (q, op) ->
+          lemma_application number f args q op;
+          let ps = Some?.v (normalize_args (fuel - 1) w args) in
+          lemma_reify_args number truth (fuel - 1) w args ps;
+          (match combine op ps with
+           | Some result ->
+             assert (p == result);
+             lemma_combine op ps result number;
+             M.pow2_modulo_modulo_lemma_1 (calculate op (numbers args number)) w q;
+             lemma_calculate_residues (pow2 w) op (numbers args number) (values ps number); ()
+           | None -> ())
+        | None -> ())
+     | _ -> ()))
+
+and lemma_reify_args (number:expr -> GTot int) (truth:expr -> GTot bool)
+                    (fuel:nat) (w:pos) (args:list expr) (ps:list form)
+  : Lemma (requires model number /\ BV.word_model number truth /\ D.scoped_args [] args /\
+                    normalize_args fuel w args == Some ps)
+          (ensures residues (pow2 w) (numbers args number) (values ps number))
+          (decreases %[fuel; 1; args]) =
+  match args with
+  | [] -> ()
+  | e :: rest ->
+    let p = Some?.v (normalize fuel w e) in
+    let tail = Some?.v (normalize_args fuel w rest) in
+    lemma_reify number truth fuel w e p;
+    lemma_reify_args number truth fuel w rest tail
+
+let rec lemma_insert (c:int) (e:expr) (ms:list (int & expr)) (number:expr -> GTot int)
+  : Lemma (terms_value (P.insert c e ms) number == c * number e + terms_value ms number)
+          (decreases ms) =
+  match ms with [] -> () | (_, x) :: rest -> if e = x then () else lemma_insert c e rest number
+
+let rec lemma_collect (ms acc:list (int & expr)) (number:expr -> GTot int)
+  : Lemma (terms_value (P.collect ms acc) number == terms_value ms number + terms_value acc number)
+          (decreases ms) =
+  match ms with
+  | [] -> ()
+  | (c, e) :: rest -> lemma_insert c e acc number; lemma_collect rest (P.insert c e acc) number
+
+let rec lemma_zeros (m:pos) (ms:list (int & expr)) (number:expr -> GTot int)
+  : Lemma (requires zeros m ms) (ensures terms_value ms number % m == 0)
+          (decreases ms) =
+  match ms with
+  | [] -> ()
+  | (c, e) :: rest ->
+    lemma_zeros m rest number;
+    lemma_mul_residues m c (number e) 0 (number e);
+    BV.lemma_add_residues m (c * number e) (terms_value rest number) 0 0
+
+let lemma_zero (w:pos) (p:form) (number:expr -> GTot int)
+  : Lemma (requires zero w p) (ensures value p number % pow2 w == 0) =
+  lemma_collect p.terms [] number;
+  lemma_zeros (pow2 w) (P.collect p.terms []) number;
+  BV.lemma_add_residues (pow2 w) p.cst (terms_value p.terms number) 0 0
+
+let lemma_check_residues (number:expr -> GTot int) (truth:expr -> GTot bool) (w:pos) (a b:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\
+                    D.scoped [] a /\ D.scoped [] b /\ check_residues w a b)
+          (ensures number a % pow2 w == number b % pow2 w) =
+    let p = Some?.v (normalize 64 w a) in
+    let q = Some?.v (normalize 64 w b) in
+    lemma_reify number truth 64 w a p;
+    lemma_reify number truth 64 w b q;
+    lemma_scaled (-1) q number;
+    lemma_add p (scale (-1) q) number;
+    lemma_zero w (add p (scale (-1) q)) number;
+    BV.lemma_add_residues (pow2 w) (value p number - value q number) (value q number)
+                         0 (value q number)
+
+let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\ check a b)
+          (ensures get_sort a == get_sort b /\ number a == number b) =
+  match get_sort a with
+  | SortApp (BvSymbol w) [] ->
+    if check_residues w a b then (
+      lemma_check_residues number truth w a b;
+      M.small_mod (number a) (pow2 w);
+      M.small_mod (number b) (pow2 w))
+    else (
+      let s = Some?.v (B.extract_parts a) in
+      let t = Some?.v (B.extract_parts b) in
+      lemma_check_residues number truth (s.high + 1) s.operand t.operand;
+      assert (number a == (number s.operand / pow2 s.low) % pow2 (s.high - s.low + 1));
+      assert (number b == (number t.operand / pow2 t.low) % pow2 (t.high - t.low + 1));
+      M.pow2_modulo_division_lemma_1 (number s.operand) s.low (s.high + 1);
+      M.pow2_modulo_division_lemma_1 (number t.operand) t.low (t.high + 1))
+  | _ -> ()

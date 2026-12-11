@@ -574,8 +574,8 @@ This is a native rule implementation, not a claim of complete rule/parameter par
 ### Certified rewrite pilot
 
 Generated certified `reduce` functions run by default, before their native
-counterparts. `Z3ArenaBasicRewriter.fst`, `Z3ArenaArithRewriter.fst` and
-`Z3ArenaBvRewriter.fst` provide the theory modules. Each returns either failure
+counterparts. `glue/arena/bool/Z3.Arena.Bool.Rewriter.fst`, `glue/arena/arith/Z3.Arena.Arith.Rewriter.fst` and
+`glue/arena/bv/Z3.Arena.Bv.Rewriter.fst` provide the theory modules. Each returns either failure
 or a checked construction plan. The C++ adapter interprets that plan without invoking a native reducer.
 Unsupported patterns fall back to native rewriting and are not certified.
 There is no opt-in candidate-checking switch. The following table describes the
@@ -598,12 +598,12 @@ Nonpositive coefficients, out-of-range literals, and the unrepresentable
 operator tags, sorts, arities, parameter counts, node identities and BV widths;
 an operator name or a proposed rule symbol alone cannot establish validity.
 
-`fstar\Z3ArenaPilot.fst` proves the executable checks' structural obligations
+`fstar\glue\arena\Z3.Arena.Protocol.fst` proves the executable checks' structural obligations
 and the corresponding identities for arbitrary Boolean, integer and real
 values, and bounded BV values. It uses no legacy `model_sound` assumption.
 Each theory producer's return refinement establishes failure or a checked
 construction plan; ghost realization describes the resulting term.
-`Z3ArenaPilotTests.fst` checks producers and malformed pattern/certificate
+`glue/arena/Z3.Arena.RewriterTests.fst` checks producers and malformed pattern/certificate
 controls. `fstar\tools\build_arena_pilot.py` strictly verifies eleven modules
 and extracts the shared classifier/checker and three theory reducers into
 separate units with F*'s Custard C backend. Proofs and

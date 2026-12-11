@@ -1245,7 +1245,7 @@ br_status arith_rewriter::mk_add_core(unsigned num_args, expr * const * args, ex
 br_status arith_rewriter::mk_mul_core(unsigned num_args, expr * const * args, expr_ref & result) {
     // x**y * z**y = (x*z)**y; x**y * x**t = x**(y+t), except that a
     // nonunit base and either negative exponent give zero.
-    // NFV: fstar/Z3SwineStandardPower.fst, common_exponent and common_base.
+    // NFV: fstar/theories/arith/swine/Z3.Arith.Swine.StandardPower.fst, common_exponent and common_base.
     if (num_args > 1 && m_util.is_int(args[0])) {
         for (unsigned i = 0; i < num_args; ++i) {
             expr* x = nullptr, * y = nullptr;
@@ -1984,7 +1984,7 @@ br_status arith_rewriter::mk_power_core(expr * arg1, expr * arg2, expr_ref & res
     bool is_num_x    = m_util.is_numeral(arg1, x);
     bool is_num_y    = m_util.is_numeral(arg2, y);
     // Integer powers truncate negative exponents to zero except at +/-1.
-    // NFV: fstar/Z3SwineStandardPower.fst, negative and zero_exponent.
+    // NFV: fstar/theories/arith/swine/Z3.Arith.Swine.StandardPower.fst, negative and zero_exponent.
     if (m_util.is_int(arg1)) {
         if (is_num_y && y.is_neg()) {
             expr_ref one(m_util.mk_int(1), m), minus_one(m_util.mk_int(-1), m), zero(m_util.mk_int(0), m);
@@ -2030,7 +2030,7 @@ br_status arith_rewriter::mk_power_core(expr * arg1, expr * arg2, expr_ref & res
         expr* base = nullptr, * exponent = nullptr;
         if (m_util.is_power(arg1, base, exponent)) {
             // (x**y)**z = x**(y*z), negating y*z if both exponents are
-            // negative. NFV: fstar/Z3SwineStandardPower.fst, nested.
+            // negative. NFV: fstar/theories/arith/swine/Z3.Arith.Swine.StandardPower.fst, nested.
             expr_ref product(m_util.mk_mul(exponent, arg2), m);
             expr_ref zero(m_util.mk_int(0), m);
             expr_ref inner_negative(m_util.mk_lt(exponent, zero), m), outer_negative(m_util.mk_lt(arg2, zero), m);

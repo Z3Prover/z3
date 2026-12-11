@@ -2,11 +2,11 @@ module ArenaBvBitwiseTests
 #lang-pulse
 
 open Pulse.Lib.Pervasives
-open Z3AstTheory
-open Z3PulseProofChecker
-module B = Z3BvSyntax
-module C = Z3FocusedBvRewrite
-module K = Z3BvBitwise
+open Z3.Ast.Syntax
+open Z3.Checker.InMemory
+module B = Z3.Bv.Syntax
+module C = Z3.Bv.RewriteDispatch
+module K = Z3.Bv.Bitwise
 module T = ArenaBvLinearTests
 module L = FStar.List.Tot
 
@@ -158,7 +158,7 @@ let lemma_negated_cases () : Lemma True =
   assert_norm (not (K.check xnor_binary nand_target));
   assert_norm (not (K.check (nary 8 B.op_nand [x]) (T.unary 8 B.op_not x)));
   assert_norm (not (K.check (nary 8 B.op_nor [x]) (T.unary 8 B.op_not x)));
-  assert_norm (K.cut 64 8 0 nand_source == Some (Z3BoundedBoolEquiv.Atom nand_source));
+  assert_norm (K.cut 64 8 0 nand_source == Some (Z3.Bool.TruthTable.Atom nand_source));
   assert_norm (negated_budget_cases B.op_nand);
   assert_norm (negated_budget_cases B.op_nor);
   assert_norm (negated_budget_cases B.op_xnor);

@@ -9,7 +9,7 @@ after `(check-sat)`), locates the `(_ th-lemma arith farkas c1 .. cn)`
 proof node, resolves each antecedent back to its raw arithmetic
 literal (following the `let`-bound alias chain Z3's own proof printer
 emits), and emits a ready-to-typecheck `cert_entry` list literal in
-Z3LraFarkasTheory.fst's F* syntax -- i.e. this is the "parser" that
+theories/arith/linear/Z3.Arith.Linear.Farkas.fst's F* syntax -- i.e. this is the "parser" that
 turns a genuine Z3 proof artifact into the structured input
 `farkas_decide`/`check_farkas_decide` consume, so the Pulse checker is
 exercised on parsed real proof data, not only hand-transcribed
@@ -32,7 +32,7 @@ Scope (documented limitation, see LRA_FARKAS_REPORT.md):
   - only handles the common "single `false` conclusion, every
     antecedent asserted positively (`is_pos = true`)" shape, which is
     what every real certificate harvested for this project uses (see
-    `Z3LraFarkasTheory.fst`'s module header); an antecedent fed in
+    `theories/arith/linear/Z3.Arith.Linear.Farkas.fst`'s module header); an antecedent fed in
     already negated, or a disjunctive conclusion with per-disjunct
     coefficients, is out of scope and will raise `NotImplementedError`.
   - only linear (`+`/`-`/`*`-by-constant/`/`-by-constant) arithmetic
@@ -208,7 +208,7 @@ def parse_literal(sexpr, defs):
 
 
 def normalize_pos(rel, t0, t1):
-    """`normalize true l` from Z3LraFarkasTheory.fst: returns
+    """`normalize true l` from theories/arith/linear/Z3.Arith.Linear.Farkas.fst: returns
        (term:(coeffs,cst), strict:bool, is_eq:bool)."""
     if rel == "Eqr":
         return add_terms(t0, t1, sign=-1), False, True

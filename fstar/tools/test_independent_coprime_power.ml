@@ -1,4 +1,4 @@
-module Coprime = Z3IndependentCoprimePower
+module Coprime = Z3_Arith_NumberTheory_CoprimePower
 
 let check a e n =
   let actual = Coprime.coprime_power a e n in

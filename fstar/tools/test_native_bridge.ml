@@ -1,16 +1,16 @@
-module N = Z3Native
-module B = Z3NativeProof
-module P = Z3DocumentSyntax
-module PS = Z3DocumentSyntax
-module U = Z3UnifiedProofSyntax
-module US = Z3UnifiedProofSyntax
-module BS = Z3BinderScopeSyntax
-module A = Z3AstTheory
-module C = Z3LpCertificate
-module G = Z3LpGomorySyntax
-module S = Z3DatatypeSignature
-module SP = Z3SortedProof
-module R = Z3ClauseSyntax
+module N = Z3_Native_Api
+module B = Z3_Native_Proof
+module P = Z3_Document_Syntax
+module PS = Z3_Document_Syntax
+module U = Z3_Proof_Syntax
+module US = Z3_Proof_Syntax
+module BS = Z3_Proof_BinderScope
+module A = Z3_Ast_Syntax
+module C = Z3_Arith_Linear_Certificate
+module G = Z3_Arith_Linear_GomorySyntax
+module S = Z3_Datatype_Signature
+module SP = Z3_Proof_Checker
+module R = Z3_Proof_Clause
 
 let fixture_sort = function
   | "Bool" -> A.SortApp (A.BoolSymbol, [])
@@ -90,7 +90,7 @@ let negated_bitwise_transport () =
               require (f.interp = Some tag) "negated bitwise transport lost its operator tag";
               require (f.int_params = [Z.of_int width]) "negated bitwise transport lost its width"
           | _ -> failwith "expected a binary negated bitwise application") [1; 8; 65; 256])
-    ["bvxnor", Z3BvSyntax.op_xnor; "bvnand", Z3BvSyntax.op_nand; "bvnor", Z3BvSyntax.op_nor]
+    ["bvxnor", Z3_Bv_Syntax.op_xnor; "bvnand", Z3_Bv_Syntax.op_nand; "bvnor", Z3_Bv_Syntax.op_nor]
 
 let deep_expression () =
   let c = context () in
@@ -120,7 +120,7 @@ let exact_numerals () =
       "(declare-const x Real)(assert (= x (/ %s 97)))" (Z.to_string n) in
   let st = B.marshal_expressions (B.empty_state ()) (parse c source) in
   require (List.exists (function
-      | A.App (d, []) when d.interp = Some Z3OperatorTags.op_num_rational ->
+      | A.App (d, []) when d.interp = Some Z3_Ast_Tags.op_num_rational ->
           d.int_params = [n; Z.one]
       | _ -> false) st.all_expressions) "large numeral was truncated";
   let q = N.rational "-123456789012345678901234567890/97" in
@@ -141,7 +141,7 @@ let pretty_expressions () =
         | A.App (_, [left; _]) -> left
         | _ -> failwith "expected equality"
       else value in
-    let actual = Z3NativeMain.pretty_expr value in
+    let actual = Z3_Native_Cli.pretty_expr value in
     require (actual = expected) ("pretty expression: " ^ actual ^ "; expected: " ^ expected) in
   List.iter (fun (source, expected, arithmetic) -> check source expected arithmetic)
     ["(and p (or q r))", "p and (q or r)", false;
@@ -154,10 +154,10 @@ let pretty_expressions () =
      "(not (<= (+ x (* y z)) 0))", "not (x + y * z <= 0)", false];
   let fake = A.App ({ A.decl_name = "and"; domain = []; range = (A.SortApp (A.BoolSymbol, []));
                      interp = None; int_params = [] }, []) in
-  require (Z3NativeMain.pretty_expr fake = "|and|") "uninterpreted connective was printed as logic";
-  (* Hand-built shapes shared with the Cherry driver's expression rows (cherry_runtime/tests.cpp pretty_regressions
+  require (Z3_Native_Cli.pretty_expr fake = "|and|") "uninterpreted connective was printed as logic";
+  (* Hand-built shapes shared with the Cherry driver's expression rows (runtime/cherry/tests.cpp pretty_regressions
      expects the same strings): binders, numerals, names, sorts and bounds. *)
-  let module V = Z3OperatorTags in
+  let module V = Z3_Ast_Tags in
   let bool_s = (A.SortApp (A.BoolSymbol, [])) and int_s = (A.SortApp (A.IntSymbol, [])) and real_s = (A.SortApp (A.RealSymbol, [])) in
   let app name domain range interp args =
     A.App ({ A.decl_name = name; domain; range; interp; int_params = [] }, args) in
@@ -197,15 +197,15 @@ let pretty_expressions () =
     "uninterpreted application", app "decl!7:f" [int_s; int_s] int_s None [x; numeral Z.one Z.one int_s], "f(x, 1)";
     "argument limit", app "decl!7:f" (List.init 33 (fun _ -> int_s)) int_s None (List.init 33 (fun _ -> x)), "...:Int"] in
   List.iter (fun (label, value, expected) ->
-      let actual = Z3NativeMain.pretty_expr value in
+      let actual = Z3_Native_Cli.pretty_expr value in
       require (actual = expected) ("pretty " ^ label ^ ": " ^ actual ^ "; expected: " ^ expected)) shared;
   let deep = ref p in
   for _ = 1 to 13 do deep := negation !deep done;
   let expected = ref "not ...:Bool" in
   for _ = 1 to 11 do expected := "not (" ^ !expected ^ ")" done;
-  require (Z3NativeMain.pretty_expr !deep = !expected) "pretty depth limit";
+  require (Z3_Native_Cli.pretty_expr !deep = !expected) "pretty depth limit";
   List.iter (fun (label, judgment, expected) ->
-      let actual = Z3NativeMain.pretty_judgment judgment in
+      let actual = Z3_Native_Cli.pretty_judgment judgment in
       require (actual = expected) ("pretty " ^ label ^ ": " ^ actual ^ "; expected: " ^ expected))
     ["equality judgment", US.Equal (x, binary V.op_arith_add "+" x (numeral Z.one Z.one int_s)), "x = x + 1";
      "observational judgment", US.Observational (p, disjunction p q), "p ~ (p or q)";
@@ -238,7 +238,7 @@ let native_lp_certificates () =
       let raw = B.marshal_parameters st parameters in
       let certificate = match C.decode raw with
         | Some value -> value | None -> failwith "authentic LP context failed to decode" in
-      require (Z3ProofIndex.index_get st.lp_certificates (N.ast_id p) = Some certificate)
+      require (Z3_Proof_Index.index_get st.lp_certificates (N.ast_id p) = Some certificate)
         "decoded certificate was not cached with its native context";
       require (certificate.variables <> [] && certificate.steps <> [])
         "native LP certificate lost its variables or steps";
@@ -252,7 +252,7 @@ let native_lp_certificates () =
                                List.tl (List.rev raw)) in
       reject bad_root "out-of-range LP root was accepted";
       let bad_sort = List.map (function
-          | C.Expression _ -> C.Expression Z3ClauseSyntax.true_expr
+          | C.Expression _ -> C.Expression Z3_Proof_Clause.true_expr
           | p -> p) raw in
       reject bad_sort "non-arithmetic LP variable was accepted";
       let invalid_count = match raw with
@@ -337,7 +337,7 @@ let lp_parameter_walks () =
     "an unmarshaled LP expression parameter after a long prefix was accepted"
 
 let cached_definition_expansion () =
-  let module D = Z3DefinitionSyntax in
+  let module D = Z3_Definition_Syntax in
   let bool_sort = (A.SortApp (A.BoolSymbol, [])) in
   let declaration name = {
     A.decl_name = name; domain = []; range = bool_sort;
@@ -347,12 +347,12 @@ let cached_definition_expansion () =
   let p = A.App (p_decl, []) and named = A.App (marker, []) in
   let conjunction = {
     A.decl_name = "and"; domain = [bool_sort; bool_sort]; range = bool_sort;
-    interp = Some Z3OperatorTags.op_and; int_params = [];
+    interp = Some Z3_Ast_Tags.op_and; int_params = [];
   } in
   let defs = [{ D.symbol = marker; variables = []; body = p }] in
   let hashes = List.init 128 (fun index ->
     let leaf = A.App (declaration ("leaf" ^ string_of_int index), []) in
-    Z3NativeMain.assertion_hash (US.Holds (A.App (conjunction, [p; leaf])))) in
+    Z3_Native_Cli.assertion_hash (US.Holds (A.App (conjunction, [p; leaf])))) in
   require (List.length (List.sort_uniq Z.compare hashes) >= 64)
     "production hashing collapsed distinct children below a common connective";
   let shared depth leaf =
@@ -384,13 +384,13 @@ let cached_definition_expansion () =
     let rule = US.QuantifierIntroduction {
       US.binder_entries = [binder]; binder_root = Z.zero;
     } in
-    (match Z3DocumentPreparation.expand_rule_using transform defs rule with
+    (match Z3_Document_Preparation.expand_rule_using transform defs rule with
      | Some (US.QuantifierIntroduction { US.binder_entries = [entry]; _ }) ->
          require (entry.US.binder_formula == source)
            "binder definition expansion destroyed expression DAG sharing"
      | _ -> failwith "binder definition expansion failed");
     let entry = { PS.rule = rule; formula = p; premise_ids = [] } in
-    require (Z3DocumentPreparation.collect_skolems_using transform defs [] [entry] = Some [])
+    require (Z3_Document_Preparation.collect_skolems_using transform defs [] [entry] = Some [])
       "Skolem collection bypassed shared binder expansion";
     require (Prims.([source] = [source]))
       "runtime equality failed below distinct expression wrappers";
@@ -402,7 +402,7 @@ let cached_definition_expansion () =
     (match D.memoized_expand hash Z.one defs (shared 30 named) with
      | Some result -> check_sharing 30 result
      | None -> failwith "shared definition expansion failed");
-    let (failed, _), cache = D.expand_cached hash Z.zero defs named Z3ProofIndex.Empty in
+    let (failed, _), cache = D.expand_cached hash Z.zero defs named Z3_Proof_Index.Empty in
     require (failed = None) "zero-fuel definition expansion succeeded";
     let (success, _), cache = D.expand_cached hash Z.one defs named cache in
     require (success = Some p) "a cached fuel failure poisoned a later expansion";
@@ -423,7 +423,7 @@ let cached_definition_expansion () =
       "cached expansion changed capture-avoiding substitution")
     [(fun _ -> Z.zero); (fun _ -> Z.of_int 65521);
      (fun value -> Z.of_int (Hashtbl.hash value));
-     (fun (_, expression) -> Z3NativeMain.assertion_hash (US.Holds expression))]
+     (fun (_, expression) -> Z3_Native_Cli.assertion_hash (US.Holds expression))]
 
 let ordered_congruence_matching () =
   let atom name = A.App ({
@@ -447,7 +447,7 @@ let ordered_congruence_matching () =
     [US.Equality; US.Observation]
 
 let readable_conditions () =
-  let module R = Z3NativeMain.Readable in
+  let module R = Z3_Native_Cli.Readable in
   let z = Z.of_int in
   let base name = fixture_sort name in
   let int_sort = base "Int" and bool_sort = base "Bool" and real_sort = base "Real" in
@@ -456,9 +456,9 @@ let readable_conditions () =
     { A.decl_name = name; domain; range; interp; int_params = params } in
   let constant ?interp ?params name range = A.App (declaration ?interp ?params name [] range, []) in
   let numeral ?(range = int_sort) n d =
-    constant ~interp:Z3OperatorTags.op_num_rational ~params:[n; d] "numeral" range in
+    constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[n; d] "numeral" range in
   let bv_numeral width value =
-    constant ~interp:Z3BvSyntax.op_numeral ~params:[z width; value]
+    constant ~interp:Z3_Bv_Syntax.op_numeral ~params:[z width; value]
       "bv" (base (Printf.sprintf "BV%d" width)) in
   let text e = fst (R.judgment_text (US.Holds e)) in
   let expect label actual expected =
@@ -475,7 +475,7 @@ let readable_conditions () =
   expect "wide bit-vector numeral"
     (text (bv_numeral 64 (Z.of_string "18446744073709551615")))
     "holds((_ bv18446744073709551615 64))";
-  let extract = declaration ~interp:Z3BvSyntax.op_extract ~params:[z 32; z 15; z 8] "extract" [bv32] bv8 in
+  let extract = declaration ~interp:Z3_Bv_Syntax.op_extract ~params:[z 32; z 15; z 8] "extract" [bv32] bv8 in
   expect "extraction parameters" (text (A.App (extract, [A.Var (z 0, bv32)])))
     "holds((extract[32,15,8]:BV8 #0:BV32))";
   expect "multi-index array" (text (A.Var (z 0, A.ArraySort ([int_sort; int_sort], bool_sort))))
@@ -497,14 +497,14 @@ let readable_conditions () =
   expect "uninterpreted symbol without a native id" (text (constant "g" bool_sort)) "holds(g#-:Bool)";
   expect "user sort" (text (constant "decl!6:t" (base "sort!5:T"))) "holds(t#6:T#5)";
   let p = constant "decl!1:p" bool_sort and q = constant "decl!2:q" bool_sort in
-  let conjunction = declaration ~interp:Z3OperatorTags.op_and "and" [bool_sort; bool_sort] bool_sort in
+  let conjunction = declaration ~interp:Z3_Ast_Tags.op_and "and" [bool_sort; bool_sort] bool_sort in
   expect "Boolean connective" (text (A.App (conjunction, [p; q]))) "holds((and p#1:Bool q#2:Bool))";
   let owner = base "sort!5:T" in
-  let accessor = declaration ~interp:Z3DatatypeSyntax.op_accessor ~params:[z 5; z 12; z 0] "and" [owner] bool_sort in
+  let accessor = declaration ~interp:Z3_Datatype_Syntax.op_accessor ~params:[z 5; z 12; z 0] "and" [owner] bool_sort in
   expect "accessor named like a connective"
     (text (A.App (accessor, [constant "decl!6:t" owner]))) "holds((and@accessor[5,12,0]:Bool t#6:T#5))";
   expect "constructor named like a constant"
-    (text (constant ~interp:Z3DatatypeSyntax.op_constructor ~params:[z 5; z 13; z 0] "true" owner))
+    (text (constant ~interp:Z3_Datatype_Syntax.op_constructor ~params:[z 5; z 13; z 0] "true" owner))
     "holds(true@constructor[5,13,0]:T#5)";
   (* names *)
   expect "Unicode name" (text (constant "decl!3:h\xc3\xa9llo \xe2\x98\x83" int_sort)) "holds(|h\xc3\xa9llo \xe2\x98\x83|#3:Int)";
@@ -531,16 +531,16 @@ let readable_conditions () =
   require (Sys.time () -. started < 5.0) "a huge numeral was converted before the size check";
   (* malformed metadata is shown as reflected, never repaired *)
   expect "rational without a denominator"
-    (text (constant ~interp:Z3OperatorTags.op_num_rational ~params:[z 5] "5" int_sort)) "holds(|5|[5]:Int)";
+    (text (constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[z 5] "5" int_sort)) "holds(|5|[5]:Int)";
   expect "bit-vector numeral without a value"
-    (text (constant ~interp:Z3BvSyntax.op_numeral ~params:[z 8] "bv" bv8)) "holds(bv[8]:BV8)";
+    (text (constant ~interp:Z3_Bv_Syntax.op_numeral ~params:[z 8] "bv" bv8)) "holds(bv[8]:BV8)";
   expect "bit-vector numeral with an extra parameter"
-    (text (constant ~interp:Z3BvSyntax.op_numeral ~params:[z 8; z 255; z 1] "bv" bv8)) "holds(bv[8,255,1]:BV8)";
+    (text (constant ~interp:Z3_Bv_Syntax.op_numeral ~params:[z 8; z 255; z 1] "bv" bv8)) "holds(bv[8,255,1]:BV8)";
   expect "unknown interpretation" (text (constant ~interp:(z 999) "weird" bool_sort)) "holds(weird)";
   expect "parameter limit" (text (constant ~params:(List.init 40 z) "decl!1:p" bool_sort))
     ("holds(p#1[" ^ String.concat "," (List.init 16 string_of_int) ^ ",<24 more>]:Bool)");
   (* limits leave explicit markers and stay cheap *)
-  let negation = declaration ~interp:Z3OperatorTags.op_not "not" [bool_sort] bool_sort in
+  let negation = declaration ~interp:Z3_Ast_Tags.op_not "not" [bool_sort] bool_sort in
   let deep = ref p in
   for _ = 1 to 200_000 do deep := A.App (negation, [!deep]) done;
   let rendered, cut = R.judgment_text (US.Holds !deep) in
@@ -565,7 +565,7 @@ let readable_conditions () =
   require (cut && contains rendered "<...depth>") "sort depth limit left no marker";
   (* the report: node index, premise ids, truncation, and no unrelated premises *)
   let five = numeral (z 5) Z.one in
-  let conclusion = A.App (declaration ~interp:Z3OperatorTags.op_eq "=" [int_sort; int_sort] bool_sort, [x; five]) in
+  let conclusion = A.App (declaration ~interp:Z3_Ast_Tags.op_eq "=" [int_sort; int_sort] bool_sort, [x; five]) in
   let leaf = { PS.rule = US.Unverified "th-lemma"; formula = conclusion; premise_ids = [z 31; z 77] } in
   let doc = { PS.declarations = []; expressions = []; assertions = []; entries = [leaf; leaf]; root = z 1 } in
   let obligation ?(rule = leaf.PS.rule) ?(index = 1) ?(count = 2) conclusion =
@@ -637,7 +637,7 @@ let readable_conditions () =
    checking. The CLI driver gives the same verdict, summary and machine rows
    with and without --readable on the same native proof, and the readable records only extend them. *)
 let readable_same_proof () =
-  let module R = Z3NativeMain.Readable in
+  let module R = Z3_Native_Cli.Readable in
   let capture_stderr f =
     let path = Filename.temp_file "readable" ".stderr" in
     let fd = Unix.openfile path [Unix.O_WRONLY; Unix.O_TRUNC] 0o600 in
@@ -657,7 +657,7 @@ let readable_same_proof () =
   let chain = String.concat "" (List.init 20 (fun i -> Printf.sprintf "(assert (= x%d x%d))" i (i + 1))) in
   let assertions, proof = unsat (declarations ^ chain ^ "(assert (= (* x20 x20) 2))(assert (= (* x0 x0 x0) 3))") in
   let doc, schema = B.marshal_with_datatypes assertions proof in
-  require (schema.Z3DatatypeSignature.cases = []) "expected a non-datatype document";
+  require (schema.Z3_Datatype_Signature.cases = []) "expected a non-datatype document";
   let document_bytes () = Marshal.to_string doc [] in
   let before = document_bytes () in
   let result, diagnostic = SP.check_document_epsilon_diagnosed schema doc in
@@ -665,16 +665,16 @@ let readable_same_proof () =
     | PS.DocumentChecked (n, _ :: _) -> n
     | _ -> failwith "expected pending obligations" in
   require (result = Some pending) "the diagnosed result disagrees with the diagnostic";
-  let rows_before = capture_stderr (fun () -> Z3NativeMain.report_diagnostics diagnostic result) in
+  let rows_before = capture_stderr (fun () -> Z3_Native_Cli.report_diagnostics diagnostic result) in
   require (contains rows_before "obligation\tth-lemma\t") "no machine row for the pending theory lemma";
   let diagnostic_bytes = Marshal.to_string diagnostic [] in
-  let text = R.report_text 1 (Z3NativeMain.result_text result) doc diagnostic in
+  let text = R.report_text 1 (Z3_Native_Cli.result_text result) doc diagnostic in
   require (contains text "readable\tquery=1\tverdict=PARTIAL ") "no readable block for the pending proof";
   require (document_bytes () = before) "rendering changed the proof document";
   require (Marshal.to_string diagnostic [] = diagnostic_bytes) "rendering changed the diagnostic";
-  require (R.report_text 1 (Z3NativeMain.result_text result) doc diagnostic = text)
+  require (R.report_text 1 (Z3_Native_Cli.result_text result) doc diagnostic = text)
     "the readable block is not a function of the diagnostic";
-  require (capture_stderr (fun () -> Z3NativeMain.report_diagnostics diagnostic result) = rows_before)
+  require (capture_stderr (fun () -> Z3_Native_Cli.report_diagnostics diagnostic result) = rows_before)
     "the machine rows changed after rendering";
   let result', diagnostic' = SP.check_document_epsilon_diagnosed schema doc in
   require (result' = result && diagnostic' = diagnostic) "the check result changed after rendering";
@@ -683,7 +683,7 @@ let readable_same_proof () =
   let run readable =
     let outcome = ref (None, "") in
     let stderr_text = capture_stderr (fun () ->
-        outcome := Z3NativeMain.check_proof false true readable 1 false 0.0 0.0 assertions proof) in
+        outcome := Z3_Native_Cli.check_proof false true readable 1 false 0.0 0.0 assertions proof) in
     !outcome, stderr_text in
   let (plain_result, plain_summary), plain_stderr = run false in
   let (readable_result, readable_summary), readable_stderr = run true in
@@ -704,7 +704,7 @@ let readable_same_proof () =
    verbatim (never re-encoded, repaired or reduced), an unmatched native identity is a plain quoted name, and every limit leaves a
    marker. tests.cpp repeats each expectation for the Cherry printer. *)
 let readable_edge_cases () =
-  let module R = Z3NativeMain.Readable in
+  let module R = Z3_Native_Cli.Readable in
   let z = Z.of_int in
   let base name = fixture_sort name in
   let int_sort = base "Int" and bool_sort = base "Bool" in
@@ -712,7 +712,7 @@ let readable_edge_cases () =
     { A.decl_name = name; domain; range; interp; int_params = params } in
   let constant ?interp ?params name range = A.App (declaration ?interp ?params name [] range, []) in
   let bv_numeral width value =
-    constant ~interp:Z3BvSyntax.op_numeral ~params:[z width; value] "bv" (base (Printf.sprintf "BV%d" width)) in
+    constant ~interp:Z3_Bv_Syntax.op_numeral ~params:[z width; value] "bv" (base (Printf.sprintf "BV%d" width)) in
   let text e = fst (R.judgment_text (US.Holds e)) in
   let expect label actual expected =
     require (actual = expected) (Printf.sprintf "%s: %S, expected %S" label actual expected) in
@@ -737,16 +737,16 @@ let readable_edge_cases () =
   expect "negative 512-bit value beyond the digit limit"
     (text (bv_numeral 512 (Z.neg (Z.shift_left Z.one 511)))) ("holds((_ bv" ^ huge "-" ^ " 512))");
   expect "width beyond the digit limit"
-    (text (constant ~interp:Z3BvSyntax.op_numeral ~params:[Z.pow (z 10) 150; z 5] "bv" (base "BV0")))
+    (text (constant ~interp:Z3_Bv_Syntax.op_numeral ~params:[Z.pow (z 10) 150; z 5] "bv" (base "BV0")))
     ("holds((_ bv5 " ^ huge "+" ^ "))");
   let wide_sort n = A.SortApp (A.BvSymbol (Z.mul (z n) (Z.pow (z 10) 150)), []) in
-  require (not (Z3NativeMain.Readable.same_sort (wide_sort 1) (wide_sort 2)))
+  require (not (Z3_Native_Cli.Readable.same_sort (wide_sort 1) (wide_sort 2)))
     "truncated sort parameters compared equal";
   expect "sort parameter beyond the digit limit" (text (A.Var (Z.zero, wide_sort 1)))
     ("holds(#0:BV" ^ huge "+" ^ ")");
   (* wide extractions: widths and bounds are shown as reflected, even beyond a machine word, with the range they give *)
   let bv256 = base "BV256" and bv128 = base "BV128" and bv101 = base "BV101" in
-  let extract params domain range = declaration ~interp:Z3BvSyntax.op_extract ~params "extract" [domain] range in
+  let extract params domain range = declaration ~interp:Z3_Bv_Syntax.op_extract ~params "extract" [domain] range in
   expect "wide extraction" (text (A.App (extract [z 256; z 200; z 100] bv256 bv101, [A.Var (z 0, bv256)])))
     "holds((extract[256,200,100]:BV101 #0:BV256))";
   expect "extraction of a wide numeral"
@@ -786,10 +786,10 @@ let readable_edge_cases () =
      follows from what is printed. A constant array needs it most: its domain sorts occur nowhere in its arguments, so without the
      range arrays over different domains read the same. *)
   let real_sort = base "Real" in
-  let zero = constant ~interp:Z3OperatorTags.op_num_rational ~params:[Z.zero; Z.one] "numeral" int_sort in
-  let truth = constant ~interp:Z3OperatorTags.op_true "true" bool_sort in
+  let zero = constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[Z.zero; Z.one] "numeral" int_sort in
+  let truth = constant ~interp:Z3_Ast_Tags.op_true "true" bool_sort in
   let const_array domains element value =
-    A.App (declaration ~interp:Z3OperatorTags.op_const_array "const" [element] (A.ArraySort (domains, element)), [value]) in
+    A.App (declaration ~interp:Z3_Ast_Tags.op_const_array "const" [element] (A.ArraySort (domains, element)), [value]) in
   let over_int = text (const_array [int_sort] int_sort zero) and over_real = text (const_array [real_sort] int_sort zero) in
   expect "constant array over Int" over_int "holds((const:(Array Int Int) 0))";
   expect "constant array over Real" over_real "holds((const:(Array Real Int) 0))";
@@ -801,61 +801,61 @@ let readable_edge_cases () =
     "holds((const:(Array Int (Array Real Bool)) (const:(Array Real Bool) true)))";
   let arrays = A.ArraySort ([int_sort], int_sort) in
   let store_of array_argument =
-    A.App (declaration ~interp:Z3OperatorTags.op_store "store" [arrays; int_sort; int_sort] arrays, [array_argument; zero; zero]) in
+    A.App (declaration ~interp:Z3_Ast_Tags.op_store "store" [arrays; int_sort; int_sort] arrays, [array_argument; zero; zero]) in
   expect "store takes the sort of its array argument" (text (store_of (A.Var (z 0, arrays)))) "holds((store #0:(Array Int Int) 0 0))";
   expect "store of a constant array" (text (store_of (const_array [int_sort] int_sort zero)))
     "holds((store (const:(Array Int Int) 0) 0 0))";
   expect "select shows its element sort"
-    (text (A.App (declaration ~interp:Z3OperatorTags.op_select "select" [arrays; int_sort] int_sort, [A.Var (z 0, arrays); zero])))
+    (text (A.App (declaration ~interp:Z3_Ast_Tags.op_select "select" [arrays; int_sort] int_sort, [A.Var (z 0, arrays); zero])))
     "holds((select:Int #0:(Array Int Int) 0))";
   (* operators that keep the sort of their first argument, predicates, and operators that change the sort *)
   let x_real = A.Var (z 1, real_sort) and y_int = A.Var (z 2, int_sort) and c_bool = A.Var (z 3, bool_sort) in
-  let five_real = constant ~interp:Z3OperatorTags.op_num_rational ~params:[z 5; Z.one] "numeral" real_sort in
+  let five_real = constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[z 5; Z.one] "numeral" real_sort in
   let operator ?(params = []) name op domain range args = A.App (declaration ~interp:op ~params name domain range, args) in
   expect "sum keeps the sort of its first argument"
-    (text (operator "+" Z3OperatorTags.op_arith_add [real_sort; real_sort] real_sort [x_real; five_real])) "holds((+ #1:Real 5:Real))";
+    (text (operator "+" Z3_Ast_Tags.op_arith_add [real_sort; real_sort] real_sort [x_real; five_real])) "holds((+ #1:Real 5:Real))";
   expect "sum of integers"
-    (text (operator "+" Z3OperatorTags.op_arith_add [int_sort; int_sort] int_sort [zero; y_int])) "holds((+ 0 #2:Int))";
+    (text (operator "+" Z3_Ast_Tags.op_arith_add [int_sort; int_sort] int_sort [zero; y_int])) "holds((+ 0 #2:Int))";
   expect "conversion to Real shows its range"
-    (text (operator "to_real" Z3OperatorTags.op_to_real [int_sort] real_sort [y_int])) "holds((to_real:Real #2:Int))";
+    (text (operator "to_real" Z3_Ast_Tags.op_to_real [int_sort] real_sort [y_int])) "holds((to_real:Real #2:Int))";
   expect "comparison is Bool"
-    (text (operator "<=" Z3OperatorTags.op_arith_le [real_sort; real_sort] bool_sort [x_real; five_real])) "holds((<= #1:Real 5:Real))";
+    (text (operator "<=" Z3_Ast_Tags.op_arith_le [real_sort; real_sort] bool_sort [x_real; five_real])) "holds((<= #1:Real 5:Real))";
   expect "conditional over integers"
-    (text (operator "ite" Z3OperatorTags.op_ite [bool_sort; int_sort; int_sort] int_sort [c_bool; zero; y_int]))
+    (text (operator "ite" Z3_Ast_Tags.op_ite [bool_sort; int_sort; int_sort] int_sort [c_bool; zero; y_int]))
     "holds((ite:Int #3:Bool 0 #2:Int))";
   expect "conditional over Bool"
-    (text (operator "ite" Z3OperatorTags.op_ite [bool_sort; bool_sort; bool_sort] bool_sort [c_bool; p; q]))
+    (text (operator "ite" Z3_Ast_Tags.op_ite [bool_sort; bool_sort; bool_sort] bool_sort [c_bool; p; q]))
     "holds((ite #3:Bool p#1:Bool q#2:Bool))";
   let bv8 = base "BV8" and bv24 = base "BV24" and bv32 = base "BV32" in
   expect "bit-vector sum keeps the sort of its first argument"
-    (text (operator ~params:[z 32] "bvadd" Z3BvSyntax.op_add [bv32; bv32] bv32 [A.Var (z 0, bv32); A.Var (z 1, bv32)]))
+    (text (operator ~params:[z 32] "bvadd" Z3_Bv_Syntax.op_add [bv32; bv32] bv32 [A.Var (z 0, bv32); A.Var (z 1, bv32)]))
     "holds((bvadd[32] #0:BV32 #1:BV32))";
   expect "concatenation shows its width"
-    (text (operator ~params:[z 24; z 8] "concat" Z3BvSyntax.op_concat [bv24; bv8] bv32 [A.Var (z 0, bv24); A.Var (z 1, bv8)]))
+    (text (operator ~params:[z 24; z 8] "concat" Z3_Bv_Syntax.op_concat [bv24; bv8] bv32 [A.Var (z 0, bv24); A.Var (z 1, bv8)]))
     "holds((concat[24,8]:BV32 #0:BV24 #1:BV8))";
   expect "zero extension shows its width"
-    (text (operator ~params:[z 8; z 24] "zero_extend" Z3BvSyntax.op_zero_extend [bv8] bv32 [A.Var (z 0, bv8)]))
+    (text (operator ~params:[z 8; z 24] "zero_extend" Z3_Bv_Syntax.op_zero_extend [bv8] bv32 [A.Var (z 0, bv8)]))
     "holds((zero_extend[8,24]:BV32 #0:BV8))";
   expect "sign extension shows its width"
-    (text (operator ~params:[z 8; z 24] "sign_extend" Z3BvSyntax.op_sign_extend [bv8] bv32 [A.Var (z 0, bv8)]))
+    (text (operator ~params:[z 8; z 24] "sign_extend" Z3_Bv_Syntax.op_sign_extend [bv8] bv32 [A.Var (z 0, bv8)]))
     "holds((sign_extend[8,24]:BV32 #0:BV8))";
   expect "repeat shows its input width and count"
-    (text (operator ~params:[z 8; z 3] "repeat" Z3BvSyntax.op_repeat [bv8] bv24 [A.Var (z 0, bv8)]))
+    (text (operator ~params:[z 8; z 3] "repeat" Z3_Bv_Syntax.op_repeat [bv8] bv24 [A.Var (z 0, bv8)]))
     "holds((repeat[8,3]:BV24 #0:BV8))";
   expect "parameterized rotation shows its width and unsigned count"
     (text (operator ~params:[z 8; Z.of_string "4294967295"] "rotate_left"
-     Z3BvSyntax.op_rotate_left [bv8] bv8 [A.Var (z 0, bv8)]))
+     Z3_Bv_Syntax.op_rotate_left [bv8] bv8 [A.Var (z 0, bv8)]))
     "holds((rotate_left[8,4294967295] #0:BV8))";
   expect "extended rotation preserves its count operand"
     (text (operator ~params:[z 8] "ext_rotate_right"
-     Z3BvSyntax.op_ext_rotate_right [bv8; bv8] bv8 [A.Var (z 0, bv8); A.Var (z 1, bv8)]))
+     Z3_Bv_Syntax.op_ext_rotate_right [bv8; bv8] bv8 [A.Var (z 0, bv8); A.Var (z 1, bv8)]))
     "holds((ext_rotate_right[8] #0:BV8 #1:BV8))";
   expect "arithmetic shift preserves its count operand"
-    (text (operator ~params:[z 8] "bvashr" Z3BvSyntax.op_ashr
+    (text (operator ~params:[z 8] "bvashr" Z3_Bv_Syntax.op_ashr
       [bv8; bv8] bv8 [A.Var (z 0, bv8); A.Var (z 1, bv8)]))
     "holds((bvashr[8] #0:BV8 #1:BV8))";
   expect "bit predicate shows its operand width and bit index"
-    (text (operator ~params:[z 8; z 7] "bit2bool" Z3BvSyntax.op_bit2bool
+    (text (operator ~params:[z 8; z 7] "bit2bool" Z3_Bv_Syntax.op_bit2bool
       [bv8] bool_sort [A.Var (z 0, bv8)]))
     "holds((bit2bool[8,7]:Bool #0:BV8))";
   let t5 = base "sort!5:T" and t6 = base "sort!6:T" in
@@ -868,13 +868,13 @@ let readable_edge_cases () =
   expect "a user sort named Bool is not Bool" (text (constant ~interp:(z 999) "weird" (base "sort!8:Bool"))) "holds(weird:Bool#8)";
   (* where the argument is cut by the depth limit the sort is printed; so are sorts too deep or too wide to be compared *)
   let sum = ref x_real in
-  for _ = 1 to 100 do sum := operator "+" Z3OperatorTags.op_arith_add [real_sort; real_sort] real_sort [!sum; x_real] done;
+  for _ = 1 to 100 do sum := operator "+" Z3_Ast_Tags.op_arith_add [real_sort; real_sort] real_sort [!sum; x_real] done;
   let rendered, cut = R.judgment_text (US.Holds !sum) in
   require (cut && String.starts_with ~prefix:"holds((+ (+ (+ " rendered && contains rendered "(+:Real <...depth> <...depth>)")
     "a cut argument left the sum without its sort";
   let nested_sort n = let s = ref bool_sort in for _ = 1 to n do s := A.ArraySort ([int_sort], !s) done; !s in
   let store_over sort_value =
-    A.App (declaration ~interp:Z3OperatorTags.op_store "store" [sort_value] sort_value, [A.Var (z 0, sort_value)]) in
+    A.App (declaration ~interp:Z3_Ast_Tags.op_store "store" [sort_value] sort_value, [A.Var (z 0, sort_value)]) in
   expect "store over a moderately nested sort" (let s = nested_sort 3 in text (store_over s))
     "holds((store #0:(Array Int (Array Int (Array Int Bool)))))";
   let rendered, cut = R.judgment_text (US.Holds (store_over (nested_sort 100))) in
@@ -888,36 +888,36 @@ let readable_edge_cases () =
   let nested = ref bool_sort in
   for _ = 1 to 100 do nested := A.ArraySort ([int_sort], !nested) done;
   let rendered, cut =
-    R.judgment_text (US.Holds (A.App (declaration ~interp:Z3OperatorTags.op_const_array "const" [bool_sort] !nested, [truth]))) in
+    R.judgment_text (US.Holds (A.App (declaration ~interp:Z3_Ast_Tags.op_const_array "const" [bool_sort] !nested, [truth]))) in
   require (cut && String.length rendered < 700 && String.starts_with ~prefix:"holds((const:(Array Int (Array Int " rendered)
     "a deeply nested array range was not cut with a marker";
   (* chains of heads: an omitted range follows from what is printed; what is cut, not compared or does not print its own sort keeps it *)
   let over_bv = text (const_array [bv8] int_sort zero) in
   expect "constant array over a bit-vector domain" over_bv "holds((const:(Array BV8 Int) 0))";
   require (over_bv <> over_int && over_bv <> over_real) "constant arrays over Int, Real and bit-vector domains read alike";
-  let numeral_of range n = constant ~interp:Z3OperatorTags.op_num_rational ~params:[z n; Z.one] "numeral" range in
+  let numeral_of range n = constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[z n; Z.one] "numeral" range in
   expect "integral Real numeral under a sum"
-    (text (operator "+" Z3OperatorTags.op_arith_add [real_sort; real_sort] real_sort [numeral_of real_sort 2; x_real]))
+    (text (operator "+" Z3_Ast_Tags.op_arith_add [real_sort; real_sort] real_sort [numeral_of real_sort 2; x_real]))
     "holds((+ 2:Real #1:Real))";
   expect "integer literal under a sum"
-    (text (operator "+" Z3OperatorTags.op_arith_add [int_sort; int_sort] int_sort [numeral_of int_sort 2; y_int]))
+    (text (operator "+" Z3_Ast_Tags.op_arith_add [int_sort; int_sort] int_sort [numeral_of int_sort 2; y_int]))
     "holds((+ 2 #2:Int))";
   expect "select of a store of a constant array"
-    (text (A.App (declaration ~interp:Z3OperatorTags.op_select "select" [arrays; int_sort] int_sort,
+    (text (A.App (declaration ~interp:Z3_Ast_Tags.op_select "select" [arrays; int_sort] int_sort,
                   [store_of (const_array [int_sort] int_sort zero); zero])))
     "holds((select:Int (store (const:(Array Int Int) 0) 0 0) 0))";
-  let ite_int a b = operator "ite" Z3OperatorTags.op_ite [bool_sort; int_sort; int_sort] int_sort [c_bool; a; b] in
+  let ite_int a b = operator "ite" Z3_Ast_Tags.op_ite [bool_sort; int_sort; int_sort] int_sort [c_bool; a; b] in
   expect "nested conditionals" (text (ite_int (ite_int zero y_int) y_int))
     "holds((ite:Int #3:Bool (ite:Int #3:Bool 0 #2:Int) #2:Int))";
   expect "a lambda argument does not print its sort"
     (text (store_of (A.Quantifier (A.Lambda_k, [int_sort], arrays, A.Var (z 0, int_sort)))))
     "holds((store:(Array Int Int) (lambda [Int] #0:Int) 0 0))";
   let int_sum = ref y_int in
-  for _ = 1 to 100 do int_sum := operator "+" Z3OperatorTags.op_arith_add [int_sort; int_sort] int_sort [!int_sum; y_int] done;
-  let rendered, cut = R.judgment_text (US.Holds (operator "to_real" Z3OperatorTags.op_to_real [int_sort] real_sort [!int_sum])) in
+  for _ = 1 to 100 do int_sum := operator "+" Z3_Ast_Tags.op_arith_add [int_sort; int_sort] int_sort [!int_sum; y_int] done;
+  let rendered, cut = R.judgment_text (US.Holds (operator "to_real" Z3_Ast_Tags.op_to_real [int_sort] real_sort [!int_sum])) in
   require (cut && String.starts_with ~prefix:"holds((to_real:Real (+ (+ " rendered && contains rendered "(+:Int <...depth> <...depth>)")
     "a conversion of a cut sum lost a sort";
-  let real_sum = operator "+" Z3OperatorTags.op_arith_add [real_sort; real_sort] real_sort [x_real; x_real] in
+  let real_sum = operator "+" Z3_Ast_Tags.op_arith_add [real_sort; real_sort] real_sort [x_real; x_real] in
   let node_limited fillers =
     R.judgment_text (US.Holds (A.App (declaration "decl!8:h" [] int_sort, List.init fillers (fun _ -> zero) @ [real_sum]))) in
   let rendered, cut = node_limited 998 in
@@ -931,13 +931,13 @@ let readable_edge_cases () =
   require (String.starts_with ~prefix:"holds((store #0:|S" (text (store_over (long_sort 100))))
     "equal sort names of 100 bytes were not recognized";
   let rendered, cut =
-    R.judgment_text (US.Holds (operator "+" Z3OperatorTags.op_arith_add [real_sort; real_sort] real_sort (x_real :: List.init 3000 (fun _ -> x_real)))) in
+    R.judgment_text (US.Holds (operator "+" Z3_Ast_Tags.op_arith_add [real_sort; real_sort] real_sort (x_real :: List.init 3000 (fun _ -> x_real)))) in
   require (cut && String.starts_with ~prefix:"holds((+ #1:Real #1:Real" rendered && String.ends_with ~suffix:"<...chars>" rendered)
     "output clipping hid where the text ends";
   (* the report: premise limit, other stages, accepted proofs and huge counts *)
-  let five = constant ~interp:Z3OperatorTags.op_num_rational ~params:[z 5; Z.one] "numeral" int_sort in
+  let five = constant ~interp:Z3_Ast_Tags.op_num_rational ~params:[z 5; Z.one] "numeral" int_sort in
   let x = constant "decl!3:x" int_sort in
-  let conclusion = A.App (declaration ~interp:Z3OperatorTags.op_eq "=" [int_sort; int_sort] bool_sort, [x; five]) in
+  let conclusion = A.App (declaration ~interp:Z3_Ast_Tags.op_eq "=" [int_sort; int_sort] bool_sort, [x; five]) in
   let ids = List.init 10 (fun i -> z (100 + i)) in
   let leaf = { PS.rule = US.Unverified "th-lemma"; formula = conclusion; premise_ids = ids } in
   let doc = { PS.declarations = []; expressions = []; assertions = []; entries = [leaf]; root = Z.zero } in
@@ -989,7 +989,7 @@ let identity_and_binders () =
    | _ -> failwith "quantifier was not marshaled");
   let st = B.marshal_expressions (B.empty_state ())
       (parse c "(assert (= ((_ extract 3 0) #x12) ((_ extract 7 4) #x12)))") in
-  let extracts = List.filter (fun d -> d.A.interp = Some Z3BvSyntax.op_extract)
+  let extracts = List.filter (fun d -> d.A.interp = Some Z3_Bv_Syntax.op_extract)
       st.all_declarations in
   require (List.sort compare (List.map (fun d -> d.A.int_params) extracts) =
       List.map (List.map Z.of_int) [[8; 3; 0]; [8; 7; 4]])
@@ -1003,8 +1003,8 @@ let identity_and_binders () =
     "opaque declaration identity was lost"
 
 let concrete_datatype_model () =
-  let module V = Z3DatatypeValue in
-  let module S = Z3DatatypeSignature in
+  let module V = Z3_Datatype_Value in
+  let module S = Z3_Datatype_Signature in
   let c = context () in
   let inputs = parse c
       "(declare-datatypes ((Tree 0) (Forest 0))\
@@ -1046,7 +1046,7 @@ let concrete_datatype_model () =
      extracted. The three selector facts this test used to check at run time (the matched
      field of `branch`, and the argument-dependent wrong-constructor fallback on `leaf` and
      `fork`) are proved with their exact values, and wrong-value mutants refuted, in
-     `Z3DatatypeNativeModelTests.a1_leaf`, `a1_fork`, `a1_branch` and `a1_mutants`, on this
+     `Z3_Datatype_NativeModelTests.a1_leaf`, `a1_fork`, `a1_branch` and `a1_mutants`, on this
      fixture. *)
   require (V.Constructor (fork.S.constructor, V.fields fork_value) = fork_value)
     "concrete datatype reconstruction failed";
@@ -1069,7 +1069,7 @@ let concrete_datatype_model () =
      `fork`, `opaque` reaching `other`, selector evaluation of `children x` at `fork`, and the
      quantifier evaluated with the supplied interpretation over the reversed typed binders
      [Bool true; Int false]) are proved with their exact values, and wrong-value mutants
-     refuted, in `Z3DatatypeNativeModelTests.a2_*`, `a3_*` and `a4_*`, on this fixture and
+     refuted, in `Z3_Datatype_NativeModelTests.a2_*`, `a3_*` and `a4_*`, on this fixture and
      this `other`. The executable dispatch decisions those facts rest on are checked here on
      the native schema itself. *)
   require (List.mem fork.S.constructor sigma &&
@@ -1086,10 +1086,10 @@ let concrete_datatype_model () =
     "native selector dispatch lost matching fields or reached an opaque symbol";
   let scope = [leaf.S.constructor.A.range] in
   let expression = A.App (children, [A.Var (Z.zero, leaf.S.constructor.A.range)]) in
-  require (Z3DefinitionSyntax.scoped scope expression) "native evaluator fixture is not well sorted";
+  require (Z3_Definition_Syntax.scoped scope expression) "native evaluator fixture is not well sorted";
   let quantified = A.Quantifier (A.Forall_k, [(A.SortApp (A.IntSymbol, [])); (A.SortApp (A.BoolSymbol, []))],
       (A.SortApp (A.BoolSymbol, [])), A.Var (Z.zero, (A.SortApp (A.BoolSymbol, [])))) in
-  require (Z3DefinitionSyntax.scoped [] quantified) "native quantifier fixture is not well sorted";
+  require (Z3_Definition_Syntax.scoped [] quantified) "native quantifier fixture is not well sorted";
   let forged = { children with A.int_params = [Z.zero; Z.zero; Z.of_int 99] } in
   require (S.find_accessor forged schema.S.cases = None &&
            S.find_recognizer { fork.S.recognizer with A.range = (A.SortApp (A.IntSymbol, [])) }
@@ -1151,15 +1151,15 @@ let malformed_foreign_certificate () =
   let view = { N.proof_name = "th-lemma"; premises = []; conclusion;
                farkas = Some [Z.one, Z.zero]; assumed = None; lp_data = None;
                binding = None; instantiations = []; ff_pac = None } in
-  match B.native_rule view Z3ClauseSyntax.false_expr with
+  match B.native_rule view Z3_Proof_Clause.false_expr with
   | _ -> failwith "malformed foreign certificate was accepted"
   | exception N.Error _ -> ()
 
 let sorted_datatype_checker () =
-  let module K = Z3SortedProof in
-  let module S = Z3DatatypeSignature in
-  let module DT = Z3SortedDatatype in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module S = Z3_Datatype_Signature in
+  let module DT = Z3_Datatype_Soundness in
+  let module R = Z3_Proof_Clause in
   (* A `true` fixture must be fully checked: ACCEPT with no pending obligation. A datatype
      whose constructors all lack fields is an enumeration, and since master #11506 the
      producer proves enumeration-only goals through QF_FD/dt2bv. The sorted checker supports
@@ -1219,7 +1219,7 @@ let sorted_datatype_checker () =
       A.App ({ A.decl_name = "field-value"; domain = []; range = sort; interp = None;
                int_params = [] }, []) in
     let value = A.App (case.S.constructor, List.map field case.S.constructor.A.domain) in
-    require (Z3DefinitionSyntax.scoped [] value) "a datatype constructor instance was not well sorted";
+    require (Z3_Definition_Syntax.scoped [] value) "a datatype constructor instance was not well sorted";
     value in
   List.iter (fun (name, certified, source) ->
       let assertions, proof = unsat source in
@@ -1235,14 +1235,14 @@ let sorted_datatype_checker () =
           | A.App (_, [A.App (f, [a])]) -> f, a
           | _ -> failwith "expected a negated datatype recognizer" in
         let conclusion = A.App (tester, [subject]) in
-        require (Z3SortedDatatype.exhaustiveness_from schema premises conclusion)
+        require (Z3_Datatype_Soundness.exhaustiveness_from schema premises conclusion)
           "remaining constructor was not inferred from negative recognizers";
-        require (not (Z3SortedDatatype.exhaustiveness_from schema [] conclusion))
+        require (not (Z3_Datatype_Soundness.exhaustiveness_from schema [] conclusion))
           "constructor was inferred without exclusions";
         let other = match subject with
           | A.App (f, []) -> A.App ({ f with A.decl_name = f.A.decl_name ^ ":other" }, [])
           | _ -> failwith "expected a nullary datatype subject" in
-        require (not (Z3SortedDatatype.exhaustiveness_from schema premises (A.App (tester, [other]))))
+        require (not (Z3_Datatype_Soundness.exhaustiveness_from schema premises (A.App (tester, [other]))))
           "constructor exclusions were transferred to another subject";
         let conclusion = A.App (tester, [other]) in
         let equation = R.mk_eq_expr subject other in
@@ -1318,15 +1318,15 @@ let sorted_datatype_checker () =
          { doc with PS.assertions = [] };
          { doc with PS.root = Z.minus_one };
          { doc with PS.entries = [
-             { PS.rule = US.Unverified "th-lemma"; formula = Z3ClauseSyntax.false_expr;
+             { PS.rule = US.Unverified "th-lemma"; formula = Z3_Proof_Clause.false_expr;
                premise_ids = [] }]; root = Z.zero }];
       require (K.check_document schema { doc with PS.assertions = [] } <> Some Z.zero)
         ("sorted checker ignored original input binding: " ^ name);
       require (K.check_document schema { doc with PS.entries = [
-        { PS.rule = US.Hypothesis; formula = Z3ClauseSyntax.false_expr; premise_ids = [] }];
+        { PS.rule = US.Hypothesis; formula = Z3_Proof_Clause.false_expr; premise_ids = [] }];
         root = Z.zero } = None) "sorted checker admitted an open root hypothesis";
       require (K.check_document schema { doc with PS.entries = [
-        { PS.rule = US.Unverified "th-lemma"; formula = Z3ClauseSyntax.false_expr;
+        { PS.rule = US.Unverified "th-lemma"; formula = Z3_Proof_Clause.false_expr;
           premise_ids = [] }]; root = Z.zero } = Some Z.one)
         "sorted checker treated an unsupported claim as certified";
       let omitted = { schema with S.cases = List.tl schema.S.cases } in
@@ -1338,9 +1338,9 @@ let sorted_datatype_checker () =
     "wrong-constructor selectors were incorrectly forced to a shared default"
 
 let sorted_integer_farkas () =
-  let module K = Z3SortedProof in
-  let module AR = Z3SortedArithmetic in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module AR = Z3_Arith_Soundness in
+  let module R = Z3_Proof_Clause in
   let c = context () in
   let native = parse c
     "(declare-datatype T ((C (field Int))))(declare-const t T)\
@@ -1425,7 +1425,7 @@ let sorted_integer_farkas () =
     "typed Farkas ignored a negated conclusion literal";
   let clause = A.App
     ({ A.decl_name = "or"; domain = [A.bool_sort; A.bool_sort];
-       range = A.bool_sort; interp = Some Z3OperatorTags.op_or; int_params = [] }, [negated x; negated y]) in
+       range = A.bool_sort; interp = Some Z3_Ast_Tags.op_or; int_params = [] }, [negated x; negated y]) in
   require (K.arithmetic_farkas
     { node with US.conclusion = Option.get (US.classify_fact clause); premises = [] })
     "typed Farkas ignored the literals of a conclusion clause";
@@ -1433,7 +1433,7 @@ let sorted_integer_farkas () =
     { node with US.conclusion = Option.get (US.classify_fact y); premises = [fact x] }))
     "typed Farkas accepted a positive conclusion literal as an assumption"
 
-(* Typed Int/Real Farkas replay (Z3SortedRealLinear.check_numeric_contradiction and the dispatch
+(* Typed Int/Real Farkas replay (Z3_Arith_Real_Linear.check_numeric_contradiction and the dispatch
    K.real_farkas, tried after the unchanged Int path): marshalled native expressions, exact supplied
    weights. Real strict bounds stay strict (0 < x < 1 is satisfiable at x = 1/2), a zero weight never
    supplies strictness, the weights must cancel, and a counterfeit operator, a same-spelled distinct
@@ -1441,10 +1441,10 @@ let sorted_integer_farkas () =
    read as its magnitude, as on the Int path. A real producer proof of x > 0, x <= 0 is certified on
    the Sorted route. *)
 let sorted_real_farkas () =
-  let module K = Z3SortedProof in
-  let module LIN = Z3SortedRealLinear in
-  let module AR = Z3SortedArithmetic in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module LIN = Z3_Arith_Real_Linear in
+  let module AR = Z3_Arith_Soundness in
+  let module R = Z3_Proof_Clause in
   let c = context () in
   let native = parse c
     "(declare-const x Real)(declare-const y Real)(declare-const n Int)\
@@ -1497,13 +1497,13 @@ let sorted_real_farkas () =
    | Some (_, pending) -> require (Z.gt pending Z.zero) "satisfiable Real bounds were refuted"
    | None -> failwith "typed Real Farkas rejected well-sorted premises");
   let real_box = { A.decl_name = "real-box"; domain = []; range = real_sort;
-                   interp = Some Z3DatatypeSyntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
+                   interp = Some Z3_Datatype_Syntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
   let is_real_box = { A.decl_name = "is-real-box"; domain = [real_sort]; range = A.bool_sort;
-                      interp = Some Z3DatatypeSyntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
-  let real_datatype = { Z3DatatypeSignature.sorts = [real_sort];
-                        cases = [{ Z3DatatypeSignature.constructor = real_box; recognizer = is_real_box;
+                      interp = Some Z3_Datatype_Syntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
+  let real_datatype = { Z3_Datatype_Signature.sorts = [real_sort];
+                        cases = [{ Z3_Datatype_Signature.constructor = real_box; recognizer = is_real_box;
                                    accessors = [] }] } in
-  require (Z3DatatypeSignature.valid real_datatype) "the Real datatype schema is not a checked schema";
+  require (Z3_Datatype_Signature.valid real_datatype) "the Real datatype schema is not a checked schema";
   require (not (K.real_farkas real_datatype (node [one; one] [pos; nonpos])))
     "typed Real Farkas ignored a datatype named Real";
   let assertions, proof = unsat "(declare-const x Real)(assert (> x 0.0))(assert (<= x 0.0))" in
@@ -1512,8 +1512,8 @@ let sorted_real_farkas () =
     "the producer's Real Farkas refutation was not certified on the Sorted route"
 
 let sorted_integer_unit_consequences () =
-  let module K = Z3SortedProof in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module R = Z3_Proof_Clause in
   let check expected header facts goal =
     let c = context () in
     let native = parse c (header ^ facts ^ "(assert " ^ goal ^ ")(assert (not " ^ goal ^ "))(assert false)") in
@@ -1554,8 +1554,8 @@ let sorted_integer_unit_consequences () =
   check false "(declare-const x Real)" "(assert (< x 0.0))" "(<= x (- 1.0))"
 
 let check_sorted_product_clause ?(int_kernel_refuses=false) ?(equality_judgment=false) expected rule header facts goal =
-  let module K = Z3SortedProof in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module R = Z3_Proof_Clause in
   let c = context () in
   let native = parse c (header ^ facts ^ "(assert " ^ goal ^ ")(assert (not " ^ goal ^ "))") in
   let st = B.marshal_expressions (B.empty_state ()) native in
@@ -1706,7 +1706,7 @@ let sorted_integer_product_equalities () =
   let c = context () in
   let native = parse c "(declare-const x Real)(assert (= x x))" in
   let st = B.marshal_expressions (B.empty_state ()) native in
-  require (not (Z3SortedProof.integer_product_equality [] (B.cached_expression st (List.hd native))))
+  require (not (Z3_Proof_Checker.integer_product_equality [] (B.cached_expression st (List.hd native))))
     "Real equality unexpectedly passed the Int product-equality kernel"
 
 let sorted_integer_product_equality_clauses () =
@@ -1873,8 +1873,8 @@ let sorted_real_product_clauses () =
     "(or (<= x 0.0) (<= y 0.0) (> (fake_mul x y) 0.0))"
 
 let sorted_integer_nonnegative_products () =
-  let module K = Z3SortedProof in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module R = Z3_Proof_Clause in
   let check expected rule source =
     let c = context () in
     let native = parse c (source ^ "(assert false)") in
@@ -1961,7 +1961,7 @@ let sorted_integer_nonnegative_products () =
   check false (US.ArithmeticFarkas []) strict_opposite
 
 let sorted_real_linear_equalities () =
-  let module K = Z3SortedProof in
+  let module K = Z3_Proof_Checker in
   let c = context () in
   let native = parse c
     "(declare-const x Real)(declare-const y Real)\
@@ -2003,14 +2003,14 @@ let sorted_real_linear_equalities () =
   check false (US.ArithmeticFarkas []) facts;
   let left, right = match Option.get (US.classify_fact equation) with
     | US.Equal (a, b) -> a, b | _ -> failwith "expected a numeric equality" in
-  require (not (Z3SortedRealLinear.implied_equality schema
+  require (not (Z3_Arith_Real_Linear.implied_equality schema
                   (List.init 31 (fun i -> List.nth facts (i mod 4))) left right))
     "Real equality reconstruction ignored its literal budget"
 
 let sorted_real_product_signs () =
-  let module K = Z3SortedProof in
-  let module RP = Z3SortedRealProduct in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module RP = Z3_Arith_Real_Product in
+  let module R = Z3_Proof_Clause in
   let check expected source =
     let c = context () in
     let native = parse c (source ^ "(assert false)") in
@@ -2068,19 +2068,19 @@ let sorted_real_product_signs () =
   check false (declarations ^ "(declare-fun fake_mul (Real Real) Real)" ^
     "(assert (>= x 0))(assert (<= y 0))(assert (> c 0))(assert (<= c (fake_mul x y)))")
 
-(* Real equality/order clauses (Z3SortedProof.real_order, the Real mirror of the Int order_clause)
+(* Real equality/order clauses (Z3_Proof_Checker.real_order, the Real mirror of the Int order_clause)
    on the Sorted route. z3's arith_eq_adapter lemmas over Real terms (`not (x = y) \/ x <= y`, the
    three-literal `(x = y) \/ not (x <= y) \/ not (y <= x)` and their difference forms) are certified
    on the Sorted route (check_document_epsilon), each clause node is checked by real_order and by
    no other kernel (the old consequence refuses it). On the marshalled producer node itself, a strict
    comparison, a wrong target, a twin operand, a counterfeit `=` or `<=`, a positive equation and a
    fourth literal stay pending, and a schema registering a datatype named Real closes the gate.
-   The clause is admitted by the depth walk of Z3NnfReplay.shallow (4,096 levels) before any
+   The clause is admitted by the depth walk of Z3_Quantifier_NnfReplay.shallow (4,096 levels) before any
    comparison, on the normal stack: with unshared equal deep operands f^n(a) the deepest node of
    the clause is at depth n + 3, so n = 4,093 is checked and n = 4,094 refused, a mismatch at the
    bottom of f^4093 is refused after the comparison, and 200,000 levels are refused by the walk. *)
 let sorted_real_order_clauses () =
-  let module K = Z3SortedProof in
+  let module K = Z3_Proof_Checker in
   let real_sort = A.SortApp (A.RealSymbol, []) in
   let header = "(declare-fun f (Real) Real)(declare-fun g (Real) Real)(declare-const a Real)(declare-const b Real)" in
   let clause_step e = match US.classify_fact e.PS.formula with
@@ -2121,8 +2121,8 @@ let sorted_real_order_clauses () =
     | _ -> failwith "expected an application x" in
   let or_of args = A.App (disj, args) in
   let mutants = [
-    or_of [negated; A.App ({ le_decl with A.decl_name = "<"; interp = Some Z3OperatorTags.op_arith_lt }, [x'; y'])], "strict";
-    or_of [negated; A.App ({ le_decl with A.decl_name = ">"; interp = Some Z3OperatorTags.op_arith_gt }, [x'; y'])], "greater";
+    or_of [negated; A.App ({ le_decl with A.decl_name = "<"; interp = Some Z3_Ast_Tags.op_arith_lt }, [x'; y'])], "strict";
+    or_of [negated; A.App ({ le_decl with A.decl_name = ">"; interp = Some Z3_Ast_Tags.op_arith_gt }, [x'; y'])], "greater";
     or_of [negated; le_of x' (real_constant "z" [])], "wrong target";
     or_of [negated; le_of twin y'], "twin operand";
     or_of [A.App (negation, [A.App ({ eq_decl with A.interp = None }, [x; y])]); le_of x' y'], "counterfeit =";
@@ -2136,13 +2136,13 @@ let sorted_real_order_clauses () =
         ("a Real clause mutant was checked: " ^ name))
     mutants;
   let real_box = { A.decl_name = "real-box"; domain = []; range = real_sort;
-                   interp = Some Z3DatatypeSyntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
+                   interp = Some Z3_Datatype_Syntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
   let is_real_box = { A.decl_name = "is-real-box"; domain = [real_sort]; range = A.bool_sort;
-                      interp = Some Z3DatatypeSyntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
-  let real_datatype = { Z3DatatypeSignature.sorts = [real_sort];
-                        cases = [{ Z3DatatypeSignature.constructor = real_box; recognizer = is_real_box;
+                      interp = Some Z3_Datatype_Syntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
+  let real_datatype = { Z3_Datatype_Signature.sorts = [real_sort];
+                        cases = [{ Z3_Datatype_Signature.constructor = real_box; recognizer = is_real_box;
                                    accessors = [] }] } in
-  require (Z3DatatypeSignature.valid real_datatype && not (Z3SortedReal.real_primitive real_datatype))
+  require (Z3_Datatype_Signature.valid real_datatype && not (Z3_Arith_Real_Semantics.real_primitive real_datatype))
     "the Real datatype schema does not close the Real gate";
   require (not (K.real_order real_datatype (node (List.hd triangle))) &&
            Z.gt (pending real_datatype (List.hd triangle)) Z.zero)
@@ -2166,16 +2166,16 @@ let sorted_real_order_clauses () =
   require (not (K.real_order_clause huge) && not (K.real_order schema (node huge)))
     "a 200,000-deep Real clause was admitted"
 
-(* Guarded Int div/mod clauses (Z3SortedProof.division_clause, the Sorted Int division laws of
-   Z3SortedIntDivision): the producer's premise-free th-lemma clauses of z3's div/mod axioms
+(* Guarded Int div/mod clauses (Z3_Proof_Checker.division_clause, the Sorted Int division laws of
+   Z3_Arith_Integer_DivisionSoundness): the producer's premise-free th-lemma clauses of z3's div/mod axioms
    (d = 0 \/ mod x d >= 0, d <= 0 \/ (mod x d) + (-1)*d <= -1, d >= 0 \/ (mod x d) + d <= -1 and
    d = 0 \/ x = d*(div x d) + mod x d) are certified on the Sorted route (check_document_epsilon) and each
-   clause node is checked by Z3SortedProof.division_order alone. On the producer's own clause a
+   clause node is checked by Z3_Proof_Checker.division_order alone. On the producer's own clause a
    lookalike mod (no kind tag, the div tag, a twin parameter, another name), a counterfeit `=`, a
    missing guard, a wrong guard constant and bound constant and a third literal are refused; the clause
    must be shallow before any comparison (n = 4,093 accepted, 4,094 and 200,000 refused). *)
 let sorted_int_division_clauses () =
-  let module K = Z3SortedProof in
+  let module K = Z3_Proof_Checker in
   let int_sort = A.SortApp (A.IntSymbol, []) in
   let clause_step e = match US.classify_fact e.PS.formula with
     | Some (US.Holds clause) when e.PS.rule = US.Unverified "th-lemma" && K.division_clause clause -> Some clause
@@ -2255,7 +2255,7 @@ let sorted_int_division_clauses () =
     zero_divisor_controls;
   let mutants = [
     or_of [guard; with_mod { mod_decl with A.interp = None }], "counterfeit mod";
-    or_of [guard; with_mod { mod_decl with A.interp = Some Z3IntegerDivisionSyntax.op_idiv }], "mod with the div tag";
+    or_of [guard; with_mod { mod_decl with A.interp = Some Z3_Arith_Integer_Division.op_idiv }], "mod with the div tag";
     or_of [guard; with_mod { mod_decl with A.int_params = [Z.of_int 1] }], "twin mod";
     or_of [guard; with_mod { mod_decl with A.decl_name = "remainder" }], "renamed mod";
     or_of [A.App ({ eq_decl with A.interp = None }, [d; zero_numeral]); body], "counterfeit =";
@@ -2288,19 +2288,19 @@ let sorted_int_division_clauses () =
   require (not (K.division_clause huge) && not (K.division_order (node huge)))
     "a 200,000-deep division clause was admitted"
 
-(* Real equation rewrites (Z3SortedRealLinear.real_equivalent): the producer's premise-free closed
+(* Real equation rewrites (Z3_Arith_Real_Linear.real_equivalent): the producer's premise-free closed
    `rewrite` steps that renormalize a Real equation (x = y becomes x + (-1)*y = 0, coefficients on the
    other side) or decide an equation of constants ((= 2 0) is false) are certified on the Sorted route
-   (check_document_epsilon) and each equation node is checked by Z3SortedProof.real_rewrite. On parsed
+   (check_document_epsilon) and each equation node is checked by Z3_Proof_Checker.real_rewrite. On parsed
    native expressions the same, opposite and proportional difference forms and the constant equations
    are accepted; a wrong sign, offset or target and a wrong constant are refused. Int equations are
    outside the Real-only decision but can use the arithmetic fallback. A
    quant-intro leaf with a Real equation under two binders replays with the Real gate and stays
    pending without it. *)
 let sorted_real_equation_rewrites () =
-  let module K = Z3SortedProof in
-  let module LIN = Z3SortedRealLinear in
-  let module NR = Z3NnfReplay in
+  let module K = Z3_Proof_Checker in
+  let module LIN = Z3_Arith_Real_Linear in
+  let module NR = Z3_Quantifier_NnfReplay in
   let equation_step e = match US.classify_fact e.PS.formula with
     | Some (US.Equal (l, r)) when e.PS.rule = US.RewriteRule &&
         (LIN.real_equation_equivalent l r || LIN.real_constant_equation l r || LIN.real_constant_equation r l) ->
@@ -2363,23 +2363,23 @@ let sorted_real_equation_rewrites () =
     "the arithmetic fallback did not check an Int equation";
   let real_sort = A.SortApp (A.RealSymbol, []) in
   let real_box = { A.decl_name = "real-box"; domain = []; range = real_sort;
-                   interp = Some Z3DatatypeSyntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
+                   interp = Some Z3_Datatype_Syntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
   let is_real_box = { A.decl_name = "is-real-box"; domain = [real_sort]; range = A.bool_sort;
-                      interp = Some Z3DatatypeSyntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
-  let real_datatype = { Z3DatatypeSignature.sorts = [real_sort];
-                        cases = [{ Z3DatatypeSignature.constructor = real_box; recognizer = is_real_box;
+                      interp = Some Z3_Datatype_Syntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
+  let real_datatype = { Z3_Datatype_Signature.sorts = [real_sort];
+                        cases = [{ Z3_Datatype_Signature.constructor = real_box; recognizer = is_real_box;
                                    accessors = [] }] } in
-  require (Z3DatatypeSignature.valid real_datatype && not (K.real_rewrite real_datatype (node eq_xy diff_zero)))
+  require (Z3_Datatype_Signature.valid real_datatype && not (K.real_rewrite real_datatype (node eq_xy diff_zero)))
     "a Real equation rewrite was checked on a schema registering a datatype named Real";
   (* the quant-intro leaf: forall p0 p1, the equation p0 = 2 times p1 renormalized *)
   let v0 = A.Var (Z.zero, real_sort) and v1 = A.Var (Z.one, real_sort) in
   let num n = A.App ({ A.decl_name = "num"; domain = []; range = real_sort;
-                       interp = Some Z3OperatorTags.op_num_rational; int_params = [Z.of_int n; Z.one] }, []) in
+                       interp = Some Z3_Ast_Tags.op_num_rational; int_params = [Z.of_int n; Z.one] }, []) in
   let times a b = A.App ({ A.decl_name = "*"; domain = [real_sort; real_sort]; range = real_sort;
-                           interp = Some Z3OperatorTags.op_arith_mul; int_params = [] }, [a; b]) in
+                           interp = Some Z3_Ast_Tags.op_arith_mul; int_params = [] }, [a; b]) in
   let plus a b = A.App ({ A.decl_name = "+"; domain = [real_sort; real_sort]; range = real_sort;
-                          interp = Some Z3OperatorTags.op_arith_add; int_params = [] }, [a; b]) in
-  let equation a b = Z3ClauseSyntax.mk_eq_expr a b in
+                          interp = Some Z3_Ast_Tags.op_arith_add; int_params = [] }, [a; b]) in
+  let equation a b = Z3_Proof_Clause.mk_eq_expr a b in
   let all body = A.Quantifier (A.Forall_k, [real_sort; real_sort], A.bool_sort, body) in
   let entry name formula premises sorts =
     { US.binder_name = name; binder_formula = formula; binder_premises = List.map Z.of_int premises;
@@ -2402,7 +2402,7 @@ let sorted_real_equation_rewrites () =
      equation (plus v0 (times (num (-2)) v1)) (num 1), "wrong offset";
      equation (plus v1 (times (num (-2)) v0)) (num 0), "wrong target"]
 
-(* The Sorted route replays the NNF certificates the producer emits (Z3NnfReplay): no
+(* The Sorted route replays the NNF certificates the producer emits (Z3_Quantifier_NnfReplay): no
    certificate rooted at nnf-neg/nnf-pos is left pending in these proofs (negated exists,
    the synthetic ite/iff/xor/implication/nested-duality probes, a datatype binder; each
    proof has such a certificate), and the replay's own walks are loops at the native stack:
@@ -2412,9 +2412,9 @@ let sorted_real_equation_rewrites () =
    make the certificate malformed and reject its proof entry; valid earlier and shared ids
    replay; an unsupported rule with valid ids stays pending. *)
 let sorted_nnf_replay () =
-  let module K = Z3SortedProof in
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
   let nnf_rooted rule = match rule with
     | US.QuantifierIntroduction c -> NR.nnf_root c
     | _ -> false in
@@ -2456,7 +2456,7 @@ let sorted_nnf_replay () =
       require (result <> None) ("sorted NNF document has no verdict: " ^ name))
     sources;
   let p = A.App ({ A.decl_name = "p"; domain = []; range = A.bool_sort; interp = None; int_params = [] }, []) in
-  let oeq = Z3ObservationalSyntax.mk_oeq_expr in
+  let oeq = Z3_Proof_Observation_Syntax.mk_oeq_expr in
   let neg = R.mk_not_expr in
   let entry name formula premises =
     { US.binder_name = name; binder_formula = formula;
@@ -2473,9 +2473,9 @@ let sorted_nnf_replay () =
   let n = 100000 in
   let bools = List.init n (fun _ -> A.bool_sort) in
   let disjunction = A.App ({ A.decl_name = "or"; domain = bools; range = A.bool_sort;
-                             interp = Some Z3OperatorTags.op_or; int_params = [] }, List.init n (fun _ -> p)) in
+                             interp = Some Z3_Ast_Tags.op_or; int_params = [] }, List.init n (fun _ -> p)) in
   let conjunction = A.App ({ A.decl_name = "and"; domain = bools; range = A.bool_sort;
-                             interp = Some Z3OperatorTags.op_and; int_params = [] }, List.init n (fun _ -> neg p)) in
+                             interp = Some Z3_Ast_Tags.op_and; int_params = [] }, List.init n (fun _ -> neg p)) in
   let wide pad =
     verdict (entry "refl" (oeq (neg p) (neg p)) [] ::
              entry "nnf-neg" (oeq (neg disjunction) conjunction) (List.init n (fun _ -> 0)) :: padding pad)
@@ -2503,9 +2503,9 @@ let sorted_nnf_replay () =
   List.iter (fun ids -> require (double ids = NR.Malformed) "invalid premise id was not malformed")
     [[1]; [-1]; [2]; [7]];
   let disjunction2 = A.App ({ A.decl_name = "or"; domain = [A.bool_sort; A.bool_sort]; range = A.bool_sort;
-                              interp = Some Z3OperatorTags.op_or; int_params = [] }, [p; p]) in
+                              interp = Some Z3_Ast_Tags.op_or; int_params = [] }, [p; p]) in
   let conjunction2 = A.App ({ A.decl_name = "and"; domain = [A.bool_sort; A.bool_sort]; range = A.bool_sort;
-                              interp = Some Z3OperatorTags.op_and; int_params = [] }, [neg p; neg p]) in
+                              interp = Some Z3_Ast_Tags.op_and; int_params = [] }, [neg p; neg p]) in
   require (verdict [entry "refl" (oeq (neg p) (neg p)) []; entry "nnf-neg" (oeq (neg disjunction2) conjunction2) [0; 0]]
              1 (neg disjunction2) conjunction2 = NR.Replayed) "shared premise id was not replayed";
   require (verdict [entry "apply-def" (oeq p p) []; entry "nnf-neg" (oeq (twice p) p) [0]] 1 (twice p) p = NR.Unreplayed)
@@ -2520,7 +2520,7 @@ let sorted_nnf_replay () =
     root = Z.one } in
   let with_ids ids = { US.binder_entries = [entry "refl" (oeq p p) []; entry "nnf-neg" (oeq (twice p) p) ids];
                        binder_root = Z.one } in
-  let empty = { Z3DatatypeSignature.sorts = []; cases = [] } in
+  let empty = { Z3_Datatype_Signature.sorts = []; cases = [] } in
   List.iter (fun certificate ->
       match K.check_document_epsilon_diagnosed empty (document certificate) with
       | None, PS.DocumentRejected (PS.ProofEntry, Some index, _) ->
@@ -2531,7 +2531,7 @@ let sorted_nnf_replay () =
    | Some n, PS.DocumentChecked _ -> require (Z.equal n Z.zero) "valid NNF certificate document left pending"
    | _ -> failwith "valid NNF certificate document was not checked")
 
-(* The regrouping check of quant-intro rewrite leaves (Z3NnfReplay.regrouped) at native scale.
+(* The regrouping check of quant-intro rewrite leaves (Z3_Quantifier_NnfReplay.regrouped) at native scale.
    The Pulse.Checker.Base-1 shape (or g1 g2 g3 deep) = (or (or g1 g2) (or g3 deep)), where `deep`
    nests alternating and/or 71 levels: the depth-64 and depth-2 propositional checks and the Int
    equivalence all refuse it (the two cuts put their boundaries inside `deep` at different depths),
@@ -2544,14 +2544,14 @@ let sorted_nnf_replay () =
    at d = 4,000 they are compared (refused when the leaves differ, accepted for an unshared equal
    copy); at d = 200,000 the depth admission (4,096 levels) refuses them before any comparison. *)
 let sorted_quant_intro_regrouping () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
-  let module AR = Z3SortedArithmetic in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
+  let module AR = Z3_Arith_Soundness in
   let constant name = A.App ({ A.decl_name = name; domain = []; range = A.bool_sort; interp = None; int_params = [] }, []) in
   let connective name interp args =
     A.App ({ A.decl_name = name; domain = List.map (fun _ -> A.bool_sort) args; range = A.bool_sort;
              interp = Some interp; int_params = [] }, args) in
-  let mk_or = connective "or" Z3OperatorTags.op_or and mk_and = connective "and" Z3OperatorTags.op_and in
+  let mk_or = connective "or" Z3_Ast_Tags.op_or and mk_and = connective "and" Z3_Ast_Tags.op_and in
   let term = A.BaseSort "Term" in
   let all body = A.Quantifier (A.Forall_k, [term], A.bool_sort, body) in
   let entry name formula premises sorts =
@@ -2616,7 +2616,7 @@ let sorted_quant_intro_regrouping () =
       require (not (NR.regrouped l r)) ("operands beyond the depth admission were regrouped: " ^ name))
     [ordered, "ordered"; unordered, "order-free"]
 
-(* The ITE laws of quant-intro rewrite leaves (Z3NnfReplay.ite_rewritten) at native scale, on the
+(* The ITE laws of quant-intro rewrite leaves (Z3_Quantifier_NnfReplay.ite_rewritten) at native scale, on the
    normal stack. At sort Term, under a congruence and a quant-intro over [Term], the negated
    condition (both orientations), the then merge by `or` and the else merge by a flattened `and`
    replay, and so do the laws at an array and an Int result sort; their mutants (the merged
@@ -2628,16 +2628,16 @@ let sorted_quant_intro_regrouping () =
    nodes replays with enough work and is pending without it; a shared guard whose tree has 2^60
    nodes is pending (the leaf's charge runs out first). *)
 let sorted_quant_intro_ite_laws () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
-  let module T = Z3SortedSemantics in
-  let module AR = Z3SortedArithmetic in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
+  let module T = Z3_Semantics_Core in
+  let module AR = Z3_Arith_Soundness in
   let term = A.BaseSort "Term" in
   let constant name sort = A.App ({ A.decl_name = name; domain = []; range = sort; interp = None; int_params = [] }, []) in
   let connective name interp args =
     A.App ({ A.decl_name = name; domain = List.map (fun _ -> A.bool_sort) args; range = A.bool_sort;
              interp = Some interp; int_params = [] }, args) in
-  let mk_or = connective "or" Z3OperatorTags.op_or and mk_and = connective "and" Z3OperatorTags.op_and in
+  let mk_or = connective "or" Z3_Ast_Tags.op_or and mk_and = connective "and" Z3_Ast_Tags.op_and in
   let ite c x y = A.App (T.ite_decl (A.get_sort x), [c; x; y]) in
   let all body = A.Quantifier (A.Forall_k, [term], A.bool_sort, body) in
   let entry name formula premises sorts =
@@ -2700,16 +2700,16 @@ let sorted_quant_intro_ite_laws () =
   let l, r = swap big big in
   require (leaf l r 40 = NR.Unreplayed) "an exponential shared guard was replayed"
 
-(* The producer's premise-free closed ITE `rewrite` steps (Z3SortedProof.ite_rewrite): the
+(* The producer's premise-free closed ITE `rewrite` steps (Z3_Proof_Checker.ite_rewrite): the
    else-branch merge by `and` and the then-branch merge by `or` at an uninterpreted sort, at Int
    and at a datatype are certified on the Sorted route (check_document_epsilon). On the marshalled
    producer node itself, swapped branches, `or` for `and`, the opposite inner guard, a counterfeit
    ite and a same-spelled twin branch stay pending, and the node is also checked on a schema
    registering a datatype named Real (the Real gate closed: no Real law is read). *)
 let sorted_direct_ite_rewrites () =
-  let module K = Z3SortedProof in
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
   let header sort =
     "(declare-const c Bool)(declare-const d Bool)(declare-const x " ^ sort ^ ")(declare-const y " ^ sort ^ ")" in
   let else_merge = "(assert (not (= (ite c (ite d x y) y) (ite (and c d) x y))))" in
@@ -2735,13 +2735,13 @@ let sorted_direct_ite_rewrites () =
   require (K.ite_rewrite (node r) && Z.equal (pending schema r) Z.zero) "the producer's ITE rewrite node was not checked";
   let real_sort = (A.SortApp (A.RealSymbol, [])) in
   let real_box = { A.decl_name = "real-box"; domain = []; range = real_sort;
-                   interp = Some Z3DatatypeSyntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
+                   interp = Some Z3_Datatype_Syntax.op_constructor; int_params = [Z.zero; Z.zero; Z.zero] } in
   let is_real_box = { A.decl_name = "is-real-box"; domain = [real_sort]; range = A.bool_sort;
-                      interp = Some Z3DatatypeSyntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
-  let real_datatype = { Z3DatatypeSignature.sorts = [real_sort];
-                        cases = [{ Z3DatatypeSignature.constructor = real_box; recognizer = is_real_box;
+                      interp = Some Z3_Datatype_Syntax.op_recognizer; int_params = [Z.zero; Z.zero] } in
+  let real_datatype = { Z3_Datatype_Signature.sorts = [real_sort];
+                        cases = [{ Z3_Datatype_Signature.constructor = real_box; recognizer = is_real_box;
                                    accessors = [] }] } in
-  require (Z3DatatypeSignature.valid real_datatype && not (Z3SortedReal.real_primitive real_datatype))
+  require (Z3_Datatype_Signature.valid real_datatype && not (Z3_Arith_Real_Semantics.real_primitive real_datatype))
     "the Real datatype schema does not close the Real gate";
   require (Z.equal (pending real_datatype r) Z.zero) "the ITE rewrite node read the Real gate";
   let f, guard, x, y = match r with
@@ -2750,7 +2750,7 @@ let sorted_direct_ite_rewrites () =
   let conj, c, d = match guard with
     | A.App (conj, [c; d]) -> conj, c, d
     | _ -> failwith "expected (and c d)" in
-  let disj = { conj with A.decl_name = "or"; interp = Some Z3OperatorTags.op_or } in
+  let disj = { conj with A.decl_name = "or"; interp = Some Z3_Ast_Tags.op_or } in
   let twin = match x with
     | A.App (k, []) -> A.App ({ k with A.int_params = [Z.of_int 7] }, [])
     | _ -> failwith "expected the constant x" in
@@ -2763,7 +2763,7 @@ let sorted_direct_ite_rewrites () =
      A.App ({ f with A.interp = None }, [guard; x; y]), "counterfeit ite";
      A.App (f, [guard; twin; y]), "twin branch"]
 
-(* The Int product factor permutation (Z3NnfReplay.product_permuted) at native scale, on the normal
+(* The Int product factor permutation (Z3_Quantifier_NnfReplay.product_permuted) at native scale, on the normal
    stack, on both Sorted paths. Quant-intro leaves under two Int binders: the captured
    FStar.Math.Euclid-1 leaf p1 * p0 ~ p0 * p1, nested reorders and regroupings, repeated
    factors and numerals replay; x*y ~ x*x, a wrong repeated factor, coefficient and sign changes,
@@ -2780,24 +2780,24 @@ let sorted_direct_ite_rewrites () =
    unshared equal copy); at d = 200,000 the depth admission (4,096 levels) refuses them. A shared
    factor with 2^16 tree nodes replays with enough work and is pending without it; one with 2^60
    tree nodes is pending (the leaf's charge runs out first) and is refused by the depth walk's pop
-   bound. Closed premise-free RewriteRule nodes (Z3SortedProof.product_rewrite) of the closed laws
+   bound. Closed premise-free RewriteRule nodes (Z3_Proof_Checker.product_rewrite) of the closed laws
    and of the 4,000-deep equal factors are checked with no obligation; x*y = x*x keeps one. *)
 let sorted_int_factor_permutation () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
-  let module K = Z3SortedProof in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
+  let module K = Z3_Proof_Checker in
   let int_s = (A.SortApp (A.IntSymbol, [])) and real_s = (A.SortApp (A.RealSymbol, [])) in
   let constant ?(params = []) ?(sort = int_s) name =
     A.App ({ A.decl_name = name; domain = []; range = sort; interp = None; int_params = List.map Z.of_int params }, []) in
-  let native_mul = { A.decl_name = "*"; domain = [int_s; int_s]; range = int_s; interp = Some Z3OperatorTags.op_mul;
+  let native_mul = { A.decl_name = "*"; domain = [int_s; int_s]; range = int_s; interp = Some Z3_Ast_Tags.op_mul;
                      int_params = [] } in
   let mul a b = A.App (native_mul, [a; b]) in
   let times args = A.App ({ A.decl_name = "*"; domain = List.map (fun _ -> int_s) args; range = int_s;
-                            interp = Some Z3OperatorTags.op_arith_mul; int_params = [] }, args) in
-  let num n = A.App ({ A.decl_name = "num"; domain = []; range = int_s; interp = Some Z3OperatorTags.op_num_rational;
+                            interp = Some Z3_Ast_Tags.op_arith_mul; int_params = [] }, args) in
+  let num n = A.App ({ A.decl_name = "num"; domain = []; range = int_s; interp = Some Z3_Ast_Tags.op_num_rational;
                        int_params = [Z.of_int n; Z.one] }, []) in
   let le a b = A.App ({ A.decl_name = "<="; domain = [int_s; int_s]; range = A.bool_sort;
-                        interp = Some Z3OperatorTags.op_arith_le; int_params = [] }, [a; b]) in
+                        interp = Some Z3_Ast_Tags.op_arith_le; int_params = [] }, [a; b]) in
   let all body = A.Quantifier (A.Forall_k, [int_s; int_s], A.bool_sort, body) in
   let entry name formula premises sorts =
     { US.binder_name = name; binder_formula = formula; binder_premises = List.map Z.of_int premises;
@@ -2811,7 +2811,7 @@ let sorted_int_factor_permutation () =
                                       padding pad;
                    binder_root = Z.of_int 2 } (US.Equal (all bl, all br)) in
   let node l r = { US.kind = US.RewriteRule; conclusion = US.Equal (l, r); premises = [] } in
-  let core = { Z3DatatypeSignature.sorts = []; cases = [] } in
+  let core = { Z3_Datatype_Signature.sorts = []; cases = [] } in
   let pending l r = match K.check_node core [] (node l r) with
     | Some (_, n) -> Z.to_int n
     | None -> failwith "a well-sorted product rewrite node was rejected" in
@@ -2844,7 +2844,7 @@ let sorted_int_factor_permutation () =
   let mul_param a b = A.App ({ native_mul with A.int_params = [Z.zero] }, [a; b]) in
   let mul_free a b = A.App ({ native_mul with A.interp = None }, [a; b]) in
   let rmul a b = A.App ({ A.decl_name = "*"; domain = [real_s; real_s]; range = real_s;
-                          interp = Some Z3OperatorTags.op_arith_mul; int_params = [] }, [a; b]) in
+                          interp = Some Z3_Ast_Tags.op_arith_mul; int_params = [] }, [a; b]) in
   let c = constant ~sort:real_s "c" and d = constant ~sort:real_s "d" in
   List.iter (fun (l, r, name) ->
       require (not (NR.product_permuted l r)) ("a factor permutation mutant was accepted: " ^ name);
@@ -2919,12 +2919,12 @@ let sorted_int_factor_permutation () =
    as premise-free closed `rewrite` nodes under a congruence (the first two sources below), and a
    product leaf inside a quant-intro certificate (the third: the body of a universal over Int
    binders). Each refutation is certified on the Sorted route (check_document_epsilon); every
-   closed product rewrite node is checked directly by Z3SortedProof.product_rewrite; arithmetic
+   closed product rewrite node is checked directly by Z3_Proof_Checker.product_rewrite; arithmetic
    rewrites may also accept it. On the marshalled node, x*y ~ x*x, a twin factor and a look-alike `*`
    stay pending. *)
 let sorted_direct_product_rewrites () =
-  let module K = Z3SortedProof in
-  let module NR = Z3NnfReplay in
+  let module K = Z3_Proof_Checker in
+  let module NR = Z3_Quantifier_NnfReplay in
   let product_step e = match US.classify_fact e.PS.formula with
     | Some (US.Equal (l, r)) when e.PS.rule = US.RewriteRule && NR.product_permuted l r && l <> r -> Some (l, r)
     | _ -> None in
@@ -2976,20 +2976,20 @@ let sorted_direct_product_rewrites () =
      A.App (mul, [twin; y]), "twin factor";
      A.App ({ mul with A.int_params = [Z.zero] }, [x; y]), "look-alike *"]
 
-(* elim-unused (Z3NnfReplay.unused_eliminated) at native scale, on the normal stack, on both
+(* elim-unused (Z3_Quantifier_NnfReplay.unused_eliminated) at native scale, on the normal stack, on both
    Sorted paths. Quant-intro leaves under an Int binder: the captured (forall [Term^k] true) = true
    for k = 1, 21 and 64, an unused Term binder over a use of the outer Int binder (lowered), a kept
    binder renumbered and a 4,000-deep body replay, and a 100,000-argument body is accepted; a
    200,000-deep body is refused by the depth admission; 65 binders, a dropped used binder, nothing
    removed, a changed kind and the reversed orientation are pending. The producer's own closed
    elim-unused steps (z3 elim_unused_vars on asserted quantifiers with unused binders) are checked
-   as premise-free ElimUnused nodes by Z3SortedProof.unused_elimination and by no other kernel of
+   as premise-free ElimUnused nodes by Z3_Proof_Checker.unused_elimination and by no other kernel of
    check_node_cached; under the RewriteRule label, reversed, or with the target true, they stay
    open. *)
 let sorted_elim_unused () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
-  let module K = Z3SortedProof in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
+  let module K = Z3_Proof_Checker in
   let int_s = A.BaseSort "Int" and term = A.BaseSort "Term" in
   let forall_ bs body = A.Quantifier (A.Forall_k, bs, A.bool_sort, body) in
   let exists_ bs body = A.Quantifier (A.Exists_k, bs, A.bool_sort, body) in
@@ -2997,7 +2997,7 @@ let sorted_elim_unused () =
                                   int_params = [] }, [x]) in
   let pi = pred "pi" int_s and pt = pred "pt" term in
   let mk_or args = A.App ({ A.decl_name = "or"; domain = List.map (fun _ -> A.bool_sort) args; range = A.bool_sort;
-                            interp = Some Z3OperatorTags.op_or; int_params = [] }, args) in
+                            interp = Some Z3_Ast_Tags.op_or; int_params = [] }, args) in
   let entry name formula premises sorts =
     { US.binder_name = name; binder_formula = formula; binder_premises = List.map Z.of_int premises;
       binder_sorts = sorts } in
@@ -3062,7 +3062,7 @@ let sorted_elim_unused () =
         require (pending US.ElimUnused q R.true_expr = 1) "an elim-unused node with a used binder dropped was checked")
     (steps_d @ steps_h)
 
-(* der (Z3NnfReplay.der_step) at native scale, on the normal stack, on both Sorted paths. Quant-intro
+(* der (Z3_Quantifier_NnfReplay.der_step) at native scale, on the normal stack, on both Sorted paths. Quant-intro
    leaves under a Term binder: a source-order remainder (forall [Term] (or (not (= #1 #0)) (pt #0)
    (qt #0))) = (forall [Term] (or (pt #1) (qt #1))), the captured ForwardJumpLabel q3 node 477
    shapes in the producer's flatten_or order (the last literal first: (forall [Term] (or (not
@@ -3076,13 +3076,13 @@ let sorted_elim_unused () =
    negated literal, an unlifted definition and a definition captured by the nested binder are
    pending. The producer's own closed der steps (der.cpp on (forall x y. (or (not (= x 5)) (p x))),
    (... (or (not (= x 5)) (p x) (q x))) and (... (or (p x) (not (= x 5)) (q x) (r x)))) are checked
-   as premise-free DestructiveEquality nodes by Z3SortedProof.der_rewrite and by no other kernel;
+   as premise-free DestructiveEquality nodes by Z3_Proof_Checker.der_rewrite and by no other kernel;
    the 3- and 4-literal ones are in the flatten_or order, which the source-order reading refuses;
    under the RewriteRule label or with a wrong target the node stays open. *)
 let sorted_der () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
-  let module K = Z3SortedProof in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
+  let module K = Z3_Proof_Checker in
   let term = A.BaseSort "Term" in
   let forall_ bs body = A.Quantifier (A.Forall_k, bs, A.bool_sort, body) in
   let exists_ bs body = A.Quantifier (A.Exists_k, bs, A.bool_sort, body) in
@@ -3091,7 +3091,7 @@ let sorted_der () =
   let rt x y = A.App (decl "rt" [term; term] A.bool_sort, [x; y]) in
   let c = A.App (decl "c" [] term, []) and d = A.App (decl "d" [] term, []) in
   let mk_or args = A.App ({ A.decl_name = "or"; domain = List.map (fun _ -> A.bool_sort) args; range = A.bool_sort;
-                            interp = Some Z3OperatorTags.op_or; int_params = [] }, args) in
+                            interp = Some Z3_Ast_Tags.op_or; int_params = [] }, args) in
   let neq a b = R.mk_not_expr (R.mk_eq_expr a b) in
   let v n = A.Var (Z.of_int n, term) in
   let entry name formula premises sorts =
@@ -3136,7 +3136,7 @@ let sorted_der () =
                   (forall_ [term] (pt (applied 200000 c)))))
     "a der step beyond the depth admission was accepted";
   let mk_and args = A.App ({ A.decl_name = "and"; domain = List.map (fun _ -> A.bool_sort) args; range = A.bool_sort;
-                             interp = Some Z3OperatorTags.op_and; int_params = [] }, args) in
+                             interp = Some Z3_Ast_Tags.op_and; int_params = [] }, args) in
   let flat_q = forall_ [term] (mk_or [neq (v 0) c; pt (v 0); qt (v 0)]) in
   let nested_q = forall_ [term] (mk_or [neq (v 1) (v 0); pt (v 0); forall_ [term] (rt (v 1) (v 0))]) in
   List.iter (fun (q, e, name) ->
@@ -3191,15 +3191,15 @@ let sorted_der () =
       (assert (forall ((x Int) (y Int)) (or (p x) (not (= x 5)) (q x) (r x))))\
       (assert (not (p 5)))(assert (not (q 5)))(assert (not (r 5)))"]
 
-(* pull-quant (Z3NnfReplay.pull_ok) at native scale, on the normal stack, in quant-intro certificates.
+(* pull-quant (Z3_Quantifier_NnfReplay.pull_ok) at native scale, on the normal stack, in quant-intro certificates.
    Leaves under a Term binder: the captured ForwardJumpLabel shape (or A B (forall [Term] D)) =
    (forall [Term] (or A' B' D)) with the other children lifted, forall under `and`, exists under
    `or`, the nested forall flattened, a 4,000-deep child and 64 pulled binders replay; 65 binders
    and a 200,000-deep child are refused by the admissions; an unlifted child, two quantified
    children, a changed kind, the reversed orientation and an exists flatten are pending. *)
 let sorted_pull_quant () =
-  let module NR = Z3NnfReplay in
-  let module R = Z3ClauseSyntax in
+  let module NR = Z3_Quantifier_NnfReplay in
+  let module R = Z3_Proof_Clause in
   let term = A.BaseSort "Term" in
   let forall_ bs body = A.Quantifier (A.Forall_k, bs, A.bool_sort, body) in
   let exists_ bs body = A.Quantifier (A.Exists_k, bs, A.bool_sort, body) in
@@ -3208,7 +3208,7 @@ let sorted_pull_quant () =
   let rt x y = A.App (decl "rt" [term; term] A.bool_sort, [x; y]) in
   let nary name interp args = A.App ({ A.decl_name = name; domain = List.map (fun _ -> A.bool_sort) args;
                                        range = A.bool_sort; interp = Some interp; int_params = [] }, args) in
-  let mk_or = nary "or" Z3OperatorTags.op_or and mk_and = nary "and" Z3OperatorTags.op_and in
+  let mk_or = nary "or" Z3_Ast_Tags.op_or and mk_and = nary "and" Z3_Ast_Tags.op_and in
   let v n = A.Var (Z.of_int n, term) in
   let entry name formula premises sorts =
     { US.binder_name = name; binder_formula = formula; binder_premises = List.map Z.of_int premises;
@@ -3248,8 +3248,8 @@ let sorted_pull_quant () =
      forall_ [term] (mk_or [pt (v 1); rt (v 1) (v 0)]), mk_or [pt (v 0); forall_ [term] (rt (v 1) (v 0))], "reversed orientation";
      exists_ [term] (exists_ [term] (rt (v 2) (v 0))), exists_ [term; term] (rt (v 2) (v 0)), "exists flatten"]
 
-(* The base-sort name charge of the scope guard (Z3BinderScopeSyntax.sort_tasks_within) counts two
-   equal names once and doubles the count (Z3BinderScopeSyntax.name_pair_units): a cost reduction
+(* The base-sort name charge of the scope guard (Z3_Proof_BinderScope.sort_tasks_within) counts two
+   equal names once and doubles the count (Z3_Proof_BinderScope.name_pair_units): a cost reduction
    only. For every pair below the units equal the previous charge name_length a + name_length b,
    and the comparison of BaseSort a with BaseSort b returns the previous result and work left
    with exactly enough work, one unit short (exhausted) and spare work. The pairs: equal names
@@ -3276,9 +3276,9 @@ let name_pair_units_equivalence () =
     pairs
 
 let sorted_epsilon_skolemization () =
-  let module K = Z3SortedProof in
-  let module E = Z3SortedSkolem in
-  let module R = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module E = Z3_Quantifier_SkolemSoundness in
+  let module R = Z3_Proof_Clause in
   let declarations =
     "(declare-datatype T ((C (field Int))))\
      (declare-fun p (Int Int) Bool)(declare-fun q (T Int) Bool)\
@@ -3293,7 +3293,7 @@ let sorted_epsilon_skolemization () =
       | A.App (_, [a; b]) -> a, b
       | _ -> failwith "expected a Skolem test equation" in
     let entry = { PS.rule = US.Skolemization;
-      formula = Z3ObservationalSyntax.mk_oeq_expr a b; premise_ids = [] } in
+      formula = Z3_Proof_Observation_Syntax.mk_oeq_expr a b; premise_ids = [] } in
     let doc = { PS.declarations = []; expressions = [a; b]; assertions = [R.false_expr];
       entries = [entry; { PS.rule = US.Asserted; formula = R.false_expr; premise_ids = [] }];
       root = Z.one } in
@@ -3335,12 +3335,12 @@ let sorted_epsilon_skolemization () =
         "typed epsilon admitted an ordinary equality lookalike";
       let conflicting = List.hd ds in
       require (not (E.eligible schema
-        { conflicting with Z3SkolemSyntax.dependencies = [Z.zero, (A.SortApp (A.IntSymbol, []))] }))
+        { conflicting with Z3_Quantifier_Skolem.dependencies = [Z.zero, (A.SortApp (A.IntSymbol, []))] }))
         "typed epsilon admitted a dependency-bearing certificate"))
     cases;
   let schema, doc, _, a, b = fixture
     "(exists ((x Int)) (p x x))" "(p c c)" in
-  let module NR = Z3NnfReplay in
+  let module NR = Z3_Quantifier_NnfReplay in
   let padded negative count target =
     let bound, body = match a with
       | A.Quantifier (A.Exists_k, bound, _, body) -> bound, body
@@ -3354,11 +3354,11 @@ let sorted_epsilon_skolemization () =
     else left, extend target in
   let certificate negative left right =
     let inner = { US.binder_name = "sk";
-      binder_formula = Z3ObservationalSyntax.mk_oeq_expr left right;
+      binder_formula = Z3_Proof_Observation_Syntax.mk_oeq_expr left right;
       binder_premises = []; binder_sorts = None } in
     let root_left = if negative then left else R.mk_not_expr (R.mk_not_expr left) in
     let root = { US.binder_name = (if negative then "nnf-pos" else "nnf-neg");
-      binder_formula = Z3ObservationalSyntax.mk_oeq_expr root_left right;
+      binder_formula = Z3_Proof_Observation_Syntax.mk_oeq_expr root_left right;
       binder_premises = [Z.zero]; binder_sorts = None } in
     let cert = { US.binder_entries = [inner; root]; binder_root = Z.one } in
     let entry = { PS.rule = US.QuantifierIntroduction cert;
@@ -3425,7 +3425,7 @@ let sorted_epsilon_skolemization () =
   List.iter (fun source ->
     let assertions, proof = unsat source in
     let doc, schema = B.marshal_with_datatypes assertions proof in
-    require (schema.Z3DatatypeSignature.cases <> []) "native epsilon test omitted datatypes";
+    require (schema.Z3_Datatype_Signature.cases <> []) "native epsilon test omitted datatypes";
     require (K.epsilon_context schema doc <> []) "native epsilon test omitted a closed choice block";
     let before, after = K.diagnose_document schema doc, K.diagnose_document_epsilon schema doc in
     match before, after with
@@ -3457,9 +3457,9 @@ let sorted_epsilon_skolemization () =
    rejected entry names the same original entry and premise ids; an assertion-stage rejection carries no index at all. The
    report is rendered from the one diagnosed check, which equals the plain epsilon check. *)
 let readable_epsilon_provenance () =
-  let module K = Z3SortedProof in
-  let module R = Z3NativeMain.Readable in
-  let module RT = Z3ClauseSyntax in
+  let module K = Z3_Proof_Checker in
+  let module R = Z3_Native_Cli.Readable in
+  let module RT = Z3_Proof_Clause in
   let contains text needle =
     let n = String.length needle in
     let rec from i = i + n <= String.length text && (String.sub text i n = needle || from (i + 1)) in
@@ -3473,14 +3473,14 @@ let readable_epsilon_provenance () =
   let a, b = match B.cached_expression st (List.hd native) with
     | A.App (_, [a; b]) -> a, b
     | _ -> failwith "expected a Skolem test equation" in
-  let skolem = { PS.rule = US.Skolemization; formula = Z3ObservationalSyntax.mk_oeq_expr a b; premise_ids = [] } in
+  let skolem = { PS.rule = US.Skolemization; formula = Z3_Proof_Observation_Syntax.mk_oeq_expr a b; premise_ids = [] } in
   let document entries = { PS.declarations = []; expressions = [a; b]; assertions = [RT.false_expr];
                            entries; root = Z.one } in
   let diagnosed doc =
     let result, diagnostic = K.check_document_epsilon_diagnosed schema doc in
     require (result = K.check_document_epsilon schema doc && diagnostic = K.diagnose_document_epsilon schema doc)
       "epsilon check and diagnosis disagree";
-    result, diagnostic, R.report_text 1 (Z3NativeMain.result_text result) doc diagnostic in
+    result, diagnostic, R.report_text 1 (Z3_Native_Cli.result_text result) doc diagnostic in
   (* an open step after the used Skolem step: its obligation names original entry 1 and its premise #0 *)
   let doc = document [skolem; { PS.rule = US.Unverified "open-step"; formula = RT.false_expr; premise_ids = [Z.zero] }] in
   require (K.epsilon_context schema doc <> []) "the provenance fixture lost its choice block";
@@ -3512,8 +3512,8 @@ let readable_epsilon_provenance () =
     "readable epsilon assertion rejection attached a node"
 
 let sorted_quantifier_rewrites () =
-  let module K = Z3SortedProof in
-  let module S = Z3DatatypeSignature in
+  let module K = Z3_Proof_Checker in
+  let module S = Z3_Datatype_Signature in
   let c = context () in
   let declarations =
     "(declare-datatype T ((C (field Int)) (D)))\
@@ -3677,7 +3677,7 @@ let sorted_quantifier_rewrites () =
     "(forall ((x T)) (or (not (P x)) (Q x 0)))"
 
 let sorted_constant_folding () =
-  let module K = Z3SortedProof in
+  let module K = Z3_Proof_Checker in
   let c = context () in
   let declarations =
     "(declare-datatype T ((C (field Int))))\
@@ -3688,7 +3688,7 @@ let sorted_constant_folding () =
       (declarations ^ "(assert (= " ^ left ^ " " ^ right ^ "))")) in
     let st = B.marshal_expressions (B.empty_state ()) [native] in
     let schema = N.view_datatypes st.B.retained_sorts in
-    require (schema.Z3DatatypeSignature.cases <> [])
+    require (schema.Z3_Datatype_Signature.cases <> [])
       "constant folding regression did not select datatype semantics";
     let conclusion = Option.get (US.classify_fact (B.cached_expression st native)) in
     let result = K.check_node schema []
@@ -3718,8 +3718,8 @@ let sorted_constant_folding () =
      "(mix (fakeAdd 12 11) false)", "(mix 23 false)", false]
 
 let sorted_quantifier_flattening () =
-  let module K = Z3SortedProof in
-  let module Q = Z3SortedQuantifier in
+  let module K = Z3_Proof_Checker in
+  let module Q = Z3_Quantifier_Semantics in
   let declarations =
     "(declare-datatype T ((A) (B)))(declare-const x T)\
      (declare-fun k (Bool Bool) Bool)(declare-fun r (T Bool Int) Bool)" in
@@ -3729,7 +3729,7 @@ let sorted_quantifier_flattening () =
      (assert (k (= x A) true))(assert (not (= x A)))") in
   let doc, schema = B.marshal_with_datatypes assertions proof in
   let pulls = List.filter (fun e -> e.PS.rule = US.PullQuantifier) doc.PS.entries in
-  require (schema.Z3DatatypeSignature.cases <> [] && pulls <> [])
+  require (schema.Z3_Datatype_Signature.cases <> [] && pulls <> [])
     "flattening regression did not exercise the sorted pull-quant path";
   require (K.check_document schema doc = Some Z.zero)
     "sorted universal flattening remained an obligation";
@@ -3785,7 +3785,7 @@ let sorted_quantifier_flattening () =
     "(forall ((a T) (b Bool) (n Int)) (r a b n))";
   let malformed = List.map (fun e ->
       if e.PS.rule = US.PullQuantifier then { e with PS.formula =
-        Z3ClauseSyntax.mk_eq_expr
+        Z3_Proof_Clause.mk_eq_expr
           (A.Quantifier (A.Forall_k, [A.bool_sort], A.bool_sort,
             A.Quantifier (A.Forall_k, [A.bool_sort], A.bool_sort,
               A.Var (Z.of_int 2, A.bool_sort))))
@@ -3796,8 +3796,8 @@ let sorted_quantifier_flattening () =
     "escaping flattening binders were accepted"
 
 let sorted_quantifier_instances () =
-  let module K = Z3SortedProof in
-  let module Q = Z3SortedQuantifier in
+  let module K = Z3_Proof_Checker in
+  let module Q = Z3_Quantifier_Semantics in
   let declarations =
     "(declare-datatype T ((C (field Int)) (D)))\
      (declare-fun P (T) Bool)(declare-fun Q (T Int) Bool)\
@@ -3812,7 +3812,7 @@ let sorted_quantifier_instances () =
   List.iter (fun source ->
       let assertions, proof = unsat (declarations ^ source) in
       let doc, schema = B.marshal_with_datatypes assertions proof in
-      require (schema.Z3DatatypeSignature.cases <> [])
+      require (schema.Z3_Datatype_Signature.cases <> [])
         "sorted instantiation regression omitted its datatype signature";
       let instances = List.filter_map (fun e -> match e.PS.rule with
           | US.QuantifierInstantiation args -> Some (args, e.PS.formula)
@@ -3842,7 +3842,7 @@ let sorted_quantifier_instances () =
                    [A.Quantifier (A.Forall_k, bs, t, body)]); inst]))))
                 "an uninterpreted negation lookalike was trusted";
               require (not (Q.check args (A.App (f,
-                [negative; Z3ClauseSyntax.false_expr]))))
+                [negative; Z3_Proof_Clause.false_expr]))))
                 "an incorrect typed instance was trusted";
               require (not (Q.check args (A.App (f,
                 [A.App (n, [A.Quantifier (A.Exists_k, bs, t, body)]);
@@ -3909,7 +3909,7 @@ let sorted_quantifier_instances () =
     ["7"; "D"] false
 
 let erased_refinement_guards () =
-  (match Z3SeqTheory.nth [] Z.zero with
+  (match Z3_Seq_Semantics.nth [] Z.zero with
    | _ -> failwith "out-of-range sequence access returned a value"
    | exception Match_failure _ -> ())
 

@@ -14,17 +14,17 @@ const rulePages = {'nnf-pos': 'nnf-pos.html', 'nnf-neg': 'nnf-neg.html', 'quant-
     'arith/bound': 'arith-bound.html', 'rewrite': 'rewrite.html', 'arith/lp-gomory': 'arith-lp-gomory.html',
     'arith/lp-monomial-interval': 'arith-lp-monomial-interval.html'};
 const ruleGuidance = {
-    'quant-intro': {files: ['Z3SortedQuantifier.fst', 'Z3NnfReplay.fst', 'Z3BinderScopeSyntax.fst'],
+    'quant-intro': {files: ['theories/quantifier/Z3.Quantifier.Semantics.fst', 'theories/quantifier/Z3.Quantifier.NnfReplay.fst', 'glue/proof/Z3.Proof.BinderScope.fst'],
         note: 'Inspect binder scopes, nested replay and cumulative work limits. A quantifier rule can already exist but reject this certificate shape or exhaust its work budget.'},
-    'th-lemma': {files: ['Z3SortedProof.fst', 'Z3SortedReal.fst', 'Z3IndependentRealDivisionClause.fst'],
+    'th-lemma': {files: ['glue/proof/Z3.Proof.Checker.fst', 'theories/arith/real/Z3.Arith.Real.Semantics.fst', 'theories/arith/real/Z3.Arith.Real.DivisionClause.fst'],
         note: 'This is a broad theory dispatcher, not a single missing rule. Identify the arithmetic or other theory condition from the judgement, then determine whether translation, side conditions or a semantic lemma is missing.'},
-    'assumed:nlsat': {files: ['Z3NlaLemma.fst', 'Z3SortedProof.fst', 'Z3LpReplaySyntax.fst'],
+    'assumed:nlsat': {files: ['theories/arith/nonlinear/Z3.Arith.Nonlinear.Lemma.fst', 'glue/proof/Z3.Proof.Checker.fst', 'theories/arith/linear/Z3.Arith.Linear.ReplaySyntax.fst'],
         note: 'Determine which nonlinear certificate the native translation retained and whether an existing semantic checker can replay it. The external solver result itself is not a justification.'},
-    'nnf-neg': {files: ['Z3NnfReplay.fst', 'Z3SkolemSyntax.fst'],
+    'nnf-neg': {files: ['theories/quantifier/Z3.Quantifier.NnfReplay.fst', 'theories/quantifier/Z3.Quantifier.Skolem.fst'],
         note: 'Inspect the nested obligation before adding another wrapper rule. Skolem or binder conditions can leave the enclosing NNF obligation pending too.'},
-    'sk': {files: ['Z3SortedSkolem.fst', 'Z3SortedDependentSkolem.fst', 'Z3SkolemSyntax.fst'],
+    'sk': {files: ['theories/quantifier/Z3.Quantifier.SkolemSoundness.fst', 'theories/quantifier/Z3.Quantifier.DependentSkolem.fst', 'theories/quantifier/Z3.Quantifier.Skolem.fst'],
         note: 'Check witness semantics, freshness, substitution, binder scope and sorts. The diagnostic family alone does not establish which condition failed.'},
-    'arith/lp-monomial-interval': {files: ['Z3SortedRealProduct.fst', 'Z3LpReplaySyntax.fst'],
+    'arith/lp-monomial-interval': {files: ['theories/arith/real/Z3.Arith.Real.Product.fst', 'theories/arith/linear/Z3.Arith.Linear.ReplaySyntax.fst'],
         note: 'Inspect nested product structure and interval/sign side conditions. Any extension needs a semantic argument and malformed/negative certificate tests.'},
 };
 
@@ -80,7 +80,7 @@ function renderRules() {
             report.href = `investigations/${rulePages[family.family]}`;
             files.append(report);
         }
-        for (const file of guidance?.files || ['Z3SortedProof.fst']) files.append(link(file, sourceLink(analysisReport, `fstar/${file}`)));
+        for (const file of guidance?.files || ['glue/proof/Z3.Proof.Checker.fst']) files.append(link(file, sourceLink(analysisReport, `fstar/${file}`)));
         detail.append(files);
         const cases = node('div', undefined, 'rule-cases');
         for (const example of family.examples) {

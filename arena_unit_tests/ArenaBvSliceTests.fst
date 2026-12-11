@@ -2,15 +2,15 @@ module ArenaBvSliceTests
 #lang-pulse
 
 open Pulse.Lib.Pervasives
-open Z3AstTheory
-open Z3PulseProofChecker
-module B = Z3BvSyntax
-module C = Z3FocusedBvRewrite
-module S = Z3BvSlice
+open Z3.Ast.Syntax
+open Z3.Checker.InMemory
+module B = Z3.Bv.Syntax
+module C = Z3.Bv.RewriteDispatch
+module S = Z3.Bv.Slice
 module T = ArenaBvLinearTests
 module L = FStar.List.Tot
-module R = Z3ClauseSyntax
-module BS = Z3BooleanSyntax
+module R = Z3.Proof.Clause
+module BS = Z3.Bool.Syntax
 
 let rec sum_widths (ws:list int) : Tot int (decreases ws) =
   match ws with [] -> 0 | w :: rest -> w + sum_widths rest
@@ -208,7 +208,7 @@ let lemma_arithmetic_cases () : Lemma (
   not (C.check precision_source precision_target) /\
   not (C.check lost_overflow_source lost_overflow_target) /\
   not (C.check (extract 8 3 0 x) (extract 8 4 1 x)) /\
-  Z3BvLinear.normalize 64 9 x == None) =
+  Z3.Bv.Linear.normalize 64 9 x == None) =
   assert_norm (arithmetic_cases 1);
   assert_norm (arithmetic_cases 8);
   assert_norm (arithmetic_cases 65);
@@ -219,7 +219,7 @@ let lemma_arithmetic_cases () : Lemma (
   assert_norm (not (C.check precision_source precision_target));
   assert_norm (not (C.check lost_overflow_source lost_overflow_target));
   assert_norm (not (C.check (extract 8 3 0 x) (extract 8 4 1 x)));
-  assert_norm (Z3BvLinear.normalize 64 9 x == None)
+  assert_norm (Z3.Bv.Linear.normalize 64 9 x == None)
 
 fn test_arithmetic_projection ()
   requires emp

@@ -10,7 +10,7 @@ import shutil
 from types import SimpleNamespace
 
 from run_checker_regressions import file_sha256
-from run_independent_incremental import run as replay
+from run_incremental import run as replay
 
 
 def read_json(path):
@@ -177,7 +177,7 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
         context = {"protocol": 1, "checker_sources": task["checker_context"],
                    "control": {name: file_sha256(path) for name, path in {
                        "scope": Path(__file__),
-                       "replay": Path(__file__).with_name("run_independent_incremental.py"),
+                       "replay": Path(__file__).with_name("run_incremental.py"),
                        "regressions": Path(__file__).with_name("run_checker_regressions.py"),
                        "bootstrap": root / "pulse-swarm-prepare-wsl.sh"}.items()},
                    "toolchain": toolchain_context(root, task),

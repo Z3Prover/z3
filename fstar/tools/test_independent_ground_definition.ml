@@ -1,14 +1,14 @@
-module A = Z3AstTheory
-module D = Z3DefinitionSyntax
-module R = Z3ClauseSyntax
-module G = Z3IndependentGroundDefinition
-module S = Z3DatatypeSignature
-module Tags = Z3OperatorTags
-module U = Z3UnifiedProofSyntax
-module P = Z3DocumentSyntax
-module Root = Z3SortedRootDocument
-module Doc = Z3IndependentGroundDocument
-module Checker = Z3IndependentChecker
+module A = Z3_Ast_Syntax
+module D = Z3_Definition_Syntax
+module R = Z3_Proof_Clause
+module G = Z3_Definition_Ground
+module S = Z3_Datatype_Signature
+module Tags = Z3_Ast_Tags
+module U = Z3_Proof_Syntax
+module P = Z3_Document_Syntax
+module Root = Z3_Document_Soundness
+module Doc = Z3_Document_Ground
+module Checker = Z3_Checker_Main
 
 let require value message = if not value then failwith message
 let schema = { S.sorts = []; cases = [] }

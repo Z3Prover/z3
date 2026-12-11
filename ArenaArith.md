@@ -16,9 +16,9 @@ the base for odd exponents and to its square for even exponents. Native tests
 cover repeated shared factors, an unfactored residual constant, disabled
 hoisting, and both exponent parities.
 
-`Z3ArenaArithRewriter.fst` additionally supplies generated, semantically proved
+`glue/arena/arith/Z3.Arena.Arith.Rewriter.fst` additionally supplies generated, semantically proved
 cancellation, bounded literal arithmetic, and scalar-distribution recipes.
-`Z3FocusedArithmeticRewrite.fst` checks arithmetic proof leaves independently,
+`theories/arith/Z3.Arith.RewriteDispatch.fst` checks arithmetic proof leaves independently,
 including native-fallback polynomial factoring and integer GCD impossibility,
 and descends through bounded matching application contexts. Its Pulse tests
 include wrong constants, a wrong distribution factor, and an off-by-one
@@ -26,7 +26,7 @@ integer bound. See [ArenaCertified.md](ArenaCertified.md) for executable
 certification versus proof-certificate coverage and the remaining boundaries.
 
 After the master merge, the focused checker uses sort-indexed integer
-semantics and is integrated into `Z3SortedProof` for closed expressions.
+semantics and is integrated into `Z3.Proof.Checker` for closed expressions.
 Its eight positive/three negative Pulse fixtures still pass. The retired
 wrapper's broader Real/product-sign acceptance is not asserted for this port;
 master's typed Real checker routes are separate. Generated producer coverage

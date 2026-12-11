@@ -2,12 +2,12 @@ module ArenaBvLinearTests
 #lang-pulse
 
 open Pulse.Lib.Pervasives
-open Z3AstTheory
-open Z3OperatorTags
-open Z3PulseProofChecker
-module BV = Z3BvSyntax
-module C = Z3FocusedBvRewrite
-module R = Z3ClauseSyntax
+open Z3.Ast.Syntax
+open Z3.Ast.Tags
+open Z3.Checker.InMemory
+module BV = Z3.Bv.Syntax
+module C = Z3.Bv.RewriteDispatch
+module R = Z3.Proof.Clause
 
 let variable (w:pos) (name:string) : expr =
   App { decl_name = name; domain = []; range = BV.bv_sort w;
@@ -43,7 +43,7 @@ let lemma_linear_cases () : Lemma (
   not (C.check (add 4 x x) (binary 4 BV.op_mul (num 4 3) x)) /\
   not (C.check (binary 4 BV.op_mul x y) (binary 4 BV.op_mul x x)) /\
   not (C.check malformed x) /\
-  Z3BvLinear.normalize 0 4 x == None) =
+  Z3.Bv.Linear.normalize 0 4 x == None) =
   assert_norm (linear_cases 1);
   assert_norm (linear_cases 8);
   assert_norm (linear_cases 65);
@@ -51,7 +51,7 @@ let lemma_linear_cases () : Lemma (
   assert_norm (not (C.check (add 4 x x) (binary 4 BV.op_mul (num 4 3) x)));
   assert_norm (not (C.check (binary 4 BV.op_mul x y) (binary 4 BV.op_mul x x)));
   assert_norm (not (C.check malformed x));
-  assert_norm (Z3BvLinear.normalize 0 4 x == None)
+  assert_norm (Z3.Bv.Linear.normalize 0 4 x == None)
 
 let lemma_pulse_cases () : Lemma (
   C.check (add 4 x x) (binary 4 BV.op_mul (num 4 2) x) /\

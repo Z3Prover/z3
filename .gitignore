@@ -148,7 +148,7 @@ tptp_benchmarks/
 fstar/rewrite_rule_bench/
 
 # Intermediate build products of fstar/tools/build_ocaml_checker.ps1
-# (regenerated from source every time; see fstar/OCAML_CHECKER_REPORT.md)
+# (regenerated from source every time; see fstar/docs/OCAML_CHECKER_REPORT.md)
 fstar/build_cache/
 fstar/build_extract/
 

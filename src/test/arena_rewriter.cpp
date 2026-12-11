@@ -15,7 +15,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/bv_rewriter.h"
-#include "ast/arena/generated/Z3ArenaPilot.h"
+#include "ast/arena/generated/Z3_Arena_Protocol.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arena/rewrite_arena_proof.h"
 #include "ast/arena/rewrite_session.h"

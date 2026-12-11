@@ -16,9 +16,9 @@ division-by-zero semantics, rather than silently making every self-division one.
 <h2>What still needs localization</h2>
 <p>Capture actual operator declarations, sorts, parameter lists, repeated argument identities,
 ambient scope and premise IDs. Trace the rewrite dispatcher in
-<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedProof.fst">Z3SortedProof</a>
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/glue/proof/Z3.Proof.Checker.fst">Z3.Proof.Checker</a>
 and integer division semantics in
-<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/Z3SortedIntDivision.fst">Z3SortedIntDivision</a>.
+<a href="https://github.com/Z3Prover/z3/blob/2330c93b7647feac4955824644114c0920fba521/fstar/theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fst">Z3.Arith.Integer.DivisionSoundness</a>.
 First determine whether an existing recognizer misses this grouping/declaration or a premise,
 scope or work gate fails earlier. The complete proof has not yet been probed at its first failing gate.</p>
 <h2>Tests for a proposed extension</h2>
