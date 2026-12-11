@@ -714,6 +714,17 @@
           if (spill > 2 && !anyMotion(el)) add({ kind: "text-overflow", severity: settled ? "error" : "warning", element: eid(el), text: text.slice(0, 40), spill: round(spill), source: site(el), hint: "text spills out of its box; shorten it, reduce font-size or let the box grow" });
         }
         if (text) {
+          if (settled && el instanceof SVGTextContentElement && !ignored(el, "text-distortion") && !anyMotion(el)) {
+            const m = el.getScreenCTM();
+            if (m) {
+              const x = Math.hypot(m.a, m.b), y = Math.hypot(m.c, m.d);
+              // Uniform scaling and rotation preserve glyph proportions and perpendicular axes.
+              if (x > 0 && y > 0 && (Math.max(x, y) / Math.min(x, y) > 1.05 ||
+                  Math.abs(m.a * m.c + m.b * m.d) / (x * y) > 0.05)) {
+                add({ kind: "svg-text-distortion", severity: "warning", element: eid(el), text: text.slice(0, 40), source: site(el), hint: "keep SVG text in an aspect-ratio-preserving viewport, or move labels outside the stretched SVG into HTML" });
+              }
+            }
+          }
           texts.push({ el, rect: clipRect(el, textInkRect(el, raw)).rect, text, op: v.opacity });
           const k = contrast(el);
           const large = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
