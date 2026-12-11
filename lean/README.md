@@ -322,6 +322,45 @@ per call and that the iterators raise none. Not modelled yet: powers
 disequations (`req_facet`), `str.contains` disequations
 (`ncontains_facet`), `word_template_propagation`, and model construction.
 
+### Deciding memberships by splitting (Resplit)
+
+`Z3SeqProofs/Resplit/` proves a decision procedure for Boolean combinations
+of memberships `u ∈ r`, where `u` is a word over letters and string
+variables. `Reduce(u, r)` consumes `u` from the left: it takes the
+derivative at a letter and, at a variable `x` followed by more of the word,
+splits `r` along a split function `τ(r)`, a list of pairs `(Δ, ∇)` with
+`uv ∈ L(r)` iff `u ∈ L(Δ)` and `v ∈ L(∇)` for some pair. `Decide` puts the
+reductions in disjunctive normal form and answers sat iff some disjunct
+gives each variable a nonempty intersection of its constraints, from which
+a solution is read off. `Decide.lean` is generic in `τ` and in the right
+sides of the constraints; `ViewSplit.lean` instantiates it with the view
+split `σ̌(r) = {(r/s, s) | s ∈ δ*(r)}`, once with views `r/s` over a
+derivative `δ` and once with the views of the engine, which gives the
+search of `seq::monadic` (`src/ast/seq/seq_monadic.cpp`).
+
+| Module | C++ | Main results |
+| --- | --- | --- |
+| `Decide.lean` | the procedure, generic in `τ` | `Ops.reduce_correct`, `Form.holds_iff_dnf`, `Conj.prim_conj`, `Ops.decide_correct`, `Ops.solve_sound`, `Ops.decideB_correct` |
+| `ViewSplit.lean` | `seq::monadic`: `der_elem`, `nullable`, the views of `commit_next`, `group_nonempty`, `materialize_all` | `splitV_correct`, `DersCover.of_closure`, `viewOps_decide`, `viewOps_decideB`, `monOps_split`, `monOps_correct_of_sound`, `monOps_refutes`, `monOps_solves` |
+
+`Decide` assumes the laws of its operations (`Ops.Correct`): the derivative
+and nullability are exact, `τ` meets the split law above, and the test of
+an intersection answers with a word of it exactly when it is not empty
+(`WitnessExact`); negated memberships also need the complement to be exact
+(`Ops.ComplCorrect`). The view split over `δ` meets the split law when its
+list of derivatives holds every derivative from which a word is accepted
+(`DersCover`). Such a list exists only when `r` has finitely many live
+derivatives, which fails for the plain derivative of `Derivatives.lean`
+(`a*` has infinitely many); for Z3's derivative it is the open closure
+question above. The engine's
+split meets the split law when the cofactors meet their contract
+(`Transitions.Contract`) and the live-state search finds every live state
+(`LiveComplete`, which `MonOracle.Sound` gives when the search does not
+fail). That `monSearch` (`Monadic.lean`) refines `Decide` is not proved
+yet: the header of `ViewSplit.lean` lists where the engine departs from it
+(depth-first order, early tests of a group, the budget, and the attempts of
+`decide`).
+
 ## Audit preprocessing
 
 The opt-in harness distinguishes real preprocessing from a pass skipped in
