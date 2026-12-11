@@ -104,6 +104,89 @@ jobs:
       COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
   agent:
     needs: [nfv_admission, repository_context]
+  nfv_publish_closed:
+    needs: [agent, detection, safe_outputs]
+    if: vars.NFV_RELEASE_SHA != '' && always() && needs.agent.result == 'success' && needs.detection.result == 'success' && needs.safe_outputs.result == 'success' && needs.safe_outputs.outputs.process_safe_outputs_items_skipped == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: agent-output-fallback
+          path: ${{ runner.temp }}/nfv-publication/agent
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: safe-outputs-items
+          path: ${{ runner.temp }}/nfv-publication/safe
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: nfv-evidence
+          path: ${{ runner.temp }}/nfv-publication/evidence
+      - name: Publish the completed snapshot report skipped after PR closure
+        uses: actions/github-script@v9.0.0
+        env:
+          NFV_PUBLICATION_ROOT: ${{ runner.temp }}/nfv-publication
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          retries: 0
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const root = process.env.NFV_PUBLICATION_ROOT;
+            const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+            const json = (file) => JSON.parse(read(file));
+            const jsonl = (file) => read(file).split(/\r?\n/).filter(line => line.trim()).map(JSON.parse);
+            const requireValid = (ok, message) => { if (!ok) throw new Error(message); };
+            const pr = context.payload.pull_request;
+            const repo = `${context.repo.owner}/${context.repo.repo}`;
+            requireValid(pr && Number.isSafeInteger(pr.number) && pr.number > 0 &&
+              pr.head.repo.full_name === repo && pr.base.repo.full_name === repo,
+              'Publication requires the original same-repository PR event');
+            const messages = jsonl('agent/safeoutputs.jsonl');
+            const executions = jsonl('safe/safe-output-executions.jsonl');
+            requireValid(messages.length === 1 && messages[0].type === 'add_comment' &&
+              typeof messages[0].output_id === 'string' && messages[0].output_id.length > 0 &&
+              Object.keys(messages[0]).every(key =>
+                ['type', 'body', 'temporary_id', 'output_id'].includes(key)),
+              'Expected exactly one snapshot-scoped add_comment submission');
+            const message = messages[0];
+            requireValid(executions.length === 1 && executions[0].type === 'add_comment' &&
+              executions[0].status === 'skipped' && executions[0].staged === false &&
+              executions[0].messageIndex === 0 && executions[0].output_id === message.output_id,
+              'Publication is allowed only for a definitively skipped, unstaged submission');
+            const status = json('evidence/review-status.json');
+            const report = json('evidence/report.json');
+            const ident = report.identity;
+            const expected = {repository: repo, number: pr.number,
+              base_sha: pr.base.sha, head_sha: pr.head.sha, source_sha: pr.head.sha};
+            requireValid(status.analysis_completed === true && status.publication === 'submitted' &&
+              report.completed === true &&
+              Object.entries(expected).every(([key, value]) =>
+                ident?.[key] === value && status.identity?.[key] === value),
+              'Completed analysis must match the immutable event snapshot');
+            const body = read('evidence/comment.md');
+            requireValid(typeof message.body === 'string' && message.body === body &&
+              body.length > 0 && body.length <= 60000,
+              'The skipped safe-output body must equal the saved report verbatim');
+            const key = [repo, pr.number, pr.base.sha, pr.head.sha].join(':');
+            const hash = require('node:crypto').createHash('sha256').update(key).digest('hex');
+            const marker = `<!-- nfv-merged-pr:${hash} -->`;
+            requireValid(body.split('\n')[0] === marker, 'Report snapshot marker mismatch');
+            const {data: live} = await github.rest.pulls.get({...context.repo, pull_number: pr.number});
+            requireValid(live.state === 'closed', 'Recovery requires a closed or merged PR');
+            const comments = await github.paginate(github.rest.issues.listComments,
+              {...context.repo, issue_number: pr.number, per_page: 100});
+            if (comments.some(comment => comment.user?.type === 'Bot' &&
+              ['github-actions[bot]', 'github-actions'].includes(comment.user.login) &&
+              comment.body?.split('\n').includes(marker))) {
+              core.info('The snapshot report is already published; no duplicate comment created');
+              return;
+            }
+            await github.rest.issues.createComment({...context.repo, issue_number: pr.number, body});
+            core.info('Published the saved snapshot report after the original submission was skipped');
 network:
   allowed: [defaults, arxiv.org]
 tools: {}
@@ -293,8 +376,8 @@ post-steps:
       name: nfv-evidence
       path: /tmp/gh-aw/sandbox/agent/logs/nfv
       if-no-files-found: warn
-source: microsoft/neuro-formal-verification/workflow@4ffae2ff7a3f82d16112ace1ac7783aefbf108c8
-source-sha: "4ffae2ff7a3f82d16112ace1ac7783aefbf108c8"
+source: microsoft/neuro-formal-verification/workflow@385dc03400aa8f5ad37f6b4d9ad5c03685432c5c
+source-sha: "385dc03400aa8f5ad37f6b4d9ad5c03685432c5c"
 ---
 
 # NFV PR reviewer
