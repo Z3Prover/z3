@@ -30,31 +30,54 @@ window.CracktroDeck.slide({
     .ct[data-step="2"] .z3-tl .d1 ~ .ct-c, .ct[data-step="3"] .z3-tl .d1 ~ .ct-c { display: inline; }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     const LOOK = 30, EVERY = 12, RUNS = [30, 42, 54];
     const x = t => 110 + t * 20;
     const rowY = i => 60 + i * 82;
-    let g = "";
-    for (let t = 0; t <= 60; t += EVERY) g += `<line class="gl" x1="${x(t)}" y1="50" x2="${x(t)}" y2="340"/><text class="tk" x="${x(t)}" y="378">${t} h</text>`;
-    g += `<line class="ax" x1="${x(0)}" y1="340" x2="${x(60)}" y2="340"/>`;
-    g += `<text class="cap" x="${x(0)}" y="418"><tspan class="il">SCHEDULE, NOT DATA</tspan> · runs every ${EVERY} h (cron 0 */12 * * *), each reads the last ${LOOK} h</text>`;
+    const g = [];
+    for (let t = 0; t <= 60; t += EVERY) g.push(
+      s("line", { class: "gl", x1: x(t), y1: 50, x2: x(t), y2: 340 }),
+      s("text", { class: "tk", x: x(t), y: 378 }, `${t} h`)
+    );
+    g.push(s("line", { class: "ax", x1: x(0), y1: 340, x2: x(60), y2: 340 }));
+    g.push(s("text", { class: "cap", x: x(0), y: 418 },
+      s("tspan", { class: "il" }, "SCHEDULE, NOT DATA"),
+      ` · runs every ${EVERY} h (cron 0 */12 * * *), each reads the last ${LOOK} h`
+    ));
     // Overlap between the first two windows: drawn with the second run.
-    const ov = `<rect class="ov" x="${x(RUNS[1] - LOOK)}" y="${rowY(0) - 8}" width="${x(RUNS[0]) - x(RUNS[1] - LOOK)}" height="${rowY(1) + 68 - rowY(0) + 8}" rx="10"/><text class="ovl" x="${x(RUNS[1] - LOOK) + 12}" y="${rowY(0) - 18}">${RUNS[0] - (RUNS[1] - LOOK)} h, read twice</text>`;
-    g += `<g data-step="1">${ov}</g>`;
+    g.push(s("g", { "data-step": 1 },
+      s("rect", { class: "ov", x: x(RUNS[1] - LOOK), y: rowY(0) - 8, width: x(RUNS[0]) - x(RUNS[1] - LOOK), height: rowY(1) + 68 - rowY(0) + 8, rx: 10 }),
+      s("text", { class: "ovl", x: x(RUNS[1] - LOOK) + 12, y: rowY(0) - 18 }, `${RUNS[0] - (RUNS[1] - LOOK)} h, read twice`)
+    ));
     RUNS.forEach((t, i) => {
       const y = rowY(i), a = x(t - LOOK), b = x(t);
-      g += `<g data-step="${i}"><rect class="w" x="${a}" y="${y}" width="${b - a}" height="60" rx="12"/><text class="wl" x="${a + 18}" y="${y + 39}">run at ${t} h reads ${t - LOOK}–${t} h</text><line class="drop" x1="${b}" y1="${y + 60}" x2="${b}" y2="340"/><circle class="r" cx="${b}" cy="340" r="11"/><rect class="chip d${i}" x="${b + 18}" y="${y + 6}" width="270" height="48" rx="24"/><text class="ct-o" x="${b + 40}" y="${y + 38}">discussion · open</text><text class="ct-c" x="${b + 40}" y="${y + 38}">discussion · closed</text></g>`;
+      g.push(s("g", { "data-step": i },
+        s("rect", { class: "w", x: a, y, width: b - a, height: 60, rx: 12 }),
+        s("text", { class: "wl", x: a + 18, y: y + 39 }, `run at ${t} h reads ${t - LOOK}–${t} h`),
+        s("line", { class: "drop", x1: b, y1: y + 60, x2: b, y2: 340 }),
+        s("circle", { class: "r", cx: b, cy: 340, r: 11 }),
+        s("rect", { class: `chip d${i}`, x: b + 18, y: y + 6, width: 270, height: 48, rx: 24 }),
+        s("text", { class: "ct-o", x: b + 40, y: y + 38 }, "discussion · open"),
+        s("text", { class: "ct-c", x: b + 40, y: y + 38 }, "discussion · closed")
+      ));
     });
     // Peak: hours read per 6 h segment if the schedule runs forever, computed from LOOK and EVERY.
     const reads = t => { let n = 0; for (let r = RUNS[0] - 5 * EVERY; r <= 60 + LOOK + EVERY; r += EVERY) if (t < r && r <= t + LOOK) n++; return n; };
-    let cells = "", lo = Infinity, hi = 0;
+    const cells = [];
+    let lo = Infinity, hi = 0;
     for (let s = 0; s < 60; s += 6) {
       const n = reads(s + 3); lo = Math.min(lo, n); hi = Math.max(hi, n);
-      cells += `<rect class="cell x${n}" x="${x(s) + 3}" y="480" width="${x(6) - x(0) - 6}" height="52" rx="8"/><text class="cn" x="${x(s + 3)}" y="515">×${n}</text>`;
+      cells.push(
+        window.CracktroDeck.s("rect", { class: `cell x${n}`, x: x(s) + 3, y: 480, width: x(6) - x(0) - 6, height: 52, rx: 8 }),
+        window.CracktroDeck.s("text", { class: "cn", x: x(s + 3), y: 515 }, `×${n}`)
+      );
     }
-    g += `<g data-step="3"><text class="peak" x="${x(0)}" y="464">On this schedule, every hour is read by ${lo} or ${hi} runs, so a transient failure between runs is still seen</text>${cells}</g>`;
+    g.push(s("g", { "data-step": 3 },
+      s("text", { class: "peak", x: x(0), y: 464 }, `On this schedule, every hour is read by ${lo} or ${hi} runs, so a transient failure between runs is still seen`),
+      ...cells
+    ));
     const label = `Schedule timeline, not measured data: runs at ${RUNS.join(", ")} hours each read the previous ${LOOK} hours, so windows overlap by ${LOOK - EVERY} hours; each run opens a discussion and closes the older one. Every hour is read by ${lo} or ${hi} runs.`;
-    const svg = aw.svg({ cls: "z3-tl", viewBox: "0 0 1640 540", label }, g);
+    const svg = aw.svg({ cls: "z3-tl", viewBox: "0 0 1640 540", label }, ...g);
     const F = ".github/workflows/compare-stats-anomaly-reporter.md";
     const ev = evidence({
       kind: "markdown", title: "Why 30 hours every 12", file: F, first: 56, mark: [56, 57], href: blob(F, 56, 57),
