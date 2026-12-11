@@ -256,6 +256,8 @@ so a conflict on facts with dependencies in `D` is impossible
 (`WalkInv.conflict`). `Search.lean` and `Soundness.lean` lift the rules
 to the whole search: when `solve` reports unsat, the conflict clause that
 `theory_nseq` builds from its dependency is valid (`solve_valid`).
+`Guard.lean` proves the same for the engine with the purity guards of its
+unsat cache (`gsolve_valid`).
 
 | Module | C++ | Main results |
 | --- | --- | --- |
@@ -280,6 +282,7 @@ to the whole search: when `solve` reports unsat, the conflict clause that
 | `Search.lean` | `stx::search_tree`: `dfs`, `solve` and its rounds, the unsat cache (`cache_lookup`, `cache_insert`), the aggregate dependency | `Refuted.sound`, `Dfs.post`, `Children.post`, `Solve.unsat`, `Solve.refutes` |
 | `Soundness.lean` | the nseq instance of the search: nodes with the substitution log, cache entries (`unsat_core_entry`, `filter_by_conflict_dep`, `core_dependency`), the conflict clause of `theory_nseq`; the cache hazards K3 and K4 | `refuted_iff`, `hit_conflict`, `valid_of_rel`, `NContract.contract`, `RootOK.steps`, `solve_valid`, `K3.naive_unsound`, `K4.reached_unsound` |
 | `SoundnessRules.lean` | the rules that discharge `NContract`: the writes and reads of a rule, the full and the relative invariant, `contributes_to_signature` | `split_of_exhaustive`, `split_fiveWay`, `split_memSplit`, `relInv_stable`, `rel_step_elimEq`, `rel_split_fiveWay`, `refuted_full_of_rel`, `K3.read_excluded` |
+| `Guard.lean` | the purity guards of the unsat cache (#12087): the scope tags of the substitution log (`get_subst`), `account_stale_views`, the uncacheable marks, the hidden entailments of `dfs` | `GSolve.unsat`, `GSolve.forget`, `refuted_frame_iff_rel`, `frame_step_elimEq`, `NGContract.contract`, `gsolve_valid`, `K3.guarded`, `K4.guarded`, `K5.guarded` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -313,8 +316,11 @@ well-ordered and the literals of the dependency read no skolem, and the
 contract of the engine (`NContract`): its steps, splits and conflicts are
 rules of the node invariant, a lookup returns a hit, and every entry it
 caches covers the node it is taken at and is refuted relative to that
-node's log. By the audit of what the rules read, the C++ meets the last
-in runs without the latent cache hazards K3, K4 and K5 (`Soundness.lean`).
+node's log. By the audit of what the rules read, the C++ before #12087 met
+the last only in runs without the latent cache hazards K3, K4 and K5
+(`Soundness.lean`). The guards of #12087 discharge it (`Guard.lean`):
+`gsolve_valid` replaces it by the purity obligations of `NGContract`,
+under which an entry only needs to cover its node.
 The model of the engine assumes that a plugin raises at most one conflict
 per call and that the iterators raise none. Not modelled yet: powers
 (`seq.power`) and their merging (`merge_adjacent`), the reductions of
