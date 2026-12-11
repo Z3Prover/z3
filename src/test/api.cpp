@@ -1514,6 +1514,112 @@ static void test_failed_push_is_retracted() {
            response.find("unsat") == std::string::npos);
 }
 
+// smt.seq.* parameters given to a solver or a tactic, rather than set globally, were ignored:
+// smt_params::updt_params did not update theory_seq_params.
+static void test_solver_seq_params() {
+    {
+        params_ref p;
+        p.set_bool("seq.monadic_leaf", false);
+        p.set_uint("seq.monadic_leaf_budget", 7);
+        p.set_sym("seq.regex_orientation", symbol("reversed"));
+        smt_params constructed(p);
+        smt_params updated;
+        updated.updt_params(p);
+        for (smt_params const* sp : { &constructed, &updated }) {
+            ENSURE(!sp->m_seq_monadic_leaf);
+            ENSURE(sp->m_seq_monadic_leaf_budget == 7);
+            ENSURE(sp->m_seq_regex_orientation == "reversed");
+        }
+        // an invalid value is rejected, it does not replace the valid one.
+        p.set_bool("seq.monadic_leaf", true);
+        p.set_sym("seq.regex_orientation", symbol("sideways"));
+        bool rejected = false;
+        try {
+            updated.updt_params(p);
+        }
+        catch (z3_exception&) {
+            rejected = true;
+        }
+        ENSURE(rejected);
+        ENSURE(!updated.m_seq_monadic_leaf);
+        ENSURE(updated.m_seq_regex_orientation == "reversed");
+    }
+
+    // mem_leaf_split (smt.seq.monadic_leaf, on by default) is asked on these memberships.
+    std::string const fmls =
+        "(declare-const x String)"
+        "(assert (str.in_re x (re.+ (str.to_re \"ab\"))))"
+        "(assert (str.in_re x (re.++ (re.* re.allchar) (str.to_re \"ba\") (re.* re.allchar))))";
+    auto leaf_asked = [](std::string const& stats) {
+        return stats.find("seq-mem-leaf-num-asked") != std::string::npos ||
+               stats.find("seq-mem-leaf-num-root-asked") != std::string::npos;
+    };
+    for (bool leaf : { true, false }) {
+        // check-sat-using: the parameters of the smt tactic.
+        {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            std::string script = fmls + "(check-sat-using (using-params smt :seq.monadic_leaf " +
+                                 (leaf ? "true" : "false") + "))(get-info :all-statistics)";
+            std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
+            Z3_del_context(ctx);
+            ENSURE(response.rfind("sat\n", 0) == 0);
+            ENSURE(leaf_asked(response) == leaf);
+        }
+        // Z3_solver_set_params: the tactic solver, and smt_solver after a push.
+        for (bool incremental : { false, true }) {
+            Z3_context ctx = Z3_mk_context(nullptr);
+            Z3_set_error_handler(ctx, nullptr);
+            Z3_solver solver = Z3_mk_solver(ctx);
+            Z3_solver_inc_ref(ctx, solver);
+            Z3_params params = Z3_mk_params(ctx);
+            Z3_params_inc_ref(ctx, params);
+            Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "seq.monadic_leaf"), leaf);
+            Z3_solver_set_params(ctx, solver, params);
+            Z3_solver_from_string(ctx, solver, fmls.c_str());
+            if (incremental)
+                Z3_solver_push(ctx, solver);
+            ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+            ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+            Z3_stats st = Z3_solver_get_statistics(ctx, solver);
+            Z3_stats_inc_ref(ctx, st);
+            ENSURE(leaf_asked(Z3_stats_to_string(ctx, st)) == leaf);
+            Z3_stats_dec_ref(ctx, st);
+            Z3_params_dec_ref(ctx, params);
+            Z3_solver_dec_ref(ctx, solver);
+            Z3_del_context(ctx);
+        }
+    }
+
+    // An invalid value given to an existing solver is rejected before the solver stores it:
+    // later updates and checks still succeed.
+    {
+        Z3_context ctx = Z3_mk_context(nullptr);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_solver solver = Z3_mk_solver(ctx);
+        Z3_solver_inc_ref(ctx, solver);
+        Z3_solver_from_string(ctx, solver, fmls.c_str());
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params invalid = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, invalid);
+        Z3_params_set_symbol(ctx, invalid, Z3_mk_string_symbol(ctx, "seq.regex_orientation"),
+                             Z3_mk_string_symbol(ctx, "sideways"));
+        Z3_solver_set_params(ctx, solver, invalid);
+        ENSURE(Z3_get_error_code(ctx) != Z3_OK);
+        Z3_params valid = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, valid);
+        Z3_params_set_bool(ctx, valid, Z3_mk_string_symbol(ctx, "seq.monadic_leaf"), false);
+        Z3_solver_set_params(ctx, solver, valid);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_solver_push(ctx, solver);
+        ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        Z3_params_dec_ref(ctx, valid);
+        Z3_params_dec_ref(ctx, invalid);
+        Z3_solver_dec_ref(ctx, solver);
+        Z3_del_context(ctx);
+    }
+}
+
 static void test_intblast_bit_operators();
 static void test_max_with_nl_blocker();
 static void test_max_with_nl_giveup();
@@ -1538,6 +1644,7 @@ void tst_api() {
     test_get_objectives_after_pop();
     test_invalid_string_solver();
     test_failed_push_is_retracted();
+    test_solver_seq_params();
     test_strict_real_maximize();
     test_strict_real_maximize_disjunction();
     test_max_with_nl_blocker();
