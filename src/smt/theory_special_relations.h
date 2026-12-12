@@ -219,6 +219,8 @@ namespace smt {
         void display(std::ostream & out) const override;
 
         void get_specrels(func_decl_set& rels) const;
+        void get_extensible_specrels(func_decl_set& rels) const;
+        bool extend_tc_models(func_decl_set const& rels, proto_model& mdl, func_decl_ref_vector& tcs) const;
    
     };
 }
