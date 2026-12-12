@@ -8,6 +8,9 @@ open Z3.Checker.InMemory
 module BV = Z3.Bv.Syntax
 module C = Z3.Bv.RewriteDispatch
 module R = Z3.Proof.Clause
+module Signed = Z3.Bv.Signed
+module Sem = Z3.Bv.Semantics
+module U = FStar.UInt
 
 let variable (w:pos) (name:string) : expr =
   App { decl_name = name; domain = []; range = BV.bv_sort w;
@@ -159,6 +162,114 @@ let lemma_direct_cases () : Lemma True =
     (add 8 (num 8 1) (variable 8 "a"))));
   assert_norm (not (C.check (unit_source 8) (R.mk_eq_expr (variable 8 "unit") (num 8 3))))
 
+let signed_cases (w:pos) : bool =
+  let a = variable w "signed-a" in let b = variable w "signed-b" in
+  let lo = num w (pow2 (w - 1)) in let hi = num w (pow2 (w - 1) - 1) in
+  let all = num w (pow2 w - 1) in
+  C.check (Signed.compare w BV.op_sle a a) R.true_expr &&
+  C.check (Signed.compare w BV.op_slt a a) R.false_expr &&
+  C.check (Signed.compare w BV.op_sle lo a) R.true_expr &&
+  C.check (Signed.compare w BV.op_sle a hi) R.true_expr &&
+  C.check (Signed.compare w BV.op_slt a lo) R.false_expr &&
+  C.check (Signed.compare w BV.op_sle a lo) (R.mk_eq_expr a lo) &&
+  C.check (Signed.compare w BV.op_sle hi a) (R.mk_eq_expr hi a) &&
+  C.check (Signed.compare w BV.op_slt a b) (R.mk_not_expr (Signed.compare w BV.op_sle b a)) &&
+  C.check (Signed.compare w BV.op_sge a b) (Signed.compare w BV.op_sle b a) &&
+  C.check (binary w BV.op_sdiv a all) (Signed.negation w a) &&
+  C.check (binary w BV.op_srem a all) (num w 0) &&
+  C.check (binary w BV.op_smod a all) (num w 0) &&
+  C.check (binary w BV.op_srem a (num w 0)) a &&
+  C.check (binary w BV.op_smod a (num w 0)) a &&
+  not (C.check (Signed.compare w BV.op_sle a lo) R.true_expr) &&
+  not (C.check (Signed.compare w BV.op_slt a b) (R.mk_not_expr (Signed.compare w BV.op_sle a b)))
+
+let signed_source = Signed.compare 8 BV.op_sle (variable 8 "signed") (num 8 128)
+let signed_malformed =
+  App { (App?.decl signed_source) with int_params = [8; 0] } (App?.args signed_source)
+let signed_opaque =
+  App { (App?.decl signed_source) with interp = None } (App?.args signed_source)
+
+let lemma_signed_cases () : Lemma True =
+  assert_norm (signed_cases 1);
+  assert_norm (signed_cases 8);
+  assert_norm (signed_cases 65);
+  assert_norm (signed_cases 256);
+  assert_norm (not (C.check signed_malformed R.true_expr));
+  assert_norm (not (C.check signed_opaque (R.mk_eq_expr (variable 8 "signed") (num 8 128))));
+  assert_norm (C.check (binary 8 BV.op_sdiv (variable 8 "s") (num 8 1)) (variable 8 "s"));
+  assert_norm (C.check (binary 8 BV.op_sdiv (num 8 249) (num 8 3)) (num 8 254));
+  assert_norm (C.check (binary 8 BV.op_srem (num 8 249) (num 8 3)) (num 8 255));
+  assert_norm (C.check (binary 8 BV.op_smod (num 8 249) (num 8 3)) (num 8 2));
+  assert_norm (C.check (binary 8 BV.op_smod (num 8 7) (num 8 253)) (num 8 254));
+  assert_norm (C.check (binary 8 BV.op_sdiv (num 8 128) (num 8 255)) (num 8 128));
+  assert_norm (C.check (binary 8 BV.op_sdiv (num 8 128) (num 8 0)) (num 8 1));
+  assert_norm (C.check (binary 8 BV.op_sdiv (num 8 1) (num 8 0)) (num 8 255));
+  assert_norm (not (C.check (binary 8 BV.op_smod (num 8 249) (num 8 3)) (num 8 255)))
+
+#push-options "--fuel 0 --ifuel 0 --z3rlimit 10 --using_facts_from 'Prims FStar.UInt Z3.Bv.Semantics'"
+let lemma_signed_foundations () : Lemma True =
+  assert_norm (pow2 1 == 2 /\ pow2 7 == 128 /\ pow2 8 == 256 /\ pow2 16 == 65536);
+  U.shift_right_value_lemma #8 1 1;
+  assert (Sem.bvashr #8 1 1 == 0);
+  U.lemma_lognot_value_mod #8 128;
+  U.shift_right_value_lemma #8 (U.lognot #8 128) 8;
+  U.lemma_lognot_value_mod #8 (U.shift_right #8 (U.lognot #8 128) 8);
+  assert (Sem.bvashr #8 128 8 == 255);
+  U.lemma_zero_extends #8 8 1;
+  assert (Sem.bv_sign_extend #8 8 1 == 1);
+  U.lemma_zero_extends #8 8 (U.lognot #8 128);
+  U.lemma_lognot_value_mod #16 (U.zero_extends #8 8 (U.lognot #8 128));
+  assert (Sem.bv_sign_extend #8 8 128 == 65408)
+#pop-options
+
+let signed_prefix (w:pos) : expr =
+  let k = variable 1 "concat-k" in
+  Signed.compare (w+1) BV.op_sle
+    (BV.concat 1 w k (variable w "concat-a"))
+    (BV.concat 1 w k (variable w "concat-b"))
+
+let signed_postfix (w:pos) : expr =
+  let k = variable 1 "concat-k" in
+  Signed.compare (w+1) BV.op_sle
+    (BV.concat w 1 (variable w "concat-a") k)
+    (BV.concat w 1 (variable w "concat-b") k)
+
+let signed_concat_cases (w:pos) : bool =
+  let a = variable w "concat-a" in let b = variable w "concat-b" in
+  C.check (signed_prefix w) (BV.unsigned w BV.op_ule a b) &&
+  C.check (BV.unsigned w BV.op_ule a b) (signed_prefix w) &&
+  C.check (signed_postfix w) (Signed.compare w BV.op_sle a b) &&
+  C.check (Signed.compare (w+1) BV.op_sle (BV.concat 1 w (num 1 0) a)
+    (BV.concat 1 w (num 1 0) b)) (BV.unsigned w BV.op_ule a b) &&
+  C.check (Signed.compare (w+2) BV.op_sle (BV.concat 2 w (num 2 3) a)
+    (BV.concat 2 w (num 2 3) b)) (BV.unsigned w BV.op_ule a b) &&
+  not (C.check (signed_prefix w) (Signed.compare w BV.op_sle a b)) &&
+  not (C.check (signed_postfix w) (BV.unsigned w BV.op_ule a b)) &&
+  not (C.check (signed_prefix w) (BV.unsigned w BV.op_ule b a)) &&
+  C.check (binary w BV.op_srem (num w 0) a) (num w 0) &&
+  C.check (binary w BV.op_smod (num w 0) a) (num w 0) &&
+  C.check (binary w BV.op_srem (num w 0) a) (binary w BV.op_urem (num w 0) a) &&
+  C.check (binary w BV.op_smod (num w 0) a) (binary w BV.op_urem (num w 0) a) &&
+  not (C.check (binary w BV.op_sdiv (num w 0) a) (num w 0)) &&
+  not (C.check (binary w BV.op_srem (num w 0) a) (num w 1)) &&
+  not (Signed.check a b)
+
+let signed_concat_malformed : expr =
+  let original = BV.concat 1 8 (num 1 0) (variable 8 "concat-a") in
+  Signed.compare 9 BV.op_sle
+    (App { (App?.decl original) with int_params = [2; 7] } (App?.args original))
+    (BV.concat 1 8 (num 1 0) (variable 8 "concat-b"))
+
+let lemma_signed_concat_cases () : Lemma True =
+  assert_norm (signed_concat_cases 1);
+  assert_norm (signed_concat_cases 8);
+  assert_norm (signed_concat_cases 65);
+  assert_norm (signed_concat_cases 256);
+  assert_norm (not (C.check signed_concat_malformed
+    (BV.unsigned 8 BV.op_ule (variable 8 "concat-a") (variable 8 "concat-b"))));
+  assert_norm (C.check (Signed.compare 8 BV.op_sgt (variable 8 "a") (variable 8 "b"))
+    (R.mk_not_expr (Signed.compare 8 BV.op_sle (variable 8 "a") (variable 8 "b"))))
+
 fn test_linear_engine ()
   requires emp
   ensures emp
@@ -167,6 +278,9 @@ fn test_linear_engine ()
   lemma_pulse_cases ();
   lemma_order_cases ();
   lemma_direct_cases ();
+  lemma_signed_cases ();
+  lemma_signed_foundations ();
+  lemma_signed_concat_cases ();
   let collected = check_bitvector_rewrite (add 4 x x) (binary 4 BV.op_mul (num 4 2) x);
   assert (pure collected);
   let cancelled = check_bitvector_rewrite (binary 4 BV.op_sub (add 4 x y) y) x;

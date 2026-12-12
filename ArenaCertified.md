@@ -2397,9 +2397,11 @@ admissions or additional rewrite axioms. The native build, all **154 native
 unit tests**, and installed solver/Python/help smoke tests passed.
 
 The matrix's checker results still describe the last completed replay round.
-Signed fixture verification and full replay are in progress; no new ACCEPT
-or external Lean results are claimed before measurement. Generated-producer
-coverage is tracked separately below.
+The signed algebraic and malformed-input fixtures verify at widths 1, 8, 65
+and 256, including the foundational ASHR/sign-extension regressions. Bitwise
+and Slice fixture proofs also pass. Full runtime replay remains pending; no
+new ACCEPT or external Lean results are claimed before measurement.
+Generated-producer coverage is tracked separately below.
 
 ### Generated zero-dividend remainder milestone
 
@@ -2427,7 +2429,8 @@ measured native-proof replay before its matrix status changes.
 
 Priorities 1 and 2 are now integrated in `Z3.Bv.Signed` and passed the full
 **181-source production closure** (1164.77 s). Their fixture/runtime replay is
-still running; no additional measured ACCEPT results are claimed yet.
+pending final runtime validation; their algebraic fixtures now verify. No
+additional measured ACCEPT results are claimed yet.
 
 | Priority | Rules | Required theory and implementation |
 |---|---|---|
