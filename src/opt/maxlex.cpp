@@ -197,6 +197,10 @@ namespace opt {
         }            
         
         lbool operator()() override {
+            // A prior lex objective may have committed constraints since the last check.
+            lbool r = s().check_sat(0, nullptr);
+            if (r != l_true)
+                return r;
             init();            
             return maxlexN();
         }
