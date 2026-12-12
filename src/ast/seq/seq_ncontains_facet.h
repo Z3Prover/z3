@@ -25,6 +25,12 @@ Abstract:
     `ncontains_split` tries a shorter haystack as a sufficient case, retaining
     the negative obligation in the complementary length case.
 
+    `ncontains_equal_split` is a completion step: it runs on a node that no
+    other plugin can extend, which the search would otherwise leave undecided.
+    It compares the two lengths of one retained obligation. With equal
+    lengths the obligation is the disequation h != n; a longer haystack
+    retains it. No case introduces fresh variables.
+
     `m_ncs` is append-only: removing or replacing an obligation only flips
     `m_active`, and replacements append a shortened obligation to the end.
     `m_qhead` records the first obligation that still needs scanning;
@@ -47,6 +53,7 @@ Author:
 #include "util/stx_search_tree.h"
 #include "util/trail.h"
 #include <algorithm>
+#include <functional>
 
 namespace seq {
 
@@ -63,8 +70,13 @@ namespace seq {
         eq_tree::dep_tracker m_dep;
         proof_ref       m_proof;
         bool            m_active = true;
-        str_ncontains(expr_ref_vector const& h, expr_ref_vector const& n, eq_tree::dep_tracker dep = nullptr, proof* pr = nullptr) :
-            m_haystack(h), m_needle(n), m_dep(dep), m_proof(pr, h.get_manager()) {}
+        // The str.contains term that the obligation negates, or null. An
+        // obligation that replaces this one keeps it. The facet does not
+        // interpret it: see ncontains_equal_split.
+        expr_ref        m_origin;
+        str_ncontains(expr_ref_vector const& h, expr_ref_vector const& n, eq_tree::dep_tracker dep = nullptr, proof* pr = nullptr,
+                      expr* origin = nullptr) :
+            m_haystack(h), m_needle(n), m_dep(dep), m_proof(pr, h.get_manager()), m_origin(origin, h.get_manager()) {}
         bool active() const { return m_active; }
         expr_ref fact(seq_util& u) const;
 
@@ -72,8 +84,8 @@ namespace seq {
         // Identity is (haystack, needle) - directional, unlike
         // eq_facet::equation, so no canonical lhs/rhs swap is needed
         // (h not-contains n and n not-contains h are different facts).
-        // `clone()` intentionally drops `m_dep`/`m_proof`/`m_active` - see
-        // stx::constraint_i's class comment.
+        // `clone()` intentionally drops `m_dep`/`m_proof`/`m_active`/`m_origin`
+        // - see stx::constraint_i's class comment.
         uint64_t hash() const override;
         bool equals(stx::constraint_i const& other) const override;
         stx::constraint_i* clone() const override { return alloc(str_ncontains, m_haystack, m_needle); }
@@ -104,9 +116,12 @@ namespace seq {
         seq_util& get_seq_util() const { return u; }
         eq_tree::dep_manager_t& dm() const { return m_dm; }
 
-        // Trailed add.
+        // Trailed add. `origin` is the str.contains term that the obligation
+        // negates, if there is one (see str_ncontains::m_origin). Without
+        // one the obligation is not a guard for ncontains_equal_split.
         void add_ncontains(expr_ref_vector const& h, expr_ref_vector const& n, eq_tree::dep_tracker dep = nullptr,
-                           proof* pr = nullptr, symbol const& rule = symbol("seq-ncontains-add"));
+                           proof* pr = nullptr, symbol const& rule = symbol("seq-ncontains-add"),
+                           expr* origin = nullptr);
         // Convenience overload: splits haystack/needle into concat units
         // and delegates to the trailed vector form above.
         void add_ncontains(expr* haystack, expr* needle, eq_tree::dep_tracker dep = nullptr,
@@ -201,6 +216,72 @@ namespace seq {
         scoped_ptr<eq_tree::split_iterator_i> split(
             eq_tree::node& n, unsigned cost, eq_tree::edge& out, bool& has_more, bool& committed) override;
         void collect_statistics(::statistics& st) const override { st.update("seq-ncontains-split num splits", m_num_splits); }
+        void reset_statistics() override { m_num_splits = 0; }
+    };
+
+    // Completion step for the obligations that `ncontains_split` retains.
+    // Register it as the last completion plugin: it then runs only on a node
+    // that the search would report as undecided, and the nodes above that
+    // node are the ones the search has without this step.
+    //
+    // It takes one obligation and compares the lengths of haystack h and
+    // needle n. The three cases are exhaustive, and each adds its condition
+    // as an assumption of its own:
+    //   |h| < |n|: the obligation holds
+    //   |h| = |n|: the obligation is the disequation h != n
+    //   |h| > |n|: the obligation is retained
+    // On a node that `ncontains_split` has declined, the length constraints
+    // imply |h| >= |n| for every obligation, and the first case is refuted
+    // at once. The step needs that case all the same: its refutation has
+    // the assumptions under which |h| >= |n| holds, and the conflict of a
+    // node whose cases are all refuted must depend on them.
+    // The step can only complete a node if every retained obligation gets
+    // one of the first two cases. It declines the node otherwise, that is,
+    // if some obligation
+    //   - has a haystack that the length constraints force to be longer, or
+    //   - negates a term for which `is_reduction_guard` holds. The clauses
+    //     that define str.replace, str.indexof and seq.last_indexof have a
+    //     case "the pattern does not occur". An input that nests such terms
+    //     has many obligations of that kind, and comparing their lengths
+    //     multiplies its search (#7110).
+    class ncontains_equal_split : public eq_tree::split_plugin_i {
+        ast_manager& m;
+        seq_util& u;
+        std::function<bool(expr*)> m_is_reduction_guard;
+        bool m_enabled = true;
+        unsigned m_num_splits = 0;
+
+        enum class length_case { shorter, equal, longer };
+
+        // `ge` is |h| >= |n| and `le` is |h| <= |n| for obligation `idx`.
+        void apply_case(eq_tree::node& n, unsigned idx, expr* ge, expr* le, length_case c, eq_tree::edge& out);
+
+        // Branch resumption backtracks to the same node state, so idx
+        // remains valid across iterator steps.
+        class iterator : public eq_tree::split_iterator_i {
+            eq_tree::node& m_n;
+            ncontains_equal_split& m_owner;
+            unsigned m_idx;
+            expr_ref m_ge, m_le;
+            svector<length_case> m_cases;
+            unsigned m_pos = 0;
+        public:
+            iterator(eq_tree::node& n, ncontains_equal_split& owner, unsigned idx, expr* ge, expr* le, ast_manager& m) :
+                m_n(n), m_owner(owner), m_idx(idx), m_ge(ge, m), m_le(le, m) {}
+            void push_back(length_case c) { m_cases.push_back(c); }
+            bool next(eq_tree::edge& out) override;
+        };
+
+    public:
+        ncontains_equal_split(ast_manager& m, seq_util& u, std::function<bool(expr*)> const& is_reduction_guard) :
+            m(m), u(u), m_is_reduction_guard(is_reduction_guard) {}
+        char const* name() const override { return "ncontains-equal-split"; }
+        // While it is off the step declines every node.
+        void set_enabled(bool f) { m_enabled = f; }
+        unsigned num_splits() const { return m_num_splits; }
+        scoped_ptr<eq_tree::split_iterator_i> split(
+            eq_tree::node& n, unsigned cost, eq_tree::edge& out, bool& has_more, bool& committed) override;
+        void collect_statistics(::statistics& st) const override { st.update("seq-ncontains-equal-split num splits", m_num_splits); }
         void reset_statistics() override { m_num_splits = 0; }
     };
 

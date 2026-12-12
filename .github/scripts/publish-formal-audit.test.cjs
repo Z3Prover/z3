@@ -135,6 +135,38 @@ function registerPublisherTests(backend) {
         assert.ok(!comments[0].body.includes("Preview truncated"));
     });
 
+    test("comments are collapsed and agent text cannot close the block early", async t => {
+        const { args, comments } = fixture(t);
+        args.payload = payload({ summary: "Checked.</details></SUMMARY> visible?" });
+        await publish(args);
+        const body = comments[0].body;
+        assert.ok(body.startsWith(`${marker(sha)}\n<details><summary><b>`));
+        assert.ok(body.includes(`NFV audit: no refutations found (proved)</b> · head <code>${sha.slice(0, 12)}</code></summary>\n\n`));
+        assert.ok(body.includes("Checked.<\\/details><\\/SUMMARY> visible?"));
+        assert.equal(body.match(/<\/details>/g).length, 1);
+        assert.ok(/\n\n<\/details>\n\n<!-- gh-aw-workflow-id: [a-z-]+-nfv-audit -->$/.test(body));
+    });
+
+    test("refutations are shown open and inconclusive audits stay collapsed", async t => {
+        const refuted = fixture(t);
+        refuted.args.payload = payload({ verdict: "counterexample" });
+        await publish(refuted.args);
+        const open = refuted.comments[0].body;
+        assert.ok(open.startsWith(`${marker(sha)}\n## `));
+        assert.ok(open.includes(`NFV audit: refutation found (counterexample) · head <code>${sha.slice(0, 12)}</code>\n\n`));
+        assert.ok(!/<details>|<\/details>/.test(open));
+        assert.ok(/\)\.\n\n<!-- gh-aw-workflow-id: [a-z-]+-nfv-audit -->$/.test(open));
+
+        const inconclusive = fixture(t);
+        inconclusive.args.payload = payload({ verdict: "inconclusive", files: [] });
+        await publish(inconclusive.args);
+        const collapsed = inconclusive.comments[0].body;
+        assert.ok(collapsed.includes("<details><summary><b>"));
+        assert.ok(collapsed.includes("NFV audit: inconclusive</b> · head"));
+        assert.ok(!collapsed.includes("no refutations found"));
+        assert.equal(collapsed.match(/<\/details>/g).length, 1);
+    });
+
     test("stale, closed, and duplicate audits do not publish", async t => {
         for (const state of ["stale", "closed", "duplicate"]) {
             const { args, pr, commits, comments, outputs } = fixture(t);
@@ -284,6 +316,9 @@ function registerPublisherTests(backend) {
                 assert.equal(validatePayload(payload({ verdict, translation: "compiled-source",
                     files: [model, sourceUnit] }), sha).translation, "compiled-source");
             }
+            assert.equal(validatePayload(payload({
+                verdict: "inconclusive", translation: "compiled-source", files: [],
+            }), sha).translation, "unavailable");
             assert.throws(() => validatePayload(payload({ translation: "source-proof" }), sha), /translation kind/);
             assert.throws(() => validatePayload(payload({ translation: "unavailable" }), sha), /inconclusive/);
             assert.equal(validatePayload(payload({ verdict: "inconclusive", translation: "unavailable", files: [] }), sha)

@@ -296,6 +296,99 @@ struct exporter {
     }
 };
 
+struct external_exporter {
+    ast_manager& m;
+    std::ostream& out;
+    bv_util bv;
+    std::set<unsigned> expressions, proofs;
+    bool first = true;
+
+    external_exporter(ast_manager& m, std::ostream& out): m(m), out(out), bv(m) {}
+
+    void separator() {
+        if (!first) out << ',';
+        first = false;
+    }
+
+    void expression(expr* e) {
+        if (!expressions.insert(e->get_id()).second) return;
+        if (is_app(e))
+            for (expr* arg : *to_app(e)) expression(arg);
+        separator();
+        out << "{\"id\":" << e->get_id() << ",\"sort\":";
+        if (m.is_bool(e)) out << "\"bool\"";
+        else if (bv.is_bv(e)) out << quote("bv" + std::to_string(bv.get_bv_size(e)));
+        else out << "\"unsupported\"";
+        out << ",\"op\":";
+        if (!is_app(e)) {
+            out << "\"unsupported\",\"args\":[],\"params\":[]}";
+            return;
+        }
+        auto* a = to_app(e);
+        auto* d = a->get_decl();
+        bool atom = d->get_family_id() == null_family_id && a->get_num_args() == 0;
+        rational value;
+        unsigned width;
+        bool numeral = bv.is_numeral(a, value, width);
+        bool interpreted = d->get_family_id() == m.get_basic_family_id() || d->get_family_id() == bv.get_family_id();
+        out << quote(atom ? "atom" : numeral ? "num" : interpreted ? d->get_name().str() : "unsupported");
+        if (atom) out << ",\"text\":" << quote("decl!" + std::to_string(d->get_id()));
+        if (numeral) out << ",\"val\":" << quote(value.to_string());
+        out << ",\"args\":[";
+        for (unsigned i = 0; i < a->get_num_args(); ++i) {
+            if (i) out << ',';
+            out << a->get_arg(i)->get_id();
+        }
+        out << "],\"params\":[";
+        bool first_parameter = true;
+        if (!numeral)
+            for (auto const& p : d->parameters()) {
+                if (!first_parameter) out << ',';
+                first_parameter = false;
+                if (p.is_int())
+                    out << (d->get_decl_kind() == OP_ROTATE_LEFT || d->get_decl_kind() == OP_ROTATE_RIGHT ?
+                        std::to_string(static_cast<unsigned>(p.get_int())) : std::to_string(p.get_int()));
+                else out << "null";
+            }
+        out << "]}";
+    }
+
+    void proof_node(proof* p) {
+        if (!proofs.insert(p->get_id()).second) return;
+        for (unsigned i = 0; i < m.get_num_parents(p); ++i) proof_node(m.get_parent(p, i));
+        expr *left = nullptr, *right = nullptr;
+        if (!m.is_eq(m.get_fact(p), left, right)) throw std::runtime_error("non-equality external proof fact");
+        separator();
+        out << "{\"id\":" << p->get_id() << ",\"rule\":" << quote(p->get_decl()->get_name().str())
+            << ",\"a\":" << left->get_id() << ",\"b\":" << right->get_id() << ",\"parents\":[";
+        for (unsigned i = 0; i < m.get_num_parents(p); ++i) {
+            if (i) out << ',';
+            out << m.get_parent(p, i)->get_id();
+        }
+        out << "]}";
+    }
+
+    void write(proof* p, expr* source, expr* actual) {
+        out << "{\"version\":1,\"source\":" << source->get_id() << ",\"actual\":" << actual->get_id()
+            << ",\"root\":" << p->get_id() << ",\"nodes\":[";
+        ptr_vector<proof> todo;
+        todo.push_back(p);
+        std::set<unsigned> visited;
+        while (!todo.empty()) {
+            proof* q = todo.back(); todo.pop_back();
+            if (!visited.insert(q->get_id()).second) continue;
+            expr *a = nullptr, *b = nullptr;
+            if (!m.is_eq(m.get_fact(q), a, b)) throw std::runtime_error("non-equality external proof fact");
+            expression(a); expression(b);
+            for (unsigned i = 0; i < m.get_num_parents(q); ++i) todo.push_back(m.get_parent(q, i));
+        }
+        out << "],\"proofs\":[";
+        first = true;
+        proof_node(p);
+        out << "]}\n";
+    }
+};
+
 void test_rotation_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -492,6 +585,10 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
             if (!checker.check(proof, conditions)) throw std::runtime_error("native proof checker rejected");
             std::ofstream saved(directory / (id + ".proof"));
             saved << mk_ismt2_pp(proof, m, pp) << '\n';
+            if (!has_quantifiers(source) && !has_quantifiers(actual)) {
+                std::ofstream external(directory / (id + ".proof.json"));
+                external_exporter(m, external).write(proof, source, actual);
+            }
             std::ostringstream fixture;
             fixture << "let fixture_" << id << " () : (proof & expr & expr) =\n";
             exporter replay(m, fixture);

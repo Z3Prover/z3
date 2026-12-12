@@ -68,7 +68,7 @@ enum sr_property {
     sr_righttree     = 0x10,                              // Rxy & Rxz -> Ryx | Rzy
     sr_total         = 0x20,                              // Rxy | Ryx
     sr_po            = 0x01 | 0x02 | 0x04,                // partial order
-    sr_to            = 0x01 | 0x02 | 0x04 | 0x10,         // right-tree
+    sr_to            = 0x01 | 0x02 | 0x04 | 0x10,         // tree order, solved as the left tree: Ryx & Rzx -> Ryz | Rzy
     sr_plo           = 0x01 | 0x02 | 0x04 | 0x08 | 0x10,  // piecewise linear order
     sr_lo            = 0x01 | 0x02 | 0x04 | 0x20,         // linear order
     sr_tc            = 0x40,                              // transitive closure of relation

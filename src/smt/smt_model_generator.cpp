@@ -512,6 +512,8 @@ namespace smt {
         expr_ref v(m);
         for (unsigned i = 0; i < num; ++i) {
             func_decl * f    = m_context->get_macro_interpretation(i, v);
+            if (!f)
+                continue;
             func_interp * fi = alloc(func_interp, m, f->get_arity());
             fi->set_else(v);
             TRACE(model, tout << f->get_name() << "\n" << mk_pp(v, m) << "\n";);

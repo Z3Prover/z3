@@ -71,6 +71,8 @@ namespace seq {
         expr_ref mk_ubv2ch(expr* b) { return mk(symbol("seq.ubv2ch"), b, nullptr, nullptr, nullptr, seq.mk_char_sort()); }
 
         bool is_skolem(symbol const& s, expr const* e) const;
+        bool is_indexof_left(expr const* e) const { return is_skolem(m_indexof_left, e); }
+        bool is_last_indexof_right(expr const* e) const { return is_skolem(m_lindexof_right, e); }
         bool is_eq(expr* e, expr*& a, expr*& b) const;
 
         void decompose(expr* e, expr_ref& head, expr_ref& tail);

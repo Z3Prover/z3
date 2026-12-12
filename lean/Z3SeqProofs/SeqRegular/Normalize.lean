@@ -83,7 +83,7 @@ What the model leaves out:
   not change the answer, and `cutLoop_sound` holds for every order anyway.
 * The C++ reads the operands `args[0]` and `args[1]` (lines 355–356) of a
   concatenation `e` with two arguments. `mk_app` (`src/ast/ast.cpp`, lines
-  2210–2265) builds `e` as `f(args[0], args[1])` (line 2261), so these are
+  2216–2271) builds `e` as `f(args[0], args[1])` (line 2267), so these are
   the arguments of `e`, and the test `es = [a0, a1]` of `rewriteApp` always
   passes.
 * `repl.contains(n)` (line 366, `zstring::contains`, `src/util/zstring.cpp`,

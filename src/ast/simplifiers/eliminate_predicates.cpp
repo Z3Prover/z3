@@ -609,8 +609,11 @@ void eliminate_predicates::try_find_macro(clause& cl) {
 void eliminate_predicates::find_definitions() {
     for (auto* p : m_predicates)
         try_resolve_definition(p);
-    for (auto* cl : m_clauses)
-        try_find_macro(*cl);
+    // A conditioned macro appends a clause to m_clauses, so the loop is by index.
+    // It does not visit the appended clauses: they do not keep the bound variables
+    // of the clause they come from, and reduce_definitions discards them.
+    for (unsigned i = 0, n = m_clauses.size(); i < n; ++i)
+        try_find_macro(*m_clauses[i]);
 }
 
 void eliminate_predicates::rewrite(expr_ref& t) {

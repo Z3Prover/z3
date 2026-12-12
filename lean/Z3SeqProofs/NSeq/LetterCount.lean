@@ -8,7 +8,7 @@ import Z3SeqProofs.NSeq.Constraint
 nseq search by counting a letter `σ` modulo `m`. The mem facet runs it when
 it propagates (`mem_propagation::propagate`, `seq_mem_facet.cpp:681-686`),
 and `theory_nseq` runs it at the root when proofs are off
-(`theory_nseq.cpp:1371-1376`).
+(`theory_nseq.cpp:1399-1404`).
 
 A membership `w ∈ R` confines `#σ(w) mod m` to the residues of `R`
 (`ProfileAbs.residuesIn`), and an equation `u = w` gives

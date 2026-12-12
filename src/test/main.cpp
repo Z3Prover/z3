@@ -144,6 +144,7 @@
     X(api_bug) \
     X(api_special_relations) \
     X(special_relations_sat_euf) \
+    X(macro_decl_parameter) \
     X(arith_rewriter) \
     X(range_predicate) \
     X(regex_range_collapse) \
@@ -161,6 +162,7 @@
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
+    X(sat_smt_proof_reinit) \
     X(theory_dl) \
     X(model_retrieval) \
     X(model_based_opt) \

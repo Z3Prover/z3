@@ -73,7 +73,8 @@ Modelling choices:
   as `WalkInv.assume` does here.
 * The same loop of `mem_propagation::propagate` turns a disequation
   `x ≠ "abc"` into the membership `x ∈ ∁{"abc"}` (`seq-mem-exclude-literal`,
-  lines 647-678). It is not a length rule, and it is not modelled here.
+  lines 647-678). It is not a length rule: `MemRules.lean` models it
+  (`WalkInv.exclude_literal`).
 -/
 namespace Z3SeqProofs.NSeq
 
