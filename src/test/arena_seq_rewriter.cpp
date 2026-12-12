@@ -220,6 +220,34 @@ void native_payload_barrier() {
     ENSURE(seq_rw.reduce(id, result) == BR_FAILED);
 }
 
+void regex_union_budget() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        seq_util q(m);
+        sort_ref regex(q.re.mk_re(q.mk_string_sort()), m);
+        expr_ref r(m.mk_const(symbol("budget_r"), regex), m);
+        for (bool sharing : {false, true}) {
+            params_ref params;
+            params.set_bool("arena_hash_consing", sharing);
+            arena::rewrite_arena a(m);
+            arena::rewrite_arena_bridge bridge(a);
+            arena::rewrite_builder b(a, params);
+            arena::seq_rewriter native(b, params);
+            for (unsigned leaves : {2048u, 2049u}) {
+                expr_ref body(q.re.mk_star(r), m);
+                for (unsigned i = 1; i < leaves; ++i) body = q.re.mk_union(body, r);
+                expr_ref input(q.re.mk_star(body), m);
+                auto n = bridge.import_expr(input);
+                arena::node_id result;
+                auto status = native.reduce(n, result);
+                ENSURE(status == (leaves == 2048 ? BR_REWRITE_FULL : BR_FAILED));
+                if (status != BR_FAILED) ENSURE(bridge.export_expr(result));
+            }
+        }
+    }
+}
+
 void benchmark_gap_rules() {
     ast_manager m;
     reg_decl_plugins(m);
@@ -273,6 +301,7 @@ void benchmark_gap_rules() {
 }
 
 void tst_arena_seq_rewriter() {
+    regex_union_budget();
     strings();
     sequences_and_characters();
     regular_expressions();

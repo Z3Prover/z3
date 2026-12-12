@@ -92,25 +92,9 @@ void rewrite_session::rewrite() {
     trial session(m_arena);
     m_rewriter.prepare_plugins();
     m_steps = 0;
-    bool changed;
-    do {
-        changed = false;
-        for (auto id : postorder()) {
-            if (m_arena.is_replaced(id) || m_arena.query_uses(id) == 0) continue;
-            trial candidate(m_arena);
-            node_id result;
-            symbol rule;
-            if (m_rewriter.reduce_node(id, result, rule) && !m_builder.equal(id, result)) {
-                step();
-                m_arena.replace(id, result, rule);
-                candidate.commit();
-                changed = true;
-            }
-        }
-        if (m_params.get_bool("arena_private_store", false))
-            for (auto id : postorder())
-                if (private_store(id)) changed = true;
-    } while (changed);
+    m_rewriter.normalize_query([&] { step(); }, [&](node_id n) {
+        return m_params.get_bool("arena_private_store", false) && private_store(n);
+    });
     session.commit();
 }
 

@@ -110,8 +110,20 @@ def library_digest(build):
     raise RuntimeError(f"missing checkout native library in {build}")
 
 
+def benchmark_options(args):
+    reference = getattr(args, "reference_manifest", None)
+    return dict(lookahead=args.lookahead, dag_aware=not getattr(args, "legacy_flattening", False),
+                timeout=getattr(args, "timeout", None), verify_timeout=getattr(args, "verify_timeout", None),
+                canonical_checks=getattr(args, "canonical_checks", False),
+                solver_seeds=getattr(args, "solver_seeds", [0]), rlimit=getattr(args, "rlimit", 0),
+                bitblast_metrics=getattr(args, "bitblast_metrics", False),
+                reference_manifest_sha256=hashlib.sha256(Path(reference).read_bytes()).hexdigest() if reference else None)
+
+
 def dag_metrics(roots):
+    import z3
     seen, pending, operators = set(), list(roots), Counter()
+    edges, gates = 0, 0
     while pending:
         term = pending.pop()
         identity = term.get_id()
@@ -120,10 +132,97 @@ def dag_metrics(roots):
         seen.add(identity)
         if hasattr(term, "decl"):
             operators[str(term.decl().name())] += 1
-            pending.extend(term.children())
+            children = term.children()
+            edges += len(children)
+            pending.extend(children)
+            if z3.is_bv(term):
+                width = term.size()
+                name = str(term.decl().name())
+                if name in ("bvadd", "bvsub", "bvmul", "bvand", "bvor", "bvxor"):
+                    gates += max(0, len(children) - 1) * width * (width if name == "bvmul" else 1)
         elif hasattr(term, "body"):
+            edges += 1
             pending.append(term.body())
-    return {"nodes": len(seen), "operators": dict(sorted(operators.items()))}
+    return {"nodes": len(seen), "edges": edges, "bv_gate_estimate": gates,
+            "operators": dict(sorted(operators.items()))}
+
+
+def peak_native_memory():
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                (name, ctypes.c_size_t) for name in (
+                    "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+                    "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+
+        counters = Counters()
+        counters.cb = ctypes.sizeof(counters)
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.GetCurrentProcess.restype = wintypes.HANDLE
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+        if not psapi.GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return counters.PeakWorkingSetSize
+    import resource
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak if sys.platform == "darwin" else peak * 1024
+
+
+def quality_regressions(before, after):
+    return {key: {"before": before[key], "after": after[key]}
+            for key in ("edges", "bv_gate_estimate") if after[key] > before[key]}
+
+
+def compare_reference(z3, original, arena, entry, dag_aware, timeout):
+    if entry is None or entry.get("status") == "unsupported":
+        return {"status": "unsupported", "reason": (entry or {}).get("reason", "no overlapping rule fixture")}
+    if (entry.get("status") != "ok" or not entry.get("engine") or
+            entry.get("policy") not in ("dag-aware", "legacy-flat") or
+            not re.fullmatch(r"[0-9a-f]{40}", entry.get("commit", "")) or not entry.get("rules")):
+        raise RuntimeError("reference fixtures require a pinned commit and overlapping rule IDs")
+    text = entry["output_smt2"]
+    if hashlib.sha256(text.encode()).hexdigest() != entry["output_sha256"]:
+        raise RuntimeError("reference output hash mismatch")
+    reference = z3.Goal(ctx=original.ctx)
+    reference.add(*z3.parse_smt2_string(text, ctx=original.ctx))
+    solver = z3.Solver(ctx=original.ctx)
+    solver.set(timeout=timeout * 1000)
+    solver.add(z3.Xor(original.as_expr(), reference.as_expr()))
+    verdict = str(solver.check())
+    policy_difference = entry.get("policy") != ("dag-aware" if dag_aware else "legacy-flat")
+    return {"status": "semantic_mismatch" if verdict == "sat" else "unverified" if verdict == "unknown" else
+            "intentional_policy_difference" if policy_difference else
+            "same" if arena.as_expr().eq(reference.as_expr()) else "representation_difference",
+            "equivalence": verdict, "engine": entry["engine"], "commit": entry["commit"],
+            "rules": entry["rules"], "metrics": dag_metrics(reference)}
+
+
+def bitblast_metrics(z3, goal, timeout):
+    try:
+        tactic = z3.Then(z3.Tactic("bit-blast", ctx=goal.ctx), z3.Tactic("tseitin-cnf", ctx=goal.ctx))
+        result = z3.TryFor(tactic, timeout * 1000)(goal)
+        if len(result) != 1:
+            return {"status": "unsupported", "reason": "multiple subgoals"}
+        pending, seen = list(result[0]), set()
+        while pending:
+            term = pending.pop()
+            if term.get_id() in seen:
+                continue
+            seen.add(term.get_id())
+            if not z3.is_app(term) or not z3.is_bool(term) or (
+                    term.decl().kind() == z3.Z3_OP_UNINTERPRETED and term.num_args()):
+                return {"status": "unsupported", "reason": "residual non-propositional terms"}
+            pending.extend(term.children())
+        metrics = dag_metrics(result[0])
+        metrics.update(status="ok", clauses=len(result[0]))
+        metrics["literals"] = sum(f.num_args() if z3.is_or(f) else 1 for f in result[0])
+        return metrics
+    except z3.Z3Exception as error:
+        return {"status": "error", "reason": str(error)}
 
 
 def compare_file(args):
@@ -133,7 +232,15 @@ def compare_file(args):
     logic = re.search(r"^\s*\(set-logic\s+(\w+)\s*\)", text, re.MULTILINE)
     logic = logic.group(1) if logic else args.logic
     record = {"file": str(Path(args.worker).resolve()), "logic": logic,
-              "sha256": hashlib.sha256(content).hexdigest(), "lookahead": args.lookahead}
+              "sha256": hashlib.sha256(content).hexdigest(), "lookahead": args.lookahead,
+              "dag_aware": not getattr(args, "legacy_flattening", False)}
+    options = benchmark_options(args)
+    reference_entries = None
+    if getattr(args, "reference_manifest", None):
+        manifest_bytes = Path(args.reference_manifest).read_bytes()
+        reference_entries = json.loads(manifest_bytes)
+    record["options"] = options
+    record["options_sha256"] = hashlib.sha256(json.dumps(options, sort_keys=True).encode()).hexdigest()
     if logic not in LOGICS:
         return dict(record, status="skipped", reason="missing/unsupported logic")
     heads = list(commands(text))
@@ -151,8 +258,8 @@ def compare_file(args):
     def apply(name, goal):
         start = time.perf_counter()
         tactic = z3.Tactic(name, ctx=ctx)
-        if name == "arena-simplify" and args.lookahead:
-            tactic = z3.With(tactic, arena_lookahead=True)
+        if name == "arena-simplify":
+            tactic = z3.With(tactic, arena_lookahead=args.lookahead, arena_dag_aware=record["dag_aware"])
         result = z3.TryFor(tactic, args.timeout * 1000)(goal)
         elapsed = (time.perf_counter() - start) * 1000
         if len(result) != 1:
@@ -163,13 +270,29 @@ def compare_file(args):
     legacy, legacy_ms = apply("simplify", original)
     after_arena, _ = apply("simplify", arena)
     after_legacy, _ = apply("arena-simplify", legacy)
+    fresh_arena, _ = apply("arena-simplify", arena)
     record.update(status="ok", input=dag_metrics(original), arena=dag_metrics(arena),
                   legacy=dag_metrics(legacy), legacy_after_arena=dag_metrics(after_arena),
                   arena_after_legacy=dag_metrics(after_legacy), arena_ms=arena_ms,
                   legacy_ms=legacy_ms, z3=z3.get_full_version())
+    record["arena_after_arena"] = dag_metrics(fresh_arena)
+    record["arena_changes_arena"] = not arena.as_expr().eq(fresh_arena.as_expr())
+    record["quality_regressions"] = quality_regressions(record["input"], record["arena"])
+    # A separate bounded run exposes tactic counters through the solver API.
+    instrumented = z3.With(z3.Tactic("arena-simplify", ctx=ctx), arena_lookahead=args.lookahead,
+                           arena_dag_aware=record["dag_aware"]).solver()
+    instrumented.set(timeout=args.timeout * 1000)
+    instrumented.add(*assertions)
+    record["counter_run_status"] = str(instrumented.check())
+    record["arena_counters"] = {key: value for key, value in instrumented.statistics() if key.startswith("arena")}
+    if getattr(args, "bitblast_metrics", False):
+        record["bitblast"] = {name: bitblast_metrics(z3, goal, args.timeout)
+                              for name, goal in (("input", original), ("arena", arena), ("legacy", legacy))}
+    record["peak_memory_scope"] = "isolated worker, all tactic/check runs; not an arena-only peak"
     checks = {}
     for name, result in (("arena", arena), ("legacy", legacy),
-                         ("legacy_after_arena", after_arena), ("arena_after_legacy", after_legacy)):
+                         ("legacy_after_arena", after_arena), ("arena_after_legacy", after_legacy),
+                         ("arena_after_arena", fresh_arena)):
         solver = z3.Solver(ctx=ctx)
         solver.set(timeout=args.verify_timeout * 1000)
         obligation = z3.Xor(original.as_expr(), result.as_expr())
@@ -187,13 +310,23 @@ def compare_file(args):
                 checks[name + "_reason"] = str(error)
                 continue
         solver.add(obligation)
-        status = solver.check()
-        checks[name] = str(status)
-        if status == z3.sat:
-            record.update(status="unsound", counterexample=str(solver.model()))
-        elif status == z3.unknown:
-            checks[name + "_reason"] = solver.reason_unknown()
+        checks[name] = "unsat"
+        for seed in options["solver_seeds"]:
+            solver.set(random_seed=seed, rlimit=options["rlimit"])
+            status = solver.check()
+            record.setdefault("seed_checks", {}).setdefault(name, {})[str(seed)] = str(status)
+            if status == z3.sat:
+                checks[name] = "sat"
+                record.update(status="unsound", counterexample=str(solver.model()))
+                break
+            if status == z3.unknown:
+                checks[name] = "unknown"
+                checks[name + "_reason"] = solver.reason_unknown()
     record["equivalence"] = checks
+    if reference_entries is not None:
+        record["reference"] = compare_reference(z3, original, arena, reference_entries.get(record["sha256"]),
+                                                 record["dag_aware"], args.verify_timeout)
+    record["peak_process_memory_bytes"] = peak_native_memory()
     record["verification_mode"] = "canonical+solver" if getattr(args, "canonical_checks", False) else "solver"
     record["legacy_changes_arena"] = not arena.as_expr().eq(after_arena.as_expr())
     record["arena_changes_legacy"] = not legacy.as_expr().eq(after_legacy.as_expr())
@@ -226,11 +359,19 @@ def main():
     parser.add_argument("--jobs", type=int, default=1, help="maximum isolated workers")
     parser.add_argument("--logic", choices=LOGICS, help="logic for files without set-logic")
     parser.add_argument("--lookahead", action="store_true", help="enable bounded arena BV lookahead")
+    parser.add_argument("--legacy-flattening", action="store_true", help="disable the DAG-aware AC policy")
+    parser.add_argument("--bitblast-metrics", action="store_true", help="collect bounded bit-blast/CNF sizes")
+    parser.add_argument("--gate-quality", action="store_true", help="fail on edge or estimated gate growth")
+    parser.add_argument("--solver-seeds", type=int, nargs="+", default=[0], help="equivalence-check random seeds")
+    parser.add_argument("--rlimit", type=int, default=0, help="resource limit per equivalence check (0: timeout only)")
+    parser.add_argument("--reference-manifest", type=Path,
+                        help="pinned same-rule external outputs, keyed by input SHA256")
     parser.add_argument("--canonical-checks", action="store_true",
                         help="normalize equivalence obligations with bounded legacy arithmetic canonicalization")
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.timeout <= 0 or args.verify_timeout <= 0 or args.limit < 0 or args.jobs <= 0:
+    if (args.timeout <= 0 or args.verify_timeout <= 0 or args.limit < 0 or args.jobs <= 0 or
+            args.rlimit < 0 or any(seed < 0 for seed in args.solver_seeds)):
         parser.error("timeouts/jobs must be positive and --limit must be nonnegative")
     if args.worker:
         try:
@@ -256,6 +397,8 @@ def main():
     if args.limit:
         files = files[:args.limit]
     binary = library_digest(args.build)
+    options = benchmark_options(args)
+    options_digest = hashlib.sha256(json.dumps(options, sort_keys=True).encode()).hexdigest()
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
     output = args.output.open("w", encoding="utf-8") if args.output else None
@@ -264,18 +407,27 @@ def main():
     def run(file):
         command = [sys.executable, str(Path(__file__).resolve()), "--worker", str(file),
                    "--build", str(args.build), "--timeout", str(args.timeout),
-                   "--verify-timeout", str(args.verify_timeout)]
+                   "--verify-timeout", str(args.verify_timeout), "--rlimit", str(args.rlimit),
+                   "--solver-seeds", *map(str, args.solver_seeds)]
         if args.logic:
             command.extend(("--logic", args.logic))
         if args.lookahead:
             command.append("--lookahead")
+        if args.legacy_flattening:
+            command.append("--legacy-flattening")
+        if args.bitblast_metrics:
+            command.append("--bitblast-metrics")
+        if args.reference_manifest:
+            command.extend(("--reference-manifest", str(args.reference_manifest.resolve())))
         if args.canonical_checks:
             command.append("--canonical-checks")
         if args.emit_gaps:
             command.extend(("--emit-gaps", str(args.emit_gaps)))
         try:
             result = subprocess.run(command, capture_output=True, text=True,
-                                    timeout=4 * (args.timeout + args.verify_timeout * (2 if args.canonical_checks else 1)) + 10)
+                                    timeout=(6 + 3 * args.bitblast_metrics) * args.timeout +
+                                    6 * args.verify_timeout * (len(args.solver_seeds) +
+                                                             int(args.canonical_checks)) + 10)
             if result.returncode:
                 record = {"file": str(file), "status": "crash", "reason": result.stderr[-4000:]}
             else:
@@ -293,6 +445,8 @@ def main():
             except OSError:
                 pass
         record["library_sha256"] = binary
+        record.setdefault("options", options)
+        record.setdefault("options_sha256", options_digest)
         return record
 
     try:
@@ -302,11 +456,19 @@ def main():
                 if record["status"] not in ("ok", "skipped"):
                     failures += 1
                 if record["status"] == "ok":
+                    if args.gate_quality and record.get("quality_regressions"):
+                        failures += 1
+                    reference = record.get("reference")
+                    if reference:
+                        summary["reference_" + reference["status"]] += 1
+                        if reference.get("equivalence", "unsat") != "unsat":
+                            failures += 1
                     summary[record["logic"]] += 1
                     summary["legacy_gaps"] += record["legacy_gap"] > 0
                     summary["arena_opportunities"] += record["arena_opportunity"] > 0
                     summary["unverified"] += any(record["equivalence"][name] != "unsat" for name in
                                                  ("arena", "legacy", "legacy_after_arena", "arena_after_legacy"))
+                    summary["unverified"] += record["equivalence"].get("arena_after_arena", "unsat") != "unsat"
                 line = json.dumps(record, sort_keys=True)
                 if output:
                     output.write(line + "\n")

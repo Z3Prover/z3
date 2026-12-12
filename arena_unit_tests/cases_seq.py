@@ -26,18 +26,6 @@ PRELUDE = BOOL + r'''
 
 
 def register():
-    # Keep the intended example, but explicitly classify this implementation
-    # blocker rather than pretend its invalid n-ary arena application works.
-    blocked = {
-        892: ('Arena-only nested-union star walk collects at least three alternatives '
-              'and calls mk(OP_RE_UNION, alternatives). OP_RE_UNION is left-associative '
-              'with binary declared arity, not associative; rewrite_arena::mk_app '
-              'therefore throws "invalid rewrite arena application". Reproduced by '
-              '(re.* (re.union (re.union (re.* R) Q) (re.+ V))); expected '
-              '(re.* (re.union R Q V)), but no actual term can be constructed. '
-              'A binary-only fixture would not exercise the nested-union row.'),
-    }
-
     def add(row, source, expected, **kw):
         # Lowercase (_ char n) denotes a singleton *String* in the parser;
         # the element-sort constructor is (_ Char n).
@@ -61,11 +49,7 @@ def register():
         for offset, line in enumerate(data.strip().splitlines()):
             source, expected = line.strip().split(' => ')
             row = first + offset
-            if row in blocked:
-                add(row, source, expected, **kw)
-                CASES[row].update(expected_failure=blocked[row], expected_status="ERROR",
-                                  expected_error="invalid rewrite arena application")
-            elif row == 826:
+            if row == 826:
                 native(row)
             else:
                 add(row, source, expected, **kw)

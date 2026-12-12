@@ -200,13 +200,15 @@ br_status seq_rewriter::regex(node_id n, node_id& result) {
                 }
                 else if (is(arg, OP_RE_UNION)) {
                     for (auto child : b.args_view(arg)) todo.push_back(child);
-                    changed = true;
                 }
                 else alternatives.push_back(arg);
             }
             if (changed) {
                 std::reverse(alternatives.begin(), alternatives.end());
-                result = mk(OP_RE_STAR, {mk(OP_RE_UNION, alternatives)});
+                auto body = alternatives.empty() ? constant(OP_RE_EMPTY_SET) : alternatives[0];
+                for (unsigned i = 1; i < alternatives.size(); ++i)
+                    body = mk(OP_RE_UNION, {body, alternatives[i]});
+                result = mk(OP_RE_STAR, {body});
                 return BR_REWRITE_FULL;
             }
         }

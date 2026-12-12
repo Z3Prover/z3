@@ -14,7 +14,7 @@ void arith_rewriter::collect(node_id n, rational const& coefficient, vector<mono
     while (!todo.empty()) {
         auto current = todo.back();
         todo.pop_back();
-        if (b.is_arith(current.n, OP_ADD) || b.is_arith(current.n, OP_SUB)) {
+        if ((b.is_arith(current.n, OP_ADD) || b.is_arith(current.n, OP_SUB)) && b.can_flatten(current.n)) {
             bool subtract = b.is_arith(current.n, OP_SUB);
             for (unsigned i = b.a.num_args(current.n); i > 0; --i)
                 todo.push_back({b.a.arg(current.n, i - 1), subtract && i > 1 ? -current.coefficient : current.coefficient});
@@ -33,7 +33,7 @@ void arith_rewriter::collect(node_id n, rational const& coefficient, vector<mono
             rational value;
             if (b.numeral(factor, value))
                 term.coefficient *= value;
-            else if (b.is_arith(factor, OP_MUL)) {
+            else if (b.is_arith(factor, OP_MUL) && b.can_flatten(factor)) {
                 for (unsigned i = b.a.num_args(factor); i > 0; --i)
                     factors.push_back(b.a.arg(factor, i - 1));
             }
@@ -204,7 +204,7 @@ node_id arith_rewriter::product(argument_view args, sort* s, bool expand) {
         todo.pop_back();
         rational value;
         if (b.numeral(n, value)) term.coefficient *= value;
-        else if (b.is_arith(n, OP_MUL)) {
+        else if (b.is_arith(n, OP_MUL) && b.can_flatten(n)) {
             for (auto child : b.args_view(n)) todo.push_back(child);
         }
         else if (b.is_arith(n, OP_UMINUS)) {

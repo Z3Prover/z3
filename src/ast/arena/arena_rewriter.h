@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/ast.h"
 #include "ast/arena/rewrite_arena.h"
 #include "util/params.h"
+#include <functional>
 
 class expr_substitution;
 class statistics;
@@ -25,6 +26,8 @@ class arena_rewriter {
     scoped_ptr<imp> m_imp;
     bool reduce_node(rewrite_arena::node_id n, rewrite_arena::node_id& result, symbol& rule);
     void prepare_plugins();
+    void normalize_query(std::function<void()> const& step,
+                         std::function<bool(rewrite_arena::node_id)> const& extra = {});
 public:
     explicit arena_rewriter(ast_manager& m, params_ref const& params = params_ref());
     explicit arena_rewriter(rewrite_arena& arena, params_ref const& params = params_ref());
@@ -35,6 +38,8 @@ public:
     void register_plugin(rewriter_plugin* plugin);
     void register_certified_plugin(certified_rewriter_plugin* plugin);
     void updt_params(params_ref const& params);
+    // Pin the original query while its assertions are normalized individually.
+    void set_query_roots(unsigned count, expr* const* roots);
 
     // Internalize once, normalize arena nodes, then export expressions and proofs.
     ast_manager& m() const;

@@ -17,6 +17,7 @@ Abstract:
 #include "util/vector.h"
 #include <cstdint>
 #include <initializer_list>
+#include <iosfwd>
 
 namespace arena {
 
@@ -82,6 +83,9 @@ public:
         uint64_t representative_hops = 0, comparison_pairs = 0;
         uint64_t import_visits = 0, export_visits = 0, materializations = 0;
         uint64_t query_visits = 0, signature_visits = 0;
+        uint64_t ancestor_visits = 0, child_version_entries = 0, snapshots = 0;
+        uint64_t normalization_visits = 0;
+        uint64_t peak_nodes = 0, peak_undo_bytes = 0, peak_history_bytes = 0;
     };
 
     struct use { node_id parent; unsigned index; };
@@ -211,6 +215,10 @@ public:
     // Distinct non-null rule labels reachable in this node's equality explanation.
     svector<symbol> explain(node_id id) const;
     bool check_invariant() const;
+    // Enable before construction. The strict external checker admits only its
+    // documented finite Bool/BV subset, never unchecked native proof leaves.
+    void enable_admission_log();
+    void write_admission_log(std::ostream& out) const;
 
 private:
     void remember_import(node_id id, expr* original);

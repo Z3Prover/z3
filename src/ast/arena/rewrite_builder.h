@@ -10,7 +10,9 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/rewriter_types.h"
 #include "util/buffer.h"
 #include "util/params.h"
+#include "ast/arena/node_set.h"
 #include <initializer_list>
+#include <unordered_map>
 
 namespace arena {
 
@@ -65,6 +67,8 @@ public:
 
 class rewrite_builder {
     bool m_hash_consing = false;
+    bool m_dag_aware = true;
+    node_set const* m_shared = nullptr;
     node_id mk_core(bool shared, family_id family, decl_kind kind, argument_view args,
                     unsigned num_params, parameter const* params, sort* range);
 public:
@@ -75,7 +79,16 @@ public:
 
     explicit rewrite_builder(rewrite_arena& arena, params_ref const& params = params_ref()):
         a(arena), m(arena.manager()), arith(m), bv(m) { updt_params(params); }
-    void updt_params(params_ref const& params) { m_hash_consing = params.get_bool("arena_hash_consing", false); }
+    void updt_params(params_ref const& params) {
+        m_hash_consing = params.get_bool("arena_hash_consing", false);
+        m_dag_aware = params.get_bool("arena_dag_aware", true);
+    }
+    bool can_flatten(node_id n) const {
+        return !m_dag_aware || (a.query_uses(n) <= 1 && (!m_shared || !m_shared->contains(a.find(n))));
+    }
+    node_set const* exchange_shared(node_set const* shared) {
+        auto* old = m_shared; m_shared = shared; return old;
+    }
     node_id mk_app(func_decl* decl, argument_view args);
     node_id mk_var(unsigned index, sort* s) {
         return m_hash_consing ? a.mk_shared_var(index, s) : a.mk_var(index, s);
@@ -106,6 +119,18 @@ public:
     node_id number(rational const& value, sort* s);
     node_id bv_number(rational const& value, unsigned width);
     node_id negate(node_id n);
+};
+
+// Valid across allocations, but not replacement or rollback.
+class structural_index {
+    rewrite_builder& b;
+    std::unordered_map<unsigned, uint64_t> m_hashes;
+    std::unordered_map<uint64_t, vector<node_id>> m_buckets;
+public:
+    explicit structural_index(rewrite_builder& b): b(b) {}
+    uint64_t hash(node_id n);
+    bool contains(node_id n);
+    bool insert(node_id n);
 };
 
 }

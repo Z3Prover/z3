@@ -440,7 +440,7 @@ The initial recorder produces existing Z3 proofs from immutable AST snapshots; r
 
 `replace(from, to, symbol const& rule = symbol::null)` records an optional rewrite-rule label as the equality's reason, not a proof object or expression annotation. Replacement never constructs a proof. During extraction, use the existing `ast_manager::mk_rewrite(before, after, rule)` overload to create a `PR_REWRITE` leaf carrying that symbol as its declaration parameter; a null symbol preserves the untagged rewrite form. `get_rewrite_rule(proof)` retrieves the annotation. Symbols require no AST pins and are retained even when proof production is disabled. Record the current source and target terms, not whatever those nodes will denote after later mutations. Replacements with no semantic term change use reflexivity. A label identifies the rewrite but does not itself establish its validity.
 
-Journal definitions at node creation, direct replacements, and congruence changes to affected ancestors. Each record links to that node's preceding version. A replacement also links to the target's version at replacement time; a definition or congruence record retains the exact child-version indices. Congruence explanations therefore depend on the old/new child equalities they actually use, rather than a single global rewrite premise. Update ancestor versions bottom-up so shared parents see all updated child terms. Each row keeps only an operational index into the separate proof journal; it does not gain proof or snapshot pointers.
+Journal definitions at node creation and direct replacements. Invalidate affected ancestors immediately, but coalesce their congruence versions until a version boundary consumes them. Each record links to that node's preceding version. A replacement also links to the target's version at replacement time; a definition or congruence record retains the exact child-version indices. Congruence explanations therefore depend on the old/new child equalities they actually use, rather than a single global rewrite premise. Flush dirty ancestor versions bottom-up so shared parents see all updated child terms. Each row keeps an operational index and dirty flag, not proof or snapshot pointers.
 
 In either proof mode, construction and replacement record immutable version links
 without constructing AST snapshots. Exact child versions and the pinned immutable
@@ -452,6 +452,9 @@ rollback drops cache entries with discarded versions. Cached surviving versions
 remain valid. This avoids eager term-AST allocation in the core, not AST declaration construction,
 explicit import/export, or the AST-facing adapter's result construction. Version
 records and ancestor propagation still incur storage and traversal costs.
+Requesting a dirty current `proof_version` (including through export/extraction)
+can append undoable congruence records; inspecting an existing immutable record
+does not create new versions.
 
 `extract_proof(node_id)` proves the node's term **at arena creation** equals the term of its current representative. Start from that node's definition and current representative version, then traverse only their equality explanations: local predecessor chains, representative links and child-version pairs required by congruence. There is no global journal scan. A replacement target's earlier history is excluded unless another dependency explicitly needs it. Compose steps with transitivity and lift the exact child equalities through applications using congruence, or through quantifiers/lambdas using binding and quantifier introduction. The traversal is iterative and memoizes version-pair goals. `explain(node_id)` returns an `svector<symbol>` containing only the distinct non-null rule labels in that dependency graph. Native proof construction requires a proof-enabled manager; rule extraction does not. Argument retargeting is private to replacement propagation, not a public mutation API. For an occurrence-specific rewrite, construct a modified parent and replace the old parent with it; shared child nodes remain unchanged and the parent rewrite participates in proof history.
 
@@ -497,13 +500,95 @@ Validation should cover equivalence, sharing, scoped substitution, metadata inva
 
 The core supports applications with exact declaration identity, de Bruijn variables, and quantifiers with arena body/annotation slots, a pinned metadata template and an optional retained-declaration selection. It provides directed representative lookup, owner-free use handles, private argument retargeting, sort/cycle validation, ancestor proof recording, internal undo records, nested scopes and same-scope suffix rollback. Node IDs use 32-bit kind-tagged indices without generations; this initial implementation is single-threaded and does not use atomic increments. Representative lookup does not compress paths.
 
-The arena exposes `push()`, `pop(num_scopes)` and `num_scopes()`, with an e-graph-style tagged update vector and scope limits, plus `mark()` and `rollback(checkpoint)` for suffix rollback within the checkpoint's scope. Constructors return `node_id`; mutations return `void`. Checkpoints and journal-prefix serials validate rollback boundaries; operation entry positions remain private. Read-only queries do not append journal entries. Inverse records capture common node state, argument slots, a kind's allocation limit, or proof-journal and snapshot-pin limits; immutable row payloads need no separate update records. Field-level coalescing remains a later optimization. Cycle checks and ancestor discovery use one local `util/uint_set` bitmap per node kind, indexed by the row number. This avoids allocating bitmaps for gaps in the kind-tagged index space while using the repository's integer-set implementation.
+The arena exposes `push()`, `pop(num_scopes)` and `num_scopes()`, with an e-graph-style tagged update vector and scope limits, plus `mark()` and `rollback(checkpoint)` for suffix rollback within the checkpoint's scope. Constructors return `node_id`; mutations return `void`. Checkpoints and journal-prefix serials validate rollback boundaries; operation entry positions remain private. Graph queries do not append journal entries; requesting a dirty current term version may flush deferred congruence records. Inverse records capture common node state, argument slots, a kind's allocation limit, proof-journal and snapshot-pin limits, or admission-log length; immutable row payloads need no separate update records. Dirty ancestor invalidation is coalesced until a version boundary. Cycle checks use one local `util/uint_set` bitmap per node kind, indexed by the row number. This avoids allocating bitmaps for gaps in the kind-tagged index space while using the repository's integer-set implementation.
 
 `rewrite_arena_bridge.h/.cpp` provide iterative `import_expr(expr*)` and `export_expr(node_id)` conversions. Import memoizes and pins original ASTs, preserving DAG sharing and returning the current representative on repeated imports. Each memo entry corresponds to a newly allocated arena node; a private rollback notification discards removed-node entries and releases their pins immediately, including on exception rollback. An import is atomic with respect to the arena journal. Bridges borrow their arena and must be destroyed before it.
 
 Export uses the arena's iterative immutable-version materializer and shares its pinned cache with proof snapshots. Repeated exports of an unchanged version are constant-time; replacement produces a different version rather than invalidating unrelated exports. Rollback truncates discarded cache versions alongside proof history and preserves surviving entries, including across index reuse. Applications, quantifier bodies, annotations and selected declarations are reconstructed only on export. Canonicalization recovers unchanged AST identity. Tests cover cache reuse, fixed and variadic arities, shared/deep DAGs, replacements, nested rollback, immediate index reuse, multiple bridges and binders.
 
 The core now maintains an undoable immutable-snapshot proof journal, and `rewrite_arena_proof.h/.cpp` extract native Z3 equality proofs. Replacements accept optional symbol rule labels. Tests check deferred proof allocation, label retention with proofs disabled, null and numeric labels, node-local label deduplication, replacement chains, shared/deep contexts, quantified and lambda bodies, published-proof lifetime across rollback, and occurrence-specific parent replacements that leave shared children untouched. They run Z3's proof checker and discharge its trusted rewrite side conditions with the existing theory rewriter for the selected examples.
+
+### DAG-aware normalization and quality admission
+
+`arena_dag_aware=true` is the default AC policy. An associative child with
+multiple reachable query uses is retained rather than copied into each user.
+The AST tactic counts the original whole goal (not one assertion at a time)
+and carries sharing onto normalized results. Traversal, native polynomial
+reducers, and generated flattening proposals use the same gate. This is a
+conservative sufficient cost test: opening a private child removes its row and
+one edge; opening a shared child cannot claim that saving. It does not attempt
+global factoring. Set `arena_dag_aware=false` explicitly for legacy flattening
+normal forms. Deliberate polynomial expansion remains separately parameterized.
+
+Boolean membership/complement/absorption checks and BV monomial merging use
+structural hash buckets, with full equality checks on collisions; distinct
+arena rows denoting the same term are not distinct literals. Native query
+normalization schedules changed users and new result cones, followed by a
+whole-cone completion sweep. Ancestor invalidation stops at already dirty rows.
+Immutable congruence snapshots are coalesced until export, proof/version access,
+or construction/replacement consumes an endpoint. Published versions remain
+immutable, and both dirty flags and deferred snapshots are undoable.
+
+`scripts\arena_bench.py` now reports unique-DAG argument-occurrence edges and
+width-weighted BV gate estimates alongside nodes. `--gate-quality` fails on
+edge/gate growth, including the shared-sum fan even when node count falls.
+`--bitblast-metrics` adds bounded CNF clauses/literals and explicitly reports
+residual unsupported theories; estimates are not actual CNF counts.
+Arena counters include allocations, peak live node/history/undo payload sizes,
+comparison pairs, ancestor/normalization visits and child-version entries.
+They are collected in a separate bounded tactic-solver run. Peak process memory
+is the isolated worker's high-water RSS/working set across all its runs, **not**
+an arena-only peak. JSONL records retain input/library/options hashes, timeouts,
+resource limits, fresh-arena reruns and per-seed equivalence outcomes.
+Use `--solver-seeds 0 1 2 --rlimit <budget>` with a pinned full-corpus manifest
+for full-tier comparisons; a smoke result is not a promotion decision.
+
+`--reference-manifest file.json` compares pinned same-rule external outputs,
+including SeaHorn exports on overlapping representations. The JSON object is
+keyed by input SHA256; each supported entry has `status: "ok"`, `engine`,
+40-hex `commit`, nonempty `rules`, `policy` (`dag-aware` or `legacy-flat`),
+`output_smt2` (complete declarations/assertions) and its UTF-8 `output_sha256`.
+Entries with `status: "unsupported"` carry a `reason`. Semantic disagreements
+and unknown checks fail the run; textual/representation differences and
+explicit policy differences are classified separately. Missing overlaps are
+reported as unsupported, not counted as successful comparisons. The adapter
+tests are not evidence of an executed SeaHorn campaign.
+
+### Strict finite admission contract
+
+`rewrite_arena::enable_admission_log()` (also exposed on `rewrite_session`)
+must be called before construction. `write_admission_log(std::ostream&)`
+exports `z3-arena-admission-v1`: ordered typed definitions, root-slot additions,
+unconditional replacements, removals and final representative roots. Exported
+birth IDs are monotonically fresh even across rolled-back allocations; rollback
+removes abandoned log suffixes. Logging is opt-in and independent of proof mode.
+
+`python scripts\arena_admission.py transcript.json bindings.json` is a separate
+strict gate, not the progress/PARTIAL replay test. Bindings supply independently
+encoded `inputs` and `outputs`: typed terms with `sort` (`"Bool"` or a positive
+BV width), `op`, `args`, and `name`/`value` for symbols/numerals. The checker
+does not import Z3 or the exporter. It type-checks and replays every event,
+binds complete input/output root terms, rejects stale/reused handles,
+cycles, dormant-source replacements and dead-node resurrection, and exhaustively
+checks every replacement plus the final input/output claim. Its admitted subset
+is ground Bool/BV applications supported by `typed`, at most 12 input bits by
+default (hard ceiling 16), BV widths at most 64, and 10,000 events. Unsupported
+operators, budgets and evidence are rejection, never PARTIAL or ACCEPT.
+
+The checker also accepts definition removals only with `variable` and `term`
+handles identifying the removed equality, no remaining uses of the variable,
+and a final `reconstruction` list in reverse drop order. Every reconstructed
+model is checked against all original inputs. The native exporter deliberately
+rejects assertion-justified replacements, and native `remove_root` alone has no
+reconstruction evidence: **solve-eqs/drop runs are not yet admitted by this
+adapter**. This bounded Z3-specific contract is not a claim of SeaHorn-format
+interoperability or general arithmetic/binder certification. It establishes a
+strict starting subset without silently trusting tagged native rewrite leaves.
+
+The blocking `arena-quality.yml` workflow runs native scaling/rollback tests,
+public-tactic regressions, identity and actual-rewrite exports in both proof
+modes, and independent corruption/reconstruction checks. Historical
+`arena_unit_tests\results.json` and F*/Pulse coverage remain separate evidence.
 
 ### Native rewrite implementation
 

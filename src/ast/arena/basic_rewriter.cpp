@@ -14,40 +14,36 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
     for (unsigned i = args.size(); i > 0; --i)
         todo.push_back(args[i - 1]);
     vector<node_id> result;
+    structural_index positive(b), negative(b), literals(b);
     while (!todo.empty()) {
+        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto n = todo.back();
         todo.pop_back();
         if (conjunction ? b.is_false(n) : b.is_true(n))
             return b.boolean(!conjunction);
         if (conjunction ? b.is_true(n) : b.is_false(n))
             continue;
-        if (m_params->get_bool("flat", true) && b.is_basic(n, kind)) {
+        if (m_params->get_bool("flat", true) && b.is_basic(n, kind) && b.can_flatten(n)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i)
                 todo.push_back(b.a.arg(n, i - 1));
             continue;
         }
-        bool duplicate = false;
-        for (auto prior : result) {
-            if (b.equal(prior, n)) {
-                duplicate = true;
-                break;
-            }
-            if ((b.is_basic(prior, OP_NOT) && b.equal(b.a.arg(prior, 0), n)) ||
-                (b.is_basic(n, OP_NOT) && b.equal(b.a.arg(n, 0), prior)))
-                return b.boolean(!conjunction);
-        }
-        if (!duplicate)
+        bool negated = b.is_basic(n, OP_NOT);
+        auto atom = negated ? b.a.arg(n, 0) : n;
+        if ((negated ? positive : negative).contains(atom))
+            return b.boolean(!conjunction);
+        if ((negated ? negative : positive).insert(atom)) {
             result.push_back(n);
+            literals.insert(n);
+        }
     }
     // Flattening can hide the junction complemented by a remaining literal.
     for (auto n : result) {
         if (!b.is_basic(n, OP_NOT) || !b.is_basic(b.a.arg(n, 0), kind)) continue;
         bool covered = true;
         for (auto child : b.args_view(b.a.arg(n, 0))) {
-            bool found = false;
-            for (auto literal : result)
-                if (b.equal(child, literal)) { found = true; break; }
-            if (!found) { covered = false; break; }
+            if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            if (!literals.contains(child)) { covered = false; break; }
         }
         if (covered) return b.boolean(!conjunction);
     }
@@ -56,12 +52,9 @@ node_id basic_rewriter::junction(decl_kind kind, argument_view args) {
     for (auto n : result) {
         bool absorbed = false;
         if (b.is_basic(n, conjunction ? OP_OR : OP_AND)) {
-            for (auto literal : result) {
-                if (literal == n)
-                    continue;
-                for (unsigned i = 0; i < b.a.num_args(n); ++i)
-                    if (b.equal(literal, b.a.arg(n, i)))
-                        absorbed = true;
+            for (auto child : b.args_view(n)) {
+                if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (literals.contains(child)) { absorbed = true; break; }
             }
         }
         if (!absorbed)

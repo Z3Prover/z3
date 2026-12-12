@@ -4,6 +4,50 @@ Date: 2026-12-10. Scope: the current worktree, including uncommitted changes,
 not just the committed branch. Source HEAD at inspection:
 `9ff841cbcad0dc1a92b8b60ef9620fafbe7d7de1`.
 
+## P1 implementation follow-up (2026-12-11)
+
+The findings below retain the original audit as a historical baseline. The P1
+implementation now has these repairs and explicit admission boundaries:
+
+| Item | Implementation and regression gate |
+|---|---|
+| F1 | Legal binary regex-union fold; flattening alone does not repeatedly refire the star rule. Row 892's expected-error exemption is removed. Public tactic tests cover both proof/hash-consing settings, repeated alternatives and concrete-language equivalence; native tests straddle the walk budget. Fresh row 892 extraction reports PASS. |
+| F2 | Default `arena_dag_aware` policy retains query-shared AC children in traversal, native arithmetic/BV normalization and the generated-reducer adapter. Whole-goal uses and normalized/cached result sharing are preserved. `arena_dag_aware=false` explicitly selects legacy flattening. Fan and shared-prefix sum/product tests check linear edges, fresh re-import and equivalence in both proof/hash-consing modes. |
+| F3 | Structural signature indexes replace Boolean membership/complement/coverage/absorption scans and BV monomial scans, retaining equality checks on hash collisions and cancellation. Native tests exercise actual 1,000/10,000/100,000-operand junctions, sums and products with comparison-count bounds, plus distinct equivalent rows. |
+| F5 | Dirty ancestor flags coalesce immutable congruence snapshots until a consumed version boundary. Native normalization uses a changed-user/new-cone worklist and a whole-cone completion sweep. Proof endpoints, old versions and rollback are tested in both proof modes; ancestor/child-version/history/undo/normalization counters are exposed. |
+| F7 | An opt-in native lifecycle exporter and independent finite Bool/BV strict checker bind complete inputs/outputs, type-check/replay events and exhaustively discharge admitted equalities. Native identity/actual-rewrite exports, corruption cases and reverse-order reconstruction claims are checked separately from PARTIAL replay. The native adapter fails closed on asserted replacements and drops without reconstruction evidence; general solve-eqs/drop admission, arithmetic/binders and SeaHorn-format interoperability are not claimed. |
+| F10 | Benchmark JSONL includes occurrence edges, width-weighted BV estimates, bounded optional CNF metrics, isolated-worker peak memory, native high-water/cost counters, input/library/options hashes, seeded equivalence checks and fresh-arena reruns. `--gate-quality` detects the original fan regression. Pinned same-rule external-output manifests distinguish unsupported overlap, policy differences, representation differences and semantic failures. A blocking arena CI gate runs the native and Python regressions. |
+
+Fresh Release CMake/Ninja build: solver, test-z3, libz3 and
+`build_z3_python_bindings`; checkout DLL explicitly selected. The default native
+suite passed **152/152**. Focused native suites, **21/21** source-rooted Python
+tests and all three seeded benchmark CLI smoke inputs also passed, with zero
+unverified equivalence checks. The follow-up does not reuse the original audit's stale
+binaries or turn historical PARTIAL replay into ACCEPT.
+
+Deterministic fan results from the new harness (8-bit sums):
+
+| N | Input edges | DAG-aware output edges |
+|---|---:|---:|
+| 32 | 128 | 128 |
+| 64 | 256 | 256 |
+| 128 | 512 | 512 |
+| 256 | 1,024 | 1,024 |
+
+The explicit legacy-flat control at N=32 still produces 1,088 edges and is
+flagged for edge/gate growth despite semantic equivalence. Both solver seeds
+0 and 1 discharged all five comparison paths for these measurements.
+At 100,000 operands the combined Boolean/sum/product test used 3,040,423
+structural comparison pairs (bounded sorting, not a quadratic monomial scan).
+Rewriting 512 independent children below a 256-node chain recorded 257
+ancestor invalidations and 768 child-version entries, in either proof mode.
+A 600-link normalization chain took 1,202 reducer visits.
+
+These are bounded regression/admission gates, **not** a full pinned-corpus,
+SeaHorn differential, sanitizer or F*/Pulse verification campaign. The worker
+peak memory includes all comparison runs; it is not mislabelled as arena-only
+memory. P2 findings and broader admission coverage remain separate work.
+
 ## Executive assessment
 
 The arena has substantial working infrastructure: reversible graph mutations,

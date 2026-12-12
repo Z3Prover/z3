@@ -7,6 +7,47 @@ Copyright (c) 2026 Microsoft Corporation
 
 namespace arena {
 
+uint64_t structural_index::hash(node_id n) {
+    vector<node_id> todo{b.a.find(n)};
+    while (!todo.empty()) {
+        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto current = todo.back();
+        if (m_hashes.contains(current.index)) { todo.pop_back(); continue; }
+        bool ready = true;
+        for (auto child : b.args_view(current)) {
+            child = b.a.find(child);
+            if (!m_hashes.contains(child.index)) { todo.push_back(child); ready = false; }
+        }
+        if (!ready) continue;
+        uint64_t h = b.a.get_sort(current)->get_id();
+        auto combine = [&](uint64_t v) { h ^= v + UINT64_C(0x9e3779b97f4a7c15) + (h << 6) + (h >> 2); };
+        combine(b.a.get_kind(current));
+        if (b.a.get_kind(current) == AST_APP) combine(b.a.get_decl(current)->get_id());
+        else if (b.a.get_kind(current) == AST_VAR) combine(b.a.get_var_index(current));
+        combine(b.a.num_args(current));
+        for (auto child : b.args_view(current)) combine(m_hashes.at(b.a.find(child).index));
+        m_hashes.emplace(current.index, h);
+        todo.pop_back();
+    }
+    return m_hashes.at(b.a.find(n).index);
+}
+
+bool structural_index::contains(node_id n) {
+    auto it = m_buckets.find(hash(n));
+    if (it == m_buckets.end()) return false;
+    for (auto prior : it->second)
+        if (b.equal(prior, n)) return true;
+    return false;
+}
+
+bool structural_index::insert(node_id n) {
+    auto& bucket = m_buckets[hash(n)];
+    for (auto prior : bucket)
+        if (b.equal(prior, n)) return false;
+    bucket.push_back(n);
+    return true;
+}
+
 vector<node_id> rewrite_builder::copy_args(node_id n) const {
     vector<node_id> result;
     for (auto child : args_view(n)) result.push_back(child);
