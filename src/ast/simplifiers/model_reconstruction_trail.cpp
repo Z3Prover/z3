@@ -21,16 +21,50 @@ Author:
 #include "ast/ast_translation.h"
 
 
-void model_reconstruction_trail::add_vars(expr* e, ast_mark& free_vars) {
+void model_reconstruction_trail::add_vars(expr* e, ast_mark& free_vars, ast_mark& param_vars) {
     for (expr* t : subterms::all(expr_ref(e, m))) {
-        if (is_app(t) && is_uninterp(t)) {            
-            func_decl* f = to_app(t)->get_decl();
+        if (!is_app(t))
+            continue;
+        func_decl* f = to_app(t)->get_decl();
+        if (is_uninterp(t)) {
             TRACE(simplifier, tout << "add var " << f->get_name() << "\n");
             free_vars.mark(f, true);
             if (m_model_vars.is_marked(f))
                 m_intersects_with_model = true;
         }
+        if (f->get_num_parameters() == 0)
+            continue;
+        // g in (_ as-array g), (_ map g) and (_ transitive-closure g)
+        for_each_parameter_decl(f, [&](func_decl*, func_decl* g) {
+            TRACE(simplifier, tout << "add parameter var " << g->get_name() << "\n");
+            free_vars.mark(g, true);
+            param_vars.mark(g, true);
+            if (m_model_vars.is_marked(g))
+                m_intersects_with_model = true;
+        });
     }
+}
+
+/**
+ * The definition f(x_0, ..., x_{n-1}) = def as a formula. The arguments of f are the variables with
+ * index 0 to n-1 of def, as in the head that replay uses to expand the definition.
+ */
+expr_ref model_reconstruction_trail::mk_definition(func_decl* f, expr* def) {
+    unsigned n = f->get_arity();
+    ptr_buffer<expr> args;
+    ptr_buffer<sort> sorts;
+    svector<symbol> names;
+    for (unsigned i = 0; i < n; ++i)
+        args.push_back(m.mk_var(i, f->get_domain(i)));
+    // the variable with index i is bound by the declaration at position n - 1 - i
+    for (unsigned i = n; i-- > 0; ) {
+        sorts.push_back(f->get_domain(i));
+        names.push_back(symbol(i));
+    }
+    expr_ref fml(m.mk_eq(m.mk_app(f, args), def), m);
+    if (n > 0)
+        fml = m.mk_forall(n, sorts.data(), names.data(), fml);
+    return fml;
 }
 
 
@@ -44,13 +78,15 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
     if (qhead == st.qtail() && assumptions.empty())
         return;
 
-    ast_mark free_vars;
+    // the functions of the formulas and assumptions, and the ones among them that are referenced
+    // through a parameter of a declaration
+    ast_mark free_vars, param_vars;
     m_intersects_with_model = false;
     scoped_ptr<expr_replacer> rp = mk_default_expr_replacer(m, st.proofs_enabled());
     for (unsigned i = qhead; i < st.qtail(); ++i)        
-        add_vars(st[i], free_vars);
+        add_vars(st[i], free_vars, param_vars);
     for (expr* a : assumptions)
-        add_vars(a, free_vars);
+        add_vars(a, free_vars, param_vars);
 
     TRACE(simplifier,
         tout << "intersects " << m_intersects_with_model << "\n";
@@ -63,7 +99,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
 
     for (auto& t : m_trail) {
         TRACE(simplifier, tout << " active " << t->m_active << " hide " << t->is_hide() << " intersects " << t->intersects(free_vars) << " loose " << t->is_loose() << "\n");
-        if (!t->m_active)
+        if (!t->m_active || t->m_asserted)
             continue;
 
         if (t->is_hide())
@@ -80,7 +116,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
         // equalities instead of silently changing an assumption's meaning.
         if (t->is_loose_subst() || (st.proofs_enabled() && !assumptions.empty() && t->is_subst())) {
             for (auto const& [k, v] : t->m_subst->sub()) {
-                add_vars(v, free_vars);
+                add_vars(v, free_vars, param_vars);
                 proof* pr = nullptr;
                 expr_dependency* dep = nullptr;
                 if (st.proofs_enabled()) {
@@ -97,7 +133,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
         
         if (t->is_loose_constraint()) {                
             for (auto r : t->m_removed) {
-                add_vars(r, free_vars);
+                add_vars(r, free_vars, param_vars);
                 TRACE(simplifier, tout << "replay removed " << r << "\n");
                 st.add(r);
             }
@@ -111,9 +147,21 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
         for (auto const& [d, def, dep] : t->m_defs) 
             all_const &= d->get_arity() == 0;
 
-        if (t->is_loose() && (!t->is_def() || !all_const || t->is_subst())) {
+        // A function that is referenced through a parameter of a declaration, as f in (_ as-array f),
+        // is not applied there: the reference cannot be replaced by the definition of f.
+        // What defines the functions of the entry is asserted again: the removed formulas of a loose entry,
+        // the definitions otherwise. The functions are frozen: a simplifier does not eliminate them again
+        // while the reference is there.
+        bool referenced = t->intersects(param_vars);
+        if (referenced)
+            for (auto const& [d, def, dep] : t->m_defs)
+                st.freeze(d);
+
+        // An interpretation is one solution of the formulas that it replaced. A formula that uses its function
+        // is not rewritten by the interpretation: the formulas come back.
+        if ((t->is_loose() && (!t->is_def() || !all_const || t->is_subst())) || t->m_interpretation) {
             for (auto r : t->m_removed) {
-                add_vars(r, free_vars);
+                add_vars(r, free_vars, param_vars);
                 TRACE(simplifier, tout << "replay removed " << r << "\n");
                 st.add(r);
             }
@@ -122,6 +170,23 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
             continue;
         }        
         
+        if (t->is_def() && referenced) {
+            // The definitions are equivalent to the formulas that the entry replaced.
+            // The entry stays in the model converter: a definition can be by a function that is hidden
+            // from the model, as the new name that randomizer gives to a function.
+            if (st.proofs_enabled())
+                throw default_exception("cannot replay a macro definition without its proof");
+            for (auto const& [d, def, dep] : t->m_defs) {
+                dependent_expr de(m, mk_definition(d, def), nullptr, dep);
+                add_vars(de, free_vars, param_vars);
+                TRACE(simplifier, tout << "replay definition " << de << "\n");
+                st.add(de);
+            }
+            m_trail_stack.push(value_trail(t->m_asserted));
+            t->m_asserted = true;
+            continue;
+        }
+
         if (t->is_def()) {
             if (st.proofs_enabled())
                 throw default_exception("cannot replay a macro definition without its proof");
@@ -135,7 +200,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
                 mrp.insert(head, def, dep);
                 TRACE(simplifier, tout << mk_pp(d, m) << " " << mk_pp(def,m) << " " << "\n");
                 dependent_expr de(m, def, nullptr, dep);
-                add_vars(de, free_vars);
+                add_vars(de, free_vars, param_vars);
             }
             
             for (unsigned i = qhead; i < st.qtail(); ++i) {
@@ -199,7 +264,7 @@ void model_reconstruction_trail::replay(unsigned qhead, expr_ref_vector& assumpt
             }
             dependent_expr d(m, g, pr, m.mk_join(dep1, dep2));
             CTRACE(simplifier, f != g, tout << "updated " << mk_pp(g, m) << "\n");
-            add_vars(d, free_vars);
+            add_vars(d, free_vars, param_vars);
             st.update(i, d);
         }
         
@@ -297,5 +362,7 @@ void model_reconstruction_trail::translate(model_reconstruction_trail const& src
             push(subst, removed, e->is_loose_constraint());
         }
         m_trail.back()->m_active = e->m_active;
+        m_trail.back()->m_interpretation = e->m_interpretation;
+        m_trail.back()->m_asserted = e->m_asserted;
     }
 }

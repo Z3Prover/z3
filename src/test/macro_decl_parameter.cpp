@@ -20,11 +20,12 @@ Abstract:
 
 namespace {
 
-    // smt.macro_finder and smt.quasi_macros are module parameters: set-option changes them for the process.
+    // smt.macro_finder, smt.quasi_macros and sat.smt are module parameters: set-option changes them for the process.
     // Their values are restored. The other global parameters, as the ones of the command line of test-z3, are kept.
     struct scoped_macro_params {
         std::string m_macro_finder = get("smt.macro_finder");
         std::string m_quasi_macros = get("smt.quasi_macros");
+        std::string m_sat_smt = get("sat.smt");
         static std::string get(char const* id) {
             Z3_string value = nullptr;
             Z3_global_param_get(id, &value);
@@ -33,7 +34,16 @@ namespace {
         ~scoped_macro_params() {
             Z3_global_param_set("smt.macro_finder", m_macro_finder.c_str());
             Z3_global_param_set("smt.quasi_macros", m_quasi_macros.c_str());
+            Z3_global_param_set("sat.smt", m_sat_smt.c_str());
         }
+    };
+
+    // The scripts have a resource limit. It does not stop a simplifier that loops without counting resources:
+    // the memory of the process is bounded for the time of the test, which needs less than 100 MB.
+    struct scoped_memory_max_size {
+        std::string m_megabytes = scoped_macro_params::get("memory_max_size");
+        scoped_memory_max_size(char const* megabytes) { Z3_global_param_set("memory_max_size", megabytes); }
+        ~scoped_memory_max_size() { Z3_global_param_set("memory_max_size", m_megabytes.c_str()); }
     };
 
     std::string eval(std::string const& script) {
@@ -44,6 +54,8 @@ namespace {
         Z3_set_error_handler(ctx, nullptr);
         std::string response = Z3_eval_smtlib2_string(ctx, script.c_str());
         Z3_del_context(ctx);
+        // The scripts set rlimit. It is a global parameter: do not leave it to the tests that run later in this process.
+        Z3_global_param_set("rlimit", "0");
         return response;
     }
 
@@ -229,6 +241,194 @@ namespace {
               "(check-sat)(assert (r A C))(check-sat)", "sat\nsat\nunsat\nsat\nunsat\n");
     }
 
+    // A solver with a simplifier is incremental. A round of the simplifier eliminates a function and records what
+    // defines it in the model reconstruction trail: a formula of a later round that applies the function is
+    // rewritten by the definition. A reference through a parameter is not an application. The trail asserts
+    // what defines the function again and freezes the function, until the reference is popped.
+    void tst_simplifier() {
+        std::string decls_f = "(declare-fun f (Int) Int)(declare-const a (Array Int Int))";
+        std::string tc_ab = "(assert ((_ transitive-closure r) A B))";
+        for (char const* s : { "elim-predicates", "(and-then simplify elim-predicates)",
+                               "(and-then simplify propagate-values solve-eqs elim-unconstrained elim-predicates reduce-args)" }) {
+            std::string init = std::string("(set-simplifier ") + s + ")";
+            // r is a macro of the first round
+            check(init + decls + def_r + "(push)" + tc_ac + "(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+            check(init + decls + def_r + "(check-sat)" + tc_ac + "(check-sat)", "sat\nunsat\n");
+            check(init + decls + def_r2 + "(check-sat)" + not_tc_ac + "(check-sat)", "sat\nunsat\n");
+            // the reference is popped and asserted again, also in a nested scope and without a scope
+            check(init + decls + def_r + "(check-sat)(push)" + tc_ac + "(check-sat)(pop)(check-sat)(push)(push)" + tc_ac +
+                  "(check-sat)(pop)(check-sat)(pop)" + tc_ac + "(check-sat)", "sat\nunsat\nsat\nunsat\nsat\nunsat\n");
+            // the definition is asserted in a scope
+            check(init + decls + "(push)" + def_r + "(push)" + tc_ac + "(check-sat)(pop)(check-sat)(pop)" + tc_ac + "(check-sat)",
+                  "unsat\nsat\nsat\n");
+            // the reference is an assumption
+            check(init + decls + def_r + "(check-sat)(check-sat-assuming (((_ transitive-closure r) A C)))(check-sat)"
+                  "(check-sat-assuming (((_ transitive-closure r) A B)))", "sat\nunsat\nsat\nsat\n");
+            // r is applied while it is referenced, and after the reference is popped. The model has the definition of r.
+            check(init + decls + def_r + "(push)" + tc_ab + "(check-sat)(eval (r A B))(eval (r B A))(assert (r A C))(check-sat)(pop)"
+                  "(check-sat)(eval (r A B))(assert (r A C))(check-sat)", "sat\ntrue\nfalse\nunsat\nsat\ntrue\nunsat\n");
+            // r is defined by the macro g
+            check(init + decls + "(assert (forall ((a N) (b N)) (= (r a b) (g a b))))" + def_g + "(check-sat)" + tc_ac + "(check-sat)",
+                  "sat\nunsat\n");
+            // the reference of the first round keeps r, as before
+            check(init + decls + tc_ac + "(check-sat)(push)" + def_r + "(check-sat)(pop)(check-sat)", "sat\nunsat\nsat\n");
+            // f is a macro of the first round: (f 0) is 1 and (f 7) is 8
+            for (char const* ref : { "(assert (= (select (_ as-array f) 0) 5))",
+                                     "(assert (= (select a 0) 7))(assert (= (select ((_ map f) a) 0) 5))" }) {
+                check(init + decls_f + def_f + "(push)" + ref + "(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+                check(init + decls_f + def_f + "(check-sat)" + ref + "(check-sat)", "sat\nunsat\n");
+            }
+            // the model of the array has the definition of f
+            check(init + decls_f + def_f + "(check-sat)(assert (= a (_ as-array f)))(assert (= (select a 0) 1))(check-sat)"
+                  "(eval (select a 3))", "sat\nsat\n4\n");
+        }
+        std::string ep = "(set-simplifier elim-predicates)";
+        // the arguments of the definition that is asserted again are in the order of the arguments of r
+        check(ep + decls + def_r + "(check-sat)(assert ((_ transitive-closure r) B A))(check-sat)", "sat\nunsat\n");
+        check(ep + decls + def_r + "(check-sat)" + tc_ab + "(check-sat)", "sat\nsat\n");
+        // r is a quasi macro: (r x y) is (ite (= x y) true (r' x y)) for a fresh r'
+        std::string refl = ep + decls + "(assert (forall ((x N)) (r x x)))(assert (r A B))";
+        check(refl + "(push)(assert (not ((_ transitive-closure r) A B)))(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        check(refl + "(check-sat)(assert (not ((_ transitive-closure r) C C)))(check-sat)", "sat\nunsat\n");
+        // the definition that is asserted again depends on what the macro depends on
+        std::string core = eval("(set-option :rlimit 100000)(set-option :produce-unsat-cores true)" + ep + decls +
+            "(assert (! (forall ((a N) (b N)) (= (r a b) (and (= a A) (= b B)))) :named d1))(assert (! (= A A) :named d2))(check-sat)"
+            "(assert (! ((_ transitive-closure r) A C) :named d3))(check-sat)(get-unsat-core)");
+        ENSURE(core.find("sat\nunsat\n") == 0);
+        ENSURE(core.find("d1") != std::string::npos && core.find("d3") != std::string::npos && core.find("d2") == std::string::npos);
+        // A predicate that is eliminated by resolution has an interpretation in the trail, not a definition:
+        // r is true everywhere. Its clauses are asserted again.
+        std::string res = ep + decls + "(declare-const q Bool)(assert (or (r A B) q))";
+        check(res + "(assert (or (r B C) q))(assert (not q))(push)" + not_tc_ac + "(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        check(res + "(push)" + not_tc_ac + "(assert q)(check-sat)(pop)(check-sat)", "sat\nsat\n");
+        // the entry of r is retired: the model has the value of r of the solver, not the interpretation
+        check(res + "(push)(assert (not ((_ transitive-closure r) A B)))(check-sat)(eval (r A B))(pop)(check-sat)", "sat\nfalse\nsat\n");
+        check(res + "(check-sat)(assert (not ((_ transitive-closure r) A B)))(check-sat)(eval q)", "sat\nsat\ntrue\n");
+        // r is applied next to the reference: the application is not rewritten by the interpretation
+        check(res + "(push)(assert (not ((_ transitive-closure r) A B)))(assert (not (r A B)))(check-sat)(eval q)(pop)(check-sat)",
+              "sat\ntrue\nsat\n");
+        // r is applied in the round before the reference: (r A B) is asserted when the reference comes
+        std::string b_r = ep + decls + "(declare-const b Bool)(assert (or b (r B C)))(check-sat)(assert (r A B))(check-sat)";
+        check(b_r + "(assert (not ((_ transitive-closure r) A B)))(check-sat)", "sat\nsat\nunsat\n");
+        check(b_r + "(push)(assert ((_ transitive-closure r) A A))(check-sat)(assert (not (r A B)))(check-sat)(pop)(check-sat)",
+              "sat\nsat\nsat\nunsat\nsat\n");
+        // The clause of p that is asserted again applies q, which has an interpretation too:
+        // the clause is not rewritten by the interpretation of q
+        check(ep + "(declare-fun p (Int) Bool)(declare-fun q (Int) Bool)(assert (or (not (q 0)) (p 0)))(check-sat)"
+              "(assert (not (select (_ as-array p) 0)))(check-sat)", "sat\nsat\n");
+        // r is a conditioned macro, (r x y) is (ite (= y B) false (r' x y)), and the fresh r' has an interpretation:
+        // the definition of r that is asserted again is not rewritten by it. c1 can be B.
+        check(ep + decls + "(declare-const c1 N)(assert (forall ((x N)) (not (r x B))))(assert (r A A))(check-sat)"
+              "(assert (not ((_ transitive-closure r) c1 A)))(check-sat)", "sat\nsat\n");
+        // The binder of the definition that is asserted again has the sorts of the arguments in their order
+        std::string mixed = ep + "(declare-fun f (Int Bool (_ BitVec 4)) Int)(declare-const h (Array Int Bool (_ BitVec 4) Int))"
+            "(assert (forall ((i Int) (b Bool) (v (_ BitVec 4))) (= (f i b v) (ite b (+ i (bv2nat v)) (- i (bv2nat v))))))(check-sat)"
+            "(assert (= h (_ as-array f)))(assert (= (select h 10 true #x3) 13))";
+        check(mixed + "(assert (= (select h 10 false #x3) 7))(check-sat)(eval (f 1 true #x2))", "sat\nsat\n3\n");
+        check(mixed + "(assert (= (select h 10 false #x3) 13))(check-sat)", "sat\nunsat\n");
+        // randomizer renames r to a fresh function, it keeps r where the definition is asserted again
+        std::string rnd = "(set-simplifier randomizer)" + decls + def_r;
+        check(rnd + tc_ac + "(check-sat)", "unsat\n");
+        check(rnd + "(push)" + tc_ac + "(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        check(rnd + "(check-sat)(push)" + tc_ab + "(assert (r A B))(check-sat)(eval (r A B))(eval (r B A))(pop)" + tc_ac + "(check-sat)",
+              "sat\nsat\ntrue\nfalse\nunsat\n");
+        // it does not reuse the renaming of (f i) of the first round in the definition that is asserted again
+        check("(set-simplifier randomizer)" + decls_f + def_f + "(push)(assert (= (select (_ as-array f) 0) 5))(check-sat)(pop)(check-sat)",
+              "unsat\nsat\n");
+        // The definition of f by its new name stays in the model converter: the new name is hidden from the model
+        check("(set-simplifier randomizer)" + decls_f + def_f + "(check-sat)(assert (= (select (_ as-array f) 5) 6))(check-sat)"
+              "(eval (f 5))(eval (f 7))", "sat\nsat\n6\n8\n");
+        // f is referenced in the round that would rename it: it keeps its name
+        std::string same_round = decls_f + "(declare-const c Int)(assert (= (select (_ as-array f) 5) c))" + def_f + "(check-sat)";
+        check("(set-simplifier randomizer)" + same_round + "(eval c)(eval (f 7))", "sat\n6\n8\n");
+        // and the definition of c by the reference is evaluated with the definition of f
+        check("(set-simplifier (and-then randomizer elim-predicates))" + same_round + "(eval c)(eval (f 7))(assert (= c 7))(check-sat)",
+              "sat\n6\n8\nunsat\n");
+        // reduce-args: the entry of k has the formulas that were rewritten, they are asserted again
+        std::string k = "(set-simplifier reduce-args)(declare-fun k (Int Int) Int)(declare-const x Int)(declare-const y Int)"
+            "(declare-const h (Array Int Int Int))(assert (= (k 0 x) 1))(assert (= (k 0 y) 2))";
+        std::string h = "(assert (= h (_ as-array k)))";
+        check(k + "(push)" + h + "(assert (= (select h 0 x) 5))(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        check(k + "(check-sat)" + h + "(assert (= (select h 0 x) 5))(check-sat)", "sat\nunsat\n");
+        check(k + "(push)" + h + "(assert (= (select h 0 x) 1))(check-sat)(eval (k 0 x))(eval (select h 0 y))(pop)(check-sat)",
+              "sat\n1\n2\nsat\n");
+        check("(set-simplifier reduce-args)" + decls + "(assert (r A B))(assert (not (r A C)))"
+              "(push)(assert (not ((_ transitive-closure r) A B)))(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        // recfun-finder keeps a function that is referenced in the round of its definition
+        std::string rf_decls = "(declare-fun f (Int) Int)(declare-const a (Array Int Int))(declare-const y Int)";
+        std::string rf_def = "(assert (forall ((i Int)) (= (f i) (ite (<= i 0) 0 (+ 1 (f (- i 1)))))))";
+        std::string rf = "(set-simplifier recfun-finder)" + rf_decls + rf_def;
+        std::string a_5 = "(assert (= a (_ as-array f)))(assert (= (select a 2) 5))";
+        check(rf + a_5 + "(check-sat)", "unsat\n");
+        check("(set-simplifier (and-then recfun-finder elim-predicates))" + rf_decls + rf_def +
+              "(assert (= y (select (_ as-array f) 2)))(assert (= y 5))(check-sat)", "unsat\n");
+        // u is referenced: it keeps its definition by r, and r is defined by u. As recursive functions
+        // with the definition of u asserted again the solver does not find the model.
+        check("(set-simplifier recfun-finder)" + decls + "(declare-fun u (N) Bool)(declare-const b Bool)(declare-const c N)"
+              "(assert (forall ((x N) (y N)) (= (r x y) (or b (u x)))))(assert (forall ((x N)) (= (u x) (r A x))))"
+              "(assert (select (_ as-array u) c))(check-sat)(eval (u c))", "sat\ntrue\n");
+        // The reference comes in a later round: the definition of f by the recursive function is asserted again,
+        // and the simplifier does not rename f in it
+        check(rf + "(push)" + a_5 + "(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        // the definition of the trail has the arguments of g in their order: (g 5 1) is 51
+        std::string rg = "(set-simplifier recfun-finder)(declare-fun g (Int Int) Int)(declare-const h (Array Int Int Int))"
+            "(assert (forall ((i Int) (j Int)) (= (g i j) (ite (<= i 0) j (g (- i 1) (+ j 10))))))";
+        check(rg + "(push)(assert (= h (_ as-array g)))(assert (= (select h 5 1) 15))(check-sat)(pop)(check-sat)", "unsat\nsat\n");
+        // The pre-processing of the sat.smt solver eliminates macros with smt.macro_finder.
+        // The solver and its pre-processing are set up when the script starts: the parameters are set before.
+        scoped_macro_params _restore;
+        Z3_global_param_set("sat.smt", "true");
+        Z3_global_param_set("smt.macro_finder", "true");
+        std::string guarded = decls_f + "(declare-const p Bool)" + def_f;
+        check(guarded + "(push)(assert (=> p (= (select (_ as-array f) 0) 5)))(check-sat-assuming (p))(check-sat)(pop)(check-sat)",
+              "unsat\nsat\nsat\n");
+        check(guarded + "(push)(assert (= (select a 0) 7))(assert (=> p (= (select ((_ map f) a) 0) 5)))(check-sat-assuming (p))"
+              "(check-sat)(pop)(check-sat)", "unsat\nsat\nsat\n");
+    }
+
+    // A solver that the API extends by a simplifier. The reference to r comes in a scope, after r is eliminated,
+    // and it is the parameter of a parameter: tc is the closure of the closure of r.
+    void tst_api_simplifier() {
+        Z3_config cfg = Z3_mk_config();
+        Z3_set_param_value(cfg, "rlimit", "1000000");
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        Z3_symbol s_name = Z3_mk_string_symbol(ctx, "S");
+        Z3_sort S = Z3_mk_uninterpreted_sort(ctx, s_name);
+        Z3_sort dom[2] = { S, S };
+        Z3_func_decl r = Z3_mk_func_decl(ctx, Z3_mk_string_symbol(ctx, "r"), 2, dom, Z3_mk_bool_sort(ctx));
+        Z3_symbol decl_names[2] = { Z3_mk_string_symbol(ctx, "r"), Z3_mk_string_symbol(ctx, "tc") };
+        Z3_func_decl parser_decls[2] = { r, Z3_mk_transitive_closure(ctx, Z3_mk_transitive_closure(ctx, r)) };
+        // the only edge of r is x -> x
+        Z3_ast_vector fmls = Z3_parse_smtlib2_string(ctx,
+            "(declare-const x S)(declare-const y S)"
+            "(assert (forall ((a S) (b S)) (= (r a b) (and (= a x) (= b x)))))(assert (distinct x y))(assert (tc x y))",
+            1, &s_name, &S, 2, decl_names, parser_decls);
+        Z3_ast_vector_inc_ref(ctx, fmls);
+        ENSURE(Z3_get_error_code(ctx) == Z3_OK);
+        ENSURE(Z3_ast_vector_size(ctx, fmls) == 3);
+        Z3_solver s0 = Z3_mk_simple_solver(ctx);
+        Z3_solver_inc_ref(ctx, s0);
+        Z3_simplifier simp = Z3_mk_simplifier(ctx, "elim-predicates");
+        Z3_simplifier_inc_ref(ctx, simp);
+        Z3_solver s = Z3_solver_add_simplifier(ctx, s0, simp);
+        Z3_solver_inc_ref(ctx, s);
+        Z3_solver_assert(ctx, s, Z3_ast_vector_get(ctx, fmls, 0));
+        Z3_solver_assert(ctx, s, Z3_ast_vector_get(ctx, fmls, 1));
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+        Z3_solver_push(ctx, s);
+        Z3_solver_assert(ctx, s, Z3_ast_vector_get(ctx, fmls, 2));
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_FALSE);
+        Z3_solver_pop(ctx, s, 1);
+        ENSURE(Z3_solver_check(ctx, s) == Z3_L_TRUE);
+        Z3_solver_dec_ref(ctx, s);
+        Z3_simplifier_dec_ref(ctx, simp);
+        Z3_solver_dec_ref(ctx, s0);
+        Z3_ast_vector_dec_ref(ctx, fmls);
+        Z3_del_context(ctx);
+    }
+
     // The formulas are built by the API: the closure of a closure refers to r through the parameter of a parameter,
     // it has no SMT-LIB syntax. ref is the formula that refers to r, tc is the closure of the closure of r.
     // tracked: the assertions are tracked by the Booleans p and q. The simplifier replaces the tracked implications
@@ -316,10 +516,13 @@ namespace {
 }
 
 void tst_macro_decl_parameter() {
+    scoped_memory_max_size _memory("1024");
     tst_smt();
     tst_tactics();
     tst_reduce_args();
     tst_incremental();
+    tst_simplifier();
+    tst_api_simplifier();
     tst_api(nullptr, false, "(tc x y)");
     // the body of a recursive function refers to r through the parameter of a parameter
     tst_api(nullptr, false, "(>= n 0) (<= n 2) (reach x n)",
