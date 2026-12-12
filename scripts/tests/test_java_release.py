@@ -169,10 +169,18 @@ class JavaReleaseWorkflowTests(unittest.TestCase):
     def test_release_publisher_does_not_require_java_packages(self):
         self.check_publisher_outputs('release.yml', 'publish-github')
 
+    def test_release_publisher_collects_verified_java_packages(self):
+        self.check_publisher_outputs(
+            'release.yml', 'publish-github',
+            java_packages=['z3-5.3.2-java.jar',
+                           'z3-5.3.2-java-provenance.json',
+                           'z3-5.3.2-java-validation.json',
+                           'z3-5.3.2-java-SHA256SUMS'])
+
     def test_nightly_publisher_does_not_require_java_packages(self):
         self.check_publisher_outputs('nightly.yml', 'deploy-nightly')
 
-    def check_publisher_outputs(self, workflow_name, publisher_name):
+    def check_publisher_outputs(self, workflow_name, publisher_name, java_packages=()):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / '.github/workflows' / workflow_name).read_text(encoding='utf-8')
         publisher = workflow.split(f'  {publisher_name}:\n', 1)[1]
@@ -205,12 +213,17 @@ class JavaReleaseWorkflowTests(unittest.TestCase):
                 path = directory / 'tmp' / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b'collector fixture')
+            for name in java_packages:
+                path = directory / 'tmp' / 'java-release-packages' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'collector fixture')
             path = directory / 'collect.sh'
             path.write_text('#!/usr/bin/env bash\nset -eo pipefail\n' + script, encoding='utf-8', newline='\n')
             result = subprocess.run([bash, path.name], cwd=directory, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             actual = (directory / 'selected.bin').read_bytes().decode().rstrip('\0').split('\0')
-            self.assertEqual(set(actual), {'tmp/' + name for name in selected})
+            self.assertEqual(set(actual), {'tmp/' + name for name in selected}
+                             | {'tmp/java-release-packages/' + name for name in java_packages})
 
 
 if __name__ == '__main__':
