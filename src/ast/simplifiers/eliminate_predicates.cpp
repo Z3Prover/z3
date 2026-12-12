@@ -523,7 +523,7 @@ void eliminate_predicates::try_find_macro(clause& cl) {
             if (occurs(f, y))
                 continue;
             unsigned j = 0;
-            for (expr* arg2 : *head) {
+            for (expr* arg2 : *to_app(x)) {
                 ++j;
                 if (i == j)
                     continue;
