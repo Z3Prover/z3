@@ -19,15 +19,96 @@ function read(filename, limit = 8 * 1024 * 1024) {
 }
 const json = filename => JSON.parse(read(filename).toString('utf8').replace(/^\uFEFF/, ''));
 const write = (filename, value) => fs.writeFileSync(filename, JSON.stringify(value, null, 2));
-function git(source, args, input) {
+function git(source, args, input, index) {
     return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {cwd: source, input,
-        env: trustedGitEnvironment(source), encoding: 'utf8', timeout: 30000,
+        env: {...trustedGitEnvironment(source), ...(index ? {GIT_INDEX_FILE: index} : {})},
+        encoding: 'utf8', timeout: 30000,
         maxBuffer: 12 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe']});
 }
 
 function allowed(name) {
     return /^fstar\/[A-Za-z][A-Za-z0-9_.-]*\.fsti?$/.test(name) ||
         ['fstar/tools/test_native_bridge.ml', 'fstar/tools/test_native_checker.py'].includes(name);
+}
+
+function treeFile(source, tree, name) {
+    const entry = git(source, ['ls-tree', tree, '--', name]).trim();
+    if (!entry) return null;
+    const match = /^100644 blob ([a-f0-9]{40})\t/.exec(entry);
+    requireCondition(match, 'Candidate file is not a regular non-executable source');
+    const text = git(source, ['cat-file', 'blob', match[1]]);
+    requireCondition(!text.includes('\0') && git(source, ['hash-object', '--stdin'], text).trim() === match[1],
+        'Candidate source must be lossless UTF-8 text');
+    return {sha: match[1], text, lines: text.match(/[^\n]*\n|[^\n]+$/g) || []};
+}
+
+function combinePatches(source, baseSha, directory, patches) {
+    const temporary = fs.mkdtempSync(path.join(directory, 'candidate-indexes-'));
+    const files = new Map();
+    try {
+        const index = path.join(temporary, 'index');
+        for (const candidate of [...patches].sort((a, b) => a.lane.localeCompare(b.lane))) {
+            git(source, ['read-tree', baseSha], undefined, index);
+            // Every original patch must apply independently to the same base, without a three-way merge.
+            git(source, ['apply', '--cached', '--whitespace=nowarn', '-'], candidate.patch, index);
+            const tree = git(source, ['write-tree'], undefined, index).trim();
+            for (const name of candidate.names) {
+                if (!files.has(name)) files.set(name, {base: treeFile(source, baseSha, name), versions: []});
+                const file = files.get(name), next = treeFile(source, tree, name), edits = [];
+                if (file.base && next) {
+                    const diff = git(source, ['diff', '--no-ext-diff', '--no-textconv', '--unified=0', baseSha, tree, '--', name]);
+                    for (const hunk of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+                        const count = Number(hunk[2] ?? 1), added = Number(hunk[4] ?? 1);
+                        const start = Number(hunk[1]) - (count ? 1 : 0);
+                        const newStart = Number(hunk[3]) - (added ? 1 : 0);
+                        requireCondition(start >= 0 && start + count <= file.base.lines.length &&
+                            newStart >= 0 && newStart + added <= next.lines.length, 'Invalid candidate edit range');
+                        edits.push({start, count, text: next.lines.slice(newStart, newStart + added).join('')});
+                    }
+                    requireCondition(edits.length > 0, 'Candidate file has no textual edits');
+                }
+                file.versions.push({next, edits});
+            }
+        }
+        git(source, ['read-tree', baseSha], undefined, index);
+        for (const [name, file] of files) {
+            let text;
+            if (!file.base || file.versions.some(v => !v.next)) {
+                requireCondition(new Set(file.versions.map(v => v.next?.sha ?? null)).size === 1,
+                    `Conflicting candidate creation or deletion: ${name}`);
+                if (!file.versions[0].next) {
+                    git(source, ['update-index', '--force-remove', '--', name], undefined, index);
+                    continue;
+                }
+                text = file.versions[0].next.text;
+            } else {
+                const groups = new Map();
+                for (const {edits} of file.versions) for (const edit of edits) {
+                    const key = `${edit.start}:${edit.count}`;
+                    if (!groups.has(key)) groups.set(key, {...edit, additions: new Set()});
+                    const group = groups.get(key);
+                    if (group.additions.has(edit.text)) continue;
+                    requireCondition(!group.additions.size || (!edit.count &&
+                        ['fstar/tools/test_native_bridge.ml', 'fstar/tools/test_native_checker.py'].includes(name)),
+                    `Conflicting candidate edits: ${name}`);
+                    group.additions.add(edit.text);
+                }
+                const edits = [...groups.values()].sort((a, b) => a.start - b.start || a.count - b.count);
+                const result = []; let cursor = 0;
+                for (const edit of edits) {
+                    requireCondition(edit.start >= cursor, `Overlapping candidate edits: ${name}`);
+                    result.push(file.base.lines.slice(cursor, edit.start).join(''), ...edit.additions);
+                    cursor = edit.start + edit.count;
+                }
+                result.push(file.base.lines.slice(cursor).join(''));
+                text = result.join('');
+            }
+            const blob = git(source, ['hash-object', '-w', '--stdin'], text).trim();
+            git(source, ['update-index', '--add', '--cacheinfo', `100644,${blob},${name}`], undefined, index);
+        }
+        const tree = git(source, ['write-tree'], undefined, index).trim();
+        return Buffer.from(git(source, ['diff', '--binary', '--no-ext-diff', baseSha, tree, '--', 'fstar']));
+    } finally { fs.rmSync(temporary, {recursive: true, force: true}); }
 }
 
 async function noOtherRound(github, sourceRun) {
@@ -76,10 +157,10 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
     const candidates = report.lanes.filter(l => l.outcome.validation_passed);
     for (const lane of report.lanes) {
         const matches = data.jobs.filter(j => j.name.split(' / ').at(-1).startsWith(`${lane.id} on `));
-        requireCondition(matches.length === 1 && [
-            'Prepare verified native checker without inference',
-            'Scan the assigned scope and pin one reproducible PARTIAL benchmark',
-        ].every(name => matches[0].steps.some(s => s.name === name && s.conclusion === 'success')),
+        requireCondition(matches.length === 1 && matches[0].steps.some(s =>
+            s.name === 'Prepare verified native checker without inference' && s.conclusion === 'success') &&
+            (!lane.outcome.validation_passed || matches[0].steps.some(s =>
+                s.name === 'Scan the assigned scope and pin one reproducible PARTIAL benchmark' && s.conclusion === 'success')),
         'Missing official baseline verification or reproduction');
         if (lane.outcome.validation_passed) requireCondition(matches[0].steps.some(s =>
             s.name === 'Retain verified candidate patch for pull request' && s.conclusion === 'success'),
@@ -89,9 +170,11 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
     const head = (await github.rest.repos.getCommit({...repo, ref: branch})).data.sha;
     requireCondition(head === baseSha && git(source, ['rev-parse', 'HEAD']).trim() === baseSha &&
         !git(source, ['status', '--porcelain']).trim(), 'Integration base moved or checkout is dirty');
-    const changes = [];
+    const changes = [], patches = [];
+    const candidateRoot = path.join(directory, 'candidates');
+    const singleArtifact = candidates.length === 1 && fs.readdirSync(candidateRoot).join() === 'change.patch';
     for (const lane of candidates) {
-        const folder = path.join(directory, 'candidates', `pulse-swarm-candidate-${lane.id}`);
+        const folder = singleArtifact ? candidateRoot : path.join(candidateRoot, `pulse-swarm-candidate-${lane.id}`);
         requireCondition(!fs.lstatSync(folder).isSymbolicLink() && fs.readdirSync(folder).join() === 'change.patch',
             'Unexpected candidate artifact files');
         const patch = read(path.join(folder, 'change.patch'), 3 * 1024 * 1024);
@@ -103,11 +186,13 @@ async function prepareIntegration({github, context, runId, attempt, baseSha, dir
         const summary = git(source, ['apply', '--summary', '-'], patch).trim();
         requireCondition(!summary || summary.split('\n').every(line =>
             /^(?:create|delete) mode 100644 /.test(line.trim())), 'Only regular non-executable candidate sources are eligible');
-        // No three-way merge: overlap or a changed base must fail closed.
-        git(source, ['update-index', '--refresh']);
-        git(source, ['apply', '--index', '--whitespace=nowarn', '-'], patch);
+        patches.push({lane: lane.id, patch, names});
         changes.push({lane: lane.id, patch_sha256: hash(patch), queries: lane.outcome.query_changes});
     }
+    const combined = combinePatches(source, baseSha, directory, patches);
+    requireCondition(combined.length > 0 && combined.length <= 3 * 1024 * 1024, 'Invalid combined candidate size');
+    git(source, ['update-index', '--refresh']);
+    git(source, ['apply', '--index', '--whitespace=nowarn', '-'], combined);
     const patch = Buffer.from(git(source, ['diff', '--binary', '--no-ext-diff', baseSha, '--', 'fstar']));
     requireCondition(patch.length > 0 && patch.length <= 3 * 1024 * 1024 &&
         git(source, ['ls-files', '--stage', '-z', '--', 'fstar']).split('\0').filter(Boolean)
@@ -143,8 +228,12 @@ function checkReplays(plan, before, after) {
     for (const change of plan.changes) for (const expected of change.queries) {
         const row = after.find(r => r.path === expected.path && r.sha256 === expected.sha256);
         const query = row?.queries.find(q => q.query === expected.query);
-        requireCondition(query?.solver === 'unsat' && query.pending <= expected.after_pending &&
-            (expected.after_verdict !== 'ACCEPT' || query.verdict === 'ACCEPT'),
+        const baseline = before.find(r => r.path === expected.path && r.sha256 === expected.sha256)
+            ?.queries.find(q => q.query === expected.query);
+        const reduction = expected.before_pending - expected.after_pending;
+        requireCondition(baseline?.solver === 'unsat' && query?.solver === 'unsat' &&
+            reduction > 0 && baseline.pending - query.pending >= reduction &&
+            ((expected.after_pending !== 0 && expected.after_verdict !== 'ACCEPT') || query.verdict === 'ACCEPT'),
         'Combined checker lost an individually validated improvement');
     }
     return progress;

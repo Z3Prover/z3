@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import time
 from types import SimpleNamespace
 
 from run_checker_regressions import file_sha256
@@ -123,11 +124,11 @@ def accepted_receipts(path, context, lane, inputs):
     return accepted
 
 
-def measure(checker, source, paths, output, commit, *, fair=False, replay_fn=replay):
+def measure(checker, source, paths, output, commit, *, fair=False, timeout_seconds=120, replay_fn=replay):
     args = SimpleNamespace(checker=checker, corpus=source, inputs=paths,
-                           corpus_commit=commit, output=output, max_cases=0, checker_arg=[] if fair else ['--readable'],
+                           corpus_commit=commit, output=output, max_cases=0, checker_arg=['--readable'],
                            solver_timeout_ms=10000, case_timeout_seconds=120,
-                           total_timeout_seconds=600 if fair else 120,
+                           total_timeout_seconds=600 if fair else timeout_seconds,
                            memory_limit_mb=4096, fair_share_timeout=fair)
     replay_fn(args)
     with (output / "results.jsonl").open(encoding="utf-8") as stream:
@@ -143,6 +144,7 @@ def measure(checker, source, paths, output, commit, *, fair=False, replay_fn=rep
 
 
 def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
+    deadline = time.monotonic() + 900
     root, source = root.resolve(), source.resolve()
     task = read_json(root / "task.json")
     if task.get("mode", "work") != "work":
@@ -172,6 +174,8 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
         inputs[name] = {**entry, "sha256": sha256}
     if not inputs:
         raise ValueError("The assigned benchmark scope is empty")
+    corpus = root / "build/inputs"
+    report = output / phase
 
     if phase == "baseline":
         context = {"protocol": 1, "checker_sources": task["checker_context"],
@@ -181,7 +185,7 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
                        "regressions": Path(__file__).with_name("run_checker_regressions.py"),
                        "bootstrap": root / "pulse-swarm-prepare-wsl.sh"}.items()},
                    "toolchain": toolchain_context(root, task),
-                   "checker_arguments": [], "solver_timeout_ms": 10000, "memory_limit_mb": 4096}
+                   "checker_arguments": ["--readable"], "solver_timeout_ms": 10000, "memory_limit_mb": 4096}
         accepted = accepted_receipts(root / "accepted-previous/accepted-benchmarks.json",
                                      context, task["lane"], inputs)
         archive = root / "accepted/accepted-benchmarks.json"
@@ -195,7 +199,7 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
         summary = {"assigned": len(inputs), "skipped_accepted": len(accepted),
                    "attempted": sum(row["outcome"] != "NOT_RUN" for row in rows),
                    "fresh": dict(statuses), "scope_complete": all(complete(row) for row in rows),
-                   "selected_partial": None}
+                   "selected_partial": None, "selection_attempts": []}
         target = None
         for row in rows:
             kind = classification(row)
@@ -211,26 +215,57 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
         partials = [row for row in rows if classification(row) == 'PARTIAL']
         if partials:
             previous = next((i for i, row in enumerate(partials) if row['path'] == task.get('previous_target')), -1)
-            target = partials[(previous + 1) % len(partials)]
+            start = (previous + 1) % len(partials)
+            partials = partials[start:] + partials[:start]
         ledger["accepted"] = list(accepted.values())
         write_json(archive, ledger)
         write_json(output / "scope/summary.json", summary)
         write_json(output / "selected-cases.json", [])
         write_json(output / "repair-selection.json", {"needs_repair": False})
-        if target is None:
+        if not partials:
             (output / "report.md").write_text(
                 "No complete PARTIAL benchmark was found. See scope/summary.json for all fresh attempts "
                 "and separately recorded historical ACCEPT skips; no repair is claimed.\n", encoding="utf-8")
             return
-        case = inputs[target["path"]]
-        summary["selected_partial"] = case["git_path"]
-        write_json(output / "scope/summary.json", summary)
-        task["repair_target"] = {"git_path": case["git_path"], "git_blob": case["git_blob"],
-                                 "sha256": case["sha256"],
-                                 "queries": [q for q in target["queries"] if q.get("verdict") == "PARTIAL"]}
-        task["scope_summary"] = summary
-        write_json(output / "selected-cases.json", [case])
-        write_json(root / "task.json", task)
+        for index, candidate in enumerate(partials, 1):
+            budget = int(min(120, deadline - time.monotonic()))
+            if budget <= 0:
+                break
+            case = inputs[candidate["path"]]
+            summary["selected_partial"] = case["git_path"]
+            task["repair_target"] = {"git_path": case["git_path"], "git_blob": case["git_blob"],
+                                     "sha256": case["sha256"],
+                                     "queries": [q for q in candidate["queries"] if q.get("verdict") == "PARTIAL"]}
+            task["scope_summary"] = summary
+            write_json(output / "selected-cases.json", [case])
+            write_json(root / "task.json", task)
+            staged = corpus / case["git_path"]
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(benchmark_root / case["git_path"], staged)
+            attempt = report / "selection-attempts" / f"{index:03d}"
+            rows, reproduced_selection = measure(
+                checker, corpus, [staged], attempt, task["corpus_sha"],
+                timeout_seconds=budget, replay_fn=replay_fn)
+            if rows[0]["sha256"] != case["sha256"]:
+                raise ValueError("Pinned repair benchmark changed")
+            if reproduced_selection["checker_sha256"] != selection["checker_sha256"]:
+                raise ValueError("Pinned baseline checker changed during reproduction")
+            reproduced = complete(rows[0]) and rows[0]["queries"] == candidate["queries"]
+            summary["selection_attempts"].append({
+                "git_path": case["git_path"], "classification": classification(rows[0]),
+                "reproduced": reproduced})
+            write_json(output / "scope/summary.json", summary)
+            write_json(root / "task.json", task)
+            if reproduced:
+                target = candidate
+                shutil.copytree(attempt, report / "replay")
+                break
+        if target is None:
+            (output / "report.md").write_text(
+                "No selected PARTIAL benchmark reproduced exactly within the scope budget. "
+                "See scope/summary.json and baseline/selection-attempts for retained replay evidence; "
+                "inference is blocked and no repair is claimed.\n", encoding="utf-8")
+            raise ValueError("The selected PARTIAL queries did not reproduce within the scope budget")
     else:
         cases = read_json(output / "selected-cases.json")
         if len(cases) != 1 or cases[0]["git_path"] != task["repair_target"]["git_path"]:
@@ -239,16 +274,14 @@ def run(root, source, phase="baseline", *, corpus=None, replay_fn=replay):
         if case["sha256"] != task["repair_target"]["sha256"]:
             raise ValueError("Pinned repair benchmark changed")
 
-    corpus = root / "build/inputs"
-    staged = corpus / case["git_path"]
-    staged.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(benchmark_root / case["git_path"], staged)
-    report = output / phase
-    rows, _ = measure(checker, corpus, [staged], report / "replay", task["corpus_sha"], replay_fn=replay_fn)
-    if not complete(rows[0]):
-        raise ValueError("The selected PARTIAL benchmark did not complete its pinned replay")
-    if phase == "baseline" and rows[0]["queries"] != target["queries"]:
-        raise ValueError("The selected PARTIAL queries did not reproduce")
+        staged = corpus / case["git_path"]
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(benchmark_root / case["git_path"], staged)
+        rows, _ = measure(checker, corpus, [staged], report / "replay", task["corpus_sha"], replay_fn=replay_fn)
+        if rows[0]["sha256"] != case["sha256"]:
+            raise ValueError("Pinned repair benchmark changed")
+        if not complete(rows[0]):
+            raise ValueError("The selected PARTIAL benchmark did not complete its pinned replay")
     for name in ("summary.json", "results.jsonl", "selection.json"):
         shutil.copyfile(report / "replay" / name, report / name)
     write_json(report / "build-passed.json", {"source_sha": task["source_sha"], "phase": phase,

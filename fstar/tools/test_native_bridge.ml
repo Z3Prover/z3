@@ -55,6 +55,110 @@ let document text =
   let assertions, proof = unsat text in
   B.marshal assertions proof
 
+let proof_only_division_alias () =
+  let real = A.SortApp (A.RealSymbol, []) in
+  let div = Z3SortedReal.real_divide_decl in
+  let alias = { div with A.decl_name = "fresh-division"; interp = None } in
+  let constant name = A.App ({ A.decl_name = name; domain = []; range = real;
+                             interp = None; int_params = [] }, []) in
+  let x = constant "x" and d = constant "d" in
+  let left = A.App (div, [x; d]) and right = A.App (alias, [x; d]) in
+  let equation = R.mk_eq_expr left right in
+  let entry rule premise_ids formula = { P.rule; premise_ids; formula } in
+  let make assertions entries =
+    { P.declarations = []; expressions = []; assertions; entries;
+      root = Z.of_int (List.length entries - 1) } in
+  let schema = { S.sorts = []; cases = [] } in
+  let partial doc =
+    match SP.check_document_epsilon schema doc with
+    | Some n -> Z.gt n Z.zero | None -> false in
+  let reflexive = R.mk_eq_expr left left in
+  let negative = R.mk_not_expr reflexive in
+  let positive = make [negative]
+      [entry (U.Unverified "th-lemma") [] equation;
+       entry U.Symmetry [Z.zero] (R.mk_eq_expr right left);
+       entry U.Transitivity [Z.zero; Z.one] reflexive;
+       entry U.Asserted [] negative;
+       entry U.UnitResolution [Z.of_int 2; Z.of_int 3] R.false_expr] in
+  require (partial positive) "alias fixture did not exercise a pending step";
+  let specialized = B.specialize_real_division_alias positive in
+  require (specialized.P.assertions == positive.P.assertions &&
+           specialized.P.root = positive.P.root &&
+           List.map (fun e -> e.P.premise_ids) specialized.P.entries =
+             List.map (fun e -> e.P.premise_ids) positive.P.entries)
+    "proof specialization changed inputs or proof indexing";
+  require (SP.check_document_epsilon schema specialized = Some Z.zero)
+    "a fresh division alias did not replay";
+  let int_s = Z3LinearArithmeticAst.int_s in
+  let quotient = Z3SortedIntDivision.quotient_decl in
+  let int_alias = { quotient with A.decl_name = "fresh-int-division"; interp = None } in
+  let int_constant name = A.App ({ A.decl_name = name; domain = []; range = int_s;
+                                 interp = None; int_params = [] }, []) in
+  let ix = int_constant "ix" and id = int_constant "id" in
+  let int_equation = R.mk_eq_expr (A.App (quotient, [ix; id]))
+      (A.App (int_alias, [ix; id])) in
+  let combined = { positive with P.root = Z.succ positive.P.root;
+    P.entries = entry (U.Unverified "th-lemma") [] int_equation ::
+      List.map (fun e -> { e with P.premise_ids = List.map Z.succ e.P.premise_ids })
+        positive.P.entries } in
+  require (partial (B.specialize_real_division_alias combined) &&
+           partial (B.eliminate_division_alias combined))
+    "mixed alias fixture did not require both typed reconstruction paths";
+  let reconstructed = B.reconstruct_division_aliases combined in
+  require (reconstructed.P.assertions == combined.P.assertions &&
+           reconstructed.P.root = combined.P.root &&
+           SP.check_document_epsilon schema reconstructed = Some Z.zero)
+    "composed Real and Int division-alias reconstruction did not replay";
+  let input_equation = R.mk_not_expr equation in
+  let collision = make [input_equation]
+      [entry (U.Unverified "th-lemma") [] equation;
+       entry U.Asserted [] input_equation;
+       entry U.UnitResolution [Z.zero; Z.one] R.false_expr] in
+  require (B.specialize_real_division_alias collision = collision && partial collision)
+    "specialization refuted satisfiable inputs mentioning the alias";
+  let different = A.App (div, [d; x]) in
+  let false_equation = R.mk_eq_expr left different in
+  let false_input = R.mk_not_expr false_equation in
+  let false_certificate = make [false_input]
+      [entry (U.Unverified "th-lemma") [] equation;
+       entry U.Symmetry [Z.zero] (R.mk_eq_expr right different);
+       entry U.Transitivity [Z.zero; Z.one] false_equation;
+       entry U.Asserted [] false_input;
+       entry U.UnitResolution [Z.of_int 2; Z.of_int 3] R.false_expr] in
+  require (partial (B.specialize_real_division_alias false_certificate))
+    "specialization accepted a false symmetry with a fresh alias";
+  let malformed =
+    [R.mk_eq_expr left (A.App (alias, [d; x]));
+     R.mk_eq_expr left (A.App ({ alias with A.int_params = [Z.one] }, [x; d]));
+     R.mk_eq_expr left (A.App ({ alias with A.range = A.SortApp (A.IntSymbol, []) }, [x; d]));
+     R.mk_eq_expr (A.App ({ div with A.interp = None }, [x; d])) right;
+     A.App ({ (R.eq_decl real) with A.interp = None }, [left; right])] in
+  List.iter (fun formula ->
+      require (B.real_division_alias formula = None)
+        "malformed division alias was recognized";
+      let negative = R.mk_not_expr formula in
+      let doc = make [negative]
+          [entry (U.Unverified "th-lemma") [] formula;
+           entry U.Asserted [] negative;
+           entry U.UnitResolution [Z.zero; Z.one] R.false_expr] in
+      require (SP.check_document_epsilon schema (B.specialize_real_division_alias doc) <> Some Z.zero)
+        "malformed division alias yielded a checked refutation") malformed;
+  let forward = { positive with P.entries =
+      entry (U.Unverified "th-lemma") [Z.one] equation :: List.tl positive.P.entries } in
+  require (SP.check_document_epsilon schema (B.specialize_real_division_alias forward) = None)
+    "specialization hid a forward premise";
+  let scoped = A.Quantifier (A.Forall_k, [real], A.SortApp (A.BoolSymbol, []),
+      R.mk_eq_expr (A.App (alias, [A.Var (Z.zero, real); d]))
+        (A.App (div, [A.Var (Z.zero, real); d]))) in
+  require (B.specialize_real_expression alias scoped =
+      A.Quantifier (A.Forall_k, [real], A.SortApp (A.BoolSymbol, []),
+        R.mk_eq_expr (A.App (div, [A.Var (Z.zero, real); d]))
+          (A.App (div, [A.Var (Z.zero, real); d]))))
+    "proof specialization changed a binder index or scope";
+  let hidden_collision = make [scoped] positive.P.entries in
+  require (B.specialize_real_division_alias hidden_collision = hidden_collision)
+    "freshness did not inspect a quantified input"
+
 let shared_expressions () =
   let c = context () in
   let assertions = parse c
@@ -1696,6 +1800,135 @@ let sorted_integer_product_equality_clauses () =
     "(declare-const x Real)(declare-const y Real)" ""
     "(or (= (* x y) (* 2.0 y)) (not (<= x 2.0)) (not (>= x 2.0)))"
 
+let sorted_integer_crossed_products () =
+  let schema = { S.sorts = []; cases = [] } in
+  let sort = A.SortApp (A.IntSymbol, []) in
+  let variable name =
+    A.App ({ A.decl_name = name; domain = []; range = sort;
+             interp = None; int_params = [] }, []) in
+  let x = variable "x" and y = variable "y" in
+  let a = variable "a" and b = variable "b" in
+  let mul = { A.decl_name = "*"; domain = [sort; sort]; range = sort;
+              interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } in
+  let times x y = A.App (mul, [x; y]) in
+  let le x y = SP.int_le x y and ge x y = SP.int_ge x y in
+  let p = times x a and q = times b x in
+  let facts = [le a b; ge a b; R.mk_not_expr (ge p q)] in
+  require (SP.congruent_int_products facts p q) "crossed product congruence rejected";
+  require (SP.congruent_int_products facts q p) "reverse crossed product congruence rejected";
+  let node = { U.kind = U.Unverified "th-lemma"; conclusion = U.Holds R.false_expr;
+               premises = List.map (fun e -> { U.conclusion = U.Holds e; hypotheses = [e] }) facts } in
+  require (match SP.check_node_cached schema [] node with
+    | Some (fact, pending) -> Z.equal pending Z.zero && fact.U.hypotheses = facts
+    | None -> false) "crossed product certificate remained pending or lost hypotheses";
+  require (not (SP.congruent_int_products [le a b; R.mk_not_expr (ge p q)] p q))
+    "one-sided factor bound accepted as equality";
+  require (not (SP.congruent_int_products [le a b; ge a b] p q))
+    "consistent product certificate accepted as a contradiction";
+  require (not (SP.congruent_int_products facts p (times b y)))
+    "different common factor accepted";
+  let fake = { mul with A.interp = None } in
+  require (not (SP.congruent_int_products facts (A.App (fake, [x; a])) (A.App (fake, [b; x]))))
+    "uninterpreted multiplication accepted";
+  require (not (SP.congruent_int_products facts
+    (times (A.Var (Z.zero, sort)) a) (times b (A.Var (Z.zero, sort)))))
+    "out-of-scope factor accepted"
+
+let sorted_integer_ordered_products () =
+  let sort = A.SortApp (A.IntSymbol, []) in
+  let variable name =
+    A.App ({ A.decl_name = name; domain = []; range = sort;
+             interp = None; int_params = [] }, []) in
+  let x = variable "x" and y = variable "y" in
+  let a = variable "a" and b = variable "b" in
+  let mul = { A.decl_name = "*"; domain = [sort; sort]; range = sort;
+              interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } in
+  let times x y = A.App (mul, [x; y]) in
+  List.iter (fun (p, q) ->
+    let facts = [SP.int_ge x SP.int_zero; SP.int_le a b;
+                 R.mk_not_expr (SP.int_le p q)] in
+    require (SP.ordered_int_products facts p q) "product order was not lifted";
+    let node = { U.kind = U.Unverified "th-lemma"; conclusion = U.Holds R.false_expr;
+                 premises = List.map (fun e -> { U.conclusion = U.Holds e; hypotheses = [e] }) facts } in
+    require (match SP.check_node_cached { S.sorts = []; cases = [] } [] node with
+      | Some (fact, pending) -> Z.equal pending Z.zero && fact.U.hypotheses = facts
+      | None -> false) "ordered product certificate remained pending or lost hypotheses"
+  ) [times x a, times x b; times a x, times b x;
+     times x a, times b x; times a x, times x b];
+  let p = times x a and q = times b x in
+  let contradiction = R.mk_not_expr (SP.int_le p q) in
+  let facts = [SP.int_ge x SP.int_zero; SP.int_le a b; contradiction] in
+  require (SP.ordered_int_products (SP.int_le x SP.int_zero :: facts) p q)
+    "zero common multiplier was rejected";
+  require (not (SP.ordered_int_products [SP.int_le a b; contradiction] p q))
+    "missing multiplier sign was accepted";
+  require (not (SP.ordered_int_products
+    [SP.int_le x SP.int_minus_one; SP.int_le a b; contradiction] p q))
+    "negative multiplier preserved order";
+  require (not (SP.ordered_int_products [SP.int_ge x SP.int_zero; contradiction] p q))
+    "missing factor order was accepted";
+  require (not (SP.ordered_int_products [SP.int_ge x SP.int_zero; SP.int_le a b] p q))
+    "consistent product bounds were treated as a contradiction";
+  require (not (SP.ordered_int_products facts p (times b y)))
+    "different common multipliers were accepted";
+  let fake = { mul with A.interp = None } in
+  require (not (SP.ordered_int_products facts (A.App (fake, [x; a])) (A.App (fake, [b; x]))))
+    "uninterpreted multiplication was accepted";
+  let real_sort = A.SortApp (A.RealSymbol, []) in
+  let wrong_sort = { mul with A.domain = [real_sort; real_sort]; range = real_sort } in
+  require (not (SP.ordered_int_products facts
+    (A.App (wrong_sort, [x; a])) (A.App (wrong_sort, [b; x]))))
+    "ill-sorted multiplication was accepted";
+  require (not (SP.ordered_int_products facts
+    (times (A.Var (Z.zero, sort)) a) (times b (A.Var (Z.zero, sort)))))
+    "unbound multiplier was accepted";
+  let check = check_sorted_product_clause in
+  let header = "(declare-const x Int)(declare-const a Int)(declare-const b Int)" in
+  check true (US.Unverified "assumed:nlsat") header ""
+    "(or (not (>= x 0)) (not (<= a b)) (<= (* x a) (* b x)))";
+  check false (US.Unverified "assumed:nlsat") header ""
+    "(or (not (<= x (- 1))) (not (<= a b)) (<= (* x a) (* b x)))";
+  check false (US.Unverified "assumed:nlsat") header ""
+    "(or (not (<= a b)) (<= (* x a) (* b x)))"
+
+let sorted_integer_negative_double_gap () =
+  let check = check_sorted_product_clause in
+  let header = "(declare-const x Int)(declare-const y Int)" in
+  let rule = US.Unverified "assumed:nlsat" in
+  List.iter (fun product ->
+    check true rule header ""
+      ("(or (not (>= x 1)) (<= " ^ product ^ " (* (- 2) x)) (>= " ^
+       product ^ " (* (- 1) x)))")
+  ) ["(* x y)"; "(* y x)"];
+  check true rule header "(assert (>= x 1))"
+    "(or (<= (* x y) (* (- 2) x)) (>= (* x y) (* (- 1) x)))";
+  check false rule header ""
+    "(or (not (>= x 1)) (< (* x y) (* (- 2) x)) (>= (* x y) (* (- 1) x)))";
+  check false rule header ""
+    "(or (not (>= x 1)) (<= (* x y) (* (- 2) x)) (>= (* x y) 0))";
+  check false rule "(declare-const x Real)(declare-const y Real)" ""
+    "(or (not (>= x 1.0)) (<= (* x y) (* (- 2.0) x)) (>= (* x y) (* (- 1.0) x)))";
+  let sort = A.SortApp (A.IntSymbol, []) in
+  let variable name = A.App ({ A.decl_name = name; domain = []; range = sort;
+                              interp = None; int_params = [] }, []) in
+  let x = variable "x" and y = variable "y" in
+  let mul = { A.decl_name = "*"; domain = [sort; sort]; range = sort;
+              interp = Some Z3OperatorTags.op_arith_mul; int_params = [] } in
+  let test f x y =
+    let p = A.App (f, [x; y]) in
+    let twice = A.App (f, [SP.int_constant (Z.of_int (-2)); x]) in
+    let neg = A.App (f, [SP.int_minus_one; x]) in
+    let facts = [SP.int_ge x SP.int_one; R.mk_not_expr (SP.int_le p twice);
+                 R.mk_not_expr (SP.int_ge p neg)] in
+    SP.negative_double_int_product_gap facts p true in
+  require (test mul x y) "strict negative double-multiple gap was not checked";
+  require (not (test { mul with A.interp = None } x y))
+    "uninterpreted multiplication admitted a discrete-multiple gap";
+  require (not (test { mul with A.domain = [A.bool_sort; sort] } x y))
+    "ill-sorted multiplication admitted a discrete-multiple gap";
+  require (not (test mul (A.Var (Z.zero, sort)) y))
+    "unbound factor admitted a discrete-multiple gap"
+
 let sorted_integer_congruent_products () =
   let check = check_sorted_product_clause in
   let rule = US.Unverified "th-lemma" in
@@ -1992,6 +2225,9 @@ let sorted_real_product_signs () =
     if expected then (
       require (K.check_document_epsilon schema { doc with PS.assertions = [] } = None)
         "Real positive-product document accepted missing assertions";
+      let malformed = { final with PS.premise_ids = [doc.PS.root] } in
+      require (K.check_document_epsilon schema { doc with PS.entries = entries @ [malformed] } = None)
+        "Real positive-product document accepted a self premise";
       let premise formula = { US.conclusion = US.Holds formula; hypotheses = [List.hd facts] } in
       let node = { US.kind = final.PS.rule; conclusion = US.Holds R.false_expr;
                    premises = List.map premise facts } in
@@ -2007,6 +2243,12 @@ let sorted_real_product_signs () =
   check true (declarations ^
     "(assert (>= c 0))(assert (not (>= (+ c (* (- 1) x)) 0)))\
      (assert (not (<= y 0)))(assert (<= (* x y) 0))");
+  let nested = declarations ^ "(declare-const t Real)" ^
+    "(assert (>= c 0))(assert (not (<= x 0)))\
+     (assert (>= (+ t (* (- 1) (* y x))) 0))\
+     (assert (>= (+ c (* (- 1) t)) 0))(assert (<= c 0))" in
+  check true (nested ^ "(assert (not (>= (+ c (* (- 1) y)) 0)))");
+  check false (nested ^ "(assert (>= y 0))");
   check false (declarations ^
     "(assert (>= x 0))(assert (> y 0))(assert (<= (* x y) 0))");
   check false (declarations ^
@@ -2127,6 +2369,96 @@ let sorted_real_order_clauses () =
   let huge = deep 200_000 a_const a_const in
   require (not (K.real_order_clause huge) && not (K.real_order schema (node huge)))
     "a 200,000-deep Real clause was admitted"
+
+let fresh_division_alias_reconstruction () =
+  let int_s = Z3LinearArithmeticAst.int_s in
+  let quotient = Z3SortedIntDivision.quotient_decl in
+  let alias = { quotient with A.decl_name = "fresh-division-choice"; interp = None } in
+  let constant name = A.App ({
+    A.decl_name = name; domain = []; range = int_s; interp = None; int_params = []
+  }, []) in
+  let x = constant "alias-x" and d = constant "alias-d" in
+  let q = A.App (quotient, [x; d]) and f = A.App (alias, [x; d]) in
+  let eq a b = R.mk_eq_expr a b in
+  let entry rule formula premise_ids = { P.rule; formula; premise_ids } in
+  let alias_entry = entry (U.Unverified "th-lemma") (eq q f) [] in
+  let reflexive = eq q q in
+  let negative = R.mk_not_expr reflexive in
+  let schema = { S.sorts = []; cases = [] } in
+  let doc = {
+    P.declarations = []; expressions = []; assertions = [negative];
+    entries = [
+      alias_entry;
+      entry U.Symmetry (eq f q) [Z.zero];
+      entry U.Transitivity reflexive [Z.zero; Z.one];
+      entry U.Asserted negative [];
+      entry U.UnitResolution R.false_expr [Z.of_int 2; Z.of_int 3]
+    ];
+    root = Z.of_int 4
+  } in
+  require (SP.check_document_epsilon schema doc = Some Z.one)
+    "the original auxiliary equality must not be a semantic theorem";
+  let repaired = B.eliminate_division_alias doc in
+  require (repaired.P.assertions == doc.P.assertions &&
+           repaired.P.root = doc.P.root &&
+           List.map (fun e -> e.P.premise_ids) repaired.P.entries =
+           List.map (fun e -> e.P.premise_ids) doc.P.entries &&
+           SP.check_document_epsilon schema repaired = Some Z.zero)
+    "fresh division-alias reconstruction did not replay the complete certificate";
+  require (B.division_alias {alias_entry with P.formula = eq f q} <> None)
+    "a reversed division alias was not recognized";
+  let instance = entry (U.QuantifierInstantiation [f]) R.true_expr [] in
+  let binder = U.QuantifierIntroduction {
+    U.binder_entries = [{ U.binder_name = "refl"; binder_formula = eq f f;
+      binder_premises = []; binder_sorts = Some [int_s; A.bool_sort] }];
+    binder_root = Z.zero
+  } in
+  let extra = {doc with P.entries = alias_entry :: instance ::
+      [entry binder (eq f f) []]} in
+  (match (B.eliminate_division_alias extra).P.entries with
+   | [_; {P.rule = U.QuantifierInstantiation [arg]; _};
+      {P.rule = U.QuantifierIntroduction cert; _}] ->
+     require (arg = q && (List.hd cert.U.binder_entries).U.binder_formula = reflexive &&
+              (List.hd cert.U.binder_entries).U.binder_sorts = Some [int_s; A.bool_sort])
+       "alias reconstruction lost instantiation terms or binder scope"
+   | _ -> failwith "alias reconstruction changed the certificate shape");
+  let bound = A.Var (Z.one, int_s) in
+  let bound_alias = A.App (alias, [bound; d]) in
+  let bound_division = A.App (quotient, [bound; d]) in
+  let quantified e =
+    A.Quantifier (A.Forall_k, [int_s; A.bool_sort], A.bool_sort, eq e e) in
+  let under_binders = {doc with P.entries = [
+    alias_entry; entry U.Reflexivity (quantified bound_alias) []
+  ]} in
+  require ((List.nth (B.eliminate_division_alias under_binders).P.entries 1).P.formula =
+           quantified bound_division)
+    "division-alias substitution captured a heterogeneous bound variable";
+  List.iter (fun (name, formula) ->
+    require (B.division_alias {alias_entry with P.formula} = None)
+      ("malformed division alias recognized: " ^ name))
+    ["swapped-operands", eq q (A.App (alias, [d; x]));
+     "wrong-operator", eq (A.App ({quotient with A.interp = None}, [x; d])) f;
+     "tagged-alias", eq q (A.App ({alias with A.interp = quotient.A.interp}, [x; d]));
+     "parameters", eq q (A.App ({alias with A.int_params = [Z.one]}, [x; d]));
+     "wrong-sort", eq q (A.App ({alias with A.range = A.bool_sort}, [x; d]));
+     "open-scope", eq (A.App (quotient, [A.Var (Z.zero, int_s); d]))
+        (A.App (alias, [A.Var (Z.zero, int_s); d]))];
+  require (B.division_alias {alias_entry with P.premise_ids = [Z.zero]} = None)
+    "an alias with an unexpected premise was recognized";
+  let constrained = {doc with P.assertions = [R.mk_not_expr (eq q f)]} in
+  require (B.eliminate_division_alias constrained = constrained &&
+           SP.check_document_epsilon schema (B.eliminate_division_alias constrained) <> Some Z.zero)
+    "an input-constrained function was unsoundly eliminated";
+  let false_neighbor = {doc with P.assertions = []; P.entries = [
+    alias_entry; entry (U.Unverified "th-lemma") R.false_expr [Z.zero]
+  ]; P.root = Z.one} in
+  require (SP.check_document_epsilon schema (B.eliminate_division_alias false_neighbor) <> Some Z.zero)
+    "alias reconstruction certified a false near-neighbor";
+  let malformed = {doc with P.entries = [
+    alias_entry; entry U.UnitResolution R.false_expr [Z.of_int 2]
+  ]; P.root = Z.one} in
+  require (SP.check_document_epsilon schema (B.eliminate_division_alias malformed) = None)
+    "alias reconstruction bypassed a forward premise index"
 
 (* Guarded Int div/mod clauses (Z3SortedProof.division_clause, the Sorted Int division laws of
    Z3SortedIntDivision): the producer's premise-free th-lemma clauses of z3's div/mod axioms
@@ -2492,6 +2824,72 @@ let sorted_nnf_replay () =
   (match K.check_document_epsilon_diagnosed empty (document (with_ids [0])) with
    | Some n, PS.DocumentChecked _ -> require (Z.equal n Z.zero) "valid NNF certificate document left pending"
    | _ -> failwith "valid NNF certificate document was not checked")
+
+let sorted_quant_intro_scope_reuse () =
+  let module NR = Z3NnfReplay in
+  let module PI = Z3ProofIndex in
+  let term = A.BaseSort (String.make 256 't') in
+  let pred = { A.decl_name = "scope-predicate"; domain = [term]; range = A.bool_sort;
+               interp = None; int_params = [] } in
+  let atom = A.App (pred, [A.Var (Z.zero, term)]) in
+  let body = A.App ({ A.decl_name = "and"; domain = List.init 128 (fun _ -> A.bool_sort);
+                     range = A.bool_sort; interp = Some Z3OperatorTags.op_and; int_params = [] },
+                   List.init 128 (fun _ -> atom)) in
+  let entry name left right ids sorts =
+    { US.binder_name = name; binder_formula = R.mk_eq_expr left right;
+      binder_premises = List.map Z.of_int ids; binder_sorts = sorts } in
+  let quantify bs b = A.Quantifier (A.Forall_k, bs, A.bool_sort, b) in
+  let rec wrap n b entries =
+    if n = 8 then b, entries
+    else
+      let q = quantify [term] b in
+      wrap (n + 1) q (entries @ [entry "quant-intro" q q [n] (Some [term])]) in
+  let root, entries = wrap 0 body [entry "refl" body body [] None] in
+  let certificate = { US.binder_entries = entries; binder_root = Z.of_int 8 } in
+  let count = Z.of_int (List.length entries) in
+  (match NR.judgments_of entries PI.Empty Z.zero,
+         BS.binder_scopes (BS.binder_demand_limit count) (BS.binder_work_limit count) certificate with
+   | Some cache, Some (demands, work) ->
+       require (BS.scope_entries_checked demands cache Z.zero entries work = None)
+         "scope-reuse fixture did not exhaust the repeated traversal";
+       require (NR.scope_entries_checked true demands cache entries work <> None)
+         "quantifier scope evidence was not reused"
+   | _ -> failwith "scope-reuse fixture was malformed");
+  require (NR.replay [] certificate (US.Equal (root, root)) = NR.Replayed)
+    "quantifier scope-reuse certificate did not replay";
+  let mixed = [A.bool_sort; term] in
+  let q = quantify mixed atom in
+  let small right sorts =
+    let c = { US.binder_entries = [entry "refl" atom atom [] None;
+              entry "quant-intro" q right [0] (Some sorts)]; binder_root = Z.one } in
+    NR.replay [] c (US.Equal (q, right)) in
+  require (small q mixed = NR.Replayed) "minimal mixed-sort quantifier certificate did not replay";
+  require (small (quantify mixed R.false_expr) mixed = NR.Unreplayed)
+    "a false quantified near-neighbor was replayed";
+  require (small q (List.rev mixed) = NR.Unreplayed)
+    "a certificate with reversed binder sorts was replayed";
+  let known scopes = PI.index_put PI.Empty Z.zero (US.Equal (atom, atom), scopes) in
+  let step = entry "quant-intro" q q [0] (Some mixed) in
+  let check known step j = NR.quantifier_scope_at known step j [] (Z.of_int 100000) in
+  require (check (known [List.rev mixed]) step (US.Equal (q, q)) <> None)
+    "ordered mixed-sort child scope was not reused";
+  require (check (known [mixed]) step (US.Equal (q, q)) = None)
+    "a child fact at the wrong ordered scope was reused";
+  require (check (known [List.rev mixed]) { step with US.binder_sorts = Some (List.rev mixed) }
+             (US.Equal (q, q)) = None)
+    "a mismatched binder-sort list was reused";
+  let other = A.Quantifier (A.Exists_k, mixed, A.bool_sort, atom) in
+  require (check (known [List.rev mixed]) step (US.Equal (q, other)) = None)
+    "scope reuse accepted a quantifier-kind mismatch";
+  require (check PI.Empty step (US.Equal (q, q)) = None)
+    "scope reuse accepted an unavailable child fact";
+  let wrong = entry "quant-intro" q R.false_expr [0] (Some mixed) in
+  require (check (known [List.rev mixed]) wrong (US.Equal (q, R.false_expr)) = None)
+    "scope reuse accepted a false quantified endpoint";
+  let malformed = { certificate with US.binder_entries =
+    List.mapi (fun n e -> if n = 8 then { e with US.binder_premises = [Z.of_int 8] } else e) entries } in
+  require (NR.replay [] malformed (US.Equal (root, root)) = NR.Malformed)
+    "scope reuse accepted a self-referencing premise"
 
 (* The regrouping check of quant-intro rewrite leaves (Z3NnfReplay.regrouped) at native scale.
    The Pulse.Checker.Base-1 shape (or g1 g2 g3 deep) = (or (or g1 g2) (or g3 deep)), where `deep`
@@ -3334,17 +3732,60 @@ let sorted_epsilon_skolemization () =
              A.expression_budget (Z.of_int 4096) right <> None &&
              A.expression_budget (Z.of_int 4096) inner.US.binder_formula = None)
       "inner Skolem operand-budget fixture missed its boundary";
+    let top = { PS.rule = US.Skolemization; formula = inner.US.binder_formula;
+      premise_ids = [] } in
+    let top_doc = { doc with PS.entries = top :: List.tl doc.PS.entries } in
+    require (K.epsilon_definition schema top <> None &&
+             K.check_document schema top_doc = Some Z.one &&
+             K.check_document_epsilon schema top_doc = Some Z.zero)
+      "bounded top-level Skolem operands did not discharge their obligation";
+    require (K.epsilon_definition schema { top with PS.premise_ids = [Z.zero] } = None &&
+             K.epsilon_definition schema { top with PS.formula = R.mk_eq_expr left right } = None)
+      "top-level Skolem operands bypassed certificate shape gates";
+    require (K.check_document_epsilon schema
+      { top_doc with PS.assertions = right :: top_doc.PS.assertions } = Some Z.one)
+      "top-level Skolem operands admitted a nonfresh witness";
+    require (K.check_document_epsilon schema { top_doc with PS.assertions = [] } <> Some Z.zero)
+      "top-level Skolem operands certified an unasserted false conclusion";
     let ds = K.epsilon_context schema large_doc in
     require (K.inner_entry schema ds inner &&
              NR.replay large_doc.PS.assertions cert
                (Option.get (US.classify_fact (List.hd large_doc.PS.entries).PS.formula)) = NR.Unreplayed &&
              K.check_document_epsilon schema large_doc = Some Z.zero)
       "bounded inner Skolem choice did not discharge its NNF certificate";
+    let top_entry = { PS.rule = US.Skolemization;
+      formula = inner.US.binder_formula; premise_ids = [] } in
+    let top_doc = { doc with PS.entries = top_entry :: List.tl doc.PS.entries } in
+    require (K.epsilon_definition schema top_entry <> None &&
+             K.check_document schema top_doc = Some Z.one &&
+             K.check_document_epsilon schema top_doc = Some Z.zero)
+      "bounded top-level Skolem choice did not discharge its obligation";
+    require (K.epsilon_definition schema { top_entry with PS.premise_ids = [Z.zero] } = None &&
+             K.epsilon_definition schema { top_entry with PS.formula = R.mk_eq_expr left right } = None &&
+             K.epsilon_context schema
+               { top_doc with PS.assertions = right :: top_doc.PS.assertions } = [])
+      "top-level Skolem certificate bypassed premise, shape, or freshness gates";
     let over_left, over_right = padded negative (count + 1) b in
     let over, _, over_doc = certificate negative over_left over_right in
     require (K.inner_definition schema over = None &&
              K.check_document_epsilon schema over_doc = Some Z.one)
       "oversized inner Skolem source was admitted";
+    let oversized = { top_entry with PS.formula = over.US.binder_formula } in
+    require (K.epsilon_definition schema oversized = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = oversized :: List.tl top_doc.PS.entries } = Some Z.one)
+      "oversized top-level Skolem source was admitted";
+    let over_top = { top with PS.formula = over.US.binder_formula } in
+    require (K.epsilon_definition schema over_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = over_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "oversized top-level Skolem source was admitted";
+    let _, oversized_right = padded negative (count + 2) b in
+    let over_target = { top with
+      PS.formula = Z3ObservationalSyntax.mk_oeq_expr left oversized_right } in
+    require (A.expression_budget (Z.of_int 4096) oversized_right = None &&
+             K.epsilon_definition schema over_target = None)
+      "oversized top-level Skolem target was admitted";
     let malformed_target = match b with
       | A.App (f, [x; _]) ->
         let other = match x with
@@ -3357,6 +3798,16 @@ let sorted_epsilon_skolemization () =
     require (K.inner_definition schema malformed = None &&
              K.check_document_epsilon schema malformed_doc = Some Z.one)
       "inconsistent inner Skolem witnesses were admitted";
+    let malformed_top = { top_entry with PS.formula = malformed.US.binder_formula } in
+    require (K.epsilon_definition schema malformed_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = malformed_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "inconsistent top-level Skolem witnesses were admitted";
+    let malformed_top = { top with PS.formula = malformed.US.binder_formula } in
+    require (K.epsilon_definition schema malformed_top = None &&
+             K.check_document_epsilon schema
+               { top_doc with PS.entries = malformed_top :: List.tl top_doc.PS.entries } = Some Z.one)
+      "inconsistent top-level Skolem witnesses were admitted";
     require (K.inner_definition schema { inner with US.binder_premises = [Z.zero] } = None &&
              K.inner_definition schema { inner with US.binder_sorts = Some [] } = None &&
              K.inner_definition schema { inner with US.binder_formula = R.mk_eq_expr left right } = None)
@@ -3472,6 +3923,105 @@ let readable_epsilon_provenance () =
     "an epsilon assertion-stage rejection carried an index";
   require (contains text "\tstage=original-assertions\tindex=-\n" && not (contains text "  node "))
     "readable epsilon assertion rejection attached a node"
+
+let sorted_dependent_skolem_operand_budgets () =
+  let module NR = Z3NnfReplay in
+  let fixture negative count bad_witness =
+    let c = context () in
+    let body = "(p x x outer)" in
+    let target = if bad_witness then "(p (k outer) (h outer) outer)"
+      else "(p (k outer) (k outer) outer)" in
+    let left, right = if negative then
+      "(not (forall ((x Int)) " ^ body ^ "))", "(not " ^ target ^ ")"
+      else "(exists ((x Int)) " ^ body ^ ")", target in
+    let native = List.hd (parse c
+      ("(declare-datatype T ((C (field Int))))\
+        (declare-fun p (Int Int Int) Bool)\
+        (declare-fun k (Int) Int)(declare-fun h (Int) Int)\
+        (assert (forall ((outer Int)) (= " ^ left ^ " " ^ right ^ ")))")) in
+    let st = B.marshal_expressions (B.empty_state ()) [native] in
+    let schema = N.view_datatypes st.B.retained_sorts in
+    let scope, a, b = match B.cached_expression st native with
+      | A.Quantifier (A.Forall_k, bs, _, A.App (_, [a; b])) -> bs, a, b
+      | _ -> failwith "expected an open Skolem equation" in
+    let extend e =
+      let args = e :: List.init count (fun _ -> R.true_expr) in
+      A.App (R.and_decl args, args) in
+    let a = match a with
+      | A.Quantifier (q, bs, s, body) -> A.Quantifier (q, bs, s, extend body)
+      | A.App (n, [A.Quantifier (q, bs, s, body)]) ->
+          A.App (n, [A.Quantifier (q, bs, s, extend body)])
+      | _ -> failwith "expected a Skolem source" in
+    let b = match negative, b with
+      | true, A.App (n, [body]) -> A.App (n, [extend body])
+      | false, _ -> extend b
+      | _ -> failwith "expected a negative Skolem target" in
+    let inner = { US.binder_name = "sk"; binder_sorts = None; binder_premises = [];
+      binder_formula = Z3ObservationalSyntax.mk_oeq_expr a b } in
+    let bind body = A.Quantifier (A.Forall_k, scope, A.bool_sort, body) in
+    let root = { US.binder_name = "nnf-pos"; binder_sorts = Some scope;
+      binder_premises = [Z.zero];
+      binder_formula = Z3ObservationalSyntax.mk_oeq_expr (bind a) (bind b) } in
+    let cert = { US.binder_entries = [inner; root]; binder_root = Z.one } in
+    let entry = { PS.rule = US.QuantifierIntroduction cert; premise_ids = [];
+      formula = root.US.binder_formula } in
+    let doc = { PS.declarations = []; expressions = [bind a; bind b];
+      assertions = [R.false_expr]; entries = [entry;
+        { PS.rule = US.Asserted; formula = R.false_expr; premise_ids = [] }];
+      root = Z.one } in
+    schema, doc, inner, cert, a, b in
+  List.iter (fun negative ->
+    let boundary = if negative then 4088 else 4089 in
+    List.iter (fun count ->
+      let schema, doc, inner, cert, a, b = fixture negative count false in
+      require (A.expression_budget (Z.of_int 4096) a <> None &&
+               A.expression_budget (Z.of_int 4096) b <> None &&
+               (count = 0 || A.expression_budget (Z.of_int 4096) inner.US.binder_formula = None))
+        "dependent Skolem operand-budget fixture missed its boundary";
+      let d = Option.get (SP.dependent_definition schema inner) in
+      let ds = SP.epsilon_context schema doc in
+      require (List.mem d (SP.dependent_context schema doc ds) &&
+               NR.replay doc.PS.assertions cert
+                 (Option.get (US.classify_fact (List.hd doc.PS.entries).PS.formula)) = NR.Unreplayed &&
+               SP.check_document schema doc = Some Z.one &&
+               SP.check_document_epsilon schema doc = Some Z.zero)
+        "bounded dependent Skolem operands did not discharge their NNF certificate";
+      require (SP.dependent_definition schema { inner with US.binder_premises = [Z.zero] } = None &&
+               SP.dependent_definition schema { inner with US.binder_sorts = Some [] } = None &&
+               SP.dependent_definition schema { inner with US.binder_formula = R.mk_eq_expr a b } = None)
+        "dependent Skolem operands bypassed certificate shape gates";
+      let target = List.nth doc.PS.expressions 1 in
+      let nonfresh = { doc with PS.assertions = R.mk_eq_expr target target :: doc.PS.assertions } in
+      require (SP.dependent_context schema nonfresh ds = [] &&
+               SP.check_document_epsilon schema nonfresh = Some Z.one)
+        "dependent Skolem choice reused a witness from the original assertions";
+      let first = List.hd doc.PS.entries in
+      let wrong_scope = { cert with US.binder_entries =
+        [inner; { (List.nth cert.US.binder_entries 1) with US.binder_sorts = Some [A.bool_sort] }] } in
+      require (SP.check_document_epsilon schema
+        { doc with PS.entries = { first with PS.rule = US.QuantifierIntroduction wrong_scope } ::
+                                List.tl doc.PS.entries } <> Some Z.zero)
+        "dependent Skolem certificate ignored its demanded binder sorts";
+      let future = { cert with US.binder_entries =
+        { inner with US.binder_premises = [Z.one] } :: List.tl cert.US.binder_entries } in
+      require (SP.check_document_epsilon schema
+        { doc with PS.entries = { first with PS.rule = US.QuantifierIntroduction future } ::
+                                List.tl doc.PS.entries } = None)
+        "malformed dependent Skolem certificate was not rejected";
+      let schema, bad_doc, bad, _, _, _ = fixture negative count true in
+      require (SP.dependent_definition schema bad = None &&
+               SP.check_document_epsilon schema bad_doc = Some Z.one)
+        "inconsistent dependent Skolem witnesses were admitted")
+      [0; boundary];
+    List.iter (fun count ->
+      let schema, doc, inner, _, a, b = fixture negative count false in
+      require ((A.expression_budget (Z.of_int 4096) a = None ||
+                A.expression_budget (Z.of_int 4096) b = None) &&
+               SP.dependent_definition schema inner = None &&
+               SP.check_document_epsilon schema doc = Some Z.one)
+        "oversized dependent Skolem operand was admitted")
+      [boundary + 1; boundary + 2])
+    [false; true]
 
 let sorted_quantifier_rewrites () =
   let module K = Z3SortedProof in
@@ -4006,6 +4556,7 @@ let () =
      "shared-expression-identity", shared_expressions;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;
+     "proof-only-division-alias", proof_only_division_alias;
      "exact-native-numerals", exact_numerals;
      "precedence-aware-expressions", pretty_expressions;
      "typed-native-LP-certificate-decoding", native_lp_certificates;
@@ -4025,7 +4576,10 @@ let () =
      "sorted-integer-constant-products", sorted_integer_constant_products;
      "sorted-integer-product-equalities", sorted_integer_product_equalities;
      "sorted-integer-product-equality-clauses", sorted_integer_product_equality_clauses;
+     "sorted-integer-ordered-products", sorted_integer_ordered_products;
+     "sorted-integer-negative-double-gap", sorted_integer_negative_double_gap;
      "sorted-integer-congruent-products", sorted_integer_congruent_products;
+     "sorted-integer-crossed-products", sorted_integer_crossed_products;
      "sorted-real-product-equality-clauses", sorted_real_product_equality_clauses;
      "sorted-real-product-clauses", sorted_real_product_clauses;
      "sorted-real-constant-products", sorted_real_constant_products;
@@ -4035,10 +4589,13 @@ let () =
      "sorted-real-linear-equalities", sorted_real_linear_equalities;
      "sorted-real-product-signs", sorted_real_product_signs;
      "sorted-real-order-clauses", sorted_real_order_clauses;
+     "fresh-division-alias-reconstruction", fresh_division_alias_reconstruction;
      "sorted-int-division-clauses", sorted_int_division_clauses;
      "sorted-real-equation-rewrites", sorted_real_equation_rewrites;
      "sorted-typed-epsilon-Skolemization", sorted_epsilon_skolemization;
+     "sorted-dependent-Skolem-operand-budgets", sorted_dependent_skolem_operand_budgets;
      "sorted-NNF-certificate-replay", sorted_nnf_replay;
+     "sorted-quant-intro-scope-reuse", sorted_quant_intro_scope_reuse;
      "sorted-quant-intro-regrouping", sorted_quant_intro_regrouping;
      "sorted-quant-intro-ite-laws", sorted_quant_intro_ite_laws;
      "sorted-direct-ite-rewrites", sorted_direct_ite_rewrites;

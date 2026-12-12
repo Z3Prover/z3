@@ -1303,6 +1303,40 @@ let congruence_scope_at (known:I.index_tree congruence_scope_fact) (e:U.binder_e
           | _ -> None))
   | _ -> None
 
+(* The child was checked at this exact ordered environment. Reuse its
+   endpoint scopes; steps_ok still establishes the quantified equality. *)
+let quantifier_scope_at (known:I.index_tree congruence_scope_fact) (e:U.binder_entry)
+                       (j:U.judgment) (sc:list sort) (work:nat)
+  : r:option nat{Some? r ==> BS.binder_judgment_scoped sc j} =
+  if e.U.binder_name <> "quant-intro" then None
+  else match e.U.binder_sorts, e.U.binder_premises, edge j with
+  | Some bs, [p], Some (Quantifier k ls s a, Quantifier k' rs s' b) ->
+    (match nodes_within work [e.U.binder_formula] with
+     | None -> None
+     | Some w ->
+       if not ((k = Forall_k || k = Exists_k) && k' = k && ls = bs && rs = bs &&
+               s = bool_sort && s' = bool_sort && get_sort a = bool_sort && get_sort b = bool_sort)
+       then None
+       else match I.index_find known p with
+       | None -> None
+       | Some item ->
+         if edge (fst item) <> Some (a, b) then None
+         else match BG.scope_length_within w sc with
+         | None -> None
+         | Some (len, w1) ->
+           BS.lemma_length_within w sc;
+           (match BG.binder_premise_scope_within w1 e sc len with
+            | None -> None
+            | Some (inner, _, w2) ->
+              BS.lemma_premise_scope_within w1 e sc len;
+              (match BG.scope_mem_within w2 inner (snd item) with
+               | Some (true, w3) ->
+                 BS.lemma_mem_within w2 inner (snd item);
+                 assert (BS.binder_judgment_scoped inner (fst item));
+                 Some w3
+               | _ -> None)))
+  | _, _, _ -> None
+
 let rec congruence_scope_entry (known:I.index_tree congruence_scope_fact) (t:BG.scope_demands)
                               (k:int) (e:U.binder_entry) (j:U.judgment)
                               (scopes:list (list sort)) (work:nat)
@@ -1311,7 +1345,9 @@ let rec congruence_scope_entry (known:I.index_tree congruence_scope_fact) (t:BG.
   | [] -> Some work
   | sc :: rest ->
     let checked : r:option nat{Some? r ==> BS.binder_judgment_scoped sc j} =
-      match congruence_scope_at known e j sc work with
+      match (match quantifier_scope_at known e j sc work with
+             | Some w -> Some w
+             | None -> congruence_scope_at known e j sc work) with
       | Some w -> Some w
       | None ->
         (match BG.scope_length_within work sc with
