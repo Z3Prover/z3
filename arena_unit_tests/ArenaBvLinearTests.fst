@@ -109,6 +109,56 @@ let lemma_order_cases () : Lemma True =
   assert_norm (not (C.check order_unscoped R.true_expr));
   assert_norm (not (C.check order_mixed_source order_mixed_wrong))
 
+let unit_source (w:pos) =
+  R.mk_eq_expr (binary w BV.op_mul (num w (3 % pow2 w)) (variable w "unit")) (num w (6 % pow2 w))
+let unit_target (w:pos) = R.mk_eq_expr (variable w "unit") (num w (2 % pow2 w))
+let nonunit_source (w:pos) =
+  R.mk_eq_expr (binary w BV.op_mul (num w (2 % pow2 w)) (variable w "unit")) (num w 0)
+let nonunit_target (w:pos) = R.mk_eq_expr (variable w "unit") (num w 0)
+let malformed_equation =
+  App { (R.eq_decl (BV.bv_sort 8)) with int_params = [8] }
+    [variable 8 "a"; variable 8 "b"]
+let malformed_division =
+  App { (App?.decl (binary 8 BV.op_udiv (variable 8 "a") (num 8 1))) with int_params = [8; 0] }
+    [variable 8 "a"; num 8 1]
+
+let direct_cases (w:pos) : bool =
+  let a = variable w "a" in let b = variable w "b" in
+  let zero = num w 0 in let one = num w 1 in let all = num w (pow2 w - 1) in
+  C.check (binary w BV.op_mul a b) (binary w BV.op_mul b a) &&
+  C.check (unit_source w) (unit_target w) &&
+  not (C.check (nonunit_source w) (nonunit_target w)) &&
+  C.check (binary w BV.op_udiv a one) a &&
+  C.check (binary w BV.op_urem a one) zero &&
+  C.check (binary w BV.op_udiv a zero) all &&
+  C.check (binary w BV.op_urem a zero) a &&
+  C.check (binary w BV.op_urem zero a) zero &&
+  C.check (binary w BV.op_urem (add w all a) a) (add w all a) &&
+  not (C.check (binary w BV.op_udiv a zero) zero) &&
+  C.check (BV.unsigned w BV.op_ult a zero) R.false_expr &&
+  C.check (BV.unsigned w BV.op_ult all a) R.false_expr &&
+  C.check (BV.unsigned w BV.op_ult zero all) R.true_expr &&
+  C.check (BV.unsigned w BV.op_ule all zero) R.false_expr &&
+  C.check (BV.unsigned w BV.op_ult a zero)
+    (R.mk_not_expr (BV.unsigned w BV.op_ule zero a)) &&
+  C.check (BV.unsigned w BV.op_ule a zero) (R.mk_eq_expr a zero) &&
+  C.check (BV.unsigned w BV.op_ule all a) (R.mk_eq_expr all a) &&
+  C.check (R.mk_eq_expr zero all) R.false_expr &&
+  C.check (App (BV.term_ite_decl (BV.bv_sort w)) [R.mk_eq_expr a b; a; b]) b &&
+  not (C.check (App (BV.term_ite_decl (BV.bv_sort w)) [R.mk_eq_expr a b; a; b]) a)
+
+let lemma_direct_cases () : Lemma True =
+  assert_norm (direct_cases 1);
+  assert_norm (direct_cases 8);
+  assert_norm (direct_cases 65);
+  assert_norm (direct_cases 256);
+  assert_norm (not (C.check malformed_equation (R.mk_eq_expr (variable 8 "a") (variable 8 "b"))));
+  assert_norm (not (C.check malformed_division (variable 8 "a")));
+  assert_norm (not (C.check
+    (binary 8 BV.op_urem (add 8 (num 8 1) (variable 8 "a")) (variable 8 "a"))
+    (add 8 (num 8 1) (variable 8 "a"))));
+  assert_norm (not (C.check (unit_source 8) (R.mk_eq_expr (variable 8 "unit") (num 8 3))))
+
 fn test_linear_engine ()
   requires emp
   ensures emp
@@ -116,6 +166,7 @@ fn test_linear_engine ()
   lemma_linear_cases ();
   lemma_pulse_cases ();
   lemma_order_cases ();
+  lemma_direct_cases ();
   let collected = check_bitvector_rewrite (add 4 x x) (binary 4 BV.op_mul (num 4 2) x);
   assert (pure collected);
   let cancelled = check_bitvector_rewrite (binary 4 BV.op_sub (add 4 x y) y) x;
