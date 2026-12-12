@@ -8,6 +8,7 @@ module BV = Z3.Bv.Soundness
 module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
+module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
 
@@ -18,7 +19,7 @@ let check (a b:expr) : bool =
        B.division_rewrite a = Some b || B.division_rewrite b = Some a ||
        B.ite_identity a = Some b || B.ite_identity b = Some a ||
        B.value_rewrite a = Some b || B.value_rewrite b = Some a ||
-       Linear.check a b || Linear.check_equality a b ||
+       Signed.check a b || Linear.check a b || Linear.check_equality a b ||
        Bitwise.check a b || Slice.check a b || Slice.check_boolean a b ||
        (get_sort a = bool_sort && get_sort b = bool_sort &&
         (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a))
@@ -39,6 +40,7 @@ val lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     BV.complement_model (BV.typed_number sigma i rho project) /\
                     BV.arith_model (BV.typed_number sigma i rho project) /\
                     BV.division_model (BV.typed_number sigma i rho project) /\
+                    Signed.model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     Linear.model (BV.typed_number sigma i rho project) /\
                     Bitwise.model (BV.typed_number sigma i rho project) /\
                     Slice.model (BV.typed_number sigma i rho project) /\

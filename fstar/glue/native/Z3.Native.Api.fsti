@@ -11,6 +11,7 @@ type operator =
   | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot
   | Bvadd | Bvmul | Bvsub | Bvneg | Bvudiv | Bvurem | Bvextract | Bvconcat | Bvmkbv
   | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Bvashr | Bvbit2bool | Concat
+  | Bvslt | Bvsle | Bvsgt | Bvsge | Bvsdiv | Bvsrem | Bvsmod
   | DatatypeConstructor | DatatypeRecognizer | DatatypeAccessor
   | Add | Mul | Sub | Div | IDiv | Mod | Le | Lt | Ge | Gt | ToReal
   | Rational | BvNumeral

@@ -8,6 +8,7 @@ module BV = Z3.Bv.Soundness
 module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
+module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
 
@@ -28,6 +29,7 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     BV.complement_model (BV.typed_number sigma i rho project) /\
                     BV.arith_model (BV.typed_number sigma i rho project) /\
                     BV.division_model (BV.typed_number sigma i rho project) /\
+                    Signed.model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     Linear.model (BV.typed_number sigma i rho project) /\
                     Bitwise.model (BV.typed_number sigma i rho project) /\
                     Slice.model (BV.typed_number sigma i rho project) /\
@@ -57,6 +59,8 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     Slice.lemma_check_boolean (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Linear.check_equality a b then
     Linear.lemma_check_equality (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if Signed.check a b then
+    Signed.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else (
     lemma_engine_width a b;
     (if Linear.check a b then Linear.lemma_check (BV.typed_number sigma i rho project)

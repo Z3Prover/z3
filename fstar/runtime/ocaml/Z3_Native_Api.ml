@@ -6,6 +6,7 @@ type operator =
   | Select | Store | ArrayExt | ConstArray | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot
   | Bvadd | Bvmul | Bvsub | Bvneg | Bvudiv | Bvurem | Bvextract | Bvconcat | Bvmkbv
   | Bvult | Bvule | Bvuge | Bvshl | Bvlshr | Bvashr | Bvbit2bool | Concat
+  | Bvslt | Bvsle | Bvsgt | Bvsge | Bvsdiv | Bvsrem | Bvsmod
   | DatatypeConstructor | DatatypeRecognizer | DatatypeAccessor
   | Add | Mul | Sub | Div | IDiv | Mod | Le | Lt | Ge | Gt | ToReal
   | Rational | BvNumeral | Bvzeroextend | Bvsignextend | Bvrepeat
@@ -143,6 +144,9 @@ let operator = function
   | Z3enums.OP_EXT_ROTATE_RIGHT -> Bvextrotateright
   | Z3enums.OP_MKBV -> Bvmkbv
   | Z3enums.OP_ULT -> Bvult | Z3enums.OP_ULEQ -> Bvule | Z3enums.OP_UGEQ -> Bvuge
+  | Z3enums.OP_SLT -> Bvslt | Z3enums.OP_SLEQ -> Bvsle
+  | Z3enums.OP_SGT -> Bvsgt | Z3enums.OP_SGEQ -> Bvsge
+  | Z3enums.OP_BSDIV -> Bvsdiv | Z3enums.OP_BSREM -> Bvsrem | Z3enums.OP_BSMOD -> Bvsmod
   | Z3enums.OP_BSHL -> Bvshl | Z3enums.OP_BLSHR -> Bvlshr
   | Z3enums.OP_BASHR -> Bvashr
   | Z3enums.OP_BIT2BOOL -> Bvbit2bool
@@ -316,11 +320,11 @@ let view_expression a =
       let range = Z3native.get_range c d in
       let parameters = match op with
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
-          Bvudiv | Bvurem | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
+          Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
           Bvextrotateleft | Bvextrotateright ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]
-        | Bvult | Bvule | Bvuge ->
-            if Z3native.get_domain_size c d <> 2 then fail "Malformed native unsigned comparison";
+        | Bvult | Bvule | Bvuge | Bvslt | Bvsle | Bvsgt | Bvsge ->
+            if Z3native.get_domain_size c d <> 2 then fail "Malformed native bit-vector comparison";
             [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]
         | Bvextract ->
             if Z3native.get_decl_num_parameters c d <> 2 ||

@@ -45,6 +45,13 @@ let op_bit2bool : decl_kind = 127
 let op_xnor : decl_kind = 128
 let op_nand : decl_kind = 129
 let op_nor : decl_kind = 130
+let op_slt : decl_kind = 131
+let op_sle : decl_kind = 132
+let op_sgt : decl_kind = 133
+let op_sge : decl_kind = 134
+let op_sdiv : decl_kind = 135
+let op_srem : decl_kind = 136
+let op_smod : decl_kind = 137
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

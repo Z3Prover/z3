@@ -184,6 +184,8 @@
     "theories/bv/Z3.Bv.Soundness.fst",
     "theories/bv/Z3.Bv.Linear.fsti",
     "theories/bv/Z3.Bv.Linear.fst",
+    "theories/bv/Z3.Bv.Signed.fsti",
+    "theories/bv/Z3.Bv.Signed.fst",
     "theories/bv/Z3.Bv.Bitwise.fsti",
     "theories/bv/Z3.Bv.Bitwise.fst",
     "theories/bv/Z3.Bv.Slice.fsti",

@@ -2297,7 +2297,7 @@ remain opaque.
 | 525 | Total remainder of the modular predecessor by the original word | `Syntax.division_rewrite`, `Syntax.predecessor_of` | 1 -> 0 (ACCEPT) |
 | 546 | Equality-guarded BV ITE identity, either equality orientation | `Syntax.ite_identity` | 1 -> 0 (ACCEPT) |
 
-### Rules without a successful complete checker
+### Baseline rules without a successful complete checker
 
 Each entry records the concrete missing leaf or rejected native intermediate,
 not a claim that an unimplemented proof was attempted and failed. In
@@ -2306,7 +2306,9 @@ cannot simply be enabled for their different native targets. These rows need
 additional semantic/transport work, rather than unchecked syntactic acceptance.
 Rows 314 and 419 appear in both tables because only supporting leaves are
 covered by the direct ports. Together the tables account for all 70 original
-rows individually.
+rows individually. The signed transport/model gaps in this baseline are
+addressed by the verified theory milestone below; row completion is reported
+only after full native-proof replay.
 
 | Row | Rule or missing leaf | Why no complete checker was added |
 |---|---|---|
@@ -2361,6 +2363,32 @@ rows individually.
 | 513 | Unsigned remainder by a power of two | Needs a proved remainder-to-bitmask bridge. |
 | 515 | Signed total division by zero | Missing signed transport and sign-dependent total-zero semantics. |
 | 548 | BV DISTINCT finite-domain pigeonhole | Needs n-ary DISTINCT semantics and a finite-word pigeonhole theorem, or independently checked bit-blast/LRAT evidence. |
+
+## Signed bit-vector theory: verified production milestone
+
+`Z3.Bv.Signed` adds faithful SLT/SLE/SGT/SGE and signed DIV/REM/MOD
+transport, canonical two's-complement interpretation, signed bounds and
+injectivity, endpoint/equality and comparison-reversal checks, and signed
+division-unit and numeral evaluation. Its primitive model specifies operator
+meanings, independently of rewrite acceptance. Division handles zero divisors,
+MIN/-1 overflow and width one; remainder follows the dividend's sign and
+modulo follows the divisor's sign. Internal partial division operators remain
+opaque to the checker.
+
+The foundational arithmetic-right-shift and sign-extension definitions now
+use double complementation only for negative inputs, rather than incorrectly
+filling nonnegative inputs with ones.
+
+Strict verification passed for all **181 production checker sources**,
+including the typed signed dispatcher. The live native F* transport and the
+legacy BV rewrite lemmas also verify. New signed proofs use rlimit 10 without
+admissions or additional rewrite axioms. The native build, all **154 native
+unit tests**, and installed solver/Python/help smoke tests passed.
+
+The measured matrix and progress history still describe the last completed
+replay round. Signed fixture verification and full replay are in progress;
+no new ACCEPT results, producer coverage, or external Lean results are
+claimed by this intermediate production checkpoint.
 
 ## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
 

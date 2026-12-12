@@ -132,6 +132,9 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Bvextract -> Some BV.op_extract | N.Bvconcat -> Some BV.op_concat
   | N.Bvmkbv -> Some BV.op_mkbv
   | N.Bvult -> Some BV.op_ult | N.Bvule -> Some BV.op_ule | N.Bvuge -> Some BV.op_uge
+  | N.Bvslt -> Some BV.op_slt | N.Bvsle -> Some BV.op_sle
+  | N.Bvsgt -> Some BV.op_sgt | N.Bvsge -> Some BV.op_sge
+  | N.Bvsdiv -> Some BV.op_sdiv | N.Bvsrem -> Some BV.op_srem | N.Bvsmod -> Some BV.op_smod
   | N.Bvshl -> Some BV.op_shl | N.Bvlshr -> Some BV.op_lshr
   | N.Bvashr -> Some BV.op_ashr
   | N.Bvbit2bool -> Some BV.op_bit2bool
