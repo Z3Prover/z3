@@ -55,11 +55,14 @@ let calculate (op:operation) (xs:list int) : int =
   | Sub, [x; y] -> x - y
   | _, _ -> 0
 
+let width_sorts (w:int) (args:list expr) : list sort =
+  L.map (fun _ -> B.bv_sort w) args
+
 let classify (f:func_decl) (args:list expr) : option (pos & operation) =
   match f.int_params, f.interp with
   | [w], Some tag ->
     if w <= 0 || w > 4096 || f.range <> B.bv_sort w ||
-       f.domain <> L.map (fun _ -> B.bv_sort w) args || not (sorts_match args f.domain)
+       f.domain <> width_sorts w args || not (sorts_match args f.domain)
     then None
     else if Cons? args && tag = B.op_add then Some (w, Add)
     else if Cons? args && tag = B.op_mul then Some (w, Mul)
@@ -154,6 +157,42 @@ let check (a b:expr) : bool =
          if w <= 0 || w > 4096 || get_sort b <> B.bv_sort w then false
          else check_residues w a b || check_slices a b || permuted_product a b
        | _ -> false
+
+let hoist_leaf (e:expr) : expr =
+  match B.ite_parts e with
+  | Some (c, t, u) ->
+    (match t, u with
+     | App f [x; y], App g [x'; z] ->
+       (match classify f [x; y], classify g [x'; z] with
+        | Some (w, Add), Some (q, Add) ->
+          if w = q && x = x' && get_sort y = B.bv_sort w && get_sort z = B.bv_sort w then
+            App f [x; App (B.term_ite_decl (B.bv_sort w)) [c; y; z]]
+          else e
+        | _, _ -> e)
+     | _, _ -> e)
+  | None -> e
+
+let rec hoist (fuel:nat) (e:expr) : Tot expr (decreases %[fuel; 0]) =
+  if fuel = 0 then e else
+  match e with
+  | App f args ->
+    (match classify f args with
+     | Some (_, Add) -> App f (hoist_args (fuel-1) args)
+     | _ -> hoist_leaf e)
+  | _ -> e
+
+and hoist_args (fuel:nat) (args:list expr) : Tot (list expr) (decreases %[fuel; 1; args]) =
+  match args with
+  | [] -> []
+  | e :: rest -> hoist fuel e :: hoist_args fuel rest
+
+let check_choice (a b:expr) : bool =
+  if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
+          D.scoped [] a && D.scoped [] b) then false
+  else
+    let x = hoist 64 a in let y = hoist 64 b in
+    (x <> a || y <> b) && D.scoped [] x && D.scoped [] y &&
+    get_sort a = get_sort x && get_sort b = get_sort y && check x y
 
 let equation (e:expr) : option (pos & expr & expr) =
   match e with
@@ -328,6 +367,12 @@ val lemma_permuted_product (number:expr -> GTot int) (a b:expr)
 val lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires model number /\ BV.word_model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\ number a == number b)
+
+val lemma_check_choice (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\
+                    BV.choice_model number truth /\ check_choice a b)
+          (ensures get_sort a == get_sort b /\
+                   (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b)
 
 val lemma_unit_zero (m:pos) (k inv y:int)
   : Lemma (requires (k * inv) % m == 1)

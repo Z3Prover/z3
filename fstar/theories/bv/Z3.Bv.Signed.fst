@@ -273,9 +273,50 @@ private let lemma_operation_normal_form (number:expr -> GTot int) (truth:expr ->
   if Some? (operation_rewrite e) then lemma_operation_rewrite number truth e result
   else BV.lemma_division_rewrite number truth e result
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10 --using_facts_from 'Prims FStar.UInt FStar.Math.Lemmas Z3.Bv.Bitwise.bit'"
+private let lemma_sign_bit (w:pos) (a:U.uint_t w)
+  : Lemma (Z3.Bv.Bitwise.bit a (w-1) == (a >= pow2 (w-1))) =
+  M.pow2_plus 1 (w-1);
+  assert_norm (pow2 1 == 2);
+  if a < pow2 (w-1) then M.small_div a (pow2 (w-1))
+  else (
+    M.small_div (a - pow2 (w-1)) (pow2 (w-1));
+    M.lemma_div_plus (a - pow2 (w-1)) 1 (pow2 (w-1)))
+#pop-options
+
+#push-options "--fuel 3 --ifuel 0 --z3rlimit 10"
+let lemma_zero_division_ite (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires BV.order_model number truth /\ BV.choice_model number truth /\
+                    Slice.guard_model number truth /\ model number truth /\
+                    D.scoped [] a /\ D.scoped [] b /\ zero_division_ite a b)
+          (ensures get_sort a == get_sort b /\
+                   (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b) =
+  let c = Some?.v (binary a) in
+  let guard, t, u = Some?.v (B.ite_parts b) in
+  let p = Some?.v (Slice.bit_test guard) in
+  lemma_parts a c true;
+  BV.lemma_ite_parts b guard t u;
+  Slice.lemma_bit_test guard p;
+  BV.lemma_numeral_parts number truth c.rhs c.width 0;
+  BV.lemma_numeral_parts number truth t c.width 1;
+  BV.lemma_numeral_parts number truth u c.width (pow2 c.width - 1);
+  assert (0 <= number c.lhs /\ number c.lhs < pow2 c.width);
+  M.small_mod (number c.lhs) (pow2 c.width);
+  M.small_mod 0 (pow2 c.width);
+  assert (U.to_uint_t c.width (number c.lhs) == number c.lhs /\
+          U.to_uint_t c.width 0 == 0);
+  lemma_sign_bit c.width (number c.lhs);
+  lemma_division_units c.width B.op_sdiv (number c.lhs);
+  assert (truth guard == (number c.lhs >= pow2 (c.width - 1)));
+  assert (number a == division c.width B.op_sdiv
+    (U.to_uint_t c.width (number c.lhs)) (U.to_uint_t c.width 0));
+  assert (number b == (if truth guard then 1 else pow2 c.width - 1))
+#pop-options
+
 #push-options "--fuel 1 --ifuel 0 --using_facts_from 'Prims FStar Z3.Ast.Syntax Z3.Bv.Signed.check Z3.Bv.Signed.common_normal_form Z3.Bv.Syntax.bv_sort'"
 let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires BV.order_model number truth /\ BV.division_model number /\
+                    BV.choice_model number truth /\ Slice.guard_model number truth /\
                     Linear.model number /\ model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\
                    (if get_sort a = bool_sort then truth a == truth b else
@@ -286,6 +327,8 @@ let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   else if concat_rewrite b = Some a then lemma_concat_rewrite number truth b a
   else if operation_rewrite a = Some b then lemma_operation_rewrite number truth a b
   else if operation_rewrite b = Some a then lemma_operation_rewrite number truth b a
+  else if zero_division_ite a b then lemma_zero_division_ite number truth a b
+  else if zero_division_ite b a then lemma_zero_division_ite number truth b a
   else (
     assert (common_normal_form a b);
     match operation_normal_form a with

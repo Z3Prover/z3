@@ -27,6 +27,7 @@ type view =
   | Repeat : pos -> expr -> view
   | Rotate : bool -> pos -> nat -> expr -> view
   | Shift : shift_kind -> pos -> nat -> expr -> view
+  | VariableShift : shift_kind -> pos -> expr -> expr -> view
 
 type address = { width:pos; argument:expr; index:nat }
 
@@ -109,7 +110,14 @@ let classify (e:expr) : option (pos & view) =
                     else if f.interp = Some B.op_lshr then Some (w, Shift LogicalRight w n x)
                     else if f.interp = Some B.op_ashr then Some (w, Shift ArithmeticRight w n x)
                     else Some (w, Rotate (f.interp = Some B.op_ext_rotate_left) w (n % w) x)
-                  | None -> None)
+                  | None ->
+                    let malformed_literal =
+                      match amount with App g _ -> g.interp = Some B.op_numeral | _ -> false in
+                    if get_sort amount <> B.bv_sort w || malformed_literal then None
+                    else if f.interp = Some B.op_shl then Some (w, VariableShift Left w amount x)
+                    else if f.interp = Some B.op_lshr then Some (w, VariableShift LogicalRight w amount x)
+                    else if f.interp = Some B.op_ashr then Some (w, VariableShift ArithmeticRight w amount x)
+                    else None)
             else None
           | _, _ -> None)
   | _ -> None
@@ -170,6 +178,9 @@ and normalize_slice (project_guards:guard_projection) (fuel:nat) (w:pos) (k:nat)
                (match shift_index op s amount k with
                 | Some j -> normalize_bit project_guards (fuel - 1) s j x
                 | None -> Some (Q.Bool false))
+             | VariableShift _ s _ x ->
+               if B.numeral x = Some (s, 0) then Some (Q.Bool false)
+               else Some (Q.Atom (Source e k))
              | Concat ps ->
                (match select k ps with
                 | Some a -> normalize_bit project_guards (fuel - 1) a.width a.index a.argument
@@ -292,13 +303,16 @@ let primitive (number:expr -> GTot int) (k:nat) (v:view) : GTot bool =
   | Rotate left s amount x -> K.bit (number x) (rotation_index left s amount k)
   | Shift op s amount x ->
     (match shift_index op s amount k with Some j -> K.bit (number x) j | None -> false)
+  | VariableShift op s amount x ->
+    (match shift_index op s (FStar.UInt.to_uint_t s (number amount)) k with
+     | Some j -> K.bit (number x) j | None -> false)
   | Concat ps ->
     (match select k ps with Some a -> K.bit (number a.argument) a.index | None -> false)
   | Extend signed s x ->
     if k < s then K.bit (number x) k
     else signed && K.bit (number x) (s - 1)
 
-(* Primitive bit-address meanings for slices, repetition, constant rotations and shifts. *)
+(* Primitive bit-address meanings, including symbolic-count shifts. *)
 let model (number:expr -> GTot int) : prop =
   K.model number /\
   (forall (e:expr) (w:pos) (v:view) (k:nat).
@@ -329,6 +343,9 @@ let valid_view (v:view) : bool =
   | Extract w _ x | Extend _ w x | Repeat w x | Rotate _ w _ x | Shift _ w _ x ->
     D.scoped [] x && get_sort x = B.bv_sort w
   | Concat ps -> valid_operands ps
+  | VariableShift _ w amount x ->
+    D.scoped [] x && get_sort x = B.bv_sort w &&
+    D.scoped [] amount && get_sort amount = B.bv_sort w
 
 val lemma_classify (e:expr) (w:pos) (v:view)
   : Lemma (requires D.scoped [] e /\ classify e == Some (w, v))

@@ -12,6 +12,7 @@ module U = FStar.UInt
 module L = FStar.List.Tot
 module Linear = Z3.Bv.Linear
 module Sem = Z3.Bv.Semantics
+module Slice = Z3.Bv.Slice
 
 let signed (w:pos) (a:int) : int =
   if a >= pow2 (w - 1) then a - pow2 w else a
@@ -160,11 +161,24 @@ let common_normal_form (a b:expr) : bool =
   | Some r -> operation_normal_form b = Some r
   | None -> false
 
+let zero_division_ite (a b:expr) : bool =
+  match binary a, B.ite_parts b with
+  | Some c, Some (guard, t, u) ->
+    c.relation = B.op_sdiv && B.numeral c.rhs = Some (c.width, 0) &&
+    B.numeral t = Some (c.width, 1) &&
+    B.numeral u = Some (c.width, pow2 c.width - 1) &&
+    (match Slice.bit_test guard with
+     | Some p -> p.Slice.width = c.width && p.Slice.index = c.width - 1 &&
+                 p.Slice.argument = c.lhs
+     | None -> false)
+  | _, _ -> false
+
 let check (a b:expr) : bool =
   D.scoped [] a && D.scoped [] b &&
   (order_rewrite a = Some b || order_rewrite b = Some a ||
    concat_rewrite a = Some b || concat_rewrite b = Some a ||
    operation_rewrite a = Some b || operation_rewrite b = Some a ||
+   zero_division_ite a b || zero_division_ite b a ||
    common_normal_form a b)
 
 val lemma_signed_interpretation (w:pos) (a:U.uint_t w)
@@ -198,8 +212,16 @@ val lemma_operation_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) 
           (ensures D.scoped [] result /\ get_sort e == get_sort result /\
                    (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result)
 
+val lemma_zero_division_ite (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires BV.order_model number truth /\ BV.choice_model number truth /\
+                    Slice.guard_model number truth /\ model number truth /\
+                    D.scoped [] a /\ D.scoped [] b /\ zero_division_ite a b)
+          (ensures get_sort a == get_sort b /\
+                   (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b)
+
 val lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires BV.order_model number truth /\ BV.division_model number /\
+                    BV.choice_model number truth /\ Slice.guard_model number truth /\
                     Linear.model number /\ model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\
                    (if get_sort a = bool_sort then truth a == truth b else

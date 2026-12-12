@@ -448,7 +448,7 @@ let malformed_shift_cases : bool =
   S.classify (T.binary 13 B.op_ashr shift_x (T.num 4 1)) = None &&
   S.classify (T.binary 13 B.op_ashr shift_x (T.num 13 (-1))) = None &&
   S.classify (T.binary 13 B.op_ashr shift_x (T.num 13 8192)) = None &&
-  S.classify (T.binary 13 B.op_ashr shift_x (T.variable 13 "count")) = None
+  not (C.check (T.binary 13 B.op_ashr shift_x (T.variable 13 "count")) (T.num 13 0))
 
 let lemma_shift_cases () : Lemma (
   shift_cases 1 /\ shift_cases 8 /\ shift_cases 13 /\ shift_cases 65 /\ shift_cases 256 /\

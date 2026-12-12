@@ -737,6 +737,11 @@ val lemma_value_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
           (ensures D.scoped [] result /\ get_sort e == bool_sort /\
                    get_sort result == bool_sort /\ truth e == truth result)
 
+val lemma_prefix_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ D.scoped [] e /\ B.prefix_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result)
+
 val lemma_order_rewrite_all (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\
                     B.order_rewrite_all e == Some result)

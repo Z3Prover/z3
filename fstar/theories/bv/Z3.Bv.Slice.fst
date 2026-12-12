@@ -123,6 +123,11 @@ let lemma_guard_junction (project_guards:guard_projection) (fuel:pos) (args:list
     (FStar.Tactics.V2.norm [delta_only [`%bit_test; `%R.and_decl; `%R.or_decl]]; FStar.Tactics.V2.smt ())
 #pop-options
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10 --using_facts_from 'Prims FStar.Math.Lemmas Z3.Bv.Bitwise.bit'"
+private let lemma_zero_bit (k:nat) : Lemma (K.bit 0 k == false) =
+  M.small_div 0 (pow2 k)
+#pop-options
+
 let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (project_guards:guard_projection) (fuel:nat) (w:pos) (k:nat) (e:expr) (c:Q.formula cell)
   : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
@@ -196,6 +201,12 @@ and lemma_normalize_slice (number:expr -> GTot int) (truth:expr -> GTot bool)
           (match shift_index op s amount k with
            | Some j -> lemma_normalize_bit number truth project_guards (fuel - 1) s j x c
            | None -> ())
+        | VariableShift op s amount x ->
+          if B.numeral x = Some (s, 0) then (
+            BV.lemma_numeral_parts number truth x s 0;
+            match shift_index op s (FStar.UInt.to_uint_t s (number amount)) k with
+            | Some j -> lemma_zero_bit j
+            | None -> ())
         | Concat ps ->
           let a = Some?.v (select k ps) in
           lemma_select k ps a;
