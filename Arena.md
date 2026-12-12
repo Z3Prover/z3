@@ -16,7 +16,12 @@ trail. Set `arena_solve_eqs_drop_defs=false` to keep equivalence-preserving outp
 `assertion_bridge.h/.cpp` is the reusable tracking layer. Unsigned version IDs
 index an append-only log. Updates invalidate the previous visible version without
 destroying its justification. Rollback restores visibility and arena state;
-popped version IDs are rejected and never reused. Replacement recipes distinguish
+popped version IDs are rejected and never reused. Each abandoned version is
+deleted during undo, releasing its seed and cached formula/proof/dependency
+payloads; only a null ID tombstone remains. Rollback work follows the undone
+updates rather than rescanning earlier tombstones. Borrowed version/result
+references must not outlive rollback of their version; owning AST, proof and
+dependency references remain valid. Replacement recipes distinguish
 theory-rule labels from assertion-version premises. Import preserves the original
 input snapshot even when its children already have contextual replacements.
 `src\ast\simplifiers\solve_eqs_arena.h` registers `solve-eqs-arena` and adapts
@@ -589,6 +594,12 @@ The blocking `arena-quality.yml` workflow runs native scaling/rollback tests,
 public-tactic regressions, identity and actual-rewrite exports in both proof
 modes, and independent corruption/reconstruction checks. Historical
 `arena_unit_tests\results.json` and F*/Pulse coverage remain separate evidence.
+Separate ASan and UBSan matrix jobs build instrumented Debug tests and run the
+five named arena suites, including generated cases, cancellation and nested
+rollback. Diagnostics are fatal, test pipelines preserve nonzero exit status,
+and logs are uploaded even on failure. Each job first injects a bounds error
+to verify its sanitizer/pipeline failure path. The broader scheduled
+`memory-safety.yml` campaign remains best-effort reporting, not this gate.
 
 ### Native rewrite implementation
 

@@ -32,6 +32,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/rewriter/der.h"
 #include "ast/rewriter/expr_safe_replace.h"
 #include "ast/rewriter/var_subst.h"
+#include "ast/scoped_proof.h"
 #include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
 #include "ast/expr_substitution.h"
 #include "ast/converters/generic_model_converter.h"
@@ -2355,11 +2356,16 @@ static void independent_ast_traversal() {
         quantifier_ref all(m.mk_forall(1, &s, &name, bound), m);
         expr_ref shared_scope(m.mk_and(bound, all), m);
         expr* bindings[] = {p, q};
-        ENSURE(m.is_false(rw(shared_scope, 1, bindings)));
         func_decl_ref pair(m.mk_func_decl(symbol("walk_pair"), s, s, s), m);
         expr_ref pair_body(m.mk_app(pair, bound.get(), free.get()), m);
         expr_ref pair_expected(m.mk_app(pair, q.get(), p.get()), m);
-        ENSURE(rw(pair_body, 2, bindings) == pair_expected);
+        {
+            scoped_no_proof no_proof(m);
+            arena_rewriter binding_rewriter(m, params);
+            auto& bindings_rw = proofs ? binding_rewriter : rw;
+            ENSURE(m.is_false(bindings_rw(shared_scope, 1, bindings)));
+            ENSURE(bindings_rw(pair_body, 2, bindings) == pair_expected);
+        }
 
         expr_ref negated(m.mk_not(p), m), twice(m.mk_not(negated), m);
         expr_ref input(m.mk_app(pair, twice.get(), q.get()), m), result(m);
@@ -2683,7 +2689,12 @@ static void compatible_ast_interface() {
     expr_ref body(m.mk_eq(bound, free), m);
     quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
     expr* bindings[] = {bound};
-    ENSURE(rw(quantified, 1, bindings) == reference(quantified, 1, bindings));
+    {
+        scoped_no_proof no_proof(m);
+        arena_rewriter binding_rewriter(m);
+        th_rewriter binding_reference(m);
+        ENSURE(binding_rewriter(quantified, 1, bindings) == binding_reference(quantified, 1, bindings));
+    }
     app_ref pat_term(m.mk_app(f, bound.get()), m), pattern(m.mk_pattern(pat_term.get()), m);
     expr* patterns[] = {pattern};
     quantifier_ref annotated(m.mk_forall(1, &s, &name, body, 3, symbol("compat_q"),
@@ -2763,7 +2774,11 @@ static void native_ast_reductions() {
     symbol name("b");
     quantifier_ref quantified(m.mk_forall(1, &s, &name, body), m);
     expr* bindings[] = {zero};
-    ENSURE(rw(quantified, 1, bindings) == quantified);
+    {
+        scoped_no_proof no_proof(m);
+        arena_rewriter binding_rewriter(m);
+        ENSURE(binding_rewriter(quantified, 1, bindings) == quantified);
+    }
 
     // Annotation substitution is independent of whether patterns are rewritten.
     expr_ref pattern_body(m.mk_app(g, zero.get(), p.get()), m);
@@ -3045,6 +3060,73 @@ static void session_bv_compression(bool prefix) {
                   << " solve-us=" << original_us << "->" << compressed_us
                   << " undo-bytes=" << session.arena().num_undo_bytes()
                   << " history-bytes=" << session.arena().num_history_bytes() << '\n';
+    }
+}
+
+static void assertion_payload_rollback() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        rewrite_arena a(m);
+        arena::assertion_bridge assertions(m, a);
+        expr_ref_vector terms(m);
+        proof_ref_vector proofs(m);
+        for (unsigned i = 0; i < 64; ++i) {
+            terms.push_back(m.mk_fresh_const("assertion-payload", m.mk_bool_sort()));
+            proofs.push_back(m.proofs_enabled() ? m.mk_asserted(terms.back()) : nullptr);
+        }
+        expr_ref dependency(m.mk_fresh_const("assertion-dependency", m.mk_bool_sort()), m);
+        expr_dependency_ref dep(m.mk_leaf(dependency), m);
+        unsigned original = assertions.assert_expr(terms[0].get(), proofs[0].get(), dep);
+        assertions.read(0);
+        unsigned_vector references, proof_references;
+        for (expr* e : terms) references.push_back(e->get_ref_count());
+        for (proof* p : proofs) proof_references.push_back(p ? p->get_ref_count() : 0);
+        unsigned dependency_refs = dep->get_ref_count();
+        unsigned next_id = assertions.log_size();
+        for (unsigned iteration = 0; iteration < 32; ++iteration) {
+            auto mark = assertions.mark();
+            auto nodes = a.num_nodes();
+            auto history = a.num_proof_records();
+            auto undo = a.num_undo_records();
+            unsigned_vector discarded;
+            auto append = [&](unsigned i) {
+                unsigned id = assertions.assert_expr(terms[i].get(), proofs[i].get(), dep);
+                ENSURE(id == next_id++);
+                discarded.push_back(id);
+                assertions.read_version(id);
+            };
+            for (unsigned i = 0; i < terms.size(); ++i) append(i);
+            assertions.push();
+            append(1);
+            assertions.push();
+            append(2);
+            assertions.pop(2);
+            assertions.rollback(mark);
+            ENSURE(assertions.size() == 1 && assertions.current(0) == original);
+            ENSURE(assertions.at(original).active && assertions.read(0).dep() == dep);
+            ENSURE(a.num_nodes() == nodes && a.num_proof_records() == history && a.num_undo_records() == undo);
+            ENSURE(a.check_invariant() && dep->get_ref_count() == dependency_refs);
+            for (unsigned i = 0; i < terms.size(); ++i) {
+                ENSURE(terms[i]->get_ref_count() == references[i]);
+                if (proofs[i].get()) ENSURE(proofs[i]->get_ref_count() == proof_references[i]);
+            }
+            for (unsigned id : discarded) {
+                bool stale = false;
+                try { assertions.read_version(id); }
+                catch (std::out_of_range const&) { stale = true; }
+                ENSURE(stale);
+            }
+        }
+        auto mark = assertions.mark();
+        unsigned id = assertions.assert_expr(terms[1].get(), proofs[1].get(), dep);
+        auto const& transient = assertions.read_version(id);
+        expr_ref published(transient.fml(), m);
+        proof_ref published_proof(transient.pr(), m);
+        expr_dependency_ref published_dep(transient.dep(), m);
+        assertions.rollback(mark);
+        ENSURE(published == terms[1].get() && published_dep == dep);
+        if (m.proofs_enabled()) ENSURE(m.get_fact(published_proof) == published);
     }
 }
 
@@ -3355,11 +3437,17 @@ static void arena_bv_equations() {
                 equation = m.mk_eq(product, three);
                 committed_rollback.assert_expr(use);
                 committed_rollback.assert_expr(equation);
-                failed = false;
-                try { committed_rollback.reduce(); } catch (rewriter_exception const&) { failed = true; }
-                ENSURE(failed && committed_rollback.assertions().log_size() > 2);
-                ENSURE(committed_rollback.read(0).fml() == use && committed_rollback.read(1).fml() == equation);
-                ENSURE(committed_rollback.arena().check_invariant());
+                committed_rollback.read(0); committed_rollback.read(1);
+                unsigned use_refs = use->get_ref_count(), equation_refs = equation->get_ref_count();
+                for (unsigned attempt = 0; attempt < 8; ++attempt) {
+                    unsigned log = committed_rollback.assertions().log_size();
+                    failed = false;
+                    try { committed_rollback.reduce(); } catch (rewriter_exception const&) { failed = true; }
+                    ENSURE(failed && committed_rollback.assertions().log_size() > log);
+                    ENSURE(committed_rollback.read(0).fml() == use && committed_rollback.read(1).fml() == equation);
+                    ENSURE(use->get_ref_count() == use_refs && equation->get_ref_count() == equation_refs);
+                    ENSURE(committed_rollback.arena().check_invariant());
+                }
             }
         }
     }
@@ -3470,6 +3558,27 @@ static void arena_equation_planning() {
         ENSURE(rejected.arena().num_nodes() == nodes && rejected.arena().num_proof_records() == versions);
         ENSURE(rejected.assertions().current(0) == initial && statistics.materializations == 0);
         check_models(rejected, input);
+
+        equations materialized(m, params);
+        materialized.set_policy(z, policy::keep);
+        materialized.set_cost([&](equations const& s) {
+            for (unsigned i = 0; i < s.num_assertions(); ++i) materialized.read(i);
+            return equations::cost{};
+        });
+        expr_dependency_ref dependency(m.mk_leaf(px), m);
+        materialized.assert_expr(normalized, nullptr, dependency);
+        for (unsigned i = 1; i < 64; ++i)
+            materialized.assert_expr(i % 2 ? px.get() : py.get(), nullptr, dependency);
+        for (unsigned i = 0; i < materialized.num_assertions(); ++i) materialized.read(i);
+        unsigned normalized_refs = normalized->get_ref_count(), px_refs = px->get_ref_count(), py_refs = py->get_ref_count();
+        for (unsigned attempt = 0; attempt < 32; ++attempt) {
+            unsigned log = materialized.assertions().log_size();
+            materialized.reduce();
+            ENSURE(materialized.assertions().log_size() > log && materialized.num_definitions() == 0);
+            ENSURE(normalized->get_ref_count() == normalized_refs && px->get_ref_count() == px_refs && py->get_ref_count() == py_refs);
+            ENSURE(materialized.arena().check_invariant());
+        }
+        check_models(materialized, input);
 
         equations interrupted(m, params);
         interrupted.set_policy(z, policy::keep);
@@ -3673,6 +3782,7 @@ static void test_wide_normalization() {
 
 void tst_arena_rewriter() {
     test_wide_normalization();
+    assertion_payload_rollback();
     arena_equation_planning();
     arena_bv_equations();
     scoped_arena_equations();
