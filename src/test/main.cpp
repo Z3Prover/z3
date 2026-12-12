@@ -154,6 +154,7 @@
     X(seq_profile_abs) \
     X(check_assumptions) \
     X(smt_context) \
+    X(smt_context_pop) \
     X(sat_config) \
     X(sat_unsat_core) \
     X(sat_stale_lowest) \
