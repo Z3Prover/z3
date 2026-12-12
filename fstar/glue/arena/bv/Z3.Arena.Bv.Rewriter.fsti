@@ -295,6 +295,8 @@ let division (p:request) : produced =
       else if not quotient then selected p.left.id
       else if unsigned then constant p.source.width (I.int_to_t (-1))
       else if U.lte p.source.width 2147483647ul then recipe 137ul p else failed ()
+    else if not quotient && (not regular || p.hi_div0) && z p.left then
+      constant p.source.width I.zero
     else if one p.right && (unsigned || U.gt p.source.width 1ul) then
       if quotient then selected p.left.id else constant p.source.width I.zero
     else if not unsigned && ones p.right then

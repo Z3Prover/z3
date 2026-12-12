@@ -1543,7 +1543,8 @@ static void certified_bv_groups() {
             valid(m, concrete);
         }
     };
-    auto run = [&](arena::node_id source, bool succeeds = true, bool equality = false) {
+    auto run = [&](arena::node_id source, bool succeeds = true, bool equality = false,
+                   arena::node_id expected = {}) {
         auto mark = a.mark();
         expr_ref before = bridge.export_expr(source);
         arena::node_id result;
@@ -1564,6 +1565,7 @@ static void certified_bv_groups() {
             ENSURE(status != BR_FAILED);
             ENSURE(label == a.get_decl(source)->get_name());
             expr_ref after = bridge.export_expr(result);
+            if (expected != arena::node_id{}) ENSURE(after == bridge.export_expr(expected));
             expr_ref fact(m.mk_eq(before, after), m);
             validate(fact);
             a.replace(source, result, label);
@@ -1639,6 +1641,8 @@ static void certified_bv_groups() {
             run(bv(op, {x, zero}));
             run(bv(op, {x, y}));
         }
+        for (auto op : {OP_BUREM, OP_BSREM, OP_BSMOD, OP_BUREM_I, OP_BSREM_I, OP_BSMOD_I})
+            run(bv(op, {zero, y}), true, false, zero);
         run(bv(OP_BSDIV, {x, all}));
         run(bv(OP_BSREM, {x, all}));
         run(bv(OP_BSMOD, {x, all}));

@@ -328,6 +328,9 @@ val signed_ones (w:pos)
 val signed_one (w:pos{w>1})
   : Lemma (signed_value w 1 == 1)
 
+val zero_remainder (w:pos) (y:U.uint_t w)
+  : Lemma (urem_value w 0 y == 0 /\ srem_value w 0 y == 0 /\ smod_value w 0 y == 0)
+
 val unsigned_division_one (w:pos) (x:U.uint_t w)
   : Lemma (udiv_value w x 1 == x /\ urem_value w x 1 == 0)
 

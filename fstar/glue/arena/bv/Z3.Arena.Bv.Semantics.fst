@@ -289,6 +289,11 @@ let signed_ones (w:pos)
   : Lemma (signed_value w (pow2 w-1) == -1) = M.pow2_double_mult (w-1)
 let signed_one (w:pos{w>1})
   : Lemma (signed_value w 1 == 1) = M.pow2_lt_compat (w-1) 0
+#push-options "--fuel 2 --ifuel 0 --z3rlimit 10"
+let zero_remainder (w:pos) (y:U.uint_t w)
+  : Lemma (urem_value w 0 y == 0 /\ srem_value w 0 y == 0 /\ smod_value w 0 y == 0) =
+  signed_zero_iff w 0
+#pop-options
 let unsigned_division_one (w:pos) (x:U.uint_t w)
   : Lemma (udiv_value w x 1 == x /\ urem_value w x 1 == 0) = ()
 let unsigned_division_zero (w:pos) (x:U.uint_t w)

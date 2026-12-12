@@ -937,8 +937,8 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.170 | N/A | — | N/A | — |
 | General nonzero-divisor numeral quotient/remainder/modulo evaluation | ✓ | ✓ | — | — | PARTIAL 2; 0.173 | N/A | — | N/A | — |
 | `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0` | ✓ | — | — | — | PARTIAL 1; 0.099 | N/A | — | N/A | — |
-| `urem(0,x)=0` under total semantics | ✓ | — | — | ✓ | ACCEPT 0; 0.004 | UNSUPPORTED | — | SUCCESS | 279.756 |
-| `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | — | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — |
+| `urem(0,x)=0` under total semantics | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | UNSUPPORTED | — | SUCCESS | 279.756 |
+| `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.148 | N/A | — | N/A | — |
 | `urem(x−1,x)=x−1` under total semantics, with recognized binary ADD of `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.005 | TIMEOUT | — | SUCCESS | 1037.697 |
 | The preceding rule with configured div0 semantics becomes `ite(x=0,urem0(ALL),x−1)` | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — |
 | SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | — | PARTIAL 2; 0.240 | N/A | — | N/A | — |
@@ -948,6 +948,16 @@ These rows cover regular and internal total forms where stated. Regular forms us
 **Evidence.** Legacy: `bv_rewriter.cpp:1150–1551`; internal wrappers and total-semantics arguments: `bv_rewriter.h:127–141`. Arena: `bv_rewriter.cpp:289–347`. Legacy SDIV has no symbolic-minus-one negation branch; legacy SMOD has no symbolic-minus-one zero branch. Arena’s divisor-one branch precedes signed-minus-one handling at width one; its result is extensionally the same width-one value but is not the generated NEG construction.
 
 Certified: `division`, plans 1/3/5/6/115/133/134/135/137. Independent Common `internal_division_unit_facts`, `selected_sound`, `constant_sound`, `unary_plan_sound`, `division_recipe_sound`; Extended `extended_power_sound`, `extended_binary_six_sound`. Positive producer-plan fixtures for unsigned div-zero, configured div-zero and width-one signed-minus-one are in `Z3.Arena.RewriterTests.lemma_bv_candidate_controls`. They do not establish the remaining division schemas’ fixture coverage.
+
+The zero-dividend extension uses existing constant plan 3 for total unsigned
+remainder and signed remainder/modulo, including internal forms. Its independent
+gate is `CertificateModel.zero_constant_applicable`, with numeric semantics
+proved by `Semantics.zero_remainder` and `CoreCertificates.constant_sound`.
+`RewriterTests.lemma_zero_remainder_controls` checks all six opcodes and
+rejects an incorrect quotient, malformed numerator, wrong constant and an
+unguarded regular `hi_div0=false` constant. The latter configuration retains
+its div0 function: existing plan 133 composes with the new internal-zero rule
+to cover row 524. This does not certify row 527's SMOD-to-UREM lowering.
 
 #### Overflow predicates
 
@@ -2077,7 +2087,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 136 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 160 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -2124,8 +2134,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Generated binary BV MUL-by-ALL reducer | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (—/—) | 1 (—/—) |
 | F* theory layout and separate-compilation interfaces | 137 | 0 | 0 | 122 | 264 | 0 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Lean parity: direct BV rewrites and modular equality | 156 | 19 | 0 | 103 | 283 | 19 | 0 | 133 (+0/-0) | 174 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Generated zero-dividend remainders | 156 | 0 | 0 | 103 | 283 | 0 | 0 | 135 (+2/-0) | 176 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 
-**Latest round:** Audited all 70 Lean SUCCESS / F* PARTIAL baseline rows: 19 now ACCEPT, rows 314/419 improve, and pending leaves fall from 75 to 52 without regressions. Verified 177 production sources and 136 runtime controls; producer certification is unchanged.
+**Latest round:** Producer-only checkpoint: rows 523/524 gain generated coverage via total zero-remainder proofs and preserved configured div0 composition. Official C/provenance regeneration, 154 native tests and smoke tests pass. Checker counts reuse the previous completed replay; signed/concat measurements remain pending.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2385,10 +2396,27 @@ legacy BV rewrite lemmas also verify. New signed proofs use rlimit 10 without
 admissions or additional rewrite axioms. The native build, all **154 native
 unit tests**, and installed solver/Python/help smoke tests passed.
 
-The measured matrix and progress history still describe the last completed
-replay round. Signed fixture verification and full replay are in progress;
-no new ACCEPT results, producer coverage, or external Lean results are
-claimed by this intermediate production checkpoint.
+The matrix's checker results still describe the last completed replay round.
+Signed fixture verification and full replay are in progress; no new ACCEPT
+or external Lean results are claimed before measurement. Generated-producer
+coverage is tracked separately below.
+
+### Generated zero-dividend remainder milestone
+
+The verified producer now emits zero directly for total UREM/SREM/SMOD with a
+zero numerator, including internal operations, while preserving configured
+external-div0 behavior. The official generator verified its complete source
+closure, regenerated C and provenance, and checked the shared ABI. The native
+build, all **154 native test modules**, and installed solver/Python/help smoke
+tests passed. Exact exported-AST regressions cover regular and internal forms
+at widths 1, 4, 65 and 256, with semantic and proof validation.
+
+Native matrix probes show that arena rows **523 and 524**, previously both
+MISMATCH, now PASS; direct certified reduction also passes row 523. Their Arena
+and Certified columns are updated. Row 527 still differs in its configured
+div0 function and is not promoted. This producer-only checkpoint reuses the
+last completed checker replay; signed/concat checker gains will be recorded
+by the consolidated full replay.
 
 ### Remaining BV theory extension plan
 

@@ -205,13 +205,18 @@ let constant_sound (p:request) (r:plan) (m:semantic_snapshot)
       assert (r.number=J.zero /\ x=y); E.sub_self w x)
     else (
       assert (division_units p);
-      assert ((r.number=J.zero /\ ~(quotient p.source.op) /\
-        ((y=1 /\ (unsigned_division p.source.op \/ w>1)) \/ (~(unsigned_division p.source.op) /\ y=pow2 w-1))) \/
-        (r.number=J.int_to_t (-1) /\ hardware_division p /\ unsigned_division p.source.op /\ quotient p.source.op /\ y=0));
-      M.pow2_lt_compat w 0;
-      assert (hardware_division p \/ y<>0);
-      division_internal_when w p.hi_div0 m p.source.op x y;
-      internal_division_unit_facts w p.source.op x))
+      if r.number=J.zero && hardware_division p && zero_flag p.left then (
+        assert (~(quotient p.source.op) /\ x=0);
+        division_internal_when w p.hi_div0 m p.source.op x y;
+        E.zero_remainder w y)
+      else (
+        assert ((r.number=J.zero /\ ~(quotient p.source.op) /\
+          ((y=1 /\ (unsigned_division p.source.op \/ w>1)) \/ (~(unsigned_division p.source.op) /\ y=pow2 w-1))) \/
+          (r.number=J.int_to_t (-1) /\ hardware_division p /\ unsigned_division p.source.op /\ quotient p.source.op /\ y=0));
+        M.pow2_lt_compat w 0;
+        assert (hardware_division p \/ y<>0);
+        division_internal_when w p.hi_div0 m p.source.op x y;
+        internal_division_unit_facts w p.source.op x)))
 
 let unary_plan_sound (p:request) (r:plan) (m:semantic_snapshot)
   : Lemma (requires basic_faithful p m /\ basic_checked p r /\ r.kind=5ul)

@@ -437,6 +437,35 @@ let lemma_bv_candidate_controls () : Lemma True =
 
 let certified_identity : plan = V.reduce bv_request
 
+let zero_dividend (op:FStar.UInt32.t) : request = {
+  bv_request with
+  source = { bv_request.source with op = op };
+  left = { bv_request.right with id = 1ul };
+  right = { bv_request.left with id = 2ul };
+}
+let zero_remainder_checked (op:FStar.UInt32.t) : bool =
+  let p = zero_dividend op in
+  let r = V.reduce p in
+  r.kind=3ul && r.number=I.zero && C.checked p r
+
+let zero_remainder_rejections : bool =
+  let p = zero_dividend 39ul in
+  let r = V.reduce p in
+  not (C.checked { p with hi_div0 = false } r) &&
+  (V.candidate { p with hi_div0 = false }).kind=133ul &&
+  not (C.checked (zero_dividend 38ul) r) &&
+  not (C.checked { p with left = { p.left with parameters = 1ul } } r) &&
+  not (C.checked p { r with number = I.one })
+
+let lemma_zero_remainder_controls () : Lemma True =
+  assert_norm (zero_remainder_checked 37ul);
+  assert_norm (zero_remainder_checked 39ul);
+  assert_norm (zero_remainder_checked 40ul);
+  assert_norm (zero_remainder_checked 42ul);
+  assert_norm (zero_remainder_checked 44ul);
+  assert_norm (zero_remainder_checked 45ul);
+  assert_norm zero_remainder_rejections
+
 let fixed_ashr = { shifting with right = { shifting.right with constant = 0ul; value = 1ul } }
 let fixed_ashr_plan = V.reduce fixed_ashr
 

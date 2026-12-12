@@ -295,7 +295,8 @@ let zero_constant_applicable (p:request) : Tot bool =
      (p.source.op=14ul && (zero_flag p.left || zero_flag p.right)))) ||
   (unary_shape p && p.source.op=9ul && ones_flag p.left) ||
   (division_units p && not (quotient p.source.op) &&
-    ((one_flag p.right && (unsigned_division p.source.op || N.gt p.source.width 1ul)) ||
+    ((hardware_division p && zero_flag p.left) ||
+     (one_flag p.right && (unsigned_division p.source.op || N.gt p.source.width 1ul)) ||
      (not (unsigned_division p.source.op) && ones_flag p.right)))
 let ones_constant_applicable (p:request) : Tot bool =
   (unary_shape p && p.source.op=9ul && zero_flag p.left) ||
