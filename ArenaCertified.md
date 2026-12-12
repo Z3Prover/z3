@@ -46,6 +46,8 @@ no producer-certification ticks. Proof-leaf tests do not change that boundary.
 F* module and fixture names below refer to `fstar\`; generated C/JSON files
 refer to `src\ast\arena\generated\` unless otherwise qualified.
 
+Each rule matrix keeps its ten columns in a table-local horizontal scroll region. Scroll that table to reach the external-checker outcomes and timings on narrow displays; the surrounding report retains its normal width. GitHub uses its native scrollable-table rendering. The `sea-arena-lean` columns are measured by the same evaluation campaign as Carcara; reproduction commands and trust boundaries are in [External Bool/BV proof replay](#external-boolbv-proof-replay).
+
 ### Basic / Boolean rewrites
 
 Sources: `src\ast\rewriter\bool_rewriter.cpp` and
@@ -65,6 +67,8 @@ and `reflexive_equality_precedes_boundary_and_zero_depth`,
 `Z3.Bool.SyntaxTests.distinct_expansion_arity_and_pair_order`, and
 `Z3.Proof.DistinctSoundnessTests.duplicate_is_sound`. De Morgan's negated-OR form is
 checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -133,9 +137,13 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | All pairwise-distinct general values give true | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
 | Blast distinct into pairwise disequalities (legacy threshold; arena option) | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.944 | N/A | — | N/A | — |
 
+</div>
+
 ### Arithmetic / polynomial rewrites
 
 #### Generated identities
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -153,6 +161,8 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | Binary self-subtraction: `x-x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | N/A | — | N/A | — |
 | Binary additive cancellation: `x+(-x)=(-x)+x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence:** `glue/arena/Z3.Arena.Protocol.fst:97–118,155–166` covers addition-zero classification and semantics. `glue/arena/arith/Z3.Arena.Arith.Rewriter.fst:18–36,102–125,176–194,216–225` supplies rule 301 and Int/Real source-plan soundness. Guards bind source/operand IDs, arity, zero declaration parameters, and matching arithmetic sorts.
 
 Positive fixtures are `glue/arena/Z3.Arena.RewriterTests.fst:94–104`, `lemma_producer_controls`, and `:163–179`, `lemma_arithmetic_identity_controls`. The latter positively exercises multiplication by zero/one, subtraction of zero, and double negation—not negation of zero or cancellation. All positive arithmetic requests here are Int-sorted.
@@ -160,6 +170,8 @@ Positive fixtures are `glue/arena/Z3.Arena.RewriterTests.fst:94–104`, `lemma_p
 #### Generated literals, scalar distribution, and rounding
 
 “Int32” restricts recognized literal payloads and constructed literal results, not mathematical Int/Real semantics.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -174,6 +186,8 @@ Positive fixtures are `glue/arena/Z3.Arena.RewriterTests.fst:94–104`, `lemma_p
 | Real binary distribution: same law, left integral-valued Int32 literal `c≠0,1`, matching operand sorts | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — |
 | Int rounding: `a*x<b` becomes `x<=ceil(b/a)-1`, binary left-literal product, positive Int32 `a`, Int32 `b`, nonliteral `x`, excluding `a=1` with `b=INT32_MIN` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence:**
 
 - Rule 302: `glue/arena/arith/Z3.Arena.Arith.Rewriter.fst:38–81,127–146,207–214`; checked Int64 arithmetic and Int/Real literal soundness.
@@ -185,6 +199,8 @@ Positive fixtures are `glue/arena/Z3.Arena.RewriterTests.fst:94–104`, `lemma_p
 #### Broader native polynomial rules
 
 These rows do not inherit producer certification from the restricted binary rows.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -221,6 +237,8 @@ These rows do not inherit producer certification from the restricted binary rows
 | Evaluate mixed rational/algebraic sums under `algebraic_number_evaluator`, respecting evaluator degree guards | ✓ | — | — | — | PARTIAL 2; 0.179 | N/A | — | N/A | — |
 | Evaluate mixed rational/algebraic products under that option and degree guards | ✓ | — | — | — | PARTIAL 3; 0.339 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** `src\ast\arena\arith_rewriter.cpp:10-256`; legacy `src\ast\rewriter\arith_rewriter.cpp:1195-1329`; inherited polynomial rules in **`src\ast\rewriter\poly_rewriter_def.h:50-430,530-709,905-1087`**. The polynomial implementation is in this template header, not a separate `.cpp`.
 
 **Positive AST tests:**
@@ -249,6 +267,8 @@ its helper named `rem` denotes modulo, not `OP_REM`.
 #### Comparisons and equality
 
 For sign rows, “recognized nonnegative” means the implementation’s paired-factor, supported-power, or Int-consecutive-factor recognizer—not an arbitrary semantic nonnegativity oracle.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -296,6 +316,8 @@ For sign rows, “recognized nonnegative” means the implementation’s paired-
 | Cost-decreasing inverse scaling across multiple modular monomials, positive modulus and in-range target | ✓ | — | — | — | PARTIAL 2; 3.125 | N/A | — | N/A | — |
 | Evaluate algebraic comparisons/equalities under `algebraic_number_evaluator` | ✓ | — | — | — | PARTIAL 2; 0.284 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** arena `:258–553`; legacy `:176–969,1004–1082`; polynomial cancellation `poly_rewriter_def.h:711–888`.
 
 **Test tick:** `theories/arith/Z3.Arith.RewriteTests.fst:27–45`, `impossible`, `lemma_integer_controls`, `test_integer_rounding`, positively checks `2*x=5 -> false`. Thus this native-fallback integer/GCD-impossibility law has **Certified — / test ✓**. It is not evidence for arbitrary multi-monomial GCD rewriting.
@@ -305,6 +327,8 @@ For sign rows, “recognized nonnegative” means the implementation’s paired-
 #### Division, modulus, remainder, divisibility
 
 Except where stated, numeral-divisor transformations require a **nonzero** divisor.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -346,11 +370,15 @@ Except where stated, numeral-divisor transformations require a **nonzero** divis
 | Evaluate rational/algebraic Real division under evaluator option | ✓ | — | — | — | PARTIAL 2; 0.176 | N/A | — | N/A | — |
 | Evaluate algebraic/algebraic Real division under evaluator option, both algebraic degrees within `max_degree` | ✓ | — | — | — | PARTIAL 3; 0.271 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** arena `:555–699,870–885`; legacy `:1331–1763,1787–1831`.
 
 Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lower `rem(x,0)`. Eligible legacy modulo paths use symmetric coefficient residues; arena uses Euclidean residues. The generic arena n-ary construction branch does not establish additional valid n-ary `mod`/`rem` semantics.
 
 #### Casts, integrality, absolute value
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -371,11 +399,15 @@ Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lo
 | Symbolic `abs(x)` becomes `ite(x>=0,x,-x)` | ✓ | ✓ | — | — | PARTIAL 1; 0.217 | N/A | — | N/A | — |
 | Numeral absolute-value evaluation; direct in arena, through generated ITE in legacy | ✓ | ✓ | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** arena `:258–273,886–931`; legacy `:2228–2364`. Legacy nonidentity `to_int` processing additionally requires `convert_int_numerals_to_real()` to be false; arena has no corresponding check.
 
 #### Powers
 
 `**` denotes Int power and `^` Real power.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -404,6 +436,8 @@ Arena immediately declines numeral-zero divisors; legacy `elim_rem` can still lo
 | Construct irrational algebraic roots under evaluator option and exponent bounds | ✓ | — | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — |
 | Evaluate powers/roots of algebraic bases under evaluator option, exponent bounds, and base-degree guard | ✓ | — | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** arena `:701–799`; legacy `:1982–2226`. Arena now preserves Int result sorts. Its negative-Real-exponent branch precedes its final nested-power branch, so direct negative-outer nested folding remains absent.
 
 Power-test ticks refer to `Z3.Arith.Real.PowerTests.zero_zero`, `zero_negative`,
@@ -413,6 +447,8 @@ other odd-root controls). These concrete semantic fixtures assume the explicit
 exercise every degree-bound branch.
 
 #### Trigonometric, hyperbolic, exponential/logarithmic rules
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -448,11 +484,15 @@ exercise every degree-bound branch.
 | `log(1)=0` | — | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
 | `log(exp(x))=x` | — | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
 
+</div>
+
 **Sources:** arena `:801–847,932–934`; legacy `:2368–2892`. Arena tests `expand_tan` before its pi matcher; legacy tests it after specialized tangent cases.
 
 #### Arithmetic-family indexed integer operations and complex rules
 
 These indexed operations are arithmetic-family operations, not BV-plugin rules.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -472,6 +512,8 @@ These indexed operations are arithmetic-family operations, not BV-plugin rules.
 | Complex equality becomes conjunction of component equalities | ✓ | — | — | — | PARTIAL 5; 0.912 | N/A | — | N/A | — |
 | Real/imaginary projection of a complex constructor | ✓ | — | — | — | PARTIAL 1; 0.083 | N/A | — | N/A | — |
 | Distribute real/imaginary projection through an ITE | ✓ | — | — | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — |
+
+</div>
 
 **Sources:** legacy `arith_rewriter.cpp:111–174,942–952,1851–1979`; arena dispatch `:849–938`. These indicate implemented branches, not fresh semantic validation of the indexed-operation implementations.
 
@@ -507,6 +549,8 @@ For Certified ticks, retain these additional producer/checker restrictions:
 
 #### Arithmetic and polynomial organization
 
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
+
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
 | Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.003 | SUCCESS | 89.313 | SUCCESS | 924.318 |
@@ -540,6 +584,8 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Multiplication by `2^k`, `0<k<w`, becomes low extraction plus zero suffix with `mul2concat=true` | ✓ | ✓ | — | — | PARTIAL 1; 0.095 | FAILURE | 92.853 | SUCCESS | 157.266 |
 | Binary multiplication by `2^k`, `0<k<w`, becomes extraction plus zero suffix through arena lookahead, independently of `mul2concat` | — | ✓ | — | — | PARTIAL 1; 0.112 | FAILURE | 85.596 | SUCCESS | 228.210 |
 
+</div>
+
 **Evidence.** Legacy: `src/ast/rewriter/poly_rewriter_def.h:150–430,530–701,904–1085`; `bv_rewriter.cpp:2487–2648`. Arena: `src/ast/arena/bv_rewriter.cpp:227–287,481–589`. Certified: producer `arithmetic`, plans 1/3/5/100/101/102; independent Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`, `subtraction_sound`, `distribute_negation_sound`. The binary MUL-by-`ALL` subset uses the modular arithmetic theorem `Z3.Arena.Bv.Semantics.mul_ones_negation`, not an assumed rewrite equation. Tests: `Z3.Arena.RewriterTests.lemma_bv_certificate_bindings`, `lemma_bv_mul_all_controls` (both orders, widths 2/8/65/256, width-one identity preservation and malformed source/plan controls); `Z3.Bv.RewriteTests.lemma_cases` and `test_ast_certificates`; `Z3.Bv.SoundnessTests.wrapping`, `multiplicities`. The additive fixtures do not establish coefficient merging, multiplication distribution, or the exact variadic flattening plan.
 
 #### Bitwise operations
@@ -558,6 +604,8 @@ projection remains a final fallback when expanding nested binary operations
 would exceed that budget. Extra projections are enabled only for terms
 containing NAND, NOR or XNOR. The public original-mode projection used by the
 slice engine is unchanged.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -603,11 +651,15 @@ slice engine is unchanged.
 | Binary AND of binary ORs, or OR of binary ANDs, factors a common child through lookahead | — | ✓ | — | ✓ | ACCEPT 0; 0.043 | SUCCESS | 79.614 | SUCCESS | 171.426 |
 | AND becomes zero when a MUL operand has `z>0` accumulated trailing-zero bits from numeral factors and the aggregate mask is below `2^z`; mask must differ from `ALL` | — | ✓ | — | — | PARTIAL 1; 0.094 | UNSUPPORTED | — | SUCCESS | 158.294 |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:1817–1835,1890–2374`; arena: `bv_rewriter.cpp:168–225,481–589,599–618`. In particular, native arena bitwise normalization does **not** implement XOR-with-ALL-to-NOT or the legacy run-mask decompositions. Arena lookahead IDs 1/4/5 perform boundary distribution; ID 3 performs binary common-child factoring, subject to candidate availability and construction budgets.
 
 Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Common `selected_sound`, `constant_sound`, `unary_plan_sound`, `flatten_sound`; Extended `extended_complement_sound`, `extended_nand_sound`, `extended_unary_xnor_sound`, `remaining_operator_sound`. Tests: `Z3.Arena.RewriterTests.lemma_bv_unary_bitwise_controls` and `lemma_bv_unary_xnor_controls` check singleton producer/checker bindings at widths 1, 8, 65 and 256, malformed requests and rejection of incorrect identity/complement plans; `Z3.Bv.SoundnessTests.word_rewrite_paths` positively invokes `not_concat_rewrite` on symbolic concat. `ArenaBvBitwiseTests.lemma_negated_cases` checks all three binary negated operators at widths 1, 8, 65 and 256, NAND's equivalent De Morgan target, reverse XNOR normalization, nested contradictions, malformed requests, wrong complements/operands/high bits, and opaque-first budget fallback. The two n-ary XNOR implementations have different expansions for odd arity and must not be presented as one matching schema.
 
 #### Extract, concat, extensions and repeat
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -651,6 +703,8 @@ Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Comm
 | `repeat_1(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | SUCCESS | 81.130 | SUCCESS | 151.481 |
 | `repeat_k(x)` expands to `k` copies, `k>1`; Certified requires `k<=M` and `k×w<=M` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.014 | SUCCESS | 76.865 | SUCCESS | 91.453 |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:690–923,1714–1888`; arena: `bv_rewriter.cpp:17–127,481–525,619–628`. Legacy extension slicing proceeds through expansion; sign-extension cases therefore depend on `elim_sign_ext` unless a numeral has already folded. The first-class extension-fusion rules are arena additions.
 
 Certified: `structural`, plans 1/7/8/100/105/108/109/110/111/118. Independent proofs in Extended: `direct_extract_sound`, `adjacent_extraction_sound`, `direct_extension_sound`, `concat_sound`, `repeat_sound`, `remaining_chunk_sound`, `remaining_extension_slice_sound`, `remaining_ite_extract_sound`, `remaining_operator_sound`, `final_low_arithmetic_sound`. Full extraction uses `Z3.Arena.Protocol.lemma_extract_full_sound`.
@@ -674,6 +728,8 @@ rewrites, including unsigned reflexivity, strict/greater normalization and a
 zero lower bound. This Boolean-result-only fallback retains the existing closed
 scope, expression-budget and 4,096-bit guards; it adds no semantic assumptions
 or generated-producer coverage. Signed comparisons are not handled by this path.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -707,11 +763,15 @@ or generated-producer coverage. Signed comparisons are not handled by this path.
 | ULE with a known-zero high prefix on the left becomes high-right-nonzero OR low ULE; `bv_le2extract=true` | ✓ | — | — | — | PARTIAL 1; 0.459 | FAILURE | 85.253 | SUCCESS | 293.846 |
 | The preceding left-prefix split specialized to a numeral left operand below the top bit | ✓ | — | — | ✓ | PARTIAL 1; 0.446 | FAILURE | 85.475 | SUCCESS | 225.283 |
 
+</div>
+
 **Evidence.** Legacy comparison implementation: `bv_rewriter.cpp:254–687`; arena: `bv_rewriter.cpp:349–368`. The legacy zero-prefix recognizers use numeral/concat structure, not arbitrary established equalities. `are_eq_upto_num` requires its actual ordered-tail shape; it is not general affine matching.
 
 Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison_sound`, Extended `extended_comparison_sound`, `extended_binary_six_sound`. Tests: `Z3.Bv.SoundnessTests.order_rewrite_paths`; unsigned strict lower-bound false also has a positive producer-plan case in `Z3.Arena.RewriterTests.lemma_bv_candidate_controls`. `order_rewrite_paths` checks the numeral-left high-prefix split independently, but that does not certify its native implementation.
 
 #### BV equality
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -737,11 +797,15 @@ Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison
 | Equality of OR/XOR/NOT to a numeral blasts into per-bit equalities when width exceeds one and `blast_eq_value=true` | ✓ | — | — | — | PARTIAL 1; 10.480 | FAILURE | 104.644 | SUCCESS | 1349.517 |
 | Otherwise unreduced numeral-left BV equality is reoriented to numeral-right | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | SUCCESS | 90.619 | SUCCESS | 98.509 |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:2667–3135`; polynomial cancellation: `poly_rewriter_def.h:710–883`. Arena: `bv_rewriter.cpp:419–479`. Legacy concat-target logic deliberately excludes a bare de Bruijn variable from the configurable split, while retaining unconditional concat/numeral/BOR targets.
 
 Certified: `comparisons`, plans 4/113/127/128; independent Extra `extra_equality_sound`, Extended `extended_comparison_sound`, `remaining_concat_equality_sound`, `remaining_width_one_sound`. The general width-one generated plan is broader than legacy’s shape-specific Boolean lowering. Positive split fixture: `Z3.Bv.SoundnessTests.word_rewrite_paths`, via `concat_equality_rewrite` on symbolic concat versus a numeral.
 
 #### Shifts and rotations
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -770,6 +834,8 @@ Certified: `comparisons`, plans 4/113/127/128; independent Extra `extra_equality
 | Nested same-direction extended rotations add symbolic amounts when width is a power of two | ✓ | — | — | — | PARTIAL 1; 0.106 | N/A | — | N/A | — |
 | Nested opposite-direction extended rotations subtract symbolic amounts when width is a power of two | ✓ | — | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:925–1148,2376–2446`; arena: `bv_rewriter.cpp:370–381,634–676`. Legacy’s generic symbolic ASHR-to-sign-fill block is disabled; its active alternatives are literal evaluation, nested constant shifts, and recognized leading-zero operands.
 
 Certified: `shifts`, plans 1/3/114/115/116/117/119/**148**. Independent Extra `extra_shift_sound`, including `arithmetic_shift_concat_decomposition`; Extended `structural_identity_sound`, `remaining_shift_sound`. Positive tests: `Z3.Arena.RewriterTests.lemma_arithmetic_right_shift_controls`; `Z3.Bv.RewriteTests.lemma_plans`, `test_plan_certificates`; ASHR-zero candidate in `lemma_bv_candidate_controls`.
@@ -777,6 +843,8 @@ Certified: `shifts`, plans 1/3/114/115/116/117/119/**148**. Independent Extra `e
 The historical catalog below excludes in-range nonzero ASHR; the current producer, generated C, interpreter and positive fixtures include plan 148, rule 248.
 
 #### Bit predicates and Boolean/BV constructors
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -798,6 +866,8 @@ The historical catalog below excludes in-range nonzero ASHR; the current produce
 | Boolean CARRY expands to the disjunction of its three pairwise conjunctions | — | ✓ | ✓ | — | PARTIAL 1; 1.360 | SUCCESS | 76.191 | SUCCESS | 95.391 |
 | Boolean XOR3 expands to left-associated binary XOR | — | ✓ | ✓ | — | PARTIAL 1; 0.291 | FAILURE | 76.735 | SUCCESS | 91.719 |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:54–57,2448–2485,2650–2665,3137–3156`; arena: `bv_rewriter.cpp:129–166,677–690,711–715`. Arena reductions/BCOMP/MKBV construct formulas rather than directly performing the corresponding legacy literal folds.
 
 Certified: `predicates`, plans 120–126/129/144/145. Independent Extra `extra_predicate_sound`; Extended `final_mkbv_bit_sound`, `final_extract_bit_sound`, `final_concat_bit_sound`, `final_ite_bit_sound`, `final_bitwise_bit_sound`, `final_mkbv_expansion_sound`, `remaining_reduction_sound`, `extended_ternary_sound`.
@@ -812,6 +882,8 @@ sorts, and a set bit above bit 63 have dedicated controls. These extend the
 bitwise-constructor fixture evidence, not the generated-producer trust boundary.
 
 #### Integer/BV conversions
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -832,6 +904,8 @@ bitwise-constructor fixture evidence, not the generated-producer trust boundary.
 | `ubv2int(x)=c` becomes BV equality when `0<=c<2^w`; otherwise false | ✓ | — | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — |
 | Equality of two UBV2INT applications becomes BV equality after zero-extending the narrower operand | ✓ | — | — | — | PARTIAL 1; 0.215 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:1553–1711,2997–3023`; arena: `bv_rewriter.cpp:691–710`. Legacy INT2BV distribution over ADD/MUL is disabled, not active coverage. Its signed round trip requires prior SBV2INT lowering and is not the first-class schema implemented by the new producer.
 
 Certified: `conversions`, plans 7/8/130/131/132. Independent Extended `direct_extract_sound`, `direct_extension_sound`; Extra `extra_distribution_sound`, `extra_conversion_sound`. Positive unsigned-concat producer plan: `Z3.Arena.RewriterTests.lemma_bv_candidate_controls`. No positive round-trip or distribution fixture was identified.
@@ -839,6 +913,8 @@ Certified: `conversions`, plans 7/8/130/131/132. Independent Extended `direct_ex
 #### Division, remainder and modulo
 
 These rows cover regular and internal total forms where stated. Regular forms use `hi_div0`; internal forms always use total semantics.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -867,6 +943,8 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | The preceding rule with configured div0 semantics becomes `ite(x=0,urem0(ALL),x−1)` | ✓ | — | — | — | PARTIAL 1; 0.206 | N/A | — | N/A | — |
 | SMOD with numeral-zero dividend lowers to regular UREM before other divisor cases | ✓ | — | — | — | PARTIAL 2; 0.232 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:1150–1551`; internal wrappers and total-semantics arguments: `bv_rewriter.h:127–141`. Arena: `bv_rewriter.cpp:289–347`. Legacy SDIV has no symbolic-minus-one negation branch; legacy SMOD has no symbolic-minus-one zero branch. Arena’s divisor-one branch precedes signed-minus-one handling at width one; its result is extensionally the same width-one value but is not the generated NEG construction.
 
 Certified: `division`, plans 1/3/5/6/115/133/134/135/137. Independent Common `internal_division_unit_facts`, `selected_sound`, `constant_sound`, `unary_plan_sound`, `division_recipe_sound`; Extended `extended_power_sound`, `extended_binary_six_sound`. Positive producer-plan fixtures for unsigned div-zero, configured div-zero and width-one signed-minus-one are in `Z3.Arena.RewriterTests.lemma_bv_candidate_controls`. They do not establish the remaining division schemas’ fixture coverage.
@@ -874,6 +952,8 @@ Certified: `division`, plans 1/3/5/6/115/133/134/135/137. Independent Common `in
 #### Overflow predicates
 
 Let `P` be the exact doubled-width product of appropriately extended operands; `sx`, `sy`, `sr` are sign bits.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -893,6 +973,8 @@ Let `P` be the exact doubled-width product of appropriately extended operands; `
 | Signed multiplication no-overflow/no-underflow returns true when either operand is positive one, `w!=1` | ✓ | — | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — |
 | Numeral unsigned/signed multiplication no-overflow/no-underflow evaluates | ✓ | ✓ | — | — | PARTIAL 2; 0.472 | N/A | — | N/A | — |
 
+</div>
+
 **Evidence.** Legacy: `bv_rewriter.cpp:3279–3457`; arena: `bv_rewriter.cpp:383–417`. The legacy signed-add overflow/underflow helpers are active through the combined predicate, not additional exported operation kinds.
 
 Certified: `overflow`, plans 6/138/139/140/142/143. Independent Extra `extra_overflow_sound`; Extended `multiplication_plan_sound`, `signed_overflow_plan_sound`, `extended_overflow_sound`, `extended_binary_six_sound`. No qualifying positive overflow fixture was identified in the scoped campaign files.
@@ -900,6 +982,8 @@ Certified: `overflow`, plans 6/138/139/140/142/143. Independent Extra `extra_ove
 #### BV-result ITE and distinct helper hooks
 
 These additional BV-specific ITE/distinct laws supplement the Basic table; shared Basic identities are not repeated.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|---|---|---|---|---:|---|---:|---|---:|
@@ -909,6 +993,8 @@ These additional BV-specific ITE/distinct laws supplement the Basic table; share
 | `ite(a=b,a,b)` and the exchanged-branch form collapse to the else branch with `bv_ite2id=true` | ✓ | — | — | — | PARTIAL 1; 0.120 | FAILURE | 252.807 | SUCCESS | 248.234 |
 | Equality-to-bit ITE with wider zero/one numeral branches becomes zero extension of that bit or its complement; `bv_ite2id=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.022 | FAILURE | 103.481 | SUCCESS | 182.641 |
 | BV DISTINCT gives false when `w<32` and operand count exceeds `2^w` | ✓ | — | — | — | PARTIAL 1; 0.145 | FAILURE | 104.222 | SUCCESS | 186.194 |
+
+</div>
 
 **Evidence.** `src/ast/rewriter/bv_rewriter.cpp:3180–3277`; arena BV interface and dispatch have no corresponding ITE/distinct hooks. These rows should be reconciled with the parent’s basic-theory inventory without attributing its proofs to this BV plugin.
 
@@ -939,6 +1025,8 @@ in `nested_values_are_full_function_spaces`,
 `Z3.Lambda.EqualitySoundnessTests.constant_and_lambda_views`. The overwrite and
 store-back fixtures use explicitly constructed nested functional arrays;
 they do not call the native arena plugin.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -976,6 +1064,8 @@ they do not call the native arena plugin.
 | Store-chain equality over uninterpreted domains expanded to lambdas | ✓ | — | — | — | PARTIAL 5; 0.540 | N/A | — | N/A | — |
 | Nested-store expansion in equality (`expand_nested_stores`) | ✓ | — | — | — | PARTIAL 1; 0.302 | N/A | — | N/A | — |
 
+</div>
+
 ### Strings, sequences, regular expressions, and characters
 
 Sources: **L** = `src\ast\rewriter\seq_rewriter.cpp`, **A** =
@@ -994,6 +1084,8 @@ rewrite evidence. Generic Basic certificates remain accounted for above.
 #### Sequence construction, length, and power
 
 Evidence: **L:431-930; A:10-101,284-305**.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1020,9 +1112,13 @@ Evidence: **L:431-930; A:10-101,284-305**.
 | Expand literal sequence power for positive numeral exponent within `max_power_expansion` and representable output length | ✓ | — | — | — | PARTIAL 1; 0.072 | N/A | — | N/A | — |
 | Expand other sequence power into repeated concat within `max_power_expansion` | ✓ | — | — | — | PARTIAL 1; 0.078 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence extraction
 
 Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guards.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1060,10 +1156,14 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Numeral offset consumes all available units: return `ε` | ✓ | — | — | — | PARTIAL 1; 0.088 | N/A | — | N/A | — |
 | Positive numeral offset consumes leading units before unknown remainder: residual extract with reduced offset | ✓ | — | — | — | PARTIAL 1; 0.100 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence `at`, `nth`, and `nth_i`
 
 Evidence: **L:1701-1913; A:307-335**. Legacy `at` calls `get_lengths`
 before its general empty-source case.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1093,10 +1193,14 @@ before its general empty-source case.
 | Unsigned numeral `nth_i` lies beyond exact-length sequence ITE piece: skip piece | ✓ | — | — | — | PARTIAL 3; 0.775 | N/A | — | N/A | — |
 | Unsigned numeral `nth_i` falls inside exact-length ITE piece: ITE of indexed branches | ✓ | — | — | — | PARTIAL 2; 0.332 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence containment
 
 Evidence: **L:1503-1693,5706-5753; A:337-361**. Public `reduce_contains`
 rows describe callable helper behavior, not additional dispatch branches.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1122,9 +1226,13 @@ rows describe callable helper behavior, not additional dispatch branches.
 | Public `reduce_contains`: unknown remainder after processed pieces retains remainder-containment alternative | ✓ | — | — | — | PARTIAL 1; 0.442 | N/A | — | N/A | — |
 | Public `reduce_contains`: exhausted source adds needle-equals-empty alternative | ✓ | — | — | — | PARTIAL 1; 0.635 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence prefix and suffix
 
 Evidence: **L:2907-3151; A:356-361**.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1148,10 +1256,14 @@ Evidence: **L:2907-3151; A:356-361**.
 | `suffix(replace(x,c,ε),x) = not(contains(x,c)) or prefix(c,x)`, unit/singleton `c` | ✓ | — | — | — | PARTIAL 1; 0.427 | N/A | — | N/A | — |
 | Source maximum length at most candidate minimum length: equality | ✓ | — | — | — | PARTIAL 4; 1.062 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence first and last index
 
 Evidence: **L:1915-2197; A:363-375**. Length comparisons below use
 `compare_lengths`' operand-multiset/unit-count reasoning, not a semantic oracle.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1178,9 +1290,13 @@ Evidence: **L:1915-2197; A:363-375**. Length comparisons below use
 | Last-index operands classified equal length: `ite(source=needle,0,-1)` | ✓ | — | — | — | PARTIAL 2; 0.432 | N/A | — | N/A | — |
 | Last-index source classified longer and suffix-vector comparison succeeds after definite mismatches: preceding-prefix length | ✓ | — | — | — | PARTIAL 2; 0.250 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence replacement
 
 Evidence: **L:2203-2373,2859-2897; A:376-400**.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1206,10 +1322,14 @@ Evidence: **L:2203-2373,2859-2897; A:376-400**.
 | Literal source/nonempty literal needle and arbitrary replacement: concat unmatched characters and replacement occurrences | ✓ | — | — | — | PARTIAL 2; 0.166 | N/A | — | N/A | — |
 | Nonempty sequences of value units as source/needle: nonoverlapping subvector replacement with arbitrary replacement sequence | ✓ | — | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence map, indexed map, and folds
 
 Evidence: **L:2544-2853**; arena has no dispatch cases. Lambda cases require
 the expected binder count; composition/summaries use capture-safe substitution.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1238,9 +1358,13 @@ the expected binder count; composition/summaries use capture-safe substitution.
 | Element/index-independent update is idempotent and first application equals seed: seed | ✓ | — | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — |
 | Same idempotence guard, first application differs from seed: `ite(sequence=ε,seed,first_application)` | ✓ | — | — | — | PARTIAL 1; 1.573 | N/A | — | N/A | — |
 
+</div>
+
 #### String comparisons and conversions
 
 Evidence: **L:3154-3412; A:401-449**.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1268,11 +1392,15 @@ Evidence: **L:3154-3412; A:401-449**.
 | Final concat-unit piece is unit: guarded decimal accumulation from preceding head and converted final unit | ✓ | — | — | — | PARTIAL 9; 3.245 | N/A | — | N/A | — |
 | Leading unit is concrete zero character: remove it, using zero if remainder is empty | ✓ | — | — | — | PARTIAL 2; 0.347 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence equality and compact ground utilities
 
 Evidence: **L:524-815,5338-5682,5772-5944,5976-6242; A:470-481**.
 Compact ground operations are bounded. Reversal rows describe callable
 `mk_seq_reverse`, not a separate dispatch opcode.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1312,10 +1440,14 @@ Compact ground operations are bounded. Reversal rows describe callable
 | Concrete-sequence reversal helper reverses literals/concat order and preserves units/empties | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
 | Concrete-sequence reversal helper reverses power base and preserves exponent | ✓ | — | — | — | PARTIAL 1; 0.091 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex concatenation
 
 Evidence: **L:4299-4481; A:235-273**. Loop/star/body combinations include
 the explicitly implemented symmetric operand orders.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1343,10 +1475,14 @@ the explicitly implemented symmetric operand orders.
 | ITE in either concat factor: ITE of concatenations | ✓ | — | — | — | PARTIAL 1; 0.202 | N/A | — | N/A | — |
 | Left concat factor is concat: normalize right association | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex union, intersection, complement, difference, and XOR
 
 Evidence: **L:3707-3900,4483-4785; A:178-182,221-225,235-273**.
 Subset guards delegate to the bounded `seq_subset.cpp` checker.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1385,11 +1521,15 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Both XOR operands complemented: XOR of bodies | ✓ | — | — | — | PARTIAL 1; 0.095 | N/A | — | N/A | — |
 | XOR operands out of expression-ID order: swap | ✓ | — | — | — | PARTIAL 1; 0.105 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex closures, loops, powers, and ranges
 
 Evidence: **L:4788-5076; A:184-233**. Arena outer-star traversal requires
 an immediate union argument and its 4096-step budget. It does not implement
 standalone `star(plus(R))`.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1430,10 +1570,14 @@ standalone `star(plus(R))`.
 | Equal concrete singleton range endpoints give singleton regex | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
 | Either endpoint has maximum length zero/minimum length above one, even if nonconcrete: empty regex | ✓ | — | — | — | PARTIAL 1; 0.093 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex reversal and derivative interfaces
 
 Evidence: **L:3569-3704; legacy header:442-503**. Derivative/cofactor
 interfaces delegate to `seq::derive`; this is not an inventory of that engine.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1454,11 +1598,15 @@ interfaces delegate to `seq::derive`; this is not an inventory of that engine.
 | Explicit derivative gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
 | Cached nullability gives delegated derivative-engine result | ✓ | — | — | — | PARTIAL 1; 0.419 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex membership and Boolean combinations
 
 Evidence: **L:49-141,4089-4278; A:103-170,450-465**. Arena matching has
 4096 work units, depth limit 128, and binary concat only. The partial-regex
 rows require a definite decision within those limits, not general symbolic evaluation.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1494,11 +1642,15 @@ rows require a definite decision within those limits, not general symbolic evalu
 | Mixed positive/negative memberships of same syntactically nonempty subject give intersection/union with complemented negative regex | ✓ | — | — | — | PARTIAL 1; 0.679 | N/A | — | N/A | — |
 | `T(at(s,i))`: bounds-guarded singleton `nth_i` regex versus epsilon regex | ✓ | — | — | — | PARTIAL 1; 0.240 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex replacement inverse-image helper
 
 Evidence: **L:2390-2533,4169-4188**. Guard: distinct concrete singleton
 replacement characters, ground classical regex, and complete helper support.
 Complement is not a supported recursive transformation branch.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1511,10 +1663,14 @@ Complement is not a supported recursive transformation branch.
 | Inverse image commutes with bounded/unbounded loop | ✓ | — | — | — | PARTIAL 2; 0.346 | N/A | — | N/A | — |
 | Inverse image preserves universal/all-character/empty/epsilon regexes | ✓ | — | — | — | PARTIAL 2; 0.351 | N/A | — | N/A | — |
 
+</div>
+
 #### Regex equality and emptiness
 
 Evidence: **L:5212-5311; A:470-481**. Generic reflexivity is in Basic,
 not an arena regex gap. Range equalities benefit from prior range normalization.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1529,11 +1685,15 @@ not an arena regex gap. Range equalities benefit from prior range normalization.
 | Positive-lower-bound unbounded/valid bounded loop equals empty: body equals empty | ✓ | — | — | — | PARTIAL 1; 0.237 | N/A | — | N/A | — |
 | Intersection with exposed union equals empty: distribute intersection into union and retry emptiness | ✓ | — | — | — | PARTIAL 2; 0.928 | N/A | — | N/A | — |
 
+</div>
+
 #### Sequence fallback and public character-condition utility
 
 Evidence: **L:417-424,1018-1050,5095-5209**. Fallback refuses sequence-ITE
 lifting into regex-valued applications. `elim_condition` is a public utility,
 not character-family dispatch.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1543,9 +1703,13 @@ not character-family dispatch.
 | Character-condition utility removes listed trivially true literal/reflexive comparisons and detects listed false comparisons | ✓ | — | — | — | PARTIAL 1; 1.887 | N/A | — | N/A | — |
 | Character-condition utility finds defining equality: substitute solution, retain defining equality for non-uninterpreted element | ✓ | — | — | — | PARTIAL 1; 0.888 | N/A | — | N/A | — |
 
+</div>
+
 #### Characters
 
 Evidence: **LC:55-115; AC:14-63**. Literal equality also uses legacy Basic.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1559,6 +1723,8 @@ Evidence: **LC:55-115; AC:14-63**. Literal equality also uses legacy Basic.
 | `char.from_bv(char.to_bv(c)) = c` | — | ✓ | — | — | PARTIAL 1; 0.072 | N/A | — | N/A | — |
 | Concrete character `is_digit` gives ASCII decimal-digit test | ✓ | ✓ | — | — | PARTIAL 1; 0.107 | N/A | — | N/A | — |
 | Literal character equality through legacy generic equality/arena character equality | ✓ | ✓ | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — |
+
+</div>
 
 #### Excluded inactive sequence/character code
 
@@ -1578,6 +1744,8 @@ Sources: `src\ast\rewriter\fpa_rewriter.cpp:110-1060` and
 `src\ast\arena\fpa_rewriter.cpp:7-125`. Literal evaluation includes IEEE
 special values and concrete rounding modes where required, subject to the
 implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1626,6 +1794,8 @@ implementation's representable-format guards. SMT `=` is not IEEE `fp.eq`.
 | Nonfinite FP-to-Real replaced by zero (`hi_fp_unspecified`) | ✓ | — | — | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |
 | `bvwrap(fp(extracts(x))) = x` for matching source/total widths | ✓ | — | — | — | PARTIAL 1; 0.095 | N/A | — | N/A | — |
 
+</div>
+
 ### Finite sets (not array-backed sets)
 
 Sources: `src\ast\rewriter\finite_set_rewriter.cpp:25-753`,
@@ -1633,6 +1803,8 @@ Sources: `src\ast\rewriter\finite_set_rewriter.cpp:25-753`,
 `src\ast\arena\finite_set_rewriter.cpp:11-98`.
 Legacy deliberately leaves membership through union/intersection/difference
 symbolic; its singleton equality does not generally decompose symbolic elements.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1671,6 +1843,8 @@ symbolic; its singleton equality does not generally decompose symbolic elements.
 | Extract binder-independent implication guard from universal filter equality | ✓ | — | — | — | PARTIAL 1; 0.458 | N/A | — | N/A | — |
 | Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | — | PARTIAL 1; 0.429 | N/A | — | N/A | — |
 
+</div>
+
 ### Finite fields
 
 Sources: `src\ast\rewriter\ff_rewriter.h:64-320` and
@@ -1680,6 +1854,8 @@ Composite-modulus normalizer fixtures in `Z3.FiniteField.SoundnessTests` are not
 counted as native prime-field instances (`src\ast\ff_decl_plugin.cpp:78-89`).
 Its PAC/unit-ideal fixtures check theory consequences, not the rewrite schemas
 below; neither kind certifies an arena producer.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1698,12 +1874,16 @@ below; neither kind certifies an arena producer.
 | `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | — | — | — | PARTIAL 2; 0.284 | N/A | — | N/A | — |
 | Orient affine equality around an occurs-safe uninterpreted constant | ✓ | — | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — |
 
+</div>
+
 ### Pseudo-Booleans / cardinality constraints
 
 Sources: `src\ast\rewriter\pb_rewriter.cpp:201-335`,
 `src\ast\rewriter\pb_rewriter_def.h:38-297`, and
 `src\ast\arena\pb_rewriter.cpp:8-50`. Bounds include the appropriate
 `<=`, `>=`, and `=` cases; Boolean variables denote zero/one.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1729,6 +1909,8 @@ Sources: `src\ast\rewriter\pb_rewriter.cpp:201-335`,
 | Pull mandatory literals into a conjunction | ✓ | — | — | — | PARTIAL 1; 0.635 | N/A | — | N/A | — |
 | Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | — | — | — | PARTIAL 2; 0.785 | N/A | — | N/A | — |
 
+</div>
+
 ### Datatypes
 
 Sources: `src\ast\rewriter\datatype_rewriter.cpp:25-173` and
@@ -1738,6 +1920,8 @@ Positive semantic fixtures are `Z3.Datatype.NativeModelTests.a2_recognizers`
 and `a2_matched`, plus `Z3.Datatype.ValueTests.wrong_constructor_selectors`'s
 matching-constructor case. They certify those concrete model-level behaviors,
 not an arena datatype producer.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1753,6 +1937,8 @@ not an arena datatype producer.
 | Different constructors are unequal | ✓ | ✓ | — | — | PARTIAL 1; 0.132 | N/A | — | N/A | — |
 | Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | — | — | PARTIAL 1; 0.509 | N/A | — | N/A | — |
 
+</div>
+
 ### Finite domains and recursive functions
 
 Sources: `src\ast\rewriter\dl_rewriter.cpp:22-56`,
@@ -1761,6 +1947,8 @@ files. The legacy finite-domain branch commented `0 < x` checks its *right*
 argument again after already returning for right zero; it does not implement
 the left-zero schema below. Recursive unfolding retains each implementation's
 termination/resource and `unfold_recursive_functions` guards.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1773,6 +1961,8 @@ termination/resource and `unfold_recursive_functions` guards.
 | Unfold on symbolic decreasing-constructor arguments after termination analysis | ✓ | — | — | — | PARTIAL 3; 0.719 | N/A | — | N/A | — |
 | Substitute into quantified definition bodies when concrete arguments permit | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — |
 | Unfold zero-argument quantifier-free definitions with no recfun-family calls (legacy requires arguments) | — | ✓ | — | — | PARTIAL 1; 0.089 | N/A | — | N/A | — |
+
+</div>
 
 ### Binders, lambdas, and destructive equality resolution
 
@@ -1787,6 +1977,8 @@ Unused-declaration fixtures are `Z3.Quantifier.RuleTests.u1_positives`
 and its zero-obligation replay/root checks; beta substitution is exercised by
 `Z3.Semantics.LambdaTests.heterogeneous_beta_under_lambda`. The latter does not
 cover ground-lambda or eta reduction.
+
+<div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
@@ -1803,6 +1995,8 @@ cover ground-lambda or eta reduction.
 | Universal DER: eliminate `x != t` from a disjunction and substitute | ✓ | ✓ | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — |
 | Boolean DER: bound literal, negated literal, or Boolean equality determines a substitution | ✓ | ✓ | — | — | PARTIAL 1; 0.140 | N/A | — | N/A | — |
 | Compose acyclic dependent DER substitutions, retaining cyclic definitions | ✓ | ✓ | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — |
+
+</div>
 
 <!-- arena-unit-tests:start -->
 ## Measured rewrite unit tests
