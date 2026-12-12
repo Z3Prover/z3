@@ -635,6 +635,38 @@ namespace {
         ENSURE(value == b);
     }
 
+    // Removing a membership leaves its view in vw(), so a core may rest on
+    // a membership the node no longer stores. The node is then marked
+    // uncacheable, and if the removal happened in an ancestor, the
+    // conflict also counts as a hidden entailment.
+    static void tst_stale_view_conflict() {
+        fixture f;
+        expr_ref x(f.m.mk_fresh_const("x", f.u.str.mk_string_sort()), f.m);
+        expr_ref a(f.u.str.mk_string("a"), f.m), b(f.u.str.mk_string("b"), f.m);
+        expr_ref re_a(f.u.re.mk_to_re(a), f.m), re_b(f.u.re.mk_to_re(b), f.m);
+        auto& mf = f.root->facet_as<seq::mem_facet>(f.mem_id);
+        auto& dm = f.tree.dep_mgr();
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_a, f.m), dm.mk_leaf(1)));
+        f.trail.push_scope();
+        mf.add(seq::str_mem(f.m, x, seq::view::membership(re_b, f.m), dm.mk_leaf(2)));
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(!f.root->is_uncacheable() && mf.num_hidden_entailments() == 0);
+        mf.remove(0);
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(f.root->is_uncacheable() && mf.num_hidden_entailments() == 0);
+        f.trail.push_scope();
+        f.root->clear_status();
+        ENSURE(mf.vw().check() == l_false);
+        mf.account_stale_views(*f.root);
+        ENSURE(f.root->is_uncacheable() && mf.num_hidden_entailments() == 1);
+        f.trail.pop_scope(2);
+        f.root->clear_status();
+        ENSURE(mf.memberships().size() == 1 && mf.memberships()[0].active());
+        ENSURE(mf.vw().size() == 1);
+    }
+
     static void tst_two_var_monadic_sat() {
         fixture f;
         sort* s = f.u.str.mk_string_sort();
@@ -1835,6 +1867,7 @@ void tst_seq_mem_facet() {
     tst_dead_unsat();
     tst_single_var_sat();
     tst_clone_active_memberships();
+    tst_stale_view_conflict();
     tst_two_var_monadic_sat();
     tst_mem_split_budget_per_branch();
     tst_symbolic_unit_reach(false);

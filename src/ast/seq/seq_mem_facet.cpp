@@ -313,7 +313,7 @@ namespace seq {
         m_mems.push_back(added);
         m_trail.push(push_back_trail<str_mem>(m_mems));
         if (is_single_var_plain(added))
-            m_vw.add(added.m_str.get(0), added.m_view, added.m_dep);
+            m_vw.add(added.m_str.get(0), added.m_view, added.m_dep, m_mems.size() - 1);
         if (m_witness_extracted)
             set_witness_extracted(false);
     }
@@ -322,6 +322,8 @@ namespace seq {
         SASSERT(idx < m_mems.size());
         if (m_dm.proofs_enabled() && m_mems[idx].active())
             m_dm.mk_proof(rule, m.mk_true(), { m_mems[idx].m_proof.get() });
+        if (m_mems[idx].active())
+            m_mems[idx].m_removed_scope = m_trail.get_num_scopes();
         m_trail.push(vector_field_trail<str_mem, bool>(m_mems, idx, &str_mem::m_active));
         m_mems[idx].m_active = false;
     }
@@ -364,6 +366,20 @@ namespace seq {
         }
     }
 
+    void mem_facet::account_stale_views(eq_tree::node& n) {
+        bool outer = false;
+        for (unsigned idx : m_vw.core_tags()) {
+            SASSERT(idx < m_mems.size());
+            str_mem const& sm = m_mems[idx];
+            if (sm.active())
+                continue;
+            n.mark_uncacheable();
+            outer |= sm.m_removed_scope < m_trail.get_num_scopes();
+        }
+        if (outer)
+            ++m_num_hidden_entailments;
+    }
+
     stx::facet_i* mem_facet::clone(trail_stack& trail) const {
         mem_facet* f = alloc(mem_facet, trail, m, u, m_dm, m_rw, m_ac);
         f->m_mems.append(m_mems);
@@ -371,9 +387,11 @@ namespace seq {
         f->m_bounds_qhead = m_bounds_qhead;
         // Re-register active single-variable memberships in the clone's
         // fresh `m_vw`.
-        for (auto const& sm : f->m_mems)
+        for (unsigned i = 0; i < f->m_mems.size(); ++i) {
+            auto const& sm = f->m_mems[i];
             if (sm.active() && is_single_var_plain(sm))
-                f->m_vw.add_untrailed(sm.m_str.get(0), sm.m_view, sm.m_dep);
+                f->m_vw.add_untrailed(sm.m_str.get(0), sm.m_view, sm.m_dep, i);
+        }
         f->m_witness_extracted = m_witness_extracted;
         f->m_witness_phase = m_witness_phase;
         for (auto const& [var, w] : m_witness) {
@@ -744,6 +762,7 @@ namespace seq {
                 eq_tree::dep_tracker dep = nullptr;
                 for (void* d : vw.core())
                     dep = f.dm().mk_join(dep, static_cast<eq_tree::dep_tracker>(d));
+                f.account_stale_views(n);
                 n.set_conflict(stx::br_plugin_base, dep);
                 return stx::simplify_result::conflict;
             }
@@ -944,6 +963,8 @@ namespace seq {
                     eq_tree::dep_tracker dep = nullptr;
                     for (void* d : vw.core())
                         dep = f.dm().mk_join(dep, static_cast<eq_tree::dep_tracker>(d));
+                    // Before drop_guesses resets the core.
+                    f.account_stale_views(n);
                     n.set_conflict(stx::br_plugin_base, dep);
                     return stx::simplify_result::conflict;
                 }

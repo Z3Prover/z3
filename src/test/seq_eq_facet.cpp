@@ -1174,6 +1174,9 @@ namespace {
             ef.add_equation(left, right, dm.mk_leaf(17));
             ENSURE(propagation.propagate(*root) == stx::simplify_result::conflict);
             ENSURE(dm.contains(root->conflict_dep(), 17));
+            // The clash is between the split-off element equations, which
+            // the equation at its index does not keep.
+            ENSURE(root->is_uncacheable());
             trail.pop_scope(1);
             root->clear_status();
             expr_ref number(m.mk_fresh_const("number", a.mk_int()), m);
@@ -1192,6 +1195,32 @@ namespace {
             ENSURE(root->facet_as<seq::solver_facet>(arith_id).implies(numeric_eq, &dep) == l_true);
             ENSURE(dm.contains(dep, 19));
         }
+    }
+
+    // A substitution recorded at an outer scope is not among the reading
+    // node's equations: reading it counts as a hidden entailment.
+    static void tst_subst_log_hidden_reads() {
+        ast_manager m;
+        reg_decl_plugins(m);
+        seq_util u(m);
+        trail_stack tr;
+        seq::eq_tree tree(tr, m.limit());
+        auto* root = tree.mk_root();
+        auto eq_id = tree.register_facet<seq::eq_facet>(*root, m, u, tree.dep_mgr());
+        auto& ef = root->facet_as<seq::eq_facet>(eq_id);
+        seq::subst_sink_i& sink = ef;
+        sort* s = u.str.mk_string_sort();
+        expr_ref x(m.mk_fresh_const("x", s), m), y(m.mk_fresh_const("y", s), m);
+        expr_ref_vector repl(m), out(m);
+        repl.push_back(y);
+        tr.push_scope();
+        sink.apply_subst(x, repl, nullptr);
+        ENSURE(ef.get_subst(x, out) && ef.num_hidden_entailments() == 0);
+        tr.push_scope();
+        ENSURE(ef.get_subst(x, out) && ef.num_hidden_entailments() == 1);
+        ENSURE(!ef.get_subst(y, out) && ef.num_hidden_entailments() == 1);
+        tr.pop_scope(2);
+        ENSURE(!ef.get_subst(x, out));
     }
 
     static void tst_word_eq_positional_bound(bool overlap, bool symbolic = false, bool deferred = false) {
@@ -3538,6 +3567,7 @@ void tst_seq_eq_facet() {
     tst_nseq_axiom_provenance();
     tst_ambient_fresh_vars();
     tst_element_equality_substitution();
+    tst_subst_log_hidden_reads();
     tst_word_eq_finite_priority();
     tst_word_eq_finite_priority(true);
     tst_eq_approx_memberships();
