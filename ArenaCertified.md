@@ -2390,6 +2390,21 @@ replay round. Signed fixture verification and full replay are in progress;
 no new ACCEPT results, producer coverage, or external Lean results are
 claimed by this intermediate production checkpoint.
 
+### Remaining BV theory extension plan
+
+The next extensions are ordered by the size of the missing semantic bridge,
+not by simply admitting more native proof labels. Each new executable matcher
+must have a primitive-model soundness proof, malformed-input controls and a
+measured native-proof replay before its matrix status changes.
+
+| Priority | Rules | Required theory and implementation |
+|---|---|---|
+| 1 | Signed concat order, rows 412/416/417/418 | Prove `signed(concat(a,b)) = signed(a)*2^width(b)+unsigned(b)`. A common prefix leaves unsigned suffix order; a common postfix leaves signed prefix order. Numeric and AST-level proofs have passed in isolation; production integration and replay are next. |
+| 2 | Zero-dividend signed REM/MOD and shared normal forms | Prove total signed remainder/modulo of zero is zero, then join only equal **present** normal forms with unsigned remainder. Keep internal partial operators opaque. Row 527 also contains a `hi_div0=false` uninterpreted-div0 ITE; the total-zero theorem alone cannot complete it. |
+| 3 | Symbolic signed division by zero, row 515 | Connect the sign bit (`bit2bool`) to the signed projection and prove the native sign-dependent ITE using primitive choice semantics. Ground zero division is already evaluated, but does not prove this symbolic target. |
+| 4 | Symbolic shifts and power-of-two arithmetic, rows 314–316/449/458/459/512/513 | Add bounded variable-count shift semantics, overflow-aware composition, and quotient/remainder-to-slice/mask lemmas. Preserve overshift and modular-overflow behavior; numeral-count expansion alone is insufficient. |
+| 5 | Concat splitting, modular order and Boolean-valued BV operators | Prove lexicographic/partition lemmas for rows 415/423–425/433/435/436, wraparound interval lemmas for 414/419/420, and faithful transport/primitive semantics for BVCOMP/reductions/CARRY/XOR3 at 481–487. DISTINCT at 60/548 additionally needs finite-domain or independently checked bit-blast evidence. |
+
 ## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
 
 The following measurements and legacy checker references describe the completed
