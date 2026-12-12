@@ -4,6 +4,50 @@ Date: 2026-12-10. Scope: the current worktree, including uncommitted changes,
 not just the committed branch. Source HEAD at inspection:
 `9ff841cbcad0dc1a92b8b60ef9620fafbe7d7de1`.
 
+## Current fix tracker (2026-12-11)
+
+Implementation baseline: `4f19a2bb8` (`arena`). This tracker and the P1
+follow-up below supersede the original audit's implementation status and
+delivery order; the original findings remain as evidence of the pre-fix state.
+
+**P1 status:** F1, F2, F3 and F5 have implementation fixes and regression
+coverage for the reported paths. F7 has a strict **bounded Bool/BV** admission
+gate, not general native solve-eqs/drop admission. F10 has quality metrics,
+regression gates and an external-reference adapter, not a completed full-corpus
+or SeaHorn campaign. Preserve those coverage boundaries when tracking closure.
+
+### Remaining P2 queue
+
+No P2 implementation is claimed complete. F9 is partially addressed by the P1
+work. Recommended order: **F6 next**, **F11 as a parallel quick win**, then
+**F4, F8 and the remaining F9 contracts**.
+
+| Order | Finding | Status | Next deliverable and closure check |
+|---|---|---|---|
+| 1 | **F6: rejected-trial payload retention** | Open; source reconfirmed | Separate fresh public assertion IDs/tombstones from heavyweight version payloads. Repeated rejected trials and failed reductions must release unavailable `seed`/`cached` AST, proof and dependency payloads, with bounded retained payload bytes. Preserve monotone IDs, fail-closed stale-ID lookup, live dependencies, use-list order and graph-ID rollback. |
+| Parallel | **F11: blocking sanitizer smoke** | Open; normal arena CI gate is not a sanitizer gate | Add bounded arena-specific ASan and UBSan jobs using explicit native suite names and rollback/cancellation/generator cases. Diagnostics must fail the job: no `continue-on-error`, swallowed failures or recovering UBSan. Preserve pipeline exit status and diagnostic artifacts. Confirm clean cases pass and an injected diagnostic makes the gate fail; retain the broader reporting workflow separately. |
+| 2 | **F4: dormant users veto private rewrites** | Open; source reconfirmed | Add the persistent-session removed-root ITE regression before changing the predicate. Use query-reachable occurrences for privacy decisions without changing physical edges needed by graph safety/undo. The removed-root session must match the fresh live-query session; also cover repeated occurrences, retained definitions and pop/re-add transitions, plus the functional facade's use model. |
+| 3 | **F8: runtime oracles and rollback mutants** | Open; existing checks are not a general oracle mode | Inventory derived-state owners, keys, lifetimes and restore/invalidation sites. Start recompute-and-compare checks with query reachability, dirty/current versions and shared cached-result propagation, then cover signatures/imports, assertions and drop state. A normal-build check mode must preserve decisions/output; targeted mutants at each covered restore site must be rejected, including cancellation and immediate index reuse. |
+| 4 | **F9: phase cost, fixpoint and termination contracts** | Partially addressed | Fresh-arena reruns and whole-cone completion sweeps are implemented. Still needed: phase-specific fixpoint admission checks, actual whole-query cost/CNF validation for local lookahead, a recounted potential where monotonicity is promised, and exhaustion distinguished from completion. Require zero fresh-pass commits only at phases promising that property; do not impose byte-identical post-drop output or size monotonicity on deliberate expansion. |
+
+F6 is the next substantive fix because rejected speculation can retain memory
+even when graph rollback is otherwise correct. F11 provides a quick protective
+gate for that work. F4 is a focused, reproducible optimization/history bug.
+F8 should then harden the growing derived-state machinery before broadening
+optimization policy. Move the remaining F9 work ahead of any proposal to
+promote/default local lookahead or claim global monotonicity.
+
+Source recheck for this tracker:
+`assertion_bridge.cpp::undo` still only marks appended versions unavailable,
+and `assertion_bridge.h::version` owns `seed`/`cached` payloads;
+`basic_rewriter.cpp::single_use` still scans physical users;
+`memory-safety.yml` still has nonblocking/recovering sanitizer paths, while
+`arena-quality.yml` builds without sanitizers.
+`arena_bench.py` now records/checks fresh-arena output equivalence but does not
+make every fresh structural change a gate failure; `normalize_query` retains
+its whole-cone completion sweep, and lookahead still measures a local cone.
+This update is source/documentation triage, not a new sanitizer or mutation run.
+
 ## P1 implementation follow-up (2026-12-11)
 
 The findings below retain the original audit as a historical baseline. The P1
@@ -48,7 +92,7 @@ SeaHorn differential, sanitizer or F*/Pulse verification campaign. The worker
 peak memory includes all comparison runs; it is not mislabelled as arena-only
 memory. P2 findings and broader admission coverage remain separate work.
 
-## Executive assessment
+## Executive assessment (original audit)
 
 The arena has substantial working infrastructure: reversible graph mutations,
 rollback-safe import memoization, immutable term versions, native proof
@@ -94,7 +138,7 @@ dependencies, proof premises, or unsat-core provenance. An adapter over the
 existing immutable versions/trails is preferable to a competing justification
 mechanism.
 
-## Validation and limits
+## Validation and limits (original audit)
 
 Fresh executions against the existing local build:
 
@@ -131,7 +175,7 @@ SeaHorn differential, or full `/a` suite was run for this documentation audit.
 Timings are single observations on a shared Windows host, not stable performance
 thresholds. Structural edge counts are deterministic for the supplied workload.
 
-## Prioritized findings
+## Prioritized findings (original audit)
 
 Priority P1 means fix before expanding/defaulting the affected path; P2 means
 required hardening or deliberate feature work, not an alleged unsound rewrite.
@@ -442,7 +486,7 @@ continue-on-error. Keep a separate best-effort reporting campaign if useful.
 Include generator cases and cancellation/rollback paths, not only local rule
 fixtures. This audit did not execute sanitizers or inspect a live CI run.
 
-## Section 10 phase audit: implemented versus still needed
+## Section 10 phase audit (original audit)
 
 | Reference mechanism | Current Z3 status and next action |
 |---|---|
@@ -455,7 +499,7 @@ fixtures. This audit did not execute sanitizers or inspect a live CI run.
 | Incremental phases plus final whole-cone check, PDF 10.5 | Current code repeatedly scans whole cones. This avoids needing SeaHorn's exact wake-table mechanism but does not scale like it. Optimize only with the whole-cone oracle retained, including transitions that leave and reenter a fanout range. |
 | Termination, PDF 10.6 | Cost compression has decreasing cost; normalization and compound-term phase cycling still need an explicit progress/budget contract. A cap failure must be observable, not counted as successful full effort. |
 
-## A1-A13 assurance scorecard
+## A1-A13 assurance scorecard (original audit)
 
 "Partial" means useful mechanisms exist, not that an audit run established the
 complete property. Proposed gates are separate from implementation correctness.
@@ -476,7 +520,7 @@ complete property. Proposed gates are separate from implementation correctness.
 | A12 same-rule sea-mlir differential | Not in inspected arena benchmark harness | Common-format corpus and explicit rule/policy intersection. |
 | A13 targeted generators | Partial targeted tests | Seeded/minimized mechanism generators across all eight families. |
 
-## Concrete workload and delivery order
+## Concrete workload and delivery order (original audit)
 
 1. **Immediate regressions:** F1 regex public-API case; F2 fan growth and edge
    accounting; F3 wrapped wide junctions; F4 dormant-user native session case.
