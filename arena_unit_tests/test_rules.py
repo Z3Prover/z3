@@ -8,6 +8,7 @@ certification. Known native bugs are expected failures, not passing rewrites.
 import json
 import copy
 import os
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -138,6 +139,28 @@ class RewriteRules(unittest.TestCase):
             raise RuntimeError("Generated proof corpus changed; rerun pulse")
         # A function pointer must not become a bound Python method.
         cls.replay = staticmethod(run.load_replay(cls.output, cls.data))
+
+    def test_signed_operations_against_native_smtlib(self):
+        executable = run.ROOT / self.data["test_z3"]
+        executable = executable.with_name("z3" + executable.suffix)
+        values = (0, 1, 2, 3, 7, 8, 15, 16, 63, 64, 127, 128, 129, 247, 254, 255)
+        cases = [(op, a, b) for op in range(3) for a in values for b in values]
+        operators = ("bvsdiv", "bvsrem", "bvsmod")
+        script = "\n".join(
+            f"(simplify ({operators[op]} (_ bv{a} 8) (_ bv{b} 8)))"
+            for op, a, b in cases)
+        native = subprocess.run([str(executable), "-in"], input=script, text=True,
+                                capture_output=True, check=True, timeout=60)
+        results = native.stdout.splitlines()
+        self.assertEqual(len(results), len(cases), native.stdout)
+        for (op, a, b), value in zip(cases, results):
+            self.assertTrue(value.startswith("#x"), value)
+            expected = int(value[2:], 16)
+            index = 100000 + a + 256 * b + 65536 * op + 196608 * expected
+            with self.subTest(op=operators[op], a=a, b=b):
+                self.assertEqual(self.replay(index), 0)
+                wrong = 100000 + a + 256 * b + 65536 * op + 196608 * (expected ^ 1)
+                self.assertEqual(self.replay(wrong), 1)
 
     def test_complete_rule_coverage(self):
         self.assertEqual(len(ROWS), 1145)

@@ -162,7 +162,31 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2133: ("unsigned_strict_zero_endpoint_65_bit", 0),
             2134: ("unsigned_strict_zero_wrong_truth", 1),
             2135: ("total_unsigned_predecessor_remainder_65_bit", 0),
-            2136: ("predecessor_remainder_wrong_offset", 1)}
+            2136: ("predecessor_remainder_wrong_offset", 1),
+            2137: ("signed_minimum_endpoint_65_bit", 0),
+            2138: ("signed_minimum_not_universal_upper_bound", 1),
+            2139: ("signed_strict_reversal_256_bit", 0),
+            2140: ("signed_strict_wrong_reversal", 1),
+            2141: ("signed_division_width_one_minus_one", 0),
+            2142: ("signed_modulo_not_remainder", 1),
+            2143: ("signed_modulo_positive_divisor", 0),
+            2144: ("signed_remainder_not_modulo", 1),
+            2145: ("signed_division_minimum_overflow", 0),
+            2146: ("signed_negative_division_zero_wrong_result", 1),
+            2147: ("signed_negative_division_zero", 0),
+            2148: ("signed_positive_division_zero_wrong_result", 1),
+            2149: ("signed_positive_division_zero", 0),
+            2150: ("signed_comparison_extra_parameter", 1),
+            2151: ("signed_concat_common_prefix_65_bit", 0),
+            2152: ("signed_concat_suffix_must_be_unsigned", 1),
+            2153: ("signed_concat_common_postfix_256_bit", 0),
+            2154: ("signed_concat_prefix_must_stay_signed", 1),
+            2155: ("signed_concat_one_bit_suffix", 0),
+            2156: ("signed_zero_dividend_remainder_65_bit", 0),
+            2157: ("signed_unsigned_zero_remainder_join_256_bit", 0),
+            2158: ("signed_zero_dividend_quotient_not_constant", 1),
+            2159: ("signed_zero_dividend_wrong_remainder", 1),
+            2160: ("signed_concat_malformed_segment_widths", 1)}
 
 
 def sha256(path):
@@ -595,6 +619,19 @@ def progress_report(history):
               "cannot be canceled. Total division uses the explicit primitive `division_model`, "
               "not rewrite equations; internal partial-division operators remain opaque. "
               "The normal `pulse` command verifies these fixtures on every run.", "",
+              "The signed engine (`theories/bv/Z3.Bv.Signed.fst`) checks SLT/SLE/SGT/SGE, "
+              "signed bounds and endpoints, comparison reversal, and total signed DIV/REM/MOD "
+              "using a primitive two's-complement model. Division preserves zero-divisor, "
+              "MIN/-1 and width-one behavior; remainder follows the dividend and modulo the divisor. "
+              "Signed concat order uses a proved signed-concat decomposition: common prefixes "
+              "leave unsigned suffix comparisons, while common postfixes leave signed prefix comparisons. "
+              "Zero-dividend remainder checks can join signed and unsigned operations only when "
+              "both have the same present, proved normal form; two missing normal forms never match. "
+              "Configured div0 functions and internal partial operators remain opaque. "
+              "Fixtures cover one-bit components and widths 8, 65 and 256, wrong signedness, "
+              "reversal and overflow results, malformed declarations, and corrected foundational "
+              "ASHR/sign-extension semantics. Runtime regressions compare 768 signed numeral operations "
+              "against native SMT-LIB simplification and reject a perturbed result for each.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "

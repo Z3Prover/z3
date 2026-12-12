@@ -10,6 +10,7 @@ module S = ArenaBvSliceTests
 module T = ArenaBvLinearTests
 module R = Z3.Proof.Clause
 module W = ArenaBvBitwiseTests
+module Signed = Z3.Bv.Signed
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -553,6 +554,140 @@ fn run (index:I.t)
       let s = T.binary 8 B.op_urem b a;
       ArenaReplay.check (Rewrite s b) s b
     }
-    _ -> { 4294967295ul }
+    2137 -> {
+      let a = Signed.compare 65 B.op_sle (T.variable 65 "s") (T.num 65 (pow2 64));
+      let b = R.mk_eq_expr (T.variable 65 "s") (T.num 65 (pow2 64));
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2138 -> {
+      let a = Signed.compare 8 B.op_sle (T.variable 8 "s") (T.num 8 128);
+      ArenaReplay.check (Rewrite a truth) a truth
+    }
+    2139 -> {
+      let a = Signed.compare 256 B.op_slt (T.variable 256 "a") (T.variable 256 "b");
+      let b = R.mk_not_expr (Signed.compare 256 B.op_sle (T.variable 256 "b") (T.variable 256 "a"));
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2140 -> {
+      let a = Signed.compare 8 B.op_slt (T.variable 8 "a") (T.variable 8 "b");
+      let b = R.mk_not_expr (Signed.compare 8 B.op_sle (T.variable 8 "a") (T.variable 8 "b"));
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2141 -> {
+      let a = T.binary 1 B.op_sdiv (T.variable 1 "s") (T.num 1 1);
+      let b = Signed.negation 1 (T.variable 1 "s");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2142 -> {
+      let a = T.binary 8 B.op_smod (T.num 8 249) (T.num 8 3);
+      let b = T.num 8 255;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2143 -> {
+      let a = T.binary 8 B.op_smod (T.num 8 249) (T.num 8 3);
+      let b = T.num 8 2;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2144 -> {
+      let a = T.binary 8 B.op_srem (T.num 8 249) (T.num 8 3);
+      let b = T.num 8 2;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2145 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 128) (T.num 8 255);
+      let b = T.num 8 128;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2146 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 128) (T.num 8 0);
+      let b = T.num 8 255;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2147 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 128) (T.num 8 0);
+      let b = T.num 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2148 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 1) (T.num 8 0);
+      let b = T.num 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2149 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 1) (T.num 8 0);
+      let b = T.num 8 255;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2150 -> {
+      let a = T.signed_malformed;
+      let b = R.mk_eq_expr (T.variable 8 "signed") (T.num 8 128);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2151 -> {
+      let a = T.signed_prefix 65;
+      let b = B.unsigned 65 B.op_ule (T.variable 65 "concat-a") (T.variable 65 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2152 -> {
+      let a = T.signed_prefix 8;
+      let b = Signed.compare 8 B.op_sle (T.variable 8 "concat-a") (T.variable 8 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2153 -> {
+      let a = T.signed_postfix 256;
+      let b = Signed.compare 256 B.op_sle (T.variable 256 "concat-a") (T.variable 256 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2154 -> {
+      let a = T.signed_postfix 8;
+      let b = B.unsigned 8 B.op_ule (T.variable 8 "concat-a") (T.variable 8 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2155 -> {
+      let a = T.signed_prefix 1;
+      let b = B.unsigned 1 B.op_ule (T.variable 1 "concat-a") (T.variable 1 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2156 -> {
+      let a = T.binary 65 B.op_srem (T.num 65 0) (T.variable 65 "s");
+      let b = T.num 65 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2157 -> {
+      let a = T.binary 256 B.op_smod (T.num 256 0) (T.variable 256 "s");
+      let b = T.binary 256 B.op_urem (T.num 256 0) (T.variable 256 "s");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2158 -> {
+      let a = T.binary 8 B.op_sdiv (T.num 8 0) (T.variable 8 "s");
+      let b = T.num 8 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2159 -> {
+      let a = T.binary 8 B.op_srem (T.num 8 0) (T.variable 8 "s");
+      let b = T.num 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2160 -> {
+      let a = T.signed_concat_malformed;
+      let b = B.unsigned 8 B.op_ule (T.variable 8 "concat-a") (T.variable 8 "concat-b");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    _ -> {
+      if (I.v index >= 100000 && I.v index < 50431648) {
+        let code = I.v index - 100000;
+        let a = code % 256;
+        let b = (code / 256) % 256;
+        let op = (code / 65536) % 3;
+        let expected = code / 196608;
+        let source = T.binary 8
+          (if op = 0 then B.op_sdiv else if op = 1 then B.op_srem else B.op_smod)
+          (T.num 8 a) (T.num 8 b);
+        let target = T.num 8 expected;
+        ArenaReplay.check (Rewrite source target) source target
+      } else {
+        4294967295ul
+      }
+    }
   }
 }
