@@ -82,5 +82,6 @@ import Z3SeqProofs.NSeq.Soundness
 import Z3SeqProofs.NSeq.SoundnessRules
 import Z3SeqProofs.NSeq.Guard
 import Z3SeqProofs.Resplit.Decide
+import Z3SeqProofs.Resplit.SplitAlgebra
 import Z3SeqProofs.Resplit.ViewSplit
 import Z3SeqProofs.Example

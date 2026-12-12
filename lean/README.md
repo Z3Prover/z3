@@ -343,11 +343,17 @@ sides of the constraints; `ViewSplit.lean` instantiates it with the view
 split `σ̌(r) = {(r/s, s) | s ∈ δ*(r)}`, once with views `r/s` over a
 derivative `δ` and once with the views of the engine, which gives the
 search of `seq::monadic` (`src/ast/seq/seq_monadic.cpp`).
+`SplitAlgebra.lean` instantiates it with the algebraic split `σ(r)`, a list
+of pairs of regexes computed by recursion over `r` in an algebra of such
+lists (union, intersection, complement, concatenation), and with a variant
+that splits some regexes along their linear form. Master does not implement
+this split; the z3-tacas branch does, in its regex factorization rule.
 
 | Module | C++ | Main results |
 | --- | --- | --- |
 | `Decide.lean` | the procedure, generic in `τ` | `Ops.reduce_correct`, `Form.holds_iff_dnf`, `Conj.prim_conj`, `Ops.decide_correct`, `Ops.solve_sound`, `Ops.decideB_correct` |
 | `ViewSplit.lean` | `seq::monadic`: `der_elem`, `nullable`, the views of `commit_next`, `group_nonempty`, `materialize_all` | `splitV_correct`, `DersCover.of_closure`, `viewOps_decide`, `viewOps_decideB`, `monOps_split`, `monOps_correct_of_sound`, `monOps_refutes`, `monOps_solves` |
+| `SplitAlgebra.lean` | none on master; the split engine of the z3-tacas branch and its regex factorization rule | `split_algebra`, `not_LS_iff`, `kleene_factorization`, `splitA_correct`, `LF_split`, `factors_deriv`, `splitD_factors`, `Factors.unique`, `factor_membership`, `splitA_decide`, `splitD_decide` |
 
 `Decide` assumes the laws of its operations (`Ops.Correct`): the derivative
 and nullability are exact, `τ` meets the split law above, and the test of
@@ -366,6 +372,15 @@ fail). That `monSearch` (`Monadic.lean`) refines `Decide` is not proved
 yet: the header of `ViewSplit.lean` lists where the engine departs from it
 (depth-first order, early tests of a group, the budget, and the attempts of
 `decide`).
+
+The algebraic split meets the split law for every regex (`splitA_correct`).
+Unlike the view split it needs no finiteness of derivatives, since it is
+computed by recursion over the regex, and with the derivative, nullability
+and complement of `RE`, `splitA_decide` assumes only that the test of an
+intersection is exact. The header of `SplitAlgebra.lean` maps the parts of
+the z3-tacas split engine to the lemmas and lists what is not modelled: the
+lookahead oracle, the emptiness checks, the lazy generation of the splits,
+and the algorithm of the simplifications.
 
 ### Citing the C++
 
