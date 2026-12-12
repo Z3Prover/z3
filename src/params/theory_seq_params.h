@@ -18,11 +18,13 @@ Revision History:
 
 #include "util/params.h"
 
+// The fields are read from the smt.seq.* parameters (smt_params_helper.hpp) by the
+// constructor and by updt_params; the initializers below repeat their defaults.
 struct theory_seq_params {
     unsigned m_seq_regex_budget = 1000000;
-    unsigned m_seq_regex_split = 0;
+    unsigned m_seq_regex_split = 10;
     symbol m_seq_regex_transition_mode = symbol("light-ant");
-    symbol m_seq_regex_orientation = symbol("forward");
+    symbol m_seq_regex_orientation = symbol("retry");
     // Opt-in gate for eq_approx_split (ast/seq/seq_eq_facet.h), read via
     // ambient_context_i::fparams(). Mirrors c3's `smt.nseq.eq_approx`.
     bool m_seq_eq_approx = false;
@@ -31,9 +33,8 @@ struct theory_seq_params {
     bool m_seq_mem_parikh = false;
     // Master gate for mem_leaf_split, the whole-language monadic decision
     // over active plain regex memberships. Mirrors c3's
-    // `smt.nseq.monadic_leaf`; default false here because current tuning
-    // made it too eager on the regexes suite.
-    bool m_seq_monadic_leaf = false;
+    // `smt.nseq.monadic_leaf`; on by default (smt.seq.monadic_leaf).
+    bool m_seq_monadic_leaf = true;
     unsigned m_seq_monadic_leaf_budget = 300000;
     unsigned m_seq_block_compression = 0;
     // Run mem_leaf_split's refutation-only ask once at the search root
@@ -64,4 +65,7 @@ struct theory_seq_params {
     }
 
     void updt_params(params_ref const & p);
+
+    // throws if p holds an invalid seq.regex_transition_mode or seq.regex_orientation.
+    static void validate_params(params_ref const & p);
 };
