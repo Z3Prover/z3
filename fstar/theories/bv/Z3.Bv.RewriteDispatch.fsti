@@ -15,7 +15,11 @@ let check (a b:expr) : bool =
   if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
           D.scoped [] a && D.scoped [] b) then false
   else B.word_rewrite a = Some b || B.word_rewrite b = Some a || B.equivalent a b ||
-       Linear.check a b || Bitwise.check a b || Slice.check a b || Slice.check_boolean a b ||
+       B.division_rewrite a = Some b || B.division_rewrite b = Some a ||
+       B.ite_identity a = Some b || B.ite_identity b = Some a ||
+       B.value_rewrite a = Some b || B.value_rewrite b = Some a ||
+       Linear.check a b || Linear.check_equality a b ||
+       Bitwise.check a b || Slice.check a b || Slice.check_boolean a b ||
        (get_sort a = bool_sort && get_sort b = bool_sort &&
         (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a))
 
@@ -34,6 +38,7 @@ val lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     BV.choice_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     BV.complement_model (BV.typed_number sigma i rho project) /\
                     BV.arith_model (BV.typed_number sigma i rho project) /\
+                    BV.division_model (BV.typed_number sigma i rho project) /\
                     Linear.model (BV.typed_number sigma i rho project) /\
                     Bitwise.model (BV.typed_number sigma i rho project) /\
                     Slice.model (BV.typed_number sigma i rho project) /\

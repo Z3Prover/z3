@@ -805,6 +805,32 @@ let lemma_split_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
     (B.unsigned m B.op_ule (B.literal m n) lower);
   lemma_split_compare width m n (number c.rhs)
 
+let lemma_division_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires word_model number truth /\ division_model number /\
+                    D.scoped [] e /\ B.division_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == get_sort result /\
+                   (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result) =
+  match e with
+  | App f [x; y] ->
+    let w, op = Some?.v (B.operation f [x; y]) in
+    assert (op == B.op_udiv \/ op == B.op_urem);
+    if B.numeral y = Some (w, 0) then (
+      if op = B.op_udiv then lemma_literal number truth w (U.ones w))
+    else if B.numeral y = Some (w, 1) then (
+      if op = B.op_urem then lemma_literal number truth w 0)
+    else if B.numeral x = Some (w, 0) then lemma_literal number truth w 0
+    else (
+      match x with
+      | App g [a; b] ->
+        lemma_add_application number g [a; b] w;
+        assert (number x == (number y + pow2 w - 1) % pow2 w);
+        if number y > 0 then (
+          M.lemma_mod_plus (number y - 1) 1 (pow2 w);
+          M.small_mod (number y - 1) (pow2 w);
+          M.small_mod (number y - 1) (number y))
+      | _ -> ())
+  | _ -> ()
+
 let lemma_order_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ D.scoped [] e /\ B.order_rewrite e == Some result)
           (ensures D.scoped [] result /\ get_sort result == bool_sort /\ truth e == truth result) =
@@ -1068,6 +1094,23 @@ let lemma_ite_parts (source c t u:expr)
   match source with App _ _ -> () | _ -> ()
 
 #push-options "--fuel 4 --ifuel 2"
+let lemma_ite_identity (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ choice_model number truth /\
+                    D.scoped [] e /\ B.ite_identity e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == get_sort result /\
+                   (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result) =
+  let c, t, u = Some?.v (B.ite_parts e) in
+  lemma_ite_parts e c t u;
+  match get_sort t with
+  | SortApp (BvSymbol w) [] ->
+    assert (w > 0 /\ w <= 4096 /\ result == u);
+    assert (c == R.mk_eq_expr t u \/ c == R.mk_eq_expr u t);
+    assert (get_sort t == B.bv_sort w /\ get_sort u == B.bv_sort w);
+    if c = R.mk_eq_expr t u then assert (truth c == (number t = number u))
+    else assert (truth c == (number u = number t));
+    assert (number e == (if truth c then number t else number u))
+  | _ -> ()
+
 let lemma_numeral_branch (number:expr -> GTot int) (truth:expr -> GTot bool)
                          (w:pos) (guard other target:expr) (equal:bool)
   : Lemma (requires order_model number truth /\ D.scoped [] guard /\ D.scoped [] other /\
@@ -1130,6 +1173,53 @@ let lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
     let width, n = if Some? (B.numeral a) then Some?.v (B.numeral a) else Some?.v (B.numeral b) in
     assert (e == R.mk_eq_expr a b);
     assert (truth e == (number a = number b))
+  | _ -> ()
+
+#push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims'"
+private let lemma_endpoint_equality (p:pos) (x y:int)
+  : Lemma (requires 0 <= x /\ x < p /\ 0 <= y /\ y < p /\ (y == 0 \/ x == p - 1))
+          (ensures ((x <= y) == (x = y))) = ()
+#pop-options
+
+let lemma_value_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ D.scoped [] e /\
+                    B.value_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result) =
+  match e with
+  | App f [a; b] ->
+    if f = R.eq_decl (get_sort a) && get_sort a = get_sort b then (
+      let w, n = Some?.v (B.numeral a) in
+      let q, m = Some?.v (B.numeral b) in
+      lemma_numeral_parts number truth a w n;
+      lemma_numeral_parts number truth b q m;
+      assert (w == q /\ e == R.mk_eq_expr a b);
+      assert (truth e == (number a = number b)))
+    else (
+      let c = Some?.v (B.unsigned_parts e) in
+      lemma_unsigned_parts number truth e c;
+      assert (c.lhs == a /\ c.rhs == b);
+      match B.numeral a, B.numeral b with
+      | Some (w, n), Some (q, m) ->
+        lemma_numeral_parts number truth a w n;
+        lemma_numeral_parts number truth b q m
+      | _, _ ->
+        assert (c.relation = B.op_ult \/ c.relation = B.op_ule);
+        assert (0 <= number a /\ number a < pow2 c.width /\
+                0 <= number b /\ number b < pow2 c.width);
+        if B.numeral b = Some (c.width, 0) then (
+          lemma_numeral_parts number truth b c.width 0;
+          lemma_endpoint_equality (pow2 c.width) (number a) (number b))
+        else (
+          lemma_numeral_parts number truth a c.width (pow2 c.width - 1);
+          lemma_endpoint_equality (pow2 c.width) (number a) (number b));
+        if c.relation = B.op_ule then (
+          assert_norm (B.unsigned_value B.op_ule (number a) (number b) == (number a <= number b));
+          assert (truth e == (number a <= number b));
+          assert (result == R.mk_eq_expr a b);
+          assert (D.scoped [] (R.mk_eq_expr a b));
+          assert (truth (R.mk_eq_expr a b) == (number a = number b)))
+        else assert (result == R.false_expr))
   | _ -> ()
 
 let lemma_order_rewrite_all (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)

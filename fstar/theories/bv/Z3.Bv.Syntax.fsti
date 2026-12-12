@@ -252,6 +252,30 @@ let simple (width:pos) (op:decl_kind) (args:list expr) : option expr =
           | None -> None)
   | _ -> None
 
+let predecessor_of (w:pos) (e x:expr) : bool =
+  match e with
+  | App f [a; b] ->
+    operation f [a; b] = Some (w, op_add) &&
+    ((a = x && numeral b = Some (w, U.ones w)) ||
+     (b = x && numeral a = Some (w, U.ones w)))
+  | _ -> false
+
+let division_rewrite (e:expr) : option expr =
+  match e with
+  | App f [x; y] ->
+    (match operation f [x; y] with
+     | Some (w, op) ->
+       if op <> op_udiv && op <> op_urem then None
+       else if numeral y = Some (w, 0) then
+         Some (if op = op_udiv then literal w (U.ones w) else x)
+       else if numeral y = Some (w, 1) then
+         Some (if op = op_udiv then x else literal w 0)
+       else if op = op_urem && numeral x = Some (w, 0) then Some (literal w 0)
+       else if op = op_urem && predecessor_of w x y then Some x
+       else None
+     | None -> None)
+  | _ -> None
+
 (* Z3BvExtract.arith and Z3BvAddNormalize's executable normalizer. *)
 let slice (w:pos) (h l:nat) (x y:expr) : bool =
   h < w && l <= h &&
@@ -637,6 +661,17 @@ let ite_parts (e:expr) : option (expr & expr & expr) =
        f = term_ite_decl (get_sort t) then Some (c, t, u) else None
   | _ -> None
 
+let ite_identity (e:expr) : option expr =
+  match ite_parts e with
+  | Some (c, t, u) ->
+    (match get_sort t with
+     | SortApp (BvSymbol w) [] ->
+       if w > 0 && w <= 4096 &&
+          (c = R.mk_eq_expr t u || c = R.mk_eq_expr u t)
+       then Some u else None
+     | _ -> None)
+  | None -> None
+
 let numeral_branch (guard other target:expr) (equal:bool) : expr =
   let args = [guard; R.mk_eq_expr other target] in
   App (if equal then R.or_decl args else R.and_decl args) args
@@ -702,6 +737,34 @@ let order_rewrite (e:expr) : option expr =
         if w = c.width && w' = c.width then Some (le_bits R.true_expr xs ys) else None
       | _, _ -> split_rewrite e)
   | None -> None
+
+let value_rewrite (e:expr) : option expr =
+  match e with
+  | App f [a; b] ->
+    if f = R.eq_decl (get_sort a) && get_sort a = get_sort b then
+      (match numeral a, numeral b with
+       | Some (w, n), Some (q, m) ->
+         if w = q then Some (if n = m then R.true_expr else R.false_expr) else None
+       | _, _ -> None)
+    else (match unsigned_parts e with
+      | Some c ->
+        (match numeral a, numeral b with
+         | Some (w, n), Some (q, m) ->
+           if w = c.width && q = c.width then
+             Some (if unsigned_value c.relation n m then R.true_expr else R.false_expr)
+           else None
+         | _, _ ->
+           if c.relation = op_ult &&
+              (numeral b = Some (c.width, 0) ||
+               numeral a = Some (c.width, pow2 c.width - 1))
+           then Some R.false_expr
+           else if c.relation = op_ule && numeral b = Some (c.width, 0)
+           then Some (R.mk_eq_expr a b)
+           else if c.relation = op_ule && numeral a = Some (c.width, pow2 c.width - 1)
+           then Some (R.mk_eq_expr a b)
+           else None)
+      | None -> None)
+  | _ -> None
 
 let order_rewrite_all (e:expr) : option expr =
   if not (D.scoped [] e) then None

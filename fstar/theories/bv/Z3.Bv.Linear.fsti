@@ -11,6 +11,7 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module P = Z3.Arith.Linear.Semantics
+module R = Z3.Proof.Clause
 
 type form = { cst:int; terms:list (int & expr) }
 type operation =
@@ -137,14 +138,74 @@ let check_slices (a b:expr) : bool =
     s.high = t.high && s.low = t.low && check_residues (s.high + 1) s.operand t.operand
   | _, _ -> false
 
+let permuted_product (a b:expr) : bool =
+  match a, b with
+  | App f [x; y], App g [u; v] ->
+    (match classify f [x; y], classify g [u; v] with
+     | Some (w, Mul), Some (q, Mul) -> w = q && x = v && y = u
+     | _, _ -> false)
+  | _, _ -> false
+
 let check (a b:expr) : bool =
   if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
           D.scoped [] a && D.scoped [] b) then false
   else match get_sort a with
        | SortApp (BvSymbol w) [] ->
          if w <= 0 || w > 4096 || get_sort b <> B.bv_sort w then false
-         else check_residues w a b || check_slices a b
+         else check_residues w a b || check_slices a b || permuted_product a b
        | _ -> false
+
+let equation (e:expr) : option (pos & expr & expr) =
+  match e with
+  | App f [a; b] ->
+    (match get_sort a with
+     | SortApp (BvSymbol w) [] ->
+       if w > 0 && w <= 4096 && get_sort b = B.bv_sort w &&
+          f = R.eq_decl (B.bv_sort w) then Some (w, a, b) else None
+     | _ -> None)
+  | _ -> None
+
+let equation_form (w:pos) (a b:expr) : option form =
+  match normalize 64 w a, normalize 64 w b with
+  | Some p, Some q -> Some (add p (scale (-1) q))
+  | _, _ -> None
+
+(* Twelve Newton rounds cover 4096 bits; acceptance still checks the inverse equation. *)
+let rec inverse_steps (fuel:nat) (m:pos) (k x:int) : Tot int (decreases fuel) =
+  if fuel = 0 then x % m
+  else inverse_steps (fuel - 1) m k ((x * (2 - k * x)) % m)
+
+let scaled_zero (w:pos) (p q:form) (k:int) : bool =
+  let m = pow2 w in
+  zero w (add p (scale (-k) q)) &&
+  (k * inverse_steps 12 m k 1) % m = 1
+
+let rec coefficient (e:expr) (ms:list (int & expr)) : Tot int (decreases ms) =
+  match ms with [] -> 0 | (c, x) :: rest -> if e = x then c else coefficient e rest
+
+let rec candidate (m:pos) (xs ys:list (int & expr)) : Tot int (decreases ys) =
+  match ys with
+  | [] -> 0
+  | (c, e) :: rest ->
+    if c % m = 1 then coefficient e xs
+    else if c % m = m - 1 then -coefficient e xs
+    else candidate m xs rest
+
+let equivalent_zero (w:pos) (p q:form) : bool =
+  let k = candidate (pow2 w) (P.collect p.terms []) (P.collect q.terms []) in
+  scaled_zero w p q 1 || scaled_zero w p q (-1) ||
+  scaled_zero w p q k || scaled_zero w p q (-k)
+
+let check_equality (a b:expr) : bool =
+  if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
+          D.scoped [] a && D.scoped [] b) then false
+  else match equation a, equation b with
+  | Some (w, x, y), Some (q, u, v) ->
+    if w <> q then false
+    else (match equation_form w x y, equation_form w u v with
+          | Some p, Some r -> equivalent_zero w p r || equivalent_zero w r p
+          | _, _ -> false)
+  | _, _ -> false
 
 let rec numbers (args:list expr) (number:expr -> GTot int)
   : GTot (list int) (decreases args) =
@@ -260,6 +321,34 @@ val lemma_check_residues (number:expr -> GTot int) (truth:expr -> GTot bool) (w:
                     D.scoped [] a /\ D.scoped [] b /\ check_residues w a b)
           (ensures number a % pow2 w == number b % pow2 w)
 
+val lemma_permuted_product (number:expr -> GTot int) (a b:expr)
+  : Lemma (requires model number /\ D.scoped [] a /\ D.scoped [] b /\ permuted_product a b)
+          (ensures get_sort a == get_sort b /\ number a == number b)
+
 val lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires model number /\ BV.word_model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\ number a == number b)
+
+val lemma_unit_zero (m:pos) (k inv y:int)
+  : Lemma (requires (k * inv) % m == 1)
+          (ensures (((k * y) % m == 0) <==> (y % m == 0)))
+
+val lemma_scaled_zero (w:pos) (p q:form) (k:int) (number:expr -> GTot int)
+  : Lemma (requires scaled_zero w p q k)
+          (ensures ((value p number % pow2 w == 0) <==> (value q number % pow2 w == 0)))
+
+val lemma_equivalent_zero (w:pos) (p q:form) (number:expr -> GTot int)
+  : Lemma (requires equivalent_zero w p q)
+          (ensures ((value p number % pow2 w == 0) <==> (value q number % pow2 w == 0)))
+
+val lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bool)
+                       (w:pos) (a b:expr) (p:form)
+  : Lemma (requires model number /\ BV.word_model number truth /\
+                    D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == B.bv_sort w /\ get_sort b == B.bv_sort w /\
+                    equation_form w a b == Some p)
+          (ensures ((number a == number b) <==> (value p number % pow2 w == 0)))
+
+val lemma_check_equality (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires model number /\ BV.order_model number truth /\ check_equality a b)
+          (ensures get_sort a == bool_sort /\ get_sort b == bool_sort /\ truth a == truth b)

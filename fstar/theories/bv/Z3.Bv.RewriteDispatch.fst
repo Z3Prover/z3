@@ -27,6 +27,7 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     BV.choice_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     BV.complement_model (BV.typed_number sigma i rho project) /\
                     BV.arith_model (BV.typed_number sigma i rho project) /\
+                    BV.division_model (BV.typed_number sigma i rho project) /\
                     Linear.model (BV.typed_number sigma i rho project) /\
                     Bitwise.model (BV.typed_number sigma i rho project) /\
                     Slice.model (BV.typed_number sigma i rho project) /\
@@ -36,12 +37,26 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
   if B.word_rewrite a = Some b then BV.lemma_word_rewrite_typed sigma i rho project bproject a b
   else if B.word_rewrite b = Some a then BV.lemma_word_rewrite_typed sigma i rho project bproject b a
   else if B.equivalent a b then BV.lemma_equivalent_typed sigma i rho project a b
+  else if B.division_rewrite a = Some b then
+    BV.lemma_division_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if B.division_rewrite b = Some a then
+    BV.lemma_division_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) b a
+  else if B.ite_identity a = Some b then
+    BV.lemma_ite_identity (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if B.ite_identity b = Some a then
+    BV.lemma_ite_identity (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) b a
+  else if B.value_rewrite a = Some b then
+    BV.lemma_value_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if B.value_rewrite b = Some a then
+    BV.lemma_value_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) b a
   else if B.order_rewrite_all a = Some b then
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject a b
   else if B.order_rewrite_all b = Some a then
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject b a
   else if Slice.check_boolean a b then
     Slice.lemma_check_boolean (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if Linear.check_equality a b then
+    Linear.lemma_check_equality (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else (
     lemma_engine_width a b;
     (if Linear.check a b then Linear.lemma_check (BV.typed_number sigma i rho project)

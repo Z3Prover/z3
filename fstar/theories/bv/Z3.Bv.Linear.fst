@@ -11,6 +11,7 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module M = FStar.Math.Lemmas
 module P = Z3.Arith.Linear.Semantics
+module R = Z3.Proof.Clause
 
 let lemma_application (number:expr -> GTot int) (f:func_decl) (args:list expr) (w:pos) (op:operation)
   : Lemma (requires model number /\ D.scoped [] (App f args) /\ classify f args == Some (w, op))
@@ -220,6 +221,16 @@ let lemma_check_residues (number:expr -> GTot int) (truth:expr -> GTot bool) (w:
     BV.lemma_add_residues (pow2 w) (value p number - value q number) (value q number)
                          0 (value q number)
 
+let lemma_permuted_product (number:expr -> GTot int) (a b:expr)
+  : Lemma (requires model number /\ D.scoped [] a /\ D.scoped [] b /\ permuted_product a b)
+          (ensures get_sort a == get_sort b /\ number a == number b) =
+  match a, b with
+  | App f [x; y], App g [u; v] ->
+    let w, _ = Some?.v (classify f [x; y]) in
+    lemma_application number f [x; y] w Mul;
+    lemma_application number g [u; v] w Mul
+  | _, _ -> ()
+
 let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires model number /\ BV.word_model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\ number a == number b) =
@@ -229,6 +240,7 @@ let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
       lemma_check_residues number truth w a b;
       M.small_mod (number a) (pow2 w);
       M.small_mod (number b) (pow2 w))
+    else if permuted_product a b then lemma_permuted_product number a b
     else (
       let s = Some?.v (B.extract_parts a) in
       let t = Some?.v (B.extract_parts b) in
@@ -238,3 +250,71 @@ let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
       M.pow2_modulo_division_lemma_1 (number s.operand) s.low (s.high + 1);
       M.pow2_modulo_division_lemma_1 (number t.operand) t.low (t.high + 1))
   | _ -> ()
+
+#push-options "--fuel 0 --ifuel 0 --z3rlimit 10"
+let lemma_unit_zero (m:pos) (k inv y:int)
+  : Lemma (requires (k * inv) % m == 1)
+          (ensures (((k * y) % m == 0) <==> (y % m == 0))) =
+  M.small_mod 1 m;
+  if (k * y) % m = 0 then (
+    lemma_mul_residues m inv (k * y) inv 0;
+    lemma_mul_residues m (k * inv) y 1 y;
+    assert (inv * (k * y) == (k * inv) * y))
+  else if y % m = 0 then lemma_mul_residues m k y k 0
+#pop-options
+
+let lemma_scaled_zero (w:pos) (p q:form) (k:int) (number:expr -> GTot int)
+  : Lemma (requires scaled_zero w p q k)
+          (ensures ((value p number % pow2 w == 0) <==> (value q number % pow2 w == 0))) =
+  let m = pow2 w in
+  let inv = inverse_steps 12 m k 1 in
+  let x = value p number in
+  let y = value q number in
+  lemma_scaled (-k) q number;
+  lemma_add p (scale (-k) q) number;
+  lemma_zero w (add p (scale (-k) q)) number;
+  BV.lemma_add_residues m (x - k * y) (k * y) 0 (k * y);
+  assert (x % m == (k * y) % m);
+  lemma_unit_zero m k inv y
+
+let lemma_equivalent_zero (w:pos) (p q:form) (number:expr -> GTot int)
+  : Lemma (requires equivalent_zero w p q)
+          (ensures ((value p number % pow2 w == 0) <==> (value q number % pow2 w == 0))) =
+  let k = candidate (pow2 w) (P.collect p.terms []) (P.collect q.terms []) in
+  if scaled_zero w p q 1 then lemma_scaled_zero w p q 1 number
+  else if scaled_zero w p q (-1) then lemma_scaled_zero w p q (-1) number
+  else if scaled_zero w p q k then lemma_scaled_zero w p q k number
+  else lemma_scaled_zero w p q (-k) number
+
+let lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bool)
+                       (w:pos) (a b:expr) (p:form)
+  : Lemma (requires model number /\ BV.word_model number truth /\
+                    D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == B.bv_sort w /\ get_sort b == B.bv_sort w /\
+                    equation_form w a b == Some p)
+          (ensures ((number a == number b) <==> (value p number % pow2 w == 0))) =
+  let x = Some?.v (normalize 64 w a) in
+  let y = Some?.v (normalize 64 w b) in
+  lemma_reify number truth 64 w a x;
+  lemma_reify number truth 64 w b y;
+  lemma_scaled (-1) y number;
+  lemma_add x (scale (-1) y) number;
+  lemma_mul_residues (pow2 w) (-1) (value y number) (-1) (number b);
+  BV.lemma_add_residues (pow2 w) (value x number) (-value y number) (number a) (-number b);
+  M.small_mod (number a) (pow2 w);
+  M.small_mod (number b) (pow2 w);
+  if value p number % pow2 w = 0 then
+    BV.lemma_add_residues (pow2 w) (number a - number b) (number b) 0 (number b)
+
+let lemma_check_equality (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires model number /\ BV.order_model number truth /\ check_equality a b)
+          (ensures get_sort a == bool_sort /\ get_sort b == bool_sort /\ truth a == truth b) =
+  let w, x, y = Some?.v (equation a) in
+  let _, u, v = Some?.v (equation b) in
+  let p = Some?.v (equation_form w x y) in
+  let q = Some?.v (equation_form w u v) in
+  lemma_equation_form number truth w x y p;
+  lemma_equation_form number truth w u v q;
+  if equivalent_zero w p q then lemma_equivalent_zero w p q number
+  else lemma_equivalent_zero w q p number;
+  assert (a == R.mk_eq_expr x y /\ b == R.mk_eq_expr u v)

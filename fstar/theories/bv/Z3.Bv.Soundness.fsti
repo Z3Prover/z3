@@ -17,6 +17,16 @@ module T = Z3.Semantics.Core
 module BR = Z3.Bool.Soundness
 module C = Z3.Ast.Operators
 
+(* Primitive SMT-LIB total division semantics, including zero divisors. *)
+let division_model (number:expr -> GTot int) : prop =
+  forall (f:func_decl) (x y:expr) (w:pos) (op:decl_kind).
+    D.scoped [] (App f [x; y]) /\ B.operation f [x; y] == Some (w, op) /\
+    (op = B.op_udiv \/ op = B.op_urem) ==>
+    number (App f [x; y]) ==
+      (if op = B.op_udiv then
+         (if number y = 0 then U.ones w else number x / number y)
+       else if number y = 0 then number x else number x % number y)
+
 let rec bit_values (truth:expr -> GTot bool) (args:list expr)
   : GTot (list bool) (decreases args) =
   match args with [] -> [] | e :: rest -> truth e :: bit_values truth rest
@@ -513,6 +523,12 @@ val lemma_split_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
   : Lemma (requires order_model number truth /\ D.scoped [] e /\ B.split_rewrite e == Some result)
           (ensures D.scoped [] result /\ get_sort result == bool_sort /\ truth e == truth result)
 
+val lemma_division_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires word_model number truth /\ division_model number /\
+                    D.scoped [] e /\ B.division_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == get_sort result /\
+                   (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result)
+
 val lemma_order_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ D.scoped [] e /\ B.order_rewrite e == Some result)
           (ensures D.scoped [] result /\ get_sort result == bool_sort /\ truth e == truth result)
@@ -680,6 +696,12 @@ val lemma_ite_parts (source c t u:expr)
                    get_sort source == get_sort t)
 
 #push-options "--fuel 4 --ifuel 2"
+val lemma_ite_identity (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ choice_model number truth /\
+                    D.scoped [] e /\ B.ite_identity e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == get_sort result /\
+                   (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result)
+
 val lemma_numeral_branch (number:expr -> GTot int) (truth:expr -> GTot bool)
                          (w:pos) (guard other target:expr) (equal:bool)
   : Lemma (requires order_model number truth /\ D.scoped [] guard /\ D.scoped [] other /\
@@ -708,6 +730,12 @@ val lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
                     B.mixed_equality e == Some result)
           (ensures D.scoped [] result /\ get_sort e == bool_sort /\ get_sort result == bool_sort /\
                    truth e == truth result)
+
+val lemma_value_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ D.scoped [] e /\
+                    B.value_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result)
 
 val lemma_order_rewrite_all (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\
