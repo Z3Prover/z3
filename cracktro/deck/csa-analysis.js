@@ -33,7 +33,7 @@ window.CracktroDeck.slide({
     .z3-csa .wire { fill: none; stroke: #8b949e; stroke-width: 3; stroke-dasharray: 8 7; }
     @media (prefers-reduced-motion: reduce) { .z3-csa .tl, .z3-csa .tl rect, .z3-csa .df { transition: none; } }
   `,
-  build: ({ h, head, em, steps, stepped, blob }) => {
+  build: ({ h, s, head, em, steps, stepped, blob }) => {
     const { aw, evidence } = window.CracktroDeck;
     // Checker families and their meaning come from the prompt; the counts and new marks are illustrative.
     const FAM = [
@@ -44,34 +44,55 @@ window.CracktroDeck.slide({
       ["security.*", "security", 2, [], []],
     ];
     const TW = 60, TH = 42;
-    const page = `<rect width="${TW}" height="${TH}" rx="6"/><path d="M12 14 H48 M12 22 H48 M12 30 H36"/>`;
+    const page = () => [
+      s("rect", { width: TW, height: TH, rx: 6 }),
+      s("path", { d: "M12 14 H48 M12 22 H48 M12 30 H36" }),
+    ];
     const cx = i => 110 + i * 200, slot = (i, k) => [cx(i) - 66 + (k % 2) * 72, 344 - Math.floor(k / 2) * 52];
-    let tiles = "", ghosts = "", bins = "", n = 0;
+    const tiles = [], ghosts = [], bins = [];
+    let n = 0;
     FAM.forEach(([fam, sub, count, nw, gone], i) => {
       for (let k = 0; k < count; k++, n++) {
         const [x1, y1] = slot(i, k), x0 = 70 + (n % 8) * 84, y0 = 120 + Math.floor(n / 8) * 62;
-        tiles += `<g class="tl${nw.includes(k) ? " nw" : ""}" style="--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px">${page}</g>`;
+        tiles.push(s("g", { class: `tl${nw.includes(k) ? " nw" : ""}`, style: `--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px` }, ...page()));
       }
-      gone.forEach(k => { const [x, y] = slot(i, k); ghosts += `<g transform="translate(${x} ${y})" class="gh">${page}</g>`; });
-      bins += `<line class="bin" x1="${cx(i) - 80}" y1="398" x2="${cx(i) + 80}" y2="398"/><text class="fam" x="${cx(i)}" y="430">${aw.esc(fam)}</text><text class="sub" x="${cx(i)}" y="456">${aw.esc(sub)}</text>`;
+      gone.forEach(k => { const [x, y] = slot(i, k); ghosts.push(s("g", { transform: `translate(${x} ${y})`, class: "gh" }, ...page())); });
+      bins.push(
+        s("line", { class: "bin", x1: cx(i) - 80, y1: 398, x2: cx(i) + 80, y2: 398 }),
+        s("text", { class: "fam", x: cx(i), y: 430 }, fam),
+        s("text", { class: "sub", x: cx(i), y: 456 }, sub)
+      );
     });
     const total = n;
-    const sc = (i, k, t) => `<text class="sc s${i}" x="70" y="40"><tspan>${k}  </tspan>${aw.esc(t)}</text>`;
-    let g = sc(0, "SCAN-BUILD", "one HTML page per finding, in /tmp/csa-report")
-      + sc(1, "AGENT", "files every page under its checker family")
-      + sc(2, "CACHE MEMORY", "compared with the last run: new and resolved")
-      + sc(3, "SAFE OUTPUT", "one discussion; the older one is closed");
-    g += `<g data-step="1">${bins}</g>`;
-    g += `<g class="df">${ghosts}<rect class="lgn" x="70" y="78" width="28" height="20" rx="4"/><text class="lg" x="110" y="96">new since last run</text><rect class="gh" x="380" y="78" width="28" height="20" rx="4" fill="none" stroke="#9198a1" stroke-width="2" stroke-dasharray="6 5"/><text class="lg" x="420" y="96">resolved since last run</text></g>`;
-    g += tiles;
+    const sc = (i, k, t) => s("text", { class: `sc s${i}`, x: 70, y: 40 }, s("tspan", {}, `${k}  `), t);
+    const g = [
+      sc(0, "SCAN-BUILD", "one HTML page per finding, in /tmp/csa-report"),
+      sc(1, "AGENT", "files every page under its checker family"),
+      sc(2, "CACHE MEMORY", "compared with the last run: new and resolved"),
+      sc(3, "SAFE OUTPUT", "one discussion; the older one is closed"),
+      s("g", { "data-step": 1 }, ...bins),
+      s("g", { class: "df" }, ...ghosts,
+        s("rect", { class: "lgn", x: 70, y: 78, width: 28, height: 20, rx: 4 }),
+        s("text", { class: "lg", x: 110, y: 96 }, "new since last run"),
+        s("rect", { class: "gh", x: 380, y: 78, width: 28, height: 20, rx: 4, fill: "none", stroke: "#9198a1", "stroke-width": 2, "stroke-dasharray": "6 5" }),
+        s("text", { class: "lg", x: 420, y: 96 }, "resolved since last run")
+      ),
+      ...tiles,
+    ];
     const rows = ["Summary by checker family", "Changes since last run", "High-priority findings", "Top affected files", "Full report, collapsed", "Reproduce: scan-build …"];
-    g += `<g data-step="3"><path class="wire" d="M1010 250 H1078" marker-end="url(#csaA)"/><rect class="card" x="1100" y="64" width="530" height="360" rx="20"/>`
-      + `<text class="ck" x="1132" y="104">DISCUSSION · WEEKLY</text><text class="ctt" x="1132" y="146">[CSA] Weekly Report</text><line class="sep" x1="1132" y1="166" x2="1598" y2="166"/>`
-      + rows.map((t, j) => `<text class="cr${j === 1 ? " hl" : ""}" x="1132" y="${202 + j * 36}">${aw.esc(t)}</text>`).join("")
-      + `<text class="old" x="1132" y="460">[CSA] last week's report</text><text class="lg" x="1440" y="460">closed</text></g>`;
-    g += `<text class="il" x="70" y="494">ILLUSTRATIVE · ${total} pages and the new/resolved marks are made up; families and steps come from the prompt</text>`;
+    g.push(s("g", { "data-step": 3 },
+      s("path", { class: "wire", d: "M1010 250 H1078", "marker-end": "url(#csaA)" }),
+      s("rect", { class: "card", x: 1100, y: 64, width: 530, height: 360, rx: 20 }),
+      s("text", { class: "ck", x: 1132, y: 104 }, "DISCUSSION · WEEKLY"),
+      s("text", { class: "ctt", x: 1132, y: 146 }, "[CSA] Weekly Report"),
+      s("line", { class: "sep", x1: 1132, y1: 166, x2: 1598, y2: 166 }),
+      ...rows.map((t, j) => s("text", { class: `cr${j === 1 ? " hl" : ""}`, x: 1132, y: 202 + j * 36 }, t)),
+      s("text", { class: "old", x: 1132, y: 460 }, "[CSA] last week's report"),
+      s("text", { class: "lg", x: 1440, y: 460 }, "closed")
+    ));
+    g.push(s("text", { class: "il", x: 70, y: 494 }, `ILLUSTRATIVE · ${total} pages and the new/resolved marks are made up; families and steps come from the prompt`));
     const label = `Illustrative sorting diagram, not measured data: scan-build writes one HTML page per finding; the agent files ${total} pages under five checker families (core, cplusplus, unix, deadcode, security), marks findings new or resolved since the last run using cache memory, and posts one weekly discussion that closes the older one.`;
-    const svg = aw.svg({ cls: "z3-csa", viewBox: "0 0 1640 504", label }, `<defs>${aw.arrow("csaA", "#8b949e")}</defs>${g}`);
+    const svg = aw.svg({ cls: "z3-csa", viewBox: "0 0 1640 504", label }, s("defs", {}, aw.arrow("csaA", "#8b949e")), ...g);
     const F = ".github/workflows/csa-analysis.md";
     const ev = evidence({
       kind: "markdown", title: "Sort, then diff", file: F, first: 192, mark: [192, 203, 208], href: blob(F, 192, 208),

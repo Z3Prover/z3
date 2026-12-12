@@ -36,41 +36,59 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .z3-a3 .u, .z3-a3 .u circle { transition: none; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     // Illustrative: 32 findings, 3 of them kept. The dismissal reasons, the 2+ rule and the issue layout come from the prompt.
     const N = 32, KEEP = [3, 14, 25], MIN = 2;
     const field = i => [100 + (i % 8) * 58, 120 + Math.floor(i / 8) * 56];
     const heap = k => [100 + (k % 15) * 34, 404 + Math.floor(k / 15) * 34];
     const cone = j => [620 + j * 50, 220], neck = j => [790 + j * 30, 220], bullet = j => [1078, 274 + j * 36];
-    let units = "", fp = 0;
+    const units = [];
+    let fp = 0;
     for (let i = 0; i < N; i++) {
       const j = KEEP.indexOf(i), p = [field(i)];
       if (j < 0) { const q = heap(fp++); p.push(q, q, q); } else p.push(cone(j), neck(j), bullet(j));
       const vars = p.map(([x, y], s) => `--x${s}:${x}px;--y${s}:${y}px`).join(";");
-      units += `<g class="u ${j < 0 ? "fp" : "tp"}" style="${vars}"><circle r="${j < 0 ? 13 : 14}"/></g>`;
+      units.push(s("g", { class: `u ${j < 0 ? "fp" : "tp"}`, style: vars }, s("circle", { r: j < 0 ? 13 : 14 })));
     }
-    const sc = (i, k, t) => `<text class="sc s${i}" x="60" y="40"><tspan>${k}  </tspan>${aw.esc(t)}</text>`;
-    let g = sc(0, "A3 SCAN", "every finding a3 reports on src/api/python/z3")
-      + sc(1, "AGENT", "reads each finding; most are dismissed with a reason")
-      + sc(2, "THRESHOLD", "an issue only if two or more look real")
-      + sc(3, "SAFE OUTPUT", "one [a3-python] issue; the noise stays folded away");
+    const sc = (i, k, t) => s("text", { class: `sc s${i}`, x: 60, y: 40 }, s("tspan", {}, `${k}  `), t);
+    const g = [
+      sc(0, "A3 SCAN", "every finding a3 reports on src/api/python/z3"),
+      sc(1, "AGENT", "reads each finding; most are dismissed with a reason"),
+      sc(2, "THRESHOLD", "an issue only if two or more look real"),
+      sc(3, "SAFE OUTPUT", "one [a3-python] issue; the noise stays folded away"),
+    ];
     // Hopper with a sieve floor, a cone, and a neck that ends at the gate.
-    g += `<path class="fn" d="M60 70 H560 L770 190 H870 V250 H770 L560 340 H60 Z"/><line class="sv" x1="60" y1="340" x2="560" y2="340"/>`;
-    g += `<g data-step="1"><text class="lb" x="60" y="490">${N - KEEP.length} dismissed as false positives: style only · intentional design · test or generated code · overly strict</text>`
-      + `<text class="lb ac k1" x="604" y="270">${KEEP.length} kept</text></g>`;
-    g += `<g data-step="2"><line class="gate" x1="884" y1="176" x2="884" y2="264"/><text class="gk" x="770" y="160">${MIN} OR MORE?</text>`
-      + `<text class="gy" x="770" y="298">${KEEP.length} → create-issue</text><text class="gn" x="770" y="328">0 or 1 → noop</text></g>`;
+    g.push(
+      s("path", { class: "fn", d: "M60 70 H560 L770 190 H870 V250 H770 L560 340 H60 Z" }),
+      s("line", { class: "sv", x1: 60, y1: 340, x2: 560, y2: 340 }),
+      s("g", { "data-step": 1 },
+        s("text", { class: "lb", x: 60, y: 490 }, `${N - KEEP.length} dismissed as false positives: style only · intentional design · test or generated code · overly strict`),
+        s("text", { class: "lb ac k1", x: 604, y: 270 }, `${KEEP.length} kept`)),
+      s("g", { "data-step": 2 },
+        s("line", { class: "gate", x1: 884, y1: 176, x2: 884, y2: 264 }),
+        s("text", { class: "gk", x: 770, y: 160 }, `${MIN} OR MORE?`),
+        s("text", { class: "gy", x: 770, y: 298 }, `${KEEP.length} → create-issue`),
+        s("text", { class: "gn", x: 770, y: 328 }, "0 or 1 → noop"))
+    );
     const chips = [["bug", 1072], ["automated-analysis", 1146], ["a3-python", 1376]];
-    g += `<g data-step="3"><path class="wire" d="M896 220 H1018" marker-end="url(#a3A)"/><rect class="card" x="1040" y="60" width="580" height="400" rx="20"/>`
-      + `<text class="ck" x="1072" y="100">ISSUE · CREATE-ISSUE SAFE OUTPUT</text><text class="ctt" x="1072" y="142">[a3-python] …</text>`
-      + chips.map(([t, x]) => `<rect class="chip" x="${x}" y="160" width="${t.length * 11 + 26}" height="32" rx="16"/><text class="cl" x="${x + 13}" y="182">${t}</text>`).join("")
-      + `<line class="sep" x1="1072" y1="210" x2="1588" y2="210"/><text class="cr" x="1072" y="244">Summary: total, true, false positives</text>`
-      + KEEP.map((_, j) => `<text class="cr hl" x="1104" y="${281 + j * 36}">likely bug: file, line, severity, fix</text>`).join("")
-      + `<text class="cr dim" x="1072" y="400">▸ False positives, with reasons</text><text class="cr dim" x="1072" y="434">▸ Raw a3 output</text></g>`;
-    g += units;
-    g += `<text class="il" x="60" y="526">ILLUSTRATIVE · ${N} findings and ${KEEP.length} kept are made up; the reasons, the ${MIN}+ rule and the issue layout are the prompt's</text>`;
+    g.push(s("g", { "data-step": 3 },
+      s("path", { class: "wire", d: "M896 220 H1018", "marker-end": "url(#a3A)" }),
+      s("rect", { class: "card", x: 1040, y: 60, width: 580, height: 400, rx: 20 }),
+      s("text", { class: "ck", x: 1072, y: 100 }, "ISSUE · CREATE-ISSUE SAFE OUTPUT"),
+      s("text", { class: "ctt", x: 1072, y: 142 }, "[a3-python] …"),
+      ...chips.flatMap(([t, x]) => [
+        s("rect", { class: "chip", x, y: 160, width: t.length * 11 + 26, height: 32, rx: 16 }),
+        s("text", { class: "cl", x: x + 13, y: 182 }, t),
+      ]),
+      s("line", { class: "sep", x1: 1072, y1: 210, x2: 1588, y2: 210 }),
+      s("text", { class: "cr", x: 1072, y: 244 }, "Summary: total, true, false positives"),
+      ...KEEP.map((_, j) => s("text", { class: "cr hl", x: 1104, y: 281 + j * 36 }, "likely bug: file, line, severity, fix")),
+      s("text", { class: "cr dim", x: 1072, y: 400 }, "▸ False positives, with reasons"),
+      s("text", { class: "cr dim", x: 1072, y: 434 }, "▸ Raw a3 output")));
+    g.push(...units);
+    g.push(s("text", { class: "il", x: 60, y: 526 }, `ILLUSTRATIVE · ${N} findings and ${KEEP.length} kept are made up; the reasons, the ${MIN}+ rule and the issue layout are the prompt's`));
     const label = `Illustrative sieve, not measured data: a3 reports ${N} findings on the Python bindings; the agent dismisses ${N - KEEP.length} as false positives (style only, intentional design, test or generated code, overly strict) and keeps ${KEEP.length} likely true positives; a gate opens an issue only for ${MIN} or more, otherwise noop; the ${KEEP.length} become one [a3-python] issue labelled bug, automated-analysis and a3-python, with false positives and raw output collapsed.`;
-    const svg = aw.svg({ cls: "z3-a3", viewBox: "0 0 1640 540", label }, `<defs>${aw.arrow("a3A", "#8b949e")}</defs>${g}`);
+    const svg = aw.svg({ cls: "z3-a3", viewBox: "0 0 1640 540", label }, s("defs", {}, aw.arrow("a3A", "#8b949e")), ...g);
     const F = ".github/workflows/a3-python.md";
     const ev = evidence({
       kind: "markdown", title: "Two or nothing", file: F, first: 280, mark: [281, 282], href: blob(F, 280, 283),

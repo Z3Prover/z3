@@ -48,33 +48,49 @@
       @media (prefers-reduced-motion: reduce) { .bs-plot .sweep, .bs [data-at], .bs [data-only] { transition: none; } }
     `,
     build: ({ h, head, em, steps, stepped }) => {
-      const { aw } = window.CracktroDeck;
+      const { aw, s } = window.CracktroDeck;
       const lattice = [];
-      for (let u = 0; u <= 10; u++) for (let v = 0; v + u <= 10; v++) lattice.push(`<circle class="lat" cx="${X(u)}" cy="${Y(v)}" r="3.5"/>`);
-      const markup = `
-        <defs>
-          ${aw.arrow("bsAx", "#8b949e")}${aw.arrow("bsGr", "#e3b341")}
-          <clipPath id="bsClip"><rect x="${X(-0.8)}" y="${Y(11.2)}" width="${S * 13}" height="${S * 12.4}"/></clipPath>
-          <pattern id="bsHatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hatch" x1="0" y1="0" x2="0" y2="14"/></pattern>
-        </defs>
-        <polygon class="feas" points="${pt(0, 0)} ${pt(10, 0)} ${pt(0, 10)}"/>
-        ${lattice.join("")}
-        <path class="ax" d="M${pt(0, 0)} H${X(11.6)}" marker-end="url(#bsAx)"/>
-        <path class="ax" d="M${pt(0, 0)} V${Y(11)}" marker-end="url(#bsAx)"/>
-        <text class="axl" x="${X(11.8)}" y="${Y(0) + 40}" text-anchor="middle">x</text>
-        <text class="axl" x="${X(0) - 8}" y="${Y(11.3)}" text-anchor="middle">y</text>
-        ${[5, 10].map(n => `<text class="tick" x="${X(n)}" y="${Y(0) + 40}" text-anchor="middle">${n}</text><text class="tick" x="${X(0) - 16}" y="${Y(n) + 8}" text-anchor="end">${n}</text>`).join("")}
-        <text class="tick" x="${X(0) - 16}" y="${Y(0) + 40}" text-anchor="end">0</text>
-        <text class="feas-l" transform="translate(${X(4.3)} ${Y(4.3)}) rotate(45)" text-anchor="middle">x + y ≤ 10</text>
-        <g data-at="3" clip-path="url(#bsClip)"><polygon class="beyond" points="${pt(3, 10.5)} ${pt(12.2, 10.5)} ${pt(12.2, -0.8)} ${pt(10.53, -0.8)}"/></g>
-        <g data-at="3"><text class="lbl no-l" x="${X(9.4)}" y="${Y(7.6)}" text-anchor="middle">3x + 2y &gt; 30</text><text class="lbl no-l" x="${X(9.4)}" y="${Y(7.6) + 32}" text-anchor="middle">unsat: no point here</text></g>
-        <g data-at="1" clip-path="url(#bsClip)" data-cracktro-overflow="ignore"><g class="sweep"><line class="level" x1="${X(-4)}" y1="${Y(6)}" x2="${X(4)}" y2="${Y(-6)}"/></g></g>
-        <g data-only="1"><path class="grad" d="M${pt(0.25, 0.17)} L${pt(3.3, 2.2)}" marker-end="url(#bsGr)"/><text class="lbl grad-l" x="${X(3.6)}" y="${Y(2.5)}">3x + 2y grows this way</text><text class="lbl any-l" x="${X(-0.6)}" y="${Y(0) + 80}">level line 3x + 2y = 0</text></g>
-        <g data-only="0"><text class="lbl any-l" x="${X(0.35)}" y="${Y(0.7)}">Solver: (0, 0) · 3x + 2y = 0</text></g>
-        <circle class="any" cx="${X(0)}" cy="${Y(0)}" r="11"/>
-        <g data-at="2"><circle class="ring" cx="${X(10)}" cy="${Y(0)}" r="22"/><circle class="best" cx="${X(10)}" cy="${Y(0)}" r="12"/>
-          <text class="lbl best-l" x="${X(10.4)}" y="${Y(3.1)}">Optimize</text><text class="lbl best-l" x="${X(10.4)}" y="${Y(3.1) + 30}">x = 10, y = 0</text><text class="lbl best-l" x="${X(10.4)}" y="${Y(3.1) + 60}">3x + 2y = 30</text></g>`;
-      const plot = aw.svg({ cls: "bs-plot", viewBox: "0 0 860 630", label: "Integer points with x + y ≤ 10, x, y ≥ 0 form a triangle. Solver returns (0, 0), where 3x + 2y = 0. The level line of 3x + 2y sweeps to the corner (10, 0), where Optimize finds 3x + 2y = 30. Asking for 3x + 2y > 30 is unsat." }, markup);
+      for (let u = 0; u <= 10; u++) for (let v = 0; v + u <= 10; v++) lattice.push(s("circle", { class: "lat", cx: X(u), cy: Y(v), r: "3.5" }));
+      const plot = aw.svg({ cls: "bs-plot", viewBox: "0 0 860 630", label: "Integer points with x + y ≤ 10, x, y ≥ 0 form a triangle. Solver returns (0, 0), where 3x + 2y = 0. The level line of 3x + 2y sweeps to the corner (10, 0), where Optimize finds 3x + 2y = 30. Asking for 3x + 2y > 30 is unsat." },
+        s("defs", {},
+          aw.arrow("bsAx", "#8b949e"), aw.arrow("bsGr", "#e3b341"),
+          s("clipPath", { id: "bsClip" }, s("rect", { x: X(-0.8), y: Y(11.2), width: S * 13, height: S * 12.4 })),
+          s("pattern", { id: "bsHatch", width: "14", height: "14", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" },
+            s("line", { class: "hatch", x1: "0", y1: "0", x2: "0", y2: "14" }))
+        ),
+        s("polygon", { class: "feas", points: `${pt(0, 0)} ${pt(10, 0)} ${pt(0, 10)}` }),
+        ...lattice,
+        s("path", { class: "ax", d: `M${pt(0, 0)} H${X(11.6)}`, "marker-end": "url(#bsAx)" }),
+        s("path", { class: "ax", d: `M${pt(0, 0)} V${Y(11)}`, "marker-end": "url(#bsAx)" }),
+        s("text", { class: "axl", x: X(11.8), y: Y(0) + 40, "text-anchor": "middle" }, "x"),
+        s("text", { class: "axl", x: X(0) - 8, y: Y(11.3), "text-anchor": "middle" }, "y"),
+        ...[5, 10].flatMap(n => [
+          s("text", { class: "tick", x: X(n), y: Y(0) + 40, "text-anchor": "middle" }, String(n)),
+          s("text", { class: "tick", x: X(0) - 16, y: Y(n) + 8, "text-anchor": "end" }, String(n))
+        ]),
+        s("text", { class: "tick", x: X(0) - 16, y: Y(0) + 40, "text-anchor": "end" }, "0"),
+        s("text", { class: "feas-l", transform: `translate(${X(4.3)} ${Y(4.3)}) rotate(45)`, "text-anchor": "middle" }, "x + y ≤ 10"),
+        s("g", { "data-at": "3", "clip-path": "url(#bsClip)" },
+          s("polygon", { class: "beyond", points: `${pt(3, 10.5)} ${pt(12.2, 10.5)} ${pt(12.2, -0.8)} ${pt(10.53, -0.8)}` })),
+        s("g", { "data-at": "3" },
+          s("text", { class: "lbl no-l", x: X(9.4), y: Y(7.6), "text-anchor": "middle" }, "3x + 2y > 30"),
+          s("text", { class: "lbl no-l", x: X(9.4), y: Y(7.6) + 32, "text-anchor": "middle" }, "unsat: no point here")),
+        s("g", { "data-at": "1", "clip-path": "url(#bsClip)", "data-cracktro-overflow": "ignore" },
+          s("g", { class: "sweep" }, s("line", { class: "level", x1: X(-4), y1: Y(6), x2: X(4), y2: Y(-6) }))),
+        s("g", { "data-only": "1" },
+          s("path", { class: "grad", d: `M${pt(0.25, 0.17)} L${pt(3.3, 2.2)}`, "marker-end": "url(#bsGr)" }),
+          s("text", { class: "lbl grad-l", x: X(3.6), y: Y(2.5) }, "3x + 2y grows this way"),
+          s("text", { class: "lbl any-l", x: X(-0.6), y: Y(0) + 80 }, "level line 3x + 2y = 0")),
+        s("g", { "data-only": "0" },
+          s("text", { class: "lbl any-l", x: X(0.35), y: Y(0.7) }, "Solver: (0, 0) · 3x + 2y = 0")),
+        s("circle", { class: "any", cx: X(0), cy: Y(0), r: "11" }),
+        s("g", { "data-at": "2" },
+          s("circle", { class: "ring", cx: X(10), cy: Y(0), r: "22" }),
+          s("circle", { class: "best", cx: X(10), cy: Y(0), r: "12" }),
+          s("text", { class: "lbl best-l", x: X(10.4), y: Y(3.1) }, "Optimize"),
+          s("text", { class: "lbl best-l", x: X(10.4), y: Y(3.1) + 30 }, "x = 10, y = 0"),
+          s("text", { class: "lbl best-l", x: X(10.4), y: Y(3.1) + 60 }, "3x + 2y = 30"))
+      );
       const line = (k, ...parts) => h("span", k ? { "data-at": String(k) } : {}, ...parts);
       const b = t => h("b", {}, t), i = t => h("i", {}, t);
       const code = h("pre", { class: "ct-code" },

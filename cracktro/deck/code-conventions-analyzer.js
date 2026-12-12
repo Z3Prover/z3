@@ -41,7 +41,7 @@ window.CracktroDeck.slide({
     @media (prefers-reduced-motion: reduce) { .z3-cca .fd, .z3-cca .fc, .z3-cca .lnd, .z3-cca .nx { transition: none; } }
   `,
   build: ({ h, head, em, steps, stepped, blob }) => {
-    const { aw, evidence } = window.CracktroDeck;
+    const { aw, evidence, s } = window.CracktroDeck;
     // Areas, the issue rule, the five-issue cap and the single discussion come from the prompt;
     // the twelve findings themselves are illustrative.
     const SEC = ["1 Coding conventions", "2 Modern C++", "3 Standard library", "4 Z3-specific"];
@@ -53,44 +53,64 @@ window.CracktroDeck.slide({
     const CW = 250, CH = 40, SW = 136, SH = 88, U = 20;
     const slotX = i => 870 + i * 148, secY = j => 370 + j * 30;
     const used = SEC.map(() => 0);
-    let chips = "", lands = "", issues = 0;
-    FIND.forEach(([t, s], n) => {
+    const chips = [], lands = [];
+    let issues = 0;
+    FIND.forEach(([t, section], n) => {
       const x0 = 40 + (n % 2) * 270, y0 = 96 + Math.floor(n / 2) * 52;
       let x1, y1, land;
-      if (s < 0) {
+      if (section < 0) {
         const sx = slotX(issues++);
         [x1, y1] = [sx + SW / 2 - CW / 2, 108 + SH / 2 - CH / 2];
-        land = `<g class="lnd is"><rect class="icd" x="${sx}" y="108" width="${SW}" height="${SH}" rx="10"/><text class="ip" x="${sx + SW / 2}" y="${108 + 36}">[Conventions]</text><text class="it" x="${sx + SW / 2}" y="${108 + 62}">initializer_list</text></g>`;
+        land = s("g", { class: "lnd is" },
+          s("rect", { class: "icd", x: sx, y: 108, width: SW, height: SH, rx: 10 }),
+          s("text", { class: "ip", x: sx + SW / 2, y: 108 + 36 }, "[Conventions]"),
+          s("text", { class: "it", x: sx + SW / 2, y: 108 + 62 }, "initializer_list"));
       } else {
-        const ux = 1190 + used[s]++ * 32, uy = secY(s) - 16;
+        const ux = 1190 + used[section]++ * 32, uy = secY(section) - 16;
         [x1, y1] = [ux + U / 2 - CW / 2, uy + U / 2 - CH / 2];
-        land = `<rect class="lnd us" x="${ux}" y="${uy}" width="${U}" height="${U}" rx="4"/>`;
+        land = s("rect", { class: "lnd us", x: ux, y: uy, width: U, height: U, rx: 4 });
       }
-      lands += land;
-      chips += `<g class="fd${s < 0 ? " is" : ""}" style="--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px"><g class="fc"><rect width="${CW}" height="${CH}" rx="8"/><text x="16" y="27">${aw.esc(t)}</text></g></g>`;
+      lands.push(land);
+      chips.push(s("g", { class: `fd${section < 0 ? " is" : ""}`, style: `--x0:${x0}px;--y0:${y0}px;--x1:${x1}px;--y1:${y1}px` },
+        s("g", { class: "fc" },
+          s("rect", { width: CW, height: CH, rx: 8 }),
+          s("text", { x: 16, y: 27 }, t))));
     });
-    const sc = (i, k, t) => `<text class="sc s${i}" x="40" y="36"><tspan>${k}  </tspan>${aw.esc(t)}</text>`;
-    let g = sc(0, "DAILY", "the agent checks the areas listed in its prompt")
-      + sc(1, "ISSUE", "only array + size pairs, refactored to std::initializer_list")
-      + sc(2, "DISCUSSION", "every other finding, in one report")
-      + sc(3, "CACHE MEMORY", "the older report closes; what's unresolved carries over");
-    g += `<text class="k" x="40" y="82">FINDINGS · ILLUSTRATIVE</text>`;
-    g += `<path class="wire" d="M562 246 H588" marker-end="url(#ccaA)"/><polygon class="gate" points="690,154 782,246 690,338 598,246"/>`
-      + `<text class="ka" x="690" y="138" text-anchor="middle">THE RULE</text><text class="gt" x="690" y="240">array +</text><text class="gt" x="690" y="266">size pair?</text>`
-      + `<path class="wire" d="M736 200 L842 140" marker-end="url(#ccaA)"/><text class="yn" x="792" y="194">yes</text>`
-      + `<path class="wire" d="M736 292 L842 360" marker-end="url(#ccaA)"/><text class="yn" x="756" y="354">no</text>`;
-    g += `<rect class="tray" x="850" y="62" width="760" height="150" rx="16"/><text class="ka" x="870" y="92">ISSUES · max: 5 per run</text>`
-      + [0, 1, 2, 3, 4].map(i => `<rect class="slot" x="${slotX(i)}" y="108" width="${SW}" height="${SH}" rx="10"/>`).join("");
-    g += `<rect class="doc" x="850" y="250" width="760" height="236" rx="16"/><text class="ka" x="870" y="282">DISCUSSION · ONE PER RUN</text>`
-      + `<text class="dt" x="870" y="320">Code Conventions Analysis</text><line class="sep" x1="870" y1="338" x2="1590" y2="338"/>`
-      + SEC.map((t, j) => `<text class="sec" x="870" y="${secY(j)}">${aw.esc(t)}</text>`).join("");
-    g += lands;
-    g += `<g class="nx"><text class="old" x="1490" y="282" text-anchor="end">yesterday's report</text><text class="cls" x="1590" y="282" text-anchor="end">closed</text>`
-      + `<path class="wire dash" d="M846 470 H175 V414" marker-end="url(#ccaA)"/><text class="k" x="200" y="456">CACHE MEMORY · unresolved findings carry over</text></g>`;
-    g += chips;
-    g += `<text class="il" x="40" y="512">ILLUSTRATIVE · the 12 findings are made up; the areas, the rule, the cap and the outputs come from the prompt</text>`;
+    const sc = (i, k, t) => s("text", { class: `sc s${i}`, x: 40, y: 36 }, s("tspan", {}, `${k}  `), t);
+    const g = [
+      sc(0, "DAILY", "the agent checks the areas listed in its prompt"),
+      sc(1, "ISSUE", "only array + size pairs, refactored to std::initializer_list"),
+      sc(2, "DISCUSSION", "every other finding, in one report"),
+      sc(3, "CACHE MEMORY", "the older report closes; what's unresolved carries over"),
+      s("text", { class: "k", x: 40, y: 82 }, "FINDINGS · ILLUSTRATIVE"),
+      s("path", { class: "wire", d: "M562 246 H588", "marker-end": "url(#ccaA)" }),
+      s("polygon", { class: "gate", points: "690,154 782,246 690,338 598,246" }),
+      s("text", { class: "ka", x: 690, y: 138, "text-anchor": "middle" }, "THE RULE"),
+      s("text", { class: "gt", x: 690, y: 240 }, "array +"),
+      s("text", { class: "gt", x: 690, y: 266 }, "size pair?"),
+      s("path", { class: "wire", d: "M736 200 L842 140", "marker-end": "url(#ccaA)" }),
+      s("text", { class: "yn", x: 792, y: 194 }, "yes"),
+      s("path", { class: "wire", d: "M736 292 L842 360", "marker-end": "url(#ccaA)" }),
+      s("text", { class: "yn", x: 756, y: 354 }, "no"),
+      s("rect", { class: "tray", x: 850, y: 62, width: 760, height: 150, rx: 16 }),
+      s("text", { class: "ka", x: 870, y: 92 }, "ISSUES · max: 5 per run"),
+      ...[0, 1, 2, 3, 4].map(i => s("rect", { class: "slot", x: slotX(i), y: 108, width: SW, height: SH, rx: 10 })),
+      s("rect", { class: "doc", x: 850, y: 250, width: 760, height: 236, rx: 16 }),
+      s("text", { class: "ka", x: 870, y: 282 }, "DISCUSSION · ONE PER RUN"),
+      s("text", { class: "dt", x: 870, y: 320 }, "Code Conventions Analysis"),
+      s("line", { class: "sep", x1: 870, y1: 338, x2: 1590, y2: 338 }),
+      ...SEC.map((t, j) => s("text", { class: "sec", x: 870, y: secY(j) }, t)),
+      ...lands,
+      s("g", { class: "nx" },
+        s("text", { class: "old", x: 1490, y: 282, "text-anchor": "end" }, "yesterday's report"),
+        s("text", { class: "cls", x: 1590, y: 282, "text-anchor": "end" }, "closed"),
+        s("path", { class: "wire dash", d: "M846 470 H175 V414", "marker-end": "url(#ccaA)" }),
+        s("text", { class: "k", x: 200, y: 456 }, "CACHE MEMORY · unresolved findings carry over")),
+      ...chips,
+      s("text", { class: "il", x: 40, y: 512 }, "ILLUSTRATIVE · the 12 findings are made up; the areas, the rule, the cap and the outputs come from the prompt"),
+    ];
     const label = "Illustrative sorting diagram, not measured data: twelve made-up findings from the prompt's checklist areas meet one rule, array plus size parameter pair. Two that match become issues refactoring to std::initializer_list, in a tray capped at five per run. The other ten land in one discussion, Code Conventions Analysis, under four sections: coding conventions, modern C++, standard library and Z3-specific. Posting it closes the older report; unresolved findings carry over in cache memory.";
-    const svg = aw.svg({ cls: "z3-cca", viewBox: "0 0 1640 522", label }, `<defs>${aw.arrow("ccaA", "#8b949e")}</defs>${g}`);
+    const svg = aw.svg({ cls: "z3-cca", viewBox: "0 0 1640 522", label }, s("defs", {}, aw.arrow("ccaA", "#8b949e")), ...g);
     const F = ".github/workflows/code-conventions-analyzer.md";
     const ev = evidence({
       kind: "yaml", title: "Two outputs, two limits", file: F, first: 22, mark: [24, 27, 28, 31], href: blob(F, 22, 31),
