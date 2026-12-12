@@ -58,6 +58,7 @@ safe-outputs:
           description: 'JSON string with head_sha, verdict (proved/counterexample/inconclusive), translation (compiled-source/handwritten-model/unavailable), summary, report, verification_log, and files (flat .c/.cpp/.h/.hpp extracts and .mlir models).'
           type: string
           required: true
+          max-length: 262144
       steps:
         - name: Checkout trusted publisher
           uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
