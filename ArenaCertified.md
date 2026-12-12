@@ -2425,10 +2425,14 @@ not by simply admitting more native proof labels. Each new executable matcher
 must have a primitive-model soundness proof, malformed-input controls and a
 measured native-proof replay before its matrix status changes.
 
+Priorities 1 and 2 are now integrated in `Z3.Bv.Signed` and passed the full
+**181-source production closure** (1164.77 s). Their fixture/runtime replay is
+still running; no additional measured ACCEPT results are claimed yet.
+
 | Priority | Rules | Required theory and implementation |
 |---|---|---|
-| 1 | Signed concat order, rows 412/416/417/418 | Prove `signed(concat(a,b)) = signed(a)*2^width(b)+unsigned(b)`. A common prefix leaves unsigned suffix order; a common postfix leaves signed prefix order. Numeric and AST-level proofs have passed in isolation; production integration and replay are next. |
-| 2 | Zero-dividend signed REM/MOD and shared normal forms | Prove total signed remainder/modulo of zero is zero, then join only equal **present** normal forms with unsigned remainder. Keep internal partial operators opaque. Row 527 also contains a `hi_div0=false` uninterpreted-div0 ITE; the total-zero theorem alone cannot complete it. |
+| 1 | Signed concat order, rows 412/416/417/418 | **Implemented and production-verified.** The proved identity `signed(concat(a,b)) = signed(a)*2^width(b)+unsigned(b)` leaves unsigned suffix order for a common prefix and signed prefix order for a common postfix. Full native replay is pending. |
+| 2 | Zero-dividend signed REM/MOD and shared normal forms | **Implemented and production-verified.** Total signed remainder/modulo of zero is zero; only equal **present** normal forms join signed/unsigned operations. Internal partial operators remain opaque. Row 527 also contains a `hi_div0=false` uninterpreted-div0 ITE; the total-zero theorem alone cannot complete it. |
 | 3 | Symbolic signed division by zero, row 515 | Connect the sign bit (`bit2bool`) to the signed projection and prove the native sign-dependent ITE using primitive choice semantics. Ground zero division is already evaluated, but does not prove this symbolic target. |
 | 4 | Symbolic shifts and power-of-two arithmetic, rows 314–316/449/458/459/512/513 | Add bounded variable-count shift semantics, overflow-aware composition, and quotient/remainder-to-slice/mask lemmas. Preserve overshift and modular-overflow behavior; numeral-count expansion alone is insufficient. |
 | 5 | Concat splitting, modular order and Boolean-valued BV operators | Prove lexicographic/partition lemmas for rows 415/423–425/433/435/436, wraparound interval lemmas for 414/419/420, and faithful transport/primitive semantics for BVCOMP/reductions/CARRY/XOR3 at 481–487. DISTINCT at 60/548 additionally needs finite-domain or independently checked bit-blast evidence. |

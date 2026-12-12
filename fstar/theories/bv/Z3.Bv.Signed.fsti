@@ -3,6 +3,7 @@ module Z3.Bv.Signed
 #set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
 
 open Z3.Ast.Syntax
+open Z3.Bv.Syntax
 module B = Z3.Bv.Syntax
 module BV = Z3.Bv.Soundness
 module D = Z3.Ast.Scope
@@ -129,13 +130,42 @@ let operation_rewrite (e:expr) : option expr =
         Some (if c.relation = B.op_sdiv then
           negation w c.lhs
           else B.literal w 0)
+      else if c.relation <> B.op_sdiv && B.numeral c.lhs = Some (w, 0)
+      then Some (B.literal w 0)
       else if divisor = Some (w, 0) && c.relation <> B.op_sdiv then Some c.lhs
       else None
+
+let concat_rewrite (e:expr) : option expr =
+  match comparison e with
+  | Some c ->
+    if c.relation <> B.op_sle then None else
+    (match B.concat_parts c.lhs, B.concat_parts c.rhs with
+     | Some a, Some b ->
+       if a.left_width <> b.left_width || a.right_width <> b.right_width then None
+       else if a.left = b.left then
+         Some (B.unsigned a.right_width B.op_ule a.right b.right)
+       else if a.right = b.right then
+         Some (compare a.left_width B.op_sle a.left b.left)
+       else None
+     | _, _ -> None)
+  | None -> None
+
+let operation_normal_form (e:expr) : option expr =
+  match operation_rewrite e with
+  | Some r -> Some r
+  | None -> B.division_rewrite e
+
+let common_normal_form (a b:expr) : bool =
+  match operation_normal_form a with
+  | Some r -> operation_normal_form b = Some r
+  | None -> false
 
 let check (a b:expr) : bool =
   D.scoped [] a && D.scoped [] b &&
   (order_rewrite a = Some b || order_rewrite b = Some a ||
-   operation_rewrite a = Some b || operation_rewrite b = Some a)
+   concat_rewrite a = Some b || concat_rewrite b = Some a ||
+   operation_rewrite a = Some b || operation_rewrite b = Some a ||
+   common_normal_form a b)
 
 val lemma_signed_interpretation (w:pos) (a:U.uint_t w)
   : Lemma (signed w a == Sem.to_int_signed a)
@@ -146,9 +176,19 @@ val lemma_signed_bounds (w:pos) (a:U.uint_t w)
 val lemma_signed_injective (w:pos) (a b:U.uint_t w)
   : Lemma ((signed w a = signed w b) <==> (a = b))
 
+val lemma_signed_concat (m n:pos) (a:U.uint_t m) (b:U.uint_t n)
+    (c:U.uint_t (m+n){c == a * pow2 n + b})
+  : Lemma (signed (m+n) c == signed m a * pow2 n + b)
+
 val lemma_order_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires BV.order_model number truth /\ model number truth /\
                     D.scoped [] e /\ order_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result)
+
+val lemma_concat_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires BV.order_model number truth /\ model number truth /\
+                    D.scoped [] e /\ concat_rewrite e == Some result)
           (ensures D.scoped [] result /\ get_sort e == bool_sort /\
                    get_sort result == bool_sort /\ truth e == truth result)
 
@@ -159,7 +199,8 @@ val lemma_operation_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) 
                    (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result)
 
 val lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
-  : Lemma (requires BV.order_model number truth /\ Linear.model number /\ model number truth /\ check a b)
+  : Lemma (requires BV.order_model number truth /\ BV.division_model number /\
+                    Linear.model number /\ model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\
                    (if get_sort a = bool_sort then truth a == truth b else
                     (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b))

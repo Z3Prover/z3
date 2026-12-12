@@ -3,6 +3,7 @@ module Z3.Bv.Signed
 #set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
 
 open Z3.Ast.Syntax
+open Z3.Bv.Syntax
 module B = Z3.Bv.Syntax
 module BV = Z3.Bv.Soundness
 module D = Z3.Ast.Scope
@@ -25,6 +26,34 @@ let lemma_signed_injective (w:pos) (a b:U.uint_t w)
   : Lemma ((signed w a = signed w b) <==> (a = b)) =
   lemma_signed_bounds w a;
   lemma_signed_bounds w b
+
+let lemma_signed_concat (m n:pos) (a:U.uint_t m) (b:U.uint_t n)
+    (c:U.uint_t (m+n){c == a * pow2 n + b})
+  : Lemma (signed (m+n) c == signed m a * pow2 n + b) =
+  M.pow2_plus m n;
+  M.pow2_plus (m-1) n;
+  if a < pow2 (m-1) then
+    M.lemma_mult_le_right (pow2 n) a (pow2 (m-1)-1)
+  else
+    M.lemma_mult_le_right (pow2 n) (pow2 (m-1)) a
+
+private let lemma_common_prefix (m n:pos) (a:U.uint_t m) (x y:U.uint_t n)
+    (p:U.uint_t (m+n){p == a * pow2 n + x})
+    (q:U.uint_t (m+n){q == a * pow2 n + y})
+  : Lemma ((signed (m+n) p <= signed (m+n) q) == (x <= y)) =
+  lemma_signed_concat m n a x p;
+  lemma_signed_concat m n a y q
+
+private let lemma_common_postfix (m n:pos) (a b:U.uint_t m) (x:U.uint_t n)
+    (p:U.uint_t (m+n){p == a * pow2 n + x})
+    (q:U.uint_t (m+n){q == b * pow2 n + x})
+  : Lemma ((signed (m+n) p <= signed (m+n) q) == (signed m a <= signed m b)) =
+  lemma_signed_concat m n a x p;
+  lemma_signed_concat m n b x q;
+  if signed m a <= signed m b then
+    M.lemma_mult_le_right (pow2 n) (signed m a) (signed m b)
+  else
+    M.lemma_mult_lt_right (pow2 n) (signed m b) (signed m a)
 #pop-options
 
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.UInt Z3.Bv.Signed.signed'"
@@ -130,6 +159,35 @@ let lemma_order_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
       { B.width = w; B.relation = B.op_sle; B.lhs = a; B.rhs = b };
     assert (result == compare w B.op_sle a b))
 
+#push-options "--fuel 3 --ifuel 1"
+let lemma_concat_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires BV.order_model number truth /\ model number truth /\
+                    D.scoped [] e /\ concat_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result) =
+  let c = Some?.v (comparison e) in
+  lemma_parts e c false;
+  lemma_comparison_value number truth e c;
+  let a = Some?.v (B.concat_parts c.lhs) in
+  let b = Some?.v (B.concat_parts c.rhs) in
+  BV.lemma_concat_parts number truth c.lhs a;
+  BV.lemma_concat_parts number truth c.rhs b;
+  let m = a.left_width in let n = a.right_width in
+  assert (c.width == m+n /\ m == b.left_width /\ n == b.right_width);
+  if a.left = b.left then (
+    lemma_common_prefix m n (number a.left) (number a.right) (number b.right)
+      (number c.lhs) (number c.rhs);
+    BV.lemma_unsigned_shape n B.op_ule a.right b.right;
+    BV.lemma_unsigned_parts number truth result
+      { B.width=n; B.relation=B.op_ule; B.lhs=a.right; B.rhs=b.right })
+  else (
+    lemma_common_postfix m n (number a.left) (number b.left) (number a.right)
+      (number c.lhs) (number c.rhs);
+    lemma_compare_shape m B.op_sle a.left b.left;
+    lemma_comparison_value number truth result
+      { B.width=m; B.relation=B.op_sle; B.lhs=a.left; B.rhs=b.left })
+#pop-options
+
 #push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims FStar.UInt Z3.Bv.Signed.division Z3.Bv.Signed.magnitude Z3.Bv.Syntax.op_sdiv Z3.Bv.Syntax.op_srem'"
 private let lemma_division_range (w:pos) (op:decl_kind) (a b:U.uint_t w)
   : Lemma (0 <= division w op a b /\ division w op a b < pow2 w) =
@@ -148,6 +206,11 @@ private let lemma_division_units (w:pos) (op:decl_kind) (a:U.uint_t w)
   M.small_mod a (pow2 w);
   M.lemma_mod_plus (-a) 1 (pow2 w);
   M.lemma_mod_plus a (-1) (pow2 w)
+
+private let lemma_zero_dividend (w:pos) (op:decl_kind) (b:U.uint_t w)
+  : Lemma (op <> B.op_sdiv ==> division w op 0 b == 0) =
+  M.pow2_plus 1 (w-1);
+  assert_norm (pow2 1 == 2)
 #pop-options
 
 private let lemma_negation (number:expr -> GTot int) (w:pos) (a:expr)
@@ -191,17 +254,43 @@ let lemma_operation_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) 
   else if B.numeral c.rhs = Some (w, 1) && w > 1 then (
     BV.lemma_numeral_parts number truth c.rhs w 1;
     if c.relation <> B.op_sdiv then BV.lemma_literal number truth w 0)
+  else if c.relation <> B.op_sdiv && B.numeral c.lhs = Some (w, 0) then (
+    BV.lemma_numeral_parts number truth c.lhs w 0;
+    lemma_zero_dividend w c.relation (number c.rhs);
+    BV.lemma_literal number truth w 0)
   else (
     BV.lemma_numeral_parts number truth c.rhs w (pow2 w - 1);
     if c.relation <> B.op_sdiv then BV.lemma_literal number truth w 0
     else lemma_negation number w c.lhs)
 
+private let lemma_operation_normal_form (number:expr -> GTot int) (truth:expr -> GTot bool)
+    (e result:expr)
+  : Lemma (requires BV.order_model number truth /\ BV.division_model number /\
+                    Linear.model number /\ model number truth /\
+                    D.scoped [] e /\ operation_normal_form e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == get_sort result /\
+                   (exists (w:pos). get_sort e == B.bv_sort w) /\ number e == number result) =
+  if Some? (operation_rewrite e) then lemma_operation_rewrite number truth e result
+  else BV.lemma_division_rewrite number truth e result
+
+#push-options "--fuel 1 --ifuel 0 --using_facts_from 'Prims FStar Z3.Ast.Syntax Z3.Bv.Signed.check Z3.Bv.Signed.common_normal_form Z3.Bv.Syntax.bv_sort'"
 let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
-  : Lemma (requires BV.order_model number truth /\ Linear.model number /\ model number truth /\ check a b)
+  : Lemma (requires BV.order_model number truth /\ BV.division_model number /\
+                    Linear.model number /\ model number truth /\ check a b)
           (ensures get_sort a == get_sort b /\
                    (if get_sort a = bool_sort then truth a == truth b else
                     (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b)) =
   if order_rewrite a = Some b then lemma_order_rewrite number truth a b
   else if order_rewrite b = Some a then lemma_order_rewrite number truth b a
+  else if concat_rewrite a = Some b then lemma_concat_rewrite number truth a b
+  else if concat_rewrite b = Some a then lemma_concat_rewrite number truth b a
   else if operation_rewrite a = Some b then lemma_operation_rewrite number truth a b
-  else lemma_operation_rewrite number truth b a
+  else if operation_rewrite b = Some a then lemma_operation_rewrite number truth b a
+  else (
+    assert (common_normal_form a b);
+    match operation_normal_form a with
+    | None -> ()
+    | Some result ->
+      lemma_operation_normal_form number truth a result;
+      lemma_operation_normal_form number truth b result)
+#pop-options
