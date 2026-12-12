@@ -150,7 +150,19 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2121: ("unary_xnor_over_opaque_nand_budget", 0),
             2122: ("unary_xnor_over_opaque_nor_budget", 0),
             2123: ("unary_xnor_over_opaque_binary_xnor_budget", 0),
-            2124: ("unary_xnor_opaque_binary_budget_wrong_complement", 1)}
+            2124: ("unary_xnor_opaque_binary_budget_wrong_complement", 1),
+            2125: ("odd_coefficient_equality", 0),
+            2126: ("even_coefficient_cancellation_rejected", 1),
+            2127: ("odd_coefficient_equality_65_bit", 0),
+            2128: ("odd_coefficient_wrong_constant", 1),
+            2129: ("product_commutativity_256_bit", 0),
+            2130: ("total_unsigned_division_zero_65_bit", 0),
+            2131: ("division_zero_wrong_result", 1),
+            2132: ("division_nonidentity_divisor", 1),
+            2133: ("unsigned_strict_zero_endpoint_65_bit", 0),
+            2134: ("unsigned_strict_zero_wrong_truth", 1),
+            2135: ("total_unsigned_predecessor_remainder_65_bit", 0),
+            2136: ("predecessor_remainder_wrong_offset", 1)}
 
 
 def sha256(path):
@@ -576,6 +588,12 @@ def progress_report(history):
     lines += ["`arena_unit_tests\\ArenaBvLinearTests.fst` verifies coefficient collection, cancellation, "
               "complement, distribution, and opaque nonlinear atoms at widths 1, 8, 65, and 256, "
               "plus wrong coefficients/atoms, malformed arity, and exhausted fuel. "
+              "It also checks binary product commutativity, modular linear equalities, "
+              "invertible-coefficient cancellation, unsigned endpoints and numeral comparisons, "
+              "equality-guarded ITE identities, and total unsigned division/remainder identities. "
+              "Coefficient cancellation checks a computed modular inverse; even coefficients "
+              "cannot be canceled. Total division uses the explicit primitive `division_model`, "
+              "not rewrite equations; internal partial-division operators remain opaque. "
               "The normal `pulse` command verifies these fixtures on every run.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
@@ -798,7 +816,10 @@ def measurement_report(data, history):
               "projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean "
               "bit-predicate equality, wide guard projection, opaque-guard budget fallback, "
               "packed-word concatenation and bit selection, and canonical Boolean connector "
-              f"projections must ACCEPT. All {len(CONTROLS)} controls are executed by the generated Pulse "
+              "projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, "
+              "total division by zero, and predecessor remainder must ACCEPT; even-coefficient "
+              "cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. "
+              f"All {len(CONTROLS)} controls are executed by the generated Pulse "
               "entry point and by the Python unit suite.", "",
               "Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths "
               "with your local toolchain; the cache is populated by verified dependencies):", "",

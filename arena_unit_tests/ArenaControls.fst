@@ -497,6 +497,62 @@ fn run (index:I.t)
       let s = W.unary_budget_source B.op_nand; let t = W.negated_budget_atom B.op_nand;
       ArenaReplay.check (Rewrite s t) s t
     }
+    2125 -> {
+      let a = T.unit_source 8; let b = T.unit_target 8;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2126 -> {
+      let a = T.nonunit_source 8; let b = T.nonunit_target 8;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2127 -> {
+      let a = T.unit_source 65; let b = T.unit_target 65;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2128 -> {
+      let a = T.unit_source 8; let b = R.mk_eq_expr (T.variable 8 "unit") (T.num 8 3);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2129 -> {
+      let a = T.binary 256 B.op_mul (T.variable 256 "a") (T.variable 256 "b");
+      let b = T.binary 256 B.op_mul (T.variable 256 "b") (T.variable 256 "a");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2130 -> {
+      let a = T.binary 65 B.op_udiv (T.variable 65 "a") (T.num 65 0);
+      let b = T.num 65 (pow2 65 - 1);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2131 -> {
+      let a = T.binary 65 B.op_udiv (T.variable 65 "a") (T.num 65 0);
+      let b = T.num 65 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2132 -> {
+      let a = T.binary 8 B.op_udiv (T.variable 8 "a") (T.num 8 2);
+      let b = T.variable 8 "a";
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2133 -> {
+      let a = B.unsigned 65 B.op_ult (T.variable 65 "a") (T.num 65 0);
+      ArenaReplay.check (Rewrite a falsehood) a falsehood
+    }
+    2134 -> {
+      let a = B.unsigned 65 B.op_ult (T.variable 65 "a") (T.num 65 0);
+      ArenaReplay.check (Rewrite a truth) a truth
+    }
+    2135 -> {
+      let a = T.variable 65 "a";
+      let b = T.add 65 (T.num 65 (pow2 65 - 1)) a;
+      let s = T.binary 65 B.op_urem b a;
+      ArenaReplay.check (Rewrite s b) s b
+    }
+    2136 -> {
+      let a = T.variable 8 "a";
+      let b = T.add 8 (T.num 8 1) a;
+      let s = T.binary 8 B.op_urem b a;
+      ArenaReplay.check (Rewrite s b) s b
+    }
     _ -> { 4294967295ul }
   }
 }
