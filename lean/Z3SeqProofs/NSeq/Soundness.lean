@@ -107,9 +107,9 @@ not record:
   in place to its residual (`seq-eq-reduce`), and then checks the element
   equations that it split off (its `are_distinct` and `literal_if_false`
   exits). A conflict there refutes the node that propagation started from,
-  but the engine takes the entry at the node that propagation reached (the
-  `simplify_result::conflict` branch of `search_tree::dfs`), which no
-  longer holds the consumed equation (`K4.reached_unsound`).
+  but not the node that propagation reached, at which the
+  `simplify_result::conflict` branch of `search_tree::dfs` inserts: that
+  node no longer holds the consumed equation (`K4.reached_unsound`).
 * K5, stale views. The mem facet registers a view of every single-variable
   membership (`m_vw.add` in `mem_facet::add`). `mem_facet::remove`,
   `mem_facet::replace` and `mem_facet::apply_subst` deactivate the
@@ -122,12 +122,32 @@ not record:
   that reads a live copy can read its membership instead, but one that
   reads a stale copy reads an invisible fact, as in K1.
 
-The engine detects only K1. By the audit of what the rules read, the C++
-meets `NContract.insert` in runs without K3, K4 and K5, and in a run with
-one of them it can cache an entry that is not valid (`K3.not_valid`,
-`K4.not_valid`). All three are latent: on 2062 benchmark files, a probe
-found no read that K3 excludes, and no hit on an entry taken at a
-conflict of the kind of K4 or K5.
+Before #12087 the engine detected only K1. By the audit of what the rules
+read, the C++ met `NContract.insert` in runs without K3, K4 and K5, and in
+a run with one of them it could cache an entry that is not valid
+(`K3.not_valid`, `K4.not_valid`). The three were latent: on 2062 benchmark
+files, a probe found no read that K3 excludes, and no hit on an entry
+taken at a conflict of the kind of K4 or K5. The guards of #12087 exclude
+them, and `Guard.lean` proves that the guards discharge the refutation in
+`NContract.insert` (`gsolve_valid`):
+
+* K3. The eq facet tags each log entry with the scope in which
+  `eq_facet::apply_subst` pushed it (`eq_facet::subst_entry::m_scope`),
+  and `eq_facet::get_subst` counts a read of an entry of an outer scope as
+  a hidden entailment. A split commits each branch in a new scope (the
+  `search_tree::scoped_push` guards of `search_tree::extend_node` and
+  `search_tree::advance_iter`), so below a node the entries of its log
+  have outer scopes, and a read of one of them makes the node and its
+  ancestors impure. A read of an entry of the current scope is pure, and
+  the node that propagation reaches stores the conflict (`K3.guarded`).
+* K4. The two exits mark the node (`search_tree::node::mark_uncacheable`),
+  and `dfs` does not insert a marked conflict. The verdict stays pure,
+  since the conflict refutes the node that propagation started from, so
+  the ancestors may still be inserted (`K4.guarded`).
+* K5. When a core of the view witnesses reads the view of an inactive
+  membership, `mem_facet::account_stale_views` marks the node, and counts
+  the read as a hidden entailment if an outer scope removed the membership
+  (`str_mem::m_removed_scope`; `K5.guarded`).
 
 ## Modelling choices
 
@@ -135,9 +155,10 @@ conflict of the kind of K4 or K5.
   is the visibility of the C++, in which the facts of the solver facet are
   the invisible ones.
 * `Lookup` may miss hits, since only the hits it reports matter for
-  soundness. The C++ misses most: `search_tree::try_rewatch` compares the
-  literals of an entry with the facts of the node by pointer, and the store
-  holds copies, so only entries with a single literal hit.
+  soundness. The C++ compares the literals of an entry with the facts of
+  the node by content (#12087): `search_tree::cache_lookup` stamps the
+  store ids of the node's facts, and `search_tree::try_rewatch` tests a
+  literal by its stamp.
 * The facet of `str.contains` disequations and the views of the mem facet
   are not modelled.
 -/
@@ -459,7 +480,8 @@ entry eliminates the fact to `ε ≠ ε`, a conflict, so the node is refuted
 with the dependency `[]`. The entry that `cache_insert` takes lists the
 visible fact `x₀ ≠ ε` with the dependency `[]`. It is not valid, and it
 hits the node `bare α σ`, which holds the same fact without the log entry
-and is not refuted. -/
+and is not refuted. `K3.guarded` in `Guard.lean` shows how the guards of
+#12087 exclude it. -/
 
 namespace K3
 
@@ -571,7 +593,7 @@ theorem naive_unsound [DecidableEq σ] [EBA α σ] (T : Transitions α)
 
 end K3
 
-/-! ## K4: a conflict on a consumed fact is cached at the node reached
+/-! ## K4: a conflict on a consumed fact does not refute the node reached
 
 `eq_facet::simplify_equation` rewrites the equation `c₀·x₀ = c₁·x₁` of
 `pre` in place to its residual `x₀ = x₁` (`seq-eq-reduce`), and then checks
@@ -581,9 +603,10 @@ the element equation `c₀ = c₁` that `reduce_eq` split off. The literal
 dependency `[]` with the leaf of the literal (the `mk_join` of that exit).
 So propagation reaches `post`, which holds only the residual, and reports
 the conflict `[0]`. This refutes `pre`, as `Search.Contract` asks, but the
-engine takes the entry at `post` (the `simplify_result::conflict` branch
-of `search_tree::dfs`): the residual with the dependency `[0]`. The entry
-is not valid, and it hits `post`, which is not refuted. An entry taken at
+entry at `post`, which the `simplify_result::conflict` branch of
+`search_tree::dfs` takes unless the node is marked (#12087, `K4.guarded`
+in `Guard.lean`), is the residual with the dependency `[0]`. The entry is
+not valid, and it hits `post`, which is not refuted. An entry taken at
 `pre` would be valid (`pre_rel`).
 
 The harm needs the consumed fact not to be entailed by its dependency

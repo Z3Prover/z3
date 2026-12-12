@@ -23,14 +23,17 @@ nseq rules.
 3. Cache lookup (`search_tree::cache_lookup`). A hit sets a conflict with
    the dependency of the matched entry.
 4. Verdict (the cases after the lookup). Canceled gives unknown. A conflict
-   gives unsat, and it is inserted into the cache unless it was a hit.
-   Satisfied gives sat. At the depth bound the result is a cutoff.
+   gives unsat, and it is inserted into the cache if it is pure, not marked
+   (below) and not a hit. Satisfied gives sat. At the depth bound the
+   result is a cutoff.
 5. Extension (`search_tree::extend_node`). The split plugins are offered
-   the node at increasing cost. The first that commits applies its first
-   branch and returns an iterator for the others. A split plugin may report
-   a conflict instead (the `is_conflict()` checks of `extend_node`), which
-   is inserted (the conflict case of the `!has_children` branch of `dfs`).
-   Without a split the result is sat or unknown (the other cases there).
+   the node at increasing cost, and then the completion plugins
+   (`search_tree::m_completion_plugins`). The first that commits applies
+   its first branch and returns an iterator for the others. A plugin may
+   report a conflict instead (the `is_conflict()` checks of
+   `extend_node`), which is inserted if it is pure and not marked (the
+   conflict case of the `!has_children` branch of `dfs`). Without a split
+   the result is sat or unknown (the other cases there).
 6. Children (the `have_branch` loop of `dfs`). Each branch is explored at
    depth `depth` if its edge is a progress edge and at `depth + 1`
    otherwise, and then popped. A sat child ends the loop. A cutoff or
@@ -38,7 +41,19 @@ nseq rules.
 7. Aggregation (after the loop). Canceled gives unknown. Otherwise the
    cutoff flag gives a cutoff, then the unknown flag gives unknown, and
    else the node is unsat. Its dependency is then the join of the whole
-   vector `m_conflict_deps` (`joined`), and the node is inserted.
+   vector `m_conflict_deps` (`joined`), and the node is inserted if it is
+   pure.
+
+Insertion is guarded (`Guard.lean` models the guards). A verdict is pure
+(`pure_out`, which `dfs` reports to its caller) if the node is eligible
+(`search_tree::cache_eligible`) and its own steps (propagation, splitting
+and resuming the split) counted no hidden entailment (`own_hidden`). A
+split conflict also needs the node to have been eligible when the conflict
+was raised (`search_tree::dfs_frame::m_split_conflict_eligible`), and an
+aggregate needs every unsat child to be pure (`all_children_pure`). A
+plugin marks the node (`search_tree::node::mark_uncacheable`) when its
+conflict rests on a fact that the node does not store. The mark leaves the
+verdict pure.
 
 `search_tree::solve` clears the cache and the vector, then calls `dfs(0)`
 with growing depth bounds while the result is a cutoff (its `depth_bound`
@@ -52,27 +67,29 @@ conflict and split it.
 `theory_nseq` calls `solve` once in a final check (`final_check_eh`), and
 possibly again after checks of conversions and fixed lengths
 (`theory_nseq::check_stoi_coherence`, `theory_nseq::check_fixed_lengths`)
-that can change the root. The theorem is about one call, from the root it
-starts at.
+that can change the root. If the result is still unknown,
+`theory_nseq::search_equal_lengths` enables the completion plugin
+`seq::ncontains_equal_split` and calls `solve` once more, with a node
+budget. The theorem is about one call, from the root it starts at.
 
 ## The model
 
 The outcome of a plugin call depends on more than the node: on the models
 of the arithmetic solver, on the resource limit, and on the counters of
-hidden entailments that decide whether a conflict is cached. One node can
-have different outcomes within one run, so the model is relational. An
-`Engine` has four relations: `Propagate`, `Lookup`, `Insert` and `Extend`.
-For a given run, each relation holds of the inputs and outputs that occurred
-in it, and the run is a derivation of `Solve`. That derivation is built from
-`Dfs` (one call of `dfs`) and `Children` (its loop over the branches).
+hidden entailments and the marks that decide whether a conflict is cached.
+One node can have different outcomes within one run, so the model is
+relational. An `Engine` has four relations: `Propagate`, `Lookup`,
+`Insert` and `Extend`. For a given run, each relation holds of the inputs
+and outputs that occurred in it, and the run is a derivation of `Solve`.
+That derivation is built from `Dfs` (one call of `dfs`) and `Children`
+(its loop over the branches).
 
 * `St` is the state that outlives a call: the cache, and `acc`, the leaves
   of `m_conflict_deps`. `Out` adds the result, the dependency `dep` that the
   call reports, and `core`, the leaves its refutation needs.
-* `Insert` may leave the cache unchanged. This covers the conflicts that are
-  not cached: impure ones (`search_tree::cache_eligible`, the hidden
-  entailments that `own_hidden` counts in `dfs`), and all of them while
-  proofs are tracked (`search_tree::cache_insert`).
+* `Insert` may leave the cache unchanged. This covers the unsat verdicts
+  that are not cached: impure and marked ones (see the engine), and all of
+  them while proofs are tracked (`search_tree::cache_insert`).
 * `Lookup` reads the set of entries. `search_tree::try_rewatch` moves only
   watches, so it leaves the set unchanged.
 * `Extend` gives the branches that the loop explored, in order, and a flag
@@ -106,11 +123,12 @@ node with `core ⊆ dep ⊆ acc`. `Solve.unsat` lifts this to the rounds of
 
 A conflict need not refute the node that propagation reached: a plugin may
 consume a fact before it reports the conflict that the fact gives (K4 in
-`Soundness.lean`). The engine inserts that node (the
-`simplify_result::conflict` branch of `search_tree::dfs`), so the contract
-asks insertion to keep the cache valid whatever node it is given, rather
-than only for refuted nodes. An instance discharges it from the run
-(`NContract.insert` in `Soundness.lean`).
+`Soundness.lean`). In nseq, `eq_facet::simplify_equation` does, and since
+#12087 it marks the node, so that `dfs` does not insert it. The contract
+does not rely on the marks: it asks insertion to keep the cache valid
+whatever node it is given, rather than only for refuted nodes. An instance
+discharges it from the run (`NContract.insert` in `Soundness.lean`), or
+from the guards (`Guard.lean`).
 
 ## Observations
 
