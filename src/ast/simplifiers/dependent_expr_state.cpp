@@ -43,26 +43,24 @@ void dependent_expr_state::freeze(expr* term) {
 
 /**
 * Freeze functions appearing as sub-expressions of 'e'.
-* The only_as_array flag indicates whether to only freeze occurrences of as-array
-* from elimination.
+* The only_decl_parameters flag indicates whether to only freeze the functions that are
+* referenced through a parameter of a declaration, as g in (_ as-array g), (_ map g)
+* and (_ transitive-closure g), from elimination. Such a reference is not an application of g.
 */
-void dependent_expr_state::freeze_terms(expr* e, bool only_as_array, ast_mark& visited) {
-    auto& m = m_frozen_trail.get_manager();
+void dependent_expr_state::freeze_terms(expr* e, bool only_decl_parameters, ast_mark& visited) {
     struct proc {
-        bool only_as_array;
-        array_util a;
+        bool only_decl_parameters;
         dependent_expr_state& st;
-        proc(ast_manager& m, bool o, dependent_expr_state& d) :
-            only_as_array(o), a(m), st(d) {}
+        proc(bool o, dependent_expr_state& d) :
+            only_decl_parameters(o), st(d) {}
         void operator()(func_decl* f) {
-            if (!only_as_array)
+            if (!only_decl_parameters)
                 st.freeze(f);
-            if (a.is_as_array(f, f) && is_uninterp(f))
-                st.freeze(f);
+            for_each_parameter_decl(f, [&](func_decl*, func_decl* g) { st.freeze(g); });
         }
         void operator()(ast* s) {}
     };
-    proc proc(m, only_as_array, *this);
+    proc proc(only_decl_parameters, *this);
     for_each_ast(proc, visited, e);
 }
 
@@ -101,7 +99,7 @@ void dependent_expr_state::freeze_prefix() {
 }
 
 /**
-* Freeze functions in the unprocessed suffix that appear in dependencies and in as-array.
+* Freeze functions in the unprocessed suffix that appear in dependencies and as parameters of declarations.
 */
 void dependent_expr_state::freeze_suffix() {
     if (m_suffix_frozen)

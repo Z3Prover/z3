@@ -14,7 +14,7 @@ constraints that relate it to its arguments are separate facts. Powers
 
 `subst_in` (`seq_eq_facet.cpp:37-46`) replaces every occurrence of a token by
 a word. The eq facet substitutes variable tokens (the Nielsen splits) and
-unit tokens (`seq-eq-char`, `seq_eq_facet.cpp:526-555`). Both are `substW`:
+unit tokens (`seq-eq-char`, `seq_eq_facet.cpp:527-562`). Both are `substW`:
 - `evalW_substW`: under the equation that justifies it, a substitution does
   not change the value of any word (the unsat direction);
 - `evalW_setStr_substW`, `evalW_setCh_substW`: the substituted word under

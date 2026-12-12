@@ -373,6 +373,12 @@ namespace smt {
 
         enode* en = ctx.e_internalized(term) ? ctx.get_enode(term) : ctx.mk_enode(term, false, m.is_bool(term), true);
         mk_var(en);
+        // seq.nth(s, i) is rewritten to ite(0 <= i < len(s), nth_i(s, i), nth_u(s, i)).
+        // The nth_u branch is not relevant while i is within bounds, but it can
+        // be the only term that an inferred pattern mentions. E-matching ignores
+        // terms that are not relevant, so keep nth_u relevant, as theory_seq did.
+        if (m_seq.str.is_nth_u(term))
+            ctx.mark_as_relevant(en);
         // If we disable relevancy propagation we do not axoimatize anything since we miss the callback
         if (!ctx.relevancy())
             relevant_eh(term);
@@ -652,7 +658,7 @@ namespace smt {
                     expr_ref fact(m.mk_not(m_seq.str.mk_contains(h, n)), m);
                     pr = mk_facet_proof(assigned, fact, "seq-ncontains-tokenize");
                 }
-                m_ambient->ncontains_facet(*m_root).add_ncontains(haystack, needle, dep, pr);
+                m_ambient->ncontains_facet(*m_root).add_ncontains(haystack, needle, dep, pr, symbol("seq-ncontains-add"), e);
             }
             return;
         }
@@ -942,28 +948,50 @@ namespace smt {
                sk.is_eq(atom, e1, e2);
     }
 
+    bool theory_nseq::add_root_literal(literal lit) {
+        SASSERT(ctx.get_assignment(lit) == l_true);
+        expr* atom = ctx.bool_var2expr(lit.var());
+        // The outer context instantiates quantifiers; this backend only needs ground facts.
+        if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
+            return false;
+        expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
+        unsigned idx = mk_dep(assumption(lit));
+        seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
+        proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
+        return m_ambient->solver_facet(*m_root).add_constraint(e, dep, pr, symbol("seq-arith-input"));
+    }
+
     void theory_nseq::flush_assigned_literals() {
-        seq::solver_facet_i& sf = m_ambient->solver_facet(*m_root);
         literal_vector const& lits = ctx.assigned_literals();
         ctx.push_trail(value_trail<unsigned>(m_lits_qhead));
         for (; m_lits_qhead < lits.size(); ++m_lits_qhead) {
             literal lit = lits[m_lits_qhead];
             if (!ctx.is_relevant(lit))
                 continue;
-            expr* atom = ctx.bool_var2expr(lit.var());
-            // The outer context instantiates quantifiers; this backend only needs ground facts.
-            if (has_quantifiers(atom) || is_seq_theory_atom(m_seq, m_sk, atom))
-                continue;
-            expr_ref e(lit.sign() ? m.mk_not(atom) : atom, m);
-            unsigned idx = mk_dep(assumption(lit));
-            seq::eq_tree::dep_tracker dep = m_tree.dep_mgr().mk_leaf(idx);
-            proof_ref pr(m.proofs_enabled() ? m.mk_hypothesis(e) : nullptr, m);
             // Pending assumptions already hold in the snapshot; other new
             // arithmetic facts require a fresh sequence search.
-            if (sf.add_constraint(e, dep, pr, symbol("seq-arith-input")) &&
+            if (add_root_literal(lit) &&
                 !any_of(m_pending_assumptions, [&](literal pending) { return pending.var() == lit.var(); }))
                 m_pending_assumptions.reset();
         }
+    }
+
+    void theory_nseq::add_rejected_assumption(literal lit) {
+        SASSERT(ctx.get_assignment(lit) == l_false);
+        // A fact that is one literal for the backend costs it no case split.
+        // The negation of a Boolean combination is a formula that the
+        // backend has to split on in every later check, so a rejected
+        // combination is left alone. The search can return its leaf again.
+        expr_ref atom(ctx.bool_var2expr(lit.var()), m);
+        m_th_rewriter(atom);
+        expr* t = atom, *x = nullptr, *y = nullptr;
+        while (m.is_not(t, t))
+            ;
+        if (!is_app(t))
+            return;
+        if (m.is_eq(t, x, y) ? m.is_bool(x) : to_app(t)->get_family_id() == m.get_basic_family_id())
+            return;
+        add_root_literal(~lit);
     }
 
     bool theory_nseq::is_shared(theory_var v) const {
@@ -1407,7 +1435,8 @@ namespace smt {
             }
         }
         // Keep the head start cumulative across final checks; conversion coherence takes precedence.
-        if (!conversions && m_tree.get_stats().m_num_dfs_nodes >= fixed_length_head_start && check_fixed_lengths())
+        unsigned const search_start = m_tree.get_stats().m_num_dfs_nodes;
+        if (!conversions && search_start - m_num_equal_search_nodes >= fixed_length_head_start && check_fixed_lengths())
             return FC_CONTINUE;
         // Skip depth bounds that cannot cover the freshly flushed work.
         m_tree.set_min_search_depth(m_lits_qhead);
@@ -1417,7 +1446,8 @@ namespace smt {
         try {
             if (conversions || fixed_lengths)
                 m_tree.set_max_nodes(conversions || !m_fixed_length_guards.empty() ?
-                                     m_tree.get_stats().m_num_dfs_nodes + 128 : fixed_length_head_start);
+                                     m_tree.get_stats().m_num_dfs_nodes + 128 :
+                                     fixed_length_head_start + m_num_equal_search_nodes);
             res = m_tree.solve();
             m_tree.set_max_nodes(0);
             if (fixed_lengths &&
@@ -1458,6 +1488,17 @@ namespace smt {
             }
         }
 #endif
+        bool second_search = false;
+        if (res != stx::search_result::sat && res != stx::search_result::unsat) {
+            // Reconcile digits only after word search stalls, not at its preliminary node budget.
+            if (conversions && branch_stoi_digit(true))
+                return FC_CONTINUE;
+            // The search is stuck. Only now compare the lengths in the
+            // negative containments that it retained: every answer of the
+            // first search stands as it is.
+            if (res == stx::search_result::unknown && !m.limit().is_canceled())
+                second_search = search_equal_lengths(res, m_tree.get_stats().m_num_dfs_nodes - search_start);
+        }
         switch (res) {
         case stx::search_result::sat: {
             if (m_tree.get_stats().m_num_sat >= m_stoi_sat_head_start + 64) {
@@ -1499,7 +1540,9 @@ namespace smt {
                         }
                     }
                 }
-                for (expr* a : assumptions) {
+                for (expr* a0 : assumptions) {
+                    // A leaf of the first search is proposed as it always was.
+                    expr_ref a = second_search ? mk_decidable_bound(a0) : expr_ref(a0, m);
                     literal lit = mk_literal(a);
                     bool_var bv = lit.var();
                     if (ctx.get_var_theory(bv) == null_theory_var)
@@ -1508,6 +1551,13 @@ namespace smt {
                     if (r == l_true)
                         continue;
                     if (r == l_false) {
+                        // The context rejects the leaf. The search needs the
+                        // literal, or it returns the same leaf again.
+                        // flush_assigned_literals skips a literal that is not
+                        // relevant when it passes it, and does not come back
+                        // to it; mk_literal has only now made this one
+                        // relevant.
+                        add_rejected_assumption(lit);
                         m_pending_assumptions.reset();
                         return FC_CONTINUE;
                     }
@@ -1539,9 +1589,6 @@ namespace smt {
             return FC_GIVEUP;
         }
         default:
-            // Reconcile digits only after word search stalls, not at its preliminary node budget.
-            if (conversions && branch_stoi_digit(true))
-                return FC_CONTINUE;
 #if 0
             if (getenv("NSEQ_DUMP_UNKNOWN")) {
                 std::cerr << "theory_nseq: giving up (" << (res == stx::search_result::unknown ? "unknown" : "depth_cutoff") << ")\n";
@@ -1552,6 +1599,101 @@ namespace smt {
 #endif
             return FC_GIVEUP;
         }
+    }
+
+    expr_ref theory_nseq::mk_decidable_bound(expr* e) {
+        expr* atom = e, *x = nullptr, *y = nullptr;
+        bool sign = false;
+        while (m.is_not(atom, atom))
+            sign = !sign;
+        bool is_le = m_autil.is_le(atom, x, y);
+        if ((!is_le && !m_autil.is_ge(atom, x, y)) || !m_autil.is_int(x))
+            return expr_ref(e, m);
+        // not (x <= y) is x >= y + 1, and not (x >= y) is x <= y - 1.
+        rational k(0), r;
+        if (sign) {
+            is_le = !is_le;
+            k = rational(is_le ? -1 : 1);
+        }
+        expr_ref term(m);
+        if (m_autil.is_numeral(y, r)) {
+            term = x;
+            k += r;
+        }
+        else if (m_autil.is_numeral(x, r)) {
+            term = y;
+            k = r - k;
+            is_le = !is_le;
+        }
+        else
+            term = m_autil.mk_sub(x, y);
+        expr_ref bound(m_autil.mk_int(k), m);
+        return expr_ref(is_le ? m_autil.mk_le(term, bound) : m_autil.mk_ge(term, bound), m);
+    }
+
+    bool theory_nseq::is_reduction_guard(expr* atom) {
+        expr* h = nullptr, *n = nullptr;
+        if (!m_seq.str.is_contains(atom, h, n))
+            return false;
+        // The first (last) occurrence of a pattern: the pattern does not
+        // occur in a haystack with the word before (after) that occurrence.
+        expr_ref_vector tokens(m);
+        m_seq.str.get_concat(h, tokens);
+        if (any_of(tokens, [&](expr* t) { return m_sk.is_indexof_left(t) || m_sk.is_last_indexof_right(t); }))
+            return true;
+        // A term over the haystack and the needle, up to equality.
+        if (!ctx.e_internalized(h) || !ctx.e_internalized(n))
+            return false;
+        enode* hr = ctx.get_enode(h)->get_root();
+        enode* nr = ctx.get_enode(n)->get_root();
+        for (enode* p : hr->get_parents()) {
+            expr* e = p->get_expr();
+            if ((m_seq.str.is_replace(e) || m_seq.str.is_index(e) || m_seq.str.is_last_index(e)) &&
+                p->get_arg(0)->get_root() == hr && p->get_arg(1)->get_root() == nr)
+                return true;
+        }
+        return false;
+    }
+
+    bool theory_nseq::search_equal_lengths(stx::search_result& res, unsigned first_search_nodes) {
+        SASSERT(m_reduction_guards.empty());
+        on_scope_exit reset_guards([&]() { m_reduction_guards.reset(); });
+        bool has_candidate = false;
+        for (auto const& nc : m_ambient->ncontains_facet(*m_root).ncontains()) {
+            if (!nc.active())
+                continue;
+            if (nc.m_origin && is_reduction_guard(nc.m_origin))
+                m_reduction_guards.insert(nc.m_origin);
+            else
+                has_candidate = true;
+        }
+        if (!has_candidate)
+            return false;
+        if (!m_ncontains_equal) {
+            // Registered on first use and as the last completion plugin. Until
+            // then, and while it is off, a search visits the nodes it visits
+            // without this step.
+            m_ncontains_equal = alloc(seq::ncontains_equal_split, m, m_seq,
+                                      [this](expr* atom) { return m_reduction_guards.contains(atom); });
+            m_tree.add_completion_plugin(m_ncontains_equal);
+        }
+        // The lengths of k containments have up to 3^k cases. This search
+        // visits the nodes of the search before it again and has a fixed
+        // number of nodes for the cases. 256 is an empirical value: it is
+        // the smallest power of two that keeps every answer that the
+        // inputs of #12040 get from this search.
+        unsigned const num_case_nodes = 256;
+        unsigned const start = m_tree.get_stats().m_num_dfs_nodes;
+        m_tree.set_max_nodes(start + first_search_nodes + num_case_nodes);
+        m_ncontains_equal->set_enabled(true);
+        on_scope_exit restore([&]() {
+            m_ncontains_equal->set_enabled(false);
+            m_tree.set_max_nodes(0);
+            m_num_equal_search_nodes += m_tree.get_stats().m_num_dfs_nodes - start;
+        });
+        ++m_num_equal_searches;
+        res = m_tree.solve();
+        return true;
     }
 
     void theory_nseq::init_search_eh() {
@@ -1585,6 +1727,7 @@ namespace smt {
         st.update("nseq fixed length axioms", m_num_fixed_length_axioms);
         st.update("nseq stoi digit axioms", m_num_stoi_digit_axioms);
         st.update("nseq stoi digit guesses", m_num_stoi_digit_guesses);
+        st.update("nseq equal length searches", m_num_equal_searches);
         st.update("nseq conflicts", m_num_conflicts);
         st.update("nseq root letter-count refutations", m_num_letter_refuted);
         seq::ho_facet const& hf = m_ambient->ho_facet(*m_root);

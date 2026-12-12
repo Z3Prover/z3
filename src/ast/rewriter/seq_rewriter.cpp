@@ -4229,6 +4229,8 @@ br_status seq_rewriter::mk_str_in_regexp(expr* a, expr* b, expr_ref& result) {
         else
             return BR_REWRITE_FULL;
     }
+    if (decompose_non_ground_in_regexp(a, b, result))
+        return BR_REWRITE_FULL;
 
     if (!u().can_be_member(a, b)) {
         result = m().mk_false();
@@ -4255,6 +4257,135 @@ bool seq_rewriter::lift_str_from_to_re_ite(expr* r, expr_ref& result) {
         return true;
     }
     return false;
+}
+
+/*
+    Membership of a in a regex b that is not ground: b mentions sequence terms
+    that are not values, such as (str.to_re x). The derivative and automata
+    based procedures for memberships assume that a regex denotes a fixed
+    language. Decompose the Boolean structure of b, and its concatenations with
+    a word at either end, into memberships in smaller regexes and word
+    constraints. Every case is an equivalence:
+
+    a in r1 | r2            <=>  a in r1 or a in r2
+    a in r1 & r2            <=>  a in r1 and a in r2
+    a in r1 \ r2            <=>  a in r1 and not (a in r2)
+    a in ~r                 <=>  not (a in r)
+    a in (ite c r1 r2)      <=>  (ite c (a in r1) (a in r2))
+    a in (to_re w) ++ r     <=>  w is a prefix of a and a[|w|:] in r
+    a in r ++ (to_re w)     <=>  w is a suffix of a and a[:|a|-|w|] in r
+
+    Ground operands are kept intact. The regex b is left as is when it has
+    another shape, for example a star or a loop over a regex that is not ground.
+
+    Conjunctions and disjunctions of memberships of the same sequence are
+    merged back into a single membership, and a negated membership is a
+    membership in the complement. The Boolean cases therefore only apply when
+    they reach a word: an operand that turns into an equation, or a
+    concatenation that loses an operand. Otherwise the two rewrites would
+    undo each other forever.
+*/
+bool seq_rewriter::non_ground_regex_exposes_word(expr* b) {
+    ptr_buffer<expr> todo;
+    expr_mark visited;
+    expr_ref w(m());
+    todo.push_back(b);
+    while (!todo.empty()) {
+        expr* r = todo.back();
+        todo.pop_back();
+        if (visited.is_marked(r))
+            continue;
+        visited.mark(r);
+        if (lift_str_from_to_re(r, w))
+            return true;
+        if (re().is_ground(r))
+            continue;
+        expr* r1 = nullptr, *r2 = nullptr, *c = nullptr;
+        if (re().is_union(r, r1, r2) || re().is_intersection(r, r1, r2) ||
+            re().is_diff(r, r1, r2) || m().is_ite(r, c, r1, r2)) {
+            todo.push_back(r1);
+            todo.push_back(r2);
+        }
+        else if (re().is_complement(r, r1))
+            todo.push_back(r1);
+        else if (re().is_concat(r, r1, r2)) {
+            if (lift_str_from_to_re(r1, w))
+                return true;
+            while (re().is_concat(r2, r1, r2))
+                ;
+            if (lift_str_from_to_re(r2, w))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool seq_rewriter::decompose_non_ground_in_regexp(expr* a, expr* b, expr_ref& result) {
+    if (re().is_ground(b) || !non_ground_regex_exposes_word(b))
+        return false;
+    expr* r1 = nullptr, *r2 = nullptr, *c = nullptr;
+    if (re().is_union(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_or(in1, in2);
+        return true;
+    }
+    if (re().is_intersection(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_and(in1, in2);
+        return true;
+    }
+    if (re().is_diff(b, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        expr_ref not_in2(m().mk_not(in2), m());
+        result = m().mk_and(in1, not_in2);
+        return true;
+    }
+    if (re().is_complement(b, r1)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        result = m().mk_not(in1);
+        return true;
+    }
+    if (m().is_ite(b, c, r1, r2)) {
+        expr_ref in1(re().mk_in_re(a, r1), m());
+        expr_ref in2(re().mk_in_re(a, r2), m());
+        result = m().mk_ite(c, in1, in2);
+        return true;
+    }
+    if (!re().is_concat(b, r1, r2))
+        return false;
+    expr_ref w(m());
+    expr_ref len_a(str().mk_length(a), m());
+    if (lift_str_from_to_re(r1, w)) {
+        expr_ref len_w(str().mk_length(w), m());
+        expr_ref len_rest(m_autil.mk_sub(len_a, len_w), m());
+        expr_ref rest(str().mk_substr(a, len_w, len_rest), m());
+        expr_ref is_prefix(str().mk_prefix(w, a), m());
+        expr_ref in_rest(re().mk_in_re(rest, r2), m());
+        result = m().mk_and(is_prefix, in_rest);
+        return true;
+    }
+    // Concatenations nest to the right. Split off the last operand.
+    ptr_vector<expr> operands;
+    expr* r = b;
+    while (re().is_concat(r, r1, r2)) {
+        operands.push_back(r1);
+        r = r2;
+    }
+    if (!lift_str_from_to_re(r, w))
+        return false;
+    expr_ref init(operands.back(), m());
+    for (unsigned i = operands.size() - 1; i-- > 0; )
+        init = re().mk_concat(operands[i], init);
+    expr_ref len_w(str().mk_length(w), m());
+    expr_ref len_rest(m_autil.mk_sub(len_a, len_w), m());
+    expr_ref rest(str().mk_substr(a, zero(), len_rest), m());
+    expr_ref is_suffix(str().mk_suffix(w, a), m());
+    expr_ref in_rest(re().mk_in_re(rest, init), m());
+    result = m().mk_and(is_suffix, in_rest);
+    return true;
 }
 
 bool seq_rewriter::lift_str_from_to_re(expr* r, expr_ref& result)

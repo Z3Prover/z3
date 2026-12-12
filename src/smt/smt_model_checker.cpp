@@ -282,8 +282,12 @@ namespace smt {
         // Remark: sks were created for the flat version of q.
         SASSERT(sks.size() >= num_decls);
         expr_ref_vector bindings(m);
+        // values of the counter-example that are replaced by terms of the context.
+        expr_ref_vector values(m);
+        bool has_value = false;
         expr_ref def(m);
         bindings.resize(num_decls);
+        values.resize(num_decls);
         unsigned max_generation = 0;
         for (unsigned i = 0; i < num_decls; ++i) {
             expr * sk = sks.get(num_decls - i - 1);
@@ -314,6 +318,10 @@ namespace smt {
                 expr * sk_term = get_term_from_ctx(sk_value);
                 if (sk_term != nullptr) {
                     TRACE(model_checker, tout << "sk term " << mk_pp(sk_term, m) << "\n");
+                    if (sk_term != sk_value && m.is_unique_value(sk_value) && !contains_model_value(sk_value)) {
+                        values.set(num_decls - i - 1, sk_value);
+                        has_value = true;
+                    }
                     sk_value = sk_term;
                 }
 
@@ -361,6 +369,16 @@ namespace smt {
         TRACE(model_checker, tout << q->get_qid() << " found (use_inv: " << use_inv << ") new instance: " << bindings << "\n");
         max_generation = std::max(m_qm->get_generation(q), max_generation);
         add_instance(q, bindings, max_generation);
+        if (has_value) {
+            // Fallback instance over the values of the counter-example,
+            // it is used when the context already has the instance over the terms.
+            for (unsigned i = 0; i < num_decls; ++i)
+                if (values.get(i))
+                    bindings.set(i, values.get(i));
+            TRACE(model_checker, tout << q->get_qid() << " fallback instance: " << bindings << "\n");
+            m_new_instances.back().m_fallback_offset = m_pinned_exprs.size();
+            m_pinned_exprs.append(bindings);
+        }
         return true;
     }
 
@@ -371,6 +389,32 @@ namespace smt {
         m_pinned_exprs.append(bindings);
         m_pinned_exprs.push_back(q);
         m_new_instances.push_back(instance(q, offset, max_generation));
+    }
+
+    /**
+       \brief Add the instance of q for the bindings stored at offset to the context.
+       Return false if the context already has the instance.
+    */
+    bool model_checker::assert_instance(quantifier * q, unsigned offset, unsigned gen) {
+        ptr_buffer<enode> bindings;
+        vector<std::tuple<enode *, enode *>> dummy;
+        unsigned num_decls = q->get_num_decls();
+        for (unsigned i = 0; i < num_decls; ++i) {
+            expr * b = m_pinned_exprs.get(offset + i);
+            if (!m_context->e_internalized(b)) {
+                TRACE(model_checker, tout << "internalizing b:\n" << mk_pp(b, m) << "\n";);
+                m_context->internalize(b, false, gen);
+            }
+            bindings.push_back(m_context->get_enode(b));
+        }
+
+        TRACE(model_checker_bug_detail, tout << "instantiating... q:\n" << mk_pp(q, m) << "\n";
+              tout << "inconsistent: " << m_context->inconsistent() << "\n";
+              tout << "bindings:\n" << expr_ref_vector(m, num_decls, m_pinned_exprs.data() + offset) << "\n";
+              );
+        bool r = m_context->add_instance(q, nullptr, num_decls, bindings.data(), gen, gen, gen, dummy, true /* model-based */);
+        TRACE(model_checker_bug_detail, tout << "after instantiating, inconsistent: " << m_context->inconsistent() << "\n";);
+        return r;
     }
 
     void model_checker::operator()(expr *n) {
@@ -516,8 +560,13 @@ namespace smt {
                 func_interp* fi = mdl.get_func_interp(f);
                 return fi && fi->get_else() && m.is_false(fi->get_else());
             }
+            // the interpretation of a partial order is a partial order over the entire universe:
+            // the reflexive transitive closure of an acyclic set of edges.
+            bool is_po_model(app* f) const {
+                return sp.is_po(f) && mdl.has_interpretation(f->get_decl());
+            }
             void operator()(app* f) {
-                found |= sp.is_special_relation(f) && !(sp.is_tc(f) && is_exact(f->get_decl()));
+                found |= sp.is_special_relation(f) && !is_po_model(f) && !(sp.is_tc(f) && is_exact(f->get_decl()));
             }
             void operator()(expr* e) {}
         };
@@ -673,31 +722,21 @@ namespace smt {
 
     void model_checker::assert_new_instances() {
         TRACE(model_checker_bug_detail, tout << "assert_new_instances, inconsistent: " << m_context->inconsistent() << "\n";);
-        ptr_buffer<enode> bindings;
-        vector<std::tuple<enode *, enode *>> dummy;
         for (instance const& inst : m_new_instances) {
             quantifier * q  = inst.m_q;
-            if (m_context->b_internalized(q)) {
-                bindings.reset();
-                unsigned num_decls = q->get_num_decls();
-                unsigned gen       = inst.m_generation;
-                unsigned offset    = inst.m_bindings_offset;
-                for (unsigned i = 0; i < num_decls; ++i) {
-                    expr * b = m_pinned_exprs.get(offset + i);
-                    if (!m_context->e_internalized(b)) {
-                        TRACE(model_checker, tout << "internalizing b:\n" << mk_pp(b, m) << "\n";);
-                        m_context->internalize(b, false, gen);
-                    }
-                    bindings.push_back(m_context->get_enode(b));
-                }
-
-                TRACE(model_checker_bug_detail, tout << "instantiating... q:\n" << mk_pp(q, m) << "\n";
-                      tout << "inconsistent: " << m_context->inconsistent() << "\n";
-                      tout << "bindings:\n" << expr_ref_vector(m, num_decls, m_pinned_exprs.data() + offset) << "\n";
-                          );
-                m_context->add_instance(q, nullptr, num_decls, bindings.data(), gen, gen, gen, dummy, true /* model-based */);
-                TRACE(model_checker_bug_detail, tout << "after instantiating, inconsistent: " << m_context->inconsistent() << "\n";);
-            }
+            if (!m_context->b_internalized(q))
+                continue;
+            if (assert_instance(q, inst.m_bindings_offset, inst.m_generation))
+                continue;
+            // The model generator assigns an arbitrary value to an enode that is not
+            // attached to the theory of its sort. The arithmetic solver creates such
+            // enodes for the monomials of sums it internalizes. A term of the context
+            // that is selected for a value of the counter-example may therefore not
+            // evaluate to this value. The instance over such a term does not block the
+            // counter-example and is proposed again in every round.
+            // Use the values of the counter-example when the context already has the instance.
+            if (inst.m_fallback_offset != UINT_MAX)
+                assert_instance(q, inst.m_fallback_offset, inst.m_generation);
         }
     }
 

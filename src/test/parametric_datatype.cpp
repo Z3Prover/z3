@@ -740,6 +740,93 @@ static void test_subterm_sat_euf() {
     Z3_global_param_set("sat.euf", "false");
 }
 
+// Relevancy propagation of the sat.smt core (smt.relevancy=3), issue #12033:
+// - the literals of datatype case splits are relevant, otherwise their assignment does not
+//   reach the datatype solver and final check does not terminate;
+// - a literal that is assigned before it is set relevant is asserted to the E-graph and the theories.
+// The resource limit turns non-termination into "unknown".
+static void test_relevancy_sat_euf() {
+    Z3_global_param_set("sat.euf", "true");
+    Z3_global_param_set("smt.relevancy", "3");
+    // check-sat, and for sat the value of the conjunction of the assertions in the model
+    auto check = [](char const* phase, unsigned seed, char const* declarations, std::initializer_list<char const*> assertions, bool is_sat) {
+        Z3_global_param_set("sat.phase", phase);
+        Z3_global_param_set("sat.random_seed", std::to_string(seed).c_str());
+        std::string input = "(set-option :rlimit 2000000)\n";
+        std::string conjunction = "(and";
+        input += declarations;
+        for (char const* a : assertions) {
+            input += std::string("(assert ") + a + ")\n";
+            conjunction += std::string(" ") + a;
+        }
+        input += "(check-sat)\n";
+        if (is_sat)
+            input += "(eval " + conjunction + ") :completion true)\n";
+        check_datatype_commands(input.c_str(), is_sat ? "sat\ntrue\n" : "unsat\n");
+    };
+    char const* list =
+        "(declare-datatype L ((nil) (cons (hd Int) (tl L))))\n"
+        "(declare-const a L)\n"
+        "(declare-const b L)\n"
+        "(declare-const p Bool)\n";
+    // the unfolding of (sub a b) is satisfied by a = b, which is assigned to true before it is relevant
+    char const* subterm =
+        "(declare-datatype L ((nil) (cons (hd Int) (tl L))) :subterm sub)\n"
+        "(declare-const a L)\n"
+        "(declare-const b L)\n"
+        "(declare-const p Bool)\n"
+        "(declare-const q Bool)\n"
+        "(declare-const x Int)\n"
+        "(assert (sub a b))\n"
+        "(assert (is-cons b))\n(assert (= (hd b) 2))\n(assert (= (tl b) nil))\n"
+        "(assert (is-cons a))\n(assert (= (tl a) nil))\n(assert (= (hd a) x))\n"
+        "(assert (or p q))\n(assert (or (not p) (not q)))\n"
+        "(assert (or p (= a b)))\n"
+        "(assert (or q (= x 5)))\n(assert (or (not q) (= x 6)))\n";
+    char const* tree =
+        "(declare-datatype T ((leaf (val Int)) (node (left T) (right T))))\n"
+        "(declare-const t T)\n";
+    char const* color =
+        "(declare-datatype C ((red) (green) (blue)))\n"
+        "(declare-const c C)\n"
+        "(declare-const d C)\n"
+        "(declare-const p Bool)\n";
+    // interface equalities: the theory sets (= x y), (= a b) relevant during final check,
+    // where the literal is assigned already and p satisfies the clause
+    char const* arith =
+        "(declare-fun f (Int) Int)\n"
+        "(declare-const x Int)\n"
+        "(declare-const y Int)\n"
+        "(declare-const z Int)\n"
+        "(declare-const p Bool)\n";
+    char const* array =
+        "(declare-const a (Array Int Int))\n"
+        "(declare-const b (Array Int Int))\n"
+        "(declare-fun f ((Array Int Int)) Int)\n"
+        "(declare-const p Bool)\n";
+    for (unsigned seed = 0; seed < 4; ++seed) {
+        for (char const* phase : { "caching", "always_true", "always_false", "random" }) {
+            check(phase, seed, subterm, { "(not (sub a (tl b)))" }, false);
+            check(phase, seed, subterm, {}, false);
+            check(phase, seed, color, { "(or p (= c red))", "(not (= c d))", "(not (= d blue))" }, true);
+            check(phase, seed, arith, { "(or p (= x y))", "(not (= (f x) (f y)))", "(not (= (f y) (f z)))", "(not (= (f x) (f z)))",
+                                        "(<= 0 x)", "(<= x 1)", "(<= 0 y)", "(<= y 1)", "(<= 0 z)", "(<= z 1)" }, false);
+            check(phase, seed, array, { "(or p (= a b))", "(= (f a) 1)", "(= (f b) 2)" }, true);
+            // sat.phase=always_false does not terminate on the inputs below at any relevancy level:
+            // every split literal (= (tl .. (tl a)) nil) is decided false.
+            if (phase == std::string("always_false"))
+                continue;
+            check(phase, seed, list, { "(is-cons a)" }, true);
+            check(phase, seed, list, { "(is-cons b)", "(= (hd b) 2)", "(is-cons a)", "(= (hd a) 3)", "(or p (= a b))" }, true);
+            check(phase, seed, tree, { "(is-node t)", "(is-node (left t))", "(not (= (left (left t)) (right t)))" }, true);
+        }
+    }
+    Z3_global_param_set("sat.phase", "caching");
+    Z3_global_param_set("sat.random_seed", "0");
+    Z3_global_param_set("smt.relevancy", "2");
+    Z3_global_param_set("sat.euf", "false");
+}
+
 static void test_non_recursive_recognizer_phases() {
     cmd_context ctx;
     std::stringstream input(
@@ -781,6 +868,7 @@ void tst_parametric_datatype() {
     test_subterm_recursive_polarity();
     test_subterm_merge();
     test_subterm_sat_euf();
+    test_relevancy_sat_euf();
     test_polymorphic_datatype_api();
     test_nested_datatype_declaration_printing();
     test_smt2_parametric_datatype_is_constructor();

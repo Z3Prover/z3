@@ -15,7 +15,9 @@ Copyright (c) 2015 Microsoft Corporation
 #include "ast/arith_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/seq/seq_proof.h"
+#include "ast/ast_util.h"
 #include "ast/for_each_expr.h"
+#include "ast/rewriter/var_subst.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/converters/generic_model_converter.h"
 #include "cmd_context/cmd_context.h"
@@ -440,16 +442,29 @@ static void check_recfun_rlimit(char const* input, unsigned rlimit) {
     VERIFY(out.str() == "unknown\n");
 }
 
-// Running into the unfolding budget is slow in debug builds. Use a small budget.
-struct scoped_recfun_unfold_limit {
+// The helpers below have internal linkage: all tests are linked into one binary, and a helper
+// of the same name with a different layout in another test file (api.cpp has a similar
+// scoped_global_param) would violate the one definition rule.
+namespace {
+
+// Set a global parameter and restore its previous value on scope exit.
+struct scoped_set_gparam {
+    char const* m_name;
     std::string m_old;
-    scoped_recfun_unfold_limit(char const* limit): m_old(gparams::get_value("rewriter.max_recfun_unfoldings")) {
-        gparams::set("rewriter.max_recfun_unfoldings", limit);
+    scoped_set_gparam(char const* name, char const* value): m_name(name), m_old(gparams::get_value(name)) {
+        gparams::set(name, value);
     }
-    ~scoped_recfun_unfold_limit() {
-        gparams::set("rewriter.max_recfun_unfoldings", m_old.c_str());
+    ~scoped_set_gparam() {
+        gparams::set(m_name, m_old.c_str());
     }
 };
+
+// Running into the unfolding budget is slow in debug builds. Use a small budget.
+struct scoped_recfun_unfold_limit : scoped_set_gparam {
+    scoped_recfun_unfold_limit(char const* limit): scoped_set_gparam("rewriter.max_recfun_unfoldings", limit) {}
+};
+
+}
 
 static void check_recfun_rlimits() {
     scoped_recfun_unfold_limit _limit("1000");
@@ -494,6 +509,121 @@ static void check_recfun_output(char const* input, char const* expected) {
     if (out.str() != expected)
         std::cout << "expected:\n" << expected << "got:\n" << out.str();
     VERIFY(out.str() == expected);
+}
+
+// The recfun solver of the SAT/SMT core (sat.euf, sat.smt) kept the guards of case predicates
+// across a user pop. Guards of a recursive function defined inside the popped scope then
+// referred to a definition that was erased (crash in get_case_def) or replaced (the guard
+// conditions of the old definition were asserted for the new one: spurious unsat).
+// The solver now drops the guards introduced in a popped user scope. The first two sessions
+// fail without that. The other sessions pin down what must not change with it: guards are
+// dropped only by a user pop, and a dropped guard leaves nothing behind.
+// Guards of the innermost user scope must survive the pops of the search too. No session
+// here detects a solver that drops them there by its answers; debug builds assert in
+// recfun::solver::pop that a guard is dropped only when its user scope is popped.
+static void check_sat_core_recfun_user_pop() {
+    for (char const* core : {"sat.euf", "sat.smt"}) {
+        scoped_set_gparam _core(core, "true");
+        // The definition is replaced after the pop. This session comes first: without the fix
+        // it reports the wrong answer, while the next one crashes.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 5) 42 (+ 1 (f (- n 1)))))\n"
+            "(define-fun-rec g ((n Int)) Int (ite (<= n 0) 0 (+ 1 (g (- n 1)))))\n"
+            "(assert (= (f x) 42))\n"
+            "(assert (>= (g x) 1))\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // The definition is gone after the pop.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(push)\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\n");
+        // A definition of an outer scope is unfolded inside a scope and needed again after the pop.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 1) (= x 2)))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 0 (+ 1 (f (- n 1)))))\n"
+            "(push)\n"
+            "(assert (= (f x) 0))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(assert (= (f x) 2))\n"
+            "(check-sat)\n"
+            "(push)\n"
+            "(assert (= (f (+ x 1)) 2))\n"
+            "(check-sat)\n"
+            "(pop)\n"
+            "(check-sat)\n",
+            "unsat\nsat\nunsat\nsat\n");
+        // Guards must survive the pops of the search: the unsat core of a round names disabled
+        // guards, and a guard that was dropped in between is no longer recognized there, so
+        // that the check can end with unsat. There is no user scope here. q(0) = 7, q(1) = 9,
+        // q(2) = 11, q(3) = 13, so x = 0 and x = 1 are solutions.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n -1) 5 (+ 2 (q (- n 1)))))\n"
+            "(assert (and (distinct x 3) (distinct (q x) 11)))\n"
+            "(check-sat)\n",
+            "sat\n");
+        // A dropped guard must not leave its entry in the map of pending guard conditions:
+        // a guard that is created later at the same address would not be registered as
+        // disabled. Whether this session detects such an entry depends on the allocator
+        // handing out the address of a dropped guard again, which it does for the term
+        // order of this session at the time of writing, and which the test cannot enforce.
+        // Debug builds check the size of the map in recfun::solver::pop instead.
+        // h(2) = 3, h(3) = 4, h(4) = 5, h(5) = 6, so x = 2, y = 2 is a solution.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (or (= x 0) (= x 1) (= x 2) (= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec h ((n Int)) Int (ite (<= n 1) 2 (ite (>= n 6) 5 (+ 1 (h (- n 1))))))\n"
+            "(assert (distinct (h (+ x 2)) 6))\n"
+            "(push)\n"
+            "(pop)\n"
+            "(assert (=> (<= (h (+ x y)) 4) (= (h x) 4)))\n"
+            "(assert (not (= (h (h y)) 3)))\n"
+            "(push)\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(pop 2)\n"
+            "(check-sat)\n"
+            "(check-sat)\n",
+            "sat\nsat\nsat\n");
+        // A dropped guard must not stay in the sets of disabled or enabled guards: it would
+        // be enabled again after the pop, when its pending conditions are gone.
+        // q(y) is 4, 4, 7, 10 for y = 0..3 and f(x) is 3, -2, 3, -2 for x = 0..3, so
+        // (<= (q y) (f x)) never holds.
+        check_recfun_output(
+            "(declare-const x Int)\n"
+            "(declare-const y Int)\n"
+            "(assert (and (<= 0 x) (<= x 3)))\n"
+            "(assert (and (<= 0 y) (<= y 3)))\n"
+            "(define-fun-rec q ((n Int)) Int (ite (<= n 1) 4 (+ 3 (q (- n 1)))))\n"
+            "(define-fun-rec f ((n Int)) Int (ite (<= n 0) 3 (- 1 (f (- n 1)))))\n"
+            "(assert (<= (q y) (f x)))\n"
+            "(push)\n"
+            "(check-sat)\n"
+            "(assert (or (distinct (f y) 0) (= (q (+ x y)) 8)))\n"
+            "(check-sat)\n"
+            "(pop 1)\n"
+            "(check-sat)\n",
+            "unsat\nunsat\nunsat\n");
+    }
 }
 
 static void check_euf_completion_canonical() {
@@ -1210,6 +1340,75 @@ static void check_uninterpreted_lambda_arguments() {
             scoped_rlimit limit(m.limit(), 100000);
             cmd.check_sat(0, nullptr);
             VERIFY(cmd.cs_state() == cmd_context::css_unsat || cmd.cs_state() == cmd_context::css_unknown);
+        }
+    }
+}
+
+static void check_array_definitions_in_uninterpreted_arguments() {
+    // Regression for issue #12041, a benchmark from issue #4600.
+    // indx1 has a guarded pointwise definition and is an argument of length.
+    // Solving indx1 by a lambda puts a lambda below length, where the array
+    // solver gives up (issue #11735), so the quantifier has to be solved by MBQI.
+    std::string decls =
+        "(set-option :produce-models true)\n"
+        "(set-option :model_validate true)\n"
+        "(declare-fun length ((Array Int Int)) Int)\n"
+        "(declare-const lindx2 (Array Int Int))\n"
+        "(declare-const indx1 (Array Int Int))\n"
+        "(declare-const orig_findx1 (Array Int Int))\n";
+    std::string equal_prefix =
+        "(forall ((i Int) (j Int))\n"
+        "  (let ((a!1 (and (<= 0 i)\n"
+        "                  (<= i (- (length indx1) 1))\n"
+        "                  (<= 0 j)\n"
+        "                  (<= j (- (length orig_findx1) 1))\n"
+        "                  (= i j))))\n"
+        "    (=> a!1 (= (select indx1 i) (select orig_findx1 j)))))\n";
+    std::string definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25)) (= (select indx1 i) (- 1))))\n";
+    // The same definition in a form that solve-eqs does not solve.
+    std::string unsolved_definition =
+        "(forall ((i Int)) (=> (and (<= 3 i) (<= i 25))\n"
+        "  (and (<= (select indx1 i) (- 1)) (>= (select indx1 i) (- 1)))))\n";
+    for (std::string const& input : {
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + definition + "))\n",
+            decls + "(assert (and " + equal_prefix + "(= (length lindx2) 11)\n" + unsolved_definition + "))\n",
+            decls + "(assert " + definition + ")\n(assert (= (length indx1) 11))\n"}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+        std::ostringstream out;
+        cmd.set_regular_stream(out);
+        std::istringstream is(input + "(check-sat)\n");
+        VERIFY(parse_smt2_commands(cmd, is));
+        VERIFY(out.str() == "sat\n");
+        model_ref md;
+        VERIFY(cmd.is_model_available(md));
+        md->set_model_completion(true);
+        // model_validate skips quantified assertions: evaluate their instances
+        // over a range of integers that contains the guards of the definition.
+        arith_util a(m);
+        expr_ref_vector fmls(m);
+        for (expr* e : cmd.assertions())
+            flatten_and(e, fmls);
+        for (expr* f : fmls) {
+            if (!is_forall(f)) {
+                VERIFY(md->is_true(f));
+                continue;
+            }
+            quantifier* q = to_quantifier(f);
+            unsigned n = q->get_num_decls();
+            VERIFY(n == 1 || n == 2);
+            for (int i = -2; i <= 40; ++i) {
+                for (int j = (n == 2 ? -2 : 0); j <= (n == 2 ? 40 : 0); ++j) {
+                    expr_ref_vector args(m);
+                    args.push_back(a.mk_int(i));
+                    if (n == 2)
+                        args.push_back(a.mk_int(j));
+                    VERIFY(md->is_true(instantiate(m, q, args.data())));
+                }
+            }
         }
     }
 }
@@ -2118,6 +2317,44 @@ static void check_nonlinear_to_int() {
         expr_ref value(m);
         VERIFY(model->eval_expr(complement, value));
         VERIFY(m.is_true(value));
+    }
+}
+
+// The unrelated nonlinear assertion makes nlsat provide the model. That model takes the
+// integer column of to_int, which is not a variable of nlsat, from the LP solution.
+static void check_nonlinear_to_int_nra_model() {
+    for (unsigned seed = 0; seed < 40; ++seed) {
+        for (bool sat : {false, true}) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            // N * N mod 2 > 1 has no solution, N * N mod 2 >= 1 has the solutions 1 and 3.
+            std::string input =
+                "(declare-const x2 Bool)\n"
+                "(declare-const x Bool)\n"
+                "(declare-fun N () Int)\n"
+                "(assert (<= 1 N))\n"
+                "(assert (<= N 3))\n"
+                "(assert (" + std::string(sat ? ">=" : ">") + " (- (* (to_real N) (to_real N))"
+                " (* 2.0 (to_real (to_int (/ (* (to_real N) (to_real N)) 2.0))))) 1.0))\n"
+                "(declare-fun v () Real)\n"
+                "(declare-fun v5 () Real)\n"
+                "(assert (ite x (= 0 v) (= (or x2 (distinct 1.0 v5)) (< v5 (* v5 v v5)))))\n";
+            std::istringstream is(input);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            for (expr* assertion : cmd.assertions())
+                slv->assert_expr(assertion);
+            VERIFY((sat ? l_true : l_false) == slv->check_sat(0, nullptr));
+            if (!sat)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            for (expr* assertion : cmd.assertions())
+                VERIFY(model->is_true(assertion));
+        }
     }
 }
 
@@ -3046,6 +3283,385 @@ static void check_elim_predicates_named_assertions() {
     }
 }
 
+// Runs a script with the default solver and returns what it prints. The
+// resource limit turns a search that no longer terminates into a wrong
+// answer instead of a hang. Models are validated by the solver and evaluated
+// on the assertions once more. `st` receives the statistics of the solver.
+static std::string run_issue_12040_script(std::string const& script, statistics* st = nullptr,
+                                          unsigned rlimit = 5000000) {
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    cmd.params().set_rlimit(rlimit);
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream input("(set-option :model_validate true)" + script + "(check-sat)");
+    if (!parse_smt2_commands(cmd, input))
+        return out.str() + "parse error";
+    if (st)
+        cmd.get_solver()->collect_statistics(*st);
+    if (out.str() == "sat\n") {
+        model_ref model;
+        cmd.get_solver()->get_model(model);
+        if (!model)
+            return "no model";
+        for (expr* assertion : cmd.assertions())
+            if (!model->is_true(assertion))
+                return "invalid model";
+    }
+    return out.str();
+}
+
+// Issue #12040, part 3: smt.seq.validate belonged to the legacy sequence
+// solver. Scripts that set it must keep working.
+static void check_issue_12040_seq_validate() {
+    for (char const* value : {"true", "false"}) {
+        std::string script = "(set-option :smt.seq.validate " + std::string(value) + ")"
+                             "(declare-const s String)"
+                             "(assert (str.< s \"\"))";
+        ENSURE(run_issue_12040_script(script) == "unsat\n");
+    }
+}
+
+// Issue #12040, part 2: seq.nth(s, i) is rewritten to an if-then-else over
+// nth_i and nth_u. Patterns are inferred over the nth_u terms, which are
+// not relevant while the index is within bounds, so E-matching found no
+// instance and the solver answered unknown.
+static void check_issue_12040_nth_patterns() {
+    char const* input =
+        "(declare-fun s () (Seq Int))"
+        "(declare-fun x () Int)"
+        "(declare-fun y () Int)"
+        "(assert (and (<= 0 x) (<= x y) (< y (seq.len s))))"
+        "(assert (forall ((i Int) (j Int))"
+        "  (=> (and (<= 0 i) (<= i j) (< j (seq.len s))) (<= (seq.nth s i) (seq.nth s j)))))"
+        "(assert (not (<= (seq.nth s x) (seq.nth s y))))";
+    for (bool mbqi : {false, true}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        cmd_context cmd(false, &m);
+        std::istringstream is(input);
+        ENSURE(parse_smt2_commands(cmd, is));
+        params_ref p;
+        p.set_bool("mbqi", mbqi);
+        ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+        for (expr* e : cmd.assertions())
+            slv->assert_expr(e);
+        scoped_rlimit limit(m.limit(), 1000000);
+        ENSURE(l_false == slv->check_sat(0, nullptr));
+    }
+}
+
+// Issue #12040, part 1: memberships in regular expressions that mention
+// str.to_re of a term that is not a value. The regex procedures only handle
+// ground regular expressions, so such memberships were left undecided.
+static void check_issue_12040_non_ground_regex() {
+    std::string decls = "(declare-const a String)(declare-const b String)(declare-const c String)";
+    char const* sat[] = {
+        // #5121
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re (str.substr \"z\" 0 (str.len b))))))",
+        // #5134
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        // #5140
+        "(assert (str.in_re a (re.inter (re.union (str.to_re \"0\") (str.to_re \"1\"))"
+        " (re.comp (re.++ (re.* (str.to_re \"1\")) (str.to_re b))))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.diff (re.union (re.* (str.to_re \"b\")) (str.to_re \"z\"))"
+        " (re.++ (re.* (str.to_re \"z\")) (str.to_re b)))))"
+        "(assert (= 0 (str.len b)))",
+        "(assert (str.in_re a (re.++ (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\"))"
+        " (re.++ (re.inter"
+        "   (re.++ (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\"))) (str.to_re \"b\")) (str.to_re a))"
+        "   (re.++ (re.* (re.union (str.to_re \"a\") (str.to_re \"b\")))))"
+        "  (str.to_re \"a\")))"
+        " (str.to_re (ite (str.in_re a (re.union (str.to_re \"b\"))) \"b\" \"a\"\"b\")))))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))"
+        "(assert (= (str.len a) (str.len b)))(assert (= (str.len a) 2))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))",
+        "(assert (str.in_re a (re.inter (re.comp (str.to_re b)) (re.++ (str.to_re \"q\") (str.to_re b)))))",
+    };
+    char const* unsat[] = {
+        "(assert (str.in_re a (re.union (str.to_re \"z\") (str.to_re b))))"
+        "(assert (not (= a \"z\")))(assert (not (= a b)))",
+        "(assert (str.in_re a (re.++ (re.* (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (str.suffixof b a)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")))))"
+        "(assert (not (str.prefixof b a)))",
+        "(assert (str.in_re a (re.comp (str.to_re b))))(assert (= a b))",
+        "(assert (str.in_re a (re.diff (re.union (str.to_re b) (str.to_re \"z\")) (str.to_re b))))"
+        "(assert (not (= a \"z\")))",
+        "(assert (str.in_re a (re.inter (str.to_re b) (str.to_re c))))(assert (not (= b c)))",
+        "(assert (str.in_re a (re.++ (str.to_re b) (re.* (str.to_re \"x\")) (str.to_re c))))"
+        "(assert (= (str.len a) 5))(assert (= (str.len b) 1))(assert (= (str.len c) 2))"
+        "(assert (not (str.contains a \"xx\")))",
+        "(assert (str.in_re a (re.++ (re.+ (str.to_re \"ab\")) (str.to_re b))))"
+        "(assert (= (str.len a) 3))(assert (not (= (str.len b) 1)))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+    // #5122
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)(declare-fun b () String)(declare-fun c () String)"
+        "(declare-fun var_1 () String)(declare-fun var_2 () String)(declare-fun var_4 () String)"
+        "(assert (str.in_re (str.++ (str.replace var_1 (str.++ var_2 var_4) var_1) var_4)"
+        " (re.union (str.to_re (str.at c (+ (str.len (str.++ a var_4)) (- (str.len var_2)) 1)))"
+        "  (re.++ (str.to_re \"b\") (str.to_re (str.replace \"a\" c \"b\"))))))"
+        "(assert (str.suffixof var_1 c))"
+        "(assert (>= 0 (mod 0 (str.len (str.at (str.replace \"a\" c b) 0)))))") == "sat\n");
+}
+
+// Issue #12040, part 1: the final check proposes the assumptions of a leaf
+// to the context. The context can have assigned one of them false while the
+// literal was not relevant. The search did not get that literal, returned the
+// same leaf again, and the final check repeated until a limit stopped it.
+static void check_issue_12040_rejected_leaf() {
+    // A bound on a length.
+    ENSURE(run_issue_12040_script(
+        "(declare-const a String)(declare-const b String)"
+        "(assert (not (str.contains a b)))(assert (str.contains b a))(assert (<= (str.len b) 1))") == "sat\n");
+    // #5134: a bound on the length of a term that the search introduces.
+    ENSURE(run_issue_12040_script(
+        "(declare-fun a () String)"
+        "(assert (str.in_re (str.++ \"z\" a) (re.++ (re.* (re.union (re.diff"
+        " (re.++ (re.* (re.union (str.to_re \"z\") (str.to_re \"b\"))) (str.to_re \"a\"))"
+        " (re.+ (re.* (re.union (str.to_re \"z\") (str.to_re (str.at \"a\" (str.len a)))))))"
+        " (re.* (re.range \"a\" \"u\")))) (str.to_re \"b\") (re.* (str.to_re \"\")))))",
+        nullptr, 20000000) == "sat\n");
+    // A character of a word: the second check adds a membership whose first
+    // character the leaf of the search gets wrong.
+    ENSURE(run_issue_12040_script(
+        "(declare-const b String)(declare-const c String)(declare-const d String)(declare-const e String)"
+        "(declare-const s0 Bool)(declare-const s1 Bool)(declare-const s2 Bool)(declare-const s3 Bool)"
+        "(assert (=> s0 (or (= (str.len b) (str.len (str.++ \"ba\" \"abc\"))) (not (str.contains d \"ab\")))))"
+        "(assert (=> s1 (not (str.contains (str.++ (str.at d 1) (str.++ b c)) e))))"
+        "(assert (=> s2 (str.prefixof e d)))"
+        "(assert (=> s3 (str.in_re d (re.* (str.to_re \"a\")))))"
+        "(check-sat-assuming (s0 s1 s2))"
+        "(check-sat-assuming (s0 s1 s2 s3))") == "sat\nsat\nsat\n");
+}
+
+// Issue #12040, part 1: a negative containment with a symbolic needle was
+// left pending unless the needle was known to be longer than the haystack.
+// Words of the same length contain each other only if they are equal. A
+// search that is stuck is repeated with a step that compares the lengths.
+static void check_issue_12040_ncontains() {
+    std::string decls = "(declare-const a String)(declare-const b String)"
+                        "(declare-const c String)(declare-const d String)";
+    auto num_equal_splits = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "seq-ncontains-equal-split num splits", n);
+        return n;
+    };
+    auto num_equal_searches = [](statistics const& st) {
+        unsigned n = 0;
+        get_uint_stat(st, "nseq equal length searches", n);
+        return n;
+    };
+    // Every check answered sat or unknown, and the last one `last`.
+    auto not_refuted = [](std::string answer, char const* last = nullptr) {
+        std::string line;
+        while (!answer.empty()) {
+            size_t end = answer.find('\n');
+            line = answer.substr(0, end);
+            if (end == std::string::npos || (line != "sat" && line != "unknown"))
+                return false;
+            answer = answer.substr(end + 1);
+        }
+        return !line.empty() && (!last || line == last);
+    };
+    char const* sat[] = {
+        // #1953
+        "(assert (str.contains a b))(assert (str.contains a c))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))(assert (= (str.len a) 2))",
+        "(assert (not (str.contains a b)))(assert (not (str.contains b a)))"
+        "(assert (not (str.contains a c)))(assert (not (str.contains c a)))"
+        "(assert (not (str.contains b c)))(assert (not (str.contains c b)))",
+        // A reduction next to a negative containment of the input.
+        "(assert (not (str.contains a b)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))"
+        "(assert (= (str.indexof c d 0) (- 1)))(assert (= (str.len c) (str.len d)))(assert (> (str.len c) 0))",
+        // The first search answers these. It did so before the step existed
+        // and must go on doing so.
+        "(assert (not (str.contains a b)))(assert (str.contains b a))",
+        "(assert (not (str.contains \"ba\" (str.++ c b))))(assert (str.prefixof \"aa\" b))",
+        "(assert (not (str.contains (str.++ d b) (str.++ a b))))(assert (not (str.contains a d)))"
+        "(assert (not (str.contains (str.at d 0) a)))",
+        "(assert (or (= (str.len c) (str.len a)) (not (str.contains (str.++ a a) c))))"
+        "(assert (or (not (str.contains d a)) (not (str.contains c \"b\"))))"
+        "(assert (not (str.contains a d)))"
+        "(assert (or (<= (str.len a) (str.len d)) (str.contains d \"a\")))",
+    };
+    char const* unsat[] = {
+        "(assert (not (str.contains b c)))(assert (= (str.len b) (str.len c)))(assert (str.suffixof b c))",
+        "(assert (not (str.contains a b)))(assert (<= (str.len a) (str.len b)))"
+        "(assert (<= (str.len b) (str.len a)))(assert (str.prefixof a b))",
+    };
+    for (char const* script : sat)
+        ENSURE(run_issue_12040_script(decls + script) == "sat\n");
+    for (char const* script : unsat)
+        ENSURE(run_issue_12040_script(decls + script) == "unsat\n");
+
+    // The three length cases are exhaustive. With equal lengths b is empty
+    // and the two words are equal, and the haystack is not shorter: the only
+    // models have a longer haystack, for example a = "x", b = "y". That
+    // case keeps the obligation, so the answer may be unknown, not unsat.
+    {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(
+            decls + "(assert (not (str.contains (str.++ a b a) (str.++ a a))))", &st)));
+        ENSURE(num_equal_splits(st) > 0);
+    }
+
+    // The case of a shorter haystack is refuted at once where the step
+    // runs, and still the step needs it. In the second check the lengths of
+    // the first model hold as decisions of the context, the haystack is not
+    // shorter under them, and the case of equal lengths fails. The conflict
+    // must depend on those decisions, or the second check is unsat.
+    ENSURE(run_issue_12040_script(
+        decls + "(push)(assert (= (str.len d) 0))"
+        "(assert (not (str.contains (str.++ d (str.++ d d)) (str.++ (str.++ c a) (str.++ c b)))))"
+        "(check-sat)(assert (= a \"\"))(assert (str.prefixof d c))") == "sat\nsat\n");
+
+    // A search that is stuck is repeated, with splits.
+    {
+        statistics st;
+        ENSURE(run_issue_12040_script(decls + sat[1], &st) == "sat\n");
+        ENSURE(num_equal_searches(st) > 0 && num_equal_splits(st) > 0);
+    }
+    // A negative containment that states the case "the pattern does not
+    // occur" of str.indexof, seq.last_indexof or str.replace does not get
+    // the step: a search with nothing else to do is not repeated.
+    char const* guards[] = {
+        "(assert (= (seq.last_indexof a b) (- 1)))(assert (= (str.len a) (str.len b)))(assert (> (str.len a) 0))",
+        "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (str.replace (str.++ a b) (str.++ b c) d) (str.++ a b)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        "(assert (= (seq.last_indexof (str.++ a b) (str.++ b c)) (- 1)))"
+        "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))",
+        // The case "this is the last occurrence": the rest of the word,
+        // which is a skolem term, does not contain the pattern again.
+        "(assert (= (seq.last_indexof a b) 0))(assert (= (str.len a) 2))(assert (= (str.len b) 1))",
+    };
+    for (char const* script : guards) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + script, &st)));
+        ENSURE(num_equal_splits(st) == 0 && num_equal_searches(st) == 0);
+    }
+
+    // The same containment is a guard if the context has the reduction, in
+    // whatever order it got the two, and is not a guard without it.
+    std::string lengths = "(assert (= (str.len a) (str.len c)))(assert (> (str.len a) 0))(assert (> (str.len b) 0))";
+    std::string negative = "(assert (not (str.contains (str.++ a b) (str.++ b c))))";
+    std::string reduction = "(assert (= (str.indexof (str.++ a b) (str.++ b c) 0) (- 1)))";
+    struct { std::string script; bool is_guard; } orders[] = {
+        { negative, false },
+        { negative + reduction, true },
+        { reduction + negative, true },
+        { "(push)" + reduction + "(check-sat)" + negative, true },
+        { "(push)" + reduction + "(check-sat)(pop)" + negative, false },
+    };
+    for (auto const& o : orders) {
+        statistics st;
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + o.script, &st), o.is_guard ? nullptr : "sat"));
+        ENSURE((num_equal_splits(st) == 0) == o.is_guard);
+    }
+    {
+        // The reduction comes after a check: no further split.
+        statistics before, after;
+        ENSURE(run_issue_12040_script(decls + lengths + "(push)" + negative, &before) == "sat\n");
+        ENSURE(not_refuted(run_issue_12040_script(decls + lengths + "(push)" + negative + "(check-sat)" + reduction,
+                                                  &after)));
+        ENSURE(num_equal_splits(before) > 0 && num_equal_splits(before) == num_equal_splits(after));
+    }
+
+    // k containments have up to 3^k length cases. The repeated search has
+    // a node budget: a cycle of six words is not searched until the
+    // resource limit. The cycle has models, so the answer is not unsat.
+    std::string cycle;
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(declare-const x" + std::to_string(i) + " String)";
+    for (unsigned i = 0; i < 6; ++i)
+        cycle += "(assert (not (str.contains x" + std::to_string(i) + " x" + std::to_string((i + 1) % 6) + ")))";
+    statistics st;
+    std::string answer = run_issue_12040_script(cycle + "(check-sat)(get-info :reason-unknown)", &st);
+    ENSURE(answer.find("unsat\n") != 0 && answer.find("\nunsat\n") == std::string::npos);
+    ENSURE(answer.find("canceled") == std::string::npos && answer.find("resource") == std::string::npos);
+    ENSURE(num_equal_searches(st) > 0);
+}
+
+// Issue #12066: mod by a divisor that is the negation of another symbolic divisor.
+// The solver is used incrementally, so that c = -b is not solved for c before the
+// search. Without the lemma mod(x, -y) = mod(x, y) nlsat enumerates values of the
+// quotients and the unsatisfiable queries run into the resource limit.
+// The lemma is produced from the current model. In the satisfiable queries below
+// the search has to pass through models where it applies, so that a lemma with a
+// wrong sign or without one of its guards makes them unsatisfiable.
+static void check_issue_12066_negated_divisor() {
+    std::string decls = "(declare-const a Int)(declare-const b Int)(declare-const c Int)(declare-const d Int)";
+    struct { char const* script; lbool expected; } cases[] = {
+        // the two queries of the issue
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod a (- b))))", l_false },
+        { "(assert (>= a 0))(assert (< b 0))(assert (= c (- b)))(assert (distinct (mod a c) (mod a b)))", l_false },
+        // the divisors are opposite by a linear constraint, the dividends are equal by an equation
+        { "(assert (= (+ b c) 0))(assert (= d a))(assert (> (mod d c) (mod a b)))", l_false },
+        // consequences of the equal remainders: c*div(a,c) = b*div(a,b), and rem(a, -b) = -rem(a, b) for b != 0
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (* c (div a c)) (* b (div a b))))", l_false },
+        { "(assert (= c (- b)))(assert (not (= b 0)))(assert (distinct (rem a c) (- (rem a b))))", l_false },
+        // the quotients are not equal, they are opposite
+        { "(assert (= c (- b)))(assert (distinct (div a c) (div a b)))", l_true },
+        // b = c = 0: both terms are (div a 0), and a non-zero value differs from its negation
+        { "(assert (= c (- b)))(assert (distinct (div a c) (- (div a b))))", l_true },
+        // different dividends
+        { "(assert (= c (- b)))(assert (distinct (mod a c) (mod (+ a 1) b)))", l_true },
+        // the divisors are not opposite
+        { "(assert (= c (- 1 b)))(assert (> b 2))(assert (distinct (mod a c) (mod a b)))", l_true },
+        // the remainders are equal, not opposite: rem(a, b) = -mod(a, c) for c = -b > 1
+        { "(assert (or (= c (- b)) (= c b)))(assert (> c 1))(assert (distinct (rem a b) (mod a c)))", l_true },
+        { "(assert (or (= c (- b)) (= c b)))(assert (= d a))(assert (< a 0))(assert (>= (rem d b) (div d c)))(assert (< (rem d b) (mod d c)))(assert (distinct (rem d b) (+ (div d 2) (- 1))))", l_true },
+        { "(assert (= c (- b)))(assert (= d a))(assert (distinct (rem a c) (mod a b)))", l_true },
+        // the divisors are opposite in some models only
+        { "(assert (<= (+ b c) 0))(assert (< (rem (* 2 a) (- c)) (+ (mod (* 2 a) (- c b)) (- 1))))(assert (> (+ (mod c b) b) 0))", l_true },
+        // the dividends are equal in some models only
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (distinct (mod a b) (mod d c)))", l_true },
+        { "(assert (= c (- b)))(assert (> b 2))(assert (or (= d a) (= d (+ a 1))))(assert (= (mod d c) (+ (mod a b) 1)))", l_true },
+    };
+    for (auto const& test : cases) {
+        for (unsigned seed = 0; seed < 5; ++seed) {
+            ast_manager m;
+            reg_decl_plugins(m);
+            cmd_context cmd(false, &m);
+            std::istringstream is(decls + test.script);
+            VERIFY(parse_smt2_commands(cmd, is));
+            params_ref p;
+            p.set_uint("random_seed", seed);
+            ref<solver> slv = mk_smt2_solver(m, p, symbol::null);
+            slv->push();
+            for (expr* e : cmd.assertions())
+                slv->assert_expr(e);
+            scoped_rlimit limit(m.limit(), 5000000);
+            VERIFY(test.expected == slv->check_sat(0, nullptr));
+            if (test.expected != l_true)
+                continue;
+            model_ref model;
+            slv->get_model(model);
+            VERIFY(model);
+            for (expr* e : cmd.assertions())
+                VERIFY(model->is_true(e));
+        }
+    }
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -3099,6 +3715,7 @@ void tst_smt_context()
     check_mbqi_lambda_arrays();
     check_special_relation_logic();
     check_nonlinear_to_int();
+    check_nonlinear_to_int_nra_model();
     check_qe2_false_answer();
     check_real_power_bounds();
     check_symbolic_regex_substring();
@@ -3114,10 +3731,17 @@ void tst_smt_context()
     check_unknown_array_domains();
     check_patterned_lambda_store();
     check_uninterpreted_lambda_arguments();
+    check_array_definitions_in_uninterpreted_arguments();
     check_sat_array_lambdas();
     check_singleton_array_defaults();
     check_singleton_array_range_cardinality();
     check_expand_store_eq();
+    check_issue_12040_seq_validate();
+    check_issue_12040_nth_patterns();
+    check_issue_12040_non_ground_regex();
+    check_issue_12040_rejected_leaf();
+    check_issue_12040_ncontains();
+    check_issue_12066_negated_divisor();
 
     smt_params params;
 
@@ -3411,6 +4035,8 @@ void tst_smt_context()
         VERIFY(parse_smt2_commands(cmd, is));
         VERIFY(cmd.cs_state() == cmd_context::css_sat);
     }
+
+    check_sat_core_recfun_user_pop();
 
     check_sat_smt_model(
         "(declare-sort H 0)\n"

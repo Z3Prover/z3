@@ -2856,8 +2856,92 @@ static void test_macro_replacer_dependencies() {
     }
 }
 
+// Runs an SMT-LIB script in a fresh context, with a resource limit.
+static void check_script(std::string const& script, char const* expected) {
+    Z3_config cfg = Z3_mk_config();
+    Z3_context ctx = Z3_mk_context(cfg);
+    Z3_del_config(cfg);
+    Z3_set_error_handler(ctx, nullptr);
+    std::string response = Z3_eval_smtlib2_string(ctx, ("(set-option :rlimit 100000)" + script).c_str());
+    Z3_del_context(ctx);
+    // rlimit is a global parameter: do not leave it to the tests that run later in this process.
+    Z3_global_param_set("rlimit", "0");
+    if (response != expected)
+        std::cerr << script << "\nproduced: " << response << "expected: " << expected;
+    ENSURE(response == expected);
+}
+
+// Sets a global parameter and restores its value.
+// The name is local to this file: api.cpp has a class scoped_global_param with other members.
+namespace {
+    struct scoped_global_param {
+        std::string m_id, m_value;
+        scoped_global_param(char const* id, char const* value) : m_id(id) {
+            Z3_string old = nullptr;
+            Z3_global_param_get(id, &old);
+            m_value = old ? old : "false";
+            Z3_global_param_set(id, value);
+        }
+        ~scoped_global_param() { Z3_global_param_set(m_id.c_str(), m_value.c_str()); }
+    };
+}
+
+// A conditioned macro, (= (= (g x) C) (= x C)), adds a clause while the macro detection visits the clauses.
+static void test_elim_predicates_conditioned_macro() {
+    std::string decls = "(declare-datatypes () ((N A B C)))(declare-fun g (N) N)";
+    std::string def = "(assert (forall ((x N)) (= (= (g x) C) (= x C))))";
+    check_script("(set-simplifier (and-then simplify elim-predicates))" + decls + "(declare-const ak (Array N N N))" + def +
+                 "(assert (not (= (select ak B A) C)))(check-sat)(eval (g C))(eval (= (g A) C))", "sat\nC\nfalse\n");
+    check_script("(set-simplifier (and-then recfun-finder elim-predicates reduce-args))" + decls + "(declare-fun s (N N) Bool)" + def +
+                 "(assert (forall ((x N)) (s x x)))(check-sat)(eval (g C))(eval (s B B))", "sat\nC\ntrue\n");
+    // A conditioned macro of a predicate: (p x) is (ite (= x C) (q x) (k x)),
+    // and the rewritten quantifier keeps (not (= (k x) (q x))) for x other than C.
+    check_script("(set-simplifier elim-predicates)(declare-datatypes () ((N A B C)))(declare-fun p (N) Bool)(declare-fun q (N) Bool)"
+                 "(assert (forall ((x N)) (= (= (p x) (q x)) (= x C))))(assert (q A))(check-sat)(eval (p A))(eval (= (p C) (q C)))"
+                 "(assert (p A))(check-sat)", "sat\nfalse\ntrue\nunsat\n");
+    // The added clause (not (= (k x) q)) has no bound variables. Taken as a macro it would define the constant q
+    // by (not (k x)), with x free, and the assertion q would become an open formula.
+    check_script("(set-simplifier elim-predicates)(declare-fun p (Int) Bool)(declare-fun q () Bool)"
+                 "(assert (forall ((x Int)) (= (= (p x) q) (= x 0))))(assert q)(check-sat)(eval q)(eval (p 0))(eval (p 1))",
+                 "sat\ntrue\ntrue\nfalse\n");
+}
+
+// recfun-finder records f := f1(x) in the model trail for a function f that it turns into the recursive function f1.
+// The arguments of f1 are the arguments of f in their order.
+static void test_recfun_finder_argument_order() {
+    std::string rf = "(set-simplifier recfun-finder)";
+    // (g 1 5) is 15 and (g 5 1) is 51
+    std::string g2 = rf + "(declare-fun g (Int Int) Int)"
+        "(assert (forall ((i Int) (j Int)) (= (g i j) (ite (<= i 0) j (g (- i 1) (+ j 10))))))(check-sat)";
+    check_script(g2 + "(eval (g 1 5))(eval (g 5 1))", "sat\n15\n51\n");
+    check_script(g2 + "(assert (= (g 1 5) 15))(check-sat)", "sat\nsat\n");
+    check_script(g2 + "(assert (= (g 5 1) 15))(check-sat)", "sat\nunsat\n");
+    // arguments of different sorts: (g 1 true) is (g 0 false), which is 2
+    std::string gb = rf + "(declare-fun g (Int Bool) Int)"
+        "(assert (forall ((i Int) (b Bool)) (= (g i b) (ite (<= i 0) (ite b 1 2) (g (- i 1) (not b))))))(check-sat)";
+    check_script(gb + "(eval (g 1 true))(eval (g 2 true))(assert (= (g 1 true) 1))(check-sat)", "sat\n2\n1\nunsat\n");
+    // three arguments: (g 2 5 7) is (g 0 7 7), which is 707
+    std::string g3 = rf + "(declare-fun g (Int Int Int) Int)"
+        "(assert (forall ((i Int) (j Int) (k Int)) (= (g i j k) (ite (<= i 0) (+ j (* 100 k)) (g (- i 1) (+ j 1) k)))))(check-sat)";
+    check_script(g3 + "(eval (g 2 5 7))(assert (= (g 2 5 7) 707))(check-sat)", "sat\n707\nsat\n");
+}
+
+// The quantifier solver of sat.smt stays when the scope of its quantifiers is popped.
+// It reports that it is incomplete only when a quantifier is asserted.
+static void test_sat_smt_quantifier_scope() {
+    scoped_global_param _sat_smt("sat.smt", "true"), _macro_finder("smt.macro_finder", "true"), _mbqi("smt.mbqi", "false");
+    // The definition of f is a macro, the solver does not get it. With it the assertions are not free of quantifiers:
+    // the answer is the one of the sat.smt solver.
+    check_script("(declare-fun f (Int) Int)(declare-fun h (Int) Int)"
+                 "(assert (forall ((x Int)) (= (f x) (+ x 1))))"
+                 "(push)(assert (forall ((x Int)) (! (> (h x) 0) :pattern ((h x)))))(check-sat)(pop)(check-sat)", "unknown\nsat\n");
+}
+
 void tst_simplifier() {
 
+    test_elim_predicates_conditioned_macro();
+    test_recfun_finder_argument_order();
+    test_sat_smt_quantifier_scope();
     test_macro_replacer_dependencies();
     test_asserted_formula_plugins();
     test_seq_regular_group_order();

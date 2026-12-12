@@ -20,6 +20,7 @@ Author:
 #include "ast/seq/seq_mem_facet.h"
 #include "ast/seq/seq_solver_facet_i.h"
 #include "ast/ast_pp.h"
+#include "ast/ast_util.h"
 #include "ast/rewriter/th_rewriter.h"
 #include <algorithm>
 
@@ -35,8 +36,9 @@ namespace seq {
     }
 
     void ncontains_facet::add_ncontains(expr_ref_vector const& h, expr_ref_vector const& n,
-                                        eq_tree::dep_tracker dep, proof* pr, symbol const& rule) {
-        str_ncontains nc(h, n, dep, pr);
+                                        eq_tree::dep_tracker dep, proof* pr, symbol const& rule,
+                                        expr* origin) {
+        str_ncontains nc(h, n, dep, pr, origin);
         if (m_dm.proofs_enabled() && !nc.m_proof)
             nc.m_proof = m_dm.mk_proof(rule, nc.fact(u));
         m_ncs.push_back(nc);
@@ -66,9 +68,10 @@ namespace seq {
         if (m_dm.proofs_enabled())
             replacement.m_proof = m_dm.mk_proof(symbol("seq-ncontains-tail"), replacement.fact(u),
                                                { old.m_proof.get() });
+        expr_ref origin(old.m_origin);
         remove(idx, symbol("seq-ncontains-tail"));
         add_ncontains(replacement.m_haystack, replacement.m_needle, replacement.m_dep,
-                      replacement.m_proof.get(), symbol("seq-ncontains-tail"));
+                      replacement.m_proof.get(), symbol("seq-ncontains-tail"), origin);
     }
 
     void ncontains_facet::apply_subst(expr* var, expr_ref_vector const& repl, eq_tree::dep_tracker subst_dep) {
@@ -97,7 +100,11 @@ namespace seq {
 
     stx::facet_i* ncontains_facet::clone(trail_stack& trail) const {
         ncontains_facet* f = alloc(ncontains_facet, trail, m, u, m_dm);
-        f->m_ncs.append(m_ncs);
+        // A copy does not keep the origin terms alive.
+        for (auto const& nc : m_ncs) {
+            f->m_ncs.push_back(str_ncontains(nc.m_haystack, nc.m_needle, nc.m_dep, nc.m_proof.get()));
+            f->m_ncs.back().m_active = nc.m_active;
+        }
         f->m_qhead = m_qhead;
         return f;
     }
@@ -459,8 +466,10 @@ namespace seq {
         return f.is_satisfied() ? stx::simplify_result::satisfied : stx::simplify_result::proceed;
     }
 
-    void ncontains_split::apply_case(
-        eq_tree::node& n, unsigned idx, expr* condition, bool shorter, eq_tree::edge& out) {
+    // Adds `condition`, which compares the lengths of the two sides of
+    // obligation `idx`, to the node as an assumption of the branch.
+    static eq_tree::dep_tracker assume_length_condition(ast_manager& m, seq_util& u, eq_tree::node& n,
+                                                        unsigned idx, expr* condition) {
         auto ac = get_ambient(n);
         auto& sf = ac.solver_facet_ref();
         auto& a = sf.get_arith_util();
@@ -478,8 +487,14 @@ namespace seq {
         auto dep = ac.assumption_facet_ref().add_assumption(condition, ac.context(), choice.get(),
                                                         symbol("seq-ncontains-length-split"));
         sf.add_constraint(condition, dep, choice.get(), symbol("seq-ncontains-length-split"));
+        return dep;
+    }
+
+    void ncontains_split::apply_case(
+        eq_tree::node& n, unsigned idx, expr* condition, bool shorter, eq_tree::edge& out) {
+        auto dep = assume_length_condition(m, u, n, idx, condition);
         if (shorter)
-            f.remove(idx, symbol("seq-ncontains-length-split"));
+            get_ambient(n).ncontains_facet_ref().remove(idx, symbol("seq-ncontains-length-split"));
         out = eq_tree::edge(shorter ? "ncontains len<" : "ncontains len>=", dep, true, 0);
     }
 
@@ -524,6 +539,111 @@ namespace seq {
         m_pending = false;
         // A longer haystack may still avoid the needle: keep the obligation.
         m_owner.apply_case(m_n, m_idx, m_condition, false, out);
+        return true;
+    }
+
+    void ncontains_equal_split::apply_case(
+        eq_tree::node& n, unsigned idx, expr* ge, expr* le, length_case c, eq_tree::edge& out) {
+        auto ac = get_ambient(n);
+        auto& f = ac.ncontains_facet_ref();
+        switch (c) {
+        case length_case::equal: {
+            // Words of one length contain each other only if they are equal.
+            // The two bounds are separate assumptions: the outer solver
+            // takes bounds from a leaf, not an equation between two lengths.
+            eq_tree::dep_tracker dep = nullptr;
+            for (expr* bound : { ge, le })
+                if (!m.is_true(bound))
+                    dep = f.dm().mk_join(dep, assume_length_condition(m, u, n, idx, bound));
+            auto const& nc = f.ncontains()[idx];
+            ac.deq_facet_ref().add_disequation(nc.m_haystack, nc.m_needle, f.dm().mk_join(nc.m_dep, dep),
+                                               nc.m_proof.get(), symbol("seq-ncontains-equal-length"));
+            f.remove(idx, symbol("seq-ncontains-equal-length"));
+            out = eq_tree::edge("ncontains len=", dep, true, 0);
+            break;
+        }
+        case length_case::shorter: {
+            // A needle that is longer than the haystack does not occur in it.
+            expr_ref shorter(mk_not(m, ge), m);
+            auto dep = assume_length_condition(m, u, n, idx, shorter);
+            f.remove(idx, symbol("seq-ncontains-length-split"));
+            out = eq_tree::edge("ncontains len<", dep, true, 0);
+            break;
+        }
+        case length_case::longer: {
+            // A longer haystack may still avoid the needle: keep the obligation.
+            expr_ref longer(mk_not(m, le), m);
+            auto dep = assume_length_condition(m, u, n, idx, longer);
+            out = eq_tree::edge("ncontains len>", dep, true, 0);
+            break;
+        }
+        }
+    }
+
+    scoped_ptr<eq_tree::split_iterator_i> ncontains_equal_split::split(
+        eq_tree::node& n, unsigned, eq_tree::edge& out, bool& has_more, bool& committed) {
+        has_more = false;
+        committed = false;
+        if (!m_enabled)
+            return nullptr;
+        auto ac = get_ambient(n);
+        auto& f = ac.ncontains_facet_ref();
+        if (f.is_satisfied())
+            return nullptr;
+        for (auto const& nc : f.ncontains())
+            if (nc.active() && nc.m_origin && m_is_reduction_guard && m_is_reduction_guard(nc.m_origin))
+                return nullptr;
+        auto& sf = ac.solver_facet_ref();
+        auto& a = sf.get_arith_util();
+        th_rewriter rw(m);
+        unsigned first = UINT_MAX;
+        expr_ref first_ge(m), first_le(m);
+        for (unsigned idx = 0; idx < f.ncontains().size(); ++idx) {
+            auto const& nc = f.ncontains()[idx];
+            if (!nc.active())
+                continue;
+            expr_ref haystack(tokens_to_expr(u, m, nc.m_haystack), m);
+            expr_ref needle(tokens_to_expr(u, m, nc.m_needle), m);
+            expr_ref len_h(u.str.mk_length(haystack), m);
+            expr_ref len_n(u.str.mk_length(needle), m);
+            expr_ref ge(a.mk_ge(len_h, len_n), m);
+            expr_ref le(a.mk_le(len_h, len_n), m);
+            rw(ge);
+            rw(le);
+            expr_ref longer(mk_not(m, le), m);
+            // This obligation is retained in every case that is left.
+            if (m.is_false(le) || sf.implies(longer) == l_true)
+                return nullptr;
+            if (first == UINT_MAX) {
+                first = idx;
+                first_ge = ge;
+                first_le = le;
+            }
+        }
+        SASSERT(first != UINT_MAX);
+        scoped_ptr<iterator> it = alloc(iterator, n, *this, first, first_ge, first_le, m);
+        // The three cases are exhaustive. A case whose condition is false
+        // after rewriting is left out. A case that only the backend refutes
+        // is offered: its refutation has the assumptions that the conflict
+        // of the node must depend on.
+        if (!m.is_false(first_ge))
+            it->push_back(length_case::equal);
+        if (!m.is_true(first_ge))
+            it->push_back(length_case::shorter);
+        if (!m.is_true(first_le))
+            it->push_back(length_case::longer);
+        if (!it->next(out))
+            return nullptr;
+        has_more = true;
+        committed = true;
+        ++m_num_splits;
+        return it.detach();
+    }
+
+    bool ncontains_equal_split::iterator::next(eq_tree::edge& out) {
+        if (m_pos >= m_cases.size())
+            return false;
+        m_owner.apply_case(m_n, m_idx, m_ge, m_le, m_cases[m_pos++], out);
         return true;
     }
 

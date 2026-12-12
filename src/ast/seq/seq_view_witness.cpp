@@ -36,14 +36,15 @@ namespace seq {
         reset_ivl_cache();
     }
 
-    void view_witness::add(expr* x, view const& v, void* dependency) {
-        add_untrailed(x, v, dependency);
+    void view_witness::add(expr* x, view const& v, void* dependency, unsigned tag) {
+        add_untrailed(x, v, dependency, tag);
         m_trail.push(assertion_trail(*this));
     }
 
     void view_witness::reset_result() {
         m_last_result = l_undef;
         m_core.reset();
+        m_core_tags.reset();
         m_witnesses.reset();
         m_witness_pin.reset();
     }
@@ -497,6 +498,9 @@ namespace seq {
             void* dependency = m_assertions[index].m_dependency;
             if (dependency && !m_core.contains(dependency))
                 m_core.push_back(dependency);
+            unsigned tag = m_assertions[index].m_tag;
+            if (tag != UINT_MAX && !m_core_tags.contains(tag))
+                m_core_tags.push_back(tag);
         }
     }
 

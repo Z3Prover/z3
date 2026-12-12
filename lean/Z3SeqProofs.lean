@@ -71,4 +71,15 @@ import Z3SeqProofs.NSeq.LetterCount
 import Z3SeqProofs.NSeq.LenAbs
 import Z3SeqProofs.NSeq.LengthAbs
 import Z3SeqProofs.NSeq.LengthRules
+import Z3SeqProofs.NSeq.LengthSet
+import Z3SeqProofs.NSeq.EqApprox
+import Z3SeqProofs.NSeq.NielsenSplit
+import Z3SeqProofs.NSeq.EqRules
+import Z3SeqProofs.NSeq.DeqRules
+import Z3SeqProofs.NSeq.MemRules
+import Z3SeqProofs.NSeq.Search
+import Z3SeqProofs.NSeq.Soundness
+import Z3SeqProofs.NSeq.SoundnessRules
+import Z3SeqProofs.Resplit.Decide
+import Z3SeqProofs.Resplit.ViewSplit
 import Z3SeqProofs.Example
