@@ -545,44 +545,7 @@ void solve_eqs_arena::get_param_descrs(param_descrs& r) {
 }
 
 void solve_eqs_arena::normalize() {
-    bool changed;
-    do {
-        changed = false;
-        vector<node_id> order;
-        node_set seen;
-        struct frame { node_id n; unsigned next = 0; };
-        vector<frame> todo;
-        for (unsigned i = 0; i < m_arena.num_root_slots(); ++i) {
-            auto root = m_arena.root(i);
-            if (root == node_id{} || seen.contains(root)) continue;
-            todo.push_back({root});
-            while (!todo.empty()) {
-                if (!b.m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
-                auto& f = todo.back();
-                if (f.next < m_arena.num_args(f.n)) {
-                    auto child = m_arena.arg(f.n, f.next++);
-                    if (!seen.contains(child)) todo.push_back({child});
-                }
-                else {
-                    seen.insert(f.n);
-                    order.push_back(f.n);
-                    todo.pop_back();
-                }
-            }
-        }
-        for (auto n : order) {
-            if (m_arena.is_replaced(n) || !m_arena.query_uses(n)) continue;
-            auto mark = m_arena.mark();
-            node_id result;
-            symbol rule;
-            if (m_rewriter.reduce_node(n, result, rule) && !b.equal(n, result)) {
-                step();
-                m_arena.replace(n, result, rule);
-                changed = true;
-            }
-            else m_arena.rollback(mark);
-        }
-    } while (changed);
+    m_rewriter.normalize_query([&] { step(); });
     m_assertions.refresh();
     m_assertions.flatten();
 }

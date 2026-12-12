@@ -1,0 +1,54 @@
+name: Arena quality and strict admission
+
+on:
+  pull_request:
+    paths:
+      - 'src/ast/arena/**'
+      - 'src/tactic/core/arena_simplify_tactic.cpp'
+      - 'src/test/*arena*'
+      - 'scripts/arena_admission.py'
+      - 'scripts/arena_bench.py'
+      - 'examples/python/test_arena_rewriter.py'
+      - '.github/workflows/arena-quality.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arena-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore certified source line endings
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("src/ast/arena/generated/Z3_Arena_Protocol.json").read_text())
+          for name, expected in manifest["files"].items():
+              path = Path(name)
+              raw = path.read_bytes()
+              lf = raw.replace(b"\r\n", b"\n")
+              for candidate in (raw, lf, lf.replace(b"\n", b"\r\n")):
+                  if hashlib.sha256(candidate).hexdigest() == expected:
+                      if candidate != raw:
+                          path.write_bytes(candidate)
+                      break
+              else:
+                  raise SystemExit("Certified source content mismatch: " + name)
+          PY
+      - name: Configure
+        run: cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DZ3_BUILD_PYTHON_BINDINGS=ON
+      - name: Build
+        run: cmake --build build --target shell test-z3 libz3 build_z3_python_bindings --parallel 2
+      - name: Native quality, rollback and proof regressions
+        run: build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion
+      - name: Public tactic and strict admission gate
+        env:
+          PYTHONPATH: examples/python:build/python
+          Z3_LIBRARY_PATH: build
+          LD_LIBRARY_PATH: build
+        run: python3 -m unittest discover -s examples/python -p test_arena_rewriter.py -v

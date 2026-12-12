@@ -32,6 +32,7 @@ public:
     };
 
     explicit rewrite_session(ast_manager& m, params_ref const& params = params_ref());
+    void enable_admission_log() { m_arena.enable_admission_log(); }
     unsigned add_root(expr* term);
     void remove_root(unsigned slot) { m_arena.remove_root(slot); }
     void push() { m_arena.push(); }

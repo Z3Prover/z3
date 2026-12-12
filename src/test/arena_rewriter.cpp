@@ -102,6 +102,8 @@ static void check(ast_manager& m, expr* source, expr* expected = nullptr, params
     rewrite_arena_bridge bridge(a);
     params_ref cached(params);
     cached.set_bool("cache_all", true);
+    // These fixtures specify legacy normal forms, not DAG-economy policy.
+    cached.set_bool("arena_dag_aware", params.get_bool("arena_dag_aware", false));
     arena_rewriter rewriter(a, cached);
     auto id = bridge.import_expr(before);
     auto mark = a.mark();
@@ -328,6 +330,7 @@ static void arithmetic_porting_rules(bool hash_consing = false) {
         auto expect = [&](expr* source, expr* target, params_ref const& params = params_ref()) {
             params_ref settings(params);
             settings.set_bool("arena_hash_consing", hash_consing);
+            settings.set_bool("arena_dag_aware", false);
             expr_ref expected(m);
             arena_rewriter normalize(m, settings);
             normalize(target, expected);
@@ -3616,7 +3619,60 @@ static void arena_equation_planning() {
     }
 }
 
+static void test_wide_normalization() {
+    for (unsigned size : {1000u, 10000u, 100000u}) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        scoped_rlimit limit(m.limit(), 100000000);
+        rewrite_arena a(m);
+        arena::rewrite_builder b(a);
+        arena::basic_rewriter basic(b);
+        arena::bv_rewriter bv(b);
+        vector<arena::node_id> literals, words;
+        for (unsigned i = 0; i < size; ++i) {
+            literals.push_back(a.mk_var(i, m.mk_bool_sort()));
+            words.push_back(a.mk_var(i, b.bv.mk_sort(8)));
+        }
+        auto conjunction = b.mk_basic(OP_AND, literals);
+        auto sum = b.mk_bv(OP_BADD, words);
+        auto product = b.mk_bv(OP_BMUL, words);
+        rewrite_arena::statistics counters;
+        a.set_statistics(&counters);
+        arena::node_id result;
+        ENSURE(basic.reduce(conjunction, result) != BR_FAILED && a.num_args(result) == size);
+        ENSURE(counters.comparison_pairs < 4ull * size);
+        ENSURE(bv.reduce(sum, result) != BR_FAILED && a.num_args(result) == size);
+        ENSURE(bv.reduce(product, result) != BR_FAILED && a.num_args(result) == size);
+        ENSURE(counters.comparison_pairs < 128ull * size);
+        if (size == 1000) {
+            bool canceled = false;
+            try {
+                scoped_rlimit cancel(m.limit(), 1);
+                basic.reduce(conjunction, result);
+            }
+            catch (rewriter_exception const&) { canceled = true; }
+            ENSURE(canceled && a.check_invariant());
+        }
+        std::cout << "wide normalization n=" << size << " comparisons=" << counters.comparison_pairs << '\n';
+        a.set_statistics(nullptr);
+    }
+    ast_manager m;
+    reg_decl_plugins(m);
+    rewrite_arena a(m);
+    arena::rewrite_builder b(a);
+    arena::basic_rewriter basic(b);
+    auto x = a.mk_var(0, m.mk_bool_sort());
+    auto equivalent_x = a.mk_var(0, m.mk_bool_sort());
+    auto duplicate = b.mk_basic(OP_AND, {x, equivalent_x});
+    arena::node_id result;
+    ENSURE(basic.reduce(duplicate, result) != BR_FAILED && result == x);
+    auto not_x = b.negate(equivalent_x);
+    auto contradiction = b.mk_basic(OP_AND, {x, not_x});
+    ENSURE(basic.reduce(contradiction, result) != BR_FAILED && b.is_false(result));
+}
+
 void tst_arena_rewriter() {
+    test_wide_normalization();
     arena_equation_planning();
     arena_bv_equations();
     scoped_arena_equations();

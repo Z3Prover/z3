@@ -214,6 +214,8 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const
 Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
     auto p = input(source);
     p.flat = params.get_bool("flat", true);
+    for (auto child : b.args_view(source))
+        if (!b.can_flatten(child)) p.flat = false;
     p.extract_prop = params.get_bool("bv_extract_prop", false);
     p.elim_sign_ext = params.get_bool("elim_sign_ext", true);
     p.not_simpl = params.get_bool("bv_not_simpl", false);
@@ -243,6 +245,7 @@ Z3_Arena_Protocol_request certified_rewrite_builder::input_eq(node_id lhs, node_
 
 br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_plan const& plan, node_id& result, symbol& rule) {
     if (plan.kind == 0) return BR_FAILED;
+    if ((plan.kind == 100 || plan.kind == 102) && !b.can_flatten({plan.operand})) return BR_FAILED;
     if (plan.kind == 1) result = b.a.find({plan.result});
     else if (plan.kind == 2) {
         auto operand = b.a.find({plan.operand});

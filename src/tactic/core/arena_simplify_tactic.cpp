@@ -50,6 +50,9 @@ public:
             expr_ref rewritten(m);
             proof_ref proof(m);
             unsigned size = input->size();
+            expr_ref_vector originals(m);
+            for (unsigned i = 0; i < size; ++i) originals.push_back(input->form(i));
+            rewriter->set_query_roots(originals.size(), originals.data());
             for (unsigned i = 0; i < size && !input->inconsistent(); ++i) {
                 checkpoint(m);
                 (*rewriter)(input->form(i), rewritten, proof);

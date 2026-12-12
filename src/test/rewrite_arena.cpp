@@ -7,6 +7,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/reg_decl_plugins.h"
 #include "ast/arena/rewrite_arena_proof.h"
 #include "ast/arena/rewrite_builder.h"
+#include "ast/arena/rewrite_session.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "util/map.h"
@@ -15,6 +16,10 @@ Copyright (c) 2026 Microsoft Corporation
 #include <chrono>
 #include <random>
 #include <stdexcept>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 using arena::rewrite_arena;
 using arena::rewrite_arena_bridge;
@@ -1279,7 +1284,120 @@ static void test_construction_baseline() {
     }
 }
 
+static void test_coalesced_ancestors(proof_gen_mode mode) {
+    ast_manager m(ast_config{mode});
+    reg_decl_plugins(m);
+    scoped_rlimit limit(m.limit(), 10000000);
+    rewrite_arena a(m);
+    rewrite_arena_bridge bridge(a);
+    arena::rewrite_builder b(a);
+    vector<node_id> children, variables;
+    unsigned const width = 512;
+    for (unsigned i = 0; i < width; ++i) {
+        auto x = a.mk_var(i, m.mk_bool_sort());
+        variables.push_back(x);
+        children.push_back(b.mk_basic(OP_NOT, {b.mk_basic(OP_NOT, {x})}));
+    }
+    auto root = b.mk_basic(OP_AND, children);
+    a.add_root(root);
+    func_decl_ref f(m.mk_func_decl(symbol("ancestor"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+    auto deep = root;
+    unsigned const depth = 256;
+    for (unsigned i = 0; i < depth; ++i) deep = a.mk_app(f, {deep});
+    a.add_root(deep);
+    auto original = a.proof_version(root);
+    auto deep_original = a.proof_version(deep);
+    expr_ref input(bridge.export_expr(root));
+    auto mark = a.mark();
+    rewrite_arena::statistics stats;
+    a.set_statistics(&stats);
+    for (unsigned i = 0; i < width; ++i) a.replace(children[i], variables[i], symbol("not-not"));
+    ENSURE(stats.ancestor_visits == depth + 1);
+    ENSURE(stats.child_version_entries == 0);
+    auto current = a.proof_version(root);
+    ENSURE(current != original);
+    ENSURE(stats.child_version_entries == width);
+    ENSURE(a.proof_version(deep) != deep_original);
+    ENSURE(stats.child_version_entries == width + depth);
+    for (unsigned i = 0; i < width; ++i)
+        ENSURE(a.proof_child(current, i) == a.proof_version(variables[i]));
+    ENSURE(a.get_proof_record(original).after == input);
+    if (mode == PGM_ENABLED) {
+        auto proof = a.extract_proof(root);
+        ENSURE(m.get_fact(proof) == m.mk_eq(input, bridge.export_expr(root)));
+    }
+    a.rollback(mark);
+    ENSURE(a.proof_version(root) == original);
+    ENSURE(bridge.export_expr(root) == input);
+    ENSURE(a.check_invariant());
+    std::cout << "coalesced ancestors proof=" << (mode == PGM_ENABLED)
+              << " visits=" << stats.ancestor_visits << " children=" << stats.child_version_entries
+              << " history-peak=" << stats.peak_history_bytes << " undo-peak=" << stats.peak_undo_bytes << '\n';
+    a.set_statistics(nullptr);
+}
+
+static void test_dirty_chain(proof_gen_mode mode) {
+    ast_manager m(ast_config{mode});
+    reg_decl_plugins(m);
+    expr_ref p(m.mk_const(symbol("dirty_chain_p"), m.mk_bool_sort()), m);
+    expr_ref input(p, m);
+    unsigned const depth = 600;
+    for (unsigned i = 0; i < depth; ++i) input = m.mk_not(m.mk_not(input));
+    arena::rewrite_session session(m);
+    session.add_root(input);
+    session.rewrite();
+    ENSURE(session.export_root(0) == p);
+    auto const& stats = session.statistics();
+    ENSURE(stats.normalization_visits < 4 * depth + 10);
+    if (mode == PGM_ENABLED) ENSURE(m.get_fact(session.proof(0)) == m.mk_eq(input, p));
+    std::cout << "dirty chain proof=" << (mode == PGM_ENABLED) << " depth=" << depth
+              << " visits=" << stats.normalization_visits << " ancestors=" << stats.ancestor_visits
+              << " child-versions=" << stats.child_version_entries << '\n';
+}
+
+static void test_admission_export() {
+    auto* directory = std::getenv("Z3_ARENA_ADMISSION_DIR");
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        expr_ref p(m.mk_const(symbol("admission_p"), m.mk_bool_sort()), m);
+        bv_util bv(m);
+        expr_ref x(m.mk_const(symbol("admission_x"), bv.mk_sort(3)), m);
+        expr_ref zero(bv.mk_numeral(rational(0), 3), m), three(bv.mk_numeral(rational(3), 3), m);
+        expr_ref sum(bv.mk_bv_add(x, zero), m);
+        expr_ref equation(m.mk_eq(sum, three), m), simplified(m.mk_eq(x, three), m);
+        for (bool bitvector : {false, true}) for (bool identity : {false, true}) {
+            arena::rewrite_session session(m);
+            session.enable_admission_log();
+            expr_ref source(bitvector ? equation.get() : identity ? p.get() : m.mk_not(m.mk_not(p)), m);
+            session.add_root(source);
+            session.push();
+            session.add_root(m.mk_false());
+            session.pop();
+            session.add_root(m.mk_true());
+            if (!identity) session.rewrite();
+            ENSURE(session.export_root(0) == (bitvector ? (identity ? equation.get() : simplified.get()) : p.get()));
+            ENSURE(m.is_true(session.export_root(1)));
+            std::ostringstream log;
+            session.arena().write_admission_log(log);
+            ENSURE(log.str().find("z3-arena-admission-v1") != std::string::npos);
+            if (directory) {
+                auto name = std::string(bitvector ? "bv-" : "") + (identity ? "identity" : "rewrite") +
+                    (mode == PGM_ENABLED ? "-proof.json" : "-plain.json");
+                std::ofstream out(std::filesystem::path(directory) / name);
+                out << log.str();
+                ENSURE(out.good());
+            }
+        }
+    }
+}
+
 void tst_rewrite_arena() {
+    test_admission_export();
+    test_dirty_chain(PGM_DISABLED);
+    test_dirty_chain(PGM_ENABLED);
+    test_coalesced_ancestors(PGM_DISABLED);
+    test_coalesced_ancestors(PGM_ENABLED);
     test_incremental_caches();
     test_query_cancellation();
     test_argument_views();

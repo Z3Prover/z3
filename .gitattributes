@@ -12,6 +12,10 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
 # Preserve the exact bytes hashed by certified arena provenance.
 fstar/Z3Arena*.fst -text whitespace=cr-at-eol,-blank-at-eof
+fstar/glue/arena/bv/Z3.Arena.Bv.CertificateModel.fsti text eol=lf
+fstar/glue/arena/bv/Z3.Arena.Bv.CoreCertificates.fsti text eol=lf
+fstar/glue/arena/bv/Z3.Arena.Bv.OperatorCertificates.fsti text eol=lf
+fstar/glue/arena/bv/Z3.Arena.Bv.Semantics.fsti text eol=lf
 fstar/tools/build_arena_pilot.py -text whitespace=cr-at-eol
 src/ast/arena/generated/* -text whitespace=-blank-at-eof
 arena_proofs/*.log whitespace=-blank-at-eof

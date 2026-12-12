@@ -23,6 +23,10 @@ public:
         SASSERT(n != rewrite_arena::node_id{});
         m_rows[static_cast<unsigned>(n.kind())].insert(row(n));
     }
+    void erase(rewrite_arena::node_id n) {
+        SASSERT(n != rewrite_arena::node_id{});
+        m_rows[static_cast<unsigned>(n.kind())].remove(row(n));
+    }
 };
 
 }

@@ -177,7 +177,7 @@ node_id bv_rewriter::bitwise(decl_kind kind, argument_view args, unsigned w) {
             constant = kind == OP_BAND ? bitwise_and(constant, value) : kind == OP_BOR ? bitwise_or(constant, value) : bitwise_xor(constant, value);
             continue;
         }
-        if (b.is_bv(n, kind) && m_params->get_bool("flat", true)) {
+        if (b.is_bv(n, kind) && m_params->get_bool("flat", true) && b.can_flatten(n)) {
             for (unsigned i = b.a.num_args(n); i > 0; --i) todo.push_back(b.a.arg(n, i - 1));
             continue;
         }
@@ -247,7 +247,7 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
             auto n = factors.back(); factors.pop_back();
             rational value;
             if (b.bv_numeral(n, value)) result.coefficient *= value;
-            else if (b.is_bv(n, OP_BMUL)) for (auto child : b.args_view(n)) factors.push_back(child);
+            else if (b.is_bv(n, OP_BMUL) && b.can_flatten(n)) for (auto child : b.args_view(n)) factors.push_back(child);
             else if (b.is_bv(n, OP_BNEG)) { result.coefficient.neg(); factors.push_back(b.a.arg(n, 0)); }
             else result.factors.push_back(n);
         }
@@ -260,9 +260,12 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
     vector<item> todo;
     for (unsigned i = args.size(); i > 0; --i) todo.push_back({args[i - 1], rational(kind == OP_BNEG || (kind == OP_BSUB && i > 1) ? -1 : 1)});
     vector<monomial> terms;
+    structural_index index(b);
+    std::unordered_map<uint64_t, vector<unsigned>> buckets;
     while (!todo.empty()) {
+        if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
         auto current = todo.back(); todo.pop_back();
-        if (b.is_bv(current.n, OP_BADD) || b.is_bv(current.n, OP_BSUB)) {
+        if ((b.is_bv(current.n, OP_BADD) || b.is_bv(current.n, OP_BSUB)) && b.can_flatten(current.n)) {
             bool subtract = b.is_bv(current.n, OP_BSUB);
             for (unsigned i = b.a.num_args(current.n); i > 0; --i)
                 todo.push_back({b.a.arg(current.n, i - 1), subtract && i > 1 ? -current.coefficient : current.coefficient});
@@ -271,13 +274,20 @@ node_id bv_rewriter::polynomial(decl_kind kind, argument_view args, unsigned w) 
         if (b.is_bv(current.n, OP_BNEG)) { todo.push_back({b.a.arg(current.n, 0), -current.coefficient}); continue; }
         auto term = monomial_of({current.n}, current.coefficient);
         bool merged = false;
-        for (auto& prior : terms) {
+        uint64_t hash = term.factors.size();
+        for (auto factor : term.factors) hash = hash * UINT64_C(1099511628211) ^ index.hash(factor);
+        auto& candidates = buckets[hash];
+        for (auto position : candidates) {
+            auto& prior = terms[position];
             if (prior.factors.size() != term.factors.size()) continue;
             bool same = true;
             for (unsigned i = 0; i < term.factors.size(); ++i) same &= b.equal(prior.factors[i], term.factors[i]);
             if (same) { prior.coefficient = mod(prior.coefficient + term.coefficient, modulus); merged = true; break; }
         }
-        if (!merged) terms.push_back(std::move(term));
+        if (!merged) {
+            candidates.push_back(terms.size());
+            terms.push_back(std::move(term));
+        }
     }
     vector<node_id> result;
     for (auto const& term : terms) if (!term.coefficient.is_zero()) result.push_back(render(term));

@@ -60,6 +60,9 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     scoped_ptr_vector<rewriter_plugin> plugins;
     scoped_ptr_vector<certified_rewriter_plugin> certified_plugins;
     params_ref params;
+    rewrite_arena::statistics counters;
+    expr_ref_vector query_roots;
+    std::unordered_map<expr*, unsigned> query_uses;
     lookahead_rewriter lookahead;
     expr_substitution* substitution = nullptr;
     expr_dependency_ref used_dependencies;
@@ -70,7 +73,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     ~imp();
 
     imp(rewrite_arena& arena, params_ref const& params):
-        arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params),
+        arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params), query_roots(manager),
         lookahead(b, this->params), used_dependencies(manager) {
         register_plugin(alloc(basic_rewriter, b, params));
         register_plugin(alloc(arith_rewriter, b, params));
@@ -128,6 +131,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         return reduce_core(n, result, rule);
     }
     br_status reduce_core(node_id n, node_id& result, symbol& rule) override {
+        arena.count(&rewrite_arena::statistics::normalization_visits);
         if (arena.get_kind(n) == AST_QUANTIFIER && rewriter_params(params).enable_der()) {
             rule = symbol("arena.der.eliminate");
             return quantifier_rewriter(b).reduce(n, result);
@@ -321,9 +325,13 @@ struct arena_rewriter::imp::ast_rewriter {
         u64_map<node_id> shifted;
         expr_dependency_ref_vector dependency_pins;
         std::unordered_map<key, value, key_hash> memo;
+        node_set shared;
+        node_set const* previous_shared;
 
         normalization(ast_rewriter& owner, bool proofs): owner(owner), config(owner.config), a(config.arena),
-            b(config.b), trace(config.manager, config.bridge), proofs(proofs), dependency_pins(config.manager) {}
+            b(config.b), trace(config.manager, config.bridge), proofs(proofs), dependency_pins(config.manager),
+            previous_shared(b.exchange_shared(&shared)) {}
+        ~normalization() { b.exchange_shared(previous_shared); }
         expr_dependency* join(expr_dependency* first, expr_dependency* second) {
             if (!first) return second;
             if (!second || first == second) return first;
@@ -332,6 +340,11 @@ struct arena_rewriter::imp::ast_rewriter {
             return result;
         }
         void prepare(unsigned count, expr* const* args, bool reuse_cache = true) {
+            for (unsigned i = 0; i < config.bridge.num_imported(); ++i) {
+                auto it = config.query_uses.find(config.bridge.original(i));
+                if (it != config.query_uses.end() && it->second > 1)
+                    shared.insert(config.bridge.imported_node(i));
+            }
             for (unsigned i = 0; i < count; ++i)
                 bindings.push_back(args[i] ? config.bridge.import_expr(args[i]) : node_id{});
             if (config.substitution)
@@ -351,6 +364,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 auto it = owner.cache.find(config.bridge.original(i));
                 if (it == owner.cache.end()) continue;
                 auto result = config.bridge.import_expr(it->second.result);
+                if (!b.can_flatten(node)) shared.insert(result);
                 ready.insert(node.index, {result, it->second.proof, it->second.dependency});
             }
         }
@@ -383,6 +397,7 @@ struct arena_rewriter::imp::ast_rewriter {
             auto push = [&](key const& request) { todo.push_back({request, values.size()}); };
             auto finish = [&](value result) {
                 auto const& f = todo.back();
+                if (!b.can_flatten(f.request.node)) shared.insert(result.node);
                 for (unsigned i = f.base; i < values.size(); ++i)
                     result.dependency = join(result.dependency, values[i].dependency);
                 result.dependency = join(f.dependency, result.dependency);
@@ -492,7 +507,8 @@ struct arena_rewriter::imp::ast_rewriter {
                     while (!pending.empty()) {
                         if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                         auto child = pending.back(); pending.pop_back();
-                        if (a.get_kind(child) == AST_APP && a.get_decl(child) == a.get_decl(current))
+                        if (a.get_kind(child) == AST_APP && a.get_decl(child) == a.get_decl(current) &&
+                            b.can_flatten(child))
                             for (unsigned i = a.num_args(child); i-- > 0;) pending.push_back(a.arg(child, i));
                         else flat.push_back(child);
                     }
@@ -553,6 +569,7 @@ struct arena_rewriter::imp::ast_rewriter {
             return;
         }
         auto root = config.bridge.import_expr(input);
+        config.arena.add_root(root);
         normalization work(*this, proofs);
         work.prepare(count, args);
         unsigned imported = config.bridge.num_imported();
@@ -617,14 +634,108 @@ arena_rewriter::imp::ast_rewriter& arena_rewriter::imp::ast() {
 }
 void arena_rewriter::imp::reset_cache() { if (ast_backend) ast_backend->invalidate(); }
 arena_rewriter::arena_rewriter(ast_manager& m, params_ref const& params):
-    m_owned_arena(alloc(rewrite_arena, m)), m_imp(alloc(imp, *m_owned_arena, params)) {}
+    m_owned_arena(alloc(rewrite_arena, m)), m_imp(alloc(imp, *m_owned_arena, params)) {
+    m_owned_arena->set_statistics(&m_imp->counters);
+}
 arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params): m_imp(alloc(imp, arena, params)) {}
 arena_rewriter::~arena_rewriter() = default;
 bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) { return m_imp->reduce(n, result, rule) != BR_FAILED; }
 void arena_rewriter::prepare_plugins() { m_imp->prepare_plugins(); }
+void arena_rewriter::normalize_query(std::function<void()> const& step,
+                                     std::function<bool(node_id)> const& extra) {
+    auto& a = m_imp->arena;
+    node_set known, queued, swept;
+    vector<node_id> queue;
+    auto enqueue = [&](node_id n) {
+        n = a.find(n);
+        if (!queued.contains(n)) { queued.insert(n); queue.push_back(n); }
+    };
+    auto cone = [&](node_id root, bool completion) {
+        struct frame { node_id n; unsigned next = 0; };
+        vector<frame> todo;
+        if (!completion && known.contains(root)) return;
+        node_set local;
+        auto& seen = completion ? swept : local;
+        if (seen.contains(root)) return;
+        todo.push_back({root});
+        while (!todo.empty()) {
+            if (!m().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto& f = todo.back();
+            if (f.next < a.num_args(f.n)) {
+                auto child = a.arg(f.n, f.next++);
+                if (!seen.contains(child) && (completion || !known.contains(child))) todo.push_back({child});
+            }
+            else {
+                seen.insert(f.n);
+                known.insert(f.n);
+                enqueue(f.n);
+                todo.pop_back();
+            }
+        }
+    };
+    bool changed;
+    do {
+        // A whole-cone completion sweep catches context-dependent guards too.
+        node_set roots;
+        for (unsigned i = 0; i < a.num_root_slots(); ++i) {
+            auto root = a.root(i);
+            if (root != node_id{} && !roots.contains(root)) { roots.insert(root); cone(root, true); }
+        }
+        changed = false;
+        for (unsigned next = 0; next < queue.size(); ++next) {
+            auto n = queue[next];
+            queued.erase(n);
+            if (a.is_replaced(n) || !a.query_uses(n)) continue;
+            auto parents = a.parents(n);
+            auto mark = a.mark();
+            node_id result;
+            symbol rule;
+            bool rewritten = reduce_node(n, result, rule) && !m_imp->b.equal(n, result);
+            if (rewritten) {
+                step();
+                a.replace(n, result, rule);
+            }
+            else {
+                a.rollback(mark);
+                rewritten = extra && extra(n);
+            }
+            if (!rewritten) continue;
+            changed = true;
+            cone(a.find(n), false);
+            for (auto parent : parents)
+                if (!a.is_replaced(parent) && a.query_uses(parent)) enqueue(parent);
+        }
+        queue.reset();
+        swept = node_set();
+    } while (changed);
+}
 void arena_rewriter::register_plugin(rewriter_plugin* p) { m_imp->register_plugin(p); }
 void arena_rewriter::register_certified_plugin(certified_rewriter_plugin* p) { m_imp->register_certified_plugin(p); }
 void arena_rewriter::updt_params(params_ref const& params) { m_imp->reset_cache(); m_imp->updt_params(params); }
+void arena_rewriter::set_query_roots(unsigned count, expr* const* roots) {
+    m_imp->reset_cache();
+    m_imp->query_roots.reset();
+    m_imp->query_uses.clear();
+    ptr_vector<expr> pending;
+    auto visit = [&](expr* e) {
+        if (++m_imp->query_uses[e] == 1) pending.push_back(e);
+    };
+    for (unsigned i = 0; i < count; ++i) {
+        m_imp->query_roots.push_back(roots[i]);
+        visit(roots[i]);
+    }
+    while (!pending.empty()) {
+        if (!m().limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        auto* e = pending.back(); pending.pop_back();
+        if (is_app(e)) for (auto* arg : *to_app(e)) visit(arg);
+        else if (is_quantifier(e)) {
+            auto* q = to_quantifier(e);
+            visit(q->get_expr());
+            for (unsigned i = 0; i < q->get_num_patterns(); ++i) visit(q->get_pattern(i));
+            for (unsigned i = 0; i < q->get_num_no_patterns(); ++i) visit(q->get_no_pattern(i));
+        }
+    }
+}
 ast_manager& arena_rewriter::m() const { return m_imp->manager; }
 void arena_rewriter::get_param_descrs(param_descrs& r) {
     bool_rewriter_params::collect_param_descrs(r);
@@ -635,6 +746,7 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
     r.insert("arena_hash_consing", CPK_BOOL, "reuse exact construction signatures for arena-built applications and variables", "false");
+    r.insert("arena_dag_aware", CPK_BOOL, "preserve shared associative children; disable for legacy flattening policy", "true");
     r.insert("arena_lookahead", CPK_BOOL, "try bounded result-local arena BV alternatives", "false");
     r.insert("arena_lookahead_max_candidates", CPK_UINT, "maximum alternatives per arena node", "4");
     r.insert("arena_lookahead_max_steps", CPK_UINT, "maximum normalization visits per lookahead trial", "64");
@@ -645,8 +757,21 @@ void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat
 void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }
 unsigned arena_rewriter::get_cache_size() const { return m_imp->ast_backend ? m_imp->ast_backend->get_cache_size() : 0; }
 unsigned arena_rewriter::get_num_steps() const { return m_imp->ast_backend ? m_imp->ast_backend->get_num_steps() : 0; }
-void arena_rewriter::collect_statistics(::statistics& st) const { m_imp->lookahead.collect_statistics(st); }
-void arena_rewriter::reset_statistics() { m_imp->lookahead.reset_statistics(); }
+void arena_rewriter::collect_statistics(::statistics& st) const {
+    m_imp->lookahead.collect_statistics(st);
+    auto const& c = m_imp->counters;
+    auto add = [&](char const* name, uint64_t value) { st.update(name, static_cast<double>(value)); };
+    add("arena.allocations", c.allocations);
+    add("arena.peak-nodes", c.peak_nodes);
+    add("arena.peak-undo-bytes", c.peak_undo_bytes);
+    add("arena.peak-history-bytes", c.peak_history_bytes);
+    add("arena.ancestor-visits", c.ancestor_visits);
+    add("arena.child-version-entries", c.child_version_entries);
+    add("arena.snapshots", c.snapshots);
+    add("arena.comparison-pairs", c.comparison_pairs);
+    add("arena.normalization-visits", c.normalization_visits);
+}
+void arena_rewriter::reset_statistics() { m_imp->lookahead.reset_statistics(); m_imp->counters = {}; }
 void arena_rewriter::operator()(expr_ref& term) { expr_ref result(m()); operator()(term, result); term = result; }
 void arena_rewriter::operator()(expr* term, expr_ref& result) { proof_ref proof(m()); operator()(term, result, proof); }
 void arena_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {
