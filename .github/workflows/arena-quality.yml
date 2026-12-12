@@ -52,3 +52,78 @@ jobs:
           Z3_LIBRARY_PATH: build
           LD_LIBRARY_PATH: build
         run: python3 -m unittest discover -s examples/python -p test_arena_rewriter.py -v
+
+  arena-sanitizers:
+    name: Arena ${{ matrix.sanitizer }} sanitizer
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, undefined]
+    env:
+      ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+      UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore certified source line endings
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("src/ast/arena/generated/Z3_Arena_Protocol.json").read_text())
+          for name, expected in manifest["files"].items():
+              path = Path(name)
+              raw = path.read_bytes()
+              lf = raw.replace(b"\r\n", b"\n")
+              for candidate in (raw, lf, lf.replace(b"\n", b"\r\n")):
+                  if hashlib.sha256(candidate).hexdigest() == expected:
+                      if candidate != raw:
+                          path.write_bytes(candidate)
+                      break
+              else:
+                  raise SystemExit("Certified source content mismatch: " + name)
+          PY
+      - name: Configure fatal sanitizer diagnostics
+        run: |
+          cmake -G Ninja -S . -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS_DEBUG="-O1 -g1" \
+            -DCMAKE_C_FLAGS="-fsanitize=${{ matrix.sanitizer }} -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=${{ matrix.sanitizer }} -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=${{ matrix.sanitizer }}" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=${{ matrix.sanitizer }}"
+      - name: Build instrumented arena tests
+        run: cmake --build build --target test-z3 --parallel 2
+      - name: Verify injected diagnostic fails the pipeline
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'int main(int argc, char**) { int data[1] = {0}; return data[argc]; }' |
+            c++ -x c++ - -o build/sanitizer-probe -O0 -g \
+              -fsanitize=${{ matrix.sanitizer }} -fno-sanitize-recover=all
+          if bash -o pipefail -c './build/sanitizer-probe 2>&1 | tee build/sanitizer-probe.log'; then
+            echo "::error::Injected sanitizer diagnostic did not fail the pipeline"
+            exit 1
+          fi
+          grep -Eq 'ERROR: AddressSanitizer: stack-buffer-overflow|runtime error: index 1 out of bounds' \
+            build/sanitizer-probe.log
+      - name: Arena lifecycle, generated cases and cancellation smoke
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          cd build
+          ./test-z3 /j:2 rewrite_arena arena_rewriter arena_seq_rewriter \
+            arena_theory_plugins arena_certified_expansion 2>&1 | tee arena-sanitizer.log
+      - name: Preserve sanitizer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-${{ matrix.sanitizer }}-sanitizer
+          path: |
+            build/arena-sanitizer.log
+            build/sanitizer-probe.log
+          if-no-files-found: ignore

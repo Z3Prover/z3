@@ -23,7 +23,7 @@ unsigned assertion_bridge::append(unsigned slot, version* value) {
 }
 
 void assertion_bridge::push() {
-    m_scopes.push_back({m_undo.size(), m_log.size()});
+    m_scopes.push_back(m_undo.size());
     a.push();
 }
 
@@ -31,22 +31,23 @@ void assertion_bridge::pop(unsigned n) {
     if (n > m_scopes.size()) throw std::invalid_argument("arena assertion scope underflow");
     if (!n) return;
     auto limit = m_scopes[m_scopes.size() - n];
-    undo(limit.undo, limit.log);
+    undo(limit);
     m_scopes.shrink(m_scopes.size() - n);
     a.pop(n);
 }
 
-void assertion_bridge::undo(unsigned limit, unsigned log) {
+void assertion_bridge::undo(unsigned limit) {
     while (m_undo.size() > limit) {
         auto u = m_undo.back(); m_undo.pop_back();
-        m_log[m_current[u.slot]]->active = false;
+        unsigned discarded = m_current[u.slot];
         if (u.previous == none) m_current.pop_back();
         else {
             m_current[u.slot] = u.previous;
             m_log[u.previous]->active = true;
         }
+        // Keep the ID tombstone, not the rolled-back version or its AST payloads.
+        m_log.set(discarded, nullptr);
     }
-    for (unsigned i = log; i < m_log.size(); ++i) m_log[i]->available = false;
 }
 
 unsigned assertion_bridge::assert_expr(expr* e, proof* p, expr_dependency* d) {
@@ -64,7 +65,7 @@ unsigned assertion_bridge::current(unsigned i) const {
 }
 
 assertion_bridge::version const& assertion_bridge::at(unsigned id) const {
-    if (id >= m_log.size() || !m_log[id]->available)
+    if (id >= m_log.size() || !m_log[id])
         throw std::out_of_range("invalid arena assertion version");
     return *m_log[id];
 }

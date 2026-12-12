@@ -21,7 +21,7 @@ public:
     struct version {
         rewrite_arena::node_id node;
         unsigned recipe, root, previous = none, projection = none;
-        bool retained = false, active = true, available = true;
+        bool retained = false, active = true;
         scoped_ptr<dependent_expr> seed, cached;
         version(rewrite_arena::node_id n, unsigned p, unsigned r): node(n), recipe(p), root(r) {}
     };
@@ -33,18 +33,17 @@ private:
     unsigned_vector m_current;
     struct update { unsigned slot, previous; };
     svector<update> m_undo;
-    struct scope { unsigned undo, log; };
-    svector<scope> m_scopes;
+    unsigned_vector m_scopes;
     unsigned append(unsigned slot, version* v);
-    void undo(unsigned limit, unsigned log);
+    void undo(unsigned limit);
     unsigned_vector premises(unsigned id) const;
 public:
-    struct checkpoint { unsigned undo, log; rewrite_arena::checkpoint arena; };
+    struct checkpoint { unsigned undo; rewrite_arena::checkpoint arena; };
     assertion_bridge(ast_manager& m, rewrite_arena& a): m(m), a(a), m_bridge(a) {}
     void push();
     void pop(unsigned n = 1);
-    checkpoint mark() const { return {m_undo.size(), m_log.size(), a.mark()}; }
-    void rollback(checkpoint const& c) { undo(c.undo, c.log); a.rollback(c.arena); }
+    checkpoint mark() const { return {m_undo.size(), a.mark()}; }
+    void rollback(checkpoint const& c) { undo(c.undo); a.rollback(c.arena); }
     unsigned assert_expr(expr* e, proof* p, expr_dependency* d);
     unsigned size() const { return m_current.size(); }
     unsigned current(unsigned i) const;

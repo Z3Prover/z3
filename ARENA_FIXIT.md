@@ -6,9 +6,10 @@ not just the committed branch. Source HEAD at inspection:
 
 ## Current fix tracker (2026-12-11)
 
-Implementation baseline: `4f19a2bb8` (`arena`). This tracker and the P1
-follow-up below supersede the original audit's implementation status and
-delivery order; the original findings remain as evidence of the pre-fix state.
+P1 implementation baseline: `4f19a2bb8` (`arena`); the F6/F11 follow-up below
+records subsequent fixes. This tracker and the implementation follow-ups
+supersede the original audit's implementation status and delivery order; the
+original findings remain as evidence of the pre-fix state.
 
 **P1 status:** F1, F2, F3 and F5 have implementation fixes and regression
 coverage for the reported paths. F7 has a strict **bounded Bool/BV** admission
@@ -18,35 +19,57 @@ or SeaHorn campaign. Preserve those coverage boundaries when tracking closure.
 
 ### Remaining P2 queue
 
-No P2 implementation is claimed complete. F9 is partially addressed by the P1
-work. Recommended order: **F6 next**, **F11 as a parallel quick win**, then
-**F4, F8 and the remaining F9 contracts**.
+F6 is fixed and F11's blocking gates are implemented and locally validated.
+F9 is partially addressed by the P1 work.
+The remaining implementation order is **F4, F8 and the remaining F9 contracts**.
 
-| Order | Finding | Status | Next deliverable and closure check |
+| Order | Finding | Status | Delivered change / remaining closure check |
 |---|---|---|---|
-| 1 | **F6: rejected-trial payload retention** | Open; source reconfirmed | Separate fresh public assertion IDs/tombstones from heavyweight version payloads. Repeated rejected trials and failed reductions must release unavailable `seed`/`cached` AST, proof and dependency payloads, with bounded retained payload bytes. Preserve monotone IDs, fail-closed stale-ID lookup, live dependencies, use-list order and graph-ID rollback. |
-| Parallel | **F11: blocking sanitizer smoke** | Open; normal arena CI gate is not a sanitizer gate | Add bounded arena-specific ASan and UBSan jobs using explicit native suite names and rollback/cancellation/generator cases. Diagnostics must fail the job: no `continue-on-error`, swallowed failures or recovering UBSan. Preserve pipeline exit status and diagnostic artifacts. Confirm clean cases pass and an injected diagnostic makes the gate fail; retain the broader reporting workflow separately. |
+| 1 | **F6: rejected-trial payload retention** | Fixed; native regressions pass | Undo deletes abandoned versions and their `seed`/`cached` formula, proof and dependency payloads. Null ledger slots preserve fresh IDs and fail-closed lookup without rescanning old tombstones. Repeated 64-assertion rejection/rollback tests verify stable payload reference counts; nested scopes, failed reductions, published outputs and existing graph/proof/model checks remain covered. The pointer-sized ID ledger intentionally still grows. |
+| Parallel | **F11: blocking sanitizer smoke** | Implemented; instrumented smoke passes | `arena-quality.yml` has separate fatal ASan/UBSan matrix jobs, five explicit arena suites, two test workers, a ten-minute smoke bound and always-uploaded logs. Both injected diagnostic controls fail through `tee` as intended; there is no recovery or `continue-on-error`. The combined local instrumented gate passes all five suites with zero findings. The broader scheduled reporting workflow remains separate. |
 | 2 | **F4: dormant users veto private rewrites** | Open; source reconfirmed | Add the persistent-session removed-root ITE regression before changing the predicate. Use query-reachable occurrences for privacy decisions without changing physical edges needed by graph safety/undo. The removed-root session must match the fresh live-query session; also cover repeated occurrences, retained definitions and pop/re-add transitions, plus the functional facade's use model. |
 | 3 | **F8: runtime oracles and rollback mutants** | Open; existing checks are not a general oracle mode | Inventory derived-state owners, keys, lifetimes and restore/invalidation sites. Start recompute-and-compare checks with query reachability, dirty/current versions and shared cached-result propagation, then cover signatures/imports, assertions and drop state. A normal-build check mode must preserve decisions/output; targeted mutants at each covered restore site must be rejected, including cancellation and immediate index reuse. |
 | 4 | **F9: phase cost, fixpoint and termination contracts** | Partially addressed | Fresh-arena reruns and whole-cone completion sweeps are implemented. Still needed: phase-specific fixpoint admission checks, actual whole-query cost/CNF validation for local lookahead, a recounted potential where monotonicity is promised, and exhaustion distinguished from completion. Require zero fresh-pass commits only at phases promising that property; do not impose byte-identical post-drop output or size monotonicity on deliberate expansion. |
 
-F6 is the next substantive fix because rejected speculation can retain memory
-even when graph rollback is otherwise correct. F11 provides a quick protective
-gate for that work. F4 is a focused, reproducible optimization/history bug.
-F8 should then harden the growing derived-state machinery before broadening
-optimization policy. Move the remaining F9 work ahead of any proposal to
-promote/default local lookahead or claim global monotonicity.
+F4 is the next focused optimization/history issue. F8 should then harden the
+growing derived-state machinery before broadening optimization policy. Move the
+remaining F9 work ahead of any proposal to promote/default local lookahead or
+claim global monotonicity.
 
 Source recheck for this tracker:
-`assertion_bridge.cpp::undo` still only marks appended versions unavailable,
-and `assertion_bridge.h::version` owns `seed`/`cached` payloads;
+`assertion_bridge.cpp::undo` now releases each discarded version, and
+`assertion_bridge.cpp::at` rejects null tombstones;
 `basic_rewriter.cpp::single_use` still scans physical users;
-`memory-safety.yml` still has nonblocking/recovering sanitizer paths, while
-`arena-quality.yml` builds without sanitizers.
+`memory-safety.yml` still has nonblocking/recovering reporting paths, while
+`arena-quality.yml` now adds fatal sanitizer jobs beside its existing normal gate.
 `arena_bench.py` now records/checks fresh-arena output equivalence but does not
 make every fresh structural change a gate failure; `normalize_query` retains
 its whole-cone completion sweep, and lookahead still measures a local cone.
-This update is source/documentation triage, not a new sanitizer or mutation run.
+
+## F6/F11 validation follow-up (2026-12-11)
+
+Fresh Windows Release validation: all **five named native arena suites** and
+**21 Python arena tests** pass, as do executable version, basic SMT SAT/model,
+Python SAT/model and help checks. F6's new rollback tests run with proofs both
+off/on; repeated rejected cost trials and failed reductions also cover hash
+consing off/on. Formula, proof and dependency reference counts return to their
+pre-trial values; these are payload-ownership checks, not RSS measurements.
+Owning published results survive rollback, while discarded IDs stay invalid.
+
+A retained-payload mutation fails the new dependency-reference check (exit 114);
+restoring deletion restores the native pass. Separately, real ASan and UBSan
+bounds-error probes both produce fatal diagnostics and nonzero pipeline status.
+The workflow YAML parses, and all 15 expanded shell steps pass `bash -n`.
+Enabling Debug assertions exposed two fixture preconditions: the DAG-comparison
+test now registers theory plugins before constructing a rewrite builder, and
+binding-only API checks use proof-disabled rewriters while keeping the other
+proof-enabled checks intact.
+Fresh Linux GCC Debug validation with combined ASan/UBSan, fatal diagnostics
+and leak detection passes all **five named arena suites**, with **zero sanitizer
+findings** (64.6 seconds in this run). The result is recorded in
+`build-sanitizers\z3agent.db`, with raw output in
+`build-sanitizers\arena-sanitizer.log`. This is a local combined-instrumentation
+run; no hosted matrix run or full sanitized unit-suite run is claimed here.
 
 ## P1 implementation follow-up (2026-12-11)
 

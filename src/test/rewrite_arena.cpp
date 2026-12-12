@@ -1084,6 +1084,7 @@ static void test_argument_views() {
 
 static void test_dag_comparison() {
     ast_manager m;
+    reg_decl_plugins(m);
     auto* s = m.mk_bool_sort();
     func_decl_ref f(m.mk_func_decl(symbol("f"), s, s), m);
     func_decl_ref g(m.mk_func_decl(symbol("g"), s, s), m);
