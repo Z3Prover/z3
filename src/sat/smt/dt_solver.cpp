@@ -934,8 +934,13 @@ namespace dt {
         enode* con = m_var_data[v]->m_constructor;
         func_decl* c_decl = con->get_decl();
         m_args.reset();
-        for (enode* arg : euf::enode_args(con))
-            m_args.push_back(values.get(arg->get_root_id()));
+        for (enode* arg : euf::enode_args(con)) {
+            // the values of the arguments are built first, unless the dependencies have a cycle
+            expr* val = values.get(arg->get_root_id(), nullptr);
+            if (!val)
+                throw default_exception("model construction failed: a value depends on itself");
+            m_args.push_back(val);
+        }
         values.set(n->get_root_id(), m.mk_app(c_decl, m_args));
     }
 
