@@ -6,20 +6,21 @@ import Z3SeqProofs.NSeq.Word
 
 A search node of the nseq solver holds atomic facts in its facets: word
 equations and disequations (`seq_eq_facet.h`), memberships of a token list
-in a view (`str_mem`, `seq_mem_facet.h:65-96`), and arithmetic and
-character facts in the solver facet. Each fact carries a dependency
+in a view (`str_mem`, `seq_mem_facet.h`), and arithmetic and character
+facts in the solver facet. Each fact carries a dependency
 (`eq_tree::dep_tracker`): the input literals it was derived from.
 
 This module fixes the semantics that the rule lemmas build on.
 
-* `View α m` is a view in mode `m` (`seq_view.h:10-31`). A membership view
-  `memb q` holds of a value `u` iff `u ∈ L(q)`, in either mode
-  (`View.holds_memb`). A reach view `reach q t` holds iff `u` drives `q` to
-  `t`: along the first-match run (`ReachB`) in Brzozowski mode, along some
-  run (`ReachA`) in light-Antimirov mode. The mem facet steps its views in
-  Brzozowski mode (its `view_witness` is built with `brzozowski_tm`,
-  `seq_mem_facet.h:105,124`), so `Cstr.mem` takes a `View α .brz`. The
-  convention of `seq_view.h:21-30` is a typing invariant.
+* `View α m` is a view in mode `m` (the abstract of `seq_view.h`). A
+  membership view `memb q` holds of a value `u` iff `u ∈ L(q)`, in either
+  mode (`View.holds_memb`). A reach view `reach q t` holds iff `u` drives
+  `q` to `t`: along the first-match run (`ReachB`) in Brzozowski mode,
+  along some run (`ReachA`) in light-Antimirov mode. The mem facet steps
+  its views in Brzozowski mode (its `view_witness`, `mem_facet::m_vw`, is
+  built with `transition_mode::brzozowski_tm`), so `Cstr.mem` takes a
+  `View α .brz`. The convention of `seq_view.h` for reach views is a
+  typing invariant.
 * `Transitions` holds the cofactor functions of both modes. They are
   cached per regex and fixed for a solve. `z3Transitions` is the
   solver's choice, and it meets `Transitions.Contract`.
@@ -33,16 +34,16 @@ This module fixes the semantics that the rule lemmas build on.
   `WalkInv.split`) and substitution (`walkInv_substFacts`) keep it, so a
   conflict (O3) on facts with dependencies in `D` is impossible
   (`WalkInv.conflict`).
-* Substitution is `broadcast_subst` (`seq_eq_facet.cpp:386-413`). Every
-  sink facet (`seq_eq_facet.h:69-75`) rewrites the facts in which the token
-  occurs (`seq_eq_facet.h:113-123`) and joins the substitution's dependency
-  into theirs (`seq_eq_facet.cpp:48-68, 968-986`,
-  `seq_mem_facet.cpp:342-364`); then a length equation is added. A branch
-  of `word_eq_split` substitutes and adds a guard, both under the branch's
-  dependency (`seq_eq_facet.cpp:415-426`).
+* Substitution is `broadcast_subst` (`seq_eq_facet.cpp`). Every sink facet
+  (`subst_sink_i`) rewrites the facts in which the token occurs
+  (`subst_in_trailed`) and joins the substitution's dependency into theirs
+  (`eq_facet::apply_subst`, `deq_facet::apply_subst`,
+  `mem_facet::apply_subst`); then a length equation is added. A branch of
+  `word_eq_split` substitutes and adds a guard, both under the branch's
+  dependency (`word_eq_split::iterator::next`).
 * `SatDeps` and `unsat_of_core` treat dependencies as finite literal sets.
 * `Skolem` is a fresh symbol. Fresh symbols are memoized per (caller,
-  arguments) for the whole solve (`seq_ambient_context.h:152-164`). Each
+  arguments) for the whole solve (`ambient_context_i::mk_fresh_var`). Each
   gets a definitional value, and any valuation extends to one that meets
   every definition without changing the base variables (`exists_skExt`,
   `satDeps_skExt`). `Skolem.ofStr`, `Skolem.ofCh` and `Skolem.ofInt` build
@@ -75,9 +76,9 @@ inductive Mode where
   | lant
   deriving DecidableEq, Repr
 
-/-- A view `View(q, t)` in mode `m` (`seq_view.h:10-31`): `memb q` is a
-membership view (no target), `reach q t` a reach view. The mode is a phantom
-index: a reach view is read with the transitions of its own mode. -/
+/-- A view `View(q, t)` in mode `m` (the abstract of `seq_view.h`): `memb q`
+is a membership view (no target), `reach q t` a reach view. The mode is a
+phantom index: a reach view is read with the transitions of its own mode. -/
 inductive View (α : Type) (m : Mode) where
   | memb (q : RE α)
   | reach (q t : RE α)
@@ -142,7 +143,7 @@ structure DFact (α σ S C I Λ : Type) where
 
 /-- A branch of a split: an optional substitution `x := r`, broadcast to
 every facet, and facts to add. All of them carry the branch's dependency
-(`word_eq_split::iterator::next`, `seq_eq_facet.cpp:415-426`). -/
+(`word_eq_split::iterator::next`). -/
 structure Branch (α σ S C I : Type) where
   subst : Option (Tok σ S C × Word σ S C)
   adds : List (Cstr α σ S C I)

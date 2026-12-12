@@ -9,7 +9,7 @@ Three rules of the nseq search add a length fact or a membership that
 bounds a length. This module proves them sound for the walk of
 `Constraint.lean`.
 
-* `seq-eq-position` (`eq_propagation::propagate`, `seq_eq_facet.cpp:351-371`)
+* `seq-eq-position` (`eq_propagation::propagate`, `seq_eq_facet.cpp`)
   reads the first active equation. If it has the shape `x·a·r₁ = p·b·r₂`,
   where `x` and `p` are sequence variables and `a` and `b` are units with
   distinct values (`m.are_distinct`), it adds `len(x) ≠ len(p)` with the
@@ -17,7 +17,7 @@ bounds a length. This module proves them sound for the walk of
   position. `lenW_ne_of_eq_units` is the step, for any prefixes before the
   units, and `WalkInv.eq_position` is the rule (O1).
 * `seq-mem-disjoint-letter-length` (`mem_propagation::propagate`,
-  `seq_mem_facet.cpp:610-646`) reads a disequation `x ≠ y` of two single
+  `seq_mem_facet.cpp`) reads a disequation `x ≠ y` of two single
   tokens with memberships `x ∈ c*` and `y ∈ c'*` (`star_letter`), where `c`
   and `c'` are different letters. It adds `len(x) + len(y) > 0` with the
   join of the dependencies of the three facts, and removes the
@@ -28,20 +28,22 @@ bounds a length. This module proves them sound for the walk of
   the length fact, so `WalkInv.disjoint_letter` holds for any dependency
   that contains the disequation's, and also when facts are dropped.
 * `seq-mem-length-bounds` (`mem_var_bounds_propagation::propagate`,
-  `seq_mem_facet.cpp:1937-2007`) reads, for each variable `x` of an active
+  `seq_mem_facet.cpp`) reads, for each variable `x` of an active
   membership, the bounds `lo ≤ len(x)` and `len(x) ≤ hi` that the
   arithmetic solver knows, and adds the membership `x ∈ Σ{lo,hi}` with the
   join of the dependencies of the bounds. `varBoundsRE` is the regex that
-  it builds, by the same cases, and `loopProper` is `mk_loop_proper`
-  (`seq_decl_plugin.cpp:1238-1255`). `L_varBoundsRE`: its words are those
+  it builds, by the same cases, and `loopProper` is
+  `seq_util::rex::mk_loop_proper`. `L_varBoundsRE`: its words are those
   whose length is within the bounds. `WalkInv.mem_length_bounds` is the
   rule.
-* The bounds are assumption literals. `lower_bound` and `upper_bound`
-  (`seq_nseq_ambient_context.h:31-61`) read a bound of the arithmetic
-  solver and return, as its dependency, a leaf for the literal
-  `len(x) ≥ lo` or `len(x) ≤ hi` itself (`add_conditional_dep`,
-  `seq_ambient_context.h:115-120`). A fact that its own dependency entails
-  keeps the walk invariant (`WalkInv.assume`).
+* The bounds are assumption literals.
+  `theory_nseq_ambient_context::lower_bound` and
+  `theory_nseq_ambient_context::upper_bound` (`seq_nseq_ambient_context.h`)
+  read a bound of the arithmetic solver and return, as its dependency, a
+  leaf for the literal `len(x) ≥ lo` or `len(x) ≤ hi` itself
+  (`ambient_context_i::add_conditional_dep`, `seq_ambient_context.h`). A
+  fact that its own dependency entails keeps the walk invariant
+  (`WalkInv.assume`).
 
 Modelling choices:
 
@@ -62,9 +64,9 @@ Modelling choices:
   `hi < lo` it skips the variable: that is an arithmetic conflict, left to
   the arithmetic solver. It marks each variable it handles (`m_done`), which
   only decides when the rule fires. The C++ adds the membership for a single
-  variable token; the lemma holds for any word. Without a bound the C++
-  joins a null dependency, and since any dependency is sound, the lemma
-  takes `dlo` and `dhi` as given.
+  variable token; the lemma holds for any word. The C++ joins the
+  dependency of each bound that it has; the lemma takes `dlo` and `dhi` as
+  given, so a missing bound may come with any dependency, `[]` included.
 * With proofs enabled, `lower_bound` and `upper_bound` also add each bound
   literal as a hypothesis of the proof (`add_premise(mk_hypothesis(bound))`),
   and the step `seq-mem-length-bounds` cites the proof of the membership
@@ -72,8 +74,8 @@ Modelling choices:
   from that premise: a proof checker must take them from the hypotheses,
   as `WalkInv.assume` does here.
 * The same loop of `mem_propagation::propagate` turns a disequation
-  `x ≠ "abc"` into the membership `x ∈ ∁{"abc"}` (`seq-mem-exclude-literal`,
-  lines 647-678). It is not a length rule: `MemRules.lean` models it
+  `x ≠ "abc"` into the membership `x ∈ ∁{"abc"}` (`seq-mem-exclude-literal`).
+  It is not a length rule: `MemRules.lean` models it
   (`WalkInv.exclude_literal`).
 -/
 namespace Z3SeqProofs.NSeq
@@ -110,7 +112,7 @@ theorem lenW_ne_of_eq_units (V : Asg σ S C I) {u₁ u₂ r₁ r₂ : Word σ S 
   rw [evalW_append, evalW_append] at h
   exact hab ((evalW_ch_cons_eq_iff V a b r₁ r₂).mp (List.append_inj h hl).2).1
 
-/-- `seq-eq-position` (O1, `seq_eq_facet.cpp:351-371`): the equation
+/-- `seq-eq-position` (O1, `eq_propagation::propagate`): the equation
 `x·a·r₁ = p·b·r₂` with distinct literals `a ≠ b` gives `len(x) ≠ len(p)`,
 with the dependency of the equation. -/
 theorem WalkInv.eq_position [EBA α σ] {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
@@ -193,7 +195,7 @@ theorem disjoint_letter_iff [EBA α σ] {T : Transitions α} {V : Asg σ S C I}
     (L_starLetter (hqx _ ((View.holds_memb (m := .brz) T qx _).mp hx)))
     (L_starLetter (hqy _ ((View.holds_memb (m := .brz) T qy _).mp hy)))⟩
 
-/-- `seq-mem-disjoint-letter-length` (O1, `seq_mem_facet.cpp:610-646`): the
+/-- `seq-mem-disjoint-letter-length` (O1, `mem_propagation::propagate`): the
 disequation `x ≠ y` gives `len(x) + len(y) > 0`, here with the dependency of
 the disequation joined with any `e` (the C++ joins the dependencies of the
 two memberships), and the disequation may then be dropped (`fs' ⊆ fs`). -/
@@ -217,7 +219,7 @@ theorem WalkInv.disjoint_letter [EBA α σ] {T : Transitions α} {V : Asg σ S C
 
 /-! ## `seq-mem-length-bounds` -/
 
-/-- `mk_loop_proper(r, lo, hi)` (`seq_decl_plugin.cpp:1238-1255`): `ε` for
+/-- `mk_loop_proper(r, lo, hi)` (`seq_util::rex::mk_loop_proper`): `ε` for
 `{0,0}`, `r` itself for `{1,1}`, and the loop `r{lo,hi}` otherwise. -/
 def loopProper (r : RE α) (lo hi : Nat) : RE α :=
   if lo = 0 ∧ hi = 0 then .eps
@@ -317,10 +319,10 @@ example [EBA α σ] :
     varBoundsRE (σ := σ) none (some 4) =
       some (.loop (SeqRegular.allChar (σ := σ)) 0 (some 4) : RE α) := rfl
 
-/-- `seq-mem-length-bounds` (O1, `seq_mem_facet.cpp:1937-2007`): the bounds
-`lo ≤ len(w)` and `len(w) ≤ hi`, as facts of the node with dependencies
-`dlo` and `dhi`, give `w ∈ varBoundsRE lo hi` with the dependency
-`dlo ++ dhi`. -/
+/-- `seq-mem-length-bounds` (O1, `mem_var_bounds_propagation::propagate`):
+the bounds `lo ≤ len(w)` and `len(w) ≤ hi`, as facts of the node with
+dependencies `dlo` and `dhi`, give `w ∈ varBoundsRE lo hi` with the
+dependency `dlo ++ dhi`. -/
 theorem WalkInv.mem_length_bounds [EBA α σ] {T : Transitions α} {V : Asg σ S C I}
     {D : List Λ} {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C}
     {lo hi : Option Nat} {dlo dhi : List Λ}

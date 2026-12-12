@@ -14,8 +14,8 @@ its obligations.
 
 A `Node` is what the rules read of a search node: its facts, with their
 dependencies, and the substitution log of its eq facet (`m_subst`, pushed
-by `apply_subst`, `seq_eq_facet.cpp:48-68`). A valuation is `Good` for the
-leaves `D` if it meets the skolem definitions and the literals of `D`.
+by `eq_facet::apply_subst`). A valuation is `Good` for the leaves `D` if it
+meets the skolem definitions and the literals of `D`.
 `rules ks sem Inv` are the semantic rules of an invariant `Inv V D`: a step
 keeps it at every good valuation, a split keeps it in some branch, and a
 conflict whose leaves lie in `D` excludes it. The rule lemmas of the other
@@ -27,24 +27,24 @@ the invariant (`refuted_iff`).
 
 ## The cache
 
-`cache_insert` (`stx_search_tree.h:881-903`) stores an `Entry`
-(`unsat_core_entry`, 662-666). Its literals are the constraints of the
-facets that contribute to the signature (`compute_constraints`, 706),
+`search_tree::cache_insert` (`stx_search_tree.h`) stores an `Entry`
+(`search_tree::unsat_core_entry`). Its literals are the constraints of the
+facets that contribute to the signature (`search_tree::compute_constraints`),
 keeping those whose dependency lies in the conflict dependency
-(`filter_by_conflict_dep`, 839-863), and its dependency is the conflict
+(`search_tree::filter_by_conflict_dep`), and its dependency is the conflict
 dependency. `vis` says which constraints contribute, so the entry `Covers`
 the node it is taken at: it lists every visible fact of the node whose
 dependency lies in its own. The constraint store compares literals by
 content: equations and disequations up to the orientation of their sides
-(`Cstr.Same`; `seq_eq_facet.cpp:105-108` and 998-1001), and memberships
-exactly (`seq_mem_facet.cpp:408-411`). `cache_lookup` (770) hits when a
-node holds every literal of an entry, and the dependency of the hit joins
-the entry's with those of the matching facts (`core_dependency`, 913):
-`Hit`. An entry is `Valid` if no valuation that meets the skolem
-definitions and its dependency satisfies all its literals, and a cache is
-valid (`CacheOK`) if all its entries are. A hit in a valid cache is a
-conflict of every invariant under which the visible facts hold
-(`hit_conflict`).
+(`Cstr.Same`; `eq_facet::equation::equals` and
+`deq_facet::disequation::equals`), and memberships exactly
+(`str_mem::equals`). `search_tree::cache_lookup` hits when a node holds
+every literal of an entry, and the dependency of the hit joins the entry's
+with those of the matching facts (`search_tree::core_dependency`): `Hit`.
+An entry is `Valid` if no valuation that meets the skolem definitions and
+its dependency satisfies all its literals, and a cache is valid
+(`CacheOK`) if all its entries are. A hit in a valid cache is a conflict
+of every invariant under which the visible facts hold (`hit_conflict`).
 
 ## The theorem
 
@@ -57,26 +57,30 @@ taken at, and is refuted relative to the log of that node (below).
 `NContract.contract` turns it into the contract of `Search`.
 
 `solve_valid` is the end-to-end theorem. `solve` starts with an empty cache
-(1492). Suppose that the facts and the log entries of the root are entailed
-by their own dependencies (`RootOK`), that the skolem table is
-well-ordered, and that the literals of the dependency read no skolem. If
-`solve` reports unsat, no valuation satisfies its dependency, so the
-conflict clause that `theory_nseq.cpp:1583-1590` builds from it is valid.
+(`search_tree::solve` clears `m_unsat_cores`). Suppose that the facts and
+the log entries of the root are entailed by their own dependencies
+(`RootOK`), that the skolem table is well-ordered, and that the literals of
+the dependency read no skolem. If `solve` reports unsat, no valuation
+satisfies its dependency, so the conflict clause that the
+`search_result::unsat` case of `theory_nseq::final_check_eh` builds from it
+(`theory_nseq::report_conflict`) is valid.
 
 ## Relative purity
 
 A refutation under `FullInv` does not make its entry valid, because the
 entry does not record the log. The log entry of a branch of
 `word_eq_split` carries the dependency of the split equation, with no
-literal for the decision (`seq_eq_facet.cpp:564-566`; pushed at 692 and
-743, and by `iterator::next` at 419). It holds inside its subtree but is
-not entailed by its dependency, and neither are the entries that
-propagation in the subtree pushes from the facts of the branch, such as
-those of `seq-eq-solve` (317). The search reads the log:
-`simplify_equation` eliminates the new equations of `reduce_eq` through it
-(`eliminate`, 135-158, called at 243 and 246). `K3` is a node that such a
-read refutes. Its entry is not valid, and it hits a node that is not
-refuted (`K3.naive_unsound`).
+literal for the decision (every branch of `word_eq_split::split` inherits
+`eq_dep`; `broadcast_subst` pushes the entry of the first branch of the
+two-variable and of the variable-block case, `word_eq_split::iterator::next`
+those of the other branches). It holds inside its subtree but is not
+entailed by its dependency, and neither are the entries that propagation
+in the subtree pushes from the facts of the branch, such as those of
+`seq-eq-solve`. The search reads the log: `eq_facet::simplify_equation`
+eliminates the new equations of `reduce_eq` through it
+(`eq_facet::eliminate`, called on both sides of each new equation). `K3`
+is a node that such a read refutes. Its entry is not valid, and it hits a
+node that is not refuted (`K3.naive_unsound`).
 
 So the obligation of an insertion is relative. The node an entry is taken
 at must be refuted under `RelInv T vis base`, where `base` is the node's
@@ -88,33 +92,35 @@ is one under `FullInv` too (`refuted_full_of_rel` in
 not record:
 
 * K1, invisible facts. The solver facet does not contribute to the
-  signature. An entailment it reports (`implies`,
-  `seq_solver_facet.cpp:330-342`) is counted as a hidden entailment
-  (#12027). An arithmetic conflict leaves the facet unsatisfied, and then
-  the node is not eligible (`cache_eligible`,
-  `stx_search_tree.h:683-692`). Either makes the node and its ancestors
-  impure (1212-1214, 1236-1238, 1285-1287), and impure nodes are not
-  inserted.
+  signature. An entailment it reports (`solver_facet::implies`) is counted
+  as a hidden entailment (#12027). An arithmetic conflict leaves the facet
+  unsatisfied, and then the node is not eligible
+  (`search_tree::cache_eligible`). Either makes the node and its ancestors
+  impure (`pure_out` in the three unsat branches of `search_tree::dfs`),
+  and impure nodes are not inserted.
 * K3, entries of the base log. A read of an entry of the root frame is
   sound, since the steps of the root's propagation keep its entries
   entailed (`RootOK.steps`). An entry pushed in the subtree of the cached
   node is tracked by `RelInv`. A read of an entry pushed above the cached
   node but below the root frame is neither (`K3.not_rel`).
-* K4, consumed facts. `simplify_equation` rewrites an equation in place to
-  its residual (`seq_eq_facet.cpp:221-224`), and then checks the element
-  equations that it split off (255-258, 262-265). A conflict there refutes
-  the node that propagation started from, but the engine takes the entry
-  at the node that propagation reached (`stx_search_tree.h:1210-1215`),
-  which no longer holds the consumed equation (`K4.reached_unsound`).
+* K4, consumed facts. `eq_facet::simplify_equation` rewrites an equation
+  in place to its residual (`seq-eq-reduce`), and then checks the element
+  equations that it split off (its `are_distinct` and `literal_if_false`
+  exits). A conflict there refutes the node that propagation started from,
+  but the engine takes the entry at the node that propagation reached (the
+  `simplify_result::conflict` branch of `search_tree::dfs`), which no
+  longer holds the consumed equation (`K4.reached_unsound`).
 * K5, stale views. The mem facet registers a view of every single-variable
-  membership (`m_vw.add`, `seq_mem_facet.cpp:316`). `remove`, `replace`
-  and `apply_subst` (321-365) deactivate the membership but leave its view
-  until the scope that added it is popped, whereas `clone` registers only
-  the views of active memberships (367-376). The view-witness conflicts
-  read the views (cores at 745 and 945). As facts, the views would be
-  copies of memberships that the signature does not list. A conflict that
-  reads a live copy can read its membership instead, but one that reads a
-  stale copy reads an invisible fact, as in K1.
+  membership (`m_vw.add` in `mem_facet::add`). `mem_facet::remove`,
+  `mem_facet::replace` and `mem_facet::apply_subst` deactivate the
+  membership but leave its view until the scope that added it is popped,
+  whereas `mem_facet::clone` registers only the views of active
+  memberships. The view-witness conflicts read the views (the
+  `view_witness::core` of the regex pre-check and of the witness
+  extraction in `mem_propagation::propagate`). As facts, the views would
+  be copies of memberships that the signature does not list. A conflict
+  that reads a live copy can read its membership instead, but one that
+  reads a stale copy reads an invisible fact, as in K1.
 
 The engine detects only K1. By the audit of what the rules read, the C++
 meets `NContract.insert` in runs without K3, K4 and K5, and in a run with
@@ -129,9 +135,9 @@ conflict of the kind of K4 or K5.
   is the visibility of the C++, in which the facts of the solver facet are
   the invisible ones.
 * `Lookup` may miss hits, since only the hits it reports matter for
-  soundness. The C++ misses most: `try_rewatch` (746-761) compares the
-  literals of an entry with the facts of the node by pointer (753), and
-  the store holds copies, so only entries with a single literal hit.
+  soundness. The C++ misses most: `search_tree::try_rewatch` compares the
+  literals of an entry with the facts of the node by pointer, and the store
+  holds copies, so only entries with a single literal hit.
 * The facet of `str.contains` disequations and the views of the mem facet
   are not modelled.
 -/
@@ -567,26 +573,28 @@ end K3
 
 /-! ## K4: a conflict on a consumed fact is cached at the node reached
 
-`simplify_equation` rewrites the equation `c₀·x₀ = c₁·x₁` of `pre` in
-place to its residual `x₀ = x₁` (`seq_eq_facet.cpp:221-224`), and then
-checks the element equation `c₀ = c₁` that `reduce_eq` split off. The
-literal `0`, `c₀ ≠ c₁`, makes it false (`literal_if_false`, 262-265), and
-the conflict dependency joins the equation's dependency `[]` with the
-leaf of the literal (264). So propagation reaches `post`, which holds only
-the residual, and reports the conflict `[0]`. This refutes `pre`, as
-`Search.Contract` asks, but the engine takes the entry at `post`
-(`stx_search_tree.h:1210-1215`): the residual with the dependency `[0]`.
-The entry is not valid, and it hits `post`, which is not refuted. An entry
-taken at `pre` would be valid (`pre_rel`).
+`eq_facet::simplify_equation` rewrites the equation `c₀·x₀ = c₁·x₁` of
+`pre` in place to its residual `x₀ = x₁` (`seq-eq-reduce`), and then checks
+the element equation `c₀ = c₁` that `reduce_eq` split off. The literal
+`0`, `c₀ ≠ c₁`, makes it false (the `literal_if_false` exit of
+`simplify_equation`), and the conflict dependency joins the equation's
+dependency `[]` with the leaf of the literal (the `mk_join` of that exit).
+So propagation reaches `post`, which holds only the residual, and reports
+the conflict `[0]`. This refutes `pre`, as `Search.Contract` asks, but the
+engine takes the entry at `post` (the `simplify_result::conflict` branch
+of `search_tree::dfs`): the residual with the dependency `[0]`. The entry
+is not valid, and it hits `post`, which is not refuted. An entry taken at
+`pre` would be valid (`pre_rel`).
 
 The harm needs the consumed fact not to be entailed by its dependency
 (`pre_not_rootOK`), as the facts of a branch of a split are not: they
 carry the dependency of the split and no literal for the decision. If it
 were entailed, the conflict dependency alone would be inconsistent, and
-every entry with it valid. The same holds for the other exit, `are_distinct`
-(255-258), whose element equation the log rewrote (243, 246): in the C++
-the heads of the equation are not distinct literals, or `reduce_eq` would
-have reported a clash (208). -/
+every entry with it valid. The same holds for the other exit,
+`are_distinct`, whose element equation the log rewrote
+(`eq_facet::eliminate`): in the C++ the heads of the equation are not
+distinct literals, or `reduce_eq` would have reported a clash
+(`seq-eq-clash`). -/
 
 namespace K4
 

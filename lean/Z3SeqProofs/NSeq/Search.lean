@@ -4,52 +4,56 @@
 `search_tree` (`src/util/stx_search_tree.h`) is the depth-first search that
 nseq runs on a node: a set of facts with their dependencies. This module
 models the search and proves it sound. When `solve()` returns unsat, the
-dependency of the root (`m_root->conflict_dep()`, which
-`theory_nseq.cpp:1583-1590` turns into a conflict clause) refutes the root.
-The model is generic in the nodes, the dependency leaves and the cache.
-`Soundness.lean` instantiates it with the nseq rules.
+dependency of the root (`m_root->conflict_dep()`, which the
+`search_result::unsat` case of `theory_nseq::final_check_eh` turns into a
+conflict clause) refutes the root. The model is generic in the nodes, the
+dependency leaves and the cache. `Soundness.lean` instantiates it with the
+nseq rules.
 
 ## The engine
 
-`dfs` (1161-1297) works on one mutable node, `m_root`:
+`search_tree::dfs` works on one mutable node, `m_root`:
 
-1. Limits. Past `m_max_nodes`, or when `inc()` fails, the result is unknown
-   (1164-1167). At the raw depth `m_max_raw_dfs_depth` it is a cutoff
-   (1168-1169).
-2. Propagation (1193-1194). `propagate_to_fixpoint` (1048-1072) runs the
-   propagation plugins to a fixed point. A plugin reports a conflict with
-   `set_conflict` (454-469), which also pushes the dependency onto the
-   node's vector `m_conflict_deps`.
-3. Cache lookup (1196-1203). A hit sets a conflict with the dependency of
-   the matched entry.
-4. Verdict (1207-1222). Canceled gives unknown. A conflict gives unsat, and
-   it is inserted into the cache unless it was a hit. Satisfied gives sat.
-   At the depth bound the result is a cutoff.
-5. Extension (`extend_node`, 1080-1142). The split plugins are offered the
-   node at increasing cost. The first that commits applies its first branch
-   and returns an iterator for the others. A split plugin may report a
-   conflict instead (1095, 1126), which is inserted (1231-1239). Without a
-   split the result is sat or unknown (1227-1246).
-6. Children (1248-1274). Each branch is explored at depth `depth` if its
-   edge is a progress edge and at `depth + 1` otherwise, and then popped. A
-   sat child ends the loop. A cutoff or unknown child sets a flag, and so
-   does an iterator that gave up.
-7. Aggregation (1275-1290). Canceled gives unknown. Otherwise the cutoff
-   flag gives a cutoff, then the unknown flag gives unknown, and else the
-   node is unsat. Its dependency is then the join of the whole vector
-   `m_conflict_deps` (1281-1284), and the node is inserted.
+1. Limits. Past `m_max_nodes`, or when `inc()` fails, the result is unknown.
+   At the raw depth `m_max_raw_dfs_depth` it is a cutoff.
+2. Propagation. `search_tree::propagate_to_fixpoint` runs the propagation
+   plugins to a fixed point. A plugin reports a conflict with the node's
+   `set_conflict`, which also pushes the dependency onto the node's vector
+   `m_conflict_deps`.
+3. Cache lookup (`search_tree::cache_lookup`). A hit sets a conflict with
+   the dependency of the matched entry.
+4. Verdict (the cases after the lookup). Canceled gives unknown. A conflict
+   gives unsat, and it is inserted into the cache unless it was a hit.
+   Satisfied gives sat. At the depth bound the result is a cutoff.
+5. Extension (`search_tree::extend_node`). The split plugins are offered
+   the node at increasing cost. The first that commits applies its first
+   branch and returns an iterator for the others. A split plugin may report
+   a conflict instead (the `is_conflict()` checks of `extend_node`), which
+   is inserted (the conflict case of the `!has_children` branch of `dfs`).
+   Without a split the result is sat or unknown (the other cases there).
+6. Children (the `have_branch` loop of `dfs`). Each branch is explored at
+   depth `depth` if its edge is a progress edge and at `depth + 1`
+   otherwise, and then popped. A sat child ends the loop. A cutoff or
+   unknown child sets a flag, and so does an iterator that gave up.
+7. Aggregation (after the loop). Canceled gives unknown. Otherwise the
+   cutoff flag gives a cutoff, then the unknown flag gives unknown, and
+   else the node is unsat. Its dependency is then the join of the whole
+   vector `m_conflict_deps` (`joined`), and the node is inserted.
 
-`solve` (1482-1540) clears the cache and the vector, then calls `dfs(0)`
-with growing depth bounds while the result is a cutoff (1504-1533). The
-root's propagation is not scoped, so each round starts from the node that
-the previous round propagated to. The first bound is at least 1 (575,
-1345) and the raw bound is 3000 (567), so a round that ends in a cutoff
-has propagated the root without a conflict and split it.
+`search_tree::solve` clears the cache and the vector, then calls `dfs(0)`
+with growing depth bounds while the result is a cutoff (its `depth_bound`
+loop). The root's propagation is not scoped, so each round starts from the
+node that the previous round propagated to. The first bound is at least 1
+(`m_min_search_depth` starts at 1, and `search_tree::set_min_search_depth`
+clamps it to at least 1) and the raw bound `m_max_raw_dfs_depth` is 3000,
+so a round that ends in a cutoff has propagated the root without a
+conflict and split it.
 
-`theory_nseq` calls `solve` once in a final check (1427), and possibly
-again (1438, 1442) after checks of conversions and fixed lengths that can
-change the root. The theorem is about one call, from the root it starts
-at.
+`theory_nseq` calls `solve` once in a final check (`final_check_eh`), and
+possibly again after checks of conversions and fixed lengths
+(`theory_nseq::check_stoi_coherence`, `theory_nseq::check_fixed_lengths`)
+that can change the root. The theorem is about one call, from the root it
+starts at.
 
 ## The model
 
@@ -66,16 +70,17 @@ in it, and the run is a derivation of `Solve`. That derivation is built from
   of `m_conflict_deps`. `Out` adds the result, the dependency `dep` that the
   call reports, and `core`, the leaves its refutation needs.
 * `Insert` may leave the cache unchanged. This covers the conflicts that are
-  not cached: impure ones (`cache_eligible` at 683-692, the hidden
-  entailments at 1176-1185), and all of them while proofs are tracked
-  (`cache_insert`, 881-903).
-* `Lookup` reads the set of entries. `try_rewatch` (746-761) moves only
+  not cached: impure ones (`search_tree::cache_eligible`, the hidden
+  entailments that `own_hidden` counts in `dfs`), and all of them while
+  proofs are tracked (`search_tree::cache_insert`).
+* `Lookup` reads the set of entries. `search_tree::try_rewatch` moves only
   watches, so it leaves the set unchanged.
 * `Extend` gives the branches that the loop explored, in order, and a flag
   `gaveUp`. The flag is clear only if the loop exhausted the iterator. It
-  is set when the iterator gave up (1272-1273), and it may be set when a
-  sat child (1261-1264) or the limit (1145-1146) ended the loop, since the
-  verdict is then sat or unknown anyway.
+  is set when the iterator gave up (the `gave_up()` check of the loop), and
+  it may be set when a sat child (the `break` of the loop) or the limit
+  (the `inc()` check of `search_tree::advance_iter`) ended the loop, since
+  the verdict is then sat or unknown anyway.
 * `limit`, `splitLimit` and `Solve.limit` are the exits on the node budget
   and the resource limit, and `raw` is the raw depth bound. A cancellation
   can arrive between a conflict and the check of the limit, so `limit` lets
@@ -101,16 +106,18 @@ node with `core ⊆ dep ⊆ acc`. `Solve.unsat` lifts this to the rounds of
 
 A conflict need not refute the node that propagation reached: a plugin may
 consume a fact before it reports the conflict that the fact gives (K4 in
-`Soundness.lean`). The engine inserts that node (1210-1215), so the
-contract asks insertion to keep the cache valid whatever node it is given,
-rather than only for refuted nodes. An instance discharges it from the run
+`Soundness.lean`). The engine inserts that node (the
+`simplify_result::conflict` branch of `search_tree::dfs`), so the contract
+asks insertion to keep the cache valid whatever node it is given, rather
+than only for refuted nodes. An instance discharges it from the run
 (`NContract.insert` in `Soundness.lean`).
 
 ## Observations
 
-* The comment at 458-466 says that an aggregate conflict adds nothing to
-  `m_conflict_deps`, but 1284 pushes `joined`. This adds no leaves, so the
-  model leaves `acc` as it is.
+* The comment in the node's `set_conflict` says that an aggregate conflict
+  adds nothing to `m_conflict_deps`, but the aggregation in
+  `search_tree::dfs` calls it with `joined`, which it pushes. This adds no
+  leaves, so the model leaves `acc` as it is.
 * The dependency of an aggregate is the join of the whole vector, which may
   hold leaves of earlier rounds and of siblings in other subtrees. The proof
   shows that the cores of the failed children suffice (`core ⊆ dep`).
@@ -225,8 +232,9 @@ structure Out (Λ C : Type) where
 /-- An outcome without a dependency. -/
 def Out.stop (r : Res) (st : St Λ C) : Out Λ C := ⟨r, st, [], []⟩
 
-/-- The loop over the children: the state, the flags (1248-1249, and the
-sat break at 1261-1264), and the cores of the unsat children. -/
+/-- The loop over the children: the state, the flags (`saw_depth_cutoff`
+and `saw_unknown` of `search_tree::dfs`, and its sat break), and the cores
+of the unsat children. -/
 structure Agg (Λ C : Type) where
   st : St Λ C
   sat : Bool
@@ -237,7 +245,8 @@ structure Agg (Λ C : Type) where
 /-- Before the first child. -/
 def Agg.init (st : St Λ C) : Agg Λ C := ⟨st, false, false, false, []⟩
 
-/-- Record the outcome of a child (1261-1270). -/
+/-- Record the outcome of a child (the tests of its result `cr` in the loop
+of `search_tree::dfs`). -/
 def Agg.add (a : Agg Λ C) (o : Out Λ C) : Agg Λ C where
   st := o.st
   sat := a.sat || decide (o.res = .sat)
@@ -245,13 +254,13 @@ def Agg.add (a : Agg Λ C) (o : Out Λ C) : Agg Λ C where
   unk := a.unk || decide (o.res = .unknown)
   core := if o.res = .unsat then a.core ++ o.core else a.core
 
-/-- The verdict after the loop (1275-1279). `g` says that the loop stopped
-early. -/
+/-- The verdict after the loop of `search_tree::dfs`. `g` says that the
+loop stopped early. -/
 def Agg.verdict (a : Agg Λ C) (g : Bool) : Res :=
   if a.sat then .sat else if a.cut then .cutoff else if a.unk || g then .unknown else .unsat
 
 /-- The depth of a child: the same for a progress edge, one more otherwise
-(1259). -/
+(`search_tree::edge::is_progress` in the recursive call of `dfs`). -/
 def childDepth (d : Nat) (p : Bool) : Nat := if p then d else d + 1
 
 theorem Agg.verdict_eq_unsat {a : Agg Λ C} {g : Bool} :
@@ -321,59 +330,68 @@ mutual
 /-- One call of `dfs` at depth `d`, with depth bound `b`, from the state
 `st` on the node `n`. -/
 inductive Dfs (E : Engine N Λ C) (b : Nat) : Nat → St Λ C → N → Out Λ C → Prop where
-  /-- The node budget or the resource limit (1164-1167, 1207, 1228). A
-  conflict may have been recorded before the limit was noticed. -/
+  /-- The node budget or the resource limit (the checks on entry to
+  `search_tree::dfs`, and its `is_canceled()` cases after the lookup and
+  after `extend_node`). A conflict may have been recorded before the limit
+  was noticed. -/
   | limit {d : Nat} {st : St Λ C} {n : N} (extra : List Λ) :
       Dfs E b d st n (.stop .unknown ⟨st.cache, st.acc ++ extra⟩)
-  /-- The raw depth bound (1168-1169). -/
+  /-- The raw depth bound (`search_tree::m_max_raw_dfs_depth`). -/
   | raw {d : Nat} {st : St Λ C} {n : N} : Dfs E b d st n (.stop .cutoff st)
-  /-- A conflict in propagation (1210-1215). -/
+  /-- A conflict in propagation (the `simplify_result::conflict` branch of
+  `search_tree::dfs`). -/
   | conflict {d : Nat} {st : St Λ C} {n n' : N} {c : List Λ} {K : C} :
       E.Propagate n (.conflict n' c) → E.Insert st.cache n' c K →
       Dfs E b d st n ⟨.unsat, ⟨K, st.acc ++ c⟩, c, c⟩
-  /-- Propagation satisfied the node (1216-1219). -/
+  /-- Propagation satisfied the node (the `simplify_result::satisfied`
+  branch of `search_tree::dfs`). -/
   | satisfied {d : Nat} {st : St Λ C} {n n' : N} :
       E.Propagate n (.satisfied n') → Dfs E b d st n (.stop .sat st)
-  /-- A cache hit (1196-1203). It is not inserted again. -/
+  /-- A cache hit (`search_tree::cache_lookup`). It is not inserted again. -/
   | hit {d : Nat} {st : St Λ C} {n n' : N} {h : List Λ} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' (some h) →
       Dfs E b d st n ⟨.unsat, ⟨st.cache, st.acc ++ h⟩, h, h⟩
-  /-- The depth bound (1220-1221). -/
+  /-- The depth bound (the check of `search_tree::m_depth_bound` in `dfs`). -/
   | cutoff {d : Nat} {st : St Λ C} {n n' : N} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → b ≤ d →
       Dfs E b d st n (.stop .cutoff st)
-  /-- A split conflict (1231-1239). -/
+  /-- A split conflict (the conflict case of the `!has_children` branch of
+  `search_tree::dfs`). -/
   | extConflict {d : Nat} {st : St Λ C} {n n' : N} {c : List Λ} {K : C} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → d < b →
       E.Extend n' (.conflict c) → E.Insert st.cache n' c K →
       Dfs E b d st n ⟨.unsat, ⟨K, st.acc ++ c⟩, c, c⟩
-  /-- No split (1240-1245). -/
+  /-- No split (the satisfied and unknown cases of the `!has_children`
+  branch of `search_tree::dfs`). -/
   | extNone {d : Nat} {st : St Λ C} {n n' : N} {s : Bool} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → d < b →
       E.Extend n' (.none s) → Dfs E b d st n (.stop (if s then .sat else .unknown) st)
-  /-- The children were explored, and the node is not unsat (1248-1279). -/
+  /-- The children were explored, and the node is not unsat (the
+  `have_branch` loop of `search_tree::dfs` and its verdict). -/
   | split {d : Nat} {st : St Λ C} {n n' : N} {cs : List (N × Bool)} {g : Bool}
       {a : Agg Λ C} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → d < b →
       E.Extend n' (.split cs g) → Children E b d cs (.init st) a → a.verdict g ≠ .unsat →
       Dfs E b d st n (.stop (a.verdict g) a.st)
-  /-- Every child failed (1280-1288). The dependency is the join of the
-  whole vector. -/
+  /-- Every child failed (the unsat case after the loop of
+  `search_tree::dfs`). The dependency is the join of the whole vector. -/
   | splitUnsat {d : Nat} {st : St Λ C} {n n' : N} {cs : List (N × Bool)} {g : Bool}
       {a : Agg Λ C} {K : C} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → d < b →
       E.Extend n' (.split cs g) → Children E b d cs (.init st) a → a.verdict g = .unsat →
       E.Insert a.st.cache n' a.st.acc K →
       Dfs E b d st n ⟨.unsat, ⟨K, a.st.acc⟩, a.st.acc, a.core⟩
-  /-- The children were explored, and the limit was reached (1276). -/
+  /-- The children were explored, and the limit was reached (the
+  `is_canceled()` test after the loop of `search_tree::dfs`). -/
   | splitLimit {d : Nat} {st : St Λ C} {n n' : N} {cs : List (N × Bool)} {g : Bool}
       {a : Agg Λ C} :
       E.Propagate n (.proceed n') → E.Lookup st.cache n' none → d < b →
       E.Extend n' (.split cs g) → Children E b d cs (.init st) a →
       Dfs E b d st n (.stop .unknown a.st)
 
-/-- The loop over the children of a node at depth `d` (1254-1274), from the
-aggregate `a` to `a'`. A sat child ends it. -/
+/-- The loop over the children of a node at depth `d` (the `have_branch`
+loop of `search_tree::dfs`), from the aggregate `a` to `a'`. A sat child
+ends it. -/
 inductive Children (E : Engine N Λ C) (b : Nat) :
     Nat → List (N × Bool) → Agg Λ C → Agg Λ C → Prop where
   | nil {d : Nat} {a : Agg Λ C} : Children E b d [] a a
@@ -387,12 +405,12 @@ inductive Children (E : Engine N Λ C) (b : Nat) :
 
 end
 
-/-- The rounds of `solve` (1504-1533) for the depth bounds `bs`, from the
+/-- The rounds of `search_tree::solve` for the depth bounds `bs`, from the
 state `st` on the root `n`. -/
 inductive Solve (E : Engine N Λ C) : List Nat → St Λ C → N → Out Λ C → Prop where
   /-- The bounds are exhausted. -/
   | stop {st : St Λ C} {n : N} : Solve E [] st n (.stop .cutoff st)
-  /-- The resource limit (1505-1508). -/
+  /-- The resource limit (the `inc()` check in the loop of `solve`). -/
   | limit {bs : List Nat} {st : St Λ C} {n : N} : Solve E bs st n (.stop .unknown st)
   /-- A round that ends the loop. -/
   | done {b : Nat} {bs : List Nat} {st : St Λ C} {n : N} {o : Out Λ C} :

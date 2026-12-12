@@ -5,13 +5,12 @@ import Z3SeqProofs.CofactorTargets
 # Reach views over a cofactor function
 
 A view `View(q, t)` of the nseq solver constrains a string `u` to drive the
-regex state `q` to the state `t` (`seq_view.h:21-32`). States are regex ASTs
-and targets are compared by identity, so a reach view depends on the step
-function, not only on languages: stored views step with
-`live_states::step` (`seq_regex_live.cpp:291-305`), which takes the target
-of the *first* cofactor whose guard holds (`step`, `stepWord`, `ReachB`).
-A membership view (`t` absent) only needs the language of the reached
-state.
+regex state `q` to the state `t` (the abstract of `seq_view.h`). States are
+regex ASTs and targets are compared by identity, so a reach view depends on
+the step function, not only on languages: stored views step with
+`live_states::step`, which takes the target of the *first* cofactor whose
+guard holds (`step`, `stepWord`, `ReachB`). A membership view (`t` absent)
+only needs the language of the reached state.
 
 The cofactors are `derivative_cofactors` in Brzozowski mode, cached per
 regex (`get_cached_cofactors`), so one cofactor function `cofs` models them
@@ -20,24 +19,24 @@ hypotheses (`CofsSound`, `CofsComplete`, `GuardsFunctional`, `BotSink`,
 `CofsNoBot`), which `z3CofsS` meets (`z3CofsS_contract`):
 
 * Theorem [View] for first-match views (`viewB`);
-* `mem_split` (`seq_mem_facet.cpp:1372-1601`): a membership or reach
-  constraint on `u ++ v` splits at a state that is live for the view
-  (`LiveFor`, the `mark_live` search of `seq_regex_live.cpp:108-197`),
-  once (`live_split_mem`, `live_split_reach`) or along a chain of views
-  (`chain_mem`, `chain_reach`), and the chains are sound
-  (`chain_sound_mem`, `chain_sound_reach`); a completed search enumerates
-  every split state (`split_mem_enum`, `split_reach_enum`);
-* `mem_char_split` (`seq_mem_facet.cpp:1309-1370`): the cofactor branches
-  are exhaustive and sound, and no cofactor at all is a conflict
-  (`char_split_*`);
+* `mem_split` (`seq_mem_facet.cpp`): a membership or reach constraint on
+  `u ++ v` splits at a state that is live for the view (`LiveFor`, the
+  `mark_live` search of `seq_regex_live.cpp`), once (`live_split_mem`,
+  `live_split_reach`) or along a chain of views (`chain_mem`,
+  `chain_reach`), and the chains are sound (`chain_sound_mem`,
+  `chain_sound_reach`); a completed search enumerates every split state
+  (`split_mem_enum`, `split_reach_enum`);
+* `mem_char_split` (`mem_char_split::split`,
+  `mem_char_split::iterator::next`): the cofactor branches are exhaustive
+  and sound, and no cofactor at all is a conflict (`char_split_*`);
 * the light-Antimirov reachability `ReachA` of `seq::monadic` (`viewA`,
   `chain_memA`), which agrees with first-match reachability on functional
   guards (`reachA_iff_reachB`), and with `AutReaches` and `iterDerivative`
   on the linear form of `sder` (`reachA_LF_iff_iterDerivative`).
 
 A stored reach target is never `∅` (`GReach.ne_bot`): split roots are not
-`∅` and the search never adds an `∅` state (`seq_regex_live.cpp:154`,
-`z3CofsS_noBot`).
+`∅` and the search never adds an `∅` state (the `is_empty` test of
+`expand_state`, `z3CofsS_noBot`).
 -/
 namespace Z3SeqProofs.NSeq
 
@@ -174,8 +173,9 @@ theorem viewB {cofs : RE α → List (α × RE α)} (hs : CofsSound (σ := σ) c
 
 `live_states::step` rewrites each guard at the element and gives up with
 `null` on the first guard it can decide neither way. The callers then skip a
-reach view, and step a membership view with `mk_derivative` instead
-(`seq_mem_facet.cpp:1351-1352`, `mem_split::der_elem` at 1388-1407). -/
+reach view, and step a membership view with `mk_derivative` instead (the
+loop over the leading elements in `mem_char_split::split`, and
+`mem_split::der_elem`). -/
 
 /-- `live_states::step` with the guard evaluator `ev` at the element. -/
 def stepO (ev : α → Option Bool) : List (α × RE α) → Option (RE α)
@@ -233,8 +233,8 @@ theorem stepM_correct {cofs : RE α → List (α × RE α)} (hs : CofsSound (σ 
 
 /-! ## The cofactor graph
 
-`expand_state` (`seq_regex_live.cpp:144-162`) adds an edge from `r` to the
-target of every cofactor of `r` other than `∅`, whatever its guard, and
+`expand_state` (`seq_regex_live.cpp`) adds an edge from `r` to the target
+of every cofactor of `r` other than `∅`, whatever its guard, and
 `mark_live` marks the states that reach an accepting one. -/
 
 /-- The cofactors of `∅` are empty: `get_cofactors_rec` drops `∅` leaves. -/
@@ -283,7 +283,7 @@ theorem GReach.ne_bot {cofs : RE α → List (α × RE α)} {r s : RE α}
 /-- `s` is live for a view rooted at `q` whose accepting states are `acc`:
 the search reaches it, and it reaches an accepting state. Membership views
 accept the states that may be nullable (`nullable(id) != 0`), reach views
-their target (`seq_regex_live.cpp:108-113`). -/
+their target (`accepting` in `seq_regex_live.cpp`). -/
 def LiveFor (cofs : RE α → List (α × RE α)) (acc : RE α → Prop) (q s : RE α) : Prop :=
   GReach cofs q s ∧ ∃ f, GReach cofs s f ∧ acc f
 

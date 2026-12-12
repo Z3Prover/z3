@@ -4,22 +4,23 @@ import Z3SeqProofs.NSeq.LetterCount
 /-!
 # Length refutations from `rex::info`
 
-`seq_util::rex::info` (`mk_info_rec`, `seq_decl_plugin.cpp:1765-1890`, and
-the combinators at 1918-2094) computes, for each regex, its nullability and a
-length abstraction `len_abs` (`LenAbs.lean`). Three steps use the length
-abstraction:
+`seq_util::rex::info` (`seq_util::rex::mk_info_rec` and the combinators of
+`info`, from `info::star` to `info::loop`, in `seq_decl_plugin.cpp`)
+computes, for each regex, its nullability and a length abstraction `len_abs`
+(`LenAbs.lean`). Three steps use the length abstraction:
 
-* The min- and max-length lemmas of the mem facet
-  (`seq_mem_facet.cpp:687-709`). An active plain membership `s ∈ R` adds
-  `len(s) ≥ re.min_length(R)` if the bound is positive, and
-  `len(s) ≤ re.max_length(R)` if the bound is below `UINT_MAX`, both with the
-  membership's dependency. `re.min_length` and `re.max_length` are the bounds
-  of `info` (`seq_decl_plugin.cpp:1181-1189`).
-* `can_be_member` (`seq_decl_plugin.cpp:933-940`), which the rewriter uses to
-  rewrite `str.in_re s R` to `false` (`seq_rewriter.cpp:4235`). The lengths of
-  `s` have the shape `cst + g·k` (`str.length_shape`); if none of them has a
-  residue that the abstraction of `R` admits, `s ∉ R`.
-* `mem_parikh_split` (`seq_mem_facet.cpp:2011-2069`, off by default: the
+* The min- and max-length lemmas of the mem facet (`seq-mem-min-length` and
+  `seq-mem-max-length` in `mem_propagation::propagate`, `seq_mem_facet.cpp`).
+  An active plain membership `s ∈ R` adds `len(s) ≥ re.min_length(R)` if the
+  bound is positive, and `len(s) ≤ re.max_length(R)` if the bound is below
+  `UINT_MAX`, both with the membership's dependency. `re.min_length` and
+  `re.max_length` are the bounds of `info` (`seq_util::rex::min_length`,
+  `seq_util::rex::max_length`).
+* `seq_util::can_be_member`, which the rewriter uses to rewrite
+  `str.in_re s R` to `false` (in `seq_rewriter::mk_str_in_regexp`). The
+  lengths of `s` have the shape `cst + g·k` (`str.length_shape`); if none of
+  them has a residue that the abstraction of `R` admits, `s ∉ R`.
+* `mem_parikh_split::split` (`seq_mem_facet.cpp`, off by default: the
   parameter `seq.mem_parikh`). It meets the abstractions of the memberships of
   one variable; an empty meet is a conflict whose dependency joins theirs.
 
@@ -321,8 +322,7 @@ theorem nl_sound [EBA α σ] (r : ZRE α σ) :
 
 /-! ## Lengths -/
 
-/-- The length abstraction of `info` (`mk_info_rec`,
-`seq_decl_plugin.cpp:1765-1890`). -/
+/-- The length abstraction of `info` (`seq_util::rex::mk_info_rec`). -/
 def infoLen : ZRE α σ → LenAbs
   | .empty => LenAbs.bounds uintMax 0
   | .all => LenAbs.bounds 0 uintMax
@@ -548,7 +548,7 @@ def varToks : Word σ S C → List S
   | .ch _ :: w => varToks w
   | .var x :: w => x :: varToks w
 
-/-- `str.length_shape` (`seq_decl_plugin.cpp:1149-1179`): the number of units,
+/-- `str.length_shape` (`seq_util::str::length_shape`): the number of units,
 and the gcd of the multiplicities of the other leaves. -/
 def lengthShape [DecidableEq S] (w : Word σ S C) : Nat × Nat :=
   (numCh w, ((varToks w).eraseDups.map fun x => (varToks w).count x).foldl Nat.gcd 0)
@@ -622,9 +622,9 @@ theorem lenW_shape [DecidableEq S] (V : Asg σ S C I) (w : Word σ S C) :
 
 /-! ## `can_be_member` -/
 
-/-- `can_be_member(r, seq)` (`seq_decl_plugin.cpp:933-940`): `false` if no
-length of the shape of `seq` has a residue that the abstraction of `r`
-admits. -/
+/-- `can_be_member(seq, r)` (`seq_util::can_be_member`; `canBeMember` takes
+`r` first): `false` if no length of the shape of `seq` has a residue that
+the abstraction of `r` admits. -/
 def canBeMember [DecidableEq S] (z : ZRE α σ) (w : Word σ S C) : Bool :=
   if (infoLen z).period ≤ 1 then true
   else LenAbs.residueReachable (infoLen z).period (infoLen z).res (lengthShape w).1
@@ -642,8 +642,8 @@ theorem canBeMember_sound [DecidableEq S] [EBA α σ] {z : ZRE α σ} (hf : Fits
     rw [hk'] at h3
     exact LenAbs.residueReachable_sound (by omega) h3
 
-/-- The rewrite of `str.in_re s r` to `false` (`seq_rewriter.cpp:4235`) is
-sound: no value of `s` is in `L(r)`. -/
+/-- The rewrite of `str.in_re s r` to `false` (the `can_be_member` check of
+`seq_rewriter::mk_str_in_regexp`) is sound: no value of `s` is in `L(r)`. -/
 theorem not_L_of_canBeMember [DecidableEq S] [EBA α σ] {z : ZRE α σ} (hf : Fits z)
     (V : Asg σ S C I) {w : Word σ S C} (h : canBeMember z w = false) : ¬ z.L (evalW V w) :=
   fun hl => by
@@ -681,7 +681,7 @@ theorem mem_len_of_holds [EBA α σ] {T : Transitions α} {V : Asg σ S C I} {w 
 
 end LengthAbs
 
-/-- The min-length lemma of the mem facet (O1, `seq_mem_facet.cpp:687-709`): a
+/-- The min-length lemma of the mem facet (O1, `seq-mem-min-length`): a
 membership `w ∈ memb q` whose Z3 regex is `z` gives `len(w) ≥ re.min_length(z)`
 with the membership's dependency. The C++ adds it when the bound is
 positive. -/
@@ -701,7 +701,7 @@ theorem WalkInv.mem_min_length [EBA α σ] {T : Transitions α} {V : Asg σ S C 
   · obtain ⟨h1, _, _⟩ := LengthAbs.mem_len_of_holds hqz hf (hps _ List.mem_cons_self)
     exact h1
 
-/-- The max-length lemma of the mem facet (O1, `seq_mem_facet.cpp:687-709`): a
+/-- The max-length lemma of the mem facet (O1, `seq-mem-max-length`): a
 membership `w ∈ memb q` whose Z3 regex is `z` gives `len(w) ≤ re.max_length(z)`
 when the bound is not `UINT_MAX`. -/
 theorem WalkInv.mem_max_length [EBA α σ] {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
@@ -721,9 +721,8 @@ theorem WalkInv.mem_max_length [EBA α σ] {T : Transitions α} {V : Asg σ S C 
   · obtain ⟨_, h2, _⟩ := LengthAbs.mem_len_of_holds hqz hf (hps _ List.mem_cons_self)
     exact h2.resolve_left hhi
 
-/-- The conflict of `mem_parikh_split` (O3, `seq_mem_facet.cpp:2011-2069`):
-memberships of one word whose dependencies lie in `D` cannot have an empty
-meet of abstractions. -/
+/-- The conflict of `mem_parikh_split::split` (O3): memberships of one word
+whose dependencies lie in `D` cannot have an empty meet of abstractions. -/
 theorem WalkInv.parikh_conflict [EBA α σ] {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C}
     {m₀ : LetterCount.MemIn α σ S C Λ} {mems : List (LetterCount.MemIn α σ S C Λ)}

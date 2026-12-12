@@ -3,63 +3,64 @@ import Z3SeqProofs.NSeq.EqRules
 /-!
 # Disequation rules of the word-equation facet
 
-The disequation facet (`deq_facet`, `seq_eq_facet.cpp:966-1295`) holds the
-word disequations of a node. It reacts to the substitutions of the other
-facets but never makes one itself (lines 1101-1103): it simplifies its
-disequations, reduces an empty side to a length constraint, and splits on
-lengths. This module proves its steps sound for the walk invariant of
-`Constraint.lean` and the node invariant of `EqRules.lean`.
+The disequation facet (`deq_facet`, `seq_eq_facet.cpp`) holds the word
+disequations of a node. It reacts to the substitutions of the other facets
+but never makes one itself (the closing comment of `deq_facet::simplify`):
+it simplifies its disequations, reduces an empty side to a length
+constraint, and splits on lengths. This module proves its steps sound for
+the walk invariant of `Constraint.lean` and the node invariant of
+`EqRules.lean`.
 
-* **Entry** (`new_diseq_eh`, `theory_nseq.cpp:449-506`). Both sides are
-  tokenized through the substitution log of the root (`tokenize`, lines
-  396-401, called at lines 495-496), which joins the dependencies of the
-  substitutions it uses, and added as a disequation (line 503):
-  `NodeInv.elimNeq`. If one side is the empty sequence (lines 466-493), the
-  other side `w` gets `len(w) > 0` under the input dependency alone
-  (line 481) and, for strings, the membership of its eliminated tokens in
-  `Σ⁺` (lines 482-492): `NodeInv.deqEmptySide`. For other sequences
-  `NodeInv.mono` drops the membership.
-* **Substitution.** `apply_subst` (lines 968-986) rewrites both sides and
-  joins the dependency of the substitution into each disequation it
-  touches (lines 979-982): `walkInv_substFacts`, where a null dependency is
+* **Entry** (`theory_nseq::new_diseq_eh`). Both sides are tokenized through
+  the substitution log of the root (`theory_nseq::tokenize`, which calls
+  `eq_facet::eliminate`), which joins the dependencies of the substitutions
+  it uses, and added as a disequation (`seq-deq-tokenize`):
+  `NodeInv.elimNeq`. If one side is the empty sequence, the other side `w`
+  gets `len(w) > 0` under the input dependency alone (`seq-deq-nonempty`)
+  and, for strings, the membership of its eliminated tokens in `Σ⁺`
+  (`seq-deq-nonempty-language`): `NodeInv.deqEmptySide`. For other
+  sequences `NodeInv.mono` drops the membership.
+* **Substitution.** `deq_facet::apply_subst` rewrites both sides and joins
+  the dependency of the substitution into each disequation it touches
+  (`seq-deq-substitute`): `walkInv_substFacts`, where a null dependency is
   the empty join.
-* **`simplify`** (lines 1027-1106):
-  - If `reduce_eq` finds a clash (lines 1040-1050), the equation is false,
-    so the disequation holds (`neq_of_reduce_clash`) and is removed.
-  - Common prefixes and suffixes are cancelled (lines 1053-1072,
+* **`deq_facet::simplify`**:
+  - If `reduce_eq` finds a clash, the equation is false, so the
+    disequation holds (`neq_of_reduce_clash`) and is removed.
+  - Common prefixes and suffixes are cancelled (`seq-deq-cancel`,
     `cancelDeq`). The cancelled disequation is equivalent to the original
     (`cancelDeq_neq_iff`, `WalkInv.deqCancel`).
-  - Two empty sides are a conflict (lines 1074-1083);
+  - Two empty sides are a conflict (`seq-deq-identical`);
     `WalkInv.deqIdentical` covers any two identical sides.
-  - Distinct leading units (lines 1085-1096) prove the disequation
-    (`neq_of_dist_heads`), which is removed.
-* **`deq_propagation`** (lines 1144-1195) runs `simplify` (line 1175) and
-  reports its conflict (lines 1176-1179). A disequation with an empty side
-  is replaced by `len > 0` of the other side (lines 1180-1191,
-  `WalkInv.deqNonempty`), where `mk_side_len` (lines 1108-1114) is `lenW`.
-  The quantifier pre-check (`theory_nseq.cpp:914-930`) runs the same
-  `simplify`.
-* **`deq_split`** (lines 1202-1295) takes the first disequation `L ≠ R`.
-  Two units become a character disequality (lines 1219-1227,
-  `WalkInv.deqChar`), which `add_assumption`
-  (`seq_ambient_context.h:271-275`) also hands to the SMT core. Otherwise
-  there are three branches (`deqSplit`):
-  `len(L) < len(R)` (line 1236), `len(R) < len(L)` (line 1258), and the
-  equal-length case (lines 1263-1294): `L = w·a·u'`, `R = w·b·v'`,
-  `len(u') = len(v')` and `a ≠ b`. Each branch removes the disequation
-  (lines 1235, 1257 and 1288). Some branch holds whenever the disequation
-  does (`deqSplit_exhaustive`, which cuts at the first difference,
-  `deqCut`), and every branch entails it (`deqSplit_sound`). The split
-  keeps the walk and the node invariant (`WalkInv.deqSplit`,
+  - Distinct leading units prove the disequation (`neq_of_dist_heads`),
+    which is removed.
+* **`deq_propagation::propagate`** runs `simplify` and reports its
+  conflict. A disequation with an empty side is replaced by `len > 0` of
+  the other side (`seq-deq-nonempty`, `WalkInv.deqNonempty`), where the
+  static `mk_side_len` is `lenW`. The quantifier pre-check of
+  `theory_nseq::propagate` runs the same `simplify`.
+* **`deq_split::split`** takes the first disequation `L ≠ R`. Two units
+  become a character disequality (`seq-deq-char`, `WalkInv.deqChar`), which
+  `ambient_ref::add_assumption` also hands to the SMT core. Otherwise there
+  are three branches (`deqSplit`): `len(L) < len(R)`
+  (`seq-deq-length-less`) and, in `deq_split::iterator::next`,
+  `len(R) < len(L)` (`seq-deq-length-greater`) and the equal-length case
+  (`seq-deq-length-equal`): `L = w·a·u'`, `R = w·b·v'`, `len(u') = len(v')`
+  and `a ≠ b`. Each branch removes the disequation
+  (`deq_facet::remove_disequation_trailed`). Some branch holds whenever the
+  disequation does (`deqSplit_exhaustive`, which cuts at the first
+  difference, `deqCut`), and every branch entails it (`deqSplit_sound`).
+  The split keeps the walk and the node invariant (`WalkInv.deqSplit`,
   `NodeInv.deqSplit`); it does not substitute, so the log is kept.
-* **Skolems.** The `w`, `a`, `b`, `u'` and `v'` of lines 1271-1277 are
-  fresh constants that `mk_fresh_var` (`seq_ambient_context.h:152-164`)
-  memoizes by their caller and the two sides, so each has one definition:
-  its part of the first difference of the two sides (`deqSks`). The five
-  symbols are distinct, since their callers differ, and fresh for the two
-  sides, which are older than the constants they key. So they form a
-  well-ordered table (`deqSks_wellOrdered`), and a valuation that meets
-  their definitions agrees with the cut (`deqSks_agrees`).
+* **Skolems.** The `w`, `a`, `b`, `u'` and `v'` of the equal-length case
+  (callers `diseq.w` to `diseq.v'`) are fresh constants that
+  `ambient_context_i::mk_fresh_var` memoizes by their caller and the two
+  sides, so each has one definition: its part of the first difference of
+  the two sides (`deqSks`). The five symbols are distinct, since their
+  callers differ, and fresh for the two sides, which are older than the
+  constants they key. So they form a well-ordered table
+  (`deqSks_wellOrdered`), and a valuation that meets their definitions
+  agrees with the cut (`deqSks_agrees`).
 
 Modelling choices:
 
@@ -69,13 +70,16 @@ Modelling choices:
   are sound (`neq_of_reduce_clash`, `neq_of_dist_heads`).
 * `reduce_eq` is covered by its contract `ReduceSound`, and `are_distinct`
   is the oracle `dist`, as in `EqRules.lean`.
-* Token identity (lines 1055 and 1059) is `DecidableEq` on tokens.
-* `equals` (line 998) identifies `L ≠ R` with `R ≠ L`
+* Token identity in the cancellation of `deq_facet::simplify` (pointer
+  equality of hash-consed terms) is `DecidableEq` on tokens.
+* `deq_facet::disequation::equals` identifies `L ≠ R` with `R ≠ L`
   (`Cstr.holds_neq_comm`).
 * Outside the equal-length case the skolems are unconstrained; there the
   cut fills the characters with a default `dflt`.
-* Powers and `merge_adjacent` (lines 1116-1142 and 1150-1174) are not
-  modelled, nor are disequations of regexes (`theory_nseq.cpp:457-464`).
+* Powers (`deq_facet::merge_adjacent`, called by
+  `deq_propagation::propagate`: `seq-deq-merge-powers`) are not modelled,
+  nor are disequations of regexes (`seq-regex-input` in
+  `theory_nseq::new_diseq_eh`).
 -/
 
 namespace Z3SeqProofs.NSeq
@@ -109,7 +113,8 @@ def DeqCut.cons {β : Type} (x : β) (c : DeqCut β) : DeqCut β := { c with w :
 section Lists
 variable {β : Type} [DecidableEq β]
 
-/-- Drop the longest common prefix of two lists (line 1055). -/
+/-- Drop the longest common prefix of two lists (the prefix loop of
+`seq-deq-cancel`). -/
 def dropCommon : List β → List β → List β × List β
   | x :: l, y :: r => if x = y then dropCommon l r else (x :: l, y :: r)
   | l, r => (l, r)
@@ -134,7 +139,7 @@ theorem dropCommon_spec : ∀ l r : List β,
   | _ :: _, [] => ⟨[], rfl, rfl⟩
 
 /-- Cancel the common prefix and then the common suffix of two lists
-(lines 1053-1072). -/
+(`seq-deq-cancel`). -/
 def cancelDeq (l r : List β) : List β × List β :=
   let p := dropCommon l r
   let s := dropCommon p.1.reverse p.2.reverse
@@ -193,7 +198,7 @@ theorem neq_iff_of_frame (V : Asg σ S C I) (P Q l r : Word σ S C) :
     evalW V (P ++ l ++ Q) ≠ evalW V (P ++ r ++ Q) ↔ evalW V l ≠ evalW V r :=
   not_congr ((evalW_append_right_iff V Q (P ++ l) (P ++ r)).trans (evalW_append_left_iff V P l r))
 
-/-- A word differs from `ε` iff its length is positive (lines 1180-1191). -/
+/-- A word differs from `ε` iff its length is positive (`seq-deq-nonempty`). -/
 theorem neq_nil_left_iff (V : Asg σ S C I) (w : Word σ S C) :
     evalW V [] ≠ evalW V w ↔ 0 < lenW V w := by
   show ([] : List σ) ≠ evalW V w ↔ 0 < (evalW V w).length
@@ -204,20 +209,20 @@ theorem neq_nil_right_iff (V : Asg σ S C I) (w : Word σ S C) :
   show evalW V w ≠ ([] : List σ) ↔ 0 < (evalW V w).length
   exact List.length_pos_iff.symm
 
-/-- Two units differ iff their characters do (lines 1219-1227). -/
+/-- Two units differ iff their characters do (`seq-deq-char`). -/
 theorem neq_units_iff (V : Asg σ S C I) (a b : CharTerm σ C) :
     evalW V [.ch a] ≠ evalW V [.ch b] ↔ a.eval V ≠ b.eval V :=
   not_congr ⟨fun h => ((evalW_ch_cons_eq_iff V a b [] []).mp h).1,
     fun h => (evalW_ch_cons_eq_iff V a b [] []).mpr ⟨h, rfl⟩⟩
 
-/-- A clash of `reduce_eq` proves the disequation (lines 1040-1050). -/
+/-- A clash of `reduce_eq` proves the disequation (`deq_facet::simplify`). -/
 theorem neq_of_reduce_clash {V : Asg σ S C I}
     {reduce : Word σ S C → Word σ S C → Option (Reduced σ S C I)} (hred : ReduceSound V reduce)
     {L R : Word σ S C} (hnone : reduce L R = none) : evalW V L ≠ evalW V R := fun he => by
   obtain ⟨_, hr, _⟩ := hred L R he
   exact Option.some_ne_none _ (hr.symm.trans hnone)
 
-/-- Distinct leading units prove the disequation (lines 1085-1096). -/
+/-- Distinct leading units prove the disequation (`deq_facet::simplify`). -/
 theorem neq_of_dist_heads {V : Asg σ S C I} {dist : CharTerm σ C → CharTerm σ C → Bool}
     (hdist : ∀ a b, dist a b = true → a.eval V ≠ b.eval V) {a b : CharTerm σ C}
     (hd : dist a b = true) (L R : Word σ S C) : evalW V (.ch a :: L) ≠ evalW V (.ch b :: R) :=
@@ -229,14 +234,14 @@ theorem evalW_cut (V : Asg σ S C I) (w u : S) (a : C) :
   show V.str w ++ ([V.ch a] ++ (V.str u ++ [])) = _
   rw [List.append_nil, List.singleton_append]
 
-/-- `equals` (line 998) identifies a disequation with its mirror. -/
+/-- `deq_facet::disequation::equals` identifies a disequation with its mirror. -/
 theorem Cstr.holds_neq_comm [EBA α σ] (T : Transitions α) (V : Asg σ S C I) (L R : Word σ S C) :
     (Cstr.neq L R : Cstr α σ S C I).Holds T V ↔ (Cstr.neq R L : Cstr α σ S C I).Holds T V := by
   show evalW V L ≠ evalW V R ↔ evalW V R ≠ evalW V L
   exact ne_comm
 
 /-- Cancelling a common prefix and suffix does not change whether two words
-differ (lines 1053-1072). -/
+differ (`seq-deq-cancel`). -/
 theorem cancelDeq_neq_iff [DecidableEq σ] [DecidableEq S] [DecidableEq C] (V : Asg σ S C I)
     (L R : Word σ S C) :
     evalW V (cancelDeq L R).1 ≠ evalW V (cancelDeq L R).2 ↔ evalW V L ≠ evalW V R := by
@@ -278,7 +283,7 @@ def deqSkCh [DecidableEq C] (dflt : σ) (L R : Word σ S C) (x : C) (f : DeqCut 
     fun _ _ hr => congrArg f (deqCut_congr dflt hr)
 
 /-- The skolems `w`, `a`, `b`, `u'` and `v'` of the disequation `L ≠ R`
-(lines 1271-1277), keyed by its two sides. -/
+(`deq_split::iterator::next`), keyed by its two sides. -/
 def deqSks [DecidableEq S] [DecidableEq C] (dflt : σ) (L R : Word σ S C) (w : S) (a b : C)
     (u v : S)
     (hfresh : ∀ x ∈ ([.str w, .ch a, .ch b, .str u, .str v] : List (Var S C I)),
@@ -335,8 +340,9 @@ end Skolems
 
 /-! ## The split -/
 
-/-- The three branches of `deq_split` for `L ≠ R` (lines 1236, 1258 and
-1263-1294). None of them substitutes. -/
+/-- The three branches of `deq_split` for `L ≠ R` (`seq-deq-length-less`,
+`seq-deq-length-greater` and `seq-deq-length-equal`). None of them
+substitutes. -/
 def deqSplit (L R : Word σ S C) (w : S) (a b : C) (u v : S) : List (Branch α σ S C I) :=
   [⟨none, [.lenLt L R]⟩, ⟨none, [.lenLt R L]⟩,
     ⟨none, [.eq L [.var w, .ch (.cvar a), .var u], .eq R [.var w, .ch (.cvar b), .var v],
@@ -416,14 +422,14 @@ theorem deqSplit_sound {T : Transitions α} {V : Asg σ S C I} {L R : Word σ S 
 
 /-! ## Steps that keep the walk invariant -/
 
-/-- Two identical sides are a conflict (lines 1074-1083). -/
+/-- Two identical sides are a conflict (`seq-deq-identical`). -/
 theorem WalkInv.deqIdentical {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {L : Word σ S C} {d : List Λ}
     (hf : (⟨.neq L L, d⟩ : DFact α σ S C I Λ) ∈ fs) (hdD : d ⊆ D) : False :=
   h _ hf hdD rfl
 
 /-- A disequation with an empty side becomes `len > 0` of the other side
-(lines 1180-1191). -/
+(`seq-deq-nonempty` in `deq_propagation::propagate`). -/
 theorem WalkInv.deqNonempty {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C} {d : List Λ}
     (hf : (⟨.neq [] w, d⟩ : DFact α σ S C I Λ) ∈ fs ∨
@@ -434,7 +440,7 @@ theorem WalkInv.deqNonempty {T : Transitions α} {V : Asg σ S C I} {D : List Λ
   · exact (neq_nil_left_iff V w).mp (h _ hf hdD)
   · exact (neq_nil_right_iff V w).mp (h _ hf hdD)
 
-/-- Two units become a character disequality (lines 1219-1227). -/
+/-- Two units become a character disequality (`seq-deq-char`). -/
 theorem WalkInv.deqChar {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {a b : CharTerm σ C} {d : List Λ}
     (hf : (⟨.neq [.ch a] [.ch b], d⟩ : DFact α σ S C I Λ) ∈ fs) :
@@ -444,7 +450,7 @@ theorem WalkInv.deqChar {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
 section NodeWalk
 variable [DecidableEq σ] [DecidableEq S] [DecidableEq C]
 
-/-- Cancelling a common prefix and suffix (lines 1053-1072) keeps the walk
+/-- Cancelling a common prefix and suffix (`seq-deq-cancel`) keeps the walk
 invariant. -/
 theorem WalkInv.deqCancel {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {L R : Word σ S C} {d : List Λ}
@@ -452,9 +458,9 @@ theorem WalkInv.deqCancel {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     WalkInv T V D (⟨.neq (cancelDeq L R).1 (cancelDeq L R).2, d⟩ :: fs) :=
   h.cons fun hdD => (cancelDeq_neq_iff V L R).mpr (h _ hf hdD)
 
-/-- The split (lines 1202-1295) keeps the walk invariant: with the skolems
-at the cut of the two sides, the walk can enter a branch, after dropping
-any facts. -/
+/-- The split (`deq_split::split`, `deq_split::iterator::next`) keeps the
+walk invariant: with the skolems at the cut of the two sides, the walk can
+enter a branch, after dropping any facts. -/
 theorem WalkInv.deqSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {L R : Word σ S C} {d : List Λ}
     (hf : (⟨.neq L R, d⟩ : DFact α σ S C I Λ) ∈ fs) (hdD : d ⊆ D) {dflt : σ} {w u v : S}
@@ -479,9 +485,9 @@ theorem NodeInv.deqSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   rw [deqSplit_subst hbr] at h'
   exact h'
 
-/-- An empty side at entry (lines 466-493): the other side `w` gets
-`len(w) > 0` (line 481) and, eliminated through the log, the membership
-in `Σ⁺` (lines 482-492). -/
+/-- An empty side at entry (`theory_nseq::new_diseq_eh`): the other side `w`
+gets `len(w) > 0` (`seq-deq-nonempty`) and, eliminated through the log, the
+membership in `Σ⁺` (`seq-deq-nonempty-language`). -/
 theorem NodeInv.deqEmptySide {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
     (h : NodeInv T V D fs log) {w : Word σ S C} {d : List Λ}

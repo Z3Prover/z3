@@ -34,21 +34,22 @@ it against `MonSat`.
 
 `monW` (`Monadic.lean`) models the search of `seq::monadic`
 (`src/ast/seq/seq_monadic.cpp`). Its steps are those of `Reduce` with
-`monOps`:
+`monOps` (step: where the C++ takes it):
 
-| `Reduce` | `seq_monadic.cpp` |
-| --- | --- |
-| `Reduce(ε, R) = nullable(R)` | `nullable` (69-71), at the end of a word (`advance_pos`, 392-421) |
-| `Reduce(a·v, R) = Reduce(v, δₐ(R))` | `der_elem` (52-67) |
-| `Reduce(x, R) = (x ∈ R)` | the membership view of `R`, for a variable that ends the word (`commit_next`, 437-498) |
-| `Reduce(x·v, R)` | the reach view `View(R, s)`, for each live state `s` of `R` in turn (`commit_next`; `push_frame`, 423-435) |
-| the test of a disjunct | `group_nonempty` (249-284) |
-| the read-off | `materialize_recorded` (318-347), `materialize_all` (371-384) |
+* `Reduce(ε, R) = nullable(R)`: `monadic::nullable`, at the end of a word
+  (`monadic::advance_pos`).
+* `Reduce(a·v, R) = Reduce(v, δₐ(R))`: `monadic::der_elem`.
+* `Reduce(x, R) = (x ∈ R)`: the membership view of `R`, for a variable that
+  ends the word (`monadic::commit_next`).
+* `Reduce(x·v, R)`: the reach view `View(R, s)`, for each live state `s` of
+  `R` in turn (`monadic::commit_next`; `monadic::push_frame`).
+* The test of a disjunct: `monadic::group_nonempty`.
+* The read-off: `monadic::materialize_recorded`, `monadic::materialize_all`.
 
 The engine differs from `Decide` in these ways, which a refinement of
 `Decide` by `monSearch` has to account for:
 
-* It enumerates the disjuncts depth-first (`run_search`, 500-535), not as a
+* It enumerates the disjuncts depth-first (`monadic::run_search`), not as a
   normal form, and it tests a group as soon as the group is complete or
   holds two views, which prunes every disjunct that extends a refuted one.
 * A literal step to `∅` ends the candidate at once. In `Reduce`, the
@@ -57,28 +58,28 @@ The engine differs from `Decide` in these ways, which a refinement of
   the search: a refuted test or literal step still refutes its disjunct,
   and a later disjunct whose tests all hold still answers `sat`. Undecided
   or unexplored disjuncts only turn the final refutation into `l_undef`
-  (`m_any_undef`; `leaf`, 286-309). Running out of budget or resources, or
+  (`m_any_undef`; `monadic::leaf`). Running out of budget or resources, or
   a product test that cannot expand its states, gives up the whole run
-  (`m_giveup`; `out_of_budget`, 73-86; `group_nonempty`, 249-284).
-* `monW` models one oriented search (`decide_oriented`, 537-571), not the
-  two optional policies of `decide` (840-869). Under `orientation::retry`,
-  `decide_policy` (816-838) reads the memberships backwards when the forward
+  (`m_giveup`; `monadic::out_of_budget`, `monadic::group_nonempty`).
+* `monW` models one oriented search (`monadic::decide_oriented`), not the
+  two optional policies of `monadic::decide`. Under `orientation::retry`,
+  `monadic::decide_policy` reads the memberships backwards when the forward
   search ran out of work (a budget or state-expansion bail), unless a
   reversed attempt with the full budget has failed since the last `check`
   or `solve` (`m_retry_disabled`). With `split_rounds > 0`, a cheap first
-  attempt that ran out of work leads to `decide_split` (675-814), which
+  attempt that ran out of work leads to `monadic::decide_split`, which
   decides relaxations that keep only some conjuncts of top-level
   intersections: refuting a relaxation refutes the original, and a model of
   it that every dropped conjunct accepts is a model of the original. The
-  class defaults are forward reading and no rounds (`seq_monadic.h`,
-  100-102); nseq's `mem_leaf_split`, enabled by default
-  (`smt.seq.monadic_leaf`), sets retry and 10 rounds (`seq_mem_facet.h`,
-  753-754).
+  class defaults are forward reading and no rounds (`monadic::config`,
+  `seq_monadic.h`); nseq's `mem_leaf_split`, enabled by default
+  (`smt.seq.monadic_leaf`), sets retry and 10 rounds in its constructor
+  (`mem_leaf_split::mem_leaf_split`, `seq_mem_facet.h`).
 * The read-off gives the empty word to a variable that no view constrains;
   `Ops.sol` gives it what the test of `⊓ []` answers. Any word will do
   (`Ops.readOff`).
-* A word with a character variable gives up (`can_decide_term`, 980), and
-  `wordTerm` is `none` for it.
+* A word with a character variable gives up (`monadic::can_decide_term`),
+  and `wordTerm` is `none` for it.
 
 ## Modelling choices
 

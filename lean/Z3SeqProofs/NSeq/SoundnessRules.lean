@@ -63,18 +63,19 @@ node's own log is one under the full invariant (`refuted_full_of_rel`);
 
 `sigVis` is the visibility of the cache signature. The facets of
 equations, disequations, memberships and `str.contains` disequations
-contribute (`seq_eq_facet.h:238` and 461, `seq_mem_facet.h:192`,
-`seq_ncontains_facet.h:167`); the last is not modelled. The others keep
-the default false (`stx_search_tree.h:187`): the signature lists only the
-constraints of contributing facets (709), and a node with an unsatisfied
-facet that does not contribute is not eligible (688). The `.ari` facts
-live in the solver facet, such as the length equation of
-`broadcast_subst` (`seq_eq_facet.cpp:412`). So do the character equations
-and disequations: `seq-eq-unit` (267) and `seq-deq-char` (1223) add them
-as assumptions, which go to the solver and the assumption facets
-(`seq_ambient_context.h:271-275`), and `seq-eq-char` adds them to both
-(556-557). A substitution keeps the kind of a fact, so `sigVis` is closed
-under it (`sigVis_closed`).
+contribute (`eq_facet::contributes_to_signature`, and the overrides in
+`deq_facet`, `mem_facet` and `ncontains_facet`); the last is not modelled.
+The others keep the default false (`facet_i::contributes_to_signature`):
+the signature lists only the constraints of contributing facets
+(`search_tree::compute_constraints`), and a node with an unsatisfied facet
+that does not contribute is not eligible (`search_tree::cache_eligible`).
+The `.ari` facts live in the solver facet, such as the length equation of
+`broadcast_subst` (`solver_facet_i::add_length_constraint`). So do the
+character equations and disequations: `seq-eq-unit` and `seq-deq-char`
+add them as assumptions, which go to the solver and the assumption facets
+(`ambient_ref::add_assumption`), and `seq-eq-char` adds them to both (in
+`word_eq_split::split`). A substitution keeps the kind of a fact, so
+`sigVis` is closed under it (`sigVis_closed`).
 
 ## Adapters
 

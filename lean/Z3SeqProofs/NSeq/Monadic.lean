@@ -6,57 +6,57 @@ import Z3SeqProofs.Reverse
 
 `seq::monadic` (`src/ast/seq/seq_monadic.cpp`) decides a conjunction of
 memberships `w₁ ∈ R₁, …, wₙ ∈ Rₙ` whose words share variables. The rule
-`mem_leaf_split` (`seq_mem_facet.cpp:1674-1933`) feeds it memberships of a
-node, and turns its refutations into conflicts.
+`mem_leaf_split` (`seq_mem_facet.cpp`) feeds it memberships of a node, and
+turns its refutations into conflicts.
 
 ## The search
 
-`run_search` (`seq_monadic.cpp:500-535`) walks the memberships in order, and
-each word from left to right, in a state of its regex (`monW`, `monAll`):
+`monadic::run_search` walks the memberships in order, and each word from
+left to right, in a state of its regex (`monW`, `monAll`):
 
-* A literal steps the state (`der_elem`, 52-67). A step to `∅` ends the
+* A literal steps the state (`monadic::der_elem`). A step to `∅` ends the
   candidate.
-* At the end of a word, `nullable` (69-71) decides.
+* At the end of a word, `monadic::nullable` decides.
 * The last variable of a word takes the membership view of the state. Any
   other variable takes, for each live state `s` of the state `R` in turn,
-  the reach view `View(R, s)`, and the word goes on from `s` (`advance_pos`,
-  392-421; `push_frame`, 423-435). A failed live search leaves the run
-  undecided.
-* Each candidate joins the group of its variable (`commit_next`, 437-498),
-  whose views must have a common word. `group_nonempty` (249-284) tests the
+  the reach view `View(R, s)`, and the word goes on from `s`
+  (`monadic::advance_pos`, `monadic::push_frame`). A failed live search
+  leaves the run undecided.
+* Each candidate joins the group of its variable (`monadic::commit_next`),
+  whose views must have a common word. `monadic::group_nonempty` tests the
   group when it has more than one view, or when the variable occurs in no
   later position (`finalize`). An empty group ends the candidate. An
   undecided test lets it pass, but a run that then reaches the end is
-  undecided (`m_undef_vars`; `leaf`, 286-309).
+  undecided (`m_undef_vars`; `monadic::leaf`).
 
 `monSearch_refutes`: when every candidate ends, no assignment satisfies the
 memberships.
 
 ## Attempts and cores
 
-`check` (1040-1050) decides by attempts (`decide`, 840-869): the memberships
-as given, or relaxed to conjuncts of their regexes (`split_conjuncts`,
-581-588; `decide_split`, 675-814), each in either orientation
-(`decide_oriented`, 537-571). A reversed attempt reverses each regex
-(`reverse_regex`, 149-157) and each word, with a fresh variable for the
-reverse of each variable (`mk_rev_var`, 159-165). `refuted_sound`: a
-refutation of any attempt refutes the memberships. `minimize_core`
-(1011-1038) then drops each membership whose removal keeps a refutation.
+`monadic::check` decides by attempts (`monadic::decide`): the memberships
+as given, or relaxed to conjuncts of their regexes
+(`monadic::split_conjuncts`, `monadic::decide_split`), each in either
+orientation (`monadic::decide_oriented`). A reversed attempt reverses each
+regex (`monadic::reverse_regex`) and each word, with a fresh variable for
+the reverse of each variable (`monadic::mk_rev_var`). `refuted_sound`: a
+refutation of any attempt refutes the memberships. `monadic::minimize_core`
+then drops each membership whose removal keeps a refutation.
 `CoreRun.spec`: the core is refuted.
 
 ## The rule
 
-`mem_leaf_split::ask_core` (`seq_mem_facet.cpp:1692-1826`) feeds the plain
-memberships, in some order and possibly after consuming their prefixes of
-literals (`normalize_prefix`), and caches its results by the fed
-memberships. A refutation is a conflict on the dependencies of the core, or
-of every fed membership when it comes from the cache
-(`WalkInv.leaf_conflict`). This covers both the root ask (`root_refute`,
-1841-1855) and the ask of a settled leaf. A solution splits the node: the
-first child pins each variable to its witness, and the second declines
-(`mem_leaf_split::iterator::next`, 1828-1839) and is the node unchanged. The
-split `mem-length-bounds` has the same two children. `WalkInv.decline`: the
-second child keeps the walk invariant, whatever the first one adds.
+`mem_leaf_split::ask_core` (`seq_mem_facet.cpp`) feeds the plain memberships,
+in some order and possibly after consuming their prefixes of literals
+(`normalize_prefix`), and caches its results by the fed memberships. A
+refutation is a conflict on the dependencies of the core, or of every fed
+membership when it comes from the cache (`WalkInv.leaf_conflict`). This
+covers both the root ask (`mem_leaf_split::root_refute`) and the ask of a
+settled leaf. A solution splits the node: the first child pins each variable
+to its witness, and the second declines (`mem_leaf_split::iterator::next`)
+and is the node unchanged. The split `mem-length-bounds` has the same two
+children. `WalkInv.decline`: the second child keeps the walk invariant,
+whatever the first one adds.
 
 ## The contract of the oracle
 
@@ -66,13 +66,13 @@ second child keeps the walk invariant, whatever the first one adds.
   keep the language.
 * `nullable` is right when it answers (`NullCorrect`).
 * A live search that does not fail finds every live state (`LiveComplete`).
-  `advance_pos` pulls the live states lazily, one for each backtrack; every
-  candidate ends only after all of them are pulled, so the model takes the
-  whole frontier at once.
+  `monadic::commit_next` pulls the live states lazily, one for each
+  backtrack; every candidate ends only after all of them are pulled, so the
+  model takes the whole frontier at once.
 * `group_nonempty` refutes a group only with an emptiness certificate
   (`ProductSound`). It tests the distinct views of the group, and caches its
   answers by the set of distinct views; `ProductSound.of_sub` lifts the
-  contract of `product_nonempty` (88) to such answers.
+  contract of `monadic::product_nonempty` to such answers.
 * `reverse_regex` reverses the language when it answers (`RevSound`).
 
 No group holds a view with target `∅`, as `product_refutes` needs: a reach
@@ -82,19 +82,20 @@ view `View(R, s)` comes from a live state `s` of a state `R ≠ ∅`
 ## Modelling choices
 
 * The model is generic in the mode of the states (`m_config.m_mode`).
-* The budget, `m_giveup`, the order of the attempts (`decide_policy`,
-  816-838) and the lookahead probes of `decide_split` are not modelled. They
-  decide which attempts run and where a run stops; any attempt in which
-  every candidate ends is a refutation.
-* Each attempt resets the caches (`reset_search`, 130-147), so each attempt
+* The budget, `m_giveup`, the order of the attempts
+  (`monadic::decide_policy`) and the lookahead probes of `decide_split` are
+  not modelled. They decide which attempts run and where a run stops; any
+  attempt in which every candidate ends is a refutation.
+* Each attempt resets the caches (`monadic::reset_search`), so each attempt
   has its own oracle.
-* A word is a list of tokens (`parse_term`, 92). A character variable gives
-  up (`can_decide_term`, 980), and `ask_core` does not feed such words.
+* A word is a list of tokens (`monadic::parse_term`). A character variable
+  gives up (`monadic::can_decide_term`), and `ask_core` does not feed such
+  words.
 * The fresh reversed variables are the variables of the reversed assignment
   `Asg.rev`.
 * The leaf cache is keyed by the memberships, which its pairs of hash-consed
   terms and regexes denote.
-* Solutions and witnesses (`materialize_all`, 371) are not modelled: the
+* Solutions and witnesses (`monadic::materialize_all`) are not modelled: the
   split of a solution is sound through its second child.
 -/
 namespace Z3SeqProofs.NSeq
@@ -104,7 +105,7 @@ variable {α σ S C I Λ : Type}
 /-! ## The engine and its oracle -/
 
 /-- A membership `w ∈ R` that the engine decides (`monadic::add`,
-`seq_monadic.cpp:944`). -/
+`seq_monadic.cpp`). -/
 abbrev Memb (α σ S C : Type) := Word σ S C × RE α
 
 /-- The groups of a run (`m_groups`): the view of each candidate with its
@@ -113,12 +114,12 @@ abbrev MonGroups (α S : Type) (m : Mode) := List (S × View α m)
 
 /-- What the engine asks of the solver, in the mode `m`:
 
-* `der r a` is `der_elem` (`seq_monadic.cpp:52-67`): the state after the
+* `der r a` is `monadic::der_elem` (`seq_monadic.cpp`): the state after the
   character `a` from the state `r`.
-* `nullO r` is `nullable` (69-71), with `none` for `l_undef`.
+* `nullO r` is `monadic::nullable`, with `none` for `l_undef`.
 * `live r` is the live frontier of the state `r`, in the order in which
-  `advance_pos` (392-421) pulls it, and whether the live search failed.
-* `prod vs` is `group_nonempty` (249-284) on a group with the views `vs`:
+  `monadic::commit_next` pulls it, and whether the live search failed.
+* `prod vs` is `monadic::group_nonempty` on a group with the views `vs`:
   `some false` when their product is empty, `none` for `l_undef`. -/
 structure MonOracle (α σ : Type) (m : Mode) where
   der : RE α → σ → RE α
@@ -144,10 +145,10 @@ structure MonOracle.Sound (T : Transitions α) {m : Mode} (O : MonOracle α σ m
   live : ∀ r, (O.live r).2 = false → LiveComplete (T.cofs m) (accOf none) r (O.live r).1
   prod : ProductSound (σ := σ) T m O.prod
 
-/-- `group_nonempty` (`seq_monadic.cpp:249-284`) tests the distinct views of
-a group with `product_nonempty`, and caches its answer by the set of
-distinct views. An oracle that refutes a group only when another one
-refutes some of its views is sound. -/
+/-- `monadic::group_nonempty` tests the distinct views of a group with
+`product_nonempty`, and caches its answer by the set of distinct views. An
+oracle that refutes a group only when another one refutes some of its views
+is sound. -/
 theorem ProductSound.of_sub {T : Transitions α} {m : Mode}
     {p p' : List (View α m) → Option Bool} (hp : ProductSound (σ := σ) T m p)
     (h : ∀ vs, p' vs = some false → ∃ vs', p vs' = some false ∧ ∀ v ∈ vs', v ∈ vs) :
@@ -157,8 +158,7 @@ theorem ProductSound.of_sub {T : Transitions α} {m : Mode}
   obtain ⟨Inv, hc, ws, hi, hws⟩ := hp vs' hf'
   exact ⟨Inv, hc, ws, hi, fun w hw => hsub w (hws w hw)⟩
 
-/-- `reverse_regex` (`seq_monadic.cpp:149-157`) reverses the language when
-it answers. -/
+/-- `monadic::reverse_regex` reverses the language when it answers. -/
 def RevSound (rv : RE α → Option (RE α)) : Prop :=
   ∀ r r', rv r = some r' → ∀ u : List σ, L r' u ↔ L r u.reverse
 
@@ -207,10 +207,10 @@ def wordVars (w : Word σ S C) : List S :=
 section Search
 variable [DecidableEq α] [DecidableEq S]
 
-/-- The test of `commit_next` (`seq_monadic.cpp:437-498`) on a candidate
-from the state `R`, whose group has the views `vs`: the state `∅` has no
-candidates, and `group_nonempty` tests the group when it is final (`fin`)
-or has more than one view. -/
+/-- The test of `monadic::commit_next` on a candidate from the state `R`,
+whose group has the views `vs`: the state `∅` has no candidates, and
+`group_nonempty` tests the group when it is final (`fin`) or has more than
+one view. -/
 def groupTest {m : Mode} (O : MonOracle α σ m) (fin : Bool) (R : RE α)
     (vs : List (View α m)) : Option Bool :=
   if R = .bot then some false
@@ -253,16 +253,16 @@ def monW {m : Mode} (O : MonOracle α σ m) (later : List S)
       (if (O.live R).2 then [none] else [])
 
 /-- The events of the search over the memberships, from the groups `g` and
-the flag `u`. At the end, `leaf` (`seq_monadic.cpp:286-309`) finds a
-solution, or is undecided after an undecided test. -/
+the flag `u`. At the end, `monadic::leaf` finds a solution, or is undecided
+after an undecided test. -/
 def monAll {m : Mode} (O : MonOracle α σ m) :
     List (Memb α σ S C) → MonGroups α S m → Bool → List (Option (MonGroups α S m))
   | [], g, u => [if u then none else some g]
   | (w, R) :: ms, g, u =>
     monW O (ms.flatMap fun p => wordVars p.1) (fun g' u' => monAll O ms g' u') w R g u
 
-/-- The search of an attempt (`run_search`, `seq_monadic.cpp:500-535`). A
-word with a character variable gives up (`can_decide_term`, 980). -/
+/-- The search of an attempt (`monadic::run_search`). A word with a
+character variable gives up (`monadic::can_decide_term`). -/
 def monSearch {m : Mode} (O : MonOracle α σ m) (ms : List (Memb α σ S C)) :
     List (Option (MonGroups α S m)) :=
   if ms.any (fun p => p.1.any Tok.isCVar) then [none] else monAll O ms [] false
@@ -461,10 +461,10 @@ end Sound
 
 /-! ## Attempts -/
 
-/-- A reversed attempt (`decide_oriented`, `seq_monadic.cpp:537-571`): each
-regex reversed by `rv` (`reverse_regex`, 149-157) and each word reversed,
-or `none` when a reversal fails. The fresh reversed variables
-(`mk_rev_var`, 159-165) are those of the reversed assignment `Asg.rev`. -/
+/-- A reversed attempt (`monadic::decide_oriented`): each regex reversed by
+`rv` (`monadic::reverse_regex`) and each word reversed, or `none` when a
+reversal fails. The fresh reversed variables (`monadic::mk_rev_var`) are
+those of the reversed assignment `Asg.rev`. -/
 def revAll (rv : RE α → Option (RE α)) : List (Memb α σ S C) → Option (List (Memb α σ S C))
   | [] => some []
   | (w, R) :: ms =>
@@ -472,14 +472,13 @@ def revAll (rv : RE α → Option (RE α)) : List (Memb α σ S C) → Option (L
     | none => none
     | some R' => (revAll rv ms).map ((w.reverse, R') :: ·)
 
-/-- The conjuncts of a regex (`split_conjuncts`, `seq_monadic.cpp:581-588`). -/
+/-- The conjuncts of a regex (`monadic::split_conjuncts`). -/
 def splitConj : RE α → List (RE α)
   | .inter r s => splitConj r ++ splitConj s
   | r => [r]
 
 /-- The memberships `ms'` relax `ms`: each of them is a conjunct of the
-regex of one of `ms`, on its word (`decide_split`,
-`seq_monadic.cpp:675-814`). -/
+regex of one of `ms`, on its word (`monadic::decide_split`). -/
 def Relax (ms ms' : List (Memb α σ S C)) : Prop :=
   ∀ p ∈ ms', ∃ q ∈ ms, p.1 = q.1 ∧ p.2 ∈ splitConj q.2
 
@@ -547,8 +546,8 @@ theorem revAll_sat {rv : RE α → Option (RE α)} (hr : RevSound (σ := σ) rv)
 def Oriented (ms ms'' : List (Memb α σ S C)) : Prop :=
   ms'' = ms ∨ ∃ rv : RE α → Option (RE α), RevSound (σ := σ) rv ∧ revAll rv ms = some ms''
 
-/-- An attempt of `decide` (`seq_monadic.cpp:840-869`) on the memberships:
-as given or relaxed, in either orientation. -/
+/-- An attempt of `monadic::decide` on the memberships: as given or relaxed,
+in either orientation. -/
 def Attempt (ms ms'' : List (Memb α σ S C)) : Prop :=
   ∃ ms', (ms' = ms ∨ Relax ms ms') ∧ Oriented ms' ms''
 
@@ -570,9 +569,8 @@ end Attempt
 section Refute
 variable [EBA α σ] [DecidableEq α] [DecidableEq S]
 
-/-- The memberships are refuted (`check`, `seq_monadic.cpp:1040-1050`):
-some attempt on them, with an oracle that meets its contract, ends every
-candidate. -/
+/-- The memberships are refuted (`monadic::check`): some attempt on them,
+with an oracle that meets its contract, ends every candidate. -/
 def Refuted (T : Transitions α) (ms : List (Memb α σ S C)) : Prop :=
   ∃ (m : Mode) (O : MonOracle α σ m) (ms'' : List (Memb α σ S C)),
     O.Sound T ∧ Attempt ms ms'' ∧ monSearch O ms'' = []
@@ -592,9 +590,9 @@ end Refute
 section Core
 variable {ι : Type}
 
-/-- A run of `minimize_core` (`seq_monadic.cpp:1011-1038`) that keeps
-`core`: from the kept items `kept`, each item of `rest` in turn is dropped
-when the others still have the property `P`, or kept. -/
+/-- A run of `monadic::minimize_core` that keeps `core`: from the kept items
+`kept`, each item of `rest` in turn is dropped when the others still have
+the property `P`, or kept. -/
 inductive CoreRun (P : List ι → Prop) : List ι → List ι → List ι → Prop
   | done (kept : List ι) : CoreRun P kept [] kept
   | drop {kept rest core : List ι} (i : ι) (hp : P (kept ++ rest))
@@ -667,8 +665,8 @@ end Core
 /-! ## The rule `mem_leaf_split` -/
 
 /-- `Fed der w R p`: the membership `p` is `w ∈ R` after consuming a prefix
-of literals of `w` with the step `der` (`normalize_prefix`,
-`seq_mem_facet.cpp:1710-1721`). -/
+of literals of `w` with the step `der` (the `normalize_prefix` loop of
+`mem_leaf_split::ask_core`). -/
 inductive Fed (der : RE α → σ → RE α) : Word σ S C → RE α → Memb α σ S C → Prop
   | refl (w : Word σ S C) (R : RE α) : Fed der w R (w, R)
   | lit {w : Word σ S C} {R : RE α} {p : Memb α σ S C} (a : σ) :
@@ -702,15 +700,15 @@ end Fed
 section Leaf
 variable [EBA α σ] [DecidableEq α] [DecidableEq S]
 
-/-- The leaf cache (`seq_mem_facet.h:675-723`) answers `l_false` only for
-memberships with a refuted sub-list. -/
+/-- The leaf cache (`mem_leaf_split::m_cache`, `seq_mem_facet.h`) answers
+`l_false` only for memberships with a refuted sub-list. -/
 def LeafCacheSound (T : Transitions α) (cache : List (Memb α σ S C) → Option Bool) : Prop :=
   ∀ key, cache key = some false → ∃ ms, Refuted T ms ∧ ∀ p ∈ ms, p ∈ key
 
-/-- How `ask_core` (`seq_mem_facet.cpp:1692-1826`) refutes the fed
-memberships, each with its dependency, and keeps those of `core`: the
-engine refutes them and `minimize_core` keeps `core`, or the cache holds a
-refutation and `core` is every fed membership. -/
+/-- How `mem_leaf_split::ask_core` refutes the fed memberships, each with
+its dependency, and keeps those of `core`: the engine refutes them and
+`minimize_core` keeps `core`, or the cache holds a refutation and `core` is
+every fed membership. -/
 def LeafRefutes (T : Transitions α) (cache : List (Memb α σ S C) → Option Bool)
     (fed core : List (Memb α σ S C × List Λ)) : Prop :=
   (Refuted T (fed.map Prod.fst) ∧ CoreRun (fun s => Refuted T (s.map Prod.fst)) [] fed core) ∨
@@ -727,8 +725,8 @@ theorem leafRefutes_sound {T : Transitions α} (hT : T.Contract (σ := σ))
     obtain ⟨ms, hms, hms'⟩ := hc key hk
     exact refuted_sound hT hms V (hs.mono fun p hp => hsub p (hms' p hp))
 
-/-- The conflict of `mem_leaf_split` (`split`, `seq_mem_facet.cpp:1857-1933`,
-and `root_refute`, 1841-1855) refutes the dependencies of the core: each
+/-- The conflict of `mem_leaf_split` (`mem_leaf_split::split` and
+`mem_leaf_split::root_refute`) refutes the dependencies of the core: each
 fed membership comes from a plain membership of the node with its
 dependency. -/
 theorem WalkInv.leaf_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
@@ -778,10 +776,9 @@ end Cache
 section Decline
 variable [EBA α σ] [DecidableEq σ] [DecidableEq S] [DecidableEq C]
 
-/-- The splits `mem-leaf` and `mem-length-bounds` of `mem_leaf_split`
-(`seq_mem_facet.cpp:1857-1933`) keep the walk invariant: the first child
-adds facts, the second declines (`iterator::next`, 1828-1839) and is the
-node unchanged. -/
+/-- The splits `mem-leaf` and `mem-length-bounds` of `mem_leaf_split::split`
+keep the walk invariant: the first child adds facts, the second declines
+(`mem_leaf_split::iterator::next`) and is the node unchanged. -/
 theorem WalkInv.decline {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) (d : List Λ)
     (adds : List (Cstr α σ S C I)) :

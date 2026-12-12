@@ -1,8 +1,9 @@
 /-!
 # Words
 
-The word-equation facets (`seq_eq_facet.h:47-57`) flatten each side of an
-equation into a vector of *tokens* with `get_concat_units`:
+The word-equation facets (the comment on flattened sides in
+`seq_eq_facet.h`) flatten each side of an equation into a vector of
+*tokens* with `get_concat_units`:
 - a *unit* `seq.unit(c)`, whose character term `c` is a literal or an opaque
   character term; a string literal becomes one unit per character (`ofLit`);
 - any other leaf, a variable or an opaque term (`str.substr …`, a skolem),
@@ -12,9 +13,10 @@ The value of an opaque term is whatever the valuation assigns it; the
 constraints that relate it to its arguments are separate facts. Powers
 (`seq.power`) are not modelled yet.
 
-`subst_in` (`seq_eq_facet.cpp:37-46`) replaces every occurrence of a token by
-a word. The eq facet substitutes variable tokens (the Nielsen splits) and
-unit tokens (`seq-eq-char`, `seq_eq_facet.cpp:527-562`). Both are `substW`:
+`seq::subst_in` (`seq_eq_facet.cpp`) replaces every occurrence of a token
+by a word. The eq facet substitutes variable tokens (the Nielsen splits)
+and unit tokens (`seq-eq-char` in `word_eq_split::split`). Both are
+`substW`:
 - `evalW_substW`: under the equation that justifies it, a substitution does
   not change the value of any word (the unsat direction);
 - `evalW_setStr_substW`, `evalW_setCh_substW`: the substituted word under

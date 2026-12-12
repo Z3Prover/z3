@@ -4,15 +4,14 @@ import Z3SeqProofs.SeqRegular.ZRE
 /-!
 # The visit-count length encoding of a membership
 
-`seq::parikh::encode_length_set` (`seq_parikh.cpp:833-846`) describes the
-lengths of the words of a regex by how often each node is visited. `rec`
-(`seq_parikh.cpp:725-831`) walks the regex with the number of visits of the
-current node, `count`, and returns the node's length contribution. A node
-that repeats or chooses gets a fresh counter `seq.rc(s, R, id(R), j)`
-(`mk_count_var`, `seq_parikh.cpp:704-717`), keyed by the membership's
-sequence `s`, its regex term `R`, the id of that term and a DFS index `j`,
-with `c_j ≥ 0`. The guard `count = 0 → c_j = 0` is `push_zero_guard`
-(`seq_parikh.cpp:719-723`).
+`seq::parikh::encode_length_set` (`seq_parikh.cpp`) describes the lengths of
+the words of a regex by how often each node is visited. `parikh::rec` walks
+the regex with the number of visits of the current node, `count`, and
+returns the node's length contribution. A node that repeats or chooses gets
+a fresh counter `seq.rc(s, R, id(R), j)` (`parikh::mk_count_var`), keyed by
+the membership's sequence `s`, its regex term `R`, the id of that term and a
+DFS index `j`, with `c_j ≥ 0`. The guard `count = 0 → c_j = 0` is
+`parikh::push_zero_guard`.
 
 * `re.empty`: `count = 0`, contribution `0`.
 * `str.to_re` of a literal of length `n`: `n·count`, and `0` for ε. `rec`
@@ -31,7 +30,7 @@ with `c_j ≥ 0`. The guard `count = 0 → c_j = 0` is `push_zero_guard`
   partial walk.
 
 From the root, visited once, `encode_length_set` adds `len(s) = contrib`
-last. The mem facet (`seq_mem_facet.cpp:710-728`) encodes each active plain
+last. The mem facet (`mem_propagation::propagate`) encodes each active plain
 membership and adds each lemma with the membership's dependency, under the
 tag `seq-mem-length-set`.
 
@@ -76,13 +75,13 @@ Modelling choices:
 * The model names the counter `seq.rc(s, R, id(R), j)` by `rc j`, for an
   `rc : Nat → I` per membership, and needs different counters to have
   different symbols. The C++ keys are terms, normalized by `th_rewriter`
-  before the encoding (`seq_mem_facet.cpp:714-717`): the normal form of the
-  membership fixes its encoding, so equal keys name counters of the same
-  role. The arithmetic solver also receives the regex equalities of the
-  input, and congruence over `R₁ = R₂` would identify `seq.rc(s, R₁, j)`
-  with `seq.rc(s, R₂, j)`; the ids of the terms keep them apart. A
-  counter's definition reads only the value of `s`, so any term with that
-  value can stand for `s`.
+  before the encoding (the `m_th_rw` calls before `encode_length_set` in
+  `mem_propagation::propagate`): the normal form of the membership fixes its
+  encoding, so equal keys name counters of the same role. The arithmetic
+  solver also receives the regex equalities of the input, and congruence
+  over `R₁ = R₂` would identify `seq.rc(s, R₁, j)` with `seq.rc(s, R₂, j)`;
+  the ids of the terms keep them apart. A counter's definition reads only
+  the value of `s`, so any term with that value can stand for `s`.
 * The C++ rewrites each lemma with `th_rewriter` and skips the lemmas that
   become `true`. A rewritten lemma is equivalent, and skipping a lemma is
   dropping a fact (`WalkInv.mono`).
@@ -172,8 +171,8 @@ theorem cont_eq_some {o : Res} {f : List LCstr → LTerm → Nat → Res}
       cases he
       exact h
 
-/-- `rec` (`seq_parikh.cpp:725-831`) on the regex `z`, visited `t` times, with
-`i` the next free counter index. -/
+/-- `parikh::rec` on the regex `z`, visited `t` times, with `i` the next free
+counter index. -/
 def enc : ZRE α σ → LTerm → Nat → Res
   | .empty, t, i => some ([.eqZero t], .num 0, i)
   | .all, t, i => some ([.ge0 i, .guard t i], .ctr i, i + 1)
@@ -205,8 +204,8 @@ def enc : ZRE α σ → LTerm → Nat → Res
   | .comp _, _, _ => none
   | .reverse _, _, _ => none
 
-/-- `encode_length_set` (`seq_parikh.cpp:833-846`): `rec` from the root,
-visited once, from counter `0`. -/
+/-- `parikh::encode_length_set`: `parikh::rec` from the root, visited once,
+from counter `0`. -/
 def encodeLengthSet (z : ZRE α σ) : Res := enc z (.num 1) 0
 
 /-- `(re.* re.allchar)` gets the encoding that `is_full_seq` gives it: that of
@@ -756,7 +755,7 @@ def lemmas (w : Word σ S C) (rc : Nat → I) (cs : List LCstr) (l : LTerm) (dep
 
 end LengthSet
 
-/-- The length-set lemmas of the mem facet (O1, `seq_mem_facet.cpp:710-728`):
+/-- The length-set lemmas of the mem facet (O1, `seq-mem-length-set`):
 a membership `w ∈ memb q` whose Z3 regex `z` has the encoding `(cs, l, n)`
 gives each constraint of `cs` and `len(w) = l`, with the membership's
 dependency, under a valuation in which the counters `rc j` have their

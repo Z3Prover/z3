@@ -4,11 +4,10 @@ import Z3SeqProofs.NSeq.Constraint
 /-!
 # The letter-count refutation
 
-`check_letter_conflict` (`seq_mem_facet.cpp:131-280`) refutes a node of the
-nseq search by counting a letter `σ` modulo `m`. The mem facet runs it when
-it propagates (`mem_propagation::propagate`, `seq_mem_facet.cpp:681-686`),
-and `theory_nseq` runs it at the root when proofs are off
-(`theory_nseq.cpp:1399-1404`).
+`mem_facet::check_letter_conflict` (`seq_mem_facet.cpp`) refutes a node of
+the nseq search by counting a letter `σ` modulo `m`. The mem facet runs it
+when it propagates (`mem_propagation::propagate`), and `theory_nseq` runs it
+at the root when proofs are off (`theory_nseq::final_check_eh`).
 
 A membership `w ∈ R` confines `#σ(w) mod m` to the residues of `R`
 (`ProfileAbs.residuesIn`), and an equation `u = w` gives
@@ -70,10 +69,10 @@ Modelling choices:
   them for each assignment, and they are the same.
 * `begin_pass` resets the budget and empties the memo tables of
   `profile_abs` for each pass (`St.init`).
-* A pass without membership rows is skipped (line 200), so without
-  memberships the check finds no conflict; the test `mems.empty()`
-  (line 155) only shortcuts this. Equation-only systems are left to the
-  abelian rule.
+* A pass without membership rows is skipped (the `rows.empty()` test after
+  the membership rows), so without memberships the check finds no conflict;
+  the test `mems.empty()` only shortcuts this. Equation-only systems are
+  left to the abelian rule.
 * The check stops at the first infeasible pass. `List.findSome?` does the
   same, in the same order: by modulus, then by letter.
 * A resource limit (`m.limit().inc()`) can only stop the check, and a
@@ -89,7 +88,7 @@ variable {α σ S C I Λ : Type}
 
 /-! ## Rows -/
 
-/-- A row of the system (`pk_row`, `seq_mem_facet.cpp:51-56`): the
+/-- A row of the system (`pk_row`, local to `seq_mem_facet.cpp`): the
 coefficients of the tokens, a constant, the mask of the residues that the
 row allows, and the dependency of its fact. -/
 structure Row (σ S C Λ : Type) where
@@ -123,11 +122,12 @@ def bump (t : Tok σ S C) (s : Int) : List (Tok σ S C × Int) → List (Tok σ 
   | [] => [(t, s)]
   | (k, c) :: l => if k = t then (k, c + s) :: l else (k, c) :: bump t s l
 
-/-- `scan_side` on one token, with the sign `s`, for the letter `sig`
-(`seq_mem_facet.cpp:65-87`): a unit of a literal character adds `s` to the
-constant if it is `sig`; any other token adds `s` to its coefficient. A
-string literal is a word of units (`ofLit`), so the C++ case of a string
-literal, which adds `s` for each `sig` in it, is the case of its units. -/
+/-- `scan_side` on one token, with the sign `s`, for the letter `sig` (a
+round of the loop of `scan_side`, local to `seq_mem_facet.cpp`): a unit of a
+literal character adds `s` to the constant if it is `sig`; any other token
+adds `s` to its coefficient. A string literal is a word of units (`ofLit`),
+so the C++ case of a string literal, which adds `s` for each `sig` in it, is
+the case of its units. -/
 def scanTok (sig : σ) (s : Int) (row : Row σ S C Λ) : Tok σ S C → Row σ S C Λ
   | .ch (.lit c) => if c = sig then { row with const := row.const + s } else row
   | .ch (.cvar x) => { row with coeff := bump (.ch (.cvar x)) s row.coeff }
@@ -415,8 +415,9 @@ theorem sumC_emod (n : Tok σ S C → Nat) (m : Int) {vs : List (Tok σ S C)} (h
         rw [Int.mul_emod, hc0, Int.zero_mul, Int.zero_emod]
       rw [Int.add_emod, hck, Int.zero_add, Int.emod_emod, ih, Int.add_zero]
 
-/-- `dense[i]`: the coefficients of the variables `vs`, reduced into
-`[0, m)` (`seq_mem_facet.cpp:226-245`); `0` for a variable without one. -/
+/-- `dense[i]`: the coefficients of the variables `vs`, reduced into `[0, m)`
+(the loop that fills `dense` in `mem_facet::check_letter_conflict`); `0` for
+a variable without one. -/
 def denseRow (m : Nat) (vs : List (Tok σ S C)) (l : List (Tok σ S C × Int)) : List Nat :=
   vs.map fun v => (lookup v l % (m : Int)).toNat
 
@@ -445,17 +446,19 @@ end Dense
 
 /-! ## The odometer -/
 
-/-- A step of the odometer (`seq_mem_facet.cpp:263-270`): increment the
-first digit; a digit that reaches `m` becomes `0` and carries into the next;
+/-- A step of the odometer (the increment of `asg` that ends a round of the
+search loop of `mem_facet::check_letter_conflict`): increment the first
+digit; a digit that reaches `m` becomes `0` and carries into the next;
 `none` when the carry runs off the end. -/
 def incr (m : Nat) : List Nat → Option (List Nat)
   | [] => none
   | a :: as => if a + 1 < m then some ((a + 1) :: as) else (incr m as).map (0 :: ·)
 
-/-- The search (`seq_mem_facet.cpp:246-271`): test the assignment, and step
-to the next until one passes or the odometer runs out. The pass gives it
-fuel `m ^ n`, the number of assignments, so the fuel does not run out
-first; if it did, the search would answer "feasible", which is safe. -/
+/-- The search (the loop over the assignments `asg` in
+`mem_facet::check_letter_conflict`): test the assignment, and step to the
+next until one passes or the odometer runs out. The pass gives it fuel
+`m ^ n`, the number of assignments, so the fuel does not run out first; if
+it did, the search would answer "feasible", which is safe. -/
 def search (m : Nat) (ok : List Nat → Bool) : Nat → List Nat → Bool
   | 0, _ => true
   | fuel + 1, asg =>
@@ -658,10 +661,10 @@ section Pass
 
 variable [DecidableEq α] [DecidableEq σ] [DecidableEq S] [DecidableEq C]
 
-/-- The membership rows of a pass (`seq_mem_facet.cpp:190-199`):
-`residues_in_pass` for each membership in turn, threading the memo tables
-and the budget. A membership whose residues are all of `[0, m)` gives no
-row. -/
+/-- The membership rows of a pass (the loop over `mems` after `begin_pass` in
+`mem_facet::check_letter_conflict`): `residues_in_pass` for each membership
+in turn, threading the memo tables and the budget. A membership whose
+residues are all of `[0, m)` gives no row. -/
 def memRows (m : Nat) (sig : σ) (ci : α → Option (Bool × Bool)) :
     ProfileAbs.St α σ → List (MemIn α σ S C Λ) → List (Row σ S C Λ)
   | _, [] => []
@@ -670,13 +673,15 @@ def memRows (m : Nat) (sig : σ) (ci : α → Option (Bool × Bool)) :
     if res.1 = (1 <<< m) - 1 then memRows m sig ci res.2 ms
     else scanSide sig 1 ⟨[], 0, res.1, mi.dep⟩ mi.w :: memRows m sig ci res.2 ms
 
-/-- The row of an equation (`seq_mem_facet.cpp:202-209`):
-`#σ(lhs) - #σ(rhs)` must be `0`, so the mask is `1`. -/
+/-- The row of an equation (the loop over `eqs` in a pass of
+`mem_facet::check_letter_conflict`): `#σ(lhs) - #σ(rhs)` must be `0`, so the
+mask is `1`. -/
 def eqRow (sig : σ) (e : EqIn σ S C Λ) : Row σ S C Λ :=
   scanSide sig (-1) (scanSide sig 1 ⟨[], 0, 1, e.dep⟩ e.lhs) e.rhs
 
 /-- Add the keys of a row whose coefficients do not vanish modulo `m` and
-that are not variables yet (`seq_mem_facet.cpp:210-218`). -/
+that are not variables yet (the loop that fills `vars` and `slot` in
+`mem_facet::check_letter_conflict`). -/
 def addKeys (m : Nat) : List (Tok σ S C) → List (Tok σ S C × Int) → List (Tok σ S C)
   | acc, [] => acc
   | acc, (k, c) :: l => addKeys m (if c % (m : Int) = 0 ∨ k ∈ acc then acc else k :: acc) l
@@ -687,26 +692,27 @@ def collectVars (m : Nat) : List (Tok σ S C) → List (Row σ S C Λ) → List 
   | acc, [] => acc
   | acc, row :: rows => collectVars m (addKeys m acc row.coeff) rows
 
-/-- An assignment of residues to the variables passes
-(`seq_mem_facet.cpp:252-258`) if the residue of every row,
-`consts[i] + Σ_j dense[i][j] · asg[j]` modulo `m`, is in its mask. -/
+/-- An assignment of residues to the variables passes (the `ok` test of the
+search loop of `mem_facet::check_letter_conflict`) if the residue of every
+row, `consts[i] + Σ_j dense[i][j] · asg[j]` modulo `m`, is in its mask. -/
 def feasibleAt (m : Nat) (vs : List (Tok σ S C)) (rows : List (Row σ S C Λ))
     (asg : List Nat) : Bool :=
   rows.all fun row =>
     row.mask.testBit (((row.const % (m : Int)).toNat + dot (denseRow m vs row.coeff) asg) % m)
 
-/-- The search of a pass over the variables `vs`
-(`seq_mem_facet.cpp:220-276`): skipped if there are more than `10⁶`
-assignments; a conflict, with the join of the rows' dependencies, if none
-passes. -/
+/-- The search of a pass over the variables `vs` (from the `space` check to
+the conflict in `mem_facet::check_letter_conflict`): skipped if there are
+more than `10⁶` assignments; a conflict, with the join of the rows'
+dependencies, if none passes. -/
 def solve (m : Nat) (rows : List (Row σ S C Λ)) (vs : List (Tok σ S C)) : Option (List Λ) :=
   if 1000000 < m ^ vs.length then none
   else if search m (feasibleAt m vs rows) (m ^ vs.length) (List.replicate vs.length 0) then none
   else some (rows.flatMap Row.dep)
 
-/-- The pass for the modulus `m` and the letter `sig`
-(`seq_mem_facet.cpp:187-276`): `begin_pass`, the membership rows and, if
-there are any, the equation rows and the search. -/
+/-- The pass for the modulus `m` and the letter `sig` (a round of the loops
+over `modulus` and `sigma` in `mem_facet::check_letter_conflict`):
+`begin_pass`, the membership rows and, if there are any, the equation rows
+and the search. -/
 def pass (m : Nat) (sig : σ) (ci : α → Option (Bool × Bool)) (mems : List (MemIn α σ S C Λ))
     (eqs : List (EqIn σ S C Λ)) : Option (List Λ) :=
   let mrows := memRows m sig ci ProfileAbs.St.init mems
@@ -715,9 +721,9 @@ def pass (m : Nat) (sig : σ) (ci : α → Option (Bool × Bool)) (mems : List (
     let rows := mrows ++ eqs.map (eqRow sig)
     solve m rows (collectVars m [] rows)
 
-/-- `check_letter_conflict` (`seq_mem_facet.cpp:131-280`): the passes for
-the moduli `2, …, 5` and, for each, the letters in order, up to the first
-conflict. `ci sig` is the class information for the letter `sig`. -/
+/-- `mem_facet::check_letter_conflict`: the passes for the moduli `2, …, 5`
+and, for each, the letters in order, up to the first conflict. `ci sig` is
+the class information for the letter `sig`. -/
 def check (letters : List σ) (ci : σ → α → Option (Bool × Bool))
     (mems : List (MemIn α σ S C Λ)) (eqs : List (EqIn σ S C Λ)) : Option (List Λ) :=
   if mems.isEmpty then none

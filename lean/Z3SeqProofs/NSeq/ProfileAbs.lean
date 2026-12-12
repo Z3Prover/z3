@@ -7,9 +7,8 @@ import Z3SeqProofs.Loops
 For a modulus `m` and a letter `σ`, `seq::profile_abs`
 (`src/ast/seq/seq_profile_abs.{h,cpp}`) over-approximates the residues
 `#σ(w) mod m` of the words `w` of a regex. The letter-count refutation of the
-mem facet (`check_letter_conflict`, `seq_mem_facet.cpp:131-280`) turns each
-membership into a constraint modulo `m` with these residues
-(`LetterCount.lean`).
+mem facet (`mem_facet::check_letter_conflict`) turns each membership into a
+constraint modulo `m` with these residues (`LetterCount.lean`).
 
 The abstraction works with *profiles* `(#σ(w) mod m, min(|w|, 2))` (`prof`).
 A mask is a set of profiles, as a bit vector in which bit `3c + l` stands for

@@ -9,83 +9,100 @@ Before the splits of `NielsenSplit.lean`, the word-equation facet
 substitutions it has made. This module proves the simplification steps
 sound and extends the walk invariant of `Constraint.lean` to the log.
 
-* **The log.** `apply_subst` (lines 48-68) pushes each substitution on the
-  log of the node, with its dependency (line 54), and joins the dependencies
-  of the facts it rewrites (lines 61-63); a child node clones the log
-  (line 73). `LogInv` says that every entry of the log whose dependency is
-  assumed holds, and `NodeInv` pairs it with `WalkInv`. The steps that
-  substitute push on the log (`NodeInv.subst`, `NodeInv.apply`); the others
-  keep it (`NodeInv.withWalk`).
-* **Elimination.** `eliminate` (lines 135-158) replaces each token that has
-  an entry in the log (`get_subst`, lines 116-127, newest entry first) by
-  the elimination of its substitute, and joins the dependencies of the
-  entries it uses. `elim` models it with fuel, and `elim_sound` proves it
-  sound for any fuel. The facts of a node are eliminated on entry
-  (`tokenize`, `theory_nseq.cpp:396-401`): `NodeInv.elimEq`,
-  `NodeInv.elimNeq`, `NodeInv.elimMem`.
-* **`simplify_equation`** (lines 196-322):
-  - `reduce_eq` (line 208) either finds a clash (lines 208-216,
-    `WalkInv.reduce_clash`) or replaces the sides (lines 219-226,
+* **The log.** `eq_facet::apply_subst` pushes each substitution on the log
+  of the node, with its dependency (`eq_facet::subst_entry`), and joins the
+  dependencies of the facts it rewrites (`seq-eq-substitute`). A child
+  keeps the log of its parent: `search_tree::dfs` applies a branch to the
+  same node in a new scope (`search_tree::scoped_push`), and backtracking
+  pops what the branch pushed. `LogInv` says that every entry of the log
+  whose dependency is assumed holds, and `NodeInv` pairs it with `WalkInv`.
+  The steps that substitute push on the log (`NodeInv.subst`,
+  `NodeInv.apply`); the others keep it (`NodeInv.withWalk`).
+* **Elimination.** `eq_facet::eliminate` replaces each token that has an
+  entry in the log (`eq_facet::get_subst`, newest entry first) by the
+  elimination of its substitute, and joins the dependencies of the entries
+  it uses. `elim` models it with fuel, and `elim_sound` proves it sound for
+  any fuel. The facts of a node are eliminated on entry
+  (`theory_nseq::tokenize`): `NodeInv.elimEq`, `NodeInv.elimNeq`,
+  `NodeInv.elimMem`.
+* **`eq_facet::simplify_equation`**:
+  - `seq_rewriter::reduce_eq` either finds a clash (`seq-eq-clash`,
+    `WalkInv.reduce_clash`) or replaces the sides (`seq-eq-reduce`,
     `WalkInv.reduce`).
-  - The new equations of `reduce_eq` (lines 230-283) get the dependency of
-    the equation (line 234) and are eliminated (lines 243 and 246,
-    `NodeInv.elimEq`). Element equations are wrapped as unit equations
-    (lines 237-240, `NodeInv.elimChEq`); the others are added as facts
-    (`seq-eq-factor`, lines 281-282).
+  - The new equations of `reduce_eq` (the loop over `new_eqs`) get the
+    dependency of the equation (`parent_dep`) and are eliminated
+    (`eq_facet::eliminate`, `NodeInv.elimEq`). Element equations are
+    wrapped as unit equations (the `element_eq` case, `NodeInv.elimChEq`);
+    the others are added as facts (`seq-eq-factor`).
   - A unit equation `a = b` is a conflict if `a` and `b` are distinct
-    values (`are_distinct`, lines 255-258, `WalkInv.chEq_dist`) or if the
-    context has `a ≠ b` (`literal_if_false`, lines 260-266,
-    `WalkInv.chEq_conflict`). Otherwise it becomes `a = b` (`seq-eq-unit`,
-    line 267, `WalkInv.unitEq`), and a non-value is substituted by a value
-    (lines 268-278, `NodeInv.unitSubst`). Equations of other sorts get the
-    same checks and become assumptions, without a substitution.
-  - `seq-eq-empty` (lines 288-302): if one side is empty, so is every token
-    of the other side. A unit there is a conflict (lines 294-298,
-    `WalkInv.emptySide_conflict`); a variable is substituted by `ε` (line
-    300, `NodeInv.emptySide`). An equation with both sides empty is removed
-    (lines 304-306).
-  - `seq-eq-solve` (lines 308-320): an equation `x = r` substitutes `x := r`
+    values (`ast_manager::are_distinct`, `WalkInv.chEq_dist`) or if the
+    context has `a ≠ b` (`ambient_context_i::literal_if_false`,
+    `WalkInv.chEq_conflict`). Otherwise it becomes `a = b`
+    (`ambient_ref::add_assumption` with `seq-eq-unit`, `WalkInv.unitEq`),
+    and one unit is substituted by the other, a non-value by a value if
+    only one of them is a value (`broadcast_subst` with `seq-eq-unit`,
+    `NodeInv.unitSubst`). Equations of other sorts get the same checks and
+    become assumptions, without a substitution.
+  - `seq-eq-empty`: if one side is empty, so is every token of the other
+    side. A unit there is a conflict (`WalkInv.emptySide_conflict`); any
+    other token is substituted by `ε` (`broadcast_subst`,
+    `NodeInv.emptySide`). An equation with both sides empty is removed
+    (`eq_facet::remove_equation_trailed`).
+  - `seq-eq-solve`: an equation `x = r` substitutes `x := r`
     (`NodeInv.solve`).
-* **`reduce_eq`** (`seq_rewriter.cpp:5771-5791`) chains reductions. Its
+* **`seq_rewriter::reduce_eq`** (`seq_rewriter.cpp`) chains reductions. Its
   contract, `ReduceSound`, is closed under chaining (`ReduceSound.andThen`)
-  and iteration (`ReduceSound.iter`). `reduceDir` models `reduce_front` and
-  `reduce_back` (lines 5643 and 5579, `reduceDir_sound`), and `bagCutFront`
-  and `bagCutBack` model `split_bag` (lines 5719-5762). The other steps
-  (lines 6107, 6198, 6236, 6263 and 6321) are covered by the contract only.
-* **`eq_split::split`** (lines 888-962) cuts an equation at a split point
-  (`find_eq_split_point`, lines 821-886) where the two prefixes have the
-  same multiset of variables, so that their lengths differ by a constant
-  (`splitPad_eq`). If the constant is not zero, a fresh pad (line 919) is
-  appended to the shorter prefix and prepended to the other suffix. The two
-  equations and their length constraints (lines 947-956) are committed
+  and iteration (`ReduceSound.iter`). `reduceDir` models
+  `seq_rewriter::reduce_front` and `seq_rewriter::reduce_back`
+  (`reduceDir_sound`), and `bagCutFront` and `bagCutBack` model
+  `seq_rewriter::split_bag`. The other steps (`seq_rewriter::reduce_itos`,
+  `seq_rewriter::reduce_value_clash`, `seq_rewriter::reduce_by_length`,
+  `seq_rewriter::reduce_subsequence` and `seq_rewriter::reduce_non_overlap`)
+  are covered by the contract only.
+* **`eq_split::split`** cuts an equation at a split point
+  (`eq_split::find_eq_split_point`) where the two prefixes have the same
+  multiset of variables, so that their lengths differ by a constant
+  (`splitPad_eq`). If the constant is not zero, a fresh pad
+  (`ambient_context_i::mk_fresh_var`, caller `eq-split`) is appended to the
+  shorter prefix and prepended to the other suffix. The two equations and
+  their length constraints (`eq_facet::add_equation`,
+  `solver_facet_i::add_length_constraint`) are committed
   (`WalkInv.eqSplit`); the pad is a skolem (`eqSplitSk`).
 * **Lifts.** The steps of `NielsenSplit.lean` keep the node invariant:
   `NodeInv.fiveWay`, `NodeInv.blockSplit`, `NodeInv.charEq`,
-  `NodeInv.lengthAlign`. Model completion (lines 1299-1761) substitutes
-  assumptions (lines 1349, 1427 and 1761): `NodeInv.assumeSubst`.
+  `NodeInv.lengthAlign`. Model completion (`model_completion_split`)
+  substitutes assumptions (the `broadcast_subst` calls of
+  `model_completion_split::split_regex_difference`,
+  `model_completion_split::split_regex_pair` and
+  `model_completion_split::split`): `NodeInv.assumeSubst`.
 
 Modelling choices:
 
-* The cycle guard of `eliminate` is vacuous: it marks a token (line 141),
-  but resets the marks (line 148) before it tests them (line 150). So
-  `elim` takes fuel, and it is sound for any fuel.
-* `are_distinct`, `literal_if_false` and `is_var` are oracles. The occurs
-  check of `seq-eq-solve` (line 315) only serves termination.
+* The cycle guard of `eq_facet::eliminate` is vacuous: it marks a token
+  (`push_token`), but resets the marks (`on_stack.reset_mark`) before it
+  tests them (`on_stack.is_marked`). So `elim` takes fuel, and it is sound
+  for any fuel.
+* `ast_manager::are_distinct`, `ambient_context_i::literal_if_false` and
+  `ambient_context_i::is_var` are oracles. The occurs check of
+  `seq-eq-solve` only serves termination.
 * String literals are sequences of units (`ofLit`). `reduceDir` reports a
   clash wherever `dist` does, while the C++ leaves a unit against a literal
-  to line 255. Both are sound, and which side is which does not matter.
-* `split_bag` cuts the same number of tokens from the two sides: its back
-  loop counts from the ends (line 5729), its front loop from the starts
-  (line 5745). `bagCutBack` and `bagCutFront` take the cut points as
-  functions of the sides, which covers both loops; each cut is one step,
-  and `reduceIter` repeats a reduction.
-* The pad is keyed by the two sides of the equation (line 919), and the
-  split point is a function of them, so there is one definition per key.
+  to the `ast_manager::are_distinct` check of `eq_facet::simplify_equation`.
+  Both are sound, and which side is which does not matter.
+* `seq_rewriter::split_bag` cuts the same number of tokens from the two
+  sides: its back loop (the first) counts from the ends, its front loop
+  (the second) from the starts. `bagCutBack` and `bagCutFront` take the cut
+  points as functions of the sides, which covers both loops; each cut is
+  one step, and `reduceIter` repeats a reduction.
+* The pad is keyed by the two sides of the equation (the arguments `lhs`
+  and `rhs` of `ambient_context_i::mk_fresh_var`), and the split point is a
+  function of them, so there is one definition per key.
 * `NewEq.other` is an arithmetic fact; its conflicts go through
   `WalkInv.conflict`.
 * Dropping facts is `WalkInv.mono` and `NodeInv.mono`.
 * Powers are not modelled, nor the power substitutions of the membership
-  facet (`seq_mem_facet.cpp:1070` and 1099).
+  facet (`seq-mem-power-peel` and `seq-mem-power-empty` of `power_peel_mem`
+  in `seq_mem_facet.cpp`).
 -/
 
 namespace Z3SeqProofs.NSeq
@@ -95,7 +112,7 @@ variable {α σ S C I Λ : Type}
 /-! ## The substitution log -/
 
 /-- An entry `tok := repl` of the substitution log of a node, with its
-dependency (`apply_subst`, line 54). -/
+dependency (`eq_facet::subst_entry`, pushed by `eq_facet::apply_subst`). -/
 structure SubstEntry (σ S C Λ : Type) where
   tok : Tok σ S C
   repl : Word σ S C
@@ -315,9 +332,9 @@ theorem splitPad_eq (V : Asg σ S C I) {L R : Word σ S C} {i j : Nat}
   unfold splitPad
   omega
 
-/-- The two equations of `eq_split::split` (lines 947-956) at the split
-point `(i, j)`, with the pad `p` (line 919) after the shorter prefix and
-before the other suffix. -/
+/-- The two equations of `eq_split::split` at the split point `(i, j)`,
+with the pad `p` (`ambient_context_i::mk_fresh_var`) after the shorter
+prefix and before the other suffix. -/
 def eqSplitEqs (L R : Word σ S C) (i j : Nat) (p : S) :
     (Word σ S C × Word σ S C) × (Word σ S C × Word σ S C) :=
   if splitPad L R i j = 0 then ((L.take i, R.take j), (L.drop i, R.drop j))
@@ -401,9 +418,9 @@ theorem lenW_pad {V : Asg σ S C I} {L R : Word σ S C} {i j : Nat} {p : S}
   · rw [ite_eq_right hpos, List.length_drop]
     omega
 
-/-- The facts of `eq_split::split` (lines 947-956): the two equations, the
-length of the pad if there is one, and the length equations of the two
-equations. -/
+/-- The facts of `eq_split::split` (its `add_equation`, `add_constraint` and
+`add_length_constraint` calls): the two equations, the length of the pad if
+there is one, and the length equations of the two equations. -/
 def eqSplitCstrs (L R : Word σ S C) (i j : Nat) (p : S) : List (Cstr α σ S C I) :=
   [.eq (eqSplitEqs L R i j p).1.1 (eqSplitEqs L R i j p).1.2,
     .eq (eqSplitEqs L R i j p).2.1 (eqSplitEqs L R i j p).2.2] ++
@@ -415,8 +432,9 @@ def eqSplitCstrs (L R : Word σ S C) (i j : Nat) (p : S) : List (Cstr α σ S C 
 section Pad
 variable [DecidableEq S]
 
-/-- The pad of `eq_split::split` (line 919) as a skolem. Its definitional
-value, the excess of the longer prefix, reads the two sides. -/
+/-- The pad of `eq_split::split` (`ambient_context_i::mk_fresh_var`) as a
+skolem. Its definitional value, the excess of the longer prefix, reads the
+two sides. -/
 def eqSplitSk (L R : Word σ S C) (i j : Nat) (p : S)
     (hp : Var.str p ∉ (varsW L ++ varsW R : List (Var S C I))) : Skolem σ S C I :=
   Skolem.ofStr p (varsW L ++ varsW R) (fun V => padVal V L R i j) hp fun V V' hr => by
@@ -467,9 +485,9 @@ theorem eqSplitCstrs_holds (T : Transitions α) {V : Asg σ S C I} {L R : Word �
     · obtain rfl := List.mem_singleton.mp hc
       exact congrArg List.length e₂
 
-/-- `eq_split::split` (lines 888-962) keeps the walk invariant: at a split
-point where the prefixes have the same variables, if the pad has its
-definitional value, its facts hold with the dependency of the equation. -/
+/-- `eq_split::split` keeps the walk invariant: at a split point where the
+prefixes have the same variables, if the pad has its definitional value,
+its facts hold with the dependency of the equation. -/
 theorem WalkInv.eqSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {L R : Word σ S C} {d : List Λ}
     (hf : (⟨.eq L R, d⟩ : DFact α σ S C I Λ) ∈ fs) {i j : Nat} {p : S}
@@ -482,7 +500,7 @@ theorem WalkInv.eqSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     exact eqSplitCstrs_holds T (h _ hf hfD) hbal hp c hc
   · exact h f hf' hfD
 
-/-- A clash of `reduce_eq` (lines 208-216) is a conflict. -/
+/-- A clash of `reduce_eq` (`seq-eq-clash`) is a conflict. -/
 theorem WalkInv.reduce_clash {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {reduce : Word σ S C → Word σ S C → Option (Reduced σ S C I)} (hred : ReduceSound V reduce)
@@ -491,8 +509,9 @@ theorem WalkInv.reduce_clash {T : Transitions α} {V : Asg σ S C I} {D : List �
   obtain ⟨_, hr, _⟩ := hred L R (h _ hf hdD)
   exact Option.some_ne_none _ (hr.symm.trans hnone)
 
-/-- `reduce_eq` replaces the sides (lines 219-226) and adds the new
-equations (lines 230-283), all with the dependency of the equation. -/
+/-- `reduce_eq` replaces the sides (`seq-eq-reduce`) and adds the new
+equations (the loop over `new_eqs` in `eq_facet::simplify_equation`), all
+with the dependency of the equation. -/
 theorem WalkInv.reduce {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {reduce : Word σ S C → Word σ S C → Option (Reduced σ S C I)} (hred : ReduceSound V reduce)
@@ -513,16 +532,16 @@ theorem WalkInv.reduce {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
       exact (NewEq.holds_toCstr T V e).mpr ((hres hfD).2 e he)
     · exact h f hf' hfD
 
-/-- `seq-eq-unit` (line 267): a unit equation becomes an equation of its
-elements. -/
+/-- `seq-eq-unit` (`ambient_ref::add_assumption`): a unit equation becomes
+an equation of its elements. -/
 theorem WalkInv.unitEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {a b : CharTerm σ C} {d : List Λ}
     (hf : (⟨.eq [.ch a] [.ch b], d⟩ : DFact α σ S C I Λ) ∈ fs) :
     WalkInv T V D (⟨.chEq a b, d⟩ :: fs) :=
   h.cons fun hdD => ((evalW_ch_cons_eq_iff V a b [] []).mp (h _ hf hdD)).1
 
-/-- `are_distinct` (lines 255-258): an equation of distinct values is a
-conflict. -/
+/-- `ast_manager::are_distinct` (in `eq_facet::simplify_equation`): an
+equation of distinct values is a conflict. -/
 theorem WalkInv.chEq_dist {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {dist : CharTerm σ C → CharTerm σ C → Bool}
@@ -531,8 +550,8 @@ theorem WalkInv.chEq_dist {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     False :=
   hdist a b hd (h _ hf hdD)
 
-/-- `literal_if_false` (lines 260-266): an equation whose disequation is in
-the context is a conflict. -/
+/-- `ambient_context_i::literal_if_false` (in `eq_facet::simplify_equation`):
+an equation whose disequation is in the context is a conflict. -/
 theorem WalkInv.chEq_conflict {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {a b : CharTerm σ C}
     {d d' : List Λ} (hf : (⟨.chEq a b, d⟩ : DFact α σ S C I Λ) ∈ fs)
@@ -540,9 +559,8 @@ theorem WalkInv.chEq_conflict {T : Transitions α} {V : Asg σ S C I} {D : List 
   have hdD' := List.append_subset.mp hdD
   exact h _ hne hdD'.2 (h _ hf hdD'.1)
 
-/-- `seq-eq-empty` (lines 288-302): the other side of an equation with an
-empty side is empty, under any dependency `d` that contains the
-equation's. -/
+/-- `seq-eq-empty`: the other side of an equation with an empty side is
+empty, under any dependency `d` that contains the equation's. -/
 theorem WalkInv.emptySide_nil {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C} {df d : List Λ}
     (hf : (⟨.eq [] w, df⟩ : DFact α σ S C I Λ) ∈ fs ∨
@@ -552,8 +570,7 @@ theorem WalkInv.emptySide_nil {T : Transitions α} {V : Asg σ S C I} {D : List 
   · exact Eq.symm (h _ hf (List.Subset.trans hd hdD))
   · exact h _ hf (List.Subset.trans hd hdD)
 
-/-- `seq-eq-empty` (lines 294-298): a unit against an empty side is a
-conflict. -/
+/-- `seq-eq-empty`: a unit against an empty side is a conflict. -/
 theorem WalkInv.emptySide_conflict {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C} {df d : List Λ}
     (hf : (⟨.eq [] w, df⟩ : DFact α σ S C I Λ) ∈ fs ∨
@@ -568,8 +585,7 @@ end Steps
 section Elim
 variable [DecidableEq σ] [DecidableEq S] [DecidableEq C]
 
-/-- `get_subst` (lines 116-127): the newest entry of the log for the token
-`t`. -/
+/-- `eq_facet::get_subst`: the newest entry of the log for the token `t`. -/
 def getSubst (log : List (SubstEntry σ S C Λ)) (t : Tok σ S C) :
     Option (SubstEntry σ S C Λ) :=
   log.find? fun e => decide (e.tok = t)
@@ -583,7 +599,7 @@ def elimStep (log : List (SubstEntry σ S C Λ)) (k : Word σ S C → Word σ S 
   | some e => ((k e.repl).1 ++ acc.1, e.dep ++ (k e.repl).2 ++ acc.2)
   | none => (t :: acc.1, acc.2)
 
-/-- `eliminate` (lines 135-158), with fuel for the recursion. -/
+/-- `eq_facet::eliminate`, with fuel for the recursion. -/
 def elim (log : List (SubstEntry σ S C Λ)) : Nat → Word σ S C → Word σ S C × List Λ
   | 0, w => (w, [])
   | n + 1, w => w.foldr (elimStep log (elim log n)) ([], [])
@@ -624,9 +640,9 @@ theorem elim_sound {V : Asg σ S C I} {D : List Λ} {log : List (SubstEntry σ S
     | nil => exact fun _ => rfl
     | cons t w ih => exact elimStep_sound hl (elim_sound hl n) t ih
 
-/-- `reduce_front` (`seq_rewriter.cpp:5643`) on tokens: equal heads are
-dropped, unit heads that `dist` separates clash, and other unit heads become
-new element equations. -/
+/-- `seq_rewriter::reduce_front` on tokens: equal heads are dropped, unit
+heads that `dist` separates clash, and other unit heads become new element
+equations. -/
 def stripFront (dist : CharTerm σ C → CharTerm σ C → Bool) :
     Word σ S C → Word σ S C →
       Option (Word σ S C × Word σ S C × List (CharTerm σ C × CharTerm σ C))
@@ -675,8 +691,8 @@ theorem stripFront_sound {V : Asg σ S C I} {dist : CharTerm σ C → CharTerm �
   | .var x :: L, .ch b :: R, h =>
     ⟨(.var x :: L, .ch b :: R, []), rfl, h, fun _ hp => absurd hp List.not_mem_nil⟩
 
-/-- `reduce_front` (`fwd = true`) and `reduce_back` (`fwd = false`,
-`seq_rewriter.cpp:5579`) as reductions. -/
+/-- `seq_rewriter::reduce_front` (`fwd = true`) and
+`seq_rewriter::reduce_back` (`fwd = false`) as reductions. -/
 def reduceDir (dist : CharTerm σ C → CharTerm σ C → Bool) (fwd : Bool) (L R : Word σ S C) :
     Option (Reduced σ S C I) :=
   (stripFront dist (orient fwd L) (orient fwd R)).map fun res =>
@@ -709,9 +725,9 @@ theorem reduceDir_sound {V : Asg σ S C I} {dist : CharTerm σ C → CharTerm σ
     rw [CharTerm.eval_oriented, CharTerm.eval_oriented] at e'
     exact e'
 
-/-- `split_bag` (`seq_rewriter.cpp:5719-5762`) at the front: if the first
-`i` tokens of the left side and the first `j` of the right side are the same
-multiset, they are cut off and become a new equation. -/
+/-- `seq_rewriter::split_bag` at the front: if the first `i` tokens of the
+left side and the first `j` of the right side are the same multiset, they
+are cut off and become a new equation. -/
 def bagCutFront (i j : Word σ S C → Word σ S C → Nat) (L R : Word σ S C) :
     Option (Reduced σ S C I) :=
   if (L.take (i L R)).Perm (R.take (j L R)) then
@@ -781,7 +797,7 @@ theorem NodeInv.subst {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     NodeInv T V D (substFacts x r d fs) (⟨x, r, d⟩ :: log) :=
   ⟨walkInv_substFacts h.walk hx, h.logInv.push hx⟩
 
-/-- Model completion (lines 1349, 1427 and 1761) substitutes assumptions: a
+/-- Model completion (`model_completion_split`) substitutes assumptions: a
 substitution entailed by its own dependency keeps the node invariant. -/
 theorem NodeInv.assumeSubst {sem : Λ → Asg σ S C I → Prop} {T : Transitions α}
     {V : Asg σ S C I} {D : List Λ} {fs : List (DFact α σ S C I Λ)}
@@ -810,8 +826,9 @@ theorem NodeInv.split {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   obtain ⟨b, hb, hB⟩ := hex fun p hp => h.walk p (hps hp) (List.Subset.trans (hd p hp) hdD)
   exact ⟨b, hb, fun _ hsub => h.apply (fun _ => hB) hsub⟩
 
-/-- Eliminating an equation (lines 243 and 246, and `tokenize`) keeps the
-node invariant; the dependencies of the entries used are joined. -/
+/-- Eliminating an equation (`eq_facet::eliminate` in
+`eq_facet::simplify_equation`, and `theory_nseq::tokenize`) keeps the node
+invariant; the dependencies of the entries used are joined. -/
 theorem NodeInv.elimEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
     (h : NodeInv T V D fs log) {l r : Word σ S C} {d : List Λ}
@@ -852,8 +869,8 @@ theorem NodeInv.elimMem {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   exact hc hdD'.1
 
 /-- An element equation of `reduce_eq` is wrapped as a unit equation and
-eliminated (lines 237-240); if both units eliminate to units, their
-equation keeps the node invariant. -/
+eliminated (the `element_eq` case of `eq_facet::simplify_equation`); if
+both units eliminate to units, their equation keeps the node invariant. -/
 theorem NodeInv.elimChEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
     (h : NodeInv T V D fs log) {a b a' b' : CharTerm σ C} {d da db : List Λ}
@@ -873,8 +890,9 @@ theorem NodeInv.elimChEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   rw [(List.cons.inj ea').1, (List.cons.inj eb').1]
   exact h.walk _ hf hdD''.1
 
-/-- The element substitution of `simplify_equation` (lines 268-278): one
-unit of an element equation by the other. -/
+/-- The element substitution of `eq_facet::simplify_equation`
+(`broadcast_subst` with `seq-eq-unit`): one unit of an element equation by
+the other. -/
 theorem NodeInv.unitSubst {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
     (h : NodeInv T V D fs log) {a b : CharTerm σ C} {d : List Λ}
@@ -883,7 +901,7 @@ theorem NodeInv.unitSubst {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     NodeInv T V D (substFacts (.ch t) [.ch t'] d fs) (⟨.ch t, [.ch t'], d⟩ :: log) :=
   h.subst fun hdD => charEq_subst (h.walk _ hf hdD) htt
 
-/-- `seq-eq-empty` (line 300): a token of the side against an empty side is
+/-- `seq-eq-empty`: a token of the side against an empty side is
 substituted by `ε`. -/
 theorem NodeInv.emptySide {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
@@ -894,8 +912,7 @@ theorem NodeInv.emptySide {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     NodeInv T V D (substFacts t [] d fs) (⟨t, [], d⟩ :: log) :=
   h.subst fun hdD => (evalW_eq_nil_of_mem (h.walk.emptySide_nil hf hd hdD) ht).symm
 
-/-- `seq-eq-solve` (lines 308-320): an equation `x = r` substitutes
-`x := r`. -/
+/-- `seq-eq-solve`: an equation `x = r` substitutes `x := r`. -/
 theorem NodeInv.solve {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} {log : List (SubstEntry σ S C Λ)}
     (h : NodeInv T V D fs log) {x : Tok σ S C} {r : Word σ S C} {d : List Λ}
