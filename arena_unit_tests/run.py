@@ -2,6 +2,7 @@
 
 Run the native phase on the host that built test-z3. The pulse phase runs on
 Linux (WSL is supported) with a Cherry-capable F* and GCC 15 or newer.
+For optional Carcara/sea-arena-lean replay after extract, see external.py.
 """
 
 import argparse
@@ -187,7 +188,7 @@ def matrix_rows(text):
         if line.startswith("| ") and ("\u2713" in line or "\u2014" in line):
             fields = line.strip().strip("|").split("|")
             # Measured columns, when present, are not part of the rule identity.
-            if len(fields) not in (5, 6):
+            if len(fields) not in (5, 6, 10):
                 raise ValueError(f"Unexpected matrix shape at line {line_number + 1}")
             rows.append(dict(row=len(rows) + 1, line=line_number, section=section,
                              rule=fields[0].strip(), legacy=fields[1].strip(),
@@ -242,7 +243,7 @@ def extract(args):
             if any("\t" in value or "\n" in value for value in fields):
                 raise ValueError(f"Multiline/tabbed fixture {item['id']}")
             lines.append("\t".join(fields))
-            for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
+            for suffix in (".proof", ".proof.json", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
                 (native / (item["id"] + suffix)).unlink(missing_ok=True)
         manifest.append(item)
     case_file = output / "cases.tsv"
@@ -272,6 +273,9 @@ def extract(args):
                     suffix: sha256(native / (item["id"] + suffix))
                     for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2")}
                 item["native_pending"] = int(item["detail"])
+                graph = native / (item["id"] + ".proof.json")
+                if graph.is_file():
+                    item["artifacts_sha256"][".proof.json"] = sha256(graph)
     metadata = dict(timestamp=datetime.now(timezone.utc).isoformat(),
                     revision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                     test_z3=binary.relative_to(ROOT).as_posix() if binary.is_relative_to(ROOT) else str(binary),
@@ -460,10 +464,12 @@ def update(args):
                 statistic = result["status"] + " / " + statistic
         else:
             statistic = "NATIVE ERROR" if result["status"] == "ERROR" else "UNAVAILABLE"
-        fields = lines[row["line"]].strip().strip("|").split("|")[:5]
+        original_fields = lines[row["line"]].strip().strip("|").split("|")
+        fields = original_fields[:5]
         if result["status"] == "PASS" and result.get("pulse") == "ACCEPT":
             fields[4] = " \u2713 "
-        lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |"
+        external = "|".join(original_fields[6:]) + "|" if len(original_fields) == 10 else ""
+        lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |" + external
     # Only matrix tables precede this boundary; historical measurements stay intact.
     boundary = next(i for i, line in enumerate(lines) if line.startswith("## Integration"))
     for i in range(boundary):
