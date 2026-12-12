@@ -367,6 +367,28 @@ yet: the header of `ViewSplit.lean` lists where the engine departs from it
 (depth-first order, early tests of a group, the budget, and the attempts of
 `decide`).
 
+### Citing the C++
+
+The modules cite the C++ they model by name and never by line number, so that
+an unrelated edit of the C++ leaves their comments valid. A file is cited by
+its name (`seq_eq_facet.cpp`), a function, member or enum value by its
+qualified name (`deq_facet::simplify`, `search_tree::dfs`,
+`simplify_result::conflict`), and a step inside a function by the rule it
+records, a string literal of the C++ such as `seq-deq-char`, or else by a call
+or a branch it takes. The script
+
+```sh
+python3 scripts/check_lean_cpp_refs.py
+```
+
+checks that these references, in backticks, still resolve in `src/`, and
+rejects line-number citations; it exits with status 1 if one does not. The
+modules in its list `NOT_CONVERTED` still cite line numbers and are skipped.
+With `--names` it also checks that the snake_case names in backticks occur in
+the C++ or in the Lean code; mathematical notation and tactic names in
+backticks fail this check too, so it is not run by default. `-v` lists the
+references that resolve.
+
 ## Audit preprocessing
 
 The opt-in harness distinguishes real preprocessing from a pass skipped in
