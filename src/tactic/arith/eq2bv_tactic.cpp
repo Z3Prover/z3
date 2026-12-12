@@ -287,9 +287,13 @@ public:
     void cleanup_fd(ref<bvmc>& mc) {
         SASSERT(m_fd.empty());
         ptr_vector<expr> rm;
-        for (auto& kv : m_max) 
-            if (m_nonfd.is_marked(kv.m_key))
+        for (auto& kv : m_max) {
+            rational lower;
+            bool strict;
+            if (m_nonfd.is_marked(kv.m_key) ||
+                !m_bounds.has_lower(kv.m_key, lower, strict) || lower.is_neg())
                 rm.push_back(kv.m_key);
+        }
         
         for (expr* r : rm)
             m_max.erase(r);
