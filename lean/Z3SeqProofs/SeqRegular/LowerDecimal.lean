@@ -1,22 +1,24 @@
 import Z3SeqProofs.SeqRegular.Decimal
 
 /-
-`lower_decimal` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-705–714) is the step of `normalize` in its decimal mode (lines 1808–1810). On
-a comparison `x ⋈ y` of integers it calls `decimal_comparison` (lines
-657–704) on `x - y ⋈ 0`. When the sum `x - y` has one term, `c·t + k`, the
-comparison is `t ⋈' b` for the bound `b = -k / c`, rounded for `⋈'`, where
-`⋈'` is `⋈`, reversed when `c` is negative (lines 664–675). For
-`t = str.to_int s` this is the membership of `s` in
-`decimal_language(⋈', b)` (lines 677–681, `Decimal.lean`), and for
-`t = ite(cnd, y, n)` it goes on into the two branches (lines 683–703). This
-file proves that the formula that `lower_decimal` builds has the value of the
-comparison (`lowerDecimal_sound`).
+`regular_compiler::lower_decimal`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) is the step of
+`regular_compiler::normalize` in its decimal mode
+(`normalization_kind::decimal`). On a comparison `x ⋈ y` of integers it
+calls `regular_compiler::decimal_comparison` on `x - y ⋈ 0`. When the sum
+`x - y` has one term, `c·t + k`, the comparison is `t ⋈' b` for the bound
+`b = -k / c`, rounded for `⋈'`, where `⋈'` is `⋈`, reversed when `c` is
+negative (the `reverse_comparison` call and the computation of `bound` in
+`decimal_comparison`). For `t = str.to_int s` this is the membership of `s`
+in `decimal_language(⋈', b)` (the `is_stoi` branch, `Decimal.lean`), and for
+`t = ite(cnd, y, n)` it goes on into the two branches (the `ite` case, with
+the lambda `branch`). This file proves that the formula that `lower_decimal`
+builds has the value of the comparison (`lowerDecimal_sound`).
 
 * `CmpKind.round` and `CmpKind.bound?` are the division and the rounding.
   `bound_spec` says that `c·v + k ⋈ 0` holds exactly when `v ⋈' b` does.
-* `DOps.comparison` is `comparison` (lines 490–504), and `DOps.memb` is
-  `membership` (lines 1046–1053), as `Ops.memb` is in `Translate.lean`.
+* `DOps.comparison` is `regular_compiler::comparison`, and `DOps.memb` is
+  `regular_compiler::membership`, as `Ops.memb` is in `Translate.lean`.
 * `DOps.decimalCall` is one call of `decimal_comparison`, with `rec` for its
   recursive calls, and `DOps.decimalComparison` is the recursion. An answer
   is `none` for a throw, `some none` for `nullptr`, and else the formula with
@@ -32,28 +34,29 @@ comparison (`lowerDecimal_sound`).
   (`decimalComparison_sound`).
 * `DOps.lowerDecimal` is `lower_decimal`: the new formula and, when
   `changed` is set, `some magnitude` for the record
-  `{e, result, magnitude}` that it pushes to `decimal_rewrites` (line 712).
+  `{e, result, magnitude}` that it pushes to `decimal_rewrites`.
   `DOps.decimalStep` is the step of `normalize`, which pushes the record. It
   is a right step (`decimalStep_sound`), so that `CacheSound.insert` keeps
-  the cache `decimal_normalized` (line 97) right. `RewritesSound` says that
-  each record in `decimal_rewrites` (lines 102–107) replaces a comparison by
-  a formula with its value, and `RewritesSound.push` and
-  `RewritesSound.decimalStep` that `lower_decimal` and the step keep it so
-  (`DOps.lowerDecimal_bool`). `retain_shared_conversions` (lines 1715–1763,
-  `Retain.lean`) later puts back the comparisons that some of these records
-  replace.
-* `CmpKind.magnitude` is the flag of one `str.to_int` (lines 679–680). When
-  it is not set, the comparison only asks whether `str.to_int s` is `-1`,
-  that is, whether `s` is a number, as the comment at lines 654–656 says
+  the cache `regular_compiler::decimal_normalized` right. `RewritesSound`
+  says that each record in `regular_compiler::decimal_rewrites` (a
+  `regular_compiler::decimal_rewrite`) replaces a comparison by a formula
+  with its value, and `RewritesSound.push` and `RewritesSound.decimalStep`
+  that `lower_decimal` and the step keep it so (`DOps.lowerDecimal_bool`).
+  `regular_compiler::retain_shared_conversions` (`Retain.lean`) later puts
+  back the comparisons that some of these records replace.
+* `CmpKind.magnitude` is the flag of one `str.to_int` (the update of
+  `magnitude` in the `is_stoi` branch of `decimal_comparison`). When it is
+  not set, the comparison only asks whether `str.to_int s` is `-1`, that is,
+  whether `s` is a number, as the comment above `decimal_comparison` says
   (`holds_of_magnitude`, `Digits.holds_toInt_of_magnitude`).
 
 What the model leaves out:
 
 * `tick` and `keep`, as in `Decimal.lean`.
-* `affine` (lines 162–189) is an oracle `aff` whose answers are right
+* `regular_compiler::affine` is an oracle `aff` whose answers are right
   (`AffSound`), as in `Normalize.lean`, where `affineGo_sound` and
   `AffSound.insert` show that `affine` and its memo give such answers.
-* The memo `decimal_languages` (line 101), since with a right memo
+* The memo `regular_compiler::decimal_languages`, since with a right memo
   `decimal_language` answers as `decimalLanguage` does
   (`decimalLanguageMemo_eq`).
 * The bound is a rational in the C++. The coefficients and the constant of
@@ -67,10 +70,10 @@ namespace Z3SeqProofs.SeqRegular.Compiler
 
 namespace CmpKind
 
-/-- The bound `p / d` for a divisor `d > 0` (lines 666–675): `p / d` when it
-is an integer, and else rounded down for `≤` and `>`, up for `<` and `≥`, and
-`none` (`nullptr`) for `=` and `≠`. For `d > 0`, `p / d` on `Int` rounds
-down. -/
+/-- The bound `p / d` for a divisor `d > 0` (the computation of `bound` in
+`regular_compiler::decimal_comparison`): `p / d` when it is an integer, and
+else rounded down for `≤` and `>`, up for `<` and `≥`, and `none` (`nullptr`)
+for `=` and `≠`. For `d > 0`, `p / d` on `Int` rounds down. -/
 def round (op : CmpKind) (p d : Int) : Option Int :=
   if p % d = 0 then some (p / d)
   else
@@ -79,8 +82,9 @@ def round (op : CmpKind) (p d : Int) : Option Int :=
     | .lt | .ge => some (p / d + 1)
     | .eq | .ne => none
 
-/-- `bound = -l.constant / coefficient` (line 666) for the sum `c·t + k`,
-rounded for `op` (lines 667–675). -/
+/-- `bound = -l.constant / coefficient` in
+`regular_compiler::decimal_comparison` for the sum `c·t + k`, rounded for
+`op` (the `switch` on `op` that follows it). -/
 def bound? (op : CmpKind) (c k : Int) : Option Int :=
   if c < 0 then op.round k (-c) else op.round (-k) c
 
@@ -100,8 +104,10 @@ theorem round_spec {op : CmpKind} {p d b : Int} (hd : 0 < d) (h : op.round p d =
     cases op <;> simp only [Option.some.injEq, reduceCtorEq] at h <;> subst h <;>
       simp only [holds] <;> omega
 
-/-- Lines 664–675: `c·v + k ⋈ 0` holds exactly when `v ⋈' b` does, for the
-comparison `⋈'` after the coefficient `c` and the bound `b`. -/
+/-- The `reverse_comparison` call and the bound of
+`regular_compiler::decimal_comparison`: `c·v + k ⋈ 0` holds exactly when
+`v ⋈' b` does, for the comparison `⋈'` after the coefficient `c` and the
+bound `b`. -/
 theorem bound_spec {op : CmpKind} {c k b : Int} (hc : c ≠ 0)
     (h : (op.orient c).bound? c k = some b) (v : Int) :
     op.holds (c * v + k) 0 ↔ (op.orient c).holds v b := by
@@ -120,7 +126,8 @@ theorem bound_spec {op : CmpKind} {c k b : Int} (hc : c ≠ 0)
     generalize c * v = x
     cases op <;> simp only [holds] <;> omega
 
-/-- The flag of `str.to_int s ⋈ b` (lines 679–680):
+/-- The flag of `str.to_int s ⋈ b` (the update of `magnitude` in the `is_stoi`
+branch of `regular_compiler::decimal_comparison`):
 `bound >= 0 && !(bound.is_zero() && (op == ge || op == lt))`. -/
 def magnitude (op : CmpKind) (b : Int) : Bool :=
   decide (0 ≤ b ∧ ¬ (b = 0 ∧ (op = .ge ∨ op = .lt)))
@@ -138,8 +145,8 @@ namespace Digits
 variable {σ : Type} {Dg : Digits σ}
 
 /-- Without `magnitude`, `str.to_int w ⋈ b` only asks whether `w` is a
-number (lines 654–656): two words that both are numbers, or both are not,
-agree on it. -/
+number (the comment above `regular_compiler::decimal_comparison`): two words
+that both are numbers, or both are not, agree on it. -/
 theorem holds_toInt_of_magnitude {op : CmpKind} {b : Int} (hm : op.magnitude b = false)
     {w w' : List σ} (h : 0 ≤ Dg.toInt w ↔ 0 ≤ Dg.toInt w') :
     op.holds (Dg.toInt w) b ↔ op.holds (Dg.toInt w') b :=
@@ -167,7 +174,8 @@ namespace AffineForm
 
 variable {E : Type}
 
-/-- `value.constant -= bound` (line 686). -/
+/-- `value.constant -= bound` (in the lambda `branch` of
+`regular_compiler::decimal_comparison`). -/
 theorem value_shift (l : AffineForm E) (b : Int) (v : E → Int) :
     (⟨l.terms, l.const - b⟩ : AffineForm E).value v = l.value v - b := by
   simp only [value]
@@ -186,13 +194,13 @@ section Lowering
 
 variable {E R σ : Type} (D : DOps E R σ) (O : NOps E R σ) (A : ReAlg R σ) (Dg : Digits σ)
 
-/-- `comparison(op, term, bound)` (lines 490–504): `term ⋈ bound`, where `≠`
-is the negation of `=`. -/
+/-- `comparison(op, term, bound)` (`regular_compiler::comparison`):
+`term ⋈ bound`, where `≠` is the negation of `=`. -/
 def comparison (op : CmpKind) (e : E) (b : Int) : E :=
   if op = .ne then O.neg (D.mkRel .eq e (O.mkNum b)) else D.mkRel op e (O.mkNum b)
 
-/-- `membership(source, language)` (lines 1046–1053), with `none` for a
-throw. -/
+/-- `membership(source, language)` (`regular_compiler::membership`), with
+`none` for a throw. -/
 def memb (s : E) (r : R) : Option E :=
   if A.isEmpty r then some (D.boolVal false)
   else if A.isFullSeq r then some (D.boolVal true)
@@ -201,9 +209,9 @@ def memb (s : E) (r : R) : Option E :=
     | some u => (D.accepts? r u).map D.boolVal
     | none => some (O.mkInRe s r)
 
-/-- `branch` (lines 684–689) on the branch `x` of an `ite`: the recursive call
-`rec` on `affine(x)` minus `b` (lines 685–687), and `comparison` when it gives
-`nullptr` (line 688). -/
+/-- The lambda `branch` of `regular_compiler::decimal_comparison` on the
+branch `x` of an `ite`: the recursive call `rec` on `affine(x)` minus `b`,
+and `comparison` when it gives `nullptr`. -/
 def decimalBranch (aff : E → Option (AffineForm E))
     (rec : CmpKind → AffineForm E → Option (Option (E × Bool × Bool))) (op : CmpKind) (b : Int)
     (x : E) : Option (E × Bool × Bool) :=
@@ -215,7 +223,7 @@ def decimalBranch (aff : E → Option (AffineForm E))
     | some (some res) => some res
     | some none => some (D.comparison O op x b, false, false)
 
-/-- One call of `decimal_comparison` (lines 657–704) on `l ⋈ 0`, with `rec`
+/-- One call of `regular_compiler::decimal_comparison` on `l ⋈ 0`, with `rec`
 for its recursive calls: `none` for a throw, `some none` for `nullptr`, and
 else the formula with the flags `changed` and `magnitude` that the call
 sets. -/
@@ -246,15 +254,15 @@ def decimalCall (aff : E → Option (AffineForm E))
   | _ => some none
 
 /-- `decimal_comparison`, with the depth counted down in `fuel`, which is
-`257 - depth` (line 660). -/
+`257 - depth` (the depth check of `regular_compiler::decimal_comparison`). -/
 def decimalComparison (aff : E → Option (AffineForm E)) :
     Nat → CmpKind → AffineForm E → Option (Option (E × Bool × Bool))
   | 0, _, _ => none
   | fuel + 1, op, l => D.decimalCall O A Dg aff (decimalComparison aff fuel) op l
 
-/-- `lower_decimal(e)` (lines 705–714), with `none` for a throw: the new
-formula, and `some m` when it pushes the record `{e, result, m}` to
-`decimal_rewrites` (line 712). -/
+/-- `lower_decimal(e)` (`regular_compiler::lower_decimal`), with `none` for a
+throw: the new formula, and `some m` when it pushes the record
+`{e, result, m}` to `decimal_rewrites`. -/
 def lowerDecimal [DecidableEq E] (aff : E → Option (AffineForm E)) (e : E) :
     Option (E × Option Bool) :=
   match D.cmp? e with
@@ -268,10 +276,10 @@ def lowerDecimal [DecidableEq E] (aff : E → Option (AffineForm E)) (e : E) :
       | some _ => some (e, none)
     | _, _ => none
 
-/-- `cache[cur] = lower_decimal(rebuilt)` (lines 1808–1810): the step of
-`normalize` in its decimal mode, with the records `rws` of
+/-- `cache[cur] = lower_decimal(rebuilt)`: the step of
+`regular_compiler::normalize` in its decimal mode, with the records `rws` of
 `decimal_rewrites`, to which `lower_decimal` pushes the record
-`{rebuilt, result, magnitude}` when it changes `rebuilt` (line 712). -/
+`{rebuilt, result, magnitude}` when it changes `rebuilt`. -/
 def decimalStep [DecidableEq E] (aff : E → Option (AffineForm E)) (t : E) (xs : List E)
     (rws : List (E × E × Bool)) : Option (E × List (E × E × Bool)) :=
   (D.lowerDecimal O A Dg aff (O.rebuild t xs)).map fun p =>
@@ -441,8 +449,8 @@ theorem lowerDecimal_sound [DecidableEq E] (hO : O.Sound A val) (hA : A.Sound)
         rfl
     · cases h
 
-/-- `cache[cur] = lower_decimal(rebuilt)` (lines 1808–1810) is a right step of
-`normalize`, from any records. -/
+/-- `cache[cur] = lower_decimal(rebuilt)` (in `regular_compiler::normalize`) is
+a right step of `normalize`, from any records. -/
 theorem decimalStep_sound [DecidableEq E] (hO : O.Sound A val) (hA : A.Sound)
     (hD : D.Sound O A Dg val) {aff : E → Option (AffineForm E)} (haff : O.AffSound val aff)
     (rws : List (E × E × Bool)) :
@@ -453,8 +461,9 @@ theorem decimalStep_sound [DecidableEq E] (hO : O.Sound A val) (hA : A.Sound)
   exact (lowerDecimal_sound hO hA hD haff hl).trans (hO.rebuild_val ht hxs)
 
 omit [DecidableEq σ] in
-/-- A formula that `lower_decimal` changes is a comparison (line 707), and so
-has the value of its truth. -/
+/-- A formula that `lower_decimal` changes is a comparison (the
+`regular_compiler::comparison_operator` test that starts `lower_decimal`),
+and so has the value of its truth. -/
 theorem lowerDecimal_bool [DecidableEq E] (hD : D.Sound O A Dg val)
     {aff : E → Option (AffineForm E)} {e r : E} {m : Bool}
     (h : D.lowerDecimal O A Dg aff e = some (r, some m)) : val e = .prop (val e).holds := by
@@ -469,10 +478,11 @@ end Proofs
 
 end DOps
 
-/-- The records `{original, replacement, magnitude}` of `decimal_rewrites`
-(lines 102–107), as triples `(o, r, m)`, are right: the formula `o` that
-each record replaces is a comparison, which has the value of its truth, and
-the new formula `r` has the value of `o`. -/
+/-- The records `{original, replacement, magnitude}` of
+`regular_compiler::decimal_rewrites` (`regular_compiler::decimal_rewrite`), as
+triples `(o, r, m)`, are right: the formula `o` that each record replaces is
+a comparison, which has the value of its truth, and the new formula `r` has
+the value of `o`. -/
 def RewritesSound {E σ Ω : Type} (val : E → Val σ Ω) (rws : List (E × E × Bool)) : Prop :=
   ∀ {o r m}, (o, r, m) ∈ rws → val o = .prop (val o).holds ∧ val r = val o
 
@@ -487,8 +497,8 @@ theorem nil : RewritesSound val ([] : List (E × E × Bool)) := by
   intro _ _ _ h
   cases h
 
-/-- `decimal_rewrites.push_back({e, result, magnitude})` (line 712) keeps the
-records right. -/
+/-- `decimal_rewrites.push_back({e, result, magnitude})` (in
+`regular_compiler::lower_decimal`) keeps the records right. -/
 theorem push (hO : O.Sound A val) (hA : A.Sound) (hD : D.Sound O A Dg val)
     {aff : E → Option (AffineForm E)} (haff : O.AffSound val aff) {rws : List (E × E × Bool)}
     (hrws : RewritesSound val rws) {e r : E} {m : Bool}

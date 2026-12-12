@@ -2,62 +2,62 @@ import Z3SeqProofs.SeqRegular.Replace
 import Z3SeqProofs.Reverse
 
 /-
-`derivative_char` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-739–785) takes the derivative of a regex by a letter. `dchar` builds it over
-the regexes of `ZRE.lean` as the C++ does, and gives `none` on the nodes on
-which the C++ gives up. `dchar_correct`: a result `r'` of `dchar r c` holds the
-words `w` with `c :: w` in `r`. The cases, in the order in which the C++ tries
-them:
+`regular_compiler::derivative_char`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) takes the derivative of a
+regex by a letter. `dchar` builds it over the regexes of `ZRE.lean` as the C++
+does, and gives `none` on the nodes on which the C++ gives up.
+`dchar_correct`: a result `r'` of `dchar r c` holds the words `w` with
+`c :: w` in `r`. The cases, in the order in which the C++ tries them:
 
-* `re.empty` and the full language (lines 742–743): `re.empty` and `re.all`.
-* A character class `p` (lines 744–746, `asClass?`): ε if `c` is in `p`, and
-  `re.empty` if not.
-* A literal (lines 749–750): the rest of the literal if it starts with `c`,
-  and `re.empty` if not.
-* `re.union`, `re.inter`, `re.comp` and `re.diff` (lines 751–767): the same
-  operator on the derivatives of the operands. `re.diff x y` gives the
-  intersection of `dx` with the `complement` of `dy`.
-* `x·y` (lines 768–774): `dx·y`, and `dx·y ∪ dy` when `x` is nullable.
-* `x*` (lines 775–778): `dx·x*`.
-* `x{lo,hi}` for a class `x` and a bound `hi` (lines 779–783): `re.empty` when
-  `hi = 0` or `c` is not in the class, and `x{lo-1,hi-1}` otherwise, where
-  `lo - 1` stops at `0`.
-* Every other node (line 784): the C++ gives up.
+* `re.empty` and the full language: `re.empty` and `re.all`.
+* A character class `p` (`seq::regex_to_range_predicate`, `asClass?`): ε if
+  `c` is in `p`, and `re.empty` if not.
+* A literal: the rest of the literal if it starts with `c`, and `re.empty` if
+  not.
+* `re.union`, `re.inter`, `re.comp` and `re.diff`: the same operator on the
+  derivatives of the operands. `re.diff x y` gives the intersection of `dx`
+  with the `complement` of `dy`.
+* `x·y`: `dx·y`, and `dx·y ∪ dy` when `x` is nullable.
+* `x*`: `dx·x*`.
+* `x{lo,hi}` for a class `x` and a bound `hi`: `re.empty` when `hi = 0` or `c`
+  is not in the class, and `x{lo-1,hi-1}` otherwise, where `lo - 1` stops at
+  `0`.
+* Every other node: the C++ gives up.
 
-`nullable` (lines 720–725) asks `seq_rewriter::is_nullable` whether ε is in a
-regex, and gives up unless the answer is `true` or `false`. `ZRE.nullable`
+`regular_compiler::nullable` asks `seq_rewriter::is_nullable` whether ε is in
+a regex, and gives up unless the answer is `true` or `false`. `ZRE.nullable`
 always answers, by the rules of `null` in `Derivatives.lean` extended to the
 nodes of `ZRE`, and `nullable_iff` shows that its answers are right. The C++
 trusts the answers of `is_nullable` to be right in the same way. Where
 `is_nullable` gives no answer, the C++ gives up and the model goes on.
 
-`reverse` (line 792) is `seq_rewriter::mk_reverse` (`seq_rewriter.h`, lines
-395–400). It pushes the reversal inward with `mk_re_reverse`
-(`seq_rewriter.cpp`, lines 3569–3668), and keeps a `re.reverse` node only
-around a node outside `ZRE`. `rev` does the same: a concatenation swaps its
-operands, a literal reverses its word, `re.empty`, `re.all`, `re.allchar` and
-the classes stay, `re.reverse` goes away, and the other nodes map through.
-`L_rev`: `rev r` holds the reversals of the words of `r`.
+`regular_compiler::reverse` is `seq_rewriter::mk_reverse` (`seq_rewriter.h`).
+It pushes the reversal inward with `seq_rewriter::mk_re_reverse`
+(`seq_rewriter.cpp`), and keeps a `re.reverse` node only around a node
+outside `ZRE`. `rev` does the same: a concatenation swaps its operands, a
+literal reverses its word, `re.empty`, `re.all`, `re.allchar` and the classes
+stay, `re.reverse` goes away, and the other nodes map through. `L_rev`:
+`rev r` holds the reversals of the words of `r`.
 
-`derivative` (lines 786–791) folds `derivative_char` over a word, and
+`regular_compiler::derivative` folds `derivative_char` over a word, and
 `foldlM_dchar_sound` (`Replace.lean`) lifts `dchar_correct` to words. The
 rewrites that use it:
 
-* `replace_preimage` with an empty needle (line 825):
+* `regular_compiler::replace_preimage` with an empty needle:
   `replacePre_dchar_correct`.
-* `preimage` of `u ++ s` for a literal `u` (lines 1029–1034): `prePrepend`,
+* `regular_compiler::preimage` of `u ++ s` for a literal `u`: `prePrepend`,
   with `s ∈ r' ↔ u ++ s ∈ r` (`prePrepend_correct`).
-* `preimage` of `s ++ u` for a literal `u` (lines 1035–1042): `preAppend`,
-  which also uses `reverse`, with `s ∈ r' ↔ s ++ u ∈ r`
-  (`preAppend_correct`).
-* `membership` (lines 1046–1053), which decides `t ∈ r` for a literal `t` by
+* `preimage` of `s ++ u` for a literal `u`: `preAppend`, which also uses
+  `reverse`, with `s ∈ r' ↔ s ++ u ∈ r` (`preAppend_correct`).
+* `regular_compiler::membership`, which decides `t ∈ r` for a literal `t` by
   whether the derivative of `r` by `t` is nullable (`membership_correct`).
 
 What the model leaves out:
 
 * The C++ gives up past a recursion depth of 256 and past a number of steps,
-  and when Z3 is canceled (line 741, and `tick`, lines 146–149). These limits
-  only make the rewrites fail, so the model has none of them.
+  and when Z3 is canceled (the depth check of `derivative_char`, and
+  `regular_compiler::tick`). These limits only make the rewrites fail, so the
+  model has none of them.
 * `join`, `meet`, `cat` and `rw.mk_loop` build regexes with smart constructors
   of `seq_rewriter`, which the model writes as the plain nodes (see
   `Basic.lean` and `Replace.lean`), and `complement` is `ZRE.complement`.
@@ -72,9 +72,10 @@ What the model leaves out:
   model. `foldlM_dchar_sound` needs only that each call gives the derivative
   of the regex it is passed, and `dchar_correct` shows this for every regex
   built from `ZRE` nodes.
-* Line 780 passes `chars` to `regex_to_range_predicate` again after the call
-  at line 745 failed. `regex_to_range_predicate` sets its result on every path
-  that succeeds, so what the first call left in `chars` is never read.
+* The loop case of `derivative_char` passes `chars` to
+  `seq::regex_to_range_predicate` again after the call of the class case
+  failed. `regex_to_range_predicate` sets its result on every path that
+  succeeds, so what the first call left in `chars` is never read.
 * The concatenation case can put `y` into its result without examining it
   (see `ZRE.lean`).
 -/
@@ -122,7 +123,7 @@ section Shape
 
 variable {α σ : Type}
 
-/-- Whether ε is in a regex: what `nullable` (lines 720–725) asks
+/-- Whether ε is in a regex: what `regular_compiler::nullable` asks
 `seq_rewriter::is_nullable`. -/
 def nullable : ZRE α σ → Bool
   | .empty => false
@@ -141,7 +142,7 @@ def nullable : ZRE α σ → Bool
   | .loop x lo hi => hi.all (fun n => decide (lo ≤ n)) && (lo == 0 || x.nullable)
   | .reverse x => x.nullable
 
-/-- `reverse` (line 792): `seq_rewriter::mk_reverse`, which pushes the
+/-- `regular_compiler::reverse`: `seq_rewriter::mk_reverse`, which pushes the
 reversal inward. -/
 def rev : ZRE α σ → ZRE α σ
   | .empty => .empty
@@ -267,8 +268,8 @@ theorem L_loop_of_class {x : ZRE α σ} {p : α} (hx : x.asClass? = some p) (lo 
   have h1 : ∀ v, x.L v ↔ Z3SeqProofs.L (.pred p : RE α) v := asClass?_sound hx
   exact (loopL_congr h1 lo hi w).trans (loopL_pred p lo hi w)
 
-/-- Lines 742–746: `re.empty`, the full language and a character class; `k`
-for every other regex. -/
+/-- The first cases of `regular_compiler::derivative_char`: `re.empty`, the
+full language and a character class; `k` for every other regex. -/
 def dcharTop (r : ZRE α σ) (c : σ) (k : Option (ZRE α σ)) : Option (ZRE α σ) :=
   if r.isEmpty then some .empty
   else if r.isFullSeq then some .all
@@ -296,8 +297,8 @@ theorem dcharTop_sound {r r' : ZRE α σ} {c : σ} {k : Option (ZRE α σ)}
         cases EBA.models p c <;> simp [L]
       · exact hk _ h w
 
-/-- `derivative_char(r, c)` (lines 739–785), or `none` where the C++ gives
-up. -/
+/-- `derivative_char(r, c)` (`regular_compiler::derivative_char`), or `none`
+where the C++ gives up. -/
 def dchar [DecidableEq σ] (r : ZRE α σ) (c : σ) : Option (ZRE α σ) :=
   dcharTop r c <|
     match r with
@@ -519,7 +520,7 @@ theorem replacePre_dchar_correct [DecidableEq α] [DecidableEq σ] {single : σ 
     r'.L w ↔ r.L (replace w u v) :=
   replacePre_correct (fun _ _ _ h => ZRE.dchar_correct h) hsingle hknown h w
 
-/-- `preimage` of `u ++ s` for a literal `u` (lines 1029–1034):
+/-- `regular_compiler::preimage` of `u ++ s` for a literal `u`:
 `derivative(r, u)`. -/
 def prePrepend [DecidableEq σ] (u : List σ) (r : ZRE α σ) : Option (ZRE α σ) :=
   u.foldlM ZRE.dchar r
@@ -529,7 +530,7 @@ theorem prePrepend_correct [DecidableEq σ] {u : List σ} {r r' : ZRE α σ}
     (h : prePrepend u r = some r') (s : List σ) : r'.L s ↔ r.L (u ++ s) :=
   foldlM_dchar_sound (fun _ _ _ h => ZRE.dchar_correct h) u r r' h s
 
-/-- `preimage` of `s ++ u` for a literal `u` (lines 1035–1042):
+/-- `regular_compiler::preimage` of `s ++ u` for a literal `u`:
 `reverse(derivative(reverse(r), u.reverse()))`. -/
 def preAppend [DecidableEq σ] (u : List σ) (r : ZRE α σ) : Option (ZRE α σ) :=
   (u.reverse.foldlM ZRE.dchar r.rev).map ZRE.rev
@@ -542,10 +543,10 @@ theorem preAppend_correct [DecidableEq σ] {u : List σ} {r r' : ZRE α σ}
     ZRE.L_rev]
   simp only [List.reverse_append, List.reverse_reverse]
 
-/-- `membership(source, language)` (lines 1046–1053), where `src = some t`
-when the source is the literal `t`: `some b` when the C++ rewrites the
-membership to the Boolean `b`, and `none` when it keeps the membership or gives
-up. -/
+/-- `membership(source, language)` (`regular_compiler::membership`), where
+`src = some t` when the source is the literal `t`: `some b` when the C++
+rewrites the membership to the Boolean `b`, and `none` when it keeps the
+membership or gives up. -/
 def membership [DecidableEq σ] (src : Option (List σ)) (r : ZRE α σ) : Option Bool :=
   if r.isEmpty then some false
   else if r.isFullSeq then some true

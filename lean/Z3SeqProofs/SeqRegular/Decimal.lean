@@ -1,26 +1,27 @@
 import Z3SeqProofs.SeqRegular.Normalize
 
 /-
-`decimal_comparison` (`src/ast/simplifiers/seq_regular_simplifier.cpp`,
-lines 657–704) rewrites a comparison of `str.to_int s` with a number `b` into
-the membership of `s` in a regular language, `decimal_language(op, b)`
-(lines 439–480). This file defines `str.to_int` and proves that these
-languages are right: the words of `decimal_language(op, b)` are the words `w`
-with `str.to_int w ⋈ b` (`L_decimalLanguage`).
+`regular_compiler::decimal_comparison`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) rewrites a comparison of
+`str.to_int s` with a number `b` into the membership of `s` in a regular
+language, `decimal_language(op, b)` (`regular_compiler::decimal_language`).
+This file defines `str.to_int` and proves that these languages are right: the
+words of `decimal_language(op, b)` are the words `w` with `str.to_int w ⋈ b`
+(`L_decimalLanguage`).
 
-* `CmpKind` is `comparison_kind` (line 95), the comparisons `⋈`.
+* `CmpKind` is `regular_compiler::comparison_kind`, the comparisons `⋈`.
 * `Digits` gives the digits of the alphabet, the letters `'0' + d` for
   `d < 10` (`Digits.ascii` for the codes `48` to `57` of Z3). `Digits.toInt`
   is `str.to_int`: the number that a word of digits writes, and `-1` for the
   other words, among them `ε`. `decVal` is the number that a list of digits
   writes, and `decText` is `to_string`, the text of a natural number.
-* `decimal_range(lo, hi)` (lines 406–409) is the oracle `DOps.range`, which
-  has the language of `re.range` (`DOps.RangeL`).
-* `decimal_greater(t)` (lines 410–438) is `DOps.decimalGreater`. Its words
-  are zeros, and then either a word of the length of the text of `t` that
-  writes a greater number (`greaterRE`), or a longer word that does not
-  start with `0`. These are the words that `str.to_int` reads as a number
-  greater than `t` (`L_decimalGreater`).
+* `decimal_range(lo, hi)` (`regular_compiler::decimal_range`) is the oracle
+  `DOps.range`, which has the language of `re.range` (`DOps.RangeL`).
+* `decimal_greater(t)` (`regular_compiler::decimal_greater`) is
+  `DOps.decimalGreater`. Its words are zeros, and then either a word of the
+  length of the text of `t` that writes a greater number (`greaterRE`), or a
+  longer word that does not start with `0`. These are the words that
+  `str.to_int` reads as a number greater than `t` (`L_decimalGreater`).
 * `decimal_language(op, b)` is `DOps.decimalLanguage`. Let `valid` be the
   nonempty words of digits, the words that `str.to_int` reads as a number
   (`L_valid`). For a negative `b` the language is empty, all words, `valid`
@@ -28,11 +29,11 @@ with `str.to_int w ⋈ b` (`L_decimalLanguage`).
   text of `b` with zeros in front (`ReAlg.numeral`, `L_numeral`), or the
   complement of that. For the orders it is `valid` or `decimal_greater` of
   `b` or of `b - 1`, or the complement of one of these.
-* The memo `decimal_languages` (line 101) keeps the languages that
-  `decimal_language` builds (lines 441–443 and 478). `LangMemo` says that
-  each of them is the one that `decimalLanguage` builds for its key, and
-  `LangMemo.insert` that the insertion at line 478 keeps it so. With such a
-  memo, `decimal_language` answers as `decimalLanguage` does
+* The memo `regular_compiler::decimal_languages` keeps the languages that
+  `decimal_language` builds (its memo lookup and its final `emplace`).
+  `LangMemo` says that each of them is the one that `decimalLanguage` builds
+  for its key, and `LangMemo.insert` that the insertion by `emplace` keeps it
+  so. With such a memo, `decimal_language` answers as `decimalLanguage` does
   (`decimalLanguageMemo_eq`), so the model can leave the memo out.
 
 `DL r S` says that the language of `r` is the words of the lists of digits
@@ -42,20 +43,23 @@ terms. `DOps` also gives what `decimal_comparison` asks of the terms besides
 
 What the model leaves out:
 
-* The step budget and the cancellation checks (`tick`, lines 146–149) only
-  make the rewrite fail, so the model has none of them. `keep` (lines
-  150–151) only keeps terms alive.
+* The step budget and the cancellation checks (`regular_compiler::tick`)
+  only make the rewrite fail, so the model has none of them.
+  `regular_compiler::keep` only keeps terms alive.
 * The bounds are rationals in the C++, but `decimal_comparison` only gives
-  integers to `decimal_language` (lines 666–675), so `Int` stands for them.
-  `decimal_greater` gets natural numbers (line 411).
-* `to_string` (`src/util/mpq.cpp`, lines 139–143, and `src/util/mpz.cpp`,
-  lines 1685–1697 and 1825–1829) writes an integer in decimal, with a `-` in
-  front of a negative one. Only natural numbers are written here, and
-  `decText` writes them. A text of more than 4096 digits throws (lines 413
-  and 461), which the model gives as `none`.
-* `zstring` reads a text of digits letter by letter
-  (`src/util/zstring.cpp`, lines 74–86), and the letter of the digit `d` is
-  `'0' + d` (lines 408 and 422), which is `Dg.digit d`.
+  integers to `decimal_language` (it rounds `bound` with `floor` or `ceil`,
+  or gives up), so `Int` stands for them. `decimal_greater` gets natural
+  numbers (its `SASSERT`).
+* `to_string` (`mpq_manager::to_string` in `src/util/mpq.cpp`, and
+  `mpz_manager::to_string` and `mpz_manager::display` in `src/util/mpz.cpp`)
+  writes an integer in decimal, with a `-` in front of a negative one. Only
+  natural numbers are written here, and `decText` writes them. A text of
+  more than 4096 digits throws (in `decimal_greater`, and in the case of `=`
+  and `≠` of `decimal_language`), which the model gives as `none`.
+* `zstring` reads a text of digits letter by letter (the constructor
+  `zstring::zstring` from a `char const*`, in `src/util/zstring.cpp`), and
+  the letter of the digit `d` is `'0' + d` (in `decimal_range`, and the
+  letter `exact` in the loop of `decimal_greater`), which is `Dg.digit d`.
 * The regex builders (`Atom.lean`) are trusted (`ReAlg.Sound`), and so is
   `re.range` (`DOps.RangeL`).
 -/
@@ -63,8 +67,8 @@ namespace Z3SeqProofs.SeqRegular.Compiler
 
 /-! ## Comparisons -/
 
-/-- `comparison_kind` (line 95): the comparisons that `comparison_operator`
-reads (lines 505–515). -/
+/-- `regular_compiler::comparison_kind`: the comparisons that
+`regular_compiler::comparison_operator` reads. -/
 inductive CmpKind where
   | eq
   | ne
@@ -85,7 +89,7 @@ def holds : CmpKind → Int → Int → Prop
   | .lt, x, y => x < y
   | .gt, x, y => y < x
 
-/-- `reverse_comparison` (lines 481–489): the comparison with its sides
+/-- `regular_compiler::reverse_comparison`: the comparison with its sides
 swapped. -/
 def reverse : CmpKind → CmpKind
   | .eq => .eq
@@ -95,8 +99,8 @@ def reverse : CmpKind → CmpKind
   | .lt => .gt
   | .gt => .lt
 
-/-- The comparison after a coefficient `c` (lines 664–665): reversed when `c`
-is negative. -/
+/-- The comparison after a coefficient `c` (the `reverse_comparison` call of
+`regular_compiler::decimal_comparison`): reversed when `c` is negative. -/
 def orient (op : CmpKind) (c : Int) : CmpKind := if c < 0 then op.reverse else op
 
 theorem holds_sub (op : CmpKind) (x y : Int) : op.holds (x - y) 0 ↔ op.holds x y := by
@@ -234,9 +238,9 @@ theorem eq_of_decVal_eq : ∀ {xs ys : List Nat}, Dig xs → Dig ys → xs.lengt
     obtain ⟨rfl, h⟩ : x = y ∧ decVal xs = decVal ys := by omega
     rw [eq_of_decVal_eq hx2 hy2 hl' h]
 
-/-- `to_string` of a natural number (`mpq.cpp`, lines 139–143, and `mpz.cpp`,
-lines 1685–1697 and 1825–1829): its decimal digits, the most significant
-first. -/
+/-- `to_string` of a natural number (`mpq_manager::to_string`,
+`mpz_manager::to_string` and `mpz_manager::display`): its decimal digits, the
+most significant first. -/
 def decText (b : Nat) : List Nat :=
   if _h : b < 10 then [b] else decText (b / 10) ++ [b % 10]
 termination_by b
@@ -401,22 +405,24 @@ end Digits
 /-- What `decimal_comparison` and `lower_decimal` ask of the terms besides
 `NOps`, and the ranges of digits that `decimal_range` builds. -/
 structure DOps (E R σ : Type) where
-  /-- `comparison_operator` (lines 505–515): `x ⋈ y`, for the comparisons of
+  /-- `regular_compiler::comparison_operator`: `x ⋈ y`, for the comparisons of
   two arguments whose first argument is an integer. -/
   cmp? : E → Option (CmpKind × E × E)
-  /-- `u.str.is_stoi` (line 677): the string `s` of `str.to_int s`. -/
+  /-- `u.str.is_stoi` (the `is_stoi` branch of
+  `regular_compiler::decimal_comparison`): the string `s` of `str.to_int s`. -/
   stoi? : E → Option E
-  /-- `m.mk_eq`, `a.mk_le`, `a.mk_ge`, `a.mk_lt` and `a.mk_gt` (lines
-  490–504). -/
+  /-- `m.mk_eq`, `a.mk_le`, `a.mk_ge`, `a.mk_lt` and `a.mk_gt`
+  (`regular_compiler::comparison`). -/
   mkRel : CmpKind → E → E → E
-  /-- `m.mk_false`, `m.mk_true` and `m.mk_bool_val` (lines 1048–1051): the
-  formulas `false` and `true`. -/
+  /-- `m.mk_false`, `m.mk_true` and `m.mk_bool_val`
+  (`regular_compiler::membership`): the formulas `false` and `true`. -/
   boolVal : Bool → E
-  /-- `nullable(derivative(r, u))` (line 1051): whether the word `u` is in
-  `r`, with `none` for a throw. -/
+  /-- `nullable(derivative(r, u))` (the case of a string constant in
+  `regular_compiler::membership`): whether the word `u` is in `r`, with `none`
+  for a throw. -/
   accepts? : R → List σ → Option Bool
-  /-- `decimal_range(lo, hi)` (lines 406–409): `re.range` from the letter
-  `'0' + lo` to the letter `'0' + hi`. -/
+  /-- `decimal_range(lo, hi)` (`regular_compiler::decimal_range`): `re.range`
+  from the letter `'0' + lo` to the letter `'0' + hi`. -/
   range : Nat → Nat → R
 
 /-- The ranges of `D` up to `9` have the languages of `re.range`: the digits
@@ -448,11 +454,12 @@ namespace ReAlg
 
 variable {R σ : Type} (A : ReAlg R σ) (Dg : Digits σ)
 
-/-- `star(lit("0"))` (lines 435–436 and 462–463): zeros. -/
+/-- `star(lit("0"))` (`zeros` in `regular_compiler::decimal_greater` and in
+`regular_compiler::decimal_language`): zeros. -/
 def zeros : R := A.star (A.lit [Dg.digit 0])
 
-/-- `cat(zeros, lit(text))` (lines 462–465): the text of `b` with zeros in
-front. -/
+/-- `cat(zeros, lit(text))` (the case of `=` and `≠` of
+`regular_compiler::decimal_language`): the text of `b` with zeros in front. -/
 def numeral (b : Nat) : R := A.cat (A.zeros Dg) (A.lit ((decText b).map Dg.digit))
 
 end ReAlg
@@ -611,17 +618,17 @@ variable {E R σ : Type} (D : DOps E R σ) (A : ReAlg R σ) (Dg : Digits σ)
 /-- `decimal_range(0, 9)`: the digits. -/
 def digits : R := D.range 0 9
 
-/-- `valid` (lines 444–446): the words of digits other than `ε`,
-`[0-9][0-9]*`. -/
+/-- `valid` of `regular_compiler::decimal_language`: the words of digits other
+than `ε`, `[0-9][0-9]*`. -/
 def valid : R := A.cat D.digits (A.star D.digits)
 
-/-- `suffix` of `decimal_greater` (lines 416 and 429) after the digits `t`:
+/-- `suffix` of `regular_compiler::decimal_greater` after the digits `t`:
 `[0-9]` for each digit of `t`. -/
 def suffixRE : List Nat → R
   | [] => A.epsilon
   | _ :: t => A.cat D.digits (suffixRE t)
 
-/-- `greater` of `decimal_greater` (lines 417–428) after the digits `t`: the
+/-- `greater` of `regular_compiler::decimal_greater` after the digits `t`: the
 words of digits of the length of `t` that write a greater number. The loop of
 the C++ builds `suffixRE` and `greaterRE` together, from the last digit of
 `t`. -/
@@ -632,15 +639,15 @@ def greaterRE : List Nat → R
       A.join (A.cat (A.lit [Dg.digit e]) (greaterRE t)) (A.cat (D.range (e + 1) 9) (D.suffixRE A t))
     else A.cat (A.lit [Dg.digit e]) (greaterRE t)
 
-/-- `decimal_greater` (lines 410–438), with `none` for a throw: the words of
+/-- `regular_compiler::decimal_greater`, with `none` for a throw: the words of
 digits that write a number greater than `t`, with zeros in front. -/
 def decimalGreater (t : Nat) : Option R :=
   if 4096 < (decText t).length then none
   else some (A.cat (A.zeros Dg) (A.join (D.greaterRE A Dg (decText t))
     (A.cats [D.range 1 9, D.suffixRE A (decText t), A.star D.digits])))
 
-/-- The language of `decimal_language` for a negative bound (lines
-448–458). -/
+/-- The language of `regular_compiler::decimal_language` for a negative
+bound. -/
 def negLanguage : CmpKind → Int → R
   | .eq, b => if b = -1 then A.complement (D.valid A) else A.empty
   | .ne, b => if b = -1 then D.valid A else A.all
@@ -649,8 +656,8 @@ def negLanguage : CmpKind → Int → R
   | .ge, _ => A.all
   | .gt, b => if b = -1 then D.valid A else A.all
 
-/-- `decimal_language(op, b)` (lines 439–480) without its memo, with `none`
-for a throw: the words `w` with `str.to_int w ⋈ b`. -/
+/-- `decimal_language(op, b)` (`regular_compiler::decimal_language`) without
+its memo, with `none` for a throw: the words `w` with `str.to_int w ⋈ b`. -/
 def decimalLanguage (op : CmpKind) (b : Int) : Option R :=
   if b < 0 then some (D.negLanguage A op b)
   else if op = .eq ∨ op = .ne then
@@ -662,8 +669,9 @@ def decimalLanguage (op : CmpKind) (b : Int) : Option R :=
       else D.decimalGreater A Dg (if op = .ge ∨ op = .lt then b - 1 else b).toNat).map
         fun r => if op = .le ∨ op = .lt then A.complement r else r
 
-/-- `decimal_language(op, b)` with the memo `decimal_languages` (line 101):
-the language in the memo for `(op, b)` (lines 441–443), or else a new one. -/
+/-- `decimal_language(op, b)` with the memo
+`regular_compiler::decimal_languages`: the language in the memo for `(op, b)`
+(the memo lookup of `decimal_language`), or else a new one. -/
 def decimalLanguageMemo (memo : CmpKind × Int → Option R) (op : CmpKind) (b : Int) :
     Option R :=
   match memo (op, b) with
@@ -982,8 +990,8 @@ theorem decimalLanguageMemo_eq {memo : CmpKind × Int → Option R}
     exact (hm hr).symm
   · rfl
 
-/-- `decimal_languages.emplace(key, language)` (line 478) keeps the memo
-right. -/
+/-- `decimal_languages.emplace(key, language)` (in
+`regular_compiler::decimal_language`) keeps the memo right. -/
 theorem LangMemo.insert {memo : CmpKind × Int → Option R} (hm : D.LangMemo A Dg memo)
     {op : CmpKind} {b : Int} {r : R} (h : D.decimalLanguage A Dg op b = some r) :
     D.LangMemo A Dg fun k => if k = (op, b) then some r else memo k := by

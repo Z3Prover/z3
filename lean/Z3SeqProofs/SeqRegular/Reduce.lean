@@ -3,34 +3,35 @@ import Z3SeqProofs.SeqRegular.Retain
 import Z3SeqProofs.SeqRegular.Definitions
 
 /-
-`reduce()` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1987–2100)
-is the pass of `seq_regular` on the formulas of its state from `qhead()` to
-`qtail()`, each with its dependency: the assumptions that it comes from,
-`nullptr` for none. It returns at once when it is off or has no formula, when
-it runs automatically and `has_string_terms` finds no string term (lines
-1988–1995), and when proofs are on or a formula has a quantifier (line 1997).
-Else it joins the dependencies into `context_dep`, and notes whether one of
-them is not `nullptr` (`labeled`, lines 2004–2008). When `arithmetic_conflict`
-refutes the formulas, it replaces the first one by `false` with the join of
-the dependencies, and returns (lines 2013–2022). Else `prepare_conversions`
-and the decimal stage give `decimals`, and `decimal_changed` notes whether one
-of them differs from its formula (lines 2023–2033). A throw of
-`arithmetic_conflict` or of these stages makes it return (lines 2035–2040).
-Then `compile` gives one result for each of `decimals` when the formulas are
-labeled, and else one for their conjunction, followed by `true` for each other
-formula (lines 2041–2055). In the second case, `reduce` returns when the
-conjunction comes back unchanged and `decimal_changed` is not set (lines
-2049–2052). When `compile` throws `unsupported`, `compile_definitions` on the
-conjunction gives the results in the same way, and sets `contextual` (lines
-2056–2069). When it throws too (lines 2070–2072), or `compile` threw something
-else, `reduce` returns when `decimal_changed` is not set or the last throw is
-a cancellation, and else takes `decimals` as the results (lines 2074–2083).
-When it runs automatically, it also returns when `decimal_changed` is not set,
-the compiler built no preimage and some result is neither `true` nor `false`
-(lines 2086–2088). Last, it replaces each formula that differs from its result
-by the result, with `context_dep` when `contextual` is set and its own
-dependency else, and stops when the state becomes inconsistent (lines
-2089–2099).
+`seq_regular_simplifier::reduce`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) is the pass of
+`seq_regular` on the formulas of its state from `qhead()` to `qtail()`, each
+with its dependency: the assumptions that it comes from, `nullptr` for none.
+It returns at once when it is off or has no formula, when it runs
+automatically and `seq_regular_simplifier::has_string_terms` finds no string
+term, and when proofs are on or a formula has a quantifier. Else it joins
+the dependencies into `context_dep`, and notes whether one of them is not
+`nullptr` (`labeled`). When `regular_compiler::arithmetic_conflict` refutes
+the formulas, it replaces the first one by `false` with the join of the
+dependencies, and returns. Else `regular_compiler::prepare_conversions` and
+the decimal stage give `decimals`, and `decimal_changed` notes whether one
+of them differs from its formula. A throw of `arithmetic_conflict` or of
+these stages makes it return (the `catch` of the first `try` block). Then
+`regular_compiler::compile` gives one result for each of `decimals` when the
+formulas are labeled, and else one for their conjunction, followed by `true`
+for each other formula (the second `try` block). In the second case,
+`reduce` returns when the conjunction comes back unchanged and
+`decimal_changed` is not set. When `compile` throws `unsupported`,
+`regular_compiler::compile_definitions` on the conjunction gives the results
+in the same way, and sets `contextual`. When it throws too, or `compile`
+threw something else, `reduce` returns when `decimal_changed` is not set or
+the last throw is a cancellation, and else takes `decimals` as the results
+(the `!recovered` branch of the `catch`). When it runs automatically, it
+also returns when `decimal_changed` is not set, the compiler built no
+preimage and some result is neither `true` nor `false`. Last, it replaces
+each formula that differs from its result by the result, with `context_dep`
+when `contextual` is set and its own dependency else, and stops when the
+state becomes inconsistent.
 
 A pass must keep what the formulas mean and what their dependencies say
 (`PassOk`): the new formulas hold together exactly when the old ones do, so
@@ -50,68 +51,80 @@ hypotheses of `reduce_sound` hold together on the terms of `Instance.lean`
 (`Instance.reduce_ok`), so that it is not vacuous.
 
 Three states run `reduce`. `asserted_formulas` runs it when the manager has
-sequences (`src/solver/assertions/asserted_formulas.cpp`, lines 72–76), on a
-`base_dependent_expr_state` whose formulas have no dependency (lines 288–317),
-and `simplifier_solver` runs it on its `dep_expr_state` when it is the
-simplifier of a solver, as after `set-simplifier` with `seq-regular`
-(`src/ast/simplifiers/seq_regular_simplifier.h`, lines 40–42). Their `update`
-(`src/ast/simplifiers/dependent_expr_state.h`, lines 132–137 and 155–158, and
-`src/solver/simplifier_solver.cpp`, lines 43–48 and 66–69) replaces the
-formula, and makes the state inconsistent when the new one is `false`
-(`check_false`), which it stays during `reduce`. This is the state of the
-model. The default tactic runs it on the state of a tactic
-(`src/tactic/portfolio/default_tactic.cpp`, lines 48–80 and 84), which the
-model leaves out.
+sequences (the constructor `asserted_formulas::asserted_formulas` in
+`src/solver/assertions/asserted_formulas.cpp` registers it), on a
+`base_dependent_expr_state` whose formulas have no dependency
+(`asserted_formulas::simplify`), and `simplifier_solver` runs it on its
+`dep_expr_state` when it is the simplifier of a solver, as after
+`set-simplifier` with `seq-regular` (the `Z3_ADD_SIMPLIFIER` of
+`src/ast/simplifiers/seq_regular_simplifier.h`). Their `update`
+(`base_dependent_expr_state::update` in
+`src/ast/simplifiers/dependent_expr_state.h`, and
+`simplifier_solver::dep_expr_state::update` in
+`src/solver/simplifier_solver.cpp`) replaces the formula, and makes the
+state inconsistent when the new one is `false` (their `check_false`), which
+it stays during `reduce`. This is the state of the model. The default tactic
+runs it on the state of a tactic (`automatic_seq_regular_tactic`, the first
+tactic of `mk_default_tactic` in `src/tactic/portfolio/default_tactic.cpp`),
+which the model leaves out.
 
 * `Kept`, `PassOk` and `PassOk.supported` are the contract.
-* `install` is the loop of lines 2089–2099, from a state that is inconsistent
+* `install` is the last loop of `reduce`, from a state that is inconsistent
   or not. It keeps to the contract when each result keeps to its formula with
   the dependency that the loop gives it (`install_ok`).
-* `Failure` is the kind of a throw of `regular_compiler` (line 31).
+* `Failure` is the kind of a throw of `regular_compiler`: the enum `failure`
+  (`failure::unsupported`, `failure::budget`, `failure::canceled`).
 * `Pass` is what `reduce` asks of the terms and of the dependencies: the
   oracles of its stages, `m.mk_bool_val` (`bv`), whose `false` is
   `m.mk_false()`, `nullptr` (`nil`) and `mk_join` (`join`). `Pass.Sound` says
   that they are all sound, and that `mk_join` of two `nullptr`s is `nullptr`
-  (`src/util/dependency.h`, lines 202–204). `Pass.B` is the builders of
-  `compile`, which are sound then (`Pass.Sound.B`).
+  (the first branch of `dependency_manager::mk_join` in
+  `src/util/dependency.h`). `Pass.B` is the builders of `compile`, which are
+  sound then (`Pass.Sound.B`).
 * `Env` is what the model does not compute: the settings, the answer of
   `has_string_terms`, the proofs and the quantifiers, whether the compiler
   built a preimage, the kinds of the throws of `compile` and
   `compile_definitions`, and whether the state is inconsistent before the last
-  loop. `Env.last` is the kind of the last of these throws, which line 2077
-  reads.
-* `joinAll` is the join of the dependencies into `context_dep` (lines
-  2004–2008) and into the `dep` of the refutation (lines 2014–2016), which is
-  `nullptr` when they all are (`joinAll_nil`). The refutation keeps to the
-  contract, as the formulas do not hold together (`refute_ok`).
-* `Pass.stage1` is lines 2023–2031, a phase (`stage1_sound`).
-* `Pass.compiled` is the calls of `compile` of lines 2041–2055, a phase that
-  sets `contextual` for the call on the conjunction (`compiled_sound`).
-* `Pass.results` is lines 2041–2084: the results, and whether they are
-  contextual. They are a phase that sets `contextual` in the model only when
-  the C++ sets it or no formula has a dependency (`results_sound`).
-* `Pass.run` is lines 2004–2099, with `none` when `reduce` returns before it
-  changes a formula, and `Pass.reduce` is `reduce()`. They keep to the
-  contract (`run_sound`, `reduce_sound`).
+  loop. `Env.last` is the kind of the last of these throws, which the
+  `failure::canceled` test of `reduce` reads.
+* `joinAll` is the join of the dependencies into `context_dep` and into the
+  `dep` of the refutation, which is `nullptr` when they all are
+  (`joinAll_nil`). The refutation keeps to the contract, as the formulas do
+  not hold together (`refute_ok`).
+* `Pass.stage1` is the calls of `prepare_conversions`, of `normalize` in the
+  decimal mode and of `retain_shared_conversions` in `reduce`, a phase
+  (`stage1_sound`).
+* `Pass.compiled` is the calls of `compile` in the second `try` block of
+  `reduce`, a phase that sets `contextual` for the call on the conjunction
+  (`compiled_sound`).
+* `Pass.results` is the second `try` block of `reduce` with its `catch`: the
+  results, and whether they are contextual. They are a phase that sets
+  `contextual` in the model only when the C++ sets it or no formula has a
+  dependency (`results_sound`).
+* `Pass.run` is `reduce` from the loop that fills `context_dep` to its end,
+  with `none` when `reduce` returns before it changes a formula, and
+  `Pass.reduce` is `reduce()`. They keep to the contract (`run_sound`,
+  `reduce_sound`).
 
 What the model leaves out:
 
 * `tick` and `keep`, as in `Decimal.lean`, the counters of the statistics,
   `finite`, the count of the definitions and the watch.
 * The settings, `has_string_terms`, which also answers `false` when the
-  manager is canceled (lines 1936–1937), `proofs_enabled()`,
+  manager is canceled (its `m.inc()` test), `proofs_enabled()`,
   `has_quantifiers()`, the count `m_preimages`, the kinds of the throws and
   whether the state is inconsistent before the last loop are free (`Env`), and
   the theorems hold whatever they are.
 * `mk_join` is trusted only to give `nullptr` for two `nullptr`s.
-* The state of the default tactic (`dependent_expr_state_tactic`,
-  `src/tactic/dependent_expr_state_tactic.h`, lines 78–84) ignores `update`
-  once it is inconsistent, and else calls `update` of its `goal`
-  (`src/tactic/goal.cpp`, lines 119–146, 148–198 and 286–324). That one puts
-  the first part of the new formula in place and appends the others, where the
-  parts are those of a conjunction or of a negated disjunction. When the first
-  part is `false`, it keeps the old formula and appends the new one instead.
-  It drops an appended `true`, and becomes the single formula `false` when it
+* The state of the default tactic (`dependent_expr_state_tactic` in
+  `src/tactic/dependent_expr_state_tactic.h`) ignores `update` once it is
+  inconsistent (`dependent_expr_state_tactic::update`), and else calls
+  `update` of its `goal` (`goal::update`, with `goal::quick_process` and
+  `goal::push_back`, in `src/tactic/goal.cpp`). That one puts the first part
+  of the new formula in place and appends the others, where the parts are
+  those of a conjunction or of a negated disjunction. When the first part is
+  `false`, it keeps the old formula and appends the new one instead. It
+  drops an appended `true`, and becomes the single formula `false` when it
   appends `false`. This keeps what the formulas mean and what their
   dependencies say, but not the number of the formulas.
 * The loops have no bound in the C++. The model counts their rounds down in
@@ -215,8 +228,8 @@ theorem PassOk.supported {val : E → Val σ Ω} {J : Δ} {olds news : List (E �
     obtain ⟨o', ho', rfl⟩ := List.mem_map.mp hx
     exact hold o' ho' (hJ hB o' ho')
 
-/-- The join of the dependencies `ds` from `nil`: `context_dep` (lines
-2004–2008), and `dep` (lines 2014–2016). -/
+/-- The join of the dependencies `ds` from `nil`: `context_dep`, and the
+`dep` of the refutation in `seq_regular_simplifier::reduce`. -/
 def joinAll (nil : Δ) (join : Δ → Δ → Δ) (ds : List Δ) : Δ :=
   ds.foldl join nil
 
@@ -230,9 +243,9 @@ theorem joinAll_nil {nil : Δ} {join : Δ → Δ → Δ} (hj : join nil nil = ni
     rw [List.foldl_cons, h d List.mem_cons_self, hj]
     exact joinAll_nil hj fun d' hd' => h d' (List.mem_cons_of_mem d hd')
 
-/-- The refutation of lines 2013–2022, which makes the first formula `f`,
-which does not hold, with the join `J`, keeps to the contract when the
-formulas do not hold together. -/
+/-- The refutation of `reduce` (its `arithmetic_conflict` branch), which
+makes the first formula `f`, which does not hold, with the join `J`, keeps
+to the contract when the formulas do not hold together. -/
 theorem refute_ok {val : E → Val σ Ω} {J : Δ} {f : E} (hf : ¬ (val f).holds)
     {olds : List (E × Δ)} (hn : ¬ AllHold val (olds.map Prod.fst)) :
     PassOk val J olds ((f, J) :: olds.tail) := by
@@ -250,16 +263,17 @@ theorem refute_ok {val : E → Val σ Ω} {J : Δ} {f : E} (hf : ¬ (val f).hold
 
 end Contract
 
-/-! ## The loop of lines 2089–2099 -/
+/-! ## The last loop of `reduce` -/
 
 section Install
 
 variable {E σ Ω Δ : Type} [DecidableEq E]
 
-/-- The loop of lines 2089–2099 from a state that is inconsistent or not
-(`inc`): each formula of `olds` that differs from its result in `rs` gets
-the result, with `dep` of its dependency, until a result `false`, for which
-`isFalse` holds, makes the state inconsistent (`check_false`). -/
+/-- The last loop of `seq_regular_simplifier::reduce` from a state that is
+inconsistent or not (`inc`): each formula of `olds` that differs from its
+result in `rs` gets the result, with `dep` of its dependency, until a result
+`false`, for which `isFalse` holds, makes the state inconsistent
+(`check_false`). -/
 def install (isFalse : E → Bool) (dep : Δ → Δ) : Bool → List (E × Δ) → List E → List (E × Δ)
   | true, olds, _ => olds
   | false, [], _ => []
@@ -354,7 +368,7 @@ end Install
 
 /-! ## The pass -/
 
-/-- The kinds of a throw of `regular_compiler` (`failure`, line 31). -/
+/-- The kinds of a throw of `regular_compiler` (the enum `failure`). -/
 inductive Failure where
   | unsupported
   | budget
@@ -404,14 +418,14 @@ structure Pass (E R σ Δ : Type) where
   bv : Bool → E
   /-- `nullptr`, the dependency on no assumption. -/
   nil : Δ
-  /-- `mk_join` (`src/util/dependency.h`, lines 202–217). -/
+  /-- `mk_join` (`dependency_manager::mk_join`, `src/util/dependency.h`). -/
   join : Δ → Δ → Δ
 
 /-- The oracles of `π` agree with the values `val` of the terms, where `vlen`
 is the length of the value of a sequence and `lang` the language of a regex:
 the oracles of the stages are sound, `Ops` and `NOps` agree on the strings,
 `m.mk_bool_val` builds `true` and `false`, and `mk_join` of two `nullptr`s
-is `nullptr` (`src/util/dependency.h`, lines 202–204). -/
+is `nullptr` (the first branch of `dependency_manager::mk_join`). -/
 structure Pass.Sound {E R σ Ω Δ : Type} [DecidableEq σ] (π : Pass E R σ Δ)
     (val : E → Val σ Ω) (vlen : Val σ Ω → Nat) (lang : E → List σ → Prop) : Prop where
   P : π.P.Sound val
@@ -437,26 +451,27 @@ structure Pass.Sound {E R σ Ω Δ : Type} [DecidableEq σ] (π : Pass E R σ Δ
 /-- What the model of `reduce` does not compute. Its theorem holds for each
 of them. -/
 structure Env where
-  /-- `m_enabled` (line 1988). -/
+  /-- `seq_regular_simplifier::m_enabled`. -/
   enabled : Bool
-  /-- `m_automatic` (line 1989). -/
+  /-- `seq_regular_simplifier::m_automatic`. -/
   automatic : Bool
   /-- Whether `has_string_terms` finds a string term in one of the formulas
-  (lines 1990–1992). -/
+  (the `has_strings` loop of `reduce`). -/
   strings : Bool
-  /-- `proofs_enabled() || m_fmls.has_quantifiers()` (line 1997). -/
+  /-- `proofs_enabled() || m_fmls.has_quantifiers()` in `reduce`. -/
   skip : Bool
-  /-- `m_preimages == preimages_before` (line 2086): the compiler built no
-  preimage during `reduce`. -/
+  /-- `m_preimages == preimages_before`: the compiler built no preimage
+  during `reduce`. -/
   noPreimage : Bool
-  /-- The kind of a throw of `compile` (line 2056). -/
+  /-- The kind of a throw of `compile`, caught as `why`. -/
   why : Failure
-  /-- The kind of a throw of `compile_definitions` (line 2070). -/
+  /-- The kind of a throw of `compile_definitions`, caught as `reason`. -/
   why' : Failure
-  /-- `m_fmls.inconsistent()` before the loop of lines 2091–2099. -/
+  /-- `m_fmls.inconsistent()` before the last loop of `reduce`. -/
   inconsistent : Bool
 
-/-- The kind of the last throw of lines 2056–2072, which line 2077 reads:
+/-- The kind of the last throw of the calls of `compile` and
+`compile_definitions` in `reduce`, which its `failure::canceled` test reads:
 that of `compile_definitions` when `compile` threw `unsupported`, and that
 of `compile` else. -/
 def Env.last (env : Env) : Failure :=
@@ -472,25 +487,26 @@ variable {E R σ Δ : Type} [DecidableEq E] [DecidableEq σ] (π : Pass E R σ �
 def B : Builders E R σ :=
   π.N.builders π.A π.Pre π.Q π.aff π.bv
 
-/-- Lines 2023–2031: `prepare_conversions` and the decimal stage on the
-formulas `fs`: `decimals`, and whether `prepare_conversions` set
-`contextual`, with `none` for a throw. -/
+/-- `prepare_conversions` and the decimal stage of `reduce` on the formulas
+`fs`: `decimals`, and whether `prepare_conversions` set `contextual`, with
+`none` for a throw. -/
 def stage1 (fuel : Nat) (fs : List E) : Option (List E × Bool) :=
   (π.P.prepareConversions π.C π.V π.N π.D π.S π.Dg π.aff π.rg π.bl fuel fs).bind fun p =>
     (π.K.decimalStage π.N π.C π.D π.A π.Dg π.aff fuel p.1).map fun ds => (ds, p.2)
 
-/-- The calls of `compile` of lines 2041–2055 on `decimals`: on each of them
-when they are `labeled`, and else on their conjunction, with `true` for each
-other formula, with `none` for a throw. The calls share the cache
-`normalized`, which is empty before them, as only `compile` fills it (line
-1866). -/
+/-- The calls of `compile` in the second `try` block of `reduce` on
+`decimals`: on each of them when they are `labeled`, and else on their
+conjunction, with `true` for each other formula, with `none` for a throw.
+The calls share the cache `normalized`, which is empty before them, as only
+`compile` fills it (its call of `regular_compiler::normalize`). -/
 def compiled (fuel : Nat) (labeled : Bool) (decimals : List E) : Option (List E) :=
   if labeled then π.G.compileAll π.N π.O π.A π.B π.T π.aff fuel (fun _ => none) decimals
   else π.G.compileJoint π.N π.O π.A π.B π.T π.aff fuel (fun _ => none) decimals
 
-/-- Lines 2041–2084 on `decimals`, with `labeled`, `decimal_changed`
-(`changed`) and `contextual` (`ctx`): the results and whether they are
-contextual, with `none` when `reduce` stops. -/
+/-- The second `try` block of `reduce` and its `catch` on `decimals`, with
+`labeled`, `decimal_changed` (`changed`) and `contextual` (`ctx`): the
+results and whether they are contextual, with `none` when `reduce`
+stops. -/
 def results (env : Env) (fuel : Nat) (labeled changed ctx : Bool) (decimals : List E) :
     Option (List E × Bool) :=
   match π.compiled fuel labeled decimals with
@@ -509,9 +525,9 @@ section Run
 
 variable {E R σ Δ : Type} [DecidableEq E] [DecidableEq σ] [DecidableEq Δ] (π : Pass E R σ Δ)
 
-/-- Lines 2004–2099 on the formulas `olds`, each with its dependency: the
-formulas after them, with `none` when `reduce` stops and leaves them
-alone. -/
+/-- `reduce` from the loop that fills `context_dep` to its end, on the
+formulas `olds`, each with its dependency: the formulas after it, with
+`none` when `reduce` stops and leaves them alone. -/
 def run (env : Env) (fuel : Nat) (olds : List (E × Δ)) : Option (List (E × Δ)) :=
   (π.C.arithConflict π.N π.D π.aff π.rg fuel (olds.map Prod.fst)).bind fun refuted =>
     if refuted then some ((π.bv false, joinAll π.nil π.join (olds.map Prod.snd)) :: olds.tail)
@@ -526,8 +542,8 @@ def run (env : Env) (fuel : Nat) (olds : List (E × Δ)) : Option (List (E × Δ
               (fun d => if q.2 then joinAll π.nil π.join (olds.map Prod.snd) else d)
               env.inconsistent olds q.1)
 
-/-- `reduce()` (lines 1987–2100) on the formulas `olds` from `qhead()` to
-`qtail()`, each with its dependency: the formulas after it. -/
+/-- `seq_regular_simplifier::reduce` on the formulas `olds` from `qhead()`
+to `qtail()`, each with its dependency: the formulas after it. -/
 def reduce (env : Env) (fuel : Nat) (olds : List (E × Δ)) : List (E × Δ) :=
   if env.enabled = false ∨ olds = [] ∨ (env.automatic = true ∧ env.strings = false) ∨
       env.skip = true then olds
@@ -544,7 +560,7 @@ variable {E R σ Ω Δ : Type} [DecidableEq E] [DecidableEq σ] {π : Pass E R �
 theorem Sound.B (h : π.Sound val vlen lang) : π.B.Sound π.O π.A (π.N.model val) :=
   NOps.builders_sound h.N h.A h.Pre h.Q h.aff h.str h.bv
 
-/-- Lines 2023–2031 are a phase. -/
+/-- `prepare_conversions` and the decimal stage are a phase. -/
 theorem stage1_sound (h : π.Sound val vlen lang) {fuel : Nat} {fs ds : List E} {ctx : Bool}
     (hs : π.stage1 fuel fs = some (ds, ctx)) : Rewrites val fs ds ctx := by
   unfold stage1 at hs
@@ -565,8 +581,9 @@ theorem compiled_sound (h : π.Sound val vlen lang) {fuel : Nat} {labeled : Bool
   · exact GOps.compileJoint_sound h.G h.N h.A h.aff h.O h.OBool h.B CacheSound.empty hc
   · exact GOps.compileAll_sound h.N h.A h.aff h.O h.OBool h.B CacheSound.empty hc
 
-/-- Lines 2041–2084 are a phase, which sets `contextual` in the model only
-when the C++ sets it or no formula has a dependency. -/
+/-- The second `try` block of `reduce` and its `catch` are a phase, which
+sets `contextual` in the model only when the C++ sets it or no formula has
+a dependency. -/
 theorem results_sound (h : π.Sound val vlen lang) {env : Env} {fuel : Nat}
     {labeled changed ctx ctx' : Bool} {decimals rs : List E}
     (hr : π.results env fuel labeled changed ctx decimals = some (rs, ctx')) :
@@ -591,7 +608,8 @@ theorem results_sound (h : π.Sound val vlen lang) {env : Env} {fuel : Nat}
       · cases hr
         exact ⟨false, Rewrites.refl decimals, id, fun h => nomatch h⟩
 
-/-- Lines 2004–2099 keep to the contract. -/
+/-- `reduce` from the loop that fills `context_dep` keeps to the
+contract. -/
 theorem run_sound [DecidableEq Δ] (h : π.Sound val vlen lang) {env : Env} {fuel : Nat}
     {olds news : List (E × Δ)} (hrun : π.run env fuel olds = some news) :
     PassOk val (joinAll π.nil π.join (olds.map Prod.snd)) olds news := by

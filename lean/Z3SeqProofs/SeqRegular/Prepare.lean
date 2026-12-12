@@ -2,30 +2,31 @@ import Z3SeqProofs.SeqRegular.Conflict
 
 /-
 `prepare_conversions(inputs, outputs, contextual, finite)`
-(`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1363–1567) gets the
-formulas of `reduce` ready for the conversions of `str.to_int`. It first
-looks for a term `str.to_int s` whose source `s` is not a literal and has a
-`bounded_length` of at most `4096` (lines 1365–1378), and gives back the
-inputs when there is none (lines 1379–1382). Else it simplifies each input
-with `th_rewriter`, normalizes it in the scalar mode of `normalize` (lines
-1764–1817), which lowers each node with `lower_scalar`, and simplifies it
-again (C1, lines 1384–1392). It then collects facts from the outputs (C2,
-lines 1394–1419). It goes down through the negations, the conjunctions that
+(`regular_compiler::prepare_conversions` in
+`src/ast/simplifiers/seq_regular_simplifier.cpp`) gets the formulas of
+`reduce` ready for the conversions of `str.to_int`. It first looks for a
+term `str.to_int s` whose source `s` is not a literal and has a
+`bounded_length` of at most `4096`, and gives back the inputs when there is
+none. Else it simplifies each input with `th_rewriter`, normalizes it in the
+scalar mode of `regular_compiler::normalize`, which lowers each node with
+`lower_scalar`, and simplifies it again (C1). It then collects facts from
+the outputs (C2). It goes down through the negations, the conjunctions that
 it meets positively and the disjunctions that it meets negatively, and files
 each other formula that it reaches, negated when it meets it negatively, as
 an unconditional fact. When it is under no guard yet, it also goes down the
 two branches of an `ite`, and files the facts that it finds there under the
 branch of the condition of the `ite`, their guard. A guard is decided when
 the facts of one of its branches, with the unconditional ones, have an
-arithmetic conflict (lines 1420–1434). The decided guards are then replaced
-by their values in the outputs, which are simplified again, and the
-consequences of the decisions that the new outputs do not imply are
-conjoined in front of the first one (lines 1435–1449). Last,
-`arithmetic_conflict` on the outputs (C4, lines 1451–1464) either refutes
-them, which makes the first output `false`, or gives simplified outputs,
-which are simplified again. Each decision and each change of C4 sets
-`contextual`. `Conversions.lean` covers the conversions of lines 1466–1567,
-and `prepare_conversions` as a whole (`POps.prepareConversions_sound`).
+arithmetic conflict. The decided guards are then replaced by their values in
+the outputs, which are simplified again, and the consequences of the
+decisions that the new outputs do not imply
+(`regular_compiler::consequence_implied`) are conjoined in front of the
+first one. Last, `regular_compiler::arithmetic_conflict` on the outputs (C4)
+either refutes them, which makes the first output `false`, or gives
+simplified outputs, which are simplified again. Each decision and each
+change of C4 sets `contextual`. `Conversions.lean` covers the conversions
+that come after these phases, and `prepare_conversions` as a whole
+(`POps.prepareConversions_sound`).
 
 The phases C1, C2 and C4 each give formulas that hold exactly when their
 inputs do, as many as their inputs, and each of which holds exactly when its
@@ -34,11 +35,12 @@ input does unless they set `contextual`, and so do the three together
 
 * `Rewrites val ins outs ctx` is what a phase keeps: the outputs hold exactly
   when the inputs do, there are as many of them, and when `ctx` is `false`
-  each of them holds exactly when its input does, so that `reduce` can keep
-  the dependencies of its input (line 2096). `Rewrites.trans` composes two
-  phases. `Rewrites.of_holds` makes a phase of one each of whose outputs
-  holds exactly when its input does, and `Rewrites.of_map` of one that keeps
-  the value of each formula.
+  each of them holds exactly when its input does, so that
+  `seq_regular_simplifier::reduce` can keep the dependencies of its input (in
+  its final `m_fmls.update`). `Rewrites.trans` composes two phases.
+  `Rewrites.of_holds` makes a phase of one each of whose outputs holds
+  exactly when its input does, and `Rewrites.of_map` of one that keeps the
+  value of each formula.
 * `NOps.normLoop` is the loop of `normalize` when it expands no definitions,
   and `NOps.normalize` is `normalize` then. Their steps thread a state: the
   records of `decimal_rewrites` in the decimal mode (`Retain.lean`), and
@@ -50,20 +52,23 @@ input does unless they set `contextual`, and so do the three together
   `DOps`, `SOps` and `COps`: `th_rewriter`, and the order of the keys of
   `guarded`. `POps.Sound` says that the first keeps the values of the terms
   and the second is a permutation.
-* `NOps.bounded` is the test of lines 1365–1378. It needs no theorem: when it
-  fails, the C++ gives back the inputs, a phase by `Rewrites.refl`.
+* `NOps.bounded` is the first test of `prepare_conversions`, the search for
+  `bounded`. It needs no theorem: when it fails, the C++ gives back the
+  inputs, a phase by `Rewrites.refl`.
 * `POps.scalarPass` is C1, which keeps the value of each formula
   (`scalarPass_sound`).
 * `Facts` are the facts that `collect` gathers, and `NOps.collect` and
-  `NOps.collectAll` are `collect` and its calls (line 1419). The guards are
-  formulas, and when the outputs hold, so do the unconditional facts and, for
-  each guard, the facts of the branch that its value picks (`collectAll_ok`).
+  `NOps.collectAll` are `collect` and its calls on the outputs. The guards
+  are formulas, and when the outputs hold, so do the unconditional facts and,
+  for each guard, the facts of the branch that its value picks
+  (`collectAll_ok`).
 * `COps.decideGuard` and `COps.decideAll` are the decisions, and
   `COps.retain` keeps the consequences that the outputs do not imply. A
   decision is right (`DecisionOk`): when the outputs hold, so does its
   consequence, and when its consequence holds, the guard has the value of the
   decision (`decideAll_ok`).
-* `POps.decisions` is lines 1420–1449, and a phase (`decisions_sound`).
+* `POps.decisions` is the decisions of C2 with the replacement of the
+  decided guards, and a phase (`decisions_sound`).
 * `POps.propagate` is C4, and a phase (`propagate_sound`).
 * `POps.arithPhases` is C1, C2 and C4 one after another, and a phase
   (`arithPhases_sound`).
@@ -74,20 +79,21 @@ What the model leaves out:
   these phases do not change.
 * `th_rewriter` is the oracle `POps.simp`, whose answers keep the values of
   the terms.
-* `seen` in the test (line 1373): the model visits each occurrence of a
+* `seen` in the search for `bounded`: the model visits each occurrence of a
   subterm, which gives the same answer, as `bl` gives a term the same answer
   each time.
-* `m.is_bool(e)` (line 1407): `collect` sees only formulas.
+* `m.is_bool(e)` in the `ite` test of `collect`: `collect` sees only
+  formulas.
 * The `std::map` `guarded` sorts its keys by their addresses, which the model
   leaves to the oracle `POps.byAddress`, a permutation.
-* The expansion of definitions in `normalize` (lines 1769–1799), which only
-  the structural mode does.
+* The expansion of definitions in `regular_compiler::normalize` (`expand`),
+  which only the structural mode does.
 * The loops have no bound in the C++. The model counts their rounds down in
-  `fuel`, and the depth of `collect` down from `257` (line 1400), and `none`
-  stands for a `fuel` that is too small, and for a throw. `reduce` catches
-  the throws of `prepare_conversions` and keeps its formulas (lines
-  2035–2040).
-* The first output when there is none (lines 1447–1448 and 1453), which
+  `fuel`, and the depth of `collect` down from `257` (its check
+  `depth > 256`), and `none` stands for a `fuel` that is too small, and for a
+  throw. `seq_regular_simplifier::reduce` catches the throws of
+  `prepare_conversions` and keeps its formulas (in its first `catch`).
+* The first output when there is none (the decisions and C4 set it), which
   cannot happen, as a guard comes from an output and a conflict needs a
   formula: `POps.decisions` gives `none` then, and `POps.propagate` leaves
   the outputs alone.
@@ -200,17 +206,18 @@ namespace NOps
 
 variable {E R σ : Type} [DecidableEq E] (O : NOps E R σ)
 
-/-- The loop of `normalize` (lines 1781–1815) when it expands no definitions
-(line 1769): in the decimal and the scalar modes, and in the structural mode
-without definitions. It runs on `todo`, top first, the cache and a state
-`s`, with `step` for the step of lines 1808–1813. The steps thread the
-state: the records that `lower_decimal` pushes to `decimal_rewrites` (line
-712) in the decimal mode, and nothing in the other modes (`plain`). A term
-in the cache is popped (line 1785), a term that is not an application throws
-(line 1800), the first argument that is not in the cache is pushed (lines
-1801–1805), and else the term gets the answer of `step` on the answers for
-its arguments, and is popped (lines 1806–1814). The C++ has no bound on the
-loop, and `none` stands for a `fuel` that is too small. -/
+/-- The loop of `regular_compiler::normalize` when it expands no definitions
+(`expand` is false): in the decimal and the scalar modes, and in the
+structural mode without definitions. It runs on `todo`, top first, the cache
+and a state `s`, with `step` for the step on `kind` (`lower_decimal` or
+`lower_scalar` of the rebuilt node, or `normalize_node`). The steps thread
+the state: the records that `regular_compiler::lower_decimal` pushes to
+`decimal_rewrites` in the decimal mode, and nothing in the other modes
+(`plain`). A term in the cache is popped, a term that is not an application
+throws, the first argument that is not in the cache is pushed, and else the
+term gets the answer of `step` on the answers for its arguments, and is
+popped. The C++ has no bound on the loop, and `none` stands for a `fuel`
+that is too small. -/
 def normLoop {τ : Type} (step : E → List E → τ → Option (E × τ)) :
     Nat → List E → (E → Option E) → τ → Option ((E → Option E) × τ)
   | _, [], cache, s => some (cache, s)
@@ -229,9 +236,9 @@ def normLoop {τ : Type} (step : E → List E → τ → Option (E × τ)) :
             (step cur xs s).bind fun p =>
               normLoop step fuel rest (fun x => if x = cur then some p.1 else cache x) p.2
 
-/-- `normalize(e, kind)` (lines 1764–1817) when it expands no definitions:
-the answer `cache[e]` (line 1816), the cache after the loop, and the
-state. -/
+/-- `normalize(e, kind)` (`regular_compiler::normalize`) when it expands no
+definitions: the answer `cache[e]` that it returns, the cache after the loop,
+and the state. -/
 def normalize {τ : Type} (step : E → List E → τ → Option (E × τ)) (fuel : Nat)
     (cache : E → Option E) (s : τ) (e : E) : Option (E × (E → Option E) × τ) :=
   (O.normLoop step fuel [e] cache s).bind fun p => (p.1 e).map fun r => (r, p.1, p.2)
@@ -301,10 +308,10 @@ end NOps
 /-- What `prepare_conversions` asks of the terms besides `NOps`, `DOps`,
 `SOps` and `COps`. -/
 structure POps (E : Type) where
-  /-- `th_rewriter simplify(m)` (line 1384). -/
+  /-- `th_rewriter simplify(m)` (in `prepare_conversions`). -/
   simp : E → E
-  /-- The keys of the `std::map` `guarded` (line 1395) in its order, the
-  order of their addresses. -/
+  /-- The keys of the `std::map` `guarded` of `prepare_conversions` in its
+  order, the order of their addresses. -/
   byAddress : List E → List E
 
 /-- `th_rewriter` keeps the values of the terms, and `byAddress` only sorts
@@ -313,25 +320,25 @@ structure POps.Sound {E σ Ω : Type} (P : POps E) (val : E → Val σ Ω) : Pro
   simp_val : ∀ e, val (P.simp e) = val e
   byAddress_perm : ∀ l, (P.byAddress l).Perm l
 
-/-! ## The test (lines 1365–1382) -/
+/-! ## The test of `prepare_conversions` -/
 
 namespace NOps
 
 variable {E R σ : Type} (O : NOps E R σ) (D : DOps E R σ)
 
-/-- The test of line 1376 on the term `e`: whether `e` is `str.to_int s` for
-a string `s` that is not a literal (`u.str.is_string`) and whose
-`bounded_length` is at most `4096`, with `none` for a throw of
+/-- The test that updates `bounded` for the term `e`: whether `e` is
+`str.to_int s` for a string `s` that is not a literal (`u.str.is_string`) and
+whose `bounded_length` is at most `4096`, with `none` for a throw of
 `bounded_length`. -/
 def boundedStoi (bl : E → Option Nat) (e : E) : Option Bool :=
   match D.stoi? e with
   | none => some false
   | some s => if (O.lit? s).isSome then some false else (bl s).map fun b => decide (b ≤ 4096)
 
-/-- The search of lines 1369–1378 through the subterms of `e`. The C++
-visits each subterm once (`seen`), and the model each occurrence, which gives
-the same answer, as `bl` gives a term the same answer each time. The C++ has
-no bound on the depth, and `none` stands for a `fuel` that is too small. -/
+/-- The search for `bounded` through the subterms of `e`. The C++ visits each
+subterm once (`seen`), and the model each occurrence, which gives the same
+answer, as `bl` gives a term the same answer each time. The C++ has no bound
+on the depth, and `none` stands for a `fuel` that is too small. -/
 def boundedGo (bl : E → Option Nat) : Nat → E → Option Bool
   | 0, _ => none
   | fuel + 1, e =>
@@ -340,13 +347,13 @@ def boundedGo (bl : E → Option Nat) : Nat → E → Option Bool
       | none => some b
       | some ts => (ts.mapM (boundedGo bl fuel)).map fun bs => b || bs.any id
 
-/-- `bounded` after the search of lines 1365–1378 through the inputs. -/
+/-- `bounded` after the search of `prepare_conversions` through the inputs. -/
 def bounded (bl : E → Option Nat) (fuel : Nat) (inputs : List E) : Option Bool :=
   (inputs.mapM (O.boundedGo D bl fuel)).map fun bs => bs.any id
 
 end NOps
 
-/-! ## C1: the scalar pass (lines 1384–1392) -/
+/-! ## C1: the scalar pass -/
 
 namespace POps
 
@@ -355,7 +362,7 @@ section Scalar
 variable {E R σ : Type} [DecidableEq E] (P : POps E) (O : NOps E R σ) (D : DOps E R σ)
   (S : SOps E)
 
-/-- The loop of lines 1385–1392 from the cache `scalar_normalized`: each
+/-- The loop of C1 over the inputs, from the cache `scalar_normalized`: each
 input simplified, normalized in the scalar mode, and simplified again. -/
 def scalarPass (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (fuel : Nat) :
     (E → Option E) → List E → Option (List E)
@@ -396,10 +403,11 @@ end ScalarProofs
 
 end POps
 
-/-! ## C2: the facts (lines 1394–1419) -/
+/-! ## C2: the facts -/
 
-/-- The facts that `collect` gathers: `unconditional` (line 1396), and the
-facts of the two branches of each guard in `guarded` (line 1395). -/
+/-- The facts that `collect` gathers: `unconditional`, and the facts of the
+two branches of each guard in `guarded` (both locals of
+`prepare_conversions`). -/
 structure Facts (E : Type) where
   /-- `unconditional` -/
   uncond : List E
@@ -417,11 +425,11 @@ variable {E : Type} [DecidableEq E]
 /-- No facts. -/
 def empty : Facts E := ⟨[], [], fun _ => [], fun _ => []⟩
 
-/-- The keys after `try_emplace(c, …)` (line 1415). -/
+/-- The keys after `try_emplace(c, …)` in `collect`. -/
 def addGuard (F : Facts E) (c : E) : List E :=
   if c ∈ F.guards then F.guards else F.guards ++ [c]
 
-/-- The fact `f` filed (lines 1413–1416): as unconditional when there is no
+/-- The fact `f` filed by `collect`: as unconditional when there is no
 guard, and else under the branch `b` of the guard `c`. -/
 def push (F : Facts E) : Option (E × Bool) → E → Facts E
   | none, f => { F with uncond := F.uncond ++ [f] }
@@ -436,14 +444,14 @@ namespace NOps
 
 variable {E R σ : Type} [DecidableEq E] (O : NOps E R σ)
 
-/-- `collect(e, positive, guard, branch, depth)` (lines 1397–1418), with the
-depth counted down in `depth`, which is `257 - depth` (line 1400), and with
-`some (c, b)` for the guard `c` and the branch `b`, and `none` for
-`nullptr`: the negations peeled (line 1401), the arguments of a positive
-conjunction or of a negative disjunction collected (lines 1402–1405), the
-branches of an `ite` without a guard collected under its condition (lines
-1406–1411), and else the literal filed (lines 1412–1417). `fuel` bounds the
-loop that peels the negations. -/
+/-- `collect(e, positive, guard, branch, depth)` (the lambda in
+`regular_compiler::prepare_conversions`), with the depth counted down in
+`depth`, which is `257 - depth`, as `collect` throws when `depth > 256`, and
+with `some (c, b)` for the guard `c` and the branch `b`, and `none` for
+`nullptr`: the negations peeled, the arguments of a positive conjunction or
+of a negative disjunction collected, the branches of an `ite` without a
+guard collected under its condition, and else the literal filed. `fuel`
+bounds the loop that peels the negations. -/
 def collect (fuel : Nat) : Nat → Option (E × Bool) → Facts E → E → Bool → Option (Facts E)
   | 0, _, _, _, _ => none
   | depth + 1, g, F, e, pos =>
@@ -459,7 +467,7 @@ def collect (fuel : Nat) : Nat → Option (E × Bool) → Facts E → E → Bool
         | _, _ => some (F.push g (if q.2 then q.1 else O.neg q.1))
 
 /-- `for (expr* input : outputs) collect(input, true, nullptr, false, 0)`
-(line 1419). -/
+(in `prepare_conversions`). -/
 def collectAll (fuel : Nat) (outs : List E) : Option (Facts E) :=
   outs.foldlM (fun F o => O.collect fuel 257 none F o true) Facts.empty
 
@@ -581,8 +589,8 @@ variable {E R σ Ω : Type} [DecidableEq E] [DecidableEq σ] {O : NOps E R σ} {
   {val : E → Val σ Ω}
 
 omit [DecidableEq E] in
-/-- The literal that `collect` files (line 1412) holds when the term holds
-with its polarity. -/
+/-- The literal that `collect` files holds when the term holds with its
+polarity. -/
 theorem lit_holds (hO : O.Sound A val) {x : E} {q : Bool} (h : (val x).holds ↔ q = true) :
     (val (if q = true then x else O.neg x)).holds := by
   cases q with
@@ -655,7 +663,7 @@ theorem collectAll_ok (hO : O.Sound A val) {fuel : Nat} {outs : List E} {F : Fac
 
 end NOps
 
-/-! ## C2: the decisions (lines 1420–1449) -/
+/-! ## C2: the decisions -/
 
 namespace COps
 
@@ -663,11 +671,12 @@ section Decide
 
 variable {E R σ : Type} [DecidableEq E] (C : COps E) (O : NOps E R σ) (D : DOps E R σ)
 
-/-- The decision on the guard `g` (lines 1423–1433): when the facts of the
-branch where `g` holds have a conflict, `g` is `false` and its consequence
-is `¬g`, and else when those of the branch where it fails have one, `g` is
-`true` and its consequence is `g`. The pair for `decisions` and the
-consequence, `none` when there is no decision, and `none` for a throw. -/
+/-- The decision on the guard `g` (one round of the loop over `guarded` in
+`prepare_conversions`): when the facts of the branch where `g` holds have a
+conflict, `g` is `false` and its consequence is `¬g`, and else when those of
+the branch where it fails have one, `g` is `true` and its consequence is
+`g`. The pair for `decisions` and the consequence, `none` when there is no
+decision, and `none` for a throw. -/
 def decideGuard (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (fuel : Nat)
     (F : Facts E) (g : E) : Option (Option ((E × E) × E)) :=
   (C.arithConflict O D aff rg fuel (F.uncond ++ F.yes g)).bind fun b =>
@@ -676,8 +685,8 @@ def decideGuard (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRan
       (C.arithConflict O D aff rg fuel (F.uncond ++ F.no g)).map fun b' =>
         if b' then some ((g, D.boolVal true), g) else none
 
-/-- The loop of lines 1422–1434 over the guards `gs`: the decisions, in
-order. -/
+/-- The loop over the guards `gs` (`guarded` in `prepare_conversions`): the
+decisions, in order. -/
 def decideAll (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (fuel : Nat)
     (F : Facts E) : List E → Option (List ((E × E) × E))
   | [] => some []
@@ -688,8 +697,8 @@ def decideAll (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange
         | some x => x :: ds
         | none => ds
 
-/-- The loop of lines 1443–1445: the consequences `cs` that the outputs do
-not imply (`consequence_implied`). -/
+/-- The loop over `consequences` in `prepare_conversions`: the consequences
+`cs` that the outputs do not imply (`regular_compiler::consequence_implied`). -/
 def retain (Dg : Digits σ) (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange)
     (fuel : Nat) (outs : List E) : List E → Option (List E)
   | [] => some []
@@ -821,11 +830,12 @@ section Decisions
 variable {E R σ : Type} [DecidableEq E] (P : POps E) (C : COps E) (O : NOps E R σ)
   (D : DOps E R σ)
 
-/-- Lines 1420–1449: the decisions on the guards of `F` in the order of
-`guarded`, and when there are some, the outputs with the guards replaced by
-their values (`decisions`) and simplified (lines 1436–1441), and the
-consequences that these do not imply in front of the first one (lines
-1442–1448). The new outputs, and whether they are contextual (line 1430). -/
+/-- The decisions of `prepare_conversions`: the decisions on the guards of
+`F` in the order of `guarded`, and when there are some, the outputs with the
+guards replaced by their values (`decisions`) and simplified, and the
+consequences that these do not imply in front of the first one. The new
+outputs, and whether they are contextual (each decision sets
+`contextual`). -/
 def decisions (Dg : Digits σ) (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange)
     (fuel : Nat) (F : Facts E) (outs : List E) : Option (List E × Bool) :=
   (C.decideAll O D aff rg fuel F (P.byAddress F.guards)).bind fun ds =>
@@ -905,7 +915,7 @@ end DecisionProofs
 
 end POps
 
-/-! ## C4: the propagation (lines 1451–1464) -/
+/-! ## C4: the propagation -/
 
 namespace COps
 
@@ -948,9 +958,10 @@ section Propagate
 variable {E R σ : Type} [DecidableEq E] (P : POps E) (C : COps E) (O : NOps E R σ)
   (D : DOps E R σ) (S : SOps E)
 
-/-- Lines 1451–1464: `arithmetic_conflict(outputs, &propagated)`. A conflict
-makes the first output `false`, and else the simplified formulas, when there
-are some, are simplified and become the outputs. Both are contextual. -/
+/-- C4 in `prepare_conversions`: `arithmetic_conflict(outputs, &propagated)`.
+A conflict makes the first output `false`, and else the simplified formulas,
+when there are some, are simplified and become the outputs. Both are
+contextual. -/
 def propagate (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange)
     (bl : E → Option Nat) (fuel : Nat) (outs : List E) : Option (List E × Bool) :=
   (C.arithConflictSimp O D S aff rg bl fuel outs).map fun p =>
@@ -1013,17 +1024,17 @@ theorem propagate_sound (hP : P.Sound val) (hS : S.Sound O val vlen) (hO : O.Sou
 
 end PropagateProofs
 
-/-! ## Lines 1384–1464 -/
+/-! ## C1, C2 and C4 -/
 
 section Phases
 
 variable {E R σ : Type} [DecidableEq E] (P : POps E) (C : COps E) (O : NOps E R σ)
   (D : DOps E R σ) (S : SOps E)
 
-/-- Lines 1384–1464, the phases of `prepare_conversions` after its test and
-before the conversions: the scalar pass from the empty cache
-`scalar_normalized` (C1), `collect` and the decisions (C2), and the
-propagation (C4). The outputs, and whether they are contextual. -/
+/-- The phases of `prepare_conversions` after its test and before the
+conversions: the scalar pass from the empty cache `scalar_normalized` (C1),
+`collect` and the decisions (C2), and the propagation (C4). The outputs, and
+whether they are contextual. -/
 def arithPhases (Dg : Digits σ) (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (bl : E → Option Nat) (fuel : Nat) (inputs : List E) :
     Option (List E × Bool) :=

@@ -27,7 +27,7 @@ variable {α σ : Type} [EBA α σ]
 /-- `Σ*`, the regex matching every word. -/
 def RE.fullSeq : RE α := .star (.pred EBA.top)
 
-/-- Mirrors `seq_rewriter::is_empty`. -/
+/-- Mirrors `seq_util::rex::is_empty`. -/
 def RE.isEmpty : RE α → Bool
   | .bot => true
   | _ => false
@@ -35,7 +35,7 @@ def RE.isEmpty : RE α → Bool
 theorem RE.isEmpty_true_iff {r : RE α} : r.isEmpty = true ↔ r = .bot := by
   cases r <;> simp [RE.isEmpty]
 
-/-- Mirrors `seq_rewriter::is_epsilon`. -/
+/-- Mirrors `seq_util::rex::is_epsilon`. -/
 def RE.isEpsilon : RE α → Bool
   | .eps => true
   | _ => false
@@ -43,7 +43,7 @@ def RE.isEpsilon : RE α → Bool
 theorem RE.isEpsilon_true_iff {r : RE α} : r.isEpsilon = true ↔ r = .eps := by
   cases r <;> simp [RE.isEpsilon]
 
-/-- Mirrors `seq_rewriter::is_star`. -/
+/-- Mirrors `seq_util::rex::is_star`. -/
 def RE.isStar : RE α → Bool
   | .star _ => true
   | _ => false
@@ -51,7 +51,7 @@ def RE.isStar : RE α → Bool
 theorem RE.isStar_true_iff {r : RE α} : r.isStar = true ↔ ∃ s, r = .star s := by
   cases r <;> simp [RE.isStar]
 
-/-- Mirrors `seq_rewriter::is_full_seq`: syntactically `(pred top)*`. -/
+/-- Mirrors `seq_util::rex::is_full_seq`: syntactically `(pred top)*`. -/
 def RE.isFullSeq [DecidableEq α] : RE α → Bool
   | .star (.pred p) => p == EBA.top
   | _ => false
@@ -91,7 +91,7 @@ theorem RE.areComplements_true_iff [DecidableEq α] {a b : RE α} :
     RE.areComplements a b = true ↔ a = RE.compl b ∨ b = RE.compl a := by
   simp [RE.areComplements]
 
-/-- Mirrors `seq_util::re::is_union`: the operands of a union node. -/
+/-- Mirrors `seq_util::rex::is_union`: the operands of a union node. -/
 def RE.asUnion : RE α → Option (RE α × RE α)
   | .union p s => some (p, s)
   | _ => none

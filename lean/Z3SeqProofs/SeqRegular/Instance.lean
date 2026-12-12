@@ -24,8 +24,8 @@ terms. The runs at the end show what `reduce` does with a few formulas.
   `retain_shared_conversions`, of `prepare_conversions`, of `preimage` on
   the terms, and of `compile` and `reduce`, each with its theorem. `pre` is
   `preimage` on the regexes (`pre_sound`) with the memo
-  `occurrence_languages` (line 133) empty, as each pass starts it, and
-  threading the memo through the calls of a pass changes no result
+  `regular_compiler::occurrence_languages` empty, as each pass starts it,
+  and threading the memo through the calls of a pass changes no result
   (`pre_run`). `sched` gives the choices of `translate`.
 * `pass` is `reduce` on these terms, with lists of assumptions as the
   dependencies, and `pass_sound` says that its hypotheses hold together.
@@ -36,9 +36,10 @@ What the model leaves out:
   `str.contains`, `str.prefixof`, `str.suffixof`, `str.replace_all` or
   multiplication.
 * The regexes of the memberships are values, not terms, so the conversions
-  see no membership and no regex (`noLang`), and `digit_mask` (lines
-  1468–1504) does not run. `u.str.max_length` knows no bound (`UINT_MAX`),
-  so the conversions turn no `str.to_int` into an `ite` (lines 1532–1555).
+  see no membership and no regex (`noLang`), and the `digit_mask` of
+  `regular_compiler::prepare_conversions` does not run. `u.str.max_length`
+  knows no bound (`UINT_MAX`), so the conversions turn no `str.to_int` into
+  an `ite` (the `max_length(s) <= 1` branch of `prepare_conversions`).
 * The conjunctions and disjunctions of the terms are binary. `br.mk_and`
   and `br.mk_or` do not simplify, `th_rewriter` is the identity, and the
   builders of `zreAlg` do not simplify the regexes.
@@ -563,16 +564,17 @@ def strVar : Tm → Bool
   | .var .str _ => true
   | _ => false
 
-/-- `is_literal_binding` (lines 153–161): an equation of a string variable
+/-- `regular_compiler::is_literal_binding`: an equation of a string variable
 and a string literal. -/
 def isBinding : Tm → Bool
   | .eq x y => if (litOf x).isSome then strVar y else strVar x && (litOf y).isSome
   | _ => false
 
-/-- `affine`, with the depth of line 166. -/
+/-- `regular_compiler::affine`, with its depth bound. -/
 abbrev aff : Tm → Option (AffineForm Tm) := nops.affineGo 257
 
-/-- `affine(x)` minus `affine(y)` (lines 1114–1115), for an integer `y`. -/
+/-- `affine(x)` minus `affine(y)` (in the integer comparisons of
+`regular_compiler::atom`), for an integer `y`. -/
 def lin (x y : Tm) : Option (AffineForm Tm) :=
   if isInt y then (aff x).bind fun lx => (aff y).map fun ly => lx.add ly (-1) else none
 
@@ -706,7 +708,7 @@ theorem ops_boolSound (ρ : Asg) : ops.BoolSound regexes (nops.model (val ρ)) w
 
 /-! ## The terms for the other stages -/
 
-/-- `comparison_operator` (lines 505–515) on the comparisons of two integers:
+/-- `regular_compiler::comparison_operator` on the comparisons of two integers:
 `=`, `distinct` and the orders. -/
 def cmpView : Tm → Option (CmpKind × Tm × Tm)
   | .eq x y => if isInt x && isInt y then some (.eq, x, y) else none
@@ -723,7 +725,8 @@ theorem cmpView_some {e x y : Tm} {op : CmpKind} (h : cmpView e = some (op, x, y
     simp only [Bool.and_eq_true] at hc
     exact ⟨hc.1, hc.2, Or.inl rfl⟩
 
-/-- `u.str.is_stoi` (line 677) on the strings. -/
+/-- `u.str.is_stoi` (in `regular_compiler::decimal_comparison`) on the
+strings. -/
 def stoiView : Tm → Option Tm
   | .stoi s => if isStr s then some s else none
   | _ => none
@@ -740,7 +743,9 @@ def boolTm : Bool → Tm
 theorem boolTm_val (ρ : Asg) (b : Bool) : val ρ (boolTm b) = .prop (b = true) := by
   cases b <;> simp [boolTm, val]
 
-/-- The memo `occurrence_languages`, empty, as each pass starts it (line 2000). -/
+/-- The memo `regular_compiler::occurrence_languages`, empty, as each pass
+starts it (each `seq_regular_simplifier::reduce` constructs a fresh
+`regular_compiler`). -/
 def known : Known (RangePred 255) Ch := fun _ => none
 
 theorem known_sound : KnownSound known := by
@@ -753,7 +758,8 @@ abbrev pre : PreAlg Re Ch := zrePre (rangeSingle 255) known
 theorem pre_sound : pre.Sound regexes := zrePre_sound (rangeSingle_correct 255) known_sound
 
 /-- The calls `replace_preimage(r, u, v)` of a pass, with the memo threaded
-through them from empty (line 2000), give the results of `pre`. -/
+through them from empty (the fresh `regular_compiler` of `reduce`), give the
+results of `pre`. -/
 theorem pre_run (calls : List (List Ch × List Ch × Re)) :
     (replacePreRun ZRE.dchar (rangeSingle 255) calls fun _ => none).2 =
       calls.map fun c => pre.replacePre? c.2.2 c.1 c.2.1 :=
@@ -934,8 +940,7 @@ theorem qops_sound (ρ : Asg) : qops.Sound nops (val ρ) where
   simp_sort _ := rfl
   simp_val _ := rfl
 
-/-- `is_root_regular` (lines 1818–1839), where the regexes are all
-ground. -/
+/-- `regular_compiler::is_root_regular`, where the regexes are all ground. -/
 def rootReg : Tm → Bool
   | .tt | .ff => true
   | .and x y | .or x y => rootReg x && rootReg y
@@ -948,15 +953,16 @@ def isLen : Tm → Bool
   | .len _ => true
   | _ => false
 
-/-- Lines 1853–1858 on the sides `x` and `y` of a comparison: whether
-`affine(x) - affine(y)` has a term that is not a length, and `true` for a
-throw. -/
+/-- The test of `regular_compiler::has_nonregular_arithmetic` on the sides
+`x` and `y` of a comparison: whether `affine(x) - affine(y)` has a term that
+is not a length, and `true` for a throw. The C++ also accepts the terms
+`str.indexof`, which `Tm` does not have. -/
 def arithNonreg (x y : Tm) : Bool :=
   match aff x, aff y with
   | some lx, some ly => (lx.add ly (-1)).terms.any fun p => !isLen p.1
   | _, _ => true
 
-/-- `has_nonregular_arithmetic` (lines 1840–1862). -/
+/-- `regular_compiler::has_nonregular_arithmetic`. -/
 def nonreg : Tm → Bool
   | .and x y | .or x y => nonreg x || nonreg y
   | .not x => nonreg x
@@ -966,8 +972,8 @@ def nonreg : Tm → Bool
     | some (_, x, y) => arithNonreg x y
     | none => false
 
-/-- `mk_and` (`src/ast/ast_util.cpp`, lines 161–168), with a conjunction of
-two formulas for `m.mk_and`. -/
+/-- `mk_and` (`src/ast/ast_util.cpp`), with a conjunction of two formulas
+for `m.mk_and`. -/
 def mkAndL : List Tm → Tm
   | [] => .tt
   | [x] => x
@@ -1005,10 +1011,10 @@ def sched : Sched Tm Re where
 
 /-! ## The pass -/
 
-/-- `bounded_length`, with the depth of line 196. -/
+/-- `regular_compiler::bounded_length`, with its depth bound. -/
 abbrev blen : Tm → Option Nat := sops.boundedLength nops aff 257
 
-/-- `range`, with the depth of line 533. -/
+/-- `regular_compiler::range` of a term, with its depth bound. -/
 abbrev rng : Tm → Option ScalarRange := sops.rangeGo nops dops aff blen 257
 
 /-- `reduce` on these terms, with lists of assumptions as the
@@ -1067,8 +1073,9 @@ theorem pass_sound (ρ : Asg) : pass.Sound (val ρ) vlen noLang where
   bv := boolTm_val ρ
   join_nil := rfl
 
-/-- `compile` on these terms, from the empty cache `normalized` (line 2000),
-keeps what a formula means. -/
+/-- `regular_compiler::compile` on these terms, from the empty cache
+`normalized` of the fresh `regular_compiler` of `reduce`, keeps what a
+formula means. -/
 theorem compile_ok (ρ : Asg) {fuel : Nat} {e : Tm} {r : Tm × (Tm → Option Tm)}
     (h : gops.compile nops ops regexes pass.B sched aff fuel (fun _ => none) e = some r) :
     (val ρ r.1).holds ↔ (val ρ e).holds :=
@@ -1143,8 +1150,9 @@ def runEnv : Env where
   [(.cmp .ge (.len sx) (.var .int 0), [0]), (.inRe sx (.star (span 97 98)), [1])]
 
 -- `replace_preimage` with the needle `a` and the replacement `b` turns
--- `[b-z]*` into `[b-z]* (a [b-z]*){0,1}` and records it (line 902), and the
--- next call finds it in the memo (lines 831–832).
+-- `[b-z]*` into `[b-z]* (a [b-z]*){0,1}` and records it in the memo
+-- `regular_compiler::occurrence_languages` (`insert_or_assign`), and the
+-- next call finds it there (`occurrence_languages.find`).
 #guard
   let C := span 98 122
   let calls : List (List Ch × List Ch × Re) :=

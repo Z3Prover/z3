@@ -2,31 +2,34 @@ import Z3SeqProofs.SeqRegular.Dispatch
 import Z3SeqProofs.SeqRegular.Prepare
 
 /-
-`compile(e)` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-1863–1873) turns a formula into one that `is_root_regular` (lines
-1818–1839) accepts: a formula built with `and`, `or` and `not` from `true`,
-`false`, the literal bindings of `is_literal_binding` (lines 153–161), and
-the memberships of string constants in ground regexes. It gives back `e`
-when `is_root_regular` accepts it. Else it normalizes `e` in the structural
-mode of `normalize` (lines 1764–1817), throws when
-`has_nonregular_arithmetic` (lines 1840–1862) finds a comparison whose
+`compile(e)` (`regular_compiler::compile`,
+`src/ast/simplifiers/seq_regular_simplifier.cpp`) turns a formula into one
+that `regular_compiler::is_root_regular` accepts: a formula built with
+`and`, `or` and `not` from `true`, `false`, the literal bindings of
+`regular_compiler::is_literal_binding`, and the memberships of string
+constants in ground regexes. It gives back `e` when `is_root_regular`
+accepts it. Else it normalizes `e` in the structural mode of
+`regular_compiler::normalize`, throws when
+`regular_compiler::has_nonregular_arithmetic` finds a comparison whose
 linear form has a term other than `str.len` and `str.indexof`, translates
-the normal form with `translate` (lines 1242–1361), and throws when
-`is_root_regular` does not accept the translation. `reduce` calls `compile`
-on each formula of `decimals` when one of the formulas has a dependency
-(lines 2005 and 2042–2045), and else once on their conjunction
-`mk_and(decimals)`, with `true` for each other formula (lines 2046–2054).
-The calls share the cache `normalized`, which starts empty with the
-`regular_compiler` of the call (line 2000). This file covers these calls.
+the normal form with `regular_compiler::translate`, and throws when
+`is_root_regular` does not accept the translation.
+`seq_regular_simplifier::reduce` calls `compile` on each formula of
+`decimals` when one of the formulas has a dependency (the `labeled`
+branch), and else once on their conjunction `mk_and(decimals)`, with `true`
+for each other formula (the unlabeled branch). The calls share the cache
+`normalized`, which starts empty with the `regular_compiler` that `reduce`
+constructs for the call. This file covers these calls.
 
-Only `compile_definitions` sets up definitions (line 1904), and `reduce`
-calls it only after these calls throw (line 2062), so these calls run the
-structural mode without definitions, which expands none (line 1769): the
+Only `regular_compiler::compile_definitions` sets up definitions (its
+`definitions.emplace`), and `reduce` calls it only after these calls throw
+(in their `catch` handler), so these calls run the structural mode without
+definitions, which expands none (the flag `expand` of `normalize`): the
 loop of `NOps.normalize` with the step `normalize_node`
 (`NOps.normalizeNode`), which keeps the value of the formula
 (`normalizeNode_step`, `normalize_sound`). `translate` reads the terms with
 `Ops`, and builds with `Builders`, which `compile` takes from `normalize`,
-`membership` (lines 1046–1053) and `preimage`. These builders are sound in
+`regular_compiler::membership` and `preimage`. These builders are sound in
 the `Model` that the values of the terms give (`builders_sound`), so the
 translation holds exactly when the normal form does
 (`Ops.translate_correct`). The hypotheses of `compile_sound` hold together
@@ -35,28 +38,29 @@ on the terms of `Instance.lean` (`Instance.compile_ok`).
 * `NOps.model` is the `Model` that the values `val` give: the truth of the
   formulas, the words of the strings (`NOps.word`) and the numbers of the
   integers.
-* `NOps.builders` gives `translate` `boolean` and `neg` (lines 265–275),
-  `mk_in_re`, `nullable(derivative(r, u))` (line 1051) and `preimage`
-  (`Dispatch.lean`). They are sound in `NOps.model` when `Ops` and `NOps`
-  agree on the strings (`builders_sound`).
+* `NOps.builders` gives `translate` `regular_compiler::boolean` and
+  `regular_compiler::neg`, `mk_in_re`, `nullable(derivative(r, u))` (in
+  `regular_compiler::membership`) and `preimage` (`Dispatch.lean`). They
+  are sound in `NOps.model` when `Ops` and `NOps` agree on the strings
+  (`builders_sound`).
 * `GOps` is what `compile`, `compile_definitions` and `reduce` ask of the
   terms besides `NOps` and `Ops`: `is_root_regular`,
   `has_nonregular_arithmetic`, `is_uninterp_const` (`Definitions.lean`) and
-  `mk_and` (`src/ast/ast_util.cpp`, lines 161–168). `GOps.Sound` says that
-  `mk_and` holds exactly when its formulas all do.
+  `mk_and` (`src/ast/ast_util.cpp`). `GOps.Sound` says that `mk_and` holds
+  exactly when its formulas all do.
 * `GOps.compile` is `compile`. Its result holds exactly when its input does,
   and it keeps the cache right (`compile_sound`).
-* `GOps.compileAll` is the calls of lines 2042–2045. Each result holds
+* `GOps.compileAll` is the calls of the `labeled` branch. Each result holds
   exactly when its input does, so they are a phase that leaves `contextual`
   alone (`compileAll_sound`), and `reduce` keeps the dependency of each
-  formula (line 2096).
-* `GOps.compileJoint` is the call of lines 2046–2054. Its results hold
+  formula (in its final `m_fmls.update`).
+* `GOps.compileJoint` is the call of the unlabeled branch. Its results hold
   together exactly when its inputs do, but the first one stands for all of
   them, so the model counts it as a phase that sets `contextual`
   (`compileJoint_sound`). The C++ does not set it, but takes this call only
-  when no formula has a dependency (line 2005), so the dependency that
-  `reduce` keeps for each formula (line 2096), `nullptr`, is also the join
-  of all of them.
+  when no formula has a dependency (`labeled` is false), so the dependency
+  that `reduce` keeps for each formula (in its final `m_fmls.update`),
+  `nullptr`, is also the join of all of them.
 
 What the model leaves out:
 
@@ -64,14 +68,15 @@ What the model leaves out:
 * `is_root_regular` and `has_nonregular_arithmetic` are the oracles
   `rootRegular` and `nonregular`, which need no theorem, as `compile_sound`
   holds whatever they answer. A throw of `has_nonregular_arithmetic`, in
-  `affine` (line 166), makes `compile` fail, as does the answer `true`.
+  the depth check of `regular_compiler::affine`, makes `compile` fail, as
+  does the answer `true`.
 * `mk_and` is trusted (`GOps.Sound`).
 * The C++ has no bound on the loop of `normalize` or on the replacement
   chains of `normalize_node`. The model counts both down in one `fuel`, and
   `none` stands for a `fuel` that is too small, and for a throw, which
-  `reduce` catches (lines 2056–2084).
-* The call of `compile` in `compile_definitions` (line 1914), which expands
-  definitions (`Definitions.lean`), the return of lines 2049–2052 when the
+  `reduce` catches (in the `catch` handler of these calls).
+* The call of `compile` in `compile_definitions`, which expands definitions
+  (`Definitions.lean`), the early return of the unlabeled branch when the
   conjunction comes back unchanged and the decimal stage changed nothing,
   and the rest of `reduce`.
 -/
@@ -92,11 +97,13 @@ def model (val : E → Val σ Ω) : Model E σ where
   str := N.word val
   int e := (val e).num
 
-/-- The builders and the oracles that `compile` gives `translate`: `boolean`
-and `neg` (lines 265–275), `u.re.mk_in_re` (line 1052), `m.mk_bool_val` as
-`bv`, `nullable(derivative(r, u))` (line 1051), which takes the derivatives
-by the letters of `u` in turn (lines 786–791) and asks whether the result
-holds the empty word (lines 720–725), and `preimage` (lines 920–1045). -/
+/-- The builders and the oracles that `compile` gives `translate`:
+`regular_compiler::boolean` and `regular_compiler::neg`; from
+`regular_compiler::membership`, `u.re.mk_in_re`, `m.mk_bool_val` as `bv`
+and `nullable(derivative(r, u))`, which takes the derivatives by the letters
+of `u` in turn (`regular_compiler::derivative`) and asks whether the result
+holds the empty word (`regular_compiler::nullable`); and
+`regular_compiler::preimage`. -/
 def builders [DecidableEq E] (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E)
     (aff : E → Option (AffineForm E)) (bv : Bool → E) : Builders E R σ where
   val := bv
@@ -158,21 +165,21 @@ end Proofs
 
 end NOps
 
-/-! ## `compile` (lines 1863–1873) -/
+/-! ## `regular_compiler::compile` -/
 
 /-- What `compile`, `compile_definitions` and `reduce` ask of the terms besides `NOps` and
 `Ops`. -/
 structure GOps (E : Type) where
-  /-- `is_root_regular` (lines 1818–1839). -/
+  /-- `regular_compiler::is_root_regular`. -/
   rootRegular : E → Bool
-  /-- `has_nonregular_arithmetic` (lines 1840–1862), which is `true` also
+  /-- `regular_compiler::has_nonregular_arithmetic`, which is `true` also
   for a throw. -/
   nonregular : E → Bool
-  /-- `mk_and` (`src/ast/ast_util.cpp`, lines 161–168): `true` for no
-  formula, the formula itself for one, and `m.mk_and` for more. -/
+  /-- `mk_and` (`src/ast/ast_util.cpp`): `true` for no formula, the formula
+  itself for one, and `m.mk_and` for more. -/
   mkAnd : List E → E
   /-- `is_uninterp_const`, which `compile_definitions` asks of the sides of
-  its equations (lines 1901–1903). -/
+  its equations (in its loop over `equations`). -/
   isConst : E → Bool
 
 /-- `mk_and` holds exactly when its formulas all do. Its value need not be
@@ -188,12 +195,13 @@ variable {E R σ : Type} [DecidableEq E] [DecidableEq σ] (G : GOps E) (N : NOps
   (O : Ops E R σ) (A : ReAlg R σ) (B : Builders E R σ) (S : Sched E R)
   (aff : E → Option (AffineForm E))
 
-/-- `compile(e)` (lines 1863–1873) without definitions, from the cache
-`normalized`: the result and the cache after it, and `none` for a throw.
-`normalize` runs the step `normalize_node` (line 1813), and `fuel` bounds
-both its loop and the replacement chains of `normalize_node`. `translate`
-starts at the depth `0`, that is, with the `fuel` `257` (line 1244), and
-builds with `B`, which is `NOps.builders` in the C++. -/
+/-- `compile(e)` (`regular_compiler::compile`) without definitions, from the
+cache `normalized`: the result and the cache after it, and `none` for a
+throw. `normalize` runs the step `regular_compiler::normalize_node`, and
+`fuel` bounds both its loop and the replacement chains of `normalize_node`.
+`translate` starts at the depth `0`, that is, with the `fuel` `257` (the
+depth check of `regular_compiler::translate`), and builds with `B`, which
+is `NOps.builders` in the C++. -/
 def compile (fuel : Nat) (cache : E → Option E) (e : E) : Option (E × (E → Option E)) :=
   if G.rootRegular e then some (e, cache)
   else
@@ -203,17 +211,18 @@ def compile (fuel : Nat) (cache : E → Option E) (e : E) : Option (E × (E → 
         (O.translate A B S 257 false q.1).bind fun t =>
           if G.rootRegular t then some (t, q.2.1) else none
 
-/-- The calls of lines 2042–2045: `compile` on each formula in turn, which
-share the cache `normalized`. -/
+/-- The calls of the `labeled` branch of `reduce`: `compile` on each formula
+in turn, which share the cache `normalized`. -/
 def compileAll (fuel : Nat) : (E → Option E) → List E → Option (List E)
   | _, [] => some []
   | cache, e :: es =>
     (G.compile N O A B S aff fuel cache e).bind fun p =>
       (compileAll fuel p.2 es).map fun rs => p.1 :: rs
 
-/-- The call of lines 2046–2054 on the formulas `x :: xs`: `compile` on
-their conjunction `mk_and`, and `true` for each other formula. `reduce` has
-a formula (line 1988), and the model gives `none` for none. -/
+/-- The call of the unlabeled branch of `reduce` on the formulas `x :: xs`:
+`compile` on their conjunction `mk_and`, and `true` for each other formula.
+`reduce` has a formula (it returns at once when `qhead() == qtail()`), and
+the model gives `none` for none. -/
 def compileJoint (fuel : Nat) (cache : E → Option E) : List E → Option (List E)
   | [] => none
   | x :: xs =>
@@ -254,8 +263,8 @@ theorem compile_sound (hN : N.Sound A val) (hA : A.Sound) (haff : N.AffSound val
         exact Ops.translate_correct hO hV hA hB 257 false ht
       · cases h
 
-/-- Each result of the calls of lines 2042–2045 holds exactly when its input
-does. -/
+/-- Each result of the calls of the `labeled` branch holds exactly when its
+input does. -/
 theorem compileAll_holds (hN : N.Sound A val) (hA : A.Sound) (haff : N.AffSound val aff)
     (hO : O.Sound A (N.model val)) (hV : O.BoolSound A (N.model val))
     (hB : B.Sound O A (N.model val)) {fuel : Nat} :
@@ -273,7 +282,7 @@ theorem compileAll_holds (hN : N.Sound A val) (hA : A.Sound) (haff : N.AffSound 
     obtain ⟨hr, hc'⟩ := compile_sound hN hA haff hO hV hB hc hp
     simp only [List.map_cons, compileAll_holds hN hA haff hO hV hB hc' hrs, hr]
 
-/-- The calls of lines 2042–2045 are a phase that leaves `contextual`
+/-- The calls of the `labeled` branch are a phase that leaves `contextual`
 alone. -/
 theorem compileAll_sound (hN : N.Sound A val) (hA : A.Sound) (haff : N.AffSound val aff)
     (hO : O.Sound A (N.model val)) (hV : O.BoolSound A (N.model val))
@@ -292,8 +301,8 @@ theorem allHold_trues (hN : N.Sound A val) {y : E} {n : Nat} :
   · rw [List.eq_of_mem_replicate hz, hN.mkTrue_val]
     trivial
 
-/-- The call of lines 2046–2054 is a phase whose results hold exactly when
-its inputs do. -/
+/-- The call of the unlabeled branch is a phase whose results hold exactly
+when its inputs do. -/
 theorem compileJoint_sound (hG : G.Sound val) (hN : N.Sound A val) (hA : A.Sound)
     (haff : N.AffSound val aff) (hO : O.Sound A (N.model val))
     (hV : O.BoolSound A (N.model val)) (hB : B.Sound O A (N.model val)) {fuel : Nat}

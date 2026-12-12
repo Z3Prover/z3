@@ -54,7 +54,7 @@ Mathlib-based `Ere.xor`'s specification. -/
 def LXor (a b : RE α) (w : List σ) : Prop := L a w ↔ ¬ L b w
 
 /-- Returns the inner regex if `r` is syntactically a complement,
-mirroring `seq_rewriter::is_complement`. `smartXor` matches on this
+mirroring `seq_util::rex::is_complement`. `smartXor` matches on this
 (rather than on `a`/`b` directly), so that the hypotheses produced by
 destructuring `a.asCompl`/`b.asCompl` in the correctness proof can drive
 the *same* reduction via `simp`, without ever needing to destructure

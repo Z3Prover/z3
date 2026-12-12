@@ -386,9 +386,8 @@ rejects line-number citations; it exits with status 1 if one does not. The
 workflow `.github/workflows/lean-cpp-refs.yml` runs it on every pull request
 and push to master that changes `lean/` or the script. A change of the C++
 alone does not run it, so a renamed function that a module cites is reported
-when the Lean sources next change. The modules in its list `NOT_CONVERTED`
-still cite line numbers and are skipped. With `--names` it also checks that
-the snake_case names in backticks occur in the C++ or in the Lean code;
+when the Lean sources next change. With `--names` it also checks that the
+snake_case names in backticks occur in the C++ or in the Lean code;
 mathematical notation and tactic names in backticks fail this check too, so it
 is not run by default. `-v` lists the references that resolve.
 

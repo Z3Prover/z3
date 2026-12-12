@@ -2,39 +2,45 @@ import Z3SeqProofs.SeqRegular.SafeReplace
 
 /-
 `arithmetic_conflict(inputs, simplified)`
-(`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1592–1703) looks for
-a conflict among bounds on integer terms. Its first loop (lines 1601–1663)
-walks the inputs from the top: it peels the negations of a literal, decides
-the constants, opens the positive conjunctions, and reads each other
-comparison `y ⋈ z` of integers as `y - z ⋈ 0` (lines 1621–1629). A constant
-sum decides the literal (lines 1630–1636). A sum `c·t + k` with a single term
-bounds `t` by `-k / c` in a `bound_propagator`
-(`src/ast/simplifiers/bound_propagator.cpp`), which rounds the bounds of an
-integer variable (lines 263–273 and 314–324) and keeps the better ones (lines
-276–286 and 328–338). The first literal on `t` also asserts the range of `t`
-(lines 1644–1656), and the inputs have a conflict when the bounds of `t`
-cross (line 1661, and `check_feasibility`, lines 439–453). The other sums are
-skipped. When the caller asks for `simplified` and the loop has bounded some
-terms, the second loop (lines 1665–1692) takes the bounds as a context for
-`range` (lines 519–564), and replaces each comparison of integers whose sum
-has more than one term, and whose range in the context decides it, with its
-truth value (lines 1684–1690). The simplified inputs are the inputs with
-these replacements, with the literals that gave the bounds in front of the
-first one (lines 1693–1701), as the replacements hold only with them.
-`consequence_implied` (lines 1568–1591) asks whether the inputs imply a
+(`regular_compiler::arithmetic_conflict` in
+`src/ast/simplifiers/seq_regular_simplifier.cpp`) looks for a conflict among
+bounds on integer terms. Its first loop walks the inputs from the top: it
+peels the negations of a literal, decides the constants, opens the positive
+conjunctions, and reads each other comparison `y ⋈ z` of integers as
+`y - z ⋈ 0` (through `regular_compiler::affine`). A constant sum decides the
+literal. A sum `c·t + k` with a single term bounds `t` by `-k / c` in a
+`bound_propagator` (`src/ast/simplifiers/bound_propagator.cpp`), whose
+`bound_propagator::assert_lower_core` and `bound_propagator::assert_upper_core`
+round the bounds of an integer variable and keep the better ones. The first
+literal on `t` also asserts the range of `t` (`range(term)` when
+`variables.emplace` adds `t`), and the inputs have a conflict when the bounds
+of `t` cross (`bound_propagator::inconsistent`, after
+`bound_propagator::check_feasibility`). The other sums are skipped. When the
+caller asks for `simplified` and the loop has bounded some terms, the second
+loop takes the bounds as a context for `regular_compiler::range`, and
+replaces each comparison of integers whose sum has more than one term, and
+whose range in the context decides it, with its truth value
+(`regular_compiler::range_comparison`). The simplified inputs are the inputs
+with these replacements, with the literals that gave the bounds (`premises`)
+in front of the first one, as the replacements hold only with them.
+`regular_compiler::consequence_implied` asks whether the inputs imply a
 consequence `c`: they do when the inputs and `¬c` have a conflict, and when
 `c` is `¬(w ⊑ s)` for a literal needle `w` with a character that is not a
 digit and the inputs and `str.to_int s < 0` have a conflict, as a decimal
-numeral has no such needle. `reduce` refutes its formulas with a conflict
-(line 2013), and `prepare_conversions` decides guards with conflicts (line
-1427), keeps the consequences of its decisions that the outputs do not imply
-(line 1444), and simplifies its outputs with `simplified` (line 1452).
+numeral has no such needle. `seq_regular_simplifier::reduce` refutes its
+formulas with a conflict (the pre-check
+`compiler.arithmetic_conflict(originals)`), and
+`regular_compiler::prepare_conversions` decides guards with conflicts (the
+loop that fills `decisions`), keeps the consequences of its decisions that
+the outputs do not imply (`retained`), and simplifies its outputs with
+`simplified` (`propagated`).
 
 * `lowerRound` and `upperRound` are the bounds that `assert_lower` and
   `assert_upper` keep for an integer variable, and `litBounds` are the bounds
-  that a literal `c·t + k ⋈ 0` asserts (lines 1637–1660). They hold the value
-  of `t` when the literal holds (`litBounds_sound`). `raiseLo`, `lowerHi` and
-  `boundsClash` keep the better bounds and check whether they cross.
+  that a literal `c·t + k ⋈ 0` asserts (in the first loop). They hold the
+  value of `t` when the literal holds (`litBounds_sound`). `raiseLo`,
+  `lowerHi` and `boundsClash` keep the better bounds and check whether they
+  cross.
 * `NOps.peel` is the loop that peels the negations (`peel_holds`).
 * `COps` is what the two functions ask of the terms besides `NOps` and
   `DOps`, and `COps.Sound` says that it agrees with the values of the terms.
@@ -48,8 +54,8 @@ numeral has no such needle. `reduce` refutes its formulas with a conflict
 * `SOps.rangeCtx` is `range` with a context, which it reads and fills, and
   `rangeLCtx` is `range` on a sum. `NOps.CtxSound` says that the ranges are
   right and keep the context right (`rangeCtx_sound`). `seedCtx` is the
-  context from the bounds (lines 1665–1671), which is right when the bounds
-  hold (`seedCtx_sound`).
+  context from the bounds (`context`, which the second loop starts from),
+  which is right when the bounds hold (`seedCtx_sound`).
 * `SOps.cmpSub` is a term of the second loop, and `SOps.subLoop` is the loop.
   In a right context, its replacements keep the values (`subLoop_sound`).
 * `COps.arithConflictSimp` is `arithmetic_conflict` with `simplified`. A
@@ -61,8 +67,9 @@ numeral has no such needle. `reduce` refutes its formulas with a conflict
 What the model leaves out:
 
 * `tick` and `keep`, as in `Decimal.lean`.
-* The comparisons of reals (line 1623): the model has values only for
-  integers, and gives `none` on them (`COps.realCmp`).
+* The comparisons of reals (the `a.is_real` test of the first loop): the
+  model has values only for integers, and gives `none` on them
+  (`COps.realCmp`).
 * `affine`, and `range` without a context, are the oracles `aff` and `rg`,
   and `bounded_length` is `bl`, as in `LowerScalar.lean`. The recognizers
   `DOps.cmp?`, `COps.bool?`, `COps.realCmp` and `COps.occurs?` are oracles as
@@ -75,27 +82,29 @@ What the model leaves out:
   reuses the `fuel` of the loops.
 * A term with the coefficient `0`, which `linear` does not keep, gives
   `none`.
-* `simplified` is empty when the C++ is called (line 1451).
+* `simplified` is empty when the C++ is called (`propagated` in
+  `prepare_conversions`).
 * The cache of `expr_safe_replace` is computed again on each call, as in
   `SafeReplace.lean`.
-* The order in which the context gets the bounds of the variables (line
-  1666), which does not matter, as the variables differ.
+* The order in which the context gets the bounds of the variables (the loop
+  over `variables` that fills `context`), which does not matter, as the
+  variables differ.
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
 /-! ## Bounds of integer variables -/
 
 /-- The lower bound `x ≥ p / q` or `x > p / q` (strict, `s`) for `0 < q` that
-`assert_lower` (`bound_propagator.cpp`, lines 263–273) keeps for an integer
-variable: `⌈p / q⌉`, and `p / q + 1` for a strict bound when `p / q` is an
-integer. -/
+`assert_lower` (`bound_propagator::assert_lower_core` in `bound_propagator.cpp`)
+keeps for an integer variable: `⌈p / q⌉`, and `p / q + 1` for a strict bound
+when `p / q` is an integer. -/
 def lowerRound (p q : Int) (s : Bool) : Int :=
   if p % q = 0 then (if s then p / q + 1 else p / q) else p / q + 1
 
 /-- The upper bound `x ≤ p / q` or `x < p / q` (strict, `s`) for `0 < q` that
-`assert_upper` (`bound_propagator.cpp`, lines 314–324) keeps for an integer
-variable: `⌊p / q⌋`, and `p / q - 1` for a strict bound when `p / q` is an
-integer. -/
+`assert_upper` (`bound_propagator::assert_upper_core` in `bound_propagator.cpp`)
+keeps for an integer variable: `⌊p / q⌋`, and `p / q - 1` for a strict bound
+when `p / q` is an integer. -/
 def upperRound (p q : Int) (s : Bool) : Int :=
   if p % q = 0 then (if s then p / q - 1 else p / q) else p / q
 
@@ -145,7 +154,8 @@ theorem le_upperRound_of_le {p q v : Int} (hq : 0 < q) (h : v * q ≤ p) :
 
 namespace CmpKind
 
-/-- `strict` (line 1626): `is_lt(e) || is_gt(e)`. -/
+/-- `strict` (in `regular_compiler::arithmetic_conflict`):
+`is_lt(e) || is_gt(e)`. -/
 def strict : CmpKind → Bool
   | .eq => false
   | .ne => false
@@ -166,11 +176,13 @@ instance decHolds : (op : CmpKind) → (x y : Int) → Decidable (op.holds x y)
 end CmpKind
 
 /-- The bounds that the literal `c·t + k ⋈ 0` with the polarity `pos` asserts
-on an integer term `t` (lines 1624–1626 and 1637–1660): the limit `-k / c`
-(line 1641) as a lower bound when the comparison bounds `t` from below, and
-as an upper bound when it bounds `t` from above, with the direction flipped
-by a negative polarity (line 1638) and by a negative coefficient (line
-1640), and rounded as `bound_propagator` rounds them. -/
+on an integer term `t` (the flags `equality`, `lower` and `strict`, and the
+asserts of the first loop of `regular_compiler::arithmetic_conflict`): the
+limit `-k / c` (`limit`) as a lower bound when the comparison bounds `t` from
+below, and as an upper bound when it bounds `t` from above, with the
+direction flipped by a negative polarity (`if (!positive)`) and by a negative
+coefficient (`coefficient.is_neg()`), and rounded as `bound_propagator`
+rounds them. -/
 def litBounds (op : CmpKind) (pos : Bool) (c k : Int) : Option Int × Option Int :=
   let equality := decide (op = .eq)
   let lower1 := if pos then op.lower else !op.lower
@@ -182,8 +194,9 @@ def litBounds (op : CmpKind) (pos : Bool) (c k : Int) : Option Int × Option Int
     if equality || !lower then some (upperRound p q strict) else none)
 
 /-- When the literal `c·v + k ⋈ 0` has the polarity `pos`, the bounds that it
-asserts hold `v`. The loop skips the disequalities (line 1627) and the
-negated equalities (line 1637) before it asks for the bounds. -/
+asserts hold `v`. The loop skips the disequalities (which are none of
+`equality`, `lower`, `is_le` and `is_lt`) and the negated equalities
+(`equality && !positive`) before it asks for the bounds. -/
 theorem litBounds_sound {op : CmpKind} {pos : Bool} {c k v : Int} (hne : op ≠ .ne)
     (hc : c ≠ 0) (heq : op = .eq → pos = true) (h : op.holds (c * v + k) 0 ↔ pos = true) :
     (∀ a, (litBounds op pos c k).1 = some a → a ≤ v) ∧
@@ -224,8 +237,8 @@ theorem litBounds_sound {op : CmpKind} {pos : Bool} {c k v : Int} (hne : op ≠ 
         | exact le_upperRound_of_lt _ hp (by omega)
 
 /-- The greater of two lower bounds, each of which may be missing: a new
-lower bound replaces the old one when it is greater (`bound_propagator.cpp`,
-lines 276–286). -/
+lower bound replaces the old one when it is greater (`old_lower` in
+`bound_propagator::assert_lower_core`). -/
 def raiseLo (a b : Option Int) : Option Int :=
   match a, b with
   | some a, some b => some (max a b)
@@ -233,17 +246,16 @@ def raiseLo (a b : Option Int) : Option Int :=
   | none, b => b
 
 /-- The smaller of two upper bounds, each of which may be missing: a new
-upper bound replaces the old one when it is smaller (`bound_propagator.cpp`,
-lines 328–338). -/
+upper bound replaces the old one when it is smaller (`old_upper` in
+`bound_propagator::assert_upper_core`). -/
 def lowerHi (a b : Option Int) : Option Int :=
   match a, b with
   | some a, some b => some (min a b)
   | some a, none => some a
   | none, b => b
 
-/-- `check_feasibility` (`bound_propagator.cpp`, lines 439–453) on the bounds
-of an integer variable, which are not strict: the upper bound is below the
-lower bound. -/
+/-- `bound_propagator::check_feasibility` on the bounds of an integer
+variable, which are not strict: the upper bound is below the lower bound. -/
 def boundsClash (a b : Option Int) : Bool :=
   match a, b with
   | some a, some b => decide (b < a)
@@ -310,9 +322,10 @@ namespace NOps
 
 variable {E R σ : Type} (O : NOps E R σ)
 
-/-- The loop `while (m.is_not(e, e))` (lines 1609–1612): `e` without its
-negations, and its polarity `positive`, flipped by each of them. The C++ has
-no bound on the loop, and `none` stands for a `fuel` that is too small. -/
+/-- The loop `while (m.is_not(e, e))` of `regular_compiler::arithmetic_conflict`:
+`e` without its negations, and its polarity `positive`, flipped by each of
+them. The C++ has no bound on the loop, and `none` stands for a `fuel` that
+is too small. -/
 def peel : Nat → E → Bool → Option (E × Bool)
   | 0, _, _ => none
   | fuel + 1, e, pos =>
@@ -345,17 +358,18 @@ end NOps
 /-- What `arithmetic_conflict` and `consequence_implied` ask of the terms
 besides `NOps` and `DOps`. -/
 structure COps (E : Type) where
-  /-- `m.is_true` and `m.is_false` (line 1613): the truth value of the
-  constants `true` and `false`. -/
+  /-- `m.is_true` and `m.is_false` (in `arithmetic_conflict`): the truth
+  value of the constants `true` and `false`. -/
   bool? : E → Option Bool
-  /-- The comparisons of two arguments whose first argument is a real (line
-  1623), which `DOps.cmp?` does not read. -/
+  /-- The comparisons of two arguments whose first argument is a real (the
+  `a.is_real` test of `arithmetic_conflict`), which `DOps.cmp?` does not
+  read. -/
   realCmp : E → Bool
   /-- `u.str.is_prefix(p, w, s)`, `u.str.is_suffix(p, w, s)` and
-  `u.str.is_contains(p, s, w)` (lines 1575–1577): the needle `w` and the
-  source `s`. -/
+  `u.str.is_contains(p, s, w)` (in `regular_compiler::consequence_implied`):
+  the needle `w` and the source `s`. -/
   occurs? : E → Option (E × E)
-  /-- `u.str.mk_stoi` (line 1588). -/
+  /-- `u.str.mk_stoi` (in `regular_compiler::consequence_implied`). -/
   mkStoi : E → E
 
 /-- The oracles and the builders of `C` agree with the values `val` of the
@@ -368,7 +382,7 @@ structure COps.Sound {E R σ Ω : Type} (C : COps E) (O : NOps E R σ) (Dg : Dig
   mkStoi_val : ∀ s, O.isInt (C.mkStoi s) = true ∧
     (O.isStr s = true → (val (C.mkStoi s)).num = Dg.toInt (val s).word)
 
-/-- The state of the first loop of `arithmetic_conflict` (lines 1601–1663). -/
+/-- The state of the first loop of `arithmetic_conflict`. -/
 structure CState (E : Type) where
   /-- `todo`, top first. -/
   todo : List E
@@ -383,7 +397,7 @@ structure CState (E : Type) where
   /-- The upper bounds of the variables in `bounds`. -/
   hi : E → Option Int
 
-/-- The state before the loop (lines 1593–1600). -/
+/-- The state before the first loop of `arithmetic_conflict`. -/
 def CState.init {E : Type} (inputs : List E) : CState E :=
   ⟨inputs.reverse, [], [], [], fun _ => none, fun _ => none⟩
 
@@ -396,20 +410,20 @@ section Steps
 
 variable {E : Type} [DecidableEq E]
 
-/-- The bounds of `t` before its literal is asserted (lines 1642–1656): those
-in `bounds` for a variable, and else the range of the fresh variable from
-`rg` (`range(term)`, line 1646), which `variables.emplace` adds. -/
+/-- The bounds of `t` before its literal is asserted: those in `bounds` for a
+variable, and else the range of the fresh variable from `rg` (`range(term)`
+in the `fresh` branch), which `variables.emplace` adds. -/
 def startBounds (rg : E → Option ScalarRange) (st : CState E) (t : E) :
     Option (Option Int × Option Int × List E) :=
   if t ∈ st.vars then some (st.lo t, st.hi t, st.vars)
   else (rg t).map fun r => (r.lo, r.hi, st.vars ++ [t])
 
-/-- The literal `lit`, read as `l ⋈ 0` with the polarity `pos` (lines
-1630–1662). A constant decides the literal (lines 1630–1636). A single term
-`c·t` bounds `t` with `litBounds`, unless the literal is a negated equality
-(line 1637), and is a conflict when the bounds of `t` cross
-(`bounds.inconsistent()`, line 1661). The other sums are skipped. `none` for
-a coefficient `0`, which `linear` does not keep, and for a throw of
+/-- The literal `lit`, read as `l ⋈ 0` with the polarity `pos` (the first loop
+of `regular_compiler::arithmetic_conflict` after `affine`). A constant
+decides the literal. A single term `c·t` bounds `t` with `litBounds`, unless
+the literal is a negated equality, and is a conflict when the bounds of `t`
+cross (`bounds.inconsistent()`). The other sums are skipped. `none` for a
+coefficient `0`, which `linear` does not keep, and for a throw of
 `range`. -/
 def termStep (rg : E → Option ScalarRange) (st : CState E) (lit : E) (op : CmpKind)
     (pos : Bool) (l : AffineForm E) : Option (CStep E) :=
@@ -438,11 +452,11 @@ section Conflict
 variable {E R σ : Type} [DecidableEq E] (C : COps E) (O : NOps E R σ) (D : DOps E R σ)
 
 /-- A literal `x` with the polarity `pos` that is neither a constant nor a
-positive conjunction, and `lit` before its negations were peeled (lines
-1621–1662): a comparison `y ⋈ z` of two integers other than a disequality
-(line 1627) as `y - z ⋈ 0` (lines 1628–1629), and else skipped. `none` for
-the comparisons of reals, which the model leaves out, and for a throw of
-`affine`. -/
+positive conjunction, and `lit` before its negations were peeled (the rest
+of the first loop of `arithmetic_conflict`): a comparison `y ⋈ z` of two
+integers other than a disequality as `y - z ⋈ 0` (`affine`), and else
+skipped. `none` for the comparisons of reals, which the model leaves out,
+and for a throw of `affine`. -/
 def cmpStep (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (st : CState E)
     (lit x : E) (pos : Bool) : Option (CStep E) :=
   match D.cmp? x with
@@ -451,9 +465,9 @@ def cmpStep (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) 
     if op = .ne then some (.next st)
     else (aff y).bind fun ly => (aff z).bind fun lz => termStep rg st lit op pos (ly.add lz (-1))
 
-/-- The literal `e` popped from `todo` (lines 1603–1662): its negations
-peeled, a constant decided, the arguments of a positive conjunction pushed,
-and else `cmpStep`. -/
+/-- The literal `e` popped from `todo` (a round of the first loop): its
+negations peeled, a constant decided, the arguments of a positive
+conjunction pushed, and else `cmpStep`. -/
 def litStep (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (fuel : Nat)
     (st : CState E) (e : E) : Option (CStep E) :=
   (O.peel fuel e true).bind fun q =>
@@ -464,8 +478,7 @@ def litStep (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) 
       | true, .and, some ts => some (.next { st with todo := ts.reverse ++ st.todo })
       | _, _, _ => C.cmpStep D aff rg st e q.1 q.2
 
-/-- The first loop of `arithmetic_conflict` (lines 1601–1663), one round per
-`fuel`. -/
+/-- The first loop of `arithmetic_conflict`, one round per `fuel`. -/
 def conflictLoop (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) :
     Nat → CState E → Option (CStep E)
   | 0, _ => none
@@ -480,7 +493,8 @@ def conflictLoop (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRa
             | .conflict => some .conflict
             | .next st' => conflictLoop aff rg fuel st'
 
-/-- `arithmetic_conflict(inputs)` (lines 1592–1703) without `simplified`. -/
+/-- `arithmetic_conflict(inputs)` (`regular_compiler::arithmetic_conflict`)
+without `simplified`. -/
 def arithConflict (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange) (fuel : Nat)
     (inputs : List E) : Option Bool :=
   (C.conflictLoop O D aff rg fuel (CState.init inputs)).map fun s => match s with
@@ -742,28 +756,29 @@ end COps
 
 /-! ## The second loop of `arithmetic_conflict` -/
 
-/-- A `range_map` (line 125): the ranges of some terms. -/
+/-- A `regular_compiler::range_map`: the ranges of some terms. -/
 abbrev RangeMap (E : Type) : Type := E → Option ScalarRange
 
-/-- `context.emplace(e, r)` (line 562): `r` for `e`, unless the context has a
-range for `e` already. -/
+/-- `context.emplace(e, r)` (`cache.emplace` in `regular_compiler::range`): `r`
+for `e`, unless the context has a range for `e` already. -/
 def emplace {E : Type} [DecidableEq E] (ctx : RangeMap E) (e : E) (r : ScalarRange) (x : E) :
     Option ScalarRange :=
   match ctx x with
   | some r' => some r'
   | none => if x = e then some r else none
 
-/-- The loop of `range(value, depth, context)` (lines 521–528) over the terms
-`ts` of a sum, from the range `acc` of the part of the sum so far, with `f`
-for the ranges of the terms (line 522), which read and fill the context. -/
+/-- The loop of `range(value, depth, context)` (`regular_compiler::range` of a
+`linear`) over the terms `ts` of a sum, from the range `acc` of the part of
+the sum so far, with `f` for the ranges of the terms
+(`range(term, depth, context)`), which read and fill the context. -/
 def rangeTermsCtx {E : Type} (f : RangeMap E → E → Option (ScalarRange × RangeMap E)) :
     RangeMap E → ScalarRange → List (E × Int) → Option (ScalarRange × RangeMap E)
   | ctx, acc, [] => some (acc, ctx)
   | ctx, acc, p :: ps =>
     (f ctx p.1).bind fun q => rangeTermsCtx f q.2 (acc.addTerm q.1 p.2) ps
 
-/-- `range(value, depth, context)` (lines 519–530): the range of the sum `l`,
-and the context after it. -/
+/-- `range(value, depth, context)` (`regular_compiler::range` of a `linear`):
+the range of the sum `l`, and the context after it. -/
 def rangeLCtx {E : Type} (f : RangeMap E → E → Option (ScalarRange × RangeMap E))
     (ctx : RangeMap E) (l : AffineForm E) : Option (ScalarRange × RangeMap E) :=
   rangeTermsCtx f ctx ⟨some l.const, some l.const⟩ l.terms
@@ -835,8 +850,8 @@ theorem rangeLCtx_sound {E R σ Ω : Type} {O : NOps E R σ} {val : E → Val σ
   have := hr hl _ (ScalarRange.has_const l.const)
   rwa [AffineForm.value_eq_sumT, Int.add_comm]
 
-/-- The context of the second loop (lines 1665–1671): the bounds of the
-variables. -/
+/-- The context of the second loop (`context` in
+`regular_compiler::arithmetic_conflict`): the bounds of the variables. -/
 def seedCtx {E : Type} [DecidableEq E] (vars : List E) (lo hi : E → Option Int) (x : E) :
     Option ScalarRange :=
   if x ∈ vars then some ⟨lo x, hi x⟩ else none
@@ -852,7 +867,7 @@ theorem seedCtx_sound {E R σ Ω : Type} [DecidableEq E] {O : NOps E R σ} {val 
     exact ⟨(hb x).1, (hb x).2⟩
   · cases hx
 
-/-- The state of the second loop of `arithmetic_conflict` (lines 1672–1692). -/
+/-- The state of the second loop of `arithmetic_conflict`. -/
 structure SState (E : Type) where
   /-- `todo`, top first. -/
   todo : List E
@@ -869,9 +884,10 @@ section CtxRange
 
 variable {E R σ : Type} [DecidableEq E] (S : SOps E) (O : NOps E R σ) (D : DOps E R σ)
 
-/-- One call of `range(e, depth, context)` (lines 531–564) that the context
-does not answer, with `rec` for the recursive calls (lines 557–558), which
-read and fill the context: `none` for a throw. -/
+/-- One call of `range(e, depth, context)` (`regular_compiler::range` of a
+term) that the context does not answer, with `rec` for the recursive calls
+(on the branches of an `ite`), which read and fill the context: `none` for a
+throw. -/
 def rangeCtxStep (aff : E → Option (AffineForm E)) (bl : E → Option Nat)
     (rec : RangeMap E → E → Option (ScalarRange × RangeMap E)) (ctx : RangeMap E) (e : E) :
     Option (ScalarRange × RangeMap E) :=
@@ -888,9 +904,10 @@ def rangeCtxStep (aff : E → Option (AffineForm E)) (bl : E → Option Nat)
             (ScalarRange.join qy.1 qn.1, qn.2)
       | _ => some (⟨none, none⟩, ctx)
 
-/-- `range(e, depth, context)` (lines 531–564), with the depth counted down
-in `fuel`, which is `257 - depth` (line 533). Only the context answers (lines
-535–536), and it keeps the range found (line 562). -/
+/-- `range(e, depth, context)` (`regular_compiler::range` of a term), with the
+depth counted down in `fuel`, which is `257 - depth` (the `depth > 256`
+budget check). Only the context answers (the cache lookup, with `context` as
+the cache), and it keeps the range found (`cache.emplace`). -/
 def rangeCtx (aff : E → Option (AffineForm E)) (bl : E → Option Nat) :
     Nat → RangeMap E → E → Option (ScalarRange × RangeMap E)
   | 0, _, _ => none
@@ -901,11 +918,12 @@ def rangeCtx (aff : E → Option (AffineForm E)) (bl : E → Option Nat) :
       (S.rangeCtxStep O D aff bl (rangeCtx aff bl fuel) ctx e).map fun q =>
         (q.1, emplace q.2 e q.1)
 
-/-- The term `e` of the second loop (lines 1684–1690): a comparison `y ⋈ z`
-of two integers (`comparison_operator`) with more than one term in `y - z`
-(line 1687), which its range in the context decides (line 1688), is replaced
-with its truth value (`sub.insert`, line 1689). The context after the call,
-and the new pairs of `sub`; `none` for a throw. -/
+/-- The term `e` of the second loop: a comparison `y ⋈ z` of two integers
+(`regular_compiler::comparison_operator`) with more than one term in `y - z`
+(`value.terms.size() > 1`), which its range in the context decides
+(`regular_compiler::range_comparison`), is replaced with its truth value
+(`sub.insert`). The context after the call, and the new pairs of `sub`;
+`none` for a throw. -/
 def cmpSub (aff : E → Option (AffineForm E)) (bl : E → Option Nat) (ctx : RangeMap E)
     (e : E) : Option (RangeMap E × List (E × E)) :=
   match D.cmp? e with
@@ -919,8 +937,7 @@ def cmpSub (aff : E → Option (AffineForm E)) (bl : E → Option Nat) (ctx : Ra
             | none => [])
       else some (ctx, [])
 
-/-- The second loop of `arithmetic_conflict` (lines 1673–1692), one round per
-`fuel`. -/
+/-- The second loop of `arithmetic_conflict`, one round per `fuel`. -/
 def subLoop (aff : E → Option (AffineForm E)) (bl : E → Option Nat) :
     Nat → SState E → Option (SState E)
   | 0, _ => none
@@ -1106,11 +1123,12 @@ section Simp
 variable {E R σ : Type} [DecidableEq E] (C : COps E) (O : NOps E R σ) (D : DOps E R σ)
   (S : SOps E)
 
-/-- `arithmetic_conflict(inputs, &simplified)` (lines 1592–1703): whether the
-inputs have a conflict, and the simplified inputs, with `[]` when the call
-leaves `simplified` empty (lines 1664 and 1693). The simplified inputs are
-the inputs with `sub` applied (lines 1694–1698), with the premises in front of
-the first one (lines 1700–1701). -/
+/-- `arithmetic_conflict(inputs, &simplified)`
+(`regular_compiler::arithmetic_conflict`): whether the inputs have a
+conflict, and the simplified inputs, with `[]` when the call leaves
+`simplified` empty (when `variables` or `sub` is empty). The simplified
+inputs are the inputs with `sub` applied, with the premises in front of the
+first one (`boolean(true, premises)`). -/
 def arithConflictSimp (aff : E → Option (AffineForm E)) (rg : E → Option ScalarRange)
     (bl : E → Option Nat) (fuel : Nat) (inputs : List E) : Option (Bool × List E) :=
   (C.conflictLoop O D aff rg fuel (CState.init inputs)).bind fun s =>
@@ -1128,11 +1146,11 @@ def arithConflictSimp (aff : E → Option (AffineForm E)) (rg : E → Option Sca
                 | [] => none
                 | o :: os => some (false, O.bool true (st.prem ++ [o]) :: os)
 
-/-- `consequence_implied(c, inputs)` (lines 1568–1591): whether the inputs
-imply `c`. They do when the inputs and `¬c` have an arithmetic conflict, and
-when `c` is `¬(w ⊑ s)` for a needle `w` with a character that is not a digit
-and the inputs and `str.to_int s < 0` have a conflict, as a decimal string
-`s` has no such needle. -/
+/-- `consequence_implied(c, inputs)` (`regular_compiler::consequence_implied`):
+whether the inputs imply `c`. They do when the inputs and `¬c` have an
+arithmetic conflict, and when `c` is `¬(w ⊑ s)` for a needle `w` with a
+character that is not a digit and the inputs and `str.to_int s < 0` have a
+conflict, as a decimal string `s` has no such needle. -/
 def consequenceImplied (Dg : Digits σ) (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (fuel : Nat) (c : E) (inputs : List E) : Option Bool :=
   (C.arithConflict O D aff rg fuel (inputs ++ [O.neg c])).bind fun b =>

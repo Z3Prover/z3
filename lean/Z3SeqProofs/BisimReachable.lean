@@ -7,15 +7,15 @@ Z3 obtains a clean list in two stages. `get_cofactors_rec`
 (`seq_derive.cpp`) prunes the branches its path state refutes
 (`push`/`pop`, interval and atom reasoning over `m_path`/`m_intervals`),
 and `PathPruning.lean` models the soundness of that pruning abstractly.
-The pruning is incomplete, so the consumers of the cofactors
-(`regex_bisim::are_equivalent_core`, `seq_regex::get_derivative_targets`)
-evaluate every remaining guard with `predicate_algebra::eval` and drop
-the leaves it refutes. The oracle `wit` models that evaluation (at Z3's
-character guards it is `RangePred.wit`). It has to be a full decision
-(sound and complete) that extracts a witness, because an explicit
-distinguishing word has to be built, not just branches discarded safely.
-Guards that `eval` cannot decide (`l_undef`) are not modeled here;
-`BisimUF.lean` models how `are_equivalent_core` tracks them.
+The pruning is incomplete, so the bisimulation
+(`regex_bisim::are_equivalent_core`) evaluates every remaining guard
+with `predicate_algebra::eval` and drops the leaves it refutes. The
+oracle `wit` models that evaluation (at Z3's character guards it is
+`RangePred.wit`). It has to be a full decision (sound and complete)
+that extracts a witness, because an explicit distinguishing word has
+to be built, not just branches discarded safely. Guards that `eval`
+cannot decide (`l_undef`) are not modeled here; `BisimUF.lean` models
+how `are_equivalent_core` tracks them.
 
 This is the piece `BisimCheck.lean`'s `emptyCheck` (built on the raw,
 possibly-unclean `LF`) cannot support: a branch with an unsatisfiable

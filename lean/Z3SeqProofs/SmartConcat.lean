@@ -41,7 +41,7 @@ theorem starL_append {P : List σ → Prop} :
       exact starL.step hne hp (starL_append hrest h2)
 
 /-- Returns the inner regex if `r` is syntactically a star, mirroring
-`seq_rewriter::is_star`'s 2-argument overload. Matched on (rather than
+`seq_util::rex::is_star`'s 2-argument overload. Matched on (rather than
 `a`/`b` directly) for the same reason as `RE.asCompl` in `SmartXor.lean`. -/
 def RE.asStar : RE α → Option (RE α)
   | .star r => some r

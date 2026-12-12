@@ -57,7 +57,7 @@ theorem L_dotPlus (w : List σ) : L (RE.dotPlus : RE α) w ↔ w ≠ [] := by
     obtain ⟨c, w', rfl⟩ := List.exists_cons_of_ne_nil hw
     exact ⟨[c], w', rfl, ⟨c, rfl, EBA.models_top c⟩, L_fullSeq w'⟩
 
-/-- `seq_util::re::is_dot_plus`: `Σ⁺`, or `Σ*·Σ`. -/
+/-- `seq_util::rex::is_dot_plus`: `Σ⁺`, or `Σ*·Σ`. -/
 def RE.isDotPlus [DecidableEq α] (r : RE α) : Bool :=
   r == RE.dotPlus || r == .concat RE.fullSeq (.pred EBA.top)
 

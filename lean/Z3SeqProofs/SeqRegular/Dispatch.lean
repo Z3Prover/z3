@@ -2,47 +2,49 @@ import Z3SeqProofs.SeqRegular.Normalize
 import Z3SeqProofs.SeqRegular.Translate
 
 /-
-`preimage` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-920–1045) is the oracle `pre` of `translate` (`Builders.pre` in
-`Translate.lean`). It pulls a membership `t ∈ r` of a term `t` over a string
-`s`, such as `str.at s 0`, back to a membership `s ∈ r'`. `Preimage.lean`
-shows that the regexes `r'` that the C++ builds are right, on `RE` and for
-each shape of `t` (`PreTerm.preimage_correct`). This file follows `preimage`
-itself: `NOps.preimage` reads the shape of `t` as the C++ does, with the
-views of `NOps`, the oracles of `PreOps` and the linear forms `aff` of
-`affine`, and builds `r'` with the regexes of `ReAlg` and the oracles of
-`PreAlg`, with `none` for a throw. `NOps.preimage_sound`: when
-`NOps.preimage` pulls `t ∈ r` back to `s ∈ r'`, the word of `s` is in `r'`
-exactly when the word of `t` is in `r`, where `NOps.word` gives the words of
-the strings. `NOps.preimage_pre_sound` says the same in a `Model` whose
-strings have these words, as `Builders.Sound.pre_sound` asks, and
-`NOps.preimage_sort` shows that `s` has the sort of `t`, so that `preimage`
-pulls a string back to a string, as `Builders.Sound.pre_str` asks. The cases,
-in the order in which the C++ tries them:
+`regular_compiler::preimage`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) is the oracle `pre` of
+`translate` (`Builders.pre` in `Translate.lean`). It pulls a membership
+`t ∈ r` of a term `t` over a string `s`, such as `str.at s 0`, back to a
+membership `s ∈ r'`. `Preimage.lean` shows that the regexes `r'` that the
+C++ builds are right, on `RE` and for each shape of `t`
+(`PreTerm.preimage_correct`). This file follows `preimage` itself:
+`NOps.preimage` reads the shape of `t` as the C++ does, with the views of
+`NOps`, the oracles of `PreOps` and the linear forms `aff` of `affine`, and
+builds `r'` with the regexes of `ReAlg` and the oracles of `PreAlg`, with
+`none` for a throw. `NOps.preimage_sound`: when `NOps.preimage` pulls
+`t ∈ r` back to `s ∈ r'`, the word of `s` is in `r'` exactly when the word
+of `t` is in `r`, where `NOps.word` gives the words of the strings.
+`NOps.preimage_pre_sound` says the same in a `Model` whose strings have
+these words, as `Builders.Sound.pre_sound` asks, and `NOps.preimage_sort`
+shows that `s` has the sort of `t`, so that `preimage` pulls a string back
+to a string, as `Builders.Sound.pre_str` asks. The cases, in the order in
+which the C++ tries them:
 
-* `str.replace s u v` for literals `u` and `v` (lines 925–931,
-  `replaceLits?`): `replace_preimage(r, u, v)`, the oracle `replacePre?`.
-* `str.at s i` (lines 932–949, `isAt?`, `preAt`): for a numeral `i = k` up
-  to 64, `Σᵏ·(r ∩ Σ)·Σ* ∪ (ν(r) ? Σ^{0..k} : ∅)` (`charAtPre`). Otherwise,
-  when `affine(i)` is `str.len s - 1`, `Σ*·(r ∩ Σ) ∪ (ν(r) ? ε : ∅)`
-  (`preLast`, `lastCharPre`), and `false` when it is not (line 943).
-* `str.substr s b n` (lines 950–1026, `preExtract`):
-  * A cut of `s` around its first `c` that `first_cut` (lines 236–264,
-    `NOps.firstCut`) recognizes (lines 953–984): `cutPre`.
-  * `b = 0`, and `affine(n)` is `str.len s - k` for a `k` up to 64 (lines
-    985–994): `r·Σᵏ ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)` (`dropLastPre`).
-  * A numeral `b = k` up to 64 (lines 995–1025, `preOffset`). When
-    `affine(n) + affine(b)` is `affine(str.len s)`, before or after
-    `th_rewriter` simplifies `str.len s` (lines 997–1004, `tailTest`):
-    `Σᵏ·r ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)` (`dropFirstPre`). Otherwise,
-    for a numeral `n` up to 64 (lines 1011–1024, `preCount`): for `n = 0`,
-    `Σ*` when `ν(r)` and `∅` when not, and for `n > 0`, `dropFirstPre` of
-    `firstN r n`, the words whose first `n` letters form a word of `r`.
+* `str.replace s u v` for literals `u` and `v` (`replaceLits?`):
+  `replace_preimage(r, u, v)`, the oracle `replacePre?`.
+* `str.at s i` (`isAt?`, `preAt`): for a numeral `i = k` up to 64,
+  `Σᵏ·(r ∩ Σ)·Σ* ∪ (ν(r) ? Σ^{0..k} : ∅)` (`charAtPre`). Otherwise, when
+  `affine(i)` is `str.len s - 1`, `Σ*·(r ∩ Σ) ∪ (ν(r) ? ε : ∅)` (`preLast`,
+  `lastCharPre`), and `false` when it is not (the `single(offset, slen)`
+  test).
+* `str.substr s b n` (`preExtract`):
+  * A cut of `s` around its first `c` that `regular_compiler::first_cut`
+    (`NOps.firstCut`) recognizes: `cutPre`.
+  * `b = 0`, and `affine(n)` is `str.len s - k` for a `k` up to 64:
+    `r·Σᵏ ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)` (`dropLastPre`).
+  * A numeral `b = k` up to 64 (`preOffset`). When `affine(n) + affine(b)`
+    is `affine(str.len s)`, before or after `th_rewriter` simplifies
+    `str.len s` (`tailTest`): `Σᵏ·r ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`
+    (`dropFirstPre`). Otherwise, for a numeral `n` up to 64 (`preCount`):
+    for `n = 0`, `Σ*` when `ν(r)` and `∅` when not, and for `n > 0`,
+    `dropFirstPre` of `firstN r n`, the words whose first `n` letters form
+    a word of `r`.
   * Otherwise `false`.
-* `u ++ s` and `s ++ u` for a literal `u` (lines 1027–1043, `preConcat`):
-  the derivative of `r` by `u` (`derivative`, lines 786–791), and the
-  reversal of the derivative of the reversal of `r` by the reversal of `u`.
-* Every other term (line 1044): `false`.
+* `u ++ s` and `s ++ u` for a literal `u` (`preConcat`): the derivative of
+  `r` by `u` (`regular_compiler::derivative`), and the reversal of the
+  derivative of the reversal of `r` by the reversal of `u`.
+* Every other term (the final `return false`): `false`.
 
 Each step `f` above has its theorem `f_sound`, and `firstCut_src` shows that
 a cut reads the source of the extract. `replaceLits_sort`, `preConcat_sort`
@@ -57,43 +59,46 @@ for the regexes of Z3.
 
 What the model leaves out:
 
-* `tick` (lines 146–149) and the budgets of `affine`, `length` (lines
-  726–738) and `derivative_char` only make the rewrite fail, and
-  `++preimages` only counts, so the model has none of them.
-* A throw is `none`: `nullable` (lines 720–725) when `is_nullable` does not
-  decide, `derivative_char` (lines 739–785) and `replace_preimage` (lines
-  822–904) on a regex that they do not handle, and `affine` (lines 162–189)
-  past a depth of 256. On `ZRE`, `nullable?` is `ZRE.nullable`, which always
-  answers (`ZRE.nullable_iff`), `dchar?` is `ZRE.dchar` and `rev` is
-  `ZRE.rev` (`Derivative.lean`), and `replacePre?` is `replacePre`
-  (`Replace.lean`).
-* `affine` keeps the forms that it computes in `linears` (line 121), which
-  only caches them. The model asks the oracle `aff`, which `NOps.AffSound`
-  asks to give each integer term a form with its value.
-  `linear::operator==` (line 119) compares the constants and the
+* `regular_compiler::tick` and the budgets of `affine`,
+  `regular_compiler::length` and `derivative_char` only make the rewrite
+  fail, and `++preimages` only counts, so the model has none of them.
+* A throw is `none`: `regular_compiler::nullable` when `is_nullable` does
+  not decide, `regular_compiler::derivative_char` and
+  `regular_compiler::replace_preimage` on a regex that they do not handle,
+  and `regular_compiler::affine` past a depth of 256. On `ZRE`, `nullable?`
+  is `ZRE.nullable`, which always answers (`ZRE.nullable_iff`), `dchar?` is
+  `ZRE.dchar` and `rev` is `ZRE.rev` (`Derivative.lean`), and `replacePre?`
+  is `replacePre` (`Replace.lean`).
+* `affine` keeps the forms that it computes in `regular_compiler::linears`,
+  which only caches them. The model asks the oracle `aff`, which
+  `NOps.AffSound` asks to give each integer term a form with its value. The
+  `operator==` of `regular_compiler::linear` compares the constants and the
   `std::map`s of the terms, which is `AffineForm.Same`, and `single(l, e)`
-  (lines 191–193) is `l.terms = [(e, 1)]`.
-* `u.str.is_at` is the oracle `isAt?`, and `th_rewriter` (lines 1001–1002)
-  is `thSimp`, which `PreOps.Sound` asks to keep the sort and the value.
-* `zrePre` takes the memo `occurrence_languages` (lines 128–133) as a fixed
-  `known` with `KnownSound known`. `replace_preimage` adds entries as it
-  goes (line 902), which a later step may read. `replacePreMemo` in
+  (`regular_compiler::single`) is `l.terms = [(e, 1)]`.
+* `u.str.is_at` is the oracle `isAt?`, and the `th_rewriter` that `preimage`
+  applies to `str.len s` is `thSimp`, which `PreOps.Sound` asks to keep the
+  sort and the value.
+* `zrePre` takes the memo `regular_compiler::occurrence_languages` (of
+  `regular_compiler::bounded_occurrences`) as a fixed `known` with
+  `KnownSound known`. `replace_preimage` adds entries as it goes (its
+  `insert_or_assign`), which a later step may read. `replacePreMemo` in
   `Replace.lean` threads the memo as the C++ does and keeps it sound
   (`replacePreMemo_correct`). With the builders of the model, the calls of
-  a pass, whose memo starts empty (line 2000), give the results of `zrePre`
-  with the empty `known` (`replacePreRun_plain`).
+  a pass, whose memo starts empty (each `seq_regular_simplifier::reduce`
+  constructs a fresh `regular_compiler`), give the results of `zrePre` with
+  the empty `known` (`replacePreRun_plain`).
 * `cat`, `meet`, `join`, `avoiding`, `lit`, `length` and the regexes `all`,
   `empty`, `epsilon` and `character` are those of `ReAlg`, which
-  `ReAlg.Sound` trusts to have their languages. Line 933 builds
-  `meet(r, character)` before it tests the index, also when it then returns
-  `false`, which makes no difference.
+  `ReAlg.Sound` trusts to have their languages. The `str.at` case of
+  `preimage` builds `meet(r, character)` before it tests the index, also
+  when it then returns `false`, which makes no difference.
 * An extract that passes none of the tests falls through to the test for a
-  concatenation (line 1027), which fails, so the model gives `false` at
-  once.
+  concatenation (`u.str.is_concat`), which fails, so the model gives
+  `false` at once.
 * `NOps.word` gives the word `ε` to a term that is not a string. `translate`
-  only pulls back the memberships of strings (`is_string_membership`, line
-  1181), and `preimage` keeps the sort of `t` (`NOps.Sound`,
-  `PreOps.Sound`).
+  only pulls back the memberships of strings
+  (`regular_compiler::is_string_membership`), and `preimage` keeps the sort
+  of `t` (`NOps.Sound`, `PreOps.Sound`).
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
@@ -105,19 +110,19 @@ namespace ReAlg
 
 variable {R σ : Type} (A : ReAlg R σ)
 
-/-- `str.at s k` (lines 935–939): `Σᵏ·(r ∩ Σ)·Σ* ∪ (ν(r) ? Σ^{0..k} : ∅)`,
-where `nr` is `nullable(r)`. -/
+/-- `str.at s k`: `Σᵏ·(r ∩ Σ)·Σ* ∪ (ν(r) ? Σ^{0..k} : ∅)`, where `nr` is
+`nullable(r)`. -/
 def charAtPre (r : R) (k : Nat) (nr : Bool) : R :=
   A.join (A.cats [A.lengthBounded k k, A.meet r A.character, A.all])
     (if nr then A.lengthBounded 0 k else A.empty)
 
-/-- `str.at s (str.len s - 1)` (lines 940–946): `Σ*·(r ∩ Σ) ∪ (ν(r) ? ε : ∅)`. -/
+/-- `str.at s (str.len s - 1)`: `Σ*·(r ∩ Σ) ∪ (ν(r) ? ε : ∅)`. -/
 def lastCharPre (r : R) (nr : Bool) : R :=
   A.join (A.cat A.all (A.meet r A.character)) (if nr then A.epsilon else A.empty)
 
-/-- A cut of `s` around its first `c` (lines 953–984): `present` joined with
-`absent`, which is `ν(r) ? (Σ∖c)* : ∅` (line 957) except for the tail after
-the `c` (line 972). -/
+/-- A cut of `s` around its first `c` (the `first_cut` case of `preimage`):
+`present` joined with `absent`, which is `ν(r) ? (Σ∖c)* : ∅` except for the
+tail after the `c` (`regular_compiler::cut::tail`). -/
 def cutPre (r : R) (c : σ) (nr : Bool) : Cut → R
   | .prefixExcluding =>
     A.join (A.cats [A.meet r (A.avoiding c), A.lit [c], A.all])
@@ -130,21 +135,22 @@ def cutPre (r : R) (c : σ) (nr : Bool) : Cut → R
     A.join (A.cat (A.avoiding c) (A.meet r (A.cat (A.lit [c]) A.all)))
       (if nr then A.avoiding c else A.empty)
 
-/-- `str.substr s 0 (str.len s - k)` (lines 985–994):
+/-- `str.substr s 0 (str.len s - k)`:
 `r·Σᵏ ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`. -/
 def dropLastPre (r : R) (k : Nat) (nr : Bool) : R :=
   A.join (A.cat r (A.lengthBounded k k))
     (if nr = true ∧ k ≠ 0 then A.lengthBounded 0 (k - 1) else A.empty)
 
-/-- `str.substr s k (str.len s - k)` (lines 1005–1010):
-`Σᵏ·r ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`. Lines 1019–1020 build the same
-from the prefix language `firstN r n`. -/
+/-- `str.substr s k (str.len s - k)`:
+`Σᵏ·r ∪ (ν(r) ∧ k ≠ 0 ? Σ^{0..k-1} : ∅)`. The case of a numeral length
+`n > 0` builds the same from the prefix language `firstN r n`. -/
 def dropFirstPre (r : R) (k : Nat) (nr : Bool) : R :=
   A.join (A.cat (A.lengthBounded k k) r)
     (if nr = true ∧ k ≠ 0 then A.lengthBounded 0 (k - 1) else A.empty)
 
-/-- The prefix language of lines 1015–1018, `r ∩ Σ^{0..n-1} ∪ (r ∩ Σⁿ)·Σ*`:
-the words whose first `n` letters form a word of `r`. -/
+/-- The prefix language `prefix` of the case of a numeral length `n > 0`,
+`r ∩ Σ^{0..n-1} ∪ (r ∩ Σⁿ)·Σ*`: the words whose first `n` letters form a
+word of `r`. -/
 def firstN (r : R) (n : Nat) : R :=
   A.join (A.meet r (A.lengthBounded 0 (n - 1))) (A.cat (A.meet r (A.lengthBounded n n)) A.all)
 
@@ -501,13 +507,13 @@ theorem L_dropFirstPre (hA : A.Sound) (hnr : nr = true ↔ A.L r []) (k : Nat) (
     · intro h
       exact Or.inr ⟨⟨h, by omega⟩, by omega, by omega⟩
 
-/-- `str.substr s k n` for `n = 0` (line 1013): `ν(r) ? Σ* : ∅`. -/
+/-- `str.substr s k n` for `n = 0`: `ν(r) ? Σ* : ∅`. -/
 theorem L_countZero (hA : A.Sound) (hnr : nr = true ↔ A.L r []) (i : Int) (w : List σ) :
     A.L (if nr then A.all else A.empty) w ↔ A.L r (substr w i 0) := by
   rw [hA.L_ite_empty, substr_of_nonpos _ _ (by omega), ← hnr]
   exact and_iff_left (hA.L_all w)
 
-/-- `str.substr s k n` for `0 < n` (lines 1014–1020): the regex of
+/-- `str.substr s k n` for `0 < n`: the regex of
 `str.substr s k (str.len s - k)` for the prefix language `firstN r n`. -/
 theorem L_countPre (hA : A.Sound) {n : Nat} {np : Bool}
     (hnp : np = true ↔ A.L (A.firstN r n) []) (k : Nat) (w : List σ) :
@@ -525,13 +531,13 @@ end ReAlg.Sound
 /-- What `preimage` asks of the regexes besides building them. Each oracle
 gives `none` for a throw. -/
 structure PreAlg (R σ : Type) where
-  /-- `nullable` (lines 720–725). -/
+  /-- `regular_compiler::nullable`. -/
   nullable? : R → Option Bool
-  /-- `derivative_char` (lines 739–785): the derivative by a letter. -/
+  /-- `regular_compiler::derivative_char`: the derivative by a letter. -/
   dchar? : R → σ → Option R
-  /-- `reverse` (line 792), `rw.mk_reverse`. -/
+  /-- `regular_compiler::reverse`, `rw.mk_reverse`. -/
   rev : R → R
-  /-- `replace_preimage(r, u, v)` (lines 822–904). -/
+  /-- `replace_preimage(r, u, v)` (`regular_compiler::replace_preimage`). -/
   replacePre? : R → List σ → List σ → Option R
 
 /-- The oracles of `P` agree with the languages of `A`. -/
@@ -543,8 +549,8 @@ structure PreAlg.Sound {R σ : Type} [DecidableEq σ] (P : PreAlg R σ) (A : ReA
   replace_sound : ∀ {r u v r'}, P.replacePre? r u v = some r' →
     ∀ w, A.L r' w ↔ A.L r (replace w u v)
 
-/-- A sound derivative by a letter lifts to words: `derivative` (lines
-786–791). -/
+/-- A sound derivative by a letter lifts to words:
+`regular_compiler::derivative`. -/
 theorem PreAlg.Sound.foldlM_dchar {R σ : Type} [DecidableEq σ] {P : PreAlg R σ}
     {A : ReAlg R σ} (hP : P.Sound A) :
     ∀ (v : List σ) (r r' : R), v.foldlM P.dchar? r = some r' → ∀ w, A.L r' w ↔ A.L r (v ++ w)
@@ -564,7 +570,7 @@ theorem PreAlg.Sound.foldlM_dchar {R σ : Type} [DecidableEq σ] {P : PreAlg R �
 structure PreOps (E : Type) where
   /-- `u.str.is_at`: `str.at s i`. -/
   isAt? : E → Option (E × E)
-  /-- `th_rewriter` (lines 1001–1002), which simplifies `str.len s`. -/
+  /-- The `th_rewriter` of `preimage`, which simplifies `str.len s`. -/
   thSimp : E → E
 
 /-- The oracles of `Q` agree with the values `val` of the terms. -/
@@ -631,7 +637,7 @@ section Pre
 
 variable {E R σ : Type} (O : NOps E R σ)
 
-/-- `str.replace s u v` with the literals `u` and `v` (lines 925–926). -/
+/-- `str.replace s u v` with the literals `u` and `v`. -/
 def replaceLits? (t : E) : Option (E × List σ × List σ) :=
   match O.view t with
   | .replace s u v =>
@@ -640,7 +646,7 @@ def replaceLits? (t : E) : Option (E × List σ × List σ) :=
     | _, _ => none
   | _ => none
 
-/-- `str.substr s k n` for a numeral `n` (lines 1011–1024). -/
+/-- `str.substr s k n` for a numeral `n`. -/
 def preCount (A : ReAlg R σ) (P : PreAlg R σ) (s : E) (k : Nat) (n : E) (r : R) :
     Option (Option (E × R)) :=
   match O.num? n with
@@ -653,7 +659,7 @@ def preCount (A : ReAlg R σ) (P : PreAlg R σ) (s : E) (k : Nat) (n : E) (r : R
     else some none
   | none => some none
 
-/-- `a0 ++ a1` with a literal `a0` or `a1` (lines 1027–1043). -/
+/-- `a0 ++ a1` with a literal `a0` or `a1`. -/
 def preConcat (P : PreAlg R σ) (a0 a1 : E) (r : R) : Option (Option (E × R)) :=
   match O.lit? a0 with
   | some u => (u.foldlM P.dchar? r).map fun d => some (a1, d)
@@ -664,7 +670,7 @@ def preConcat (P : PreAlg R σ) (a0 a1 : E) (r : R) : Option (Option (E × R)) :
 
 variable [DecidableEq E]
 
-/-- `str.at s i` when `i` is not a numeral up to 64 (lines 940–946). -/
+/-- `str.at s i` when `i` is not a numeral up to 64. -/
 def preLast (A : ReAlg R σ) (P : PreAlg R σ) (aff : E → Option (AffineForm E)) (s i : E)
     (r : R) : Option (Option (E × R)) :=
   match aff i with
@@ -674,7 +680,7 @@ def preLast (A : ReAlg R σ) (P : PreAlg R σ) (aff : E → Option (AffineForm E
       (P.nullable? r).map fun nr => some (s, A.lastCharPre r nr)
     else some none
 
-/-- `str.at s i` (lines 932–949). -/
+/-- `str.at s i` in `preimage`. -/
 def preAt (A : ReAlg R σ) (P : PreAlg R σ) (aff : E → Option (AffineForm E)) (s i : E)
     (r : R) : Option (Option (E × R)) :=
   match O.num? i with
@@ -683,8 +689,7 @@ def preAt (A : ReAlg R σ) (P : PreAlg R σ) (aff : E → Option (AffineForm E))
     else O.preLast A P aff s i r
   | none => O.preLast A P aff s i r
 
-/-- `sum == affine(slen)`, and again after `th_rewriter` simplifies `slen`
-(lines 998–1004). -/
+/-- `sum == affine(slen)`, and again after `th_rewriter` simplifies `slen`. -/
 def tailTest (Q : PreOps E) (aff : E → Option (AffineForm E)) (s : E) (sum : AffineForm E) :
     Option Bool :=
   match aff (O.mkLen s) with
@@ -693,8 +698,7 @@ def tailTest (Q : PreOps E) (aff : E → Option (AffineForm E)) (s : E) (sum : A
     if sum.Same ls then some true
     else (aff (Q.thSimp (O.mkLen s))).map fun ls' => decide (sum.Same ls')
 
-/-- `str.substr s b n` at a numeral offset `b`, where `l` is the sum of `n`
-(lines 995–1025). -/
+/-- `str.substr s b n` at a numeral offset `b`, where `l` is the sum of `n`. -/
 def preOffset (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E) (aff : E → Option (AffineForm E))
     (s b n : E) (l : AffineForm E) (r : R) : Option (Option (E × R)) :=
   match O.num? b with
@@ -710,7 +714,7 @@ def preOffset (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E) (aff : E → Opt
     else some none
   | none => some none
 
-/-- `str.substr s b n` (lines 950–1026), for the extract `t`. -/
+/-- `str.substr s b n` in `preimage`, for the extract `t`. -/
 def preExtract (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E)
     (aff : E → Option (AffineForm E)) (t s b n : E) (r : R) : Option (Option (E × R)) :=
   match O.firstCut aff t with
@@ -724,8 +728,9 @@ def preExtract (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E)
         (P.nullable? r).map fun nr => some (s, A.dropLastPre r (-l.const).toNat nr)
       else O.preOffset A P Q aff s b n l r
 
-/-- `preimage` (lines 920–1045): `some (some (s, r'))` when it pulls `t ∈ r`
-back to `s ∈ r'`, `some none` for `false`, and `none` for a throw. -/
+/-- `regular_compiler::preimage`: `some (some (s, r'))` when it pulls
+`t ∈ r` back to `s ∈ r'`, `some none` for `false`, and `none` for a
+throw. -/
 def preimage (A : ReAlg R σ) (P : PreAlg R σ) (Q : PreOps E) (aff : E → Option (AffineForm E))
     (t : E) (r : R) : Option (Option (E × R)) :=
   match O.replaceLits? t with

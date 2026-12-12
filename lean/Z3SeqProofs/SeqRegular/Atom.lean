@@ -2,7 +2,7 @@ import Z3SeqProofs.SeqRegular.Derivative
 import Z3SeqProofs.RangePredicate
 
 /-
-`atom` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1054–1175)
+`regular_compiler::atom` (`src/ast/simplifiers/seq_regular_simplifier.cpp`)
 reads one Boolean leaf `e` of a formula as a membership `s ∈ r`. When it
 answers `true`, it has set `source` to `s` and `language` to `r`. When it
 answers `false`, it has not read `e`, and when it throws, the simplifier gives
@@ -12,43 +12,38 @@ when `Ops.atom` reads `e` as `s ∈ r`, then `s` is a string and `e` holds
 exactly when `s` is in `r`. The cases, in the order in which the C++ tries
 them:
 
-* `x = "u"` for a string constant `x` (lines 1068–1069, `is_literal_binding`,
-  lines 153–161): `false`.
-* `¬ x` (lines 1072–1076): `x` read as `s ∈ r` gives `s ∈ complement r`.
-* `s ∈ r` (lines 1077–1081): itself when `s` is a string and `r` is ground,
-  and a throw otherwise.
-* `str.contains x "u"` (lines 1082–1091): `x ∈ Σ*·u·Σ*`. For a single letter
-  `c` the C++ builds `complement (avoiding c)` instead, where `avoiding c`
-  (lines 715–719) is `(Σ∖c)*` (`containing`).
-* `str.contains "u" y` where `max_length` bounds `|y|` by 1 (lines
-  1092–1098): `y ∈ ε ∪ u₁ ∪ … ∪ uₙ`, the empty word and the letters of `u`
-  (`letters`).
-* `str.prefixof "u" y` and `str.suffixof "u" y` (lines 1099–1104): `y ∈ u·Σ*`
-  and `y ∈ Σ*·u`.
-* `x = "u"` and `"u" = x` for a string `x` (lines 1105–1110): `x ∈ u`.
+* `x = "u"` for a string constant `x` (`regular_compiler::is_literal_binding`):
+  `false`.
+* `¬ x`: `x` read as `s ∈ r` gives `s ∈ complement r`.
+* `s ∈ r`: itself when `s` is a string and `r` is ground, and a throw
+  otherwise.
+* `str.contains x "u"`: `x ∈ Σ*·u·Σ*`. For a single letter `c` the C++
+  builds `complement (avoiding c)` instead, where `avoiding c`
+  (`regular_compiler::avoiding`) is `(Σ∖c)*` (`containing`).
+* `str.contains "u" y` where `max_length` bounds `|y|` by 1:
+  `y ∈ ε ∪ u₁ ∪ … ∪ uₙ`, the empty word and the letters of `u` (`letters`).
+* `str.prefixof "u" y` and `str.suffixof "u" y`: `y ∈ u·Σ*` and `y ∈ Σ*·u`.
+* `x = "u"` and `"u" = x` for a string `x`: `x ∈ u`.
 * A comparison `x ⋈ y` of integers, where `⋈` is one of `=`, `≤`, `≥`, `<`
-  and `>` (lines 1111–1115). `affine` (lines 162–189) writes `x - y` as a sum
+  and `>`. `regular_compiler::affine` writes `x - y` as a sum
   `a₁·t₁ + … + aₙ·tₙ + b₀` of terms `tᵢ`, and `x ⋈ y` holds when the sum
   `⋈ 0` does.
-  * No terms (lines 1116–1122): `"" ∈ Σ*` when `b₀ ⋈ 0` holds and `"" ∈ ∅`
-    when it does not.
-  * One term `t` (lines 1123–1133): a coefficient `-1` negates `b₀` and turns
-    the comparison around (`Cmp.flip`). Any other coefficient than `1` gives
-    `false`, and so does a bound `b = -b₀` outside `[-4096, 4096]`. This
-    leaves `t ⋈ b`.
-  * `str.len s ⋈ b` for a string `s` (lines 1134–1141): `s` in the words
-    whose length `n` has `n ⋈ b` (`lengthAtom`), built with `length` (lines
-    726–738).
+  * No terms: `"" ∈ Σ*` when `b₀ ⋈ 0` holds and `"" ∈ ∅` when it does not.
+  * One term `t`: a coefficient `-1` negates `b₀` and turns the comparison
+    around (`Cmp.flip`). Any other coefficient than `1` gives `false`, and
+    so does a bound `b = -b₀` outside `[-4096, 4096]`. This leaves `t ⋈ b`.
+  * `str.len s ⋈ b` for a string `s`: `s` in the words whose length `n` has
+    `n ⋈ b` (`lengthAtom`), built with `regular_compiler::length`.
   * `str.indexof s "u" 0 ⋈ b` when the comparison says that the result is
-    `-1` (`= -1`, `≤ -1` and `< 0`) or that it is not (`≥ 0` and `> -1`)
-    (lines 1142–1155): `s ∉ Σ*·u·Σ*` and `s ∈ Σ*·u·Σ*` (`indexAtom`).
-  * Otherwise (lines 1157–1173), a `≥` whose sum is
+    `-1` (`= -1`, `≤ -1` and `< 0`) or that it is not (`≥ 0` and `> -1`):
+    `s ∉ Σ*·u·Σ*` and `s ∈ Σ*·u·Σ*` (`indexAtom`).
+  * Otherwise (the final `if (ge)` loop), a `≥` whose sum is
     `str.indexof s "c" 0 + b₀` with `b₀ ≥ 1`, or
     `-str.indexof s "c" 0 + str.len s + b₀` with `b₀ ≥ -1`, for a single
     letter `c`: `s ∈ Σ*`, since `-1 ≤ str.indexof s "c" 0 < |s|`
     (`tautology`). This never fires after a coefficient `-1` has negated
     `b₀` (`tail_single`), which matters, since `l` then holds `-b₀`.
-* Every other leaf (line 1174): `false`.
+* Every other leaf: `false`.
 
 `ReAlg` gives the regexes that the compiler builds (`lit`, `cat`, `join`,
 `star`, `complement` and the others), and `ReAlg.Sound` says that they have
@@ -64,19 +59,20 @@ these agree with the shapes and the oracles.
 
 What the model leaves out:
 
-* The C++ throws past a recursion depth of 256 (line 1067). The model counts
-  the depth down in `fuel`, which is `257 - depth`. The step budget and the
-  cancellation checks (`tick`, lines 146–149), and the budget check of
-  `length` (line 729, which `str.len s > 4096` reaches), only make the
-  rewrite fail, so the model has none of them.
-* A `false` answer may leave `source` and `language` set. The callers (lines
-  1073 and 1335) read them only after `true`.
+* The C++ throws past a recursion depth of 256 (`failure::budget`). The model
+  counts the depth down in `fuel`, which is `257 - depth`. The step budget
+  and the cancellation checks (`regular_compiler::tick`), and the budget
+  check of `regular_compiler::length` (which `str.len s > 4096` reaches),
+  only make the rewrite fail, so the model has none of them.
+* A `false` answer may leave `source` and `language` set. The callers (the
+  recursive call of `regular_compiler::atom` for `¬ x`, and
+  `regular_compiler::translate`) read them only after `true`.
 * `affine` is the oracle `lin`, with integer coefficients and constant, so
-  the check `bound.is_int()` (line 1131) always passes. `l.terms ==
-  expected.terms` (lines 1167 and 1170) compares two `std::map`s, which
-  `List.Perm` models. The loop at line 1159 goes through the terms in the
-  order of the map, and the model goes through them in the order of the
-  list. At most one term passes the test.
+  the check `bound.is_int()` of the one-term case always passes. `l.terms ==
+  expected.terms` (in the final `if (ge)` loop) compares two `std::map`s,
+  which `List.Perm` models. That loop goes through the terms in the order of
+  the map, and the model goes through them in the order of the list. At most
+  one term passes the test.
 * `lit`, `cat`, `join`, `meet`, `star` and `rw.mk_loop` are smart
   constructors of `seq_rewriter`, and `avoiding` builds its class with
   `range_predicate_to_regex`. `ReAlg.Sound` trusts these to build regexes
@@ -85,14 +81,14 @@ What the model leaves out:
 * `is_literal_binding`, `is_ground` and `max_length` are oracles. `isBinding`
   only makes `atom` answer `false`, `in_re` needs `ground`, and `maxLen` must
   bound the length of a string, with `none` for `UINT_MAX`.
-* `str.indexof` with an offset is the ternary `is_index`
-  (`seq_decl_plugin.h`, lines 432–433).
+* `str.indexof` with an offset is the ternary `seq_util::str::is_index`
+  (`seq_decl_plugin.h`).
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
 /-! ## Comparisons -/
 
-/-- The comparisons that `atom` reads (lines 1111–1112). -/
+/-- The comparisons that `regular_compiler::atom` reads. -/
 inductive Cmp where
   | eq
   | le
@@ -118,7 +114,8 @@ instance decHolds : (k : Cmp) → (v : Int) → Decidable (k.holds v)
   | .lt, v => inferInstanceAs (Decidable (v < 0))
   | .gt, v => inferInstanceAs (Decidable (0 < v))
 
-/-- The comparison with its sides swapped (line 1127). -/
+/-- The comparison with its sides swapped (for a coefficient `-1` in
+`regular_compiler::atom`). -/
 def flip : Cmp → Cmp
   | .eq => .eq
   | .le => .ge
@@ -133,7 +130,7 @@ end Cmp
 
 /-! ## Affine forms -/
 
-/-- `linear` (lines 108–120): the sum `a₁·t₁ + … + aₙ·tₙ + const`. -/
+/-- `regular_compiler::linear`: the sum `a₁·t₁ + … + aₙ·tₙ + const`. -/
 structure AffineForm (E : Type) where
   terms : List (E × Int)
   const : Int
@@ -226,36 +223,37 @@ and the tests that it makes of them. -/
 structure ReAlg (R σ : Type) where
   /-- The language of a regex. -/
   L : R → List σ → Prop
-  /-- `empty`: `re.empty` (line 1710). -/
+  /-- `empty`: `re.empty` (`seq_util::rex::mk_empty`). -/
   empty : R
-  /-- `epsilon`: `str.to_re ""` (line 1711). -/
+  /-- `epsilon`: `str.to_re ""` (`seq_util::rex::mk_epsilon`). -/
   epsilon : R
-  /-- `all`: `re.all` (line 1713). -/
+  /-- `all`: `re.all` (`seq_util::rex::mk_full_seq`). -/
   all : R
-  /-- `character`: `re.allchar` (line 1712). -/
+  /-- `character`: `re.allchar` (`seq_util::rex::mk_full_char`). -/
   character : R
-  /-- `lit` (lines 373–377): `str.to_re` of a literal. -/
+  /-- `regular_compiler::lit`: `str.to_re` of a literal. -/
   lit : List σ → R
-  /-- `cat` (line 378). -/
+  /-- The binary `regular_compiler::cat`. -/
   cat : R → R → R
-  /-- `join` (line 384). -/
+  /-- `regular_compiler::join`. -/
   join : R → R → R
-  /-- `meet` (lines 386–389). -/
+  /-- `regular_compiler::meet`. -/
   meet : R → R → R
-  /-- `star` (line 385). -/
+  /-- `regular_compiler::star`. -/
   star : R → R
-  /-- `rw.mk_loop` (line 737): `r{lo,hi}`. -/
+  /-- `rw.mk_loop` (in `regular_compiler::length`): `r{lo,hi}`. -/
   loop : R → Nat → Nat → R
-  /-- `u.re.mk_complement` (line 397). -/
+  /-- `u.re.mk_complement` (in `regular_compiler::complement`). -/
   comp : R → R
-  /-- `u.re.is_complement` (line 394): the operand of a complement. -/
+  /-- `u.re.is_complement` (in `regular_compiler::complement`): the operand of
+  a complement. -/
   isComp? : R → Option R
-  /-- `u.re.is_empty` (line 395). -/
+  /-- `u.re.is_empty` (in `regular_compiler::complement`). -/
   isEmpty : R → Bool
-  /-- `u.re.is_full_seq` (line 396). -/
+  /-- `u.re.is_full_seq` (in `regular_compiler::complement`). -/
   isFullSeq : R → Bool
-  /-- The class of the letters other than `c`, which `avoiding` builds with
-  `range_predicate_to_regex` (lines 716–717). -/
+  /-- The class of the letters other than `c`, which
+  `regular_compiler::avoiding` builds with `range_predicate_to_regex`. -/
   notChar : σ → R
 
 /-- The regexes of `A` have the languages of their SMT-LIB operators, and the
@@ -281,19 +279,20 @@ namespace ReAlg
 
 variable {R σ : Type} (A : ReAlg R σ)
 
-/-- `complement` (lines 390–398). -/
+/-- `regular_compiler::complement`. -/
 def complement (x : R) : R :=
   match A.isComp? x with
   | some y => y
   | none => if A.isEmpty x then A.all else if A.isFullSeq x then A.empty else A.comp x
 
-/-- `cat({x₁, …, xₙ})` (lines 379–383): `cat` folded from `epsilon`. -/
+/-- `cat({x₁, …, xₙ})` (the overload of `regular_compiler::cat` for a list):
+`cat` folded from `epsilon`. -/
 def cats (xs : List R) : R := xs.foldl A.cat A.epsilon
 
-/-- `avoiding(c)` (lines 715–719): `(Σ∖c)*`. -/
+/-- `avoiding(c)` (`regular_compiler::avoiding`): `(Σ∖c)*`. -/
 def avoiding (c : σ) : R := A.star (A.notChar c)
 
-/-- `length(lo, hi)` (lines 726–738) with a bound `hi`. -/
+/-- `length(lo, hi)` (`regular_compiler::length`) with a bound `hi`. -/
 def lengthBounded (lo hi : Nat) : R :=
   if hi < lo then A.empty
   else if hi = 0 then A.epsilon
@@ -305,7 +304,8 @@ def lengthRE (lo : Nat) : Option Nat → R
   | some hi => A.lengthBounded lo hi
   | none => if lo = 0 then A.all else A.cat (A.lengthBounded lo lo) A.all
 
-/-- The language of `str.len s ⋈ b` (lines 1137–1139). -/
+/-- The language of `str.len s ⋈ b` (the `str.len` case of
+`regular_compiler::atom`). -/
 def lengthAtom : Cmp → Int → R
   | .eq, b => if b < 0 then A.empty else A.lengthRE b.toNat (some b.toNat)
   | .le, b => if b < 0 then A.empty else A.lengthRE 0 (some b.toNat)
@@ -313,20 +313,22 @@ def lengthAtom : Cmp → Int → R
   | .lt, b => if b - 1 < 0 then A.empty else A.lengthRE 0 (some (b - 1).toNat)
   | .gt, b => A.lengthRE (max 0 (b + 1)).toNat none
 
-/-- The words with `u` as an infix (lines 1084–1089 and 1147–1151). -/
+/-- The words with `u` as an infix (the `str.contains x "u"` and `str.indexof`
+cases of `regular_compiler::atom`). -/
 def containing : List σ → R
   | [c] => A.complement (A.avoiding c)
   | u => A.cats [A.all, A.lit u, A.all]
 
-/-- `join(r, lit(c))` (line 1096). -/
+/-- `join(r, lit(c))`, one step of the loop over the letters of `u` in the
+`str.contains "u" y` case of `regular_compiler::atom`. -/
 def letterStep (r : R) (c : σ) : R := A.join r (A.lit [c])
 
-/-- `ε ∪ u₁ ∪ … ∪ uₙ` (lines 1094–1096): the empty word and the letters of
-`u`. -/
+/-- `ε ∪ u₁ ∪ … ∪ uₙ` (the `str.contains "u" y` case of
+`regular_compiler::atom`): the empty word and the letters of `u`. -/
 def letters (u : List σ) : R := u.foldl A.letterStep A.epsilon
 
 /-- The language of `str.indexof s u 0 ⋈ b` when the comparison says whether
-the result is `-1` (lines 1144–1152). -/
+the result is `-1` (the `str.indexof` case of `regular_compiler::atom`). -/
 def indexAtom (u : List σ) : Cmp → Int → Option R
   | .eq, b => if b = -1 then some (A.complement (A.containing u)) else none
   | .le, b => if b = -1 then some (A.complement (A.containing u)) else none
@@ -553,14 +555,14 @@ structure Ops (E R σ : Type) where
   isStr : E → Bool
   /-- `a.is_int`. -/
   isInt : E → Bool
-  /-- `is_literal_binding` (lines 153–161). -/
+  /-- `regular_compiler::is_literal_binding`. -/
   isBinding : E → Bool
   /-- `u.re.is_ground`. -/
   ground : R → Bool
   /-- `u.str.max_length`, with `none` for `UINT_MAX`. -/
   maxLen : E → Option Nat
-  /-- `affine(x)` minus `affine(y)` (lines 1114–1115), with `none` for a
-  throw. -/
+  /-- `affine(x)` minus `affine(y)` (in `regular_compiler::atom`), with `none`
+  for a throw. -/
   lin : E → E → Option (AffineForm E)
   /-- `u.str.mk_string`. -/
   mkStr : List σ → E
@@ -607,18 +609,22 @@ namespace Ops
 variable {E R σ : Type} (O : Ops E R σ) (A : ReAlg R σ)
 
 /-- The needle of `str.indexof s y i` when `y` is a literal and `i` is `0`
-(lines 1142–1143 and 1161–1162). -/
+(in the `str.indexof` case and the final `if (ge)` loop of
+`regular_compiler::atom`). -/
 def needle? (y i : E) : Option (List σ) := if O.num? i = some 0 then O.lit? y else none
 
-/-- `x = "u"` for a string `x` (lines 1107–1108). -/
+/-- `x = "u"` for a string `x` (the case of `regular_compiler::atom` for
+`x = "u"` and `"u" = x`, once the literal is on the right). -/
 def strEq? (x y : E) : Option (E × R) :=
   if O.isStr x then (O.lit? y).map fun u => (x, A.lit u) else none
 
-/-- `x = y` with a literal on either side (lines 1105–1110). -/
+/-- `x = y` with a literal on either side (the case of
+`regular_compiler::atom` for `x = "u"` and `"u" = x`). -/
 def eqLit? (x y : E) : Option (E × R) :=
   if (O.lit? x).isSome then O.strEq? A y x else O.strEq? A x y
 
-/-- `str.contains x y` (lines 1082–1098). -/
+/-- `str.contains x y` (the two `str.contains` cases of
+`regular_compiler::atom`). -/
 def containsAtom (x y : E) : Option (Option (E × R)) :=
   match O.lit? y with
   | some u => some (some (x, A.containing u))
@@ -627,13 +633,15 @@ def containsAtom (x y : E) : Option (Option (E × R)) :=
     | some u, some n => if n ≤ 1 then some (some (y, A.letters u)) else some none
     | _, _ => some none
 
-/-- `str.prefixof x y` (lines 1099–1104). -/
+/-- `str.prefixof x y` (the case of `regular_compiler::atom` for
+`str.prefixof` and `str.suffixof`). -/
 def prefixAtom (x y : E) : Option (Option (E × R)) :=
   match O.lit? x with
   | some u => some (some (y, A.cat (A.lit u) A.all))
   | none => some none
 
-/-- `str.suffixof x y` (lines 1099–1104). -/
+/-- `str.suffixof x y` (the case of `regular_compiler::atom` for
+`str.prefixof` and `str.suffixof`). -/
 def suffixAtom (x y : E) : Option (Option (E × R)) :=
   match O.lit? x with
   | some u => some (some (y, A.cat A.all (A.lit u)))
@@ -643,9 +651,9 @@ section Arith
 
 variable [DecidableEq E]
 
-/-- The test of lines 1161–1170 for the term `t` of `l`: the source `s` of
-`t = str.indexof s "c" 0` when `l` is `t + b₀` with `b₀ ≥ 1` or
-`-t + str.len s + b₀` with `b₀ ≥ -1`. -/
+/-- The test in the final `if (ge)` loop of `regular_compiler::atom` for the
+term `t` of `l`: the source `s` of `t = str.indexof s "c" 0` when `l` is
+`t + b₀` with `b₀ ≥ 1` or `-t + str.len s + b₀` with `b₀ ≥ -1`. -/
 def tautologyAt (l : AffineForm E) (t : E) : Option E :=
   match O.term t with
   | .index s y i =>
@@ -657,15 +665,17 @@ def tautologyAt (l : AffineForm E) (t : E) : Option E :=
     | _ => none
   | _ => none
 
-/-- The loop of lines 1159–1172. -/
+/-- The final `if (ge)` loop of `regular_compiler::atom`. -/
 def tautology (l : AffineForm E) : Option E := l.terms.findSome? fun p => O.tautologyAt l p.1
 
-/-- Lines 1158–1174: `s ∈ Σ*` for a `≥` that holds for every value of the
+/-- The final `if (ge)` loop of `regular_compiler::atom` and the
+`return false` after it: `s ∈ Σ*` for a `≥` that holds for every value of the
 terms. -/
 def tail (k : Cmp) (l : AffineForm E) : Option (E × R) :=
   if k = .ge then (O.tautology l).map fun s => (s, A.all) else none
 
-/-- `str.indexof s y i ⋈ b` (lines 1142–1155), and the tail after it. -/
+/-- `str.indexof s y i ⋈ b` (the `str.indexof` case of
+`regular_compiler::atom`), and the tail after it. -/
 def indexCase (k : Cmp) (b : Int) (s y i : E) (l : AffineForm E) : Option (Option (E × R)) :=
   match O.needle? y i with
   | some u =>
@@ -674,8 +684,8 @@ def indexCase (k : Cmp) (b : Int) (s y i : E) (l : AffineForm E) : Option (Optio
     | none => some (O.tail A k l)
   | none => some (O.tail A k l)
 
-/-- `t ⋈ b` for the one term `t` of `l` (lines 1130–1156), and the tail
-after it. -/
+/-- `t ⋈ b` for the one term `t` of `l` (the one-term case of
+`regular_compiler::atom` from its bound check on), and the tail after it. -/
 def single (k : Cmp) (b : Int) (t : E) (l : AffineForm E) : Option (Option (E × R)) :=
   if b < -4096 ∨ 4096 < b then some none
   else
@@ -684,8 +694,8 @@ def single (k : Cmp) (b : Int) (t : E) (l : AffineForm E) : Option (Option (E ×
     | .index s y i => O.indexCase A k b s y i l
     | .other => some (O.tail A k l)
 
-/-- `l ⋈ 0` (lines 1116–1174). A coefficient `-1` negates the constant and
-turns the comparison around (lines 1125–1128). -/
+/-- `l ⋈ 0` (`regular_compiler::atom` after it has built `l`). A coefficient
+`-1` negates the constant and turns the comparison around. -/
 def arithOf (k : Cmp) (l : AffineForm E) : Option (Option (E × R)) :=
   match l.terms with
   | [] => some (some (O.mkStr [], if k.holds l.const then A.all else A.empty))
@@ -695,7 +705,8 @@ def arithOf (k : Cmp) (l : AffineForm E) : Option (Option (E × R)) :=
     else some none
   | _ => some (O.tail A k l)
 
-/-- A comparison `x ⋈ y` of integers (lines 1111–1174). -/
+/-- A comparison `x ⋈ y` of integers (the integer comparisons of
+`regular_compiler::atom`). -/
 def arithAtom (k : Cmp) (x y : E) : Option (Option (E × R)) :=
   if O.isInt x then
     match O.lin x y with
@@ -703,7 +714,8 @@ def arithAtom (k : Cmp) (x y : E) : Option (Option (E × R)) :=
     | none => none
   else some none
 
-/-- A comparison `x ⋈ y` (lines 1105–1174). -/
+/-- A comparison `x ⋈ y` (the `x = "u"` case and the integer comparisons of
+`regular_compiler::atom`). -/
 def relAtom (k : Cmp) (x y : E) : Option (Option (E × R)) :=
   if k = .eq then
     match O.eqLit? A x y with
@@ -711,7 +723,7 @@ def relAtom (k : Cmp) (x y : E) : Option (Option (E × R)) :=
     | none => O.arithAtom A k x y
   else O.arithAtom A k x y
 
-/-- `atom` (lines 1065–1175): `none` for a throw, `some none` for `false`,
+/-- `regular_compiler::atom`: `none` for a throw, `some none` for `false`,
 and `some (some (s, r))` for `true` with `s ∈ r`. `fuel` is `257 - depth`. -/
 def atom : Nat → E → Option (Option (E × R))
   | 0, _ => none
@@ -858,8 +870,8 @@ theorem tautologyAt_single {t t' : E} {a c : Int} (ha : a ≠ 1) :
     · exact absurd hp.length_eq (by simp)
 
 omit [DecidableEq σ] in
-/-- After a coefficient `-1` has negated the constant (line 1126), the tail
-never fires. -/
+/-- After a coefficient `-1` has negated the constant (`l.constant.neg()` in
+`regular_compiler::atom`), the tail never fires. -/
 theorem tail_single {k : Cmp} {t : E} {a c : Int} (ha : a ≠ 1) :
     O.tail A k ⟨[(t, a)], c⟩ = none := by
   have h1 : O.tautology ⟨[(t, a)], c⟩ = none :=

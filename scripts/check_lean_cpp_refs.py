@@ -35,18 +35,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CPP_SUFFIXES = (".h", ".hpp", ".c", ".cpp", ".pyg")
 RULE_PREFIXES = ("seq-", "power-", "lex-", "regex-", "replace-all-")
-# Modules that still cite their C++ by line number or by an outdated name. They
-# are skipped when no paths are given; remove an entry once its module is converted.
-NOT_CONVERTED = (
-    "lean/Z3SeqProofs/SeqRegular/",
-    "lean/Z3SeqProofs/BisimReachable.lean",
-    "lean/Z3SeqProofs/RangePredicate.lean",
-    "lean/Z3SeqProofs/SeqSubset.lean",
-    "lean/Z3SeqProofs/SmartConcat.lean",
-    "lean/Z3SeqProofs/SmartStar.lean",
-    "lean/Z3SeqProofs/SmartUnion.lean",
-    "lean/Z3SeqProofs/SmartXor.lean",
-)
 
 Finding = namedtuple("Finding", "path line kind text ok where")
 LINE_NUMBER = "line-number citation"
@@ -211,12 +199,10 @@ def _relative(path, root):
 
 def source_files(root, paths=None):
     """The .lean and .md files below paths, outside Lake's directory. Without paths: the
-    .lean files below lean/ and lean/README.md, except the modules in NOT_CONVERTED."""
+    .lean files below lean/ and lean/README.md."""
     if not paths:
-        root = Path(root).resolve()
-        lean = root / "lean"
+        lean = Path(root).resolve() / "lean"
         found = [p for p in sorted(lean.rglob("*.lean")) if ".lake" not in p.parts]
-        found = [p for p in found if not _relative(p, root).startswith(NOT_CONVERTED)]
         return found + [p for p in [lean / "README.md"] if p.is_file()]
     found = []
     for path in map(Path, paths):
@@ -282,7 +268,7 @@ def check(root=ROOT, paths=None, names=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("paths", nargs="*",
-                        help="Lean or Markdown files or directories (default: lean/, see NOT_CONVERTED)")
+                        help="Lean or Markdown files or directories (default: lean/)")
     parser.add_argument("--root", default=str(ROOT), help="the repository (default: the one of this script)")
     parser.add_argument("--names", action="store_true",
                         help="also check that snake_case names occur in the C++ or in the Lean code")

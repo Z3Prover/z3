@@ -99,11 +99,6 @@ class CheckLeanCppRefsTest(unittest.TestCase):
         self.assertEqual(cited, ["foo_facet.cpp:8", "lines 3-4", "(1209-1345)"])
         self.assertTrue(all(f.line == 1 and not f.ok for f in findings if f.text in cited))
 
-    def test_unconverted_modules_are_skipped_by_default(self):
-        legacy = self.write("lean/Z3SeqProofs/SeqRegular/V.lean", "-- lines 3-4 of `foo_facet::gone`\n")
-        self.assertEqual([p.name for p in check_lean_cpp_refs.source_files(self.root)], ["T.lean"])
-        self.assertIn(("C++ name", "foo_facet::gone"), self.results([legacy]))
-
     def test_names(self):
         results = self.results(names=True)
         self.assertTrue(results[("name", "mem_leaf_split")])

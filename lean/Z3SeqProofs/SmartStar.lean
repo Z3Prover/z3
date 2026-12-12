@@ -28,7 +28,7 @@ namespace Z3SeqProofs
 
 variable {α σ : Type} [EBA α σ]
 
-/-- Mirrors `seq_rewriter::is_full_char`: syntactically the maximal
+/-- Mirrors `seq_util::rex::is_full_char`: syntactically the maximal
 single-character predicate `top`, i.e. `Σ` (matches every character). -/
 def RE.isFullChar [DecidableEq α] : RE α → Bool
   | .pred p => p == EBA.top

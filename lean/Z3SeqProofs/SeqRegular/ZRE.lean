@@ -3,17 +3,17 @@ import Z3SeqProofs.SeqRegular.Basic
 /-
 The regexes of `seq_util::re` that the regex functions of
 `seq_regular_simplifier` (`src/ast/simplifiers/seq_regular_simplifier.cpp`)
-take apart node by node: `derivative_char` (lines 739–785),
-`replacement_invariant` (lines 795–820) and `replace_preimage` (lines
-822–904). `RE` describes regexes up to the normal forms of the derivative
-engine. `ZRE` instead has a constructor for each kind of node that these
-functions match on, so that a model can follow the C++ case by case. Only
-regexes over strings reach these functions: their callers pair each regex
-with a string literal.
+take apart node by node: `regular_compiler::derivative_char`,
+`regular_compiler::replacement_invariant` and
+`regular_compiler::replace_preimage`. `RE` describes regexes up to the
+normal forms of the derivative engine. `ZRE` instead has a constructor for
+each kind of node that these functions match on, so that a model can
+follow the C++ case by case. Only regexes over strings reach these
+functions: their callers pair each regex with a string literal.
 
 * `empty`, `all` and `allchar` are `re.empty`, `re.all` and `re.allchar`.
 * `cls p` is a character class that `regex_to_range_predicate`
-  (`src/ast/rewriter/seq_range_collapse.cpp`, lines 92–203) reads as the
+  (`src/ast/rewriter/seq_range_collapse.cpp`) reads as the
   predicate `p`: a `re.range` with constant bounds, or an `re.of_pred` that
   `guard_to_range_predicate` reads.
 * `lit w` is `str.to_re` of the string literal `w`. ε is `lit []`.
@@ -29,9 +29,9 @@ with a string literal.
 * `asClass?` is `regex_to_range_predicate`. It tries the same patterns in the
   same order, and `asClass?_sound` shows that a regex it reads as `p` has the
   language of the class `p`.
-* `isEmpty` and `isFullSeq` are `seq_util::re::is_empty` and `is_full_seq`.
+* `isEmpty` and `isFullSeq` are `seq_util::rex::is_empty` and `is_full_seq`.
   `is_full_seq` accepts `(re.* re.allchar)` as well as `re.all`.
-* `complement` is the simplifier's `complement` (lines 390–398). It removes a
+* `complement` is the simplifier's `regular_compiler::complement`. It removes a
   double complement and swaps `re.empty` with the full language
   (`L_complement`).
 
@@ -73,18 +73,18 @@ section Shape
 
 variable {α σ : Type}
 
-/-- `seq_util::re::is_empty`: the node `re.empty`. -/
+/-- `seq_util::rex::is_empty`: the node `re.empty`. -/
 def isEmpty : ZRE α σ → Bool
   | .empty => true
   | _ => false
 
-/-- `seq_util::re::is_full_seq`: `re.all` or `(re.* re.allchar)`. -/
+/-- `seq_util::rex::is_full_seq`: `re.all` or `(re.* re.allchar)`. -/
 def isFullSeq : ZRE α σ → Bool
   | .all => true
   | .star .allchar => true
   | _ => false
 
-/-- The simplifier's `complement` (lines 390–398). -/
+/-- The simplifier's complement, `regular_compiler::complement`. -/
 def complement : ZRE α σ → ZRE α σ
   | .comp x => x
   | .empty => .all
@@ -145,8 +145,8 @@ theorem L_complement (x : ZRE α σ) (w : List σ) : (complement x).L w ↔ ¬ x
       exact L_of_isFullSeq h w
     · exact Iff.rfl
 
-/-- `regex_to_range_predicate` (`seq_range_collapse.cpp`, lines 92–203): the
-character class that a regex spells. -/
+/-- `regex_to_range_predicate` (`seq_range_collapse.cpp`): the character
+class that a regex spells. -/
 def asClass? : ZRE α σ → Option α
   | .empty => some EBA.bot
   | .allchar => some EBA.top

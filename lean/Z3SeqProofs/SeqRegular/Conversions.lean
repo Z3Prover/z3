@@ -1,32 +1,32 @@
 import Z3SeqProofs.SeqRegular.Prepare
 
 /-
-The conversions of `prepare_conversions`
-(`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1466–1567) replace
-each term `str.to_int s` of the formulas whose string `s` is not a literal
-and has a `max_length` of at most one by `ite`s over the digits.
-`Prepare.lean` covers the phases before them (lines 1363–1464), and this
-file the conversions and `prepare_conversions` as a whole.
+The conversions of `regular_compiler::prepare_conversions`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) replace each term
+`str.to_int s` of the formulas whose string `s` is not a literal and has a
+`max_length` of at most one by `ite`s over the digits. `Prepare.lean` covers
+the phases before them, and this file the conversions and
+`prepare_conversions` as a whole.
 
-`digit_mask(r, depth)` (lines 1468–1504) gives a mask that has the digits of
-the words of the regex `r`: none for `re.none`, the digits of the literal of
-`str.to_re` and those between the two letters of a range, the masks of the
-arguments of `re.++` and `re.union` joined and those of `re.inter`
-intersected, the mask of the body of `re.*`, `re.+`, `re.opt` and
+The lambda `digit_mask(r, depth)` of `prepare_conversions` gives a mask that
+has the digits of the words of the regex `r`: none for `re.none`, the digits
+of the literal of `str.to_re` and those between the two letters of a range,
+the masks of the arguments of `re.++` and `re.union` joined and those of
+`re.inter` intersected, the mask of the body of `re.*`, `re.+`, `re.opt` and
 `re.loop`, and all ten for the other regexes. It keeps its masks in the memo
-`masks`. The loop of lines 1505–1521 goes down through the conjunctions of
-the outputs, and for each membership `str.in_re s r` that it meets, it
+`masks`. The loop that fills `alphabets` goes down through the conjunctions
+of the outputs, and for each membership `str.in_re s r` that it meets, it
 intersects the alphabet of `s` with the mask of `r`.
 
-The loop of lines 1524–1557 then visits each subterm of the outputs once.
-For a term `str.to_int s` as above, it follows the chain of `str.at` and
-`str.substr` from `s` to the strings that they take their letters from, and
-intersects the alphabets of the terms on the chain into a mask (lines
-1533–1543). It sets `contextual` when the mask leaves out a digit (line
-1544), and pairs the term with `ite(s = "0", 0, ite(s = "1", 1, …, -1))`
-over the digits of the mask (lines 1545–1553). Last, when there are pairs,
+The loop that fills `conversions` then visits each subterm of the outputs
+once. For a term `str.to_int s` as above, it follows the chain of `str.at`
+and `str.substr` from `s` to the strings that they take their letters from,
+and intersects the alphabets of the terms on the chain into a mask (the loop
+on `root`). It sets `contextual` when the mask leaves out a digit, and pairs
+the term with `ite(s = "0", 0, ite(s = "1", 1, …, -1))` over the digits of
+the mask (`conversions.insert`). Last, when there are pairs,
 `expr_safe_replace` replaces their sources by their targets in each output,
-which is then simplified (lines 1558–1566).
+which is then simplified.
 
 A target has the value of its source unless `s` is a digit that the mask
 leaves out. This cannot happen when the memberships that the alphabets come
@@ -36,8 +36,8 @@ the digits, the target has the value of its source outright. So the new
 outputs hold exactly when the outputs do, and they keep the values of the
 outputs when no mask leaves out a digit, which leaves `contextual` alone:
 
-* When the outputs hold, so do the memberships that the loop of lines
-  1505–1521 reaches through their conjunctions, and each target has the
+* When the outputs hold, so do the memberships that the loop that fills
+  `alphabets` reaches through their conjunctions, and each target has the
   value of its source.
 * When the new outputs hold, so do the memberships with the pairs replaced.
   The replacement keeps the shape of a regex down to the regexes that
@@ -59,39 +59,42 @@ The file:
   arguments.
 * `VOps.digitMask` is `digit_mask`. Its masks are right for the regexes
   with the shapes of theirs (`MaskOk`, `digitMask_sound`).
-* `VOps.alphaLoop` is the loop of lines 1505–1521. Its alphabets leave out
-  only digits that the masks of the memberships that it reaches (`Reach`)
-  leave out (`AlOk`, `alphaLoop_sound`).
-* `VOps.chainMask` is lines 1533–1543. Its mask leaves out only digits that
-  the alphabet of a term on the chain (`Chain`) leaves out
+* `VOps.alphaLoop` is the loop that fills `alphabets`. Its alphabets leave
+  out only digits that the masks of the memberships that it reaches
+  (`Reach`) leave out (`AlOk`, `alphaLoop_sound`).
+* `VOps.chainMask` is the `mask` of the loop on `root`. Its mask leaves out
+  only digits that the alphabet of a term on the chain (`Chain`) leaves out
   (`chainMask_sound`).
-* `VOps.iteChain` is the target of lines 1545–1552, which has the value of
-  `str.to_int s` when the mask has the digit of `s` (`iteChain_val`).
-* `VOps.convLoop` is the loop of lines 1524–1557, whose pairs are right
-  (`PairOk`, `convLoop_pairs`).
+* `VOps.iteChain` is the target `value` that the loop over the digits
+  builds, which has the value of `str.to_int s` when the mask has the digit
+  of `s` (`iteChain_val`).
+* `VOps.convLoop` is the loop that fills `conversions`, whose pairs are
+  right (`PairOk`, `convLoop_pairs`).
 * `pair_val` is the argument above for one pair, from the memberships that
   hold in either direction (`hmem_of_holds`, `hmem_of_replaced`), and
   `pair_val_plain` the one for a mask with all the digits.
-* `VOps.conversions` is lines 1505–1567, and a phase (`conversions_sound`).
+* `VOps.conversions` is the rest of `prepare_conversions` from the
+  declaration of `alphabets` on, and a phase (`conversions_sound`).
 * `POps.prepareConversions` is `prepare_conversions`, and a phase
   (`prepareConversions_sound`).
 
 What the model leaves out:
 
-* `tick` and the counter `finite` (line 1554).
+* `tick` and the counter `finite`.
 * The maps `masks` and `alphabets` and the set `seen` have the addresses of
   the terms as keys, which are the same exactly for equal terms, as the
   terms are hash-consed. The model keeps the maps as functions and `seen` as
   a list.
-* `u.str.max_length` (line 1532) is trusted, as in `LowerScalar.lean`
-  (`SOps.Sound.maxLen_le`), and `th_rewriter` is the oracle `POps.simp`, as
-  in `Prepare.lean`.
+* `u.str.max_length` (`seq_util::str::max_length`) is trusted, as in
+  `LowerScalar.lean` (`SOps.Sound.maxLen_le`), and `th_rewriter` is the
+  oracle `POps.simp`, as in `Prepare.lean`.
 * The languages of the regexes, which are the oracle `lang`.
 * The loops have no bound in the C++. The model counts their rounds down in
-  `fuel`, and the depth of `digit_mask` down from `257` (line 1470), and
-  `none` stands for a `fuel` that is too small, and for a throw. `reduce`
-  catches the throws of `prepare_conversions` and keeps its formulas (lines
-  2035–2040).
+  `fuel`, and the depth of `digit_mask` down from `257` (its `depth > 256`
+  budget check), and `none` stands for a `fuel` that is too small, and for
+  a throw. `seq_regular_simplifier::reduce` catches the throws of
+  `prepare_conversions` and keeps its formulas (its first
+  `catch (failure why)`).
 * Quantifiers, as in `SafeReplace.lean`.
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
@@ -198,25 +201,26 @@ theorem mem_of_mem_substr {σ : Type} {w : List σ} {i n : Int} {c : σ} (h : c 
 
 /-! ## Regexes -/
 
-/-- The operators whose masks `digit_mask` folds over their arguments (lines
-1490–1496): `re.++`, `re.union` and `re.inter`. -/
+/-- The operators whose masks `digit_mask` folds over their arguments:
+`re.++`, `re.union` and `re.inter`. -/
 inductive NaryKind where
   | cat
   | union
   | inter
   deriving DecidableEq
 
-/-- `all_digits` (line 1466): the mask of the ten digits. -/
+/-- `all_digits` (in `prepare_conversions`): the mask of the ten digits. -/
 def allDigits : Nat := (1 <<< 10) - 1
 
 namespace NaryKind
 
-/-- The mask before the arguments (line 1492). -/
+/-- The mask before the arguments (`intersection ? all_digits : 0`). -/
 def init : NaryKind → Nat
   | .inter => allDigits
   | _ => 0
 
-/-- The mask with the mask of one more argument (lines 1495–1496). -/
+/-- The mask with the mask of one more argument (`&=` for `re.inter`, and
+`|=` for the others). -/
 def join : NaryKind → Nat → Nat → Nat
   | .inter, m, c => m &&& c
   | _, m, c => m ||| c
@@ -235,39 +239,42 @@ concatenations of words of `x`. -/
 def StarL {E σ : Type} (lang : E → List σ → Prop) (x : E) (w : List σ) : Prop :=
   ∃ ws : List (List σ), (∀ v ∈ ws, lang x v) ∧ w = ws.flatten
 
-/-- The regexes that `digit_mask` tells apart (lines 1476–1501). -/
+/-- The regexes that `digit_mask` tells apart. -/
 inductive ReShape (E σ : Type) where
-  /-- `u.re.is_empty` (line 1476): `re.none`. -/
+  /-- `u.re.is_empty`: `re.none`. -/
   | empty
-  /-- `re.to_re x` of a string literal `x` with the word `u` (line 1477). -/
+  /-- `re.to_re x` of a string literal `x` with the word `u` (`u.re.is_to_re`
+  and `u.str.is_string`). -/
   | toRe (x : E) (u : List σ)
-  /-- `re.range x y` of two literals of one letter each, `a` and `b` (lines
-  1484–1485). -/
+  /-- `re.range x y` of two literals of one letter each, `a` and `b`
+  (`u.re.is_range`, with `lo.length() == 1` and `hi.length() == 1`). -/
   | range (x y : E) (a b : σ)
-  /-- `re.++`, `re.union` and `re.inter` of the regexes `xs` (line 1490). -/
+  /-- `re.++`, `re.union` and `re.inter` of the regexes `xs`. -/
   | nary (k : NaryKind) (xs : List E)
   /-- `re.*`, `re.+`, `re.opt` and `re.loop`, whose first argument is the
-  regex `x` (lines 1499–1501). -/
+  regex `x` (`to_app(r)->get_arg(0)`). -/
   | body (x : E)
-  /-- The other regexes, whose mask is `all_digits` (line 1473). -/
+  /-- The other regexes, whose mask is `all_digits` (the value that `mask`
+  starts with). -/
   | other
 
 /-- What the conversions ask of the terms besides `NOps`, `DOps`, `SOps` and
 `POps`. -/
 structure VOps (E σ : Type) where
-  /-- `u.str.is_in_re` (line 1516): the string and the regex of
-  `str.in_re s r`. -/
+  /-- `u.str.is_in_re` (in the loop that fills `alphabets`): the string and
+  the regex of `str.in_re s r`. -/
   inRe? : E → Option (E × E)
   /-- The shape of a regex for `digit_mask`. -/
   reView : E → ReShape E σ
-  /-- `u.str.is_at` (line 1536): the sequence and the index of
+  /-- `u.str.is_at` (in the loop on `root`): the sequence and the index of
   `str.at s i`. -/
   at? : E → Option (E × E)
-  /-- The code of a letter (lines 1481 and 1488). -/
+  /-- The code of a letter, which `digit_mask` compares with the codes of
+  the digits. -/
   code : σ → Nat
-  /-- `m.mk_eq` (line 1549). -/
+  /-- `m.mk_eq` (the `guard` of a conversion). -/
   mkEq : E → E → E
-  /-- `u.str.mk_string` (line 1548). -/
+  /-- `u.str.mk_string` (the `word` of a conversion). -/
   mkStr : List σ → E
 
 /-- The oracles and the builders of `V` agree with the values `val` of the
@@ -322,8 +329,8 @@ theorem testBit_allDigits (d : Nat) : allDigits.testBit d = decide (d < 10) := b
 theorem testBit_bit (d i : Nat) : (1 <<< d).testBit i = decide (d = i) := by
   rw [Nat.one_shiftLeft, Nat.testBit_two_pow]
 
-/-- `mask & (1u << d)` (line 1547) is zero exactly when the mask leaves out
-the digit `d`. -/
+/-- `mask & (1u << d)` (in the loop over the digits) is zero exactly when the
+mask leaves out the digit `d`. -/
 theorem and_bit_eq_zero (m d : Nat) : m &&& (1 <<< d) = 0 ↔ m.testBit d = false := by
   constructor
   · intro h
@@ -338,13 +345,13 @@ theorem and_bit_eq_zero (m d : Nat) : m &&& (1 <<< d) = 0 ↔ m.testBit d = fals
       simp [h]
     · simp [hi]
 
-/-- `mask |= 1u << (ch - '0')` for the digits `ch` of the word `u` (lines
-1478–1482). -/
+/-- `mask |= 1u << (ch - '0')` for the digits `ch` of the word `u` (the
+`str.to_re` case of `digit_mask`). -/
 def litMask {σ : Type} (code : σ → Nat) (u : List σ) : Nat :=
   u.foldl (fun m c => if 48 ≤ code c ∧ code c ≤ 57 then m ||| (1 <<< (code c - 48)) else m) 0
 
 /-- `mask |= 1u << d` for the digits `d` from the letter `a` to the letter
-`b` (lines 1486–1488). -/
+`b` (the range case of `digit_mask`). -/
 def rangeMask {σ : Type} (code : σ → Nat) (a b : σ) : Nat :=
   (List.range 10).foldl
     (fun m d => if code a ≤ 48 + d ∧ 48 + d ≤ code b then m ||| (1 <<< d) else m) 0
@@ -457,13 +464,13 @@ def MaskOk {E R σ : Type} (V : VOps E σ) (O : NOps E R σ) (Dg : Digits σ)
     (lang : E → List σ → Prop) (r : E) (m : Nat) : Prop :=
   ∀ r', Skel V O r r' → ∀ w, lang r' w → Digs Dg m w
 
-/-- The memo `masks` (line 1467) is right. -/
+/-- The memo `masks` (in `prepare_conversions`) is right. -/
 def MemoOk {E R σ : Type} (V : VOps E σ) (O : NOps E R σ) (Dg : Digits σ)
     (lang : E → List σ → Prop) (memo : E → Option Nat) : Prop :=
   ∀ {r m}, memo r = some m → MaskOk V O Dg lang r m
 
-/-- `masks.emplace(r, m)` (line 1502): `m` for `r`, unless the memo has a
-mask for `r` already. -/
+/-- `masks.emplace(r, m)` (`masks.emplace(r, mask)` in `digit_mask`): `m` for
+`r`, unless the memo has a mask for `r` already. -/
 def memoPut {E : Type} [DecidableEq E] (memo : E → Option Nat) (r : E) (m : Nat) (x : E) :
     Option Nat :=
   if x = r ∧ memo x = none then some m else memo x
@@ -472,9 +479,9 @@ namespace VOps
 
 variable {E σ : Type} [DecidableEq E] (V : VOps E σ)
 
-/-- `digit_mask(r, depth)` (lines 1468–1504) with the memo `masks`, and
-the depth counted down from `257` in `fuel`: the mask and the new memo, with
-`none` for a throw. -/
+/-- `digit_mask(r, depth)` (the lambda of `prepare_conversions`) with the memo
+`masks`, and the depth counted down from `257` in `fuel`: the mask and the
+new memo, with `none` for a throw. -/
 def digitMask : Nat → (E → Option Nat) → E → Option (Nat × (E → Option Nat))
   | 0, _, _ => none
   | fuel + 1, memo, r =>
@@ -511,8 +518,8 @@ theorem MemoOk.put {memo : E → Option Nat} {r : E} {m : Nat} (hm : MemoOk V O 
     exact hr
   · exact hm hx
 
-/-- The loop of lines 1493–1496 gives the fold of the masks of the
-arguments. -/
+/-- The loop of `digit_mask` over the arguments of an operator gives the fold
+of the masks of the arguments. -/
 theorem foldMask_spec {k : NaryKind} {fuel : Nat}
     (hg : ∀ x, ∀ {memo memo' : E → Option Nat} {m : Nat}, MemoOk V O Dg lang memo →
       V.digitMask fuel memo x = some (m, memo') →
@@ -833,17 +840,18 @@ theorem replaceGo_skel (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
 
 end SkelProofs
 
-/-! ## Alphabets (lines 1505–1521) -/
+/-! ## Alphabets -/
 
-/-- The formulas that the loop of lines 1506–1521 reaches from the formulas
-`F`: these, and the arguments of the conjunctions that it reaches. -/
+/-- The formulas that the loop that fills `alphabets` reaches from the
+formulas `F`: these, and the arguments of the conjunctions that it
+reaches. -/
 inductive Reach {E R σ : Type} (O : NOps E R σ) (F : List E) : E → Prop
   | top {f : E} : f ∈ F → Reach O F f
   | arg {e t : E} {ts : List E} : Reach O F e → O.view e = .and → O.args e = some ts →
       t ∈ ts → Reach O F t
 
 /-- `alphabets.emplace(s, mask)`, and `it->second &= mask` when `s` has an
-alphabet already (lines 1518–1519). -/
+alphabet already. -/
 def alInsert {E : Type} [DecidableEq E] (al : E → Option Nat) (s : E) (m : Nat) (x : E) :
     Option Nat :=
   if x = s then some ((al s).elim m (· &&& m)) else al x
@@ -861,7 +869,7 @@ namespace VOps
 
 variable {E R σ : Type} [DecidableEq E] (V : VOps E σ) (O : NOps E R σ)
 
-/-- The loop of lines 1505–1521 with the memo `masks` and the alphabets
+/-- The loop that fills `alphabets`, with the memo `masks` and the alphabets
 `al`, from the stack `todo` whose top is its head, and with its rounds
 counted down in `fuel`: the alphabets, with `none` for a throw. -/
 def alphaLoop : Nat → (E → Option Nat) → (E → Option Nat) → List E → Option (E → Option Nat)
@@ -909,7 +917,7 @@ theorem AlOk.insert {al : E → Option Nat} {f s r : E} {m : Nat}
       · exact ⟨f, r, m, hf, hsr, hm, hd'⟩
   · exact hal hx hd
 
-/-- The loop of lines 1505–1521 gives right alphabets. -/
+/-- The loop that fills `alphabets` gives right alphabets. -/
 theorem alphaLoop_sound (hV : V.Sound O D Dg val lang) :
     ∀ {fuel : Nat} {memo al al' : E → Option Nat} {todo : List E}, MemoOk V O Dg lang memo →
       AlOk V O Dg lang F al → (∀ e ∈ todo, Reach O F e) →
@@ -941,14 +949,14 @@ theorem alphaLoop_sound (hV : V.Sound O D Dg val lang) :
 
 end AlphaProofs
 
-/-! ## Chains (lines 1533–1543) -/
+/-! ## Chains -/
 
 namespace VOps
 
 variable {E R σ : Type} (V : VOps E σ) (O : NOps E R σ)
 
-/-- A step of the loop of lines 1536–1541: the sequence `s` of `str.at s i`
-and of `str.substr s b n`. -/
+/-- A step of the loop on `root` (`root = parent`): the sequence `s` of
+`str.at s i` and of `str.substr s b n`. -/
 def parent? (x : E) : Option E :=
   match V.at? x with
   | some (p, _) => some p
@@ -957,10 +965,10 @@ def parent? (x : E) : Option E :=
     | .extract p _ _ => some p
     | _ => none
 
-/-- Lines 1533–1543 from the term `x` and the mask `acc`, with the rounds of
-the loop counted down in `fuel`: the mask with the alphabets of `x` and of
-the terms that the steps reach from it, and `none` for a `fuel` that is too
-small. -/
+/-- The mask of the chain (the loop on `root`) from the term `x` and the mask
+`acc`, with the rounds of the loop counted down in `fuel`: the mask with the
+alphabets of `x` and of the terms that the steps reach from it, and `none`
+for a `fuel` that is too small. -/
 def chainMask (al : E → Option Nat) : Nat → E → Nat → Option Nat
   | 0, _, _ => none
   | fuel + 1, x, acc =>
@@ -1070,7 +1078,7 @@ theorem Chain.word (hV : V.Sound O D Dg val lang) (hO : O.Sound A val) {x y : E}
 
 end ChainProofs
 
-/-! ## The values of the conversions (lines 1545–1552) -/
+/-! ## The values of the conversions -/
 
 namespace Digits
 
@@ -1106,12 +1114,12 @@ namespace VOps
 
 variable {E R σ : Type} (V : VOps E σ) (O : NOps E R σ) (S : SOps E) (Dg : Digits σ)
 
-/-- A round of the loop of lines 1546–1552 on the value `v`: `ite(s = "d",
-d, v)` when the mask `m` has the digit `d`, and `v` when it does not. -/
+/-- A round of the loop over the digits on the value `v`: `ite(s = "d", d, v)`
+when the mask `m` has the digit `d`, and `v` when it does not. -/
 def iteStep (s : E) (m d : Nat) (v : E) : E :=
   if m &&& (1 <<< d) = 0 then v else S.mkIte (V.mkEq s (V.mkStr [Dg.digit d])) (O.mkNum d) v
 
-/-- The value of lines 1545–1552 for the string `s` and the mask `m`: the
+/-- The `value` of a conversion for the string `s` and the mask `m`: the
 rounds for `d = 9, …, 0` from `-1`, so that the round for `0` is the
 outermost. -/
 def iteChain (s : E) (m : Nat) : E :=
@@ -1125,7 +1133,7 @@ variable {E R σ Ω : Type} {V : VOps E σ} {O : NOps E R σ} {D : DOps E R σ} 
   {A : ReAlg R σ} {Dg : Digits σ} {val : E → Val σ Ω} {lang : E → List σ → Prop}
   {vlen : Val σ Ω → Nat}
 
-/-- The guard `s = "d"` (line 1549) is a formula. -/
+/-- The guard `s = "d"` (`m.mk_eq(s, word)`) is a formula. -/
 theorem guard_val (hV : V.Sound O D Dg val lang) (s : E) (u : List σ) :
     val (V.mkEq s (V.mkStr u)) = .prop (val s = .str u) := by
   rw [hV.mkEq_val, hV.mkStr_val]
@@ -1189,7 +1197,7 @@ theorem iteFold_hit (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
       exact iteFold_hit hV hO hS hdd hs hb (fun x hx => hl x (List.mem_cons_of_mem d hx))
         ((List.mem_cons.mp hmem).resolve_left (Ne.symm hd))
 
-/-- The value of lines 1545–1552 is `str.to_int s` when `s` has at most one
+/-- The `value` of a conversion is `str.to_int s` when `s` has at most one
 letter, and the mask has the digit of `s` when `s` is a digit. -/
 theorem iteChain_val (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
     (hD : D.Sound O A Dg val) (hS : S.Sound O val vlen) {e s : E} {m : Nat}
@@ -1241,17 +1249,17 @@ theorem iteChain_val (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
 
 end IteProofs
 
-/-! ## The conversions (lines 1522–1557) -/
+/-! ## The conversions -/
 
 namespace VOps
 
 variable {E R σ : Type} [DecidableEq E] (V : VOps E σ) (O : NOps E R σ) (D : DOps E R σ)
   (S : SOps E) (Dg : Digits σ)
 
-/-- The loop of lines 1524–1557 with the alphabets `al`, from the stack
-`todo` whose top is its head, the terms `seen` that it has visited, the pairs
-`subs` of `conversions` so far, and `ctx` for `contextual`. Its rounds are
-counted down in `fuel`, and those of each chain in `cf`. The pairs and
+/-- The loop that fills `conversions`, with the alphabets `al`, from the
+stack `todo` whose top is its head, the terms `seen` that it has visited, the
+pairs `subs` of `conversions` so far, and `ctx` for `contextual`. Its rounds
+are counted down in `fuel`, and those of each chain in `cf`. The pairs and
 `contextual`, with `none` for a `fuel` or a `cf` that is too small. -/
 def convLoop (al : E → Option Nat) (cf : Nat) :
     Nat → List E → List E → List (E × E) → Bool → Option (List (E × E) × Bool)
@@ -1274,7 +1282,7 @@ end VOps
 
 /-- The pair `(e, d)` of `conversions` is right for the alphabets `al`: `e`
 is `str.to_int s` for a string `s` of at most one letter, and `d` is the
-value of lines 1545–1552 for `s` and a mask `m` that leaves out only digits
+`value` of a conversion for `s` and a mask `m` that leaves out only digits
 that the alphabet of a term on the chain of `s` leaves out. The mask is
 `all_digits` when `contextual` (`ctx`) is `false`. -/
 def PairOk {E R σ : Type} (V : VOps E σ) (O : NOps E R σ) (D : DOps E R σ) (S : SOps E)
@@ -1297,8 +1305,8 @@ section ConvLoopProofs
 variable {E R σ : Type} [DecidableEq E] {V : VOps E σ} {O : NOps E R σ} {D : DOps E R σ}
   {S : SOps E} {Dg : Digits σ} {al : E → Option Nat} {cf : Nat}
 
-/-- The loop of lines 1524–1557 gives right pairs, and sets `contextual`
-only when a mask leaves out a digit. -/
+/-- The loop that fills `conversions` gives right pairs, and sets
+`contextual` only when a mask leaves out a digit. -/
 theorem convLoop_pairs :
     ∀ {fuel : Nat} {todo seen : List E} {subs subs' : List (E × E)} {ctx ctx' : Bool},
       (∀ p ∈ subs, PairOk V O D S Dg al ctx p.1 p.2) →
@@ -1347,7 +1355,7 @@ theorem keysOf_mem {E : Type} [DecidableEq E] {subs : List (E × E)} {x d : E}
   rw [← hpx]
   exact hmem
 
-/-! ## The replacement (lines 1558–1566) -/
+/-! ## The replacement -/
 
 section ConvProofs
 
@@ -1355,7 +1363,7 @@ variable {E R σ Ω : Type} {V : VOps E σ} {O : NOps E R σ} {D : DOps E R σ} 
   {A : ReAlg R σ} {Dg : Digits σ} {val : E → Val σ Ω} {lang : E → List σ → Prop}
   {vlen : Val σ Ω → Nat}
 
-/-- The empty memo `masks` (line 1467) is right. -/
+/-- The empty memo `masks` is right. -/
 theorem MemoOk.empty : MemoOk V O Dg lang fun _ => none := fun h => nomatch h
 
 /-- The targets of the cache `keys` have the values of their sources for the
@@ -1378,8 +1386,8 @@ theorem cache_of {keys : E → Option E} (hk : ∀ e, KeysOk O val keys e) :
 
 variable [DecidableEq σ]
 
-/-- The formulas that the loop of lines 1506–1521 reaches from formulas that
-hold hold. -/
+/-- The formulas that the loop that fills `alphabets` reaches from formulas
+that hold hold. -/
 theorem reach_holds (hO : O.Sound A val) {F : List E} (hF : AllHold val F) {f : E}
     (h : Reach O F f) : (val f).holds := by
   induction h with
@@ -1446,7 +1454,7 @@ variable [DecidableEq E]
 
 /-- The answers of the loop of `expr_safe_replace` for the formulas `F`
 hold, and the cache only has integers: the answers for the formulas that
-the loop of lines 1506–1521 reaches hold. -/
+the loop that fills `alphabets` reaches hold. -/
 theorem reach_replaced (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
     {keys : E → Option E} (hint : ∀ {e d}, keys e = some d → O.isInt e = true)
     {F : List E}
@@ -1473,9 +1481,9 @@ theorem reach_replaced (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
       · rw [hV.and_rebuild hv hts hall.length_eq] at hholds
         exact hholds x hx
 
-/-- The memberships that the loop of lines 1506–1521 reaches hold after the
-replacement for regexes with the shapes of theirs, when the cache keeps the
-subterms of their strings. -/
+/-- The memberships that the loop that fills `alphabets` reaches hold after
+the replacement for regexes with the shapes of theirs, when the cache keeps
+the subterms of their strings. -/
 theorem hmem_of_replaced (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
     {keys : E → Option E} (hint : ∀ {e d}, keys e = some d → O.isInt e = true)
     {F : List E}
@@ -1502,20 +1510,20 @@ theorem hmem_of_replaced (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
 
 end ConvProofs
 
-/-! ## Lines 1505–1567 -/
+/-! ## The alphabets, the conversions and the replacement -/
 
 namespace VOps
 
 variable {E R σ : Type} [DecidableEq E] (V : VOps E σ) (O : NOps E R σ) (D : DOps E R σ)
   (S : SOps E) (P : POps E) (Dg : Digits σ)
 
-/-- Lines 1505–1567 on the outputs `outs` of the phases before them, with
-the rounds of each loop counted down in `fuel`: the alphabets from the empty
-memo `masks` (lines 1505–1521), the pairs of `conversions` (lines
-1522–1557), and the outputs with the pairs replaced and simplified when
-there are pairs (lines 1558–1566). The outputs, and whether a mask leaves
-out a digit (line 1544), with `none` for a throw or a `fuel` that is too
-small. -/
+/-- The rest of `prepare_conversions` from the declaration of `alphabets` on,
+for the outputs `outs` of the phases before them, with the rounds of each
+loop counted down in `fuel`: the alphabets from the empty memo `masks`, the
+pairs of `conversions`, and the outputs with the pairs replaced and
+simplified when there are pairs. The outputs, and whether a mask leaves out
+a digit (`contextual |= mask != all_digits`), with `none` for a throw or a
+`fuel` that is too small. -/
 def conversions (fuel : Nat) (outs : List E) : Option (List E × Bool) :=
   (V.alphaLoop O fuel (fun _ => none) (fun _ => none) outs.reverse).bind fun al =>
     (V.convLoop O D S Dg al fuel fuel outs.reverse [] [] false).bind fun q =>
@@ -1530,7 +1538,7 @@ variable {E R σ Ω : Type} [DecidableEq E] [DecidableEq σ] {V : VOps E σ} {O 
   {D : DOps E R σ} {S : SOps E} {P : POps E} {A : ReAlg R σ} {Dg : Digits σ}
   {val : E → Val σ Ω} {lang : E → List σ → Prop} {vlen : Val σ Ω → Nat}
 
-/-- The outputs of lines 1559–1565 have the values of their inputs when the
+/-- The outputs of the replacement have the values of their inputs when the
 targets of the pairs have the values of their sources. -/
 theorem replaced_vals (hO : O.Sound A val) (hP : P.Sound val) {subs : List (E × E)}
     {fuel : Nat} (hk : CacheSound val (keysOf subs)) {outs outs' : List E}
@@ -1545,7 +1553,7 @@ theorem replaced_vals (hO : O.Sound A val) (hP : P.Sound val) {subs : List (E ×
     rfl
   · exact NOps.replaceGo_val hO hk ht'
 
-/-- Lines 1505–1567 are a phase: the outputs hold exactly when the inputs
+/-- The conversions are a phase: the outputs hold exactly when the inputs
 do, and they keep the value, and so the truth, of each formula unless a mask
 leaves out a digit. -/
 theorem VOps.conversions_sound (hV : V.Sound O D Dg val lang) (hO : O.Sound A val)
@@ -1602,7 +1610,7 @@ theorem VOps.conversions_sound (hV : V.Sound O D Dg val lang) (hO : O.Sound A va
 
 end ConversionsProofs
 
-/-! ## `prepare_conversions` (lines 1363–1567) -/
+/-! ## `prepare_conversions` -/
 
 namespace POps
 
@@ -1611,10 +1619,11 @@ section Whole
 variable {E R σ : Type} [DecidableEq E] (P : POps E) (C : COps E) (V : VOps E σ)
   (O : NOps E R σ) (D : DOps E R σ) (S : SOps E)
 
-/-- `prepare_conversions` (lines 1363–1567): the inputs themselves when the
-test of lines 1365–1382 fails, and else the phases of lines 1384–1464
-followed by those of lines 1505–1567. The outputs, and whether they are
-contextual, with `none` for a throw or a `fuel` that is too small. -/
+/-- `regular_compiler::prepare_conversions`: the inputs themselves when the
+test that sets `bounded` fails, and else the phases of `Prepare.lean`
+(`POps.arithPhases`) followed by the conversions (`VOps.conversions`). The
+outputs, and whether they are contextual, with `none` for a throw or a
+`fuel` that is too small. -/
 def prepareConversions (Dg : Digits σ) (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (bl : E → Option Nat) (fuel : Nat) (inputs : List E) :
     Option (List E × Bool) :=
