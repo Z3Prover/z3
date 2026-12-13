@@ -81,7 +81,7 @@ let literal_candidate (p:request) : plan =
     else failed ()
 
 let distribution_checked (p:request) (r:plan) =
-  binary_arithmetic p && p.source.op = 3ul && numeric p.left &&
+  binary_arithmetic p && p.source.op = 3ul &&
   binary p.right 2ul && arithmetic p.right0 && arithmetic p.right1 &&
   p.right.arg0 = p.right0.id && p.right.arg1 = p.right1.id &&
   p.right.sort_tag = p.right0.sort_tag && p.right.sort_tag = p.right1.sort_tag &&

@@ -8,7 +8,14 @@ Copyright (c) 2026 Microsoft Corporation
 namespace arena {
 
 br_status certified_arith_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
-    auto plan = Z3_Arena_Arith_Rewriter_reduce(m_builder.input(n));
+    auto input = m_builder.input(n);
+    auto plan = Z3_Arena_Arith_Rewriter_reduce(input);
+    if (plan.kind == 303 && !input.left.number_valid) {
+        unsigned choices = input.left.op == 2 ? input.left.arity : 1;
+        unsigned blowup = m_params->get_uint("som_blowup", 10);
+        if (!m_params->get_bool("som", false) || !blowup || choices > blowup)
+            return BR_FAILED;
+    }
     return m_builder.apply(n, plan, result, rule);
 }
 

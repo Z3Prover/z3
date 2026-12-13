@@ -197,7 +197,19 @@ let lemma_arithmetic_expansion_controls () : Lemma True =
                                  right1 = { p.left with id = 5ul; op = 0ul } } in
   assert_norm ((A.reduce d).kind = 303ul);
   assert_norm (not (A.distribution_checked d { (A.reduce d) with second = 6ul }));
-  assert_norm ((A.reduce { d with right0 = { d.right0 with sort_tag = 2ul } }).kind = 0ul)
+  assert_norm ((A.reduce { d with right0 = { d.right0 with sort_tag = 2ul } }).kind = 0ul);
+  let symbolic = { d with left = { d.left with op = 0ul; parameters = 0ul; number_valid = false } } in
+  assert_norm ((A.reduce symbolic).kind = 303ul);
+  assert_norm (A.distribution_checked symbolic (A.reduce symbolic));
+  assert_norm (not (A.distribution_checked symbolic { (A.reduce symbolic) with operand = 6ul }));
+  assert_norm ((A.reduce { symbolic with source = { symbolic.source with parameters = 1ul } }).kind = 0ul);
+  let real = { symbolic with source = { symbolic.source with sort_tag = 2ul };
+                            left = { symbolic.left with sort_tag = 2ul };
+                            right = { symbolic.right with sort_tag = 2ul };
+                            right0 = { symbolic.right0 with sort_tag = 2ul };
+                            right1 = { symbolic.right1 with sort_tag = 2ul } } in
+  assert_norm ((A.reduce real).kind = 303ul);
+  assert_norm ((A.reduce { real with left = { real.left with sort_tag = 1ul } }).kind = 0ul)
 let unary_bv_request (op width:FStar.UInt32.t) : request = {
   bv_request with
   source = { empty with id = 3ul; op = op; sort_tag = 3ul; width = width; arity = 1ul; arg0 = 1ul };
