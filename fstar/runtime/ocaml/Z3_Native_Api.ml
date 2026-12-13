@@ -11,7 +11,9 @@ type operator =
   | Add | Mul | Sub | Div | IDiv | Mod | Le | Lt | Ge | Gt | ToReal
   | Rational | BvNumeral | Bvzeroextend | Bvsignextend | Bvrepeat
   | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
-  | FfNum | FfAdd | FfMul | FfNeg | FfBitsum | Opaque
+  | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
+  | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
+  | Opaque
 
 type sort_view =
   | Base of string
@@ -150,6 +152,10 @@ let operator = function
   | Z3enums.OP_BSHL -> Bvshl | Z3enums.OP_BLSHR -> Bvlshr
   | Z3enums.OP_BASHR -> Bvashr
   | Z3enums.OP_BIT2BOOL -> Bvbit2bool
+  | Z3enums.OP_BIT0 -> Bvbit0 | Z3enums.OP_BIT1 -> Bvbit1
+  | Z3enums.OP_BCOMP -> Bvcomp | Z3enums.OP_BREDOR -> Bvredor
+  | Z3enums.OP_BREDAND -> Bvredand | Z3enums.OP_CARRY -> Bvcarry
+  | Z3enums.OP_XOR3 -> Bvxor3
   | Z3enums.OP_CONST_ARRAY -> ConstArray
   | Z3enums.OP_DT_CONSTRUCTOR -> DatatypeConstructor
   | Z3enums.OP_DT_RECOGNISER | Z3enums.OP_DT_IS -> DatatypeRecognizer
@@ -321,8 +327,13 @@ let view_expression a =
       let parameters = match op with
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
-          Bvextrotateleft | Bvextrotateright ->
+          Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]
+         | Bvcomp | Bvredor | Bvredand ->
+            let arity = if op = Bvcomp then 2 else 1 in
+            if Z3native.get_domain_size c d <> arity then
+              fail "Malformed native bit-vector comparison/reduction";
+            [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]
         | Bvult | Bvule | Bvuge | Bvslt | Bvsle | Bvsgt | Bvsge ->
             if Z3native.get_domain_size c d <> 2 then fail "Malformed native bit-vector comparison";
             [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]

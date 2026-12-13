@@ -134,6 +134,8 @@ static Z3_Native_Api_operator operator_of(Z3_decl_kind kind) {
     OP(BUDIV, BVUDIV); OP(BUREM, BVUREM); OP(EXTRACT, BVEXTRACT);
     OP(CONCAT, BVCONCAT); OP(MKBV, BVMKBV); OP(ULT, BVULT); OP(ULEQ, BVULE);
     OP(ZERO_EXT, BVZEROEXTEND);
+    OP(BIT0, BVBIT0); OP(BIT1, BVBIT1); OP(BCOMP, BVCOMP);
+    OP(BREDOR, BVREDOR); OP(BREDAND, BVREDAND); OP(CARRY, BVCARRY); OP(XOR3, BVXOR3);
     OP(UGEQ, BVUGE); OP(CONST_ARRAY, CONSTARRAY); OP(DT_CONSTRUCTOR, DATATYPECONSTRUCTOR);
     OP(DT_RECOGNISER, DATATYPERECOGNIZER); OP(DT_IS, DATATYPERECOGNIZER);
     OP(DT_ACCESSOR, DATATYPEACCESSOR); OP(SEQ_CONCAT, CONCAT); OP(ADD, ADD); OP(MUL, MUL);
@@ -185,7 +187,12 @@ static std::vector<cherry_int> parameters(Z3_func_decl decl, Z3_sort range, Z3_N
     case Z3_NATIVE_API_BVAND: case Z3_NATIVE_API_BVOR: case Z3_NATIVE_API_BVXOR: case Z3_NATIVE_API_BVNOT:
     case Z3_NATIVE_API_BVADD: case Z3_NATIVE_API_BVMUL: case Z3_NATIVE_API_BVSUB: case Z3_NATIVE_API_BVNEG:
     case Z3_NATIVE_API_BVUDIV: case Z3_NATIVE_API_BVUREM: case Z3_NATIVE_API_BVNUMERAL: case Z3_NATIVE_API_BVMKBV:
+    case Z3_NATIVE_API_BVBIT0: case Z3_NATIVE_API_BVBIT1:
         return {width(range)};
+    case Z3_NATIVE_API_BVCOMP: case Z3_NATIVE_API_BVREDOR: case Z3_NATIVE_API_BVREDAND:
+        if (Z3_get_domain_size(c, decl) != (op == Z3_NATIVE_API_BVCOMP ? 2u : 1u))
+            throw NativeError("Malformed native bit-vector comparison/reduction");
+        return {width(Z3_get_domain(c, decl, 0))};
     case Z3_NATIVE_API_BVULT: case Z3_NATIVE_API_BVULE: case Z3_NATIVE_API_BVUGE:
         if (Z3_get_domain_size(c, decl) != 2)
             throw NativeError("Malformed native unsigned comparison");

@@ -52,6 +52,13 @@ let op_sge : decl_kind = 134
 let op_sdiv : decl_kind = 135
 let op_srem : decl_kind = 136
 let op_smod : decl_kind = 137
+let op_bit0 : decl_kind = 138
+let op_bit1 : decl_kind = 139
+let op_comp : decl_kind = 140
+let op_redor : decl_kind = 141
+let op_redand : decl_kind = 142
+let op_carry : decl_kind = 143
+let op_xor3 : decl_kind = 144
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 
@@ -59,6 +66,11 @@ let numeral (e:expr) : option (pos & int) =
   match e with
   | App f [] ->
     (match f.int_params with
+     | [1] ->
+       if f.range = bv_sort 1 && f.domain = [] &&
+          (f.interp = Some op_bit0 || f.interp = Some op_bit1)
+       then Some (1, (if f.interp = Some op_bit1 then 1 else 0))
+       else None
      | [width; n] ->
        if width > 0 && width <= 4096 && f.range = bv_sort width &&
           f.domain = [] && f.interp = Some op_numeral && n >= 0 && n < pow2 width
@@ -667,6 +679,88 @@ let ite_parts (e:expr) : option (expr & expr & expr) =
     if get_sort c = bool_sort && get_sort t = get_sort u &&
        f = term_ite_decl (get_sort t) then Some (c, t, u) else None
   | _ -> None
+
+type word_definition =
+  | Compare : pos -> expr -> expr -> word_definition
+  | Reduce : bool -> pos -> expr -> word_definition
+
+let word_definition_parts (e:expr) : option word_definition =
+  match e with
+  | App f args ->
+    (match f.int_params with
+     | [w] ->
+       if w <= 0 || w > 4096 || f.range <> bv_sort 1 then None
+       else (match args with
+         | [x; y] ->
+           if f.interp = Some op_comp && f.domain = [bv_sort w; bv_sort w] &&
+              get_sort x = bv_sort w && get_sort y = bv_sort w
+           then Some (Compare w x y) else None
+         | [x] ->
+           if (f.interp = Some op_redor || f.interp = Some op_redand) &&
+              f.domain = [bv_sort w] && get_sort x = bv_sort w
+           then Some (Reduce (f.interp = Some op_redand) w x) else None
+         | _ -> None)
+     | _ -> None)
+  | _ -> None
+
+let word_definition_value (number:expr -> GTot int) (d:word_definition) : GTot int =
+  match d with
+  | Compare _ x y -> if number x = number y then 1 else 0
+  | Reduce all w x ->
+    if (if all then number x = pow2 w - 1 else number x <> 0) then 1 else 0
+
+let word_definition_rewrite (e:expr) : option expr =
+  match word_definition_parts e with
+  | None -> None
+  | Some d ->
+    let guard = match d with
+      | Compare _ x y -> R.mk_eq_expr x y
+      | Reduce all w x ->
+        let eq = R.mk_eq_expr x (literal w (if all then pow2 w - 1 else 0)) in
+        if all then eq else R.mk_not_expr eq in
+    Some (App (term_ite_decl (bv_sort 1)) [guard; literal 1 1; literal 1 0])
+
+noeq type boolean_definition = {
+  carry:bool;
+  first:expr;
+  second:expr;
+  third:expr
+}
+
+let boolean_definition_parts (e:expr) : option boolean_definition =
+  match e with
+  | App f [x; y; z] ->
+    if (f.interp = Some op_carry || f.interp = Some op_xor3) &&
+       f.int_params = [] && f.range = bool_sort &&
+       f.domain = [bool_sort; bool_sort; bool_sort] &&
+       get_sort x = bool_sort && get_sort y = bool_sort && get_sort z = bool_sort
+    then Some {carry = f.interp = Some op_carry; first=x; second=y; third=z}
+    else None
+  | _ -> None
+
+let boolean_definition_value (truth:expr -> GTot bool) (d:boolean_definition) : GTot bool =
+  let x = truth d.first in
+  let y = truth d.second in
+  let z = truth d.third in
+  if d.carry then (x && y) || (x && z) || (y && z) else (x <> y) <> z
+
+let boolean_definition_expansion (d:boolean_definition) : expr =
+  if d.carry then
+    let xy = App (R.and_decl [d.first; d.second]) [d.first; d.second] in
+    let xz = App (R.and_decl [d.first; d.third]) [d.first; d.third] in
+    let yz = App (R.and_decl [d.second; d.third]) [d.second; d.third] in
+    App (R.or_decl [xy; xz; yz]) [xy; xz; yz]
+  else App BS.boolean_xor_decl [App BS.boolean_xor_decl [d.first; d.second]; d.third]
+
+let boolean_definition_rewrite (e:expr) : option expr =
+  match boolean_definition_parts e with
+  | None -> None
+  | Some d -> Some (boolean_definition_expansion d)
+
+let definition_rewrite (e:expr) : option expr =
+  match word_definition_rewrite e with
+  | Some result -> Some result
+  | None -> boolean_definition_rewrite e
 
 let ite_identity (e:expr) : option expr =
   match ite_parts e with

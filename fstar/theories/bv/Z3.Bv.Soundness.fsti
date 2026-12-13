@@ -59,6 +59,9 @@ val lemma_add_application (number:expr -> GTot int) (f:func_decl) (args:list exp
 let word_model (number:expr -> GTot int) (truth:expr -> GTot bool) : prop =
   add_model number /\
   truth R.true_expr /\ not (truth R.false_expr) /\
+  (forall (e:expr) (d:B.word_definition).
+    D.scoped [] e /\ B.word_definition_parts e == Some d ==>
+    number e == B.word_definition_value number d) /\
   (forall (e:expr) (w:pos) (args:list expr).
     D.scoped [] e /\ B.word_parts e == Some (w, args) ==>
     number e == B.bits_number (bit_values truth args)) /\
@@ -82,6 +85,9 @@ let rec truth_any (truth:expr -> GTot bool) (args:list expr) : GTot bool (decrea
 
 let boolean_model (truth:expr -> GTot bool) : prop =
   truth R.true_expr /\ not (truth R.false_expr) /\
+  (forall (e:expr) (d:B.boolean_definition).
+    D.scoped [] e /\ B.boolean_definition_parts e == Some d ==>
+    truth e == B.boolean_definition_value truth d) /\
   (forall (a:expr).
     D.scoped [] a /\ get_sort a == bool_sort ==>
     truth (R.mk_not_expr a) == not (truth a)) /\
@@ -694,6 +700,55 @@ val lemma_ite_parts (source c t u:expr)
                    D.scoped [] c /\ D.scoped [] t /\ D.scoped [] u /\
                    get_sort c == bool_sort /\ get_sort t == get_sort u /\
                    get_sort source == get_sort t)
+
+val lemma_boolean_junction (truth:expr -> GTot bool) (args:list expr)
+  : Lemma (requires boolean_model truth /\ D.scoped_args [] args /\
+                    L.for_all (fun e -> get_sort e = bool_sort) args)
+          (ensures D.scoped [] (App (R.and_decl args) args) /\
+                   D.scoped [] (App (R.or_decl args) args) /\
+                   get_sort (App (R.and_decl args) args) == bool_sort /\
+                   get_sort (App (R.or_decl args) args) == bool_sort /\
+                   truth (App (R.and_decl args) args) == truth_all truth args /\
+                   truth (App (R.or_decl args) args) == truth_any truth args)
+
+val lemma_one_bit_choice (number:expr -> GTot int) (truth:expr -> GTot bool) (c:expr)
+  : Lemma (requires word_model number truth /\ choice_model number truth /\
+                    D.scoped [] c /\ get_sort c == bool_sort)
+          (ensures (
+            let e = App (B.term_ite_decl (B.bv_sort 1)) [c; B.literal 1 1; B.literal 1 0] in
+            D.scoped [] e /\ get_sort e == B.bv_sort 1 /\
+            number e == (if truth c then 1 else 0)))
+
+val lemma_word_definition_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ choice_model number truth /\
+                   D.scoped [] e /\ B.word_definition_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == B.bv_sort 1 /\
+                   get_sort result == B.bv_sort 1 /\ number e == number result)
+
+val lemma_boolean_definition_expansion (truth:expr -> GTot bool) (d:B.boolean_definition)
+  : Lemma (requires boolean_model truth /\
+                    D.scoped [] d.B.first /\ D.scoped [] d.B.second /\ D.scoped [] d.B.third /\
+                    get_sort d.B.first == bool_sort /\ get_sort d.B.second == bool_sort /\
+                    get_sort d.B.third == bool_sort)
+          (ensures D.scoped [] (B.boolean_definition_expansion d) /\
+                   get_sort (B.boolean_definition_expansion d) == bool_sort /\
+                   truth (B.boolean_definition_expansion d) == B.boolean_definition_value truth d)
+
+val lemma_boolean_definition_rewrite (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires boolean_model truth /\ D.scoped [] e /\
+                   B.boolean_definition_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result)
+
+val lemma_definition_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
+                   (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                   (project:(s:sort -> V.value base sigma s -> GTot int))
+                   (bproject:(s:sort -> V.value base sigma s -> GTot bool)) (e result:expr)
+  : Lemma (requires D.scoped [] e /\ B.definition_rewrite e == Some result /\
+                   order_model (typed_number sigma i rho project) (typed_truth sigma i rho bproject) /\
+                   choice_model (typed_number sigma i rho project) (typed_truth sigma i rho bproject) /\
+                   word_reflection sigma i rho project /\ boolean_reflection sigma i rho bproject)
+          (ensures D.scoped [] result /\ V.evaluate sigma i [] rho e == V.evaluate sigma i [] rho result)
 
 #push-options "--fuel 4 --ifuel 2"
 val lemma_ite_identity (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)

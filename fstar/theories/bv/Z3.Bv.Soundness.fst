@@ -1093,6 +1093,168 @@ let lemma_ite_parts (source c t u:expr)
                    get_sort source == get_sort t) =
   match source with App _ _ -> () | _ -> ()
 
+#push-options "--fuel 2 --ifuel 1 --z3rlimit 10"
+private let rec lemma_junction_arguments (args:list expr)
+  : Lemma (requires L.for_all (fun e -> get_sort e = bool_sort) args)
+          (ensures BS.boolean_args args) (decreases args) =
+  match args with [] -> () | _ :: rest -> lemma_junction_arguments rest
+
+private let lemma_boolean_triple (x y z:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ D.scoped [] z /\
+                    get_sort x == bool_sort /\ get_sort y == bool_sort /\ get_sort z == bool_sort)
+          (ensures D.scoped_args [] [x; y; z] /\
+                   L.for_all (fun e -> get_sort e = bool_sort) [x; y; z]) =
+  assert (D.scoped_args [] [z]);
+  assert (D.scoped_args [] [y; z]);
+  assert (L.for_all (fun e -> get_sort e = bool_sort) [z]);
+  assert (L.for_all (fun e -> get_sort e = bool_sort) [y; z])
+
+let lemma_boolean_junction (truth:expr -> GTot bool) (args:list expr)
+  : Lemma (requires boolean_model truth /\ D.scoped_args [] args /\
+                    L.for_all (fun e -> get_sort e = bool_sort) args)
+          (ensures D.scoped [] (App (R.and_decl args) args) /\
+                   D.scoped [] (App (R.or_decl args) args) /\
+                   get_sort (App (R.and_decl args) args) == bool_sort /\
+                   get_sort (App (R.or_decl args) args) == bool_sort /\
+                   truth (App (R.and_decl args) args) == truth_all truth args /\
+                   truth (App (R.or_decl args) args) == truth_any truth args) =
+  lemma_junction_arguments args;
+  BR.lemma_boolean_arguments_match args;
+  let law : squash (forall (es:list expr).
+    D.scoped_args [] es /\ L.for_all (fun e -> get_sort e = bool_sort) es ==>
+    truth (App (R.and_decl es) es) == truth_all truth es /\
+    truth (App (R.or_decl es) es) == truth_any truth es) = () in
+  let _ = FStar.Classical.Sugar.forall_elim args law in ()
+#pop-options
+
+#push-options "--fuel 4 --ifuel 1 --z3rlimit 10"
+let lemma_one_bit_choice (number:expr -> GTot int) (truth:expr -> GTot bool) (c:expr)
+  : Lemma (requires word_model number truth /\ choice_model number truth /\
+                    D.scoped [] c /\ get_sort c == bool_sort)
+          (ensures (
+            let e = App (B.term_ite_decl (B.bv_sort 1)) [c; B.literal 1 1; B.literal 1 0] in
+            D.scoped [] e /\ get_sort e == B.bv_sort 1 /\
+            number e == (if truth c then 1 else 0))) =
+  lemma_literal number truth 1 1;
+  lemma_literal number truth 1 0
+#pop-options
+
+#push-options "--fuel 4 --ifuel 1 --z3rlimit 10"
+private let lemma_equality_shape (x y:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == get_sort y)
+          (ensures D.scoped [] (R.mk_eq_expr x y) /\ get_sort (R.mk_eq_expr x y) == bool_sort) =
+  V.lemma_sort_eq (get_sort x) (get_sort x);
+  V.lemma_sort_eq (get_sort y) (get_sort x)
+#pop-options
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+let lemma_word_definition_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ choice_model number truth /\
+                    D.scoped [] e /\ B.word_definition_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == B.bv_sort 1 /\
+                   get_sort result == B.bv_sort 1 /\ number e == number result) =
+  match e with
+  | App _ _ ->
+    let d = Some?.v (B.word_definition_parts e) in
+    assert (get_sort e == B.bv_sort 1);
+    assert (number e == B.word_definition_value number d);
+    (match d with
+     | B.Compare w x y ->
+       assert (D.scoped [] x /\ D.scoped [] y);
+       assert (get_sort x == B.bv_sort w /\ get_sort y == B.bv_sort w);
+       let c = R.mk_eq_expr x y in
+       lemma_equality_shape x y;
+       assert (D.scoped [] c /\ get_sort c == bool_sort);
+       assert (truth c == (number x = number y));
+       assert (result == App (B.term_ite_decl (B.bv_sort 1)) [c; B.literal 1 1; B.literal 1 0]);
+       lemma_one_bit_choice number truth c
+     | B.Reduce all w x ->
+       let n = if all then pow2 w - 1 else 0 in
+       lemma_literal number truth w n;
+       assert (D.scoped [] x /\ get_sort x == B.bv_sort w);
+       let eq = R.mk_eq_expr x (B.literal w n) in
+       lemma_equality_shape x (B.literal w n);
+       assert (D.scoped [] eq /\ get_sort eq == bool_sort);
+       assert (truth eq == (number x = n));
+       let c = if all then eq else R.mk_not_expr eq in
+       assert (D.scoped [] c /\ get_sort c == bool_sort);
+       assert (truth c == (if all then number x = n else number x <> n));
+       assert (result == App (B.term_ite_decl (B.bv_sort 1)) [c; B.literal 1 1; B.literal 1 0]);
+       lemma_one_bit_choice number truth c)
+  | _ -> ()
+
+#push-options "--fuel 4"
+let lemma_boolean_definition_expansion (truth:expr -> GTot bool) (d:B.boolean_definition)
+  : Lemma (requires boolean_model truth /\
+                    D.scoped [] d.B.first /\ D.scoped [] d.B.second /\ D.scoped [] d.B.third /\
+                    get_sort d.B.first == bool_sort /\ get_sort d.B.second == bool_sort /\
+                    get_sort d.B.third == bool_sort)
+          (ensures D.scoped [] (B.boolean_definition_expansion d) /\
+                   get_sort (B.boolean_definition_expansion d) == bool_sort /\
+                   truth (B.boolean_definition_expansion d) == B.boolean_definition_value truth d) =
+    let x = d.B.first in
+    let y = d.B.second in
+    let z = d.B.third in
+    let result = B.boolean_definition_expansion d in
+    if d.B.carry then (
+      let xy = App (R.and_decl [x; y]) [x; y] in
+      let xz = App (R.and_decl [x; z]) [x; z] in
+      let yz = App (R.and_decl [y; z]) [y; z] in
+      lemma_boolean_junction truth [x; y];
+      lemma_boolean_junction truth [x; z];
+      lemma_boolean_junction truth [y; z];
+      assert_norm (truth_all truth [x; y] == (truth x && truth y) /\
+                   truth_all truth [x; z] == (truth x && truth z) /\
+                   truth_all truth [y; z] == (truth y && truth z));
+      assert (truth xy == (truth x && truth y) /\
+              truth xz == (truth x && truth z) /\
+              truth yz == (truth y && truth z)) by (
+        FStar.Tactics.V2.Bare.set_options "--fuel 0 --ifuel 0 --using_facts_from Prims";
+        FStar.Tactics.V2.Bare.smt ());
+      lemma_boolean_triple xy xz yz;
+      lemma_boolean_junction truth [xy; xz; yz];
+      assert (truth result == truth_any truth [xy; xz; yz]);
+      assert_norm (truth_any truth [xy; xz; yz] == (truth xy || truth xz || truth yz));
+      assert (truth result == B.boolean_definition_value truth d) by (
+        FStar.Tactics.V2.norm [delta_only [`%B.boolean_definition_value]];
+        FStar.Tactics.V2.Bare.set_options "--fuel 0 --ifuel 0 --using_facts_from Prims";
+        FStar.Tactics.V2.Bare.smt ()))
+    else (
+      let xy = App BS.boolean_xor_decl [x; y] in
+      assert (D.scoped [] xy /\ get_sort xy == bool_sort);
+      assert (truth xy == (truth x <> truth y));
+      assert (truth result == (truth xy <> truth z)))
+#pop-options
+
+let lemma_boolean_definition_rewrite (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires boolean_model truth /\ D.scoped [] e /\
+                    B.boolean_definition_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result) =
+  match e with
+  | App _ [x; y; z] ->
+    let d = Some?.v (B.boolean_definition_parts e) in
+    assert (D.scoped [] x /\ D.scoped [] y /\ D.scoped [] z);
+    assert (get_sort x == bool_sort /\ get_sort y == bool_sort /\ get_sort z == bool_sort);
+    assert (d.B.first == x /\ d.B.second == y /\ d.B.third == z);
+    assert (truth e == B.boolean_definition_value truth d);
+    lemma_boolean_definition_expansion truth d
+  | _ -> ()
+
+let lemma_definition_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
+                    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                    (project:(s:sort -> V.value base sigma s -> GTot int))
+                    (bproject:(s:sort -> V.value base sigma s -> GTot bool)) (e result:expr)
+  : Lemma (requires D.scoped [] e /\ B.definition_rewrite e == Some result /\
+                    order_model (typed_number sigma i rho project) (typed_truth sigma i rho bproject) /\
+                    choice_model (typed_number sigma i rho project) (typed_truth sigma i rho bproject) /\
+                    word_reflection sigma i rho project /\ boolean_reflection sigma i rho bproject)
+          (ensures D.scoped [] result /\ V.evaluate sigma i [] rho e == V.evaluate sigma i [] rho result) =
+  if Some? (B.word_definition_rewrite e) then
+    lemma_word_definition_rewrite (typed_number sigma i rho project) (typed_truth sigma i rho bproject) e result
+  else lemma_boolean_definition_rewrite (typed_truth sigma i rho bproject) e result
+#pop-options
+
 #push-options "--fuel 4 --ifuel 2"
 let lemma_ite_identity (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\
@@ -1171,6 +1333,9 @@ let lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
       lemma_mixed_comparison number truth a b result
     else lemma_mixed_comparison number truth b a result;
     let width, n = if Some? (B.numeral a) then Some?.v (B.numeral a) else Some?.v (B.numeral b) in
+    if Some? (B.numeral a) then lemma_numeral_parts number truth a width n
+    else lemma_numeral_parts number truth b width n;
+    assert (get_sort a == B.bv_sort width /\ get_sort b == B.bv_sort width);
     assert (e == R.mk_eq_expr a b);
     assert (truth e == (number a = number b))
   | _ -> ()

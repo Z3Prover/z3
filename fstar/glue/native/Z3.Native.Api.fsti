@@ -18,6 +18,7 @@ type operator =
   | Bvzeroextend | Bvsignextend | Bvrepeat
   | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
+  | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
   | Opaque
 
 noeq

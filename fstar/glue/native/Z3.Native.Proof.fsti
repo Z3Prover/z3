@@ -146,6 +146,10 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Bvextrotateleft -> Some BV.op_ext_rotate_left
   | N.Bvextrotateright -> Some BV.op_ext_rotate_right
   | N.BvNumeral -> Some BV.op_numeral
+  | N.Bvbit0 -> Some BV.op_bit0 | N.Bvbit1 -> Some BV.op_bit1
+  | N.Bvcomp -> Some BV.op_comp | N.Bvredor -> Some BV.op_redor
+  | N.Bvredand -> Some BV.op_redand | N.Bvcarry -> Some BV.op_carry
+  | N.Bvxor3 -> Some BV.op_xor3
   | N.FfNum -> Some FF.op_ff_num | N.FfAdd -> Some FF.op_ff_add
   | N.FfMul -> Some FF.op_ff_mul | N.FfNeg -> Some FF.op_ff_neg
   | N.FfBitsum -> Some FF.op_ff_bitsum

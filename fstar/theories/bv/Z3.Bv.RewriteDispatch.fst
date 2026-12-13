@@ -36,7 +36,9 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     Slice.guard_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     BV.word_reflection sigma i rho project /\ BV.boolean_reflection sigma i rho bproject)
           (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b) =
-  if B.word_rewrite a = Some b then BV.lemma_word_rewrite_typed sigma i rho project bproject a b
+  if B.definition_rewrite a = Some b then BV.lemma_definition_rewrite_typed sigma i rho project bproject a b
+  else if B.definition_rewrite b = Some a then BV.lemma_definition_rewrite_typed sigma i rho project bproject b a
+  else if B.word_rewrite a = Some b then BV.lemma_word_rewrite_typed sigma i rho project bproject a b
   else if B.word_rewrite b = Some a then BV.lemma_word_rewrite_typed sigma i rho project bproject b a
   else if B.equivalent a b then BV.lemma_equivalent_typed sigma i rho project a b
   else if B.division_rewrite a = Some b then

@@ -325,6 +325,85 @@ let lemma_bridge_cases () : Lemma True =
     (binary 8 BV.op_sdiv (variable 8 "s") (num 8 0))
     (choice 8 (sign_test 8 6 (variable 8 "s")) (num 8 1) (num 8 255))))
 
+let bit_alias (one:bool) : expr =
+  App { decl_name = if one then "bit1" else "bit0"; domain = []; range = BV.bv_sort 1;
+        interp = Some (if one then BV.op_bit1 else BV.op_bit0); int_params = [1] } []
+
+let word_definition (w:pos) (op:decl_kind) (args:list expr) : expr =
+  App { decl_name = "word-definition"; domain = FStar.List.Tot.map (fun _ -> BV.bv_sort w) args;
+        range = BV.bv_sort 1; interp = Some op; int_params = [w] } args
+
+let comparison_source (w:pos) : expr =
+  word_definition w BV.op_comp [variable w "definition-a"; variable w "definition-b"]
+
+let comparison_target (w:pos) (swapped:bool) : expr =
+  choice 1 (R.mk_eq_expr (variable w "definition-a") (variable w "definition-b"))
+    (num 1 (if swapped then 0 else 1)) (num 1 (if swapped then 1 else 0))
+
+let reduction_source (w:pos) (all:bool) : expr =
+  word_definition w (if all then BV.op_redand else BV.op_redor) [variable w "definition-a"]
+
+let reduction_target (w:pos) (all:bool) : expr =
+  let eq = R.mk_eq_expr (variable w "definition-a") (num w (if all then pow2 w - 1 else 0)) in
+  choice 1 (if all then eq else R.mk_not_expr eq) (num 1 1) (num 1 0)
+
+let boolean_variable (name:string) : expr =
+  App { decl_name = name; domain = []; range = bool_sort; interp = None; int_params = [] } []
+
+let full_adder (carry:bool) : expr =
+  App { decl_name = if carry then "carry" else "xor3";
+        domain = [bool_sort; bool_sort; bool_sort]; range = bool_sort;
+        interp = Some (if carry then BV.op_carry else BV.op_xor3); int_params = [] }
+    [boolean_variable "p"; boolean_variable "q"; boolean_variable "c"]
+
+let full_adder_target (carry:bool) : expr =
+  let p = boolean_variable "p" in let q = boolean_variable "q" in let c = boolean_variable "c" in
+  if carry then
+    let pq = App (R.and_decl [p; q]) [p; q] in
+    let pc = App (R.and_decl [p; c]) [p; c] in
+    let qc = App (R.and_decl [q; c]) [q; c] in
+    App (R.or_decl [pq; pc; qc]) [pq; pc; qc]
+  else App Z3.Bool.Syntax.boolean_xor_decl [App Z3.Bool.Syntax.boolean_xor_decl [p; q]; c]
+
+let changed_definition (e:expr) (f:func_decl) : expr =
+  match e with App _ args -> App f args | _ -> e
+
+let definition_cases (w:pos) : bool =
+  C.check (comparison_source w) (comparison_target w false) &&
+  C.check (comparison_target w false) (comparison_source w) &&
+  C.check (reduction_source w false) (reduction_target w false) &&
+  C.check (reduction_source w true) (reduction_target w true) &&
+  not (C.check (comparison_source w) (comparison_target w true)) &&
+  not (C.check (reduction_source w true)
+    (choice 1 (R.mk_eq_expr (variable w "definition-a") (num w (pow2 w - 1)))
+      (num 1 0) (num 1 1)))
+
+let definition_metadata_cases () : bool =
+  let a = comparison_source 8 in let f = App?.decl a in
+  let c = full_adder true in let g = App?.decl c in
+  let b = bit_alias true in
+  not (C.check (changed_definition a {f with int_params=[8; 0]}) (comparison_target 8 false)) &&
+  not (C.check (changed_definition a {f with range=BV.bv_sort 8}) (comparison_target 8 false)) &&
+  not (C.check (changed_definition a {f with interp=None; decl_name="bvcomp"}) (comparison_target 8 false)) &&
+  not (C.check (word_definition 8 BV.op_comp [variable 8 "definition-a"]) (num 1 1)) &&
+  not (C.check (word_definition 8 BV.op_redor [Var 0 (BV.bv_sort 8)]) (reduction_target 8 false)) &&
+  not (C.check (changed_definition c {g with int_params=[0]}) (full_adder_target true)) &&
+  not (C.check (changed_definition c {g with interp=None}) (full_adder_target true)) &&
+  not (C.check (changed_definition b {(App?.decl b) with int_params=[8]; range=BV.bv_sort 8}) (num 8 1))
+
+let lemma_definition_cases () : Lemma True =
+  assert_norm (definition_cases 1);
+  assert_norm (definition_cases 8);
+  assert_norm (definition_cases 65);
+  assert_norm (definition_cases 256);
+  assert_norm (C.check (bit_alias false) (num 1 0));
+  assert_norm (C.check (bit_alias true) (num 1 1));
+  assert_norm (not (C.check (bit_alias true) (num 1 0)));
+  assert_norm (C.check (full_adder true) (full_adder_target true));
+  assert_norm (C.check (full_adder false) (full_adder_target false));
+  assert_norm (not (C.check (full_adder true) (full_adder_target false)));
+  assert_norm (definition_metadata_cases ())
+
 fn test_linear_engine ()
   requires emp
   ensures emp
@@ -337,6 +416,7 @@ fn test_linear_engine ()
   lemma_signed_foundations ();
   lemma_signed_concat_cases ();
   lemma_bridge_cases ();
+  lemma_definition_cases ();
   let collected = check_bitvector_rewrite (add 4 x x) (binary 4 BV.op_mul (num 4 2) x);
   assert (pure collected);
   let cancelled = check_bitvector_rewrite (binary 4 BV.op_sub (add 4 x y) y) x;

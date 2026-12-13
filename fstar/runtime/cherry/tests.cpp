@@ -968,6 +968,39 @@ bool structured_native_sorts(z3::context& context, z3::expr const& proof) {
         expect(context.uninterpreted_sort(name), "U");
     return ok;
 }
+
+bool native_word_definitions(z3::context& context, z3::expr const& proof) {
+    auto formulas = context.parse_string(R"(
+      (declare-const a (_ BitVec 65))
+      (declare-const b (_ BitVec 65))
+      (assert (= bit0 #b0))
+      (assert (= bit1 #b1))
+      (assert (= (bvcomp a b) #b1))
+      (assert (= (bvredor a) #b1))
+      (assert (= (bvredand a) #b1))
+    )");
+    for (unsigned index = 0; index < formulas.size(); ++index) {
+        auto value = formulas[index].arg(0);
+        auto inputs = list<Prims_list__ast_Cons_s>({value});
+        auto marshaled = Z3_Native_Cherry_marshal(inputs, proof);
+        checker_drop_asts(inputs);
+        auto const& doc = *reinterpret_cast<Z3_Document_Syntax_document_Mk_document_s const*>(marshaled.document);
+        auto expression = reinterpret_cast<Prims_list__expr_Cons_s*>(doc.assertions)->hd;
+        auto const& decl = reinterpret_cast<Z3_Ast_Syntax_expr_App_s const*>(expression)->decl;
+        std::vector<std::string> parameters;
+        each<Prims_list__int_Cons_s>(decl.int_params, [&](auto n) { parameters.push_back(integer(n)); });
+        bool ok = decl.interp.tag == FSTAR_PERVASIVES_NATIVE_SOME__INT &&
+            cherry_int_eq(decl.interp.val.Some, z(138 + index)) &&
+            parameters == std::vector<std::string>{index < 2 ? "1" : "65"} &&
+            sort_shape(decl.range, 8) == "BV1";
+        checker_drop_marshaled(marshaled);
+        if (!ok) {
+            std::cerr << "native bit-vector definition metadata failed at " << index << '\n';
+            return false;
+        }
+    }
+    return true;
+}
 }
 
 int main() {
@@ -987,7 +1020,7 @@ int main() {
         return 1;
     auto proof = solver.proof();
     checker::NativeSession session(context);
-    if (!structured_native_sorts(context, proof))
+    if (!structured_native_sorts(context, proof) || !native_word_definitions(context, proof))
         return 1;
     {
         // The native parameter walks of an LP context (Z3.Native.Proof.marshal_parameters and parameter_expressions) at the

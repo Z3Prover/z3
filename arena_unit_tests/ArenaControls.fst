@@ -735,6 +735,109 @@ fn run (index:I.t)
       let b = T.num 8 0;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2174 -> {
+      let a = T.bit_alias false;
+      let b = T.num 1 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2175 -> {
+      let a = T.bit_alias true;
+      let b = T.num 1 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2176 -> {
+      let a = T.bit_alias true;
+      let b = T.num 1 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2177 -> {
+      let a = T.comparison_source 65;
+      let b = T.comparison_target 65 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2178 -> {
+      let a = T.comparison_source 256;
+      let b = T.comparison_target 256 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2179 -> {
+      let a = T.reduction_source 256 false;
+      let b = T.reduction_target 256 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2180 -> {
+      let a = T.reduction_source 65 true;
+      let b = T.reduction_target 65 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2181 -> {
+      let a = T.full_adder true;
+      let b = T.full_adder_target true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2182 -> {
+      let a = T.full_adder false;
+      let b = T.full_adder_target false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2183 -> {
+      let a = T.full_adder true;
+      let b = T.full_adder_target false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2184 -> {
+      let e = T.comparison_source 8;
+      let a = T.changed_definition e {(App?.decl e) with interp=None; decl_name="bvcomp"};
+      let b = T.comparison_target 8 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2185 -> {
+      let e = T.comparison_source 8;
+      let a = T.changed_definition e {(App?.decl e) with range=B.bv_sort 8};
+      let b = T.comparison_target 8 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2186 -> {
+      let e = T.comparison_source 8;
+      let a = T.changed_definition e {(App?.decl e) with int_params=[8; 0]};
+      let b = T.comparison_target 8 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2187 -> {
+      let a = T.word_definition 8 B.op_comp [T.variable 8 "definition-a"];
+      let b = T.num 1 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2188 -> {
+      let e = T.full_adder true;
+      let a = T.changed_definition e {(App?.decl e) with int_params=[0]};
+      let b = T.full_adder_target true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2189 -> {
+      let e = T.full_adder true;
+      let a = T.changed_definition e {(App?.decl e) with interp=None};
+      let b = T.full_adder_target true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2190 -> {
+      let e = T.bit_alias true;
+      let a = T.changed_definition e {(App?.decl e) with int_params=[8]; range=B.bv_sort 8};
+      let b = T.num 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2191 -> {
+      let a = T.word_definition 8 B.op_redor [T.variable 65 "definition-a"];
+      let b = T.reduction_target 8 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2192 -> {
+      let e = T.full_adder true;
+      let a = App {(App?.decl e) with domain=[bool_sort; bool_sort]}
+        [T.boolean_variable "p"; T.boolean_variable "q"];
+      let b = T.full_adder_target true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
