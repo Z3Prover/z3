@@ -183,6 +183,11 @@ of a spine; that `cofTargets` preserves it is not yet proved.
 `ClosureUnion.lean` takes the first step: the union constructors
 (`mk_union_core`, `mk_union`) and `Σ*` in front of a union (`appendFs`) keep
 the union atoms in the classes the refined invariant allows.
+`ClosureSeam.lean` prepares the next step, appending to a chain
+(`mk_re_append`): the concatenations of the normal form are right-nested,
+appending to a chain refolds element by element, and block splits survive
+each thing `mk_re_concat` may do at a seam (deletion, absorption, the `Σ⁺`
+merge, an unroll). The junction lemma that combines these is not proved yet.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).
