@@ -21,7 +21,9 @@ Revision History:
 #include "util/hashtable.h"
 #include "util/region.h"
 #include "ast/bv_decl_plugin.h"
-#include "ast/rewriter/rewriter.h"
+#include "ast/act_cache.h"
+#include "ast/arena/app_rewriter.h"
+#include "ast/rewriter/rewriter_types.h"
 
 /**
    \brief Functor used to maximize the amount of shared terms in an expression.
@@ -37,7 +39,7 @@ Revision History:
    \warning This class uses an opportunistic heuristic to maximize sharing.
    There is no guarantee that the optimal expression will be produced.
 */
-class maximize_ac_sharing : public default_rewriter_cfg {
+class maximize_ac_sharing {
     
     struct entry {
         func_decl * m_decl;
@@ -96,6 +98,7 @@ public:
     void pop_scope(unsigned num_scopes);
     void reset();
     void translate(maximize_ac_sharing const& src, ast_translation& tr);
+    bool is_target(func_decl* f, unsigned n);
     br_status reduce_app(func_decl* f, unsigned n, expr * const* args, expr_ref& result, proof_ref& result_pr);
 
 };
@@ -107,6 +110,10 @@ protected:
     bool is_numeral(expr * n) const override;
 public:
     maximize_bv_sharing(ast_manager & m);
+    bool is_target(app* a) {
+        return a->get_family_id() == m_util.get_family_id() &&
+            maximize_ac_sharing::is_target(a->get_decl(), a->get_num_args());
+    }
     br_status reduce_app(func_decl* f, unsigned n, expr* const* args, expr_ref& result, proof_ref& result_pr) {
         if (f->get_family_id() != m_util.get_family_id())
             return BR_FAILED;
@@ -114,13 +121,18 @@ public:
     }
 };
 
-class maximize_bv_sharing_rw : public rewriter_tpl<maximize_bv_sharing> {
+class maximize_bv_sharing_rw {
     maximize_bv_sharing m_cfg;
+    arena::app_rewriter m_rewriter;
+    act_cache m_unchanged, m_unchanged_proofs;
+    unsigned m_steps = 0;
+    bool const m_proofs;
 public:
-    maximize_bv_sharing_rw(ast_manager& m):
-        rewriter_tpl<maximize_bv_sharing>(m, m.proofs_enabled(), m_cfg),
-        m_cfg(m)
-    {} 
+    explicit maximize_bv_sharing_rw(ast_manager& m);
+    ast_manager& m() const { return m_rewriter.m(); }
+    void operator()(expr* term, expr_ref& result, proof_ref& pr);
+    void operator()(expr* term, expr_ref& result) { proof_ref pr(m()); operator()(term, result, pr); }
+    unsigned get_num_steps() const { return m_steps; }
     void push_scope() { m_cfg.push_scope(); }
     void pop_scope(unsigned n) { m_cfg.pop_scope(n); }
     void reset() { m_cfg.reset(); }

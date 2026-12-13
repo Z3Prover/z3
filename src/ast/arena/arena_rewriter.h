@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 #pragma once
 
 #include "ast/ast.h"
+#include "ast/arena/app_rewriter.h"
 #include "ast/arena/rewrite_arena.h"
 #include "ast/arena/query_lookahead.h"
 #include "util/params.h"
@@ -22,6 +23,9 @@ class certified_rewriter_plugin;
 class arena_rewriter {
     friend class rewrite_session;
     friend class solve_eqs_arena;
+    friend class app_rewriter;
+    struct app_policy {};
+    arena_rewriter(ast_manager& m, app_policy, app_rewriter::reducer reduce);
     scoped_ptr<rewrite_arena> m_owned_arena;
     struct imp;
     scoped_ptr<imp> m_imp;

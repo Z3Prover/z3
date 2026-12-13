@@ -10,6 +10,7 @@ on:
       - 'src/ast/simplifiers/rewriter_simplifier.h'
       - 'src/ast/simplifiers/CMakeLists.txt'
       - 'src/ast/rewriter/th_rewriter.*'
+      - 'src/ast/rewriter/maximize_ac_sharing.*'
       - 'src/ast/rewriter/CMakeLists.txt'
       - 'src/ast/rewriter/bv_linear_form.h'
       - 'src/ast/rewriter/bit_blaster/**'
@@ -17,6 +18,10 @@ on:
       - 'src/tactic/core/simplify_tactic.*'
       - 'src/test/*arena*'
       - 'src/test/bv_canonical_sums.cpp'
+      - 'src/test/simplifier.cpp'
+      - 'src/test/flatten_clauses.cpp'
+      - 'src/test/seq_eq_facet.cpp'
+      - 'src/test/main.cpp'
       - 'src/test/CMakeLists.txt'
       - 'fstar/glue/arena/**'
       - 'fstar/tools/build_arena_pilot.py'
@@ -62,7 +67,9 @@ jobs:
       - name: Native quality, rollback and proof regressions
         run: |
           build/test-arena-core
-          build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion bv_canonical_sums
+          build/test-z3 /j:2 rewrite_arena arena_rewriter arena_bv_sharing arena_seq_rewriter \
+            arena_theory_plugins arena_certified_expansion bv_canonical_sums simplifier \
+            flatten_clauses seq_eq_facet
       - name: Public tactic and strict admission gate
         env:
           PYTHONPATH: examples/python:build/python
@@ -136,8 +143,8 @@ jobs:
           set -euo pipefail
           cd build
           ./test-arena-core
-          ./test-z3 /j:2 rewrite_arena arena_rewriter arena_seq_rewriter \
-            arena_theory_plugins arena_certified_expansion bv_canonical_sums 2>&1 | tee arena-sanitizer.log
+          ./test-z3 /j:2 rewrite_arena arena_rewriter arena_bv_sharing arena_seq_rewriter \
+            arena_theory_plugins arena_certified_expansion bv_canonical_sums simplifier 2>&1 | tee arena-sanitizer.log
       - name: Preserve sanitizer diagnostics
         if: always()
         uses: actions/upload-artifact@v4

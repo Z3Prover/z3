@@ -68,6 +68,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     expr_dependency_ref used_dependencies;
     bool flat_and_or = false, order_eq = false;
     scoped_ptr<ast_rewriter> ast_backend;
+    app_rewriter::reducer app_reduce;
     ast_rewriter& ast();
     void reset_cache();
     ~imp();
@@ -77,9 +78,10 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
             throw std::logic_error("arena query reachability or current version mismatch");
     }
 
-    imp(rewrite_arena& arena, params_ref const& params):
+    imp(rewrite_arena& arena, params_ref const& params, app_rewriter::reducer reduce = {}):
         arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params), query_roots(manager),
-        lookahead(b, this->params), used_dependencies(manager) {
+        lookahead(b, this->params), used_dependencies(manager), app_reduce(std::move(reduce)) {
+        if (app_reduce) return;
         register_plugin(alloc(basic_rewriter, b, params));
         register_plugin(alloc(arith_rewriter, b, params));
         register_plugin(alloc(bv_rewriter, b, params));
@@ -124,6 +126,18 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     void register_plugin(rewriter_plugin* p) { register_plugin(p, plugins); }
     void register_certified_plugin(certified_rewriter_plugin* p) { register_plugin(p, certified_plugins); }
     br_status reduce(node_id n, node_id& result, symbol& rule, proof_trace* trace = nullptr, unsigned* reason = nullptr) {
+        if (app_reduce) {
+            expr_ref input = bridge.export_expr(n);
+            expr_ref output(manager);
+            proof_ref pr(manager);
+            if (!app_reduce(to_app(input.get()), output, pr)) return BR_FAILED;
+            if (!output || input->get_sort() != output->get_sort())
+                throw std::invalid_argument("arena application reducer must preserve sorts");
+            result = bridge.import_expr(output);
+            rule = symbol("arena-app-rewrite");
+            if (trace && reason) *reason = pr ? trace->given(pr) : trace->rewrite(n, result, rule);
+            return BR_DONE;
+        }
         if (params.get_bool("arena_lookahead", false) && !params.get_bool("arena_query_lookahead", false) &&
             arena.get_kind(n) == AST_APP) {
             if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
@@ -184,6 +198,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         update_basic();
     }
     bool flat_assoc(func_decl* f) const {
+        if (app_reduce) return false;
         if (!poly_rewriter_params(params).flat()) return false;
         auto fid = f->get_family_id();
         auto k = f->get_decl_kind();
@@ -193,6 +208,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         return false;
     }
     void step(unsigned& steps) {
+        if (app_reduce) { ++steps; return; }
         rewriter_params p(params);
         if (memory::get_allocation_size() > megabytes_to_bytes(p.max_memory()))
             throw rewriter_exception(Z3_MAX_MEMORY_MSG);
@@ -464,7 +480,7 @@ struct arena_rewriter::imp::ast_rewriter {
                 unsigned count = a.num_args(source);
                 if (f.next < count) {
                     unsigned index = f.next++;
-                    bool annotation_child = request.annotation || (kind == AST_QUANTIFIER && index &&
+                    bool annotation_child = request.annotation || (kind == AST_QUANTIFIER && index && !config.app_reduce &&
                         !rewriter_params(config.params).rewrite_patterns());
                     unsigned scope = request.scope;
                     if (kind == AST_QUANTIFIER) {
@@ -475,6 +491,12 @@ struct arena_rewriter::imp::ast_rewriter {
                     push({a.arg(source, index), scope, depth, annotation_child});
                     continue;
                 }
+                if (config.app_reduce && kind == AST_QUANTIFIER && !proofs) {
+                    bool changed = false;
+                    for (unsigned i = 0; i < count; ++i)
+                        changed |= values[f.base + i].node != a.arg(source, i);
+                    if (!changed) { finish({source}); continue; }
+                }
                 sbuffer<node_id, 3> args;
                 sbuffer<unsigned, 3> reasons;
                 unsigned patterns = kind == AST_QUANTIFIER ? a.num_patterns(source) : 0;
@@ -483,9 +505,10 @@ struct arena_rewriter::imp::ast_rewriter {
                 for (unsigned i = 0; i < count; ++i) {
                     auto v = values[f.base + i];
                     changed |= v.node != a.arg(source, i);
-                    if (kind == AST_QUANTIFIER && i && i <= patterns) {
-                        if (!b.is(v.node, pattern_family_id, OP_PATTERN)) { changed = true; continue; }
-                        ++kept_patterns;
+                    if (kind == AST_QUANTIFIER && i) {
+                        if ((i <= patterns || config.app_reduce) &&
+                            !b.is(v.node, pattern_family_id, OP_PATTERN)) { changed = true; continue; }
+                        if (i <= patterns) ++kept_patterns;
                     }
                     args.push_back(v.node);
                     reasons.push_back(v.reason);
@@ -503,7 +526,9 @@ struct arena_rewriter::imp::ast_rewriter {
                         prefix = trace.add(proof_trace::kind::quantifier, source, current, 1, &body);
                     }
                 }
-                if (request.annotation) { finish({current, prefix}); continue; }
+                if (request.annotation || (config.app_reduce && kind == AST_QUANTIFIER)) {
+                    finish({current, prefix}); continue;
+                }
                 if (kind == AST_QUANTIFIER) {
                     auto result = config.reduce_quantifier(current, proofs ? &trace : nullptr, prefix);
                     finish({result, prefix});
@@ -569,7 +594,7 @@ struct arena_rewriter::imp::ast_rewriter {
             ~cache_scope() { if (!committed) owner.rollback_cache(mark); }
         } updates{*this, cache_trail.size()};
         auto it = cache.find(term);
-        if (it != cache.end()) {
+        if (!config.app_reduce && it != cache.end()) {
             config.used_dependencies = config.manager.mk_join(config.used_dependencies, it->second.dependency);
             result = it->second.result;
             pr = it->second.proof;
@@ -579,8 +604,21 @@ struct arena_rewriter::imp::ast_rewriter {
         }
         auto root = config.bridge.import_expr(input);
         config.arena.add_root(root);
+        node_set app_cache;
+        if (config.app_reduce) {
+            // Discount import pins before callback/proof ASTs add references.
+            for (unsigned i = 0; i < config.bridge.num_imported(); ++i) {
+                auto* source = config.bridge.original(i);
+                unsigned pins = 2 + static_cast<unsigned>(is_quantifier(source));
+                if (source != input.get() &&
+                    (is_quantifier(source) || (is_app(source) && to_app(source)->get_num_args())) &&
+                    source->get_ref_count() > pins + 1)
+                    app_cache.insert(config.bridge.imported_node(i));
+            }
+        }
         normalization work(*this, proofs);
         work.prepare(count, args);
+        if (config.app_reduce) work.ready.erase(root.index);
         unsigned imported = config.bridge.num_imported();
         auto normalized = work.normalize(root);
         config.check_state();
@@ -592,7 +630,10 @@ struct arena_rewriter::imp::ast_rewriter {
             auto found = work.memo.find({config.bridge.imported_node(i), 0, unbounded, false});
             if (found == work.memo.end() || cache.contains(source)) continue;
             unsigned pins = 1 + 2 * static_cast<unsigned>(source == input.get());
-            if (!rewriter_params(config.params).cache_all() && source->get_ref_count() <= pins + 1) continue;
+            if (config.app_reduce) {
+                if (!app_cache.contains(config.bridge.imported_node(i))) continue;
+            }
+            else if (!rewriter_params(config.params).cache_all() && source->get_ref_count() <= pins + 1) continue;
             expr_ref cached_result = config.bridge.export_expr(found->second.node);
             proof_ref cached_proof = proofs ? work.trace.extract(found->second.reason) : proof_ref(config.manager);
             cache_trail.push_back(source);
@@ -647,6 +688,10 @@ arena_rewriter::imp::ast_rewriter& arena_rewriter::imp::ast() {
 void arena_rewriter::imp::reset_cache() { if (ast_backend) ast_backend->invalidate(); }
 arena_rewriter::arena_rewriter(ast_manager& m, params_ref const& params):
     m_owned_arena(alloc(rewrite_arena, m)), m_imp(alloc(imp, *m_owned_arena, params)) {
+    m_owned_arena->set_statistics(&m_imp->counters);
+}
+arena_rewriter::arena_rewriter(ast_manager& m, app_policy, app_rewriter::reducer reduce):
+    m_owned_arena(alloc(rewrite_arena, m)), m_imp(alloc(imp, *m_owned_arena, params_ref(), std::move(reduce))) {
     m_owned_arena->set_statistics(&m_imp->counters);
 }
 arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params): m_imp(alloc(imp, arena, params)) {}
@@ -854,5 +899,23 @@ void arena_rewriter::reset_used_dependencies() {
     if (!get_used_dependencies()) return;
     m_imp->used_dependencies = nullptr;
 }
+
+app_rewriter::app_rewriter(ast_manager& m, reducer reduce): m_proofs(m.proofs_enabled()) {
+    if (!reduce) throw std::invalid_argument("arena application reducer is empty");
+    m_rewriter = alloc(arena_rewriter, m, arena_rewriter::app_policy{}, std::move(reduce));
+}
+app_rewriter::~app_rewriter() = default;
+ast_manager& app_rewriter::m() const { return m_rewriter->m(); }
+unsigned app_rewriter::get_num_steps() const { return m_rewriter->get_num_steps(); }
+unsigned app_rewriter::get_cache_size() const { return m_rewriter->get_cache_size(); }
+void app_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {
+    pr = nullptr;
+    m_rewriter->m_imp->ast().run(term, result, pr, m_proofs);
+}
+void app_rewriter::operator()(expr* term, expr_ref& result) {
+    proof_ref pr(m());
+    operator()(term, result, pr);
+}
+void app_rewriter::reset() { m_rewriter->m_imp->ast_backend = nullptr; }
 
 }
