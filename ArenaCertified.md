@@ -2457,6 +2457,12 @@ PARTIAL 1 without interpreting its external-div0 function.
 The next campaign follows these six batches in order. Each measured milestone
 updates the coverage tables and is committed and pushed before the next batch.
 
+For WSL verification, use a checkout-built Linux Z3 with the Linux F* toolchain.
+A cross-OS session blocked reading the Windows solver pipe for over 15 hours
+while the solver accumulated only 3.05 CPU seconds. Restarting with Linux Z3
+verified `Z3.Bv.Slice` in 50.486 seconds and completed the remaining signed and
+dispatcher checks without changing proof resource limits or adding admissions.
+
 | Priority | Rules | Required theory and implementation |
 |---|---|---|
 | 1 | Small semantic bridges: 312/415/449/515 | **Complete: all four ACCEPT in the measured BV semantic-bridge round.** Proved arithmetic hoisting through ITE, unequal concat-prefix order, symbolic zero ASHR, and the sign-bit ITE for signed division by zero. Full replay: 305 ACCEPT / 836 PARTIAL / 4 UNSUPPORTED; all 173 controls pass. |
