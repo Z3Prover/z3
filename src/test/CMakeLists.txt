@@ -3,7 +3,7 @@ add_subdirectory(lp)
 ################################################################################
 # z3-test executable
 ################################################################################
-set(z3_test_deps api arena fuzzing simplex)
+set(z3_test_deps api arena_pipeline fuzzing simplex)
 add_executable(test-z3
   EXCLUDE_FROM_ALL
   ackermannize.cpp
@@ -229,6 +229,10 @@ add_executable(test-z3
 )
 target_link_libraries(test-z3 PRIVATE
   z3_common ${z3_test_deps})
+
+# This link must stay independent of the legacy rewriter and bit-blaster.
+add_executable(test-arena-core EXCLUDE_FROM_ALL arena_core.cpp)
+target_link_libraries(test-arena-core PRIVATE z3_common arena)
 
 # External finite-field regressions live in z3test. The dedicated CI job pins
 # its checkout and supplies this path; ordinary Z3 builds need no test checkout.

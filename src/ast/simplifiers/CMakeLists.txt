@@ -53,7 +53,7 @@ z3_add_component(simplifiers
     seq_regular_simplifier.h
     solve_eqs_arena.h
   COMPONENT_DEPENDENCIES
-    arena
+    arena_pipeline
     bit_blaster
     euf
     interval

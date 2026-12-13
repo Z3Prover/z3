@@ -7,11 +7,17 @@ on:
       - 'src/ast/simplifiers/solve_eqs_arena.h'
       - 'src/ast/simplifiers/max_bv_sharing.*'
       - 'src/ast/simplifiers/bv_canonical_sums.*'
+      - 'src/ast/simplifiers/rewriter_simplifier.h'
+      - 'src/ast/simplifiers/CMakeLists.txt'
+      - 'src/ast/rewriter/th_rewriter.*'
+      - 'src/ast/rewriter/CMakeLists.txt'
       - 'src/ast/rewriter/bv_linear_form.h'
       - 'src/ast/rewriter/bit_blaster/**'
       - 'src/tactic/core/arena_simplify_tactic.*'
+      - 'src/tactic/core/simplify_tactic.*'
       - 'src/test/*arena*'
       - 'src/test/bv_canonical_sums.cpp'
+      - 'src/test/CMakeLists.txt'
       - 'fstar/glue/arena/**'
       - 'fstar/tools/build_arena_pilot.py'
       - 'fstar/tools/checker_scope.py'
@@ -52,9 +58,11 @@ jobs:
       - name: Configure
         run: cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DZ3_BUILD_PYTHON_BINDINGS=ON
       - name: Build
-        run: cmake --build build --target shell test-z3 libz3 build_z3_python_bindings --parallel 2
+        run: cmake --build build --target shell test-z3 test-arena-core libz3 build_z3_python_bindings --parallel 2
       - name: Native quality, rollback and proof regressions
-        run: build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion bv_canonical_sums
+        run: |
+          build/test-arena-core
+          build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion bv_canonical_sums
       - name: Public tactic and strict admission gate
         env:
           PYTHONPATH: examples/python:build/python
@@ -109,7 +117,7 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=${{ matrix.sanitizer }}" \
             -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=${{ matrix.sanitizer }}"
       - name: Build instrumented arena tests
-        run: cmake --build build --target test-z3 --parallel 2
+        run: cmake --build build --target test-z3 test-arena-core --parallel 2
       - name: Verify injected diagnostic fails the pipeline
         run: |
           set -euo pipefail
@@ -127,6 +135,7 @@ jobs:
         run: |
           set -euo pipefail
           cd build
+          ./test-arena-core
           ./test-z3 /j:2 rewrite_arena arena_rewriter arena_seq_rewriter \
             arena_theory_plugins arena_certified_expansion bv_canonical_sums 2>&1 | tee arena-sanitizer.log
       - name: Preserve sanitizer diagnostics

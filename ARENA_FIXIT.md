@@ -5,11 +5,12 @@ Initial audit date: **2026-12-12**. Z3 comparison baseline:
 Stage 1 implementation update: based on `bd141ae4bbb0a57e161761ad18fb7b885c2f56d5`.
 Stage 2/3 implementation updates: based on `031526e393d21ba7fd0155270e944acef273464a`.
 Stage 4 implementation update: based on `818ea753a3581cc2eca6a2fa90f67b7d41cae5ec`.
+Stage 5 implementation update: based on `1da3e87224a90b6433eb51db80173522cfda6d5e`.
 SeaHorn comparison: **seahorn/sea-mlir**, pinned to
 `01c6add5864cc9c3dd24c800f358ec999aae9e67`, rather than the older reference
 used by the previous report.
 
-Historical receipts below remain separate from the fresh Stage 1-4 builds and
+Historical receipts below remain separate from the fresh Stage 1-5 builds and
 targeted native/Python validation recorded in Section 6. No fresh sanitizer,
 F*/Pulse, external-checker, or pinned corpus performance campaign was run.
 Finding IDs F4/F8/F9 are retained for continuity, with delivered contracts
@@ -24,21 +25,24 @@ producers for guarded Basic/Arithmetic/BV subsets, scoped equation solving,
 model reconstruction, and bounded speculative BV rewriting.
 
 **It is not the default Z3 rewriter.** `arena-simplify`, `solve-eqs-arena`,
-the new opt-in `arena-pipeline` tactic/simplifier, and `max-bv-sharing` with
-`arena=true` are the integration boundaries.
-Ordinary `simplify`, `solve-eqs`, `th_rewriter`, and the default QF_BV
-preamble still use legacy infrastructure. No source under `src\ast\arena`
-directly includes `rewriter_def.h` or instantiates `rewriter_tpl`; its CMake
-component nevertheless still depends on `rewriter`, and the Stage 4 circuit
-guard adds an explicit `bit_blaster` dependency.
+the opt-in `arena-pipeline` tactic/simplifier, `max-bv-sharing` with
+`arena=true`, and bounded `th_rewriter`/ordinary `simplify` calls with
+`arena_backend=true` are the integration boundaries.
+Ordinary simplification, `solve-eqs`, and the default QF_BV preamble still use
+legacy infrastructure by default. No source under `src\ast\arena` directly
+includes `rewriter_def.h` or instantiates `rewriter_tpl`. The core `arena`
+CMake component no longer depends on legacy rewriting: `rewriter` now depends
+on it. Higher-level equation/assertion orchestration and the Stage 4 circuit
+guard compile in `arena_pipeline`, which retains the `bit_blaster` dependency.
 
 Stage 2 shares one goal-owned arena across normalization, equation solving
 and BV sharing. Stage 3 adds default-off whole-query lookahead with immutable
 prefix costing and transactional joint replay. Stage 4 adds opt-in arena-native
 modular linear forms and balanced equalities with shared binary prefixes and a
-whole-query bit-blast guard. Next is controlled facade/backend compatibility
-work, not a global type alias. Keep both lookahead modes and the linear phase
-opt-in: focused linear circuit gains are not a pinned performance campaign,
+whole-query bit-blast guard. Stage 5 introduces explicit, pre-import whole-call
+backend selection for a small ground Bool/BV subset, not a global type alias
+or a claim of general theory/option parity. Keep both lookahead modes and the
+linear phase opt-in: focused linear circuit gains are not a pinned performance campaign,
 and the focused lookahead gain still has no measured CNF improvement.
 
 ## 1. What is implemented
@@ -51,6 +55,7 @@ legacy parity.
 | Storage and mutation | `src\ast\arena\rewrite_arena.h/.cpp`: 32-bit arena-local, kind-tagged handles; arity-specialized storage; occurrence-level intrusive uses; roots and query-reachable use counts; exact construction-signature lookup and optional hash-consing; replacements; push/pop and same-scope suffix rollback. Handles to rolled-back nodes must be discarded before row reuse. This is not a general equality-saturation e-graph. |
 | Versions and ownership | `rewrite_arena.cpp` (`invalidate_ancestors`, `ensure_version`, `proof_metadata`): dirty ancestors coalesce changes; immutable child-version snapshots are produced at consumption boundaries. `rewrite_arena_bridge` preserves sharing and original input versions, pins AST identities, and rolls import entries back with allocations. `assertion_bridge` maintains fresh public version IDs and deletes abandoned payloads, retaining null tombstones. |
 | Functional AST facade | `arena_rewriter::imp::ast_rewriter`: import, explicit arena traversal, binder/depth/annotation-aware memoization, binding shifts, substitution/proof/dependency context checks, exception-safe cache insertion, and export. Successful AST results can survive the arena transaction in an owning cache. `set_query_roots` supplies the original goal's sharing census; it is not a mutable, jointly costed goal session. |
+| Controlled theory facade | `th_rewriter::imp::use_arena` selects the native facade only for explicitly enabled, admitted recursive expression calls. `admit` checks the complete original input before import; unsupported theories/options/binders/substitutions take the legacy whole-call path. Backend selection statistics survive ordinary `simplify` tactic cleanup and are exposed by the incremental `simplify` simplifier. |
 | Persistent ground rewriting | `rewrite_session`: quantifier-free, ground roots; scoped graph state; unconditional rewriting, optional private-store expansion, proof extraction, and whole-root BV compression with explicit complete/trial-limit results. `arena_rewriter::normalize_query` uses changed-user/new-cone scheduling plus whole-cone completion sweeps. This is already more than repeated full-postorder rewriting. |
 | Native rule families | `arena_rewriter::imp` registers Basic, arithmetic, BV, arrays and available sequence/character/datatype/finite-domain/finite-field/finite-set/FPA/PB/recursive-function plugins. Arena binder/DER support is separate. Unsupported cases remain unchanged; there is no legacy-rule fallback. Broad registration is not complete rule or parameter coverage. |
 | Verified producers | Certified Basic/Arithmetic/BV plugins run before corresponding native reductions. Generated C and `Z3_Arena_Protocol.json` have a CMake source-byte provenance gate. Guarded producer soundness, native proof replay, lifecycle checking, and optimization quality are separate claims. See `ArenaCertified.md` for the detailed matrix. |
@@ -420,6 +425,38 @@ dependencies, proofs, recursive-definition changes and cancellation as
 applicable. Unsupported identity output is semantically safe for a simplifier,
 but can violate a lowering/evaluation client's required postcondition.
 
+Stage 5 deliberately admits only ordinary recursive expression rewriting,
+not the entire mirrored API. Its compatibility inventory is:
+
+| Contract | Stage 5 policy |
+|---|---|
+| Explicit enablement | Local `arena_backend=true`, default false, exposed by `th_rewriter::get_param_descrs` and ordinary `simplify`. No default solver/preamble switch. |
+| Input language | Ground monomorphic Bool/BV applications and uninterpreted constants only. Basic truth/equality/distinct/connectives/ITE; BV numerals, negation/add/subtract/multiply, AND/OR/NOT/XOR, concat/extract/extensions and signed/unsigned comparisons. Every visited result sort must be Bool/BV; BV widths are at most 256. Division, shifts, conversions, overflow predicates, UF applications, other theories and binders stay legacy. |
+| Admission bounds | At most 4,096 root/argument-occurrence visits, with shared nodes expanded once and sparse call-local marks rather than storage indexed by unrelated AST IDs. Admission is iterative, resource-charged and read-only; a cap routes the original whole call to legacy. This bounds admission, not downstream output/work. No trial arena import followed by legacy retry. |
+| Options | Only `arena_backend`, `cache_all`, `flat`, `flat_and_or`, `elim_and` and `sort_disjunctions` are admitted as explicit rewrite parameters. Forwarded solver metadata `unsat_core` is also allowed; it does not change rewriting policy. Any other key, including explicit resource parameters, or any populated global `rewriter` parameter module selects legacy conservatively. Describing an option is not evidence that the native backend implements it. |
+| Normalization policy | Native associative flattening uses the legacy, non-DAG-aware policy. Experimental lookahead, query optimization, linear planning and equation solving are not enabled by this facade switch. Equivalent formulas need not have identical native/legacy normal forms; no complete lowering or evaluation postcondition is promised. |
+| Specialized entry points | Binding substitution, shallow `mk_app`/`mk_eq` and `reduce_quantifier` remain legacy, regardless of whether a different expression call was admitted. Their existing argument traversal, shifting and pattern contracts are unchanged. |
+| Substitution/dependencies | An installed substitution, even an empty one, selects legacy. Cache invalidation on opted-in parameter/setter changes preserves its pointer and accumulated dependencies. Explicit `reset`/`cleanup` retain their existing legacy meanings; mutation of a substitution still requires the legacy caller's invalidation protocol. Native calls do not clear previously accumulated dependencies. |
+| Proofs/resources/failures | Admitted calls use native proof extraction. Admission and rewriting honor the manager resource limit; outer output restoration and cancellation suppression remain intact. Resource/proof exceptions never trigger a second backend attempt. Cancellation before backend entry reports zero rewrite steps, not an earlier legacy call's count. |
+| Cache/statistics | Each backend owns its cache; parameter changes discard native state and invalidate legacy state, while supported setters invalidate both without dropping substitutions. Cache size sums retained entries; rewrite steps refer to the last expression backend, not shallow construction. `rewriter.arena-calls` and `rewriter.legacy-fallbacks` expose actual dispatch, alongside native arena counters. |
+
+The acyclic component boundary is now:
+
+```text
+rewriter       -> arena -> ast, params, util
+bit_blaster    -> rewriter
+arena_pipeline -> arena, bit_blaster
+simplifiers    -> arena_pipeline, ...
+```
+
+`assertion_bridge.cpp`, `linear_bv.cpp`, `solve_eqs_arena.cpp` and
+`solve_eqs_plugin.cpp` remain in their source directory but compile in the
+higher-level component. Core users can still include the neutral
+`rewriter_types.h` status/exception definitions without linking the legacy
+driver. `test-arena-core` builds and runs a proof-enabled BV rewrite linked
+only against core arena dependencies. The legacy facade implementation and
+the circuit guard's template-backed sharing/bit-blasting are not retired.
+
 ### N3 [closed in Stage 1]: arena CI covers adapters and provenance
 
 The `arena-quality.yml` pull-request path filter now includes
@@ -481,7 +518,7 @@ infrastructure.
 | 2. Establish one goal-owned pipeline [delivered, bounded scope] | Opt-in `arena-pipeline` tactic/simplifier imports a supported whole suffix once, then normalizes, solves equations and performs BV sharing in the same arena. Final extraction/reconstruction is staged; the core call is transactional and shares a committed-step budget. Linear migration remains Stage 4. | Native separate-owner comparison, original-model validation after drops, unsat-core/proof provenance, frozen prefixes, assumptions, incremental replay and cancellation/retry pass. The focused fixture avoids 13 sharing import visits. Ground quantifier-free admission and per-`reduce` ownership remain explicit; defaults are unchanged. |
 | 3. Unify query costing; add user lookahead [delivered, bounded scope] | Read-only live/immutable-prefix cost, shape, root/use and footprint views; shared saturation with explicit legacy policies; stable descriptors and bounded dynamic result/user chains; joint replay. Call/trial-local watches rebuild fully after actions/commits instead of introducing persistent event caches. | Retained-root/prefix counterexamples reject local-only wins; joint enablement, replay mismatch, cancellation/retry, capped discovery and deep snapshots pass. Five targeted mutants are killed/restored. Actual circuit/CNF comparison is unchanged despite estimated gate improvement; default remains off pending pinned end-to-end evidence. |
 | 4. Move linear/sharing optimization into that pipeline [delivered, bounded scope] | Opt-in arena-native modular planning shares form arithmetic/circuit measurement with the legacy pass, uses Stage 3 snapshots and the Stage 2 owner, emits shared binary prefixes and retains global actual-circuit admission. Sea-mlir's frequency/site policies remain optional tuning, not a second implementation. | Native semantic/proof/hash, width/truncation, prefix-growth, frozen/unsupported-context, cancellation/guard-limit and partial-publication rollback controls pass. Public models, cores, incremental scopes and caps pass; focused equality CNF drops 198 to 16 clauses. Sparse-vector work remains capped; pinned solver time/memory and default promotion remain separate gates. |
-| 5. Replace the `th_rewriter` backend in controlled scopes | Keep its public facade and AST ownership contract. Before making `rewriter` depend on `arena`, remove the reverse arena CMake dependency after clean-link validation, splitting neutral utilities if necessary. Choose arena explicitly at a stable boundary, not by a type alias. Close the selected theory/option parity gaps first. | Representative QF_BV, arithmetic and sequence campaigns, proofs/cores, bindings/patterns, cache invalidation and resource behavior pass; component graph remains acyclic. No nested legacy fallback in native plugins; unsupported configurations remain explicitly on the old whole-call path during transition. |
+| 5. Replace the `th_rewriter` backend in controlled scopes [delivered, bounded scope] | Default-off `arena_backend` dispatches admitted ground Bool/BV recursive calls through the native facade. Input/configuration admission precedes import; unsupported calls remain wholly legacy. Split `arena_pipeline` removes the core reverse dependency before adding `rewriter -> arena`; a standalone core executable validates the link boundary. | Selected semantic/proof/width, cache/setter, dependency, cancellation/retry and public incremental tests pass; mixed arithmetic/sequence, binders, binding operations, wide/capped inputs and unsupported options exercise legacy fallback. Broader native theory/option parity and representative corpus/default-promotion campaigns remain open. No legacy traversal inside native plugins and no exception-triggered backend retry. |
 | 6. Migrate specialized template consumers by contract | Start with pure substitutions/structural transforms and the legacy branch of max-sharing; then binder-aware transforms; only then model evaluation, bit-blasting/lowerings, QE, SMT and fixedpoint consumers. Provide narrow arena policies/hooks only when a real client needs them. | Each client meets its own postcondition and tests. Preserve evaluation/model completion, lowering completeness, scoped bindings, pre-visit pruning, macro expansion, proofs and any resume contract; an ordinary simplifying plugin is not a drop-in replacement. |
 | 7. Retire the template implementation | Remove the unconditional legacy member/include in max-sharing once its old path is retired. Eliminate remaining template instantiations, then delete `rewriter_def.h` and unused core/cache code. Keep neutral status/exception utilities separate from legacy traversal. | Zero direct includes **and** zero transitive/template users across all build targets; clean CMake/Ninja shell/libz3/test/binding builds, applicable alternate builds, full unit tests and affected binding examples. The arena-to-legacy component edge must already have been removed before stage 5's backend dependency reversal. |
 
@@ -490,20 +527,22 @@ the broader producer/replay coverage campaign can advance alongside stages 1-4.
 They must not be conflated with native parity or used to postpone the immediate
 ownership/cost fixes.
 
-**Next implementation stage: Stage 5, initially compatibility inventory and
-component decoupling.** Select a narrow `th_rewriter` call boundary and verify
-its actual options/theory/postcondition requirements before backend migration.
-The arena still depends on legacy `rewriter` and the shared circuit guard uses
-template-backed max-sharing/bit-blasting: do not introduce a reverse dependency
-or declare the template retired. Move those neutral services or replace their
-backend at a tested boundary first. Keep linear/lookahead modes opt-in while
-the pinned solver time/memory and broader parity campaigns remain open.
+**Next implementation stage: Stage 6, one specialized consumer at a time.**
+Start with a pure structural/substitution client's explicit postcondition,
+or the optional max-sharing client's remaining legacy branch; do not broaden
+the facade's admission as a substitute for that contract. Binder-aware
+transforms, evaluation and complete lowerings retain separate gates.
+The component dependency reversal is delivered, but `th_rewriter` still
+contains its legacy fallback backend and the circuit guard still uses
+template-backed max-sharing/bit-blasting. Neither is template retirement.
+Keep the facade selector, linear/lookahead modes and default-promotion work
+separate while pinned solver time/memory and broader parity campaigns remain open.
 
 ### Practical migration inventory
 
 | Consumer class | Representative source anchors / requirement |
 |---|---|
-| Common theory facade | `src\ast\rewriter\th_rewriter.cpp`: `th_rewriter_cfg`/template backend; preserve external API, parameter behavior and used-dependency accounting. |
+| Common theory facade | `src\ast\rewriter\th_rewriter.cpp`: explicit native admission/dispatch plus the retained `th_rewriter_cfg`/template fallback. Extend the documented language/options only with matching postcondition, dependency, proof, cache and resource controls. |
 | Sharing and linear passes | `src\ast\simplifiers\max_bv_sharing.cpp`, `bv_canonical_sums.cpp`, `src\ast\rewriter\maximize_ac_sharing.h`: remove real legacy objects/instantiations, not just redundant includes. |
 | Structural substitution/binders | `src\ast\rewriter\expr_replacer.cpp`, `cached_var_subst.cpp`, `rewriter.h`: binding direction, capture avoidance, scope caches and proof/dependency composition. Reuse arena binder primitives where their contracts match. |
 | Evaluation | `src\model\model_evaluator.cpp`: `evaluator_cfg` and `rewriter_tpl` implement interpretation lookup/completion and evaluation settings, not merely simplification. |
@@ -604,11 +643,42 @@ low-bit context reject apparent word-level wins. These focused measurements
 are not a pinned solver time/memory campaign; default QF_BV integration and
 proof-producer/lifecycle admission campaigns remain open.
 
+**Fresh Stage 5 validation:** Release shell/test/library/Python targets and
+the new standalone `test-arena-core` build and run. Its actual link command
+contains no legacy rewriter, bit-blaster, `arena_pipeline` or `libz3`.
+All six named native suites pass after restoring the temporary mutants;
+full `/j:2 /a` passes **154 tests, zero failures** (116.2 seconds).
+All **34** source-rooted public Python tests pass with checkout modules/DLL
+pinned; SMT SAT/model, Python SAT/model, version and CLI-help smoke checks pass.
+
+Native facade controls cover both proof modes, widths **1/8/65/256**,
+proof facts/checking and semantic equivalence, real dispatch counters,
+cache hits, in-place rewriting, supported setters/parameter changes,
+dependency retention, cleanup, toggling and cancellation/retry. Arithmetic,
+sequence, UF applications, binders/free variables, null/inverse bindings,
+shallow construction, width 257, the source admission cap and unsupported
+local options exercise the legacy boundary. Explicit finite-step failure
+matches a legacy reference, including original output and cleared proof.
+Interrupting admission after a legacy call does not expose stale step counts.
+Public controls cover actual selection through ordinary `simplify`, retained
+statistics after tactic cleanup, original models, proofs/tracked cores,
+incremental push/pop and assumptions. A child process tests global rewrite
+options without mutating the parent test process.
+
+Three temporary mutants are killed and restored: removing the substitution
+admission guard and clearing a substitution during parameter invalidation
+both fail native validation (exit 114); removing global-option admission
+fails the public selection assertion. No fresh sanitizer/F*/external proof
+campaign or representative solver time/memory campaign is claimed.
+The delivered native language/options remain deliberately narrower than
+the standalone arena facade, and legacy/template retirement is still open.
+
 Run the named native suites explicitly:
 `rewrite_arena`, `arena_rewriter`, `arena_seq_rewriter`,
 `arena_theory_plugins`, `arena_certified_expansion`, `bv_canonical_sums`. Use source-rooted
 `examples\python\test_arena_rewriter.py` discovery with checkout Python modules
-and native library pinned. After implementation changes, also run the basic
+and native library pinned. Build/run `test-arena-core` to retain the independent
+core link boundary. After implementation changes, also run the basic
 SMT/model, Python/model and CLI-help scenarios; broaden to `/a` and affected
 bindings before backend/default migration.
 
