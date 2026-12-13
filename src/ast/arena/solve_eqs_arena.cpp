@@ -570,6 +570,7 @@ solve_eqs_arena::pipeline_result solve_eqs_arena::reduce_pipeline(unsigned conte
             throw rewriter_exception("arena pipeline step limit");
         ++m_steps;
     }, frozen);
+    auto linear = linear_bv::run(b, m_params, [&] { step(); }, frozen);
     params_ref sharing(m_params);
     sharing.set_uint("arena_max_steps", m_params.get_uint("arena_max_steps", 10000) - m_steps);
     rewrite_session session(m_arena, sharing);
@@ -578,7 +579,7 @@ solve_eqs_arena::pipeline_result solve_eqs_arena::reduce_pipeline(unsigned conte
     m_assertions.refresh();
     m_rewriter.check_state();
     scope.committed = true;
-    return {completion, m_steps, session.num_steps(), session.num_trials(), lookahead};
+    return {completion, m_steps, session.num_steps(), session.num_trials(), lookahead, linear};
 }
 
 }

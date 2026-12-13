@@ -2,6 +2,7 @@ z3_add_component(bit_blaster
   SOURCES
     bit_blaster.cpp
     bit_blaster_rewriter.cpp
+    bv_shared_circuit.cpp
   COMPONENT_DEPENDENCIES
     rewriter
     params

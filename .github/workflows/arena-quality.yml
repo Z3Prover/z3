@@ -6,8 +6,12 @@ on:
       - 'src/ast/arena/**'
       - 'src/ast/simplifiers/solve_eqs_arena.h'
       - 'src/ast/simplifiers/max_bv_sharing.*'
+      - 'src/ast/simplifiers/bv_canonical_sums.*'
+      - 'src/ast/rewriter/bv_linear_form.h'
+      - 'src/ast/rewriter/bit_blaster/**'
       - 'src/tactic/core/arena_simplify_tactic.*'
       - 'src/test/*arena*'
+      - 'src/test/bv_canonical_sums.cpp'
       - 'fstar/glue/arena/**'
       - 'fstar/tools/build_arena_pilot.py'
       - 'fstar/tools/checker_scope.py'
@@ -50,7 +54,7 @@ jobs:
       - name: Build
         run: cmake --build build --target shell test-z3 libz3 build_z3_python_bindings --parallel 2
       - name: Native quality, rollback and proof regressions
-        run: build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion
+        run: build/test-z3 rewrite_arena arena_rewriter arena_seq_rewriter arena_theory_plugins arena_certified_expansion bv_canonical_sums
       - name: Public tactic and strict admission gate
         env:
           PYTHONPATH: examples/python:build/python
@@ -124,7 +128,7 @@ jobs:
           set -euo pipefail
           cd build
           ./test-z3 /j:2 rewrite_arena arena_rewriter arena_seq_rewriter \
-            arena_theory_plugins arena_certified_expansion 2>&1 | tee arena-sanitizer.log
+            arena_theory_plugins arena_certified_expansion bv_canonical_sums 2>&1 | tee arena-sanitizer.log
       - name: Preserve sanitizer diagnostics
         if: always()
         uses: actions/upload-artifact@v4

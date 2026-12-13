@@ -19,10 +19,9 @@ Abstract:
 
 --*/
 #include "ast/simplifiers/bv_canonical_sums.h"
+#include "ast/rewriter/bv_linear_form.h"
 #include "ast/ast_util.h"
-#include "ast/rewriter/maximize_ac_sharing.h"
-#include "ast/rewriter/rewriter_def.h"
-#include "ast/rewriter/bit_blaster/bit_blaster_rewriter.h"
+#include "ast/rewriter/bit_blaster/bv_shared_circuit.h"
 #include "util/statistics.h"
 #include "util/stopwatch.h"
 #include <climits>
@@ -34,21 +33,9 @@ namespace bv {
     // assertions, or the private manager of the guard.
     struct canonical_sums::imp {
         // a leaf: zext_w(base[eff-1:0]) in a form of width w
-        struct leaf {
-            expr*    base;
-            unsigned eff;
-        };
-        struct item {
-            leaf     l;
-            rational k;
-        };
-        struct form {
-            unsigned     w = 0;
-            rational     c;
-            vector<item> items;  // sorted by leaf, distinct leaves, 0 < k < 2^w
-            bool         arith = false;  // built with a bvadd or bvsub
-            bool         is_sum = false; // a linear term that is written from its form
-        };
+        using form = linear_form<expr*>;
+        using leaf = form::leaf;
+        using item = form::item;
 
         ast_manager&         m;
         bv_util              m_bv;
@@ -112,7 +99,6 @@ namespace bv {
         bool is_cheap(expr* t) const;
         void mark_roots(guard_state& g, ptr_vector<expr> const& asserted, ptr_vector<expr>& fmls);
         void guard_translate(guard_state& g, guard_side& side, expr* f, bool before, bool build);
-        unsigned guard_gates(expr_ref_vector const& outs, bit_blaster_rewriter& bb);
         decision guard(ptr_vector<expr> const& fmls, unsigned max_bits, unsigned& gb, unsigned& ga, uint64_t& bits);
     };
 
@@ -132,34 +118,11 @@ namespace bv {
 
     // sort by leaf, merge equal leaves, reduce modulo 2^w, drop zero coefficients
     void canonical_sums::imp::normalize(form& f) {
-        std::stable_sort(f.items.begin(), f.items.end(),
-                  [&](item const& a, item const& b) { return leaf_lt(a.l, b.l); });
-        unsigned j = 0;
-        for (unsigned i = 0; i < f.items.size(); ++i) {
-            if (j > 0 && f.items[j - 1].l.base == f.items[i].l.base && f.items[j - 1].l.eff == f.items[i].l.eff)
-                f.items[j - 1].k += f.items[i].k;
-            else
-                f.items[j++] = f.items[i];
-        }
-        f.items.shrink(j);
-        j = 0;
-        for (unsigned i = 0; i < f.items.size(); ++i) {
-            rational k = m_bv.norm(f.items[i].k, f.w);
-            if (k.is_zero())
-                continue;
-            f.items[j] = f.items[i];
-            f.items[j++].k = k;
-        }
-        f.items.shrink(j);
-        f.c = m_bv.norm(f.c, f.w);
+        f.normalize([&](leaf const& a, leaf const& b) { return leaf_lt(a, b); });
     }
 
     void canonical_sums::imp::add_scaled(form& acc, form const& f, rational const& k) {
-        SASSERT(acc.w == f.w);
-        acc.arith |= f.arith;
-        acc.c += k * f.c;
-        for (item const& it : f.items)
-            acc.items.push_back({ it.l, k * it.k });
+        acc.add_scaled(f, k);
     }
 
     void canonical_sums::imp::add_scaled(form& acc, expr* t, rational const& k) {
@@ -174,12 +137,12 @@ namespace bv {
     }
 
     bool canonical_sums::imp::is_leaf_like(form const& f) const {
-        return f.c.is_zero() && f.items.size() == 1 && f.items[0].k.is_one();
+        return f.leaf_like();
     }
 
     // k is written as -(2^w - k); the self-negating 2^(w-1) stays positive
     bool canonical_sums::imp::is_neg(rational const& k, unsigned w) const {
-        return k > rational::power_of_two(w - 1);
+        return form::negative(k, w);
     }
 
     void canonical_sums::imp::compute_form(app* e) {
@@ -540,35 +503,7 @@ namespace bv {
     // operators that the bit-blaster blasts in about linear size (given their
     // arguments), on Boolean and bit-vector terms
     bool canonical_sums::imp::is_cheap(expr* t) const {
-        if (!is_app(t))
-            return false;
-        app* a = to_app(t);
-        if (!m.is_bool(a) && !m_bv.is_bv(a))
-            return false;
-        for (expr* arg : *a)
-            if (!m.is_bool(arg) && !m_bv.is_bv(arg))
-                return false;
-        if (a->get_family_id() == m.get_basic_family_id())
-            return true;
-        if (a->get_family_id() != m_bv.get_fid())
-            return false;
-        switch (a->get_decl_kind()) {
-        case OP_BV_NUM:
-        case OP_BADD: case OP_BSUB: case OP_BNEG: case OP_BNOT:
-        case OP_BAND: case OP_BOR: case OP_BXOR: case OP_BNAND: case OP_BNOR: case OP_BXNOR:
-        case OP_EXTRACT: case OP_CONCAT: case OP_ZERO_EXT: case OP_SIGN_EXT: case OP_REPEAT:
-        case OP_ROTATE_LEFT: case OP_ROTATE_RIGHT:
-        case OP_ULEQ: case OP_SLEQ: case OP_UGEQ: case OP_SGEQ:
-        case OP_ULT: case OP_SLT: case OP_UGT: case OP_SGT:
-        case OP_BIT2BOOL: case OP_BREDOR: case OP_BREDAND: case OP_BCOMP:
-            return true;
-        case OP_BMUL:
-            return a->get_num_args() == 2 && (m_bv.is_numeral(a->get_arg(0)) || m_bv.is_numeral(a->get_arg(1)));
-        case OP_BSHL: case OP_BLSHR: case OP_BASHR:
-            return m_bv.is_numeral(a->get_arg(1));
-        default:
-            return false;
-        }
+        return cheap_circuit_operator(m, m_bv, t);
     }
 
     // The copy of the circuit of the assertion f in side, its outputs in side.outs,
@@ -663,43 +598,6 @@ namespace bv {
             side.outs.push_back(side.cache[f]);
     }
 
-    // The distinct gates of the blasted outputs: Boolean terms with arguments, other
-    // than negations, reachable from them (from the bits of a bit-vector). The
-    // outputs are first associated by max-bv-sharing, as the preamble does.
-    unsigned canonical_sums::imp::guard_gates(expr_ref_vector const& outs, bit_blaster_rewriter& bb) {
-        maximize_bv_sharing_rw ms(m);
-        expr_ref r1(m), r2(m);
-        proof_ref pr(m);
-        expr_ref_vector bits(m);
-        for (expr* r : outs) {
-            ms(r, r1, pr);
-            bb(r1, r2, pr);
-            if (m_bv.is_mkbv(r2))
-                bits.append(to_app(r2)->get_num_args(), to_app(r2)->get_args());
-            else
-                bits.push_back(r2);
-        }
-        ast_mark visited;
-        ptr_vector<expr> todo;
-        for (expr* b : bits)
-            todo.push_back(b);
-        unsigned n = 0;
-        while (!todo.empty()) {
-            expr* e = todo.back();
-            todo.pop_back();
-            if (visited.is_marked(e) || !is_app(e))
-                continue;
-            visited.mark(e, true);
-            if (to_app(e)->get_num_args() == 0)
-                continue;
-            if (m.is_bool(e) && !m.is_not(e))
-                ++n;
-            for (expr* arg : *to_app(e))
-                todo.push_back(arg);
-        }
-        return n;
-    }
-
     // Mark the roots g.roots and their ancestors in the assertions, also those below
     // a root (a multiple of a sum in a sum); fmls: the assertions that have a root.
     void canonical_sums::imp::mark_roots(guard_state& g, ptr_vector<expr> const& asserted, ptr_vector<expr>& fmls) {
@@ -765,9 +663,8 @@ namespace bv {
             return decision::unexpected;
         if (g.bits > max_bits)
             return decision::over_cap;
-        bit_blaster_rewriter bb(m, params_ref());
-        gb = guard_gates(before.outs, bb);
-        ga = guard_gates(after.outs, bb);
+        gb = shared_circuit_gates(m, before.outs);
+        ga = shared_circuit_gates(m, after.outs);
         return ga < gb ? decision::accept : decision::reject;
     }
 
