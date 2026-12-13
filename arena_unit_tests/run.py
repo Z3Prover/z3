@@ -520,7 +520,11 @@ def load_replay(output, data):
 
 def verify_fixtures(common, checks, output, jobs):
     checks = {source.name: (source, log, options) for source, log, options in checks}
-    dependencies = command([*common, "--dep", "full", *(item[0] for item in checks.values())],
+    scan = [common[0]]
+    for index, option in enumerate(common):
+        if option == "--include":
+            scan.extend(common[index:index + 2])
+    dependencies = command([*scan, "--dep", "full", *(item[0] for item in checks.values())],
                            log=output / "fixture-dependencies.log")
 
     def name(token):
@@ -531,7 +535,7 @@ def verify_fixtures(common, checks, output, jobs):
         target, separator, edges = line.partition(".checked:")
         if separator and name(target) in checks:
             graph[name(target)] = {name(token) for token in re.findall(r"(?:\\.|[^\s])+", edges)
-                                   if name(token) in checks}
+                                   if token.endswith(".checked") and name(token) in checks}
     if checks.keys() != graph.keys():
         raise RuntimeError("Missing fixture dependency rules: " + ", ".join(sorted(checks.keys() - graph.keys())))
     sorter = TopologicalSorter(graph)
@@ -564,10 +568,13 @@ def pulse(args):
     source = generated / "ArenaCases.fst"
     text = ["module ArenaCases", "#lang-pulse", "open Pulse.Lib.Pervasives",
             "open Z3.Ast.Syntax", "open Z3.Proof.Semantics", "module I = FStar.UInt32"]
-    for item in successful:
+    def fixture_source(item):
         for suffix in item["artifacts_sha256"]:
             validate_artifact(output, item, suffix)
-        text.append(validate_artifact(output, item, ".fst.inc").read_text(encoding="utf-8"))
+        return validate_artifact(output, item, ".fst.inc").read_text(encoding="utf-8")
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as workers:
+        text.extend(workers.map(fixture_source, successful))
     text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
              "  match I.v index {"]
     for item in successful:

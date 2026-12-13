@@ -24,8 +24,8 @@ ROWS = run.matrix_rows(run.REPORT.read_text(encoding="utf-8"))
 
 
 class ParallelVerification(unittest.TestCase):
-    dependencies = ("A.fst.checked: fstar/Base.fsti.checked\n"
-                    "B.fst.checked:\nC.fst.checked: A.fst.checked\n")
+    dependencies = ("A.fst.checked: A.fst fstar/Base.fsti.checked\n"
+                    "B.fst.checked: B.fst\nC.fst.checked: C.fst A.fst.checked\n")
 
     def checks(self):
         return [(Path(name + ".fst"), name + ".log", []) for name in ("C", "B", "A")]
@@ -69,6 +69,20 @@ class ParallelVerification(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output, patch.object(run, "command", return_value=""):
             with self.assertRaisesRegex(RuntimeError, "Missing fixture dependency rules"):
                 run.verify_fixtures(["fstar"], self.checks(), Path(output), 2)
+
+    def test_dependency_scan_uses_only_source_search_options(self):
+        common = ["fstar", "--cache_checked_modules", "--cache_dir", "cache", "--include", "sources"]
+
+        def verify(arguments, **kwargs):
+            if "--dep" in arguments:
+                self.assertEqual(arguments[:5], ["fstar", "--include", "sources", "--dep", "full"])
+                self.assertNotIn("--cache_checked_modules", arguments)
+                self.assertNotIn("--cache_dir", arguments)
+                return self.dependencies
+            self.assertEqual(arguments[:len(common)], common)
+
+        with tempfile.TemporaryDirectory() as output, patch.object(run, "command", side_effect=verify):
+            run.verify_fixtures(common, self.checks(), Path(output), 2)
 
 
 class CertificationProgress(unittest.TestCase):
