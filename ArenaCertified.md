@@ -2598,8 +2598,14 @@ The next routine batch starts with rows 433/435/436/445. Its reusable
 `Z3.Bool.Conjunction` foundation and focused tests now verify: conjunctions
 may be flattened, reordered and deduplicated, with true/reflexive-equality
 conjuncts removed. This is a proved structural fast path, independent of the
-truth-table atom budget. Word-equality reflection and its measured native
-replay are the remaining integration work; these rows are not yet promoted.
+truth-table atom budget. `Z3.Bv.Equality` now also verifies word-to-bit
+equality reflection and conjunction matching without enumerating valuations.
+Its focused fixtures cover concat/word and concat/concat partitioning,
+interleaved literal repacking, numeral equality bit-blasting, incorrect
+partitions/targets, width bounds and opaque metadata. The primitive-model
+proof uses existing slice meanings and binary quotient reconstruction.
+Dispatcher integration and measured native replay remain; these rows are
+not yet promoted.
 
 For WSL verification, use a checkout-built Linux Z3 with the Linux F* toolchain.
 A cross-OS session blocked reading the Windows solver pipe for over 15 hours
@@ -2637,7 +2643,7 @@ reproduction details are reported in
 |---|---|---|
 | 1 | Small semantic bridges: 312/415/449/515 | **Complete: all four ACCEPT in the measured BV semantic-bridge round.** Proved arithmetic hoisting through ITE, unequal concat-prefix order, symbolic zero ASHR, and the sign-bit ITE for signed division by zero. Full replay: 305 ACCEPT / 836 PARTIAL / 4 UNSUPPORTED; all 173 controls pass. |
 | 2 | Faithful operator definitions: 471/481–487 | **Complete: all eight ACCEPT in the measured BV primitive-definition round.** Consistent interpreted transport and primitive-model proofs cover BIT0/BIT1, BVCOMP, reductions, CARRY and XOR3. Full replay: 313 ACCEPT / 828 PARTIAL / 4 UNSUPPORTED; all 192 controls pass. |
-| 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | **In progress:** conjunction AC/reflexivity foundation and focused tests verify. First integrate word-equality reflection for 433/435/436/445; then handle implication and native numeral-extract intermediates for 423–425 rather than only canonical targets. |
+| 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | **In progress:** conjunction matching, word-equality reflection and focused fixtures verify. Integrate and replay 433/435/436/445 next; then handle implication and native numeral-extract intermediates for 423–425 rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
 | 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |
 | 6 | Finite-domain DISTINCT: 60/548 | **Completed:** recursive pairwise semantics, general pigeonhole proofs, generic typed dispatch and fixtures verify. Full 185-source verification, native replay, all 213 controls and 1392 Python tests pass; both rows ACCEPT. |
