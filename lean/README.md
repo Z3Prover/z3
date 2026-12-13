@@ -180,6 +180,9 @@ and holds of a start state in normal form (`finS_good`, `good_self`,
 `finS_goodP`, `goodP_self`). The refinement in `FramesP.lean` also admits
 the unions that `appendFs` and the derivative of a union leave in the middle
 of a spine; that `cofTargets` preserves it is not yet proved.
+`ClosureUnion.lean` takes the first step: the union constructors
+(`mk_union_core`, `mk_union`) and `Σ*` in front of a union (`appendFs`) keep
+the union atoms in the classes the refined invariant allows.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).
