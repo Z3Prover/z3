@@ -2427,7 +2427,7 @@ moved into the completed table after full native-proof replay.
 
 | Row | Rule or missing leaf | Why no complete checker was added |
 |---|---|---|
-| 60 | Boolean DISTINCT pigeonhole | Missing n-ary DISTINCT semantics and finite-Boolean-domain reasoning; Lean expands DISTINCT and evaluates assignments. |
+| 60 | Boolean DISTINCT pigeonhole | Generic finite-domain checker and typed soundness proof now verify, including the three-Boolean fixture. Higher dispatch is wired; full native replay is in progress before promoting this row. |
 | 313 | Carry-free ADD to OR | Needs an arithmetic/bitwise bridge proving the absence of carries; OR is opaque to linear normalization. |
 | 314 | Symbolic SHL through MUL | Symbolic bit-address shift semantics is available, but a general shift/multiplication bridge is still missing. |
 | 315 | MUL by a power of two to concat/extract | Needs a modular-product-to-slice theorem, not an AC permutation. |
@@ -2447,7 +2447,7 @@ moved into the completed table after full native-proof replay.
 | 459 | Nested symbolic SHL with overflow guard | Needs symbolic-count composition with modular count-overflow guards; zero-input shift normalization alone does not establish this. |
 | 512 | Unsigned division by a power of two | The total-division model is available, but a quotient-to-concat/extract theorem is still needed. |
 | 513 | Unsigned remainder by a power of two | Needs a proved remainder-to-bitmask bridge. |
-| 548 | BV DISTINCT finite-domain pigeonhole | Needs n-ary DISTINCT semantics and a finite-word pigeonhole theorem, or independently checked bit-blast/LRAT evidence. |
+| 548 | BV DISTINCT finite-domain pigeonhole | Generic bounded-domain theorem and canonical BV matcher now verify. Higher dispatch is wired; full native replay is in progress before promoting this row. |
 
 ## Signed bit-vector theory: verified production milestone
 
@@ -2527,8 +2527,17 @@ constant-condition/equal-branch ITE identities at any result sort. The
 pigeonhole proof is independent of the sort constructors: its primitive model
 requires a faithful finite-value encoding in `[0, size)` and recursive
 pairwise DISTINCT semantics. Future enumeration/record cardinalities must
-establish that model; they are not currently inferred. Generic dispatch
-integration and measured replay remain pending.
+establish that model; they are not currently inferred. Generic dispatch is
+now wired above the arithmetic/BV dispatchers, and the relocated basic
+fixtures pass. The full 185-source production verification and native/control
+replay are running; matrix totals remain at the last measured round.
+
+The next routine batch starts with rows 433/435/436/445. Its reusable
+`Z3.Bool.Conjunction` foundation and focused tests now verify: conjunctions
+may be flattened, reordered and deduplicated, with true/reflexive-equality
+conjuncts removed. This is a proved structural fast path, independent of the
+truth-table atom budget. Word-equality reflection and its measured native
+replay are the remaining integration work; these rows are not yet promoted.
 
 For WSL verification, use a checkout-built Linux Z3 with the Linux F* toolchain.
 A cross-OS session blocked reading the Windows solver pipe for over 15 hours
@@ -2566,10 +2575,10 @@ reproduction details are reported in
 |---|---|---|
 | 1 | Small semantic bridges: 312/415/449/515 | **Complete: all four ACCEPT in the measured BV semantic-bridge round.** Proved arithmetic hoisting through ITE, unequal concat-prefix order, symbolic zero ASHR, and the sign-bit ITE for signed division by zero. Full replay: 305 ACCEPT / 836 PARTIAL / 4 UNSUPPORTED; all 173 controls pass. |
 | 2 | Faithful operator definitions: 471/481–487 | **Complete: all eight ACCEPT in the measured BV primitive-definition round.** Consistent interpreted transport and primitive-model proofs cover BIT0/BIT1, BVCOMP, reductions, CARRY and XOR3. Full replay: 313 ACCEPT / 828 PARTIAL / 4 UNSUPPORTED; all 192 controls pass. |
-| 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | Prove partition and conjunction-producing equality rules; handle implication and native numeral-extract intermediates rather than only canonical targets. |
+| 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | **In progress:** conjunction AC/reflexivity foundation and focused tests verify. First integrate word-equality reflection for 433/435/436/445; then handle implication and native numeral-extract intermediates for 423–425 rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
 | 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |
-| 6 | Finite-domain DISTINCT: 60/548 | **In progress, explicitly prioritized:** recursive pairwise semantics, Boolean/general pigeonhole proofs, and generic basic-rewrite typed soundness now verify. Wire the higher-level dispatch and measure rows 60/548 before changing coverage. |
+| 6 | Finite-domain DISTINCT: 60/548 | **Validation in progress:** recursive pairwise semantics, Boolean/general pigeonhole proofs, generic typed soundness and basic fixtures verify. Higher-level dispatch is wired; full 185-source closure and native/control replay must finish before changing coverage. |
 
 ## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
 
