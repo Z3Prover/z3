@@ -4,14 +4,14 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Arithmetic polynomial bridges: 327 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-13T22:49:53.178444+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Guarded arithmetic division and symbolic producers: 332 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-13T23:43:50.067016+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 73/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 78/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 191/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -773,22 +773,22 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="599.18" cy="286.57" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="105"><title>Row 105: Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M551.09 322.92a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M551.09 322.92a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="551.09" cy="327.42" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M551.09 324.22l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="106"><title>Row 106: Real binary symbolic distribution under `som`, within expansion budget
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M533.15 275.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M533.15 275.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="533.15" cy="279.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M533.15 276.67l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="107"><title>Row 107: General product-of-sums expansion under `som`, bounded by `som_blowup`
 F*: ACCEPT; producer: none; pending: 0
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M609.2 304.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M609.2 304.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <circle cx="609.2" cy="309.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
@@ -1248,22 +1248,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="489.18" cy="318.54" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="164"><title>Row 164: Evaluate numeral Int `div`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M590.84 264.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="595.84" cy="269.8" r="1" fill="#fb923c"/>
 <path d="M590.84 260.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M590.84 260.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="590.84" cy="264.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="590.84" cy="264.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="165"><title>Row 165: Evaluate numeral Int `mod`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M585.83 340.43l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="590.83" cy="345.43" r="1" fill="#fb923c"/>
 <path d="M585.83 335.93a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M585.83 335.93a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="585.83" cy="340.43" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="585.83" cy="340.43" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="166"><title>Row 166: Evaluate numeral Int `rem`, negating the modulo value when divisor is negative
 F*: PARTIAL; producer: none; pending: 1
@@ -1282,22 +1278,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="636.81" cy="291.91" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="168"><title>Row 168: Int `div(x,1)=x`; `div(x,-1)=-x`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M516.29 336.52l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="521.29" cy="341.52" r="1" fill="#fb923c"/>
 <path d="M516.29 332.02a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M516.29 332.02a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="516.29" cy="336.52" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="516.29" cy="336.52" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="169"><title>Row 169: Int `mod(x,±1)=0`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M547.22 261.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="552.22" cy="266.03" r="1" fill="#fb923c"/>
 <path d="M547.22 256.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M547.22 256.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="547.22" cy="261.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="547.22" cy="261.03" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="170"><title>Row 170: Int `rem(x,1)=0`
 F*: PARTIAL; producer: none; pending: 1
@@ -1336,13 +1328,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="558.81" cy="344.28" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="174"><title>Row 174: `mod(mod(x,k),k)=mod(x,k)`, nonzero numeral `k`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M505.57 270.26l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="510.57" cy="275.26" r="1" fill="#fb923c"/>
 <path d="M505.57 265.76a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M505.57 265.76a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="505.57" cy="270.26" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="505.57" cy="270.26" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="175"><title>Row 175: Symbolic-modulus idempotence preserving `mod(mod(x,0),0)` in the zero branch
 F*: PARTIAL; producer: none; pending: 1
@@ -1399,7 +1389,7 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="635.2" cy="282.46" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="181"><title>Row 181: Cancel symbolic common factors in Int division, preserving divisor-zero and factor-sign cases
-F*: PARTIAL; producer: none; pending: 3
+F*: PARTIAL; producer: none; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M529.87 342.93l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="534.87" cy="347.93" r="1" fill="#fb923c"/>
@@ -2273,13 +2263,13 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="487.8" cy="348.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="279"><title>Row 279: Indexed integer `ashr`: numeral evaluation and normalized zero-left rule
-F*: MISMATCH; producer: none; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
+F*: PARTIAL; producer: none; pending: 1
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M553.33 242.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="558.33" cy="247.64" r="1" fill="#fb923c"/>
 <path d="M553.33 238.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M553.33 238.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="553.33" cy="242.64" r="2.6" fill="#f43f5e" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="553.33" cy="242.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="280"><title>Row 280: Complex addition: componentwise decomposition
 F*: PARTIAL; producer: none; pending: 1
