@@ -70,6 +70,7 @@ rule or parameter.
   - [Binders, lambdas, and destructive equality resolution](#binders-lambdas-and-destructive-equality-resolution)
 - [Checker integration and remaining gaps](#checker-integration-and-remaining-gaps)
   - [Integration with master's sort-indexed checker](#integration-with-masters-sort-indexed-checker)
+    - [Arithmetic certification plan and progress](#arithmetic-certification-plan-and-progress)
   - [Lean SUCCESS / F* PARTIAL gap audit](#lean-success--f-partial-gap-audit)
     - [Measured outcome](#measured-outcome)
     - [Direct ports and supporting leaves](#direct-ports-and-supporting-leaves)
@@ -2335,6 +2336,38 @@ constructor calls were migrated to master's `ast_config` API without changing
 their proof modes. Current logs and verified-source hashes are under
 `build\arena-master-port`; the proof verification/extraction workspace is on
 the native Linux filesystem to avoid Windows/WSL solver-pipe stalls.
+
+#### Arithmetic certification plan and progress
+
+The arithmetic inventory is **rows 65-286 (222 schemas)**. The archived
+`Word equality reflection` round (2026-12-13 20:13 UTC, base `9d403303b`)
+checks **65**, leaves **156 PARTIAL**, and has **one unavailable** fixture
+(row 196, raw left-associative division construction). Independently,
+**23 rows have certified generated producers**; the other 199 do not.
+These are fixture/schema counts, not a proof of every native implementation.
+
+The focused `Z3.Arith.RewriteDispatch` handles Int linear normalization,
+rounding, indivisibility, exact binary distribution and matching contexts.
+Separate sorted-kernel routes provide Real linear/order reasoning and Int
+product permutation. Their existence does not imply that every native
+normal form, nonlinear product, or composed rewrite is accepted. In
+particular, arithmetic `rem` is not Euclidean `mod`, division by zero remains
+uninterpreted, and Real casts/powers need their own primitive-model evidence.
+
+| Milestone / family | Matrix rows | Implementation and acceptance criteria | Progress |
+|---|---|---|---|
+| A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
+| A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Next implementation batch. |
+| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Planned; no new acceptance claimed. |
+| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Planned alongside low-effort checker rules. |
+| A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
+| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Preserve the known row-279 arithmetic ASHR discrepancy. | Follow-on; not covered by polynomial certification. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Required for each implemented batch. |
+
+Each completed implementation milestone is committed and pushed separately.
+The first delivery targets A1 and the low-effort A2/A3 subsets, then A6;
+the table keeps the larger remaining semantic work explicit rather than
+turning a representative fixture into a full-schema certification claim.
 
 ### Lean SUCCESS / F* PARTIAL gap audit
 

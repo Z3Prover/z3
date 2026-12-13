@@ -67,6 +67,7 @@
     X(ast) \
     X(rewrite_arena) \
     X(arena_rewriter) \
+    X(arena_bv_sharing) \
     X(arena_seq_rewriter) \
     X(arena_theory_plugins) \
     X(arena_certified_expansion) \

@@ -7,6 +7,15 @@ int main() {
     memory::initialize(0);
     {
         ast_manager m(ast_config{PGM_ENABLED});
+        expr_ref p(m.mk_const(symbol("p"), m.mk_bool_sort()), m), truth(m.mk_true(), m);
+        expr_ref source(m.mk_and(p, truth), m), result(m);
+        proof_ref pr(m);
+        arena::app_rewriter rw(m, [](app*, expr_ref&, proof_ref&) { return false; });
+        rw(source, result, pr);
+        ENSURE(result == source && pr && m.get_fact(pr) == m.mk_eq(source, source));
+    }
+    {
+        ast_manager m(ast_config{PGM_ENABLED});
         reg_decl_plugins(m);
         bv_util bv(m);
         expr_ref x(m.mk_const(symbol("x"), bv.mk_sort(8)), m);

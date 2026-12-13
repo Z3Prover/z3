@@ -22,7 +22,6 @@ Revision History:
 
 #include "ast/rewriter/maximize_ac_sharing.h"
 #include "ast/simplifiers/dependent_expr_state.h"
-#include "ast/rewriter/rewriter_def.h"
 #include "ast/arena/rewrite_session.h"
 #include "ast/ast_util.h"
 

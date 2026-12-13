@@ -27,15 +27,15 @@ void maximize_ac_sharing::register_kind(decl_kind k) {
 }
 
 
-br_status maximize_ac_sharing::reduce_app(func_decl * f, unsigned num_args, expr * const * args, expr_ref & result, proof_ref& result_pr) {
+bool maximize_ac_sharing::is_target(func_decl* f, unsigned n) {
     init();
     decl_kind k = f->get_kind();
-    if (!f->is_associative())
-        return BR_FAILED;
-    if (num_args <= 2)
-        return BR_FAILED;
-    if (std::find(m_kinds.begin(), m_kinds.end(), k) == m_kinds.end())
-        return BR_FAILED;
+    return f->is_associative() && n > 2 &&
+        std::find(m_kinds.begin(), m_kinds.end(), k) != m_kinds.end();
+}
+
+br_status maximize_ac_sharing::reduce_app(func_decl * f, unsigned num_args, expr * const * args, expr_ref & result, proof_ref& result_pr) {
+    if (!is_target(f, num_args)) return BR_FAILED;
     ptr_buffer<expr, 128> _args;
     expr * numeral = nullptr;
     if (is_numeral(args[0])) {
@@ -179,4 +179,58 @@ bool maximize_bv_sharing::is_numeral(expr * n) const {
 maximize_bv_sharing::maximize_bv_sharing(ast_manager & m):
     maximize_ac_sharing(m),
     m_util(m) {
+}
+
+maximize_bv_sharing_rw::maximize_bv_sharing_rw(ast_manager& m):
+    m_cfg(m),
+    m_rewriter(m, [this](app* source, expr_ref& result, proof_ref& pr) {
+        return m_cfg.reduce_app(source->get_decl(), source->get_num_args(), source->get_args(), result, pr) == BR_DONE;
+    }),
+    m_unchanged(m), m_unchanged_proofs(m), m_proofs(m.proofs_enabled()) {}
+
+void maximize_bv_sharing_rw::operator()(expr* term, expr_ref& result, proof_ref& pr) {
+    pr = nullptr;
+    m_steps = 0;
+    expr_ref input(term, m());
+    try {
+        expr_mark seen;
+        ptr_buffer<expr> todo, shared;
+        todo.push_back(input);
+        while (!todo.empty() && m().inc()) {
+            auto* e = todo.back();
+            todo.pop_back();
+            if (seen.is_marked(e)) continue;
+            seen.mark(e);
+            if (e != input.get() && m_unchanged.find(e)) {
+                if (m_proofs) m_unchanged_proofs.find(e);
+                continue;
+            }
+            if (is_quantifier(e) || (is_app(e) && m_cfg.is_target(to_app(e)))) {
+                m_rewriter(input, result, pr);
+                m_steps = m_rewriter.get_num_steps();
+                return;
+            }
+            if (is_app(e)) {
+                if (e != input.get() && to_app(e)->get_num_args() && e->get_ref_count() > 1)
+                    shared.push_back(e);
+                for (auto* arg : *to_app(e)) todo.push_back(arg);
+            }
+        }
+        if (!todo.empty()) throw rewriter_exception(m().limit().get_cancel_msg());
+        for (unsigned i = shared.size(); i-- > 0;) {
+            m_unchanged.insert(shared[i], shared[i]);
+            if (m_proofs) m_unchanged_proofs.insert(shared[i], nullptr);
+        }
+        result = input;
+        if (m_proofs) pr = m().mk_reflexivity(input);
+    }
+    catch (...) {
+        if (m().limit().is_canceled()) {
+            m_cfg.reset();
+            m_rewriter.reset();
+            m_unchanged.reset();
+            m_unchanged_proofs.reset();
+        }
+        throw;
+    }
 }
