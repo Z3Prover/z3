@@ -515,7 +515,7 @@ Positive fixtures are `glue/arena/Z3.Arena.RewriterTests.fst:94–104`, `lemma_p
 
 #### Broader native polynomial rules
 
-These rows do not inherit producer certification from the restricted binary rows.
+Except for the explicitly certified binary symbolic distribution rows, these broader shapes do not inherit producer certification from the restricted binary rows.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
@@ -538,8 +538,8 @@ These rows do not inherit producer certification from the restricted binary rows
 | Int binary sum-order normalization, including the checked law `x+1=1+x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.006 | N/A | — | N/A | — |
 | General summand sorting under `sort_sums`; comparators and constant placement differ | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | N/A | — | N/A | — |
 | Distribute nonzero, nonunit rational scalar over a sum without requiring `som`, beyond the certified binary left-Int32 shape | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — |
-| Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — |
-| Real binary symbolic distribution under `som`, within expansion budget | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — |
+| Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — |
+| Real binary symbolic distribution under `som`, within expansion budget | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — |
 | General product-of-sums expansion under `som`, bounded by `som_blowup` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — |
 | Int binary factoring under `hoist_mul` and not `som`: `x*u+x*v=x*(u+v)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.032 | N/A | — | N/A | — |
 | Real binary common-factor factoring under `hoist_mul` and not `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — |
@@ -2381,7 +2381,7 @@ the native Linux filesystem to avoid Windows/WSL solver-pipe stalls.
 The arithmetic inventory is **rows 65-286 (222 schemas)**. The archived
 `Word equality reflection` round (2026-12-13 20:13 UTC, base `9d403303b`)
 checks **65**, leaves **156 PARTIAL**, and has **one unavailable** fixture
-(row 196, raw left-associative division construction). Independently,
+(row 196, raw left-associative division construction). At that baseline,
 **23 rows have certified generated producers**; the other 199 do not.
 These are fixture/schema counts, not a proof of every native implementation.
 
@@ -2397,10 +2397,10 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 |---|---|---|---|
 | A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; arithmetic 73 checked, 148 PARTIAL, one unavailable; no regressions. |
-| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Standalone proof core and 25 fixtures verified; kernel integration and measured replay pending. |
-| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution implemented and verified; native validation passed, measured matrix promotion pending. |
+| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Kernel and semantic-requirement routing integrated; all 193 dependencies and focused fixtures verify; full measured replay pending. |
+| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution implemented and verified; rows 105/106 certified by native tests; measured producer snapshot pending. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
-| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Preserve the known row-279 arithmetic ASHR discrepancy. | Follow-on; not covered by polynomial certification. |
+| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Follow-on; not covered by polynomial certification. |
 | A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Required for each implemented batch. |
 
 Each completed implementation milestone is committed and pushed separately.
@@ -2436,8 +2436,23 @@ limit 10, without new axioms or admits. The accompanying
 fixtures, including all numerator/divisor sign combinations, zero-divisor
 refusals, counterfeit/parameterized declarations, and sort changes.
 Mixed-sign spellings of the same absolute modulus remain a shape refusal.
-This checkpoint does **not** connect the module to the production kernel,
-change any matrix acceptance cell, or claim a new measured replay round.
+The proof-core checkpoint alone changed no matrix acceptance cell.
+The production integration now extends the existing `division_order` route
+for premise-free, scoped Int rewrite equations and the corresponding entry
+scan that requests division laws at the document root. This reuses the
+existing model-law gate rather than introducing an unconditional arithmetic
+axiom. All **193 production checker dependencies** and the focused routing
+fixtures verify. Sixteen additional extracted runtime controls cover signed
+evaluation, units, nested moduli, zero divisors and forged declarations;
+their complete current-native replay is the next measurement gate.
+
+Fixture verification now uses F*'s dependency graph to schedule independent
+modules concurrently under `run.py pulse --jobs N`. Dependents start only
+after successful prerequisites; missing dependency rules and failed proofs
+stop the campaign. Scheduler regressions exercise overlap, immediate release
+of dependents, failure blocking and incomplete graphs. The current campaign
+uses all 32 available logical CPUs when the dependency graph exposes enough
+independent work; the final kernel and extraction steps remain serial.
 
 The A3 producer checkpoint generalizes the existing binary distribution
 plan 303 to symbolic Int/Real factors. Its generated independent plan check
@@ -2447,9 +2462,10 @@ case, including parameter updates and zero-budget refusal; existing scalar
 distribution remains available without `som`. Strict producer verification,
 C/provenance regeneration, actual native fixtures 105/106, and all 155 native
 unit suites pass. Focused tests also check mutated plans/sorts, proof validity,
-no AST-boundary allocation and rollback. The matrix and visualization retain
-their archived producer snapshot until a complete measured round using the
-rebuilt producer.
+no AST-boundary allocation and rollback. The two producer ticks now reflect
+that native evidence; historical rounds retain their archived 23-row
+arithmetic producer snapshots until the next complete measured round records
+the new 25-row snapshot.
 
 ### Lean SUCCESS / F* PARTIAL gap audit
 
