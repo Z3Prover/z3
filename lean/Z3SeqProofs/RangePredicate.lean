@@ -28,8 +28,7 @@ enters the regex and derivative code in three places.
   (and `guard_set::eval`, for a conjunction of guards) decides whether a
   guard is satisfiable and returns a witness if it is, or returns
   `l_undef` if the guard does not translate. The bisimulation
-  (`regex_bisim::are_equivalent_core`) and the emptiness check of the
-  sequence solver (`seq_regex::re_is_empty`) evaluate the guard of every
+  (`regex_bisim::are_equivalent_core`) evaluates the guard of every
   derivative leaf with `eval`; see "Leaf pruning" below.
 * `derive::mk_ite` (`seq_derive.cpp`) normalizes the condition of every
   transition-regex `ite` in this way, so its `true`/`false` tests are
@@ -103,11 +102,13 @@ The operations of this module are those `range_predicate` operations:
   exact for conjunctions of single-range literals, the only guards that
   derivatives of `str.to_re` and literal `re.range` produce, but other
   guards, such as the multi-range disjunctions emitted by `from_ranges`,
-  can survive unsatisfiable. Second, `are_equivalent_core` (pass 1) and
-  `seq_regex::get_derivative_targets` evaluate every remaining guard with
-  `eval` and drop the leaves it refutes. In `BisimUF.lean` the cofactor
-  function `z3Cofs` prunes nothing, and pass 1 (`cofLive`) drops the
-  leaves the guard evaluation refutes. With `evOfWit RangePred.wit`,
+  can survive unsatisfiable. Second, `are_equivalent_core` (pass 1)
+  evaluates every remaining guard with `eval` and drops the leaves it
+  refutes. The liveness search of the sequence solver (`seq::live_states`
+  in `seq_regex_live.cpp`) has no second stage: it adds a successor state
+  for every leaf whose target is not `re.empty`. In `BisimUF.lean` the
+  cofactor function `z3Cofs` prunes nothing, and pass 1 (`cofLive`) drops
+  the leaves the guard evaluation refutes. With `evOfWit RangePred.wit`,
   which is `eval` on translatable guards, pass 1 keeps exactly the
   leaves with a satisfiable guard, as Z3's two stages do. The cofactor
   function `z3CofsS` (`SmartDerivative.lean`) also models the first

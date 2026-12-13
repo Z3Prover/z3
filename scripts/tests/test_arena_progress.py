@@ -50,6 +50,22 @@ class ArenaProgress(unittest.TestCase):
         self.assertEqual(progress.node_state(node, data["rounds"][-1], True), ("PARTIAL", "unknown"))
         self.assertEqual(progress.node_state(data["nodes"][1], data["rounds"][-1], True), ("ACCEPT", "full"))
 
+    def test_arithmetic_history_is_bound_to_measured_rows(self):
+        rows, history, results, external = self.data(raw=True)
+        rows[2]["section"] = "Arithmetic / polynomial rewrites"
+        latest = history["rounds"][-1]
+        latest.update(arithmetic_checked_rows=[], arithmetic_partial=1, arithmetic_unavailable=0)
+        data = progress.build_data(rows, history, results, external)
+        self.assertEqual(data["rounds"][-1]["arithmetic_partial"], 1)
+        self.assertIsNone(data["rounds"][0]["arithmetic_partial"])
+        latest["arithmetic_checked_rows"] = [3]
+        with self.assertRaisesRegex(ValueError, "Arithmetic checked rows"):
+            progress.build_data(rows, history, results, external)
+        latest["arithmetic_checked_rows"] = []
+        latest["arithmetic_partial"] = 0
+        with self.assertRaisesRegex(ValueError, "arithmetic_partial disagrees"):
+            progress.build_data(rows, history, results, external)
+
     def test_stale_external_artifacts_do_not_earn_colored_rings(self):
         first, stale = self.data()["nodes"][:2]
         self.assertTrue(first["external_fresh"])

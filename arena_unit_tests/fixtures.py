@@ -380,8 +380,6 @@ block(240, """
 """, prelude=ARITH)
 CASES[254]["options"] = "expand_tan:true"
 CASES[275].update(expected="(mod (* x 4) 256)", exact=True)
-CASES[279].update(expected_failure="Native arithmetic ASHR computes unsigned 240/4=60, not signed BV8 result 252.",
-                  expected_status="MISMATCH", expected_actual="60")
 COMPLEX = ARITH + "(declare-const C Complex)(declare-const D Complex)"
 block(280, """
 (+ (complex.make r s) (complex.make t 1.0)) => (complex.make (+ r t) (+ s 1.0))

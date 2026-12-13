@@ -253,7 +253,7 @@ static Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_distribution_candidate(Z3_
 }
 
 static bool Z3_Arena_Arith_Rewriter_distribution_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r) {
-  return ((((((((((((((Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (p.source.op == 3)) && Z3_Arena_Arith_Rewriter_numeric(p.left)) && Z3_Arena_Protocol_binary(p.right, 2)) && Z3_Arena_Arith_Rewriter_arithmetic(p.right0)) && Z3_Arena_Arith_Rewriter_arithmetic(p.right1)) && (p.right.arg0 == p.right0.id)) && (p.right.arg1 == p.right1.id)) && (p.right.sort_tag == p.right0.sort_tag)) && (p.right.sort_tag == p.right1.sort_tag)) && (r.rule == 303)) && (r.kind == 303)) && (r.operand == p.left.id)) && (r.second == p.right0.id)) && (r.third == p.right1.id));
+  return (((((((((((((Z3_Arena_Arith_Rewriter_binary_arithmetic(p) && (p.source.op == 3)) && Z3_Arena_Protocol_binary(p.right, 2)) && Z3_Arena_Arith_Rewriter_arithmetic(p.right0)) && Z3_Arena_Arith_Rewriter_arithmetic(p.right1)) && (p.right.arg0 == p.right0.id)) && (p.right.arg1 == p.right1.id)) && (p.right.sort_tag == p.right0.sort_tag)) && (p.right.sort_tag == p.right1.sort_tag)) && (r.rule == 303)) && (r.kind == 303)) && (r.operand == p.left.id)) && (r.second == p.right0.id)) && (r.third == p.right1.id));
 }
 
 Z3_Arena_Protocol_plan Z3_Arena_Arith_Rewriter_reduce(Z3_Arena_Protocol_request p) {

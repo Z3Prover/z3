@@ -3,14 +3,14 @@ import Z3SeqProofs.StrFuns
 /-
 `str.replace_all w "a" v` with a one-letter needle `a` is the monoid morphism
 `replaceAllChar` of `StrFuns.lean`: it maps `a` to `v` and fixes the other
-letters. `replacement_equality`
-(`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 308–324) compares two
-chains of such morphisms over one source, and this file gives what it needs:
+letters. `regular_compiler::replacement_equality`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) compares two chains of
+such morphisms over one source, and this file gives what it needs:
 
-* `chainApply reps w` applies a chain to `w`. `replacement_chain` (lines
-  277–289) collects the chain from the outside in, so the head of `reps` is
-  applied last.
-* `characterImage c reps` is `character_image` (lines 290–307), which
+* `chainApply reps w` applies a chain to `w`.
+  `regular_compiler::replacement_chain` collects the chain from the outside
+  in, so the head of `reps` is applied last.
+* `characterImage c reps` is `regular_compiler::character_image`, which
   computes the image of one letter from the inside out (`characterImage_eq`).
 * A chain is a morphism again (`chainApply_eq_flatMap`), and it fixes the
   letters that are not among its needles (`chainApply_fixed`).
@@ -51,8 +51,8 @@ def chainApply : List (σ × List σ) → List σ → List σ
   | [], w => w
   | p :: reps, w => replaceAllChar (chainApply reps w) p.1 p.2
 
-/-- `character_image` (lines 290–307): the image of `c`, with the pairs of the
-chain applied from the last, the innermost, to the first. -/
+/-- `regular_compiler::character_image`: the image of `c`, with the pairs of
+the chain applied from the last, the innermost, to the first. -/
 def characterImage (c : σ) (reps : List (σ × List σ)) : List σ :=
   reps.reverse.foldl (fun img p => replaceAllChar img p.1 p.2) [c]
 

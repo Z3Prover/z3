@@ -3,44 +3,46 @@ import Z3SeqProofs.NSeq.LengthRules
 /-!
 # Nielsen splits of the word-equation facet
 
-`word_eq_split::split` (`seq_eq_facet.cpp:428-751`) is the split of the
+`word_eq_split::split` (`seq_eq_facet.cpp`) is the split of the
 word-equation facet. It reads the head tokens of an equation in either
-direction (line 507): forward the first tokens, backward the last ones. It
-has four steps, and this module proves each of them sound for the walk of
-`Constraint.lean`.
+direction (its loops over `dir`): forward the first tokens, backward the
+last ones. It has four steps, and this module proves each of them sound
+for the walk of `Constraint.lean`.
 
-* Length alignment (lines 434-476) reads an equation whose heads are a
-  token `x` of variable length and a unit `c`. If the arithmetic solver
-  implies `len(x) = 1` (`sf.implies`, line 464), it substitutes `x := c`,
-  with the join of the equation's dependency and the implication's. It is
-  a propagation: one branch, committed (`WalkInv.lengthAlign`).
-* `seq-eq-char` (lines 527-562) reads an equation whose heads are units
-  `a` and `b`. If the ambient context already has `a ≠ b`
-  (`literal_if_false`, line 541), the node is in conflict
-  (`WalkInv.charEq_conflict`). Otherwise it substitutes one unit by the
-  other and adds `a = b`, both with the equation's dependency
-  (`WalkInv.charEq`).
-* The five-way split (lines 568-701) reads an equation `x₁·L = x₂·R` whose
-  heads are both of variable length. Its branches (lines 603-629) are
-  `x₁ := ε`, `x₂ := ε`, `x₁ := x₂`, and the extensions `x₁ := x₂·y₁` and
-  `x₂ := x₁·y₂`, where `y₁` and `y₂` are fresh (lines 576-577). The last
-  three are guarded by `len > 0` (lines 581-596). If the skolems have their
-  definitional values (`nielsenSk`), one branch holds of every solution
-  (`fiveWay_exhaustive`). `WalkInv.fiveWay` is the split (O2).
-* The block split (lines 703-747) reads an equation `x·r = c₁⋯cₙ·r'`: the
-  head of one side is of variable length, and the other side starts with
-  the block `c₁⋯cₙ` of units. Its branches are `x := ε`, `x := c₁⋯cₖ` for
-  `0 < k < n` (lines 733-738), and `x := c₁⋯cₙ·y` with a fresh `y`
-  (lines 727-729, 739). A middle branch is skipped if the token after `x`
-  is a unit distinct from `cₖ₊₁` (`are_distinct`): `x` cannot end there.
-  `blockSplit_exhaustive` and `WalkInv.blockSplit`.
+* Length alignment (the edges `length-prefix` and `length-suffix`) reads
+  an equation whose heads are a token `x` of variable length and a unit
+  `c`. If the arithmetic solver implies `len(x) = 1`
+  (`solver_facet_i::implies`, called as `sf.implies`), it substitutes
+  `x := c`, with the join of the equation's dependency and the
+  implication's. It is a propagation: one branch, committed
+  (`WalkInv.lengthAlign`).
+* `seq-eq-char` reads an equation whose heads are units `a` and `b`. If
+  the ambient context already has `a ≠ b` (`ambient_ref::literal_if_false`),
+  the node is in conflict (`WalkInv.charEq_conflict`). Otherwise it
+  substitutes one unit by the other and adds `a = b`, both with the
+  equation's dependency (`WalkInv.charEq`).
+* The five-way split reads an equation `x₁·L = x₂·R` whose heads are both
+  of variable length. Its branches are `x₁ := ε`, `x₂ := ε`, `x₁ := x₂`,
+  and the extensions `x₁ := x₂·y₁` and `x₂ := x₁·y₂` (the edges
+  `v1:=eps`, `v2:=eps`, `v1:=v2`, `v1:=v2.v1'` and `v2:=v1.v2'`), where
+  `y₁` and `y₂` are fresh (`word-eq-forward-lhs` and its kin). The last
+  three are guarded by `len > 0` (`v1_pos`, `v2_pos`). If the skolems have
+  their definitional values (`nielsenSk`), one branch holds of every
+  solution (`fiveWay_exhaustive`). `WalkInv.fiveWay` is the split (O2).
+* The block split reads an equation `x·r = c₁⋯cₙ·r'`: the head of one side
+  is of variable length, and the other side starts with the block `c₁⋯cₙ`
+  of units. Its branches are `x := ε` (`v:=eps`), `x := c₁⋯cₖ` for
+  `0 < k < n` (`v:=block-prefix`), and `x := c₁⋯cₙ·y` (`v:=c.v'`) with a
+  fresh `y` (`word-eq-block-forward`). A middle branch is skipped if the
+  token after `x` is a unit distinct from `cₖ₊₁` (`are_distinct`): `x`
+  cannot end there. `blockSplit_exhaustive` and `WalkInv.blockSplit`.
 
-Every branch substitutes with `broadcast_subst` (lines 386-413), which is
-`substFacts`, and adds its guard with the branch's dependency
-(`word_eq_split::iterator::next`, lines 415-426). `Branch.apply` does
-both. The substitutions of the two propagations are justified by
-`charEq_subst` and `lengthAlign_subst`; `EqRules.lean` reuses them for the
-substitution log of the facet.
+Every branch substitutes with `broadcast_subst`, which is `substFacts`,
+and adds its guard with the branch's dependency
+(`word_eq_split::iterator::next`). `Branch.apply` does both. The
+substitutions of the two propagations are justified by `charEq_subst` and
+`lengthAlign_subst`; `EqRules.lean` reuses them for the substitution log
+of the facet.
 
 A backward step reads words from the end. `orient false` reverses a word,
 and `Asg.oriented false` reverses the value of every variable (`Asg.rev`),
@@ -54,30 +56,32 @@ Modelling choices:
 * A token of variable length (`.var`: a variable or an opaque term, see
   `Word.lean`) is sequence-sorted. The C++ also handles character-sorted
   heads, which get no `len > 0` guard and no length equation. Powers are
-  not modelled; the split skips them (line 517).
+  not modelled; the split skips them (its `lp || rp` check).
 * Soundness does not depend on which equation is split, so the rules are
   stated for any equation of the node. The C++ selects one: length
   alignment reads the first active equation whose sides have at least two
-  tokens, and the other steps follow the preferred equation (lines
-  477-496). It also checks that the equation is normalized, that
+  tokens, and the other steps follow the preferred equation (the index
+  `preferred`). It also checks that the equation is normalized, that
   `lh ≠ rh`, that the variable of length alignment is an uninterpreted
   constant that does not occur in the unit, and that the model values of
   the lengths agree. The block is capped by `seq.block_compression`; any
   prefix of the units is a block here.
-* The five-way split orders its branches by the length bounds (`order`,
-  lines 638-681). This only permutes them. The branches `x₁ := ε` and
+* The five-way split orders its branches by the length bounds (the array
+  `order`). This only permutes them. The branches `x₁ := ε` and
   `x₁ := x₂` are not needed for exhaustiveness; they are sound all the
   same.
 * `literal_if_false` and `sf.implies` are oracles. Each returns a
   dependency from the ambient context, and the fact it vouches for,
   `a ≠ b` or `len(x) = len(c)`, is a fact of the walk with that dependency,
-  by `WalkInv.derive` or `WalkInv.assume`. `add_assumption` (line 557)
-  records the fact that `add_constraint` adds.
+  by `WalkInv.derive` or `WalkInv.assume`. In `seq-eq-char`,
+  `assumption_facet::add_assumption` records the fact that
+  `solver_facet_i::add_constraint` adds.
 * `are_distinct` is an oracle with a soundness contract: `dist a b` only if
   the values of `a` and `b` differ. `litDist`, distinct literals, meets it.
-* The skolem definitions follow the memo keys of `mk_fresh_var`. `y₁` and
-  `y₂` read `x₁` and `x₂`. The block skolem reads only `x`: its key
-  `block_expr` (line 727) fixes the length `n` of the block.
+* The skolem definitions follow the memo keys of
+  `ambient_context_i::mk_fresh_var`. `y₁` and `y₂` read `x₁` and `x₂`. The
+  block skolem reads only `x`: its key `block_expr` fixes the length `n` of
+  the block.
 -/
 namespace Z3SeqProofs.NSeq
 
@@ -180,7 +184,8 @@ theorem getElem?_map_of_lt {β γ : Type} (f : β → γ) {l : List β} {k : Nat
 /-! ## The five-way split -/
 
 /-- The branches of the five-way split of `x₁·L = x₂·R` read in direction
-`fwd` (lines 603-629), with the fresh `y₁` and `y₂` (lines 576-577). -/
+`fwd` (`v1:=eps`, `v2:=eps`, `v1:=v2`, `v1:=v2.v1'` and `v2:=v1.v2'`),
+with the fresh `y₁` and `y₂` (`word-eq-forward-lhs` and its kin). -/
 def fiveWay (fwd : Bool) (x₁ x₂ y₁ y₂ : S) : List (Branch α σ S C I) :=
   [⟨some (.var x₁, []), []⟩,
     ⟨some (.var x₂, []), []⟩,
@@ -245,10 +250,10 @@ theorem fiveWay_exhaustive [EBA α σ] (T : Transitions α) {V : Asg σ S C I} {
 section Skolems
 variable [DecidableEq S]
 
-/-- The skolem `y` of an extension (`word-eq-forward-lhs` and its kin,
-lines 576-577): `x₁` with `|x₂|` characters cut off, in direction `fwd`.
-It reads `x₁` and `x₂`, the arguments of its memo key. The skolem of the
-other extension is `nielsenSk fwd y₂ x₂ x₁`. -/
+/-- The skolem `y` of an extension (`word-eq-forward-lhs` and its kin):
+`x₁` with `|x₂|` characters cut off, in direction `fwd`. It reads `x₁` and
+`x₂`, the arguments of its memo key. The skolem of the other extension is
+`nielsenSk fwd y₂ x₂ x₁`. -/
 def nielsenSk (fwd : Bool) (y x₁ x₂ : S)
     (hy : Var.str y ∉ ([.str x₁, .str x₂] : List (Var S C I))) : Skolem σ S C I :=
   Skolem.ofStr y [.str x₁, .str x₂] (fun V => cut fwd (V.str x₂).length (V.str x₁)) hy
@@ -277,8 +282,8 @@ theorem nielsenSks_wellOrdered {fwd : Bool} {y₁ y₂ x₁ x₂ : S} (hne : y�
   exact hm'.symm
 
 /-- The skolem `y` of the block extension (`word-eq-block-forward` and
-`-backward`, lines 728-729): `x` with the `n` characters of the block cut
-off, in direction `fwd`. -/
+`-backward`): `x` with the `n` characters of the block cut off, in
+direction `fwd`. -/
 def blockSk (fwd : Bool) (n : Nat) (y x : S) (hy : Var.str y ∉ ([.str x] : List (Var S C I))) :
     Skolem σ S C I :=
   Skolem.ofStr y [.str x] (fun V => cut fwd n (V.str x)) hy fun V V' hr => by
@@ -296,16 +301,16 @@ end Skolems
 
 /-! ## The block split -/
 
-/-- Whether a middle branch is skipped (line 735): the token after `x` is a
-unit, and `dist` says that its character differs from the block's
-character where `x` would end. -/
+/-- Whether a middle branch is skipped (the `are_distinct` test before
+`v:=block-prefix`): the token after `x` is a unit, and `dist` says that its
+character differs from the block's character where `x` would end. -/
 def blockSkip (dist : CharTerm σ C → CharTerm σ C → Bool) :
     Tok σ S C → Option (CharTerm σ C) → Bool
   | .ch a, some b => dist a b
   | _, _ => false
 
-/-- The middle branches `x := c₁⋯cₖ` for `0 < k < n` (lines 733-738). There
-are none if `x` is the only token of its side. -/
+/-- The middle branches `x := c₁⋯cₖ` for `0 < k < n` (`v:=block-prefix`).
+There are none if `x` is the only token of its side. -/
 def blockMids (dist : CharTerm σ C → CharTerm σ C → Bool) (fwd : Bool) (x : S)
     (blk : List (CharTerm σ C)) : Option (Tok σ S C) → List (Branch α σ S C I)
   | none => []
@@ -315,8 +320,8 @@ def blockMids (dist : CharTerm σ C → CharTerm σ C → Bool) (fwd : Bool) (x 
 
 /-- The branches of the block split of `x·r = c₁⋯cₙ·r'` read in direction
 `fwd`, where `blk` lists the units of the block in that direction and
-`next` is the token after `x` (line 730): `x := ε` (line 743), the
-middle branches, and the extension `x := c₁⋯cₙ·y` (line 739). -/
+`next` is the token after `x` (`next_tok`): `x := ε` (`v:=eps`), the
+middle branches, and the extension `x := c₁⋯cₙ·y` (`v:=c.v'`). -/
 def blockSplit (dist : CharTerm σ C → CharTerm σ C → Bool) (fwd : Bool) (x y : S)
     (blk : List (CharTerm σ C)) (next : Option (Tok σ S C)) : List (Branch α σ S C I) :=
   ⟨some (.var x, []), []⟩ :: (blockMids dist fwd x blk next ++
@@ -460,9 +465,10 @@ theorem lengthAlign_subst {V : Asg σ S C I} {fwd : Bool} {x : S} {c : CharTerm 
 section Walk
 variable [DecidableEq σ] [DecidableEq S] [DecidableEq C] [EBA α σ]
 
-/-- The five-way split (O2, lines 568-701) keeps the walk invariant: if the
-skolems have their definitional values, the walk can enter one of its
-branches with the dependency of the equation, after dropping any facts. -/
+/-- The five-way split (O2, in `word_eq_split::split`) keeps the walk
+invariant: if the skolems have their definitional values, the walk can
+enter one of its branches with the dependency of the equation, after
+dropping any facts. -/
 theorem WalkInv.fiveWay {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {fwd : Bool} {x₁ x₂ y₁ y₂ : S}
     {L R : Word σ S C} {d : List Λ}
@@ -475,8 +481,8 @@ theorem WalkInv.fiveWay {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   obtain ⟨b, hb, hB⟩ := fiveWay_exhaustive T hy₁ hy₂ (h _ hf hdD)
   exact ⟨b, hb, fun _ hsub => walkInv_apply (h.mono hsub) fun _ => hB⟩
 
-/-- The block split (O2, lines 703-747) keeps the walk invariant, with the
-variable on either side of the equation. -/
+/-- The block split (O2, in `word_eq_split::split`) keeps the walk
+invariant, with the variable on either side of the equation. -/
 theorem WalkInv.blockSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {dist : CharTerm σ C → CharTerm σ C → Bool}
@@ -496,10 +502,9 @@ theorem WalkInv.blockSplit {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   obtain ⟨b, hb, hB⟩ := blockSplit_exhaustive T hdist hy he
   exact ⟨b, hb, fun _ hsub => walkInv_apply (h.mono hsub) fun _ => hB⟩
 
-/-- `seq-eq-char` (lines 527-562): two unit heads `a` and `b` have equal
-characters. Substituting one unit by the other, `t := t'`, and adding
-`a = b`, both with the dependency of the equation, keeps the walk
-invariant. -/
+/-- `seq-eq-char`: two unit heads `a` and `b` have equal characters.
+Substituting one unit by the other, `t := t'`, and adding `a = b`, both
+with the dependency of the equation, keeps the walk invariant. -/
 theorem WalkInv.charEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {fwd : Bool} {a b : CharTerm σ C}
     {L R : Word σ S C} {d : List Λ}
@@ -514,8 +519,8 @@ theorem WalkInv.charEq {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
   · exact walkInv_substFacts h (fun hdD => charEq_subst (hab hdD) htt) f hf' hfD
 
 omit [DecidableEq σ] [DecidableEq S] [DecidableEq C] in
-/-- The conflict of `seq-eq-char` (lines 541-544): two unit heads `a` and
-`b`, where the ambient context has `a ≠ b` (`literal_if_false`). -/
+/-- The conflict of `seq-eq-char`: two unit heads `a` and `b`, where the
+ambient context has `a ≠ b` (`ambient_ref::literal_if_false`). -/
 theorem WalkInv.charEq_conflict {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {fwd : Bool} {a b : CharTerm σ C}
     {L R : Word σ S C} {d d' : List Λ}
@@ -525,10 +530,10 @@ theorem WalkInv.charEq_conflict {T : Transitions α} {V : Asg σ S C I} {D : Lis
   have hdD' := List.append_subset.mp hdD
   exact h _ hne hdD'.2 (charEq_heads (h _ hf hdD'.1))
 
-/-- Length alignment (lines 434-476): if `len(x) = len(c)` holds with the
-dependency `dl` (`sf.implies`), the head `x` against the unit head `c` is
-`c`. Substituting `x := c` with the join of the dependencies keeps the walk
-invariant. -/
+/-- Length alignment (`length-prefix`, `length-suffix`): if
+`len(x) = len(c)` holds with the dependency `dl` (`sf.implies`), the head
+`x` against the unit head `c` is `c`. Substituting `x := c` with the join
+of the dependencies keeps the walk invariant. -/
 theorem WalkInv.lengthAlign {T : Transitions α} {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {fwd : Bool} {x : S}
     {c : CharTerm σ C} {r r' : Word σ S C} {d dl : List Λ}

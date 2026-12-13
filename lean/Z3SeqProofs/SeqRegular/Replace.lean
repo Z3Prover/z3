@@ -2,94 +2,101 @@ import Z3SeqProofs.SeqRegular.ZRE
 import Z3SeqProofs.StrFuns
 
 /-
-`replace_preimage` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-822–904) handles the case `str.replace s u v ∈ r` of `preimage` (lines
-925–931), for string literals `u` and `v`. It builds a regex `r'` with
-`s ∈ r'` exactly when `str.replace s u v ∈ r`. `replacePre` builds `r'` as the
-C++ does, over the regexes of `ZRE.lean`, and `replacePre_correct` shows
+`regular_compiler::replace_preimage`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) handles the case
+`str.replace s u v ∈ r` of `regular_compiler::preimage`, for string literals
+`u` and `v`. It builds a regex `r'` with `s ∈ r'` exactly when
+`str.replace s u v ∈ r`. `replacePre` builds `r'` as the C++ does, over the
+regexes of `ZRE.lean`, and `replacePre_correct` shows
 `r'.L w ↔ r.L (replace w u v)` for every word `w`, with `replace` the
 `str.replace` of `StrFuns.lean`.
 
-The cases, in the order in which the C++ tries them:
+The cases of `replace_preimage`, in the order in which the C++ tries them:
 
-* An empty needle (line 825): `replace w [] v = v ++ w` (`replace_nil`), so
-  `r'` is the derivative of `r` by `v` (`foldlM_dchar_sound`).
-* `r` is `re.empty` or the full language (line 827): `r` itself.
+* An empty needle: `replace w [] v = v ++ w` (`replace_nil`), so `r'` is the
+  derivative of `r` by `v` (`foldlM_dchar_sound`).
+* `r` is `re.empty` or the full language: `r` itself.
 * A one-letter needle `a`, a one-letter replacement `b`, and
-  `replacement_invariant(r, a, b)` (lines 828–830): `r` itself.
-  `replacementInvariant` is `replacement_invariant` (lines 795–820), and
+  `replacement_invariant(r, a, b)`: `r` itself. `replacementInvariant` is
+  `regular_compiler::replacement_invariant`, and
   `replacementInvariant_sound` shows that `r` cannot tell `a` from `b`
   (`Indist`): turning one `a` into `b` or back never changes membership in
   `r`. So `replace w [a] [b] ∈ r ↔ w ∈ r` (`replace_of_indist`).
-* `re.comp x` (lines 834–835): the complement of the preimage of `x`.
-* `re.union`, `re.inter` and `re.diff` without a memo entry (lines 836–843):
-  the same operator on the preimages of the operands.
-* A literal `t` (lines 845–860): `litPre` takes `t` if its replacement is `t`,
-  and each word `x ++ u ++ y` with `t = x ++ v ++ y` whose replacement is `t`.
-  These are all the words whose replacement is `t` (`L_litPre`).
+* `re.comp x`: the complement of the preimage of `x`.
+* `re.union`, `re.inter` and `re.diff` without a memo entry: the same
+  operator on the preimages of the operands.
+* A literal `t`: `litPre` takes `t` if its replacement is `t`, and each word
+  `x ++ u ++ y` with `t = x ++ v ++ y` whose replacement is `t`. These are
+  all the words whose replacement is `t` (`L_litPre`).
 * A one-letter needle `a` and a regex with the language of `C* (a C*){0,k}`
-  for a class `C` (lines 861–903). `occSource` finds `C` and `k` in the memo
-  (lines 864–867), in a star `C*`, where `k = 0`, or in the shape
-  `C* (a C*){0,k}` itself (lines 868–878). For `a ∉ C`, `L_occ` reads
+  for a class `C`. `occSource` finds `C` and `k` in the memo (the branch
+  `if (known_counts)`), in a star `C*`, where `k = 0`, or in the shape
+  `C* (a C*){0,k}` itself (the shape test, in the branch
+  `else if (!u.re.is_star(r, body))`). For `a ∉ C`, `L_occ` reads
   `C* (a C*){0,k}` as the words over `C` and `a` with at most `k` letters `a`.
-  `occPre` gives `r` itself when `a ∈ C`, `k = 0` and `v` is over `C` (line
-  885); `(C∖a)*` when `a ∈ C`, `k = 0` and `v` is not over `C` (lines
-  886–888); `r` itself when `a ∉ C`, `k = 0` and `v` is not over `C` (line
-  892); and `C* (a C*){0,k+1}` when `a ∉ C` and `v` is over `C` (lines
-  897–901), as the replacement then removes one `a` and adds none
-  (`occPre_sound`).
+  `occPre` gives `r` itself when `a ∈ C`, `k = 0` and `v` is over `C`;
+  `(C∖a)*` when `a ∈ C`, `k = 0` and `v` is not over `C`; `r` itself when
+  `a ∉ C`, `k = 0` and `v` is not over `C`; and `C* (a C*){0,k+1}` when
+  `a ∉ C` and `v` is over `C`, as the replacement then removes one `a` and
+  adds none (`occPre_sound`).
 
-The memo `occurrence_languages` (lines 128–133) maps each regex built at lines
-897–901 to its class, needle and bound (line 902), and lines 831–832 look a
-regex up for the needle `u` (`knownCounts`). The model takes the memo as a
-function `known`. `KnownSound known` says that each entry gives the language
-of its key, and `KnownSound.insert` shows that line 902 keeps it so. The memo
-belongs to the `regular_compiler` (line 84), whose vector `pin` (line 90)
-holds every regex passed to `keep` (line 150), the keys among them. A key
-therefore lives as long as the memo, and its address cannot pass to another
-regex.
+The memo `regular_compiler::occurrence_languages` maps each regex
+`C* (a C*){0,k+1}` that `replace_preimage` builds to its class, needle and
+bound (the `regular_compiler::bounded_occurrences` that
+`occurrence_languages.insert_or_assign` stores), and `replace_preimage`
+looks a regex up for the needle `u` (`known_counts`, `knownCounts`). The
+model takes the memo as a function `known`. `KnownSound known` says that
+each entry gives the language of its key, and `KnownSound.insert` shows that
+the `insert_or_assign` keeps it so. The memo belongs to the
+`regular_compiler`, whose vector `regular_compiler::pin` holds every regex
+passed to `regular_compiler::keep`, the keys among them. A key therefore
+lives as long as the memo, and its address cannot pass to another regex.
 
-`replacePreMemo` threads the memo through a call as the C++ does. Line 902
-adds an entry (`knownInsert`), the preimage of the right operand of a union,
-an intersection or a difference (line 839) sees the entries that the left
-one added (line 838), and a throw keeps the entries added before it.
-`replacePreMemo_correct` shows that, from a sound memo, the call gives the
-preimage and leaves the memo sound. With the builders of the model, the key
-of line 902 is `C* (a C*){0,k}` itself, from which the test of lines 868–878
-reads the same class and bound, and no key is a union, an intersection or a
-difference (`KnownShape`). So the memo changes no result
-(`replacePreGoMemo_plain`). A pass makes one compiler (line 2000), whose
-memo starts empty, and `replacePreRun_plain` shows that the calls of a pass
-give the results of `replacePre` with the empty memo.
+`replacePreMemo` threads the memo through a call as the C++ does. The
+`insert_or_assign` adds an entry (`knownInsert`), the preimage of the right
+operand of a union, an intersection or a difference sees the entries that
+the left one added (`replace_preimage` computes `left`, then `right`), and a
+throw keeps the entries added before it. `replacePreMemo_correct` shows
+that, from a sound memo, the call gives the preimage and leaves the memo
+sound. With the builders of the model, the key that the `insert_or_assign`
+records is `C* (a C*){0,k}` itself, from which the shape test reads the same
+class and bound, and no key is a union, an intersection or a difference
+(`KnownShape`). So the memo changes no result (`replacePreGoMemo_plain`). A
+pass (`seq_regular_simplifier::reduce`) makes one compiler, whose memo
+starts empty, and `replacePreRun_plain` shows that the calls of a pass give
+the results of `replacePre` with the empty memo.
 
 What the model leaves out:
 
 * The C++ gives up past a recursion depth, a needle, replacement or literal
-  length, a bound of 64 and a number of steps (lines 824, 826, 846, 873 and
-  894, and `tick`, lines 146–149). These limits only make the rewrite fail, so
-  the model has none of them. Lines 825–826 depend only on `u` and `v`, which
-  the recursion keeps, so `replacePre` tests the needle once.
-* `derivative` (lines 786–791) folds `derivative_char` (lines 739–785) over
-  `v`. The model takes `derivative_char` as a function `dchar` that may fail,
-  with the hypothesis `hdchar` that each result it gives is the derivative.
-  `Derivative.lean` builds `derivative_char` as `ZRE.dchar` and proves the
-  hypothesis for it (`ZRE.dchar_correct`); `replacePre_dchar_correct` is
-  `replacePre_correct` with it.
+  length, a bound of 64 and a number of steps (the depth, length and bound
+  tests of `replace_preimage`, and `regular_compiler::tick`). These limits
+  only make the rewrite fail, so the model has none of them. The test of
+  `replace_preimage` for an empty needle and its test of the lengths of the
+  needle and the replacement depend only on `u` and `v`, which the recursion
+  keeps, so `replacePre` tests the needle once.
+* `regular_compiler::derivative` folds `regular_compiler::derivative_char`
+  over `v`. The model takes `derivative_char` as a function `dchar` that may
+  fail, with the hypothesis `hdchar` that each result it gives is the
+  derivative. `Derivative.lean` builds `derivative_char` as `ZRE.dchar` and
+  proves the hypothesis for it (`ZRE.dchar_correct`);
+  `replacePre_dchar_correct` is `replacePre_correct` with it.
 * `range_predicate::singleton(a)` is a class `single a`, with
   `hsingle : models (single c) d ↔ d = c` (see `Basic.lean`), and
-  `range_predicate_to_regex` (`seq_range_collapse.cpp`, lines 210–246) builds
-  a regex with the language of its class, which the model writes `cls`.
-* `star`, `cat`, `join` and `meet` (lines 378–389) are constructors of
-  `seq_rewriter`, which the model writes as the plain ones (see `Basic.lean`).
-  `lit` (lines 373–377) is `str.to_re` of the literal, which
-  `seq_rewriter::mk_to_re` leaves unchanged. The constructors of
-  `seq_rewriter` may rewrite the regex that lines 897–901 build, so that the
-  test of lines 868–878 no longer finds its class and bound while the memo
-  still does. `replacePreMemo_correct` holds for every sound memo, whatever
-  its keys, and only `replacePreGoMemo_plain` needs the plain builders.
-* Z3 hash-conses its terms, so comparing addresses, as the memo and the test
-  `tail != left` (line 874) do, compares regexes structurally. The model
-  compares `ZRE`s.
+  `range_predicate_to_regex` (`seq_range_collapse.cpp`) builds a regex with
+  the language of its class, which the model writes `cls`.
+* `regular_compiler::star`, `regular_compiler::cat`, `regular_compiler::join`
+  and `regular_compiler::meet` are constructors of `seq_rewriter`, which the
+  model writes as the plain ones (see `Basic.lean`). `regular_compiler::lit`
+  is `str.to_re` of the literal, which `seq_rewriter::mk_to_re` leaves
+  unchanged. The constructors of `seq_rewriter` may rewrite the regex
+  `C* (a C*){0,k+1}` that `replace_preimage` builds, so that its shape test
+  no longer finds its class and bound while the memo still does.
+  `replacePreMemo_correct` holds for every sound memo, whatever its keys, and
+  only `replacePreGoMemo_plain` needs the plain builders.
+* Z3 hash-conses its terms, so comparing addresses, as the memo and the shape
+  test (`tail != left`) do, compares regexes structurally. The model compares
+  `ZRE`s.
 -/
 namespace Z3SeqProofs.SeqRegular
 
@@ -249,7 +256,7 @@ def classInv (a b : σ) (r : ZRE α σ) (k : Bool) : Bool :=
   | some p => EBA.models p a == EBA.models p b
   | none => k
 
-/-- `replacement_invariant` (lines 795–820) past its `from == to` check. -/
+/-- `regular_compiler::replacement_invariant` past its `from == to` check. -/
 def invariantGo [DecidableEq σ] (a b : σ) : ZRE α σ → Bool
   | .empty => true
   | .all => true
@@ -347,7 +354,8 @@ theorem replace_of_firstIdx {u w : List σ} {j : Nat} (v : List σ) (h : firstId
   rw [replace, h]
   simp
 
-/-- The candidates of the loop at lines 848–858: the words `x ++ u ++ y` with
+/-- The candidates of the loop in the literal case of
+`regular_compiler::replace_preimage`: the words `x ++ u ++ y` with
 `t = x ++ v ++ y` whose replacement gives `t` back. -/
 def litCands (t u v : List σ) : List (List σ) :=
   (List.range (t.length + 1)).filterMap fun i =>
@@ -375,7 +383,7 @@ theorem L_joinLits (acc : ZRE α σ) (ws : List (List σ)) (w : List σ) :
     rw [ih, List.mem_cons]
     exact or_assoc
 
-/-- The preimage of the literal `t` (lines 845–860). -/
+/-- The preimage of the literal `t` in `regular_compiler::replace_preimage`. -/
 def litPre [DecidableEq σ] (t u v : List σ) : ZRE α σ :=
   joinLits (if replace t u v = t then .lit t else .empty) (litCands t u v)
 
@@ -424,8 +432,8 @@ end Literal
 
 /-! ## Derivatives -/
 
-/-- A correct one-letter derivative lifts to words: `derivative` (lines
-786–791). -/
+/-- A correct one-letter derivative lifts to words:
+`regular_compiler::derivative`. -/
 theorem foldlM_dchar_sound {α σ : Type} [EBA α σ] {dchar : ZRE α σ → σ → Option (ZRE α σ)}
     (hd : ∀ r c r', dchar r c = some r' → ∀ w, r'.L w ↔ r.L (c :: w)) :
     ∀ (v : List σ) (r r' : ZRE α σ), v.foldlM dchar r = some r' →
@@ -448,8 +456,8 @@ section Occ
 
 variable {α σ : Type} [EBA α σ]
 
-/-- `C* (n C*){0,k}`: the result of lines 897–901, and the shape that lines
-868–878 read back. -/
+/-- `C* (n C*){0,k}`: the regex that `regular_compiler::replace_preimage`
+builds at its end, and the shape that its shape test reads back. -/
 def occ (C : ZRE α σ) (n : List σ) (k : Nat) : ZRE α σ :=
   .concat (.star C) (.loop (.concat (.lit n) (.star C)) 0 (some k))
 
@@ -572,8 +580,9 @@ theorem count_replace_single [DecidableEq σ] {a : σ} {v : List σ} (hv : a ∉
     have := List.count_eq_zero.mpr hv
     omega
 
-/-- Lines 879–901 for `r = C* (a C*){0,k}`, with `C` the class `p` and
-`single c` the class `{c}`. -/
+/-- `regular_compiler::replace_preimage` on `r = C* (a C*){0,k}` once it has
+the class `C` and the bound `k`, with `C` the class `p` and `single c` the
+class `{c}`. -/
 def occPre (single : σ → α) (a : σ) (v : List σ) (r C : ZRE α σ) (k : Nat) :
     Option (ZRE α σ) :=
   match C.asClass? with
@@ -607,13 +616,13 @@ theorem occPre_sound [DecidableEq σ] {single : σ → α}
       · rename_i hk
         have hr0 := hr0 (by omega)
         split at h
-        · -- `a` and all of `v` are in `C`: `r` itself (line 885).
+        · -- `a` and all of `v` are in `C`: `r` itself.
           rename_i hv
           cases h
           rw [List.all_eq_true] at hv
           exact (hr0 w).trans ((forall_mem_replace_single (P := fun d => EBA.models p d = true)
             (iff_of_true hpa hv) w).symm.trans (hr0 _).symm)
-        · -- `a` is in `C` but some letter of `v` is not: `(C∖a)*` (lines 886–888).
+        · -- `a` is in `C` but some letter of `v` is not: `(C∖a)*`.
           rename_i hv
           cases h
           have hq : ∀ d, EBA.models (EBA.inf p (EBA.compl (single a))) d = true ↔
@@ -631,7 +640,7 @@ theorem occPre_sound [DecidableEq σ] {single : σ → α}
     · rename_i hpa
       have hpa : EBA.models p a = false := Bool.eq_false_iff.mpr hpa
       split at h
-      · -- `a` is not in `C` and neither is some letter of `v`: `r` itself (line 892).
+      · -- `a` is not in `C` and neither is some letter of `v`: `r` itself.
         rename_i hv
         split at h
         · cases h
@@ -645,7 +654,7 @@ theorem occPre_sound [DecidableEq σ] {single : σ → α}
           exact (hr0 w).trans ((forall_mem_replace_single (P := fun d => EBA.models p d = true)
             (iff_of_false (fun h' => by cases hpa.symm.trans h') hv') w).symm.trans
             (hr0 _).symm)
-      · -- `a` is not in `C` and all of `v` is: one more `a` (lines 897–901).
+      · -- `a` is not in `C` and all of `v` is: one more `a`.
         rename_i hv
         cases h
         have hv : ∀ d ∈ v, EBA.models p d = true := by simpa using hv
@@ -663,23 +672,25 @@ end OccPre
 
 /-! ## The memo -/
 
-/-- The memo `occurrence_languages`: the regexes built at lines 897–901, each
-with its class, needle and bound (line 902). -/
+/-- The memo `regular_compiler::occurrence_languages`: the regexes that
+`replace_preimage` builds at its end, each with its class, needle and bound
+(`regular_compiler::bounded_occurrences`). -/
 abbrev Known (α σ : Type) := ZRE α σ → Option (ZRE α σ × List σ × Nat)
 
 section Memo
 
 variable {α σ : Type}
 
-/-- `known_counts` (lines 831–832) and the class and bound it reads (lines
-864–867). -/
+/-- `known_counts` of `regular_compiler::replace_preimage`, and the class and
+bound that its branch `if (known_counts)` reads. -/
 def knownCounts [DecidableEq σ] (known : Known α σ) (u : List σ) (r : ZRE α σ) :
     Option (ZRE α σ × Nat) :=
   match known r with
   | some (C, n, k) => if n = u then some (C, k) else none
   | none => none
 
-/-- The class and the bound of lines 861–878: from the memo, from a star `C*`
+/-- The class `body` and the bound `occurrences` of
+`regular_compiler::replace_preimage`: from the memo, from a star `C*`
 (bound 0), or from the shape `C* (u C*){0,hi}`. -/
 def occSource [DecidableEq α] [DecidableEq σ] (known : Known α σ) (u : List σ)
     (r : ZRE α σ) : Option (ZRE α σ × Nat) :=
@@ -703,12 +714,15 @@ language of `C* (n C*){0,k}`. -/
 def KnownSound (known : Known α σ) : Prop :=
   ∀ r C n k, known r = some (C, n, k) → ∀ w, r.L w ↔ (occ C n k).L w
 
-/-- Line 902: the memo with the entry `(C, n, k)` for `C* (n C*){0,k}`. -/
+/-- The `occurrence_languages.insert_or_assign` of
+`regular_compiler::replace_preimage`: the memo with the entry `(C, n, k)`
+for `C* (n C*){0,k}`. -/
 def knownInsert [DecidableEq α] [DecidableEq σ] (known : Known α σ) (C : ZRE α σ)
     (n : List σ) (k : Nat) : Known α σ :=
   fun s => if s = occ C n k then some (C, n, k) else known s
 
-/-- Line 902 keeps the memo sound: it records `C* (n C*){0,k}` with `(C, n, k)`. -/
+/-- The `insert_or_assign` keeps the memo sound: it records `C* (n C*){0,k}`
+with `(C, n, k)`. -/
 theorem KnownSound.insert [DecidableEq α] [DecidableEq σ] {known : Known α σ}
     (hknown : KnownSound known) (C : ZRE α σ) (n : List σ) (k : Nat) :
     KnownSound (knownInsert known C n k) := by
@@ -762,8 +776,8 @@ section Preimage
 
 variable {α σ : Type} [EBA α σ]
 
-/-- Lines 845–903: a literal target, or a class with a counted one-letter
-needle. -/
+/-- The last two cases of `regular_compiler::replace_preimage`: a literal
+target, or a class with a counted one-letter needle. -/
 def tailPre [DecidableEq α] [DecidableEq σ] (single : σ → α) (known : Known α σ)
     (u v : List σ) (r : ZRE α σ) : Option (ZRE α σ) :=
   match r with
@@ -786,9 +800,10 @@ theorem tailPre_sound [DecidableEq α] [DecidableEq σ] {single : σ → α} {kn
       exact occPre_sound hsingle (occSource_sound hknown hs) h w
     · cases h
 
-/-- Lines 827–830: `r` itself when it is empty or full, or when the needle and
-the replacement are letters that `replacement_invariant` shows `r` cannot tell
-apart; `k` otherwise. -/
+/-- The guards of `regular_compiler::replace_preimage` that return `r`: `r`
+itself when it is empty or full, or when the needle and the replacement are
+letters that `replacement_invariant` shows `r` cannot tell apart; `k`
+otherwise. -/
 def guardPre [DecidableEq σ] (u v : List σ) (r : ZRE α σ) (k : Option (ZRE α σ)) :
     Option (ZRE α σ) :=
   if r.isEmpty || r.isFullSeq then some r
@@ -816,7 +831,7 @@ theorem guardPre_sound [DecidableEq σ] {u v : List σ} {r r' : ZRE α σ}
       · exact hk _ h w
     · exact hk _ h w
 
-/-- `replace_preimage` (lines 822–904) for a nonempty needle `u` and a
+/-- `regular_compiler::replace_preimage` for a nonempty needle `u` and a
 replacement `v`. -/
 def replacePreGo [DecidableEq α] [DecidableEq σ] (single : σ → α) (known : Known α σ)
     (u v : List σ) (r : ZRE α σ) : Option (ZRE α σ) :=
@@ -885,8 +900,8 @@ theorem replacePreGo_sound [DecidableEq α] [DecidableEq σ] {single : σ → α
     rw [replacePreGo.eq_def] at h
     exact guardPre_sound (fun r'' hk w => tailPre_sound hsingle hknown hk w) h w
 
-/-- `replace_preimage(r, u, v)` (lines 822–904). An empty needle takes the
-derivative by `v` (line 825). -/
+/-- `replace_preimage(r, u, v)` (`regular_compiler::replace_preimage`). An
+empty needle takes the derivative by `v` (`regular_compiler::derivative`). -/
 def replacePre [DecidableEq α] [DecidableEq σ] (dchar : ZRE α σ → σ → Option (ZRE α σ))
     (single : σ → α) (known : Known α σ) (u v : List σ) (r : ZRE α σ) :
     Option (ZRE α σ) :=
@@ -916,7 +931,8 @@ section Thread
 
 variable {α σ : Type} [EBA α σ]
 
-/-- Lines 827–830 with the memo: `r` itself, with the memo as it is, or `k`. -/
+/-- The guards of `replace_preimage` that return `r`, with the memo: `r`
+itself, with the memo as it is, or `k`. -/
 def guardMemo [DecidableEq σ] (u v : List σ) (r : ZRE α σ) (known : Known α σ)
     (k : Known α σ × Option (ZRE α σ)) : Known α σ × Option (ZRE α σ) :=
   if r.isEmpty || r.isFullSeq then (known, some r)
@@ -947,8 +963,9 @@ theorem guardMemo_inv [DecidableEq σ] {I : Known α σ → Prop} (u v : List σ
       · exact hk
     · exact hk
 
-/-- Lines 879–902 with the memo: the result of `occPre`, and line 902 records
-the regex `C* (a C*){0,k+1}` that lines 897–901 build. -/
+/-- `occPre` with the memo: the result of `occPre`, and the `insert_or_assign`
+of `replace_preimage` that records the regex `C* (a C*){0,k+1}` that it
+builds at its end. -/
 def occPreMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (a : σ) (v : List σ)
     (r C : ZRE α σ) (k : Nat) (known : Known α σ) : Known α σ × Option (ZRE α σ) :=
   match C.asClass? with
@@ -968,7 +985,7 @@ theorem occPreMemo_snd [DecidableEq α] [DecidableEq σ] (single : σ → α) (a
     · simp [occPreMemo, occPre, hp, h.1, h.2]
     · simp only [occPreMemo, hp, ite_eq_right h]
 
-/-- Lines 845–903 with the memo. -/
+/-- The last two cases of `replace_preimage` with the memo. -/
 def tailPreMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v : List σ)
     (r : ZRE α σ) (known : Known α σ) : Known α σ × Option (ZRE α σ) :=
   match r with
@@ -1015,9 +1032,10 @@ theorem tailPreMemo_inv [DecidableEq α] [DecidableEq σ] {I : Known α σ → P
       · exact h
     · exact h
 
-/-- Lines 836–843 with the memo: the preimage of the left operand (line 838),
-then, unless it throws, that of the right one (line 839), which sees the memo
-after the left one, and `f` of the two. -/
+/-- The union, intersection and difference case of `replace_preimage` with the
+memo: the preimage of the left operand (`left`), then, unless it throws, that
+of the right one (`right`), which sees the memo after the left one, and `f`
+of the two. -/
 def bothMemo {β M : Type} (f : β → β → β) (x y : M → M × Option β) (m : M) :
     M × Option β :=
   let p := x m
@@ -1042,7 +1060,7 @@ theorem bothMemo_inv {β M : Type} {I : M → Prop} (f : β → β → β) {x y 
   | none => exact hx m h
   | some a => exact hy _ (hx m h)
 
-/-- `replace_preimage` (lines 822–904) for a nonempty needle `u` and a
+/-- `regular_compiler::replace_preimage` for a nonempty needle `u` and a
 replacement `v`, with the memo `known` threaded as the C++ threads it: the
 memo after the call, and the result. -/
 def replacePreGoMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v : List σ)
@@ -1069,7 +1087,8 @@ def replacePreGoMemo [DecidableEq α] [DecidableEq σ] (single : σ → α) (u v
           (replacePreGoMemo single u v y) known
     | _ => tailPreMemo single u v r known
 
-/-- Each property of the memo that line 902 keeps holds after the call. -/
+/-- Each property of the memo that `knownInsert` (the `insert_or_assign`)
+keeps holds after the call. -/
 theorem replacePreGoMemo_inv [DecidableEq α] [DecidableEq σ] {I : Known α σ → Prop}
     (hI : ∀ m C n k, I m → I (knownInsert m C n k)) (single : σ → α) (u v : List σ) :
     ∀ (r : ZRE α σ) {known : Known α σ}, I known →
@@ -1172,8 +1191,9 @@ theorem replacePreGoMemo_sound [DecidableEq α] [DecidableEq σ] {single : σ �
     rw [tailPreMemo_snd] at hk
     exact tailPre_sound hsingle hknown hk w
 
-/-- The memo as line 902 fills it with the builders of the model: each entry
-`(C, n, k)` is that of the regex `C* (n C*){0,k}` itself. -/
+/-- The memo as the `insert_or_assign` of `replace_preimage` fills it with the
+builders of the model: each entry `(C, n, k)` is that of the regex
+`C* (n C*){0,k}` itself. -/
 def KnownShape (known : Known α σ) : Prop :=
   ∀ r C n k, known r = some (C, n, k) → r = occ C n k
 
@@ -1219,8 +1239,9 @@ theorem knownCounts_shape_none [DecidableEq σ] {known : Known α σ} (h : Known
   | some ck => exact absurd (knownCounts_shape h hk) (hr ck.1 ck.2)
 
 omit [EBA α σ] in
-/-- The test of lines 868–878 reads from a key of the memo the class and the
-bound of its entry, so a memo of the model's shape finds nothing more. -/
+/-- The shape test of `replace_preimage` reads from a key of the memo the
+class and the bound of its entry, so a memo of the model's shape finds
+nothing more. -/
 theorem occSource_shape [DecidableEq α] [DecidableEq σ] {known : Known α σ}
     (h : KnownShape known) (u : List σ) (r : ZRE α σ) :
     occSource known u r = occSource (fun _ => none) u r := by
@@ -1290,9 +1311,9 @@ theorem replacePreGoMemo_plain [DecidableEq α] [DecidableEq σ] {single : σ �
     dsimp only
     rw [tailPreMemo_snd, tailPre_shape h]
 
-/-- `replace_preimage(r, u, v)` (lines 822–904) with the memo: the memo after
-the call, and the result. An empty needle takes the derivative by `v` (line
-825), which leaves the memo as it is. -/
+/-- `replace_preimage(r, u, v)` with the memo: the memo after the call, and
+the result. An empty needle takes the derivative by `v`, which leaves the
+memo as it is. -/
 def replacePreMemo [DecidableEq α] [DecidableEq σ] (dchar : ZRE α σ → σ → Option (ZRE α σ))
     (single : σ → α) (u v : List σ) (r : ZRE α σ) (known : Known α σ) :
     Known α σ × Option (ZRE α σ) :=
@@ -1346,9 +1367,9 @@ def replacePreRun [DecidableEq α] [DecidableEq σ] (dchar : ZRE α σ → σ �
     let q := replacePreRun dchar single calls p.1
     (q.1, p.2 :: q.2)
 
-/-- A pass starts with the empty memo (line 2000), and the calls of
-`replace_preimage` in it give the results of `replacePre` with the empty
-memo. -/
+/-- A pass starts with the empty memo (`seq_regular_simplifier::reduce` makes
+one compiler), and the calls of `replace_preimage` in it give the results of
+`replacePre` with the empty memo. -/
 theorem replacePreRun_plain [DecidableEq α] [DecidableEq σ]
     (dchar : ZRE α σ → σ → Option (ZRE α σ)) (single : σ → α)
     (calls : List (List σ × List σ × ZRE α σ)) :

@@ -18,6 +18,7 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module RL = Z3.Arith.Real.Semantics
 module RW = Z3.Arith.Syntax
+module PW = Z3.Arith.RewritePolynomial
 module B = Z3.Bool.TruthTable
 
 (* ---------------------------------------------------------------------- *)
@@ -457,7 +458,7 @@ let lemma_real_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean
                         (reals:RL.carrier base) (scope:list sort)
                         (rho:V.environment base (S.signature s) scope)
                         (e:expr) (p:A.poly)
-  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\ Some? (real_equation e) /\
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
                     RW.equation_of e == Some p)
           (ensures get_sort e == bool_sort /\
                    (T.truth_at s bc model other scope rho e <==>
@@ -517,6 +518,94 @@ let lemma_real_constant_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:
   T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho e);
   T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho result)
 
+#push-options "--using_facts_from 'Prims FStar.Real' --fuel 0 --ifuel 0"
+let lemma_opposite_bounds (x:real) (lower upper:bool)
+  : Lemma (requires (lower <==> x <=. 0.0R) /\ (upper <==> (of_int (-1) *. x) <=. 0.0R))
+          (ensures ((lower /\ upper) <==> x == 0.0R)) = ()
+#pop-options
+
+let lemma_split_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                         (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                         (reals:RL.carrier base) (scope:list sort)
+                         (rho:V.environment base (S.signature s) scope) (a b:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope a /\ D.scoped scope b /\
+                    RW.split_equation a b)
+          (ensures T.evaluate_at s bc model other scope rho a ==
+                   T.evaluate_at s bc model other scope rho b) =
+  let p = Some?.v (RW.equation_of a) in
+  let v = RL.numeric_valuation s bc model other reals scope rho in
+  lemma_real_equation s bc model other reals scope rho a p;
+  match b with
+  | App f [lower; upper] ->
+    assert (RW.conjunction_app f [lower; upper]);
+    assert (f == R.and_decl [lower; upper]);
+    assert_norm (T.classify (R.and_decl [lower; upper]) == T.Nary B.And);
+    T.lemma_evaluate_core_at s bc model other scope rho f [lower; upper];
+    let l = Some?.v (RW.constraint_of 16 true lower) in
+    let u = Some?.v (RW.constraint_of 16 true upper) in
+    lemma_constraint s bc model other reals scope rho 16 true lower l;
+    lemma_constraint s bc model other reals scope rho 16 true upper u;
+    RW.lemma_same_constraint l { P.poly = p; strict = false } v;
+    RW.lemma_same_constraint u { P.poly = P.scale (-1) 1 p; strict = false } v;
+    P.lemma_scale (-1) 1 p v;
+    assert (T.truth_at s bc model other scope rho lower <==> P.value p v <=. 0.0R);
+    assert (T.truth_at s bc model other scope rho upper <==> (of_int (-1) *. P.value p v) <=. 0.0R);
+    lemma_opposite_bounds (P.value p v) (T.truth_at s bc model other scope rho lower)
+      (T.truth_at s bc model other scope rho upper);
+    T.lemma_boolean_arguments_at s bc model other scope rho [lower; upper] f.domain B.And;
+    let both = T.combine B.And (T.boolean_values s bc f.domain
+      (T.evaluate_arguments_at s bc model other scope rho [lower; upper] f.domain)) in
+    T.lemma_truth_boolean s bc both;
+    assert (T.truth_at s bc model other scope rho b ==
+      (T.truth_at s bc model other scope rho lower && T.truth_at s bc model other scope rho upper));
+    assert ((T.truth_at s bc model other scope rho lower /\
+      T.truth_at s bc model other scope rho upper) <==> P.value p v == 0.0R);
+    T.lemma_boolean_iff (T.truth_at s bc model other scope rho a)
+      (T.truth_at s bc model other scope rho b);
+    T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho lower);
+    T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho upper);
+    T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho a);
+    T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho b)
+  | _ -> ()
+
+let lemma_polynomial_primitive (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                              (reals:RL.carrier base) (scope:list sort)
+                              (rho:V.environment base (S.signature s) scope) (e:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
+                    A.numeric_sort (get_sort e))
+          (ensures PW.primitive e (RL.numeric_valuation s bc model other reals scope rho)) =
+  match A.numeral e with
+  | Some (n, 1) ->
+    (match e with
+     | App f [] ->
+       if get_sort e = A.int_s then AR.lemma_int_numeral s bc model other scope rho n e
+       else (
+         lemma_real_numeral f n 1;
+         RL.lemma_real_numeral_at s bc model other reals scope rho f n 1)
+     | _ -> ())
+  | _ ->
+    (match e with
+     | App f args ->
+       (match A.operation_of f args with
+        | Some A.Add | Some A.Mul | Some A.Sub ->
+          let op = Some?.v (A.operation_of f args) in
+          if f.range = A.int_s then (
+            I.lemma_calculate f args op;
+            AR.lemma_application s bc model other scope rho f args;
+            lemma_integer_arguments s bc model other reals scope rho args f.domain;
+            AR.lemma_calculation op (I.numbers s model.T.integers f.domain
+              (T.evaluate_arguments_at s bc model other scope rho args f.domain)))
+          else (
+            lemma_real_operation f args op;
+            RL.lemma_evaluate_real_at s bc model other scope rho f args;
+            let ys = T.evaluate_arguments_at s bc model other scope rho args f.domain in
+            assert (RL.real_meaning s bc model.T.integers reals f ys
+              (T.application s bc model other f ys));
+            lemma_real_arguments s bc model other reals scope rho args f.domain)
+        | _ -> ())
+     | _ -> ())
+
 (* A Real rewrite leaf accepted by real_equivalent is a semantic identity at
    every scope and environment of the Sorted interpretation. *)
 let lemma_real_equivalent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
@@ -528,7 +617,18 @@ let lemma_real_equivalent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boole
                     real_equivalent a b)
           (ensures T.evaluate_at s bc model other scope rho a == T.evaluate_at s bc model other scope rho b) =
   let v = RL.numeric_valuation s bc model other reals scope rho in
-  if get_sort a = A.real_s && get_sort b = A.real_s &&
+  if PW.check a b then (
+    let primitive (e:expr)
+      : Lemma (D.scoped scope e /\ A.numeric_sort (get_sort e) ==> PW.primitive e v) =
+      if D.scoped scope e && A.numeric_sort (get_sort e) then
+        lemma_polynomial_primitive s bc model other reals scope rho e in
+    FStar.Classical.forall_intro primitive;
+    PW.lemma_check scope v a b;
+    if get_sort a = A.int_s then
+      AR.lemma_integer_equality s bc model other scope rho a b
+    else RL.lemma_real_injective s reals (T.evaluate_at s bc model other scope rho a)
+      (T.evaluate_at s bc model other scope rho b))
+  else if get_sort a = A.real_s && get_sort b = A.real_s &&
      (RW.numeric_equivalent a b || RW.commuted_product a = Some b) then (
     (if RW.numeric_equivalent a b then (
       let p = Some?.v (A.linearize 64 a) in
@@ -547,6 +647,8 @@ let lemma_real_equivalent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boole
     RW.lemma_same_constraint p q v;
     T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho a);
     T.lemma_boolean s bc (T.evaluate_at s bc model other scope rho b))
+  else if RW.split_equation a b then lemma_split_equation s bc model other reals scope rho a b
+  else if RW.split_equation b a then lemma_split_equation s bc model other reals scope rho b a
   else if real_equation_equivalent a b then
     lemma_real_equation_equivalent s bc model other reals scope rho a b
   else if real_constant_equation a b then

@@ -21,6 +21,8 @@ module PC = ArenaBvPowerContextTests
 module SP = ArenaBvShiftProductTests
 module SC = ArenaBvShiftComposeTests
 module OO = ArenaBvOffsetOrderTests
+module A = ArenaArithTests
+module AS = Z3.Arith.Linear.Syntax
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -1315,6 +1317,46 @@ fn run (index:I.t)
       let a = B.unsigned 8 B.op_ule
         (OO.add 8 [B.literal 8 2; x; z]) (OO.add 8 [B.literal 8 5; x; y]);
       let b = B.unsigned 8 B.op_ule (B.literal 8 3) (OO.add 8 [B.literal 8 5; x; y]);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2300 -> {
+      let a, b = A.distribution_pair AS.int_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2301 -> {
+      let a, b = A.distribution_pair AS.int_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2302 -> {
+      let a, b = A.distribution_pair AS.real_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2303 -> {
+      let a, b = A.distribution_pair AS.real_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2304 -> {
+      let a, b = A.multiplicity_pair false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2305 -> {
+      let a, b = A.multiplicity_pair true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2306 -> {
+      let a, b = A.equality_bounds_pair AS.int_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2307 -> {
+      let a, b = A.equality_bounds_pair AS.int_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2308 -> {
+      let a, b = A.equality_bounds_pair AS.real_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2309 -> {
+      let a, b = A.equality_bounds_pair AS.real_s true;
       ArenaReplay.check (Rewrite a b) a b
     }
     _ -> {

@@ -325,7 +325,17 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2296: ("modular_offset_wrong_self_bound", 1),
             2297: ("modular_offset_wrong_difference", 1),
             2298: ("modular_offset_interval_off_by_one", 1),
-            2299: ("modular_offset_changed_tail", 1)}
+            2299: ("modular_offset_changed_tail", 1),
+            2300: ("integer_polynomial_distribution", 0),
+            2301: ("integer_polynomial_wrong_factor", 1),
+            2302: ("real_polynomial_distribution", 0),
+            2303: ("real_polynomial_wrong_factor", 1),
+            2304: ("integer_polynomial_repeated_factors", 0),
+            2305: ("integer_polynomial_wrong_multiplicity", 1),
+            2306: ("integer_equality_to_bounds", 0),
+            2307: ("integer_equality_wrong_bound_direction", 1),
+            2308: ("real_equality_to_bounds", 0),
+            2309: ("real_equality_wrong_bound_direction", 1)}
 
 
 def sha256(path):
@@ -604,6 +614,8 @@ def pulse(args):
     start = time.perf_counter()
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
     command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
+    command(common + ["--use_nbe", "true", HERE / "ArenaArithTests.fst"],
+            log=output / "arith-verification.log")
     command(common + [HERE / "ArenaBvEqualityTests.fst"], log=output / "bv-equality-verification.log")
     command(common + [HERE / "ArenaBvUnsignedSplitTests.fst"], log=output / "bv-unsigned-split-verification.log")
     command(common + [HERE / "ArenaBvPowerOfTwoTests.fst"], log=output / "bv-power-two-verification.log")
@@ -717,11 +729,15 @@ def certification_history(data, name=None, note=None, history=None, producer_row
     checked = sorted(item["row"] for item in data["cases"]
                      if item["status"] == "PASS" and item.get("pulse") == "ACCEPT")
     bv = [item for item in data["cases"] if 287 <= item["row"] <= 548]
+    arithmetic = [item for item in data["cases"] if 65 <= item["row"] <= 286]
     if producer_rows is None:
         producer_rows = matrix_rows(REPORT.read_text(encoding="utf-8"))
     current = dict(checked_rows=checked, bv_checked_rows=[n for n in checked if 287 <= n <= 548],
                    bv_partial=sum(item.get("pulse") == "PARTIAL" for item in bv),
                    bv_unavailable=sum("pulse" not in item for item in bv),
+                   arithmetic_checked_rows=[n for n in checked if 65 <= n <= 286],
+                   arithmetic_partial=sum(item.get("pulse") == "PARTIAL" for item in arithmetic),
+                   arithmetic_unavailable=sum("pulse" not in item for item in arithmetic),
                    producer_certified_rows=sorted(row["row"] for row in producer_rows
                                                   if row["certified"] == "\u2713"),
                    producer_partial_rows=sorted(row["row"] for row in producer_rows
@@ -739,16 +755,16 @@ def certification_history(data, name=None, note=None, history=None, producer_row
 
 
 def progress_report(history):
-    def producer_count(rows, previous, bv=False):
+    def producer_count(rows, previous, bounds=None):
         if rows is None:
             return "\u2014"
-        current = {n for n in rows if not bv or 287 <= n <= 548}
+        current = {n for n in rows if bounds is None or bounds[0] <= n <= bounds[1]}
         if previous is None:
             return f"{len(current)} (\u2014/\u2014)"
-        old = {n for n in previous if not bv or 287 <= n <= 548}
+        old = {n for n in previous if bounds is None or bounds[0] <= n <= bounds[1]}
         return f"{len(current)} (+{len(current - old)}/-{len(old - current)})"
 
-    lines = ["### Certification progress by round", "",
+    lines = ["#### Certification progress by round", "",
              "Checked counts are matching native cases with zero pending semantic leaves. "
              "Newly checked cases and regressions are set differences against the preceding round, "
              "not net changes. Producer columns separately count matrix rows marked Certified, "
@@ -759,6 +775,7 @@ def progress_report(history):
              "`arena_unit_tests\\certification_rounds.json`.", "",
              "| Round | BV checked | Newly checked BV | Regressed BV | BV partial | All checked | Newly checked overall | Regressed overall | BV producer rows (new/regressed) | All producer rows (new/regressed) | BV partial producer rows (new/regressed) | All partial producer rows (new/regressed) |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    unknown = "\u2014"
     previous = None
     for entry in history["rounds"]:
         bv, all_checked = set(entry["bv_checked_rows"]), set(entry["checked_rows"])
@@ -770,9 +787,31 @@ def progress_report(history):
         old_partial_producers = previous.get("producer_partial_rows") if previous else None
         lines.append(f"| {entry['round']} | {len(bv)} | {len(bv - old_bv)} | {len(old_bv - bv)} | "
                      f"{entry['bv_partial']} | {len(all_checked)} | {len(all_checked - old_all)} | {len(old_all - all_checked)} | "
-                     f"{producer_count(producers, old_producers, bv=True)} | {producer_count(producers, old_producers)} | "
-                     f"{producer_count(partial_producers, old_partial_producers, bv=True)} | "
+                     f"{producer_count(producers, old_producers, (287, 548))} | {producer_count(producers, old_producers)} | "
+                     f"{producer_count(partial_producers, old_partial_producers, (287, 548))} | "
                      f"{producer_count(partial_producers, old_partial_producers)} |")
+        previous = entry
+    lines += ["", "##### Arithmetic certification by round", "",
+              "Arithmetic counts cover matrix rows 65-286. Historical checked and producer counts "
+              "are derived from their recorded row IDs; a dash for historical partial/unavailable counts "
+              "means those per-theory outcomes were not retained. Newly checked/regressed values "
+              "are set differences, not net changes. Producer certification remains independent "
+              "of rewrite-leaf acceptance.", "",
+              "| Round | Arithmetic checked | Newly checked | Regressed | Partial | Unavailable | Certified producer rows (new/regressed) | Partial producer rows (new/regressed) |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    previous = None
+    for entry in history["rounds"]:
+        checked = {n for n in entry["checked_rows"] if 65 <= n <= 286}
+        old = {n for n in previous["checked_rows"] if 65 <= n <= 286} if previous else checked
+        producers = entry.get("producer_certified_rows")
+        old_producers = previous.get("producer_certified_rows") if previous else None
+        partial = entry.get("producer_partial_rows")
+        old_partial = previous.get("producer_partial_rows") if previous else None
+        lines.append(f"| {entry['round']} | {len(checked)} | {len(checked - old)} | {len(old - checked)} | "
+                     f"{entry.get('arithmetic_partial', unknown)} | "
+                     f"{entry.get('arithmetic_unavailable', unknown)} | "
+                     f"{producer_count(producers, old_producers, (65, 286))} | "
+                     f"{producer_count(partial, old_partial, (65, 286))} |")
         previous = entry
     lines += ["", "**Latest round:** " + history["rounds"][-1]["note"], "",
               "The modular-linear engine follows the design of "
