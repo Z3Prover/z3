@@ -1,0 +1,159 @@
+import importlib.util
+import os
+from pathlib import Path
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+SPEC = importlib.util.spec_from_file_location("arena_progress", Path(__file__).resolve().parents[1] / "arena_progress.py")
+progress = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(progress)
+
+
+class ArenaProgress(unittest.TestCase):
+    def data(self, raw=False):
+        rows = [dict(row=i, rule=f"rule {i}", section="Bool" if i < 3 else "BV") for i in range(1, 4)]
+        rounds = [dict(round="first", timestamp="one", revision="1234567890", checked_rows=[1]),
+                  dict(round="second", timestamp="two", revision="abcdef1234", checked_rows=[1, 2],
+                       producer_certified_rows=[2], producer_partial_rows=[])]
+        artifacts = {key: key for key in (".proof", ".source.smt2", ".actual.smt2", ".expected.smt2")}
+        cases = [dict(row=r["row"], rule=r["rule"], status="PASS",
+                      pulse="ACCEPT" if r["row"] < 3 else "PARTIAL",
+                      pending=0 if r["row"] < 3 else 2, artifacts_sha256=artifacts) for r in rows]
+        external = dict(matrix_sha256=progress.matrix_identity(rows, external=True), timestamp="outside",
+                        cases=[dict(row=1, native_sha256=artifacts, carcara=dict(outcome="SUCCESS"),
+                                    sea=dict(outcome="FAILURE")),
+                               dict(row=2, native_sha256={".proof": "different"}, carcara=dict(outcome="SUCCESS"))])
+        history = dict(matrix_sha256=progress.matrix_identity(rows), rounds=rounds)
+        results = dict(pulse_timestamp="two", cases=cases)
+        if raw:
+            return rows, history, results, external
+        return progress.build_data(rows, history, results, external)
+
+    def test_inconsistent_measurements_are_rejected(self):
+        rows, history, results, external = self.data(raw=True)
+        results["cases"][1]["pending"] = 1
+        with self.assertRaisesRegex(ValueError, "checked rows disagree"):
+            progress.build_data(rows, history, results, external)
+        results["cases"][1]["pending"] = 0
+        history["rounds"][0]["checked_rows"].append(99)
+        with self.assertRaisesRegex(ValueError, "Unknown matrix rows"):
+            progress.build_data(rows, history, results, external)
+
+    def test_only_recorded_history_is_replayed(self):
+        data = self.data()
+        node = data["nodes"][2]
+        self.assertEqual(progress.node_state(node, data["rounds"][0], False), ("UNKNOWN", "unknown"))
+        self.assertEqual(progress.node_state(node, data["rounds"][-1], True), ("PARTIAL", "none"))
+        self.assertEqual(progress.node_state(data["nodes"][1], data["rounds"][-1], True), ("ACCEPT", "full"))
+        data["rounds"][-1]["producer_partial_rows"] = None
+        self.assertEqual(progress.node_state(node, data["rounds"][-1], True), ("PARTIAL", "unknown"))
+        self.assertEqual(progress.node_state(data["nodes"][1], data["rounds"][-1], True), ("ACCEPT", "full"))
+
+    def test_stale_external_artifacts_do_not_earn_colored_rings(self):
+        first, stale = self.data()["nodes"][:2]
+        self.assertTrue(first["external_fresh"])
+        self.assertFalse(stale["external_fresh"])
+        self.assertEqual(first["lean"], "FAILURE")
+        self.assertEqual(progress.arc_color(first, "carcara"), progress.COLORS["carcara"])
+        self.assertEqual(progress.arc_color(stale, "carcara"), progress.COLORS["UNKNOWN"])
+
+    def test_layout_is_deterministic_and_rendered_rules_are_complete(self):
+        data = self.data()
+        self.assertEqual(data, self.data())
+        svg = ET.fromstring(progress.render_svg(data))
+        nodes = svg.findall(".//{http://www.w3.org/2000/svg}g[@data-row]")
+        self.assertEqual([int(node.attrib["data-row"]) for node in nodes], [1, 2, 3])
+        for node in data["nodes"]:
+            self.assertTrue(0 < node["x"] < data["width"])
+            self.assertTrue(0 < node["y"] < data["height"])
+
+    def test_html_escapes_embedded_rule_text(self):
+        data = self.data()
+        data["nodes"][0]["rule"] = "</script><script>bad()</script>"
+        page = progress.render_html(data)
+        self.assertEqual(page.count("<script>"), 1)
+        self.assertEqual(page.count("</script>"), 1)
+        self.assertIn(r"\u003c/script>", page)
+        self.assertNotRegex(page, r'<script[^>]+src=')
+
+    def test_gif_has_every_recorded_round(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Install scripts/requirements-arena-progress.txt for GIF validation")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "progress.gif"
+            progress.render_gif(self.data(), path)
+            with Image.open(path) as image:
+                self.assertEqual(image.n_frames, 2)
+                self.assertEqual(image.size, (progress.WIDTH, progress.HEIGHT))
+                image.seek(1)
+                self.assertEqual(image.info["duration"], 5000)
+
+    def test_reorganization_preserves_sections_and_is_idempotent(self):
+        matrix = ("## Per-rule implementation and certification matrix\n\n"
+                  "### Bool\n\n| A rule | \u2713 | \u2014 | \u2014 | \u2014 |\n")
+        report = ("# Report\n\nIntroduction.\n\n## Table of contents\n\n- Old\n\n" + matrix +
+                  "\n<!-- arena-unit-tests:start -->\n## Measured rewrite unit tests\n\nMeasurement.\n"
+                  "### Certification progress by round\n\nRounds.\n<!-- arena-unit-tests:end -->\n"
+                  "\n## Integration with master's sort-indexed checker\n\nIntegration evidence.\n"
+                  "\n## Trust boundary\n\nTrust evidence.\n")
+        organized = progress.organize_document(report)
+        self.assertEqual(progress.organize_document(organized), organized)
+        self.assertIn("| A rule | \u2713 | \u2014 | \u2014 | \u2014 |", organized)
+        self.assertIn("Integration evidence.", organized)
+        self.assertIn("Trust evidence.", organized)
+        self.assertLess(organized.index("### Measured rewrite unit tests\n"), organized.index(matrix.splitlines()[0]))
+        self.assertIn("  - [Measured rewrite unit tests]", organized)
+        self.assertIn("    - [Certification progress by round]", organized)
+        self.assertNotIn("- Old", organized)
+        self.assertEqual(organized.count("<!-- arena-rule-matrix:start -->"), 1)
+
+    def test_code_fences_are_not_toc_headings(self):
+        text = "## Topic\n\n```text\n### Not a heading\n```\n\n### Subtopic\n"
+        toc = progress.table_of_contents(text)
+        self.assertNotIn("Not a heading", toc)
+        self.assertIn("  - [Subtopic](#subtopic)", toc)
+
+    def test_browser_replay_controls(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("Install scripts/requirements-arena-progress-test.txt for browser validation")
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", str(progress.ROOT / "build" / "arena-progress-browsers"))
+        data = self.data()
+        with sync_playwright() as playwright:
+            if not Path(playwright.chromium.executable_path).is_file():
+                self.skipTest("Install Playwright Chromium in PLAYWRIGHT_BROWSERS_PATH")
+            browser = playwright.chromium.launch(args=["--disable-background-networking"])
+            try:
+                page = browser.new_page()
+                errors = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.route("**/*", lambda route: route.abort())
+                page.set_content(progress.render_html(data))
+                page.locator("#previous").click()
+                self.assertIn("first", page.locator("#summary").inner_text())
+                page.locator("#next").click()
+                self.assertIn("second", page.locator("#summary").inner_text())
+                page.locator("#play").click()
+                self.assertEqual(page.locator("#play").inner_text(), "Pause")
+                page.locator("#play").click()
+                self.assertEqual(page.locator("#play").inner_text(), "Play")
+                page.locator("#round").evaluate("(e)=>{e.value=e.max;e.dispatchEvent(new Event('input'))}")
+                page.locator("#theory").select_option("1")
+                page.locator("#search").fill("rule 3")
+                box = page.locator("#cloud").bounding_box()
+                node = data["nodes"][2]
+                page.mouse.click(box["x"] + node["x"] / data["width"] * box["width"],
+                                 box["y"] + node["y"] / data["height"] * box["height"])
+                self.assertIn("Row 3", page.locator("#details").inner_text())
+                self.assertIn("PARTIAL", page.locator("#details").inner_text())
+                self.assertEqual(errors, [])
+            finally:
+                browser.close()
+
+
+if __name__ == "__main__":
+    unittest.main()

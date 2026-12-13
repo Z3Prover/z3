@@ -218,10 +218,13 @@ class ExternalAdapters(unittest.TestCase):
                         timeout_seconds=1, tools={}, cases=[dict(row=1, id="r0001",
                         carcara=dict(outcome="SUCCESS", ms=2), sea=dict(outcome="FAILURE", ms=3))])
             (output / "external_results.json").write_text(json.dumps(data))
-            with patch.object(run, "REPORT", report), patch.object(run, "HERE", output / "snapshots"):
+            with patch.object(run, "REPORT", report), patch.object(run, "HERE", output / "snapshots"), \
+                 patch.object(run, "refresh_dashboard") as refresh:
                 external.report(SimpleNamespace(output=output))
                 first = report.read_text(encoding="utf-8")
                 external.report(SimpleNamespace(output=output))
+                self.assertEqual(refresh.call_count, 2)
+                self.assertEqual(json.loads((output / "snapshots" / "external_results.json").read_text()), data)
             self.assertEqual(first, report.read_text(encoding="utf-8"))
             self.assertFalse(any(line.endswith(" ") for line in first.splitlines()))
             self.assertEqual(run.matrix_rows(first), run.matrix_rows(original))

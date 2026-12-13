@@ -269,8 +269,22 @@ def validate_artifact(output, item, suffix):
 def matrix_rows(text):
     rows = []
     section = ""
-    for line_number, line in enumerate(text.splitlines()):
-        if line.startswith("## Integration") or line == "<!-- arena-unit-tests:start -->":
+    lines = text.splitlines()
+    start, end = "<!-- arena-rule-matrix:start -->", "<!-- arena-rule-matrix:end -->"
+    marked = start in lines or end in lines
+    if marked and (lines.count(start) != 1 or lines.count(end) != 1 or lines.index(start) >= lines.index(end)):
+        raise ValueError("Invalid rule matrix boundaries")
+    active = not marked
+    for line_number, line in enumerate(lines):
+        if marked:
+            if line == start:
+                active = True
+                continue
+            if line == end:
+                break
+            if not active:
+                continue
+        elif line.startswith("## Integration") or line == "<!-- arena-unit-tests:start -->":
             break
         if line.startswith("### "):
             section = line[4:]
@@ -284,6 +298,22 @@ def matrix_rows(text):
                              arena=fields[2].strip(), certified=fields[3].strip(),
                              unit_test=fields[4].strip()))
     return rows
+
+
+def replace_report_block(text, name, block):
+    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+    if start in text:
+        first = text.index(start)
+        last = text.index(end, first) + len(end)
+    else:
+        boundary = "<!-- arena-rule-matrix:start -->"
+        first = text.index(boundary if boundary in text else "## Integration")
+        last = first
+    return text[:first] + block.rstrip() + "\n\n" + text[last:].lstrip("\n")
+
+
+def refresh_dashboard():
+    command([sys.executable, ROOT / "scripts" / "arena_progress.py", "--report", REPORT])
 
 
 @lru_cache(maxsize=1)
@@ -541,9 +571,11 @@ def update(args):
     text = REPORT.read_text(encoding="utf-8")
     rows = matrix_rows(text)
     results = {item["row"]: item for item in data["cases"]}
-    if set(results) != {item["row"] for item in rows}:
+    if not rows or set(results) != {item["row"] for item in rows}:
         raise ValueError("Only a complete matrix run can update the report")
     history = certification_history(data, args.round, args.round_note, producer_rows=rows)
+    if history["rounds"][-1]["timestamp"] != data["pulse_timestamp"]:
+        raise ValueError("A fresh replay requires a new --round name to retain its measurement timestamp")
     lines = text.splitlines()
     for row in rows:
         result = results[row["row"]]
@@ -561,21 +593,13 @@ def update(args):
             fields[4] = " \u2713 "
         external = "|".join(original_fields[6:]) + "|" if len(original_fields) == 10 else ""
         lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |" + external
-    # Only matrix tables precede this boundary; historical measurements stay intact.
-    boundary = next(i for i, line in enumerate(lines) if line.startswith("## Integration"))
-    for i in range(boundary):
+    first = lines.index("<!-- arena-rule-matrix:start -->") if "<!-- arena-rule-matrix:start -->" in lines else 0
+    for i in range(first, rows[-1]["line"]):
         if lines[i].startswith("| Rule") and "Pulse replay" not in lines[i]:
             lines[i] += " Pulse replay (pending; ms) |"
             lines[i + 1] += "---:|"
     text = "\n".join(lines) + "\n"
-    start = "<!-- arena-unit-tests:start -->"
-    end = "<!-- arena-unit-tests:end -->"
-    if start in text:
-        first = text.index(start)
-        last = text.index(end, first) + len(end)
-        text = text[:first] + text[last:].lstrip("\n")
-    position = text.index("## Integration")
-    text = text[:position] + measurement_report(data, history) + "\n" + text[position:]
+    text = replace_report_block(text, "arena-unit-tests", measurement_report(data, history))
     text = text.replace("The matrix records existing proof fixtures, not a new verification run.",
                         "The matrix includes the measured native-proof replay campaign below; "
                         "historical fixture evidence is retained.")
@@ -584,6 +608,7 @@ def update(args):
     snapshot = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted} for item in data["cases"]])
     (HERE / "results.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    refresh_dashboard()
 
 
 def certification_history(data, name=None, note=None, history=None, producer_rows=None):
@@ -952,14 +977,14 @@ def measurement_report(data, history):
               "In Linux/WSL, with the same checkout/build artifacts:", "", "```text",
               "python3 arena_unit_tests/run.py pulse --fstar <fstar.exe> --smt <checkout-z3> --cache <cache-dir>",
               "python3 -m unittest discover -s arena_unit_tests",
-              "python3 arena_unit_tests/run.py update", "```", "",
+              'python3 arena_unit_tests/run.py update --round "Replay milestone"', "```", "",
               "Use `--rows 1,2,...` and `--output` for focused extraction/replay; only a complete "
               "1,145-row run can update this report. `ARENA_TEST_OUTPUT` selects the unit suite's "
               "artifact directory. Stale source, proof-fragment, checker-dependency, and replay "
               "library hashes are rejected. The suite calls the generated checker again for "
               "each replayable row and checks that pending counts do not exceed the checked-in "
               "baseline; it does not merely test the JSON snapshot. Baseline changes require "
-              "an intentional report update. Record a new measured round with "
+              "an intentional report update. Record each fresh replay, even with unchanged coverage, with "
               "`update --round <name> --round-note <description>`.", "", progress_report(history),
               "<!-- arena-unit-tests:end -->", ""]
     return "\n".join(lines)

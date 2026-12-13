@@ -1,0 +1,2 @@
+-r requirements-arena-progress.txt
+playwright>=1.50

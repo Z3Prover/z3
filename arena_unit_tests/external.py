@@ -604,14 +604,10 @@ def report(args):
             lines[i] = "|" + "|".join(line.strip("|").split("|")[:6]) + "| " + " | ".join(COLUMNS) + " |"
             lines[i + 1] = "|" + "|".join(lines[i + 1].strip("|").split("|")[:6]) + "|---|---:|---|---:|"
     text = "\n".join(lines) + "\n"
-    start, end = "<!-- arena-external:start -->", "<!-- arena-external:end -->"
-    if start in text:
-        a, b = text.index(start), text.index(end) + len(end)
-        text = text[:a] + text[b:].lstrip("\n")
-    position = text.index("## Integration")
-    text = text[:position] + summary(data) + "\n" + text[position:]
+    text = run.replace_report_block(text, "arena-external", summary(data))
     run.REPORT.write_text(text, encoding="utf-8", newline="\n")
     (run.HERE / "external_results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    run.refresh_dashboard()
 
 
 def validate_results(data, output):
