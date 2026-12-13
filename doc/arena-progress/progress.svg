@@ -4,8 +4,8 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Progress dashboard integration: 315 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-13T19:30:03.946556+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Word equality reflection: 319 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-13T20:13:05.588641+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
@@ -13,7 +13,7 @@
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
 <text x="387" y="206" font-size="12" fill="#94a3b8">F* 65/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
-<text x="752" y="206" font-size="12" fill="#94a3b8">F* 187/262 matching rules checked</text>
+<text x="752" y="206" font-size="12" fill="#94a3b8">F* 191/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
@@ -3417,13 +3417,11 @@ Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
 <path d="M854.16 331.17l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="433"><title>Row 433: Concat equality splits against a non-variable opposite operand; `split_concat_eq=true`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: SUCCESS; Lean: SUCCESS; matching artifact: True</title>
-<path d="M935.12 253.14l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="940.12" cy="258.14" r="1" fill="#fb923c"/>
 <path d="M935.12 248.64a4.5 4.5 0 0 0 0 9" fill="none" stroke="#38bdf8" stroke-width=".8"/>
 <path d="M935.12 248.64a4.5 4.5 0 0 1 0 9" fill="none" stroke="#a78bfa" stroke-width=".8"/>
-<path d="M935.12 249.94l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M935.12 249.94l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="434"><title>Row 434: Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true`
 F*: PARTIAL; producer: full; pending: 1
@@ -3435,22 +3433,18 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M981.35 338.51l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="435"><title>Row 435: Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
-<path d="M831.43 292.43l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="836.43" cy="297.43" r="1" fill="#fb923c"/>
 <path d="M831.43 287.93a4.5 4.5 0 0 0 0 9" fill="none" stroke="#f87171" stroke-width=".8"/>
 <path d="M831.43 287.93a4.5 4.5 0 0 1 0 9" fill="none" stroke="#a78bfa" stroke-width=".8"/>
-<circle cx="831.43" cy="292.43" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="831.43" cy="292.43" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="436"><title>Row 436: Numeral equality with concat removes matching numeral children, rejects mismatches, and repacks remaining symbolic children
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
-<path d="M1006.72 276.18l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1011.72" cy="281.18" r="1" fill="#fb923c"/>
 <path d="M1006.72 271.68a4.5 4.5 0 0 0 0 9" fill="none" stroke="#f87171" stroke-width=".8"/>
 <path d="M1006.72 271.68a4.5 4.5 0 0 1 0 9" fill="none" stroke="#a78bfa" stroke-width=".8"/>
-<circle cx="1006.72" cy="276.18" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1006.72" cy="276.18" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="437"><title>Row 437: Invertible numeral coefficient cancellation: `c×x=d`
 F*: ACCEPT; producer: none; pending: 0
@@ -3513,13 +3507,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="1021.32" cy="292.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="445"><title>Row 445: Equality of OR/XOR/NOT to a numeral blasts into per-bit equalities when width exceeds one and `blast_eq_value=true`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
-<path d="M866.77 343.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="871.77" cy="348.23" r="1" fill="#fb923c"/>
 <path d="M866.77 338.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#f87171" stroke-width=".8"/>
 <path d="M866.77 338.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#a78bfa" stroke-width=".8"/>
-<circle cx="866.77" cy="343.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="866.77" cy="343.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="446"><title>Row 446: Otherwise unreduced numeral-left BV equality is reoriented to numeral-right
 F*: ACCEPT; producer: none; pending: 0

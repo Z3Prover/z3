@@ -12,6 +12,7 @@ module R = Z3.Proof.Clause
 module W = ArenaBvBitwiseTests
 module Signed = Z3.Bv.Signed
 module G = ArenaBasicTests
+module E = ArenaBvEqualityTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -926,6 +927,40 @@ fn run (index:I.t)
     2213 -> {
       let a = G.ite (G.boolean_variable "p") G.opaque_a G.opaque_a;
       ArenaReplay.check (Rewrite a G.opaque_a) a G.opaque_a
+    }
+    2214 -> {
+      let a = E.concat_source;
+      let b = E.concat_target;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2215 -> {
+      let a = E.concat_source;
+      let b = E.high_equality;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2216 -> {
+      let a, b = E.literal_pair 6;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2217 -> {
+      let a, b = E.literal_pair 7;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2218 -> {
+      let a, b = E.bitblast_pair true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2219 -> {
+      let a, b = E.bitblast_pair false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2220 -> {
+      let a, b = E.wide_pair 65;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2221 -> {
+      let a, b = E.wide_pair 257;
+      ArenaReplay.check (Rewrite a b) a b
     }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {

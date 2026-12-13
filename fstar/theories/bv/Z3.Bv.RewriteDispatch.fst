@@ -8,6 +8,7 @@ module BV = Z3.Bv.Soundness
 module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
+module Equality = Z3.Bv.Equality
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
@@ -61,6 +62,8 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject a b
   else if B.order_rewrite_all b = Some a then
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject b a
+  else if Equality.check a b then
+    Equality.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Slice.check_boolean a b then
     Slice.lemma_check_boolean (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Linear.check_equality a b then

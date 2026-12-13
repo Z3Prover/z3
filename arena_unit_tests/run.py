@@ -239,7 +239,15 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2210: ("generic_ite_opaque_lookalike", 1),
             2211: ("generic_ite_unjustified_branch", 1),
             2212: ("generic_ite_false", 0),
-            2213: ("generic_ite_equal_branches", 0)}
+            2213: ("generic_ite_equal_branches", 0),
+            2214: ("word_equality_partition", 0),
+            2215: ("word_equality_missing_partition", 1),
+            2216: ("interleaved_literal_equality", 0),
+            2217: ("interleaved_literal_wrong_target", 1),
+            2218: ("word_equality_bitblast", 0),
+            2219: ("word_equality_missing_bit", 1),
+            2220: ("wide_word_equality_partition", 0),
+            2221: ("word_equality_width_bound", 1)}
 
 
 def sha256(path):
@@ -518,6 +526,7 @@ def pulse(args):
     start = time.perf_counter()
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
     command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
+    command(common + [HERE / "ArenaBvEqualityTests.fst"], log=output / "bv-equality-verification.log")
     command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
     command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
     command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
@@ -745,6 +754,16 @@ def progress_report(history):
               "target, exact/below-capacity cases, truncated wide capacities, malformed metadata, "
               "mixed sorts, unknown cardinalities and opaque lookalikes. "
               "`arena_unit_tests\\ArenaBasicTests.fst` verifies these cases during every pulse run.", "",
+              "The word-equality engine (`theories/bv/Z3.Bv.Equality.fst`) reflects canonical "
+              "BV equality into conjunctions of per-bit equalities and uses "
+              "`Z3.Bool.Conjunction` to compare flattened, reordered and deduplicated conjuncts. "
+              "It covers concat partitions, interleaved literal repacking and word-to-bit "
+              "equality blasting without enumerating valuations. Soundness derives from "
+              "existing primitive slice/Boolean meanings and quotient reconstruction, not "
+              "rewrite axioms. Widths are bounded to 256, each input to 512 AST nodes, and "
+              "each bit projection to depth 64. `ArenaBvEqualityTests.fst` verifies positive "
+              "and negative partitions/targets, missing bits, wide words, malformed metadata "
+              "and over-bound inputs on every pulse run.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "

@@ -362,7 +362,6 @@
     "theories/boolean/Z3.Bool.ConjunctionTests.fst",
     "theories/array/Z3.Array.SoundnessTests.fst",
     "theories/bv/Z3.Bv.SoundnessTests.fst",
-    "theories/bv/Z3.Bv.EqualityTests.fst",
     "theories/finite_field/Z3.FiniteField.SoundnessTests.fst",
     "glue/proof/Z3.Proof.ClauseSoundnessTests.fst",
     "theories/arith/nonlinear/Z3.Arith.Nonlinear.LemmaTests.fst",
