@@ -11,6 +11,7 @@ module T = ArenaBvLinearTests
 module R = Z3.Proof.Clause
 module W = ArenaBvBitwiseTests
 module Signed = Z3.Bv.Signed
+module G = ArenaBasicTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -837,6 +838,94 @@ fn run (index:I.t)
         [T.boolean_variable "p"; T.boolean_variable "q"];
       let b = T.full_adder_target true;
       ArenaReplay.check (Rewrite a b) a b
+    }
+    2193 -> {
+      let a = G.boolean_distinct 0;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2194 -> {
+      let a = G.boolean_distinct 1;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2195 -> {
+      let a = G.boolean_distinct 2;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2196 -> {
+      let a = G.boolean_distinct 3;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2197 -> {
+      let a = G.distinct [G.variable 1 "a"; G.variable 1 "b"; G.variable 1 "c"];
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2198 -> {
+      let a = G.word_distinct 2 false;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2199 -> {
+      let a = G.word_distinct 2 true;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2200 -> {
+      let a = G.word_distinct 3 true;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2201 -> {
+      let a = G.word_distinct 65 true;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2202 -> {
+      let e = G.word_distinct 2 true;
+      let a = G.changed_definition e {(App?.decl e) with interp=None};
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2203 -> {
+      let e = G.word_distinct 2 true;
+      let a = G.changed_definition e {(App?.decl e) with int_params=[2]};
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2204 -> {
+      let a = Z3.Proof.Distinct.mk_distinct_expr (B.bv_sort 1)
+        [T.num 1 0; T.num 1 1; T.variable 2 "wrong-width"];
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2205 -> {
+      let a = G.boolean_distinct 3;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2206 -> {
+      let a = G.unknown_distinct (BaseSort "unknown");
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2207 -> {
+      let a = G.unknown_distinct (SortApp (DatatypeSymbol 7) []);
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2208 -> {
+      let a = R.mk_eq_expr G.opaque_a G.opaque_a;
+      ArenaReplay.check (Rewrite a R.true_expr) a R.true_expr
+    }
+    2209 -> {
+      let a = G.ite R.true_expr G.opaque_a G.opaque_b;
+      ArenaReplay.check (Rewrite a G.opaque_a) a G.opaque_a
+    }
+    2210 -> {
+      let e = G.ite R.true_expr G.opaque_a G.opaque_b;
+      let a = G.changed_definition e {(App?.decl e) with interp=None};
+      ArenaReplay.check (Rewrite a G.opaque_a) a G.opaque_a
+    }
+    2211 -> {
+      let a = G.ite (G.boolean_variable "p") G.opaque_a G.opaque_b;
+      ArenaReplay.check (Rewrite a G.opaque_a) a G.opaque_a
+    }
+    2212 -> {
+      let a = G.ite R.false_expr G.opaque_a G.opaque_b;
+      ArenaReplay.check (Rewrite a G.opaque_b) a G.opaque_b
+    }
+    2213 -> {
+      let a = G.ite (G.boolean_variable "p") G.opaque_a G.opaque_a;
+      ArenaReplay.check (Rewrite a G.opaque_a) a G.opaque_a
     }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {

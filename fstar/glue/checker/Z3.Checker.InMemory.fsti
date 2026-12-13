@@ -76,6 +76,15 @@ open Z3.Proof.Semantics
 module L = FStar.List.Tot
 module Arithmetic = Z3.Arith.RewriteDispatch
 module BitVector = Z3.Bv.RewriteDispatch
+module Basic = Z3.Proof.BasicRewrite
+
+fn check_basic_rewrite (source target:expr)
+  requires emp
+  returns accepted:bool
+  ensures pure (accepted == Basic.check source target)
+{
+  Basic.check source target
+}
 
 fn check_arithmetic_rewrite (source target:expr)
   requires emp

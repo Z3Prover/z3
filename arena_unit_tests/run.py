@@ -218,7 +218,28 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2189: ("boolean_carry_opaque_lookalike", 1),
             2190: ("bit1_wrong_width_metadata", 1),
             2191: ("bvredor_wrong_operand_width", 1),
-            2192: ("boolean_carry_wrong_arity", 1)}
+            2192: ("boolean_carry_wrong_arity", 1),
+            2193: ("empty_distinct_true", 0),
+            2194: ("singleton_distinct_true", 0),
+            2195: ("two_booleans_not_pigeonhole", 1),
+            2196: ("three_boolean_distinct_false", 0),
+            2197: ("three_one_bit_distinct_false", 0),
+            2198: ("two_bit_distinct_exact_capacity", 1),
+            2199: ("five_two_bit_distinct_false", 0),
+            2200: ("three_bit_distinct_below_capacity", 1),
+            2201: ("wide_distinct_capacity_not_truncated", 1),
+            2202: ("distinct_opaque_lookalike", 1),
+            2203: ("distinct_extra_parameter", 1),
+            2204: ("distinct_mixed_operand_sorts", 1),
+            2205: ("distinct_pigeonhole_wrong_target", 1),
+            2206: ("unknown_sort_has_no_cardinality", 1),
+            2207: ("datatype_sort_has_no_inferred_cardinality", 1),
+            2208: ("generic_reflexive_equality", 0),
+            2209: ("generic_ite_true", 0),
+            2210: ("generic_ite_opaque_lookalike", 1),
+            2211: ("generic_ite_unjustified_branch", 1),
+            2212: ("generic_ite_false", 0),
+            2213: ("generic_ite_equal_branches", 0)}
 
 
 def sha256(path):
@@ -466,6 +487,7 @@ def pulse(args):
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
+    command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
     command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
     command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
     command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
@@ -682,6 +704,22 @@ def progress_report(history):
               "across the fixture exporter, F*/OCaml bridge and Cherry frontend. Positive and "
               "negative fixtures cover widths 1, 8, 65 and 256, reversed comparisons, wrong "
               "branches, malformed parameters/domains/ranges/arities and opaque name lookalikes.", "",
+              "The generic `Z3.Proof.BasicRewrite` facility handles reflexive equality and "
+              "constant-condition/equal-branch ITE identities at any result sort, alongside "
+              "canonical n-ary DISTINCT using the existing recursive pairwise semantics, "
+              "including true for zero or one operand. The checker proves false for more than "
+              "two Boolean operands or more than `2^w` operands of width `w`. Its optional "
+              "`finite_domain_size` recognizes Bool and supported BV sorts; unknown sorts, "
+              "including datatype sorts without cardinality evidence, return None. A general "
+              "bounded-integer pigeonhole proof removes one occupied value and compresses the "
+              "remaining interval; it does not enumerate the domain or branch on the theory. "
+              "Its primitive model requires a faithful bounded value encoding and pairwise "
+              "DISTINCT semantics, so additional sort cardinalities require evidence for that "
+              "encoding rather than a new rewrite axiom. Strict native "
+              "declarations and uniform operand sorts are checked. Controls reject an incorrect "
+              "target, exact/below-capacity cases, truncated wide capacities, malformed metadata, "
+              "mixed sorts, unknown cardinalities and opaque lookalikes. "
+              "`arena_unit_tests\\ArenaBasicTests.fst` verifies these cases during every pulse run.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "
