@@ -468,7 +468,8 @@ def pulse(args):
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
     command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
     command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
-    command(common + [HERE / "ArenaBvSliceTests.fst"], log=output / "bv-slice-verification.log")
+    command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
+            log=output / "bv-slice-verification.log")
     command(common + [HERE / "ArenaControls.fst"], log=output / "control-verification.log")
     command(common + [source], log=output / "fixture-verification.log")
     verification_seconds = time.perf_counter() - start
