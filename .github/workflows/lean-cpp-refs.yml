@@ -1,0 +1,46 @@
+name: Lean C++ references
+
+# The Lean modules under lean/ cite the C++ they model by name, never by line number (see
+# "Citing the C++" in lean/README.md). This check runs scripts/check_lean_cpp_refs.py, which
+# resolves every file, qualified name and rule name they cite against the C++ below src/. It
+# runs only when the Lean sources or the checker change, so that a change of the C++ alone never
+# fails it; a renamed function that a module cites is reported when the Lean sources next change.
+
+on:
+  pull_request:
+    paths:
+      - 'lean/**'
+      - 'scripts/check_lean_cpp_refs.py'
+      - '.github/workflows/lean-cpp-refs.yml'
+  push:
+    branches: [ master ]
+    paths:
+      - 'lean/**'
+      - 'scripts/check_lean_cpp_refs.py'
+      - '.github/workflows/lean-cpp-refs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: "Check the C++ references of the Lean modules"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # A full checkout: a cited path may name any file of the repository.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Check the references
+        run: python scripts/check_lean_cpp_refs.py

@@ -3,7 +3,7 @@ import Z3SeqProofs.NSeq.Reach
 /-!
 # Light-Antimirov cofactors
 
-`light_ant_derivative_cofactors` (`seq_derive.cpp:1689-1745`) post-processes
+`derive::light_ant_derivative_cofactors` (`seq_derive.cpp`) post-processes
 the Brzozowski cofactors of `derivative_cofactors`:
 
 1. It splits every target into its *arms*, the operands of its top-level
@@ -25,7 +25,7 @@ concatenation. Hence Theorem [View] holds for the light-Antimirov views of
 The arms of one Brzozowski target share its guard, so a character can lead
 to several targets. The light-Antimirov cofactors therefore describe an NFA.
 Their reach views are relations (`ReachA`), never the functions that stored
-views need (`seq_view.h:21-30`).
+views need (the REACH paragraph of the header comment of `seq_view.h`).
 
 `SmartDerivative.lean` leaves this mode out. `LinearForm.lean` proves its
 individual rewrites (`LF_merge_sound`, `LF_split_sound`,

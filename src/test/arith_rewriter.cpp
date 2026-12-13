@@ -97,6 +97,38 @@ static void check_mod_constant_multiple() {
     ENSURE(a.is_zero(result));
 }
 
+static void check_ashr_numerals() {
+    ast_manager m;
+    reg_decl_plugins(m);
+    arith_util a(m);
+    th_rewriter rw(m);
+    auto check = [&](unsigned width, rational const& value, rational const& shift, rational const& expected) {
+        expr_ref x(a.mk_int(value), m), y(a.mk_int(shift), m);
+        expr_ref term(a.mk_ashr(width, x, y), m), result(m);
+        rw(term, result);
+        rational actual;
+        ENSURE(a.is_numeral(result, actual) && actual == expected);
+    };
+    struct sample { int value, shift, expected; };
+    for (auto const& s : {
+            sample{240, 2, 252}, sample{16, 2, 4}, sample{129, 2, 224},
+            sample{128, 7, 255}, sample{127, 7, 0},
+            sample{255, 0, 255}, sample{1, 0, 1},
+            sample{240, 8, 255}, sample{16, 8, 0},
+            sample{240, 9, 255}, sample{16, 9, 0}, sample{0, 8, 0},
+            sample{-16, 2, 252}, sample{496, 2, 252},
+            sample{240, 258, 252}, sample{240, -254, 252}})
+        check(8, rational(s.value), rational(s.shift), rational(s.expected));
+    check(1, rational::one(), rational::one(), rational::one());
+    for (unsigned width : {65u, 256u}) {
+        rational n = rational::power_of_two(width);
+        check(width, n - rational(16), rational(2), n - rational(4));
+        check(width, rational(16), rational(2), rational(4));
+        check(width, n - rational(16), rational::power_of_two(32), n - rational::one());
+        check(width, rational(16), rational::power_of_two(32), rational::zero());
+    }
+}
+
 static void check_integer_power_syntax() {
     for (char const* term : {"(** 2 3)", "((as ** Int) 2 3)",
                              "(select ((_ map **) ((as const (Array Int Int)) 2)"
@@ -442,6 +474,7 @@ static void tst_inverse_trig_domains() {
 void tst_arith_rewriter() {
     check_arith_ineq_lhs();
     check_mod_constant_multiple();
+    check_ashr_numerals();
     check_integer_power_syntax();
     check_power_declarations();
     check_real_zero_power();

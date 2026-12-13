@@ -1,28 +1,30 @@
 import Z3SeqProofs.SeqRegular.Compile
 
 /-
-`compile_definitions(e, count)`
-(`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines 1874–1919) is what
-`reduce` tries when `compile` throws `unsupported` (lines 2056–2068), on the
-conjunction `mk_and(decimals)` of the formulas. It walks down the
-conjunctions of `e` and collects the equations that it meets (lines
-1880–1895). From each of them in turn, `x = y`, it takes the definition
-`x ↦ y` when `x` is a constant of sort string, other than `y`, that has no
-definition yet, and `y` is an application with arguments, or, when one of
-the equations has a `str.replace_all` on a side, a string literal or a
-constant, and else `y ↦ x` when that holds the other way (lines
-1896–1911). It throws when it takes no definition, and else clears the
-cache `normalized` and compiles `e` (lines 1912–1914), whose `normalize` now
-expands the definitions (lines 1769–1799): a definition formula becomes
-`true`, a defined constant becomes the answer for its definition, and a
-cycle through the definitions throws (lines 1771–1774). Its answer is the
-conjunction `boolean(true, …)` of the definition formulas and the compiled
-formula, which keeps the definitions for the solver and for the models
-(lines 1915–1918). `reduce` puts it first, `true` for each other formula,
-and sets `contextual` (lines 2060–2068). `definitions` and
-`definition_formulas` (lines 99–100) are empty before, as `reduce` calls
-`compile_definitions` at most once on the `regular_compiler` of the call
-(line 2000).
+`compile_definitions(e, count)` (`regular_compiler::compile_definitions`,
+`src/ast/simplifiers/seq_regular_simplifier.cpp`) is what
+`seq_regular_simplifier::reduce` tries when `compile` throws `unsupported`
+(the `failure::unsupported` case of the `catch` handler of its calls of
+`compile`), on the conjunction `mk_and(decimals)` of the formulas. It walks
+down the conjunctions of `e` and collects the equations that it meets (its
+walk over `todo`). From each of them in turn, `x = y`, it takes the
+definition `x ↦ y` when `x` is a constant of sort string, other than `y`,
+that has no definition yet, and `y` is an application with arguments, or,
+when one of the equations has a `str.replace_all` on a side, a string
+literal or a constant, and else `y ↦ x` when that holds the other way (its
+loop over `equations`). It throws when it takes no definition, and else
+clears the cache `normalized` and compiles `e`, whose
+`regular_compiler::normalize` now expands the definitions (its flag
+`expand`): a definition formula becomes `true`, a defined constant becomes
+the answer for its definition, and a cycle through the definitions throws
+(the check of `active` in its `push`). Its answer is the conjunction
+`boolean(true, …)` of the definition formulas and the compiled formula,
+which keeps the definitions for the solver and for the models (its `return`
+and the comment above it). `reduce` puts it first, `true` for each other
+formula, and sets `contextual`. The members `regular_compiler::definitions`
+and `regular_compiler::definition_formulas` are empty before, as `reduce`
+calls `compile_definitions` at most once on the `regular_compiler` that it
+constructs for the call.
 
 The definition formulas are conjuncts of `e`, so they hold when `e` does.
 When they hold, the expansion keeps the value of each term, so `compile`
@@ -40,29 +42,29 @@ of them does not, neither the answer nor `e` holds. The hypotheses of
 * `GOps.compileExpand` is `compile` when `normalize` expands definitions,
   that is, `GOps.compile` with `normalizeExpand`. When the definitions hold,
   its answer holds exactly when its input does (`compileExpand_sound`).
-* `NOps.collectEqs` is the walk of lines 1880–1895. The equations that it
-  collects hold when `e` does (`collectEqs_conj`).
-* `GOps.chooseDefs` is the choice of lines 1896–1911. Each definition comes
-  from a definition formula, an equation between the constant and its
-  definition (`chooseDefs_ok`), so the definitions hold when their formulas
-  do (`DefsOk.hold`).
+* `NOps.collectEqs` is the walk of `compile_definitions` over `todo`. The
+  equations that it collects hold when `e` does (`collectEqs_conj`).
+* `GOps.chooseDefs` is the choice, the loop of `compile_definitions` over
+  `equations`. Each definition comes from a definition formula, an equation
+  between the constant and its definition (`chooseDefs_ok`), so the
+  definitions hold when their formulas do (`DefsOk.hold`).
 * `GOps.compileDefinitions` is `compile_definitions`, whose answer holds
   exactly when its input does (`compileDefinitions_sound`).
-* `GOps.recover` is the call of lines 2060–2065, a phase that sets
-  `contextual` (`recover_sound`).
+* `GOps.recover` is the call of `compile_definitions` in `reduce`, a phase
+  that sets `contextual` (`recover_sound`).
 
 What the model leaves out:
 
 * `tick` and `keep`, as in `Decimal.lean`, and the count of the
-  definitions (lines 1915 and 2066).
+  definitions (`count`, which `reduce` adds to `m_definitions`).
 * `is_uninterp_const` is the oracle `GOps.isConst`, which needs no theorem:
   the definition formulas hold when `e` does, whatever it answers.
 * The C++ has no bound on the walk, on the loop of `normalize` or on the
   replacement chains of `normalize_node`. The model counts them down in one
   `fuel`, and `none` stands for a `fuel` that is too small, and for a throw,
-  which `reduce` catches (lines 2070–2072).
-* The rest of `reduce`, among it the kind of the throw of `compile` (line
-  2058).
+  which `reduce` catches (the `catch (failure reason)` after the call).
+* The rest of `reduce`, among it the kind of the throw of `compile` (the
+  test of `why` that guards the call of `compile_definitions`).
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
@@ -90,7 +92,7 @@ theorem CacheSound.set {E σ Ω : Type} [DecidableEq E] {val : E → Val σ Ω}
     exact h
   · exact hc hx
 
-/-! ## `normalize` with definitions (lines 1769–1799) -/
+/-! ## `regular_compiler::normalize` with definitions -/
 
 namespace NOps
 
@@ -98,14 +100,15 @@ section Defs
 
 variable {E R σ : Type} [DecidableEq E] (O : NOps E R σ)
 
-/-- The loop of `normalize` (lines 1781–1815) in the structural mode with
+/-- The loop of `regular_compiler::normalize` in the structural mode with
 the definitions `defs` and the definition formulas `dfs`, which it expands
-(line 1769). It runs as `normLoop` with the step `step` of line 1813, and
-besides: a definition formula gets `true` and is popped (lines 1787–1791),
-a defined constant gets the answer for its definition, which it pushes first
-when it is not in the cache yet (lines 1792–1798), and the push of a term
-that is on `todo` already, which only a cycle through the definitions makes,
-throws (lines 1771–1774). -/
+(its flag `expand`). It runs as `normLoop` with the step `step` (the call of
+`normalize_node`), and besides: a definition formula gets `true` and is
+popped (the lookup in `definition_formulas`), a defined constant gets the
+answer for its definition, which it pushes first when it is not in the cache
+yet (the lookup in `definitions`), and the push of a term that is on `todo`
+already, which only a cycle through the definitions makes, throws (the
+check of `active` in `push`). -/
 def expandLoop (step : E → List E → Option E) (defs : E → Option E) (dfs : E → Bool) :
     Nat → List E → (E → Option E) → Option (E → Option E)
   | _, [], cache => some cache
@@ -138,8 +141,9 @@ def expandLoop (step : E → List E → Option E) (defs : E → Option E) (dfs :
                 (step cur xs).bind fun r =>
                   expandLoop step defs dfs fuel rest fun x => if x = cur then some r else cache x
 
-/-- `normalize(e)` (lines 1764–1817) in the structural mode with definitions:
-the answer `cache[e]` (line 1816) and the cache after the loop. -/
+/-- `normalize(e)` (`regular_compiler::normalize`) in the structural mode
+with definitions: the answer `cache[e]` that it returns and the cache after
+the loop. -/
 def normalizeExpand (step : E → List E → Option E) (defs : E → Option E) (dfs : E → Bool)
     (fuel : Nat) (cache : E → Option E) (e : E) : Option (E × (E → Option E)) :=
   (O.expandLoop step defs dfs fuel [e] cache).bind fun c => (c e).map fun r => (r, c)
@@ -150,12 +154,12 @@ def isReplaceAll (x : E) : Bool :=
   | .replaceAll _ _ _ => true
   | _ => false
 
-/-- The walk of `compile_definitions` (lines 1880–1895) on `todo`, top
+/-- The walk of `regular_compiler::compile_definitions` on `todo`, top
 first, with the terms `seen`, the equations `eqs` that it has collected, in
 order, and whether one of them has a `str.replace_all` on a side (`rep`). It
 pops a term and skips it when it has seen it. Else it pushes the conjuncts
-of a conjunction, the last one on top (line 1888), and collects an equation
-(lines 1892–1894). The answer is the equations and `rep`. -/
+of a conjunction, the last one on top, and collects an equation (in
+`equations`). The answer is the equations and `rep`. -/
 def collectEqs : Nat → List E → List E → List E → Bool → Option (List E × Bool)
   | _, [], _, eqs, rep => some (eqs, rep)
   | 0, _ :: _, _, _, _ => none
@@ -269,7 +273,7 @@ end Proofs
 
 end NOps
 
-/-! ## The choice of the definitions (lines 1896–1911) -/
+/-! ## The choice of the definitions (the loop over `equations`) -/
 
 /-- What the choice keeps: the definition formulas `ret` hold when `P` does
 and are equations, and each definition comes from one of them, an equation
@@ -333,7 +337,7 @@ theorem hold [DecidableEq σ] {A : ReAlg R σ} {defs : E → Option E} {ret : Li
 
 end DefsOk
 
-/-! ## `compile_definitions` (lines 1874–1919) -/
+/-! ## `regular_compiler::compile_definitions` -/
 
 namespace GOps
 
@@ -343,10 +347,11 @@ variable {E R σ : Type} [DecidableEq E] [DecidableEq σ] (G : GOps E) (N : NOps
   (O : Ops E R σ) (A : ReAlg R σ) (B : Builders E R σ) (S : Sched E R)
   (aff : E → Option (AffineForm E))
 
-/-- `compile(e)` (lines 1863–1873) when `normalize` expands the definitions
-`defs` and the definition formulas `dfs`: `compile` with `normalizeExpand`,
-from the cache `cache`. It gives the result alone, as nothing reads the
-cache after the call of line 1914. -/
+/-- `compile(e)` (`regular_compiler::compile`) when `normalize` expands the
+definitions `defs` and the definition formulas `dfs`: `compile` with
+`normalizeExpand`, from the cache `cache`. It gives the result alone, as
+nothing reads the cache after the call of `compile` in
+`compile_definitions`. -/
 def compileExpand (defs : E → Option E) (dfs : E → Bool) (fuel : Nat) (cache : E → Option E)
     (e : E) : Option E :=
   if G.rootRegular e then some e
@@ -358,10 +363,10 @@ def compileExpand (defs : E → Option E) (dfs : E → Bool) (fuel : Nat) (cache
           if G.rootRegular t then some t else none
 
 omit [DecidableEq σ] in
-/-- Whether `compile_definitions` takes the definition `x ↦ y` (lines
-1901–1904): `x` is a constant of sort string, other than `y`, that has no
-definition yet, and `y` is an application with arguments, or, when `rep`, a
-string literal or a constant. -/
+/-- Whether `compile_definitions` takes the definition `x ↦ y` (the test in
+its loop over `equations`): `x` is a constant of sort string, other than
+`y`, that has no definition yet, and `y` is an application with arguments,
+or, when `rep`, a string literal or a constant. -/
 def canDefine (rep : Bool) (defs : E → Option E) (x y : E) : Bool :=
   decide (x ≠ y) && G.isConst x && N.isStr x &&
     (match N.args y with
@@ -371,10 +376,11 @@ def canDefine (rep : Bool) (defs : E → Option E) (x y : E) : Bool :=
     (defs x).isNone
 
 omit [DecidableEq σ] in
-/-- The choice of lines 1896–1911 over the equations `eqs`, in order, with
-the definitions `defs` and the definition formulas `ret` (`retained`) taken
-before: `x ↦ y` from `x = y`, or else `y ↦ x`. A term that is not an
-equation, which the walk does not collect, gives `none` (line 1899). -/
+/-- The loop of `compile_definitions` over the equations `eqs`, in order,
+with the definitions `defs` and the definition formulas `ret` (`retained`)
+taken before: `x ↦ y` from `x = y`, or else `y ↦ x`. A term that is not an
+equation, which the walk does not collect, gives `none` (the `VERIFY` of
+`m.is_eq`). -/
 def chooseDefs (rep : Bool) :
     List E → (E → Option E) → List E → Option ((E → Option E) × List E)
   | [], defs, ret => some (defs, ret)
@@ -388,11 +394,11 @@ def chooseDefs (rep : Bool) :
       else chooseDefs rep eqs defs ret
     | _ => none
 
-/-- `compile_definitions(e, count)` (lines 1874–1919): the walk from `e`
-(lines 1880–1895), the choice from no definition (lines 1896–1911), a throw
-when it takes none (line 1912), and else `compile(e)` with the definitions,
-from the empty cache (lines 1913–1914), and the conjunction of the
-definition formulas and its answer (lines 1917–1918). -/
+/-- `compile_definitions(e, count)` (`regular_compiler::compile_definitions`):
+the walk from `e`, the choice from no definition, a throw when it takes none
+(`retained.empty()`), and else `compile(e)` with the definitions, from the
+empty cache (`normalized.clear()`), and the conjunction of the definition
+formulas and its answer (`boolean(true, retained)`). -/
 def compileDefinitions (fuel : Nat) (e : E) : Option E :=
   (N.collectEqs fuel [e] [] [] false).bind fun p =>
     (G.chooseDefs N p.2 p.1 (fun _ => none) []).bind fun q =>
@@ -401,10 +407,10 @@ def compileDefinitions (fuel : Nat) (e : E) : Option E :=
         (G.compileExpand N O A B S aff q.1 (fun f => decide (f ∈ q.2)) fuel (fun _ => none)
           e).map fun r => N.bool true (q.2 ++ [r])
 
-/-- The call of lines 2060–2065 on the formulas `x :: xs`:
-`compile_definitions` on their conjunction `mk_and`, and `true` for each
-other formula. `reduce` has a formula (line 1988), and the model gives
-`none` for none. -/
+/-- The call that `reduce` makes on the formulas `x :: xs` when `compile`
+throws `unsupported`: `compile_definitions` on their conjunction `mk_and`,
+and `true` for each other formula. `reduce` has a formula (it returns at
+once when `qhead() == qtail()`), and the model gives `none` for none. -/
 def recover (fuel : Nat) : List E → Option (List E)
   | [] => none
   | x :: xs =>
@@ -497,8 +503,8 @@ theorem compileDefinitions_sound (hN : N.Sound A val) (hA : A.Sound)
     · exact ⟨fun hx => (hall fun x h => hx x (List.mem_append_left _ h)).elim,
         fun he => (hall fun x h => hok.conj x h he).elim⟩
 
-/-- The call of lines 2060–2065 is a phase whose results hold exactly when
-its inputs do. -/
+/-- The call of `compile_definitions` in `reduce` is a phase whose results
+hold exactly when its inputs do. -/
 theorem recover_sound (hG : G.Sound val) (hN : N.Sound A val) (hA : A.Sound)
     (haff : N.AffSound val aff) (hO : O.Sound A (N.model val))
     (hV : O.BoolSound A (N.model val)) (hB : B.Sound O A (N.model val)) {fuel : Nat}

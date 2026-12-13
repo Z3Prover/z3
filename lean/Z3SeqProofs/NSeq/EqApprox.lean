@@ -3,14 +3,14 @@ import Z3SeqProofs.NSeq.ViewProduct
 /-!
 # The regular abstraction of word equations
 
-`eq_approx_split` (`seq_eq_facet.cpp:766-814`) refutes a word equation
+`eq_approx_split::split` (`seq_eq_facet.cpp`) refutes a word equation
 `u = w` with a regular abstraction of its sides (`seq_eq_approx`).
-`to_segments` (`seq_eq_approx.cpp:91-126`) replaces each token of a side
-by a segment, a list of views that all hold of the token's value: the views
-of the token's memberships, or else one view of the language of the token
-(`{a}` for a character literal, `Σ` for another unit, `Σ*` for any other
-token). `intersect_nonempty` (143-297) then decides whether some word lies
-in the concatenation of the segment languages of both sides. If none does,
+`seq_eq_approx::to_segments` replaces each token of a side by a segment, a
+list of views that all hold of the token's value: the views of the token's
+memberships, or else one view of the language of the token (`{a}` for a
+character literal, `Σ` for another unit, `Σ*` for any other token).
+`seq_eq_approx::intersect_nonempty` then decides whether some word lies in
+the concatenation of the segment languages of both sides. If none does,
 the equation conflicts with the memberships that the abstraction used.
 
 This module proves these refutations sound, in either mode.
@@ -39,12 +39,12 @@ This module proves these refutations sound, in either mode.
 
 What the proofs assume of the C++:
 
-* `NullSound`: `nullable` (63-71) answers `l_false` only for states that
-  are not nullable.
+* `NullSound`: `seq_eq_approx::nullable` answers `l_false` only for states
+  that are not nullable.
 * `GuardSound`: `guard_set::eval` answers `l_false` only for guards that no
   character satisfies.
-* `Transitions.Contract`: the cofactors of `get_cached_cofactors` (73-75)
-  meet the contract of their mode.
+* `Transitions.Contract`: the cofactors of `get_cached_cofactors`
+  (`seq_eq_approx::cofactors`) meet the contract of their mode.
 * Reach views do not target `∅` (`NoBotTargets`), as in
   `ViewProduct.lean`. The plugin adds membership views only, which have no
   target.
@@ -60,28 +60,31 @@ Modelling choices:
 * `bfs` marks a node visited when it is pushed and pops the nodes in FIFO
   order, as `push` and the `head` loop do. The children come in the order
   of the C++ pushes. Soundness does not depend on the order.
-* The fuel is `m_max_states` (`out_of_budget`, 77-82). A cancellation
-  (`!m.inc()`) only ends the search earlier, with `l_undef`.
+* The fuel is `m_max_states` (`seq_eq_approx::out_of_budget`). A
+  cancellation (`!m.inc()`) only ends the search earlier, with `l_undef`.
 * `gsat` is a function: `m_rp_cache` only memoizes guard evaluations.
 * The checks before the search only answer non-empty or undecided: both
   sides empty is non-empty, and an empty segment is undecided. After them
-  some segment has a view, so the `!probe` check (165-166) never fires.
+  some segment has a view, so the `!probe` exit (`l_undef`) of
+  `seq_eq_approx::intersect_nonempty` never fires.
 * The search is generic in the mode. The plugin runs it in the default
-  mode, light-Antimirov (`seq_eq_facet.h:336`, `seq_eq_approx.h:108-109`),
-  and a membership view means the same in either mode (`View.holds_memb`).
-* A token is a unit or another term: `get_concat_units`
-  (`seq_decl_plugin.cpp:1072-1088`) explodes string constants into units.
-  The abstraction looks memberships up by token, so only the memberships of
-  a single token count (`tokViews`): `to_segments` splits a concatenation
-  before it looks it up (94-98), although `seq_eq_approx.h:117-119` says
-  that the lookup comes first. This costs precision, not soundness.
+  mode, light-Antimirov (`eq_approx_split::eq_approx_split` passes no mode
+  to `seq_eq_approx::seq_eq_approx`), and a membership view means the same
+  in either mode (`View.holds_memb`).
+* A token is a unit or another term: `seq_util::str::get_concat_units`
+  (`seq_decl_plugin.cpp`) explodes string constants into units. The
+  abstraction looks memberships up by token, so only the memberships of a
+  single token count (`tokViews`): `to_segments` splits a concatenation
+  before it looks it up (the `is_concat` case), although the comment on
+  `seq_eq_approx::add_view` in `seq_eq_approx.h` says that the lookup comes
+  first. This costs precision, not soundness.
 
 The plugin runs only when `smt.seq.eq_approx` is set (off by default). It
 registers the views of the active, plain, ground memberships under their
-token lists (777-789) and checks each active equation (791-811). On
-`l_false` it joins the dependency of the equation with those of the
-memberships of the tokens that `to_segments` used (`m_used`), which is
-`eqApproxDep`.
+token lists (`seq_eq_approx::add_view`) and checks each active equation
+(`seq_eq_approx::check`). On `l_false` it joins the dependency of the
+equation with those of the memberships of the tokens that `to_segments`
+used (`m_used`), which is `eqApproxDep`.
 -/
 namespace Z3SeqProofs.NSeq
 
@@ -206,9 +209,10 @@ theorem mem_enterSeg {v : View α m} :
 def NoBotTargets (segs : List (List (View α m))) : Prop :=
   ∀ seg ∈ segs, ∀ v ∈ seg, v.target ≠ some .bot
 
-/-- A node of the search (`node`, `seq_eq_approx.cpp:174-177`): per side,
-the index of the current segment and its views, driven to their current
-states. A side past its last segment has no views. -/
+/-- A node of the search (the struct `node` in
+`seq_eq_approx::intersect_nonempty`): per side, the index of the current
+segment and its views, driven to their current states. A side past its last
+segment has no views. -/
 structure EqNode (α : Type) (m : Mode) where
   li : Nat
   lv : List (View α m)
@@ -374,8 +378,8 @@ def eqSucc (cofs : RE α → List (α × RE α)) (nullO : RE α → Option Bool)
       (fun ys => epsKids x el er ++ ys.map (charKid x))
   | _, _ => none
 
-/-- `intersect_nonempty` (`seq_eq_approx.cpp:143-297`) on the segments `Ls`
-and `Rs` of the two sides. -/
+/-- `seq_eq_approx::intersect_nonempty` on the segments `Ls` and `Rs` of the
+two sides. -/
 def intersectNonempty (cofs : RE α → List (α × RE α)) (nullO : RE α → Option Bool)
     (gsat : α → Option Bool) (fuel : Nat) (Ls Rs : List (List (View α m))) : Option Bool :=
   if Ls = [] ∧ Rs = [] then some true
@@ -645,8 +649,9 @@ theorem mem_tokViews {ms : List (Word σ S C × RE α × List Λ)} {t : Tok σ S
     exact ⟨he, hv.symm⟩
   · simp [he] at hv
 
-/-- The dependency of a refutation (`seq_eq_facet.cpp:802-808`): that of
-the equation, joined with those of the memberships of its tokens. -/
+/-- The dependency of a refutation (the `l_false` branch of
+`eq_approx_split::split`): that of the equation, joined with those of the
+memberships of its tokens. -/
 def eqApproxDep (d : List Λ) (ms : List (Word σ S C × RE α × List Λ)) (toks : Word σ S C) :
     List Λ :=
   d ++ (ms.filter (fun p => decide (p.1 ∈ toks.map (fun t => [t])))).flatMap (·.2.2)
@@ -656,9 +661,9 @@ end Tokens
 section Default
 variable [EBA α σ] {S C I : Type} {m : Mode}
 
-/-- The view of a token that no membership describes (`to_segments`,
-`seq_eq_approx.cpp:113-125`): `{a}` for a character literal, `Σ` for
-another unit, `Σ*` for any other token. -/
+/-- The view of a token that no membership describes (the `add_segment`
+calls of `seq_eq_approx::to_segments`): `{a}` for a character literal, `Σ`
+for another unit, `Σ*` for any other token. -/
 def defaultView (lit : σ → RE α) : Tok σ S C → View α m
   | .ch (.lit a) => .memb (lit a)
   | .ch (.cvar _) => .memb (.pred EBA.top)
@@ -688,7 +693,7 @@ def segOf (lit : σ → RE α) (ms : List (Word σ S C × RE α × List Λ)) (t 
   | [] => [defaultView lit t]
   | v :: vs => v :: vs
 
-/-- `to_segments` (`seq_eq_approx.cpp:91-126`) on a side of an equation. -/
+/-- `seq_eq_approx::to_segments` on a side of an equation. -/
 def toSegments (lit : σ → RE α) (ms : List (Word σ S C × RE α × List Λ)) (u : Word σ S C) :
     List (List (View α m)) :=
   u.map (segOf lit ms)
@@ -743,10 +748,9 @@ theorem segsHold_toSegments (T : Transitions α) {lit : σ → RE α} (hlit : �
     · intro p hp t' ht' hpt
       exact hms p hp t' (List.mem_cons_of_mem _ ht') hpt
 
-/-- `eq_approx_split` (`seq_eq_facet.cpp:766-814`): when the abstraction of
-the equation `u = w` by the memberships `ms` of the node is empty, the
-dependency of the equation and of the memberships of its tokens is a
-conflict of the walk. -/
+/-- `eq_approx_split::split`: when the abstraction of the equation `u = w`
+by the memberships `ms` of the node is empty, the dependency of the
+equation and of the memberships of its tokens is a conflict of the walk. -/
 theorem WalkInv.eq_approx_conflict [DecidableEq α] {T : Transitions α}
     (hT : T.Contract (σ := σ)) {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
