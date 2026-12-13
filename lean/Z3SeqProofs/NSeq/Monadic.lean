@@ -95,8 +95,10 @@ view `View(R, s)` comes from a live state `s` of a state `R ≠ ∅`
   `Asg.rev`.
 * The leaf cache is keyed by the memberships, which its pairs of hash-consed
   terms and regexes denote.
-* Solutions and witnesses (`monadic::materialize_all`) are not modelled: the
-  split of a solution is sound through its second child.
+* Solutions and witnesses (`monadic::materialize_all`) are not modelled
+  here: the split of a solution is sound through its second child.
+  `Resplit/MonSearch.lean` models them (`monWord`), and proves that the
+  search refines `Decide` with an exact oracle.
 -/
 namespace Z3SeqProofs.NSeq
 

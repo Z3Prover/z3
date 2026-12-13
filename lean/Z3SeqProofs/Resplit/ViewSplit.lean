@@ -46,8 +46,8 @@ it against `MonSat`.
 * The test of a disjunct: `monadic::group_nonempty`.
 * The read-off: `monadic::materialize_recorded`, `monadic::materialize_all`.
 
-The engine differs from `Decide` in these ways, which a refinement of
-`Decide` by `monSearch` has to account for:
+The engine differs from `Decide` in these ways, which `MonSearch.lean`
+accounts for in its refinement of `Decide` by `monSearch`:
 
 * It enumerates the disjuncts depth-first (`monadic::run_search`), not as a
   normal form, and it tests a group as soon as the group is complete or

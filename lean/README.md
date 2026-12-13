@@ -353,6 +353,7 @@ this split; the z3-tacas branch does, in its regex factorization rule.
 | --- | --- | --- |
 | `Decide.lean` | the procedure, generic in `τ` | `Ops.reduce_correct`, `Form.holds_iff_dnf`, `Conj.prim_conj`, `Ops.decide_correct`, `Ops.solve_sound`, `Ops.decideB_correct` |
 | `ViewSplit.lean` | `seq::monadic`: `der_elem`, `nullable`, the views of `commit_next`, `group_nonempty`, `materialize_all` | `splitV_correct`, `DersCover.of_closure`, `viewOps_decide`, `viewOps_decideB`, `monOps_split`, `monOps_correct_of_sound`, `monOps_refutes`, `monOps_solves` |
+| `MonSearch.lean` | `seq::monadic`: `run_search`, `leaf`, `materialize_recorded`, `model_accepts`, the policies of `decide` | `cutResult_cases`, `monSearch_sat`, `monWord_groupsSat`, `Solved.sound`, `refuted_of_unsat`, `monSearch_eq_dnf`, `monSearch_nil_iff_decide`, `monSearch_nil_iff`, `monResult_ne_undef`, `monResult_sat_iff`, `monSearch_solve`, `monSearch_readOff`, `monSearch_model`, `monSearch_decides` |
 | `SplitAlgebra.lean` | none on master; the split engine of the z3-tacas branch and its regex factorization rule | `split_algebra`, `not_LS_iff`, `kleene_factorization`, `splitA_correct`, `LF_split`, `factors_deriv`, `splitD_factors`, `Factors.unique`, `factor_membership`, `splitA_decide`, `splitD_decide` |
 
 `Decide` assumes the laws of its operations (`Ops.Correct`): the derivative
@@ -368,10 +369,26 @@ question above. The engine's
 split meets the split law when the cofactors meet their contract
 (`Transitions.Contract`) and the live-state search finds every live state
 (`LiveComplete`, which `MonOracle.Sound` gives when the search does not
-fail). That `monSearch` (`Monadic.lean`) refines `Decide` is not proved
-yet: the header of `ViewSplit.lean` lists where the engine departs from it
-(depth-first order, early tests of a group, the budget, and the attempts of
-`decide`).
+fail).
+
+`MonSearch.lean` proves that `monSearch` (`Monadic.lean`), one oriented run
+of the engine's depth-first search, refines `Decide`. With an exact oracle
+(`OracleExact`: the derivative and nullability are exact, the live search
+never gives up and finds every live state, and the test of a group always
+answers and is right), the solutions of the search are the disjuncts of the
+normal form that pass the test of `Decide`, in order (`monSearch_eq_dnf`):
+the early tests of a group drop only disjuncts that the final test rejects,
+and a literal step to `∅` only unsatisfiable ones. So a search that runs to
+the end never answers `l_undef`, answers `l_false` iff `Decide` does, and
+its first solution is the first disjunct that passes the test, reversed,
+which `Ops.solve` reads off; the engine's read-off of it satisfies the
+memberships (`monSearch_decides`). Such a live search exists only when
+every state has finitely many live states, the closure question above.
+With a sound oracle only, `l_false` stays sound (`refuted_of_unsat`), and
+so does a read-off of a solution that answers for every variable
+(`monSearch_sat`, `monWord_groupsSat`), also under the reversed attempts
+and the relaxations of `decide` (`Solved.sound`). A run that gives up
+answers as the whole search does, or `l_undef` (`cutResult_cases`).
 
 The algebraic split meets the split law for every regex (`splitA_correct`).
 Unlike the view split it needs no finiteness of derivatives, since it is
