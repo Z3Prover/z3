@@ -773,6 +773,22 @@ let value_rewrite (e:expr) : option expr =
       | None -> None)
   | _ -> None
 
+let prefix_rewrite (e:expr) : option expr =
+  match unsigned_parts e with
+  | Some c ->
+    if c.relation <> op_ule then None else
+    (match concat_parts c.lhs, concat_parts c.rhs with
+     | Some a, Some b ->
+       if a.left_width <> b.left_width || a.right_width <> b.right_width then None
+       else (match numeral a.left, numeral b.left with
+             | Some (m, x), Some (n, y) ->
+               if m = a.left_width && n = m && x <> y then
+                 Some (if x < y then R.true_expr else R.false_expr)
+               else None
+             | _, _ -> None)
+     | _, _ -> None)
+  | None -> None
+
 let order_rewrite_all (e:expr) : option expr =
   if not (D.scoped [] e) then None
   else match mixed_equality e with Some r -> Some r | None -> order_rewrite e

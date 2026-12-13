@@ -297,9 +297,9 @@ pinned benchmark/differential campaign has passed.
 
 The checked-in `arena_unit_tests\results.json` now records **1,145** rows:
 1,140 native PASS, one known legacy mismatch and four unsupported inputs;
-Pulse replay has **301 ACCEPT / 840 PARTIAL**, with four without replay.
+Pulse replay has **305 ACCEPT / 836 PARTIAL**, with four without replay.
 The receipt identifies base revision
-`b883581092ee47b81289f654cc3dcc6c3d417b79`. These counts were recomputed from
+`79bcbaa8026ce3798c76e6f0f49fd9710f314c7d`. These counts were recomputed from
 the receipt for this audit, not rerun. They supersede the old 264/876 replay
 totals and old regex-error status. Pending leaves remain unchecked.
 

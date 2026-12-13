@@ -51,6 +51,10 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     BV.lemma_value_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if B.value_rewrite b = Some a then
     BV.lemma_value_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) b a
+  else if B.prefix_rewrite a = Some b then
+    BV.lemma_prefix_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if B.prefix_rewrite b = Some a then
+    BV.lemma_prefix_rewrite (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) b a
   else if B.order_rewrite_all a = Some b then
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject a b
   else if B.order_rewrite_all b = Some a then
@@ -59,6 +63,8 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     Slice.lemma_check_boolean (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Linear.check_equality a b then
     Linear.lemma_check_equality (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if Linear.check_choice a b then
+    Linear.lemma_check_choice (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Signed.check a b then
     Signed.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else (

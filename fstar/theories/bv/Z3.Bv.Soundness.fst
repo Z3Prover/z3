@@ -1222,6 +1222,53 @@ let lemma_value_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e r
         else assert (result == R.false_expr))
   | _ -> ()
 
+#push-options "--fuel 1 --ifuel 0 --z3rlimit 10 --using_facts_from 'Prims FStar.UInt FStar.Math.Lemmas'"
+private let lemma_prefix_order (n:pos) (a b:int) (x y:U.uint_t n)
+  : Lemma (requires a <> b)
+          (ensures ((a * pow2 n + x <= b * pow2 n + y) <==> (a < b))) =
+  assert (0 <= x /\ x < pow2 n /\ 0 <= y /\ y < pow2 n);
+  if a < b then M.lemma_mult_le_right (pow2 n) (a+1) b
+  else M.lemma_mult_le_right (pow2 n) (b+1) a
+#pop-options
+
+#push-options "--fuel 0 --ifuel 0 --z3rlimit 10 --using_facts_from 'Prims FStar.UInt'"
+private let lemma_prefix_values (n:pos) (a b:int) (x y:U.uint_t n)
+                                (lhs rhs:int) (guard:bool)
+  : Lemma (requires a <> b /\ lhs == a * pow2 n + x /\
+                    rhs == b * pow2 n + y /\ guard == (lhs <= rhs))
+          (ensures guard == (a < b)) =
+  lemma_prefix_order n a b x y
+#pop-options
+
+#push-options "--fuel 3 --ifuel 0 --z3rlimit 10"
+let lemma_prefix_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
+  : Lemma (requires order_model number truth /\ D.scoped [] e /\ B.prefix_rewrite e == Some result)
+          (ensures D.scoped [] result /\ get_sort e == bool_sort /\
+                   get_sort result == bool_sort /\ truth e == truth result) =
+  let c = Some?.v (B.unsigned_parts e) in
+  lemma_unsigned_parts number truth e c;
+  let a = Some?.v (B.concat_parts c.lhs) in
+  let b = Some?.v (B.concat_parts c.rhs) in
+  lemma_concat_parts number truth c.lhs a;
+  lemma_concat_parts number truth c.rhs b;
+  let _, x = Some?.v (B.numeral a.left) in
+  let _, y = Some?.v (B.numeral b.left) in
+  lemma_numeral_parts number truth a.left a.left_width x;
+  lemma_numeral_parts number truth b.left b.left_width y;
+  assert (c.relation == B.op_ule /\ a.right_width == b.right_width);
+  assert (truth e == (number c.lhs <= number c.rhs));
+  assert (number c.lhs == x * pow2 a.right_width + number a.right) by (
+    FStar.Tactics.V2.Bare.set_options "--fuel 0 --ifuel 0 --using_facts_from Prims";
+    FStar.Tactics.V2.Bare.smt ());
+  assert (number c.rhs == y * pow2 a.right_width + number b.right) by (
+    FStar.Tactics.V2.Bare.set_options "--fuel 0 --ifuel 0 --using_facts_from Prims";
+    FStar.Tactics.V2.Bare.smt ());
+  lemma_prefix_values a.right_width x y (number a.right) (number b.right)
+                      (number c.lhs) (number c.rhs) (truth e);
+  assert (result == (if x < y then R.true_expr else R.false_expr));
+  if x < y then () else ()
+#pop-options
+
 let lemma_order_rewrite_all (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\
                     B.order_rewrite_all e == Some result)

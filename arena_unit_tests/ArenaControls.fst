@@ -673,6 +673,68 @@ fn run (index:I.t)
       let b = B.unsigned 8 B.op_ule (T.variable 8 "concat-a") (T.variable 8 "concat-b");
       ArenaReplay.check (Rewrite a b) a b
     }
+    2161 -> {
+      let a = T.binary 65 B.op_ashr (T.num 65 0) (T.variable 65 "count");
+      let b = T.num 65 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2162 -> {
+      let a = T.binary 8 B.op_ashr (T.num 8 0) (T.variable 8 "count");
+      let b = T.num 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2163 -> {
+      let a = T.binary 8 B.op_ashr (T.num 8 255) (T.variable 8 "count");
+      let b = T.num 8 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2164 -> {
+      let a = T.binary 1 B.op_sdiv (T.variable 1 "s") (T.num 1 0);
+      let b = T.zero_quotient 1 (T.variable 1 "s");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2165 -> {
+      let a = T.binary 256 B.op_sdiv (T.variable 256 "s") (T.num 256 0);
+      let b = T.zero_quotient 256 (T.variable 256 "s");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2166 -> {
+      let a = T.binary 8 B.op_sdiv (T.variable 8 "s") (T.num 8 0);
+      let b = T.choice 8 (T.sign_test 8 6 (T.variable 8 "s")) (T.num 8 1) (T.num 8 255);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2167 -> {
+      let a = T.binary 8 B.op_sdiv (T.variable 8 "s") (T.num 8 0);
+      let b = T.choice 8 (T.sign_test 8 7 (T.variable 8 "s")) (T.num 8 255) (T.num 8 1);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2168 -> {
+      let a = T.prefix_order 65 1 2;
+      ArenaReplay.check (Rewrite a truth) a truth
+    }
+    2169 -> {
+      let a = T.prefix_order 256 2 1;
+      ArenaReplay.check (Rewrite a R.false_expr) a R.false_expr
+    }
+    2170 -> {
+      let a = T.prefix_order 8 1 1;
+      ArenaReplay.check (Rewrite a truth) a truth
+    }
+    2171 -> {
+      let a = T.hoist_source 65;
+      let b = T.hoist_target 65 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2172 -> {
+      let a = T.hoist_source 8;
+      let b = T.hoist_target 8 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2173 -> {
+      let a = T.malformed_symbolic_shift 8;
+      let b = T.num 8 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;

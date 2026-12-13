@@ -270,6 +270,61 @@ let lemma_signed_concat_cases () : Lemma True =
   assert_norm (C.check (Signed.compare 8 BV.op_sgt (variable 8 "a") (variable 8 "b"))
     (R.mk_not_expr (Signed.compare 8 BV.op_sle (variable 8 "a") (variable 8 "b"))))
 
+let choice (w:pos) (c t u:expr) : expr =
+  App (BV.term_ite_decl (BV.bv_sort w)) [c; t; u]
+
+let sign_test (w:pos) (k:nat) (a:expr) : expr =
+  App { decl_name = "bit2bool"; domain = [BV.bv_sort w]; range = bool_sort;
+        interp = Some BV.op_bit2bool; int_params = [w; k] } [a]
+
+let zero_quotient (w:pos) (a:expr) : expr =
+  choice w (sign_test w (w-1) a) (num w 1) (num w (pow2 w - 1))
+
+let prefix_order (w:pos) (x y:int) : expr =
+  BV.unsigned (2+w) BV.op_ule
+    (BV.concat 2 w (num 2 x) (variable w "prefix-a"))
+    (BV.concat 2 w (num 2 y) (variable w "prefix-b"))
+
+let hoist_source (w:pos) : expr =
+  let a = variable w "ha" in let b = variable w "hb" in let d = variable w "hd" in
+  add w d (choice w order_guard (add w a b) (add w a d))
+
+let hoist_target (w:pos) (swapped:bool) : expr =
+  let a = variable w "ha" in let b = variable w "hb" in let d = variable w "hd" in
+  add w d (add w a (choice w order_guard (if swapped then d else b) (if swapped then b else d)))
+
+let malformed_symbolic_shift (w:pos) : expr =
+  let e = binary w BV.op_ashr (num w 0) (variable w "count") in
+  App { (App?.decl e) with int_params = [w; 0] } (App?.args e)
+
+let bridge_cases (w:pos) : bool =
+  let a = variable w "shift-a" in
+  let shifted op = binary w op (num w 0) a in
+  let divided = binary w BV.op_sdiv a (num w 0) in
+  C.check (shifted BV.op_ashr) (num w 0) &&
+  C.check (shifted BV.op_lshr) (num w 0) &&
+  C.check (shifted BV.op_shl) (num w 0) &&
+  not (C.check (malformed_symbolic_shift w) (num w 0)) &&
+  not (C.check (shifted BV.op_ashr) (num w 1)) &&
+  not (C.check (binary w BV.op_ashr (num w (pow2 w - 1)) a) (num w 0)) &&
+  C.check divided (zero_quotient w a) &&
+  C.check (zero_quotient w a) divided &&
+  not (C.check divided (num w 0)) &&
+  C.check (prefix_order w 1 2) R.true_expr &&
+  C.check (prefix_order w 2 1) R.false_expr &&
+  not (C.check (prefix_order w 1 1) R.true_expr) &&
+  C.check (hoist_source w) (hoist_target w false) &&
+  not (C.check (hoist_source w) (hoist_target w true))
+
+let lemma_bridge_cases () : Lemma True =
+  assert_norm (bridge_cases 1);
+  assert_norm (bridge_cases 8);
+  assert_norm (bridge_cases 65);
+  assert_norm (bridge_cases 256);
+  assert_norm (not (C.check
+    (binary 8 BV.op_sdiv (variable 8 "s") (num 8 0))
+    (choice 8 (sign_test 8 6 (variable 8 "s")) (num 8 1) (num 8 255))))
+
 fn test_linear_engine ()
   requires emp
   ensures emp
@@ -281,6 +336,7 @@ fn test_linear_engine ()
   lemma_signed_cases ();
   lemma_signed_foundations ();
   lemma_signed_concat_cases ();
+  lemma_bridge_cases ();
   let collected = check_bitvector_rewrite (add 4 x x) (binary 4 BV.op_mul (num 4 2) x);
   assert (pure collected);
   let cancelled = check_bitvector_rewrite (binary 4 BV.op_sub (add 4 x y) y) x;

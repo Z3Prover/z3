@@ -186,7 +186,20 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2157: ("signed_unsigned_zero_remainder_join_256_bit", 0),
             2158: ("signed_zero_dividend_quotient_not_constant", 1),
             2159: ("signed_zero_dividend_wrong_remainder", 1),
-            2160: ("signed_concat_malformed_segment_widths", 1)}
+            2160: ("signed_concat_malformed_segment_widths", 1),
+            2161: ("symbolic_ashr_zero_65_bit", 0),
+            2162: ("symbolic_ashr_zero_wrong_result", 1),
+            2163: ("symbolic_ashr_ones_not_zero", 1),
+            2164: ("symbolic_signed_div0_one_bit", 0),
+            2165: ("symbolic_signed_div0_256_bit", 0),
+            2166: ("symbolic_signed_div0_wrong_sign_bit", 1),
+            2167: ("symbolic_signed_div0_reversed_choices", 1),
+            2168: ("unequal_concat_prefix_order_65_bit", 0),
+            2169: ("unequal_concat_prefix_order_256_bit_false", 0),
+            2170: ("equal_concat_prefix_not_decisive", 1),
+            2171: ("modular_addition_through_choice_65_bit", 0),
+            2172: ("modular_addition_choice_wrong_branch", 1),
+            2173: ("symbolic_shift_extra_parameter", 1)}
 
 
 def sha256(path):
@@ -632,6 +645,15 @@ def progress_report(history):
               "reversal and overflow results, malformed declarations, and corrected foundational "
               "ASHR/sign-extension semantics. Runtime regressions compare 768 signed numeral operations "
               "against native SMT-LIB simplification and reject a perturbed result for each.", "",
+              "The semantic-bridge checks additionally cover symbolic-count shifts of zero, "
+              "the sign-bit ITE for signed division by zero, and unsigned order with unequal "
+              "numeral concat prefixes. Symbolic shifts use primitive bit-address semantics; "
+              "nonzero operands remain opaque to this zero-input simplification. "
+              "Addition hoisting preserves a shared addend across ITE branches, recurses only "
+              "through interpreted additions, then uses the existing modular linear checker. "
+              "These are proved transformations, not assumptions that native rewrite labels are sound. "
+              "Positive/negative fixtures include widths 1, 8, 65 and 256, wrong sign bits, "
+              "reversed branches and malformed shift declarations.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "

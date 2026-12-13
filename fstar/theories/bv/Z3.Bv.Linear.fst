@@ -251,6 +251,90 @@ let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
       M.pow2_modulo_division_lemma_1 (number t.operand) t.low (t.high + 1))
   | _ -> ()
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_add_shape (f:func_decl) (args:list expr) (w:pos)
+  : Lemma (requires classify f args == Some (w, Add))
+          (ensures w <= 4096 /\ f.int_params == [w] /\ f.interp == Some B.op_add /\
+                   f.range == B.bv_sort w /\ Cons? args /\
+                   f.domain == width_sorts w args /\ sorts_match args f.domain) =
+  match f.int_params, f.interp with
+  | [_], Some _ -> ()
+  | _, _ -> ()
+
+private let rec lemma_argument_sorts (xs ys:list expr) (dom:list sort)
+  : Lemma (requires L.map get_sort xs == L.map get_sort ys)
+          (ensures sorts_match xs dom == sorts_match ys dom)
+          (decreases xs) =
+  match xs, ys, dom with
+  | _ :: rest, _ :: rest', _ :: ds -> lemma_argument_sorts rest rest' ds
+  | _, _, _ -> ()
+
+private let lemma_hoist_leaf (number:expr -> GTot int) (truth:expr -> GTot bool) (e:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\ BV.choice_model number truth /\
+                    D.scoped [] e /\ D.scoped [] (hoist_leaf e))
+          (ensures get_sort e == get_sort (hoist_leaf e) /\ number e == number (hoist_leaf e)) =
+  if hoist_leaf e <> e then (
+    let c, t, u = Some?.v (B.ite_parts e) in
+    BV.lemma_ite_parts e c t u;
+    match t, u with
+    | App f [x; y], App g [x'; z] ->
+      let w, _ = Some?.v (classify f [x; y]) in
+      let choice = App (B.term_ite_decl (B.bv_sort w)) [c; y; z] in
+      lemma_application number f [x; y] w Add;
+      lemma_application number g [x'; z] w Add;
+      BV.lemma_ite_parts choice c y z;
+      lemma_application number f [x; choice] w Add;
+      assert (number e == (if truth c then number t else number u));
+      assert (number choice == (if truth c then number y else number z));
+      if truth c then () else ()
+    | _, _ -> ())
+
+private let rec lemma_hoist (number:expr -> GTot int) (truth:expr -> GTot bool)
+                           (fuel:nat) (e:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\ BV.choice_model number truth /\
+                    D.scoped [] e /\ D.scoped [] (hoist fuel e))
+          (ensures get_sort e == get_sort (hoist fuel e) /\ number e == number (hoist fuel e))
+          (decreases %[fuel; 0]) =
+  if fuel > 0 then
+    match e with
+    | App f args ->
+      (match classify f args with
+       | Some (w, Add) ->
+         let changed = hoist_args (fuel-1) args in
+         lemma_hoist_args number truth (fuel-1) w args;
+         lemma_application number f args w Add;
+         lemma_add_shape f args w;
+         lemma_argument_sorts args changed f.domain;
+         assert (classify f changed == Some (w, Add));
+         lemma_application number f changed w Add
+       | _ -> lemma_hoist_leaf number truth e)
+    | _ -> ()
+
+and lemma_hoist_args (number:expr -> GTot int) (truth:expr -> GTot bool)
+                     (fuel:nat) (w:pos) (args:list expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\ BV.choice_model number truth /\
+                    D.scoped_args [] args /\ D.scoped_args [] (hoist_args fuel args))
+          (ensures Cons? args == Cons? (hoist_args fuel args) /\
+                   numbers args number == numbers (hoist_args fuel args) number /\
+                   L.map get_sort args == L.map get_sort (hoist_args fuel args) /\
+                   width_sorts w args == width_sorts w (hoist_args fuel args))
+          (decreases %[fuel; 1; args]) =
+  match args with
+  | [] -> ()
+  | e :: rest ->
+    lemma_hoist number truth fuel e;
+    lemma_hoist_args number truth fuel w rest
+
+let lemma_check_choice (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires model number /\ BV.word_model number truth /\
+                    BV.choice_model number truth /\ check_choice a b)
+          (ensures get_sort a == get_sort b /\
+                   (exists (w:pos). get_sort a == B.bv_sort w) /\ number a == number b) =
+  lemma_hoist number truth 64 a;
+  lemma_hoist number truth 64 b;
+  lemma_check number truth (hoist 64 a) (hoist 64 b)
+#pop-options
+
 #push-options "--fuel 0 --ifuel 0 --z3rlimit 10"
 let lemma_unit_zero (m:pos) (k inv y:int)
   : Lemma (requires (k * inv) % m == 1)

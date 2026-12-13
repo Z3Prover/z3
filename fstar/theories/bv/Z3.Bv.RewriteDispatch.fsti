@@ -19,10 +19,11 @@ let check (a b:expr) : bool =
        B.division_rewrite a = Some b || B.division_rewrite b = Some a ||
        B.ite_identity a = Some b || B.ite_identity b = Some a ||
        B.value_rewrite a = Some b || B.value_rewrite b = Some a ||
+       B.prefix_rewrite a = Some b || B.prefix_rewrite b = Some a ||
        Signed.check a b ||
        (get_sort a = bool_sort && get_sort b = bool_sort &&
         (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a)) ||
-       Linear.check a b || Linear.check_equality a b ||
+       Linear.check a b || Linear.check_equality a b || Linear.check_choice a b ||
        Bitwise.check a b || Slice.check a b || Slice.check_boolean a b
 
 val lemma_engine_width (a b:expr)
