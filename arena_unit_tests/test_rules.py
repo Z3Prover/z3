@@ -50,11 +50,36 @@ class CertificationProgress(unittest.TestCase):
             run.certification_history(self.data, "Test: changed", history=self.history)
 
     def test_progress_table_column_counts(self):
-        rows = [line for line in run.progress_report(self.history).splitlines() if line.startswith("|")]
-        columns = len(rows[0].strip("|").split("|"))
-        for row in rows[1:]:
-            with self.subTest(row=row):
-                self.assertEqual(len(row.strip("|").split("|")), columns)
+        for block in run.progress_report(self.history).split("\n\n"):
+            rows = [line for line in block.splitlines() if line.startswith("|")]
+            if not rows:
+                continue
+            columns = len(rows[0].strip("|").split("|"))
+            for row in rows[1:]:
+                with self.subTest(row=row):
+                    self.assertEqual(len(row.strip("|").split("|")), columns)
+
+    def test_arithmetic_deltas_and_unknown_history(self):
+        baseline = copy.deepcopy(self.history)
+        checked = {n for n in baseline["rounds"][-1]["checked_rows"] if 65 <= n <= 286}
+        removed = next(item for item in self.data["cases"] if item["row"] in checked)
+        added = next(item for item in self.data["cases"]
+                     if 65 <= item["row"] <= 286 and item["status"] == "PASS"
+                     and item.get("pulse") == "PARTIAL")
+        removed["pulse"], added["pulse"] = "PARTIAL", "ACCEPT"
+        result = run.certification_history(self.data, "Test: arithmetic replacement", history=baseline)
+        current = result["rounds"][-1]
+        self.assertEqual(set(current["arithmetic_checked_rows"]) - checked, {added["row"]})
+        self.assertEqual(checked - set(current["arithmetic_checked_rows"]), {removed["row"]})
+        self.assertIn(f"| Test: arithmetic replacement | {len(checked)} | 1 | 1 |",
+                      run.progress_report(result))
+        self.assertEqual(run.certification_history(self.data, "Test: arithmetic replacement", history=result), result)
+        self.assertEqual(baseline, self.history)
+        for entry in baseline["rounds"]:
+            entry.pop("arithmetic_partial", None)
+            entry.pop("arithmetic_unavailable", None)
+        arithmetic = run.progress_report(baseline).split("#### Arithmetic certification by round", 1)[1]
+        self.assertIn("| \u2014 | \u2014 |", arithmetic)
 
     def test_historical_round_cannot_be_overwritten(self):
         result = run.certification_history(self.data, "Test: later", history=self.history)

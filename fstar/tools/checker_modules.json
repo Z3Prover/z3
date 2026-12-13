@@ -74,6 +74,8 @@
     "theories/arith/Z3.Arith.Polynomial.fst",
     "theories/arith/Z3.Arith.Syntax.fsti",
     "theories/arith/Z3.Arith.Syntax.fst",
+    "theories/arith/Z3.Arith.RewritePolynomial.fsti",
+    "theories/arith/Z3.Arith.RewritePolynomial.fst",
     "theories/array/Z3.Array.EqualitySyntax.fsti",
     "theories/array/Z3.Array.EqualitySyntax.fst",
     "theories/arith/integer/Z3.Arith.Integer.Rewrite.fsti",

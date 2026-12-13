@@ -196,10 +196,20 @@ def build_data(rows, history, results, external):
                if case["status"] == "PASS" and case.get("pulse") == "ACCEPT" and case.get("pending") == 0}
     if checked != set(history["rounds"][-1]["checked_rows"]):
         raise ValueError("Latest checked rows disagree with the measured result snapshot")
+    arithmetic = {row["row"] for row in rows if row["section"] == "Arithmetic / polynomial rewrites"}
     for entry in history["rounds"]:
         for key in ("checked_rows", "producer_certified_rows", "producer_partial_rows"):
             if not set(entry.get(key) or []) <= set(cases):
                 raise ValueError(f"Unknown matrix rows in historical {key}")
+        if ("arithmetic_checked_rows" in entry and
+                set(entry["arithmetic_checked_rows"]) != set(entry["checked_rows"]) & arithmetic):
+            raise ValueError("Arithmetic checked rows disagree with the recorded round")
+    latest = history["rounds"][-1]
+    for key, count in (
+            ("arithmetic_partial", sum(cases[n].get("pulse") == "PARTIAL" for n in arithmetic)),
+            ("arithmetic_unavailable", sum("pulse" not in cases[n] for n in arithmetic))):
+        if key in latest and latest[key] != count:
+            raise ValueError(f"Latest {key} disagrees with the measured result snapshot")
     outside = {item["row"]: item for item in external.get("cases", [])}
     theories = list(dict.fromkeys(row["section"] for row in rows))
     counts = Counter(row["section"] for row in rows)
@@ -229,7 +239,10 @@ def build_data(rows, history, results, external):
                           lean=evidence.get("sea", {}).get("outcome", "N/A"), external_fresh=fresh))
     rounds = [{key: entry.get(key) for key in
                ("round", "timestamp", "revision", "note", "checked_rows",
-                "producer_certified_rows", "producer_partial_rows")} for entry in history["rounds"]]
+                "producer_certified_rows", "producer_partial_rows",
+                "arithmetic_partial", "arithmetic_unavailable")} for entry in history["rounds"]]
+    for frame, entry in zip(rounds, history["rounds"]):
+        frame["arithmetic_checked_rows"] = sorted(set(entry["checked_rows"]) & arithmetic)
     height = max(HEIGHT, 270 + 220 * math.ceil(len(theories) / 4))
     return dict(width=WIDTH, height=height, colors=COLORS, nodes=nodes, rounds=rounds,
                 theories=theories, external_timestamp=external.get("timestamp", "not recorded"))
@@ -449,7 +462,10 @@ function draw(){
   if(selected===n){ctx.strokeStyle="white";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke()}
  });ctx.globalAlpha=1;
  document.getElementById("summary").textContent=(index+1)+"/"+D.rounds.length+" | "+r.round+" | "+r.timestamp+
-  " | "+r.checked_rows.length+" checked rules. "+(r.note||"");
+  " | "+r.checked_rows.length+" checked rules. "+
+  (D.theories.includes("Arithmetic / polynomial rewrites")?
+   "Arithmetic: "+r.arithmetic_checked_rows.length+" checked, "+
+   (r.arithmetic_partial===null?"unknown":r.arithmetic_partial)+" partial. ":"")+(r.note||"");
  if(selected)details(selected);
 }
 function details(n){const index=Number(slider.value),r=D.rounds[index],latest=index===D.rounds.length-1;

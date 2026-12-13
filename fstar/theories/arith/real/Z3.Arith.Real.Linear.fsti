@@ -18,6 +18,7 @@ module D = Z3.Ast.Scope
 module L = FStar.List.Tot
 module RL = Z3.Arith.Real.Semantics
 module RW = Z3.Arith.Syntax
+module PW = Z3.Arith.RewritePolynomial
 module B = Z3.Bool.TruthTable
 
 (* ---------------------------------------------------------------------- *)
@@ -265,10 +266,12 @@ let real_constant_equation (e result:expr) : bool =
 
 let real_equivalent (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  ((get_sort a = A.real_s && get_sort b = A.real_s &&
+  (PW.check a b ||
+   (get_sort a = A.real_s && get_sort b = A.real_s &&
     (RW.numeric_equivalent a b || RW.commuted_product a = Some b)) ||
    RW.boolean_equivalent a b ||
-   real_equation_equivalent a b || real_constant_equation a b || real_constant_equation b a)
+   real_equation_equivalent a b || real_constant_equation a b || real_constant_equation b a ||
+   RW.split_equation a b || RW.split_equation b a)
 
 val lemma_commuted_product (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                            (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -288,7 +291,7 @@ val lemma_real_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean
                         (reals:RL.carrier base) (scope:list sort)
                         (rho:V.environment base (S.signature s) scope)
                         (e:expr) (p:A.poly)
-  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\ Some? (real_equation e) /\
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
                     RW.equation_of e == Some p)
           (ensures get_sort e == bool_sort /\
                    (T.truth_at s bc model other scope rho e <==>

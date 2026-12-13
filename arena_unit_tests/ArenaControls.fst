@@ -13,6 +13,8 @@ module W = ArenaBvBitwiseTests
 module Signed = Z3.Bv.Signed
 module G = ArenaBasicTests
 module E = ArenaBvEqualityTests
+module A = ArenaArithTests
+module AS = Z3.Arith.Linear.Syntax
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -960,6 +962,46 @@ fn run (index:I.t)
     }
     2221 -> {
       let a, b = E.wide_pair 257;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2222 -> {
+      let a, b = A.distribution_pair AS.int_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2223 -> {
+      let a, b = A.distribution_pair AS.int_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2224 -> {
+      let a, b = A.distribution_pair AS.real_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2225 -> {
+      let a, b = A.distribution_pair AS.real_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2226 -> {
+      let a, b = A.multiplicity_pair false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2227 -> {
+      let a, b = A.multiplicity_pair true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2228 -> {
+      let a, b = A.equality_bounds_pair AS.int_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2229 -> {
+      let a, b = A.equality_bounds_pair AS.int_s true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2230 -> {
+      let a, b = A.equality_bounds_pair AS.real_s false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2231 -> {
+      let a, b = A.equality_bounds_pair AS.real_s true;
       ArenaReplay.check (Rewrite a b) a b
     }
     _ -> {
