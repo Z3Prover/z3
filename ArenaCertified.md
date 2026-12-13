@@ -2472,6 +2472,17 @@ definitions and the existing three-Boolean impossibility lemma. Checker
 integration and measured replay remain in progress; rows 60 and 548 retain
 their previous PARTIAL status until that replay succeeds.
 
+The cardinality-based matcher and its typed soundness proof now verify in
+`Z3.Proof.BasicRewrite`, outside the BV theory. Its `finite_domain_size`
+returns `Some 2` for Bool, `Some (2^w)` for supported BV widths, and `None`
+for unknown sorts. The same basic facility handles reflexive equality and
+constant-condition/equal-branch ITE identities at any result sort. The
+pigeonhole proof is independent of the sort constructors: its primitive model
+requires a faithful finite-value encoding in `[0, size)` and recursive
+pairwise DISTINCT semantics. Future enumeration/record cardinalities must
+establish that model; they are not currently inferred. Generic dispatch
+integration and measured replay remain pending.
+
 For WSL verification, use a checkout-built Linux Z3 with the Linux F* toolchain.
 A cross-OS session blocked reading the Windows solver pipe for over 15 hours
 while the solver accumulated only 3.05 CPU seconds. Restarting with Linux Z3
@@ -2511,7 +2522,7 @@ reproduction details are reported in
 | 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | Prove partition and conjunction-producing equality rules; handle implication and native numeral-extract intermediates rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
 | 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |
-| 6 | Finite-domain DISTINCT: 60/548 | **In progress, explicitly prioritized:** recursive pairwise semantics already exist; Boolean and general bounded-integer pigeonhole proofs now verify. Integrate canonical n-ary declarations and typed BV checking, then measure rows 60/548 before changing coverage. |
+| 6 | Finite-domain DISTINCT: 60/548 | **In progress, explicitly prioritized:** recursive pairwise semantics, Boolean/general pigeonhole proofs, and generic basic-rewrite typed soundness now verify. Wire the higher-level dispatch and measure rows 60/548 before changing coverage. |
 
 ## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
 
