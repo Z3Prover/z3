@@ -4595,7 +4595,257 @@ static void test_wide_normalization() {
     ENSURE(basic.reduce(contradiction, result) != BR_FAILED && b.is_false(result));
 }
 
+static void theory_arena_backend(bool proofs) {
+    ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
+    reg_decl_plugins(m);
+    bv_util bv(m);
+    arith_util arith(m);
+    params_ref params;
+    params.set_bool("arena_backend", true);
+    params.set_bool("cache_all", true);
+    th_rewriter rw(m, params), legacy(m);
+    auto count = [&](char const* key) {
+        statistics st;
+        rw.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            if (std::string(st.get_key(i)) == key)
+                return st.is_uint(i) ? static_cast<double>(st.get_uint_value(i)) : st.get_double_value(i);
+        return 0.0;
+    };
+    expr_ref p(m.mk_const(symbol("facade_p"), m.mk_bool_sort()), m);
+    expr_ref q(m.mk_const(symbol("facade_q"), m.mk_bool_sort()), m);
+    expr_ref source(m.mk_and(p, m.mk_true()), m), result(m), oracle(m);
+    proof_ref pr(m), oracle_pr(m);
+    rw(source, result, pr);
+    ENSURE(result == p && count("rewriter.arena-calls") == 1 && count("arena.allocations") > 0);
+    rw(source, result);
+    ENSURE(result == p && rw.get_num_steps() == 0 && rw.get_cache_size() > 0);
+    expr_ref in_place(source, m);
+    rw(in_place);
+    ENSURE(in_place == p);
+
+    for (unsigned width : {1u, 8u, 65u, 256u}) {
+        expr_ref x(m.mk_const(symbol("facade_x"), bv.mk_sort(width)), m);
+        expr_ref y(m.mk_const(symbol("facade_y"), bv.mk_sort(width)), m);
+        expr_ref zero(bv.mk_numeral(rational(0), width), m), one(bv.mk_numeral(rational(1), width), m);
+        expr_ref sum(bv.mk_bv_add(x, zero), m), difference(bv.mk_bv_sub(x, x), m);
+        expr_ref negative(bv.mk_bv_neg(x), m), inverted(bv.mk_bv_not(x), m);
+        expr_ref product(bv.mk_bv_mul(x, one), m), conjunction(bv.mk_bv_and(x, zero), m);
+        expr_ref disjunction(bv.mk_bv_or(x, zero), m), exclusive(bv.mk_bv_xor(x, x), m);
+        expr_ref concatenated(bv.mk_concat(x, y), m), extracted(bv.mk_extract(width - 1, 0, x), m);
+        expr_ref extended(bv.mk_zero_extend(0, x), m), signed_extended(bv.mk_sign_extend(0, x), m);
+        expr_ref equal(m.mk_eq(sum, x), m), conditional(m.mk_ite(p, sum, x), m);
+        expr_ref less(bv.mk_ule(sum, x), m), signed_less(bv.mk_sle(sum, x), m);
+        expr_ref_vector cases(m);
+        cases.push_back(sum); cases.push_back(difference); cases.push_back(negative);
+        cases.push_back(inverted); cases.push_back(product); cases.push_back(conjunction);
+        cases.push_back(disjunction); cases.push_back(exclusive);
+        if (width <= 128) cases.push_back(concatenated);
+        cases.push_back(extracted); cases.push_back(extended); cases.push_back(signed_extended);
+        cases.push_back(equal); cases.push_back(conditional); cases.push_back(less); cases.push_back(signed_less);
+        for (auto* term : cases) {
+            double calls = count("rewriter.arena-calls");
+            rw(term, result, pr);
+            ENSURE(count("rewriter.arena-calls") == calls + 1);
+            expr_ref equality(m.mk_eq(term, result), m);
+            valid(m, equality);
+            if (proofs) {
+                ENSURE(pr && m.get_fact(pr) == equality);
+                proof_checker checker(m);
+                expr_ref_vector conditions(m);
+                ENSURE(checker.check(pr, conditions));
+                for (auto* condition : conditions) valid(m, condition);
+            }
+        }
+    }
+
+    auto fallback = [&](expr* term) {
+        double calls = count("rewriter.arena-calls"), fallbacks = count("rewriter.legacy-fallbacks");
+        rw(term, result, pr);
+        legacy(term, oracle, oracle_pr);
+        ENSURE(result == oracle && count("rewriter.arena-calls") == calls);
+        ENSURE(count("rewriter.legacy-fallbacks") == fallbacks + 1);
+        if (proofs) ENSURE(pr && m.get_fact(pr) == m.get_fact(oracle_pr));
+    };
+    expr_ref integer(arith.mk_int(1), m);
+    expr_ref arithmetic(arith.mk_add(integer, integer), m);
+    expr_ref mixed(m.mk_and(source, m.mk_eq(arithmetic, integer)), m);
+    fallback(mixed);
+    seq_util seq(m);
+    expr_ref text(seq.str.mk_string(zstring("a")), m), empty(seq.str.mk_string(zstring()), m);
+    expr_ref concatenation(seq.str.mk_concat(empty, text), m);
+    fallback(concatenation);
+    func_decl_ref f(m.mk_func_decl(symbol("facade_f"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+    expr_ref applied(m.mk_app(f, source.get()), m);
+    fallback(applied);
+    expr_ref wide(m.mk_const(symbol("facade_wide"), bv.mk_sort(257)), m);
+    expr_ref wide_zero(bv.mk_numeral(rational(0), 257), m);
+    expr_ref wide_sum(bv.mk_bv_add(wide, wide_zero), m);
+    fallback(wide_sum);
+    expr_ref x(m.mk_const(symbol("facade_shift"), bv.mk_sort(8)), m);
+    expr_ref shifted(bv.mk_bv_shl(x, x), m);
+    fallback(shifted);
+    auto* sort = m.mk_bool_sort();
+    expr_ref bound(m.mk_var(0, sort), m), free(m.mk_var(1, sort), m);
+    symbol name("b");
+    expr_ref body(m.mk_or(bound, p), m);
+    quantifier_ref quantified(m.mk_forall(1, &sort, &name, body), m);
+    fallback(quantified);
+    fallback(bound);
+    expr_ref_vector huge_args(m);
+    for (unsigned i = 0; i < 4096; ++i) huge_args.push_back(source);
+    expr_ref huge(m.mk_and(huge_args), m);
+    fallback(huge);
+
+    double calls = count("rewriter.arena-calls");
+    expr* binding[] = {p, q};
+    ENSURE(rw(free, 2, binding) == legacy(free, 2, binding));
+    binding[0] = nullptr;
+    ENSURE(rw(bound, 1, binding) == legacy(bound, 1, binding));
+    ENSURE(count("rewriter.arena-calls") == calls);
+    rw(source, result);
+    calls = count("rewriter.arena-calls");
+    unsigned steps = rw.get_num_steps();
+    expr* app_args[] = {source};
+    ENSURE(rw.mk_app(f, 1, app_args) == legacy.mk_app(f, 1, app_args));
+    ENSURE(rw.mk_eq(p, q) == legacy.mk_eq(p, q));
+    bool reduced = rw.reduce_quantifier(quantified, body, nullptr, nullptr, result, pr);
+    bool reference_reduced = legacy.reduce_quantifier(quantified, body, nullptr, nullptr, oracle, oracle_pr);
+    ENSURE(reduced == reference_reduced && (!reduced || result == oracle));
+    ENSURE(count("rewriter.arena-calls") == calls);
+    ENSURE(rw.get_num_steps() == steps);
+
+    expr_substitution substitution(m, true, proofs);
+    expr_dependency_ref dependency(m.mk_leaf(q), m);
+    proof_ref assumed(m.mk_hypothesis(m.mk_eq(p, q)), m);
+    substitution.insert(p, q, proofs ? assumed.get() : nullptr, dependency);
+    rw.set_substitution(&substitution);
+    legacy.set_substitution(&substitution);
+    fallback(source);
+    ENSURE(result == q && rw.get_used_dependencies() == dependency);
+    rw.updt_params(params_ref());
+    fallback(source);
+    ENSURE(result == q && rw.get_used_dependencies() == dependency);
+    rw.set_flat_and_or(false);
+    fallback(source);
+    ENSURE(result == q);
+    rw.set_order_eq(true);
+    fallback(source);
+    ENSURE(result == q);
+    rw.reset_used_dependencies();
+    ENSURE(!rw.get_used_dependencies());
+    fallback(source);
+    ENSURE(rw.get_used_dependencies() == dependency);
+    rw.reset();
+    legacy.reset();
+    rw(source, result);
+    ENSURE(result == p && count("rewriter.arena-calls") == calls + 1);
+    ENSURE(rw.get_used_dependencies() == dependency);
+    rw.reset_used_dependencies();
+    rw(source, result);
+    ENSURE(result == p && !rw.get_used_dependencies());
+
+    rw.set_flat_and_or(false);
+    rw.set_order_eq(true);
+    legacy.set_flat_and_or(false);
+    legacy.set_order_eq(true);
+    expr_ref equality(m.mk_eq(q, p), m);
+    rw(equality, result);
+    legacy(equality, oracle);
+    ENSURE(result == oracle);
+    params_ref flatten;
+    flatten.set_bool("flat", false);
+    flatten.set_bool("flat_and_or", false);
+    rw.updt_params(flatten);
+    legacy.updt_params(flatten);
+    expr_ref inner(m.mk_and(p, q), m), outer(m.mk_and(inner, p), m);
+    rw(outer, result);
+    valid(m, m.mk_eq(outer, result));
+    params_ref eliminate;
+    eliminate.set_bool("elim_and", true);
+    rw.updt_params(eliminate);
+    rw(outer, result);
+    ENSURE(!m.is_and(result));
+    valid(m, m.mk_eq(outer, result));
+    calls = count("rewriter.arena-calls");
+    params_ref disable;
+    disable.set_bool("arena_backend", false);
+    rw.updt_params(disable);
+    rw(source, result);
+    ENSURE(result == p && count("rewriter.arena-calls") == calls);
+    disable.set_bool("arena_backend", true);
+    rw.updt_params(disable);
+    rw(source, result);
+    ENSURE(result == p && count("rewriter.arena-calls") == calls + 1);
+
+    for (auto key : {"pull_cheap_ite", "local_ctx", "bv_sort_ac", "unknown_option"}) {
+        params_ref unsupported(params);
+        unsupported.set_bool(key, true);
+        th_rewriter selected(m, unsupported), reference(m, unsupported);
+        unsupported.set_bool("arena_backend", false);
+        reference.updt_params(unsupported);
+        selected(source, result);
+        reference(source, oracle);
+        ENSURE(result == oracle);
+        statistics st;
+        selected.collect_statistics(st);
+        ENSURE(st.size() == 1 && std::string(st.get_key(0)) == "rewriter.legacy-fallbacks");
+    }
+    params_ref limited(params);
+    limited.set_uint("max_steps", 1);
+    th_rewriter bounded(m, limited);
+    limited.set_bool("arena_backend", false);
+    th_rewriter bounded_reference(m, limited);
+    expr_ref hard(source, m);
+    for (unsigned i = 0; i < 16; ++i) hard = m.mk_not(hard);
+    bool rejected = false;
+    try { bounded(hard, result, pr); }
+    catch (rewriter_exception const&) { rejected = true; }
+    bool reference_rejected = false;
+    try { bounded_reference(hard, oracle, oracle_pr); }
+    catch (rewriter_exception const&) { reference_rejected = true; }
+    ENSURE(rejected && reference_rejected && result == hard && result == oracle && !pr && !oracle_pr);
+
+    th_rewriter admission(m, params);
+    admission(mixed, result);
+    ENSURE(admission.get_num_steps() > 0);
+    {
+        scoped_rlimit limit(m.limit(), 1);
+        admission(source, result, pr);
+    }
+    ENSURE(result == source && !pr && admission.get_num_steps() == 0);
+
+    th_rewriter cancellable(m, params);
+    bool interrupted_arena = false, succeeded = false;
+    for (unsigned budget = 1; budget < 512; ++budget) {
+        {
+            scoped_rlimit limit(m.limit(), budget);
+            cancellable(source, result, pr);
+        }
+        if (result == p) { succeeded = true; break; }
+        ENSURE(result == source && !pr && cancellable.get_cache_size() == 0);
+        statistics st;
+        cancellable.collect_statistics(st);
+        for (unsigned i = 0; i < st.size(); ++i)
+            interrupted_arena |= std::string(st.get_key(i)) == "rewriter.arena-calls";
+    }
+    ENSURE(interrupted_arena && succeeded);
+    cancellable(source, result);
+    ENSURE(result == p && cancellable.get_num_steps() == 0);
+    cancellable.cleanup();
+    ENSURE(cancellable.get_cache_size() == 0);
+    cancellable(source, result);
+    ENSURE(result == p && cancellable.get_num_steps() > 0);
+    cancellable.reset_statistics();
+    statistics st;
+    cancellable.collect_statistics(st);
+    for (unsigned i = 0; i < st.size(); ++i)
+        ENSURE(std::string(st.get_key(i)) != "rewriter.arena-calls");
+}
+
 void tst_arena_rewriter() {
+    theory_arena_backend(false);
+    theory_arena_backend(true);
     arena_linear_forms();
     arena_query_chains();
     arena_query_pipeline();

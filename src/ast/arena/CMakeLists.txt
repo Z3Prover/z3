@@ -2,7 +2,6 @@ z3_add_component(arena
   SOURCES
     arena_der_rewriter.cpp
     arena_rewriter.cpp
-    assertion_bridge.cpp
     arith_rewriter.cpp
     array_rewriter.cpp
     basic_rewriter.cpp
@@ -18,7 +17,6 @@ z3_add_component(arena
     finite_set_rewriter.cpp
     fpa_rewriter.cpp
     lookahead_rewriter.cpp
-    linear_bv.cpp
     generated/Z3_Arena_Bool_Rewriter.c
     generated/Z3_Arena_Arith_Rewriter.c
     generated/Z3_Arena_Bv_Rewriter.c
@@ -35,13 +33,21 @@ z3_add_component(arena
     rewrite_arena_bridge.cpp
     rewrite_arena_proof.cpp
     seq_rewriter.cpp
+  COMPONENT_DEPENDENCIES
+    ast
+    params
+    util
+)
+
+z3_add_component(arena_pipeline
+  SOURCES
+    assertion_bridge.cpp
+    linear_bv.cpp
     solve_eqs_arena.cpp
     solve_eqs_plugin.cpp
   COMPONENT_DEPENDENCIES
-    ast
-    rewriter
+    arena
     bit_blaster
-    util
 )
 
 set_target_properties(arena PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

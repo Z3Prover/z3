@@ -52,6 +52,7 @@ z3_add_component(rewriter
     var_subst.cpp
     mk_extract_proc.cpp
   COMPONENT_DEPENDENCIES
+    arena
     ast
     params
     interval

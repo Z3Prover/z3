@@ -73,6 +73,7 @@ class simplify_tactic : public tactic {
     struct     imp;
     imp *      m_imp;
     params_ref m_params;
+    statistics m_saved_backend_statistics;
 public:
     simplify_tactic(ast_manager & m, params_ref const & ref = params_ref());
     ~simplify_tactic() override;
@@ -84,6 +85,7 @@ public:
     void collect_param_descrs(param_descrs & r) override { get_param_descrs(r); }
 
     void collect_statistics(statistics& st) const override;
+    void reset_statistics() override;
     
     void operator()(goal_ref const & in, goal_ref_buffer & result) override;
     

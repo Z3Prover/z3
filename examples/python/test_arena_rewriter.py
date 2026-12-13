@@ -14,6 +14,8 @@ import copy
 import hashlib
 import os
 import subprocess
+import sys
+import textwrap
 from unittest.mock import patch
 
 import z3
@@ -36,6 +38,99 @@ ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class ArenaRewriterTests(unittest.TestCase):
+    def test_theory_backend_selection_and_proofs(self):
+        for proofs in (False, True):
+            with self.subTest(proofs=proofs):
+                ctx = z3.Context(proof=proofs)
+                x = z3.BitVec("facade_x", 8, ctx)
+                source = z3.ULT(x + 0, 4)
+                self.assertTrue(z3.simplify(x + 0, arena_backend=True).eq(x))
+                native = z3.With(z3.Tactic("simplify", ctx), arena_backend=True, cache_all=True)
+                solver = z3.Then(native, z3.Tactic("smt", ctx)).solver()
+                solver.add(source)
+                self.assertEqual(solver.check(), z3.sat)
+                self.assertTrue(z3.is_true(solver.model().eval(source)))
+                stats = dict(iter(solver.statistics()))
+                self.assertGreater(stats["rewriter.arena-calls"], 0)
+                self.assertGreater(stats["arena.allocations"], 0)
+                self.assertEqual(stats.get("rewriter.legacy-fallbacks", 0), 0)
+                baseline = z3.Then(z3.Tactic("simplify", ctx), z3.Tactic("smt", ctx)).solver()
+                baseline.add(source)
+                self.assertEqual(baseline.check(), z3.sat)
+                stats = dict(iter(baseline.statistics()))
+                self.assertEqual(stats.get("rewriter.arena-calls", 0), 0)
+                self.assertEqual(stats.get("rewriter.legacy-fallbacks", 0), 0)
+                solver.add(z3.Not(source))
+                self.assertEqual(solver.check(), z3.unsat)
+                if proofs:
+                    self.assertIsNotNone(solver.proof())
+                else:
+                    tracked = z3.Then(native, z3.Tactic("smt", ctx)).solver()
+                    tracked.set(unsat_core=True)
+                    labels = z3.Bools("facade_source_label facade_contradiction_label", ctx)
+                    tracked.assert_and_track(source, labels[0])
+                    tracked.assert_and_track(z3.Not(source), labels[1])
+                    self.assertEqual(tracked.check(), z3.unsat)
+                    self.assertEqual({label.decl().name() for label in tracked.unsat_core()},
+                                     {label.decl().name() for label in labels})
+                    self.assertGreater(dict(iter(tracked.statistics()))["rewriter.arena-calls"], 0)
+
+    def test_theory_backend_whole_call_fallback(self):
+        ctx = z3.Context()
+        x = z3.BitVec("facade_fallback_x", 8, ctx)
+        i = z3.Int("facade_fallback_i", ctx)
+        source = z3.Or(z3.ULT(x + 0, 4), i + 0 > 1)
+        for options in ({}, {"local_ctx": True}, {"max_steps": 100000}):
+            with self.subTest(options=options):
+                native = z3.With(z3.Tactic("simplify", ctx), arena_backend=True, **options)
+                legacy = z3.With(z3.Tactic("simplify", ctx), **options)
+                goal = z3.Goal(ctx=ctx)
+                goal.add(source)
+                self.assertTrue(native(goal)[0].as_expr().eq(legacy(goal)[0].as_expr()))
+                solver = z3.Then(native, z3.Tactic("smt", ctx)).solver()
+                solver.add(source)
+                self.assertEqual(solver.check(), z3.sat)
+                stats = dict(iter(solver.statistics()))
+                self.assertEqual(stats.get("rewriter.arena-calls", 0), 0)
+                self.assertGreater(stats["rewriter.legacy-fallbacks"], 0)
+
+    def test_theory_backend_incremental_scopes(self):
+        ctx = z3.Context()
+        x = z3.BitVec("facade_scope_x", 8, ctx)
+        source = x + 0 == 3
+        solver = z3.Simplifier("simplify", ctx).using_params(arena_backend=True).add(z3.Solver(ctx=ctx))
+        solver.add(source)
+        self.assertEqual(solver.check(), z3.sat)
+        self.assertEqual(solver.model().eval(x).as_long(), 3)
+        solver.push()
+        solver.add(x != 3)
+        self.assertEqual(solver.check(), z3.unsat)
+        solver.pop()
+        self.assertEqual(solver.check(), z3.sat)
+        self.assertEqual(solver.check(x == 4), z3.unsat)
+        self.assertEqual(solver.check(x == 3), z3.sat)
+        self.assertGreater(dict(iter(solver.statistics()))["rewriter.arena-calls"], 0)
+
+    def test_theory_backend_global_option_fallback(self):
+        code = textwrap.dedent("""
+            import builtins
+            import sys
+            builtins.Z3_LIB_DIRS = [sys.argv[1]]
+            import z3
+            z3.set_param("rewriter.local_ctx", True)
+            x = z3.BitVec("global_fallback_x", 8)
+            tactic = z3.With(z3.Tactic("simplify"), arena_backend=True)
+            solver = z3.Then(tactic, z3.Tactic("smt")).solver()
+            solver.add(x + 0 == 1)
+            assert solver.check() == z3.sat
+            stats = dict(iter(solver.statistics()))
+            assert stats.get("rewriter.arena-calls", 0) == 0, stats
+            assert stats["rewriter.legacy-fallbacks"] > 0, stats
+        """)
+        result = subprocess.run([sys.executable, "-c", code, str(ROOT / "build")],
+                                capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_linear_pipeline_semantics_and_models(self):
         for proofs in (False, True):
             for shared in (False, True):

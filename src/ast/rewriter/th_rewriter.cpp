@@ -19,6 +19,7 @@ Notes:
 #include "params/rewriter_params.hpp"
 #include "params/poly_rewriter_params.hpp"
 #include "ast/rewriter/th_rewriter.h"
+#include "ast/arena/arena_rewriter.h"
 #include "ast/rewriter/bool_rewriter.h"
 #include "ast/rewriter/arith_rewriter.h"
 #include "ast/rewriter/bv_rewriter.h"
@@ -43,6 +44,7 @@ Notes:
 #include "ast/well_sorted.h"
 #include "ast/for_each_expr.h"
 #include "ast/array_peq.h"
+#include "util/statistics.h"
 
 namespace {
 struct th_rewriter_cfg : public default_rewriter_cfg {
@@ -1055,9 +1057,110 @@ struct th_rewriter_cfg : public default_rewriter_cfg {
 
 struct th_rewriter::imp : public rewriter_tpl<th_rewriter_cfg> {
     th_rewriter_cfg m_cfg;
+    scoped_ptr<arena::arena_rewriter> m_arena;
+    enum class backend { legacy, admission, arena };
+    backend m_last_backend = backend::legacy;
+    bool m_arena_enabled = false, m_arena_compatible = false;
+    bool m_order_eq = false;
+    uint64_t m_arena_calls = 0, m_legacy_fallbacks = 0;
+
     imp(ast_manager & m, params_ref const & p):
         rewriter_tpl<th_rewriter_cfg>(m, m.proofs_enabled(), m_cfg),
         m_cfg(m, p) {
+        update_backend(p);
+    }
+
+    void update_backend(params_ref const& p) {
+        m_arena = nullptr;
+        m_last_backend = backend::legacy;
+        m_arena_enabled = p.get_bool("arena_backend", false);
+        m_arena_compatible = true;
+        for (unsigned i = 0; i < p.size(); ++i) {
+            auto k = p.get_key(i);
+            // Tactic solvers forward core-production metadata to the rewriter.
+            if (k != symbol("arena_backend") && k != symbol("unsat_core") && k != symbol("cache_all") &&
+                k != symbol("flat") && k != symbol("flat_and_or") &&
+                k != symbol("elim_and") && k != symbol("sort_disjunctions"))
+                m_arena_compatible = false;
+        }
+    }
+
+    void legacy_call(bool expression_call = false) {
+        if (expression_call) m_last_backend = backend::legacy;
+        if (m_arena_enabled) ++m_legacy_fallbacks;
+    }
+
+    bool admit(expr* t) {
+        bv_util bv(m());
+        expr_sparse_mark seen;
+        ptr_buffer<expr> pending;
+        pending.push_back(t);
+        unsigned remaining = 4095;
+        while (!pending.empty()) {
+            if (!m().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+            auto* e = pending.back();
+            pending.pop_back();
+            if (seen.is_marked(e)) continue;
+            seen.mark(e);
+            if (!is_app(e) || (!m().is_bool(e) && !bv.is_bv(e)) ||
+                (bv.is_bv(e) && bv.get_bv_size(e) > 256))
+                return false;
+            auto* a = to_app(e);
+            auto* f = a->get_decl();
+            if (f->is_polymorphic()) return false;
+            if (f->get_family_id() == null_family_id) {
+                if (a->get_num_args()) return false;
+            }
+            else if (f->get_family_id() == m().get_basic_family_id()) {
+                switch (f->get_decl_kind()) {
+                case OP_TRUE: case OP_FALSE: case OP_EQ: case OP_DISTINCT:
+                case OP_NOT: case OP_AND: case OP_OR: case OP_XOR:
+                case OP_IMPLIES: case OP_ITE:
+                    break;
+                default: return false;
+                }
+            }
+            else if (f->get_family_id() == bv.get_family_id()) {
+                switch (f->get_decl_kind()) {
+                case OP_BV_NUM: case OP_BIT0: case OP_BIT1:
+                case OP_BNEG: case OP_BADD: case OP_BSUB: case OP_BMUL:
+                case OP_BAND: case OP_BOR: case OP_BNOT: case OP_BXOR:
+                case OP_CONCAT: case OP_EXTRACT: case OP_ZERO_EXT: case OP_SIGN_EXT:
+                case OP_ULEQ: case OP_SLEQ: case OP_UGEQ: case OP_SGEQ:
+                case OP_ULT: case OP_SLT: case OP_UGT: case OP_SGT:
+                    break;
+                default: return false;
+                }
+            }
+            else return false;
+            if (a->get_num_args() > remaining) return false;
+            remaining -= a->get_num_args();
+            for (auto* arg : *a) pending.push_back(arg);
+        }
+        return true;
+    }
+
+    bool use_arena(expr* t, params_ref const& p) {
+        m_last_backend = backend::legacy;
+        if (!m_arena_enabled) return false;
+        m_last_backend = backend::admission;
+        // Decide before importing anything; unsupported calls never mix backends.
+        if (!m_arena_compatible || m_cfg.m_subst ||
+            !gparams::get_module("rewriter").empty() || !admit(t)) {
+            m_last_backend = backend::legacy;
+            ++m_legacy_fallbacks;
+            return false;
+        }
+        if (!m_arena) {
+            params_ref ap(p);
+            ap.set_bool("arena_dag_aware", false);
+            m_arena = alloc(arena::arena_rewriter, m(), ap);
+            m_arena->set_flat_and_or(m_cfg.m_b_rw.flat_and_or());
+            m_arena->set_order_eq(m_order_eq);
+        }
+        m_last_backend = backend::arena;
+        ++m_arena_calls;
+        return true;
     }
     expr_ref mk_app(func_decl* f, unsigned sz, expr* const* args) {
         return m_cfg.mk_app(f, sz, args);
@@ -1079,8 +1182,11 @@ ast_manager & th_rewriter::m() const {
 }
 
 void th_rewriter::updt_params(params_ref const & p) {
+    bool was_arena = m_imp->m_arena_enabled;
     m_params.append(p);
     m_imp->cfg().updt_params(m_params);
+    m_imp->update_backend(m_params);
+    if (was_arena || m_imp->m_arena_enabled) set_substitution(m_imp->cfg().m_subst);
 }
 
 void th_rewriter::get_param_descrs(param_descrs & r) {
@@ -1089,14 +1195,20 @@ void th_rewriter::get_param_descrs(param_descrs & r) {
     bv_rewriter::get_param_descrs(r);
     array_rewriter::get_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
+    r.insert("arena_backend", CPK_BOOL, "use the experimental arena backend for bounded ground Bool/BV calls; unsupported calls use the legacy backend", "false");
 }
 
 void th_rewriter::set_flat_and_or(bool f) {
     m_imp->cfg().m_b_rw.set_flat_and_or(f);
+    if (m_imp->m_arena) m_imp->m_arena->set_flat_and_or(f);
+    if (m_imp->m_arena_enabled) set_substitution(m_imp->cfg().m_subst);
 }
 
 void th_rewriter::set_order_eq(bool f) {
     m_imp->cfg().m_b_rw.set_order_eq(f);
+    m_imp->m_order_eq = f;
+    if (m_imp->m_arena) m_imp->m_arena->set_order_eq(f);
+    if (m_imp->m_arena_enabled) set_substitution(m_imp->cfg().m_subst);
 }
 
 th_rewriter::~th_rewriter() {
@@ -1104,11 +1216,26 @@ th_rewriter::~th_rewriter() {
 }
 
 unsigned th_rewriter::get_cache_size() const {
-    return m_imp->get_cache_size();
+    return m_imp->get_cache_size() + (m_imp->m_arena ? m_imp->m_arena->get_cache_size() : 0);
 }
 
 unsigned th_rewriter::get_num_steps() const {
-    return m_imp->get_num_steps();
+    switch (m_imp->m_last_backend) {
+    case imp::backend::arena: return m_imp->m_arena->get_num_steps();
+    case imp::backend::admission: return 0;
+    default: return m_imp->get_num_steps();
+    }
+}
+
+void th_rewriter::collect_statistics(statistics& st) const {
+    if (m_imp->m_arena_calls) st.update("rewriter.arena-calls", static_cast<double>(m_imp->m_arena_calls));
+    if (m_imp->m_legacy_fallbacks) st.update("rewriter.legacy-fallbacks", static_cast<double>(m_imp->m_legacy_fallbacks));
+    if (m_imp->m_arena) m_imp->m_arena->collect_statistics(st);
+}
+
+void th_rewriter::reset_statistics() {
+    m_imp->m_arena_calls = m_imp->m_legacy_fallbacks = 0;
+    if (m_imp->m_arena) m_imp->m_arena->reset_statistics();
 }
 
 void th_rewriter::cleanup() {
@@ -1120,13 +1247,15 @@ void th_rewriter::cleanup() {
 void th_rewriter::reset() {
     m_imp->reset();
     m_imp->cfg().reset();
+    if (m_imp->m_arena) m_imp->m_arena->reset();
 }
 
 void th_rewriter::operator()(expr_ref & term) {
     expr_ref result(term.get_manager());    
     try {
         m_imp->cfg().m_rec_rw.reset_unfolds();
-        m_imp->operator()(term, result);
+        if (m_imp->use_arena(term, m_params)) (*m_imp->m_arena)(term, result);
+        else m_imp->operator()(term, result);
         term = std::move(result);
     }
     catch (...) {
@@ -1139,7 +1268,8 @@ void th_rewriter::operator()(expr_ref & term) {
 void th_rewriter::operator()(expr * t, expr_ref & result) {
     try {
         m_imp->cfg().m_rec_rw.reset_unfolds();
-        m_imp->operator()(t, result);
+        if (m_imp->use_arena(t, m_params)) (*m_imp->m_arena)(t, result);
+        else m_imp->operator()(t, result);
     }
     catch (...) {
         result = t;
@@ -1152,7 +1282,8 @@ void th_rewriter::operator()(expr * t, expr_ref & result) {
 void th_rewriter::operator()(expr * t, expr_ref & result, proof_ref & result_pr) {
     try {
         m_imp->cfg().m_rec_rw.reset_unfolds();
-        m_imp->operator()(t, result, result_pr);
+        if (m_imp->use_arena(t, m_params)) (*m_imp->m_arena)(t, result, result_pr);
+        else m_imp->operator()(t, result, result_pr);
     }
     catch (...) {
         result = t;
@@ -1164,12 +1295,14 @@ void th_rewriter::operator()(expr * t, expr_ref & result, proof_ref & result_pr)
 }
 
 expr_ref th_rewriter::operator()(expr * n, unsigned num_bindings, expr * const * bindings) {
+    m_imp->legacy_call(true);
     m_imp->cfg().m_rec_rw.reset_unfolds();
     return m_imp->operator()(n, num_bindings, bindings);
 }
 
 void th_rewriter::set_substitution(expr_substitution * s) {
     m_imp->reset(); // reset the cache
+    if (m_imp->m_arena) m_imp->m_arena->reset();
     m_imp->cfg().set_substitution(s);
 }
 
@@ -1185,11 +1318,13 @@ void th_rewriter::reset_used_dependencies() {
 }
 
 expr_ref th_rewriter::mk_app(func_decl* f, unsigned num_args, expr* const* args) {
+    m_imp->legacy_call();
     m_imp->cfg().m_rec_rw.reset_unfolds();
     return m_imp->mk_app(f, num_args, args);
 }
 
 expr_ref th_rewriter::mk_eq(expr* a, expr* b) {
+    m_imp->legacy_call();
     return m_imp->mk_eq(a, b);
 }
 
@@ -1200,5 +1335,6 @@ bool th_rewriter::reduce_quantifier(quantifier * old_q,
                                     expr * const * new_no_patterns,
                                     expr_ref & result,
                                     proof_ref & result_pr) {
+    m_imp->legacy_call();
     return m_imp->cfg().reduce_quantifier(old_q, new_body, new_patterns, new_no_patterns, result, result_pr);
 }

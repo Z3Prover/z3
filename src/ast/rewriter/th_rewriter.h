@@ -25,6 +25,7 @@ Notes:
 class expr_substitution;
 
 class expr_solver;
+class statistics;
 
 class th_rewriter {
     struct     imp;
@@ -44,6 +45,8 @@ public:
 
     unsigned get_cache_size() const;
     unsigned get_num_steps() const;
+    void collect_statistics(statistics& st) const;
+    void reset_statistics();
    
     void operator()(expr_ref& term);
     void operator()(expr * t, expr_ref & result);
