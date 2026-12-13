@@ -2252,8 +2252,8 @@ missing. For example, nonlinear MUL commutativity is outside the requested
 linear normal form even though Lean also has a separately verified AC engine.
 
 The external adapter also definitionally expands BIT0/BIT1, BVCOMP,
-BVREDOR/BVREDAND, CARRY, XOR3, and n-ary DISTINCT before replay. The native F*
-transport currently leaves several of these heads opaque. Accepting an
+BVREDOR/BVREDAND, CARRY, XOR3, and n-ary DISTINCT before replay. The baseline
+native F* transport left several of these heads opaque. Accepting an
 uninterpreted declaration merely because its name resembles one of these
 operators would not be a faithful port. Such rows need consistent native
 operator transport and proved primitive semantics or a checked definitional
@@ -2463,10 +2463,24 @@ while the solver accumulated only 3.05 CPU seconds. Restarting with Linux Z3
 verified `Z3.Bv.Slice` in 50.486 seconds and completed the remaining signed and
 dispatcher checks without changing proof resource limits or adding admissions.
 
+The priority-two implementation now has verified primitive meanings and
+definition expansions for BIT0/BIT1, BVCOMP, BVREDOR/BVREDAND, CARRY and XOR3,
+with synchronized native transport. The 181-source production closure and
+focused Cherry/native bridge regressions pass, as do all 154 native unit tests.
+The new definition fixture verifies at widths 1, 8, 65 and 256; factoring
+malformed-input checks into a closed executable predicate reduced its new
+proof lemma to 1.370 seconds with the default normalization strategy.
+The complete matrix replay and 192-control run are still in progress at this
+implementation checkpoint, so the measured coverage and remaining-gap tables
+above retain their previous results. An additional standalone CLI sweep was
+not clean: ten tests require absent external regression files, and six
+arithmetic/diagnostic/interactive expectations failed; no baseline comparison
+has established whether those failures predate this change.
+
 | Priority | Rules | Required theory and implementation |
 |---|---|---|
 | 1 | Small semantic bridges: 312/415/449/515 | **Complete: all four ACCEPT in the measured BV semantic-bridge round.** Proved arithmetic hoisting through ITE, unequal concat-prefix order, symbolic zero ASHR, and the sign-bit ITE for signed division by zero. Full replay: 305 ACCEPT / 836 PARTIAL / 4 UNSUPPORTED; all 173 controls pass. |
-| 2 | Faithful operator definitions: 471/481–487 | Add consistent interpreted transport and proved expansions for BIT0/BIT1, BVCOMP, reductions, CARRY and XOR3; reuse verified Boolean checking. |
+| 2 | Faithful operator definitions: 471/481–487 | **Implementation verified; full coverage replay pending.** Consistent interpreted transport and primitive-model proofs cover BIT0/BIT1, BVCOMP, reductions, CARRY and XOR3; measured row statuses remain unchanged until replay completes. |
 | 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | Prove partition and conjunction-producing equality rules; handle implication and native numeral-extract intermediates rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
 | 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |

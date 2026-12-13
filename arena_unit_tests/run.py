@@ -199,7 +199,26 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2170: ("equal_concat_prefix_not_decisive", 1),
             2171: ("modular_addition_through_choice_65_bit", 0),
             2172: ("modular_addition_choice_wrong_branch", 1),
-            2173: ("symbolic_shift_extra_parameter", 1)}
+            2173: ("symbolic_shift_extra_parameter", 1),
+            2174: ("bit0_numeral_alias", 0),
+            2175: ("bit1_numeral_alias", 0),
+            2176: ("bit1_wrong_numeral", 1),
+            2177: ("bvcomp_definition_65_bit", 0),
+            2178: ("bvcomp_definition_wrong_branches_256_bit", 1),
+            2179: ("bvredor_definition_256_bit", 0),
+            2180: ("bvredand_definition_65_bit", 0),
+            2181: ("boolean_carry_definition", 0),
+            2182: ("boolean_xor3_definition", 0),
+            2183: ("boolean_carry_is_not_xor3", 1),
+            2184: ("bvcomp_opaque_lookalike", 1),
+            2185: ("bvcomp_wrong_result_width", 1),
+            2186: ("bvcomp_extra_parameter", 1),
+            2187: ("bvcomp_wrong_arity", 1),
+            2188: ("boolean_carry_extra_parameter", 1),
+            2189: ("boolean_carry_opaque_lookalike", 1),
+            2190: ("bit1_wrong_width_metadata", 1),
+            2191: ("bvredor_wrong_operand_width", 1),
+            2192: ("boolean_carry_wrong_arity", 1)}
 
 
 def sha256(path):
@@ -654,6 +673,14 @@ def progress_report(history):
               "These are proved transformations, not assumptions that native rewrite labels are sound. "
               "Positive/negative fixtures include widths 1, 8, 65 and 256, wrong sign bits, "
               "reversed branches and malformed shift declarations.", "",
+              "BIT0/BIT1 have distinct native tags and strictly typed numeral meanings. "
+              "BCOMP, REDOR and REDAND use primitive one-bit numeric meanings; their ITE "
+              "expansions follow from Boolean equality and choice semantics. Boolean CARRY "
+              "and XOR3 use primitive majority and parity meanings, with proved expansions "
+              "into canonical Boolean operators. Native tags and width metadata are synchronized "
+              "across the fixture exporter, F*/OCaml bridge and Cherry frontend. Positive and "
+              "negative fixtures cover widths 1, 8, 65 and 256, reversed comparisons, wrong "
+              "branches, malformed parameters/domains/ranges/arities and opaque name lookalikes.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "
