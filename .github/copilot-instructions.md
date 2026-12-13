@@ -1,138 +1,190 @@
-# Z3 Theorem Prover Development Guide
+# Z3 development instructions
 
-Always reference these instructions first and fallback to search or bash commands only when you encounter unexpected information that does not match the info here.
+## Keep each round small and reproducible
 
-## Working Effectively
+Read this file first. Check the branch, upstream and working tree before editing.
+For follow-up work, consult recent session history and the existing progress
+section instead of rediscovering completed work. On `arena`, use `Arena.md`,
+`ArenaCertified.md` and `ARENA_FIXIT.md` for architecture, evidence and open issues.
+Read the relevant implementation and tests, not every report or theory.
 
-### Bootstrap and Build the Repository
+Choose one coherent change, its expected behavioral improvement, and its
+validation cone before starting. Batch related edits and independent reads.
+Reuse known toolchain locations and successful commands; probe again only when
+the host, configuration or failure gives a reason. Do not install dependencies
+speculatively. Do not start a second build or scheduled iteration while the first
+is still using the same outputs.
 
-Z3 is built with CMake:
-- `cmake -S . -B build` -- takes 1 second to configure
-- `cmake --build build --parallel $(nproc)` -- takes 17 minutes to complete. **NEVER CANCEL**. Set timeout to 30+ minutes.
+## Validate only the cone of influence
 
-#### Dependencies and Requirements
-- Python 3.x (required to run CMake's code generation scripts)
-- C++20 capable compiler (g++ or clang++)
-- Git (for version information)
+The cone includes changed behavior, direct callers, shared invariants and proof
+dependencies, not just changed filenames. State the selected targets/tests and
+why they cover the change. Start with a regression that distinguishes the fix,
+then run the smallest relevant existing selection.
 
-### Test the Repository
+| Change | Required local validation |
+|---|---|
+| Instructions or prose only | `git diff --check`; check referenced commands/paths. No solver build, F*, bindings or unit tests. |
+| Arena lifecycle, sharing, rollback or construction | Build `test-z3`; select affected `rewrite_arena`, `arena_rewriter`, `arena_bv_sharing`, `arena_seq_rewriter`, `arena_theory_plugins` suites. Shared invariants may require all five. |
+| One theory reducer or tactic | Its native suite plus affected arena integration/proof cases; exercise the actual public path if changed. |
+| Certified producer or F* contract | Changed module/test roots, their complete local proof closure and affected clients; regeneration and native adapter checks when generated inputs change. Include `arena_certified_expansion` when relevant. |
+| Python/API/benchmark harness | Source-rooted relevant unittest class/methods; build the library/bindings only when needed. |
+| Matrix extraction or external proof adapter | Relevant `arena_unit_tests` harness tests and selected row IDs; real checker replay for the changed transport. |
+| Build, packaging or CI | Validate the affected configuration/target or workflow commands. Sanitizers only when memory/lifetime behavior or sanitizer gates are in scope. |
 
-- Build unit tests: `cmake --build build --target test-z3 --parallel $(nproc)` -- takes 4 minutes to compile. **NEVER CANCEL**. Set timeout to 10+ minutes.
-- Run unit tests: `./test-z3 /a` -- takes 16 seconds. **NEVER CANCEL**. Set timeout to 5+ minutes.
+Do not run `test-z3 /a`, repository-wide Python discovery, every proof checker,
+full matrix campaigns, CLI help, or unrelated language-binding/model smoke tests
+by default. Use broader suites only for a demonstrated shared dependency, a
+targeted failure that leaves wider uncertainty, or an explicit full-validation
+request. Once the relevant checks pass, finish the round (commit/push when
+requested); do not repeat unchanged checks just to fill a round. After a merge,
+rerun checks for changes intersecting the cone, not every previously successful
+command.
 
-**Test basic Z3 functionality:**
-```bash
-./z3 --version
-echo "(declare-const x Int)(assert (> x 0))(check-sat)(get-model)" | ./z3 -in
+`src\test\main.cpp` is the selector authority. `/a` omits extra tests such as
+`arena_proofs`, argument-taking `arena_unit_tests`, `finite_set` and
+`finite_set_rewriter`; request those explicitly when relevant.
+
+## Incremental native builds and multicore execution
+
+Use CMake with Ninja for new build directories; reuse an existing compatible
+configuration rather than cleaning, switching generators or rebuilding from
+scratch. Z3 needs Python 3 and a C++20 compiler. `README-CMake.md` documents options.
+Set `$jobs` to the available CPU budget, reduced for memory pressure and other
+users/processes; detected cores are a ceiling, not an entitlement on a shared host.
+
+```powershell
+# New build only, from a configured C++ developer shell:
+cmake -GNinja -S . -B build -DCMAKE_BUILD_TYPE=Release -DZ3_BUILD_TEST_EXECUTABLES=ON
+# Request only the targets used by this change:
+cmake --build build --target test-z3 --parallel $jobs
+# Example for a sharing/rollback change; adjust selectors and worker budget:
+.\build\test-z3.exe /j:4 rewrite_arena arena_rewriter arena_bv_sharing
 ```
 
-### Validation Scenarios
+Build `shell` when using the executable, `libz3` when using the library, and
+`build_z3_python_bindings` when configured Python bindings are needed. The shell
+links component objects directly: rebuilding only `libz3` does not update `z3`.
+For Python configure `-DZ3_BUILD_PYTHON_BINDINGS=ON`, pin both `PYTHONPATH` and the
+loaded Z3 library to this checkout, and run unittest discovery with
+`-s examples\python -p test_arena_rewriter.py` or narrower source-rooted selectors.
+Verify the imported module/library if results suggest a stale or system build.
 
-**ALWAYS** test these scenarios after making changes:
+Use the actual executable location for the generator/configuration; multi-config
+builds may put it under `build\Release`. On Linux/macOS use native paths and
+executables without `.exe`; determine the CPU budget on that host.
+On Windows keep `vcvars64.bat` setup and compiler/build commands in the same
+`cmd.exe` process. In WSL use compatible C and C++ compilers (e.g. Clang for both),
+not mixed compiler flags.
 
-#### Basic SMT Solving
-```bash
-cd build
-echo "(declare-const x Int)
-(assert (> x 0))
-(check-sat)
-(get-model)" | ./z3 -in
+Budget parallelism across concurrent C++, F*/SMT, test and external-checker
+workers; do not give each pool all cores. Parallelize independent tests and ready
+proof modules, not dependency chains. Give independent worktrees separate build,
+cache and extraction directories; never let two writers share those outputs.
+
+Long native builds can take tens of minutes: allow at least 30 minutes for a
+fresh full build, 10 minutes for test compilation, and 5 minutes for unit tests.
+Do not cancel progressing builds merely because a tool wait expires. Retain the
+returned process/session ID, wait for completion notification, and read that
+output rather than relaunching or repeatedly polling.
+
+## F*/Pulse: small roots, complete dependencies, warm caches
+
+Use `fstar\README.md` and the relevant backend's build tool for toolchain identity.
+The certified arena Custard-C pilot and OCaml/Cherry checkers have different F*
+requirements; do not assume one installation supports all backends. Select an
+explicit checkout-built SMT executable and its actual `--z3version`. Prefer a
+native Linux solver for Linux F*/Pulse; Windows/WSL solver pipes have stalled.
+Keep high-I/O Linux builds/toolchains on WSL's native filesystem, not `/mnt/c`.
+
+For a focused proof round, obtain the complete local closure of changed roots
+and affected test/client roots using `checker_scope.dependency_command` and
+`checker_scope.verification_closure` in `fstar\tools`. The latter also includes
+local `.fst` implementations behind `.fsti` interfaces. Verify that selected
+closure with `verify_checker.py` (source arguments are relative to `fstar`):
+
+```text
+python fstar\tools\verify_checker.py --fstar <fstar-exe> --cache-dir <backend-cache> --smt <checkout-z3> --z3version <actual-version> --jobs <J> <complete-local-closure...>
 ```
-Expected output: `sat` followed by a model showing `x = 1` or similar.
 
-#### Python Bindings
-```bash
-cd build/python
-python3 -c "import z3; x = z3.Int('x'); s = z3.Solver(); s.add(x > 0); print('Result:', s.check()); print('Model:', s.model())"
-```
-Expected output: `Result: sat` and `Model: [x = 1]` or similar.
+Do not pass only changed files when they omit required dependencies. The
+scheduler uses F*'s `--dep full` checked dependency graph, not guessed manifest
+order. An interface change can affect many clients; a proof-body-only change
+usually does not require rechecking unrelated interface clients. Required local
+implementations must still pass before extraction.
 
-#### Command Line Help
-```bash
-./z3 --help | head -10
-```
-Should display version and usage information.
+Start with up to four F* workers, bounded by available cores and memory; increase
+only after observing per-worker memory and useful independent ready modules.
+Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
+Do not spawn unrestricted F* processes into one cache or parallelize interfaces
+and their dependent clients by hand.
 
-## Build System Details
+Reuse a stable, backend/toolchain-specific `.checked` cache. F* validates source
+and dependency changes. Preserve strict warnings, solver version checks and
+proof contracts; never fake checked files/stamps, enable admissions, or raise
+fuel/SMT limits indiscriminately to make a round pass.
 
-### CMake Build System
-- Configuration: `cmake -S . -B build` (1 second)
-- Main build: `cmake --build build --parallel $(nproc)` (17 minutes)
-- Creates Python bindings in `build/python/` when `-DZ3_BUILD_PYTHON_BINDINGS=ON` is set
-- Out-of-source build: clean build tree, no source pollution
+Keep proof bodies behind interfaces and expose only needed contracts and
+normalization definitions. Put focused regression fixtures beside their theory
+or in `arena_unit_tests`, not in a monolithic unrelated producer suite. For slow
+proofs (especially queries over two seconds), collect timings/query statistics,
+split lemmas and make the required reasoning explicit. Giant `assert_norm`/NBE
+computations can expand ghost proofs and exhaust memory: use smaller computational
+fixtures and separately proved equivalence without weakening the tested claim.
+Do not inject broad helper axioms into unrelated earlier goals.
 
-### Critical Timing and Timeout Requirements
+If verification stops progressing, identify whether F* normalization, SMT,
+filesystem I/O or interop is the bottleneck before changing the proof. Use
+bounded diagnostic experiments in isolated outputs. Stop only the specific owned
+failed/runaway experiment, not unrelated processes or a healthy long build.
 
-**NEVER CANCEL these operations**:
-- `cmake --build build --parallel $(nproc)`: 15-17 minutes. **Set timeout to 30+ minutes minimum**.
-- `cmake --build build --target test-z3` compilation: 3.5-4 minutes. **Set timeout to 10+ minutes**.
-- Unit test execution: 16 seconds. **Set timeout to 5+ minutes**.
+## Extraction, provenance and measured reports
 
-**Always wait for completion**. Z3 is a complex theorem prover with extensive code generation and builds may appear to hang but are actually progressing.
+`fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
+files and `src\ast\arena\generated\Z3_Arena_Protocol.json`; `--check` requires
+byte-identical regeneration. It has no `--jobs` option and runs its producer
+verification loop serially. When useful, preverify the pilot roots' complete
+closure with the parallel scheduler into `<build-dir>\cache`, using the same
+F*/SMT identity, then run the real generator once against that warm build directory.
+Do not hand-edit generated C or provenance, skip required verification, or
+bypass CMake's source-byte hash gate. Honor `.gitattributes`, especially LF-pinned
+F* interfaces: CRLF conversion can invalidate otherwise unchanged source hashes.
+Run regeneration only when producer/provenance inputs are in the change cone.
 
-## Repository Structure
+`build_ocaml_checker.ps1` accepts `-BuildJobs` and `-VerificationJobs`.
+Without `-RunTests` it verifies the extracted production closure, builds/installs
+checkout Z3, and links the checker. `-RunTests` selects every registered module
+and test; `-PriorityModules` changes ordering, not scope. Do not use this full
+pipeline for an unrelated arena change or as a substitute for focused F* checks.
 
-### Key Directories
-- `src/` - Main source code organized by components (ast, smt, sat, etc.)
-- `examples/` - Language binding examples (C, C++, Python, Java, .NET, etc.)
-- `scripts/` - Build scripts and utilities
-- `.github/workflows/` - CI/CD pipeline definitions
-- `cmake/` - CMake configuration files
+`arena_unit_tests\run.py` has `extract`, `prepare`, `pulse`, `update` phases,
+`--rows`, `--jobs`, `--output`, and `--cache`. Use separate selected-row extraction
+outputs during development. `--rows` is not a promise of narrow Pulse proof
+verification: `pulse` still verifies its fixed cross-theory fixture set.
+`prepare` stamps the production proof closure only after success; changed source,
+tool/SMT identity or checked-file digests require revalidation. Preserve that gate.
 
-### Important Files
-- `README.md` - Main documentation and build instructions
-- `README-CMake.md` - Detailed CMake build documentation
-- `CMakeLists.txt` - Main CMake configuration
+`arena_unit_tests\external.py check --rows ...` supports focused external replay.
+Only a complete matching campaign may update its report. Similarly, use a fresh
+complete native/Pulse campaign when publishing whole-matrix certification counts
+or a measured round; selected cases do not prove a matrix-wide gain.
+Batch finalized changes before an expensive campaign, then replay only when
+source/artifact identity invalidates the evidence. Keep historical measurements
+and timestamps intact; distinguish producer coverage, native correctness, Pulse
+ACCEPT/PARTIAL/REJECT and external-checker results. Never turn partial or
+unsupported outcomes into certification marks.
 
-## Common Tasks and Validation
+## Cross-machine handoff and safe publication
 
-### Pre-commit Validation
-Before committing changes:
-1. **Build successfully**: Use one of the validated build commands above
-2. **Run unit tests**: `./test-z3 /a` must pass
-3. **Test basic functionality**: Run validation scenarios above
-4. **Test affected language bindings**: If modifying API, test relevant examples
+Record the changed behavior, exact selectors/row IDs, source revision and dirty
+scope, build/backend/tool identity, commands, outcomes, timings, and remaining
+blocker in the existing progress section or session handoff. Include owned active
+process IDs/output paths so the next round can await them instead of duplicating
+work. Prefer a short receipt over repeating a long investigation.
 
-### Working with Language Bindings
-- **Python**: Located in `build/python/`, test with validation scenario above
-- **C/C++**: Examples in `examples/c/` and `examples/c++/`
-  - Compile C++ example: `g++ -I src/api -I src/api/c++ examples/c++/example.cpp -L build -lz3 -o test_example`
-  - Run with: `LD_LIBRARY_PATH=build ./test_example`
-- **Java**: Build with `cmake -S . -B build -DZ3_BUILD_JAVA_BINDINGS=ON`, examples in `examples/java/`
-- **C#/.NET**: Build with `cmake -S . -B build -DZ3_BUILD_DOTNET_BINDINGS=ON`, examples in `examples/dotnet/`
-
-### Performance Testing
-For performance-sensitive changes:
-- Build optimized: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release` (Release mode)
-- Test with realistic SMT problems from `examples/SMT-LIB2/`
-- Use Z3's built-in statistics: `z3 -st problem.smt2`
-
-## Common Issues and Solutions
-
-### Python Import Errors
-- **Error**: `import z3` fails
-- **Solution**: Ensure you're in `build/python/` directory or add it to `PYTHONPATH`
-
-### Missing Dependencies
-- **Error**: Compiler not found or version too old
-- **Solution**: Z3 requires C++20. Install g++ 10+ or clang++ 10+
-
-### Long Build Times
-- **Normal**: 15-17 minute builds are expected for Z3
-- **Never cancel**: Set timeouts appropriately and wait for completion
-- **Optimization**: Use `cmake --build build --parallel $(nproc)` for parallel compilation
-
-## Key Projects in Codebase
-
-Z3 is organized into several key components:
-
-- **Core SMT**: `src/smt/` - Main SMT solver engine
-- **SAT Solver**: `src/sat/` - Underlying boolean satisfiability solver  
-- **Theories**: Various theory solvers (arithmetic, arrays, bit-vectors, etc.)
-- **Abstract Syntax Trees**: `src/ast/` - Expression representation and manipulation
-- **Tactics**: `src/tactic/` - Configurable solving strategies
-- **API**: `src/api/` - Public C API and language bindings
-- **Parsers**: SMT-LIB2, Dimacs, and other input format parsers
-- **Model Generation**: Creating and manipulating satisfying assignments
-
-The architecture is modular with clean separation between the core solver, theory plugins, and user interfaces.
+Fetch before publication. Preserve dirty work and untracked files; do not stash,
+discard or resolve another session's changes without authorization. If the
+checkout is conflicted, publish an independent change from a clean worktree.
+Commit only owned files. Never force-push shared `arena`; if the remote advances,
+integrate it in the clean worktree and revalidate only the affected cone. Keep a
+stash until restoration succeeds; do not silently drop it on conflicts.
