@@ -13,6 +13,14 @@ module W = ArenaBvBitwiseTests
 module Signed = Z3.Bv.Signed
 module G = ArenaBasicTests
 module E = ArenaBvEqualityTests
+module US = ArenaBvUnsignedSplitTests
+module PW = ArenaBvPowerOfTwoTests
+module BL = ArenaBvBlockArithmeticTests
+module SS = ArenaBvSelfShiftTests
+module PC = ArenaBvPowerContextTests
+module SP = ArenaBvShiftProductTests
+module SC = ArenaBvShiftComposeTests
+module OO = ArenaBvOffsetOrderTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -960,6 +968,353 @@ fn run (index:I.t)
     }
     2221 -> {
       let a, b = E.wide_pair 257;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2222 -> {
+      let a, b = US.right_pair ();
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2223 -> {
+      let a, b = US.left_pair ();
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2224 -> {
+      let a, b = US.numeral_pair ();
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2225 -> {
+      let a, b = US.left_pair ();
+      let bad = (match b with App _ args -> App (R.and_decl args) args | _ -> b);
+      ArenaReplay.check (Rewrite a bad) a bad
+    }
+    2226 -> {
+      let a, b = US.left_pair ();
+      let bad = (match b with App f [guard; lower] -> App f [R.mk_not_expr guard; lower] | _ -> b);
+      ArenaReplay.check (Rewrite a bad) a bad
+    }
+    2227 -> {
+      let a, b = US.left_pair ();
+      let bad = (match b with App f args -> App {f with interp = None} args | _ -> b);
+      ArenaReplay.check (Rewrite a bad) a bad
+    }
+    2228 -> {
+      let a, b = US.wide_pair 65;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2229 -> {
+      let a, b = US.wide_numeral_pair (pow2 64 + 5);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2230 -> {
+      let a, b = US.wide_numeral_pair 5;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2231 -> {
+      let _, b = US.left_pair ();
+      let a = B.unsigned 8 B.op_ule (B.concat 4 4 (B.literal 4 1) US.low_word) US.word;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2232 -> {
+      let a, b = PW.multiplication_pair 8;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2233 -> {
+      let a, b = PW.multiplication_pair 6;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2234 -> {
+      let a, b = PW.division_pair 8;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2235 -> {
+      let a, b = PW.division_pair 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2236 -> {
+      let a, b = PW.wide_pair false (pow2 65);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2237 -> {
+      let a, b = PW.wide_pair false (pow2 64);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2238 -> {
+      let a, b = PW.wide_pair true (pow2 65);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2239 -> {
+      let a, b = PW.wide_pair true (pow2 64);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2240 -> {
+      let a, b = PW.remainder_pair 8 8 7;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2241 -> {
+      let a, b = PW.remainder_pair 8 8 15;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2242 -> {
+      let a, b = PW.remainder_pair 66 (pow2 65) (pow2 65 - 1);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2243 -> {
+      let a, b = PW.remainder_pair 66 (pow2 65) (pow2 64 - 1);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2244 -> {
+      let a, b = BL.pair 4 4 0 0 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2245 -> {
+      let a, b = BL.pair 4 4 0 0 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2246 -> {
+      let a, b = BL.pair 4 4 1 0 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2247 -> {
+      let a, b = BL.pair 4 4 0 1 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2248 -> {
+      let a, b = BL.pair 65 1 0 0 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2249 -> {
+      let a, _ = BL.pair 65 1 0 0 true;
+      let b = B.concat 65 1 (BL.variable 65 "h") (B.literal 1 0);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2250 -> {
+      let a, b = SS.pair 8 true B.op_lshr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2251 -> {
+      let a, b = SS.pair 8 true B.op_lshr;
+      ArenaReplay.check (Rewrite b a) b a
+    }
+    2252 -> {
+      let a, b = SS.pair 1 true B.op_lshr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2253 -> {
+      let a, b = SS.pair 66 true B.op_lshr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2254 -> {
+      let a, b = SS.pair 8 false B.op_lshr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2255 -> {
+      let a, b = SS.pair 8 true B.op_shl;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2256 -> {
+      let a, b = SS.pair 8 true B.op_ashr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2257 -> {
+      let a, _ = SS.pair 66 true B.op_lshr;
+      let b = B.literal 66 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2258 -> {
+      let a, b = SS.pair 8 true B.op_lshr;
+      let lookalike = (match a with App f args -> App {f with interp = None} args | _ -> a);
+      ArenaReplay.check (Rewrite lookalike b) lookalike b
+    }
+    2259 -> {
+      let a, b = SS.pair 4097 true B.op_lshr;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2260 -> {
+      let a, b = PC.pair 8 4 3 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2261 -> {
+      let a, b = PC.pair 8 4 3 false;
+      ArenaReplay.check (Rewrite b a) b a
+    }
+    2262 -> {
+      let a, b = PC.pair 8 4 3 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2263 -> {
+      let a, b = PC.pair 66 (pow2 65) (pow2 65 - 1) false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2264 -> {
+      let a, b = PC.pair 8 4 7 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2265 -> {
+      let a, b = PC.pair 8 2 3 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2266 -> {
+      let a, b = PC.pair 66 (pow2 65) (pow2 66 - 1) false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2267 -> {
+      let a, b = PC.pair 8 4 3 false;
+      let lookalike = (match a with App f args -> App {f with interp = None} args | _ -> a);
+      ArenaReplay.check (Rewrite lookalike b) lookalike b
+    }
+    2268 -> {
+      let a, _ = PC.pair 8 4 3 false;
+      let b = B.literal 8 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2269 -> {
+      let a, b = PC.pair 4097 4 3 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2270 -> {
+      let a, b = SP.pair 8 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2271 -> {
+      let a, b = SP.pair 8 true;
+      ArenaReplay.check (Rewrite b a) b a
+    }
+    2272 -> {
+      let a, b = SP.pair 1 false;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2273 -> {
+      let a, b = SP.pair 66 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2274 -> {
+      let a, _ = SP.pair 8 true;
+      let product = SP.binary 8 B.op_mul (SP.variable 8 "y") (SP.variable 8 "x");
+      let b = SP.binary 8 B.op_shl product (SP.variable 8 "other");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2275 -> {
+      let a, _ = SP.pair 8 true;
+      let product = SP.binary 8 B.op_mul (SP.variable 8 "y") (SP.variable 8 "x");
+      let b = SP.binary 8 B.op_lshr product (SP.variable 8 "count");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2276 -> {
+      let a, _ = SP.pair 8 true;
+      let sum = SP.binary 8 B.op_add (SP.variable 8 "y") (SP.variable 8 "x");
+      let b = SP.binary 8 B.op_shl sum (SP.variable 8 "count");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2277 -> {
+      let _, b = SP.pair 8 true;
+      let shifted = SP.binary 8 B.op_ashr (SP.variable 8 "x") (SP.variable 8 "count");
+      let a = SP.binary 8 B.op_mul shifted (SP.variable 8 "y");
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2278 -> {
+      let a, b = SP.pair 8 true;
+      let lookalike = (match a with App f args -> App {f with interp = None} args | _ -> a);
+      ArenaReplay.check (Rewrite lookalike b) lookalike b
+    }
+    2279 -> {
+      let a, b = SP.pair 4097 true;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2280 -> {
+      let a, b = SC.pair 8 B.op_add false 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2281 -> {
+      let a, b = SC.pair 8 B.op_add false 0;
+      ArenaReplay.check (Rewrite b a) b a
+    }
+    2282 -> {
+      let a, b = SC.pair 1 B.op_add false 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2283 -> {
+      let a, b = SC.pair 66 B.op_add false 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2284 -> {
+      let a, b = SC.pair 8 B.op_or false 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2285 -> {
+      let a, b = SC.pair 8 B.op_add true 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2286 -> {
+      let a, b = SC.pair 8 B.op_add false 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2287 -> {
+      let a, b = SC.pair 8 B.op_add false 0;
+      let no_guard = (match b with App _ [_; shifted; _] -> shifted | _ -> b);
+      ArenaReplay.check (Rewrite a no_guard) a no_guard
+    }
+    2288 -> {
+      let a, b = SC.pair 8 B.op_add false 0;
+      let lookalike = (match b with App f args -> App {f with interp = None} args | _ -> b);
+      ArenaReplay.check (Rewrite a lookalike) a lookalike
+    }
+    2289 -> {
+      let a, b = SC.pair 4097 B.op_add false 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2290 -> {
+      let a, b = OO.bound_pair 8 5;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2291 -> {
+      let a, b = OO.bound_pair 8 5;
+      ArenaReplay.check (Rewrite b a) b a
+    }
+    2292 -> {
+      let a, b = OO.difference_pair 8 2 5 [OO.variable 8 "x"; OO.variable 8 "y"];
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2293 -> {
+      let a, b = OO.interval_pair 8 5 2 [OO.variable 8 "x"; OO.variable 8 "y"];
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2294 -> {
+      let a, b = OO.bound_pair 66 5;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2295 -> {
+      let a, b = OO.interval_pair 1 1 0 [OO.variable 1 "x"];
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2296 -> {
+      let a, _ = OO.bound_pair 8 5;
+      let b = B.unsigned 8 B.op_ule (OO.variable 8 "x") (B.literal 8 249);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2297 -> {
+      let x = OO.variable 8 "x";
+      let y = OO.variable 8 "y";
+      let a, _ = OO.difference_pair 8 2 5 [x; y];
+      let b = B.unsigned 8 B.op_ule (B.literal 8 4) (OO.add 8 [B.literal 8 5; x; y]);
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2298 -> {
+      let x = OO.variable 8 "x";
+      let y = OO.variable 8 "y";
+      let a, _ = OO.interval_pair 8 5 2 [x; y];
+      let sum = OO.add 8 [x; y];
+      let lower = B.unsigned 8 B.op_ule (B.literal 8 251) sum;
+      let upper = B.unsigned 8 B.op_ule sum (B.literal 8 254);
+      let b = App (R.and_decl [lower; upper]) [lower; upper];
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2299 -> {
+      let x = OO.variable 8 "x";
+      let y = OO.variable 8 "y";
+      let z = OO.variable 8 "z";
+      let a = B.unsigned 8 B.op_ule
+        (OO.add 8 [B.literal 8 2; x; z]) (OO.add 8 [B.literal 8 5; x; y]);
+      let b = B.unsigned 8 B.op_ule (B.literal 8 3) (OO.add 8 [B.literal 8 5; x; y]);
       ArenaReplay.check (Rewrite a b) a b
     }
     _ -> {

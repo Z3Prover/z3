@@ -247,7 +247,85 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2218: ("word_equality_bitblast", 0),
             2219: ("word_equality_missing_bit", 1),
             2220: ("wide_word_equality_partition", 0),
-            2221: ("word_equality_width_bound", 1)}
+            2221: ("word_equality_width_bound", 1),
+            2222: ("unsigned_zero_prefix_rhs", 0),
+            2223: ("unsigned_zero_prefix_lhs", 0),
+            2224: ("unsigned_numeral_native_split", 0),
+            2225: ("unsigned_split_wrong_connective", 1),
+            2226: ("unsigned_split_wrong_guard", 1),
+            2227: ("unsigned_split_opaque_implication", 1),
+            2228: ("unsigned_split_wide_prefix", 0),
+            2229: ("unsigned_split_wide_numeral", 0),
+            2230: ("unsigned_split_truncated_numeral", 1),
+            2231: ("unsigned_split_nonzero_prefix", 1),
+            2232: ("power_two_multiplication", 0),
+            2233: ("non_power_two_multiplication", 1),
+            2234: ("power_two_division", 0),
+            2235: ("power_two_wrong_zero_division", 1),
+            2236: ("power_two_wide_multiplication", 0),
+            2237: ("power_two_wrong_wide_multiplier", 1),
+            2238: ("power_two_wide_division", 0),
+            2239: ("power_two_wrong_wide_divisor", 1),
+            2240: ("power_two_remainder_mask", 0),
+            2241: ("power_two_wrong_remainder_mask", 1),
+            2242: ("power_two_wide_remainder_mask", 0),
+            2243: ("power_two_truncated_remainder_mask", 1),
+            2244: ("carry_free_block_addition_to_or", 0),
+            2245: ("carry_free_block_addition_to_concat", 0),
+            2246: ("block_addition_overlapping_low_bits", 1),
+            2247: ("block_addition_overlapping_high_bits", 1),
+            2248: ("carry_free_wide_block_addition", 0),
+            2249: ("block_addition_missing_low_word", 1),
+            2250: ("logical_self_shift_zero", 0),
+            2251: ("logical_self_shift_reverse", 0),
+            2252: ("logical_self_shift_width_one", 0),
+            2253: ("logical_self_shift_wide_word", 0),
+            2254: ("logical_shift_distinct_count", 1),
+            2255: ("left_self_shift_not_zero", 1),
+            2256: ("arithmetic_self_shift_not_zero", 1),
+            2257: ("logical_self_shift_wrong_result", 1),
+            2258: ("logical_self_shift_opaque_metadata", 1),
+            2259: ("logical_self_shift_over_width_limit", 1),
+            2260: ("low_product_mask", 0),
+            2261: ("low_product_mask_reverse", 0),
+            2262: ("low_product_mask_swapped", 0),
+            2263: ("low_product_mask_wide", 0),
+            2264: ("low_product_mask_exposes_product_bit", 1),
+            2265: ("low_product_mask_wrong_multiplier", 1),
+            2266: ("low_product_mask_wide_wrong_mask", 1),
+            2267: ("low_product_mask_opaque_metadata", 1),
+            2268: ("low_product_mask_wrong_result", 1),
+            2269: ("low_product_mask_over_width_limit", 1),
+            2270: ("symbolic_shift_product", 0),
+            2271: ("symbolic_shift_product_reverse", 0),
+            2272: ("symbolic_shift_product_width_one", 0),
+            2273: ("symbolic_shift_product_wide", 0),
+            2274: ("symbolic_shift_product_wrong_count", 1),
+            2275: ("symbolic_shift_product_wrong_shift_kind", 1),
+            2276: ("symbolic_shift_product_wrong_product", 1),
+            2277: ("symbolic_shift_product_arithmetic_source", 1),
+            2278: ("symbolic_shift_product_opaque_metadata", 1),
+            2279: ("symbolic_shift_product_over_width_limit", 1),
+            2280: ("guarded_nested_shift", 0),
+            2281: ("guarded_nested_shift_reverse", 0),
+            2282: ("guarded_nested_shift_width_one", 0),
+            2283: ("guarded_nested_shift_wide", 0),
+            2284: ("guarded_nested_shift_wrong_count_operator", 1),
+            2285: ("guarded_nested_shift_reversed_guard", 1),
+            2286: ("guarded_nested_shift_wrong_else_value", 1),
+            2287: ("guarded_nested_shift_missing_guard", 1),
+            2288: ("guarded_nested_shift_opaque_ite", 1),
+            2289: ("guarded_nested_shift_over_width_limit", 1),
+            2290: ("modular_offset_self_bound", 0),
+            2291: ("modular_offset_self_bound_reverse", 0),
+            2292: ("modular_offset_difference", 0),
+            2293: ("modular_offset_wrap_interval", 0),
+            2294: ("modular_offset_self_bound_wide", 0),
+            2295: ("modular_offset_interval_width_one", 0),
+            2296: ("modular_offset_wrong_self_bound", 1),
+            2297: ("modular_offset_wrong_difference", 1),
+            2298: ("modular_offset_interval_off_by_one", 1),
+            2299: ("modular_offset_changed_tail", 1)}
 
 
 def sha256(path):
@@ -527,6 +605,14 @@ def pulse(args):
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
     command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
     command(common + [HERE / "ArenaBvEqualityTests.fst"], log=output / "bv-equality-verification.log")
+    command(common + [HERE / "ArenaBvUnsignedSplitTests.fst"], log=output / "bv-unsigned-split-verification.log")
+    command(common + [HERE / "ArenaBvPowerOfTwoTests.fst"], log=output / "bv-power-two-verification.log")
+    command(common + [HERE / "ArenaBvBlockArithmeticTests.fst"], log=output / "bv-block-arithmetic-verification.log")
+    command(common + [HERE / "ArenaBvSelfShiftTests.fst"], log=output / "bv-self-shift-verification.log")
+    command(common + [HERE / "ArenaBvPowerContextTests.fst"], log=output / "bv-power-context-verification.log")
+    command(common + [HERE / "ArenaBvShiftProductTests.fst"], log=output / "bv-shift-product-verification.log")
+    command(common + [HERE / "ArenaBvShiftComposeTests.fst"], log=output / "bv-shift-compose-verification.log")
+    command(common + [HERE / "ArenaBvOffsetOrderTests.fst"], log=output / "bv-offset-order-verification.log")
     command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
     command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
     command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
@@ -764,6 +850,30 @@ def progress_report(history):
               "each bit projection to depth 64. `ArenaBvEqualityTests.fst` verifies positive "
               "and negative partitions/targets, missing bits, wide words, malformed metadata "
               "and over-bound inputs on every pulse run.", "",
+              "The unsigned-split engine (`Z3.Bv.UnsignedSplit`) checks the native "
+              "zero-prefix/numeral ULE intermediate, preserving implication and unreduced "
+              "low extracts. Its proof uses quotient/remainder bounds and the canonical "
+              "primitive implication meaning, not a split-rewrite axiom. "
+              "`Z3.Bv.PowerOfTwo` proves multiplication/division/remainder by powers of "
+              "two through concat/extract arithmetic; `Z3.Bv.BlockArithmetic` proves "
+              "carry-free addition of complementary zero-padded blocks. Both compose "
+              "with the existing slice checker for bitwise targets, without new bitwise "
+              "axioms. `Z3.Bv.SelfShift` proves logical right shift of a word by itself "
+              "is zero, using numeric bit reconstruction and `n < 2^n`, without "
+              "assigning that meaning to left or arithmetic shifts. "
+              "Inputs retain the 512-node and 4096-bit primitive bounds. "
+              "`Z3.Bv.PowerContext` transports power-of-two reductions through bitwise contexts. "
+              "`Z3.Bv.ShiftArithmetic` supplies modular symbolic-SHL arithmetic; "
+              "`ShiftProduct` checks multiplication transport and `ShiftCompose` checks "
+              "nested shifts with the native modular count-overflow guard. "
+              "`Z3.Bv.OffsetOrder` checks numeral self-bounds, shared-tail n-ary offset "
+              "comparisons and wraparound intervals using `Z3.Bv.ModularOrder`. "
+              "The unsigned-split, power-of-two, block-arithmetic, self-shift, low-product, "
+              "shift-product, shift-composition and offset-order fixtures run every "
+              "replay; controls cover 65/66-bit words, constants above bit 64, incorrect "
+              "connectives/guards, overlapping blocks, wrong masks/divisors, shift kinds, "
+              "opaque shift declarations, count overflow, off-by-one interval endpoints, "
+              "changed additive tails and oversized widths.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "

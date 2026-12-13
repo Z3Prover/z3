@@ -419,6 +419,14 @@ let lemma_boolean_app (f:func_decl) (args:list expr)
           (ensures D.scoped [] (App f args) /\ get_sort (App f args) == bool_sort) =
   lemma_boolean_args args
 
+#push-options "--fuel 4 --ifuel 1 --z3rlimit 10"
+let lemma_equality_shape (x y:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == get_sort y)
+          (ensures D.scoped [] (R.mk_eq_expr x y) /\ get_sort (R.mk_eq_expr x y) == bool_sort) =
+  V.lemma_sort_eq (get_sort x) (get_sort x);
+  V.lemma_sort_eq (get_sort y) (get_sort x)
+#pop-options
+
 let lemma_full_adder_shape (a b carry:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ D.scoped [] carry /\
                     get_sort a == bool_sort /\ get_sort b == bool_sort /\ get_sort carry == bool_sort)
@@ -897,6 +905,17 @@ let lemma_concat_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
   let c = Some?.v (B.concat_parts e) in
   assert (get_sort e == B.bv_sort (c.left_width + c.right_width))
 
+private let lemma_addition_shape (e result:expr)
+  : Lemma (requires B.addition_rewrite e == Some result)
+          (ensures (match get_sort e with
+                    | SortApp (BvSymbol w) [] -> w > 0
+                    | _ -> False)) =
+  match e with
+  | App f args ->
+    let w, _ = Some?.v (B.operation f args) in
+    assert (get_sort e == B.bv_sort w)
+  | _ -> ()
+
 let lemma_addition_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
                     (i:V.interpretation base sigma) (rho:V.environment base sigma [])
                     (project:(s:sort -> V.value base sigma s -> GTot int))
@@ -905,11 +924,10 @@ let lemma_addition_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
                     word_model (typed_number sigma i rho project) (typed_truth sigma i rho bproject) /\
                     boolean_model (typed_truth sigma i rho bproject) /\ word_reflection sigma i rho project)
           (ensures D.scoped [] result /\ V.evaluate sigma i [] rho e == V.evaluate sigma i [] rho result) =
+  lemma_addition_shape e result;
   lemma_addition_rewrite (typed_number sigma i rho project) (typed_truth sigma i rho bproject) e result;
-  match e with
-  | App f args ->
-    let w, _ = Some?.v (B.operation f args) in
-    assert (get_sort e == B.bv_sort w)
+  match get_sort e with
+  | SortApp (BvSymbol _) [] -> ()
   | _ -> ()
 
 let lemma_concat_association_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
@@ -1139,14 +1157,6 @@ let lemma_one_bit_choice (number:expr -> GTot int) (truth:expr -> GTot bool) (c:
   lemma_literal number truth 1 0
 #pop-options
 
-#push-options "--fuel 4 --ifuel 1 --z3rlimit 10"
-private let lemma_equality_shape (x y:expr)
-  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == get_sort y)
-          (ensures D.scoped [] (R.mk_eq_expr x y) /\ get_sort (R.mk_eq_expr x y) == bool_sort) =
-  V.lemma_sort_eq (get_sort x) (get_sort x);
-  V.lemma_sort_eq (get_sort y) (get_sort x)
-#pop-options
-
 #push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
 let lemma_word_definition_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\
@@ -1221,7 +1231,8 @@ let lemma_boolean_definition_expansion (truth:expr -> GTot bool) (d:B.boolean_de
         FStar.Tactics.V2.Bare.smt ()))
     else (
       let xy = App BS.boolean_xor_decl [x; y] in
-      assert (D.scoped [] xy /\ get_sort xy == bool_sort);
+      lemma_boolean_app BS.boolean_xor_decl [x; y];
+      lemma_boolean_app BS.boolean_xor_decl [xy; z];
       assert (truth xy == (truth x <> truth y));
       assert (truth result == (truth xy <> truth z)))
 #pop-options
@@ -1664,7 +1675,8 @@ let lemma_projection_equivalent (number:expr -> GTot int) (truth:expr -> GTot bo
   lemma_div_one (number a);
   assert (args == B.projection_bits width a 0 width);
   assert (number b == B.bits_number (bit_values truth args));
-  assert (B.bits_number (bit_values truth args) == number a / pow2 0)
+  assert (B.bits_number (bit_values truth args) == number a / pow2 0);
+  assert (number a == number b) by (FStar.Tactics.V2.smt_sync' 0 0)
 #pop-options
 
 let lemma_projection_equivalent_typed (#base:sort -> Type0) (sigma:V.signature)
@@ -1714,6 +1726,32 @@ let lemma_word_equivalent_sorted (#base:sort -> Type0) (s:S.checked_schema)
   lemma_parts number truth b width ys;
   lemma_bits_equivalent_typed s bc model other rho xs ys
 
+private let lemma_word_parts_sort (e:expr)
+  : Lemma (requires Some? (B.word_parts e))
+          (ensures (match get_sort e with
+                    | SortApp (BvSymbol w) [] -> w > 0
+                    | _ -> False)) =
+  match e with
+  | App f _ -> (match f.int_params with [_] -> () | _ -> ())
+  | _ -> ()
+
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_word_reflect (#base:sort -> Type0) (sigma:V.signature)
+                    (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                    (project:(s:sort -> V.value base sigma s -> GTot int)) (a b:expr)
+  : Lemma (requires word_reflection sigma i rho project /\ D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == get_sort b /\
+                    typed_number sigma i rho project a == typed_number sigma i rho project b /\
+                    (match get_sort a with SortApp (BvSymbol w) [] -> w > 0 | _ -> False))
+          (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b) =
+  assert (project (get_sort a) (V.evaluate sigma i [] rho a) ==
+          project (get_sort b) (V.evaluate sigma i [] rho b));
+  match get_sort a with
+  | SortApp (BvSymbol w) [] ->
+    assert (w > 0 /\ get_sort a == B.bv_sort w /\ get_sort b == B.bv_sort w)
+  | _ -> ()
+#pop-options
+
 let lemma_word_equivalent_all_typed (#base:sort -> Type0) (s:S.checked_schema)
                    (bc:S.boolean_carrier base) (model:T.scalar_model base)
                    (other:V.interpretation base (S.signature s))
@@ -1730,22 +1768,22 @@ let lemma_word_equivalent_all_typed (#base:sort -> Type0) (s:S.checked_schema)
   let truth = T.truth_at s bc model other [] rho in
   if B.literal_equivalent a b then (
     lemma_literal_equivalent number truth a b;
-    let w, _ = Some?.v (B.word_parts a) in
-    assert (get_sort a == B.bv_sort w))
+    lemma_word_parts_sort a;
+    lemma_word_reflect (S.signature s) (T.interpretation s bc model other) rho project a b)
   else if B.literal_equivalent b a then (
     lemma_literal_equivalent number truth b a;
-    let w, _ = Some?.v (B.word_parts b) in
-    assert (get_sort b == B.bv_sort w))
+    lemma_word_parts_sort b;
+    lemma_word_reflect (S.signature s) (T.interpretation s bc model other) rho project b a)
   else if B.word_equivalent a b then
     lemma_word_equivalent_sorted s bc model other rho project a b
   else if B.projection_equivalent a b then (
     lemma_projection_equivalent number truth a b;
-    let w, _ = Some?.v (B.word_parts b) in
-    assert (get_sort a == B.bv_sort w))
+    lemma_word_parts_sort b;
+    lemma_word_reflect (S.signature s) (T.interpretation s bc model other) rho project b a)
   else (
     lemma_projection_equivalent number truth b a;
-    let w, _ = Some?.v (B.word_parts a) in
-    assert (get_sort b == B.bv_sort w))
+    lemma_word_parts_sort a;
+    lemma_word_reflect (S.signature s) (T.interpretation s bc model other) rho project a b)
 
 (* Primitive binary/n-ary bvadd and bvmul law for extraction distribution. *)
 let lemma_extract_extract (z:nat) (tl w:nat) (h l:nat)

@@ -9,6 +9,14 @@ module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
 module Equality = Z3.Bv.Equality
+module UnsignedSplit = Z3.Bv.UnsignedSplit
+module Power = Z3.Bv.PowerOfTwo
+module Blocks = Z3.Bv.BlockArithmetic
+module SelfShift = Z3.Bv.SelfShift
+module PowerContext = Z3.Bv.PowerContext
+module ShiftProduct = Z3.Bv.ShiftProduct
+module ShiftCompose = Z3.Bv.ShiftCompose
+module OffsetOrder = Z3.Bv.OffsetOrder
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
@@ -26,10 +34,14 @@ let check (a b:expr) : bool =
         (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a)) ||
        B.definition_rewrite a = Some b || B.definition_rewrite b = Some a ||
        Linear.check a b || Linear.check_equality a b || Linear.check_choice a b ||
-       Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b
+       Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b ||
+       UnsignedSplit.check a b || Power.check a b || Blocks.check a b || SelfShift.check a b ||
+       PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b || OffsetOrder.check a b
 
 val lemma_engine_width (a b:expr)
-  : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b)
+  : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b ||
+                    Power.check a b || Blocks.check a b || SelfShift.check a b ||
+                    PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b)
           (ensures (match get_sort a with
                    | SortApp (BvSymbol w) [] -> w > 0 /\ w <= 4096 /\ get_sort b == B.bv_sort w
                    | _ -> False))
