@@ -416,8 +416,7 @@ solve_eqs_arena::cost solve_eqs_arena::current_cost() const {
 }
 
 solve_eqs_arena::cost solve_eqs_arena::measure(bool projected) const {
-    auto add = [](uint64_t x, uint64_t y) { return x > UINT64_MAX - y ? UINT64_MAX : x + y; };
-    auto mul = [](uint64_t x, uint64_t y) { return y && x > UINT64_MAX / y ? UINT64_MAX : x * y; };
+    auto add = query_cost::add;
     auto drop = projected ? droppable() : svector<bool>();
     unsigned_vector roots;
     for (unsigned i = 0; i < num_assertions(); ++i) {
@@ -472,19 +471,7 @@ solve_eqs_arena::cost solve_eqs_arena::measure(bool projected) const {
             if (!fresh) continue;
             ++result.nodes; result.edges = add(result.edges, r.child_count);
             if (!decl) continue;
-            unsigned arity = r.child_count;
-            uint64_t gates = 0;
-            if (decl->get_family_id() == b.bv.get_family_id() && b.bv.is_bv_sort(decl->get_range())) {
-                uint64_t width = b.bv.get_bv_size(decl->get_range());
-                auto kind = decl->get_decl_kind();
-                if (kind == OP_BMUL) gates = mul(mul(width, width), arity ? arity - 1 : 0);
-                else if (kind == OP_BADD || kind == OP_BSUB || kind == OP_BAND || kind == OP_BOR || kind == OP_BXOR)
-                    gates = mul(width, arity ? arity - 1 : 0);
-                else if (kind == OP_BNEG || kind == OP_BNOT) gates = width;
-            }
-            else if (decl->get_family_id() == b.m.get_basic_family_id() && decl->get_decl_kind() == OP_EQ &&
-                     b.bv.is_bv_sort(decl->get_domain(0))) gates = b.bv.get_bv_size(decl->get_domain(0));
-            result.gates = add(result.gates, gates);
+            result.gates = add(result.gates, query_cost::weight(b, decl, r.child_count));
         }
     }
     return result;
@@ -563,6 +550,35 @@ void solve_eqs_arena::reduce() {
     check_must();
     m_rewriter.check_state();
     scope.committed = true;
+}
+
+solve_eqs_arena::pipeline_result solve_eqs_arena::reduce_pipeline(unsigned context) {
+    if (context > num_assertions()) throw std::invalid_argument("arena pipeline context exceeds its assertions");
+    unsigned_vector frozen;
+    for (unsigned i = 0; i < context; ++i) {
+        auto const& v = m_assertions.at(m_assertions.current(i));
+        if (!v.retained) throw std::invalid_argument("arena pipeline context must be retained");
+        frozen.push_back(v.recipe);
+    }
+    for (unsigned i = 0; i < num_assertions(); ++i)
+        if (!ground(m_arena.find(m_assertions.at(m_assertions.current(i)).node)))
+            throw std::invalid_argument("arena pipelines require ground, quantifier-free assertions");
+    trial scope(*this);
+    reduce();
+    auto lookahead = m_rewriter.lookahead_query([&] {
+        if (m_steps >= m_params.get_uint("arena_max_steps", 10000))
+            throw rewriter_exception("arena pipeline step limit");
+        ++m_steps;
+    }, frozen);
+    params_ref sharing(m_params);
+    sharing.set_uint("arena_max_steps", m_params.get_uint("arena_max_steps", 10000) - m_steps);
+    rewrite_session session(m_arena, sharing);
+    auto completion = session.compress_bv();
+    m_steps += session.num_steps();
+    m_assertions.refresh();
+    m_rewriter.check_state();
+    scope.committed = true;
+    return {completion, m_steps, session.num_steps(), session.num_trials(), lookahead};
 }
 
 }

@@ -6,6 +6,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "tactic/tactical.h"
 #include "ast/arena/arena_rewriter.h"
 #include "ast/rewriter/rewriter_types.h"
+#include "ast/simplifiers/solve_eqs_arena.h"
+#include "tactic/dependent_expr_state_tactic.h"
 
 namespace {
 
@@ -73,4 +75,8 @@ public:
 
 tactic* mk_arena_simplify_tactic(ast_manager& m, params_ref const& p) {
     return clean(alloc(arena_simplify_tactic, m, p));
+}
+
+tactic* mk_arena_pipeline_tactic(ast_manager& m, params_ref const& p) {
+    return alloc(dependent_expr_state_tactic, m, p, mk_arena_pipeline_simplifier);
 }

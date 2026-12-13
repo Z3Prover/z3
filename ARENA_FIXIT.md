@@ -3,11 +3,12 @@
 Initial audit date: **2026-12-12**. Z3 comparison baseline:
 `79bcbaa8026ce3798c76e6f0f49fd9710f314c7d` on `arena`.
 Stage 1 implementation update: based on `bd141ae4bbb0a57e161761ad18fb7b885c2f56d5`.
+Stage 2/3 implementation updates: based on `031526e393d21ba7fd0155270e944acef273464a`.
 SeaHorn comparison: **seahorn/sea-mlir**, pinned to
 `01c6add5864cc9c3dd24c800f358ec999aae9e67`, rather than the older reference
 used by the previous report.
 
-Historical receipts below remain separate from the fresh Stage 1 build and
+Historical receipts below remain separate from the fresh Stage 1/2/3 builds and
 targeted native/Python validation recorded in Section 6. No fresh sanitizer,
 F*/Pulse, external-checker, or pinned corpus performance campaign was run.
 Finding IDs F4/F8/F9 are retained for continuity, with delivered contracts
@@ -22,16 +23,19 @@ producers for guarded Basic/Arithmetic/BV subsets, scoped equation solving,
 model reconstruction, and bounded speculative BV rewriting.
 
 **It is not the default Z3 rewriter.** `arena-simplify`, `solve-eqs-arena`,
-and `max-bv-sharing` with `arena=true` are the integration boundaries.
+the new opt-in `arena-pipeline` tactic/simplifier, and `max-bv-sharing` with
+`arena=true` are the integration boundaries.
 Ordinary `simplify`, `solve-eqs`, `th_rewriter`, and the default QF_BV
 preamble still use legacy infrastructure. No source under `src\ast\arena`
 directly includes `rewriter_def.h` or instantiates `rewriter_tpl`; its CMake
 component nevertheless still declares a dependency on `rewriter`.
 
-The next step should be a shared, goal-owned arena pipeline and explicit
-compatibility/quality gates, not a global type alias or another independent
-rewriter. Keep local lookahead opt-in until it accounts for retained query
-sharing. Migrate existing linear-normalization work rather than duplicating it.
+Stage 2 shares one goal-owned arena across normalization, equation solving
+and BV sharing. Stage 3 adds default-off whole-query lookahead with immutable
+prefix costing and transactional joint replay. Next is migration of the existing
+linear-normalization pass, not a global type alias or another independent
+rewriter. Keep both lookahead modes opt-in: the focused whole-query gate
+improvement has not produced a measured CNF improvement.
 
 ## 1. What is implemented
 
@@ -47,6 +51,7 @@ legacy parity.
 | Native rule families | `arena_rewriter::imp` registers Basic, arithmetic, BV, arrays and available sequence/character/datatype/finite-domain/finite-field/finite-set/FPA/PB/recursive-function plugins. Arena binder/DER support is separate. Unsupported cases remain unchanged; there is no legacy-rule fallback. Broad registration is not complete rule or parameter coverage. |
 | Verified producers | Certified Basic/Arithmetic/BV plugins run before corresponding native reductions. Generated C and `Z3_Arena_Protocol.json` have a CMake source-byte provenance gate. Guarded producer soundness, native proof replay, lifecycle checking, and optimization quality are separate claims. See `ArenaCertified.md` for the detailed matrix. |
 | Equation solving | `solve_eqs_arena`, `solve_eqs_plugin`, and `assertion_bridge`: theory candidate extraction, occurs checks, dependency ordering/SCC cycle breaking, scoped keep/may/must policies, normalized query trials, asserted replacements, retained definitions and optional dropping. |
+| Goal-owned pipeline | `solve_eqs_arena::reduce_pipeline` normalizes and eliminates equations, then borrows the same arena for `rewrite_session::compress_bv`; no intermediate assertion export/reimport. The assertion bridge refreshes versions after sharing. One outer transaction protects the complete call, with a shared committed-step budget and sharing-specific completion result. |
 | Public adapters | `src\tactic\core\arena_simplify_tactic.cpp` preserves goal proofs/dependencies. `src\ast\simplifiers\solve_eqs_arena.h` connects definitions to the standard model reconstruction trail. `src\ast\simplifiers\max_bv_sharing.cpp` has an optional ground arena path but retains its legacy rewriter member and include. |
 
 ### Delivered fixes: no longer an open queue
@@ -133,11 +138,12 @@ not identical algorithms. Port the existing semantics and measured guard;
 evaluate Sea-mlir's site selection/prefix ordering as policies on the same
 arena representation.
 
-## 3. Lookahead and sharing: three different cost contracts
+## 3. Lookahead and sharing: four distinct cost contracts
 
 | Path | Actual admission contract |
 |---|---|
 | `lookahead_rewriter::select` | One speculative plugin candidate plus bounded deterministic native Basic/BV followups on newly built nodes. Existing operands are an immutable frontier. It compares a structural source/result cone against both the original and ordinary normalized baseline, using estimated gates/nodes/edges. It does not price the complete query or follow selected users. |
+| `query_lookahead::run` | Default-off bounded candidate chains over the complete live query and immutable retained prefix. Intermediate states may be worse; only a strictly improving final gates/nodes/edges tuple is eligible. Rebuilds root/use watches after every action and commit, normalizes the whole active query, and validates joint replay under the shared committed-step budget. |
 | `rewrite_session::compress_bv` | Bounded pair-sharing trials over reachable ground roots, currently BV addition/multiplication. Counts shared structures across roots, checks winner replay, and commits only strict lexicographic improvement. Returns `compression_status::complete` or `trial_limit`; a capped call retains admitted improvements without claiming fixpoint. Its gate estimate prices adders/multipliers, not the broader operation set used by local lookahead or solve-eqs. |
 | `solve_eqs_arena::phase` | Whole returned/projected assertion-version costing, depending on drop policy; optional custom cost; normalization and definition bookkeeping in the trial. Cheap definitions and required eliminations are not all subject to strict cost decrease. |
 
@@ -150,11 +156,19 @@ false. BV candidates include extract push, concat partition choices,
 power-of-two multiplication and bitwise factoring. Native budget, cancellation,
 replay-mismatch and row-reuse regressions exist.
 
-**Do not generalize this into global DAG monotonicity.** A cheaper local cone
+**Do not generalize local lookahead into global DAG monotonicity.** A cheaper local cone
 may copy work still retained by another query root. Original-goal sharing
 metadata in the AST facade helps flattening but does not supply a speculative
-whole-query freed/new cost. The three estimators also assign different prices
-to operations; they are heuristics, not interchangeable bit-blast models.
+whole-query freed/new cost. The new query phase explicitly includes retained
+roots and deduplicates canonical structure across live and frozen versions.
+Its freed/created counters describe the live footprint, not physical storage
+or historical-version deallocation.
+
+`query_view` supplies shared saturating arithmetic. Query and equation costing
+share operation weights, while sharing preserves its arithmetic-only policy
+and local lookahead preserves its legacy prices. Their root/version policies
+also remain distinct; these are heuristics, not interchangeable bit-blast models
+or a common monotonicity promise across all pipeline phases.
 
 ## 4. Comparison with SeaHorn's current sea-mlir
 
@@ -168,17 +182,17 @@ Pinned source references:
 - [S6: solver adapter and model reconstruction](https://github.com/seahorn/sea-mlir/blob/01c6add5864cc9c3dd24c800f358ec999aae9e67/lib/Expr/ArenaSolver.cpp)
 - [S7: lifecycle log/checking format](https://github.com/seahorn/sea-mlir/blob/01c6add5864cc9c3dd24c800f358ec999aae9e67/docs/design/ArenaFormat.md)
 
-| Feature | sea-mlir at pinned revision | Z3 at audited revision / implication |
+| Feature | sea-mlir at pinned revision | Z3 current arena implementation / implication |
 |---|---|---|
 | Representation and evidence | Mutable arena with collect/kill/forwarding lifecycle, speculation and explicit replay logs (S1/S7). | Reversible graph plus immutable versions and native proof/dependency extraction. Preserve these stronger Z3 boundary requirements; do not substitute a model trail for unsat-core provenance. |
-| Search/policy separation | Rule matching/building, candidate views and scheduler choice are separate; dry-run estimates can avoid speculative allocation (S3/S4). | Theory plugins expose candidates, but local lookahead owns the policy and constructs each trial. Introduce a common read-only query-cost view before adding more schedulers or dry-run caches. |
+| Search/policy separation | Rule matching/building, candidate views and scheduler choice are separate; dry-run estimates can avoid speculative allocation (S3/S4). | Theory plugins expose candidates; `query_view` now supplies read-only cost/shape, root/use and footprint snapshots. The bounded query policy still constructs trials; there is no dry-run estimator or persistent policy cache. |
 | Root/equation propagation | Root elimination and solve-eqs phases, acyclic plans, keep/may/must, query/occurrence-aware clients, search-only congruence census (S1/S2). | Most substitution/batch/policy/model mechanisms already exist. Missing census/occurrence API and rescan costs are specific gaps, not grounds to rewrite the engine. |
 | BV solved forms | BV theory offers unit-coefficient +/-1 solved forms; other odd and even coefficients are counted as reserved T4, not candidates (S2). | Z3 additionally isolates through odd modular multipliers, XOR and complement. Preserve this advantage; verify broader semantic/certificate coverage separately. |
 | Joint linear equations | Shared-prefix linear-form normalization, alternate forms and whole-query site/global AIG-estimate gate (S5). | Legacy `bv-canonical-sums` plus arena pair compression provide part of the functionality; no integrated arena-native phase yet. |
-| Lookahead search | Declared `RuleDef::enables` at `Result` or `Users`; result chains compose, user following starts at the initial step; separate step/user/walk budgets (S3). | One candidate plus deterministic result-local followups. No declared enable graph, user-chain joint step or equivalent search-policy API. Neither implementation is unrestricted equality saturation. |
-| Lookahead cost/replay | Joint shadow dereference accounts for surviving/freed/shared nodes across roots/users; replay in commit order validates the joint view. Rejected replay restores the single-step view and reselects an admissible candidate (S3). | Strong local replay, but no joint query delta. Extend the contract before adding user search, not after. A failed joint replay must never commit a first step whose own policy would reject it. |
-| Revisits and incrementality | Structure-frontier and fanout-range waits, derived wake information, carried waits/probes, and a final whole-cone sweep. The reference itself documents missed between-phase triggers and non-identical incremental outputs (S1/S3). | Changed-user/new-cone worklist and completion sweeps, without persistent policy-read watches. Keep the sweeps while introducing undo-safe policy dependencies. |
-| Termination/effort | DAG policy admits decreasing lexicographic potential; check mode recounts predicted changes. Root/solve rounds remain separately bounded; fast effort reports caps and omits the final sweep (S1/S3/S4). | Compression has a decreasing measured cost. Ordinary rewriting is resource/step bounded; local lookahead improvement is not a global potential. Do not copy a termination claim across phases or expanding modes. |
+| Lookahead search | Declared `RuleDef::enables` at `Result` or `Users`; result chains compose, user following starts at the initial step; separate step/user/walk budgets (S3). | Default-off query search dynamically discovers bounded joint chains at live results/users, using stable root-slot/path/candidate descriptors and sorted candidate IDs. It does not introduce Sea-mlir's declarative enable graph. Legacy result-local selection remains separate. Neither implementation is unrestricted equality saturation. |
+| Lookahead cost/replay | Joint shadow dereference accounts for surviving/freed/shared nodes across roots/users; replay in commit order validates the joint view. Rejected replay restores the single-step view and reselects an admissible candidate (S3). | Query trials include live roots and immutable prefix versions; replay checks source uses/root occurrences, rule, full shape/sharing metadata and cost. Mismatch throws and rolls back the whole enclosing pipeline, never committing an inadmissible first step. |
+| Revisits and incrementality | Structure-frontier and fanout-range waits, derived wake information, carried waits/probes, and a final whole-cone sweep. The reference itself documents missed between-phase triggers and non-identical incremental outputs (S1/S3). | Ordinary worklists and completion sweeps remain. Query watches are fully rebuilt after actions/commits; all snapshots, paths and probe tables are call/trial-local. There is no carried watch cache to restore across checks or scopes, and no claim of selective wakeup efficiency. |
+| Termination/effort | DAG policy admits decreasing lexicographic potential; check mode recounts predicted changes. Root/solve rounds remain separately bounded; fast effort reports caps and omits the final sweep (S1/S3/S4). | Sharing and committed query chains decrease their respective measured costs. Query completion means the configured bounded neighborhood was exhausted; it is not equation/pipeline fixpoint or global optimality. Ordinary rewriting and intermediate query actions remain resource/step bounded. |
 | Solver boundary | Bool/BV-only arena solver rebuilds a query per check, reconstructs dropped models, explicitly provides no unsat core; rewriting is not interrupted by its solver timeout (S6). | Broader theory/binder facade and native cancellation/proof/dependency machinery. Sea-mlir is a valuable search reference, not a replacement for Z3's incremental, proof and core contracts. |
 
 ## 5. Delivered contracts and remaining findings
@@ -216,6 +230,12 @@ cancellation and immediate row reuse; randomized recounting remains separate.
 Temporarily disabling ancestor dirty marking and query-count restoration each
 failed at the new oracle assertion. Both mutants were restored.
 
+Stage 3's query snapshots and root/use watches are call/trial-local, with full
+rebuilds rather than carried caches. Regressions kill stale-child-watch,
+speculative-commit and interrupted-path-restore mutants and check cancellation,
+retry and scoped rollback. This closes those new restore sites, not the broader
+cache/materialization inventory below.
+
 Inventory imports, construction signatures, reachable counts, dirty/current
 versions, AST cache contexts, shared-result propagation, proof materializations,
 assertion visibility and drop closure. Add independent oracles incrementally,
@@ -229,7 +249,7 @@ this inventory from their first implementation.
 Fresh-arena reruns and whole-cone sweeps are implemented; the old claim that
 the benchmark never reruns arena output is false. Still missing are admission
 gates that consume phase completion, require zero fresh firings only where
-promised, and verify lookahead's actual whole-query cost.
+promised, and calibrate lookahead estimates against whole-query bit-blast/CNF.
 
 Stage 1 gives `compress_bv` an explicit completion result. An exhaustive
 no-improvement scan is complete, including when its final trial exactly meets
@@ -239,29 +259,85 @@ bounded improvements remain committed; exceptions retain whole-call rollback
 and return no status. The sharing adapter reports
 `max-sharing-arena-completed`, `max-sharing-arena-trial-limit` and
 `max-sharing-arena-trials` statistics for its admitted ground subset.
-Lookahead exposes over-budget counts, but a common pipeline status and
-whole-query lookahead cost contract remain open.
+Stage 2 propagates that sharing-specific status through `arena-pipeline`;
+it does not claim equation-planning or overall-pipeline fixpoint completion.
+Stage 3 adds whole-query costing and explicit bounded-neighborhood completion/
+trial-limit statistics. Capped discovery retains admitted joint improvements;
+exceptions roll back the whole call. A fresh focused rerun has zero candidate
+trials, but this is not a general fresh-output fixpoint guarantee.
 
-Factor consistent saturating cost accounting, document deliberately different
-policies, and calibrate estimates against actual shared bit-blast/CNF size.
+Saturating arithmetic is now shared and different policies are documented.
+The focused gate estimate improves while actual shared CNF is unchanged.
+Calibration and admission gates consuming phase-specific completion remain open.
 Introduce a recounted potential only for modes promising monotone progress;
 keep expanding normalization modes explicitly budgeted. Do not require
 byte-identical fresh output after definition dropping/cleanup.
 
-### N1 [P1 integration]: ownership and boundary costs remain fragmented
+### N1 [Stage 2 delivered]: single-call ownership is shared, persistence remains
 
-The functional facade rolls its arena transaction back after each AST rewrite;
-the tactic handles assertions one at a time. Solve-eqs owns another arena, and
-the sharing adapter constructs a fresh `rewrite_session`. Combining these
-passes today exports/imports between them and cannot preserve one live
-query-wide policy/read set. The solve-eqs adapter also rebuilds its solver on
-each `reduce`, even though the standalone engine exposes scopes.
+The existing separate adapters still have fragmented ownership: the functional
+facade rolls back each AST rewrite, `arena-simplify` processes assertions
+individually, and composing solve-eqs with sharing exports/imports between
+owners. Those paths and defaults are unchanged.
 
-Add a goal-owned orchestration boundary over the existing core and assertion
-bridge. Share import/version/proof services across normalization, equation
-solving and sharing; do not merge context-sensitive facade substitutions into
-unconditional graph replacements. Measure imports/exports, materializations,
-history high-water marks and peak live nodes per pipeline, not just per pass.
+The opt-in `arena-pipeline` reuses solve-eqs' arena and assertion bridge.
+Compression privately borrows existing roots and preserves the owner's
+statistics and proof/version services. Normalization, elimination and sharing
+therefore see one live goal; dropped definitions remain frozen for reconstruction,
+not active sharing roots. Assertion refresh before final export prevents stale
+pre-sharing output. Context-sensitive facade substitutions are not turned into
+unconditional replacements.
+
+The dependent-expression adapter admits an entire ground, quantifier-free
+suffix, or skips it unchanged with `arena-pipeline.skipped`. It respects frozen
+prefixes and recursive/declaration-parameter protections. Final formulas,
+proofs, dependencies and every reconstruction substitution are prepared before
+publication, with a final resource checkpoint and original trail ordering.
+Solver, compression, materialization and cancellation failures precede formula/
+model-trail publication; the existing framework does not provide allocator-failure
+atomicity across its individual trail/formula updates.
+
+The adapter still constructs an owner per `reduce`; this is not persistent arena
+caching across independent solver checks. The standalone owner supports push/pop
+and retry. Pipeline statistics expose imports/exports, visits, materializations,
+committed steps, sharing trials/completion, allocated/query-node peaks and undo/
+history peaks. Peaks include speculative/transient states, not just committed
+phase endpoints; assertion materializations are not counted as bridge export
+visits, so explicit exports and materializations must also be inspected.
+
+### N4 [Stage 3 delivered]: bounded whole-query lookahead remains opt-in
+
+Enable `arena_query_lookahead=true` on `arena-pipeline`. It runs after equation
+reduction and before sharing; requesting query mode suppresses legacy local
+lookahead, including when both flags are set. Defaults remain unchanged.
+The query trial limit defaults to 128, chain depth to 2 (hard cap 16), and
+snapshot live/retained node-entry limit to 4096. It reuses the existing local
+candidate, extra-node and per-action normalization-step allowances.
+
+Watches encode root slot, argument path, candidate ID, source root/use guards
+and selected rule. Candidate IDs are sorted before truncation. Each next-action
+search takes a fresh whole-query snapshot; every commit rebuilds watches and
+retains full completion sweeps. Intermediate states can be neutral or worse,
+but joint replay must reproduce the final strictly improving cost and complete
+shape/sharing metadata. Probe scopes, quotas and search paths restore on
+budget failure and exceptions. No watch or speculative handle survives the call.
+Parent links avoid quadratic snapshot path storage; bounded candidate paths
+are constructed on demand.
+
+Supported frozen prefixes seed immutable cost context, not mutable query roots.
+Their original version recipes remain priced even when suffix normalization
+would otherwise make them appear freed. Existing dependent-expression symbol
+freezing protects prefix variables. Prefix formulas, proofs and dependencies
+are never republished or rewritten by this phase. A quantified/non-ground
+prefix visibly skips query and local lookahead, while the supported suffix
+continues through Stage 2. Query-mode import counts include prefix seeds.
+
+`arena-pipeline.lookahead-*` statistics expose trials, accepted/actions/joint
+chains, rejected probes, budgets, watch rebuilds, completion/trial-limit calls,
+prefix skips, estimated gates and live-footprint changes. Completion exhausts
+the configured bounded neighborhood, not all possible chains or the entire
+pipeline. Capped search can retain validated improvements; replay mismatch or
+cancellation throws and restores the enclosing call.
 
 ### N2 [P1 migration]: API similarity is not behavioral compatibility
 
@@ -333,9 +409,9 @@ infrastructure.
 | Stage | Concrete work | Exit gate / dependency |
 |---|---|---|
 | 1. Close contracts and wire CI [delivered, bounded scope] | Query-aware F4 fix, explicit compression completion/trial-limit result and adapter statistics, expanded CI triggers, and initial opt-in reachability/current-version oracles. Existing defaults retained. | Targeted proof/hash-consing, scope, cancellation, retained-definition and row-reuse regressions pass; dirty-invalidation and query-restore mutants are killed. Broader F8/cache coverage and F9/query-wide quality gates remain open. |
-| 2. Establish one goal-owned pipeline | Reuse `rewrite_arena`, `assertion_bridge` and `normalize_query` behind an opt-in dependent-expression pipeline. Import assertions once; normalize, solve equations, perform sharing/linear phases, and export once. Centralize proof/dependency/model-trail publication and transactional failure handling. | Same supported semantics as today's separate adapters; original-model validation after drops, unsat-core/proof provenance, frozen prefixes, assumptions and incremental replay. Measure actual reduction in boundary traffic. No global mutable arena or mutation of `expr*` nodes. |
-| 3. Unify query costing; add user lookahead | Introduce read-only candidate/query-delta views with surviving/freed/new structures and explicit root/use dependencies. Add stable enables descriptors and bounded result/user chains, joint replay, and undo-aware committed-event watches. Retain full completion sweeps. | Shared-root counterexamples reject local-only wins; replay mismatch/cancellation restores every state owner; actual circuit/CNF deltas are recorded. Enablement-order and watch-restore mutants are killed. Default remains off until pinned end-to-end results justify promotion. |
-| 4. Move linear/sharing optimization into that pipeline | Port `bv-canonical-sums` semantics and its context-sensitive circuit guard to arena planning; compare Sea-mlir shared-prefix/site-selection policies. Reuse rather than duplicate modular form handling. Avoid flattening shared prefix families before a cost gate can reject them. | Linear/equality semantic checks, geometric fan/prefix/chain bounds, wide widths, proof handling and model preservation; compare post-bit-blast and solver time/memory, not only word nodes. Stage 2 required; query-cost support from stage 3 can be delivered before user search. |
+| 2. Establish one goal-owned pipeline [delivered, bounded scope] | Opt-in `arena-pipeline` tactic/simplifier imports a supported whole suffix once, then normalizes, solves equations and performs BV sharing in the same arena. Final extraction/reconstruction is staged; the core call is transactional and shares a committed-step budget. Linear migration remains Stage 4. | Native separate-owner comparison, original-model validation after drops, unsat-core/proof provenance, frozen prefixes, assumptions, incremental replay and cancellation/retry pass. The focused fixture avoids 13 sharing import visits. Ground quantifier-free admission and per-`reduce` ownership remain explicit; defaults are unchanged. |
+| 3. Unify query costing; add user lookahead [delivered, bounded scope] | Read-only live/immutable-prefix cost, shape, root/use and footprint views; shared saturation with explicit legacy policies; stable descriptors and bounded dynamic result/user chains; joint replay. Call/trial-local watches rebuild fully after actions/commits instead of introducing persistent event caches. | Retained-root/prefix counterexamples reject local-only wins; joint enablement, replay mismatch, cancellation/retry, capped discovery and deep snapshots pass. Five targeted mutants are killed/restored. Actual circuit/CNF comparison is unchanged despite estimated gate improvement; default remains off pending pinned end-to-end evidence. |
+| 4. Move linear/sharing optimization into that pipeline [next] | Port `bv-canonical-sums` semantics and its context-sensitive circuit guard to arena planning; compare Sea-mlir shared-prefix/site-selection policies. Reuse rather than duplicate modular form handling. Avoid flattening shared prefix families before a cost gate can reject them. | Linear/equality semantic checks, geometric fan/prefix/chain bounds, wide widths, proof handling and model preservation; compare post-bit-blast and solver time/memory, not only word nodes. Reuse the delivered Stage 2 owner and Stage 3 query-cost views. |
 | 5. Replace the `th_rewriter` backend in controlled scopes | Keep its public facade and AST ownership contract. Before making `rewriter` depend on `arena`, remove the reverse arena CMake dependency after clean-link validation, splitting neutral utilities if necessary. Choose arena explicitly at a stable boundary, not by a type alias. Close the selected theory/option parity gaps first. | Representative QF_BV, arithmetic and sequence campaigns, proofs/cores, bindings/patterns, cache invalidation and resource behavior pass; component graph remains acyclic. No nested legacy fallback in native plugins; unsupported configurations remain explicitly on the old whole-call path during transition. |
 | 6. Migrate specialized template consumers by contract | Start with pure substitutions/structural transforms and the legacy branch of max-sharing; then binder-aware transforms; only then model evaluation, bit-blasting/lowerings, QE, SMT and fixedpoint consumers. Provide narrow arena policies/hooks only when a real client needs them. | Each client meets its own postcondition and tests. Preserve evaluation/model completion, lowering completeness, scoped bindings, pre-visit pruning, macro expansion, proofs and any resume contract; an ordinary simplifying plugin is not a drop-in replacement. |
 | 7. Retire the template implementation | Remove the unconditional legacy member/include in max-sharing once its old path is retired. Eliminate remaining template instantiations, then delete `rewriter_def.h` and unused core/cache code. Keep neutral status/exception utilities separate from legacy traversal. | Zero direct includes **and** zero transitive/template users across all build targets; clean CMake/Ninja shell/libz3/test/binding builds, applicable alternate builds, full unit tests and affected binding examples. The arena-to-legacy component edge must already have been removed before stage 5's backend dependency reversal. |
@@ -345,11 +421,13 @@ the broader producer/replay coverage campaign can advance alongside stages 1-4.
 They must not be conflated with native parity or used to postpone the immediate
 ownership/cost fixes.
 
-**Next implementation stage: Stage 2.** Build an opt-in goal-owned pipeline
-over the existing arena/assertion bridge, with one import/export boundary and
-transactional proof/dependency/model publication. Do not enable user lookahead,
-replace `th_rewriter`, or delete template infrastructure as part of that first
-ownership integration.
+**Next implementation stage: Stage 4.** Move existing modular linear-form
+planning into the shared owner, preserving the whole-query circuit guard,
+proof/model contracts and unsupported-case behavior. Reuse query snapshots
+rather than introducing another owner or flattening shared prefixes eagerly.
+Keep sharing/query completion distinct from equation-planning completion.
+Do not enable lookahead by default, replace `th_rewriter`, or delete template
+infrastructure as part of this migration.
 
 ### Practical migration inventory
 
@@ -374,6 +452,50 @@ and both targeted oracle mutants failed as intended (exit 114), followed by
 restoration and passing native validation.
 The pre-commit full `/a` suite also passed: **154 tests, zero failures**.
 
+**Fresh Stage 2 validation:** the same Release shell/test/library/Python targets
+build successfully. All five named native arena suites and all **24**
+source-rooted public Python tests pass; full `/j:2 /a` also passes **154 tests,
+zero failures** (103.4 seconds). SMT SAT/model, Python SAT/model, version and
+CLI-help smoke checks pass with checkout bindings/DLL pinned.
+
+`arena_goal_pipeline` checks both proof modes and hash-consing settings,
+post-sharing assertion freshness, separate-owner output equality, original
+model reconstruction, dependency/proof preservation, frozen prefixes, replayed
+assumptions, and failed-call rollback/retry after equation work. Its shared owner
+records **16 initial import visits**, no intermediate materialization/export
+visits before final read, and a **12-query-node high-water mark**. The separate
+sharing owner records **13 additional import visits**; the pipeline avoids those
+visits and commits one sharing step. These are focused structural/boundary
+measurements, not a pinned performance campaign or a global fixpoint claim.
+Public tests additionally cover a reconstruction chain, tracked UNSAT cores,
+whole-goal quantifier admission, zero-trial partial completion and incremental
+simplifier push/pop.
+
+**Fresh Stage 3 validation:** Release shell/test/library/Python targets build.
+All five named native arena suites and all **27** source-rooted public Python
+tests pass with checkout bindings/DLL pinned. Full `/j:2 /a` passes **154 tests,
+zero failures** (109.5 seconds). SMT SAT/model, Python SAT/model, version and
+CLI-help checks pass.
+
+Native controls cover proof/hash modes, retained roots, two immutable prefixes,
+unsupported prefix admission, scoped rollback, cancellation/retry, replay
+mismatch and a 10,000-deep snapshot/path. A synthetic joint chain deliberately
+worsens estimated gates **32 -> 40**, then improves them to **24**; depth-one
+search rejects it. A positive extraction improves estimated gates **8 -> 4**;
+retaining the expensive sum rejects that local-only win. Interrupted child-watch
+discovery still admits a later valid branch and reports partial completion.
+
+Five temporary mutants fail as intended (exit 114): unsorted candidate IDs,
+stale child-watch snapshots, committed speculative probes, omitted immutable
+prefix cost, and omitted search-path restoration. All are restored, followed by
+the final passing targeted validation.
+
+The fair public circuit comparison uses Stage 2 output, not raw unnormalized
+input. Query mode off/on both produce **74 clauses, 123 nodes, 255 edges and
+231 literals** after bit-blast/CNF. This is no measured circuit improvement,
+despite the lower word-level gate estimate. No pinned solver time/memory
+campaign or default-promotion evidence is claimed.
+
 Run the five named native suites explicitly:
 `rewrite_arena`, `arena_rewriter`, `arena_seq_rewriter`,
 `arena_theory_plugins`, `arena_certified_expansion`. Use source-rooted
@@ -397,6 +519,6 @@ artifacts through the existing strict harness, and run proof replay with zero
 pending leaves for the admitted subset. Extend native lifecycle exports to
 asserted substitutions and reverse reconstruction, with independent bindings
 and corrupted-trail controls. Do not replace source/runtime admission with
-checked-in receipt totals. Stage 1's validation is not a sanitizer,
+checked-in receipt totals. Stage 1/2/3 validation is not a sanitizer,
 producer-verification, external-checker or pinned performance
 campaign; those remain promotion gates at the appropriate stages.

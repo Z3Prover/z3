@@ -3845,6 +3845,435 @@ static void arena_equation_planning() {
     }
 }
 
+class query_enable_probe : public arena::rewriter_plugin {
+    arena::rewrite_builder& b;
+    bool reverse;
+public:
+    bool mismatch = false;
+    mutable bool watch_budget = false;
+    unsigned_vector applied;
+    query_enable_probe(arena::rewrite_builder& b, bool reverse): b(b), reverse(reverse) {}
+    family_id get_family_id() const override { return b.bv.get_family_id(); }
+    br_status reduce(arena::node_id, arena::node_id&) override { return BR_FAILED; }
+    void get_candidates(arena::node_id n, candidate_ids& ids) const override {
+        if (!b.is_bv(n, OP_BAND) || b.a.num_args(n) != 2) return;
+        auto x = b.a.arg(n, 0), y = b.a.arg(n, 1);
+        if (b.is_bv(x, OP_BOR) && b.is_bv(y, OP_BOR) && b.a.num_args(x) == 2 && b.a.num_args(y) == 2 &&
+            b.equal(b.a.arg(x, 0), b.a.arg(y, 0))) {
+            ids.push_back(reverse ? 7 : 3); ids.push_back(reverse ? 3 : 7);
+        }
+        else if (b.is_bv(y, OP_BNOT) && b.equal(x, b.a.arg(y, 0))) {
+            if (watch_budget) { watch_budget = false; throw arena::query_view::budget{}; }
+            ids.push_back(1);
+        }
+    }
+    bool apply_candidate(arena::node_id n, unsigned id, arena::node_id& target, symbol& rule) override {
+        candidate_ids ids;
+        get_candidates(n, ids);
+        if (std::find(ids.begin(), ids.end(), id) == ids.end()) return false;
+        applied.push_back(id);
+        if (id == 1) {
+            target = b.bv_number(rational(0), b.bv.get_bv_size(b.a.get_sort(n)));
+            rule = symbol("arena.bv.bitwise");
+        }
+        else {
+            auto x = b.a.arg(n, 0), y = b.a.arg(n, 1);
+            auto rest = b.mk_bv(OP_BAND, {b.a.arg(x, 1), b.a.arg(y, 1)});
+            target = b.mk_bv(OP_BOR, {b.a.arg(x, 0), rest});
+            rule = symbol("arena.bv.lookahead.factor");
+        }
+        if (mismatch && applied.size() == 5) rule = symbol("arena.query.changed");
+        return true;
+    }
+};
+
+static void arena_query_chains() {
+    using search = arena::query_lookahead;
+    {
+        ast_manager m;
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        expr_ref chain(m.mk_const("query-deep", bv.mk_sort(8)), m);
+        for (unsigned i = 0; i < 10000; ++i) chain = bv.mk_extract(7, 0, chain);
+        rewrite_arena a(m);
+        arena::rewrite_builder b(a);
+        arena::rewrite_arena_bridge bridge(a);
+        a.add_root(bridge.import_expr(chain));
+        ast_ref_vector pins(m);
+        arena::query_view view(b, 20000, pins);
+        ENSURE(view.sites.size() == 10001 && view.path(view.sites[0]).size() == 10000);
+        ENSURE(a.check_query_state());
+    }
+    for (bool reverse : {false, true}) for (bool shared : {false, true}) {
+        ast_manager m(ast_config{PGM_ENABLED});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        expr_ref x(m.mk_const("query-chain-x", bv.mk_sort(8)), m), y(m.mk_const("query-chain-y", bv.mk_sort(8)), m);
+        expr_ref ny(bv.mk_bv_not(y), m), left(bv.mk_bv_or(x, y), m), right(bv.mk_bv_or(x, ny), m);
+        expr_ref original(bv.mk_bv_and(left, right), m);
+        params_ref params;
+        params.set_bool("arena_query_lookahead", true);
+        params.set_bool("arena_hash_consing", shared);
+        rewrite_arena a(m);
+        arena::rewrite_builder b(a, params);
+        arena::rewrite_arena_bridge bridge(a);
+        for (expr* root : {original.get(), left.get(), right.get()}) a.add_root(bridge.import_expr(root));
+        auto count = a.num_nodes();
+        uint64_t peak = 0;
+        auto normalize = [&](std::function<void()> const& charge) {
+            ast_ref_vector pins(m);
+            arena::query_view view(b, 4096, pins);
+            peak = std::max(peak, view.cost.gates);
+            for (unsigned i = 0; i < a.num_root_slots(); ++i) {
+                auto root = a.root(i);
+                if (!b.is_bv(root, OP_BOR)) continue;
+                for (unsigned j = 0; j < 2; ++j) {
+                    rational value;
+                    if (b.bv_numeral(a.arg(root, j), value) && value.is_zero()) {
+                        auto target = a.arg(root, 1 - j);
+                        charge(); a.replace(root, target, symbol("arena.bv.bitwise"));
+                        break;
+                    }
+                }
+            }
+        };
+        auto run = [&](query_enable_probe& plugin, params_ref const& p) {
+            return search::run(b, p, [&](family_id family) -> arena::rewriter_plugin* {
+                return family == plugin.get_family_id() ? &plugin : nullptr;
+            }, normalize, [] {});
+        };
+        for (char const* budget : {"arena_query_lookahead_max_trials", "arena_query_lookahead_max_depth",
+                                  "arena_lookahead_max_nodes", "arena_lookahead_max_steps"}) {
+            params_ref limited(params); limited.set_uint(budget, 0);
+            query_enable_probe plugin(b, reverse);
+            ENSURE(run(plugin, limited).status == search::completion::trial_limit);
+            ENSURE(bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
+        }
+        params_ref shallow(params); shallow.set_uint("arena_query_lookahead_max_depth", 1);
+        query_enable_probe no_joint(b, reverse);
+        ENSURE(run(no_joint, shallow).accepted == 0 && bridge.export_expr(a.root(0)) == original);
+        params_ref capped(params); capped.set_uint("arena_query_lookahead_max_trials", 1);
+        query_enable_probe no_budget(b, reverse);
+        ENSURE(run(no_budget, capped).status == search::completion::trial_limit && a.num_nodes() == count);
+
+        query_enable_probe lost_watch(b, reverse);
+        lost_watch.watch_budget = true;
+        a.push();
+        search::result partial;
+        bool replayed = true;
+        try { partial = run(lost_watch, params); } catch (std::logic_error const&) { replayed = false; }
+        ENSURE(replayed && partial.status == search::completion::trial_limit && partial.accepted == 1);
+        ENSURE(partial.over_budget > 0 && bridge.export_expr(a.root(0)) == x && a.check_query_state());
+        a.pop();
+        ENSURE(bridge.export_expr(a.root(0)) == original && a.num_nodes() == count);
+
+        query_enable_probe unstable(b, reverse);
+        unstable.mismatch = true;
+        bool failed = false;
+        try { run(unstable, params); } catch (std::logic_error const&) { failed = true; }
+        ENSURE(failed && bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
+        unstable.mismatch = false;
+        a.push();
+        auto result = run(unstable, params);
+        ENSURE(result.status == search::completion::complete && result.accepted == 1 && result.joint == 1);
+        ENSURE(result.actions == 2 && result.gates_before == 32 && result.gates_after == 24 && peak == 40);
+        ENSURE(result.freed > 0 && result.watch_rebuilds > 1 && bridge.export_expr(a.root(0)) == x);
+        ENSURE(unstable.applied[unstable.applied.size() - 2] == 3 && unstable.applied.back() == 1);
+        expr_ref equality(m.mk_eq(original, x), m);
+        valid(m, equality);
+        a.pop();
+        ENSURE(bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
+        bool canceled = false;
+        for (unsigned budget = 20; budget <= 2000 && !canceled; budget += 20) {
+            query_enable_probe interrupted(b, reverse);
+            failed = false;
+            {
+                scoped_rlimit limit(m.limit(), budget);
+                try { run(interrupted, params); } catch (rewriter_exception const&) { failed = true; }
+            }
+            if (!failed) continue;
+            ENSURE(bridge.export_expr(a.root(0)) == original && a.num_nodes() == count && a.check_query_state());
+            canceled = !interrupted.applied.empty();
+        }
+        ENSURE(canceled);
+        query_enable_probe retry(b, reverse);
+        ENSURE(run(retry, params).joint == 1 && bridge.export_expr(a.root(0)) == x && a.check_query_state());
+    }
+}
+
+static void arena_query_pipeline() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) for (bool retained : {false, true}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        expr_ref x(m.mk_const("query-pipeline-x", bv.mk_sort(8)), m), y(m.mk_const("query-pipeline-y", bv.mk_sort(8)), m);
+        expr_ref sum(bv.mk_bv_add(x, y), m), low(bv.mk_extract(3, 0, sum), m);
+        expr_ref low_x(bv.mk_extract(3, 0, x), m), low_y(bv.mk_extract(3, 0, y), m);
+        expr_ref narrow(bv.mk_bv_add(low_x, low_y), m);
+        func_decl_ref p(m.mk_func_decl(symbol("query-p"), bv.mk_sort(8), m.mk_bool_sort()), m);
+        func_decl_ref q(m.mk_func_decl(symbol("query-q"), bv.mk_sort(4), m.mk_bool_sort()), m);
+        expr_ref source(m.mk_app(q, low.get()), m), kept(m.mk_app(p, sum.get()), m), expected(m.mk_app(q, narrow.get()), m);
+        params_ref params;
+        params.set_bool("arena_query_lookahead", true);
+        params.set_bool("arena_lookahead", true);
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_check", true);
+        arena::solve_eqs_arena pipeline(m, params);
+        rewrite_arena::statistics core;
+        pipeline.set_statistics(&core);
+        pipeline.assert_expr(source, m.proofs_enabled() ? m.mk_asserted(source) : nullptr);
+        if (retained) pipeline.assert_expr(kept, m.proofs_enabled() ? m.mk_asserted(kept) : nullptr);
+        auto imports = core.import_visits;
+        pipeline.push();
+        auto result = pipeline.reduce_pipeline();
+        ENSURE(result.lookahead.status == arena::query_lookahead::completion::complete);
+        ENSURE(result.lookahead.accepted == (retained ? 0 : 1));
+        ENSURE(result.lookahead.trials > 0 && core.import_visits == imports && core.materializations == 0);
+        ENSURE(pipeline.read(0).fml() == (retained ? source.get() : expected.get()));
+        if (retained) {
+            ENSURE(result.lookahead.rejected > 0 && pipeline.read(1).fml() == kept);
+        }
+        else {
+            ENSURE(result.lookahead.gates_after < result.lookahead.gates_before);
+        }
+        if (m.proofs_enabled()) {
+            proof_checker checker(m);
+            expr_ref_vector side(m);
+            ENSURE(checker.check(pipeline.read(0).pr(), side));
+            for (expr* condition : side) valid(m, condition);
+        }
+        pipeline.pop();
+        ENSURE(pipeline.read(0).fml() == source && pipeline.arena().check_query_state());
+        ENSURE(pipeline.reduce_pipeline().lookahead.accepted == (retained ? 0 : 1));
+        auto fresh = pipeline.reduce_pipeline().lookahead;
+        ENSURE(fresh.accepted == 0);
+        if (!retained) {
+            ENSURE(fresh.trials == 0);
+        }
+
+        base_dependent_expr_state frozen(m);
+        frozen.add(dependent_expr(m, kept, m.proofs_enabled() ? m.mk_asserted(kept) : nullptr, nullptr));
+        expr_ref second_prefix(m.mk_app(q, low_x.get()), m);
+        frozen.add(dependent_expr(m, second_prefix, m.proofs_enabled() ? m.mk_asserted(second_prefix) : nullptr, nullptr));
+        frozen.advance_qhead();
+        frozen.add(dependent_expr(m, source, m.proofs_enabled() ? m.mk_asserted(source) : nullptr, nullptr));
+        solve_eqs_arena_simplifier with_context(m, params, frozen, true);
+        with_context.reduce();
+        ENSURE(frozen[0].fml() == kept && frozen[1].fml() == second_prefix && frozen[2].fml() == source);
+        statistics stats;
+        with_context.collect_statistics(stats);
+        bool measured = false;
+        for (unsigned i = 0; i < stats.size(); ++i)
+            if (std::string(stats.get_key(i)) == "arena-pipeline.lookahead-gates-after")
+                measured = stats.get_double_value(i) == 8;
+        ENSURE(measured);
+
+        sort* bound_sort = bv.mk_sort(8);
+        symbol bound_name("query-bound");
+        expr_ref variable(m.mk_var(0, bound_sort), m), body(m.mk_eq(variable, variable), m);
+        expr_ref quantified(m.mk_forall(1, &bound_sort, &bound_name, body), m);
+        base_dependent_expr_state unsupported(m);
+        unsupported.add(dependent_expr(m, quantified, m.proofs_enabled() ? m.mk_asserted(quantified) : nullptr, nullptr));
+        unsupported.advance_qhead();
+        unsupported.add(dependent_expr(m, source, m.proofs_enabled() ? m.mk_asserted(source) : nullptr, nullptr));
+        solve_eqs_arena_simplifier skip(m, params, unsupported, true);
+        skip.reduce();
+        ENSURE(unsupported[0].fml() == quantified && unsupported[1].fml() == source);
+        stats.reset();
+        skip.collect_statistics(stats);
+        measured = false;
+        for (unsigned i = 0; i < stats.size(); ++i)
+            if (std::string(stats.get_key(i)) == "arena-pipeline.lookahead-prefix-skipped")
+                measured = stats.get_uint_value(i) == 1;
+        ENSURE(measured);
+    }
+}
+
+static void arena_goal_pipeline() {
+    using compression = arena::rewrite_session::compression_status;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        auto* sort = bv.mk_sort(8);
+        expr_ref a(m.mk_const("pipeline-a", sort), m), b(m.mk_const("pipeline-b", sort), m);
+        expr_ref c(m.mk_const("pipeline-c", sort), m), d(m.mk_const("pipeline-d", sort), m);
+        expr_ref w(m.mk_const("pipeline-w", sort), m), pair(bv.mk_bv_add(a, b), m);
+        func_decl_ref predicate(m.mk_func_decl(symbol("pipeline-p"), sort, m.mk_bool_sort()), m);
+        expr_ref_vector arguments(m);
+        arguments.push_back(a); arguments.push_back(b); arguments.push_back(d);
+        expr_ref left(bv.mk_bv_add(w, c), m), right(bv.mk_bv_add(arguments), m);
+        expr_ref one(m.mk_app(predicate, left.get()), m), two(m.mk_app(predicate, right.get()), m);
+        expr_ref definition(m.mk_eq(w, pair), m);
+        expr_ref_vector input(m), labels(m);
+        input.push_back(one); input.push_back(two); input.push_back(definition);
+        for (unsigned i = 0; i < input.size(); ++i)
+            labels.push_back(m.mk_fresh_const("pipeline-dependency", m.mk_bool_sort()));
+        params_ref params;
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_check", true);
+        params.set_bool("arena_solve_eqs_drop_defs", true);
+        params.set_uint("arena_max_steps", 10000);
+        auto initialize = [&](arena::solve_eqs_arena& solver) {
+            for (unsigned i = 0; i < input.size(); ++i)
+                solver.assert_expr(input.get(i), m.proofs_enabled() ? m.mk_asserted(input.get(i)) : nullptr, m.mk_leaf(labels.get(i)));
+            solver.set_policy(w, arena::solve_eqs_arena::policy::must);
+            for (expr* leaf : {a.get(), b.get(), c.get(), d.get()})
+                solver.set_policy(leaf, arena::solve_eqs_arena::policy::keep);
+        };
+        auto check_fact = [&](dependent_expr const& value) {
+            if (!m.proofs_enabled()) return;
+            ENSURE(value.pr() && m.get_fact(value.pr()) == value.fml());
+            proof_checker checker(m);
+            expr_ref_vector side(m);
+            ENSURE(checker.check(value.pr(), side));
+            for (expr* condition : side) valid(m, condition);
+        };
+        rewrite_arena::statistics core;
+        arena::solve_eqs_arena pipeline(m, params);
+        pipeline.set_statistics(&core);
+        initialize(pipeline);
+        auto imports = core.import_visits;
+        auto reachable = pipeline.arena().query_nodes().size();
+        pipeline.push();
+        auto result = pipeline.reduce_pipeline();
+        ENSURE(result.sharing_completion == compression::complete && result.sharing_steps > 0);
+        ENSURE(core.import_visits == imports && core.materializations == 0 && core.export_visits == 0);
+        ENSURE(core.peak_query_nodes >= reachable && core.peak_nodes >= core.peak_query_nodes);
+        expr_ref grouped_left(bv.mk_bv_add(pair, c), m), grouped_right(bv.mk_bv_add(pair, d), m);
+        expr_ref expected_one(m.mk_app(predicate, grouped_left.get()), m);
+        expr_ref expected_two(m.mk_app(predicate, grouped_right.get()), m);
+        ENSURE(pipeline.read(0).fml() == expected_one && pipeline.read(1).fml() == expected_two);
+        ENSURE(m.is_true(pipeline.read(2).fml()) && pipeline.num_definitions() == 1);
+        for (unsigned i = 0; i < pipeline.num_assertions(); ++i) check_fact(pipeline.read(i));
+        arena::solve_eqs_arena separate(m, params);
+        initialize(separate);
+        separate.reduce();
+        arena::rewrite_session sharing(m, params);
+        for (unsigned i = 0; i < separate.num_assertions(); ++i) sharing.add_root(separate.read(i).fml());
+        ENSURE(sharing.compress_bv() == compression::complete);
+        for (unsigned i = 0; i < input.size(); ++i) ENSURE(sharing.export_root(i) == pipeline.read(i).fml());
+        ENSURE(sharing.statistics().import_visits > 0);
+        pipeline.pop();
+        for (unsigned i = 0; i < input.size(); ++i) ENSURE(pipeline.read(i).fml() == input[i]);
+        ENSURE(pipeline.num_definitions() == 0 && pipeline.arena().check_query_state());
+        ENSURE(pipeline.reduce_pipeline().sharing_completion == compression::complete && core.import_visits == imports);
+
+        base_dependent_expr_state state(m);
+        for (unsigned i = 0; i < input.size(); ++i)
+            state.add(dependent_expr(m, input.get(i), m.proofs_enabled() ? m.mk_asserted(input.get(i)) : nullptr, m.mk_leaf(labels.get(i))));
+        solve_eqs_arena_simplifier simplify(m, params, state, true);
+        simplify.reduce();
+        ENSURE(state[0].fml() == expected_one && state[1].fml() == expected_two && m.is_true(state[2].fml()));
+        ptr_vector<expr> dependencies;
+        m.linearize(state[0].dep(), dependencies);
+        ENSURE(dependencies.contains(labels.get(0)) && dependencies.contains(labels.get(2)));
+        for (unsigned i = 0; i < state.qtail(); ++i) check_fact(state[i]);
+        solver_ref solver = mk_smt_solver(m, params_ref(), symbol::null);
+        for (unsigned i = 0; i < state.qtail(); ++i) solver->assert_expr(state[i].fml());
+        {
+            scoped_rlimit budget(m.limit(), 2000000);
+            ENSURE(solver->check_sat(0, nullptr) == l_true);
+            model_ref model;
+            solver->get_model(model);
+            auto converter = state.model_trail().get_model_converter();
+            (*converter)(model);
+            model->reset_eval_cache();
+            for (expr* original : input) {
+                expr_ref value(m);
+                ENSURE(model->eval_expr(original, value, true) && m.is_true(value));
+            }
+        }
+        statistics stats;
+        simplify.collect_statistics(stats);
+        auto counter = [&](char const* key) {
+            for (unsigned i = 0; i < stats.size(); ++i)
+                if (std::string(stats.get_key(i)) == key)
+                    return stats.is_uint(i) ? static_cast<double>(stats.get_uint_value(i)) : stats.get_double_value(i);
+            return 0.0;
+        };
+        ENSURE(counter("arena-pipeline.imports") == input.size());
+        ENSURE(counter("arena-pipeline.import-visits") == imports && counter("arena-pipeline.materializations") > 0);
+        ENSURE(counter("arena-pipeline.sharing-completed") == 1);
+
+        params_ref limited(params);
+        limited.set_uint("arena_max_steps", result.steps - 1);
+        base_dependent_expr_state unchanged(m);
+        for (expr* e : input) unchanged.add(dependent_expr(m, e, nullptr, nullptr));
+        solve_eqs_arena_simplifier failing(m, limited, unchanged, true);
+        std::ostringstream before, after;
+        unchanged.model_trail().display(before);
+        bool failed = false;
+        try { failing.reduce(); } catch (rewriter_exception const&) { failed = true; }
+        unchanged.model_trail().display(after);
+        ENSURE(failed && before.str() == after.str() && unchanged.qtail() == input.size());
+        for (unsigned i = 0; i < input.size(); ++i) ENSURE(unchanged[i].fml() == input[i]);
+        failing.updt_params(params);
+        failing.reduce();
+        ENSURE(unchanged[0].fml() == expected_one);
+
+        arena::solve_eqs_arena interrupted(m, limited);
+        initialize(interrupted);
+        failed = false;
+        try { interrupted.reduce_pipeline(); } catch (rewriter_exception const&) { failed = true; }
+        ENSURE(failed && interrupted.stats().substitutions > 0 && interrupted.num_definitions() == 0);
+        for (unsigned i = 0; i < input.size(); ++i) ENSURE(interrupted.read(i).fml() == input[i]);
+        ENSURE(interrupted.arena().check_query_state());
+        bool canceled = false;
+        for (unsigned budget = 20; budget <= 1500 && !canceled; budget += 20) {
+            arena::solve_eqs_arena trial(m, params);
+            initialize(trial);
+            failed = false;
+            {
+                scoped_rlimit limit(m.limit(), budget);
+                try { trial.reduce_pipeline(); } catch (rewriter_exception const&) { failed = true; }
+            }
+            if (!failed) continue;
+            canceled = trial.stats().substitutions > 0;
+            ENSURE(trial.num_definitions() == 0 && trial.arena().check_query_state());
+            for (unsigned i = 0; i < input.size(); ++i) ENSURE(trial.read(i).fml() == input[i]);
+            if (canceled) {
+                ENSURE(trial.reduce_pipeline().sharing_completion == compression::complete);
+                ENSURE(trial.read(0).fml() == expected_one && trial.read(1).fml() == expected_two);
+            }
+        }
+        ENSURE(canceled);
+
+        expr_ref numeral(bv.mk_numeral(rational(1), 8), m), fixed(m.mk_eq(w, numeral), m);
+        expr_ref prefix(m.mk_app(predicate, w.get()), m);
+        base_dependent_expr_state frozen(m);
+        frozen.add(dependent_expr(m, prefix, m.proofs_enabled() ? m.mk_asserted(prefix) : nullptr, nullptr));
+        frozen.advance_qhead();
+        frozen.add(dependent_expr(m, fixed, m.proofs_enabled() ? m.mk_asserted(fixed) : nullptr, nullptr));
+        solve_eqs_arena_simplifier frozen_pipeline(m, params, frozen, true);
+        frozen_pipeline.reduce();
+        ENSURE(frozen[0].fml() == prefix && !m.is_true(frozen[1].fml()));
+        check_fact(frozen[1]);
+        base_dependent_expr_state replay(m);
+        expr_ref conflict(m.mk_not(fixed), m);
+        replay.add(dependent_expr(m, fixed, m.proofs_enabled() ? m.mk_asserted(fixed) : nullptr, m.mk_leaf(labels.get(0))));
+        solve_eqs_arena_simplifier incremental(m, params, replay, true);
+        incremental.reduce();
+        replay.flatten_suffix(); replay.advance_qhead();
+        replay.add(dependent_expr(m, conflict, m.proofs_enabled() ? m.mk_asserted(conflict) : nullptr, m.mk_leaf(labels.get(1))));
+        expr_ref_vector assumptions(m);
+        assumptions.push_back(fixed);
+        replay.replay(replay.qhead(), assumptions);
+        incremental.reduce();
+        ENSURE(replay.inconsistent() && assumptions.get(0) == fixed);
+        for (unsigned i = 0; i < replay.qtail(); ++i) {
+            check_fact(replay[i]);
+            if (!m.is_false(replay[i].fml())) continue;
+            dependencies.reset();
+            m.linearize(replay[i].dep(), dependencies);
+            ENSURE(dependencies.contains(labels.get(0)) && dependencies.contains(labels.get(1)));
+        }
+        std::cout << "arena pipeline proof=" << m.proofs_enabled() << " shared=" << shared
+                  << " imports=" << imports << " avoided-imports=" << sharing.statistics().import_visits
+                  << " sharing-steps=" << result.sharing_steps << " peak-query-nodes=" << core.peak_query_nodes << '\n';
+    }
+}
+
 static void test_wide_normalization() {
     for (unsigned size : {1000u, 10000u, 100000u}) {
         ast_manager m;
@@ -3898,6 +4327,9 @@ static void test_wide_normalization() {
 }
 
 void tst_arena_rewriter() {
+    arena_query_chains();
+    arena_query_pipeline();
+    arena_goal_pipeline();
     test_wide_normalization();
     assertion_payload_rollback();
     arena_equation_planning();

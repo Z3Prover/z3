@@ -12,6 +12,7 @@ Abstract:
 #include "ast/arena/arena_rewriter.h"
 #include "ast/arena/rewrite_builder.h"
 #include "ast/arena/solve_eqs_plugin.h"
+#include "ast/arena/rewrite_session.h"
 #include <functional>
 
 namespace arena {
@@ -27,6 +28,11 @@ public:
     struct statistics {
         unsigned phases = 0, substitutions = 0, orientations = 0, trials = 0;
         unsigned cycle_breaks = 0, cost_rejected = 0, dropped = 0;
+    };
+    struct pipeline_result {
+        rewrite_session::compression_status sharing_completion = rewrite_session::compression_status::complete;
+        unsigned steps = 0, sharing_steps = 0, sharing_trials = 0;
+        query_lookahead::result lookahead;
     };
 private:
     struct proposal {
@@ -102,6 +108,14 @@ public:
         m_assertions.assert_expr(e, p, d);
     }
     void reduce();
+    pipeline_result reduce_pipeline(unsigned context = 0);
+    // The adapter freezes prefix symbols; these terms supply immutable cost context.
+    void assert_context(expr* e, proof* p = nullptr, expr_dependency* d = nullptr) {
+        unsigned slot = m_assertions.size();
+        m_assertions.assert_expr(e, p, d);
+        m_assertions.retain(slot);
+    }
+    void set_statistics(rewrite_arena::statistics* stats) { m_arena.set_statistics(stats); }
     // With drop-defs enabled, read is a projection; these equalities reconstruct models.
     void get_definitions(vector<dependent_expr>& definitions);
     unsigned num_definitions() const { return m_dropped.size(); }

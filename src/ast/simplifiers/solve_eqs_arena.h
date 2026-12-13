@@ -10,12 +10,19 @@ Copyright (c) 2026 Microsoft Corporation
 class solve_eqs_arena_simplifier : public dependent_expr_simplifier {
     params_ref m_params;
     arena::solve_eqs_arena::statistics m_stats;
+    bool m_pipeline;
+    arena::rewrite_arena::statistics m_arena_stats;
+    unsigned m_imports = 0, m_exports = 0, m_steps = 0, m_sharing_steps = 0, m_sharing_trials = 0;
+    unsigned m_completed = 0, m_trial_limit = 0, m_skipped = 0;
+    arena::query_lookahead::result m_lookahead;
+    unsigned m_lookahead_completed = 0, m_lookahead_limited = 0;
+    unsigned m_lookahead_prefix_skipped = 0;
 public:
-    solve_eqs_arena_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s):
-        dependent_expr_simplifier(m, s), m_params(p) {
+    solve_eqs_arena_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s, bool pipeline = false):
+        dependent_expr_simplifier(m, s), m_params(p), m_pipeline(pipeline) {
         if (!p.contains("arena_solve_eqs_drop_defs")) m_params.set_bool("arena_solve_eqs_drop_defs", true);
     }
-    char const* name() const override { return "solve-eqs-arena"; }
+    char const* name() const override { return m_pipeline ? "arena-pipeline" : "solve-eqs-arena"; }
     bool supports_proofs() const override { return true; }
     void collect_statistics(statistics& st) const override {
         st.update("arena-solve-eqs-phases", m_stats.phases);
@@ -25,18 +32,91 @@ public:
         st.update("arena-solve-eqs-cycle-breaks", m_stats.cycle_breaks);
         st.update("arena-solve-eqs-cost-rejected", m_stats.cost_rejected);
         st.update("arena-solve-eqs-dropped", m_stats.dropped);
+        if (m_pipeline) {
+            st.update("arena-pipeline.imports", m_imports);
+            st.update("arena-pipeline.exports", m_exports);
+            st.update("arena-pipeline.steps", m_steps);
+            st.update("arena-pipeline.sharing-steps", m_sharing_steps);
+            st.update("arena-pipeline.sharing-trials", m_sharing_trials);
+            st.update("arena-pipeline.sharing-completed", m_completed);
+            st.update("arena-pipeline.sharing-trial-limit", m_trial_limit);
+            st.update("arena-pipeline.skipped", m_skipped);
+            auto add = [&](char const* key, uint64_t value) { st.update(key, static_cast<double>(value)); };
+            add("arena-pipeline.import-visits", m_arena_stats.import_visits);
+            add("arena-pipeline.export-visits", m_arena_stats.export_visits);
+            add("arena-pipeline.materializations", m_arena_stats.materializations);
+            add("arena-pipeline.peak-nodes", m_arena_stats.peak_nodes);
+            add("arena-pipeline.peak-query-nodes", m_arena_stats.peak_query_nodes);
+            add("arena-pipeline.peak-undo-bytes", m_arena_stats.peak_undo_bytes);
+            add("arena-pipeline.peak-history-bytes", m_arena_stats.peak_history_bytes);
+            st.update("arena-pipeline.lookahead-trials", m_lookahead.trials);
+            st.update("arena-pipeline.lookahead-accepted", m_lookahead.accepted);
+            st.update("arena-pipeline.lookahead-actions", m_lookahead.actions);
+            st.update("arena-pipeline.lookahead-joint", m_lookahead.joint);
+            st.update("arena-pipeline.lookahead-rejected", m_lookahead.rejected);
+            st.update("arena-pipeline.lookahead-over-budget", m_lookahead.over_budget);
+            st.update("arena-pipeline.lookahead-watch-rebuilds", m_lookahead.watch_rebuilds);
+            st.update("arena-pipeline.lookahead-completed", m_lookahead_completed);
+            st.update("arena-pipeline.lookahead-trial-limit", m_lookahead_limited);
+            st.update("arena-pipeline.lookahead-prefix-skipped", m_lookahead_prefix_skipped);
+            add("arena-pipeline.lookahead-gates-before", m_lookahead.gates_before);
+            add("arena-pipeline.lookahead-gates-after", m_lookahead.gates_after);
+            add("arena-pipeline.lookahead-freed", m_lookahead.freed);
+            add("arena-pipeline.lookahead-created", m_lookahead.created);
+        }
     }
-    void reset_statistics() override { m_stats = {}; }
+    void reset_statistics() override {
+        m_stats = {};
+        m_arena_stats = {};
+        m_imports = m_exports = m_steps = m_sharing_steps = m_sharing_trials = 0;
+        m_completed = m_trial_limit = m_skipped = 0;
+        m_lookahead = {};
+        m_lookahead_completed = m_lookahead_limited = 0;
+        m_lookahead_prefix_skipped = 0;
+    }
     void updt_params(params_ref const& p) override { m_params.append(p); }
     void collect_param_descrs(param_descrs& r) override {
         arena::solve_eqs_arena::get_param_descrs(r);
         r.erase("arena_solve_eqs_drop_defs");
         r.insert("arena_solve_eqs_drop_defs", CPK_BOOL, "drop definitions using the model reconstruction trail", "true");
+        if (m_pipeline) {
+            r.erase("arena_max_steps");
+            r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead and sharing steps in one arena pipeline", "10000");
+            r.insert("arena_max_trials", CPK_UINT, "maximum arena pipeline compression candidate trials", "128");
+        }
     }
     void reduce() override {
-        m_fmls.freeze_suffix();
-        arena::solve_eqs_arena solver(m, m_params);
         unsigned first = qhead(), end = qtail();
+        if (m_pipeline && m_params.get_bool("arena_query_lookahead", false) && first == end) return;
+        if (m_pipeline)
+            for (unsigned i = first; i < end; ++i) {
+                if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                if (!is_ground(m_fmls[i].fml()) || has_quantifiers(m_fmls[i].fml())) {
+                    ++m_skipped;
+                    return;
+                }
+            }
+        m_fmls.freeze_suffix();
+        params_ref params(m_params);
+        unsigned context = 0;
+        bool skip_prefix = false;
+        if (m_pipeline && params.get_bool("arena_query_lookahead", false)) {
+            for (unsigned i = 0; i < first; ++i) {
+                if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+                skip_prefix |= !is_ground(m_fmls[i].fml()) || has_quantifiers(m_fmls[i].fml());
+            }
+            if (skip_prefix) {
+                params.set_bool("arena_query_lookahead", false);
+                params.set_bool("arena_lookahead", false);
+            }
+            else context = first;
+        }
+        arena::solve_eqs_arena solver(m, params);
+        if (m_pipeline) solver.set_statistics(&m_arena_stats);
+        for (unsigned i = 0; i < context; ++i) {
+            auto const& d = m_fmls[i];
+            solver.assert_context(d.fml(), d.pr(), d.dep());
+        }
         expr_mark seen;
         for (unsigned i = first; i < end; ++i) {
             auto const& d = m_fmls[i];
@@ -48,17 +128,29 @@ public:
                 }
             solver.assert_expr(d.fml(), d.pr(), d.dep());
         }
-        solver.reduce();
+        arena::solve_eqs_arena::pipeline_result pipeline;
+        if (m_pipeline) pipeline = solver.reduce_pipeline(context);
+        else solver.reduce();
         vector<dependent_expr> output, definitions;
-        for (unsigned i = 0; i < solver.num_assertions(); ++i) {
+        for (unsigned i = context; i < solver.num_assertions(); ++i) {
             output.push_back(solver.read(i));
         }
         solver.get_definitions(definitions);
-        for (auto const& d : definitions) {
+        // Prepare all reconstruction entries before publishing any result.
+        scoped_ptr_vector<expr_substitution> substitutions;
+        for (unsigned i = definitions.size(); i-- > 0;) {
+            auto const& d = definitions[i];
             expr *variable, *term;
             VERIFY(m.is_eq(d.fml(), variable, term));
-            auto* subst = alloc(expr_substitution, m, true, proofs_enabled());
+            scoped_ptr<expr_substitution> subst(alloc(expr_substitution, m, true, proofs_enabled()));
             subst->insert(variable, term, d.pr(), d.dep());
+            substitutions.push_back(subst.get());
+            subst.detach();
+        }
+        if (m_pipeline && !m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
+        while (!substitutions.empty()) {
+            auto* subst = substitutions.detach_back();
+            substitutions.pop_back();
             m_fmls.model_trail().push(subst, {}, false);
         }
         for (unsigned i = 0; i < output.size(); ++i)
@@ -72,8 +164,36 @@ public:
         m_stats.cycle_breaks += stats.cycle_breaks;
         m_stats.cost_rejected += stats.cost_rejected;
         m_stats.dropped += stats.dropped;
+        if (m_pipeline) {
+            m_imports += end - first + context;
+            m_exports += output.size() + definitions.size();
+            m_steps += pipeline.steps;
+            m_sharing_steps += pipeline.sharing_steps;
+            m_sharing_trials += pipeline.sharing_trials;
+            if (pipeline.sharing_completion == arena::rewrite_session::compression_status::complete) ++m_completed;
+            else ++m_trial_limit;
+            auto const& l = pipeline.lookahead;
+            if (l.status == arena::query_lookahead::completion::complete) ++m_lookahead_completed;
+            if (l.status == arena::query_lookahead::completion::trial_limit) ++m_lookahead_limited;
+            if (skip_prefix) ++m_lookahead_prefix_skipped;
+            m_lookahead.status = l.status;
+            m_lookahead.trials += l.trials; m_lookahead.accepted += l.accepted;
+            m_lookahead.actions += l.actions;
+            m_lookahead.joint += l.joint; m_lookahead.rejected += l.rejected;
+            m_lookahead.over_budget += l.over_budget; m_lookahead.watch_rebuilds += l.watch_rebuilds;
+            m_lookahead.gates_before = arena::query_cost::add(m_lookahead.gates_before, l.gates_before);
+            m_lookahead.gates_after = arena::query_cost::add(m_lookahead.gates_after, l.gates_after);
+            m_lookahead.freed = arena::query_cost::add(m_lookahead.freed, l.freed);
+            m_lookahead.created = arena::query_cost::add(m_lookahead.created, l.created);
+        }
     }
 };
 
+inline dependent_expr_simplifier* mk_arena_pipeline_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s) {
+    return alloc(solve_eqs_arena_simplifier, m, p, s, true);
+}
+
 Z3_ADD_SIMPLIFIER(solve_eqs_arena, "solve-eqs-arena", "propagate asserted equations using arena nodes.",
                   alloc(solve_eqs_arena_simplifier, m, p, s));
+Z3_ADD_SIMPLIFIER(arena_pipeline, "arena-pipeline", "normalize, solve equations and share ground goals in one arena.",
+                  mk_arena_pipeline_simplifier(m, p, s));

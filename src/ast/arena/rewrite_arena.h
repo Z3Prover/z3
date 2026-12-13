@@ -32,6 +32,7 @@ class rewrite_arena {
     friend class rewrite_builder;
     friend class arena_rewriter;
     friend class lookahead_rewriter;
+    friend class query_lookahead;
     struct node_limit {};
     size_t exchange_node_limit(size_t limit);
     struct imp;
@@ -85,7 +86,7 @@ public:
         uint64_t query_visits = 0, signature_visits = 0;
         uint64_t ancestor_visits = 0, child_version_entries = 0, snapshots = 0;
         uint64_t normalization_visits = 0;
-        uint64_t peak_nodes = 0, peak_undo_bytes = 0, peak_history_bytes = 0;
+        uint64_t peak_nodes = 0, peak_query_nodes = 0, peak_undo_bytes = 0, peak_history_bytes = 0;
     };
 
     struct use { node_id parent; unsigned index; };

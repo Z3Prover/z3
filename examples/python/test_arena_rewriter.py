@@ -36,6 +36,225 @@ ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class ArenaRewriterTests(unittest.TestCase):
+    def test_query_owned_lookahead(self):
+        for proofs in (False, True):
+            for shared in (False, True):
+                with self.subTest(proofs=proofs, shared=shared):
+                    ctx = z3.Context(proof=proofs)
+                    x, y, z = z3.BitVecs("query_x query_y query_z", 8, ctx)
+                    bound = z3.BitVec("query_bound", 4, ctx)
+                    low = z3.Extract(3, 0, x + y)
+                    narrow = z3.Extract(3, 0, x) + z3.Extract(3, 0, y)
+                    source, expected = z3.ULT(low, bound), z3.Not(z3.ULE(bound, narrow))
+                    baseline = z3.Not(z3.ULE(bound, low))
+                    pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_query_lookahead=True,
+                                       arena_lookahead=True, arena_check=True, arena_hash_consing=shared)
+                    goal = z3.Goal(proofs=proofs, ctx=ctx)
+                    goal.add(source)
+                    result = pipeline(goal)
+                    self.assertTrue(result[0][0].eq(expected))
+                    fresh = pipeline(result[0])
+                    self.assertTrue(fresh[0][0].eq(expected))
+                    solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    solver.add(source)
+                    self.assertEqual(solver.check(), z3.sat)
+                    self.assertTrue(z3.is_true(solver.model().eval(source, model_completion=True)))
+                    stats = dict(iter(solver.statistics()))
+                    self.assertEqual(stats["arena-pipeline.lookahead-accepted"], 1)
+                    self.assertEqual(stats["arena-pipeline.lookahead-completed"], 1)
+                    self.assertLess(stats["arena-pipeline.lookahead-gates-after"],
+                                    stats["arena-pipeline.lookahead-gates-before"])
+
+                    retained = z3.UGT(x + y, z)
+                    goal.add(retained)
+                    result = pipeline(goal)
+                    self.assertEqual(len(result[0]), 2)
+                    self.assertTrue(result[0][0].eq(baseline) and result[0][1].eq(z3.Not(z3.ULE(x + y, z))))
+                    solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    solver.add(source, retained)
+                    self.assertEqual(solver.check(), z3.sat)
+                    stats = dict(iter(solver.statistics()))
+                    self.assertEqual(stats.get("arena-pipeline.lookahead-accepted", 0), 0)
+                    self.assertGreater(stats["arena-pipeline.lookahead-rejected"], 0)
+
+                    w = z3.BitVec("query_definition", 4, ctx)
+                    original = [w == low, z3.ULT(w, bound), z3.Not(expected)]
+                    unsat = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    unsat.add(*original)
+                    self.assertEqual(unsat.check(), z3.unsat)
+                    if proofs:
+                        self.assertIsNotNone(unsat.proof())
+                    else:
+                        unsat = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                        unsat.set(unsat_core=True)
+                        labels = z3.Bools("query_definition_label query_positive_label query_negative_label", ctx)
+                        for formula, label in zip(original, labels):
+                            unsat.assert_and_track(formula, label)
+                        self.assertEqual(unsat.check(), z3.unsat)
+                        self.assertEqual({label.decl().name() for label in unsat.unsat_core()},
+                                         {label.decl().name() for label in labels})
+
+    def test_query_lookahead_limits_and_circuit_metrics(self):
+        ctx = z3.Context()
+        x, y = z3.BitVecs("query_metrics_x query_metrics_y", 8, ctx)
+        bound = z3.BitVec("query_metrics_bound", 4, ctx)
+        source = z3.ULT(z3.Extract(3, 0, x + y), bound)
+        expected = z3.Not(z3.ULE(bound, z3.Extract(3, 0, x) + z3.Extract(3, 0, y)))
+        for key, value in (("arena_query_lookahead_max_trials", 0),
+                           ("arena_query_lookahead_max_query_nodes", 1),
+                           ("arena_lookahead_max_nodes", 1)):
+            solver = z3.Then(z3.With(z3.Tactic("arena-pipeline", ctx), arena_query_lookahead=True,
+                                     arena_check=True, **{key: value}), z3.Tactic("smt", ctx)).solver()
+            solver.add(source)
+            self.assertEqual(solver.check(), z3.sat)
+            stats = dict(iter(solver.statistics()))
+            self.assertEqual(stats["arena-pipeline.lookahead-trial-limit"], 1)
+            self.assertEqual(stats.get("arena-pipeline.lookahead-accepted", 0), 0)
+        pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_query_lookahead=True,
+                           arena_query_lookahead_max_trials=1, arena_check=True)
+        goal = z3.Goal(ctx=ctx)
+        goal.add(source)
+        result = pipeline(goal)
+        self.assertTrue(result[0][0].eq(expected))
+        solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+        solver.add(source)
+        self.assertEqual(solver.check(), z3.sat)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats["arena-pipeline.lookahead-trial-limit"], 1)
+        self.assertEqual(stats["arena-pipeline.lookahead-accepted"], 1)
+        baseline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_check=True)(goal)[0]
+        before = BENCH.bitblast_metrics(z3, baseline, 5)
+        after = BENCH.bitblast_metrics(z3, result[0], 5)
+        self.assertEqual(before["status"], "ok")
+        self.assertEqual(after["status"], "ok")
+        self.assertGreater(before["clauses"], 0)
+        self.assertGreater(after["clauses"], 0)
+        metrics = {phase: {key: data[key] for key in ("nodes", "edges", "clauses", "literals")}
+                   for phase, data in (("before", before), ("after", after))}
+        print("query lookahead circuit/CNF:", json.dumps(metrics, sort_keys=True))
+
+    def test_query_lookahead_frozen_prefix(self):
+        ctx = z3.Context()
+        x, y, z = z3.BitVecs("query_prefix_x query_prefix_y query_prefix_z", 8, ctx)
+        bound = z3.BitVec("query_prefix_bound", 4, ctx)
+        retained = z3.UGT(x + y, z)
+        source = z3.ULT(z3.Extract(3, 0, x + y), bound)
+        narrow = z3.Extract(3, 0, x) + z3.Extract(3, 0, y)
+        simplify = z3.Simplifier("arena-pipeline", ctx).using_params(arena_query_lookahead=True,
+                                                                   arena_lookahead=True, arena_check=True)
+        solver = simplify.add(z3.Solver(ctx=ctx))
+        solver.add(retained)
+        self.assertEqual(solver.check(), z3.sat)
+        solver.add(source)
+        self.assertEqual(solver.check(), z3.sat)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats.get("arena-pipeline.lookahead-accepted", 0), 0)
+        self.assertGreater(stats["arena-pipeline.lookahead-rejected"], 0)
+        self.assertTrue(all(z3.is_true(solver.model().eval(f, model_completion=True)) for f in (retained, source)))
+        solver.push()
+        solver.add(z3.Not(z3.ULT(narrow, bound)))
+        self.assertEqual(solver.check(), z3.unsat)
+        solver.pop()
+        self.assertEqual(solver.check(), z3.sat)
+
+    def test_goal_owned_pipeline(self):
+        for proofs in (False, True):
+            for shared in (False, True):
+                with self.subTest(proofs=proofs, shared=shared):
+                    ctx = z3.Context(proof=proofs)
+                    a, b, c, d, w, v = z3.BitVecs("pipeline_a pipeline_b pipeline_c pipeline_d pipeline_w pipeline_v", 8, ctx)
+                    predicate = z3.Function("pipeline_p", z3.BitVecSort(8, ctx), z3.BoolSort(ctx))
+                    declarations = {variable.decl().name(): variable for variable in (a, b, c, d, w, v)}
+                    declarations["pipeline_p"] = predicate
+                    original = z3.parse_smt2_string("""
+                        (assert (= pipeline_w pipeline_v))
+                        (assert (= pipeline_v (bvadd pipeline_a pipeline_b)))
+                        (assert (pipeline_p (bvadd pipeline_w pipeline_c)))
+                        (assert (pipeline_p (bvadd pipeline_a pipeline_b pipeline_d)))
+                    """, decls=declarations, ctx=ctx)
+                    pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_check=True,
+                                       arena_hash_consing=shared)
+                    goal = z3.Goal(proofs=proofs, ctx=ctx)
+                    goal.add(original)
+                    result = pipeline(goal)
+                    self.assertEqual(len(result), 1)
+                    self.assertEqual(len(result[0]), 2)
+                    for expected in (predicate((a + b) + c), predicate((a + b) + d)):
+                        self.assertTrue(any(formula.eq(expected) for formula in result[0]))
+                    solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    solver.add(original)
+                    self.assertEqual(solver.check(), z3.sat)
+                    model = solver.model()
+                    self.assertTrue(all(z3.is_true(model.eval(formula, model_completion=True)) for formula in original))
+                    stats = dict(iter(solver.statistics()))
+                    self.assertEqual(stats["arena-pipeline.imports"], len(original))
+                    self.assertEqual(stats["arena-pipeline.sharing-completed"], 1)
+                    self.assertGreater(stats["arena-pipeline.sharing-steps"], 0)
+                    self.assertGreater(stats["arena-pipeline.materializations"], 0)
+                    self.assertGreater(stats["arena-pipeline.peak-query-nodes"], 0)
+
+                    contradiction = z3.Not(predicate(a + b + c))
+                    unsat = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    unsat.add(*original, contradiction)
+                    self.assertEqual(unsat.check(), z3.unsat)
+                    if proofs:
+                        self.assertIsNotNone(unsat.proof())
+                    else:
+                        tracked = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                        tracked.set(unsat_core=True)
+                        labels = z3.Bools("pipeline_l0 pipeline_l1 pipeline_l2 pipeline_l3 pipeline_l4", ctx)
+                        for formula, label in zip(list(original) + [contradiction], labels):
+                            tracked.assert_and_track(formula, label)
+                        self.assertEqual(tracked.check(), z3.unsat)
+                        core = {label.decl().name() for label in tracked.unsat_core()}
+                        self.assertLessEqual({"pipeline_l0", "pipeline_l1", "pipeline_l2", "pipeline_l4"}, core)
+                        self.assertLessEqual(core, {label.decl().name() for label in labels})
+
+    def test_pipeline_admission_and_trial_limit(self):
+        ctx = z3.Context()
+        x = z3.Int("pipeline_x", ctx)
+        bound = z3.Int("pipeline_bound", ctx)
+        quantified = z3.ForAll([bound], bound + 1 > bound)
+        goal = z3.Goal(ctx=ctx)
+        goal.add(x + 0 == 3, quantified)
+        result = z3.With(z3.Tactic("arena-pipeline", ctx), arena_check=True)(goal)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(len(result[0]), len(goal))
+        self.assertTrue(all(result[0][i].eq(goal[i]) for i in range(len(goal))))
+        solver = z3.Then(z3.Tactic("arena-pipeline", ctx), z3.Tactic("smt", ctx)).solver()
+        solver.add(*goal)
+        self.assertEqual(solver.check(), z3.sat)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats["arena-pipeline.skipped"], 1)
+        self.assertEqual(stats.get("arena-pipeline.imports", 0), 0)
+
+        solver = z3.Then(z3.With(z3.Tactic("arena-pipeline", ctx), arena_max_trials=0,
+                                 arena_check=True), z3.Tactic("smt", ctx)).solver()
+        solver.add(x == 3, x > 0)
+        self.assertEqual(solver.check(), z3.sat)
+        self.assertEqual(solver.model().eval(x).as_long(), 3)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats["arena-pipeline.sharing-trial-limit"], 1)
+        self.assertEqual(stats.get("arena-pipeline.sharing-completed", 0), 0)
+        self.assertEqual(stats.get("arena-pipeline.sharing-trials", 0), 0)
+
+    def test_pipeline_incremental_simplifier(self):
+        ctx = z3.Context()
+        x, y = z3.Ints("pipeline_incremental_x pipeline_incremental_y", ctx)
+        simplify = z3.Simplifier("arena-pipeline", ctx).using_params(arena_check=True)
+        solver = simplify.add(z3.Solver(ctx=ctx))
+        solver.add(x == y + 1, y == 3)
+        self.assertEqual(solver.check(), z3.sat)
+        self.assertEqual(solver.model().eval(x).as_long(), 4)
+        solver.push()
+        solver.add(x != 4)
+        self.assertEqual(solver.check(), z3.unsat)
+        solver.pop()
+        self.assertEqual(solver.check(), z3.sat)
+        self.assertEqual(solver.model().eval(x).as_long(), 4)
+        solver.add(y > 3)
+        self.assertEqual(solver.check(), z3.unsat)
+
     def test_strict_native_admission(self):
         executable = ROOT / "build" / ("test-z3.exe" if os.name == "nt" else "test-z3")
         if not executable.is_file():

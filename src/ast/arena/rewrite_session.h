@@ -12,7 +12,9 @@ namespace arena {
 
 // Ground, unconditional transformations. The AST facade remains context-sensitive.
 class rewrite_session {
-    rewrite_arena m_arena;
+    friend class solve_eqs_arena;
+    scoped_ptr<rewrite_arena> m_owned_arena;
+    rewrite_arena& m_arena;
     rewrite_builder m_builder;
     rewrite_arena_bridge m_bridge;
     expr_ref_vector m_inputs;
@@ -24,6 +26,8 @@ class rewrite_session {
     template<typename Visit> void for_each_postorder(Visit&& visit) const;
     vector<node_id> postorder() const;
     bool private_store(node_id n);
+    // Compression-only view over the goal owner's existing roots.
+    rewrite_session(rewrite_arena& arena, params_ref const& params);
 public:
     enum class compression_status { complete, trial_limit };
     struct cost {

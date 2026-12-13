@@ -6,6 +6,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 #include "ast/ast.h"
 #include "ast/arena/rewrite_arena.h"
+#include "ast/arena/query_lookahead.h"
 #include "util/params.h"
 #include <functional>
 
@@ -29,6 +30,7 @@ class arena_rewriter {
     void check_state() const;
     void normalize_query(std::function<void()> const& step,
                          std::function<bool(rewrite_arena::node_id)> const& extra = {});
+    query_lookahead::result lookahead_query(std::function<void()> const& step, unsigned_vector const& frozen = {});
 public:
     explicit arena_rewriter(ast_manager& m, params_ref const& params = params_ref());
     explicit arena_rewriter(rewrite_arena& arena, params_ref const& params = params_ref());

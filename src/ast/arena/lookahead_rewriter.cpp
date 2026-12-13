@@ -3,6 +3,7 @@ Copyright (c) 2026 Microsoft Corporation
 
 --*/
 #include "ast/arena/lookahead_rewriter.h"
+#include "ast/arena/query_view.h"
 #include <algorithm>
 #include <map>
 #include <tuple>
@@ -15,8 +16,8 @@ bool lookahead_rewriter::cost::operator<(cost const& other) const {
 
 lookahead_rewriter::cost lookahead_rewriter::measure(node_id root, node_set* frontier,
         svector<unsigned>* shape, ast_ref_vector* declarations) {
-    auto add = [](uint64_t x, uint64_t y) { return x > UINT64_MAX - y ? UINT64_MAX : x + y; };
-    auto mul = [](uint64_t x, uint64_t y) { return y && x > UINT64_MAX / y ? UINT64_MAX : x * y; };
+    auto add = query_cost::add;
+    auto mul = query_cost::mul;
     struct signature {
         unsigned kind, payload;
         vector<unsigned> children;

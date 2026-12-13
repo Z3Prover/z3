@@ -124,7 +124,8 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     void register_plugin(rewriter_plugin* p) { register_plugin(p, plugins); }
     void register_certified_plugin(certified_rewriter_plugin* p) { register_plugin(p, certified_plugins); }
     br_status reduce(node_id n, node_id& result, symbol& rule, proof_trace* trace = nullptr, unsigned* reason = nullptr) {
-        if (params.get_bool("arena_lookahead", false) && arena.get_kind(n) == AST_APP) {
+        if (params.get_bool("arena_lookahead", false) && !params.get_bool("arena_query_lookahead", false) &&
+            arena.get_kind(n) == AST_APP) {
             if (auto* plugin = get_plugin(arena.get_decl(n)->get_family_id())) {
                 unsigned justification = proof_trace::none;
                 if (lookahead.select(n, *plugin, *this, result, rule, trace, justification)) {
@@ -653,6 +654,14 @@ arena_rewriter::~arena_rewriter() = default;
 bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) { return m_imp->reduce(n, result, rule) != BR_FAILED; }
 void arena_rewriter::prepare_plugins() { m_imp->prepare_plugins(); }
 void arena_rewriter::check_state() const { m_imp->check_state(); }
+query_lookahead::result arena_rewriter::lookahead_query(std::function<void()> const& step, unsigned_vector const& frozen) {
+    check_state();
+    auto result = query_lookahead::run(m_imp->b, m_imp->params,
+        [&](family_id family) { return m_imp->get_plugin(family); },
+        [&](std::function<void()> const& charge) { normalize_query(charge); }, step, frozen);
+    check_state();
+    return result;
+}
 void arena_rewriter::normalize_query(std::function<void()> const& step,
                                      std::function<bool(node_id)> const& extra) {
     check_state();
@@ -767,6 +776,10 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     r.insert("arena_lookahead_max_steps", CPK_UINT, "maximum normalization visits per lookahead trial", "64");
     r.insert("arena_lookahead_max_nodes", CPK_UINT, "maximum additional live arena nodes per trial", "256");
     r.insert("arena_lookahead_max_depth", CPK_UINT, "maximum new-node nesting and rewrite depth per trial", "16");
+    r.insert("arena_query_lookahead", CPK_BOOL, "enable whole-query result/user chains in arena-pipeline (suppresses local lookahead)", "false");
+    r.insert("arena_query_lookahead_max_trials", CPK_UINT, "maximum whole-query candidate probes per pipeline call", "128");
+    r.insert("arena_query_lookahead_max_depth", CPK_UINT, "maximum whole-query candidate chain length (capped at 16)", "2");
+    r.insert("arena_query_lookahead_max_query_nodes", CPK_UINT, "maximum live/retained node entries in whole-query lookahead snapshots", "4096");
 }
 void arena_rewriter::set_flat_and_or(bool f) { m_imp->reset_cache(); m_imp->flat_and_or = f; m_imp->update_basic(); }
 void arena_rewriter::set_order_eq(bool f) { m_imp->reset_cache(); m_imp->order_eq = f; m_imp->update_basic(); }
@@ -778,6 +791,7 @@ void arena_rewriter::collect_statistics(::statistics& st) const {
     auto add = [&](char const* name, uint64_t value) { st.update(name, static_cast<double>(value)); };
     add("arena.allocations", c.allocations);
     add("arena.peak-nodes", c.peak_nodes);
+    add("arena.peak-query-nodes", c.peak_query_nodes);
     add("arena.peak-undo-bytes", c.peak_undo_bytes);
     add("arena.peak-history-bytes", c.peak_history_bytes);
     add("arena.ancestor-visits", c.ancestor_visits);

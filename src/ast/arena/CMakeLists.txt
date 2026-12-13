@@ -24,6 +24,8 @@ z3_add_component(arena
     generated/Z3_Arena_Protocol.c
     proof_trace.cpp
     pb_rewriter.cpp
+    query_view.cpp
+    query_lookahead.cpp
     quantifier_rewriter.cpp
     recfun_rewriter.cpp
     rewrite_builder.cpp

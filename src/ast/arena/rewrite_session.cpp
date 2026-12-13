@@ -27,9 +27,14 @@ public:
 }
 
 rewrite_session::rewrite_session(ast_manager& m, params_ref const& p):
-    m_arena(m), m_builder(m_arena, p), m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p) {
+    m_owned_arena(alloc(rewrite_arena, m)), m_arena(*m_owned_arena), m_builder(m_arena, p),
+    m_bridge(m_arena), m_inputs(m), m_rewriter(m_arena, p), m_params(p) {
     m_arena.set_statistics(&m_statistics);
 }
+
+rewrite_session::rewrite_session(rewrite_arena& arena, params_ref const& p):
+    m_arena(arena), m_builder(arena, p), m_bridge(arena), m_inputs(m_builder.m),
+    m_rewriter(arena, p), m_params(p) {}
 
 unsigned rewrite_session::add_root(expr* term) {
     if (!term || !is_ground(term) || has_quantifiers(term))
@@ -105,12 +110,7 @@ bool rewrite_session::cost::operator<(cost const& other) const {
 }
 
 rewrite_session::cost rewrite_session::measure() const {
-    auto add = [](uint64_t x, uint64_t y) {
-        return x > UINT64_MAX - y ? UINT64_MAX : x + y;
-    };
-    auto mul = [](uint64_t x, uint64_t y) {
-        return y && x > UINT64_MAX / y ? UINT64_MAX : x * y;
-    };
+    auto add = query_cost::add;
     using key = std::pair<unsigned, std::vector<unsigned>>;
     std::map<key, unsigned> canonical;
     u_map<unsigned> ids;
@@ -124,12 +124,8 @@ rewrite_session::cost rewrite_session::measure() const {
         if (!fresh) return;
         ++result.nodes;
         unsigned arity = m_arena.num_args(n);
-        result.edges += arity;
-        if (arity > 1 && (m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL))) {
-            uint64_t width = m_builder.bv.get_bv_size(m_arena.get_sort(n));
-            result.bv_gates = add(result.bv_gates,
-                mul(mul(arity - 1, width), m_builder.is_bv(n, OP_BMUL) ? width : 1));
-        }
+        result.edges = add(result.edges, arity);
+        result.bv_gates = add(result.bv_gates, query_cost::weight(m_builder, m_arena.get_decl(n), arity, true));
     });
     return result;
 }

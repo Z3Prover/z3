@@ -234,6 +234,7 @@ struct rewrite_arena::imp {
             if (increase) {
                 unsigned index = reachable.size();
                 reachable.push_back(current);
+                if (stats) stats->peak_query_nodes = std::max<uint64_t>(stats->peak_query_nodes, reachable.size());
                 n.query_index = index;
             }
             else {
