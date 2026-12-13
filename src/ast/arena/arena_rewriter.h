@@ -26,6 +26,7 @@ class arena_rewriter {
     scoped_ptr<imp> m_imp;
     bool reduce_node(rewrite_arena::node_id n, rewrite_arena::node_id& result, symbol& rule);
     void prepare_plugins();
+    void check_state() const;
     void normalize_query(std::function<void()> const& step,
                          std::function<bool(rewrite_arena::node_id)> const& extra = {});
 public:

@@ -25,6 +25,7 @@ class rewrite_session {
     vector<node_id> postorder() const;
     bool private_store(node_id n);
 public:
+    enum class compression_status { complete, trial_limit };
     struct cost {
         uint64_t bv_gates = 0, nodes = 0, edges = 0;
         bool operator<(cost const& other) const;
@@ -34,11 +35,15 @@ public:
     explicit rewrite_session(ast_manager& m, params_ref const& params = params_ref());
     void enable_admission_log() { m_arena.enable_admission_log(); }
     unsigned add_root(expr* term);
-    void remove_root(unsigned slot) { m_arena.remove_root(slot); }
-    void push() { m_arena.push(); }
-    void pop(unsigned n = 1) { m_arena.pop(n); m_inputs.shrink(m_arena.num_root_slots()); }
+    void remove_root(unsigned slot) { m_arena.remove_root(slot); m_rewriter.check_state(); }
+    void push() { m_rewriter.check_state(); m_arena.push(); }
+    void pop(unsigned n = 1) {
+        m_arena.pop(n);
+        m_inputs.shrink(m_arena.num_root_slots());
+        m_rewriter.check_state();
+    }
     void rewrite();
-    void compress_bv();
+    compression_status compress_bv();
     expr_ref export_root(unsigned slot) { return m_bridge.export_expr(m_arena.root(slot)); }
     proof_ref proof(unsigned slot);
     cost measure() const;

@@ -99,10 +99,13 @@ node_id basic_rewriter::equality(node_id x, node_id y) {
 }
 
 bool basic_rewriter::single_use(node_id n) const {
-    if (b.a.query_uses(n) > 1) return false;
     n = b.a.find(n);
+    if (b.a.query_uses(n) > 1 || !b.can_flatten(n)) return false;
     for (unsigned i = 0; i < b.a.num_root_slots(); ++i)
         if (b.a.root(i) == n) return false;
+    // Dormant users do not veto a rooted query; rootless facade candidates
+    // still need the physical-use fallback and shared-result guard above.
+    if (b.a.query_uses(n)) return true;
     unsigned count = 0;
     for (auto const& use : b.a.uses(n)) {
         (void)use;

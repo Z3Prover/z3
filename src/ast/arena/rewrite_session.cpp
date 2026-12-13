@@ -34,9 +34,11 @@ rewrite_session::rewrite_session(ast_manager& m, params_ref const& p):
 unsigned rewrite_session::add_root(expr* term) {
     if (!term || !is_ground(term) || has_quantifiers(term))
         throw std::invalid_argument("arena sessions require ground, quantifier-free terms");
+    m_rewriter.check_state();
     trial scope(m_arena);
     auto id = m_bridge.import_expr(term);
     auto root = m_arena.add_root(id);
+    m_rewriter.check_state();
     m_inputs.push_back(term);
     scope.commit();
     return root;
@@ -151,11 +153,13 @@ bool rewrite_session::private_store(node_id n) {
     return true;
 }
 
-void rewrite_session::compress_bv() {
+rewrite_session::compression_status rewrite_session::compress_bv() {
+    m_rewriter.check_state();
     trial session(m_arena);
     m_steps = m_trials = 0;
     struct pair { node_id x, y; func_decl* decl; };
     unsigned max_trials = m_params.get_uint("arena_max_trials", 128);
+    auto status = compression_status::trial_limit;
     while (m_trials < max_trials) {
         cost best_cost = measure();
         pair best{};
@@ -182,12 +186,13 @@ void rewrite_session::compress_bv() {
             }
             return changed;
         };
+        bool exhausted = false;
         for (auto n : nodes) {
-            if (m_trials >= max_trials) break;
             if (!(m_builder.is_bv(n, OP_BADD) || m_builder.is_bv(n, OP_BMUL))) continue;
             auto args = m_builder.copy_args(n);
-            for (unsigned i = 0; i < args.size() && m_trials < max_trials; ++i) {
-                for (unsigned j = i + 1; j < args.size() && m_trials < max_trials; ++j) {
+            for (unsigned i = 0; i < args.size() && !exhausted; ++i) {
+                for (unsigned j = i + 1; j < args.size(); ++j) {
+                    if (m_trials == max_trials) { exhausted = true; break; }
                     if (!m_builder.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                     ++m_trials;
                     trial candidate(m_arena);
@@ -198,15 +203,22 @@ void rewrite_session::compress_bv() {
                     }
                 }
             }
+            if (exhausted) break;
         }
-        if (!best.decl) break;
+        m_rewriter.check_state();
+        if (!best.decl) {
+            status = exhausted ? compression_status::trial_limit : compression_status::complete;
+            break;
+        }
         step();
         trial candidate(m_arena);
         if (!apply(best) || !(measure() == best_cost))
             throw std::logic_error("arena candidate changed during replay");
+        m_rewriter.check_state();
         candidate.commit();
     }
     session.commit();
+    return status;
 }
 
 }

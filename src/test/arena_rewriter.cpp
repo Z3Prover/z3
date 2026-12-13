@@ -629,12 +629,14 @@ static void bounded_lookahead(bool hash_consing = false) {
         expr_ref zero(bv.mk_numeral(rational(0), 4), m);
         expr_ref high(bv.mk_concat(zero, x), m), low(bv.mk_concat(y, zero), m);
         expr_ref source(bv.mk_bv_and(high, low), m);
+        params_ref checked(enabled);
+        checked.set_bool("arena_check", true);
         bool interrupted = false;
         for (unsigned budget = 10; budget <= 800 && !interrupted; budget += 10) {
             rewrite_arena a(m); rewrite_arena_bridge bridge(a);
             auto root = bridge.import_expr(source);
             auto nodes = a.num_nodes(), undo = a.num_undo_records();
-            arena_rewriter rw(a, enabled);
+            arena_rewriter rw(a, checked);
             expr_ref output(m); proof_ref proof(m);
             bool canceled = false;
             {
@@ -645,7 +647,7 @@ static void bounded_lookahead(bool hash_consing = false) {
             if (!canceled) continue;
             interrupted = lookahead_stat(rw, "arena-lookahead.tried") > 0;
             ENSURE(output == source && !proof && rw.get_cache_size() == 0);
-            ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo && a.check_invariant());
+            ENSURE(a.num_nodes() == nodes && a.num_undo_records() == undo && a.check_invariant() && a.check_query_state());
             rw(source, output, proof);
             ENSURE(bv.is_zero(output) && bridge.export_expr(root) == source);
         }
@@ -2827,6 +2829,74 @@ static void check_session_proof(ast_manager& m, proof* p, expr* before, expr* af
     for (auto* condition : conditions) valid(m, condition);
 }
 
+static void session_ite_privacy() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool hash_consing : {false, true}) for (bool checking : {false, true}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", hash_consing);
+        params.set_bool("arena_check", checking);
+        sort_ref s(m.mk_uninterpreted_sort(symbol("session-ite-sort")), m);
+        expr_ref c(m.mk_const("session-ite-c", m.mk_bool_sort()), m);
+        expr_ref d(m.mk_const("session-ite-d", m.mk_bool_sort()), m);
+        expr_ref x(m.mk_const("session-ite-x", s), m), y(m.mk_const("session-ite-y", s), m);
+        expr_ref inner(m.mk_ite(d, x, y), m), source(m.mk_ite(c, inner, y), m);
+        expr_ref condition(m.mk_and(c, d), m), expected(m.mk_ite(condition, x, y), m);
+        func_decl_ref predicate(m.mk_func_decl(symbol("session-ite-p"), s, m.mk_bool_sort()), m);
+        func_decl_ref repeated(m.mk_func_decl(symbol("session-ite-pair"), s, s, m.mk_bool_sort()), m);
+        expr_ref held(m.mk_app(predicate, inner.get()), m);
+        expr_ref held_twice(m.mk_app(repeated, inner.get(), inner.get()), m);
+        arena::rewrite_session fresh(m, params);
+        auto fresh_root = fresh.add_root(source);
+        fresh.rewrite();
+        ENSURE(fresh.export_root(fresh_root) == expected);
+        for (expr* user : {held.get(), held_twice.get()}) {
+            arena::rewrite_session session(m, params);
+            auto root = session.add_root(source), shared = session.add_root(user);
+            session.rewrite();
+            ENSURE(session.export_root(root) == source);
+            session.push();
+            session.remove_root(shared);
+            session.push();
+            session.add_root(user);
+            session.rewrite();
+            ENSURE(session.export_root(root) == source);
+            session.pop();
+            session.rewrite();
+            ENSURE(session.export_root(root) == fresh.export_root(fresh_root));
+            if (m.proofs_enabled()) check_session_proof(m, session.proof(root), source, expected);
+            session.pop();
+            ENSURE(session.export_root(root) == source && session.export_root(shared) == user);
+            session.push();
+            session.remove_root(shared);
+            session.rewrite();
+            ENSURE(session.export_root(root) == expected && session.arena().check_invariant());
+            session.pop();
+        }
+        expr_ref w(m.mk_const("session-ite-w", s), m);
+        expr_ref definition(m.mk_eq(w, inner), m), assertion(m.mk_app(predicate, source.get()), m);
+        expr_ref result(m.mk_app(predicate, expected.get()), m);
+        arena::solve_eqs_arena equations(m, params);
+        equations.set_policy(w, arena::solve_eqs_arena::policy::must);
+        equations.assert_expr(assertion);
+        equations.assert_expr(definition);
+        equations.reduce();
+        ENSURE(equations.read(0).fml() == result && equations.read(1).fml() == definition);
+
+        expr_ref trivial(m.mk_ite(m.mk_true(), x, x), m);
+        expr_ref unsimplified_inner(m.mk_ite(d, trivial, y), m);
+        expr_ref unsimplified(m.mk_ite(c, unsimplified_inner, y), m);
+        expr_ref other(m.mk_app(predicate, unsimplified_inner.get()), m);
+        expr* roots[] = {unsimplified, other};
+        arena_rewriter facade(m, params);
+        facade.set_query_roots(2, roots);
+        expr_ref normalized(m);
+        facade(unsimplified, normalized);
+        ENSURE(normalized == source);
+        valid(m, m.mk_eq(unsimplified, normalized));
+    }
+}
+
 static void persistent_sessions() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
@@ -2970,6 +3040,7 @@ static int64_t session_solve_us(ast_manager& m, expr* one, expr* two) {
 }
 
 static void session_bv_compression(bool prefix) {
+    using status = arena::rewrite_session::compression_status;
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
         ast_manager m(ast_config{mode});
         reg_decl_plugins(m);
@@ -2983,11 +3054,13 @@ static void session_bv_compression(bool prefix) {
         expr_ref left(bv.mk_bv_add(left_args), m), right(bv.mk_bv_add(right_args), m);
         func_decl_ref f(m.mk_func_decl(symbol("compress-f"), s, m.mk_bool_sort()), m);
         expr_ref one(m.mk_app(f, left.get()), m), two(m.mk_app(f, right.get()), m);
-        arena::rewrite_session session(m);
+        params_ref checks;
+        checks.set_bool("arena_check", true);
+        arena::rewrite_session session(m, checks);
         auto r0 = session.add_root(one), r1 = session.add_root(two);
         auto before = session.measure();
         session.push();
-        session.compress_bv();
+        ENSURE(session.compress_bv() == status::complete);
         auto after = session.measure();
         ENSURE(after.bv_gates == 24 && before.bv_gates == 32 && after < before);
         expr_ref result0 = session.export_root(r0), result1 = session.export_root(r1);
@@ -2998,30 +3071,45 @@ static void session_bv_compression(bool prefix) {
             check_session_proof(m, session.proof(r1), two, result1);
         }
         auto nodes = session.arena().num_nodes(), undo = session.arena().num_undo_records();
-        session.compress_bv();
+        ENSURE(session.compress_bv() == status::complete);
         ENSURE(session.measure() == after && session.arena().num_nodes() == nodes);
         ENSURE(session.arena().num_undo_records() == undo);
         session.pop();
         ENSURE(session.measure() == before && session.export_root(r0) == one);
         ENSURE(session.arena().check_invariant());
 
-        params_ref one_trial;
+        params_ref one_trial(checks);
         unsigned trial_limit = prefix ? 1 : 2;
         one_trial.set_uint("arena_max_trials", trial_limit);
         arena::rewrite_session bounded(m, one_trial);
         bounded.add_root(one); bounded.add_root(two);
-        bounded.compress_bv();
+        ENSURE(bounded.compress_bv() == status::trial_limit);
         ENSURE(bounded.measure() < before && bounded.num_trials() == trial_limit);
         one_trial.set_uint("arena_max_trials", 0);
         arena::rewrite_session no_trials(m, one_trial);
         auto unchanged = no_trials.add_root(one);
         no_trials.add_root(two);
-        no_trials.compress_bv();
+        ENSURE(no_trials.compress_bv() == status::trial_limit);
         ENSURE(no_trials.measure() == before && no_trials.export_root(unchanged) == one);
+
+        for (unsigned limit : {2u, 3u}) {
+            params_ref exact(checks);
+            exact.set_uint("arena_max_trials", limit);
+            arena::rewrite_session single(m, exact);
+            auto root = single.add_root(one);
+            ENSURE(single.compress_bv() == (limit == 3 ? status::complete : status::trial_limit));
+            ENSURE(single.num_trials() == limit && single.export_root(root) == one);
+        }
+        params_ref full_pass(checks);
+        full_pass.set_uint("arena_max_trials", 6);
+        arena::rewrite_session improved(m, full_pass);
+        improved.add_root(one); improved.add_root(two);
+        ENSURE(improved.compress_bv() == status::trial_limit && improved.measure() == after);
+        ENSURE(improved.compress_bv() == status::complete && improved.measure() == after);
 
         bool interrupted_trial = false;
         for (unsigned budget = 20; budget <= 400 && !interrupted_trial; budget += 20) {
-            arena::rewrite_session canceled(m);
+            arena::rewrite_session canceled(m, checks);
             auto saved = canceled.add_root(one);
             canceled.add_root(two);
             auto saved_nodes = canceled.arena().num_nodes(), saved_undo = canceled.arena().num_undo_records();
@@ -3035,6 +3123,11 @@ static void session_bv_compression(bool prefix) {
                 interrupted_trial = canceled.statistics().replacements > 0;
                 ENSURE(canceled.export_root(saved) == one && canceled.measure() == before);
                 ENSURE(canceled.arena().num_nodes() == saved_nodes && canceled.arena().num_undo_records() == saved_undo);
+                ENSURE(canceled.arena().check_query_state());
+                if (interrupted_trial) {
+                    ENSURE(canceled.compress_bv() == status::complete);
+                    ENSURE(canceled.export_root(saved) == result0);
+                }
             }
         }
         ENSURE(interrupted_trial);
@@ -3046,10 +3139,30 @@ static void session_bv_compression(bool prefix) {
         state.add(dependent_expr(m, two, p1, nullptr));
         params_ref p;
         p.set_bool("arena", true);
+        p.set_bool("arena_check", true);
         scoped_ptr<dependent_expr_simplifier> simplify(mk_max_bv_sharing(m, p, state));
         simplify->reduce();
         ENSURE(state[0].fml() == result0 && state[1].fml() == result1);
         ENSURE(state[0].dep() == dependency);
+        statistics stats;
+        auto counter = [&](char const* key) {
+            for (unsigned i = 0; i < stats.size(); ++i)
+                if (std::string(stats.get_key(i)) == key) return stats.get_uint_value(i);
+            return 0u;
+        };
+        simplify->collect_statistics(stats);
+        ENSURE(counter("max-sharing-arena-completed") == 1 && counter("max-sharing-arena-trial-limit") == 0);
+        p.set_uint("arena_max_trials", 0);
+        simplify->updt_params(p);
+        simplify->reduce();
+        stats.reset();
+        simplify->collect_statistics(stats);
+        ENSURE(counter("max-sharing-arena-completed") == 1 && counter("max-sharing-arena-trial-limit") == 1);
+        ENSURE(state[0].fml() == result0 && state[1].fml() == result1);
+        simplify->reset_statistics();
+        stats.reset();
+        simplify->collect_statistics(stats);
+        ENSURE(counter("max-sharing-arena-completed") == 0 && counter("max-sharing-arena-trial-limit") == 0);
         if (m.proofs_enabled()) {
             ENSURE(m.get_fact(state[0].pr()) == result0);
             ENSURE(m.get_fact(state[1].pr()) == result1);
@@ -3798,6 +3911,7 @@ void tst_arena_rewriter() {
     bounded_lookahead();
     bounded_lookahead(true);
     lookahead_trial_isolation();
+    session_ite_privacy();
     persistent_sessions();
     session_private_store();
     session_bv_compression(false);

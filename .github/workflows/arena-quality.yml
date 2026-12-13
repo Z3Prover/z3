@@ -4,10 +4,15 @@ on:
   pull_request:
     paths:
       - 'src/ast/arena/**'
-      - 'src/tactic/core/arena_simplify_tactic.cpp'
+      - 'src/ast/simplifiers/solve_eqs_arena.h'
+      - 'src/ast/simplifiers/max_bv_sharing.*'
+      - 'src/tactic/core/arena_simplify_tactic.*'
       - 'src/test/*arena*'
-      - 'scripts/arena_admission.py'
-      - 'scripts/arena_bench.py'
+      - 'fstar/glue/arena/**'
+      - 'fstar/tools/build_arena_pilot.py'
+      - 'fstar/tools/checker_scope.py'
+      - 'arena_unit_tests/**'
+      - 'scripts/arena_*.py'
       - 'examples/python/test_arena_rewriter.py'
       - '.github/workflows/arena-quality.yml'
   workflow_dispatch:
@@ -52,6 +57,8 @@ jobs:
           Z3_LIBRARY_PATH: build
           LD_LIBRARY_PATH: build
         run: python3 -m unittest discover -s examples/python -p test_arena_rewriter.py -v
+      - name: External replay adapter regressions
+        run: python3 -m unittest discover -s arena_unit_tests -p test_external.py -v
 
   arena-sanitizers:
     name: Arena ${{ matrix.sanitizer }} sanitizer

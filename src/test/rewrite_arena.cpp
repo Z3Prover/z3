@@ -380,6 +380,7 @@ static void test_random_undo() {
         }
         ENSURE(counts.size() == a.query_nodes().size());
         for (auto const& entry : counts) ENSURE(a.query_uses({entry.m_key}) == entry.m_value);
+        ENSURE(a.check_query_state());
     };
     std::mt19937 random(17);
     for (unsigned i = 0; i < 120; ++i) {
@@ -1230,7 +1231,7 @@ static void test_query_cancellation() {
             try { change(); }
             catch (rewriter_exception const&) { canceled = true; }
         }
-        ENSURE(canceled && a.num_undo_records() == records && a.check_invariant());
+        ENSURE(canceled && a.num_undo_records() == records && a.check_invariant() && a.check_query_state());
     };
     interrupted([&] { a.add_root(top); });
     ENSURE(a.num_root_slots() == 0 && a.query_nodes().empty() && a.query_uses(x) == 0);
@@ -1241,6 +1242,60 @@ static void test_query_cancellation() {
     ENSURE(a.root(root) == top && a.query_uses(x) == 9 && a.query_uses(y) == 0);
     ENSURE(a.query_nodes().size() == reachable.size());
     for (unsigned i = 0; i < reachable.size(); ++i) ENSURE(a.query_nodes()[i] == reachable[i]);
+}
+
+static void test_query_state() {
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) {
+        ast_manager m(ast_config{mode});
+        auto* s = m.mk_bool_sort();
+        func_decl_ref f(m.mk_func_decl(symbol("query-state-pair"), s, s, s), m);
+        func_decl_ref g(m.mk_func_decl(symbol("query-state-user"), s, s), m);
+        rewrite_arena::statistics stats;
+        rewrite_arena a(m);
+        a.set_statistics(&stats);
+        auto x = a.mk_var(0, s), y = a.mk_var(1, s);
+        auto parent = a.mk_app(f, {x, x}), dormant = a.mk_app(f, {x, y});
+        auto top = a.mk_app(g, {parent});
+        a.add_root(top);
+        auto duplicate = a.add_root(top), retained = a.add_root(parent);
+        auto version = a.proof_version(top);
+        auto base = a.mark();
+        auto check = [&] {
+            auto undo = a.num_undo_records(), history = a.num_history_bytes();
+            auto records = a.num_proof_records();
+            auto asts = m.get_num_asts();
+            auto before = stats;
+            ENSURE(a.check_query_state());
+            ENSURE(a.num_undo_records() == undo && a.num_history_bytes() == history && a.num_proof_records() == records);
+            ENSURE(m.get_num_asts() == asts && stats.snapshots == before.snapshots &&
+                   stats.materializations == before.materializations && stats.query_visits == before.query_visits &&
+                   stats.representative_hops == before.representative_hops);
+        };
+        check();
+        a.remove_root(duplicate);
+        a.remove_root(retained);
+        check();
+        ENSURE(a.query_uses(x) == 2 && a.query_uses(dormant) == 0);
+        a.push();
+        a.replace(x, y);
+        check();
+        ENSURE(a.proof_version(top) != version);
+        check();
+        a.push();
+        a.replace(parent, y);
+        auto temporary = a.mk_var(99, s);
+        check();
+        a.pop();
+        check();
+        ENSURE(!a.contains(temporary) && a.mk_var(100, s) == temporary);
+        check();
+        a.pop();
+        check();
+        ENSURE(a.proof_version(top) == version);
+        a.rollback(base);
+        check();
+        ENSURE(a.query_uses(top) == 2 && a.query_uses(parent) == 2 && a.query_uses(x) == 2);
+    }
 }
 
 static void test_construction_baseline() {
@@ -1394,6 +1449,7 @@ static void test_admission_export() {
 }
 
 void tst_rewrite_arena() {
+    test_query_state();
     test_admission_export();
     test_dirty_chain(PGM_DISABLED);
     test_dirty_chain(PGM_ENABLED);

@@ -215,6 +215,8 @@ public:
     // Distinct non-null rule labels reachable in this node's equality explanation.
     svector<symbol> explain(node_id id) const;
     bool check_invariant() const;
+    // Independently recount roots and check clean versions without materialization.
+    bool check_query_state() const;
     // Enable before construction. The strict external checker admits only its
     // documented finite Bool/BV subset, never unchecked native proof leaves.
     void enable_admission_log();

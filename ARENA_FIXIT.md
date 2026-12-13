@@ -1,18 +1,17 @@
 # Arena infrastructure audit and integration roadmap
 
-Audit date: **2026-12-12**. Z3 source baseline:
+Initial audit date: **2026-12-12**. Z3 comparison baseline:
 `79bcbaa8026ce3798c76e6f0f49fd9710f314c7d` on `arena`.
+Stage 1 implementation update: based on `bd141ae4bbb0a57e161761ad18fb7b885c2f56d5`.
 SeaHorn comparison: **seahorn/sea-mlir**, pinned to
 `01c6add5864cc9c3dd24c800f358ec999aae9e67`, rather than the older reference
 used by the previous report.
 
-This is a source and checked-in evidence audit, not a new performance,
-sanitizer, F*/Pulse, or solver-validation campaign. This checkout has no
-`build` directory. Recorded results below are identified as historical
-receipts; they are not fresh executions against this HEAD. Only this document
-is changed. The previous report's obsolete reproductions, binary hashes,
-delivery diary, and references to unavailable email/PDF attachments have
-been removed. Open finding IDs F4/F8/F9 are retained for continuity.
+Historical receipts below remain separate from the fresh Stage 1 build and
+targeted native/Python validation recorded in Section 6. No fresh sanitizer,
+F*/Pulse, external-checker, or pinned corpus performance campaign was run.
+Finding IDs F4/F8/F9 are retained for continuity, with delivered contracts
+distinguished from remaining integration work.
 
 ## Assessment
 
@@ -44,7 +43,7 @@ legacy parity.
 | Storage and mutation | `src\ast\arena\rewrite_arena.h/.cpp`: 32-bit arena-local, kind-tagged handles; arity-specialized storage; occurrence-level intrusive uses; roots and query-reachable use counts; exact construction-signature lookup and optional hash-consing; replacements; push/pop and same-scope suffix rollback. Handles to rolled-back nodes must be discarded before row reuse. This is not a general equality-saturation e-graph. |
 | Versions and ownership | `rewrite_arena.cpp` (`invalidate_ancestors`, `ensure_version`, `proof_metadata`): dirty ancestors coalesce changes; immutable child-version snapshots are produced at consumption boundaries. `rewrite_arena_bridge` preserves sharing and original input versions, pins AST identities, and rolls import entries back with allocations. `assertion_bridge` maintains fresh public version IDs and deletes abandoned payloads, retaining null tombstones. |
 | Functional AST facade | `arena_rewriter::imp::ast_rewriter`: import, explicit arena traversal, binder/depth/annotation-aware memoization, binding shifts, substitution/proof/dependency context checks, exception-safe cache insertion, and export. Successful AST results can survive the arena transaction in an owning cache. `set_query_roots` supplies the original goal's sharing census; it is not a mutable, jointly costed goal session. |
-| Persistent ground rewriting | `rewrite_session`: quantifier-free, ground roots; scoped graph state; unconditional rewriting, optional private-store expansion, proof extraction, and whole-root BV compression. `arena_rewriter::normalize_query` uses changed-user/new-cone scheduling plus whole-cone completion sweeps. This is already more than repeated full-postorder rewriting. |
+| Persistent ground rewriting | `rewrite_session`: quantifier-free, ground roots; scoped graph state; unconditional rewriting, optional private-store expansion, proof extraction, and whole-root BV compression with explicit complete/trial-limit results. `arena_rewriter::normalize_query` uses changed-user/new-cone scheduling plus whole-cone completion sweeps. This is already more than repeated full-postorder rewriting. |
 | Native rule families | `arena_rewriter::imp` registers Basic, arithmetic, BV, arrays and available sequence/character/datatype/finite-domain/finite-field/finite-set/FPA/PB/recursive-function plugins. Arena binder/DER support is separate. Unsupported cases remain unchanged; there is no legacy-rule fallback. Broad registration is not complete rule or parameter coverage. |
 | Verified producers | Certified Basic/Arithmetic/BV plugins run before corresponding native reductions. Generated C and `Z3_Arena_Protocol.json` have a CMake source-byte provenance gate. Guarded producer soundness, native proof replay, lifecycle checking, and optimization quality are separate claims. See `ArenaCertified.md` for the detailed matrix. |
 | Equation solving | `solve_eqs_arena`, `solve_eqs_plugin`, and `assertion_bridge`: theory candidate extraction, occurs checks, dependency ordering/SCC cycle breaking, scoped keep/may/must policies, normalized query trials, asserted replacements, retained definitions and optional dropping. |
@@ -139,7 +138,7 @@ arena representation.
 | Path | Actual admission contract |
 |---|---|
 | `lookahead_rewriter::select` | One speculative plugin candidate plus bounded deterministic native Basic/BV followups on newly built nodes. Existing operands are an immutable frontier. It compares a structural source/result cone against both the original and ordinary normalized baseline, using estimated gates/nodes/edges. It does not price the complete query or follow selected users. |
-| `rewrite_session::compress_bv` | Bounded pair-sharing trials over reachable ground roots, currently BV addition/multiplication. Counts shared structures across roots, checks winner replay, and commits only strict lexicographic improvement. Its gate estimate prices adders/multipliers, not the broader operation set used by local lookahead or solve-eqs. |
+| `rewrite_session::compress_bv` | Bounded pair-sharing trials over reachable ground roots, currently BV addition/multiplication. Counts shared structures across roots, checks winner replay, and commits only strict lexicographic improvement. Returns `compression_status::complete` or `trial_limit`; a capped call retains admitted improvements without claiming fixpoint. Its gate estimate prices adders/multipliers, not the broader operation set used by local lookahead or solve-eqs. |
 | `solve_eqs_arena::phase` | Whole returned/projected assertion-version costing, depending on drop policy; optional custom cost; normalization and definition bookkeeping in the trial. Cheap definitions and required eliminations are not all subject to strict cost decrease. |
 
 Local lookahead has real isolation/replay safeguards: stable candidate IDs,
@@ -182,37 +181,45 @@ Pinned source references:
 | Termination/effort | DAG policy admits decreasing lexicographic potential; check mode recounts predicted changes. Root/solve rounds remain separately bounded; fast effort reports caps and omits the final sweep (S1/S3/S4). | Compression has a decreasing measured cost. Ordinary rewriting is resource/step bounded; local lookahead improvement is not a global potential. Do not copy a termination claim across phases or expanding modes. |
 | Solver boundary | Bool/BV-only arena solver rebuilds a query per check, reconstructs dropped models, explicitly provides no unsat core; rewriting is not interrupted by its solver timeout (S6). | Broader theory/binder facade and native cancellation/proof/dependency machinery. Sea-mlir is a valuable search reference, not a replacement for Z3's incremental, proof and core contracts. |
 
-## 5. Remaining findings and acceptance gates
+## 5. Delivered contracts and remaining findings
 
-### F4 [P2, source-confirmed]: physical users still veto query-private ITEs
+### F4 [closed in Stage 1]: query-private ITEs ignore dormant users
 
-`basic_rewriter::single_use` checks `query_uses`, then rejects roots and counts
-all physical edges returned by `uses`. Removing a root changes reachability,
-not those physical edges. A dormant second user can therefore prevent an ITE
-merge available in a fresh session with the same live roots. This is an
-optimization/history issue, not a demonstrated invalid equality.
+`basic_rewriter::single_use` now uses live query occurrences for rooted
+children, rejects query roots, and consults `rewrite_builder::can_flatten`
+to preserve shared normalized-result metadata. Rootless facade candidates
+retain the physical-use fallback. Physical edges remain intact for safety
+and undo; genuinely live sharing still blocks the expanding merge.
 
-Add the persistent-session regression before changing the predicate: roots
+The new `session_ite_privacy` regression reproduced the original failure
+before the fix: roots
 `ite(c, ite(d,x,y), y)` and `P(ite(d,x,y))`, with x/y of an uninterpreted sort;
-remove the P root, rewrite, and compare with a fresh single-root session.
-Use a query-reachable occurrence predicate for rooted policy decisions, with
-an explicit model for facade-local candidate nodes. Preserve physical edges
-for graph safety/undo. Cover repeated argument slots, retained definitions,
-nested pop/re-add, and both hash-consing/proof modes. This exact removed-root
-case was source-traced, not executed in this audit.
+removing P produced output different from a fresh single-root session.
+It now passes with repeated argument slots, live-user controls, retained
+equation definitions, nested pop/re-add, and both proof/hash-consing and
+check-mode settings. A facade control protects an originally shared child
+whose normalized result has no live query count yet.
 
-### F8 [P2]: strengthen derived-state oracles before adding policy caches
+### F8 [P2, partially delivered]: extend derived-state oracles before policy caches
 
 Core invariants and randomized independent query-use recounting already exist.
-So do targeted import/cache/cancellation/rollback tests. The inspected arena
-interfaces do not provide a general normal-build recompute-and-compare mode or
-systematic mutation coverage for each derived-state restore/invalidation
-contract.
+Stage 1 adds normal-build, opt-in `arena_check=false` and the read-only
+`rewrite_arena::check_query_state` oracle. It independently traverses current
+roots, counts each reachable parent's argument occurrences once, compares
+reachable membership/counts, and checks clean current child-version records,
+including dormant rows. Dirty nodes may await lazy snapshotting. It does not
+materialize ASTs, repair versions, mutate graph state, or charge solver fuel.
+
+Checks run at facade, session, compression and equation-reduction boundaries.
+Focused tests cover dirty snapshots, duplicate/removed roots, nested rollback,
+cancellation and immediate row reuse; randomized recounting remains separate.
+Temporarily disabling ancestor dirty marking and query-count restoration each
+failed at the new oracle assertion. Both mutants were restored.
 
 Inventory imports, construction signatures, reachable counts, dirty/current
 versions, AST cache contexts, shared-result propagation, proof materializations,
 assertion visibility and drop closure. Add independent oracles incrementally,
-starting with reachability and versions. Kill one targeted mutant per covered
+extending beyond the initial reachability/version checks. Kill one targeted mutant per covered
 restore site, including cancellation and immediate row reuse. Compare logical
 state, not cumulative trial/resource counters. New wait/probe tables must join
 this inventory from their first implementation.
@@ -221,11 +228,19 @@ this inventory from their first implementation.
 
 Fresh-arena reruns and whole-cone sweeps are implemented; the old claim that
 the benchmark never reruns arena output is false. Still missing are admission
-gates that distinguish completion from trial exhaustion, require zero fresh
-firings only where promised, and verify lookahead's actual whole-query cost.
-`compress_bv` can stop at its trial limit without an explicit completion
-result; lookahead exposes over-budget counts but a common pipeline status is
-not defined.
+gates that consume phase completion, require zero fresh firings only where
+promised, and verify lookahead's actual whole-query cost.
+
+Stage 1 gives `compress_bv` an explicit completion result. An exhaustive
+no-improvement scan is complete, including when its final trial exactly meets
+the budget; an unsearched remaining candidate or a capped improving pass is
+`trial_limit`. A zero-trial budget is not a completion claim. Successful
+bounded improvements remain committed; exceptions retain whole-call rollback
+and return no status. The sharing adapter reports
+`max-sharing-arena-completed`, `max-sharing-arena-trial-limit` and
+`max-sharing-arena-trials` statistics for its admitted ground subset.
+Lookahead exposes over-budget counts, but a common pipeline status and
+whole-query lookahead cost contract remain open.
 
 Factor consistent saturating cost accounting, document deliberately different
 policies, and calibrate estimates against actual shared bit-blast/CNF size.
@@ -263,16 +278,16 @@ dependencies, proofs, recursive-definition changes and cancellation as
 applicable. Unsupported identity output is semantically safe for a simplifier,
 but can violate a lowering/evaluation client's required postcondition.
 
-### N3 [P2, confirmed configuration]: arena CI misses integration-only edits
+### N3 [closed in Stage 1]: arena CI covers adapters and provenance
 
-The `arena-quality.yml` pull-request path filter includes `src/ast/arena/**`
-and named tests/scripts, but omits
+The `arena-quality.yml` pull-request path filter now includes
 `src\ast\simplifiers\solve_eqs_arena.h` and
-`src\ast\simplifiers\max_bv_sharing.cpp`. An adapter-only PR therefore need
-not trigger this gate. Verified-source/provenance inputs and external replay
-adapters are also outside that workflow's current trigger set.
+`max_bv_sharing.*`, tactic headers/sources, arena scripts, verified-source/
+provenance inputs, and `arena_unit_tests` external replay adapters. A coverage
+check includes all manifest-hashed inputs. The normal gate also runs external
+adapter unit tests; both existing fatal sanitizer jobs are unchanged.
 
-Expand triggers alongside integration work, include the new orchestration
+Include future orchestration
 and compatibility tests, and explicitly run enabled-lookahead and solve-eqs/
 reconstruction quality cases. Retain the fatal sanitizer jobs. A workflow
 definition or synthetic reference-manifest test is not evidence that a full
@@ -317,7 +332,7 @@ infrastructure.
 
 | Stage | Concrete work | Exit gate / dependency |
 |---|---|---|
-| 1. Close contracts and wire CI | Fix F4 with the removed-root regression; add explicit completion/budget reporting; extend CI triggers; begin F8 oracles. Keep current defaults. | Proof/hash-consing modes, scopes, cancellation, retained definitions and row reuse agree with independent oracles. Required before policy-sensitive caches and user lookahead. |
+| 1. Close contracts and wire CI [delivered, bounded scope] | Query-aware F4 fix, explicit compression completion/trial-limit result and adapter statistics, expanded CI triggers, and initial opt-in reachability/current-version oracles. Existing defaults retained. | Targeted proof/hash-consing, scope, cancellation, retained-definition and row-reuse regressions pass; dirty-invalidation and query-restore mutants are killed. Broader F8/cache coverage and F9/query-wide quality gates remain open. |
 | 2. Establish one goal-owned pipeline | Reuse `rewrite_arena`, `assertion_bridge` and `normalize_query` behind an opt-in dependent-expression pipeline. Import assertions once; normalize, solve equations, perform sharing/linear phases, and export once. Centralize proof/dependency/model-trail publication and transactional failure handling. | Same supported semantics as today's separate adapters; original-model validation after drops, unsat-core/proof provenance, frozen prefixes, assumptions and incremental replay. Measure actual reduction in boundary traffic. No global mutable arena or mutation of `expr*` nodes. |
 | 3. Unify query costing; add user lookahead | Introduce read-only candidate/query-delta views with surviving/freed/new structures and explicit root/use dependencies. Add stable enables descriptors and bounded result/user chains, joint replay, and undo-aware committed-event watches. Retain full completion sweeps. | Shared-root counterexamples reject local-only wins; replay mismatch/cancellation restores every state owner; actual circuit/CNF deltas are recorded. Enablement-order and watch-restore mutants are killed. Default remains off until pinned end-to-end results justify promotion. |
 | 4. Move linear/sharing optimization into that pipeline | Port `bv-canonical-sums` semantics and its context-sensitive circuit guard to arena planning; compare Sea-mlir shared-prefix/site-selection policies. Reuse rather than duplicate modular form handling. Avoid flattening shared prefix families before a cost gate can reject them. | Linear/equality semantic checks, geometric fan/prefix/chain bounds, wide widths, proof handling and model preservation; compare post-bit-blast and solver time/memory, not only word nodes. Stage 2 required; query-cost support from stage 3 can be delivered before user search. |
@@ -329,6 +344,12 @@ Some work is independent: strict lifecycle export/reconstruction admission and
 the broader producer/replay coverage campaign can advance alongside stages 1-4.
 They must not be conflated with native parity or used to postpone the immediate
 ownership/cost fixes.
+
+**Next implementation stage: Stage 2.** Build an opt-in goal-owned pipeline
+over the existing arena/assertion bridge, with one import/export boundary and
+transactional proof/dependency/model publication. Do not enable user lookahead,
+replace `th_rewriter`, or delete template infrastructure as part of that first
+ownership integration.
 
 ### Practical migration inventory
 
@@ -342,6 +363,16 @@ ownership/cost fixes.
 | Solver-specific rewrites | Existing includes in `src\smt`, `src\qe`, `src\muz`, `src\solver` and tactics: classify custom configurations before migration; changing `th_rewriter` alone does not remove these template users. |
 
 ### Validation required for implementation/promotion
+
+**Fresh Stage 1 validation:** a Release MSVC/CMake/Ninja build completed for
+`shell`, `test-z3`, `libz3` and `build_z3_python_bindings`. All five native arena
+suites and all **21** source-rooted public Python tests passed with checkout
+bindings/DLL pinned. External adapter tests had **18 pass / 2 skipped**; the
+skips require real external-checker campaign artifacts. Basic SMT SAT/model,
+Python SAT/model, version and CLI-help checks passed. The pre-fix F4 regression
+and both targeted oracle mutants failed as intended (exit 114), followed by
+restoration and passing native validation.
+The pre-commit full `/a` suite also passed: **154 tests, zero failures**.
 
 Run the five named native suites explicitly:
 `rewrite_arena`, `arena_rewriter`, `arena_seq_rewriter`,
@@ -366,5 +397,6 @@ artifacts through the existing strict harness, and run proof replay with zero
 pending leaves for the admitted subset. Extend native lifecycle exports to
 asserted substitutions and reverse reconstruction, with independent bindings
 and corrupted-trail controls. Do not replace source/runtime admission with
-checked-in receipt totals. This document-only update required no solver build
-or new verification campaign.
+checked-in receipt totals. Stage 1's validation is not a sanitizer,
+producer-verification, external-checker or pinned performance
+campaign; those remain promotion gates at the appropriate stages.

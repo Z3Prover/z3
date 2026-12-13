@@ -874,6 +874,76 @@ struct rewrite_arena::imp {
         return id;
     }
 
+    bool check_query_state() const {
+        std::array<vector<size_t>, kind_count> counts;
+        for (unsigned k = 0; k < kind_count; ++k)
+            counts[k].resize(size(static_cast<node_kind>(k)));
+        auto resolve = [&](node_id id) {
+            size_t steps = 0;
+            while (contains(id)) {
+                auto next = state(id.index).root;
+                if (next == id) return id;
+                if (++steps > num_nodes()) break;
+                id = next;
+            }
+            return node_id{};
+        };
+        vector<node_id> todo;
+        auto visit = [&](node_id id) {
+            id = resolve(id);
+            if (id == node_id{}) return false;
+            auto& count = counts[static_cast<unsigned>(id.kind())][row(id.index)];
+            if (!count++) todo.push_back(id);
+            return true;
+        };
+        for (auto id : roots)
+            if (id != node_id{} && !visit(id)) return false;
+        // Discover reachable parents from roots, never from cached query_count.
+        while (!todo.empty()) {
+            auto id = todo.back();
+            todo.pop_back();
+            for (unsigned i = 0; i < arity(id.index); ++i)
+                if (!visit(slot({id.index, i}).target)) return false;
+        }
+        for (unsigned i = 0; i < reachable.size(); ++i) {
+            auto id = reachable[i];
+            if (!contains(id) || !counts[static_cast<unsigned>(id.kind())][row(id.index)] ||
+                state(id.index).query_index != i)
+                return false;
+        }
+        for (unsigned k = 0; k < kind_count; ++k) {
+            for (unsigned r = 0; r < size(static_cast<node_kind>(k)); ++r) {
+                node_id self{encode(static_cast<node_kind>(k), r)};
+                auto const& n = state(self.index);
+                if (counts[k][r] != n.query_count) return false;
+                if (counts[k][r]) {
+                    if (n.root != self || n.query_index >= reachable.size() ||
+                        reachable[n.query_index] != self) return false;
+                }
+                else if (n.query_index != ~0u) return false;
+                if (n.root != self) continue;
+                if (n.proof_index >= proof_journal.size()) return false;
+                auto const& version = proof_journal[n.proof_index];
+                if (version.node != self) return false;
+                if (n.dirty) continue;
+                if (version.tag == proof_record::kind::replacement ||
+                    version.child_count != arity(self.index) ||
+                    version.child_begin > proof_children.size() ||
+                    version.child_count > proof_children.size() - version.child_begin)
+                    return false;
+                for (unsigned i = 0; i < version.child_count; ++i) {
+                    auto child = resolve(slot({self.index, i}).target);
+                    if (child == node_id{}) return false;
+                    auto const& current = state(child.index);
+                    if (current.dirty || current.proof_index >= proof_journal.size() ||
+                        proof_children[version.child_begin + i] != current.proof_index)
+                        return false;
+                }
+            }
+        }
+        return true;
+    }
+
     bool check_invariant() const {
         for (auto id : roots) if (id != node_id{} && !contains(id)) return false;
         for (auto const& [key, id] : signatures)
@@ -1375,6 +1445,7 @@ unsigned rewrite_arena::proof_child(unsigned record, unsigned index) const {
     return m_imp->proof_children[r.child_begin + index];
 }
 bool rewrite_arena::check_invariant() const { return m_imp->check_invariant(); }
+bool rewrite_arena::check_query_state() const { return m_imp->check_query_state(); }
 
 void rewrite_arena::enable_admission_log() {
     if (num_nodes() || num_root_slots()) throw std::invalid_argument("enable admission logging before construction");

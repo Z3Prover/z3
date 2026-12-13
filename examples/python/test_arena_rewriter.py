@@ -380,7 +380,7 @@ class ArenaRewriterTests(unittest.TestCase):
         self.assertEqual(solver.check(), z3.unsat)
         self.assertGreater(solver.statistics().get_key_value("arena-lookahead.accepted"), 0)
 
-    def test_hash_consing_parameter(self):
+    def test_hash_consing_and_check_parameters(self):
         for proofs in (False, True):
             ctx = z3.Context(proof=proofs)
             x = z3.BitVec("hash_consing_x", 4, ctx)
@@ -390,15 +390,16 @@ class ArenaRewriterTests(unittest.TestCase):
             goal = z3.Goal(ctx=ctx)
             goal.add(q == (z3.Concat(zero, x) & z3.Concat(y, zero)))
             for sharing in (False, True):
-                with self.subTest(proofs=proofs, hash_consing=sharing):
-                    tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
-                                     arena_hash_consing=sharing, arena_lookahead=True)
-                    self.assertTrue(tactic(goal)[0].as_expr().eq(q == 0))
-                    solver = z3.Then(tactic, z3.Tactic("smt", ctx=ctx)).solver()
-                    solver.add(goal.as_expr(), q != 0)
-                    self.assertEqual(solver.check(), z3.unsat)
-                    if proofs:
-                        self.assertIsNotNone(solver.proof())
+                for checking in (False, True):
+                    with self.subTest(proofs=proofs, hash_consing=sharing, checking=checking):
+                        tactic = z3.With(z3.Tactic("arena-simplify", ctx=ctx),
+                                         arena_hash_consing=sharing, arena_check=checking, arena_lookahead=True)
+                        self.assertTrue(tactic(goal)[0].as_expr().eq(q == 0))
+                        solver = z3.Then(tactic, z3.Tactic("smt", ctx=ctx)).solver()
+                        solver.add(goal.as_expr(), q != 0)
+                        self.assertEqual(solver.check(), z3.unsat)
+                        if proofs:
+                            self.assertIsNotNone(solver.proof())
 
     def test_unverified_benchmarks_fail(self):
         with TemporaryDirectory() as directory:
@@ -422,7 +423,8 @@ class ArenaRewriterTests(unittest.TestCase):
             with self.subTest(proofs=proofs):
                 ctx = z3.Context(proof=proofs)
                 x = z3.Int("arena_core_x", ctx)
-                solver = z3.Then(z3.Tactic("arena-simplify", ctx=ctx), z3.Tactic("smt", ctx=ctx)).solver()
+                simplify = z3.With(z3.Tactic("arena-simplify", ctx=ctx), arena_check=True)
+                solver = z3.Then(simplify, z3.Tactic("smt", ctx=ctx)).solver()
                 if proofs:
                     solver.add(x + 0 > 0, x <= 0)
                 else:

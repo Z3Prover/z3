@@ -551,6 +551,7 @@ void solve_eqs_arena::normalize() {
 }
 
 void solve_eqs_arena::reduce() {
+    m_rewriter.check_state();
     // The whole call is transactional, including assertion-version invalidations.
     trial scope(*this);
     m_steps = 0;
@@ -560,6 +561,7 @@ void solve_eqs_arena::reduce() {
     while (phase()) {}
     drop_definitions();
     check_must();
+    m_rewriter.check_state();
     scope.committed = true;
 }
 

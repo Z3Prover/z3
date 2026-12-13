@@ -72,6 +72,11 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
     void reset_cache();
     ~imp();
 
+    void check_state() const {
+        if (params.get_bool("arena_check", false) && !arena.check_query_state())
+            throw std::logic_error("arena query reachability or current version mismatch");
+    }
+
     imp(rewrite_arena& arena, params_ref const& params):
         arena(arena), manager(arena.manager()), b(arena, params), bridge(arena), params(params), query_roots(manager),
         lookahead(b, this->params), used_dependencies(manager) {
@@ -213,6 +218,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         return result;
     }
     expr_ref mk_app(func_decl* f, unsigned count, expr* const* args) {
+        check_state();
         transaction scope(arena);
         prepare_plugins();
         sbuffer<node_id, 3> children;
@@ -226,6 +232,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         node_id output;
         symbol rule;
         auto status = reduce(input, output, rule);
+        check_state();
         return bridge.export_expr(status == BR_FAILED ? input : output);
     }
 };
@@ -547,6 +554,7 @@ struct arena_rewriter::imp::ast_rewriter {
     };
 
     void run(expr* term, expr_ref& result, proof_ref& pr, bool proofs, unsigned count = 0, expr* const* args = nullptr) {
+        config.check_state();
         expr_ref input(term, config.manager);
         steps = 0;
         if (!config.manager.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -574,6 +582,7 @@ struct arena_rewriter::imp::ast_rewriter {
         work.prepare(count, args);
         unsigned imported = config.bridge.num_imported();
         auto normalized = work.normalize(root);
+        config.check_state();
         expr_ref output = config.bridge.export_expr(normalized.node);
         proof_ref proof = proofs ? work.trace.extract(normalized.reason) : proof_ref(config.manager);
         if (proofs && !proof) proof = config.manager.mk_reflexivity(input);
@@ -604,6 +613,7 @@ struct arena_rewriter::imp::ast_rewriter {
     }
     bool reduce_quantifier(quantifier* q, expr* body, expr* const* patterns, expr* const* no_patterns,
                            expr_ref& result, proof_ref& pr) {
+        config.check_state();
         transaction scope(config.arena);
         config.prepare_plugins();
         auto original = config.bridge.import_expr(q);
@@ -619,6 +629,7 @@ struct arena_rewriter::imp::ast_rewriter {
         auto current = changed ? config.arena.rebuild_quantifier(original, args.size(), args.data(), q->get_num_patterns()) : original;
         unsigned reason = work.proofs && changed ? work.trace.rewrite(original, current) : proof_trace::none;
         auto reduced = config.reduce_quantifier(current, work.proofs ? &work.trace : nullptr, reason);
+        config.check_state();
         expr_ref output = config.bridge.export_expr(reduced);
         proof_ref proof = work.proofs ? work.trace.extract(reason) : proof_ref(config.manager);
         result = output;
@@ -641,8 +652,10 @@ arena_rewriter::arena_rewriter(rewrite_arena& arena, params_ref const& params): 
 arena_rewriter::~arena_rewriter() = default;
 bool arena_rewriter::reduce_node(node_id n, node_id& result, symbol& rule) { return m_imp->reduce(n, result, rule) != BR_FAILED; }
 void arena_rewriter::prepare_plugins() { m_imp->prepare_plugins(); }
+void arena_rewriter::check_state() const { m_imp->check_state(); }
 void arena_rewriter::normalize_query(std::function<void()> const& step,
                                      std::function<bool(node_id)> const& extra) {
+    check_state();
     auto& a = m_imp->arena;
     node_set known, queued, swept;
     vector<node_id> queue;
@@ -707,6 +720,7 @@ void arena_rewriter::normalize_query(std::function<void()> const& step,
         }
         queue.reset();
         swept = node_set();
+        check_state();
     } while (changed);
 }
 void arena_rewriter::register_plugin(rewriter_plugin* p) { m_imp->register_plugin(p); }
@@ -746,6 +760,7 @@ void arena_rewriter::get_param_descrs(param_descrs& r) {
     seq_rewriter_params::collect_param_descrs(r);
     rewriter_params::collect_param_descrs(r);
     r.insert("arena_hash_consing", CPK_BOOL, "reuse exact construction signatures for arena-built applications and variables", "false");
+    r.insert("arena_check", CPK_BOOL, "independently check arena query reachability and clean current versions", "false");
     r.insert("arena_dag_aware", CPK_BOOL, "preserve shared associative children; disable for legacy flattening policy", "true");
     r.insert("arena_lookahead", CPK_BOOL, "try bounded result-local arena BV alternatives", "false");
     r.insert("arena_lookahead_max_candidates", CPK_UINT, "maximum alternatives per arena node", "4");
@@ -776,16 +791,25 @@ void arena_rewriter::operator()(expr_ref& term) { expr_ref result(m()); operator
 void arena_rewriter::operator()(expr* term, expr_ref& result) { proof_ref proof(m()); operator()(term, result, proof); }
 void arena_rewriter::operator()(expr* term, expr_ref& result, proof_ref& pr) {
     expr_ref input(term, m());
-    try { m_imp->ast()(input, result, pr); }
+    try { m_imp->ast()(input, result, pr); check_state(); }
     catch (...) {
+        check_state();
         result = input;
         pr = nullptr;
         if (!m().inc()) return;
         throw;
     }
 }
-expr_ref arena_rewriter::operator()(expr* n, unsigned count, expr* const* bindings) { return m_imp->ast()(n, count, bindings); }
-expr_ref arena_rewriter::mk_app(func_decl* f, unsigned count, expr* const* args) { return m_imp->mk_app(f, count, args); }
+expr_ref arena_rewriter::operator()(expr* n, unsigned count, expr* const* bindings) {
+    auto result = m_imp->ast()(n, count, bindings);
+    check_state();
+    return result;
+}
+expr_ref arena_rewriter::mk_app(func_decl* f, unsigned count, expr* const* args) {
+    auto result = m_imp->mk_app(f, count, args);
+    check_state();
+    return result;
+}
 expr_ref arena_rewriter::mk_eq(expr* a, expr* b) {
     sort* sorts[] = {a->get_sort(), b->get_sort()};
     func_decl_ref equality(m().mk_func_decl(m().get_basic_family_id(), OP_EQ, 0, nullptr, 2, sorts), m());
@@ -794,7 +818,9 @@ expr_ref arena_rewriter::mk_eq(expr* a, expr* b) {
 }
 bool arena_rewriter::reduce_quantifier(quantifier* q, expr* body, expr* const* patterns,
         expr* const* no_patterns, expr_ref& result, proof_ref& pr) {
-    return m_imp->ast().reduce_quantifier(q, body, patterns, no_patterns, result, pr);
+    bool reduced = m_imp->ast().reduce_quantifier(q, body, patterns, no_patterns, result, pr);
+    check_state();
+    return reduced;
 }
 void arena_rewriter::cleanup() {
     m_imp->ast_backend = nullptr;
