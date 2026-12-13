@@ -2504,9 +2504,9 @@ moved into the completed table after full native-proof replay.
 | 315 | MUL by a power of two to concat/extract | Needs a modular-product-to-slice theorem, not an AC permutation. |
 | 316 | MUL power-of-two lookahead through CONCAT | Same missing product/slice bridge; the supporting concat/extract leaf already checks. |
 | 357 | MUL trailing zeros under a low AND mask | Needs low-product-bit reasoning across the arithmetic/bitwise boundary. |
-| 414 | Modular additive-offset comparison | Needs a wraparound-sensitive order theorem; modular equality normalization cannot cancel inequalities. |
-| 419 | Additive-offset comparison and native split | Wraparound order remains. The split uses implication and an unnormalized numeral extract, unlike the proved canonical OR/reduced-literal target. |
-| 420 | Reversed additive offsets to modular interval | Needs a wraparound-sensitive interval theorem, not unrestricted inequality cancellation. |
+| 414 | Modular additive-offset comparison | `ModularOrder` now proves the no-wrap arithmetic foundation; native matcher integration and complete replay remain pending. |
+| 419 | Additive-offset comparison and native split | `ModularOrder` now proves offset-difference comparison for arbitrary integer sums; native integration remains pending. The separate implication/numeral-extract split also still needs measured integration. |
+| 420 | Reversed additive offsets to modular interval | `ModularOrder` now proves the wraparound interval theorem; native matcher integration and complete replay remain pending. |
 | 423 | Zero-prefix RHS ULE split | Needs general high-zero/low-ULE concat splitting. |
 | 424 | Zero-prefix LHS ULE split | Needs general high-nonzero-or-low-ULE concat splitting. |
 | 425 | Numeral-LHS ULE native split | Existing canonical split proof does not match the implication/extract-literal intermediate; canonical Boolean semantics also lacks implication. |
@@ -2655,7 +2655,7 @@ reproduction details are reported in
 | 2 | Faithful operator definitions: 471/481–487 | **Complete: all eight ACCEPT in the measured BV primitive-definition round.** Consistent interpreted transport and primitive-model proofs cover BIT0/BIT1, BVCOMP, reductions, CARRY and XOR3. Full replay: 313 ACCEPT / 828 PARTIAL / 4 UNSUPPORTED; all 192 controls pass. |
 | 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | **Four complete:** 433/435/436/445 ACCEPT after full word-equality replay. Next integrate implication and native numeral-extract intermediates for 423–425 rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
-| 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |
+| 5 | Wraparound order: 414/419/420 | **Arithmetic foundation proved:** `Z3.Bv.ModularOrder` establishes no-wrap addition, subtraction/order, modular intervals and offset-difference comparison. Interface and implementation pass fresh-solver verification at unscaled rlimit 10, with zero unfolding and no admissions. The module is not yet registered with the checker: native matching, integration and replay remain pending, so these rows and the measured coverage counts are unchanged. |
 | 6 | Finite-domain DISTINCT: 60/548 | **Completed:** recursive pairwise semantics, general pigeonhole proofs, generic typed dispatch and fixtures verify. Full 185-source verification, native replay, all 213 controls and 1392 Python tests pass; both rows ACCEPT. |
 
 ## External proof-checker evidence
