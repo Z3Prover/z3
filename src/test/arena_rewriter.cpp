@@ -4001,6 +4001,275 @@ static void arena_query_chains() {
     }
 }
 
+static void arena_linear_forms() {
+    using linear = arena::linear_bv;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        params_ref params;
+        params.set_bool("arena_linear", true);
+        params.set_bool("arena_solve_eqs_keep_others", true);
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_check", true);
+        auto exercise = [&](expr* source, linear::status expected, params_ref const& p,
+                            bool frozen = false, bool fail_commit = false) {
+            rewrite_arena a(m);
+            rewrite_arena_bridge bridge(a);
+            arena::rewrite_builder builder(a, p);
+            rewrite_arena::statistics core;
+            a.set_statistics(&core);
+            auto n = bridge.import_expr(source);
+            unsigned root = a.add_root(n);
+            unsigned_vector context;
+            if (frozen) context.push_back(a.proof_version(n));
+            auto nodes = a.num_nodes();
+            auto records = a.num_proof_records();
+            auto imports = core.import_visits, materializations = core.materializations;
+            unsigned steps = 0;
+            a.push();
+            linear::result result;
+            bool failed = false;
+            try {
+                result = linear::run(builder, p, [&] {
+                    if (fail_commit) throw rewriter_exception("linear commit test");
+                    ++steps;
+                }, context);
+            }
+            catch (rewriter_exception const&) { failed = true; }
+            ENSURE(failed == fail_commit);
+            ENSURE(core.import_visits == imports && core.materializations == materializations);
+            if (!failed && result.completion != expected) {
+                std::cerr << "linear status " << static_cast<unsigned>(result.completion)
+                          << " expected " << static_cast<unsigned>(expected) << " gates "
+                          << result.gates_before << "->" << result.gates_after << ": " << mk_pp(source, m) << "\n";
+                ENSURE(result.completion == expected);
+            }
+            if (failed || result.completion != linear::status::accepted) {
+                ENSURE(a.root(root) == n && a.num_nodes() == nodes && a.num_proof_records() == records);
+                ENSURE(steps == 0);
+            }
+            else {
+                ENSURE(steps == 1 && result.gates_after < result.gates_before);
+                auto output = bridge.export_expr(a.root(root));
+                expr_ref equality(m.mk_eq(source, output), m);
+                valid(m, equality);
+                if (m.proofs_enabled()) {
+                    auto proof = a.extract_proof(n);
+                    proof_checker checker(m);
+                    expr_ref_vector side(m);
+                    ENSURE(checker.check(proof, side));
+                    for (expr* condition : side) valid(m, condition);
+                }
+            }
+            ENSURE(a.check_query_state());
+            a.pop();
+            ENSURE(a.root(root) == n && a.num_nodes() == nodes && a.check_query_state());
+            if (failed) ENSURE(linear::run(builder, p, [] {}).completion == linear::status::accepted);
+            return result;
+        };
+        for (unsigned width : {2u, 4u, 8u, 72u}) {
+            auto* s = bv.mk_sort(width);
+            expr_ref x(m.mk_const("linear-x", s), m), y(m.mk_const("linear-y", s), m);
+            expr_ref z(m.mk_const("linear-z", s), m), w(m.mk_const("linear-w", s), m);
+            expr_ref xy(bv.mk_bv_add(x, y), m), yz(bv.mk_bv_add(y, z), m);
+            expr_ref equality(m.mk_eq(xy, yz), m);
+            auto balanced = exercise(equality, linear::status::accepted, params);
+            ENSURE(balanced.equalities == 1);
+            if (width == 8) {
+                exercise(equality, linear::status::rejected, params, true);
+                exercise(equality, linear::status::accepted, params, false, true);
+                params_ref capped(params);
+                capped.set_uint("arena_linear_max_form_entries", 1);
+                exercise(equality, linear::status::over_cap, capped);
+                params_ref bit_cap(params), node_cap(params);
+                bit_cap.set_uint("arena_linear_size_guard_max_bits", 1);
+                exercise(equality, linear::status::over_cap, bit_cap);
+                node_cap.set_uint("arena_linear_max_query_nodes", 1);
+                exercise(equality, linear::status::over_cap, node_cap);
+                expr_ref zw(bv.mk_bv_add(z, w), m), difference(bv.mk_bv_sub(xy, zw), m);
+                // Equal gate counts are not a strict circuit improvement.
+                exercise(difference, linear::status::rejected, params);
+                expr_ref nz(bv.mk_bv_neg(z), m), nw(bv.mk_bv_neg(w), m);
+                expr_ref_vector distributed(m);
+                distributed.push_back(x); distributed.push_back(y);
+                distributed.push_back(nz); distributed.push_back(nw);
+                expr_ref flat(bv.mk_bv_add(distributed), m);
+                exercise(flat, linear::status::accepted, params);
+                expr_ref low_bit(bv.mk_bit2bool(flat, 0), m);
+                exercise(low_bit, linear::status::rejected, params);
+            }
+            expr_ref constant(bv.mk_numeral(rational(3), width), m);
+            expr_ref product(bv.mk_bv_mul(constant, x), m);
+            expr_ref plus(bv.mk_bv_add(product, y), m), minus(bv.mk_bv_sub(plus, product), m);
+            exercise(minus, linear::status::accepted, params);
+            expr_ref complement(bv.mk_bv_not(xy), m), negative(bv.mk_bv_neg(xy), m);
+            expr_ref canceled(bv.mk_bv_add(complement, x), m);
+            exercise(canceled, linear::status::accepted, params);
+            expr_ref negated(bv.mk_bv_add(negative, x), m);
+            exercise(negated, linear::status::accepted, params);
+            expr_ref zero_extended(bv.mk_zero_extend(width, xy), m);
+            expr_ref low(bv.mk_extract(width - 1, 0, zero_extended), m);
+            expr_ref reduced(bv.mk_bv_sub(low, x), m);
+            exercise(reduced, linear::status::accepted, params);
+            if (width > 2) {
+                expr_ref narrow(bv.mk_extract(width / 2 - 1, 0, xy), m);
+                expr_ref narrow_x(bv.mk_extract(width / 2 - 1, 0, x), m);
+                expr_ref narrow_difference(bv.mk_bv_sub(narrow, narrow_x), m);
+                exercise(narrow_difference, linear::status::accepted, params);
+            }
+            // A non-unit multiple of a sum remains a leaf, rather than distributing.
+            expr_ref scaled(bv.mk_bv_mul(constant, xy), m);
+            expr_ref scaled_sum(bv.mk_bv_add(scaled, z), m);
+            expr_ref cancel_scaled(bv.mk_bv_sub(scaled_sum, scaled), m);
+            exercise(cancel_scaled, linear::status::accepted, params);
+        }
+        expr_ref bit(m.mk_const("linear-bit", bv.mk_sort(1)), m);
+        expr_ref bit_sum(bv.mk_bv_add(bit, bit), m);
+        exercise(bit_sum, linear::status::unchanged, params);
+
+        auto* sort = bv.mk_sort(8);
+        expr_ref x(m.mk_const("linear-context-x", sort), m), y(m.mk_const("linear-context-y", sort), m);
+        expr_ref z(m.mk_const("linear-context-z", sort), m);
+        expr_ref lhs(bv.mk_bv_add(x, y), m), rhs(bv.mk_bv_add(y, z), m);
+        expr_ref equality(m.mk_eq(lhs, rhs), m);
+        base_dependent_expr_state state(m);
+        state.add(dependent_expr(m, equality, m.proofs_enabled() ? m.mk_asserted(equality) : nullptr, nullptr));
+        state.advance_qhead();
+        state.add(dependent_expr(m, equality, m.proofs_enabled() ? m.mk_asserted(equality) : nullptr, nullptr));
+        solve_eqs_arena_simplifier simplify(m, params, state, true);
+        simplify.reduce();
+        ENSURE(state[0].fml() == equality && state[1].fml() == equality);
+        statistics stats;
+        simplify.collect_statistics(stats);
+        bool rejected = false;
+        for (unsigned i = 0; i < stats.size(); ++i)
+            if (std::string(stats.get_key(i)) == "arena-pipeline.linear-rejected")
+                rejected = stats.get_uint_value(i) == 1;
+        ENSURE(rejected);
+
+        symbol bound_name("linear-bound");
+        expr_ref variable(m.mk_var(0, sort), m), body(m.mk_eq(variable, variable), m);
+        expr_ref quantified(m.mk_forall(1, &sort, &bound_name, body), m);
+        base_dependent_expr_state unsupported(m);
+        unsupported.add(dependent_expr(m, quantified, m.proofs_enabled() ? m.mk_asserted(quantified) : nullptr, nullptr));
+        unsupported.advance_qhead();
+        unsupported.add(dependent_expr(m, equality, m.proofs_enabled() ? m.mk_asserted(equality) : nullptr, nullptr));
+        solve_eqs_arena_simplifier skip(m, params, unsupported, true);
+        skip.reduce();
+        ENSURE(unsupported[0].fml() == quantified && unsupported[1].fml() == equality);
+        stats.reset();
+        skip.collect_statistics(stats);
+        bool skipped = false;
+        for (unsigned i = 0; i < stats.size(); ++i)
+            if (std::string(stats.get_key(i)) == "arena-pipeline.linear-prefix-skipped")
+                skipped = stats.get_uint_value(i) == 1;
+        ENSURE(skipped);
+
+        rewrite_arena a(m);
+        rewrite_arena_bridge bridge(a);
+        arena::rewrite_builder builder(a, params);
+        auto first = bridge.import_expr(equality);
+        a.add_root(first);
+        expr_ref negated_lhs(bv.mk_bv_not(lhs), m), second_source(bv.mk_bv_add(negated_lhs, x), m);
+        auto second = bridge.import_expr(second_source);
+        a.add_root(second);
+        auto nodes = a.num_nodes();
+        unsigned steps = 0;
+        bool failed = false;
+        try {
+            linear::run(builder, params, [&] {
+                if (++steps == 2) throw rewriter_exception("linear second publication");
+            });
+        }
+        catch (rewriter_exception const&) { failed = true; }
+        ENSURE(failed && steps == 2 && a.root(0) == first && a.root(1) == second);
+        ENSURE(a.num_nodes() == nodes && a.check_query_state());
+        bool canceled = false, guard_limited = false;
+        for (unsigned budget = 1; budget < 512 && (!canceled || !guard_limited); budget += 8) {
+            a.push();
+            {
+                scoped_rlimit limit(m.limit(), budget);
+                try {
+                    auto result = linear::run(builder, params, [] {});
+                    guard_limited |= result.completion == linear::status::guard_limit;
+                    if (result.completion != linear::status::accepted) {
+                        ENSURE(a.root(0) == first && a.root(1) == second && a.num_nodes() == nodes);
+                    }
+                }
+                catch (rewriter_exception const&) {
+                    canceled = true;
+                    ENSURE(a.root(0) == first && a.root(1) == second && a.num_nodes() == nodes);
+                }
+            }
+            a.pop();
+            ENSURE(a.root(0) == first && a.root(1) == second && a.check_query_state());
+        }
+        ENSURE(canceled && guard_limited);
+        expr_ref huge(m.mk_const("linear-huge-output", bv.mk_sort(1000001)), m);
+        auto huge_slot = a.add_root(bridge.import_expr(huge));
+        auto with_huge = a.num_nodes();
+        ENSURE(linear::run(builder, params, [] {}).completion == linear::status::over_cap);
+        ENSURE(a.root(0) == first && a.root(1) == second && a.num_nodes() == with_huge && a.check_query_state());
+        a.remove_root(huge_slot);
+        ENSURE(linear::run(builder, params, [] {}).completion == linear::status::accepted);
+
+        for (unsigned count : {16u, 64u, 256u}) {
+            rewrite_arena fan(m);
+            rewrite_arena_bridge imports(fan);
+            arena::rewrite_builder build(fan, params);
+            rewrite_arena::statistics core;
+            fan.set_statistics(&core);
+            for (unsigned i = 0; i < count; ++i) {
+                expr_ref leaf(m.mk_fresh_const("linear-fan", sort), m);
+                expr_ref pair(bv.mk_bv_add(leaf, x), m), sum(bv.mk_bv_add(pair, y), m);
+                fan.add_root(imports.import_expr(sum));
+            }
+            auto result = linear::run(build, params, [] {});
+            ENSURE(result.completion == linear::status::accepted);
+            ENSURE(fan.query_nodes().size() <= 3 * count && core.peak_nodes <= 6 * count);
+            ENSURE(result.form_entries <= 6 * count && fan.check_query_state());
+        }
+
+        for (unsigned count : {16u, 64u, 256u, 512u}) for (unsigned coefficient : {1u, 3u}) {
+            if (coefficient != 1 && count != 64) continue;
+            rewrite_arena a(m);
+            rewrite_arena_bridge bridge(a);
+            arena::rewrite_builder builder(a, params);
+            rewrite_arena::statistics core;
+            a.set_statistics(&core);
+            expr_ref prefix(m.mk_const("linear-prefix", bv.mk_sort(8)), m);
+            expr_ref scalar(bv.mk_numeral(rational(coefficient), 8), m);
+            expr_ref_vector originals(m);
+            for (unsigned i = 0; i < count; ++i) {
+                expr_ref x(m.mk_fresh_const("linear-next", bv.mk_sort(8)), m);
+                if (coefficient != 1) x = bv.mk_bv_mul(scalar, x);
+                prefix = bv.mk_bv_sub(prefix, x);
+                originals.push_back(prefix);
+                a.add_root(bridge.import_expr(prefix));
+            }
+            auto result = linear::run(builder, params, [] {});
+            if (count == 512) {
+                ENSURE(result.completion == linear::status::over_cap);
+            }
+            else {
+                ENSURE(result.completion == linear::status::accepted);
+            }
+            ENSURE(a.query_nodes().size() <= 8 * count);
+            ENSURE(core.peak_nodes <= 10 * count);
+            ENSURE(result.form_entries <= 65536 && a.check_query_state());
+            if (count == 16) {
+                expr_ref small(bridge.export_expr(a.root(2)), m);
+                expr_ref equality(m.mk_eq(originals.get(2), small), m);
+                valid(m, equality);
+            }
+            std::cout << "arena linear prefixes n=" << count << " coefficient=" << coefficient << " entries=" << result.form_entries
+                      << " query-nodes=" << a.query_nodes().size() << " gates=" << result.gates_before
+                      << "->" << result.gates_after << "\n";
+        }
+    }
+}
+
 static void arena_query_pipeline() {
     for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) for (bool retained : {false, true}) {
         ast_manager m(ast_config{mode});
@@ -4327,6 +4596,7 @@ static void test_wide_normalization() {
 }
 
 void tst_arena_rewriter() {
+    arena_linear_forms();
     arena_query_chains();
     arena_query_pipeline();
     arena_goal_pipeline();

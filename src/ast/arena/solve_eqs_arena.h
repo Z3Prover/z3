@@ -13,6 +13,7 @@ Abstract:
 #include "ast/arena/rewrite_builder.h"
 #include "ast/arena/solve_eqs_plugin.h"
 #include "ast/arena/rewrite_session.h"
+#include "ast/arena/linear_bv.h"
 #include <functional>
 
 namespace arena {
@@ -33,6 +34,7 @@ public:
         rewrite_session::compression_status sharing_completion = rewrite_session::compression_status::complete;
         unsigned steps = 0, sharing_steps = 0, sharing_trials = 0;
         query_lookahead::result lookahead;
+        linear_bv::result linear;
     };
 private:
     struct proposal {

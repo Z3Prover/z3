@@ -17,6 +17,9 @@ class solve_eqs_arena_simplifier : public dependent_expr_simplifier {
     arena::query_lookahead::result m_lookahead;
     unsigned m_lookahead_completed = 0, m_lookahead_limited = 0;
     unsigned m_lookahead_prefix_skipped = 0;
+    unsigned m_linear_accepted = 0, m_linear_rejected = 0, m_linear_capped = 0, m_linear_limited = 0;
+    unsigned m_linear_prefix_skipped = 0, m_linear_sums = 0, m_linear_equalities = 0;
+    uint64_t m_linear_before = 0, m_linear_after = 0, m_linear_entries = 0, m_linear_bits = 0;
 public:
     solve_eqs_arena_simplifier(ast_manager& m, params_ref const& p, dependent_expr_state& s, bool pipeline = false):
         dependent_expr_simplifier(m, s), m_params(p), m_pipeline(pipeline) {
@@ -63,6 +66,17 @@ public:
             add("arena-pipeline.lookahead-gates-after", m_lookahead.gates_after);
             add("arena-pipeline.lookahead-freed", m_lookahead.freed);
             add("arena-pipeline.lookahead-created", m_lookahead.created);
+            st.update("arena-pipeline.linear-accepted", m_linear_accepted);
+            st.update("arena-pipeline.linear-rejected", m_linear_rejected);
+            st.update("arena-pipeline.linear-over-cap", m_linear_capped);
+            st.update("arena-pipeline.linear-guard-limit", m_linear_limited);
+            st.update("arena-pipeline.linear-prefix-skipped", m_linear_prefix_skipped);
+            st.update("arena-pipeline.linear-sums", m_linear_sums);
+            st.update("arena-pipeline.linear-equalities", m_linear_equalities);
+            add("arena-pipeline.linear-gates-before", m_linear_before);
+            add("arena-pipeline.linear-gates-after", m_linear_after);
+            add("arena-pipeline.linear-form-entries", m_linear_entries);
+            add("arena-pipeline.linear-guard-bits", m_linear_bits);
         }
     }
     void reset_statistics() override {
@@ -73,6 +87,9 @@ public:
         m_lookahead = {};
         m_lookahead_completed = m_lookahead_limited = 0;
         m_lookahead_prefix_skipped = 0;
+        m_linear_accepted = m_linear_rejected = m_linear_capped = m_linear_limited = 0;
+        m_linear_prefix_skipped = m_linear_sums = m_linear_equalities = 0;
+        m_linear_before = m_linear_after = m_linear_entries = m_linear_bits = 0;
     }
     void updt_params(params_ref const& p) override { m_params.append(p); }
     void collect_param_descrs(param_descrs& r) override {
@@ -80,14 +97,17 @@ public:
         r.erase("arena_solve_eqs_drop_defs");
         r.insert("arena_solve_eqs_drop_defs", CPK_BOOL, "drop definitions using the model reconstruction trail", "true");
         if (m_pipeline) {
+            arena::linear_bv::get_param_descrs(r);
             r.erase("arena_max_steps");
-            r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead and sharing steps in one arena pipeline", "10000");
+            r.insert("arena_max_steps", CPK_UINT, "maximum committed normalization, equation, query lookahead, linear and sharing steps in one arena pipeline", "10000");
             r.insert("arena_max_trials", CPK_UINT, "maximum arena pipeline compression candidate trials", "128");
         }
     }
     void reduce() override {
         unsigned first = qhead(), end = qtail();
-        if (m_pipeline && m_params.get_bool("arena_query_lookahead", false) && first == end) return;
+        bool query = m_params.get_bool("arena_query_lookahead", false);
+        bool linear = m_params.get_bool("arena_linear", false);
+        if (m_pipeline && (query || linear) && first == end) return;
         if (m_pipeline)
             for (unsigned i = first; i < end; ++i) {
                 if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
@@ -100,7 +120,7 @@ public:
         params_ref params(m_params);
         unsigned context = 0;
         bool skip_prefix = false;
-        if (m_pipeline && params.get_bool("arena_query_lookahead", false)) {
+        if (m_pipeline && (query || linear)) {
             for (unsigned i = 0; i < first; ++i) {
                 if (!m.inc()) throw rewriter_exception(Z3_CANCELED_MSG);
                 skip_prefix |= !is_ground(m_fmls[i].fml()) || has_quantifiers(m_fmls[i].fml());
@@ -108,6 +128,7 @@ public:
             if (skip_prefix) {
                 params.set_bool("arena_query_lookahead", false);
                 params.set_bool("arena_lookahead", false);
+                params.set_bool("arena_linear", false);
             }
             else context = first;
         }
@@ -175,7 +196,8 @@ public:
             auto const& l = pipeline.lookahead;
             if (l.status == arena::query_lookahead::completion::complete) ++m_lookahead_completed;
             if (l.status == arena::query_lookahead::completion::trial_limit) ++m_lookahead_limited;
-            if (skip_prefix) ++m_lookahead_prefix_skipped;
+            if (skip_prefix && query) ++m_lookahead_prefix_skipped;
+            if (skip_prefix && linear) ++m_linear_prefix_skipped;
             m_lookahead.status = l.status;
             m_lookahead.trials += l.trials; m_lookahead.accepted += l.accepted;
             m_lookahead.actions += l.actions;
@@ -185,6 +207,20 @@ public:
             m_lookahead.gates_after = arena::query_cost::add(m_lookahead.gates_after, l.gates_after);
             m_lookahead.freed = arena::query_cost::add(m_lookahead.freed, l.freed);
             m_lookahead.created = arena::query_cost::add(m_lookahead.created, l.created);
+            auto const& lin = pipeline.linear;
+            using ls = arena::linear_bv::status;
+            m_linear_accepted += lin.completion == ls::accepted;
+            m_linear_rejected += lin.completion == ls::rejected;
+            m_linear_capped += lin.completion == ls::over_cap;
+            m_linear_limited += lin.completion == ls::guard_limit;
+            if (lin.completion == ls::accepted) {
+                m_linear_sums += lin.sums;
+                m_linear_equalities += lin.equalities;
+            }
+            m_linear_before = arena::query_cost::add(m_linear_before, lin.gates_before);
+            m_linear_after = arena::query_cost::add(m_linear_after, lin.gates_after);
+            m_linear_entries = arena::query_cost::add(m_linear_entries, lin.form_entries);
+            m_linear_bits = arena::query_cost::add(m_linear_bits, lin.bits);
         }
     }
 };

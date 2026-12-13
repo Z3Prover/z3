@@ -36,6 +36,129 @@ ADMISSION_SPEC.loader.exec_module(ADMISSION)
 
 
 class ArenaRewriterTests(unittest.TestCase):
+    def test_linear_pipeline_semantics_and_models(self):
+        for proofs in (False, True):
+            for shared in (False, True):
+                with self.subTest(proofs=proofs, shared=shared):
+                    ctx = z3.Context(proof=proofs)
+                    x, y, z, w, v = z3.BitVecs("linear_x linear_y linear_z linear_w linear_v", 8, ctx)
+                    source = x + y == y + z
+                    pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
+                                       arena_solve_eqs_keep_others=True, arena_check=True,
+                                       arena_hash_consing=shared)
+                    goal = z3.Goal(proofs=proofs, ctx=ctx)
+                    goal.add(source)
+                    result = pipeline(goal)[0]
+                    self.assertEqual(len(result), 1)
+                    self.assertTrue(result[0].eq(x == z) or result[0].eq(z == x))
+                    solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    solver.add(source)
+                    self.assertEqual(solver.check(), z3.sat)
+                    self.assertTrue(z3.is_true(solver.model().eval(source, model_completion=True)))
+                    stats = dict(iter(solver.statistics()))
+                    self.assertEqual(stats["arena-pipeline.linear-accepted"], 1)
+                    self.assertEqual(stats["arena-pipeline.linear-equalities"], 1)
+                    self.assertLess(stats["arena-pipeline.linear-gates-after"],
+                                    stats["arena-pipeline.linear-gates-before"])
+                    contradiction = x != z
+                    unsat = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                    unsat.add(source, contradiction)
+                    self.assertEqual(unsat.check(), z3.unsat)
+                    if proofs:
+                        self.assertIsNotNone(unsat.proof())
+                    else:
+                        tracked = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+                        tracked.set(unsat_core=True)
+                        labels = z3.Bools("linear_sum_label linear_neq_label", ctx)
+                        tracked.assert_and_track(source, labels[0])
+                        tracked.assert_and_track(contradiction, labels[1])
+                        self.assertEqual(tracked.check(), z3.unsat)
+                        self.assertEqual({label.decl().name() for label in tracked.unsat_core()},
+                                         {label.decl().name() for label in labels})
+
+                    # Exercise reconstruction before linear planning and final extraction.
+                    convert = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
+                                      arena_check=True, arena_hash_consing=shared)
+                    original = [v == x + y, w == v, z3.ULT(w - (z + y), x)]
+                    sat = z3.Then(convert, z3.Tactic("smt", ctx)).solver()
+                    sat.add(*original)
+                    self.assertEqual(sat.check(), z3.sat)
+                    self.assertTrue(all(z3.is_true(sat.model().eval(f, model_completion=True)) for f in original))
+
+    def test_linear_pipeline_guard_and_limits(self):
+        ctx = z3.Context()
+        x, y, z, w = z3.BitVecs("linear_guard_x linear_guard_y linear_guard_z linear_guard_w", 8, ctx)
+        source = x + y == y + z
+        goal = z3.Goal(ctx=ctx)
+        goal.add(source)
+        baseline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_solve_eqs_keep_others=True)(goal)[0]
+        for key in ("arena_linear_max_query_nodes", "arena_linear_max_form_entries",
+                    "arena_linear_size_guard_max_bits"):
+            pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
+                               arena_solve_eqs_keep_others=True, arena_check=True, **{key: 1})
+            result = pipeline(goal)[0]
+            self.assertTrue(result.as_expr().eq(baseline.as_expr()))
+            solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+            solver.add(source)
+            self.assertEqual(solver.check(), z3.sat)
+            stats = dict(iter(solver.statistics()))
+            self.assertEqual(stats["arena-pipeline.linear-over-cap"], 1)
+            self.assertEqual(stats.get("arena-pipeline.linear-accepted", 0), 0)
+        pipeline = z3.With(z3.Tactic("arena-pipeline", ctx), arena_linear=True,
+                           arena_solve_eqs_keep_others=True, arena_check=True)
+        result = pipeline(goal)[0]
+        before = BENCH.bitblast_metrics(z3, baseline, 5)
+        after = BENCH.bitblast_metrics(z3, result, 5)
+        self.assertEqual(before["status"], "ok")
+        self.assertEqual(after["status"], "ok")
+        self.assertLess(after["clauses"], before["clauses"])
+        print("arena linear circuit/CNF:", json.dumps({
+            phase: {key: data[key] for key in ("nodes", "edges", "clauses", "literals")}
+            for phase, data in (("before", before), ("after", after))
+        }, sort_keys=True))
+
+        # A low-bit context can make a word-level improvement cost no fewer gates.
+        one_bit = z3.Extract(0, 0, (x + y) - (z + w)) == 1
+        solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+        solver.add(one_bit)
+        self.assertEqual(solver.check(), z3.sat)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats.get("arena-pipeline.linear-accepted", 0), 0)
+        shared_negative = [z3.ULT(x - z, w), z3.ULT(y - z, w), z3.ULT(w - z, x)]
+        solver = z3.Then(pipeline, z3.Tactic("smt", ctx)).solver()
+        solver.add(*shared_negative)
+        self.assertEqual(solver.check(), z3.sat)
+        stats = dict(iter(solver.statistics()))
+        self.assertEqual(stats["arena-pipeline.linear-rejected"], 1)
+        self.assertGreater(stats["arena-pipeline.linear-gates-after"],
+                           stats["arena-pipeline.linear-gates-before"])
+
+    def test_linear_pipeline_incremental(self):
+        for proofs in (False, True):
+            ctx = z3.Context(proof=proofs)
+            x, y, z, w = z3.BitVecs("linear_scope_x linear_scope_y linear_scope_z linear_scope_w", 8, ctx)
+            simplifier = z3.Simplifier("arena-pipeline", ctx).using_params(
+                arena_linear=True, arena_check=True, arena_solve_eqs_keep_others=True)
+            solver = simplifier.add(z3.Solver(ctx=ctx))
+            retained = z3.ULT(x + y, w)
+            source = x + y == y + z
+            solver.add(retained)
+            self.assertEqual(solver.check(), z3.sat)
+            solver.push()
+            solver.add(source)
+            self.assertEqual(solver.check(), z3.sat)
+            self.assertTrue(all(z3.is_true(solver.model().eval(f, model_completion=True))
+                                for f in (retained, source)))
+            solver.push()
+            solver.add(x != z)
+            self.assertEqual(solver.check(), z3.unsat)
+            solver.pop()
+            self.assertEqual(solver.check(), z3.sat)
+            solver.pop()
+            self.assertEqual(solver.check(), z3.sat)
+            solver.add(z3.Not(source))
+            self.assertEqual(solver.check(), z3.sat)
+
     def test_query_owned_lookahead(self):
         for proofs in (False, True):
             for shared in (False, True):
