@@ -2358,7 +2358,7 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 |---|---|---|---|
 | A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Next implementation batch. |
-| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Planned; no new acceptance claimed. |
+| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Standalone proof core and 25 fixtures verified; kernel integration and measured replay pending. |
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Planned alongside low-effort checker rules. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
 | A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Preserve the known row-279 arithmetic ASHR discrepancy. | Follow-on; not covered by polynomial certification. |
@@ -2368,6 +2368,20 @@ Each completed implementation milestone is committed and pushed separately.
 The first delivery targets A1 and the low-effort A2/A3 subsets, then A6;
 the table keeps the larger remaining semantic work explicit rather than
 turning a representative fixture into a full-schema certification claim.
+
+The A2 proof-core checkpoint adds
+`fstar\theories\arith\integer\Z3.Arith.Integer.RewriteDivision.fsti/.fst`.
+Its bounded check proves numeral Int div/mod evaluation, division and modulo
+by ±1, and same-numeral-modulus idempotence for either nonzero divisor sign.
+Soundness follows from the existing typed `DivisionSoundness.division_laws`;
+the interface and implementation pass with fresh SMT state at resource
+limit 10, without new axioms or admits. The accompanying
+`Z3.Arith.Integer.RewriteDivisionTests.fst` verifies 25 positive/refusal
+fixtures, including all numerator/divisor sign combinations, zero-divisor
+refusals, counterfeit/parameterized declarations, and sort changes.
+Mixed-sign spellings of the same absolute modulus remain a shape refusal.
+This checkpoint does **not** connect the module to the production kernel,
+change any matrix acceptance cell, or claim a new measured replay round.
 
 ### Lean SUCCESS / F* PARTIAL gap audit
 
