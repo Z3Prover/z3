@@ -35,6 +35,7 @@ import Z3SeqProofs.CofactorTargets
 import Z3SeqProofs.ClosureFinite
 import Z3SeqProofs.NormalForm
 import Z3SeqProofs.Frames
+import Z3SeqProofs.FramesP
 import Z3SeqProofs.StrFuns
 import Z3SeqProofs.Reverse
 import Z3SeqProofs.SeqRegular.Basic

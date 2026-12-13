@@ -170,6 +170,16 @@ have under any path (`hoist_ite` combines leaves of its arguments in either
 order, `mk_complement` complements them, `mk_deriv_concat` appends the
 tail), and a list closed under `cofTargets` is closed under Z3's cofactors
 for every configuration (`cofsClosed_of_cofTargets`).
+`ClosureFinite.lean` reduces the finiteness to an invariant: a predicate
+that holds of the start state, is preserved by `cofTargets` and has finitely
+many models gives such a list (`exists_cofsClosed_of_invariant`).
+`Frames.lean` and `FramesP.lean` build candidates from the spines of the
+union atoms of a state, split at strictly increasing heights into frames
+read off the sub-terms of the start state. Each has finitely many models
+and holds of a start state in normal form (`finS_good`, `good_self`,
+`finS_goodP`, `goodP_self`). The refinement in `FramesP.lean` also admits
+the unions that `appendFs` and the derivative of a union leave in the middle
+of a spine; that `cofTargets` preserves it is not yet proved.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).
