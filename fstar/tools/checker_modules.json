@@ -42,6 +42,8 @@
     "glue/proof/Z3.Proof.Observation.Syntax.fst",
     "glue/proof/Z3.Proof.Observation.Soundness.fsti",
     "glue/proof/Z3.Proof.Observation.Soundness.fst",
+    "theories/boolean/Z3.Bool.Rewriter.fsti",
+    "theories/boolean/Z3.Bool.Rewriter.fst",
     "theories/boolean/Z3.Bool.Semantics.fsti",
     "theories/boolean/Z3.Bool.Semantics.fst",
     "theories/boolean/Z3.Bool.TruthTable.fsti",

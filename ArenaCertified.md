@@ -2463,6 +2463,14 @@ PARTIAL 1 without interpreting its external-div0 function.
 
 The next campaign follows these six batches in order. Each measured milestone
 updates the coverage tables and is committed and pushed before the next batch.
+The subsequent explicit DISTINCT request prioritizes batch 6 ahead of batches
+3–5. Its generic Boolean and bounded-integer pigeonhole lemmas now verify:
+pairwise-distinct values in `[0, n)` have length at most `n`. The proof removes
+an occupied value and compresses the remaining interval, without enumerating
+the domain. It reuses the existing recursive `all_distinct`/`all_distinct_from`
+definitions and the existing three-Boolean impossibility lemma. Checker
+integration and measured replay remain in progress; rows 60 and 548 retain
+their previous PARTIAL status until that replay succeeds.
 
 For WSL verification, use a checkout-built Linux Z3 with the Linux F* toolchain.
 A cross-OS session blocked reading the Windows solver pipe for over 15 hours
@@ -2503,7 +2511,7 @@ reproduction details are reported in
 | 3 | Concat/Boolean reflection: 423–425/433/435/436/445 | Prove partition and conjunction-producing equality rules; handle implication and native numeral-extract intermediates rather than only canonical targets. |
 | 4 | Arithmetic/bit bridges: 313–316/357/458/459/512/513 | Prove carry-free addition, low-product/mask laws, symbolic shifts and composition, and power-of-two quotient/remainder bridges. Preserve overshifts and modular overflow. |
 | 5 | Wraparound order: 414/419/420 | Prove modular interval and overflow-aware comparison rules; do not cancel inequalities as if they were integer equalities. |
-| 6 | Finite-domain DISTINCT: 60/548 | Add faithful n-ary DISTINCT semantics, then Boolean and word pigeonhole proofs; use checked bit-blast/LRAT evidence only if a direct bounded proof is unsuitable. |
+| 6 | Finite-domain DISTINCT: 60/548 | **In progress, explicitly prioritized:** recursive pairwise semantics already exist; Boolean and general bounded-integer pigeonhole proofs now verify. Integrate canonical n-ary declarations and typed BV checking, then measure rows 60/548 before changing coverage. |
 
 ## Arithmetic and BV executable/proof-checker expansion (pre-merge validation)
 
