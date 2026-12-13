@@ -8,6 +8,7 @@ module BV = Z3.Bv.Soundness
 module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
+module Equality = Z3.Bv.Equality
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
@@ -25,7 +26,7 @@ let check (a b:expr) : bool =
         (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a)) ||
        B.definition_rewrite a = Some b || B.definition_rewrite b = Some a ||
        Linear.check a b || Linear.check_equality a b || Linear.check_choice a b ||
-       Bitwise.check a b || Slice.check a b || Slice.check_boolean a b
+       Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b
 
 val lemma_engine_width (a b:expr)
   : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b)

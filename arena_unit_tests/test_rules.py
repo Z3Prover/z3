@@ -11,7 +11,9 @@ import os
 import subprocess
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import run
 
@@ -117,6 +119,58 @@ class CertificationProgress(unittest.TestCase):
                 "<!-- arena-unit-tests:start -->\n"
                 "| Earlier round | \u2014 | \u2014 |\n")
         self.assertEqual([row["rule"] for row in run.matrix_rows(text)], ["Native rule"])
+
+    def test_explicit_matrix_boundaries_ignore_early_measurements(self):
+        text = ("<!-- arena-unit-tests:start -->\n| Earlier round | \u2014 | \u2014 |\n"
+                "<!-- arena-unit-tests:end -->\n<!-- arena-rule-matrix:start -->\n"
+                "## Matrix\n### Bool\n| Native rule | \u2713 | \u2713 | \u2014 | \u2014 |\n"
+                "<!-- arena-rule-matrix:end -->\n### Integration\n"
+                "| Audit entry | \u2014 | \u2014 |\n")
+        rows = run.matrix_rows(text)
+        self.assertEqual([(r["rule"], r["section"], r["line"]) for r in rows], [("Native rule", "Bool", 6)])
+        with self.assertRaisesRegex(ValueError, "Invalid rule matrix"):
+            run.matrix_rows(text.replace("<!-- arena-rule-matrix:end -->", ""))
+
+    def test_update_preserves_early_measurements_and_refreshes_after_snapshots(self):
+        data = dict(self.data, cases=[self.data["cases"][0]])
+        block = "<!-- arena-unit-tests:start -->\n### Measured\nNew measurement.\n<!-- arena-unit-tests:end -->"
+        report_text = (block.replace("New measurement.", "Old measurement.") +
+                       "\n<!-- arena-rule-matrix:start -->\n### Bool\n"
+                       "| Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay |\n"
+                       "|---|---|---|---|---|---|\n"
+                       f'| {data["cases"][0]["rule"]} | \u2713 | \u2713 | \u2014 | \u2713 | old |\n'
+                       "<!-- arena-rule-matrix:end -->\n### Integration\nKeep this evidence.\n")
+        history = dict(rounds=[dict(timestamp=data["pulse_timestamp"])])
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            report = output / "report.md"
+            snapshots = output / "snapshots"
+            snapshots.mkdir()
+            report.write_text(report_text, encoding="utf-8")
+            (output / "results.json").write_text(json.dumps(data), encoding="utf-8")
+
+            def refreshed():
+                self.assertEqual(json.loads((snapshots / "certification_rounds.json").read_text()), history)
+                self.assertEqual(json.loads((snapshots / "results.json").read_text())["pulse_timestamp"],
+                                 data["pulse_timestamp"])
+                self.assertIn("New measurement.", report.read_text(encoding="utf-8"))
+
+            with patch.object(run, "REPORT", report), patch.object(run, "HERE", snapshots), \
+                 patch.object(run, "validate_sources"), patch.object(run, "certification_history", return_value=history), \
+                 patch.object(run, "measurement_report", return_value=block), \
+                 patch.object(run, "refresh_dashboard", side_effect=refreshed) as refresh:
+                args = SimpleNamespace(output=output, round=None, round_note=None)
+                run.update(args)
+                first = report.read_text(encoding="utf-8")
+                run.update(args)
+                self.assertEqual(first, report.read_text(encoding="utf-8"))
+                self.assertLess(first.index("New measurement."), first.index("<!-- arena-rule-matrix:start -->"))
+                self.assertIn("Keep this evidence.", first)
+                self.assertEqual(refresh.call_count, 2)
+                history["rounds"][-1]["timestamp"] = "older"
+                with self.assertRaisesRegex(ValueError, "fresh replay requires a new --round"):
+                    run.update(args)
+                self.assertEqual(refresh.call_count, 2)
 
 
 class RewriteRules(unittest.TestCase):

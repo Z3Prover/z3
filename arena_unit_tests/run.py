@@ -218,7 +218,36 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2189: ("boolean_carry_opaque_lookalike", 1),
             2190: ("bit1_wrong_width_metadata", 1),
             2191: ("bvredor_wrong_operand_width", 1),
-            2192: ("boolean_carry_wrong_arity", 1)}
+            2192: ("boolean_carry_wrong_arity", 1),
+            2193: ("empty_distinct_true", 0),
+            2194: ("singleton_distinct_true", 0),
+            2195: ("two_booleans_not_pigeonhole", 1),
+            2196: ("three_boolean_distinct_false", 0),
+            2197: ("three_one_bit_distinct_false", 0),
+            2198: ("two_bit_distinct_exact_capacity", 1),
+            2199: ("five_two_bit_distinct_false", 0),
+            2200: ("three_bit_distinct_below_capacity", 1),
+            2201: ("wide_distinct_capacity_not_truncated", 1),
+            2202: ("distinct_opaque_lookalike", 1),
+            2203: ("distinct_extra_parameter", 1),
+            2204: ("distinct_mixed_operand_sorts", 1),
+            2205: ("distinct_pigeonhole_wrong_target", 1),
+            2206: ("unknown_sort_has_no_cardinality", 1),
+            2207: ("datatype_sort_has_no_inferred_cardinality", 1),
+            2208: ("generic_reflexive_equality", 0),
+            2209: ("generic_ite_true", 0),
+            2210: ("generic_ite_opaque_lookalike", 1),
+            2211: ("generic_ite_unjustified_branch", 1),
+            2212: ("generic_ite_false", 0),
+            2213: ("generic_ite_equal_branches", 0),
+            2214: ("word_equality_partition", 0),
+            2215: ("word_equality_missing_partition", 1),
+            2216: ("interleaved_literal_equality", 0),
+            2217: ("interleaved_literal_wrong_target", 1),
+            2218: ("word_equality_bitblast", 0),
+            2219: ("word_equality_missing_bit", 1),
+            2220: ("wide_word_equality_partition", 0),
+            2221: ("word_equality_width_bound", 1)}
 
 
 def sha256(path):
@@ -248,8 +277,22 @@ def validate_artifact(output, item, suffix):
 def matrix_rows(text):
     rows = []
     section = ""
-    for line_number, line in enumerate(text.splitlines()):
-        if line.startswith("## Integration") or line == "<!-- arena-unit-tests:start -->":
+    lines = text.splitlines()
+    start, end = "<!-- arena-rule-matrix:start -->", "<!-- arena-rule-matrix:end -->"
+    marked = start in lines or end in lines
+    if marked and (lines.count(start) != 1 or lines.count(end) != 1 or lines.index(start) >= lines.index(end)):
+        raise ValueError("Invalid rule matrix boundaries")
+    active = not marked
+    for line_number, line in enumerate(lines):
+        if marked:
+            if line == start:
+                active = True
+                continue
+            if line == end:
+                break
+            if not active:
+                continue
+        elif line.startswith("## Integration") or line == "<!-- arena-unit-tests:start -->":
             break
         if line.startswith("### "):
             section = line[4:]
@@ -263,6 +306,22 @@ def matrix_rows(text):
                              arena=fields[2].strip(), certified=fields[3].strip(),
                              unit_test=fields[4].strip()))
     return rows
+
+
+def replace_report_block(text, name, block):
+    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+    if start in text:
+        first = text.index(start)
+        last = text.index(end, first) + len(end)
+    else:
+        boundary = "<!-- arena-rule-matrix:start -->"
+        first = text.index(boundary if boundary in text else "## Integration")
+        last = first
+    return text[:first] + block.rstrip() + "\n\n" + text[last:].lstrip("\n")
+
+
+def refresh_dashboard():
+    command([sys.executable, ROOT / "scripts" / "arena_progress.py", "--report", REPORT])
 
 
 @lru_cache(maxsize=1)
@@ -466,6 +525,8 @@ def pulse(args):
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
     command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
+    command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
+    command(common + [HERE / "ArenaBvEqualityTests.fst"], log=output / "bv-equality-verification.log")
     command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
     command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
     command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
@@ -519,9 +580,11 @@ def update(args):
     text = REPORT.read_text(encoding="utf-8")
     rows = matrix_rows(text)
     results = {item["row"]: item for item in data["cases"]}
-    if set(results) != {item["row"] for item in rows}:
+    if not rows or set(results) != {item["row"] for item in rows}:
         raise ValueError("Only a complete matrix run can update the report")
     history = certification_history(data, args.round, args.round_note, producer_rows=rows)
+    if history["rounds"][-1]["timestamp"] != data["pulse_timestamp"]:
+        raise ValueError("A fresh replay requires a new --round name to retain its measurement timestamp")
     lines = text.splitlines()
     for row in rows:
         result = results[row["row"]]
@@ -539,21 +602,13 @@ def update(args):
             fields[4] = " \u2713 "
         external = "|".join(original_fields[6:]) + "|" if len(original_fields) == 10 else ""
         lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |" + external
-    # Only matrix tables precede this boundary; historical measurements stay intact.
-    boundary = next(i for i, line in enumerate(lines) if line.startswith("## Integration"))
-    for i in range(boundary):
+    first = lines.index("<!-- arena-rule-matrix:start -->") if "<!-- arena-rule-matrix:start -->" in lines else 0
+    for i in range(first, rows[-1]["line"]):
         if lines[i].startswith("| Rule") and "Pulse replay" not in lines[i]:
             lines[i] += " Pulse replay (pending; ms) |"
             lines[i + 1] += "---:|"
     text = "\n".join(lines) + "\n"
-    start = "<!-- arena-unit-tests:start -->"
-    end = "<!-- arena-unit-tests:end -->"
-    if start in text:
-        first = text.index(start)
-        last = text.index(end, first) + len(end)
-        text = text[:first] + text[last:].lstrip("\n")
-    position = text.index("## Integration")
-    text = text[:position] + measurement_report(data, history) + "\n" + text[position:]
+    text = replace_report_block(text, "arena-unit-tests", measurement_report(data, history))
     text = text.replace("The matrix records existing proof fixtures, not a new verification run.",
                         "The matrix includes the measured native-proof replay campaign below; "
                         "historical fixture evidence is retained.")
@@ -562,6 +617,7 @@ def update(args):
     snapshot = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted} for item in data["cases"]])
     (HERE / "results.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    refresh_dashboard()
 
 
 def certification_history(data, name=None, note=None, history=None, producer_rows=None):
@@ -682,6 +738,32 @@ def progress_report(history):
               "across the fixture exporter, F*/OCaml bridge and Cherry frontend. Positive and "
               "negative fixtures cover widths 1, 8, 65 and 256, reversed comparisons, wrong "
               "branches, malformed parameters/domains/ranges/arities and opaque name lookalikes.", "",
+              "The generic `Z3.Proof.BasicRewrite` facility handles reflexive equality and "
+              "constant-condition/equal-branch ITE identities at any result sort, alongside "
+              "canonical n-ary DISTINCT using the existing recursive pairwise semantics, "
+              "including true for zero or one operand. The checker proves false for more than "
+              "two Boolean operands or more than `2^w` operands of width `w`. Its optional "
+              "`finite_domain_size` recognizes Bool and supported BV sorts; unknown sorts, "
+              "including datatype sorts without cardinality evidence, return None. A general "
+              "bounded-integer pigeonhole proof removes one occupied value and compresses the "
+              "remaining interval; it does not enumerate the domain or branch on the theory. "
+              "Its primitive model requires a faithful bounded value encoding and pairwise "
+              "DISTINCT semantics, so additional sort cardinalities require evidence for that "
+              "encoding rather than a new rewrite axiom. Strict native "
+              "declarations and uniform operand sorts are checked. Controls reject an incorrect "
+              "target, exact/below-capacity cases, truncated wide capacities, malformed metadata, "
+              "mixed sorts, unknown cardinalities and opaque lookalikes. "
+              "`arena_unit_tests\\ArenaBasicTests.fst` verifies these cases during every pulse run.", "",
+              "The word-equality engine (`theories/bv/Z3.Bv.Equality.fst`) reflects canonical "
+              "BV equality into conjunctions of per-bit equalities and uses "
+              "`Z3.Bool.Conjunction` to compare flattened, reordered and deduplicated conjuncts. "
+              "It covers concat partitions, interleaved literal repacking and word-to-bit "
+              "equality blasting without enumerating valuations. Soundness derives from "
+              "existing primitive slice/Boolean meanings and quotient reconstruction, not "
+              "rewrite axioms. Widths are bounded to 256, each input to 512 AST nodes, and "
+              "each bit projection to depth 64. `ArenaBvEqualityTests.fst` verifies positive "
+              "and negative partitions/targets, missing bits, wide words, malformed metadata "
+              "and over-bound inputs on every pulse run.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "
@@ -914,14 +996,14 @@ def measurement_report(data, history):
               "In Linux/WSL, with the same checkout/build artifacts:", "", "```text",
               "python3 arena_unit_tests/run.py pulse --fstar <fstar.exe> --smt <checkout-z3> --cache <cache-dir>",
               "python3 -m unittest discover -s arena_unit_tests",
-              "python3 arena_unit_tests/run.py update", "```", "",
+              'python3 arena_unit_tests/run.py update --round "Replay milestone"', "```", "",
               "Use `--rows 1,2,...` and `--output` for focused extraction/replay; only a complete "
               "1,145-row run can update this report. `ARENA_TEST_OUTPUT` selects the unit suite's "
               "artifact directory. Stale source, proof-fragment, checker-dependency, and replay "
               "library hashes are rejected. The suite calls the generated checker again for "
               "each replayable row and checks that pending counts do not exceed the checked-in "
               "baseline; it does not merely test the JSON snapshot. Baseline changes require "
-              "an intentional report update. Record a new measured round with "
+              "an intentional report update. Record each fresh replay, even with unchanged coverage, with "
               "`update --round <name> --round-note <description>`.", "", progress_report(history),
               "<!-- arena-unit-tests:end -->", ""]
     return "\n".join(lines)

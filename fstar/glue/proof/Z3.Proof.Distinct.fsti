@@ -8,6 +8,16 @@ open Z3.Proof.Clause
 open Z3.Bool.Rewrite
 open FStar.List.Tot
 module L = FStar.List.Tot
+module Values = Z3.Bool.Semantics
+
+val lemma_boolean_pigeonhole (xs:list bool)
+  : Lemma (requires L.length xs > 2)
+          (ensures not (Values.all_distinct xs))
+
+val lemma_bounded_distinct (bound:nat) (xs:list int)
+  : Lemma (requires Values.all_distinct xs /\
+                    L.for_all (fun x -> 0 <= x && x < bound) xs)
+          (ensures L.length xs <= bound)
 
 let rec repeat_sort (s:sort) (n:nat) : Tot (list sort) (decreases n) =
   if n = 0 then [] else s :: repeat_sort s (n - 1)
