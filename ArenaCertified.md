@@ -7,6 +7,53 @@ structural, comparison, shift, conversion, overflow and division groups.
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Table of contents
+
+- [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
+- [Basic / Boolean rewrites](#basic--boolean-rewrites)
+- [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
+- [Bit-vector rewrites](#bit-vector-rewrites)
+- [Arrays and array-backed sets](#arrays-and-array-backed-sets)
+- [Strings, sequences, regular expressions, and characters](#strings-sequences-regular-expressions-and-characters)
+- [Floating point and rounding modes](#floating-point-and-rounding-modes)
+- [Finite sets (not array-backed sets)](#finite-sets-not-array-backed-sets)
+- [Finite fields](#finite-fields)
+- [Pseudo-Booleans / cardinality constraints](#pseudo-booleans--cardinality-constraints)
+- [Datatypes](#datatypes)
+- [Finite domains and recursive functions](#finite-domains-and-recursive-functions)
+- [Binders, lambdas, and destructive equality resolution](#binders-lambdas-and-destructive-equality-resolution)
+- [External Bool/BV proof replay](#external-boolbv-proof-replay)
+- [Measured rewrite unit tests](#measured-rewrite-unit-tests)
+- [Certification progress by round](#certification-progress-by-round)
+- [Integration with master's sort-indexed checker](#integration-with-masters-sort-indexed-checker)
+- [Lean SUCCESS / F* PARTIAL gap audit](#lean-success--f-partial-gap-audit)
+- [Measured outcome](#measured-outcome)
+- [Direct ports and supporting leaves](#direct-ports-and-supporting-leaves)
+- [Baseline rules without a successful complete checker](#baseline-rules-without-a-successful-complete-checker)
+- [Signed bit-vector theory: verified production milestone](#signed-bit-vector-theory-verified-production-milestone)
+- [Generated zero-dividend remainder milestone](#generated-zero-dividend-remainder-milestone)
+- [BV theory extension plan and progress](#bv-theory-extension-plan-and-progress)
+- [Arithmetic and BV executable/proof-checker expansion (pre-merge validation)](#arithmetic-and-bv-executableproof-checker-expansion-pre-merge-validation)
+- [Proof certificates are measured separately](#proof-certificates-are-measured-separately)
+- [Validation and measured coverage](#validation-and-measured-coverage)
+- [Architecture and acceptance criteria](#architecture-and-acceptance-criteria)
+- [Previously completed pilot](#previously-completed-pilot)
+- [Basic and Arithmetic identity expansion](#basic-and-arithmetic-identity-expansion)
+- [Basic (Boolean operands/results only)](#basic-boolean-operandsresults-only)
+- [Arithmetic (both Int and Real)](#arithmetic-both-int-and-real)
+- [BV expansion inventory](#bv-expansion-inventory)
+- [Certified BV rule schemas](#certified-bv-rule-schemas)
+- [Verified identity batch](#verified-identity-batch)
+- [Full native inventory and extract/extension batch](#full-native-inventory-and-extractextension-batch)
+- [Concat/repeat batch](#concatrepeat-batch)
+- [Remaining structural/shift/predicate batch](#remaining-structuralshiftpredicate-batch)
+- [Final bit predicates, constructors and low-arithmetic batch](#final-bit-predicates-constructors-and-low-arithmetic-batch)
+- [Guards and parameter preservation](#guards-and-parameter-preservation)
+- [Source modules](#source-modules)
+- [Proof verification performance](#proof-verification-performance)
+- [Trust boundary](#trust-boundary)
+- [Validation log](#validation-log)
+
 ## Per-rule implementation and certification matrix
 
 This matrix describes the current theory rewriters, including legacy-only and
