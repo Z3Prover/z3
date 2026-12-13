@@ -245,7 +245,7 @@ namespace smt {
         // structural special case before the general fallback:
         //   1. mem_parikh_split: cheap length/Parikh refutation-only gate,
         //      never branches.
-        //   2. mem_leaf_split: optional (off by default, smt.nseq.monadic_leaf),
+        //   2. mem_leaf_split: optional (on by default, smt.seq.monadic_leaf),
         //      heavier whole-conjunction decision - tries to settle or
         //      witness *every* active plain membership in one shot via its
         //      own seq::monadic instance, which (3)/(4) below also build on

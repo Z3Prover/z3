@@ -170,6 +170,24 @@ have under any path (`hoist_ite` combines leaves of its arguments in either
 order, `mk_complement` complements them, `mk_deriv_concat` appends the
 tail), and a list closed under `cofTargets` is closed under Z3's cofactors
 for every configuration (`cofsClosed_of_cofTargets`).
+`ClosureFinite.lean` reduces the finiteness to an invariant: a predicate
+that holds of the start state, is preserved by `cofTargets` and has finitely
+many models gives such a list (`exists_cofsClosed_of_invariant`).
+`Frames.lean` and `FramesP.lean` build candidates from the spines of the
+union atoms of a state, split at strictly increasing heights into frames
+read off the sub-terms of the start state. Each has finitely many models
+and holds of a start state in normal form (`finS_good`, `good_self`,
+`finS_goodP`, `goodP_self`). The refinement in `FramesP.lean` also admits
+the unions that `appendFs` and the derivative of a union leave in the middle
+of a spine; that `cofTargets` preserves it is not yet proved.
+`ClosureUnion.lean` takes the first step: the union constructors
+(`mk_union_core`, `mk_union`) and `Σ*` in front of a union (`appendFs`) keep
+the union atoms in the classes the refined invariant allows.
+`ClosureSeam.lean` prepares the next step, appending to a chain
+(`mk_re_append`): the concatenations of the normal form are right-nested,
+appending to a chain refolds element by element, and block splits survive
+each thing `mk_re_concat` may do at a seam (deletion, absorption, the `Σ⁺`
+merge, an unroll). The junction lemma that combines these is not proved yet.
 At the `RangePred` instance the kernel runs this model on concrete regexes
 (`decide +kernel`), which turns a verdict into a checked proof of
 equivalence or non-equivalence (`Example.lean`).
@@ -256,6 +274,8 @@ so a conflict on facts with dependencies in `D` is impossible
 (`WalkInv.conflict`). `Search.lean` and `Soundness.lean` lift the rules
 to the whole search: when `solve` reports unsat, the conflict clause that
 `theory_nseq` builds from its dependency is valid (`solve_valid`).
+`Guard.lean` proves the same for the engine with the purity guards of its
+unsat cache (`gsolve_valid`).
 
 | Module | C++ | Main results |
 | --- | --- | --- |
@@ -280,6 +300,7 @@ to the whole search: when `solve` reports unsat, the conflict clause that
 | `Search.lean` | `stx::search_tree`: `dfs`, `solve` and its rounds, the unsat cache (`cache_lookup`, `cache_insert`), the aggregate dependency | `Refuted.sound`, `Dfs.post`, `Children.post`, `Solve.unsat`, `Solve.refutes` |
 | `Soundness.lean` | the nseq instance of the search: nodes with the substitution log, cache entries (`unsat_core_entry`, `filter_by_conflict_dep`, `core_dependency`), the conflict clause of `theory_nseq`; the cache hazards K3 and K4 | `refuted_iff`, `hit_conflict`, `valid_of_rel`, `NContract.contract`, `RootOK.steps`, `solve_valid`, `K3.naive_unsound`, `K4.reached_unsound` |
 | `SoundnessRules.lean` | the rules that discharge `NContract`: the writes and reads of a rule, the full and the relative invariant, `contributes_to_signature` | `split_of_exhaustive`, `split_fiveWay`, `split_memSplit`, `relInv_stable`, `rel_step_elimEq`, `rel_split_fiveWay`, `refuted_full_of_rel`, `K3.read_excluded` |
+| `Guard.lean` | the purity guards of the unsat cache (#12087): the scope tags of the substitution log (`get_subst`), `account_stale_views`, the uncacheable marks, the hidden entailments of `dfs` | `GSolve.unsat`, `GSolve.forget`, `refuted_frame_iff_rel`, `frame_step_elimEq`, `NGContract.contract`, `gsolve_valid`, `K3.guarded`, `K4.guarded`, `K5.guarded` |
 
 What a proof assumes of the C++ is a hypothesis of its theorem: the
 contract of the cofactor functions (`Transitions.Contract`, which
@@ -313,8 +334,11 @@ well-ordered and the literals of the dependency read no skolem, and the
 contract of the engine (`NContract`): its steps, splits and conflicts are
 rules of the node invariant, a lookup returns a hit, and every entry it
 caches covers the node it is taken at and is refuted relative to that
-node's log. By the audit of what the rules read, the C++ meets the last
-in runs without the latent cache hazards K3, K4 and K5 (`Soundness.lean`).
+node's log. By the audit of what the rules read, the C++ before #12087 met
+the last only in runs without the latent cache hazards K3, K4 and K5
+(`Soundness.lean`). The guards of #12087 discharge it (`Guard.lean`):
+`gsolve_valid` replaces it by the purity obligations of `NGContract`,
+under which an entry only needs to cover its node.
 The model of the engine assumes that a plugin raises at most one conflict
 per call and that the iterators raise none. Not modelled yet: powers
 (`seq.power`) and their merging (`merge_adjacent`), the reductions of
@@ -337,11 +361,18 @@ sides of the constraints; `ViewSplit.lean` instantiates it with the view
 split `σ̌(r) = {(r/s, s) | s ∈ δ*(r)}`, once with views `r/s` over a
 derivative `δ` and once with the views of the engine, which gives the
 search of `seq::monadic` (`src/ast/seq/seq_monadic.cpp`).
+`SplitAlgebra.lean` instantiates it with the algebraic split `σ(r)`, a list
+of pairs of regexes computed by recursion over `r` in an algebra of such
+lists (union, intersection, complement, concatenation), and with a variant
+that splits some regexes along their linear form. Master does not implement
+this split; the z3-tacas branch does, in its regex factorization rule.
 
 | Module | C++ | Main results |
 | --- | --- | --- |
 | `Decide.lean` | the procedure, generic in `τ` | `Ops.reduce_correct`, `Form.holds_iff_dnf`, `Conj.prim_conj`, `Ops.decide_correct`, `Ops.solve_sound`, `Ops.decideB_correct` |
 | `ViewSplit.lean` | `seq::monadic`: `der_elem`, `nullable`, the views of `commit_next`, `group_nonempty`, `materialize_all` | `splitV_correct`, `DersCover.of_closure`, `viewOps_decide`, `viewOps_decideB`, `monOps_split`, `monOps_correct_of_sound`, `monOps_refutes`, `monOps_solves` |
+| `MonSearch.lean` | `seq::monadic`: `run_search`, `leaf`, `materialize_recorded`, `model_accepts`, the policies of `decide` | `cutResult_cases`, `monSearch_sat`, `monWord_groupsSat`, `Solved.sound`, `refuted_of_unsat`, `monSearch_eq_dnf`, `monSearch_nil_iff_decide`, `monSearch_nil_iff`, `monResult_ne_undef`, `monResult_sat_iff`, `monSearch_solve`, `monSearch_readOff`, `monSearch_model`, `monSearch_decides` |
+| `SplitAlgebra.lean` | none on master; the split engine of the z3-tacas branch and its regex factorization rule | `split_algebra`, `not_LS_iff`, `kleene_factorization`, `splitA_correct`, `LF_split`, `factors_deriv`, `splitD_factors`, `Factors.unique`, `factor_membership`, `splitA_decide`, `splitD_decide` |
 
 `Decide` assumes the laws of its operations (`Ops.Correct`): the derivative
 and nullability are exact, `τ` meets the split law above, and the test of
@@ -356,10 +387,59 @@ question above. The engine's
 split meets the split law when the cofactors meet their contract
 (`Transitions.Contract`) and the live-state search finds every live state
 (`LiveComplete`, which `MonOracle.Sound` gives when the search does not
-fail). That `monSearch` (`Monadic.lean`) refines `Decide` is not proved
-yet: the header of `ViewSplit.lean` lists where the engine departs from it
-(depth-first order, early tests of a group, the budget, and the attempts of
-`decide`).
+fail).
+
+`MonSearch.lean` proves that `monSearch` (`Monadic.lean`), one oriented run
+of the engine's depth-first search, refines `Decide`. With an exact oracle
+(`OracleExact`: the derivative and nullability are exact, the live search
+never gives up and finds every live state, and the test of a group always
+answers and is right), the solutions of the search are the disjuncts of the
+normal form that pass the test of `Decide`, in order (`monSearch_eq_dnf`):
+the early tests of a group drop only disjuncts that the final test rejects,
+and a literal step to `∅` only unsatisfiable ones. So a search that runs to
+the end never answers `l_undef`, answers `l_false` iff `Decide` does, and
+its first solution is the first disjunct that passes the test, reversed,
+which `Ops.solve` reads off; the engine's read-off of it satisfies the
+memberships (`monSearch_decides`). Such a live search exists only when
+every state has finitely many live states, the closure question above.
+With a sound oracle only, `l_false` stays sound (`refuted_of_unsat`), and
+so does a read-off of a solution that answers for every variable
+(`monSearch_sat`, `monWord_groupsSat`), also under the reversed attempts
+and the relaxations of `decide` (`Solved.sound`). A run that gives up
+answers as the whole search does, or `l_undef` (`cutResult_cases`).
+
+The algebraic split meets the split law for every regex (`splitA_correct`).
+Unlike the view split it needs no finiteness of derivatives, since it is
+computed by recursion over the regex, and with the derivative, nullability
+and complement of `RE`, `splitA_decide` assumes only that the test of an
+intersection is exact. The header of `SplitAlgebra.lean` maps the parts of
+the z3-tacas split engine to the lemmas and lists what is not modelled: the
+lookahead oracle, the emptiness checks, the lazy generation of the splits,
+and the algorithm of the simplifications.
+
+### Citing the C++
+
+The modules cite the C++ they model by name and never by line number, so that
+an unrelated edit of the C++ leaves their comments valid. A file is cited by
+its name (`seq_eq_facet.cpp`), a function, member or enum value by its
+qualified name (`deq_facet::simplify`, `search_tree::dfs`,
+`simplify_result::conflict`), and a step inside a function by the rule it
+records, a string literal of the C++ such as `seq-deq-char`, or else by a call
+or a branch it takes. The script
+
+```sh
+python3 scripts/check_lean_cpp_refs.py
+```
+
+checks that these references, in backticks, still resolve in `src/`, and
+rejects line-number citations; it exits with status 1 if one does not. The
+workflow `.github/workflows/lean-cpp-refs.yml` runs it on every pull request
+and push to master that changes `lean/` or the script. A change of the C++
+alone does not run it, so a renamed function that a module cites is reported
+when the Lean sources next change. With `--names` it also checks that the
+snake_case names in backticks occur in the C++ or in the Lean code;
+mathematical notation and tactic names in backticks fail this check too, so it
+is not run by default. `-v` lists the references that resolve.
 
 ## Audit preprocessing
 

@@ -1,24 +1,26 @@
 import Z3SeqProofs.SeqRegular.LowerDecimal
 
 /-
-`lower_scalar` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-634–650) is the step of `normalize` in its scalar mode (lines 1809–1810). On
-a comparison `x ⋈ y` of integers it calls `scalar_comparison` (lines
-595–633) on `x - y ⋈ 0`. Before that, it rewrites `¬(x = -1)` for
-`x = str.to_int s` to `x ≥ 0` (lines 636–643): a failed conversion is
-exactly `-1`. `scalar_comparison` first asks `range_comparison` (lines
-565–590) whether the range of `x - y` decides the comparison. The ranges
-come from `range` (lines 519–564): `str.to_int s` is in `[-1, 10ⁿ - 1]` and
-`str.len s` in `[0, n]` for a bound `n` on the length of `s` from
-`bounded_length` (lines 194–225), and the range of an `ite` joins the ranges
-of its branches. Else, when the sum `x - y` is `±t + k` for an `ite` term
-`t`, the comparison is `t ⋈' b` for the bound `b = ∓k`, where `⋈'` is `⋈`,
-reversed for `-t` (lines 599–605), and it goes on into the two branches
-(lines 606–613). When the condition of the `ite` compares its two branches,
-the `ite` is their minimum or their maximum, and the comparison folds into
-the conjunction or the disjunction of the comparisons of the branches (lines
-614–631). This file proves that the formula that `lower_scalar` builds has
-the value of the formula that it replaces (`lowerScalar_sound`).
+`regular_compiler::lower_scalar`
+(`src/ast/simplifiers/seq_regular_simplifier.cpp`) is the step of
+`regular_compiler::normalize` in its scalar mode. On a comparison `x ⋈ y` of
+integers it calls `regular_compiler::scalar_comparison` on `x - y ⋈ 0`.
+Before that, it rewrites `¬(x = -1)` for `x = str.to_int s` to `x ≥ 0`: a
+failed conversion is exactly `-1`. `scalar_comparison` first asks
+`regular_compiler::range_comparison` whether the range of `x - y` decides
+the comparison. The ranges come from `regular_compiler::range`:
+`str.to_int s` is in `[-1, 10ⁿ - 1]` and `str.len s` in `[0, n]` for a bound
+`n` on the length of `s` from `regular_compiler::bounded_length`, and the
+range of an `ite` joins the ranges of its branches. Else, when the sum
+`x - y` is `±t + k` for an `ite` term `t`, the comparison is `t ⋈' b` for
+the bound `b = ∓k`, where `⋈'` is `⋈`, reversed for `-t`
+(`regular_compiler::reverse_comparison`), and it goes on into the two
+branches (the lambda `branch` of `scalar_comparison`). When the condition of
+the `ite` compares its two branches, the `ite` is their minimum or their
+maximum, and the comparison folds into the conjunction or the disjunction of
+the comparisons of the branches (`boolean(minimum == lower, args)`). This
+file proves that the formula that `lower_scalar` builds has the value of the
+formula that it replaces (`lowerScalar_sound`).
 
 * `SOps` is what `bounded_length` and `range` ask of the terms besides
   `NOps` and `DOps`. `SOps.Sound` says that it agrees with the values of the
@@ -26,14 +28,15 @@ the value of the formula that it replaces (`lowerScalar_sound`).
 * `SOps.boundedLength` is `bounded_length`, with `SOps.blStep` for one call.
   `BoundSound` says that its answers are right: an answer below `UINT_MAX`
   bounds the length of the sequence (`boundedLength_sound`).
-  `BoundSound.insert` says that the memo `length_bounds` (line 127) keeps
-  them so.
-* `ScalarRange` is `scalar_range` (line 122), and `ScalarRange.Has` says that
-  a value is in a range. `rangeL` is `range` on a sum (lines 519–530), and
-  `SOps.rangeGo` is `range` on a term (lines 531–564), with `SOps.rangeStep`
-  for one call. `NOps.RangeSound` says that the ranges of the integer terms
-  hold their values (`rangeGo_sound`), and `NOps.RangeSound.insert` that the
-  memo `scalar_ranges` (line 126) keeps them so.
+  `BoundSound.insert` says that the memo `regular_compiler::length_bounds`
+  keeps them so.
+* `ScalarRange` is `regular_compiler::scalar_range`, and `ScalarRange.Has`
+  says that a value is in a range. `rangeL` is `range` on a sum (the
+  overload `range(linear const&)`), and `SOps.rangeGo` is `range` on a term
+  (the overload `range(expr*)`), with `SOps.rangeStep` for one call.
+  `NOps.RangeSound` says that the ranges of the integer terms hold their
+  values (`rangeGo_sound`), and `NOps.RangeSound.insert` that the memo
+  `regular_compiler::scalar_ranges` keeps them so.
 * `ScalarRange.rangeCmp` is `range_comparison`. When it answers, the answer
   is the truth of the comparison (`rangeCmp_sound`).
 * `SOps.scalarCall` is one call of `scalar_comparison`, with `rec` for its
@@ -44,12 +47,12 @@ the value of the formula that it replaces (`lowerScalar_sound`).
   (`stoiNeg_sound`). `SOps.lowerScalar` is `lower_scalar`, and
   `SOps.scalarStep` is the step of `normalize`. It is a right step
   (`scalarStep_sound`), so that `CacheSound.insert` keeps the cache
-  `scalar_normalized` (line 98) right.
+  `regular_compiler::scalar_normalized` right.
 
 What the model leaves out:
 
-* `tick` and `keep`, as in `Decimal.lean`, among them the loop that ticks
-  while it computes `10ⁿ` (lines 543–547).
+* `tick` and `keep`, as in `Decimal.lean`, among them the loop of `range`
+  that ticks while it computes `10ⁿ`.
 * `affine`, `range` and `bounded_length` are the oracles `aff`, `rg` and
   `bl` whose answers are right (`AffSound`, `NOps.RangeSound` and
   `BoundSound`), as `affine` is in `LowerDecimal.lean`. `rangeGo_sound`,
@@ -58,28 +61,32 @@ What the model leaves out:
   answers. The memos are only added to, and a term is not a subterm of
   itself, so that the answers of the recursive calls of a call are in the
   memo when the call adds its own. The C++ checks the depth before it asks
-  the memo (lines 196 and 533). This only decides whether a call throws.
-* `range` with a `context` (line 1688), which the contextual rewrites use.
-  `Conflict.lean` models it (`SOps.rangeCtx`).
-* `u.str.max_length` (`src/ast/seq_decl_plugin.cpp`, lines 1118–1147) is
-  trusted (`SOps.Sound.maxLen_le`). On `str.++ (str.substr s i n) u`, its
-  lambda `get_length` writes `i` into the variable `s2` that holds `u`, and
-  the loop then goes on with `i`. This only gives `UINT_MAX`, and
-  `bounded_length` does not reach it: it calls `max_length` only on the terms
-  that are not `str.substr`, `str.++` or `ite` (line 222).
+  the memo (in `bounded_length` and in `range(expr*)`). This only decides
+  whether a call throws.
+* `range` with a `context` (in `regular_compiler::arithmetic_conflict`),
+  which the contextual rewrites use. `Conflict.lean` models it
+  (`SOps.rangeCtx`).
+* `seq_util::str::max_length` (`src/ast/seq_decl_plugin.cpp`), called as
+  `u.str.max_length`, is trusted (`SOps.Sound.maxLen_le`). On
+  `str.++ (str.substr s i n) u`, its lambda `get_length` writes `i` into the
+  variable `s2` that holds `u`, and the loop then goes on with `i`. This only
+  gives `UINT_MAX`, and `bounded_length` does not reach it: it calls
+  `max_length` only on the terms that are not `str.substr`, `str.++` or `ite`
+  (its last `else`).
 * The model has values only for strings, and so the lengths of the other
   sequences are trusted (`SOps.Sound.extract_len` and `concat_len`).
 * The constants and the bounds are rationals in the C++, and integers in the
   model, as in `LowerDecimal.lean`.
 * `&&` does not ask its right side when its left side is false. Within
-  `minimum` and `maximum` (lines 620–623) this only decides whether `same`
-  throws (`shortAnd`).
-* `a.is_lt` and the like (lines 617–618) also read comparisons of reals in
-  the condition of the `ite`. The model folds only on the conditions that
-  `comparison_operator` reads, the comparisons of integers, and keeps the
-  `ite` on the others. `same` holds between an integer branch and a real
-  side only when both are constants, as in `ite(2.0 < 3.0, 2, 3)`, where the
-  fold is right as well.
+  `minimum` and `maximum` of `scalar_comparison` this only decides whether
+  `regular_compiler::same` throws (`shortAnd`).
+* `a.is_lt` and the like, in the test of `scalar_comparison` for an order
+  condition, also read comparisons of reals in the condition of the `ite`.
+  The model folds only on the conditions that
+  `regular_compiler::comparison_operator` reads, the comparisons of
+  integers, and keeps the `ite` on the others. `same` holds between an
+  integer branch and a real side only when both are constants, as in
+  `ite(2.0 < 3.0, 2, 3)`, where the fold is right as well.
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
@@ -89,7 +96,8 @@ open Z3SeqProofs.Str
 
 namespace CmpKind
 
-/-- `op == le || op == lt || op == ge || op == gt` (lines 615–616): the
+/-- `op == le || op == lt || op == ge || op == gt` (in the test of
+`regular_compiler::scalar_comparison` for an order condition): the
 comparisons that are orders. -/
 def isOrder : CmpKind → Bool
   | .eq => false
@@ -99,7 +107,8 @@ def isOrder : CmpKind → Bool
   | .lt => true
   | .gt => true
 
-/-- `ascending` (line 619): `a.is_lt` and `a.is_le`. -/
+/-- `ascending` in `regular_compiler::scalar_comparison`: `a.is_lt` and
+`a.is_le`. -/
 def ascending : CmpKind → Bool
   | .eq => false
   | .ne => false
@@ -108,7 +117,7 @@ def ascending : CmpKind → Bool
   | .lt => true
   | .gt => false
 
-/-- `lower` (line 628): `op == ge || op == gt`. -/
+/-- `lower` in `regular_compiler::scalar_comparison`: `op == ge || op == gt`. -/
 def lower : CmpKind → Bool
   | .eq => false
   | .ne => false
@@ -117,9 +126,10 @@ def lower : CmpKind → Bool
   | .lt => false
   | .gt => true
 
-/-- Lines 601–603: for a coefficient `c` that is `1` or `-1`,
-`c·v + k ⋈ 0` holds exactly when `v ⋈' -k·c` does, for the comparison `⋈'`
-after `c`. -/
+/-- The test of `coefficient` and the `bound` in
+`regular_compiler::scalar_comparison`: for a coefficient `c` that is `1` or
+`-1`, `c·v + k ⋈ 0` holds exactly when `v ⋈' -k·c` does, for the comparison
+`⋈'` after `c`. -/
 theorem holds_unit {c : Int} (hc : c = 1 ∨ c = -1) (op : CmpKind) (v k : Int) :
     op.holds (c * v + k) 0 ↔ (op.orient c).holds v (-k * c) := by
   rcases hc with rfl | rfl
@@ -130,9 +140,11 @@ theorem holds_unit {c : Int} (hc : c = 1 ∨ c = -1) (op : CmpKind) (v k : Int) 
     rw [ho]
     cases op <;> simp only [holds, reverse] <;> omega
 
-/-- Lines 619–623: an `ite` whose condition `c` is the order `L ⋈ R`, and
-whose branches `Y` and `N` are the two sides of the order, is the minimum or
-the maximum of `Y` and `N`. `T` is the value of the `ite`. -/
+/-- `ascending`, `minimum` and `maximum` in
+`regular_compiler::scalar_comparison`: an `ite` whose condition `c` is the
+order `L ⋈ R`, and whose branches `Y` and `N` are the two sides of the
+order, is the minimum or the maximum of `Y` and `N`. `T` is the value of the
+`ite`. -/
 theorem fold_bounds {cop : CmpKind} (hop : cop.isOrder = true) {c : Prop} {L R T Y N : Int}
     (hc : c ↔ cop.holds L R) (hy : c → T = Y) (hn : ¬ c → T = N) :
     ((if cop.ascending then L else R) = Y → (if cop.ascending then R else L) = N →
@@ -153,10 +165,11 @@ theorem fold_bounds {cop : CmpKind} (hop : cop.isOrder = true) {c : Prop} {L R T
         at hh ⊢ <;>
       exact ⟨fun h1 h2 => by omega, fun h1 h2 => by omega⟩
 
-/-- Lines 624–629: when `T` is the minimum (`mn`) or else the maximum of `Y`
-and `N`, `T ⋈ b` is the conjunction or the disjunction of `Y ⋈ b` and
-`N ⋈ b`: the conjunction (`boolean(true, …)`) exactly when
-`minimum == lower`. -/
+/-- The branch `if (minimum || maximum)` of
+`regular_compiler::scalar_comparison`: when `T` is the minimum (`mn`) or
+else the maximum of `Y` and `N`, `T ⋈ b` is the conjunction or the
+disjunction of `Y ⋈ b` and `N ⋈ b`: the conjunction (`boolean(true, …)`)
+exactly when `minimum == lower`. -/
 theorem holds_fold {op : CmpKind} (hop : op.isOrder = true) {mn : Bool} {T Y N b : Int}
     (hT : T = if mn = true then min Y N else max Y N) :
     (if decide (mn = op.lower) = true then op.holds Y b ∧ op.holds N b
@@ -168,8 +181,8 @@ end CmpKind
 
 /-! ## Ranges -/
 
-/-- `scalar_range` (line 122): a lower and an upper bound, each of which may
-be missing. -/
+/-- `regular_compiler::scalar_range`: a lower and an upper bound, each of
+which may be missing. -/
 structure ScalarRange where
   lo : Option Int
   hi : Option Int
@@ -181,16 +194,16 @@ structure ScalarRange.Has (r : ScalarRange) (x : Int) : Prop where
 
 namespace ScalarRange
 
-/-- `result{value.constant, value.constant}` (line 520). -/
+/-- `result{value.constant, value.constant}` in `range(linear const&)`. -/
 theorem has_const (k : Int) : (⟨some k, some k⟩ : ScalarRange).Has k :=
   ⟨fun _ h => by cases h; omega, fun _ h => by cases h; omega⟩
 
-/-- `scalar_range result;` (line 537): no bounds. -/
+/-- `scalar_range result;` in `range(expr*)`: no bounds. -/
 theorem has_top (x : Int) : (⟨none, none⟩ : ScalarRange).Has x :=
   ⟨fun _ h => (by cases h), fun _ h => (by cases h)⟩
 
-/-- One step of the loop of `range(value)` (lines 521–528): `acc + c·r`, with
-the bounds of `r` swapped when `c` is negative. -/
+/-- One step of the loop of `range(value)`: `acc + c·r`, with the bounds of
+`r` swapped when `c` is negative. -/
 def addTerm (acc r : ScalarRange) (c : Int) : ScalarRange :=
   if c < 0 then
     ⟨acc.lo.bind fun a => r.hi.map fun b => a + c * b,
@@ -232,7 +245,7 @@ theorem addTerm_has {acc r : ScalarRange} {a x : Int} (c : Int) (ha : acc.Has a)
       have h2 : c * x ≤ c * b' := Int.mul_le_mul_of_nonneg_left (hx.hi b' hb') (by omega)
       omega
 
-/-- Lines 559–560: the range of an `ite` from the ranges of its branches. -/
+/-- The range of an `ite` from the ranges of its branches, in `range(expr*)`. -/
 def join (y n : ScalarRange) : ScalarRange :=
   ⟨y.lo.bind fun a => n.lo.map (min a), y.hi.bind fun a => n.hi.map (max a)⟩
 
@@ -255,25 +268,25 @@ theorem join_has {y n : ScalarRange} {x : Int} (h : y.Has x ∨ n.Has x) : (join
     · have := h.hi b hb
       omega
 
-/-- `nonnegative` (line 566). -/
+/-- `nonnegative` in `regular_compiler::range_comparison`. -/
 def nonnegative (r : ScalarRange) : Bool :=
   match r.lo with
   | some a => decide (0 ≤ a)
   | none => false
 
-/-- `positive` (line 567). -/
+/-- `positive` in `regular_compiler::range_comparison`. -/
 def positive (r : ScalarRange) : Bool :=
   match r.lo with
   | some a => decide (0 < a)
   | none => false
 
-/-- `nonpositive` (line 568). -/
+/-- `nonpositive` in `regular_compiler::range_comparison`. -/
 def nonpositive (r : ScalarRange) : Bool :=
   match r.hi with
   | some b => decide (b ≤ 0)
   | none => false
 
-/-- `negative` (line 569). -/
+/-- `negative` in `regular_compiler::range_comparison`. -/
 def negative (r : ScalarRange) : Bool :=
   match r.hi with
   | some b => decide (b < 0)
@@ -319,9 +332,9 @@ theorem negative_spec {r : ScalarRange} {x : Int} (hr : r.Has x)
     omega
   · cases h
 
-/-- `range_comparison(op, r)` (lines 565–590): the truth of `x ⋈ 0` for the
-values `x` in `r` when the bounds of `r` decide it, and `none` (`nullptr`)
-else. -/
+/-- `range_comparison(op, r)` (`regular_compiler::range_comparison`): the
+truth of `x ⋈ 0` for the values `x` in `r` when the bounds of `r` decide it,
+and `none` (`nullptr`) else. -/
 def rangeCmp (op : CmpKind) (r : ScalarRange) : Option Bool :=
   match op with
   | .eq =>
@@ -374,11 +387,11 @@ theorem toInt_lt_pow (w : List σ) : Dg.toInt w < ((10 ^ w.length : Nat) : Int) 
 end Digits
 
 /-- `4096`, the greatest bound on a length for which `range` bounds
-`str.to_int` from above (line 542), is below `UINT_MAX`. -/
+`str.to_int` from above (its test `size <= 4096`), is below `UINT_MAX`. -/
 theorem lt_uintMax : 4096 < uintMax := by decide
 
-/-- Lines 540–549: the range of `str.to_int s` for a bound `size` on the
-length of `s`. -/
+/-- The `is_stoi` branch of `range(expr*)`: the range of `str.to_int s` for a
+bound `size` on the length of `s`. -/
 def stoiRange (size : Nat) : ScalarRange :=
   ⟨some (-1),
     if size ≤ 4096 then some (if size = 0 then -1 else ((10 ^ size : Nat) : Int) - 1) else none⟩
@@ -406,8 +419,8 @@ theorem stoiRange_has {σ : Type} {Dg : Digits σ} {size : Nat} {w : List σ}
         omega
     · cases h
 
-/-- Lines 552–554: the range of `str.len s` for a bound `size` on the length
-of `s`. -/
+/-- The `is_length` branch of `range(expr*)`: the range of `str.len s` for a
+bound `size` on the length of `s`. -/
 def lenRange (size : Nat) : ScalarRange :=
   ⟨some 0, if size = uintMax then none else some size⟩
 
@@ -428,17 +441,17 @@ theorem lenRange_has {size n : Nat} (hs : size ≤ uintMax) (hn : size < uintMax
 
 /-! ## `bounded_length` -/
 
-/-- `add_truncate` (`src/util/util.cpp`, line 75): the sum, cut at
-`UINT_MAX`. -/
+/-- `add_truncate` (`src/util/util.cpp`): the sum, cut at `UINT_MAX`. -/
 def addTrunc (a b : Nat) : Nat := min (a + b) uintMax
 
 namespace AffineForm
 
 variable {E : Type}
 
-/-- Lines 202–207: the bound on the length of `str.substr s i n` from the
-count `n`, when `affine(n)` is the sum `l`: its constant when it has no terms,
-cut to `0` from below and to `UINT_MAX` from above, and `UINT_MAX` else. -/
+/-- The bound on the length of `str.substr s i n` from the count `n`, in the
+`is_extract` branch of `regular_compiler::bounded_length`, when `affine(n)` is
+the sum `l`: its constant when it has no terms, cut to `0` from below and to
+`UINT_MAX` from above, and `UINT_MAX` else. -/
 def lenCap (l : AffineForm E) : Nat :=
   if l.terms.isEmpty then min l.const.toNat uintMax else uintMax
 
@@ -481,12 +494,12 @@ theorem concat_len_str {E R σ Ω : Type} [DecidableEq σ] {O : NOps E R σ} {A 
 /-- What `bounded_length` and `range` ask of the terms besides `NOps` and
 `DOps`. -/
 structure SOps (E : Type) where
-  /-- `u.str.is_length` (line 551): the sequence `s` of `str.len s`. -/
+  /-- `u.str.is_length`, in `range(expr*)`: the sequence `s` of `str.len s`. -/
   len? : E → Option E
-  /-- `u.str.max_length` (line 222): a bound on the length of a sequence,
-  with `UINT_MAX` for no bound. -/
+  /-- `u.str.max_length`, in `bounded_length`: a bound on the length of a
+  sequence, with `UINT_MAX` for no bound. -/
   maxLen : E → Nat
-  /-- `m.mk_ite` (line 632). -/
+  /-- `m.mk_ite`, in `scalar_comparison`. -/
   mkIte : E → E → E → E
 
 /-- The oracles and the builders of `S` agree with the values `val` of the
@@ -546,8 +559,8 @@ def BoundSound {E σ Ω : Type} (val : E → Val σ Ω) (vlen : Val σ Ω → Na
     Prop :=
   ∀ {e b}, bl e = some b → b ≤ uintMax ∧ (b < uintMax → vlen (val e) ≤ b)
 
-/-- The loop of `bounded_length` over the arguments of `str.++` (lines
-212–214), from the sum `acc` so far, with `rec` for the recursive calls. -/
+/-- The loop of `bounded_length` over the arguments of `str.++`, from the sum
+`acc` so far, with `rec` for the recursive calls. -/
 def blSum {E : Type} (rec : E → Option Nat) : Nat → List E → Option Nat
   | acc, [] => some acc
   | acc, x :: xs => (rec x).bind fun b => blSum rec (addTrunc acc b) xs
@@ -583,9 +596,9 @@ section BoundedLength
 
 variable {E R σ : Type} (S : SOps E) (O : NOps E R σ)
 
-/-- One call of `bounded_length` (lines 194–225) that the memo
-`length_bounds` (line 127) does not answer, with `rec` for its recursive
-calls: `none` for a throw. -/
+/-- One call of `regular_compiler::bounded_length` that the memo
+`regular_compiler::length_bounds` does not answer, with `rec` for its
+recursive calls: `none` for a throw. -/
 def blStep (aff : E → Option (AffineForm E)) (rec : E → Option Nat) (e : E) : Option Nat :=
   match O.view e with
   | .extract s _ n =>
@@ -595,7 +608,7 @@ def blStep (aff : E → Option (AffineForm E)) (rec : E → Option Nat) (e : E) 
   | _ => some (S.maxLen e)
 
 /-- `bounded_length`, with the depth counted down in `fuel`, which is
-`257 - depth` (line 196). -/
+`257 - depth` (its test `depth > 256`). -/
 def boundedLength (aff : E → Option (AffineForm E)) : Nat → E → Option Nat
   | 0, _ => none
   | fuel + 1, e => S.blStep O aff (boundedLength aff fuel) e
@@ -677,8 +690,8 @@ namespace BoundSound
 variable {E R σ Ω : Type} [DecidableEq σ] {S : SOps E} {O : NOps E R σ} {A : ReAlg R σ}
   {val : E → Val σ Ω} {vlen : Val σ Ω → Nat}
 
-/-- `length_bounds.emplace(e, result)` (line 223) keeps the memo right, as
-`AffSound.insert` does for `linears`. -/
+/-- `length_bounds.emplace(e, result)`, in `bounded_length`, keeps the memo
+right, as `AffSound.insert` does for `linears`. -/
 theorem insert [DecidableEq E] (hS : S.Sound O val vlen) (hO : O.Sound A val)
     {aff : E → Option (AffineForm E)} (haff : O.AffSound val aff) {memo : E → Option Nat}
     (hmemo : BoundSound val vlen memo) {e : E} {b : Nat} (h : S.blStep O aff memo e = some b) :
@@ -707,15 +720,16 @@ def RangeSound (val : E → Val σ Ω) (rg : E → Option ScalarRange) : Prop :=
 
 end NOps
 
-/-- The loop of `range(value)` (lines 521–528) over the terms `ts` of a sum,
-from the range `acc` of the part of the sum so far, with `rg` for the ranges
-of the terms (line 522): `none` for a throw. -/
+/-- The loop of `range(value)` over the terms `ts` of a sum, from the range
+`acc` of the part of the sum so far, with `rg` for the ranges of the terms
+(the call `range(term, depth, context)`): `none` for a throw. -/
 def rangeTerms {E : Type} (rg : E → Option ScalarRange) :
     ScalarRange → List (E × Int) → Option ScalarRange
   | acc, [] => some acc
   | acc, p :: ps => (rg p.1).bind fun r => rangeTerms rg (acc.addTerm r p.2) ps
 
-/-- `range(value)` (lines 519–530): the range of the sum `l`. -/
+/-- `range(value)` (the overload `range(linear const&)`): the range of the
+sum `l`. -/
 def rangeL {E : Type} (rg : E → Option ScalarRange) (l : AffineForm E) : Option ScalarRange :=
   rangeTerms rg ⟨some l.const, some l.const⟩ l.terms
 
@@ -750,10 +764,10 @@ section Range
 
 variable {E R σ : Type} (S : SOps E) (O : NOps E R σ) (D : DOps E R σ)
 
-/-- One call of `range(e)` (lines 531–564) that the memo `scalar_ranges`
-(line 126) does not answer, with `bl` for `bounded_length` (lines 541 and
-553) and `rec` for the recursive calls (lines 557–558): `none` for a
-throw. -/
+/-- One call of `range(e)` (the overload `range(expr*)`) that the memo
+`regular_compiler::scalar_ranges` does not answer, with `bl` for
+`bounded_length` (in the `is_stoi` and `is_length` branches) and `rec` for
+the recursive calls (in the `m.is_ite` branch): `none` for a throw. -/
 def rangeStep (aff : E → Option (AffineForm E)) (bl : E → Option Nat)
     (rec : E → Option ScalarRange) (e : E) : Option ScalarRange :=
   match D.stoi? e with
@@ -769,7 +783,7 @@ def rangeStep (aff : E → Option (AffineForm E)) (bl : E → Option Nat)
       | _ => some ⟨none, none⟩
 
 /-- `range(e)`, with the depth counted down in `fuel`, which is
-`257 - depth` (line 533). -/
+`257 - depth` (its test `depth > 256`). -/
 def rangeGo (aff : E → Option (AffineForm E)) (bl : E → Option Nat) :
     Nat → E → Option ScalarRange
   | 0, _ => none
@@ -846,8 +860,8 @@ namespace NOps.RangeSound
 variable {E R σ Ω : Type} [DecidableEq σ] {S : SOps E} {O : NOps E R σ} {D : DOps E R σ}
   {A : ReAlg R σ} {Dg : Digits σ} {val : E → Val σ Ω} {vlen : Val σ Ω → Nat}
 
-/-- `cache.emplace(e, result)` (line 562) keeps the memo `scalar_ranges`
-right, as `AffSound.insert` does for `linears`. -/
+/-- `cache.emplace(e, result)`, in `range(expr*)`, keeps the memo
+`scalar_ranges` right, as `AffSound.insert` does for `linears`. -/
 theorem insert [DecidableEq E] (hS : S.Sound O val vlen) (hO : O.Sound A val)
     (hD : D.Sound O A Dg val) {aff : E → Option (AffineForm E)} (haff : O.AffSound val aff)
     {bl : E → Option Nat} (hbl : BoundSound val vlen bl) {memo : E → Option ScalarRange}
@@ -869,7 +883,8 @@ end NOps.RangeSound
 
 namespace NOps
 
-/-- `boolean(conjunction, [y, n])` (lines 265–270, 625–629). -/
+/-- `boolean(conjunction, [y, n])` (`regular_compiler::boolean`), as the
+branch `if (minimum || maximum)` of `scalar_comparison` calls it. -/
 theorem bool_pair {E R σ Ω : Type} [DecidableEq σ] {O : NOps E R σ} {A : ReAlg R σ}
     {val : E → Val σ Ω} (hO : O.Sound A val) (c : Bool) (y n : E) :
     val (O.bool c [y, n]) =
@@ -883,8 +898,8 @@ theorem bool_pair {E R σ Ω : Type} [DecidableEq σ] {O : NOps E R σ} {A : ReA
 
 end NOps
 
-/-- `same(x, y)` (line 190): `affine(x) == affine(y)`, with `none` for a
-throw. -/
+/-- `same(x, y)` (`regular_compiler::same`): `affine(x) == affine(y)`, with
+`none` for a throw. -/
 def sameO {E : Type} [DecidableEq E] (aff : E → Option (AffineForm E)) (x y : E) :
     Option Bool :=
   (aff x).bind fun lx => (aff y).map fun ly => decide (lx.Same ly)
@@ -911,9 +926,9 @@ theorem shortAnd_true : ∀ {a b : Option Bool}, shortAnd a b = some true →
   | some false, _, h => by simp [shortAnd] at h
   | none, _, h => by simp [shortAnd] at h
 
-/-- `minimum` and `maximum` (lines 620–623) for the sides `p` and `q` of the
-condition, in the order that `ascending` gives them: `p` is `left` and `q` is
-`right` when `ascending`, and the other way round else. -/
+/-- `minimum` and `maximum` in `scalar_comparison` for the sides `p` and `q`
+of the condition, in the order that `ascending` gives them: `p` is `left` and
+`q` is `right` when `ascending`, and the other way round else. -/
 def minMax? {E : Type} [DecidableEq E] (aff : E → Option (AffineForm E)) (p q y n : E) :
     Option (Bool × Bool) :=
   (shortAnd (sameO aff p y) (sameO aff q n)).bind fun mn =>
@@ -942,9 +957,9 @@ section ScalarLowering
 
 variable {E R σ : Type} (D : DOps E R σ) (O : NOps E R σ)
 
-/-- `branch` (lines 606–611) on the branch `x` of an `ite`: the recursive call
-`rec` on `affine(x)` minus `b` (lines 607–609), and `comparison` when it
-gives `nullptr` (line 610). -/
+/-- The lambda `branch` of `regular_compiler::scalar_comparison` on the branch
+`x` of an `ite`: the recursive call `rec` on `affine(x)` minus `b`, and
+`regular_compiler::comparison` when it gives `nullptr`. -/
 def scalarBranch (aff : E → Option (AffineForm E))
     (rec : CmpKind → AffineForm E → Option (Option E)) (op : CmpKind) (b : Int) (x : E) :
     Option E :=
@@ -956,8 +971,9 @@ def scalarBranch (aff : E → Option (AffineForm E))
     | some (some r) => some r
     | some none => some (D.comparison O op x b)
 
-/-- Lines 636–643: `¬(x = y)`, where `x` is `str.to_int s` and `y` is the
-numeral `-1` (`numeral`, line 152), or the other way round, is `x ≥ 0`
+/-- The `m.is_not` branch of `regular_compiler::lower_scalar`: `¬(x = y)`,
+where `x` is `str.to_int s` and `y` is the numeral `-1`
+(`regular_compiler::numeral`), or the other way round, is `x ≥ 0`
 (`comparison(ge, x, 0)`): a failed conversion is exactly `-1`. `none` when
 the rewrite does not apply. -/
 def stoiNeg? (e : E) : Option E :=
@@ -1062,12 +1078,11 @@ section ScalarLowering
 
 variable {E R σ : Type} (S : SOps E) (O : NOps E R σ) (D : DOps E R σ)
 
-/-- The end of `scalar_comparison` (lines 614–632) on `ite(cnd, y, n) ⋈ b`,
+/-- The end of `regular_compiler::scalar_comparison` on `ite(cnd, y, n) ⋈ b`,
 after the formulas `ry` and `rn` of the branches: the fold into
 `boolean(minimum == lower, [ry, rn])` when the condition is an order between
-`y` and `n` (lines 615–630), and `ite(cnd, ry, rn)` else (line 632). The
-model folds on the conditions that `comparison_operator` reads, the
-comparisons of integers. -/
+`y` and `n`, and `ite(cnd, ry, rn)` else. The model folds on the conditions
+that `comparison_operator` reads, the comparisons of integers. -/
 def scalarFold [DecidableEq E] (aff : E → Option (AffineForm E)) (op : CmpKind)
     (cnd y n ry rn : E) : Option E :=
   match D.cmp? cnd with
@@ -1079,9 +1094,9 @@ def scalarFold [DecidableEq E] (aff : E → Option (AffineForm E)) (op : CmpKind
     else some (S.mkIte cnd ry rn)
   | none => some (S.mkIte cnd ry rn)
 
-/-- One call of `scalar_comparison` (lines 595–633) on `l ⋈ 0`, with `rg` for
-`range` (line 598) and `rec` for its recursive calls: `none` for a throw,
-`some none` for `nullptr`, and else the formula. -/
+/-- One call of `regular_compiler::scalar_comparison` on `l ⋈ 0`, with `rg`
+for `range` and `rec` for its recursive calls: `none` for a throw, `some none`
+for `nullptr`, and else the formula. -/
 def scalarCall [DecidableEq E] (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (rec : CmpKind → AffineForm E → Option (Option E))
     (op : CmpKind) (l : AffineForm E) : Option (Option E) :=
@@ -1105,14 +1120,14 @@ def scalarCall [DecidableEq E] (aff : E → Option (AffineForm E))
       | _ => some none
 
 /-- `scalar_comparison`, with the depth counted down in `fuel`, which is
-`257 - depth` (line 597). -/
+`257 - depth` (its test `depth > 256`). -/
 def scalarComparison [DecidableEq E] (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) : Nat → CmpKind → AffineForm E → Option (Option E)
   | 0, _, _ => none
   | fuel + 1, op, l => S.scalarCall O D aff rg (scalarComparison aff rg fuel) op l
 
-/-- `lower_scalar(e)` (lines 634–650), with `none` for a throw: the new
-formula. -/
+/-- `lower_scalar(e)` (`regular_compiler::lower_scalar`), with `none` for a
+throw: the new formula. -/
 def lowerScalar [DecidableEq E] (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (e : E) : Option E :=
   match D.stoiNeg? O e with
@@ -1129,8 +1144,8 @@ def lowerScalar [DecidableEq E] (aff : E → Option (AffineForm E))
         | some none => some e
       | _, _ => none
 
-/-- `cache[cur] = lower_scalar(rebuilt)` (lines 1809–1810): the step of
-`normalize` in its scalar mode. -/
+/-- `cache[cur] = lower_scalar(rebuilt)`: the step of
+`regular_compiler::normalize` in its scalar mode. -/
 def scalarStep [DecidableEq E] (aff : E → Option (AffineForm E))
     (rg : E → Option ScalarRange) (t : E) (xs : List E) : Option E :=
   S.lowerScalar O D aff rg (O.rebuild t xs)
@@ -1288,8 +1303,8 @@ theorem lowerScalar_sound [DecidableEq E] (hS : S.Sound O val vlen) (hO : O.Soun
           rfl
       · cases h
 
-/-- `cache[cur] = lower_scalar(rebuilt)` (lines 1809–1810) is a right step of
-`normalize`. -/
+/-- `cache[cur] = lower_scalar(rebuilt)` is a right step of
+`regular_compiler::normalize`. -/
 theorem scalarStep_sound [DecidableEq E] (hS : S.Sound O val vlen) (hO : O.Sound A val)
     (hD : D.Sound O A Dg val) {aff : E → Option (AffineForm E)} (haff : O.AffSound val aff)
     {rg : E → Option ScalarRange} (hrg : O.RangeSound val rg) :

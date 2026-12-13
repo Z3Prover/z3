@@ -59,7 +59,8 @@ Modelling choices:
 -/
 namespace Z3SeqProofs.NSeq
 
-/-- A `len_abs` value (`len_abs.h:50-53`): bounds, period and residue mask. -/
+/-- A `len_abs` value (the fields `m_lo`, `m_hi`, `m_period` and `m_residues`
+of the class `len_abs`): bounds, period and residue mask. -/
 structure LenAbs where
   lo : Nat
   hi : Nat
@@ -94,9 +95,10 @@ theorem wf_mk {lo hi p r : Nat} :
     WF ⟨lo, hi, p, r⟩ ↔ lo ≤ uintMax ∧ hi ≤ uintMax ∧ 1 ≤ p ∧ p ≤ 64 :=
   ⟨fun h => ⟨h.1, h.2, h.3, h.4⟩, fun h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2⟩⟩
 
-/-- `len_abs(lo, hi)` (`len_abs.h:64`): the bounds alone (period `1`, residue
-mask `1`). `len_abs()` is `bounds 0 UINT_MAX`, `empty()` is `bounds 1 0` and
-`exact(n)` is `bounds n n`. -/
+/-- `len_abs(lo, hi)` (the two-argument constructor `len_abs::len_abs`): the
+bounds alone (period `1`, residue mask `1`). `len_abs()` is
+`bounds 0 UINT_MAX`, `empty()` is `bounds 1 0` and `exact(n)` is
+`bounds n n`. -/
 def bounds (lo hi : Nat) : LenAbs := ⟨lo, hi, 1, 1⟩
 
 theorem mem_bounds {lo hi n : Nat} : (bounds lo hi).Mem n ↔ lo ≤ n ∧ (hi = uintMax ∨ n ≤ hi) := by
@@ -141,7 +143,7 @@ theorem testBit_orBits_of_mem {β : Type} {l : List β} {P : β → Bool} {pos :
   rw [testBit_orBits, List.any_eq_true]
   exact ⟨x, hx, by simp [hP]⟩
 
-/-- `full_mask(q)` (`len_abs.cpp:20-22`): all residues modulo `q`. -/
+/-- `full_mask(q)` (static in `len_abs.cpp`): all residues modulo `q`. -/
 def fullMask (q : Nat) : Nat := if 64 ≤ q then 2 ^ 64 - 1 else 2 ^ q - 1
 
 theorem testBit_fullMask {q i : Nat} (hq : q ≤ 64) (hi : i < q) :
@@ -151,20 +153,21 @@ theorem testBit_fullMask {q i : Nat} (hq : q ≤ 64) (hi : i < q) :
 
 /-! ## Periods -/
 
-/-- `bounded_lcm` (`len_abs.cpp:30-35`): the lcm of two effective periods, `0`
-if it exceeds `max_period`; a period `0` adapts to the other. -/
+/-- `bounded_lcm` (static in `len_abs.cpp`): the lcm of two effective periods,
+`0` if it exceeds `max_period`; a period `0` adapts to the other. -/
 def boundedLcm (a b : Nat) : Nat :=
   if a = 0 then b
   else if b = 0 then a
   else if 64 < a / Nat.gcd a b * b then 0
   else a / Nat.gcd a b * b
 
-/-- `common_period` (`len_abs.cpp:41-45`): the bounded lcm, else the gcd, else `1`. -/
+/-- `common_period` (static in `len_abs.cpp`): the bounded lcm, else the gcd,
+else `1`. -/
 def commonPeriod (a b : Nat) : Nat :=
   if boundedLcm a b = 0 then (if Nat.gcd a b = 0 then 1 else Nat.gcd a b)
   else boundedLcm a b
 
-/-- `eff_period()` (`len_abs.h:121`): a single length adapts to any period. -/
+/-- `len_abs::eff_period`: a single length adapts to any period. -/
 def effPeriod (a : LenAbs) : Nat := if a.lo = a.hi then 0 else a.period
 
 theorem gcd_le_64 {a b : Nat} (ha : a ≤ 64) (hb : b ≤ 64) : Nat.gcd a b ≤ 64 := by
@@ -204,7 +207,7 @@ theorem mem_window {lo hi n : Nat} : n ∈ window lo hi ↔ lo ≤ n ∧ n ≤ h
   rw [window, List.mem_range'_1]
   omega
 
-/-- `is_empty()` (`len_abs.cpp:55-67`). -/
+/-- `len_abs::is_empty`. -/
 def isEmpty (a : LenAbs) : Bool :=
   if a.hi < a.lo ∨ a.res = 0 then true
   else if a.period ≤ 1 then false
@@ -233,8 +236,8 @@ theorem not_mem_of_isEmpty {a : LenAbs} {n : Nat} (hlo : a.lo ≤ uintMax)
 
 /-! ## Residues modulo `q` -/
 
-/-- `residues_mod(q)` (`len_abs.cpp:75-102`): the residues modulo `q` of the
-members. -/
+/-- `residues_mod(q)` (`len_abs::residues_mod`): the residues modulo `q` of
+the members. -/
 def residuesMod (a : LenAbs) (q : Nat) : Nat :=
   if q = 0 ∨ a.isEmpty = true then 0
   else if 64 ≤ q then fullMask q
@@ -280,16 +283,16 @@ theorem residuesMod_sound {a : LenAbs} {q n : Nat} (wf : a.WF) (hq1 : 1 ≤ q) (
 
 /-! ## The gcd of the members -/
 
-/-- The end of the window that `gcd()` scans (`len_abs.cpp:111`): two periods
-past the minimum. -/
+/-- The end of the window that `len_abs::gcd` scans (its local `span`): two
+periods past the minimum. -/
 def span (a : LenAbs) : Nat := a.lo + 2 * a.period
 
-/-- The gcd of the members in `lo ..= hs` (`len_abs.cpp:113-118`). -/
+/-- The gcd of the members in `lo ..= hs` (the scan loop of `len_abs::gcd`). -/
 def gcdScan (a : LenAbs) (hs : Nat) : Nat :=
   ((window a.lo hs).filter fun n => a.res.testBit (n % a.period)).foldl Nat.gcd 0
 
-/-- `gcd()` (`len_abs.cpp:104-123`). The scan ends at `span` if the value is
-unbounded and at `min(hi, span)` otherwise (`len_abs.cpp:112`). -/
+/-- `len_abs::gcd`. The scan ends at `span` if the value is unbounded and at
+`min(hi, span)` otherwise (its local `hi`). -/
 def gcdA (a : LenAbs) : Nat :=
   if a.isEmpty then 0
   else if a.hi = uintMax then Nat.gcd (gcdScan a a.span) a.period
@@ -363,9 +366,9 @@ theorem gcdA_dvd {a : LenAbs} {m : Nat} (wf : a.WF) (hm : a.Mem m) : a.gcdA ∣ 
     · rename_i c2
       exact key _ (by unfold span; omega)
 
-/-- `gcd()` fits in `unsigned`, so its final cast loses nothing
-(`len_abs.cpp:121-122`): for an unbounded value it divides the period, and
-otherwise it is at most `hi`. -/
+/-- `gcd()` fits in `unsigned`, so its final cast loses nothing (the
+`static_cast` that ends `len_abs::gcd`, and the comment before it): for an
+unbounded value it divides the period, and otherwise it is at most `hi`. -/
 theorem gcdA_le_uintMax {a : LenAbs} (wf : a.WF) : a.gcdA ≤ uintMax := by
   have hp := wf.one_le
   have h64 := wf.le_64
@@ -395,8 +398,8 @@ theorem mem_pairs {q : Nat} {ij : Nat × Nat} : ij ∈ pairs q ↔ ij.1 < q ∧ 
   obtain ⟨i, j⟩ := ij
   simp [pairs, List.mem_flatMap, List.mem_map, List.mem_range]
 
-/-- The sumset of two residue masks modulo `q`: the double loops of `concat`
-(`len_abs.cpp:131-137`) and `loop` (`len_abs.cpp:212-218`). -/
+/-- The sumset of two residue masks modulo `q`: the double loops of
+`len_abs::concat` and of the bounded branch of `len_abs::loop`. -/
 def sumset (q x y : Nat) : Nat :=
   orBits (pairs q) (fun ij => x.testBit ij.1 && y.testBit ij.2) (fun ij => (ij.1 + ij.2) % q)
 
@@ -432,13 +435,13 @@ theorem dvd_sum_of_dvd {g : Nat} : ∀ {ns : List Nat}, (∀ n ∈ ns, g ∣ n) 
 
 /-! ## Combinators -/
 
-/-- `add_truncate` (`util.cpp:75-78`). -/
+/-- `add_truncate` (`util.cpp`). -/
 def addTrunc (a b : Nat) : Nat := min (a + b) uintMax
 
-/-- `mul_truncate` (`util.cpp:70-73`). -/
+/-- `mul_truncate` (`util.cpp`). -/
 def mulTrunc (a b : Nat) : Nat := min (a * b) uintMax
 
-/-- `concat` (`len_abs.cpp:125-142`) with its modulus `g` as a parameter. -/
+/-- `len_abs::concat` with its modulus `g` as a parameter. -/
 def concatAt (g : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < g then
     ⟨addTrunc a.lo b.lo, addTrunc a.hi b.hi, g, sumset g (a.residuesMod g) (b.residuesMod g)⟩
@@ -447,7 +450,7 @@ def concatAt (g : Nat) (a b : LenAbs) : LenAbs :=
 /-- `concat`: the modulus is `gcd(eff_period(), other.eff_period())`. -/
 def concat (a b : LenAbs) : LenAbs := concatAt (Nat.gcd a.effPeriod b.effPeriod) a b
 
-/-- `unite` (`len_abs.cpp:144-152`) with its modulus `q` as a parameter. -/
+/-- `len_abs::unite` with its modulus `q` as a parameter. -/
 def uniteAt (q : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < q then ⟨min a.lo b.lo, max a.hi b.hi, q, a.residuesMod q ||| b.residuesMod q⟩
   else ⟨min a.lo b.lo, max a.hi b.hi, 1, 1⟩
@@ -455,7 +458,7 @@ def uniteAt (q : Nat) (a b : LenAbs) : LenAbs :=
 /-- `unite`: the modulus is `common_period(eff_period(), other.eff_period())`. -/
 def unite (a b : LenAbs) : LenAbs := uniteAt (commonPeriod a.effPeriod b.effPeriod) a b
 
-/-- `meet` (`len_abs.cpp:154-162`) with its modulus `q` as a parameter. -/
+/-- `len_abs::meet` with its modulus `q` as a parameter. -/
 def meetAt (q : Nat) (a b : LenAbs) : LenAbs :=
   if 1 < q then ⟨max a.lo b.lo, min a.hi b.hi, q, a.residuesMod q &&& b.residuesMod q⟩
   else ⟨max a.lo b.lo, min a.hi b.hi, 1, 1⟩
@@ -467,17 +470,17 @@ def meet (a b : LenAbs) : LenAbs := meetAt (commonPeriod a.effPeriod b.effPeriod
 `1 < g ≤ max_period`, else `1`. Both come with the residue mask `1`. -/
 def gcdPeriod (g : Nat) : Nat := if 1 < g ∧ g ≤ 64 then g else 1
 
-/-- `star()` (`len_abs.cpp:164-173`). -/
+/-- `len_abs::star`. -/
 def star (a : LenAbs) : LenAbs := ⟨0, if a.hi = 0 then 0 else uintMax, gcdPeriod a.gcdA, 1⟩
 
-/-- `plus()` (`len_abs.cpp:175-183`). -/
+/-- `len_abs::plus`. -/
 def plus (a : LenAbs) : LenAbs := ⟨a.lo, if a.hi = 0 then 0 else uintMax, gcdPeriod a.gcdA, 1⟩
 
-/-- `opt()` (`len_abs.cpp:185-188`). -/
+/-- `len_abs::opt`. -/
 def opt (a : LenAbs) : LenAbs := ⟨0, a.hi, a.period, a.res ||| 1⟩
 
-/-- One round `k` of the bounded loop of `loop` (`len_abs.cpp:208-220`): the
-state is `(acc, cur)`. -/
+/-- One round `k` of the loop over `k` in the bounded branch of
+`len_abs::loop`: the state is `(acc, cur)`. -/
 def loopStep (q base lower : Nat) (st : Nat × Nat) (k : Nat) : Nat × Nat :=
   (if lower ≤ k then st.1 ||| st.2 else st.1, sumset q st.2 base)
 
@@ -486,10 +489,10 @@ def loopStep (q base lower : Nat) (st : Nat × Nat) (k : Nat) : Nat × Nat :=
 def loopRes (q base lower upper : Nat) : Nat :=
   ((List.range (upper + 1)).foldl (loopStep q base lower) (0, 1)).1
 
-/-- The modulus of a bounded `loop` (`len_abs.cpp:205`). -/
+/-- The modulus `q` of a bounded `len_abs::loop`. -/
 def loopPeriod (a : LenAbs) : Nat := if 1 < a.period then a.period else a.gcdA
 
-/-- `loop(lower, upper)` (`len_abs.cpp:190-226`). -/
+/-- `loop(lower, upper)` (`len_abs::loop`). -/
 def loop (a : LenAbs) (lower upper : Nat) : LenAbs :=
   if upper = uintMax ∨ 64 < upper then
     ⟨mulTrunc a.lo lower, mulTrunc a.hi upper, gcdPeriod a.gcdA, 1⟩
@@ -498,8 +501,9 @@ def loop (a : LenAbs) (lower upper : Nat) : LenAbs :=
       loopRes a.loopPeriod (a.residuesMod a.loopPeriod) lower upper⟩
   else ⟨mulTrunc a.lo lower, mulTrunc a.hi upper, 1, 1⟩
 
-/-- `residue_reachable(period, residues, cst, g)` (`len_abs.cpp:243-261`):
-whether some length `cst + g·k` has its residue in the mask. -/
+/-- `residue_reachable(period, residues, cst, g)`
+(`len_abs::residue_reachable`): whether some length `cst + g·k` has its
+residue in the mask. -/
 def residueReachable (p res cst g : Nat) : Bool :=
   if p = 0 then true
   else (List.range p).any fun i => res.testBit i &&

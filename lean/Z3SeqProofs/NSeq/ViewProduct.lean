@@ -4,12 +4,12 @@ import Z3SeqProofs.NSeq.Constraint
 # The view product
 
 The mem facet refutes the memberships of a variable `x` with the product of
-their views (`view_witness::check`, `seq_view_witness.cpp:503-550`). All the
-views of `x` hold of the one value `⟦x⟧`, so if no word satisfies all of
-them, the memberships conflict. `product_nonempty`
-(`seq_view_witness.cpp:179-481`) decides this by searching tuples of states,
-one state per view, and `minimize_core` (484-501) shrinks the conflict.
-`seq::monadic` runs the same search over light-Antimirov views.
+their views (`view_witness::check`, `seq_view_witness.cpp`). All the views
+of `x` hold of the one value `⟦x⟧`, so if no word satisfies all of them,
+the memberships conflict. `view_witness::product_nonempty` decides this by
+searching tuples of states, one state per view, and
+`view_witness::minimize_core` shrinks the conflict. `seq::monadic` runs the
+same search over light-Antimirov views.
 
 This module proves that the refutations of this search are sound, in either
 mode.
@@ -47,7 +47,7 @@ What the proofs assume of the C++ (the hypotheses of `productCheck_sound`):
 * Reach views do not target `∅`. Such a view holds of every word that leads
   to `∅`, which the search skips, so the search would refute it wrongly.
   The solver targets only live states (`mem_split::commit_next`,
-  `seq_monadic.cpp:446-461`), and those are never `∅` (`GReach.ne_bot`);
+  `monadic::commit_next`), and those are never `∅` (`GReach.ne_bot`);
   the hypothesis records this invariant.
 
 Modelling choices:
@@ -110,8 +110,8 @@ theorem withRoot_root (v : View α m) : v.withRoot v.root = v := by
 end View
 
 /-- The accepting states of the live search of a view with target `t`
-(`seq_regex_live.cpp:108-113`): the nullable states for a membership view,
-the target for a reach view. -/
+(`accepting` of `live_states::imp`, `seq_regex_live.cpp`): the nullable
+states for a membership view, the target for a reach view. -/
 def accOf : Option (RE α) → RE α → Prop
   | none => fun s => null s = true
   | some t => fun s => s = t
@@ -636,10 +636,9 @@ end Search
 section Core
 variable {ι : Type}
 
-/-- `minimize_core` (`seq_view_witness.cpp:484-501`): drop each assertion
-in turn if the others are still empty. `kept` are the assertions kept so
-far and `rest` those not tried yet; the core of `all` is
-`minimizeCore empty [] all`. -/
+/-- `view_witness::minimize_core`: drop each assertion in turn if the others
+are still empty. `kept` are the assertions kept so far and `rest` those not
+tried yet; the core of `all` is `minimizeCore empty [] all`. -/
 def minimizeCore (empty : List ι → Bool) : List ι → List ι → List ι
   | kept, [] => kept
   | kept, i :: rest =>
@@ -692,10 +691,9 @@ end Core
 section Walk
 variable [EBA α σ] {S C I Λ : Type}
 
-/-- `view_witness::check` (`seq_view_witness.cpp:503-550`) refutes the
-memberships `x ∈ v` of a variable `x`. When the product of their views is
-empty, the dependencies of the core that `minimize_core` keeps are a
-conflict of the walk. -/
+/-- `view_witness::check` refutes the memberships `x ∈ v` of a variable `x`.
+When the product of their views is empty, the dependencies of the core that
+`minimize_core` keeps are a conflict of the walk. -/
 theorem WalkInv.product_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
     {V : Asg σ S C I} {D : List Λ} {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {prod : List (View α .brz) → Option Bool} (hp : ProductSound (σ := σ) T .brz prod)

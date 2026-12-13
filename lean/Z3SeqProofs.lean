@@ -35,6 +35,9 @@ import Z3SeqProofs.CofactorTargets
 import Z3SeqProofs.ClosureFinite
 import Z3SeqProofs.NormalForm
 import Z3SeqProofs.Frames
+import Z3SeqProofs.FramesP
+import Z3SeqProofs.ClosureUnion
+import Z3SeqProofs.ClosureSeam
 import Z3SeqProofs.StrFuns
 import Z3SeqProofs.Reverse
 import Z3SeqProofs.SeqRegular.Basic
@@ -80,6 +83,9 @@ import Z3SeqProofs.NSeq.MemRules
 import Z3SeqProofs.NSeq.Search
 import Z3SeqProofs.NSeq.Soundness
 import Z3SeqProofs.NSeq.SoundnessRules
+import Z3SeqProofs.NSeq.Guard
 import Z3SeqProofs.Resplit.Decide
+import Z3SeqProofs.Resplit.SplitAlgebra
 import Z3SeqProofs.Resplit.ViewSplit
+import Z3SeqProofs.Resplit.MonSearch
 import Z3SeqProofs.Example

@@ -3,52 +3,51 @@ import Z3SeqProofs.SeqRegular.Preimage
 import Z3SeqProofs.SeqRegular.Morphism
 
 /-
-`normalize` (`src/ast/simplifiers/seq_regular_simplifier.cpp`, lines
-1764–1817) rewrites a formula bottom up before `translate` reads it. In its
-structural mode, which `compile` runs (line 1866), it answers each
-application `cur` with `normalize_node(cur, args)` (lines 325–372) on the
-answers `args` for its arguments, and keeps the answers in the cache
-`normalized` (line 1813). `NOps.normalizeNode` follows `normalize_node` case
-by case, with `none` for a throw. `normalizeNode_sound`: when the new
-arguments have the values of the arguments of `t`, the answer has the value
-of `t`. The rewrites, in the order in which the C++ tries them:
+`regular_compiler::normalize` (`src/ast/simplifiers/seq_regular_simplifier.cpp`)
+rewrites a formula bottom up before `translate` reads it. In its structural
+mode, which `regular_compiler::compile` runs, it answers each application
+`cur` with `normalize_node(cur, args)` on the answers `args` for its
+arguments, and keeps the answers in the cache `normalized`.
+`NOps.normalizeNode` follows `regular_compiler::normalize_node` case by case,
+with `none` for a throw. `normalizeNode_sound`: when the new arguments have
+the values of the arguments of `t`, the answer has the value of `t`. The
+rewrites, in the order in which the C++ tries them:
 
-* N1 (lines 327–328): `and`, `or` and `not` are rebuilt with `bool_rewriter`
-  (`boolean` and `neg`, lines 265–275).
-* Every other application is rebuilt with `mk_app` on the new arguments
-  (line 329), as `e`, and then rewritten (`rewriteApp`):
-  * N2 (line 332): `x = x` is `true`.
-  * N3 (line 333): `x = y`, for chains `x` and `y` of
-    `str.replace_all _ "a" v` over one source `s` (`replacement_chain`,
-    lines 277–289) with at least one needle between them, is
-    `s ∈ (Σ ∖ D)*`, where `D` holds the letters whose images under the two
-    chains differ. The C++ gives up unless the two images of each needle
-    have the same length (`replacement_equality`, lines 308–324,
-    `replEq_sound`).
-  * N4 (lines 334–340): `ite(c, 1, 0) = 1` is `c` and `ite(c, 1, 0) = 0` is
-    `¬c`, in both orders (`iteEq_sound`).
-  * N5 (lines 342–347): an integer `+`, `-` or unary `-` is its constant
-    when `affine` finds no term in it, and its term `t` when `affine` finds
-    `1·t + 0`.
-  * N6 (lines 349–352): `str.substr s 0 n` is `s` when `affine` finds the
-    same sum for `n` and for `str.len s`.
-  * N7 and N8 (lines 353–370, `concatReplace_sound`): let `x` be the cut of
-    `s` through its first `c` and `y` the cut after it, as `first_cut` reads
-    them (lines 236–264, `firstCut_sound`). Then `str.replace x "c" v ++ y`
-    is `str.replace s "c" v` (N7, `replace_cut_once`), and
+* N1: `and`, `or` and `not` are rebuilt with `bool_rewriter`
+  (`regular_compiler::boolean` and `regular_compiler::neg`).
+* Every other application is rebuilt with `mk_app` on the new arguments, as
+  `e`, and then rewritten (`rewriteApp`):
+  * N2: `x = x` is `true`.
+  * N3: `x = y`, for chains `x` and `y` of `str.replace_all _ "a" v` over one
+    source `s` (`regular_compiler::replacement_chain`) with at least one
+    needle between them, is `s ∈ (Σ ∖ D)*`, where `D` holds the letters whose
+    images under the two chains differ. The C++ gives up unless the two
+    images of each needle have the same length
+    (`regular_compiler::replacement_equality`, `replEq_sound`).
+  * N4: `ite(c, 1, 0) = 1` is `c` and `ite(c, 1, 0) = 0` is `¬c`, in both
+    orders (`iteEq_sound`).
+  * N5: an integer `+`, `-` or unary `-` is its constant when `affine` finds
+    no term in it, and its term `t` when `affine` finds `1·t + 0`.
+  * N6: `str.substr s 0 n` is `s` when `affine` finds the same sum for `n`
+    and for `str.len s`.
+  * N7 and N8 (`concatReplace_sound`): let `x` be the cut of `s` through its
+    first `c` and `y` the cut after it, as `regular_compiler::first_cut`
+    reads them (`firstCut_sound`). Then `str.replace x "c" v ++ y` is
+    `str.replace s "c" v` (N7, `replace_cut_once`), and
     `str.replace x "c" v ++ str.replace y "c" v` is
     `str.replace (str.replace s "c" v) "c" v` when `v` is a literal with no
     `c` (N8, `replace_cut_twice`).
-  * Otherwise `e` (line 371).
+  * Otherwise `e`.
 
 `CacheSound` says that each answer in a cache has the value of its term. The
-cache `normalized` starts empty, with each `regular_compiler` (line 2000),
-and without definitions its only insertion is the one at line 1813.
-`CacheSound.insert` shows that this insertion keeps the cache right, since
-the arguments of `cur` are in the cache by then (lines 1801–1807), and
-`normalizeNode_step` that `normalize_node` is a right step. So without
-definitions `normalize` answers each formula with a formula of the same value
-(line 1816).
+cache `normalized` starts empty, with each `regular_compiler`, which
+`seq_regular_simplifier::reduce` creates, and without definitions its only
+insertion is `cache[cur] = normalize_node(to_app(cur), args)` in
+`regular_compiler::normalize`. `CacheSound.insert` shows that this insertion
+keeps the cache right, since the arguments of `cur` are in the cache by then
+(the `ready` test), and `normalizeNode_step` that `normalize_node` is a right
+step. So without definitions `normalize` answers each formula with a formula
+of the same value (its result `cache[e]`).
 
 `NOps` gives what `normalize_node` asks of the terms: their arguments and
 shapes, `mk_app`, literals, numerals, sorts, and the terms that it builds.
@@ -58,48 +57,51 @@ with the shapes, the oracles and the builders.
 
 What the model leaves out:
 
-* The step budget and the cancellation checks (`tick`, lines 146–149) only
-  make the rewrite fail, so the model has none of them. `keep` (lines
-  150–151) only keeps terms alive.
-* `affine` (lines 162–189) is the oracle `aff`. Its memo `linears` keeps
-  every answer, and `emplace` (line 188) never overwrites one, so `affine`
-  gives a term the same answer each time. `AffSound` says that the answers
-  are right, and `AffSound.insert` that the memo stays right: an answer that
-  it adds is one step of `affine` (`affStep`) over the answers in the memo.
-  `affineGo` is `affine` without the memo, and throws past the depth of line
-  166. `affine` only meets integer terms here, whose sums have integer
-  coefficients and constants, so `Int` stands for `rational`. The terms of a
-  sum are a `std::map`. The model lists them, each once, in some order, and
-  compares two sums up to that order (`Same`).
+* The step budget and the cancellation checks (`regular_compiler::tick`)
+  only make the rewrite fail, so the model has none of them.
+  `regular_compiler::keep` only keeps terms alive.
+* `regular_compiler::affine` is the oracle `aff`. Its memo `linears` keeps
+  every answer, and `linears.emplace` never overwrites one, so `affine` gives
+  a term the same answer each time. `AffSound` says that the answers are
+  right, and `AffSound.insert` that the memo stays right: an answer that it
+  adds is one step of `affine` (`affStep`) over the answers in the memo.
+  `affineGo` is `affine` without the memo, and throws past the depth limit of
+  `affine` (the test `depth > 256`). `affine` only meets integer terms here,
+  whose sums have integer coefficients and constants, so `Int` stands for
+  `rational`. The terms of a sum are a `std::map`. The model lists them, each
+  once, in some order, and compares two sums up to that order (`Same`).
 * `replacement_chain` stops at the bottom of the chain, and `chainGo` throws
   when `fuel` runs out. They agree for `fuel` above the depth of the term,
   and `normalizeNode_sound` holds for every `fuel`.
-* The candidates of `first_cut` (lines 240–242) are a `std::set`, which the
-  loop goes through in the order of their addresses. The model goes through
-  the terms of the sum of `b` and then of `n`. At most one candidate passes
-  a test: the prefixes need `b = 0`, whose sum has no terms, and the only
-  term of the sum of `n`, and the tails need the only term of the sum of
-  `b`. `affine(slen)` (line 257) only throws in `tick`, so the order does
-  not change the answer, and `cutLoop_sound` holds for every order anyway.
-* The C++ reads the operands `args[0]` and `args[1]` (lines 355–356) of a
-  concatenation `e` with two arguments. `mk_app` (`src/ast/ast.cpp`, lines
-  2216–2271) builds `e` as `f(args[0], args[1])` (line 2267), so these are
+* The candidates of `regular_compiler::first_cut` are a `std::set`, which
+  the loop goes through in the order of their addresses. The model goes
+  through the terms of the sum of `b` and then of `n`. At most one candidate
+  passes a test: the prefixes need `b = 0`, whose sum has no terms, and the
+  only term of the sum of `n`, and the tails need the only term of the sum of
+  `b`. `affine(slen)` (in the test of the tails) only throws in `tick`, so
+  the order does not change the answer, and `cutLoop_sound` holds for every
+  order anyway.
+* The C++ reads the operands `args[0]` and `args[1]` (in N7 and N8 of
+  `regular_compiler::normalize_node`) of a concatenation `e` with two
+  arguments. `ast_manager::mk_app` (`src/ast/ast.cpp`) builds `e` as
+  `f(args[0], args[1])` (through `ast_manager::mk_app_core`), so these are
   the arguments of `e`, and the test `es = [a0, a1]` of `rewriteApp` always
   passes.
-* `repl.contains(n)` (line 366, `zstring::contains`, `src/util/zstring.cpp`,
-  lines 185–196) searches `repl` for the factor `n`, which for `n = "c"` is
-  `c ∈ repl`.
+* `repl.contains(n)` in N8 (`zstring::contains`, `src/util/zstring.cpp`)
+  searches `repl` for the factor `n`, which for `n = "c"` is `c ∈ repl`.
 * `bool_rewriter`, `mk_app`, `mk_numeral`, `mk_length`, `mk_replace`,
   `mk_in_re` and the regex builders of `replacement_equality` are trusted
   (`NOps.Sound` and `ReAlg.Sound`).
 * `not` has one argument, so the `[]` case of `normalizeNode` never happens.
-* `compile_definitions` (lines 1874–1919) sets up definitions and clears the
-  cache (line 1913). With definitions (lines 1786–1799), `normalize` also
-  answers the definition formulas with `true` and the defined constants with
-  the answers for their definitions. These keep the values only where the
-  definitions hold, and are left out here. The decimal and the scalar modes
-  (lines 1808–1811) have caches of their own, and rewrite with
-  `lower_decimal` and `lower_scalar` instead of `normalize_node`.
+* `regular_compiler::compile_definitions` sets up definitions and clears the
+  cache (`normalized.clear()`). With definitions (the `expand` branch of
+  `regular_compiler::normalize`), `normalize` also answers the definition
+  formulas with `true` and the defined constants with the answers for their
+  definitions. These keep the values only where the definitions hold, and are
+  left out here. The decimal and the scalar modes
+  (`normalization_kind::decimal` and `normalization_kind::scalar`) have
+  caches of their own, and rewrite with `regular_compiler::lower_decimal` and
+  `regular_compiler::lower_scalar` instead of `normalize_node`.
 -/
 namespace Z3SeqProofs.SeqRegular.Compiler
 
@@ -138,8 +140,8 @@ end Val
 
 /-! ## Sums -/
 
-/-- The operators that `affine` adds up (line 171): `a.is_add`, `a.is_sub`
-and `a.is_uminus`. -/
+/-- The operators that `regular_compiler::affine` adds up: `a.is_add`,
+`a.is_sub` and `a.is_uminus`. -/
 inductive ArithOp where
   | add
   | sub
@@ -155,7 +157,7 @@ def eval : ArithOp → List Int → Int
   | .sub, v :: vs => v - vs.sum
   | .neg, vs => -vs.sum
 
-/-- The sign of argument `i` (line 174). -/
+/-- The sign of argument `i` (`sign` in `regular_compiler::affine`). -/
 def sign (op : ArithOp) (i : Nat) : Int :=
   if op = .neg ∨ (op = .sub ∧ 0 < i) then -1 else 1
 
@@ -233,7 +235,7 @@ inductive Shape (E : Type) where
 /-- What `normalize` asks of the terms. -/
 structure NOps (E R σ : Type) where
   /-- The arguments of an application, and `none` for the terms that are not
-  applications (line 1800). -/
+  applications (the `is_app` test of `regular_compiler::normalize`). -/
   args : E → Option (List E)
   /-- `m.mk_app(t->get_decl(), args)`: the function of `t` applied to new
   arguments. -/
@@ -252,9 +254,9 @@ structure NOps (E R σ : Type) where
   /-- The letters of a word as a `std::set<unsigned>`: each once, in the
   order of the set. -/
   setOf : List σ → List σ
-  /-- `boolean` (lines 265–270): `br.mk_and` and `br.mk_or`. -/
+  /-- `regular_compiler::boolean`: `br.mk_and` and `br.mk_or`. -/
   bool : Bool → List E → E
-  /-- `neg` (lines 271–275): `br.mk_not`. -/
+  /-- `regular_compiler::neg`: `br.mk_not`. -/
   neg : E → E
   /-- `m.mk_true` -/
   mkTrue : E
@@ -342,21 +344,22 @@ def sumT (v : E → Int) (ts : List (E × Int)) : Int := (ts.map (termValue v)).
 /-- `terms[e]`: the coefficient of `e`. -/
 def coeff (ts : List (E × Int)) (e : E) : Int := ((ts.filter fun p => p.1 = e).map (·.2)).sum
 
-/-- `terms[e] = c`, which erases `e` when `c` is zero (lines 115–116). -/
+/-- `terms[e] = c`, which erases `e` when `c` is zero (in
+`regular_compiler::linear::add`). -/
 def upd (ts : List (E × Int)) (e : E) (c : Int) : List (E × Int) :=
   ts.filter (fun p => p.1 ≠ e) ++ if c = 0 then [] else [(e, c)]
 
-/-- The loop of `add` (lines 113–117) over the terms of `b`. -/
+/-- The loop of `regular_compiler::linear::add` over the terms of `b`. -/
 def addTerms (s : Int) : List (E × Int) → List (E × Int) → List (E × Int)
   | ts, [] => ts
   | ts, b :: bs => addTerms s (upd ts b.1 (coeff ts b.1 + s * b.2)) bs
 
-/-- `l.add(b, s)` (lines 111–118): `l + s·b`. -/
+/-- `l.add(b, s)` (`regular_compiler::linear::add`): `l + s·b`. -/
 def add (l b : AffineForm E) (s : Int) : AffineForm E :=
   ⟨addTerms s l.terms b.terms, l.const + s * b.const⟩
 
-/-- `l == l'` (line 119). The C++ compares two `std::map`s, the model the
-lists of their terms up to order. -/
+/-- `l == l'` (`operator==` of `regular_compiler::linear`). The C++ compares
+two `std::map`s, the model the lists of their terms up to order. -/
 def Same (l l' : AffineForm E) : Prop := l.const = l'.const ∧ l.terms.Perm l'.terms
 
 instance (l l' : AffineForm E) : Decidable (l.Same l') :=
@@ -461,8 +464,9 @@ namespace NOps
 
 variable {E R σ Ω : Type} [DecidableEq E] (O : NOps E R σ)
 
-/-- `result.add(affine(xᵢ), signᵢ)` for the arguments `xᵢ` from `i` on
-(lines 173–176), with `rec` for the recursive calls. -/
+/-- `result.add(affine(xᵢ), signᵢ)` for the arguments `xᵢ` from `i` on (the
+loop over the arguments in `regular_compiler::affine`), with `rec` for the
+recursive calls. -/
 def sumArgs (rec : E → Option (AffineForm E)) (op : ArithOp) :
     Nat → List E → AffineForm E → Option (AffineForm E)
   | _, [], acc => some acc
@@ -471,8 +475,8 @@ def sumArgs (rec : E → Option (AffineForm E)) (op : ArithOp) :
     | some l => sumArgs rec op (i + 1) xs (acc.add l (op.sign i))
     | none => none
 
-/-- One call of `affine` (lines 162–189) that the memo does not answer, with
-`rec` for its recursive calls. -/
+/-- One call of `regular_compiler::affine` that the memo does not answer,
+with `rec` for its recursive calls. -/
 def affStep (rec : E → Option (AffineForm E)) (e : E) : Option (AffineForm E) :=
   match O.num? e with
   | some n => some ⟨[], n⟩
@@ -486,8 +490,8 @@ def affStep (rec : E → Option (AffineForm E)) (e : E) : Option (AffineForm E) 
       | none, none => some ⟨[(e, 1)], 0⟩
     | _ => some ⟨[(e, 1)], 0⟩
 
-/-- `affine` without the memo, with the depth counted down in `fuel`, which
-is `257 - depth` (line 166). -/
+/-- `regular_compiler::affine` without the memo, with the depth counted down
+in `fuel`, which is `257 - depth` (the test `depth > 256`). -/
 def affineGo : Nat → E → Option (AffineForm E)
   | 0, _ => none
   | fuel + 1, e => O.affStep (affineGo fuel) e
@@ -576,10 +580,10 @@ theorem affineGo_sound (hO : O.Sound A val) : ∀ k, O.AffSound val (O.affineGo 
   | 0 => fun h _ => by simp [affineGo] at h
   | k + 1 => affStep_sound hO (affineGo_sound hO k)
 
-/-- `linears.emplace(e, result)` (line 188) keeps the memo sound. `affine`
-computes `result` from the answers of its recursive calls, which are in the
-memo by then and are never overwritten: `result` is one step of `affine` over
-the memo. -/
+/-- `linears.emplace(e, result)` (in `regular_compiler::affine`) keeps the
+memo sound. `affine` computes `result` from the answers of its recursive
+calls, which are in the memo by then and are never overwritten: `result` is
+one step of `affine` over the memo. -/
 theorem AffSound.insert (hO : O.Sound A val) {memo : E → Option (AffineForm E)}
     (hmemo : O.AffSound val memo) {e : E} {l : AffineForm E} (h : O.affStep memo e = some l) :
     O.AffSound val fun x => if x = e then some l else memo x := by
@@ -600,10 +604,10 @@ namespace ReAlg
 
 variable {R σ : Type} [DecidableEq σ] (A : ReAlg R σ)
 
-/-- The loop of `replacement_equality` (lines 314–319) over the letters `cs`
-of the alphabet, with the images `left c` and `right c` of each: `none` when
-two images differ in length, and else the join onto `d` of the letters whose
-images differ. -/
+/-- The loop of `regular_compiler::replacement_equality` over the letters
+`cs` of the alphabet, with the images `left c` and `right c` of each: `none`
+when two images differ in length, and else the join onto `d` of the letters
+whose images differ. -/
 def differ (left right : σ → List σ) : List σ → R → Option R
   | [], d => some d
   | c :: cs, d =>
@@ -664,7 +668,7 @@ namespace NOps
 
 variable {E R σ Ω : Type} [DecidableEq E] [DecidableEq σ] (O : NOps E R σ)
 
-/-- `replacement_chain` (lines 277–289): the pairs `(a, v)` of the
+/-- `regular_compiler::replacement_chain`: the pairs `(a, v)` of the
 `str.replace_all _ "a" v` around `e`, from the outside in, and the source under
 them. The C++ loop ends because terms are finite, the model when `fuel` runs
 out (`none`). -/
@@ -678,13 +682,14 @@ def chainGo : Nat → E → Option (List (σ × List σ) × E)
       | _, _ => some ([], e)
     | _ => some ([], e)
 
-/-- `alphabet` (lines 310–312): the needles of both chains, as a
-`std::set`. -/
+/-- `alphabet` (in `regular_compiler::replacement_equality`): the needles of
+both chains, as a `std::set`. -/
 def alphabet (left right : List (σ × List σ)) : List σ :=
   O.setOf (left.map Prod.fst ++ right.map Prod.fst)
 
-/-- `replacement_equality` (lines 308–324) on `x = y`: `none` when `fuel` runs
-out, `some none` for `nullptr`, and else the membership that it builds. -/
+/-- `regular_compiler::replacement_equality` on `x = y`: `none` when `fuel`
+runs out, `some none` for `nullptr`, and else the membership that it
+builds. -/
 def replEq (A : ReAlg R σ) (fuel : Nat) (x y : E) : Option (Option E) :=
   match O.chainGo fuel x, O.chainGo fuel y with
   | some (left, src), some (right, src') =>
@@ -696,8 +701,9 @@ def replEq (A : ReAlg R σ) (fuel : Nat) (x y : E) : Option (Option E) :=
     else some none
   | _, _ => none
 
-/-- One round of the loop at lines 334–340: `x` is `ite(c, 1, 0)` and `y` the
-numeral `1` or `0`. -/
+/-- One round of the loop of `regular_compiler::normalize_node` over the two
+orders of an equation: `x` is `ite(c, 1, 0)` and `y` the numeral `1` or
+`0`. -/
 def iteEq (x y : E) : Option E :=
   match O.view x with
   | .ite c yes no =>
@@ -933,12 +939,12 @@ namespace NOps
 
 variable {E R σ Ω : Type} [DecidableEq E] (O : NOps E R σ)
 
-/-- One round of the loop of `first_cut` (lines 243–262) at the candidate `t`,
-for `str.substr s b n` with the sums `lb` of `b` and `ln` of `n`. `some none`
-is `continue`: for a candidate that is not `str.indexof s "c" 0` (lines
-246–248), and for one that passes neither test. `some (some (kind, c))` is
-`return true`, from the test of the prefixes (lines 249–253) or of the tails
-(lines 254–261), and `none` is a throw of `affine(slen)` (line 257). -/
+/-- One round of the loop of `regular_compiler::first_cut` at the candidate
+`t`, for `str.substr s b n` with the sums `lb` of `b` and `ln` of `n`.
+`some none` is `continue`: for a candidate that is not `str.indexof s "c" 0`,
+and for one that passes neither test. `some (some (kind, c))` is
+`return true`, from the test of the prefixes or of the tails, and `none` is a
+throw of `affine(slen)` (in the test of the tails). -/
 def cutAt (aff : E → Option (AffineForm E)) (s b : E) (lb ln : AffineForm E) (t : E) :
     Option (Option (Cut × σ)) :=
   match O.view t with
@@ -960,7 +966,7 @@ def cutAt (aff : E → Option (AffineForm E)) (s b : E) (lb ln : AffineForm E) (
     | _ => some none
   | _ => some none
 
-/-- The loop of `first_cut` (lines 243–262) over the candidates `ts`. -/
+/-- The loop of `regular_compiler::first_cut` over the candidates `ts`. -/
 def cutLoop (aff : E → Option (AffineForm E)) (s b : E) (lb ln : AffineForm E) :
     List E → Option (Option (Cut × σ))
   | [] => some none
@@ -970,10 +976,10 @@ def cutLoop (aff : E → Option (AffineForm E)) (s b : E) (lb ln : AffineForm E)
     | some (some r) => some (some r)
     | none => none
 
-/-- `first_cut` (lines 236–264): `some (some (kind, s, c))` when it reads `e`
-as the cut `kind` of `s` at its first `c`, `some none` for `false`, and `none`
-for a throw. The candidates are the terms of the sums of `b` and `n` (lines
-239–242). -/
+/-- `regular_compiler::first_cut`: `some (some (kind, s, c))` when it reads
+`e` as the cut `kind` of `s` at its first `c`, `some none` for `false`, and
+`none` for a throw. The candidates are the terms of the sums of `b` and `n`
+(the set `candidates`). -/
 def firstCut (aff : E → Option (AffineForm E)) (e : E) : Option (Option (Cut × E × σ)) :=
   match O.view e with
   | .extract s b n =>
@@ -1124,12 +1130,13 @@ namespace NOps
 
 variable {E R σ Ω : Type} [DecidableEq E] [DecidableEq σ] (O : NOps E R σ)
 
-/-- The test of lines 360–363 on the operand `source` of the left replace and
-the right operand `right`: `first_cut` reads `source` as the cut of some `s`
-through its first `c` and `right` as the cut after it, and `needle` is the
-literal `"c"`. `some (some (s, c))` when the test passes, `some none` when it
-fails, and `none` for a throw of `first_cut`, which `&&` runs on `right` only
-when it accepts `source`. -/
+/-- The test with `first_cut` in N7 and N8 of
+`regular_compiler::normalize_node`, on the operand `source` of the left
+replace and the right operand `right`: `first_cut` reads `source` as the cut
+of some `s` through its first `c` and `right` as the cut after it, and
+`needle` is the literal `"c"`. `some (some (s, c))` when the test passes,
+`some none` when it fails, and `none` for a throw of `first_cut`, which `&&`
+runs on `right` only when it accepts `source`. -/
 def splitCuts (aff : E → Option (AffineForm E)) (source right needle : E) :
     Option (Option (E × σ)) :=
   match O.firstCut aff source with
@@ -1144,12 +1151,12 @@ def splitCuts (aff : E → Option (AffineForm E)) (source right needle : E) :
   | some none => some none
   | none => none
 
-/-- The rewrites of `str.replace(source, needle, repl) ++ a1` (lines 353–370)
-for the two arguments `a0` and `a1` of a concatenation: N7 (line 365) when
-`source` is the cut through the first `c` and `a1` the cut after it, and N8
-(lines 366–367) when `a1` replaces `needle` by `repl` in the cut after it and
-the literal `repl` has no `c`. `some (some r)` for a rewrite to `r`, `some
-none` for none, and `none` for a throw. -/
+/-- The rewrites of `str.replace(source, needle, repl) ++ a1` in
+`regular_compiler::normalize_node` for the two arguments `a0` and `a1` of a
+concatenation: N7 when `source` is the cut through the first `c` and `a1` the
+cut after it, and N8 when `a1` replaces `needle` by `repl` in the cut after it
+and the literal `repl` has no `c`. `some (some r)` for a rewrite to `r`,
+`some none` for none, and `none` for a throw. -/
 def concatReplace (aff : E → Option (AffineForm E)) (a0 a1 : E) : Option (Option E) :=
   match O.view a0 with
   | .replace source needle repl =>
@@ -1173,12 +1180,11 @@ def concatReplace (aff : E → Option (AffineForm E)) (a0 a1 : E) : Option (Opti
       | none => none
   | _ => some none
 
-/-- `normalize_node` after `mk_app` (lines 330–371), on the rebuilt term `e`
-with the normalized arguments `xs`: N2 `x = x` (line 332), N3 the chains of
-`replacement_equality` (line 333), N4 `ite(c, 1, 0) = 1` and `= 0` in both
-orders (lines 334–340), N5 the sums with no term or one term (lines 342–347),
-N6 the extract of the whole string (lines 349–352), and N7 and N8 on the
-concatenations of two arguments (lines 353–370). `none` is a throw. -/
+/-- `regular_compiler::normalize_node` after `mk_app`, on the rebuilt term `e`
+with the normalized arguments `xs`: N2 `x = x`, N3 the chains of
+`replacement_equality`, N4 `ite(c, 1, 0) = 1` and `= 0` in both orders, N5
+the sums with no term or one term, N6 the extract of the whole string, and N7
+and N8 on the concatenations of two arguments. `none` is a throw. -/
 def rewriteApp (A : ReAlg R σ) (aff : E → Option (AffineForm E)) (fuel : Nat) (e : E)
     (xs : List E) : Option E :=
   match O.view e with
@@ -1220,10 +1226,10 @@ def rewriteApp (A : ReAlg R σ) (aff : E → Option (AffineForm E)) (fuel : Nat)
     | _ => some e
   | _ => some e
 
-/-- `normalize_node` (lines 325–372) on the application `t` with the
+/-- `regular_compiler::normalize_node` on the application `t` with the
 normalized arguments `xs` (`args`): N1 rebuilds `and`, `or` and `not` with
-`bool_rewriter` (lines 327–328), and the other applications are rebuilt with
-`mk_app` (line 329) and rewritten. `none` is a throw. -/
+`bool_rewriter`, and the other applications are rebuilt with `mk_app` and
+rewritten. `none` is a throw. -/
 def normalizeNode (A : ReAlg R σ) (aff : E → Option (AffineForm E)) (fuel : Nat) (t : E)
     (xs : List E) : Option E :=
   match O.view t with
@@ -1237,9 +1243,10 @@ def normalizeNode (A : ReAlg R σ) (aff : E → Option (AffineForm E)) (fuel : N
 
 variable {O} {A : ReAlg R σ} {val : E → Val σ Ω}
 
-/-- The test of lines 360–363 is right: `s` is a string, `needle` is `"c"`,
-`source` is the cut of `s` through its first `c`, and `right` the cut after
-it. -/
+/-- The test with `first_cut` in N7 and N8 of
+`regular_compiler::normalize_node` is right: `s` is a string, `needle` is
+`"c"`, `source` is the cut of `s` through its first `c`, and `right` the cut
+after it. -/
 theorem splitCuts_sound (hO : O.Sound A val) {aff : E → Option (AffineForm E)}
     (haff : O.AffSound val aff) {source right needle s : E} {c : σ}
     (h : O.splitCuts aff source right needle = some (some (s, c))) :
@@ -1464,8 +1471,8 @@ namespace CacheSound
 
 variable {E R σ Ω : Type} {O : NOps E R σ} {val : E → Val σ Ω} {cache : E → Option E}
 
-/-- `args.push_back(cache[arg])` (lines 1806–1807): the answers of a right
-cache for the arguments have their values. -/
+/-- `args.push_back(cache[arg])` (in `regular_compiler::normalize`): the
+answers of a right cache for the arguments have their values. -/
 theorem mapM_vals (hc : CacheSound val cache) :
     ∀ {ts xs : List E}, ts.mapM cache = some xs → xs.map val = ts.map val
   | [], xs, h => by
@@ -1477,9 +1484,9 @@ theorem mapM_vals (hc : CacheSound val cache) :
     obtain ⟨r, hr, rs, hrs, rfl⟩ := h
     simp only [List.map_cons, hc hr, mapM_vals hc hrs]
 
-/-- `cache[cur] = normalize_node(cur, args)` (line 1813) keeps the cache
-right: by then the arguments of `cur` are in the cache (lines 1801–1805), and
-`args` holds their answers. -/
+/-- `cache[cur] = normalize_node(cur, args)` (in `regular_compiler::normalize`)
+keeps the cache right: by then the arguments of `cur` are in the cache (the
+`ready` test), and `args` holds their answers. -/
 theorem insert [DecidableEq E] {step : E → List E → Option E} (hstep : O.StepSound val step)
     (hc : CacheSound val cache) {t r : E} {ts xs : List E} (ht : O.args t = some ts)
     (hxs : ts.mapM cache = some xs) (hr : step t xs = some r) :

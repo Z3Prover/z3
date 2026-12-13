@@ -3,20 +3,19 @@ import Z3SeqProofs.NSeq.ViewProduct
 /-!
 # Splitting a membership on its variables
 
-`mem_monadic_split` (`seq_mem_facet.cpp:1603-1670`) splits a membership
-`w ∈ v`, whose word `w` mixes character literals and variables, into one
-membership per variable. `mem_split` (1372-1601) searches its branches. It
-steps the view across the literals, and gives each variable `x` a reach view
-`View(R, t)`, one candidate for each state `t` that is live for the view in
-its current state `R`, and goes on from `t`. A variable that ends the word
-takes the view itself, in its current state. A branch is complete when the
-word ends in an accepting state.
+`mem_monadic_split` (`seq_mem_facet.cpp`) splits a membership `w ∈ v`, whose
+word `w` mixes character literals and variables, into one membership per
+variable. `mem_split` searches its branches. It steps the view across the
+literals, and gives each variable `x` a reach view `View(R, t)`, one
+candidate for each state `t` that is live for the view in its current state
+`R`, and goes on from `t`. A variable that ends the word takes the view
+itself, in its current state. A branch is complete when the word ends in an
+accepting state.
 
-`mem_char_split` (1309-1370) takes a membership whose word has a character
-variable after a prefix of literals. It steps the view across the prefix and
-branches on the cofactors of the state it reaches: each branch assumes the
-guard of a cofactor of the character and continues from the cofactor's
-target.
+`mem_char_split` takes a membership whose word has a character variable
+after a prefix of literals. It steps the view across the prefix and branches
+on the cofactors of the state it reaches: each branch assumes the guard of a
+cofactor of the character and continues from the cofactor's target.
 
 This module proves both rules sound for the walk of `Constraint.lean`.
 
@@ -41,7 +40,7 @@ This module proves both rules sound for the walk of `Constraint.lean`.
   `DerSound`. `derWord` steps a view over literals.
 * `View.not_holds_of_dead` and `WalkInv.dead_conflict` are the `is_dead`
   conflict of the simplification of the mem facet
-  (`seq_mem_facet.cpp:847-851`).
+  (`mem_propagation::propagate`).
 * `charSplit`, `WalkInv.charSplit` and `WalkInv.charSplit_conflict` are
   `mem_char_split`.
 
@@ -79,10 +78,10 @@ abbrev SplitBranch (α S : Type) := List (S × View α .brz)
 
 /-- What `mem_split` asks of the solver.
 
-* `der t r a` is `der_elem` (`seq_mem_facet.cpp:1388-1409`): the state
+* `der t r a` is `mem_split::der_elem` (`seq_mem_facet.cpp`): the state
   after the character `a` from the state `r` of a view with target `t`, or
   `none` when it is undecided.
-* `nullO r` is `nullable` (1411-1421), with `none` for `l_undef`.
+* `nullO r` is `mem_split::nullable`, with `none` for `l_undef`.
 * `live v` is the live frontier of the view `v` when `reachable_live`
   stops, and whether the live search failed. -/
 structure SplitOracle (α σ : Type) where
@@ -125,8 +124,8 @@ end Specs
 section Enum
 variable [DecidableEq α]
 
-/-- `final_accepts` (`seq_mem_facet.cpp:1423-1427`): a reach view accepts
-in its target, a membership view asks `nullable`. -/
+/-- `mem_split::final_accepts`: a reach view accepts in its target, a
+membership view asks `nullable`. -/
 def finalO (nullO : RE α → Option Bool) : View α .brz → Option Bool
   | .memb q => nullO q
   | .reach q t => some (decide (q = t))
@@ -171,8 +170,8 @@ def enumFrom (O : SplitOracle α σ) : Word σ S C → View α .brz → List (Op
             (Option.map ((x, View.reach v.root s) :: ·))) ++
         (if (O.live v).2 then [none] else [])
 
-/-- `mem_split::iterate` (`seq_mem_facet.cpp:1551-1577`): a word with a
-character variable gives up at once (`can_decide`). -/
+/-- `mem_split::iterate`: a word with a character variable gives up at once
+(`can_decide`). -/
 def memSplit (O : SplitOracle α σ) (w : Word σ S C) (v : View α .brz) :
     List (Option (SplitBranch α S)) :=
   if w.any Tok.isCVar then [none] else enumFrom O w v
@@ -359,9 +358,9 @@ end Search
 
 /-! ## Runs of the driver
 
-`mem_split::iterator::next` (1579-1601) returns the branches one pull at a
-time, and `gave_up()` (`seq_mem_facet.h:467-480`) tells whether the search
-was complete. A search runs to its end and gives up iff it abandoned a
+`mem_split::iterator::next` returns the branches one pull at a time, and
+`gave_up()` (`mem_split::iterator::gave_up`) tells whether the search was
+complete. A search runs to its end and gives up iff it abandoned a
 candidate (`m_any_undef`), or it is cut, and then gives up: by the budget
 (`m_giveup`), by a cancellation (`m.inc()`), or by a new `iterate` on the
 shared engine (`m_gen`). A cut keeps the branches it has yielded so far. -/
@@ -417,9 +416,9 @@ end Run
 
 /-! ## The rule `mem_monadic_split` -/
 
-/-- The facts of a branch (`mem_monadic_split::iterator::next`,
-1629-1643): a membership `x ∈ view` for each variable. The iterator also
-removes the membership it split. -/
+/-- The facts of a branch (`mem_monadic_split::iterator::next`): a
+membership `x ∈ view` for each variable. The iterator also removes the
+membership it split. -/
 def SplitBranch.toBranch (b : SplitBranch α S) : Branch α σ S C I :=
   ⟨none, b.map fun e => .mem [.var e.1] e.2⟩
 
@@ -446,7 +445,8 @@ theorem memSplit_run_sound {T : Transitions α} (hT : T.Contract (σ := σ))
   memSplit_sound hT hO.der hO.null (run_sound hrun hb) hB
 
 /-- A run that does not give up and returns no branch refutes the
-dependency of the membership (`mem_monadic_split::split`, 1656-1663). -/
+dependency of the membership (the `set_conflict` branch of
+`mem_monadic_split::split`). -/
 theorem WalkInv.memSplit_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
     {O : SplitOracle α σ} (hO : O.Sound T) {V : Asg σ S C I} {D : List Λ}
     {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {w : Word σ S C} {v : View α .brz}
@@ -476,10 +476,10 @@ end Walk
 
 /-! ## Stepping a view over characters -/
 
-/-- `der_elem` (`seq_mem_facet.cpp:1388-1409`) on the character `a`:
-`live_states::step`, with the guard evaluator `ev a`. When a guard is
-undecided, a membership view falls back to the derivative `fb a r`
-(`mk_derivative`), and a reach view has no step. -/
+/-- `mem_split::der_elem` on the character `a`: `live_states::step`, with
+the guard evaluator `ev a`. When a guard is undecided, a membership view
+falls back to the derivative `fb a r` (`mk_derivative`), and a reach view
+has no step. -/
 def derElem (ev : σ → α → Option Bool) (cofs : RE α → List (α × RE α))
     (fb : σ → RE α → RE α) (t : Option (RE α)) (r : RE α) (a : σ) : Option (RE α) :=
   match stepO (ev a) (cofs r) with
@@ -490,8 +490,8 @@ def derElem (ev : σ → α → Option Bool) (cofs : RE α → List (α × RE α
     | none => some (fb a r)
 
 /-- The view after the characters `pre`, stepped with `der`, or `none` if a
-step is undecided (`mem_char_split::split`, 1348-1355, which then skips the
-membership). -/
+step is undecided (the prefix loop of `mem_char_split::split`, which then
+skips the membership). -/
 def derWord (der : Option (RE α) → RE α → σ → Option (RE α)) :
     View α .brz → List σ → Option (View α .brz)
   | v, [] => some v
@@ -567,7 +567,7 @@ section Dead
 variable [EBA α σ]
 
 /-- A view whose live search completes with no live state holds of no word
-(`live.is_dead()`, `seq_regex_live.cpp:283-285`). -/
+(`live.is_dead()`, `live_states::reachable::is_dead`). -/
 theorem View.not_holds_of_dead {T : Transitions α} (hT : T.Contract (σ := σ)) {m : Mode}
     (v : View α m) (ht : v.target ≠ some .bot)
     (hd : LiveComplete (T.cofs m) (accOf v.target) v.root []) (u : List σ) :
@@ -577,10 +577,10 @@ theorem View.not_holds_of_dead {T : Transitions α} (hT : T.Contract (σ := σ))
   exact List.not_mem_nil (hd s hl)
 
 /-- The `is_dead` conflict of the simplification of the mem facet
-(`seq_mem_facet.cpp:847-851`): a membership whose view is dead refutes its
+(`mem_propagation::propagate`): a membership whose view is dead refutes its
 dependency. The view is dead if its live search completes with no live
 state (`live.is_dead()`), or if its state is `∅` (`seq::is_dead`,
-`seq_view.cpp:37-39`). -/
+`seq_view.cpp`). -/
 theorem WalkInv.dead_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
     {V : Asg σ S C I} {D : List Λ} {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs)
     {w : Word σ S C} {v : View α .brz} {d : List Λ}
@@ -599,11 +599,11 @@ end Dead
 section CharSplit
 variable [EBA α σ]
 
-/-- The branches of `mem_char_split` (`mem_char_split::iterator::next`,
-1311-1332) on a membership `pre · ch · rest ∈ v`, whose view is `v'` after
-the literals `pre`: one for each Brzozowski cofactor `(g, s)` of the state
-of `v'`, in order. A branch assumes that `g` admits `ch`, and replaces the
-membership by `rest ∈ v'` in state `s`. -/
+/-- The branches of `mem_char_split` (`mem_char_split::iterator::next`) on a
+membership `pre · ch · rest ∈ v`, whose view is `v'` after the literals
+`pre`: one for each Brzozowski cofactor `(g, s)` of the state of `v'`, in
+order. A branch assumes that `g` admits `ch`, and replaces the membership by
+`rest ∈ v'` in state `s`. -/
 def charSplit (T : Transitions α) (ch : CharTerm σ C) (rest : Word σ S C) (v' : View α .brz) :
     List (Branch α σ S C I) :=
   (T.brz v'.root).map fun c =>
@@ -630,8 +630,8 @@ theorem charSplit_exhaustive {T : Transitions α} (hT : T.Contract (σ := σ))
   · rcases List.mem_singleton.mp hx with rfl
     exact hrest
 
-/-- A state without cofactors refutes the dependency of the membership
-(`mem_char_split::split`, 1356-1360). -/
+/-- A state without cofactors refutes the dependency of the membership (the
+empty-cofactors conflict of `mem_char_split::split`). -/
 theorem WalkInv.charSplit_conflict {T : Transitions α} (hT : T.Contract (σ := σ))
     {der : Option (RE α) → RE α → σ → Option (RE α)} (hd : DerSound T der) {V : Asg σ S C I}
     {D : List Λ} {fs : List (DFact α σ S C I Λ)} (h : WalkInv T V D fs) {pre : List σ}
