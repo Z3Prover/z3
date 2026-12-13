@@ -2477,6 +2477,15 @@ not clean: ten tests require absent external regression files, and six
 arithmetic/diagnostic/interactive expectations failed; no baseline comparison
 has established whether those failures predate this change.
 
+The wide slice fixture exposed a separate normalization bottleneck: the default
+run remained incomplete after 20 minutes, with F* CPU-bound and its SMT child
+mostly idle. An isolated `--use_nbe true` run verified the entire module in
+197.535 seconds. Its copied cache was Linux-local, so this is not a controlled
+normalizer-only benchmark. The harness now selects NBE for that fixture only;
+production verification and proof limits are unchanged. The diagnostics and
+reproduction details are reported in
+[FStarLang/FStar#5021](https://github.com/FStarLang/FStar/issues/5021).
+
 | Priority | Rules | Required theory and implementation |
 |---|---|---|
 | 1 | Small semantic bridges: 312/415/449/515 | **Complete: all four ACCEPT in the measured BV semantic-bridge round.** Proved arithmetic hoisting through ITE, unequal concat-prefix order, symbolic zero ASHR, and the sign-bit ITE for signed division by zero. Full replay: 305 ACCEPT / 836 PARTIAL / 4 UNSUPPORTED; all 173 controls pass. |
