@@ -72,6 +72,7 @@
     X(arena_theory_plugins) \
     X(arena_certified_expansion) \
     X(arena_certified_finite_set) \
+    X(arena_certified_array) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \

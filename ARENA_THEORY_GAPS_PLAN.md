@@ -12,8 +12,8 @@ floating point/rounding modes 44, finite sets 34, finite fields 14,
 pseudo-Booleans 21, datatypes 11, finite domains/recursive functions 9, and
 binders/lambdas/DER 13. The five specifically requested groups contain 105 rows.
 Native support, abstract semantic lemmas, certified producer support, and proof
-replay are different claims. None of those five groups currently has a registered
-certified arena producer.
+replay are different claims. At that baseline, none of those five groups had a
+registered certified arena producer.
 
 A counted improvement is a newly supported, semantically proved rewrite schema
 on the real arena path, mapped to an existing report row. Do not count plumbing,
@@ -31,13 +31,13 @@ or sub-ten-improvement milestone.
 | Milestone | Minimum improvements | Work and proof boundary |
 |---|---:|---|
 | FS-1: structural finite sets and membership | 14 | Rows 1044-1047, 1049-1055, 1057-1059: idempotence, empty identities/annihilation, absorption, difference, subset lowering, empty/singleton membership, and membership through union/intersection/difference. Add a typed certified producer and native adapter; prove pointwise set laws and global subset/extensionality obligations. |
-| A-1: array reads, updates, and maps | 12 | Read-over-write same/distinct/unresolved indices, constant reads, select over ITE/map, overwrite, guarded store reordering, redundant/constant stores, constant maps, and constant-array equality. Preserve expansion/sharing options and exact index-tuple signatures. |
+| A-1: array reads, updates, and maps | 13 | Same/distinct/chain/unresolved read-over-write, constant reads, select over ITE, overwrite, redundant constant stores, read-back stores, unary constant maps, constant-array equality, store/base equality, and singleton array-set union/intersection identity. Constant laws support arbitrary index tuples; the other read/store/map laws initially require one Bool/Int index. Distinct literal indices are Bool or Int32. Mark nine restricted rows `partial`, not full certification; preserve expansion/sharing options and exact sort/signature links. |
 | DT-1: constructor-aware datatypes | 11 | All eleven datatype rows: canonical recognizers, constructor tests, matching accessors, guarded updates, disjointness and injectivity. Carry checked constructor/accessor signatures; never choose a value for an accessor on the wrong constructor. |
 | FF-1: modular field rewriting | 14 | All fourteen finite-field rows, with explicit supported modulus/width bounds, prime/nonzero-coefficient evidence for inverse-based rewrites, exact modular normalization and occurs-safe orientation. Ring laws alone are not native producer certification. |
 | QR-1: binders and recursive definitions | 22 | The thirteen binder/lambda/DER rows and nine finite-domain/recursive-function rows. Establish capture-avoiding transport, declaration/pattern preservation, substitution composition and termination/resource guards. Combine these groups rather than publish a nine-improvement recursive-function milestone. |
 | FS-2: ranges, sizes, images, and filters | 10 | Rows 1048, 1056, 1060-1066, 1068. Prove interval/cardinality facts and singleton/image/filter behavior; implement native gaps in map/filter distribution without importing unsound image-intersection laws. |
 | FS-3: bounded set equality | 10 | Rows 1067, 1069-1077. Finite normalization, equality and bounded-filter elimination, with explicit domain enumeration, binder independence, projection and extrema guards. |
-| A-2/A-3: remaining array and array-set schemas | 11 / 10 | The remaining 21 array rows: pointwise Boolean maps/set lowering, store-chain equality, as-array/lambda views and nested updates. Use extensional models and checked finite-domain/default conditions; do not double-count binder rows. |
+| A-2/A-3: remaining array and array-set schemas | 10 / 10 | The remaining 20 array rows: select over map/as-array, guarded store ordering, pointwise Boolean maps/set lowering, store-chain equality, lambda views and nested updates. Use extensional models and checked finite-domain/default conditions; do not double-count binder rows. Extend A-1's partial signatures without recounting its delivered schemas. |
 | PB-1/PB-2: pseudo-Boolean normalization | 11 / 10 | The 21 PB rows: coefficient/bound adjustment, interval decisions, literal extraction, signed normalization, denominator/GCD rounding and residual constraints. Validate coefficient arithmetic and all inequality directions. |
 | FP batches | 11 each | Partition the 44 floating-point/rounding-mode rows into four non-overlapping batches. Preserve NaN, signed zero, infinities, rounding modes and exact format constraints; reuse existing IEEE semantics rather than approximate real arithmetic. |
 | Remaining basic/Boolean batches | At least 10 each | Inventory the unported basic rows after the requested-theory milestones. Batch remaining typed Boolean/ITE/distinct schemas, preserving options and DAG/sharing guards. Combine a final remainder with another unfinished milestone rather than publishing fewer than ten improvements. |
@@ -88,6 +88,7 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | Milestone | State | Evidence |
 |---|---|---|
 | FS-1 | Complete | Fourteen schemas certified and recorded in the report and producer-only round `finite-set-fs1-14`. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Integrated native source `878d94d8c` passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. Historical replay cells are preserved. |
+| A-1 | Complete | Thirteen new producer schemas: four fully covered constant/identity rows and nine explicitly partial Bool/Int-indexed rows. Three-source F* interface/implementation/test closure verified with strict warnings and the pinned checkout Z3 5.4.2; real Custard extraction retains the exact other producers, including finite sets. Native evidence: 82 direct and canonical public checks, 36 unsupported fallbacks, both proof modes, distinct multi-store composition and rollback; certified integration also passed. Producer-only round `array-a1-13` preserves all historical checker measurements. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
 
 The broader `finite_set` API suite fails its existing size-regression assertion

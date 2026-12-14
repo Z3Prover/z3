@@ -1,0 +1,152 @@
+module Z3.Arena.Array.Rewriter
+
+#set-options "--fuel 3 --ifuel 1 --z3rlimit 50"
+
+module U = FStar.UInt32
+module I = FStar.Int32
+
+type node = {
+  id: U.t; op: U.t; sort: U.t; kind: U.t; dims: U.t;
+  domain: U.t; domain_kind: U.t; range: U.t; range_kind: U.t;
+  arity: U.t; parameters: U.t; arg0: U.t; arg1: U.t; arg2: U.t; last: U.t;
+  number: I.t; number_valid: bool;
+  function_id: U.t; function_arity: U.t; function_domain: U.t; function_range: U.t;
+}
+type request = {
+  source: node; a: node; i: node; v: node; base: node; si: node; sv: node;
+  other0: node; other1: node;
+  private_store: bool; blast: bool; expand_store: bool; expand_ite: bool;
+}
+let valid (n:node) = U.lt n.id 3758096384ul
+let unary (n:node) (op:U.t) (parameters:U.t) =
+  valid n && n.op = op && n.arity = 1ul && n.parameters = parameters
+let array (n:node) = valid n && n.kind = 2ul && U.gt n.dims 0ul && U.lt n.dims 3758096384ul
+let same_array (n m:node) =
+  array n && array m && n.sort = m.sort && n.dims = m.dims &&
+  n.domain = m.domain && n.domain_kind = m.domain_kind &&
+  n.range = m.range && n.range_kind = m.range_kind
+let single (n:node) = array n && n.dims = 1ul && (n.domain_kind = 0ul || n.domain_kind = 1ul)
+let same_index (n m:node) = valid n && valid m && n.sort = m.sort && n.id = m.id
+let distinct_index (n m:node) =
+  valid n && valid m && n.sort = m.sort &&
+  ((n.op = 9ul && m.op = 9ul && n.number_valid && m.number_valid && n.number <> m.number) ||
+   (n.op = 7ul && m.op = 8ul) || (n.op = 8ul && m.op = 7ul))
+let select (p:request) =
+  array p.a && valid p.source && p.source.op = 1ul && p.source.parameters = 0ul &&
+  p.source.arg0 = p.a.id && p.source.sort = p.a.range &&
+  p.source.arity = U.add p.a.dims 1ul
+let scalar_select (p:request) =
+  select p && single p.a && valid p.i && p.source.arg1 = p.i.id && p.i.sort = p.a.domain
+let stored (p:request) =
+  p.a.op = 2ul && p.a.arity = 3ul && p.a.parameters = 0ul &&
+  same_array p.a p.base && valid p.si && valid p.sv &&
+  p.a.arg0 = p.base.id && p.a.arg1 = p.si.id && p.a.arg2 = p.sv.id &&
+  p.si.sort = p.a.domain && p.sv.sort = p.a.range
+let constant (n value:node) =
+  array n && unary n 3ul 1ul && valid value && n.arg0 = value.id && n.range = value.sort
+let store (p:request) =
+  same_array p.source p.a && p.source.op = 2ul && p.source.parameters = 0ul &&
+  p.source.arg0 = p.a.id && valid p.v && p.source.last = p.v.id &&
+  p.v.sort = p.source.range && p.source.arity = U.add p.source.dims 2ul
+let scalar_store (p:request) =
+  store p && single p.source && valid p.i && p.source.arg1 = p.i.id &&
+  p.i.sort = p.source.domain && p.source.arg2 = p.v.id
+let equality (p:request) =
+  valid p.source && p.source.op = 6ul && p.source.kind = 0ul &&
+  p.source.arity = 2ul && p.source.parameters = 0ul &&
+  same_array p.a p.i && p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
+let applicable (p:request) (rule:U.t) =
+  if rule = 1ul then scalar_select p && stored p && same_index p.i p.si
+  else if rule = 2ul then scalar_select p && stored p && distinct_index p.i p.si
+  else if rule = 3ul then scalar_select p && stored p &&
+    not (same_index p.i p.si) && not (distinct_index p.i p.si) &&
+    not p.private_store && (p.blast || (p.expand_store && p.base.op <> 2ul) || p.base.op = 3ul)
+  else if rule = 4ul then select p && constant p.a p.base
+  else if rule = 5ul then scalar_select p && p.expand_ite &&
+    p.a.op = 5ul && p.a.arity = 3ul && p.a.parameters = 0ul &&
+    valid p.base && p.base.kind = 0ul && same_array p.a p.si && same_array p.a p.sv &&
+    p.a.arg0 = p.base.id && p.a.arg1 = p.si.id && p.a.arg2 = p.sv.id
+  else if rule = 6ul then scalar_store p && stored p && same_index p.i p.si
+  else if rule = 7ul then store p && constant p.a p.base && p.v.id = p.base.id
+  else if rule = 8ul then scalar_store p && valid p.v &&
+    p.v.op = 1ul && p.v.arity = 2ul && p.v.parameters = 0ul &&
+    p.v.arg0 = p.other0.id && p.v.arg1 = p.other1.id &&
+    same_array p.a p.other0 && p.a.id = p.other0.id && same_index p.i p.other1
+  else if rule = 9ul then single p.source && p.source.op = 4ul &&
+    unary p.source 4ul 1ul && constant p.a p.base && single p.a &&
+    p.source.arg0 = p.a.id && p.source.domain = p.a.domain &&
+    p.source.function_arity = 1ul && p.source.function_domain = p.a.range &&
+    p.source.function_range = p.source.range
+  else if rule = 10ul then equality p && constant p.a p.base && constant p.i p.other0
+  else if rule = 11ul then equality p && single p.a && stored p && p.i.id = p.base.id
+  else if rule = 12ul then same_array p.source p.a && p.source.range_kind = 0ul &&
+    (unary p.source 10ul 1ul || unary p.source 11ul 0ul) && p.source.arg0 = p.a.id
+  else false
+let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
+  if applicable p 1ul then 1ul else if applicable p 2ul then 2ul
+  else if applicable p 3ul then 3ul else if applicable p 4ul then 4ul
+  else if applicable p 5ul then 5ul else if applicable p 6ul then 6ul
+  else if applicable p 7ul then 7ul else if applicable p 8ul then 8ul
+  else if applicable p 9ul then 9ul else if applicable p 10ul then 10ul
+  else if applicable p 11ul then 11ul else if applicable p 12ul then 12ul else 0ul
+
+type index = | Integer: int -> index | Boolean: bool -> index
+let literal (n:node) (ix:U.t -> GTot index) : GTot prop =
+  (n.op = 9ul /\ n.number_valid ==> ix n.id == Integer (I.v n.number)) /\
+  (n.op = 7ul ==> ix n.id == Boolean true) /\
+  (n.op = 8ul ==> ix n.id == Boolean false)
+val lemma_distinct (n m:node) (ix:U.t -> GTot index)
+  : Lemma (requires distinct_index n m /\ literal n ix /\ literal m ix)
+          (ensures ix n.id <> ix m.id)
+let faithful (#b:Type0) (p:request) (av:U.t -> index -> GTot b)
+             (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+  : GTot prop =
+  literal p.i ix /\ literal p.si ix /\
+  (forall j. (p.a.op = 2ul ==> av p.a.id j ==
+      (if j = ix p.si.id then value p.sv.id else av p.base.id j)) /\
+    (p.a.op = 3ul ==> av p.a.id j == value p.base.id) /\
+    (p.a.op = 5ul ==> av p.a.id j ==
+      (if condition p.base.id then av p.si.id j else av p.sv.id j)) /\
+    (p.i.op = 3ul ==> av p.i.id j == value p.other0.id)) /\
+  (p.v.op = 1ul ==> value p.v.id == av p.other0.id (ix p.other1.id))
+let read_target (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
+                (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool) : GTot b =
+  if r = 1ul then value p.sv.id
+  else if r = 2ul then av p.base.id (ix p.i.id)
+  else if r = 3ul then
+    if ix p.si.id = ix p.i.id then value p.sv.id else av p.base.id (ix p.i.id)
+  else if r = 4ul then value p.base.id
+  else if condition p.base.id then av p.si.id (ix p.i.id) else av p.sv.id (ix p.i.id)
+val lemma_read (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
+               (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+  : Lemma (requires applicable p r /\ U.gte r 1ul /\ U.lte r 5ul /\ faithful p av value ix condition)
+          (ensures av p.a.id (ix p.i.id) == read_target p r av value ix condition)
+let update (#b:Type0) (a:index -> GTot b) (i:index) (v:b) (j:index) : GTot b =
+  if j = i then v else a j
+let store_target (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
+                 (value:U.t -> GTot b) (ix:U.t -> GTot index) (j:index) : GTot b =
+  if r = 6ul then update (av p.base.id) (ix p.i.id) (value p.v.id) j else av p.a.id j
+val lemma_store (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
+                (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool) (j:index)
+  : Lemma (requires applicable p r /\ U.gte r 6ul /\ U.lte r 8ul /\ faithful p av value ix condition)
+          (ensures update (av p.a.id) (ix p.i.id) (value p.v.id) j == store_target p r av value ix j)
+val lemma_map (#b:Type0) (#c:Type0) (p:request) (av:U.t -> index -> GTot b)
+              (value:U.t -> GTot b) (f:U.t -> b -> GTot c) (j:index)
+  : Lemma (requires applicable p 9ul /\ (forall k. av p.a.id k == value p.base.id))
+          (ensures f p.source.function_id (av p.a.id j) == f p.source.function_id (value p.base.id))
+val lemma_equality (#b:Type0) (p:request) (r:U.t) (av:U.t -> index -> GTot b)
+                   (value:U.t -> GTot b) (ix:U.t -> GTot index) (condition:U.t -> GTot bool)
+  : Lemma (requires applicable p r /\ (r = 10ul \/ r = 11ul) /\ faithful p av value ix condition)
+          (ensures (forall j. av p.a.id j == av p.i.id j) <==>
+            (if r = 10ul then value p.base.id == value p.other0.id
+             else av p.base.id (ix p.si.id) == value p.sv.id))
+val lemma_constant_read (#i:Type0) (#b:Type0) (point:i) (value:b)
+  : Lemma ((fun (_:i) -> value) point == value)
+val lemma_constant_equality (#i:Type0) (#b:Type0) (witness:i) (x y:b)
+  : Lemma ((forall (_:i). x == y) <==> x == y)
+val lemma_constant_store (#b:Type0) (same:b) (test:bool)
+  : Lemma ((if test then same else same) == same)
+let unary_set (op:U.t) (value:bool) : GTot bool =
+  if op = 10ul then false || value else true && value
+val lemma_unary_set (p:request) (value:bool)
+  : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value)
