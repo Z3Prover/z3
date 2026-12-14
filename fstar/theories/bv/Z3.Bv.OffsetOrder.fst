@@ -12,6 +12,19 @@ module R = Z3.Proof.Clause
 module M = FStar.Math.Lemmas
 module O = Z3.Bv.ModularOrder
 
+#push-options "--fuel 0 --ifuel 0"
+private let lemma_singleton_sum (number:expr -> GTot int) (x:expr)
+  : Lemma (P.isum (P.numbers [x] number) == number x) =
+  assert_norm (P.numbers [x] number == [number x]);
+  assert_norm (P.isum [number x] == number x + P.isum []);
+  assert_norm (P.isum [] == 0)
+
+private let lemma_offset_modulo (modulus:pos) (amount sum value:int)
+  : Lemma (requires value == (amount + sum) % modulus)
+          (ensures value == (sum % modulus + amount) % modulus) =
+  M.lemma_mod_add_distr amount sum modulus
+#pop-options
+
 private let lemma_offset (number:expr -> GTot int) (truth:expr -> GTot bool)
                          (e:expr) (p:offset)
   : Lemma (requires model number truth /\ D.scoped [] e /\ offset_sum e == Some p)
@@ -40,10 +53,7 @@ private let lemma_tail (number:expr -> GTot int) (truth:expr -> GTot bool)
   | [x] ->
     assert (BV.range_model number);
     assert (0 <= number x /\ number x < pow2 w);
-    assert (P.numbers [] number == []);
-    assert (P.numbers [x] number == [number x]);
-    assert (P.isum [] == 0);
-    assert (P.isum [number x] == number x);
+    lemma_singleton_sum number x;
     M.small_mod (number x) (pow2 w)
   | _ ->
     (match e with
@@ -78,10 +88,7 @@ private let lemma_bound (number:expr -> GTot int) (truth:expr -> GTot bool) (a b
        BV.lemma_numeral_parts number truth d.rhs w (pow2 w - 1 - n);
        (match p.tail with
         | [x] ->
-          assert (P.numbers [] number == []);
-          assert (P.numbers [x] number == [number x]);
-          assert (P.isum [] == 0);
-          assert (P.isum [number x] == number x);
+          lemma_singleton_sum number x;
           O.lemma_add (pow2 w) n (number x)
         | _ -> ())
      | _, _ -> ())
@@ -100,7 +107,18 @@ private let lemma_difference (number:expr -> GTot int) (truth:expr -> GTot bool)
        lemma_offset number truth c.lhs p;
        lemma_offset number truth c.rhs q;
        BV.lemma_numeral_parts number truth d.lhs c.width (q.amount - p.amount);
-       O.lemma_difference (pow2 c.width) (P.isum (P.numbers p.tail number)) p.amount q.amount
+       assert (p.bits == c.width /\ q.bits == c.width /\ p.tail == q.tail);
+       assert (p.amount <= q.amount /\ d.rhs == c.rhs);
+       assert (c.relation == B.op_ule /\ d.relation == B.op_ule);
+       assert (truth a == (number c.lhs <= number c.rhs));
+       assert (truth b == (q.amount - p.amount <= number c.rhs));
+       let sum = P.isum (P.numbers p.tail number) in
+       O.lemma_difference (pow2 c.width) sum p.amount q.amount;
+       assert (number c.lhs == (sum + p.amount) % pow2 c.width)
+         by (FStar.Tactics.V2.smt_sync' 0 0);
+       assert (number c.rhs == (sum + q.amount) % pow2 c.width)
+         by (FStar.Tactics.V2.smt_sync' 0 0);
+       assert (truth a == truth b) by (FStar.Tactics.V2.smt_sync' 0 0)
      | _, _ -> ())
   | _, _ -> ()
 
@@ -125,14 +143,16 @@ private let lemma_interval (number:expr -> GTot int) (truth:expr -> GTot bool) (
        let sum = P.isum (P.numbers p.tail number) in
        let modulus = pow2 c.width in
        assert (p.amount > q.amount /\ p.bits == c.width /\ q.bits == c.width /\ p.tail == q.tail);
+       assert (P.isum (P.numbers q.tail number) == sum)
+         by (FStar.Tactics.V2.smt_sync' 0 0);
        assert (c.relation == B.op_ule /\ lo.relation == B.op_ule /\ hi.relation == B.op_ule);
        assert (truth a == (number c.lhs <= number c.rhs));
        assert (truth lower == (modulus - p.amount <= number lo.rhs));
        assert (truth upper == (number lo.rhs <= modulus - q.amount - 1));
        assert (truth b == (truth lower && truth upper));
        M.lemma_mod_lt sum modulus;
-       M.lemma_mod_add_distr p.amount sum modulus;
-       M.lemma_mod_add_distr q.amount sum modulus;
+       lemma_offset_modulo modulus p.amount sum (number c.lhs);
+       lemma_offset_modulo modulus q.amount sum (number c.rhs);
        O.lemma_offsets modulus (sum % modulus) p.amount q.amount;
        assert (number c.lhs == (sum % modulus + p.amount) % modulus)
          by (FStar.Tactics.V2.smt_sync' 0 0);

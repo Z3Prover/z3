@@ -596,6 +596,16 @@ CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
 CONTROLS.update({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
+FINITE_SET_CONTROLS = {
+    7000: ("finite_set_idempotence", 0),
+    7001: ("finite_set_wrong_union", 1),
+    7002: ("finite_set_wrong_empty_identity", 1),
+    7003: ("finite_set_wrong_singleton_equality", 1),
+    7004: ("finite_set_wrong_membership_connector", 1),
+    7005: ("finite_set_wrong_advertised_root", 4294967295),
+    7006: ("finite_set_disconnected_transitivity", 4294967295),
+    7007: ("finite_set_shared_pending_occurrences", 2),
+}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -795,6 +805,26 @@ def command(args, *, cwd=None, log=None):
     return result.stdout
 
 
+def mirror_verification_sources(source, directory, hashes):
+    source, directory = Path(source).resolve(), Path(directory).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    for path in directory.rglob("*"):
+        if path.is_file() and path.suffix in (".fst", ".fsti") and path.relative_to(directory).as_posix() not in hashes:
+            path.unlink()
+    for name, expected in hashes.items():
+        original, mirrored = source / name, directory / name
+        if not original.resolve().is_relative_to(source) or not mirrored.resolve().is_relative_to(directory):
+            raise ValueError(f"Verification source escapes its directory: {name}")
+        data = original.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"Verification source changed while staging: {name}")
+        if not mirrored.is_file() or sha256(mirrored) != expected:
+            mirrored.parent.mkdir(parents=True, exist_ok=True)
+            mirrored.write_bytes(data)
+        if sha256(mirrored) != expected:
+            raise ValueError(f"Verification mirror changed: {name}")
+
+
 def prepare(args):
     if sys.platform != "linux":
         raise RuntimeError("Run F*/Pulse verification in Linux/WSL")
@@ -805,14 +835,18 @@ def prepare(args):
     sys.path.insert(0, str(ROOT / "fstar" / "tools"))
     import checker_scope
     sources = sorted(checker_scope.verification_closure(
-        checker_scope.dependency_command(str(args.fstar), ["glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst"])))
+        checker_scope.dependency_command(str(args.fstar), [
+            "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
+            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
         raise RuntimeError("Cannot determine checkout SMT version")
+    verification_directory = cache / "arena-production-sources"
     identity = dict(sources=hashes, fstar=command([args.fstar, "--version"]).strip(),
+                    verification_directory=str(verification_directory),
                     smt_sha256=sha256(args.smt), z3rlimit_factor=16)
     stamp = cache / "arena-dependencies.json"
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
@@ -821,13 +855,18 @@ def prepare(args):
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
+        mirror_verification_sources(ROOT / "fstar", verification_directory,
+                                    {name: hashes["fstar/" + name] for name in sources})
         wrapper = cache / "arena-verify-fstar"
         wrapper.write_text("#!/bin/sh\nexec " + shlex.join([str(args.fstar), "--z3rlimit_factor", "16"]) + ' "$@"\n')
         wrapper.chmod(0o700)
         command([sys.executable, ROOT / "fstar" / "tools" / "verify_checker.py",
                  "--fstar", wrapper, "--cache-dir", cache, "--smt", args.smt,
-                 "--z3version", match.group(1), "--jobs", args.jobs, *sources],
+                 "--z3version", match.group(1), "--jobs", args.jobs,
+                 "--directory", verification_directory, *sources],
                 log=output / "dependency-verification.log")
+        if any(sha256(ROOT / "fstar" / name) != hashes["fstar/" + name] for name in sources):
+            raise ValueError("Production proof sources changed during verification; no stamp written")
         previous = dict(identity=identity, seconds=time.perf_counter() - start,
                         checked={name: sha256(cache / (Path(name).name + ".checked")) for name in sources})
         stamp.write_text(json.dumps(previous, indent=2) + "\n")
@@ -913,7 +952,11 @@ def pulse(args):
     for item in successful:
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                  "      ArenaReplay.check p a b", "    }"]
-    text += ["    _ -> { ArenaControls.run index }", "  }", "}"]
+    scoped = getattr(args, "acceptance_family", None) == "finite-set"
+    if scoped and any(not 1044 <= item["row"] <= 1077 for item in data["cases"]):
+        raise ValueError("Finite-set scoped replay contains a different theory")
+    controls_module = "ArenaFiniteSetTests" if scoped else "ArenaControls"
+    text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
     cache.mkdir(parents=True, exist_ok=True)
@@ -923,7 +966,7 @@ def pulse(args):
               *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
-    verify_fixtures(common, [
+    checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
@@ -957,7 +1000,14 @@ def pulse(args):
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaControls.fst", "control-verification.log", []),
         (source, "fixture-verification.log", []),
-    ], output, args.jobs)
+    ]
+    if scoped:
+        checks = [
+            (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []),
+            (source, "fixture-verification.log", []),
+        ]
+    verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
@@ -969,7 +1019,7 @@ def pulse(args):
     data.update(replay_sha256=sha256(output / "replay.so"))
     run = load_replay(output, data)
     controls = []
-    for index, (name, expected) in CONTROLS.items():
+    for index, (name, expected) in (FINITE_SET_CONTROLS if scoped else CONTROLS).items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
         if result != expected:
@@ -993,10 +1043,92 @@ def pulse(args):
                 pulse_timestamp=datetime.now(timezone.utc).isoformat(),
                 replay_source_sha256=sha256(source),
                 timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
+    if scoped:
+        data["replay_scope"] = "finite-set"
     (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
     if any(item.get("pulse") == "REJECT" for item in successful):
         raise RuntimeError("Pulse rejected an extracted proof; see results.json")
+
+
+def update_scoped(args):
+    data = json.loads((args.output / "results.json").read_text(encoding="utf-8"))
+    validate_sources(data)
+    if not args.round or not args.rows or data.get("replay_scope") != args.acceptance_family:
+        raise ValueError("Scoped update requires a new round, explicit rows and matching acceptance family")
+    if sha256(args.output / "replay.so") != data["replay_sha256"]:
+        raise ValueError("Replay library changed; rerun pulse")
+    selected = {item["row"]: item for item in data["cases"]}
+    if set(selected) != args.rows:
+        raise ValueError("Scoped replay must contain exactly the selected rows")
+    for item in selected.values():
+        required = {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"}
+        if not required <= item.get("artifacts_sha256", {}).keys():
+            raise ValueError("Scoped replay lacks its native proof artifacts")
+        for suffix in item["artifacts_sha256"]:
+            validate_artifact(args.output, item, suffix)
+    text = REPORT.read_text(encoding="utf-8")
+    rows = matrix_rows(text)
+    baseline = json.loads((HERE / "results.json").read_text(encoding="utf-8"))
+    retained = {item["row"]: item for item in baseline["cases"]}
+    if set(retained) != {row["row"] for row in rows}:
+        raise ValueError("Scoped update requires a complete retained snapshot")
+    if any(row["rule"] != retained[row["row"]]["rule"] for row in rows):
+        raise ValueError("Retained rule identities changed")
+    if len(selected) < 10 or any(
+        item["rule"] != retained[number]["rule"] or
+        retained[number].get("pulse") != "PARTIAL" or
+        item["status"] != "PASS" or item.get("pulse") != "ACCEPT" or item.get("pending") != 0
+        for number, item in selected.items()
+    ):
+        raise ValueError("An acceptance milestone requires ten genuine PARTIAL-to-ACCEPT row conversions")
+    omitted = {"prelude", "source", "expected", "options", "exact", "line",
+               "legacy", "arena", "certified", "unit_test"}
+    receipt = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted}
+                               for item in data["cases"]])
+    mixed = dict(baseline, snapshot_kind="mixed-replay",
+                 cases=[dict(item) for item in baseline["cases"]])
+    mixed["scoped_replays"] = [*baseline.get("scoped_replays", []), dict(
+        round=args.round, replay=receipt,
+        retained_results_sha256=sha256(HERE / "results.json"),
+        previous_cases=[retained[number] for number in sorted(selected)])]
+    for item in mixed["cases"]:
+        if item["row"] in selected:
+            item.update({k: v for k, v in selected[item["row"]].items() if k not in omitted})
+            item.update(pulse_timestamp=data["pulse_timestamp"], replay_scope=data["replay_scope"])
+    history = certification_history(mixed, args.round, args.round_note, producer_rows=rows)
+    history["rounds"][-1].update(
+        timestamp=data["pulse_timestamp"], revision=data["revision"],
+        replay_timestamp=baseline["pulse_timestamp"], replay_scope=data["replay_scope"],
+        scoped_replay_rows=sorted(selected),
+        scope_provenance_sha256=hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest())
+    lines = text.splitlines()
+    for row in rows:
+        if row["row"] in selected:
+            fields = lines[row["line"]].split("|")
+            fields[6] = f" ACCEPT 0; {selected[row['row']]['pulse_ms']:.3f} "
+            lines[row["line"]] = "|".join(fields)
+    text = "\n".join(lines) + "\n"
+    notes = ["<!-- arena-scoped-acceptance:start -->", "### Scoped proof-acceptance milestones", ""]
+    for entry in mixed["scoped_replays"]:
+        replay = entry["replay"]
+        notes += [f"**`{entry['round']}`**: {len(replay['cases'])} native proof checks changed "
+                  f"from PARTIAL to ACCEPT 0 ({replay['replay_scope']}); replayed "
+                  f"{replay['pulse_timestamp']}. All structural/root checks and semantic leaves "
+                  "passed. Other rows and the dated full-campaign summary remain historical.", ""]
+    notes += ["Finite-set replay carries structural element-sort identities and plugin-derived "
+              "operator tags. Its semantic theorem assumes primitive element equality (including "
+              "reflection of extensional equality for set-valued elements), extensional "
+              "membership, Boolean connectors and subset meanings, not rewrite-law axioms. "
+              "The native AST/proof transport and extraction/compiler remain trust boundaries. "
+              "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
+              "must not earn acceptance; shared pending leaves are counted by occurrence.", "",
+              "<!-- arena-scoped-acceptance:end -->"]
+    text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
+    REPORT.write_text(text, encoding="utf-8")
+    (HERE / "results.json").write_text(json.dumps(mixed, indent=2) + "\n", encoding="utf-8")
+    (HERE / "certification_rounds.json").write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    refresh_dashboard()
 
 
 def update(args):
@@ -1524,7 +1656,7 @@ def measurement_report(data, history):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("extract", "prepare", "pulse", "update"))
+    parser.add_argument("phase", choices=("extract", "prepare", "pulse", "update", "update-scoped"))
     parser.add_argument("--output", type=Path, default=ROOT / "build" / "arena_unit_tests")
     parser.add_argument("--test-z3", type=Path, default=ROOT / "build" / "test-z3.exe")
     parser.add_argument("--rows", type=lambda s: {int(x) for x in s.split(",")})
@@ -1536,12 +1668,15 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
+    parser.add_argument("--acceptance-family", choices=("finite-set",),
+                        help="Verify/replay only this acceptance family's fixtures and controls")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):
         parser.error("prepare/pulse require --fstar, --smt, and --cache")
     if args.repeat < 1 or args.jobs < 1:
         parser.error("--repeat and --jobs must be positive")
-    {"extract": extract, "prepare": prepare, "pulse": pulse, "update": update}[args.phase](args)
+    {"extract": extract, "prepare": prepare, "pulse": pulse,
+     "update": update, "update-scoped": update_scoped}[args.phase](args)
 
 
 if __name__ == "__main__":

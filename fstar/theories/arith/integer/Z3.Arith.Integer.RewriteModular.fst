@@ -14,8 +14,19 @@ module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 
 #push-options "--using_facts_from 'Prims' --fuel 0 --ifuel 0"
+let lemma_positive_sign (x:int) (d:pos)
+  : Lemma (x % (-d) == x % d) =
+  M.lemma_div_mod x (-d);
+  M.lemma_div_mod x d;
+  M.lemma_mod_lt x d;
+  assert (0 <= x % (-d) /\ x % (-d) < d);
+  assert (x % (-d) == x % d + (-(x / (-d)) - x / d) * d);
+  M.lt_multiple_is_equal (x % (-d)) (x % d) (-(x / (-d)) - x / d) d
+
 let lemma_sign (x d:int)
-  : Lemma (requires d <> 0) (ensures x % (-d) == x % d) = ()
+  : Lemma (requires d <> 0) (ensures x % (-d) == x % d) =
+  if d > 0 then lemma_positive_sign x d
+  else lemma_positive_sign x (-d)
 
 let lemma_multiple (x d c:int)
   : Lemma (requires d <> 0) (ensures (x + c * d) % d == x % d) =

@@ -1,4 +1,6 @@
 import importlib.util
+import hashlib
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -97,6 +99,24 @@ class ArenaProgress(unittest.TestCase):
         self.assertEqual(first["lean"], "FAILURE")
         self.assertEqual(progress.arc_color(first, "carcara"), progress.COLORS["carcara"])
         self.assertEqual(progress.arc_color(stale, "carcara"), progress.COLORS["UNKNOWN"])
+
+    def test_scoped_replay_has_bound_provenance_and_accurate_dates(self):
+        rows, history, results, external = self.data(raw=True)
+        receipt = dict(cases=[dict(row=2)], replay_scope="finite-set", pulse_timestamp="scoped-time")
+        latest = history["rounds"][-1]
+        latest.update(timestamp="scoped-time", replay_timestamp="two", replay_scope="finite-set",
+                      scoped_replay_rows=[2],
+                      scope_provenance_sha256=hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest())
+        results["scoped_replays"] = [dict(round=latest["round"], replay=receipt)]
+        results["cases"][1]["pulse_timestamp"] = "scoped-time"
+        data = progress.build_data(rows, history, results, external)
+        self.assertEqual(data["nodes"][0]["pulse_timestamp"], "two")
+        self.assertEqual(data["nodes"][1]["pulse_timestamp"], "scoped-time")
+        self.assertIn("Scoped finite-set replay scoped-time; other rows retained from two",
+                      progress.render_svg(data))
+        receipt["cases"][0]["row"] = 3
+        with self.assertRaisesRegex(ValueError, "provenance disagrees"):
+            progress.build_data(rows, history, results, external)
 
     def test_layout_is_deterministic_and_rendered_rules_are_complete(self):
         data = self.data()

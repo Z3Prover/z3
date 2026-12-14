@@ -124,13 +124,19 @@ let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
           (ensures D.scoped [] x /\ wide_enough w x /\ number e % pow2 w == number x % pow2 w) =
   match B.extract_parts e with
   | Some s ->
-    assert (number e == (number s.operand / pow2 s.low) % pow2 (s.high - s.low + 1));
+    BV.lemma_extract_parts number truth e s;
+    assert (s.low == 0 /\ s.high + 1 >= w /\ x == s.operand);
+    assert (s.source_width <= 4096 /\ s.high < s.source_width);
+    assert (D.scoped [] x /\ wide_enough w x);
     assert_norm (pow2 0 == 1);
     BV.lemma_div_one (number s.operand);
     M.pow2_modulo_modulo_lemma_1 (number s.operand) w (s.high + 1)
   | _ ->
     let c = Some?.v (B.concat_parts e) in
-    assert (number e == number c.left * pow2 c.right_width + number c.right);
+    BV.lemma_concat_parts number truth e c;
+    assert (c.right_width >= w /\ c.right_width <= 4096 /\ x == c.right);
+    assert (get_sort c.right == B.bv_sort c.right_width);
+    assert (D.scoped [] x /\ wide_enough w x);
     M.pow2_multiplication_modulo_lemma_1 (number c.left) w c.right_width;
     BV.lemma_add_residues (pow2 w) (number c.left * pow2 c.right_width) (number c.right)
                          0 (number c.right)
@@ -207,6 +213,13 @@ let lemma_zero (w:pos) (p:form) (number:expr -> GTot int)
   lemma_zeros (pow2 w) (P.collect p.terms []) number;
   BV.lemma_add_residues (pow2 w) p.cst (terms_value p.terms number) 0 0
 
+#push-options "--fuel 0 --ifuel 0"
+private let lemma_equal_residues (m:pos) (a b x y:int)
+  : Lemma (requires a % m == x % m /\ b % m == y % m /\ (x - y) % m == 0)
+          (ensures a % m == b % m) =
+  BV.lemma_add_residues m (x - y) y 0 y
+#pop-options
+
 let lemma_check_residues (number:expr -> GTot int) (truth:expr -> GTot bool) (w:pos) (a b:expr)
   : Lemma (requires model number /\ BV.word_model number truth /\
                     D.scoped [] a /\ D.scoped [] b /\ check_residues w a b)
@@ -218,8 +231,9 @@ let lemma_check_residues (number:expr -> GTot int) (truth:expr -> GTot bool) (w:
     lemma_scaled (-1) q number;
     lemma_add p (scale (-1) q) number;
     lemma_zero w (add p (scale (-1) q)) number;
-    BV.lemma_add_residues (pow2 w) (value p number - value q number) (value q number)
-                         0 (value q number)
+    assert (value (add p (scale (-1) q)) number == value p number - value q number)
+      by (FStar.Tactics.V2.smt_sync' 0 0);
+    lemma_equal_residues (pow2 w) (number a) (number b) (value p number) (value q number)
 
 let lemma_permuted_product (number:expr -> GTot int) (a b:expr)
   : Lemma (requires model number /\ D.scoped [] a /\ D.scoped [] b /\ permuted_product a b)

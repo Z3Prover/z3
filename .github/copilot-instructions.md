@@ -96,6 +96,9 @@ requirements; do not assume one installation supports all backends. Select an
 explicit checkout-built SMT executable and its actual `--z3version`. Prefer a
 native Linux solver for Linux F*/Pulse; Windows/WSL solver pipes have stalled.
 Keep high-I/O Linux builds/toolchains on WSL's native filesystem, not `/mnt/c`.
+The Cherry backend in F* 2026.12.06 requires GCC 15+ on x86-64/AArch64 for
+guaranteed tail calls. Use `run.py pulse --cc gcc-15` with a compatible installed
+compiler; do not select Clang or disable the runtime's guaranteed-tail-call gate.
 
 For a focused proof round, obtain the complete local closure of changed roots
 and affected test/client roots using `checker_scope.dependency_command` and
@@ -161,6 +164,16 @@ filesystem I/O or interop is the bottleneck before changing the proof. Use
 bounded diagnostic experiments in isolated outputs. Stop only the specific owned
 failed/runaway experiment, not unrelated processes or a healthy long build.
 
+For nonlinear list proofs, separate elementary real associativity,
+commutativity and distributivity from recursive list reasoning. Prove the
+algebra helpers under a narrow `using_facts_from` scope, expose one list step
+with `assert_norm`, then apply the induction hypothesis and helper contracts.
+Use zero unfolding fuel for the resulting equalities and retain the induction
+fuel needed for structural termination. Diagnose with `--query_stats` and a
+bounded SMT query timeout, then verify the complete affected closure again
+with production options. Do not enable broad polynomial expansion or increase
+resource limits instead of supplying the missing proof steps.
+
 ## Extraction, provenance and measured reports
 
 `fstar\tools\build_arena_pilot.py` verifies and regenerates certified C/header
@@ -186,6 +199,12 @@ outputs during development. `--rows` is not a promise of narrow Pulse proof
 verification: `pulse` still verifies its fixed cross-theory fixture set.
 `prepare` stamps the production proof closure only after success; changed source,
 tool/SMT identity or checked-file digests require revalidation. Preserve that gate.
+Preparation stages the exact selected F* sources under
+`<cache>/arena-production-sources` before verification, avoiding per-worker
+Windows-mounted source I/O in WSL. The mirror preserves source bytes and warm
+file timestamps, removes stale proof sources, and rejects changed originals
+before writing a successful stamp. Keep the cache on native Linux storage;
+do not replace this byte-checked staging with an unvalidated source copy.
 
 `arena_unit_tests\external.py check --rows ...` supports focused external replay.
 Only a complete matching campaign may update its report. Similarly, use a fresh
@@ -196,6 +215,18 @@ source/artifact identity invalidates the evidence. Keep historical measurements
 and timestamps intact; distinguish producer coverage, native correctness, Pulse
 ACCEPT/PARTIAL/REJECT and external-checker results. Never turn partial or
 unsupported outcomes into certification marks.
+
+For finite-set PARTIAL-to-ACCEPT work, `run.py pulse --acceptance-family finite-set`
+verifies only `ArenaReplay`, `ArenaFiniteSetTests`, the selected native cases and
+their complete production dependency closure. Use `extract --rows ...` first.
+Publish at least ten genuine conversions with `update-scoped --acceptance-family
+finite-set --rows ... --round <unique-name>`. This records exact scoped replay
+provenance, prior selected-row evidence and a retained snapshot hash. It updates
+only measured cells and keeps other rows and the dated full-campaign metadata
+historical; mixed progress visuals label scoped and retained replay times.
+Do not use pending-count reductions, new producer ticks, fresh SMT refutations
+or changed labels as proof acceptance. Preserve malformed-proof and unsupported
+controls, including disconnected roots and repeated shared leaf occurrences.
 
 ## Cross-machine handoff and safe publication
 

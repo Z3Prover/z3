@@ -26,6 +26,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
 - [Proof progress](#proof-progress)
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
+  - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -426,6 +427,15 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 **Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning to nonlinear products, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
 
 <!-- arena-unit-tests:end -->
+
+<!-- arena-scoped-acceptance:start -->
+### Scoped proof-acceptance milestones
+
+**`accept-finite-set-fs1-14`**: 14 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T14:50:21.105159+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+<!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
 
@@ -2862,40 +2872,40 @@ measurements.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.112 | N/A | — | N/A | — | N/A | — |
-| `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.109 | N/A | — | N/A | — | N/A | — |
-| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.100 | N/A | — | N/A | — | N/A | — |
-| Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.110 | N/A | — | N/A | — | N/A | — |
-| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | — | — | — | PARTIAL 1; 0.576 | N/A | — | N/A | — | N/A | — |
-| `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.093 | N/A | — | N/A | — | N/A | — |
-| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
-| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.226 | N/A | — | N/A | — | N/A | — |
-| `subset(s,empty) = (s = empty)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.339 | N/A | — | N/A | — | N/A | — |
-| General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.341 | N/A | — | N/A | — | N/A | — |
-| `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.314 | N/A | — | N/A | — | N/A | — |
-| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.402 | N/A | — | N/A | — | N/A | — |
-| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | — | — | PARTIAL 1; 1.062 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over union | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.831 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over intersection | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.867 | N/A | — | N/A | — | N/A | — |
-| Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.914 | N/A | — | N/A | — | N/A | — |
-| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | — | — | PARTIAL 1; 0.200 | N/A | — | N/A | — | N/A | — |
-| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.843 | N/A | — | N/A | — | N/A | — |
-| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | — | — | PARTIAL 1; 0.186 | N/A | — | N/A | — | N/A | — |
-| Map distributed over union | ✓ | — | — | — | PARTIAL 1; 0.205 | N/A | — | N/A | — | N/A | — |
-| Filter of empty set = empty | ✓ | ✓ | — | — | PARTIAL 1; 0.172 | N/A | — | N/A | — | N/A | — |
-| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | — | — | PARTIAL 1; 0.252 | N/A | — | N/A | — | N/A | — |
-| Filter distributed over union/intersection/difference | ✓ | — | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
-| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.258 | N/A | — | N/A | — | N/A | — |
-| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | — | — | PARTIAL 1; 0.433 | N/A | — | N/A | — | N/A | — |
-| Normalize unions of finite unique values for equality | ✓ | — | — | — | PARTIAL 1; 0.346 | N/A | — | N/A | — | N/A | — |
-| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | — | PARTIAL 1; 0.353 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality over empty domain = true | ✓ | — | — | — | PARTIAL 1; 0.288 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality with binder-independent predicate | ✓ | — | — | — | PARTIAL 1; 0.668 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at an equality/opposing-bound point | ✓ | — | — | — | PARTIAL 1; 0.298 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality at a single-field datatype projection point | ✓ | — | — | — | PARTIAL 1; 0.250 | N/A | — | N/A | — | N/A | — |
-| Bounded filter equality expressing finite arithmetic extrema | ✓ | — | — | — | PARTIAL 1; 0.291 | N/A | — | N/A | — | N/A | — |
-| Extract binder-independent implication guard from universal filter equality | ✓ | — | — | — | PARTIAL 1; 0.588 | N/A | — | N/A | — | N/A | — |
-| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | — | PARTIAL 1; 0.534 | N/A | — | N/A | — | N/A | — |
+| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
+| `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
+| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | — | — | — | PARTIAL 1; 0.443 | N/A | — | N/A | — | N/A | — |
+| `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
+| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
+| `subset(s,empty) = (s = empty)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
+| `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
+| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.059 | N/A | — | N/A | — | N/A | — |
+| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | — | — | PARTIAL 1; 0.629 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over union | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.046 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over intersection | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.046 | N/A | — | N/A | — | N/A | — |
+| Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
+| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | — | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | N/A | — |
+| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.421 | N/A | — | N/A | — | N/A | — |
+| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | N/A | — |
+| Map distributed over union | ✓ | — | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
+| Filter of empty set = empty | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
+| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | — | — | PARTIAL 1; 0.150 | N/A | — | N/A | — | N/A | — |
+| Filter distributed over union/intersection/difference | ✓ | — | — | — | PARTIAL 1; 0.111 | N/A | — | N/A | — | N/A | — |
+| Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.149 | N/A | — | N/A | — | N/A | — |
+| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | — | — | PARTIAL 1; 0.243 | N/A | — | N/A | — | N/A | — |
+| Normalize unions of finite unique values for equality | ✓ | — | — | — | PARTIAL 1; 0.199 | N/A | — | N/A | — | N/A | — |
+| Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | — | PARTIAL 1; 0.174 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality over empty domain = true | ✓ | — | — | — | PARTIAL 1; 0.166 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality with binder-independent predicate | ✓ | — | — | — | PARTIAL 1; 0.415 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at an equality/opposing-bound point | ✓ | — | — | — | PARTIAL 1; 0.248 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality at a single-field datatype projection point | ✓ | — | — | — | PARTIAL 1; 0.270 | N/A | — | N/A | — | N/A | — |
+| Bounded filter equality expressing finite arithmetic extrema | ✓ | — | — | — | PARTIAL 1; 0.245 | N/A | — | N/A | — | N/A | — |
+| Extract binder-independent implication guard from universal filter equality | ✓ | — | — | — | PARTIAL 1; 0.508 | N/A | — | N/A | — | N/A | — |
+| Extract independent OR/AND terms from bounded universal/negated-existential filters | ✓ | — | — | — | PARTIAL 1; 0.470 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
