@@ -38593,6 +38593,7 @@
         144,
         145,
         149,
+        150,
         152,
         153,
         154,
@@ -38915,20 +38916,6 @@
         903,
         904,
         951,
-        1044,
-        1045,
-        1046,
-        1047,
-        1049,
-        1050,
-        1051,
-        1052,
-        1053,
-        1054,
-        1055,
-        1057,
-        1058,
-        1059,
         1091
       ],
       "bv_checked_rows": [
@@ -39244,6 +39231,7 @@
         144,
         145,
         149,
+        150,
         152,
         153,
         154,
@@ -39273,7 +39261,7 @@
         213,
         286
       ],
-      "arithmetic_partial": 120,
+      "arithmetic_partial": 119,
       "arithmetic_unavailable": 1,
       "producer_certified_rows": [
         1,
@@ -39541,29 +39529,10 @@
         883
       ],
       "producer_provenance_sha256": "401826d921eccbe2a1c98ed1698cb43722e534b98c178b8a9898cb6c4451a84a",
-      "round": "accept-finite-set-fs1-14",
-      "timestamp": "2026-12-14T10:39:23.174196+00:00",
-      "revision": "163f49178d1a78983f08160bc323e749e711bce1",
-      "note": "Fourteen finite-set native proof DAGs now ACCEPT 0 with primitive semantics and typed empty aliases; eight real Pulse controls passed. Complete 253-source closure, Cherry/GCC15 extraction and runtime verified. Other historical measurements retained.",
-      "replay_timestamp": "2026-12-14T09:52:00.121034+00:00",
-      "replay_scope": "finite-set",
-      "scoped_replay_rows": [
-        1044,
-        1045,
-        1046,
-        1047,
-        1049,
-        1050,
-        1051,
-        1052,
-        1053,
-        1054,
-        1055,
-        1057,
-        1058,
-        1059
-      ],
-      "scope_provenance_sha256": "501178317b26c5df92530ed41f31c319ad4aa97bc97685416f1f1c01b81af276"
+      "round": "arithmetic-typed-product-sign",
+      "timestamp": "2026-12-14T10:18:48.715419+00:00",
+      "revision": "23bef40d1fb829612588b8e88a21f575d8590fb1",
+      "note": "Certify the actual row-150 factored nonpositive-product leaf using proved product signs and reusable typed zero endpoints. 455 ACCEPT, 102 arithmetic, 761 controls; no regressions; 251-source production/Pulse and 278-source unscaled OCaml closure pass, including eleven native transport selections and forced normal/fresh short-lemma checks."
     }
   ]
 }
