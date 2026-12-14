@@ -30,6 +30,9 @@ TESTS += [ARRAY.with_name("Z3.Arena.Array.RewriterTests.fst")]
 DATATYPE = MODULE.parent / "datatype" / "Z3.Arena.Datatype.Rewriter.fst"
 PRODUCERS += [DATATYPE]
 TESTS += [DATATYPE.with_name("Z3.Arena.Datatype.RewriterTests.fst")]
+FINITE_FIELD = MODULE.parent / "finite_field" / "Z3.Arena.FiniteField.Rewriter.fst"
+PRODUCERS += [FINITE_FIELD]
+TESTS += [FINITE_FIELD.with_name("Z3.Arena.FiniteField.RewriterTests.fst")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -66,13 +69,15 @@ def build(args):
     generated.mkdir(parents=True, exist_ok=True)
     fstar = args.fstar.resolve()
     smt = args.smt.resolve()
-    scope = ("Datatype" if getattr(args, "datatype_only", False) else
+    scope = ("FiniteField" if getattr(args, "finite_field_only", False) else
+             "Datatype" if getattr(args, "datatype_only", False) else
              "Array" if getattr(args, "array_only", False) else "FiniteSet" if args.finite_set_only else "all")
     incremental = scope != "all"
-    selected = DATATYPE if scope == "Datatype" else ARRAY if scope == "Array" else FINITE_SET
+    selected = (FINITE_FIELD if scope == "FiniteField" else DATATYPE if scope == "Datatype"
+                else ARRAY if scope == "Array" else FINITE_SET)
     producers = [selected] if incremental else PRODUCERS
     tests = [producers[0].with_name(producers[0].stem + "Tests.fst")] if incremental else TESTS
-    modules = (*(() if scope in ("Array", "Datatype") else (MODULE,)),
+    modules = (*(() if scope in ("Array", "Datatype", "FiniteField") else (MODULE,)),
                *(() if incremental else PROOFS), *producers, *tests)
     sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
                if source.is_file()]
@@ -108,7 +113,7 @@ def build(args):
     for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
-                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'classify' if module in (ARRAY, DATATYPE) else 'reduce'}"])
+                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module == FINITE_FIELD else 'classify' if module in (ARRAY, DATATYPE) else 'reduce'}"])
         command = [*common, "--codegen", "C", "--odir", generated,
                    "-o", generated / output_name(module, "c")]
         for entry in entries:
@@ -125,7 +130,7 @@ def build(args):
     for module in extracted:
         header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
         layout = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
-        if module in (ARRAY, DATATYPE):
+        if module in (ARRAY, DATATYPE, FINITE_FIELD):
             if layout:
                 raise RuntimeError("Private checker shadows the shared protocol ABI")
             continue
@@ -191,8 +196,10 @@ if __name__ == "__main__":
                         help="Verify/extract only arrays; reject changed retained dependencies")
     parser.add_argument("--datatype-only", action="store_true",
                         help="Verify/extract only datatypes; reject changed retained dependencies")
+    parser.add_argument("--finite-field-only", action="store_true",
+                        help="Verify/extract only finite fields; reject changed retained dependencies")
     args = parser.parse_args()
-    if sum((args.array_only, args.finite_set_only, args.datatype_only)) > 1:
+    if sum((args.array_only, args.finite_set_only, args.datatype_only, args.finite_field_only)) > 1:
         parser.error("Choose one incremental producer")
     try:
         build(args)

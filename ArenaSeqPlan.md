@@ -231,9 +231,12 @@ negative inner offsets/counts. Fully certified Seq/regex producer coverage
 increases **67 -> 69 schemas**, covering **37 full matrix rows**; row r0669
 remains among the **20 partial rows**. Producer proofs share the
 generic list-bound theorem, not checker answers or assumed rewrite equations.
-All **72** producer hashes match verified files and Git-staged bytes.
+All **71** retained producer source/generated-file hashes are unchanged.
+Verified finite-field-only regeneration adds two proof sources and their
+C/header files, and refreshes the generator's registration hash, for **76**
+matching provenance entries.
 Native validation passes **346** Seq/regex applications and **120** fallback
-controls in both proof modes. All **158** native tests and SMT/Python/help
+controls in both proof modes. The complete native suite and SMT/Python/help
 smoke checks pass. Historical rounds from both concurrent branches and
 external-result columns are retained. The final merged replay preserves the
 finite-set publication as well as all twelve sequence gains.

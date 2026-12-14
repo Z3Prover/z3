@@ -79,3 +79,26 @@ let lemma_guarded_cases () : Lemma True =
   assert_norm (not (R.check (App D.remainder_decl [x; x]) (num 0)));
   assert_norm (not (R.check (App D.remainder_decl [App D.remainder_decl [x; x]; x])
     (App D.remainder_decl [x; x])))
+
+let range_pair (index:nat) : expr & expr =
+  let k = if index = 1 || index = 6 then -5 else if index = 4 then 0 else 5 in
+  let bound = if index = 2 then 6 else if index = 5 then 4 else if index = 6 then -5 else 5 in
+  let f =
+    if index = 7 then { D.remainder_decl with interp = None }
+    else if index = 8 then { D.remainder_decl with int_params = [1] }
+    else if index = 9 then { D.remainder_decl with decl_name = "rem" }
+    else D.remainder_decl in
+  let term = if index = 3 then modulo x 7 else x in
+  let less = {
+    decl_name = "<"; domain = [A.int_s; A.int_s]; range = bool_sort;
+    interp = Some op_arith_lt; int_params = [];
+  } in
+  let less = if index = 11 then { less with interp = None } else less in
+  App less [App f [term; num k]; num bound],
+  (if index = 10 then Z3.Proof.Clause.false_expr else Z3.Proof.Clause.true_expr)
+
+let lemma_range_cases () : Lemma True =
+  assert_norm (FStar.List.Tot.for_all (fun index -> let a, b = range_pair index in R.check a b)
+    [0; 1; 2; 3]);
+  assert_norm (FStar.List.Tot.for_all (fun index -> let a, b = range_pair index in not (R.check a b))
+    [4; 5; 6; 7; 8; 9; 10; 11])

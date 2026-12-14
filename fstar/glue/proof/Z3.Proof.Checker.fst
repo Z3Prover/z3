@@ -2416,7 +2416,6 @@ let lemma_division_order (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
     else IQ.lemma_check s bc eq other c
   | U.Equal a b | U.Observational a b ->
     DW.lemma_check s bc eq other a b;
-    assert (get_sort a = LA.int_s /\ get_sort b = LA.int_s);
     V.lemma_sort_eq (get_sort b) (get_sort a);
     T.lemma_equality s bc eq other a b
 

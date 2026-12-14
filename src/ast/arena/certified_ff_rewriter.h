@@ -1,0 +1,25 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+--*/
+#pragma once
+#include "ast/arena/certified_rewriter_plugin.h"
+#include "ast/arena/ff_rewriter.h"
+
+namespace arena {
+class certified_ff_rewriter : public certified_rewriter_plugin {
+    rewrite_builder& b;
+    ff_util u;
+    ff_rewriter native;
+    br_status rewrite(node_id lhs, node_id rhs, bool equality, node_id& result, symbol& rule);
+public:
+    certified_ff_rewriter(rewrite_builder& builder, params_ref const& params):
+        certified_rewriter_plugin(params), b(builder), u(builder.m), native(builder, params) {}
+    family_id get_family_id() const override { return u.get_fid(); }
+    br_status reduce(node_id n, node_id& result, symbol& rule) override {
+        return rewrite(n, {}, false, result, rule);
+    }
+    br_status reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) override {
+        return rewrite(lhs, rhs, true, result, rule);
+    }
+};
+}

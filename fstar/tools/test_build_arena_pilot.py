@@ -12,14 +12,14 @@ class ReachedVerifier(Exception):
 
 
 class IncrementalArenaTests(unittest.TestCase):
-    def run_with_changed_digest(self, relative, array=False, datatype=False):
+    def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False):
         target = pilot.ROOT / relative
         digest = pilot.digest
         with tempfile.TemporaryDirectory() as output:
             args = argparse.Namespace(
                 fstar=Path(output) / "fstar", smt=Path(output) / "z3",
-                build_dir=Path(output), check=False, finite_set_only=not (array or datatype),
-                array_only=array, datatype_only=datatype)
+                build_dir=Path(output), check=False, finite_set_only=not (array or datatype or finite_field),
+                array_only=array, datatype_only=datatype, finite_field_only=finite_field)
             with patch.object(pilot, "digest", side_effect=lambda path:
                               "0" * 64 if path == target else digest(path)):
                 with patch.object(pilot, "run", side_effect=ReachedVerifier) as run:
@@ -74,6 +74,21 @@ class IncrementalArenaTests(unittest.TestCase):
     def test_datatype_scope_rejects_shared_protocol_change(self):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", datatype=True)
+
+    def test_finite_field_scope_allows_selected_source(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/finite_field/Z3.Arena.FiniteField.Rewriter.fst", finite_field=True)
+
+    def test_finite_field_scope_rejects_changed_datatype_checker(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "src/ast/arena/generated/Z3_Arena_Datatype_Rewriter.c", finite_field=True)
+
+    def test_finite_field_scope_rejects_shared_protocol_change(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/Z3.Arena.Protocol.fsti", finite_field=True)
 
 
 if __name__ == "__main__":
