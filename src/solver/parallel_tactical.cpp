@@ -22,6 +22,7 @@ Author:
 #include "ast/ast_ll_pp.h"
 #include "ast/ast_util.h"
 #include "ast/ast_translation.h"
+#include "ast/recfun_decl_plugin.h"
 #include "solver/solver.h"
 #include "solver/parallel_tactical.h"
 #include "solver/parallel_params.hpp"
@@ -496,6 +497,8 @@ class parallel_solver {
             IF_VERBOSE(1, verbose_stream() << "Batch manager setting SAT.\n");
             if (m_state != state::is_running && m_state != state::is_unknown) return;
             m_state = state::is_sat;
+            // The model can refer to datatypes and recursive functions that the worker defined to build it.
+            recfun::copy_model_definitions(l2g);
             m_model = mdl.translate(l2g);
             cancel_background_threads();
         }

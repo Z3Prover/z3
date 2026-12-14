@@ -21,6 +21,7 @@ Author:
 #include "ast/ast_pp.h"
 #include "ast/ast_ll_pp.h"
 #include "ast/ast_translation.h"
+#include "ast/recfun_decl_plugin.h"
 #include "ast/simplifiers/then_simplifier.h"
 #include "smt/smt_parallel.h"
 #include "smt/smt_lookahead.h"
@@ -1767,6 +1768,8 @@ namespace smt {
         if (m_state != state::is_running && m_state != state::is_unknown)
             return;
         m_state = state::is_sat;
+        // The model can refer to datatypes and recursive functions that the worker defined to build it.
+        recfun::copy_model_definitions(l2g);
         p.ctx.set_model(m.translate(l2g));
         cancel_background_threads();
     }

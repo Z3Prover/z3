@@ -1201,6 +1201,111 @@ namespace smt {
               if member(a, A) and not member(b, S) then (cons(b, A'), cons(b, S')) else (A',S')
      */
 
+    // Writes a symbol as a part of the name of a helper datatype. A symbol that SMT-LIB writes between
+    // bars is written between double quotes, with its double quotes doubled: the names and the parameters
+    // can then be told apart in the text. Bars are not used, because a symbol with a bar in it cannot be
+    // written in SMT-LIB.
+    static void display_symbol(std::ostream& out, symbol const& s) {
+        if (!is_smt2_quoted_symbol(s)) {
+            out << s;
+            return;
+        }
+        out << '"';
+        for (char const* c = s.bare_str(); *c; ++c) {
+            if (*c == '"')
+                out << '"';
+            out << *c;
+        }
+        out << '"';
+    }
+
+    // Writes the name and the parameters of a sort or of a function declaration, for example
+    // U, (Array Int U) and (partial-order 0).
+    // Unlike mk_pp, the text does not depend on the pp options. Sorts, function declarations, symbols
+    // and numerals are written in the same way in every ast_manager. A parameter that is another kind
+    // of AST is written with the id that it has in its ast_manager.
+    static void display_sort_name(std::ostream& out, sort* s);
+
+    static void display_name(std::ostream& out, symbol const& name, unsigned n, parameter const* ps) {
+        if (n == 0) {
+            display_symbol(out, name);
+            return;
+        }
+        out << "(";
+        display_symbol(out, name);
+        for (unsigned i = 0; i < n; ++i) {
+            parameter const& p = ps[i];
+            out << " ";
+            if (p.is_symbol())
+                display_symbol(out, p.get_symbol());
+            else if (p.is_ast() && is_sort(p.get_ast()))
+                display_sort_name(out, to_sort(p.get_ast()));
+            else if (p.is_ast() && is_func_decl(p.get_ast())) {
+                func_decl* f = to_func_decl(p.get_ast());
+                display_name(out, f->get_name(), f->get_num_parameters(), f->get_parameters());
+            }
+            else
+                p.display(out);
+        }
+        out << ")";
+    }
+
+    static void display_sort_name(std::ostream& out, sort* s) {
+        unsigned n = s->get_num_parameters();
+        parameter const* ps = s->get_parameters();
+        // the first parameter of a datatype sort is the name of the datatype
+        if (n > 0 && ps[0].is_symbol() && ps[0].get_symbol() == s->get_name())
+            ++ps, --n;
+        display_name(out, s->get_name(), n, ps);
+    }
+
+    // A field of a helper datatype. Its sort is m_sort, or the datatype named m_datatype if m_sort is null.
+    struct helper_field {
+        char const* m_name;
+        sort*       m_sort;
+        symbol      m_datatype;
+    };
+
+    static bool is_helper_constructor(datatype_util& dt, datatype::constructor const& c, symbol const& name,
+                                      unsigned n, helper_field const* fields) {
+        if (c.name() != name || c.accessors().size() != n)
+            return false;
+        for (unsigned i = 0; i < n; ++i) {
+            datatype::accessor const& a = *c.accessors()[i];
+            sort* range = a.range();
+            if (a.name() != symbol(fields[i].m_name))
+                return false;
+            if (fields[i].m_sort ? range != fields[i].m_sort
+                                 : !(dt.is_datatype(range) && range->get_name() == fields[i].m_datatype))
+                return false;
+        }
+        return true;
+    }
+
+    // The helper datatypes of a relation over the sort elem can have the names list and pair if no
+    // datatype has these names, or if the datatypes that have them are the helpers that an earlier model
+    // construction created: creating them again then gives the same sorts and declarations.
+    // Any other datatype with one of the names must be kept. It can be a datatype of the user, or the
+    // helper of a relation whose name is written in the same way, as for an uninterpreted sort that
+    // has the name of a built-in sort.
+    static bool can_use_helper_names(datatype_util& dt, sort* elem, symbol const& list, symbol const& pair) {
+        if (dt.is_declared(list)) {
+            datatype::def const& d = dt.plugin().get_def(list);
+            helper_field cons[2] = { { "head", elem, symbol::null }, { "tail", nullptr, list } };
+            if (!d.params().empty() || d.constructors().size() != 2 ||
+                !is_helper_constructor(dt, *d.constructors()[0], symbol("nil"), 0, nullptr) ||
+                !is_helper_constructor(dt, *d.constructors()[1], symbol("cons"), 2, cons))
+                return false;
+        }
+        if (dt.is_declared(pair)) {
+            datatype::def const& d = dt.plugin().get_def(pair);
+            helper_field lists[2] = { { "fst", nullptr, list }, { "snd", nullptr, list } };
+            if (!d.params().empty() || d.constructors().size() != 1 ||
+                !is_helper_constructor(dt, *d.constructors()[0], pair, 2, lists))
+                return false;
+        }
+        return true;
+    }
 
     void theory_special_relations::init_model_po(relation& r, model_generator& mg, bool is_reflexive) {
         ast_manager& m = get_manager();
@@ -1209,9 +1314,7 @@ namespace smt {
         recfun::util rf(m);
         recfun::decl::plugin& p = rf.get_plugin();
         func_decl_ref nil(m), is_nil(m), cons(m), is_cons(m), hd(m), tl(m);        
-        sort_ref listS(dt.mk_list_datatype(s, symbol("List"), cons, is_cons, hd, tl, nil, is_nil), m);
         func_decl_ref fst(m), snd(m), pair(m);
-        expr_ref nilc(m.mk_const(nil), m);
 
         expr* T = m.mk_true();
         expr* F = m.mk_false();
@@ -1235,9 +1338,34 @@ namespace smt {
         member = "member" + id;
         next = "next" + id;
         connected_sym = "connected" + id;
+
+        // The datatype plugin keeps datatypes by name: a new datatype replaces the datatype that has its name,
+        // and a datatype is copied to another ast_manager only if its name is not in use there.
+        // The names of the helper datatypes therefore identify the relation, with all its parameters, and
+        // its sort, for example List!(partial-order 0)!U. With the names List and pair they replaced
+        // the built-in List, a user datatype named pair, and the helpers of relations over other sorts.
+        // If a name is in use for another datatype, a number is added: List!1!(partial-order 0)!U.
+        std::ostringstream dt_names;
+        dt_names << "!";
+        display_name(dt_names, r.decl()->get_name(), r.decl()->get_num_parameters(), r.decl()->get_parameters());
+        dt_names << "!";
+        display_sort_name(dt_names, s);
+        std::string dt_suffix;
+        symbol list_name, pair_name;
+        for (unsigned k = 0; ; ++k) {
+            dt_suffix = k == 0 ? dt_names.str() : "!" + std::to_string(k) + dt_names.str();
+            list_name = symbol("List" + dt_suffix);
+            pair_name = symbol("pair" + dt_suffix);
+            if (can_use_helper_names(dt, s, list_name, pair_name))
+                break;
+        }
+        sort_ref listS(dt.mk_list_datatype(s, list_name, cons, is_cons, hd, tl, nil, is_nil), m);
+        expr_ref nilc(m.mk_const(nil), m);
+
         {
             sort* dom[2] = { s, listS };
             recfun::promise_def mem = p.ensure_def(symbol(member), 2, dom, m.mk_bool_sort(), true);
+            mem.get_def()->set_model_def();
             memf = mem.get_def()->get_decl();
 
             var_ref xV(m.mk_var(1, s), m);
@@ -1256,11 +1384,18 @@ namespace smt {
             p.set_definition(rep, mem, false, 2, vars, mem_body);
         }
 
-        sort_ref tup(dt.mk_pair_datatype(listS, listS, fst, snd, pair), m);
+        svector<std::pair<symbol, sort*>> pair_elems;
+        pair_elems.push_back({ symbol("fst"), listS });
+        pair_elems.push_back({ symbol("snd"), listS });
+        func_decl_ref_vector pair_accs(m);
+        sort_ref tup(dt.mk_tuple_datatype(pair_elems, pair_name, symbol("is-pair" + dt_suffix), pair, pair_accs), m);
+        fst = pair_accs.get(0);
+        snd = pair_accs.get(1);
 
         {
             sort* dom[5] = { s, s, listS, listS, tup };
             recfun::promise_def nxt = p.ensure_def(symbol(next), 5, dom, tup, true);
+            nxt.get_def()->set_model_def();
             nextf = nxt.get_def()->get_decl();
             
             expr_ref next_body(m);
@@ -1286,6 +1421,7 @@ namespace smt {
         {
             sort* dom[3] = { listS, s, listS };
             recfun::promise_def connected = p.ensure_def(symbol(connected_sym), 3, dom, m.mk_bool_sort(), true);
+            connected.get_def()->set_model_def();
             connectedf = connected.get_def()->get_decl();
             var_ref AV(m.mk_var(2, listS), m);
             var_ref dstV(m.mk_var(1, s), m);

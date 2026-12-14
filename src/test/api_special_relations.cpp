@@ -575,11 +575,422 @@ static void tst_tree_order_closure() {
     Z3_del_context(ctx);
 }
 
+// The model of a partial order is built with helper datatypes: a list of elements and a pair of lists.
+// They must not replace the built-in List, a user datatype named pair, or the helpers of a partial
+// order over another sort (#12120). The scripts run with model validation.
+static void tst_partial_order_model_datatypes() {
+    bool ok = true;
+    auto eval = [](char const* script) {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        std::string result = Z3_eval_smtlib2_string(ctx, script);
+        Z3_del_context(ctx);
+        return result;
+    };
+    auto check = [&](char const* script, char const* expected) {
+        std::string result = eval(script);
+        // a cancelled worker of a parallel solver reports its exception in the output of the commands
+        std::string const cancelled = "Exception in parallel solver: canceled\n";
+        for (size_t pos; (pos = result.find(cancelled)) != std::string::npos; )
+            result.erase(pos, cancelled.size());
+        if (result != expected) {
+            std::cout << script << "\nproduced: " << result << "expected: " << expected << "\n";
+            ok = false;
+        }
+    };
+    Z3_global_param_set("model_validate", "true");
+    // a user datatype named pair
+    check(R"(
+        (declare-datatypes ((pair 0)) (((mk (p1 Int) (p2 Int)))))
+        (declare-const q pair)
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0) a b))
+        (assert (= q (mk 5 6)))
+        (check-sat)
+        (eval (p1 q))
+        (eval ((_ partial-order 0) a b))
+    )", "sat\n5\ntrue\n");
+    // the built-in List
+    check(R"(
+        (declare-const l (List Int))
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0) a b))
+        (assert (= l (insert 1 nil)))
+        (check-sat)
+        (eval (head l))
+        (eval ((_ partial-order 0) a b))
+    )", "sat\n1\ntrue\n");
+    // user datatypes with the constructor and accessor names of the helper datatypes
+    check(R"(
+        (declare-datatypes ((L 0)) (((nil) (cons (head Int) (tail L)))))
+        (declare-datatypes ((pair 0)) (((pair (fst L) (snd L)))))
+        (declare-const p pair)
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (declare-const c U)
+        (assert ((_ partial-order 0) a b))
+        (assert ((_ partial-order 0) b c))
+        (assert (not ((_ partial-order 0) c a)))
+        (assert (= p (pair (cons 1 (cons 2 nil)) (cons 3 nil))))
+        (check-sat)
+        (eval (head (tail (fst p))))
+        (eval (head (snd p)))
+        (eval ((_ partial-order 0) a c))
+        (eval ((_ partial-order 0) c a))
+    )", "sat\n2\n3\ntrue\nfalse\n");
+    // partial orders with the same index over two sorts, and after the atoms of one of them are popped
+    char const* two_sorts = R"(
+        (declare-sort U 0)
+        (declare-sort V 0)
+        (declare-const a U)
+        (declare-const b U)
+        (declare-const c V)
+        (declare-const d V)
+        (assert ((_ partial-order 0) a b))
+        (assert (not ((_ partial-order 0) b a)))
+        (push)
+        (assert ((_ partial-order 0) c d))
+        (assert (not ((_ partial-order 0) d c)))
+        (check-sat)
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+        (eval ((_ partial-order 0) c d))
+        (eval ((_ partial-order 0) d c))
+        (pop)
+        (check-sat)
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+    )";
+    char const* two_sorts_expected = "sat\ntrue\nfalse\ntrue\nfalse\nsat\ntrue\nfalse\n";
+    check(two_sorts, two_sorts_expected);
+    // The closure of a function named 0 and the partial order with index 0, over one sort: the recursive
+    // functions of the two models have the same names, they differ in the sort of the helper list.
+    check(R"(
+        (define-fun-rec |0| ((x Int) (y Int)) Bool (= y (+ x 1)))
+        (declare-const a Int)
+        (declare-const b Int)
+        (declare-const c Int)
+        (declare-const d Int)
+        (assert (|0| a b))
+        (assert ((_ transitive-closure |0|) a b))
+        (assert (not ((_ transitive-closure |0|) c d)))
+        (assert ((_ partial-order 0) c d))
+        (assert (not ((_ partial-order 0) a b)))
+        (check-sat)
+        (eval ((_ transitive-closure |0|) a b))
+        (eval ((_ transitive-closure |0|) c d))
+        (eval ((_ partial-order 0) c d))
+        (eval ((_ partial-order 0) a b))
+    )", "sat\ntrue\nfalse\ntrue\nfalse\n");
+    // relations that differ in their second parameter only
+    check(R"(
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0 1) a b))
+        (assert (not ((_ partial-order 0 1) b a)))
+        (assert ((_ partial-order 0 2) b a))
+        (assert (not ((_ partial-order 0 2) a b)))
+        (check-sat)
+        (eval ((_ partial-order 0 1) a b))
+        (eval ((_ partial-order 0 1) b a))
+        (eval ((_ partial-order 0 2) b a))
+        (eval ((_ partial-order 0 2) a b))
+    )", "sat\ntrue\nfalse\ntrue\nfalse\n");
+    // The closures of |f!U| over V and of f over |U!V|: the names of the function and of the sort
+    // have to be told apart in the names of the helper datatypes.
+    check(R"(
+        (declare-sort V 0)
+        (declare-sort |U!V| 0)
+        (declare-const v1 V)
+        (declare-const v2 V)
+        (declare-const u1 |U!V|)
+        (declare-const u2 |U!V|)
+        (define-fun-rec |f!U| ((x V) (y V)) Bool (and (= x v1) (= y v2)))
+        (define-fun-rec f ((x |U!V|) (y |U!V|)) Bool (and (= x u1) (= y u2)))
+        (assert (distinct v1 v2))
+        (assert (distinct u1 u2))
+        (assert ((_ transitive-closure |f!U|) v1 v2))
+        (assert ((_ transitive-closure f) u1 u2))
+        (assert (not ((_ transitive-closure |f!U|) v2 v1)))
+        (assert (not ((_ transitive-closure f) u2 u1)))
+        (check-sat)
+        (eval ((_ transitive-closure |f!U|) v1 v2))
+        (eval ((_ transitive-closure |f!U|) v2 v1))
+        (eval ((_ transitive-closure f) u1 u2))
+        (eval ((_ transitive-closure f) u2 u1))
+    )", "sat\ntrue\nfalse\ntrue\nfalse\n");
+    // User datatypes that have the names of the helper datatypes are kept. The first one has a parameter,
+    // the second one has the constructors of the helper list over another sort.
+    char const* user_parametric = R"(
+        (declare-datatypes ((|List!(partial-order 0)!U| 1)) ((par (T) ((mk (p1 T) (p2 Int))))))
+        (declare-const q (|List!(partial-order 0)!U| Int))
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0) a b))
+        (assert (not ((_ partial-order 0) b a)))
+        (assert (= q (mk 5 6)))
+        (check-sat)
+        (eval (p1 q))
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+    )";
+    char const* user_parametric_expected = "sat\n5\ntrue\nfalse\n";
+    check(user_parametric, user_parametric_expected);
+    char const* user_helpers = R"(
+        (declare-sort U 0)
+        (declare-datatypes ((|List!(partial-order 0)!U| 0)) (((nil) (cons (head Int) (tail |List!(partial-order 0)!U|)))))
+        (declare-datatypes ((|pair!(partial-order 0)!U| 0)) (((mk (p1 Int) (p2 Int)))))
+        (declare-datatypes ((|pair!1!(partial-order 0)!U| 0)) (((mk1 (q1 Int)))))
+        (declare-const l |List!(partial-order 0)!U|)
+        (declare-const q |pair!(partial-order 0)!U|)
+        (declare-const r |pair!1!(partial-order 0)!U|)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0) a b))
+        (assert (not ((_ partial-order 0) b a)))
+        (assert (= l (cons 7 nil)))
+        (assert (= q (mk 5 6)))
+        (assert (= r (mk1 4)))
+        (check-sat)
+        (eval (head l))
+        (eval (p1 q))
+        (eval (q1 r))
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+        (check-sat)
+        (eval (head l))
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+    )";
+    char const* user_helpers_expected = "sat\n7\n5\n4\ntrue\nfalse\nsat\n7\ntrue\nfalse\n";
+    check(user_helpers, user_helpers_expected);
+
+    // The parallel solvers and the parallel tacticals build the model in the ast_manager of a worker and
+    // translate it. The helper datatypes have to be defined in the ast_manager of the context, too, and
+    // the recursive functions of the model must not keep the definitions of an earlier model.
+    // parallel.enable is used for a check-sat that is not incremental: no push before it.
+    char const* two_sorts_flat = R"(
+        (declare-sort U 0)
+        (declare-sort V 0)
+        (declare-const a U)
+        (declare-const b U)
+        (declare-const c V)
+        (declare-const d V)
+        (assert ((_ partial-order 0) a b))
+        (assert (not ((_ partial-order 0) b a)))
+        (assert ((_ partial-order 0) c d))
+        (assert (not ((_ partial-order 0) d c)))
+        (check-sat)
+        (eval ((_ partial-order 0) a b))
+        (eval ((_ partial-order 0) b a))
+        (eval ((_ partial-order 0) c d))
+        (eval ((_ partial-order 0) d c))
+    )";
+    char const* two_sorts_flat_expected = "sat\ntrue\nfalse\ntrue\nfalse\n";
+    // a second model of a relation that has other atoms than the first model
+    char const* two_checks = R"(
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (declare-const c U)
+        (assert (distinct a b c))
+        (assert (not ((_ partial-order 0) a b)))
+        (check-sat)
+        (eval ((_ partial-order 0) a b))
+        (assert ((_ partial-order 0) b c))
+        (check-sat)
+        (eval ((_ partial-order 0) b c))
+        (eval ((_ partial-order 0) c b))
+        (eval ((_ partial-order 0) a b))
+    )";
+    char const* two_checks_expected = "sat\nfalse\nsat\ntrue\nfalse\nfalse\n";
+    // the same with checks that are not incremental; CHECK stands for the check-sat command
+    auto two_models = [&](char const* check_sat) {
+        std::string script = R"(
+            (declare-sort U 0)
+            (declare-const a U)
+            (declare-const b U)
+            (declare-const c U)
+            (declare-const p Bool)
+            (assert (or p (not p)))
+            (assert (not ((_ partial-order 1) a b)))
+            CHECK
+            (eval ((_ partial-order 1) a b))
+            (reset-assertions)
+            (assert (or p (not p)))
+            (assert ((_ partial-order 1) b c))
+            (assert (not (= b c)))
+            CHECK
+            (eval ((_ partial-order 1) b c))
+            (eval ((_ partial-order 1) c b))
+        )";
+        for (size_t pos; (pos = script.find("CHECK")) != std::string::npos; )
+            script.replace(pos, 5, check_sat);
+        check(script.c_str(), "sat\nfalse\nsat\ntrue\nfalse\n");
+    };
+    two_models("(check-sat)");
+    Z3_global_param_set("smt.threads", "2");
+    check(two_sorts, two_sorts_expected);
+    check(two_sorts_flat, two_sorts_flat_expected);
+    check(two_checks, two_checks_expected);
+    two_models("(check-sat)");
+    check(user_parametric, user_parametric_expected);
+    check(user_helpers, user_helpers_expected);
+    Z3_global_param_set("smt.threads", "1");
+    Z3_global_param_set("parallel.enable", "true");
+    check(two_sorts_flat, two_sorts_flat_expected);
+    two_models("(check-sat)");
+    check(user_parametric, user_parametric_expected);
+    Z3_global_param_set("parallel.enable", "false");
+    two_models("(check-sat-using (par-or smt smt))");
+    // split-clause makes two subgoals of (or p (not p)), par-then solves them in two threads
+    two_models("(check-sat-using (par-then split-clause smt))");
+    Z3_global_param_set("model_validate", "false");
+
+    auto mk_context = []() {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        return ctx;
+    };
+    // With keep_sat_subgoals, par-then translates the satisfiable subgoals and their models after its
+    // workers have finished.
+    {
+        Z3_context ctx = mk_context();
+        Z3_sort s = Z3_mk_uninterpreted_sort(ctx, Z3_mk_string_symbol(ctx, "U"));
+        Z3_ast ab[2] = { Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "a"), s), Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), s) };
+        Z3_ast ba[2] = { ab[1], ab[0] };
+        Z3_func_decl po = Z3_mk_partial_order(ctx, s, 0);
+        Z3_ast leq = Z3_mk_app(ctx, po, 2, ab), geq = Z3_mk_app(ctx, po, 2, ba);
+        Z3_ast p = Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "p"), Z3_mk_bool_sort(ctx));
+        Z3_ast cases[2] = { p, Z3_mk_not(ctx, p) };
+        Z3_goal goal = Z3_mk_goal(ctx, true, false, false);
+        Z3_goal_inc_ref(ctx, goal);
+        Z3_goal_assert(ctx, goal, Z3_mk_or(ctx, 2, cases));
+        Z3_goal_assert(ctx, goal, leq);
+        Z3_goal_assert(ctx, goal, Z3_mk_not(ctx, geq));
+        Z3_tactic split = Z3_mk_tactic(ctx, "split-clause");
+        Z3_tactic_inc_ref(ctx, split);
+        Z3_tactic smt = Z3_mk_tactic(ctx, "smt");
+        Z3_tactic_inc_ref(ctx, smt);
+        Z3_tactic tactic = Z3_tactic_par_and_then(ctx, split, smt);
+        Z3_tactic_inc_ref(ctx, tactic);
+        Z3_params params = Z3_mk_params(ctx);
+        Z3_params_inc_ref(ctx, params);
+        Z3_params_set_bool(ctx, params, Z3_mk_string_symbol(ctx, "keep_sat_subgoals"), true);
+        Z3_apply_result result = Z3_tactic_apply_ex(ctx, tactic, goal, params);
+        Z3_apply_result_inc_ref(ctx, result);
+        unsigned num_subgoals = Z3_apply_result_get_num_subgoals(ctx, result);
+        bool subgoals_ok = num_subgoals == 2;
+        for (unsigned i = 0; i < num_subgoals; ++i) {
+            Z3_model mdl = Z3_goal_convert_model(ctx, Z3_apply_result_get_subgoal(ctx, result, i), nullptr);
+            Z3_model_inc_ref(ctx, mdl);
+            Z3_ast v = nullptr, w = nullptr;
+            subgoals_ok &= Z3_model_eval(ctx, mdl, leq, true, &v) && v == Z3_mk_true(ctx);
+            subgoals_ok &= Z3_model_eval(ctx, mdl, geq, true, &w) && w == Z3_mk_false(ctx);
+            Z3_model_dec_ref(ctx, mdl);
+        }
+        if (!subgoals_ok) {
+            std::cout << "par-then with keep_sat_subgoals: " << num_subgoals << " subgoals, or a model does not satisfy the goal\n";
+            ok = false;
+        }
+        Z3_apply_result_dec_ref(ctx, result);
+        Z3_params_dec_ref(ctx, params);
+        Z3_tactic_dec_ref(ctx, tactic);
+        Z3_tactic_dec_ref(ctx, smt);
+        Z3_tactic_dec_ref(ctx, split);
+        Z3_goal_dec_ref(ctx, goal);
+        Z3_del_context(ctx);
+    }
+
+    // A model stays valid when another solver of its context builds the model of a partial order over another
+    // sort, and when it is translated to a context that has built the model of a partial order over another sort.
+    {
+        // the model of a <= b for the partial order with index 0 over the sort
+        auto mk_model = [](Z3_context ctx, char const* sort, Z3_ast& leq) {
+            Z3_sort s = Z3_mk_uninterpreted_sort(ctx, Z3_mk_string_symbol(ctx, sort));
+            Z3_ast ab[2] = { Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "a"), s), Z3_mk_const(ctx, Z3_mk_string_symbol(ctx, "b"), s) };
+            leq = Z3_mk_app(ctx, Z3_mk_partial_order(ctx, s, 0), 2, ab);
+            Z3_solver solver = Z3_mk_solver(ctx);
+            Z3_solver_inc_ref(ctx, solver);
+            Z3_solver_assert(ctx, solver, leq);
+            ENSURE(Z3_solver_check(ctx, solver) == Z3_L_TRUE);
+            Z3_model mdl = Z3_solver_get_model(ctx, solver);
+            Z3_model_inc_ref(ctx, mdl);
+            Z3_solver_dec_ref(ctx, solver);
+            return mdl;
+        };
+        auto holds = [](Z3_context ctx, Z3_model mdl, Z3_ast atom) {
+            Z3_ast v = nullptr;
+            return Z3_model_eval(ctx, mdl, atom, true, &v) && v == Z3_mk_true(ctx);
+        };
+        Z3_context ctx1 = mk_context(), ctx2 = mk_context();
+        Z3_ast leq_u = nullptr, leq_v = nullptr, leq_w = nullptr;
+        Z3_model m_u = mk_model(ctx1, "U", leq_u);
+        Z3_model m_v = mk_model(ctx1, "V", leq_v);
+        // the declarations of the two contexts are made in the same order
+        Z3_model m_w = mk_model(ctx2, "W", leq_w);
+        Z3_model m_t = Z3_model_translate(ctx1, m_u, ctx2);
+        Z3_model_inc_ref(ctx2, m_t);
+        if (!holds(ctx1, m_u, leq_u) || !holds(ctx1, m_v, leq_v) || !holds(ctx2, m_w, leq_w) ||
+            !holds(ctx2, m_t, Z3_translate(ctx1, leq_u, ctx2))) {
+            std::cout << "models of partial orders over several sorts do not satisfy the asserted atoms\n";
+            ok = false;
+        }
+        Z3_model_dec_ref(ctx1, m_u);
+        Z3_model_dec_ref(ctx1, m_v);
+        Z3_model_dec_ref(ctx2, m_w);
+        Z3_model_dec_ref(ctx2, m_t);
+        Z3_del_context(ctx2);
+        Z3_del_context(ctx1);
+    }
+
+    // a partial order over lists, and a (List Int) constant that gets its value from the completion of the model
+    check(R"(
+        (declare-const k (List Int))
+        (declare-const l (List Int))
+        (declare-const u (List Int))
+        (assert ((_ partial-order 0) k l))
+        (assert (not ((_ partial-order 0) l k)))
+        (assert (= k (insert 1 nil)))
+        (check-sat)
+        (eval (head k))
+        (eval ((_ partial-order 0) k l))
+        (eval ((_ partial-order 0) l k))
+        (eval u :completion true)
+    )", "sat\n1\ntrue\nfalse\nnil\n");
+    std::string result = eval(R"(
+        (declare-const l (List Int))
+        (declare-sort U 0)
+        (declare-const a U)
+        (declare-const b U)
+        (assert ((_ partial-order 0) a b))
+        (check-sat)
+        (get-model)
+    )");
+    if (result.find("sat\n(") != 0 || result.find("(define-fun l () (List Int)") == std::string::npos || result.find("error") != std::string::npos) {
+        std::cout << "get-model with a (List Int) constant and a partial order produced: " << result << "\n";
+        ok = false;
+    }
+    ENSURE(ok);
+}
+
 void tst_api_special_relations() {
     tst_tree_order();
     tst_tree_order_relations();
     tst_tree_order_closure();
     tst_quantified_partial_order();
+    tst_partial_order_model_datatypes();
     for (char const* order : { "tree-order", "linear-order", "piecewise-linear-order" }) {
         tst_order_scopes(order, false);
         tst_order_scopes(order, true);
