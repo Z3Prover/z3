@@ -3,11 +3,11 @@ module ArenaBvSliceTests
 
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
-open Z3.Checker.InMemory
+open Z3.Checker.BvRewrite
 module B = Z3.Bv.Syntax
 module C = Z3.Bv.RewriteDispatch
 module S = Z3.Bv.Slice
-module T = ArenaBvLinearTests
+module T = ArenaBvBuilders
 module L = FStar.List.Tot
 module R = Z3.Proof.Clause
 module BS = Z3.Bool.Syntax
@@ -100,7 +100,7 @@ let many_addresses (w:pos) (count:nat) : expr =
   let a = T.variable (w + count) "a" in
   let rec slices (n:nat) : Tot (list expr) (decreases n) =
     if n = 0 then [] else extract (w + count) (w + n - 2) (n - 1) a :: slices (n - 1) in
-  ArenaBvBitwiseTests.nary w B.op_or (slices count)
+  T.nary w B.op_or (slices count)
 
 let address_limit = many_addresses 8 9
 let work_limit = many_addresses 2048 6

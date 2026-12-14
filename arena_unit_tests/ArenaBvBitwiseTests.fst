@@ -3,16 +3,14 @@ module ArenaBvBitwiseTests
 
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
-open Z3.Checker.InMemory
+open Z3.Checker.BvRewrite
 module B = Z3.Bv.Syntax
 module C = Z3.Bv.RewriteDispatch
 module K = Z3.Bv.Bitwise
-module T = ArenaBvLinearTests
+module T = ArenaBvBuilders
 module L = FStar.List.Tot
 
-let nary (w:pos) (op:decl_kind) (args:list expr) : expr =
-  App { decl_name = "nary"; domain = L.map (fun _ -> B.bv_sort w) args;
-        range = B.bv_sort w; interp = Some op; int_params = [w] } args
+let nary = T.nary
 
 let cases (w:pos) : bool =
   let x = T.variable w "x" in let y = T.variable w "y" in let z = T.variable w "z" in

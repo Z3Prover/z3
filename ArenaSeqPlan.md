@@ -98,6 +98,39 @@ pending count increases. All 68 producer hashes, frozen historical rounds and
 external-result columns are retained. The final publication updates the measured
 history and SVG/GIF/HTML visualizations together.
 
+### Compilation checkpoint before the next coverage round
+
+The BV fixtures now use the narrow, fully verified
+`Z3.Checker.BvRewrite` Pulse interface and shared `ArenaBvBuilders`
+constructors instead of importing other expensive tests. The actual dependency
+graph confirms that linear, bitwise and slice verification is independent:
+none imports another heavy BV fixture, `InMemory`, or Seq/regex modules.
+NBE is enabled for all three computational fixtures. All assertions, contracts,
+controls and resource limits are retained.
+
+A forced recheck of the original linear fixture with NBE takes **106.06s**;
+the earlier **10.49s cache hit is not a proof-checking measurement**.
+The changed fixtures have approximately **108/36/202s** of profiled
+declaration checking for linear/bitwise/slice. They no longer form a serial
+dependency chain. The merged upstream work also separates model-free BV
+geometry/numeric lemmas from quantified model proofs.
+
+The complete combined checkpoint verifies **253 proof sources**, **24 fixture
+modules**, **1,141 native cases**, **761 compiled controls** and **1,929
+artifact/runtime tests** (four expected skips). It retains **455 ACCEPT / 686
+PARTIAL / 4 UNSUPPORTED**, with every status and pending count exactly equal to
+the published arithmetic baseline `efdc0aaff`. The fourteen retained arithmetic
+gains are not new sequence gains; Seq/regex remains **58/418** and this
+optimization adds **zero ACCEPTs**. The report and visual history record that
+distinction explicitly.
+
+The 52 reporting/provenance tests and native/Python/help smoke checks pass.
+The checker-scope suite has one existing prioritization-test failure, reproduced
+with the published manifest too: duplicated BV semantics entries split the
+mock priority batch. It is not counted as a passing test or changed here.
+Resume the two-minute coverage schedule after publication, starting with the
+remaining dependency-ordered backlog below.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
