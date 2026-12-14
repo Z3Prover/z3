@@ -194,6 +194,18 @@ let model (#a:Type) (v:expr -> GTot (Q.seq a))
   (forall e. v e == meaning (view e) v element integer) /\
   (forall e. integer e == integer_meaning v integer e)
 
+val lemma_flatten (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (fuel:nat) (xs:list expr)
+  : Lemma (requires model v element integer)
+          (ensures concat_values v xs == concat_values v (flatten fuel xs))
+val lemma_flatten_sorts (s:sort) (fuel:nat) (xs:list expr)
+  : Lemma (requires same_sorts s xs)
+          (ensures same_sorts s (flatten fuel xs))
+val lemma_concat (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (s:sort) (xs:list expr)
+  : Lemma (requires model v element integer /\ sequence_sort s /\ same_sorts s xs)
+          (ensures v (concat_expr s xs) == concat_values v xs)
+
 val lemma_rewrite (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (e out:expr)
   : Lemma (requires model v element integer /\ rewrite e == Some out)

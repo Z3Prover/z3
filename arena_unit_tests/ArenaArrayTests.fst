@@ -81,12 +81,57 @@ let negatives : list (expr & expr) = [
   (A.store (stores 65 s) k y, A.store (stores 65 aa) k y)
 ]
 
+let bool_array = ArraySort [bool_sort] N.int_s
+let bool_base = atom "array.bool-index" bool_array
+let bool_store =
+  App { decl_name = "store"; domain = [bool_array; bool_sort; N.int_s];
+        range = bool_array; interp = Some Z3.Ast.Tags.op_store; int_params = [] }
+      [bool_base; C.true_expr; x]
+let bool_read =
+  App { decl_name = "select"; domain = [bool_array; bool_sort]; range = N.int_s;
+        interp = Some Z3.Ast.Tags.op_select; int_params = [] } [bool_store; C.true_expr]
+let nested = A.store (A.store aa (lit 1) x) (lit 2) y
+let squashed = A.store (A.store aa (lit 2) y) (lit 1) y
+let integration_cases : list (expr & expr) = [
+  (read_s, x);
+  (read_s, y);
+  (A.select s j, A.select aa j);
+  (retag read_s None [], x);
+  (retag read_s (Some Z3.Ast.Tags.op_select) [1], x);
+  (bool_read, x);
+  (read_s, y);
+  (read_s, y);
+  (read_s, y);
+  (nested, A.store (A.store aa (lit 2) x) (lit 1) y);
+  (A.store (A.store aa k x) j y, A.store (A.store aa j y) k x);
+  (A.store nested (lit 1) y, squashed);
+  (A.store nested (lit 3) y, squashed);
+  (C.mk_eq_expr (constant x) (constant y), C.true_expr);
+  (C.mk_eq_expr s aa, C.mk_eq_expr (A.select aa k) y);
+  (A.select s j, ite (C.mk_eq_expr k k) x (A.select aa j))
+]
+
 fn run (index:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
-  if (I.v index = 13200) {
+  if (I.v index = 13306) {
+    ArenaReplay.check (Rewrite read_s x) read_s y
+  } else if (I.v index = 13307) {
+    ArenaReplay.check (Trans (Rewrite read_s x) (Refl y)) read_s y
+  } else if (I.v index = 13308) {
+    let q = Rewrite read_s y;
+    ArenaReplay.check (Trans q (Sym q)) read_s read_s
+  } else if (I.v index >= 13300 && I.v index < 13316) {
+    match L.nth integration_cases (I.v index - 13300) {
+      Some pair -> {
+        let a, b = pair;
+        ArenaReplay.check (Rewrite a b) a b
+      }
+      None -> { 4294967295ul }
+    }
+  } else if (I.v index = 13200) {
     ArenaReplay.check (Rewrite read_s x) read_s y
   } else if (I.v index = 13201) {
     ArenaReplay.check (Trans (Rewrite read_s x) (Refl y)) read_s y

@@ -40,14 +40,14 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 12000 && I.v index < 12040) {
-    let a, b = G.positive_pair (I.v index - 12000);
+  if (I.v index >= 20000 && I.v index < 20040) {
+    let a, b = G.positive_pair (I.v index - 20000);
     ArenaReplay.check (Rewrite a b) a b
-  } else if (I.v index >= 12100 && I.v index < 12124) {
-    let a, b = G.negative_pair (I.v index - 12100);
+  } else if (I.v index >= 20100 && I.v index < 20124) {
+    let a, b = G.negative_pair (I.v index - 20100);
     ArenaReplay.check (Rewrite a b) a b
-  } else if (I.v index >= 12200 && I.v index < 12209) {
-    let p, a, b = scoped_case (I.v index - 12200);
+  } else if (I.v index >= 20200 && I.v index < 20209) {
+    let p, a, b = scoped_case (I.v index - 20200);
     ArenaReplay.check p a b
   } else if (I.v index >= 2600 && I.v index < 2690) {
     let a, b = D.positive_pair (I.v index - 2600);

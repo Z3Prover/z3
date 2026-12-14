@@ -1418,6 +1418,11 @@ let arithmetic_signed_remainder_transport () =
     "negative unit divisor", "(rem x -1)", "0";
     "positive lowering", "(rem x 3)", "(mod x 3)";
     "negative lowering", "(rem x -3)", "(* -1 (mod x -3))";
+    "native unary lowering", "(rem x -3)", "(- (mod x -3))";
+    "zero alias", "(rem x 0)", "(mod x 0)";
+    "symbolic unary lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (- (mod x y)))";
+    "symbolic product lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (* -1 (mod x y)))";
+    "zero sign lowering", "(rem x 0)", "(ite (>= 0 0) (mod x 0) (- (mod x 0)))";
     "compound numerator", "(rem (+ x y) 3)", "(mod (+ x y) 3)"
   ];
   List.iter (check false) [
@@ -1425,11 +1430,61 @@ let arithmetic_signed_remainder_transport () =
     "missing negation", "(rem x -3)", "(mod x -3)";
     "extra negation", "(rem x 3)", "(* -1 (mod x 3))";
     "invented zero value", "(rem x 0)", "0";
-    "unproved zero alias", "(rem x 0)", "(mod x 0)";
+    "changed zero numerator", "(rem x 0)", "(mod y 0)";
     "changed numerator", "(rem x 3)", "(mod y 3)";
     "changed divisor", "(rem x 3)", "(mod x 4)";
-    "unproved symbolic lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (* -1 (mod x y)))"
+    "swapped branches", "(rem x y)", "(ite (>= y 0) (- (mod x y)) (mod x y))";
+    "changed sign bound", "(rem x y)", "(ite (>= y 1) (mod x y) (- (mod x y)))";
+    "changed sign operand", "(rem x y)", "(ite (>= x 0) (mod x y) (- (mod x y)))";
+    "changed negative operand", "(rem x y)", "(ite (>= y 0) (mod x y) (- (mod y y)))";
+    "missing symbolic guard", "(rem x y)", "(mod x y)"
   ]
+
+let arithmetic_divisibility_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  List.iter (fun k ->
+    let c = context () in
+    let x = List.hd (parse c "(declare-const x Int)(assert (= x x))") in
+    let x = Z3native.get_app_arg c (Z3native.to_app c x) 0 in
+    let numeral = Z3native.mk_numeral c k (Z3native.mk_int_sort c) in
+    let source = Z3native.mk_divides c numeral x in
+    let remainder = Z3native.mk_mod c x numeral in
+    let zero = Z3native.mk_numeral c "0" (Z3native.mk_int_sort c) in
+    let target = Z3native.mk_eq c remainder zero in
+    let st = B.marshal_expressions (B.empty_state ()) [source; target] in
+    let a, b = B.cached_expression st source, B.cached_expression st target in
+    match a with
+    | A.App (f, args) ->
+      require (f.A.decl_name = "divisible" && f.A.interp = Some (Z.of_int 38) &&
+               f.A.int_params = [Z.of_string k]) "native divisibility lost its unsigned index";
+      let expected = k <> "0" in
+      require (accepted a b = expected) "native indexed divisibility mismatch";
+      require (accepted b a = expected) "native reverse indexed divisibility mismatch";
+      if expected then
+        List.iter (fun forged ->
+          require (not (accepted (A.App (forged, args)) b))
+            "native indexed divisibility accepted counterfeit metadata")
+          [{ f with A.interp = None };
+           { f with A.decl_name = "divides" };
+           { f with A.int_params = [] };
+           { f with A.int_params = [Z.of_string "4294967296"] };
+           { f with A.int_params = [Z.neg (Z.of_string k)] }]
+    | _ -> failwith "expected native indexed divisibility")
+    ["0"; "1"; "3"; "2147483648"; "4294967295"];
+  let native = parse (context ())
+    "(declare-fun divisible (Int) Bool)(declare-const x Int)\
+     (assert (= (divisible x) (= (mod x 3) 0)))" in
+  let st = B.marshal_expressions (B.empty_state ()) native in
+  match B.cached_expression st (List.hd native) with
+  | A.App (_, [(A.App (f, _) as a); b]) ->
+    require (f.A.interp = None) "uninterpreted divisible acquired a theory tag";
+    require (not (accepted a b)) "uninterpreted divisible acquired modulo semantics"
+  | _ -> failwith "expected uninterpreted divisibility lookalike"
 
 let arithmetic_quotient_normalization_transport () =
   let schema = { S.sorts = []; cases = [] } in
@@ -4554,6 +4609,7 @@ let () =
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
+     "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
      "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;

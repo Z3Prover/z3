@@ -1322,6 +1322,8 @@ let lemma_difference_sem (#base:sort -> Type0) (schema:S.checked_schema) (p:pos)
   let v = valuation schema p m rho tbl in
   lemma_to_poly_sem schema p m rho tbl a qa;
   lemma_to_poly_sem schema p m rho tbl b qb;
+  M.lemma_mod_twice (peval v qa) p;
+  M.lemma_mod_twice (peval v qb) p;
   lemma_pscale v (-1) qb;
   lemma_padd v qa (pscale (-1) qb);
   M.lemma_mod_sub_distr 0 (peval v qb) p;

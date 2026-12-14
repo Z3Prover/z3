@@ -34,6 +34,40 @@ Skipped busy ticks never advance the alternation; advance only after a pushed
 milestone's CoZ3 publication is verified. Stop only when both producer gaps and
 improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
+## arena3 proof-acceptance checkpoint
+
+This checker stream follows the current `arena3` branch instructions, not the
+older `arena1` producer-stream publication steps below. Share at most 32
+workers across builds and tests. Batch at least ten genuine new closures before
+expensive validation, push milestones only to `arena3`, then immediately pull
+`origin arena`. Keep the five-minute arena monitor active.
+
+1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
+   now pass actual native proof-DAG replay. Integer-sum semantics and a proved
+   Shannon compiler feed the exhaustive Boolean checker. All 69 scoped and
+   1,530 merged controls pass, together with the 297-source production closure
+   and fresh unscaled PB proof/client checks. Retain the incoming full campaign,
+   all 95 earlier rounds and all 1,125 unselected cases. The new mixed snapshot
+   is 615 ACCEPT / 526 PARTIAL / 4 unsupported; producer flags are unchanged.
+2. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
+   555, 556 and 563-573 against their exact native DAGs. Carry mapped-function
+   identity and complete signatures faithfully, define pointwise Boolean
+   array/set semantics, and prove any required lambda/binder substitution.
+   Do not relabel opaque mapped calls or extend Int-only claims to other
+   carriers. Reach ten valid closures before replay; combine independent
+   eligible obligations if some candidate rows require a larger proof boundary.
+3. **Then: finite/default array equality and binder obligations.** Rows
+   576-581 need checked finite-domain/default reasoning and capture-aware
+   substitution. Combine these six with a compatible unfinished batch rather
+   than lowering the ten-gain threshold or counting old array closures again.
+4. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
+   rational transport and exact denominator/inequality reasoning. BV rows
+   341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
+   retain their configurable legacy-div0 boundary. Unsupported rows
+   196/288/296/340 need genuine native arities or an explicit representation
+   change, not checker acceptance of nonexistent ASTs. Keep these out of gain
+   counts until their independent obligations are established.
+
 ## Ordered milestones
 
 | Milestone | Minimum improvements | Work and proof boundary |
@@ -107,6 +141,8 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | FF-1 | Fourteen bounded schemas validated; larger signatures remain open | All fourteen rows have native arena paths and partial generated-producer coverage for primes 2/3/5/7, three independent atoms, a shared sixteen-node packet and depth eight. The private checker proves exhaustive endpoint equality for every field valuation; no sampling, solver substitution, rewrite-law axioms or symbolic factor cancellation. Canonical residue/sort/tag/Boolean checks and occurs-safe orientation retain fallback. The complete two-source production/test closure passed in 19.83 seconds; Custard extraction preserves all other producers/provenance. Native evidence: 112 direct/public applications, 56 fallbacks, nine packet controls, both proof modes; affected native integration and thirteen harness tests passed. Producer-only round `finite-field-ff1-14` retains all historical checker measurements. Broader prime fields, larger signatures and a future partial-to-ACCEPT replay remain explicit gaps. |
 | ACCEPT-FF-1 | Validated on arena1 | Thirteen genuine PARTIAL-to-ACCEPT 0 conversions, rows 1078-1090, passed actual native proof-DAG replay at integrated source `512e3d6c7`; row 1091 was already accepted and is not counted. The complete 271-source production implementation closure, three scoped fixtures, Cherry/GCC 15 runtime and all nineteen controls passed. Strict verification took 256.62 seconds for production preparation and 303.09 seconds for fixtures; measured native-DAG replay is 0.135-0.812 ms per row. The checker proves concrete modular equivalence for all assignments over primes 2/3/5/7 with at most three independent atoms and 128 nodes per endpoint; independent atom coverage, typed plugin/literal transport, unsupported signatures and root/structure refusal remain intact. Round `accept-finite-field-ff1-13` preserves all 1,132 other rows, existing producer coverage and all 71 prior history frames. Publish to arena1, verify its selected-ref CoZ3 artifacts, then pull arena before the next milestone. |
 | A-2 | Eleven restricted schemas validated on arena1 | Rows 555, 556, 559, 560, 566-569, 571-573 gain partial generated-producer coverage, including five new arena subsets. Base `648302a69` plus owned Array interface/implementation/tests, native adapter/tests and regenerated Array artifacts. One Bool/Int index; unary general maps/as-array, Bool/Int32 distinct ordering under `sort_store`, one intervening overwritten store, binary Boolean AND/map/set signatures. No OR/n-ary map normalization, arbitrary index carriers, deeper store search or lambda claim. Strict complete three-source closure and real Custard extraction passed; retained producers/source hashes and ABI are unchanged. Final generation: 10.09s interface, 39.27s implementation, 16.93s tests; split pointwise Boolean queries below 0.4s and zero-fuel wrapper. Native suite: 134 direct/public applications and 52 fallbacks, both proof modes and rollback; certified expansion/theory plugins and thirteen generator controls passed. All eleven real report fixtures passed selected arena extraction. Producer-only round `array-a2-11` retains replay/external/Lean evidence. |
+| ACCEPT-A-1 | Thirteen conversions validated on arena1 | Rows 549-554, 558-562, 574-575 reached actual native proof-DAG ACCEPT 0 with sixteen positive/refusal/root/shared-leaf controls. The new typed dispatcher supports one Int index, Int elements and 128 nodes per endpoint; it derives store/read/equality laws from primitive functional semantics and existing proved array laws. The complete 18-source dispatcher closure passed in 55.22s; its largest proof step took 1.168s. All 273 production sources passed; warmed production preparation took 30.01s and the three scoped fixtures took 296.93s. Cherry/GCC 15.2 replay measured 0.015-0.087 ms per row. All 33 focused harness tests passed. Round `accept-array-a1-13` preserves the other 1,132 rows, all external/Lean cells, producer marks and 73 prior history frames. Publication and the post-push arena pull must finish before switching back to rewrites. |
+| FS-2 | Ten schemas validated on arena1 | Rows 1048, 1056, 1060-1066, 1068 gain generated producer coverage. Range intersection, membership and cardinality cover symbolic unbounded Int bounds; seven size/map/filter/singleton-equality rows remain partial Int signatures. Three new native subsets cover range intersection and map/filter distribution. Cardinality is derived from finite fresh insertion with exact membership and count, not a rewrite-law assumption. Strict seven-source implementation/test closure passed in 40.50s on four ready workers, followed by real Custard extraction of both private entry points. Shape/semantic splitting reduced the 10.659s combined set proof to 1.159/3.216s with a 27ms zero-fuel wrapper. Fifteen generator/retention controls passed; shared ABI and other producers are unchanged. Incremental native build and four affected suites pass: 178 direct/canonical public applications, 52 fallbacks, both proof modes, rollback and range-size boundaries. All ten actual report fixtures pass via arena. Producer-only round `finite-set-fs2-10` must preserve checker history and await publication verification before alternating. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
 
 A-2 precedes QR-1 because binder transformations span separate quantifier,
@@ -115,6 +151,17 @@ Binder work still needs capture-aware transport and integration at those entry
 points; a Boolean sample checker over opaque bound expressions is not a sound
 substitute. The existing independent Array ABI provides a bounded eleven-row
 milestone without importing that wider integration cone.
+
+A-2 publication completed at `51149d1ba3c`: bench run 49349499567 and Pages
+49349807642 succeeded, and CoZ3 commit `7da94725baa2` and all three live
+visuals exactly matched `array-a2-11`. The post-push arena pull completed.
+Earlier ledger states and intermediate replay notes record their original
+checkpoints, not unfinished validation to repeat.
+
+ACCEPT-A-1 publication completed at `ff4ba1e7ed91`: bench run 49356005925
+and Pages 49356258353 succeeded. CoZ3 commit `7e8d7e0f2a0c` and all live
+GIF/SVG/HTML bytes exactly matched `accept-array-a1-13`; the post-push arena
+pull completed. The next producer round therefore starts from that snapshot.
 
 ACCEPT-FF-1 closes FF-1's future replay gap for these thirteen measured rows;
 the broader prime-field and producer-signature restrictions remain open.

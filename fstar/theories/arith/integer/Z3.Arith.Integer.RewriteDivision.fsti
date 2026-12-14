@@ -5,12 +5,28 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module I = Z3.Arith.Integer.Semantics
 module RM = Z3.Arith.Integer.RewriteModular
 module RQ = Z3.Arith.Integer.RewriteQuotient
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
+
+let negative_operand (e:expr) : option expr =
+  match e with
+  | App f [x] -> if I.classify f = I.Calculate A.Sub then Some x else None
+  | _ -> AR.negated_operand e
+
+let divisibility (a b:expr) : bool =
+  match a, b with
+  | App f [x], App g [App h [y; d]; zero] ->
+    (match I.classify f with
+     | I.Divisible k ->
+       x = y && g = R.eq_decl A.int_s && h = DV.remainder_decl &&
+       AR.int_numeral k d && AR.int_numeral 0 zero
+     | _ -> false)
+  | _ -> false
 
 let signed_remainder (a b:expr) : bool =
   get_sort a = A.int_s && get_sort b = A.int_s &&
@@ -25,8 +41,22 @@ let signed_remainder (a b:expr) : bool =
          | Some (n, 1) -> AR.int_numeral (DV.signed_remainder_of n k) b
          | _ ->
            let remainder = App DV.remainder_decl [x; d] in
-           if k > 0 then b = remainder else AR.negated_operand b = Some remainder)
+           if k > 0 then b = remainder else negative_operand b = Some remainder)
       | _ -> false)
+   | _ -> false)
+
+let remainder_lowering (a b:expr) : bool =
+  get_sort a = A.int_s && get_sort b = A.int_s &&
+  (match a with
+   | App f [x; d] ->
+     DV.classify f = DV.SignedRemainder &&
+     (let modulo = App DV.remainder_decl [x; d] in
+      (AR.int_numeral 0 d && b = modulo) ||
+      (match b with
+       | App g [guard; yes; no] ->
+         g = T.ite_decl A.int_s && yes = modulo && negative_operand no = Some modulo &&
+         DV.sign_guard A.Ge d guard
+       | _ -> false))
    | _ -> false)
 
 let leaf (a b:expr) : bool =
@@ -98,7 +128,9 @@ let upper_bound (a b:expr) : bool =
 let check (a b:expr) : bool =
   get_sort a = get_sort b &&
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (signed_remainder a b || signed_remainder b a ||
+  (divisibility a b || divisibility b a ||
+   signed_remainder a b || signed_remainder b a ||
+   remainder_lowering a b || remainder_lowering b a ||
    upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||
    guarded_idempotent a b || guarded_idempotent b a || RM.check a b || RQ.check a b)

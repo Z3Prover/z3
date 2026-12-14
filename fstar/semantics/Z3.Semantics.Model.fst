@@ -1,7 +1,6 @@
 module Z3.Semantics.Model
 
-(* G1 typed-root PROTOTYPE (branch fstar-typed-root-prototype-20261030, not production,
-   not in the checker manifest, no executable checker or route change).
+(* Constructible typed-root semantics used by the production proof checker.
 
    A constructible typed carrier family and one standard ghost interpretation
    over the production sort-indexed value framework (Z3.Datatype.Value trees,
@@ -44,6 +43,8 @@ module Z3.Semantics.Model
    divisor, Int div and mod (the canonical SMT-LIB declarations, with a
    nonzero divisor: Euclidean division, the quotient x / y and the
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
+   divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
+   choice at zero, not assigning a numeric zero),
    to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
@@ -59,15 +60,16 @@ module Z3.Semantics.Model
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
    recognizers (constructor identity, via S.find_recognizer), R6 matched
-   accessors (exact field, via S.find_accessor; unmatched selectors stay free).
+   accessors (exact field, via S.find_accessor; unmatched selectors stay free),
+   R7 rem/mod zero coherence.
    Kernels use the NAMED laws (the law_ and lemma_eval_ lemmas), proved for
    EVERY model of root_model, never the definition of `interpreted` or `standard`.
 
    L1 `lemma_standard_root`: `standard u sch uf` satisfies root_model for EVERY
    u and uf over every checked schema (constructibility). The STANDARD (SMT)
    meaning is claimed only for `supported` schemas and expressions passing
-   `supported_expression`; both are pure executable checks that no production
-   route enforces in G1. Built-in sort symbols are imported structurally;
+   `supported_expression`; both are pure executable checks.
+   Built-in sort symbols are imported structurally;
    BaseSort identities never acquire interpreted meaning from their names. *)
 
 open Z3.Ast.Syntax
@@ -199,6 +201,29 @@ let lemma_quantifier_laws (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u
   FStar.Classical.forall_intro_2 (lemma_forall_case u sch uf);
   FStar.Classical.forall_intro_2 (lemma_exists_case u sch uf)
 
+let lemma_int_rem_alias (sch:S.checked_schema) (f:func_decl)
+  : Lemma (requires classify (S.signature sch) f == IntRem)
+          (ensures canonical_int_rem f /\ classify (S.signature sch) (modulo_alias f) == IntMod /\
+                   not (datatype_kind f) /\ not (datatype_kind (modulo_alias f))) = ()
+
+let lemma_remainder_zero_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
+  : Lemma (remainder_zero_law u sch (standard u sch uf)) =
+  let aux (f:func_decl) (xs:targuments u sch f.domain)
+    : Lemma (remainder_zero_case u sch (standard u sch uf) f xs) =
+    match classify (S.signature sch) f with
+    | IntRem ->
+      lemma_int_rem_alias sch f;
+      lemma_standard_application u sch uf f xs;
+      lemma_standard_application u sch uf (modulo_alias f) xs;
+      (match xs with
+       | [x; y] ->
+         if scalar #u #(S.signature sch) int_s y = 0 then (
+           assert (interpreted u sch f xs == None);
+           assert (interpreted u sch (modulo_alias f) xs == None))
+       | _ -> ())
+    | _ -> () in
+  FStar.Classical.forall_intro_2 aux
+
 let lemma_operator_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
   : Lemma (operator_law u sch (standard u sch uf)) =
   let aux (f:func_decl) (xs:targuments u sch f.domain)
@@ -268,7 +293,7 @@ let lemma_accessor_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sc
   FStar.Classical.forall_intro (lemma_accessor_at u sch uf)
 
 (* L1. No hypothesis on u or uf: one joint positive model of the CORRECTED
-   contract R1-R6 for every free choice. Constructibility holds for every
+   contract R1-R7 for every free choice. Constructibility holds for every
    checked schema (`supported` is not needed for it); the STANDARD meaning
    of the root class is claimed only on supported schemas and supported
    expressions (see the support section and the law preconditions). *)
@@ -279,7 +304,8 @@ let lemma_standard_root (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u s
   lemma_lambda_law u sch uf;
   lemma_constructor_law u sch uf;
   lemma_recognizer_law u sch uf;
-  lemma_accessor_law u sch uf
+  lemma_accessor_law u sch uf;
+  lemma_remainder_zero_law u sch uf
 
 (* Non-vacuity: the class of root models is inhabited for every checked
    schema and every choice of uninterpreted carriers. *)
@@ -297,11 +323,13 @@ let lemma_root_inhabited (u:uninterpreted) (sch:S.checked_schema)
 
 (* In the standard family an application that SMT-LIB leaves open (an
    operator outside the interpreted set, a real division by zero, an
-   unmatched selector at the theory layer) is exactly the free choice. *)
+   unmatched selector at the theory layer) is exactly the free choice.
+   Rem at zero instead reads modulo's choice, as proved separately. *)
 let lemma_eval_free_choice (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
                            (scope:list sort) (rho:V.environment (carrier u) (S.signature sch) scope)
                            (f:func_decl) (args:list expr)
   : Lemma (requires D.scoped scope (App f args) /\ not (datatype_kind f) /\
+                    classify (S.signature sch) f <> IntRem /\
                     None? (interpreted u sch f
                       (V.evaluate_args (S.signature sch) (standard u sch uf) scope rho args f.domain)))
           (ensures V.evaluate (S.signature sch) (standard u sch uf) scope rho (App f args) ==
@@ -596,6 +624,18 @@ let law_int_rem (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:f
                     else int_of sch x % int_of sch y)) =
   lemma_operator i f [x; y]
 
+let law_int_rem_zero (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                     (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntRem /\ int_of sch y == 0)
+          (ensures i.application f [x; y] == i.application (modulo_alias f) [x; y]) =
+  assert (remainder_zero_case u sch i f [x; y])
+
+let law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                      (f:func_decl) (k:pos) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
+          (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0)) =
+  lemma_operator i f [x]
+
 let law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == ToReal)
@@ -783,6 +823,13 @@ let lemma_standard_int_divide_by_zero (u:uninterpreted) (sch:S.checked_schema) (
                     int_of sch y == 0)
           (ensures (standard u sch uf).application f [x; y] == uf.apply f [x; y]) =
   lemma_classified_theory sch f;
+  lemma_standard_application u sch uf f [x; y]
+
+let lemma_standard_int_rem_by_zero (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch) (f:func_decl)
+                                   (x y:tvalue u sch int_s)
+  : Lemma (requires classify (S.signature sch) f == IntRem /\ int_of sch y == 0)
+          (ensures (standard u sch uf).application f [x; y] == uf.apply (modulo_alias f) [x; y]) =
+  lemma_int_rem_alias sch f;
   lemma_standard_application u sch uf f [x; y]
 
 (* --- Datatypes: constructor identity and matched fields ----------------- *)
@@ -1023,23 +1070,44 @@ let lemma_classify_numerals (sch:supported_schema) (n:int) (d:pos)
 let lemma_classify_plus (sch:supported_schema) (s:numeric_sort)
   : Lemma (classify (S.signature sch) (plus_decl s) == Arith s A.Add) = ()
 let lemma_classify_times (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (times_decl s) == Arith s A.Mul) = ()
+  : Lemma (classify (S.signature sch) (times_decl s) == Arith s A.Mul) =
+  lemma_supported_primitives sch;
+  assert_norm (A.operation_of (times_decl s) (S.dummy_fields [s; s]) == Some A.Mul);
+  assert (numeric (S.signature sch) (times_decl s) == Arith s A.Mul)
 let lemma_classify_minus (sch:supported_schema) (s:numeric_sort)
   : Lemma (classify (S.signature sch) (minus_decl s) == Arith s A.Sub) = ()
 let lemma_classify_negate (sch:supported_schema) (s:numeric_sort)
   : Lemma (classify (S.signature sch) (negate_decl s) == Arith s A.Sub) = ()
 let lemma_classify_le (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (le_decl s) == Compare s A.Le) = ()
+  : Lemma (classify (S.signature sch) (le_decl s) == Compare s A.Le) =
+  lemma_supported_primitives sch;
+  assert_norm (A.comparison (App (le_decl s) [Var 0 s; Var 0 s]) == Some (A.Le, Var 0 s, Var 0 s));
+  assert (numeric (S.signature sch) (le_decl s) == Compare s A.Le)
 let lemma_classify_lt (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (lt_decl s) == Compare s A.Lt) = ()
+  : Lemma (classify (S.signature sch) (lt_decl s) == Compare s A.Lt) =
+  lemma_supported_primitives sch;
+  assert_norm (A.comparison (App (lt_decl s) [Var 0 s; Var 0 s]) == Some (A.Lt, Var 0 s, Var 0 s));
+  assert (numeric (S.signature sch) (lt_decl s) == Compare s A.Lt)
 let lemma_classify_ge (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (ge_decl s) == Compare s A.Ge) = ()
+  : Lemma (classify (S.signature sch) (ge_decl s) == Compare s A.Ge) =
+  lemma_supported_primitives sch;
+  assert_norm (A.comparison (App (ge_decl s) [Var 0 s; Var 0 s]) == Some (A.Ge, Var 0 s, Var 0 s));
+  assert (numeric (S.signature sch) (ge_decl s) == Compare s A.Ge)
 let lemma_classify_gt (sch:supported_schema) (s:numeric_sort)
-  : Lemma (classify (S.signature sch) (gt_decl s) == Compare s A.Gt) = ()
+  : Lemma (classify (S.signature sch) (gt_decl s) == Compare s A.Gt) =
+  lemma_supported_primitives sch;
+  assert_norm (A.comparison (App (gt_decl s) [Var 0 s; Var 0 s]) == Some (A.Gt, Var 0 s, Var 0 s));
+  assert (numeric (S.signature sch) (gt_decl s) == Compare s A.Gt)
 let lemma_classify_divide (sch:supported_schema)
-  : Lemma (classify (S.signature sch) divide_decl == Divide) = ()
+  : Lemma (classify (S.signature sch) divide_decl == Divide) =
+  lemma_supported_primitives sch;
+  assert_norm (A.operation_of divide_decl (S.dummy_fields [real_s; real_s]) == Some A.Div);
+  assert (numeric (S.signature sch) divide_decl == Divide)
 let lemma_classify_to_real (sch:supported_schema)
-  : Lemma (classify (S.signature sch) to_real_decl == ToReal) = ()
+  : Lemma (classify (S.signature sch) to_real_decl == ToReal) =
+  lemma_supported_primitives sch;
+  assert_norm (A.operation_of to_real_decl (S.dummy_fields [int_s]) == Some A.ToReal);
+  assert (numeric (S.signature sch) to_real_decl == ToReal)
 
 (* The canonical Int division declarations (kind tags op_idiv 33 / op_mod 34). *)
 let lemma_classify_idiv (sch:S.checked_schema)

@@ -423,7 +423,14 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2421: ("floor_integral_translation", 0),
             2422: ("floor_wrong_translation_offset", 1),
             2423: ("floor_partially_integral_product_refusal", 1)}
-CONTROLS.update({
+def add_controls(controls):
+    repeated = CONTROLS.keys() & controls.keys()
+    if repeated:
+        raise ValueError(f"Duplicate replay control IDs: {sorted(repeated)}")
+    CONTROLS.update(controls)
+
+
+add_controls({
     9000: ("sign_square_nonnegative", 0),
     9001: ("sign_square_wrong_truth", 1),
     9002: ("sign_paired_product", 0),
@@ -620,7 +627,7 @@ CONTROLS.update({
     9274: ("signed_remainder_missing_negation_refusal", 1),
     9275: ("signed_remainder_extra_negation_refusal", 1),
     9276: ("signed_remainder_zero_value_refusal", 1),
-    9277: ("signed_remainder_zero_modulo_alias_refusal", 1),
+    9277: ("signed_remainder_zero_modulo_alias", 0),
     9278: ("signed_remainder_untagged_modulo_refusal", 1),
     9279: ("signed_remainder_parameterized_modulo_refusal", 1),
     9280: ("signed_remainder_changed_divisor_refusal", 1),
@@ -637,11 +644,57 @@ CONTROLS.update({
     9509: ("field_parameterized_negation_refusal", 1),
     9510: ("field_noncanonical_numeral_refusal", 1),
     9511: ("field_open_term_refusal", 1),
+    9300: ("signed_remainder_native_unary_minus", 0),
+    9301: ("signed_remainder_symbolic_unary_lowering", 0),
+    9302: ("signed_remainder_symbolic_product_lowering", 0),
+    9303: ("signed_remainder_zero_sign_lowering", 0),
+    9304: ("signed_remainder_negative_sign_lowering", 0),
+    9305: ("signed_remainder_changed_sign_operand_refusal", 1),
+    9306: ("signed_remainder_swapped_branches_refusal", 1),
+    9307: ("signed_remainder_nonzero_sign_bound_refusal", 1),
+    9308: ("signed_remainder_changed_negative_operand_refusal", 1),
+    9309: ("signed_remainder_untagged_unary_minus_refusal", 1),
+    9310: ("signed_remainder_parameterized_unary_minus_refusal", 1),
+    9311: ("signed_remainder_wrong_choice_tag_refusal", 1),
+    9312: ("signed_remainder_wrong_comparison_tag_refusal", 1),
+    9313: ("signed_remainder_untagged_positive_modulo_refusal", 1),
+    9314: ("signed_remainder_invented_zero_value_refusal", 1),
+    9315: ("signed_remainder_changed_zero_numerator_refusal", 1),
+    9316: ("signed_remainder_unguarded_symbolic_modulo_refusal", 1),
+    9317: ("signed_remainder_wrong_negative_coefficient_refusal", 1),
+    9320: ("indexed_divisibility_lowering", 0),
+    9321: ("indexed_divisibility_unit_index", 0),
+    9322: ("indexed_divisibility_unsigned_index", 0),
+    9323: ("indexed_divisibility_compound_operand", 0),
+    9324: ("indexed_divisibility_negative_operand", 0),
+    9325: ("indexed_divisibility_zero_index_refusal", 1),
+    9326: ("indexed_divisibility_negative_index_refusal", 1),
+    9327: ("indexed_divisibility_missing_index_refusal", 1),
+    9328: ("indexed_divisibility_extra_index_refusal", 1),
+    9329: ("indexed_divisibility_untagged_refusal", 1),
+    9330: ("indexed_divisibility_wrong_tag_refusal", 1),
+    9331: ("indexed_divisibility_wrong_name_refusal", 1),
+    9332: ("indexed_divisibility_real_operand_refusal", 1),
+    9333: ("indexed_divisibility_sort_lookalike_refusal", 1),
+    9334: ("indexed_divisibility_changed_divisor_refusal", 1),
+    9335: ("indexed_divisibility_changed_operand_refusal", 1),
+    9336: ("indexed_divisibility_nonzero_remainder_refusal", 1),
+    9337: ("indexed_divisibility_untagged_modulo_refusal", 1),
+    9338: ("indexed_divisibility_parameterized_modulo_refusal", 1),
+    9339: ("indexed_divisibility_untagged_equality_refusal", 1),
+    9340: ("indexed_divisibility_parameterized_equality_refusal", 1),
+    9341: ("indexed_divisibility_wrong_modulo_tag_refusal", 1),
+    9342: ("indexed_divisibility_negative_divisor_refusal", 1),
+    9343: ("indexed_divisibility_out_of_range_index_refusal", 1),
 })
-CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
-CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
-CONTROLS.update({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
-CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
+add_controls({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
+add_controls({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
+add_controls({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
+add_controls({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
+add_controls({9600 + i: (f"sequence_window_accept_{i}", 0) for i in range(32)})
+add_controls({9632 + i: (f"sequence_window_reject_{i}", 1) for i in range(24)})
+add_controls({9700 + i: (f"sequence_ground_accept_{i}", 0) for i in range(26)})
+add_controls({9726 + i: (f"sequence_ground_reject_{i}", 1) for i in range(24)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -679,38 +732,62 @@ FINITE_FIELD_CONTROLS = {
     7123: ("finite_field_canonical_noncanonical_literal", 1),
     7124: ("finite_field_canonical_bitsum_weights", 0),
 }
-ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
-                   "array": range(549, 582),
-                   "bit-vector": range(287, 549)}
-CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
-CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
-CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
-CONTROLS.update({6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)})
-CONTROLS.update({6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)})
-CONTROLS.update({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)})
-CONTROLS.update({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
-CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
-CONTROLS.update({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
-CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
-CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({12000 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
-CONTROLS.update({12100 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({12200 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
 ARRAY_CONTROLS = {
     **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
     **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
     13200: ("array_wrong_advertised_root", 4294967295),
     13201: ("array_disconnected_transitivity", 4294967295),
     13202: ("array_shared_pending_occurrences", 2),
+    13300: ("array_integrated_read_same", 0),
+    13301: ("array_integrated_wrong_read", 1),
+    13302: ("array_integrated_unknown_indices_not_distinct", 1),
+    13303: ("array_integrated_spoofed_read", 1),
+    13304: ("array_integrated_parameterized_read", 1),
+    13305: ("array_integrated_unsupported_carrier", 1),
+    13306: ("array_integrated_wrong_advertised_root", 4294967295),
+    13307: ("array_integrated_disconnected_transitivity", 4294967295),
+    13308: ("array_integrated_shared_pending_occurrences", 2),
+    13309: ("array_integrated_wrong_reordered_values", 1),
+    13310: ("array_integrated_unknown_reorder_indices", 1),
+    13311: ("array_integrated_shadowed_store", 0),
+    13312: ("array_integrated_wrong_shadow_index", 1),
+    13313: ("array_integrated_wrong_constant_equality", 1),
+    13314: ("array_integrated_wrong_store_equality", 1),
+    13315: ("array_integrated_wrong_ite_condition", 1),
 }
-CONTROLS.update(ARRAY_CONTROLS)
+add_controls(ARRAY_CONTROLS)
+PB_CONTROLS = {
+    **{14000 + i: (f"pb_integer_accept_{i}", 0) for i in range(44)},
+    **{14100 + i: (f"pb_integer_reject_{i}", 1) for i in range(22)},
+    14200: ("pb_wrong_advertised_root", 4294967295),
+    14201: ("pb_disconnected_transitivity", 4294967295),
+    14202: ("pb_shared_pending_occurrences", 2),
+}
+add_controls(PB_CONTROLS)
+ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "bit-vector": range(287, 549), "array": range(549, 582),
+                   "pseudo-boolean": range(1092, 1113)}
+add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
+add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
+add_controls({6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)})
+add_controls({6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)})
+add_controls({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)})
+add_controls({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
+add_controls({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
+add_controls({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
+add_controls({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
+add_controls({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
+add_controls({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
+add_controls({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
+add_controls({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
+add_controls({20000 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
+add_controls({20100 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
+add_controls({20200 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
 BITVECTOR_CONTROLS = {
     index: control for index, control in CONTROLS.items()
     if 2600 <= index < 2690 or 2700 <= index < 2724
-    or 12000 <= index < 12040 or 12100 <= index < 12124 or 12200 <= index < 12209
+    or 20000 <= index < 20040 or 20100 <= index < 20124 or 20200 <= index < 20209
 }
 BITVECTOR_CONTROLS.update({
     7800: ("bv_wrong_advertised_root", 4294967295),
@@ -718,7 +795,7 @@ BITVECTOR_CONTROLS.update({
     7802: ("bv_shared_pending_occurrences", 2),
     7803: ("bv_reflexive_root", 0),
 })
-CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 def sha256(path):
@@ -938,11 +1015,14 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
-            "theories/bv/Z3.Bv.ScopedConcat.fst",
-            "theories/array/Z3.Array.RewriteDispatch.fst",
-            "theories/seq/Z3.Seq.TraversalDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
-            "theories/finite_field/Z3.FiniteField.Soundness.fst"])))
+            "theories/finite_field/Z3.FiniteField.Soundness.fst",
+            "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
+            "theories/bv/Z3.Bv.ScopedConcat.fst",
+            "theories/seq/Z3.Seq.TraversalDispatch.fst",
+            "theories/seq/Z3.Seq.WindowDispatch.fst",
+            "theories/seq/Z3.Seq.GroundDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1063,8 +1143,9 @@ def pulse(args):
                  "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
-                       "array": "ArenaArrayTests",
-                       "bit-vector": "ArenaBvAcceptanceTests"}.get(family, "ArenaControls")
+                       "pseudo-boolean": "ArenaPbTests",
+                       "bit-vector": "ArenaBvAcceptanceTests",
+                       "array": "ArenaArrayTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -1079,6 +1160,7 @@ def pulse(args):
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
+        (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1086,6 +1168,8 @@ def pulse(args):
         (HERE / "ArenaSequenceScalarTests.fst", "sequence-scalar-verification.log", []),
         (HERE / "ArenaSequencePredicateTests.fst", "sequence-predicate-verification.log", []),
         (HERE / "ArenaSequenceTraversalTests.fst", "sequence-traversal-verification.log", []),
+        (HERE / "ArenaSequenceWindowTests.fst", "sequence-window-verification.log", []),
+        (HERE / "ArenaSequenceGroundTests.fst", "sequence-ground-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
@@ -1142,8 +1226,9 @@ def pulse(args):
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
-                           "array": ARRAY_CONTROLS,
-                           "bit-vector": BITVECTOR_CONTROLS}.get(family, CONTROLS)
+                           "pseudo-boolean": PB_CONTROLS,
+                           "bit-vector": BITVECTOR_CONTROLS,
+                           "array": ARRAY_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1274,13 +1359,22 @@ def update_scoped(args):
                   "malformed advertised roots, disconnected transitivity and repeated pending "
                   "leaf occurrences. Other theories retain their dated measurements.", ""]
     if any(entry["replay"]["replay_scope"] == "array" for entry in mixed["scoped_replays"]):
-        notes += ["Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays "
-                  "with concrete primitive select/store/constant, Int equality, array extensional "
-                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
-                  "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
-                  "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
-                  "Other element/index sorts and broader array operations remain outside this engine. "
-                  "Producer certification flags and unrelated replay measurements are preserved.", ""]
+        notes += ["Array replay currently covers one Int index and Int elements, with exact "
+                  "select/store/constant/equality/ITE declaration signatures and canonical "
+                  "integer-literal distinctness. Its theorem interprets only primitive "
+                  "functional reads, updates, constants, equality, ITE and integer values; "
+                  "store commutation and shadow elimination are derived from proved array "
+                  "laws. The checker has a combined 512-node budget and a 64-store shadow-search bound. Opaque "
+                  "map/as-array operators, other carriers, malformed declarations and "
+                  "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
+    if any(entry["replay"]["replay_scope"] == "pseudo-boolean" for entry in mixed["scoped_replays"]):
+        notes += ["Pseudo-Boolean replay interprets genuine integer threshold/coefficient "
+                  "parameters and cardinalities, with exact declarations and Boolean signatures. "
+                  "A proved Shannon compiler reduces weighted sums to the existing exhaustive "
+                  "Boolean truth-table checker, not a fresh solver query. Scope is closed "
+                  "Boolean formulas with at most three atoms, four arguments per weighted "
+                  "constraint, depth four and 64 combined AST nodes. Nonintegral native "
+                  "parameters and larger signatures remain pending.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -1843,7 +1937,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array", "pseudo-boolean"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")
