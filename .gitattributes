@@ -5,6 +5,8 @@
 .github/scripts/check-sea-mlir-audit.sh text eol=lf
 .github/scripts/sea-mlir-tool.sh text eol=lf
 .github/scripts/sea-mlir-tool.test.sh text eol=lf
+scripts/check_lean.sh text eol=lf
+lean/lean-toolchain text eol=lf
 
 src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 
@@ -14,6 +16,7 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 fstar/Z3Arena*.fst -text whitespace=cr-at-eol,-blank-at-eof
 fstar/glue/arena/**/*.fst text eol=lf
 fstar/glue/arena/**/*.fsti text eol=lf
+fstar/theories/seq/Z3.Seq.Semantics.fst* text eol=lf
 fstar/tools/checker_scope.py text eol=lf
 fstar/tools/build_arena_pilot.py -text whitespace=cr-at-eol
 src/ast/arena/generated/* -text whitespace=-blank-at-eof

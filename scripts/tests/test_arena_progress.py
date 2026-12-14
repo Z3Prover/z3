@@ -128,7 +128,11 @@ class ArenaProgress(unittest.TestCase):
                   "\n<!-- arena-unit-tests:start -->\n## Measured rewrite unit tests\n\nMeasurement.\n"
                   "### Certification progress by round\n\nRounds.\n<!-- arena-unit-tests:end -->\n"
                   "\n## Integration with master's sort-indexed checker\n\nIntegration evidence.\n"
-                  "\n## Trust boundary\n\nTrust evidence.\n")
+                  "\n## Trust boundary\n\nTrust evidence.\n"
+                  "\n<!-- arena-external:start -->\n### Measured external replay\n"
+                  "\nExternal evidence.\n<!-- arena-external:end -->\n"
+                  "\n<!-- arena-lean:start -->\n### In-repository Lean proof replay\n"
+                  "\nLean evidence.\n<!-- arena-lean:end -->\n")
         organized = progress.organize_document(report)
         self.assertEqual(progress.organize_document(organized), organized)
         self.assertIn("| A rule | \u2713 | \u2014 | \u2014 | \u2014 |", organized)
@@ -139,6 +143,10 @@ class ArenaProgress(unittest.TestCase):
         self.assertIn("    - [Certification progress by round]", organized)
         self.assertNotIn("- Old", organized)
         self.assertEqual(organized.count("<!-- arena-rule-matrix:start -->"), 1)
+        self.assertEqual(organized.count("<!-- arena-lean:start -->"), 1)
+        self.assertLess(organized.index("## External proof-checker evidence\n"),
+                        organized.index("### In-repository Lean proof replay\n"))
+        self.assertIn("Lean evidence.", organized)
 
     def test_code_fences_are_not_toc_headings(self):
         text = "## Topic\n\n```text\n### Not a heading\n```\n\n### Subtopic\n"
