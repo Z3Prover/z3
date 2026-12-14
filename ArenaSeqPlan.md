@@ -10,7 +10,7 @@ track (66 Seq/regex schemas); a producer tick does not discharge a checker leaf.
 |---|---:|---|---|
 | Seq-6: regex Boolean algebra | At least 10 | Extend canonical typed AST transport and `Z3.Regex.RewriteDispatch` for union, intersection, complement, difference and XOR. Prove language equivalence from primitive meanings, including malformed-declaration and wrong-target controls. | Complete: 19 new ACCEPT rows |
 | Seq-7: sequence construction and boundaries | At least 10 | Add independent typed sequence checking for empty/unary concatenation, empty/negative/full-window/unit extraction and empty/negative/unit access. Reuse list semantics and established boundary lemmas; do not constrain out-of-bounds element access. | Complete: 14 new ACCEPT rows |
-| Seq-8: sequence algebra | At least 10 | Certify concat reassociation, empty/nonpositive/unit/nested powers, bounded power expansion and replacement identities from list semantics. Preserve the native symbolic multiplication step in nested-power proofs. | In progress; candidate rows 586, 598-601, 603, 725-728 and 730, not yet counted as ACCEPTs |
+| Seq-8: sequence algebra | At least 10 | Certify concat reassociation, empty/nonpositive/unit/nested powers, bounded power expansion and replacement identities from list semantics. Preserve the native symbolic multiplication step in nested-power proofs. | Complete: 11 new ACCEPT rows |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -71,20 +71,47 @@ published baseline there are no lost ACCEPTs or increased pending counts.
 All 68 producer source/generated hashes and existing external results are retained;
 Seq/regex producer coverage remains 66 schemas.
 
+### Seq-8 evidence
+
+The first complete native/Pulse replay independently ACCEPTs eleven new rows:
+r0586, r0598-r0600, r0603, r0725-r0728, r0730 and r0951. Whole-matrix
+coverage increases 415 -> 426, and sequence/regex coverage increases
+47 -> 58 of 418 rows, with no lost ACCEPTs or increased pending counts.
+All 235 production proof sources, 22 fixture modules, 1,141 native cases and
+600 compiled controls pass. The new algebra fixture adds 28 positive and
+16 negative controls across String and integer sequences. Producer coverage
+remains 66 Seq/regex schemas; no new external checker run is claimed.
+
+The regex gain r0951 uses replacement-identity checking plus congruence inside
+membership; it does not certify general membership simplification.
+Nested-power semantics and the symbolic multiplication intermediate are
+proved, but r0601 still has one pending leaf and is not counted as an ACCEPT.
+Implementation checkpoint: `8ed8e3e0f`. The concurrent fifteen-row BV
+overflow publication (`ca1533d69`) is retained by merge `fd2b73639`;
+its gains are not sequence gains. The fresh complete combined replay records
+**441 ACCEPT / 700 PARTIAL / 4 UNSUPPORTED**, still **58 Seq/regex ACCEPTs**,
+with all **239 production proof sources**, **23 fixture modules** and
+**692 compiled controls** passing. The matching artifact/runtime suite runs
+**1,859 tests**, with four expected unsupported-input skips. Against both the
+published BV baseline and the owned sequence replay, no ACCEPT is lost and no
+pending count increases. All 68 producer hashes, frozen historical rounds and
+external-result columns are retained. The final publication updates the measured
+history and SVG/GIF/HTML visualizations together.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
 | Length and in-bounds element access | Typed integer/element projections, literal and concat length normalization, explicit bounds; keep `nth_u` uninterpreted. |
 | Contains, prefix, suffix and membership | Typed Boolean results, equality reflection and singleton-language membership; distinguish String from arbitrary element sorts. |
-| General n-ary normalization and literal folding | Certified flattening/folding, String code-point transport, associativity and ordering evidence. |
-| Nested slicing, compact powers and concat traversal | Length arithmetic, clipping, exact/minimum/maximum bounds and overflow-free host-side indices. |
+| Remaining concat normalization and literal folding | Reassociation and empty-concat flattening are checked by Seq-8; literal folding still needs String code-point transport and ordering evidence. |
+| Nested slicing, compact powers and concat traversal | Length arithmetic, clipping, exact/minimum/maximum bounds and overflow-free host-side indices. Discharge the remaining native r0601 leaf before counting nested-power row coverage. |
 | First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
 | Sequence equality and compact ground utilities | Endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion, using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
-| Replacement, conversion, map and folds | Typed higher-order/array semantics and all empty-pattern/boundary conventions. |
+| General replacement, conversion, map and folds | Seq-8 covers basic first-replacement identities only; retain the remaining search, replacement-all, higher-order/array and boundary work. |
 | Contextual rewriting and open terms | Explicit checked premises and context dependencies, capture-avoiding lifting under binders, then discrimination-tree indexing; never certify an ambient-context assumption as an unconditional rewrite. |
 
 These are not counted as complete or ACCEPTed merely by appearing in the plan.
