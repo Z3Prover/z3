@@ -13,6 +13,7 @@ discharge a checker leaf.
 | Seq-7: sequence construction and boundaries | At least 10 | Add independent typed sequence checking for empty/unary concatenation, empty/negative/full-window/unit extraction and empty/negative/unit access. Reuse list semantics and established boundary lemmas; do not constrain out-of-bounds element access. | Complete: 14 new ACCEPT rows |
 | Seq-8: sequence algebra | At least 10 | Certify concat reassociation, empty/nonpositive/unit/nested powers, bounded power expansion and replacement identities from list semantics. Preserve the native symbolic multiplication step in nested-power proofs. | Complete: 11 new ACCEPT rows |
 | Seq-9: scalar results and native transport | At least 10 | Prove length and containment/prefix/suffix rewrites with typed scalar reflection, align native binary integer transport, and extend the certified producer with same-source extraction containment. | Complete: 11 new ACCEPT rows and one producer schema |
+| Seq-10: concat-aware predicates | At least 10 | Prove singleton containment, concat distribution, prefix/suffix cancellation and unit-equality obligations; extend the producer with leading-pair containment. | Complete: 13 new ACCEPT rows and one additional partial producer |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -174,16 +175,43 @@ external-result columns are preserved, and all progress visualizations are
 updated together. The 158 native unit tests, current producer and SMT/Python/help
 smoke checks, and 52 reporting/provenance tests also pass (four optional skips).
 
+### Seq-10 evidence
+
+The matching complete replay independently ACCEPTs thirteen new rows:
+r0668-r0669, r0671, r0674-r0675, r0691, r0693-r0696, r0793, r0798 and r0818.
+Sequence/regex coverage increases **69 -> 82 of 418 rows**. The checker uses
+primitive list/Boolean meanings, strict typed ASTs and closed-term reflection.
+All 19 native rewrite leaves in the initial ten target rows pass independently;
+unit injectivity and one-vs-two-unit equality checking discharge three more
+matrix fixtures. Ground integer equality reuses the existing arithmetic checker.
+The additional 32 positive/20 negative controls cover String/integer sequences,
+wrong metadata/children/targets, open terms and nested-sequence elements.
+
+The certified producer simultaneously gains the exact binary pattern
+`contains(a ++ (b ++ c), a ++ b) -> true`, proved for arbitrary element types.
+The broad structural-window row is **partial**, not a new complete schema:
+fully certified Seq/regex producer coverage stays **67**. Native validation
+passes **334** Seq/regex applications and **108** fallback controls in both
+proof modes. All **70** producer source/generated hashes match the verified
+regeneration. The complete integrated replay and full artifact/runtime audit
+preserve every published ACCEPT and pending-count
+improvement, including the concurrent arithmetic updates. Exact control/test
+counts and integrated outcomes appear in the latest measured report round.
+All 158 native unit tests, required smoke checks and 52 reporting/provenance
+tests pass (four optional skips). The new history frame and all SVG/GIF/HTML
+visualizations distinguish the thirteen checker gains from the partial producer.
+Implementation checkpoint: `86e772a41`.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
 | Length arithmetic and in-bounds element access | Seq-9 checks unit, direct-concat and numeral-power lengths. Add literal/nested arithmetic normalization and typed element projections with explicit bounds; keep `nth_u` uninterpreted. |
-| Remaining contains, prefix, suffix and membership | Seq-9 checks empty/self predicates and same-source extraction containment. Add concat traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
+| Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Reassociation and empty-concat flattening are checked by Seq-8; literal folding still needs String code-point transport and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Length arithmetic, clipping, exact/minimum/maximum bounds and overflow-free host-side indices. Seq-9 discharges native r0601; do not generalize that result to the remaining traversal algorithms. |
 | First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
-| Sequence equality and compact ground utilities | Endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion, using the checked length/literal foundation. |
+| Sequence equality and compact ground utilities | Seq-10 checks unit injectivity and one-vs-two-unit contradictions. Add general endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
