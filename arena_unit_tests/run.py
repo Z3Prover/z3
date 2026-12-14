@@ -1021,10 +1021,18 @@ def extract(args):
 
 
 def command(args, *, cwd=None, log=None):
+    started_at = datetime.now(timezone.utc).isoformat()
+    start = time.perf_counter()
     result = subprocess.run([str(x) for x in args], cwd=cwd, text=True, encoding="utf-8",
                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    seconds = time.perf_counter() - start
     if log:
-        Path(log).write_text(result.stdout, encoding="utf-8")
+        log = Path(log)
+        log.write_text(result.stdout, encoding="utf-8")
+        log.with_name(log.name + ".timing.json").write_text(json.dumps({
+            "program": Path(str(args[0])).name, "started_at": started_at,
+            "seconds": seconds, "returncode": result.returncode,
+        }, indent=2) + "\n", encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"Command failed ({result.returncode}): {' '.join(map(str, args))}\n{result.stdout[-6000:]}")
     return result.stdout

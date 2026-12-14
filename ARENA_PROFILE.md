@@ -1,0 +1,238 @@
+# Arena build and validation profile
+
+Update this report before **every push to `arena`**. Preserve dated measurements,
+identify the validated source, refresh the visualization and record both
+implemented improvements and remaining bottlenecks. A passing scoped test or
+cached proof is not evidence that a complete fresh campaign passed.
+
+## Measurement conventions
+
+Times are elapsed seconds unless stated otherwise, not CPU-seconds. Proof
+closures are complete, but their modules may reuse valid checked caches.
+Parallel worker durations must not be added as if they were sequential wall
+time. Report failed attempts separately from successful gates.
+
+The measurements below use the native Linux checkout and caches, F*
+2026.12.06, the pinned checkout-built Z3 proof backend, and GCC 15. Native C++,
+F*/SMT and control-compilation pools share an eight-worker ceiling. Compiler,
+source and binary identities are recorded in the associated replay/provenance
+receipts; Windows CRLF bytes are not substituted for canonical Git/native bytes.
+
+`arena_unit_tests/run.py` writes `<log>.timing.json` for logged commands, including
+nonzero exits. Each sidecar records the program, UTC start, monotonic elapsed
+time and return code. This separates future verification, Cherry extraction
+and C compilation measurements instead of attributing their combined time to
+one component. A cached preparation's saved verification time describes the
+original successful gate, not the current cache lookup.
+
+## Completed baseline: 2026-12-14, second integration
+
+Published revision: `fdf18584861cde2074355cb7aab16a8b4fdb0a6c`.
+Validated source: `bf9a128d7`.
+Result: **595 ACCEPT, 546 PARTIAL, 4 unsupported, zero REJECT**;
+2595 runtime/harness tests completed with 4 skips; all 1634 independent
+compiled controls passed. Native, producer and complete affected proof gates
+passed. The progress report retains all 92 earlier measured rounds.
+
+The round ran from 19:05:22.147 UTC to 20:37:41.781 UTC: **92m19.63s
+end to end**. This includes merges, diagnostics, failed/superseded attempts,
+orchestration and GitHub deployment; it is not the native build duration.
+
+### Successful local gate measurements
+
+| Phase | Seconds | Scope and interpretation |
+|---|---:|---|
+| Producer proof verification | 45.40 | Complete 58-source closure; four workers; warm cache |
+| Genuine producer regeneration | 39.17 | Full generation; 78 provenance entries checked |
+| Native incremental build | >=48.45 | Final Ninja command timeline ends at 48,445 ms; full CMake/frontend elapsed was not captured |
+| Native regression suites | 0.23 | Seven affected suites; four workers |
+| Production proof verification | 193.03 | Complete 295-source closure; successful measured gate, not a later cache-hit time |
+| Additional theory/test verification | 1281.53 | Complete 231-source closure; 34 sources outside production; eight workers |
+| Static/theory fixture preverification | 208.06 | 42 roots; corrected main control fixture subsequently reverified |
+| Final native matrix extraction | 2.84 | All 1145 rows |
+| Final full Pulse campaign | 376.51 | Includes the following verification subphase; do not add it again |
+| Of which: F* fixture verification | 159.80 | Includes the generated full-matrix fixture and static replay roots |
+| Remaining full-campaign time | 216.71 | Extraction, C compilation, preparation and runtime overhead; not individually timed in this baseline |
+| Independent main compiled controls | 101.11 | Reverify, Cherry extraction, GCC build and 1394 runtime checks |
+| Runtime/harness unittest process | 3.49 | 2595 tests, 4 skips |
+| Report generation and transfer | 14.51 | Source-byte attestation; six report/visual artifacts |
+| Visual-report tests | 0.30 | 13 tests, one optional browser-dependency skip |
+
+The other 240 independent controls reused unchanged compiled libraries and
+were rerun successfully. Their earlier compilation/control task times were
+87.50 s (finite field), 86.58 s (finite set), 88.77 s (BV), and 64.95 s
+(array), with overlap in a four-worker pool. The final reuse receipts
+explicitly distinguish reuse from compilation.
+
+### Where the recorded successful gate time went
+
+This pie covers approximately **37m46s of selected successful local gates**.
+It excludes the incompletely timed native build, earlier failed/repeated
+attempts, original compilation of reused controls and deployment. It is not
+a partition of the 92-minute round clock or a CPU utilization chart.
+
+```mermaid
+pie showData
+    title Second integration - recorded successful local gates (seconds)
+    "Additional theory/test closure" : 1281.53
+    "Static/theory fixtures" : 208.06
+    "Production proof closure" : 193.03
+    "Full Pulse campaign" : 376.51
+    "Independent main controls" : 101.11
+    "Producer verification and generation" : 84.58
+    "Extraction, tests and reports" : 21.37
+```
+
+The additional theory/test closure alone accounts for about **57%** of this
+recorded subtotal. Native incremental compilation is not the main measured
+bottleneck. The full campaign's 216.71-second residual is substantial, but
+the old measurements do not identify how much belongs to extraction versus
+GCC; command sidecars address that attribution gap.
+
+### Fresh declaration-level hotspots
+
+These are F* `process_one_decl` profile times from the fresh legacy-test
+verification in this baseline. They include declaration typechecking and
+normalization, not exclusively SMT solving, and are not additive to the
+closure time above.
+
+| Declaration | Seconds |
+|---|---:|
+| `Z3.Document.SoundnessTests.nonnegative_integer_products` | 62.277 |
+| `Z3.Arith.Integer.DivisionSoundnessTests.d2_certified` | 62.000 |
+| `Z3.Document.SoundnessTests.positive_integer_products` | 55.796 |
+| `Z3.Document.SoundnessTests.nonpositive_integer_products` | 53.547 |
+| `Z3.Arith.Integer.DivisionSoundnessTests.d1_positives` | 50.687 |
+| `Z3.Document.SoundnessTests.both_nonpositive_integer_products` | 46.947 |
+| `Z3.Document.SoundnessTests.negative_integer_products` | 46.380 |
+| `Z3.Document.SoundnessTests.both_negative_integer_products` | 45.190 |
+
+CPU-active normalization was observed in the document and division test
+modules. Inspect the computational fixtures and unfolding before treating
+these as SMT search problems. Cached F* output can replay old profile lines;
+do not sum replayed profiles or infer current proof velocity from them.
+
+### Improvements already implemented
+
+| Improvement | Evidence | Classification |
+|---|---|---|
+| Explicit overflow packet bindings | 83.823 s -> 0.820 s | Successful fresh declaration verifications; same contract |
+| Factored ternary soundness reasoning | 293.693 s -> 3.718 s | Successful fresh declaration verifications; same contract |
+| Explicit NAND packet bindings | 25.374 s -> 0.626 s | Successful fresh declaration verifications; same contract |
+| Explicit modular-idempotence steps in `lemma_difference_sem` | 92.975 s timeout -> 1.826 s isolated pass, followed by complete production validation | Timeout recovery, not a successful-before speed comparison |
+| Shared closed double-complement fixture | Removes the observed repeated normalization timeout while retaining malformed-factor controls | Computational factoring, not weakened rejection coverage |
+| Native Linux source/cache staging | Byte-checked mirrors and warm checked files reused | Avoids Windows-mounted proof/dependency I/O; no fabricated speedup ratio |
+| Early independent control checks and disjoint IDs | Detects stale width bounds and rejects registration collisions before publication | Avoids completing campaigns with already-known invalid fixtures |
+
+No admissions, weakened contracts/provenance or general resource-limit
+increases were used. Overflow/NAND local limits were reduced from 200 to 20.
+The first integration's 1142.88-second producer closure and this baseline's
+45.40-second warm closure have different cache states and source counts;
+they are **not** a controlled proof-speed comparison.
+
+### Retries and deployment
+
+The finite-field timeout, stale concat-width negative control, and a
+stale checked-file extraction rejection required diagnosis or retries.
+One full campaign was stopped after its fixture was proven obsolete;
+only the later complete successful replay supports the published counts.
+Their complete elapsed costs were not all captured and are not invented here.
+
+The publisher job took 70 s. Downstream Pages build and deploy jobs took
+92 s and 139 s respectively, with additional scheduling/orchestration time.
+All three live HTTP assets matched the published Git blobs and SHA256 hashes.
+Deployment latency is tracked separately from local build/verification work.
+
+## Current local integration: third round
+
+Merged source: `7e1c382d7`; fixed incoming tips are `arena1` `50395a2a6`,
+`arena2` `eaf9564e8`, `arena3` `7c1de664e`, and `arena4` `382be9701`.
+This round is **not yet validated or published**; do not treat registered
+controls or incoming branch measurements as combined verification results.
+
+| Phase | Status / measured seconds |
+|---|---|
+| Complete 60-source producer verification, four workers | Passed, 56.90 s |
+| Genuine full producer regeneration | Passed, 42.54 s; 80 provenance entries |
+| Complete merged 303-source production proof closure, four workers | Passed, 526.59 s verification; 531.25 s outer preparation |
+| Native build, affected tests and full replay | Pending |
+| Additional theory/static fixture verification | Pending |
+| 1837 registered independent controls | Execution pending |
+
+Producer verification and production verification use separate caches with
+four workers each, within the eight-worker ceiling. Before the next push,
+replace pending entries with actual results, retain this dated baseline,
+refresh the chart for that push and record any additional fixes or retries.
+
+## Analysis and prioritized next improvements
+
+### Build and orchestration
+
+1. **Measure and shorten the critical path.** Preserve command start times and
+   elapsed durations, then distinguish overlap from serialization. Preflight
+   changed compiled controls before the expensive full fixture/campaign.
+   Record native configure/build elapsed directly instead of reconstructing it.
+2. **Keep incremental work incremental.** Reuse compatible CMake/Ninja outputs
+   and native Linux proof caches. Regenerate producers only when their inputs
+   change; do not rebuild unchanged C++ or rerun successful checks without an
+   input-identity or validation-cone reason.
+3. **Avoid cache contention.** Allocate a shared worker budget across ready
+   dependency nodes. Never run two writers against the same checked cache.
+   Use isolated extraction/control outputs and attest every reused input.
+4. **Investigate replay extraction/compilation after measuring them separately.**
+   If generated C dominates, try bounded fixture shards and incremental
+   compilation while retaining one complete, provenance-bound final campaign.
+   If Cherry dominates, changing C++ build flags will not address the hotspot.
+
+### F* source organization and proofs
+
+1. **Prioritize document/division computational tests.** Factor repeated closed
+   inputs and expensive reductions; use smaller equivalent computational
+   fixtures plus separately proved equivalence. Compare normalizer modes in
+   bounded private experiments. Do not silently drop cases or weaken assertions.
+2. **Make arithmetic/packet reasoning explicit.** Reuse the demonstrated
+   projection, guard and modular-fact approach. Narrow unfolding/fact scopes
+   and split lemmas rather than increasing fuel or SMT limits.
+3. **Reduce legitimate invalidation breadth.** Keep proof bodies behind stable
+   interfaces and expose only necessary computational definitions. Batch
+   finalized source edits before full replay so a late fixture fix does not
+   invalidate an otherwise expensive campaign.
+4. **Track remaining historical proof hotspots separately.** First-integration
+   fresh profiles also identified `extended_binary_six_sound` (222.063 s) and
+   `extended_comparison_bindings` (95.471 s). Re-measure fresh changed work
+   before claiming they dominate a later warm-cache round.
+
+### F* system opportunities
+
+1. **Expose actionable timing and cache telemetry.** Distinguish current work
+   from replayed profile text and split dependency loading, normalization,
+   typechecking, SMT, extraction and serialization, with wall/CPU/peak-memory
+   data and cache-miss reasons.
+2. **Investigate normalizer sharing.** The repeated closed document/product
+   tests suggest evaluating reusable normal forms or memoization, avoiding
+   needless expansion of ghost proof terms. This is a hypothesis to profile,
+   not a diagnosed F* bug or a promised speedup.
+3. **Improve incremental artifact stability where measurements justify it.**
+   Investigate deterministic checked artifacts and signature-scoped dependency
+   fingerprints without accepting stale implementations. Preserve the harness's
+   complete source/tool/checked-digest provenance gate.
+4. **Profile generated fixture extraction independently.** Explore preserving
+   verified module boundaries and sharing repeated fixture construction during
+   Cherry extraction. Validate semantics, tail-call requirements and complete
+   positive/negative controls before adopting a system change.
+
+## Evidence and update checklist
+
+The completed baseline is reproducible from the published baseline revision's
+`arena_unit_tests/results.json` and `certification_rounds.json` snapshots and
+the dated receipt in `ArenaCertified.md`. Detailed local receipts are retained
+under `/root/arena-pilot-round2`, `/root/arena-replay-round2`,
+`/root/arena-controls-round2` and `/root/arena-proof-round2`; native command
+timelines are in `/root/arena-build/.ninja_log`.
+
+For each push, record the source/tool identities, actual validation cone,
+cache state and shared parallelism; phase times and a refreshed visualization;
+successes, skips, failures and retries; measured hotspot improvements with
+comparable before/after conditions; unmeasured costs and remaining hypotheses.
+Keep deployment timing distinct, and confirm the published report/visuals
+before marking publication live.

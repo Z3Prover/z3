@@ -10,6 +10,7 @@ import copy
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -22,6 +23,27 @@ import run
 
 FIXTURES, UNAVAILABLE = run.load_fixtures()
 ROWS = run.matrix_rows(run.REPORT.read_text(encoding="utf-8"))
+
+
+class CommandTiming(unittest.TestCase):
+    def test_receipt_and_output_survive_success_and_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for code in (0, 3):
+                with self.subTest(returncode=code):
+                    log = Path(directory) / f"command-{code}.log"
+                    args = [sys.executable, "-c",
+                            f"print('timing evidence'); raise SystemExit({code})"]
+                    if code:
+                        with self.assertRaisesRegex(RuntimeError, r"Command failed \(3\)"):
+                            run.command(args, log=log)
+                    else:
+                        self.assertIn("timing evidence", run.command(args, log=log))
+                    self.assertIn("timing evidence", log.read_text(encoding="utf-8"))
+                    receipt = json.loads(log.with_name(log.name + ".timing.json").read_text())
+                    self.assertEqual(receipt["returncode"], code)
+                    self.assertGreaterEqual(receipt["seconds"], 0)
+                    self.assertEqual(receipt["program"], Path(sys.executable).name)
+                    self.assertTrue(receipt["started_at"])
 
 
 class ParallelVerification(unittest.TestCase):
