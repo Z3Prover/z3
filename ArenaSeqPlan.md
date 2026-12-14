@@ -14,6 +14,7 @@ discharge a checker leaf.
 | Seq-8: sequence algebra | At least 10 | Certify concat reassociation, empty/nonpositive/unit/nested powers, bounded power expansion and replacement identities from list semantics. Preserve the native symbolic multiplication step in nested-power proofs. | Complete: 11 new ACCEPT rows |
 | Seq-9: scalar results and native transport | At least 10 | Prove length and containment/prefix/suffix rewrites with typed scalar reflection, align native binary integer transport, and extend the certified producer with same-source extraction containment. | Complete: 11 new ACCEPT rows and one producer schema |
 | Seq-10: concat-aware predicates | At least 10 | Prove singleton containment, concat distribution, prefix/suffix cancellation and unit-equality obligations; extend the producer with leading-pair containment. | Complete: 13 new ACCEPT rows and one additional partial producer |
+| Seq-11: length-aware traversal | At least 10 | Prove concat-prefix skipping, reached-unit access, exact-length exhaustion and redundant outer extraction from primitive list bounds. Extend the producer with both redundant-outer-extract schemas. | Complete: 12 new ACCEPT rows and two complete producer schemas |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -202,14 +203,48 @@ tests pass (four optional skips). The new history frame and all SVG/GIF/HTML
 visualizations distinguish the thirteen checker gains from the partial producer.
 Implementation checkpoint: `86e772a41`.
 
+### Seq-11 evidence
+
+The complete native/Pulse replay independently ACCEPTs twelve new rows:
+r0619-r0621, r0628-r0629, r0634-r0636 and r0646-r0649.
+Sequence/regex coverage increases **82 -> 94 of 418 rows**, with no lost
+ACCEPTs or increased pending counts. `Z3.Seq.TraversalLaws` proves prefix
+skipping, extraction length bounds and redundant outer windows directly from
+lists, following the signed/clipped substring convention in `StrFuns.lean`.
+`Z3.Seq.TraversalDispatch` uses the existing primitive sequence/integer model
+and closed-sequence typed reflection. It checks nonnegative residual offsets
+before skipping; arbitrary signed symbolic residuals are refused.
+
+All **15 unmodified native rewrite leaves** in the twelve target rows pass
+preflight. The native `0 + len(B)` intermediate is retained after consuming
+a unit; existing arithmetic checking discharges the following simplification.
+The complete **20-source** traversal closure, actual checker/replay clients,
+and **28 positive / 20 negative** controls pass strict verification without
+resource increases. The matching full campaign passes all **269** production
+proof sources, **30** fixture modules and **1,141** native cases, retaining
+four unsupported inputs. Exact integrated controls and artifact/runtime totals
+appear in the latest measured report round.
+
+The certified producer gains both complete outer-extract identities
+`extract(extract(s,p,n),0,len(s))` and `extract(extract(s,p,n),0,n)`, including
+negative inner offsets/counts. Fully certified Seq/regex producer coverage
+increases **67 -> 69 schemas**, covering **37 full matrix rows**; row r0669
+remains among the **20 partial rows**. Producer proofs share the
+generic list-bound theorem, not checker answers or assumed rewrite equations.
+All **72** producer hashes match verified files and Git-staged bytes.
+Native validation passes **346** Seq/regex applications and **120** fallback
+controls in both proof modes. All **158** native tests and SMT/Python/help
+smoke checks pass. Historical rounds and external-result columns are retained.
+Implementation checkpoint: `6f4a9ed1c`.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
-| Length arithmetic and in-bounds element access | Seq-9 checks unit, direct-concat and numeral-power lengths. Add literal/nested arithmetic normalization and typed element projections with explicit bounds; keep `nth_u` uninterpreted. |
+| Length arithmetic and in-bounds element access | Seq-11 checks length-sum prefix skipping, reached-unit `at` and exact-length exhaustion. Add literal/nested arithmetic normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
 | Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Reassociation and empty-concat flattening are checked by Seq-8; literal folding still needs String code-point transport and ordering evidence. |
-| Nested slicing, compact powers and concat traversal | Length arithmetic, clipping, exact/minimum/maximum bounds and overflow-free host-side indices. Seq-9 discharges native r0601; do not generalize that result to the remaining traversal algorithms. |
+| Nested slicing, compact powers and concat traversal | Seq-11 checks the two redundant outer windows and bounded binary prefix traversal. Add general window composition, prefix extraction/reassembly, minimum/maximum bounds and compact powers with overflow-free host-side indices; do not generalize these patterns to the full traversal algorithms. |
 | First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
 | Sequence equality and compact ground utilities | Seq-10 checks unit injectivity and one-vs-two-unit contradictions. Add general endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
