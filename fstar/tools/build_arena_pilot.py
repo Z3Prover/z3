@@ -23,6 +23,10 @@ DESTINATION = ROOT / "src" / "ast" / "arena" / "generated"
 PRODUCERS = [MODULE.parent / theory.lower() / f"Z3.Arena.{theory}.Rewriter.fst"
              for theory in ("Bool", "Arith", "Bv", "Seq")]
 PRODUCERS += [MODULE.parent / "finite_set" / "Z3.Arena.FiniteSet.Rewriter.fst"]
+FINITE_SET = PRODUCERS[-1]
+ARRAY = MODULE.parent / "array" / "Z3.Arena.Array.Rewriter.fst"
+PRODUCERS += [ARRAY]
+TESTS += [ARRAY.with_name("Z3.Arena.Array.RewriterTests.fst")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -57,10 +61,11 @@ def build(args):
     generated.mkdir(parents=True, exist_ok=True)
     fstar = args.fstar.resolve()
     smt = args.smt.resolve()
-    incremental = args.finite_set_only
-    producers = [PRODUCERS[-1]] if incremental else PRODUCERS
-    tests = [TESTS[-1]] if incremental else TESTS
-    modules = (MODULE, *(() if incremental else PROOFS), *producers, *tests)
+    scope = "Array" if getattr(args, "array_only", False) else "FiniteSet" if args.finite_set_only else "all"
+    incremental = scope != "all"
+    producers = [ARRAY if scope == "Array" else FINITE_SET] if incremental else PRODUCERS
+    tests = [producers[0].with_name(producers[0].stem + "Tests.fst")] if incremental else TESTS
+    modules = (*(() if scope == "Array" else (MODULE,)), *(() if incremental else PROOFS), *producers, *tests)
     sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
                if source.is_file()]
     extracted = producers if incremental else (MODULE, *producers)
@@ -95,7 +100,7 @@ def build(args):
     for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
-                   [f"{module.stem}.{'transport' if module == PRODUCERS[-1] else 'reduce'}"])
+                   [f"{module.stem}.{'transport' if module == FINITE_SET else 'classify' if module == ARRAY else 'reduce'}"])
         command = [*common, "--codegen", "C", "--odir", generated,
                    "-o", generated / output_name(module, "c")]
         for entry in entries:
@@ -112,8 +117,12 @@ def build(args):
     for module in extracted:
         header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
         layout = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
+        if module == ARRAY:
+            if layout:
+                raise RuntimeError("Private array checker shadows the shared protocol ABI")
+            continue
         if (not layout or any(base.get(name) != body for name, body in layout.items())
-                or (module != PRODUCERS[-1] and layout != base)):
+                or (module != FINITE_SET and layout != base)):
             raise RuntimeError("Generated theory modules disagree on the shared view/plan C ABI")
     files = {path.relative_to(ROOT).as_posix(): digest(path)
              for path in (*sources, Path(__file__).resolve(), Path(checker_scope.__file__).resolve())}
@@ -129,14 +138,20 @@ def build(args):
         "files": files,
         "backend": "Custard C",
         "verified": True,
+        "verification_scope": scope,
     }
     if previous:
-        metadata["retained_provenance"] = {
-            **previous.get("retained_provenance", {
+        parent = previous.get("retained_provenance") if previous.get("verification_scope") == scope else None
+        if parent is None:
+            parent = {
                 "metadata_sha256": digest(DESTINATION / "Z3_Arena_Protocol.json"),
                 "fstar_version": previous["fstar_version"],
                 "solver_version": previous["solver_version"],
-            }),
+            }
+            if previous.get("retained_provenance"):
+                parent["earlier"] = previous["retained_provenance"]
+        metadata["retained_provenance"] = {
+            **parent,
             "files": sorted(retained),
         }
     (output / "verification.log").write_text("\n".join(log), encoding="utf-8")
@@ -164,8 +179,13 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--finite-set-only", action="store_true",
                         help="Verify/extract only finite sets; reject changed retained dependencies")
+    parser.add_argument("--array-only", action="store_true",
+                        help="Verify/extract only arrays; reject changed retained dependencies")
+    args = parser.parse_args()
+    if args.array_only and args.finite_set_only:
+        parser.error("Choose one incremental producer")
     try:
-        build(parser.parse_args())
+        build(args)
     except subprocess.CalledProcessError as error:
         print(error.stdout or "", end="")
         print(error.stderr or "", end="")

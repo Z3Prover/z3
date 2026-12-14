@@ -1,0 +1,155 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#include "ast/arena/certified_array_rewriter.h"
+#include "ast/arena/generated/Z3_Arena_Array_Rewriter.h"
+#include "params/array_rewriter_params.hpp"
+
+namespace arena {
+
+br_status certified_array_rewriter::reduce(node_id n, node_id& result, symbol& rule) {
+    if (b.a.get_kind(n) != AST_APP || b.a.get_decl(n)->get_family_id() != get_family_id())
+        return BR_FAILED;
+    return rewrite(n, {}, false, result, rule);
+}
+
+br_status certified_array_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result, symbol& rule) {
+    if (!b.is(lhs, get_family_id(), OP_CONST_ARRAY) && !b.is(lhs, get_family_id(), OP_STORE))
+        std::swap(lhs, rhs);
+    return rewrite(lhs, rhs, true, result, rule);
+}
+
+br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equality, node_id& result, symbol& rule) {
+    auto view = [&](node_id id) {
+        Z3_Arena_Array_Rewriter_node n{};
+        n.id = n.arg0 = n.arg1 = n.arg2 = n.last = node_id::null_index;
+        n.kind = n.domain_kind = n.range_kind = 3;
+        if (id.index == node_id::null_index) return n;
+        id = b.a.find(id);
+        n.id = id.index;
+        auto* sort = b.a.get_sort(id);
+        n.sort = sort->get_id();
+        n.kind = b.m.is_bool(sort) ? 0 : b.arith.is_int(sort) ? 1 : arrays.is_array(sort) ? 2 : 3;
+        if (arrays.is_array(sort)) {
+            n.dims = get_array_arity(sort);
+            auto* domain = get_array_domain(sort, 0);
+            auto* range = get_array_range(sort);
+            n.domain = domain->get_id();
+            n.domain_kind = b.m.is_bool(domain) ? 0 : b.arith.is_int(domain) ? 1 : 3;
+            n.range = range->get_id();
+            n.range_kind = b.m.is_bool(range) ? 0 : 3;
+        }
+        n.arity = b.a.num_args(id);
+        if (n.arity) n.arg0 = b.a.arg(id, 0).index;
+        if (n.arity > 1) n.arg1 = b.a.arg(id, 1).index;
+        if (n.arity > 2) n.arg2 = b.a.arg(id, 2).index;
+        if (n.arity) n.last = b.a.arg(id, n.arity - 1).index;
+        if (b.a.get_kind(id) == AST_APP) {
+            auto* decl = b.a.get_decl(id);
+            n.parameters = decl->get_num_parameters();
+            if (decl->get_family_id() == get_family_id()) {
+                switch (decl->get_decl_kind()) {
+                case OP_SELECT: n.op = 1; break;
+                case OP_STORE: n.op = 2; break;
+                case OP_CONST_ARRAY: n.op = 3; break;
+                case OP_ARRAY_MAP: {
+                    n.op = 4;
+                    auto* f = arrays.get_map_func_decl(decl);
+                    n.function_id = f->get_id();
+                    n.function_arity = f->get_arity();
+                    if (f->get_arity()) n.function_domain = f->get_domain(0)->get_id();
+                    n.function_range = f->get_range()->get_id();
+                    break;
+                }
+                case OP_SET_UNION: n.op = 10; break;
+                case OP_SET_INTERSECT: n.op = 11; break;
+                default: break;
+                }
+            }
+        }
+        if (b.is_basic(id, OP_ITE)) n.op = 5;
+        else if (b.is_true(id)) n.op = 7;
+        else if (b.is_false(id)) n.op = 8;
+        else {
+            rational value;
+            if (b.arith.is_int(sort) && b.numeral(id, value) && value.is_int32()) {
+                n.op = 9;
+                n.number_valid = true;
+                n.number = value.get_int32();
+            }
+        }
+        return n;
+    };
+    auto child = [&](Z3_Arena_Array_Rewriter_node const& n, unsigned index) {
+        return index < n.arity ? b.a.arg({n.id}, index) : node_id{};
+    };
+    Z3_Arena_Array_Rewriter_request p{};
+    p.source = view(lhs);
+    p.a = view(equality ? lhs : child(p.source, 0));
+    p.i = view(equality ? rhs : child(p.source, 1));
+    p.v = view(equality || !p.source.arity ? node_id{} : child(p.source, p.source.arity - 1));
+    p.base = view(child(p.a, 0));
+    p.si = view(child(p.a, 1));
+    p.sv = view(child(p.a, 2));
+    p.other0 = view(child(equality ? p.i : p.v, 0));
+    p.other1 = view(child(p.v, 1));
+    if (equality) {
+        p.source.op = 6;
+        p.source.kind = 0;
+        p.source.sort = b.m.mk_bool_sort()->get_id();
+        p.source.arity = 2;
+        p.source.parameters = 0;
+        p.source.arg0 = p.a.id;
+        p.source.arg1 = p.i.id;
+    }
+    array_rewriter_params params(*m_params);
+    p.private_store = m_params->get_bool("arena_private_store", false);
+    p.blast = params.blast_select_store();
+    p.expand_store = params.expand_select_store();
+    p.expand_ite = params.expand_select_ite();
+    auto code = Z3_Arena_Array_Rewriter_classify(p);
+    auto select = [&](node_id array, node_id index) { return b.mk(get_family_id(), OP_SELECT, {array, index}); };
+    auto store = [&](node_id array, node_id index, node_id value) {
+        return b.mk(get_family_id(), OP_STORE, {array, index, value});
+    };
+    node_id a{p.a.id}, i{p.i.id}, v{p.v.id}, base{p.base.id}, si{p.si.id}, sv{p.sv.id};
+    switch (code) {
+    case 0: return BR_FAILED;
+    case 1: result = sv; break;
+    case 2: result = select(base, i); break;
+    case 3: {
+        auto condition = b.mk_basic(OP_EQ, {si, i});
+        auto fallback = select(base, i);
+        result = b.mk_basic(OP_ITE, {condition, sv, fallback});
+        break;
+    }
+    case 4: result = base; break;
+    case 5: {
+        auto yes = select(si, i);
+        auto no = select(sv, i);
+        result = b.mk_basic(OP_ITE, {base, yes, no});
+        break;
+    }
+    case 6: result = store(base, i, v); break;
+    case 7: case 8: case 12: result = a; break;
+    case 9: {
+        auto* f = arrays.get_map_func_decl(b.a.get_decl(lhs));
+        auto value = b.mk_app(f, {base});
+        parameter sort(b.a.get_sort(lhs));
+        result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
+        break;
+    }
+    case 10: result = b.mk_basic(OP_EQ, {base, {p.other0.id}}); break;
+    case 11: {
+        auto selected = select(base, si);
+        result = b.mk_basic(OP_EQ, {selected, sv});
+        break;
+    }
+    default: throw std::logic_error("invalid certified array rule");
+    }
+    rule = equality ? symbol("=") : b.a.get_decl(lhs)->get_name();
+    return code == 1 || code == 4 || code == 7 || code == 8 || code == 12 ? BR_DONE : BR_REWRITE_FULL;
+}
+
+}

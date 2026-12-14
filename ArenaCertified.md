@@ -1395,37 +1395,50 @@ in `nested_values_are_full_function_spaces`,
 store-back fixtures use explicitly constructed nested functional arrays;
 they do not call the native arena plugin.
 
+**A-1 certified producer:** `certified_array_rewriter.cpp` calls the independently
+extracted `Z3_Arena_Array_Rewriter_classify`; it does not change the shared
+Protocol ABI. `Z3.Arena.Array.Rewriter` proves read/update, extensional equality,
+constant-map and unary set laws, including induction for distinct store chains.
+The four constant/identity rows marked ✓ support arbitrary valid index tuples.
+The nine `partial` rows require one Bool/Int index; decisive numeric distinctness
+is limited to Int32 literals, and constant maps are unary. Existing expansion
+and private-store guards remain effective; all other signatures use native
+fallback. Native construction and faithful reflection remain trust boundaries.
+The focused `arena_certified_array` suite checks direct production, canonical
+public normalization, both proof modes, type/option rejection and rollback.
+This producer-only milestone does not replace any historical replay result.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.149 | N/A | — | N/A | — | SUCCESS | 2445.311 |
-| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.194 | N/A | — | N/A | — | SUCCESS | 2446.670 |
-| Skip a chain of stores at distinct indices | ✓ | ✓ | — | — | PARTIAL 1; 0.178 | N/A | — | N/A | — | SUCCESS | 2462.394 |
-| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | PARTIAL 1; 0.332 | N/A | — | N/A | — | SUCCESS | 2785.882 |
+| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.149 | N/A | — | N/A | — | SUCCESS | 2445.311 |
+| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.194 | N/A | — | N/A | — | SUCCESS | 2446.670 |
+| Skip a chain of stores at distinct indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.178 | N/A | — | N/A | — | SUCCESS | 2462.394 |
+| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.332 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | PARTIAL 1; 0.369 | N/A | — | N/A | — | SUCCESS | 2461.930 |
-| `select(const(v),i) = v` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.134 | N/A | — | N/A | — | SUCCESS | 2483.879 |
+| `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.134 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | N/A | — |
-| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2743.294 |
-| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.124 | N/A | — | N/A | — | SUCCESS | 2479.839 |
+| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2743.294 |
+| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.124 | N/A | — | N/A | — | SUCCESS | 2479.839 |
 | Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | — | — | PARTIAL 1; 0.142 | N/A | — | N/A | — | FAILURE | 2523.786 |
 | Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | — | — | — | PARTIAL 1; 0.156 | N/A | — | N/A | — | FAILURE | 2527.103 |
-| `store(const(v),i,v) = const(v)` | ✓ | ✓ | — | — | PARTIAL 1; 0.100 | N/A | — | N/A | — | SUCCESS | 2810.701 |
-| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.102 | N/A | — | N/A | — | SUCCESS | 2494.366 |
-| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2582.506 |
+| `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.100 | N/A | — | N/A | — | SUCCESS | 2810.701 |
+| `store(a,i,select(a,i)) = a` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.102 | N/A | — | N/A | — | SUCCESS | 2494.366 |
+| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — | N/A | — |
 | Double pointwise Boolean complement cancels | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2762.942 |
 | Pointwise AND/OR flattening and duplicate removal | ✓ | — | — | — | PARTIAL 1; 0.120 | N/A | — | N/A | — | SUCCESS | 2490.687 |
 | Pointwise complementary operands give the constant empty/full set | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | SUCCESS | 2550.353 |
 | Simplify complemented nested pointwise AND using known operands | ✓ | — | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | SUCCESS | 2503.112 |
-| Singleton array-set union/intersection = operand | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
+| Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
 | Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | — | — | PARTIAL 1; 0.106 | N/A | — | N/A | — | SUCCESS | 2646.852 |
 | Array-set difference lowered to intersection with complement | ✓ | ✓ | — | — | PARTIAL 1; 0.105 | N/A | — | N/A | — | SUCCESS | 2474.520 |
 | Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | — | — | PARTIAL 1; 0.223 | N/A | — | N/A | — | FAILURE | 2481.521 |
-| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — | SUCCESS | 2527.360 |
-| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | PARTIAL 1; 0.262 | N/A | — | N/A | — | FAILURE | 2642.313 |
+| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.260 | N/A | — | N/A | — | SUCCESS | 2527.360 |
+| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.262 | N/A | — | N/A | — | FAILURE | 2642.313 |
 | Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 5; 1.175 | N/A | — | N/A | — | SUCCESS | 2487.394 |
 | Constant-base store-chain equality also compares defaults when the domain is large enough | ✓ | — | — | ✓ | PARTIAL 1; 0.641 | N/A | — | N/A | — | SUCCESS | 2449.512 |
 | Constant-array/lambda equality becomes a universal body equality | ✓ | — | — | ✓ | PARTIAL 1; 0.235 | N/A | — | N/A | — | N/A | — |
