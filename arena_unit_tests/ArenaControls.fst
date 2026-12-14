@@ -1047,11 +1047,11 @@ fn run (index:I.t)
       ArenaReplay.check (Rewrite a b) a b
     }
     2220 -> {
-      let a, b = E.wide_pair 65;
+      let a, b = E.wide_pair 4096;
       ArenaReplay.check (Rewrite a b) a b
     }
     2221 -> {
-      let a, b = E.wide_pair 257;
+      let a, b = E.wide_pair 4097;
       ArenaReplay.check (Rewrite a b) a b
     }
     2222 -> {
