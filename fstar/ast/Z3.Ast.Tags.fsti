@@ -40,7 +40,7 @@ let op_idiv : decl_kind = 33
 let op_mod : decl_kind = 34
 let op_to_int : decl_kind = 35
 let op_is_int : decl_kind = 36
-(* Reserve 400-416 for sequences/regexes: 200-202 are datatype tags,
+(* Reserve 400-418 for sequences/regexes: 200-202 are datatype tags,
    and 300-304 are finite-field tags. *)
 let op_seq_empty : decl_kind = 400
 let op_seq_to_re : decl_kind = 401

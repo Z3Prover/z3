@@ -260,6 +260,8 @@ struct exporter {
             case OP_SEQ_LENGTH: return 414;
             case OP_SEQ_EXTRACT: return 415;
             case OP_SEQ_AT: return 416;
+            case OP_SEQ_POWER: return 417;
+            case OP_SEQ_REPLACE: return 418;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;
@@ -301,6 +303,7 @@ struct exporter {
             unsigned op = tag(a, params);
             std::string declaration_name = a->get_decl()->get_name().str();
             if (op == 400) declaration_name = "seq.empty";
+            if (op == 417) declaration_name = "seq.power";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
