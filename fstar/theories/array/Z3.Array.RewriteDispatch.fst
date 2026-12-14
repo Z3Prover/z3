@@ -1,229 +1,121 @@
 module Z3.Array.RewriteDispatch
 
-#set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
-
 open Z3.Ast.Syntax
-module A = Z3.Array.Syntax
-module N = Z3.Arith.Linear.Syntax
-module C = Z3.Proof.Clause
-module D = Z3.Ast.Scope
-module ID = FStar.IndefiniteDescription
+module R = Z3.Proof.Clause
+module A = Z3.Array.Semantics
 
-#push-options "--ifuel 1"
-let rec number (m:interpretation) (e:expr) : GTot int (decreases e) =
-  match literal e with
-  | Some n -> n
-  | None ->
-    (match e with
-     | App f [a; k] ->
-       if A.select_app f a k && get_sort a = int_array
-       then read m a (number m k) else m.scalar e
-     | App f [c; t; u] ->
-       if A.ite_parts e = Some (c, t, u) && get_sort t = N.int_s
-       then (if truth m c then number m t else number m u)
-       else m.scalar e
-     | _ -> m.scalar e)
-
-and read (m:interpretation) (e:expr) (q:int) : GTot int (decreases e) =
-  match e with
-  | App f [a; k; v] ->
-    if A.store_app f a k v && get_sort a = int_array
-    then (if number m k = q then number m v else read m a q)
-    else m.array e q
-  | App f [v] ->
-    if f.range = int_array && A.const_array f v then number m v else m.array e q
-  | _ -> m.array e q
-
-and truth (m:interpretation) (e:expr) : GTot bool (decreases e) =
-  match e with
-  | App f [a; b] ->
-    if A.equality_parts e = Some (a, b) then
-      if get_sort a = N.int_s then number m a = number m b
-      else if get_sort a = int_array then
-        ID.strong_excluded_middle (forall (q:int). read m a q == read m b q)
-      else m.boolean e
-    else m.boolean e
-  | _ -> m.boolean e
-#pop-options
-
-let lemma_literal (m:interpretation) (e:expr) (n:int) = ()
-
-let lemma_select (m:interpretation) (e a k:expr) =
-  match e with App _ [_; _] -> () | _ -> ()
-
-let lemma_store (m:interpretation) (e a k v:expr) (q:int) =
-  match e with App _ [_; _; _] -> () | _ -> ()
-
-let lemma_constant (m:interpretation) (e v:expr) (q:int) =
-  match e with App _ [_] -> () | _ -> ()
-
-let lemma_ite (m:interpretation) (e c t u:expr) =
-  match e with App _ [_; _; _] -> () | _ -> ()
-
-let lemma_equality (m:interpretation) (e a b:expr) =
-  match e with App _ [_; _] -> () | _ -> ()
-
-let lemma_different (m:interpretation) (a b:expr)
-  : Lemma (requires different a b) (ensures number m a <> number m b) =
-  let x = Some?.v (literal a) in
-  let y = Some?.v (literal b) in
-  lemma_literal m a x;
-  lemma_literal m b y
-
-let lemma_select_shape (a k:expr)
-  : Lemma (requires get_sort a == int_array /\ get_sort k == N.int_s)
-          (ensures select_parts (select a k) == Some (a, k)) = ()
-
-let lemma_store_shape (a k v:expr)
-  : Lemma (requires get_sort a == int_array /\ get_sort k == N.int_s /\ get_sort v == N.int_s)
-          (ensures store_parts (store a k v) == Some (a, k, v)) = ()
-
-let lemma_read_contract (m:interpretation) (s t:expr)
-  : Lemma (requires read_contract s == Some t)
-          (ensures equivalent m s t) =
-  let a, k = Some?.v (select_parts s) in
-  lemma_select m s a k;
-  match store_parts a with
-  | Some (base, j, v) ->
-    lemma_store m a base j v (number m k);
-    if j <> k then (
-      lemma_different m j k;
-      lemma_select_shape base k;
-      lemma_select m t base k)
-  | None ->
-    lemma_constant m a t (number m k)
-
-let rec lemma_erase (m:interpretation) (fuel:nat) (a k b:expr) (q:int)
-  : Lemma (requires erase fuel a k == Some b /\ q <> number m k)
-          (ensures get_sort a == int_array /\ get_sort b == int_array /\
-                   read m a q == read m b q)
-          (decreases fuel) =
-  let base, j, v = Some?.v (store_parts a) in
-  lemma_store m a base j v q;
-  if j <> k then (
-    let c = Some?.v (erase (fuel - 1) base k) in
-    lemma_erase m (fuel - 1) base k c q;
-    lemma_store_shape c j v;
-    lemma_store m b c j v q)
-
-let lemma_store_contract_point (m:interpretation) (s t:expr) (q:int)
-  : Lemma (requires store_contract s == Some t)
-          (ensures get_sort s == int_array /\ get_sort t == int_array /\
-                   read m s q == read m t q) =
-  let a, k, v = Some?.v (store_parts s) in
-  lemma_store m s a k v q;
-  if select_parts v = Some (a, k) then (
-    lemma_select m v a k)
-  else if constant_parts a = Some v then (
-    lemma_constant m a v q)
+let lemma_shadow (a:A.arr int int) (i j v w x:int)
+  : Lemma (A.store (A.store (A.store a i v) j w) i x ==
+           A.store (A.store a j w) i x) =
+  if i = j then (
+    A.lemma_store_same_twice a i v w;
+    A.lemma_store_same_twice a i w x)
   else (
-    let base = Some?.v (erase 64 a k) in
-    if q <> number m k then lemma_erase m 64 a k base q
-    else lemma_erase m 64 a k base (number m k + 1);
-    lemma_store_shape base k v;
-    lemma_store m t base k v q)
+    A.lemma_store_commute a i j v w;
+    A.lemma_store_same_twice (A.store a j w) i v x)
 
-let lemma_store_contract (m:interpretation) (s t:expr)
-  : Lemma (requires store_contract s == Some t) (ensures equivalent m s t) =
-  let point (q:int) : Lemma (read m s q == read m t q) =
-    lemma_store_contract_point m s t q in
-  FStar.Classical.forall_intro point;
-  lemma_store_contract_point m s t 0
+let lemma_store_equality (a:A.arr int int) (i v:int)
+  : Lemma ((A.store a i v == a) <==> (A.select a i == v)) =
+  A.lemma_select_store_same a i v;
+  if A.select a i = v then A.lemma_store_redundant a i
 
-let lemma_expanded (m:interpretation) (s t:expr)
-  : Lemma (requires expanded s t) (ensures equivalent m s t) =
-  let a, k = Some?.v (select_parts s) in
-  let base, j, v = Some?.v (store_parts a) in
-  let c, x, y = Some?.v (A.ite_parts t) in
-  let u, w = Some?.v (A.equality_parts c) in
-  lemma_select m s a k;
-  lemma_store m a base j v (number m k);
-  lemma_select m y base k;
-  lemma_equality m c u w;
-  lemma_ite m t c x y
+let lemma_distinct arrays value truth i j
+  : Lemma (requires faithful arrays value truth /\ distinct i j)
+          (ensures value i <> value j) =
+  match view i, view j with
+  | Integer _, Integer _ -> ()
+  | _, _ -> ()
 
-let lemma_swapped_point (m:interpretation) (s t:expr) (q:int)
-  : Lemma (requires swapped s t)
-          (ensures get_sort s == int_array /\ get_sort t == int_array /\
-                   read m s q == read m t q) =
-  let a, k, v = Some?.v (store_parts s) in
-  let b, j, w = Some?.v (store_parts t) in
-  let base, j', w' = Some?.v (store_parts a) in
-  let base', k', v' = Some?.v (store_parts b) in
-  lemma_different m j k;
-  lemma_store m s a k v q;
-  lemma_store m t b j w q;
-  lemma_store m a base j' w' q;
-  lemma_store m b base' k' v' q
-
-let lemma_swapped (m:interpretation) (s t:expr)
-  : Lemma (requires swapped s t) (ensures equivalent m s t) =
-  let point (q:int) : Lemma (read m s q == read m t q) =
-    lemma_swapped_point m s t q in
-  FStar.Classical.forall_intro point;
-  lemma_swapped_point m s t 0
-
-let lemma_constants (m:interpretation) (a b x y:expr)
-  : Lemma (requires constant_parts a == Some x /\ constant_parts b == Some y)
-          (ensures (same_array m a b <==> number m x == number m y)) =
-  lemma_constant m a x 0;
-  lemma_constant m b y 0;
-  if number m x = number m y then (
-    let point (q:int) : Lemma (read m a q == read m b q) =
-      lemma_constant m a x q;
-      lemma_constant m b y q in
-    FStar.Classical.forall_intro point)
-
-let lemma_stored (m:interpretation) (a base k v:expr)
-  : Lemma (requires store_parts a == Some (base, k, v))
-          (ensures (same_array m a base <==> read m base (number m k) == number m v)) =
-  lemma_store m a base k v (number m k);
-  if read m base (number m k) = number m v then (
-    let point (q:int) : Lemma (read m a q == read m base q) =
-      lemma_store m a base k v q in
-    FStar.Classical.forall_intro point)
-
-let lemma_stored_equality (m:interpretation) (a b t:expr)
-  : Lemma (requires stored_equality a b t)
-          (ensures get_sort a == int_array /\ get_sort b == int_array /\
-                   get_sort t == bool_sort /\ (truth m t <==> same_array m a b)) =
-  let base, k, v = Some?.v (store_parts a) in
-  let x, y = Some?.v (A.equality_parts t) in
-  if select_parts x = Some (base, k) then lemma_select m x base k
-  else lemma_select m y base k;
-  lemma_equality m t x y;
-  lemma_stored m a base k v
-
-let lemma_equality_contract (m:interpretation) (s t:expr)
-  : Lemma (requires equality_contract s t) (ensures equivalent m s t) =
-  let a, b = Some?.v (A.equality_parts s) in
-  lemma_equality m s a b;
-  match constant_parts a, constant_parts b with
-  | Some x, Some y ->
-    if value_equality t x y then (
-      let u, v = Some?.v (A.equality_parts t) in
-      lemma_equality m t u v;
-      lemma_constants m a b x y)
-    else if stored_equality a b t then lemma_stored_equality m a b t
+let lemma_read arrays value truth e r a i
+  : Lemma (requires faithful arrays value truth /\ view e == Read a i /\
+                    rewrite_read a i == Some r)
+          (ensures get_sort e == get_sort r /\ value e == value r) =
+  match view a with
+  | Write base j v ->
+    if i = j then A.lemma_select_store_same (arrays base) (value i) (value v)
+    else if distinct i j then (
+      lemma_distinct arrays value truth i j;
+      assert (view (read base i) == Read base i);
+      A.lemma_select_store_diff (arrays base) (value j) (value i) (value v))
     else (
-      lemma_stored_equality m b a t;
-      assert (same_array m a b <==> same_array m b a))
-  | _, _ ->
-    if stored_equality a b t then lemma_stored_equality m a b t
-    else (
-      lemma_stored_equality m b a t;
-      assert (same_array m a b <==> same_array m b a))
+      let condition = R.mk_eq_expr j i in
+      assert (view condition == Equal j i);
+      assert (view (read base i) == Read base i);
+      assert (view r == Choose condition v (read base i));
+      A.lemma_store_axiom2 (arrays base) (value j) (value i) (value v))
+  | Constant v -> A.lemma_select_const #int (value v) (value i)
+  | _ -> ()
 
-let lemma_directed (m:interpretation) (s t:expr)
-  : Lemma (requires directed s t) (ensures equivalent m s t) =
-  if read_contract s = Some t then lemma_read_contract m s t
-  else if store_contract s = Some t then lemma_store_contract m s t
-  else if expanded s t then lemma_expanded m s t
-  else if swapped s t then lemma_swapped m s t
-  else lemma_equality_contract m s t
+let lemma_write arrays value truth e r a i v
+  : Lemma (requires faithful arrays value truth /\ view e == Write a i v /\
+                    rewrite_write a i v == Some r)
+          (ensures get_sort e == get_sort r /\ arrays e == arrays r) =
+  if view v = Read a i then A.lemma_store_redundant (arrays a) (value i)
+  else match view a with
+  | Constant w -> A.lemma_store_const_same #int (value w) (value i)
+  | Write base j w ->
+    if i = j then (
+      assert (view r == Write base i v);
+      A.lemma_store_same_twice (arrays base) (value i) (value w) (value v))
+    else (match shadow_base base i with
+    | Some original ->
+      let inner = write original j w in
+      assert (view inner == Write original j w);
+      assert (view r == Write inner i v);
+      (match view base with
+       | Write _ _ old ->
+         lemma_shadow (arrays original) (value i) (value j) (value old) (value w) (value v)
+       | _ -> ())
+    | _ ->
+      lemma_distinct arrays value truth i j;
+      let inner = write base i v in
+      assert (view inner == Write base i v);
+      assert (view r == Write inner j w);
+      A.lemma_store_commute (arrays base) (value j) (value i) (value w) (value v))
+  | _ -> ()
 
-let lemma_check (m:interpretation) (a b:expr) =
-  if directed a b then lemma_directed m a b
+let lemma_equality arrays value truth e r a b
+  : Lemma (requires faithful arrays value truth /\ view e == Equal a b /\
+                    rewrite_equality a b == Some r)
+          (ensures get_sort e == get_sort r /\ (truth e <==> truth r)) =
+  match view a, view b with
+  | Constant v, Constant w ->
+    assert (view r == Equal v w);
+    A.lemma_eq_const_const #int 0 (value v) (value w)
+  | Write base i v, _ ->
+    let selected = read base i in
+    assert (view selected == Read base i);
+    assert (view r == Equal selected v);
+    lemma_store_equality (arrays base) (value i) (value v)
+  | _, Write base i v ->
+    let selected = read base i in
+    assert (view selected == Read base i);
+    assert (view r == Equal selected v);
+    lemma_store_equality (arrays base) (value i) (value v)
+  | _, _ -> ()
+
+let lemma_rewrite arrays value truth e r =
+  match view e with
+  | Read a i -> lemma_read arrays value truth e r a i
+  | Write a i v -> lemma_write arrays value truth e r a i v
+  | Equal a b -> lemma_equality arrays value truth e r a b
+  | _ -> ()
+
+let lemma_matches arrays value truth a b
+  : Lemma (requires faithful arrays value truth /\ matches a b /\ get_sort a == get_sort b)
+          (ensures equivalent arrays value truth a b) =
+  if a = b then () else
+  match view a, view b with
+  | Equal _ _, Equal _ _ -> ()
+  | _, _ -> ()
+
+let lemma_check arrays value truth a b =
+  let forward = match rewrite a with Some r -> matches r b | None -> false in
+  if forward then (
+    let r = Some?.v (rewrite a) in
+    lemma_rewrite arrays value truth a r;
+    lemma_matches arrays value truth r b)
   else (
-    lemma_directed m b a;
-    assert (same_array m a b <==> same_array m b a))
+    let r = Some?.v (rewrite b) in
+    lemma_rewrite arrays value truth b r;
+    lemma_matches arrays value truth r a)

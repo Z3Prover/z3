@@ -1486,6 +1486,56 @@ let arithmetic_divisibility_transport () =
     require (not (accepted a b)) "uninterpreted divisible acquired modulo semantics"
   | _ -> failwith "expected uninterpreted divisibility lookalike"
 
+let arithmetic_unary_identity_transport () =
+  let c = context () in
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let int_s, real_s = Z3native.mk_int_sort c, Z3native.mk_real_sort c in
+  let x = Z3native.mk_const c (Z3native.mk_string_symbol c "identity-x") int_s in
+  let r = Z3native.mk_const c (Z3native.mk_string_symbol c "identity-r") real_s in
+  let idiv = Z3native.mk_div c x (Z3native.mk_numeral c "2" int_s) in
+  let rdiv = Z3native.mk_div c r (Z3native.mk_numeral c "2" real_s) in
+  let pairs =
+    [Z3native.mk_int2real c r, r, real_s, "to_real", Z3_Ast_Tags.op_to_real;
+     Z3native.mk_real2int c x, x, int_s, "to_int", Z3_Ast_Tags.op_to_int] in
+  let canonical_casts =
+    [Z3native.mk_int2real c x, r; Z3native.mk_real2int c r, x] in
+  let st = B.marshal_expressions (B.empty_state ())
+      (idiv :: rdiv :: List.map fst canonical_casts @
+       List.map (fun (a, _, _, _, _) -> a) pairs) in
+  List.iter (fun (source, target, sort, name, tag) ->
+    require (Z3native.get_app_num_args c (Z3native.to_app c source) = 1)
+      "native unary identity was not constructed";
+    let a, b = B.cached_expression st source, B.cached_expression st target in
+    match a with
+    | A.App (f, args) ->
+      let expected_sort = fixture_sort (if name = "div" || name = "to_int" then "Int" else "Real") in
+      require (f.A.decl_name = name && f.A.interp = Some tag &&
+               f.A.domain = [expected_sort] && f.A.range = expected_sort &&
+               f.A.int_params = []) "native unary identity metadata changed";
+      require (accepted a b && accepted b a) "native unary identity was not certified";
+      List.iter (fun forged ->
+        require (not (accepted (A.App (forged, args)) b))
+          "native unary identity accepted counterfeit metadata")
+        [{ f with A.interp = None };
+         { f with A.decl_name = "identity" };
+         { f with A.interp = Some Z3_Ast_Tags.op_mod };
+         { f with A.int_params = [Z.one] }];
+      let d = Z3native.mk_func_decl c (Z3native.mk_string_symbol c name) 1 [sort] sort in
+      let opaque = Z3native.mk_app c d 1 [target] in
+      let st = B.marshal_expressions st [opaque] in
+      let opaque = B.cached_expression st opaque in
+      require (not (accepted opaque b)) "uninterpreted namesake acquired identity semantics"
+    | _ -> failwith "expected native unary identity") pairs;
+  List.iter (fun (source, target) ->
+    require (not (accepted (B.cached_expression st source) (B.cached_expression st target)))
+      "canonical division or cast acquired unary identity semantics")
+    ([idiv, x; rdiv, r] @ canonical_casts)
+
 let arithmetic_quotient_normalization_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4610,6 +4660,7 @@ let () =
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
      "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-divisibility-transport", arithmetic_divisibility_transport;
+     "arithmetic-unary-identity-transport", arithmetic_unary_identity_transport;
      "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;

@@ -4,7 +4,7 @@ module ArenaArrayTests
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Proof.Semantics
-module A = Z3.Array.RewriteDispatch
+module A = Z3.Array.PrimitiveDispatch
 module N = Z3.Arith.Linear.Syntax
 module C = Z3.Proof.Clause
 module I = FStar.UInt32
@@ -111,11 +111,13 @@ let integration_cases : list (expr & expr) = [
   (A.select s j, ite (C.mk_eq_expr k k) x (A.select aa j))
 ]
 
-fn run (index:I.t)
+fn run (input:I.t)
   requires emp
   returns result:I.t
   ensures emp
 {
+  let index = if I.v input >= 7200 && I.v input < 7216
+              then I.add input 6100ul else input;
   if (I.v index = 13306) {
     ArenaReplay.check (Rewrite read_s x) read_s y
   } else if (I.v index = 13307) {

@@ -10,6 +10,7 @@ import copy
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -22,6 +23,27 @@ import run
 
 FIXTURES, UNAVAILABLE = run.load_fixtures()
 ROWS = run.matrix_rows(run.REPORT.read_text(encoding="utf-8"))
+
+
+class CommandTiming(unittest.TestCase):
+    def test_receipt_and_output_survive_success_and_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for code in (0, 3):
+                with self.subTest(returncode=code):
+                    log = Path(directory) / f"command-{code}.log"
+                    args = [sys.executable, "-c",
+                            f"print('timing evidence'); raise SystemExit({code})"]
+                    if code:
+                        with self.assertRaisesRegex(RuntimeError, r"Command failed \(3\)"):
+                            run.command(args, log=log)
+                    else:
+                        self.assertIn("timing evidence", run.command(args, log=log))
+                    self.assertIn("timing evidence", log.read_text(encoding="utf-8"))
+                    receipt = json.loads(log.with_name(log.name + ".timing.json").read_text())
+                    self.assertEqual(receipt["returncode"], code)
+                    self.assertGreaterEqual(receipt["seconds"], 0)
+                    self.assertEqual(receipt["program"], Path(sys.executable).name)
+                    self.assertTrue(receipt["started_at"])
 
 
 class ParallelVerification(unittest.TestCase):
@@ -273,9 +295,18 @@ class PbScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
 
 
+class DatatypeScopedAcceptance(ScopedAcceptance):
+    family = "datatype"
+    row_numbers = set(range(1113, 1124))
+
+
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
     row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
+
+
+class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
+    row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
 
 class ArrayScopedAcceptance(ScopedAcceptance):

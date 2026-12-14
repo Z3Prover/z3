@@ -1,169 +1,145 @@
 module Z3.Array.RewriteDispatch
 
-#set-options "--fuel 2 --ifuel 0 --z3rlimit 10"
-
 open Z3.Ast.Syntax
-module A = Z3.Array.Syntax
-module N = Z3.Arith.Linear.Syntax
-module C = Z3.Proof.Clause
 module D = Z3.Ast.Scope
+module R = Z3.Proof.Clause
+module A = Z3.Array.Semantics
+module I = FStar.IndefiniteDescription
 
-let int_array : sort = ArraySort [N.int_s] N.int_s
+let integer_sort = SortApp IntSymbol []
+let array_sort = ArraySort [integer_sort] integer_sort
 
-let select_parts (e:expr) : option (expr & expr) =
-  match A.select_parts e with
-  | Some (a, k) -> if get_sort a = int_array then Some (a, k) else None
-  | None -> None
+type operation =
+  | Read : a:expr -> i:expr -> operation
+  | Write : a:expr -> i:expr -> v:expr -> operation
+  | Constant : v:expr -> operation
+  | Equal : a:expr -> b:expr -> operation
+  | Choose : c:expr -> t:expr -> u:expr -> operation
+  | Integer : n:int -> operation
+  | Other
 
-let store_parts (e:expr) : option (expr & expr & expr) =
-  match A.store_parts e with
-  | Some (a, k, v) -> if get_sort a = int_array then Some (a, k, v) else None
-  | None -> None
+let read_decl : func_decl =
+  { decl_name = "select"; domain = [array_sort; integer_sort]; range = integer_sort;
+    interp = Some 3; int_params = [] }
+let write_decl : func_decl =
+  { decl_name = "store"; domain = [array_sort; integer_sort; integer_sort]; range = array_sort;
+    interp = Some 4; int_params = [] }
+let constant_decl : func_decl =
+  { decl_name = "const"; domain = [integer_sort]; range = array_sort;
+    interp = Some 32; int_params = [] }
+let choose_decl : func_decl =
+  { decl_name = "if"; domain = [bool_sort; integer_sort; integer_sort]; range = integer_sort;
+    interp = Some 19; int_params = [] }
 
-let constant_parts (e:expr) : option expr =
+let view (e:expr) : operation =
   match e with
-  | App f [v] -> if f.range = int_array && A.const_array f v then Some v else None
+  | App f [] ->
+    (match f.int_params with
+     | [n; 1] ->
+       if f = { decl_name = "Int"; domain = []; range = integer_sort;
+                interp = Some 22; int_params = [n; 1] }
+       then Integer n else Other
+     | _ -> Other)
+  | App f [v] ->
+    if f = constant_decl && get_sort v = integer_sort then Constant v else Other
+  | App f [a; i] ->
+    if f = read_decl && get_sort a = array_sort && get_sort i = integer_sort
+    then Read a i
+    else if get_sort a = get_sort i &&
+            (get_sort a = integer_sort || get_sort a = array_sort) &&
+            f = R.eq_decl (get_sort a)
+    then Equal a i else Other
+  | App f [a; i; v] ->
+    if f = write_decl && get_sort a = array_sort &&
+       get_sort i = integer_sort && get_sort v = integer_sort then Write a i v
+    else if f = choose_decl && get_sort a = bool_sort &&
+            get_sort i = integer_sort && get_sort v = integer_sort
+    then Choose a i v else Other
+  | _ -> Other
+
+let read (a i:expr) = App read_decl [a; i]
+let write (a i v:expr) = App write_decl [a; i; v]
+
+let distinct (i j:expr) =
+  match view i, view j with Integer m, Integer n -> m <> n | _, _ -> false
+
+let shadow_base (a i:expr) : option expr =
+  match view a with Write base j _ -> if i = j then Some base else None | _ -> None
+
+let rewrite_read (a i:expr) : option expr =
+  match view a with
+  | Write base j v ->
+    if i = j then Some v
+    else if distinct i j then Some (read base i)
+    else Some (App choose_decl [R.mk_eq_expr j i; v; read base i])
+  | Constant v -> Some v
   | _ -> None
 
-let literal (e:expr) : option int =
-  if get_sort e <> N.int_s then None
-  else match N.numeral e with Some (n, 1) -> Some n | _ -> None
+let rewrite_write (a i v:expr) : option expr =
+  if view v = Read a i then Some a else
+  match view a with
+  | Constant w -> if v = w then Some a else None
+  | Write base j w ->
+    if i = j then Some (write base i v) else
+    (match shadow_base base i with
+     | Some original -> Some (write (write original j w) i v)
+     | _ -> if distinct i j then Some (write (write base i v) j w) else None)
+  | _ -> None
 
-let different (a b:expr) : bool =
-  match literal a, literal b with Some x, Some y -> x <> y | _, _ -> false
+let rewrite_equality (a b:expr) : option expr =
+  match view a, view b with
+  | Constant v, Constant w -> Some (R.mk_eq_expr v w)
+  | Write base i v, _ ->
+    if base = b then Some (R.mk_eq_expr (read base i) v) else None
+  | _, Write base i v ->
+    if base = a then Some (R.mk_eq_expr (read base i) v) else None
+  | _, _ -> None
 
-let select (a k:expr) : expr =
-  App (Z3.Array.Soundness.select_decl N.int_s N.int_s) [a; k]
+let rewrite (e:expr) : option expr =
+  match view e with
+  | Read a i -> rewrite_read a i
+  | Write a i v -> rewrite_write a i v
+  | Equal a b -> rewrite_equality a b
+  | _ -> None
 
-let store (a k v:expr) : expr =
-  App (Z3.Array.Soundness.store_decl N.int_s N.int_s) [a; k; v]
+let matches (a b:expr) =
+  a = b || (match view a, view b with
+            | Equal x y, Equal u v -> x = v && y = u
+            | _, _ -> false)
 
-let read_contract (e:expr) : option expr =
-  match select_parts e with
-  | Some (a, k) ->
-    (match store_parts a with
-     | Some (base, j, v) ->
-       if j = k then Some v else if different j k then Some (select base k) else None
-     | None -> constant_parts a)
-  | None -> None
+let check (a b:expr) =
+  Some? (expression_budget 128 a) && Some? (expression_budget 128 b) &&
+  D.scoped [] a && D.scoped [] b && get_sort a = get_sort b &&
+  ((match rewrite a with Some r -> matches r b | None -> false) ||
+   (match rewrite b with Some r -> matches r a | None -> false))
 
-let rec erase (fuel:nat) (a k:expr) : Tot (option expr) (decreases fuel) =
-  if fuel = 0 then None
-  else match store_parts a with
-  | Some (base, j, v) ->
-    if j = k then Some base
-    else (match erase (fuel - 1) base k with
-          | Some b -> Some (store b j v)
-          | None -> None)
-  | None -> None
+(* Only primitive operations are interpreted; rewrite equations are proved. *)
+let faithful (arrays:expr -> GTot (A.arr int int))
+             (value:expr -> GTot int) (truth:expr -> GTot prop) : GTot prop =
+  forall e.
+    match view e with
+    | Read a i -> value e == A.select (arrays a) (value i)
+    | Write a i v -> arrays e == A.store (arrays a) (value i) (value v)
+    | Constant v -> arrays e == A.const_arr (value v)
+    | Equal a b ->
+      (truth e <==> (if get_sort a = array_sort then arrays a == arrays b else value a == value b))
+    | Choose c t u ->
+      value e == (if I.strong_excluded_middle (truth c) then value t else value u)
+    | Integer n -> value e == n
+    | Other -> True
 
-let store_contract (e:expr) : option expr =
-  match store_parts e with
-  | Some (a, k, v) ->
-    if select_parts v = Some (a, k) || constant_parts a = Some v then Some a
-    else (match erase 64 a k with Some base -> Some (store base k v) | None -> None)
-  | None -> None
+let equivalent (arrays:expr -> GTot (A.arr int int))
+               (value:expr -> GTot int) (truth:expr -> GTot prop) (a b:expr) : GTot prop =
+  if get_sort a = array_sort then arrays a == arrays b
+  else if get_sort a = bool_sort then truth a <==> truth b
+  else value a == value b
 
-let expanded (s t:expr) : bool =
-  match select_parts s, A.ite_parts t with
-  | Some (a, k), Some (c, x, y) ->
-    (match store_parts a, A.equality_parts c with
-     | Some (base, j, v), Some (u, w) ->
-       A.same_indices j k u w && x = v && select_parts y = Some (base, k)
-     | _, _ -> false)
-  | _, _ -> false
+val lemma_rewrite (arrays:expr -> GTot (A.arr int int))
+                  (value:expr -> GTot int) (truth:expr -> GTot prop) (e r:expr)
+  : Lemma (requires faithful arrays value truth /\ rewrite e == Some r)
+          (ensures get_sort e == get_sort r /\ equivalent arrays value truth e r)
 
-let swapped (s t:expr) : bool =
-  match store_parts s, store_parts t with
-  | Some (a, k, v), Some (b, j, w) ->
-    (match store_parts a, store_parts b with
-     | Some (base, j', w'), Some (base', k', v') ->
-       base = base' && j = j' && k = k' && v = v' && w = w' && different j k
-     | _, _ -> false)
-  | _, _ -> false
-
-let value_equality (t x y:expr) : bool =
-  get_sort x = N.int_s && get_sort y = N.int_s &&
-  (match A.equality_parts t with Some (u, v) -> A.same_indices x y u v | None -> false)
-
-let stored_equality (a b t:expr) : bool =
-  match store_parts a with
-  | Some (base, k, v) ->
-    base = b &&
-    (match A.equality_parts t with
-     | Some (x, y) ->
-       (select_parts x = Some (base, k) && y = v) ||
-       (select_parts y = Some (base, k) && x = v)
-     | None -> false)
-  | None -> false
-
-let equality_contract (s t:expr) : bool =
-  match A.equality_parts s with
-  | Some (a, b) ->
-    (match constant_parts a, constant_parts b with
-     | Some x, Some y -> value_equality t x y
-     | _, _ -> false) ||
-    stored_equality a b t || stored_equality b a t
-  | None -> false
-
-let directed (s t:expr) : bool =
-  read_contract s = Some t || store_contract s = Some t ||
-  expanded s t || swapped s t || equality_contract s t
-
-let check (s t:expr) : bool =
-  Some? (arguments_budget 512 [s; t]) &&
-  D.scoped [] s && D.scoped [] t && get_sort s = get_sort t &&
-  (directed s t || directed t s)
-
-(* Opaque terms are arbitrary; only primitive Int-array operations are interpreted. *)
-noeq type interpretation = {
-  scalar: expr -> GTot int;
-  array: expr -> int -> GTot int;
-  boolean: expr -> GTot bool;
-}
-
-val number (m:interpretation) (e:expr) : GTot int
-val read (m:interpretation) (a:expr) (k:int) : GTot int
-val truth (m:interpretation) (e:expr) : GTot bool
-
-let same_array (m:interpretation) (a b:expr) : prop =
-  forall (k:int). read m a k == read m b k
-
-let equivalent (m:interpretation) (a b:expr) : prop =
-  get_sort a == get_sort b /\
-  (if get_sort a = N.int_s then number m a == number m b
-   else if get_sort a = int_array then same_array m a b
-   else if get_sort a = bool_sort then truth m a == truth m b
-   else False)
-
-val lemma_literal (m:interpretation) (e:expr) (n:int)
-  : Lemma (requires literal e == Some n) (ensures number m e == n)
-
-val lemma_select (m:interpretation) (e a k:expr)
-  : Lemma (requires select_parts e == Some (a, k))
-          (ensures get_sort e == N.int_s /\ number m e == read m a (number m k))
-
-val lemma_store (m:interpretation) (e a k v:expr) (q:int)
-  : Lemma (requires store_parts e == Some (a, k, v))
-          (ensures get_sort e == int_array /\
-                   read m e q == (if number m k = q then number m v else read m a q))
-
-val lemma_constant (m:interpretation) (e v:expr) (q:int)
-  : Lemma (requires constant_parts e == Some v)
-          (ensures get_sort e == int_array /\ get_sort v == N.int_s /\
-                   read m e q == number m v)
-
-val lemma_ite (m:interpretation) (e c t u:expr)
-  : Lemma (requires A.ite_parts e == Some (c, t, u) /\ get_sort t == N.int_s)
-          (ensures get_sort e == N.int_s /\
-                   number m e == (if truth m c then number m t else number m u))
-
-val lemma_equality (m:interpretation) (e a b:expr)
-  : Lemma (requires A.equality_parts e == Some (a, b))
-          (ensures get_sort e == bool_sort /\
-                   (get_sort a = N.int_s ==> (truth m e <==> number m a == number m b)) /\
-                   (get_sort a = int_array ==> (truth m e <==> same_array m a b)))
-
-val lemma_check (m:interpretation) (a b:expr)
-  : Lemma (requires check a b)
-          (ensures D.scoped [] a /\ D.scoped [] b /\ equivalent m a b)
+val lemma_check (arrays:expr -> GTot (A.arr int int))
+                (value:expr -> GTot int) (truth:expr -> GTot prop) (a b:expr)
+  : Lemma (requires faithful arrays value truth /\ check a b)
+          (ensures equivalent arrays value truth a b)
