@@ -38,6 +38,13 @@ private let lemma_word_atom (number:expr -> GTot int) (w:int) (e:expr)
           (ensures atom_number number e == number e) =
   match e with App f [_] -> (match f.int_params with [_] -> () | _ -> ()) | _ -> ()
 
+private let lemma_word_atom_value (number:expr -> GTot int) (w:int) (e:expr)
+  : Lemma (requires get_sort e == B.bv_sort w)
+          (ensures L.value (L.atom e) (atom_number number) == number e) =
+  lemma_word_atom number w e;
+  assert_norm (L.value (L.atom e) (atom_number number) ==
+               0 + (1 * atom_number number e + 0))
+
 private let lemma_signed_form (number:expr -> GTot int) (truth:expr -> GTot bool)
                               (w:pos) (x:expr)
   : Lemma (requires BV.word_model number truth /\ D.scoped [] x /\
@@ -81,7 +88,9 @@ let rec lemma_word_form (number:expr -> GTot int) (truth:expr -> GTot bool)
              assert (pow2 n <= pow2 z) by (FStar.Tactics.V2.smt_sync' 0 0);
              M.small_mod (number x) (pow2 z);
              lemma_word_form number truth (fuel - 1) x p
-           | _ -> lemma_word_atom number w e)))
+           | _ ->
+             assert (p == L.atom e) by (FStar.Tactics.V2.smt_sync' 1 0);
+             lemma_word_atom_value number w e)))
   | _ -> ()
 
 private let lemma_sign_bit (w:pos) (n:nat{n < pow2 w})
@@ -351,9 +360,12 @@ private let lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bo
     assert (f == R.eq_decl (get_sort x) /\ get_sort x == get_sort y)
       by (FStar.Tactics.V2.smt_sync' 1 0);
     assert (e == R.mk_eq_expr x y) by (FStar.Tactics.V2.smt_sync' 1 0);
+    assert (p == difference left right) by (FStar.Tactics.V2.smt_sync' 1 0);
     lemma_numeric_form number truth x left;
     lemma_numeric_form number truth y right;
     lemma_difference left right (atom_number number);
+    assert (L.value p (atom_number number) == number x - number y)
+      by (FStar.Tactics.V2.smt_sync' 0 0);
     if get_sort x = A.int_s then assert (truth e == (number x = number y))
     else (match get_sort x with
           | SortApp (BvSymbol w) [] ->
@@ -361,7 +373,9 @@ private let lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bo
             assert (get_sort x == B.bv_sort w /\ get_sort y == B.bv_sort w)
               by (FStar.Tactics.V2.smt_sync' 1 0);
             lemma_word_equality number truth w x y
-          | _ -> ())
+          | _ -> ());
+    assert (truth e == (L.value p (atom_number number) = 0))
+      by (FStar.Tactics.V2.smt_sync' 1 0)
   | _ -> ()
 
 private let lemma_impossible_equality (number:expr -> GTot int) (truth:expr -> GTot bool) (e:expr)

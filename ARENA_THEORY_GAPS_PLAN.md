@@ -119,6 +119,16 @@ with four workers on the byte-checked native source mirror, producing a complete
 checked-digest success stamp. The fourteen-row real Pulse replay and publication
 remain pending.
 
+After integrating concurrent arena progress, the production closure grew to 243
+sources and failed in the imported conversion proof before Pulse replay.
+Its singleton-word proof took 388.998 seconds before failing. Explicit singleton
+linear-form normalization and separate equation-form/value links reduced that
+lemma to 876 ms and the equation lemma to 759 ms; the complete Conversion
+implementation passed bounded diagnostics in 29.257 seconds. Interfaces,
+primitive semantics, resource limits and checker guards are unchanged.
+The updated complete production closure and actual acceptance replay still
+require validation; no finite-set acceptance gains have been published.
+
 The broader `finite_set` API suite fails its existing size-regression assertion
 at `src\test\finite_set.cpp:420`. The identical failure was reproduced with the
 untouched pre-milestone binary (`ab0de0b6d5fac4ca8ac67ea7a16bd34aaaa6fb58`);
