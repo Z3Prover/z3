@@ -6,6 +6,7 @@ module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
 module I = Z3.Arith.Integer.Semantics
+module R = Z3.Proof.Clause
 module RM = Z3.Arith.Integer.RewriteModular
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
@@ -48,7 +49,50 @@ let scaled (a b:expr) : bool =
      | None -> false)
   | _, _ -> false
 
-let forward (a b:expr) : bool = shifted a b || scaled a b
+let guarded_test (reversed:bool) (d zero:expr) : expr =
+  if reversed then R.mk_eq_expr zero d else R.mk_eq_expr d zero
+
+let guarded_endpoint (reversed:bool) (n d q zero:expr) : expr =
+  RM.choose (guarded_test reversed d zero) (App DV.quotient_decl [n; zero]) q
+
+let factorization (n d q:expr) : bool =
+  AR.arithmetic_equivalent n (RM.binary true d q) ||
+  (match n with
+   | App f [x; y] ->
+     I.classify f = I.Calculate A.Mul &&
+     ((AR.arithmetic_equivalent x d && AR.arithmetic_equivalent y q) ||
+      (AR.arithmetic_equivalent y d && AR.arithmetic_equivalent x q))
+   | _ -> false)
+
+let guarded_case (reversed:bool) (a b:expr) : bool =
+  match parts a, b with
+  | Some (n, d), App _ [_; App _ [_; zero]; q] ->
+    AR.int_numeral 0 zero && b = guarded_endpoint reversed n d q zero &&
+    factorization n d q
+  | _, _ -> false
+
+let guarded (a b:expr) : bool = guarded_case false a b || guarded_case true a b
+
+let expanded_endpoint (reversed:bool) (n d q zero one negative minus_one sign:expr) : expr =
+  let branch = RM.choose sign (App DV.quotient_decl [q; one])
+                              (App DV.quotient_decl [negative; minus_one]) in
+  guarded_endpoint reversed n d (guarded_endpoint reversed zero d branch zero) zero
+
+let expanded_case (reversed:bool) (a b:expr) : bool =
+  match parts a, b with
+  | Some (n, d),
+    App _ [_; App _ [_; zero]; App _ [_; _; App _ [sign; App _ [q; one]; App _ [negative; minus_one]]]] ->
+    AR.int_numeral 0 zero && AR.int_numeral 1 one &&
+    AR.arithmetic_equivalent minus_one (RM.literal (-1)) &&
+    AR.arithmetic_equivalent negative (RM.binary true (RM.literal (-1)) q) &&
+    DV.sign_guard A.Ge d sign &&
+    b = expanded_endpoint reversed n d q zero one negative minus_one sign &&
+    factorization n d q
+  | _, _ -> false
+
+let expanded (a b:expr) : bool = expanded_case false a b || expanded_case true a b
+
+let forward (a b:expr) : bool = shifted a b || scaled a b || guarded a b || expanded a b
 
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&

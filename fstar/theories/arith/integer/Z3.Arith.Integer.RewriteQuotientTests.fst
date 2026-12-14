@@ -54,3 +54,79 @@ let lemma_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5; 6; 7]);
   assert_norm (L.for_all (fun index -> let a, b = pair index in not (R.check a b))
     [8; 9; 10; 11; 12; 13; 14; 15])
+
+let guarded_pair (index:nat) : expr & expr =
+  let x, y, z = variable "x", variable "y", variable "z" in
+  let plus = binary false in
+  let times = binary true in
+  let equal a b =
+    App { decl_name = "="; domain = [A.int_s; A.int_s]; range = bool_sort;
+          interp = Some op_eq; int_params = [] } [a; b] in
+  let ite = { decl_name = "if"; domain = [bool_sort; A.int_s; A.int_s]; range = A.int_s;
+              interp = Some op_ite; int_params = [] } in
+  let choose c a b = App ite [c; a; b] in
+  let n, d, q =
+    if index = 1 then plus (times (num 2) x) (times (num 2) y), num 2, plus x y
+    else if index = 2 then times (plus x y) z, plus x y, z
+    else if index = 3 then times x y, y, x
+    else times x y, x, y in
+  let source = quotient n d in
+  let guard = equal d (num 0) in
+  let zero_branch = quotient n (num 0) in
+  let target = choose guard zero_branch q in
+  match index with
+  | 0 | 1 | 2 | 3 -> source, target
+  | 4 -> source, choose guard zero_branch (plus q (num 1))
+  | 5 -> source, q
+  | 6 -> source, choose guard (num 0) q
+  | 7 -> source, choose guard (quotient y (num 0)) q
+  | 8 -> source, choose (equal z (num 0)) zero_branch q
+  | 9 -> App { D.quotient_decl with interp = None } [n; d], target
+  | 10 -> source, App { ite with int_params = [1] } [guard; zero_branch; q]
+  | 11 -> source, choose (equal d (num 1)) (quotient n (num 1)) q
+  | 13 -> source, choose (equal (num 0) d) zero_branch q
+  | 14 -> source, choose (equal (num 0) z) zero_branch q
+  | _ -> quotient (times (num (-6)) x) (num (-9)), quotient (times (num 2) x) (num 3)
+
+let lemma_guarded_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = guarded_pair index in R.check a b) [0; 1; 2; 3; 13]);
+  assert_norm (L.for_all (fun index -> let a, b = guarded_pair index in not (R.check a b))
+    [4; 5; 6; 7; 8; 9; 10; 11; 12; 14])
+
+let expanded_pair (index:nat) : expr & expr =
+  let x, y, z = variable "x", variable "y", variable "z" in
+  let times = binary true in
+  let q = if index = 1 then binary false y z else y in
+  let d = if index = 1 then binary false x z else x in
+  let n = if index = 3 then times q d else times d q in
+  let zero, one = num 0, num 1 in
+  let equal a b =
+    App { decl_name = "="; domain = [A.int_s; A.int_s]; range = bool_sort;
+          interp = Some op_eq; int_params = [] } [a; b] in
+  let ite = { decl_name = "if"; domain = [bool_sort; A.int_s; A.int_s]; range = A.int_s;
+              interp = Some op_ite; int_params = [] } in
+  let choose c a b = App ite [c; a; b] in
+  let negate a =
+    App { decl_name = "-"; domain = [A.int_s]; range = A.int_s;
+          interp = Some op_arith_sub; int_params = [] } [a] in
+  let guard = if index = 2 then equal d zero else equal zero d in
+  let sign =
+    App { decl_name = ">="; domain = [A.int_s; A.int_s]; range = bool_sort;
+          interp = Some op_arith_ge; int_params = [] } [d; zero] in
+  let negative = if index = 4 then times (num (-1)) q else negate q in
+  let minus_one = if index = 4 then num (-1) else negate one in
+  let positive_quotient = quotient q (if index = 6 then num 2 else one) in
+  let negative_quotient =
+    quotient (if index = 8 then q else negative) (if index = 7 then one else minus_one) in
+  let branch = choose sign positive_quotient negative_quotient in
+  let inner_guard = if index = 5 then equal zero z else guard in
+  let inner =
+    App (if index = 11 then { ite with int_params = [1] } else ite)
+      [inner_guard; quotient zero zero; branch] in
+  let yes = if index = 10 then zero else quotient (if index = 9 then q else n) zero in
+  quotient n d, choose guard yes inner
+
+let lemma_expanded_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = expanded_pair index in R.check a b) [0; 1; 2; 3; 4]);
+  assert_norm (L.for_all (fun index -> let a, b = expanded_pair index in not (R.check a b))
+    [5; 6; 7; 8; 9; 10; 11])
