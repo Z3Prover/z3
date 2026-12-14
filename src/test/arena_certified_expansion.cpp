@@ -252,6 +252,28 @@ void tst_arena_certified_expansion() {
             expr_ref negative(arith.mk_int(-1), m), three(arith.mk_int(3), m);
             expr_ref length(seq.str.mk_length(x), m), other_length(seq.str.mk_length(y), m);
             expr_ref huge(arith.mk_numeral(rational("2147483648"), true), m);
+            expr_ref two(arith.mk_int(2), m);
+            for (expr* left : {empty.get(), unit.get()})
+                for (expr* right : {empty.get(), unit.get()}) {
+                    expr_ref joined(seq.str.mk_concat(left, right), m);
+                    expr* expected = left == empty.get() ?
+                        (right == empty.get() ? zero.get() : one.get()) :
+                        (right == empty.get() ? one.get() : two.get());
+                    check(sequences, seq.str.mk_length(joined), expected);
+                }
+            for (int exponent : {-2147483647 - 1, -1, 0, 3, 2147483647}) {
+                expr_ref n(arith.mk_int(exponent), m);
+                expr_ref repeated_unit(seq.str.mk_power(unit, n), m);
+                expr_ref repeated_empty(seq.str.mk_power(empty, n), m);
+                check(sequences, seq.str.mk_length(repeated_unit), exponent > 0 ? n.get() : zero.get());
+                check(sequences, seq.str.mk_length(repeated_empty), zero);
+            }
+            expr_ref oversized_power(seq.str.mk_power(unit, huge), m);
+            expr_ref unknown_power(seq.str.mk_power(x, three), m);
+            expr_ref mixed_concat(seq.str.mk_concat(unit, x), m);
+            check(sequences, seq.str.mk_length(oversized_power), nullptr);
+            check(sequences, seq.str.mk_length(unknown_power), nullptr);
+            check(sequences, seq.str.mk_length(mixed_concat), nullptr);
             auto extract = [&](expr* source, expr* offset, expr* count) {
                 expr* args[] = {source, offset, count};
                 return expr_ref(m.mk_app(seq.get_family_id(), OP_SEQ_EXTRACT, 3, args), m);

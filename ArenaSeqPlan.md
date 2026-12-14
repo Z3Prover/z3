@@ -16,6 +16,7 @@ discharge a checker leaf.
 | Seq-10: concat-aware predicates | At least 10 | Prove singleton containment, concat distribution, prefix/suffix cancellation and unit-equality obligations; extend the producer with leading-pair containment. | Complete: 13 new ACCEPT rows and one additional partial producer |
 | Seq-11: length-aware traversal | At least 10 | Prove concat-prefix skipping, reached-unit access, exact-length exhaustion and redundant outer extraction from primitive list bounds. Extend the producer with both redundant-outer-extract schemas. | Complete: 12 new ACCEPT rows and two complete producer schemas |
 | Seq-12: clipped windows and length bounds | At least 10 | Prove numeric window composition, prefix-window clipping/reassembly, shared offset/count skipping, nonpositive length arithmetic and nested-concat length reflection. Extend the producer with own-length and positive-scaled-length exhaustion. | Complete: 10 new ACCEPT rows and four guarded producer schemas |
+| Seq-13: literal content and bounded ground evaluation | 11 | Transport exact Z3 character code points; prove literal/unit conversion, compact powers and lengths, extraction and `at` from primitive list semantics. Extend certified producers with binary empty/unit concat lengths and numeral powers of empty/unit sequences. | Complete: 115/418 ACCEPT; six guarded producer schemas; full matching replay and artifact tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -283,16 +284,51 @@ from approximately 4.3s/7.2s to 0.4s/0.3s without changing proof budgets.
 SVG/GIF/HTML record both the ten checker gains and four guarded producer
 schemas; external columns and all prior frozen history entries are retained.
 
+### Seq-13 evidence
+
+The complete source-matching campaign ACCEPTs eleven new Seq/regex rows:
+r0582-r0583, r0592, r0602, r0606, r0610, r0616-r0617, r0637, r0642 and r0792.
+Coverage increases **104 -> 115/418**, with no lost ACCEPTs or increased pending
+counts across all 1,145 rows against Seq-12 `14e213e99`. Whole-matrix coverage
+is **554 ACCEPT / 587 PARTIAL / 4 unsupported**. Concrete-string equality
+(r0792) is an additional full-replay gain beyond the ten focused target rows.
+
+The **37-source** ground/producer proof closure, **281-source** production
+closure, **33 fixtures**, **1,143 compiled controls** and **2,306 artifact/runtime
+tests** pass. The 50 new controls comprise 26 positives and 24 negatives,
+including code-point boundaries 0/196607, non-BMP characters, malformed metadata,
+wrong targets, open terms and expansion fallback. Exact literal-content transport
+and primitive list meanings justify bounded evaluation of concat, numeral power,
+extraction, `at` and length; no desired rewrite equations are assumed.
+Evaluation is limited to 512 elements and depth 16; unknown pieces retain fallback.
+
+Certified producers add four binary empty/unit concat-length signatures and
+numeral powers of empty/unit sequences, increasing **73 -> 79 guarded schemas**
+without changing the packet ABI. Exponents are representable signed Int32.
+Seq matrix producer coverage is **37 full / 22 partial** rows: r0592 is newly
+partial, not fully certified for arbitrary literal contents, nested compact
+pieces or arbitrary-precision exponents. Regeneration, all **76** provenance
+entries and three native suites pass; **71** hashes are unchanged. Native tests
+check **422** Seq/regex applications and **144** fallbacks. Extraction retains
+1,141 passing cases and four unsupported inputs.
+
+All 87 producer-control propositions and eleven theorem names are preserved.
+Closed `GTot bool` computations prevent `assert_norm` from expanding the reducer
+over abstract local requests; the longest control proof is 1.3 seconds without
+admissions, increased limits or NBE changes. SVG/GIF/HTML show both eleven
+checker ACCEPTs and six producer schemas; progress-snapshot tests run after
+the refresh. Frozen history and external columns remain unchanged.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
-| Length arithmetic and in-bounds element access | Seq-12 adds nested-concat length endpoints, primitive subtraction/negation and bounded sign/product reasoning. Add literal/conditional length normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
+| Length arithmetic and in-bounds element access | Seq-13 adds bounded literal/compact ground length evaluation. Extend beyond these budgets and add conditional length normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
 | Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
-| Remaining concat normalization and literal folding | Reassociation and empty-concat flattening are checked by Seq-8; literal folding still needs String code-point transport and ordering evidence. |
+| Remaining concat normalization and literal folding | Seq-13 adds exact String code-point transport and bounded fully ground folding. Add partial literal coalescing among unknown concat pieces (r0587), general producer literal packets and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
 | First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
-| Sequence equality and compact ground utilities | Seq-10 checks unit injectivity and one-vs-two-unit contradictions. Add general endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion using the checked length/literal foundation. |
+| Sequence equality and compact ground utilities | Seq-13 adds concrete-string equality via checked literal/unit presentations and bounded expansion. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |

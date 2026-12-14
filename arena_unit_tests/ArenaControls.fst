@@ -33,6 +33,7 @@ module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
 module WindowSequence = ArenaSequenceWindowTests
+module GroundSequence = ArenaSequenceGroundTests
 module Field = ArenaFiniteFieldTermTests
 
 let truth : expr = App {
@@ -55,7 +56,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 9600 && I.v index < 9656) {
+  if (I.v index >= 9700 && I.v index < 9750) {
+    GroundSequence.run index
+  } else if (I.v index >= 9600 && I.v index < 9656) {
     WindowSequence.run index
   } else if (I.v index >= 9500 && I.v index < 9512) {
     Field.run index
