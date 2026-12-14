@@ -54,8 +54,10 @@ The first artifact audit also caught seven increased PARTIAL leaf counts:
 transport tags 200-202 collided with datatype schema tags. Sequence/regex
 transport now reserves 400-416, with direct equality-context regression controls.
 The final matching replay preserves every previously accepted row and every
-existing pending count; no baseline is raised. Published history is retained
-unchanged, with only the validated Seq-7 milestone added.
+existing pending count; no baseline is raised. Historical branch snapshots
+are retained unchanged, including the concurrent datatype-producer milestone.
+A separate full replay records their merged state rather than rewriting either
+branch's evidence. Sequence implementation checkpoint: `e6057ae18`.
 The final artifact/runtime suite passes 1,682 tests with four unsupported-input
 skips; reporting, history and external-adapter tests also pass.
 

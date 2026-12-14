@@ -73,6 +73,7 @@
     X(arena_certified_expansion) \
     X(arena_certified_finite_set) \
     X(arena_certified_array) \
+    X(arena_certified_datatype) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \

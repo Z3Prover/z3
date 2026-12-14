@@ -63,6 +63,9 @@ Keep a ledger of delivered rows and explicit restrictions below.
    five-source implementation/test closure, checks retained source/artifact
    hashes, and carries their original tool provenance forward. Never use that
    mode to hide a shared-protocol or other-producer change.
+   A-1 and DT-1 use independent private ABIs. Select `--array-only` or
+   `--datatype-only` respectively; retain all other producers with their exact
+   hashes and preceding complete metadata/tool provenance.
 4. Build only required native targets incrementally with CMake/Ninja and a bounded
    multicore budget. Run the changed theory's native suite and focused certified
    producer tests, including proof-enabled execution, malformed metadata,
@@ -89,6 +92,7 @@ Keep a ledger of delivered rows and explicit restrictions below.
 |---|---|---|
 | FS-1 | Complete | Fourteen schemas certified and recorded in the report and producer-only round `finite-set-fs1-14`. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Integrated native source `878d94d8c` passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. Historical replay cells are preserved. |
 | A-1 | Complete | Thirteen new producer schemas: four fully covered constant/identity rows and nine explicitly partial Bool/Int-indexed rows. Three-source F* interface/implementation/test closure verified with strict warnings and the pinned checkout Z3 5.4.2; real Custard extraction retains the exact other producers, including finite sets. Native evidence: 82 direct and canonical public checks, 36 unsupported fallbacks, both proof modes, distinct multi-store composition and rollback; certified integration also passed. Producer-only round `array-a1-13` preserves all historical checker measurements. |
+| DT-1 | Complete | All eleven datatype schemas are certified with a private tagged-product checker, including native symbolic-recognizer canonicalization. Constructor/accessor association, sort/arity signatures, selected fields and resource limits are reflected explicitly. Wrong-constructor accessors and unsafe multi-constructor update projections retain native fallback. Three-source F* closure passed with strict warnings on four ready workers in 20.49 seconds; real Custard extraction retains the other producers unchanged. Native evidence: 56 direct/canonical public checks, 18 rejection controls and two native canonicalizations in both proof modes, including zero-, two- and three-field mixed/recursive products. Shared certified integration passed. Producer-only round `datatype-dt1-11` preserves all historical checker measurements. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
 
 The broader `finite_set` API suite fails its existing size-regression assertion
