@@ -7,6 +7,7 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module I = Z3.Arith.Integer.Semantics
 module RM = Z3.Arith.Integer.RewriteModular
 module RQ = Z3.Arith.Integer.RewriteQuotient
 module M = FStar.Math.Lemmas
@@ -27,6 +28,60 @@ let lemma_unit_remainder (x k r:int)
 let lemma_self_numeric (x:int)
   : Lemma (requires x <> 0) (ensures x / x == 1 /\ x % x == 0) = ()
 #pop-options
+
+let lemma_divisible_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl) (x:expr) (k:pos)
+  : Lemma (requires D.scoped [] (App f [x]) /\ I.classify f == I.Divisible k)
+          (ensures T.truth s bc model other (App f [x]) ==
+                   (AR.integer s bc model other [] (T.empty_environment (S.signature s)) x % k = 0)) =
+  let rho = T.empty_environment (S.signature s) in
+  AR.lemma_application s bc model other [] rho f [x];
+  let v : V.value base (S.signature s) A.int_s = T.evaluate_at s bc model other [] rho x in
+  assert_norm (T.evaluate_arguments_at s bc model other [] rho [x] [A.int_s] == [v]);
+  T.lemma_truth_boolean s bc (I.number s model.T.integers v % k = 0)
+
+let lemma_divisibility (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    divisibility a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match a, b with
+  | App f [x], App g [App h [y; d]; zero] ->
+    (match I.classify f with
+     | I.Divisible k ->
+       lemma_divisible_at s bc model other f x k;
+       AR.lemma_int_numeral s bc model other [] rho k d;
+       AR.lemma_int_numeral s bc model other [] rho 0 zero;
+       DV.lemma_remainder_at s bc model other [] rho h y d;
+       AR.lemma_integer_equality s bc model other [] rho (App h [y; d]) zero;
+       T.lemma_equality_at s bc model other [] rho (App h [y; d]) zero;
+       T.lemma_boolean_equality_at s bc model other [] rho a b;
+       T.lemma_equality_at s bc model other [] rho a b
+     | _ -> ())
+  | _ -> ()
+
+let lemma_negative_operand (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (scope:list sort) (rho:V.environment base (S.signature s) scope) (e x:expr)
+  : Lemma (requires D.scoped scope e /\ negative_operand e == Some x)
+          (ensures D.scoped scope x /\ get_sort x == A.int_s /\ get_sort e == A.int_s /\
+                   AR.integer s bc model other scope rho e == -AR.integer s bc model other scope rho x) =
+  match e with
+  | App f [y] ->
+    (match f.domain with
+     | [t] ->
+       V.lemma_sort_eq (get_sort y) t;
+       AR.lemma_application s bc model other scope rho f [y];
+       let v = T.evaluate_at s bc model other scope rho y in
+       assert_norm (T.evaluate_arguments_at s bc model other scope rho [y] [A.int_s] == [v]);
+       assert_norm (I.numbers s model.T.integers [A.int_s] [v] ==
+                    [I.number s model.T.integers v]);
+       assert_norm (I.calculate A.Sub [I.number s model.T.integers v] ==
+                    -(I.number s model.T.integers v))
+     | _ -> ())
+  | _ -> AR.lemma_negated_operand s bc model other scope rho e x
 
 let lemma_signed_remainder (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -54,7 +109,7 @@ let lemma_signed_remainder (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bool
       | _ ->
         let remainder = App DV.remainder_decl [x; d] in
         if k > 0 then ()
-        else AR.lemma_negated_operand s bc model other [] rho b remainder;
+        else lemma_negative_operand s bc model other [] rho b remainder;
         DV.lemma_classify_canonical ();
         DV.lemma_remainder_at s bc model other [] rho DV.remainder_decl x d);
     AR.lemma_integer_equality s bc model other [] rho a b
@@ -70,6 +125,38 @@ let lemma_modulo_idempotent (x k r:int)
     assert (r % k == r % (-k));
     M.lemma_mod_mod r x (-k))
 #pop-options
+
+let lemma_remainder_lowering (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    remainder_lowering a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match a with
+  | App f [x; d] ->
+    DV.lemma_signed_remainder_at s bc model other [] rho f x d;
+    let modulo = App DV.remainder_decl [x; d] in
+    if AR.int_numeral 0 d && b = modulo then (
+      AR.lemma_int_numeral s bc model other [] rho 0 d;
+      DV.lemma_signed_remainder_zero_at s bc model other [] rho f x d)
+    else (
+      match b with
+      | App g [guard; yes; no] ->
+        assert (D.scoped_args [] [guard; yes; no]);
+        assert (D.scoped_args [] [yes; no]);
+        assert (D.scoped_args [] [no]);
+        lemma_negative_operand s bc model other [] rho no modulo;
+        DV.lemma_classify_canonical ();
+        DV.lemma_remainder_at s bc model other [] rho DV.remainder_decl x d;
+        DV.lemma_sign_guard s bc model other [] rho A.Ge d guard;
+        assert_norm (T.classify (T.ite_decl A.int_s) == T.Choice A.int_s);
+        T.lemma_choice_at s bc model other [] rho g guard yes no;
+        let nd = AR.integer s bc model other [] rho d in
+        if nd = 0 then DV.lemma_signed_remainder_zero_at s bc model other [] rho f x d
+        else if nd < 0 then AR.lemma_integer_equality s bc model other [] rho a no
+        else AR.lemma_integer_equality s bc model other [] rho a yes
+      | _ -> ())
+  | _ -> ()
 
 let lemma_modulo_upper (x k limit:int)
   : Lemma (requires k <> 0 /\ (if k > 0 then k else -k) <= limit)
@@ -246,8 +333,12 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if signed_remainder a b then lemma_signed_remainder s bc model other a b
+  if divisibility a b then lemma_divisibility s bc model other a b
+  else if divisibility b a then lemma_divisibility s bc model other b a
+  else if signed_remainder a b then lemma_signed_remainder s bc model other a b
   else if signed_remainder b a then lemma_signed_remainder s bc model other b a
+  else if remainder_lowering a b then lemma_remainder_lowering s bc model other a b
+  else if remainder_lowering b a then lemma_remainder_lowering s bc model other b a
   else if upper_bound a b then lemma_upper_bound s bc model other a b
   else if upper_bound b a then lemma_upper_bound s bc model other b a
   else if RQ.check a b then RQ.lemma_check s bc model other a b

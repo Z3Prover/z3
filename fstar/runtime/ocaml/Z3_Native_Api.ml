@@ -20,6 +20,7 @@ type operator =
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
   | Rem
   | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
+  | Divisible
 
 type sort_view =
   | Base of string
@@ -316,6 +317,23 @@ let view_datatypes roots =
   in
   visit [] [] roots
 
+(* Indexed divisibility has public kind OP_INTERNAL. Identify its canonical
+   declaration through the constructor, not the printed name. *)
+let canonical_divisibility_index c d app =
+  if Z3native.get_domain_size c d = 1 &&
+     Z3native.get_app_num_args c app = 1 &&
+     Z3native.get_decl_num_parameters c d = 1 &&
+     Z3enums.parameter_kind_of_int (Z3native.get_decl_parameter_kind c d 0) = Z3enums.PARAMETER_INT &&
+     Z3enums.sort_kind_of_int (Z3native.get_sort_kind c (Z3native.get_domain c d 0)) = Z3enums.INT_SORT &&
+     Z3enums.sort_kind_of_int (Z3native.get_sort_kind c (Z3native.get_range c d)) = Z3enums.BOOL_SORT
+  then
+    let k = Z.extract (Z.of_int (Z3native.get_decl_int_parameter c d 0)) 0 32 in
+    let numeral = Z3native.mk_numeral c (Z.to_string k) (Z3native.mk_int_sort c) in
+    let probe = Z3native.mk_divides c numeral (Z3native.get_app_arg c app 0) in
+    let expected = Z3native.get_app_decl c (Z3native.to_app c probe) in
+    if Z3native.get_func_decl_id c d = Z3native.get_func_decl_id c expected then Some k else None
+  else None
+
 let view_expression a =
   let c = ctx a in
   match Z3enums.ast_kind_of_int (Z3native.get_ast_kind c a) with
@@ -336,7 +354,10 @@ let view_expression a =
       let d = Z3native.get_app_decl c app in
       let id = Z.of_int (Z3native.get_func_decl_id c d) in
       let native_kind = Z3native.get_decl_kind c d in
-      let op = match Z3enums.decl_kind_of_int native_kind with
+      let kind = Z3enums.decl_kind_of_int native_kind in
+      let divisor = if kind = Z3enums.OP_INTERNAL then canonical_divisibility_index c d app else None in
+      let op = match kind with
+        | Z3enums.OP_INTERNAL when Option.is_some divisor -> Divisible
         | Z3enums.OP_INTERNAL ->
             (match symbol c (Z3native.get_decl_name c d) with
              | "bvnego" -> Bvnego | "bvsdivo" -> Bvsdivo
@@ -360,6 +381,7 @@ let view_expression a =
                  Z3native.get_bv_sort_size c (Z3native.get_domain c d i) <> width) [0; 1]
             then fail "Malformed native internal bit-vector division";
             [Z.of_int width]
+        | Divisible -> (match divisor with Some k -> [k] | None -> fail "Missing native divisibility index")
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
           Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 | Int2bv ->

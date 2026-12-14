@@ -1,14 +1,13 @@
 module Z3.Semantics.Agreement
 
-(* G2 first slice (PROTOTYPE, branch fstar-typed-root-prototype-20261030; not
-   in the checker manifest, no route, no executable change).
+(* Typed-root agreement for the production Boolean and integer layers.
 
    The first two Sorted layers, Z3.Arith.Integer.Semantics and Z3.Semantics.Core (now
-   ghost specifications; their executable classifiers stay Tot and
-   unchanged), are instantiated over the ONE typed root carrier family
+   ghost specifications; their executable classifiers stay Tot), are
+   instantiated over the ONE typed root carrier family
    `TR.carrier u` with the root Boolean carrier, the identity integer carrier
    and the GHOST scalar equality `TR.decide (x == y)`. For EVERY model `i` of
-   the corrected root contract (TR.root_model, R1-R6) over EVERY checked
+   the corrected root contract (TR.root_model, R1-R7) over EVERY checked
    schema, the Sorted application built on top of `i` is proved EQUAL to
    `i.application`, operator by operator, and hence the Sorted evaluation
    equals the root evaluation for every scoped expression.
@@ -78,12 +77,14 @@ let int_op (op:I.operation) : TR.theory_op =
   | I.Numeral n -> TR.Numeral TR.int_s n 1
   | I.Calculate o -> TR.Arith TR.int_s o
   | I.Compare r -> TR.Compare TR.int_s r
+  | I.Divisible k -> TR.IntDivisible k
   | I.Other -> TR.Other
 
 (* The Int operations of the root classification. *)
 let int_part (op:TR.theory_op) : TR.theory_op =
   match op with
   | TR.Numeral s _ _ | TR.Arith s _ | TR.Compare s _ -> if s = TR.int_s then op else TR.Other
+  | TR.IntDivisible _ -> op
   | _ -> TR.Other
 
 (* Int is never a datatype of a checked schema (S.valid). *)

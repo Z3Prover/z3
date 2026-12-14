@@ -1,14 +1,13 @@
 module Z3.Semantics.Agreement
 
-(* G2 first slice (PROTOTYPE, branch fstar-typed-root-prototype-20261030; not
-   in the checker manifest, no route, no executable change).
+(* Typed-root agreement for the production Boolean and integer layers.
 
    The first two Sorted layers, Z3.Arith.Integer.Semantics and Z3.Semantics.Core (now
-   ghost specifications; their executable classifiers stay Tot and
-   unchanged), are instantiated over the ONE typed root carrier family
+   ghost specifications; their executable classifiers stay Tot), are
+   instantiated over the ONE typed root carrier family
    `TR.carrier u` with the root Boolean carrier, the identity integer carrier
    and the GHOST scalar equality `TR.decide (x == y)`. For EVERY model `i` of
-   the corrected root contract (TR.root_model, R1-R6) over EVERY checked
+   the corrected root contract (TR.root_model, R1-R7) over EVERY checked
    schema, the Sorted application built on top of `i` is proved EQUAL to
    `i.application`, operator by operator, and hence the Sorted evaluation
    equals the root evaluation for every scoped expression.
@@ -226,6 +225,18 @@ let lemma_compare_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
     lemma_bool_ext sch (i.V.application f [x; y]) (I.compare r (TR.int_of sch x) (TR.int_of sch y))
   | _ -> ()
 
+let lemma_divisible_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch) (k:pos)
+                         (f:func_decl) (xs:TR.targuments u sch f.domain)
+  : Lemma (requires TR.root_model u sch i /\ T.Other? (T.classify f) /\ I.classify f == I.Divisible k)
+          (ensures sapp u sch i f xs == i.V.application f xs) =
+  lemma_integer_classify sch f;
+  match xs with
+  | [x] ->
+    lemma_number sch x;
+    TR.law_int_divisible i f k x;
+    lemma_bool_ext sch (i.V.application f [x]) (TR.int_of sch x % k = 0)
+  | _ -> ()
+
 let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
                         (f:func_decl) (xs:TR.targuments u sch f.domain)
   : Lemma (requires TR.root_model u sch i /\ T.Other? (T.classify f))
@@ -234,6 +245,7 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
   | I.Numeral n -> lemma_numeral_layer u sch i n f xs
   | I.Calculate o -> lemma_calculate_layer u sch i o f xs
   | I.Compare r -> lemma_compare_layer u sch i r f xs
+  | I.Divisible k -> lemma_divisible_layer u sch i k f xs
   | I.Other -> lemma_datatype_layer u sch i f xs
 
 (* Core layer (Z3.Semantics.Core.application), one lemma per operation class. *)

@@ -1,7 +1,6 @@
 module Z3.Semantics.Model
 
-(* G1 typed-root PROTOTYPE (branch fstar-typed-root-prototype-20261030, not production,
-   not in the checker manifest, no executable checker or route change).
+(* Constructible typed-root semantics used by the production proof checker.
 
    A constructible typed carrier family and one standard ghost interpretation
    over the production sort-indexed value framework (Z3.Datatype.Value trees,
@@ -44,6 +43,9 @@ module Z3.Semantics.Model
    divisor, Int div and mod (the canonical SMT-LIB declarations, with a
    nonzero divisor: Euclidean division, the quotient x / y and the
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
+   divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
+   choice at zero, not assigning a numeric zero), positive-index Int divisibility
+   (the integer operand's Euclidean remainder modulo the index is zero),
    to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
@@ -59,15 +61,16 @@ module Z3.Semantics.Model
    Contract (corrected): `root_model` = R1 quantifiers, R2 operators (single
    definitional source `interpreted`), R3 lambdas, R4 constructors, R5
    recognizers (constructor identity, via S.find_recognizer), R6 matched
-   accessors (exact field, via S.find_accessor; unmatched selectors stay free).
+   accessors (exact field, via S.find_accessor; unmatched selectors stay free),
+   R7 rem/mod zero coherence.
    Kernels use the NAMED laws (the law_ and lemma_eval_ lemmas), proved for
    EVERY model of root_model, never the definition of `interpreted` or `standard`.
 
    L1 `lemma_standard_root`: `standard u sch uf` satisfies root_model for EVERY
    u and uf over every checked schema (constructibility). The STANDARD (SMT)
    meaning is claimed only for `supported` schemas and expressions passing
-   `supported_expression`; both are pure executable checks that no production
-   route enforces in G1. Built-in sort symbols are imported structurally;
+   `supported_expression`; both are pure executable checks.
+   Built-in sort symbols are imported structurally;
    BaseSort identities never acquire interpreted meaning from their names. *)
 
 open Z3.Ast.Syntax
@@ -246,7 +249,7 @@ type targuments (u:uninterpreted) (sch:S.checked_schema) (ts:list sort) =
 
 (* Every remaining choice of a model, with NO constraint: uninterpreted
    symbols, every operator outside the interpreted set below (including
-   integer div/mod, n-ary distinct, BV/FF/Seq/FP operators), real division by
+   integer div/mod at zero, n-ary distinct, BV/FF/Seq/FP operators), real division by
    zero, ill-matched datatype selectors, and select/store/lambda (and every
    other non-connective operator) at an array sort mentioning a datatype.
    `=` and `ite` at such a placeholder sort are NOT free: they are
@@ -302,6 +305,7 @@ type theory_op =
   | Store : list sort -> sort -> theory_op
   | Other
   | IntRem
+  | IntDivisible : pos -> theory_op
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -322,6 +326,9 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   | Divide -> f.domain = [real_s; real_s] && f.range = real_s && not (V.datatype_sort sigma real_s)
   | IntDiv | IntMod | IntRem ->
     f.domain = [int_s; int_s] && f.range = int_s && f.int_params = [] &&
+    not (V.datatype_sort sigma int_s)
+  | IntDivisible k ->
+    f.domain = [int_s] && f.range = bool_sort && f.int_params = [k] &&
     not (V.datatype_sort sigma int_s)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
               not (V.datatype_sort sigma int_s)
@@ -376,11 +383,16 @@ let canonical_int_division (f:func_decl) (remainder:bool) : bool =
   f.domain = [int_s; int_s] && f.range = int_s && f.int_params = []
 
 (* Z3 rem has the divisor's sign, not truncating-division semantics.
-   The extended root contract constrains only nonzero divisors; it does not
-   yet equate rem x 0 and mod x 0. *)
+   At zero, R7 shares modulo's arbitrary choice. *)
 let canonical_int_rem (f:func_decl) : bool =
   f.decl_name = "rem" && f.interp = Some IDV.op_rem &&
   f.domain = [int_s; int_s] && f.range = int_s && f.int_params = []
+
+let divisibility_parameter (f:func_decl) : option pos =
+  if f.decl_name = "divisible" && f.interp = Some op_divisible &&
+     f.domain = [int_s] && f.range = bool_sort then
+    (match f.int_params with [k] -> if k > 0 && k <= 4294967295 then Some k else None | _ -> None)
+  else None
 
 (* Numerals, arithmetic, to_real and comparisons. Nullary policy (G2
    preparation, a deliberate change of the root class): a nullary canonical
@@ -414,6 +426,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
+  else if s = bool_sort && f.domain = [int_s] && not (V.datatype_sort sigma int_s) then
+    (match divisibility_parameter f with Some k -> IntDivisible k | None -> Other)
   else if f.domain = [real_s] && f.int_params = [] && not (V.datatype_sort sigma real_s) then
     if s = int_s && not (V.datatype_sort sigma int_s) &&
        f.decl_name = "to_int" && f.interp = Some op_to_int then ToInt
@@ -589,6 +603,10 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
        if b = 0 then None
        else Some (make #u #sigma int_s (if b < 0 then -(a % b) else a % b))
      | _ -> FStar.Pervasives.false_elim ())
+  | IntDivisible k ->
+    (match xs with
+     | [x] -> Some (boolean sch (scalar #u #sigma int_s x % k = 0))
+     | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
      | [x] -> Some (make #u #sigma real_s (of_int (scalar #u #sigma int_s x)))
@@ -622,12 +640,18 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
      | _ -> FStar.Pervasives.false_elim ())
   | Other -> None
 
+let modulo_alias (f:func_decl)
+  : g:func_decl{g.domain == f.domain /\ g.range == f.range} =
+  { f with decl_name = "mod"; interp = Some Z3.Ast.Tags.op_mod }
+
 let theory_application (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
                        (f:func_decl) (xs:targuments u sch f.domain)
   : GTot (tvalue u sch f.range) =
   match interpreted u sch f xs with
   | Some v -> v
-  | None -> uf.apply f xs
+  | None ->
+    if classify (S.signature sch) f = IntRem then uf.apply (modulo_alias f) xs
+    else uf.apply f xs
 
 (* Truth of a tree: the Boolean scalar true. *)
 let holds (#u:uninterpreted) (v:V.tree (carrier u)) : prop =
@@ -855,10 +879,25 @@ let accessor_at (u:uninterpreted) (sch:S.checked_schema) (i:interp u sch) (f:fun
 let accessor_law (u:uninterpreted) (sch:S.checked_schema) (i:interp u sch) : prop =
   forall (f:func_decl). accessor_at u sch i f
 
-(* The corrected root contract: R1-R6, one joint interpretation. *)
+(* R7: signed remainder at zero shares modulo's arbitrary, argument-dependent
+   value. Neither operation is assigned a numeric value at zero. *)
+let remainder_zero_case (u:uninterpreted) (sch:S.checked_schema) (i:interp u sch)
+                        (f:func_decl) (xs:targuments u sch f.domain) : prop =
+  match classify (S.signature sch) f with
+  | IntRem ->
+    (match xs with
+     | [x; y] -> scalar #u #(S.signature sch) int_s y == 0 ==>
+         i.application f xs == i.application (modulo_alias f) xs
+     | _ -> True)
+  | _ -> True
+
+let remainder_zero_law (u:uninterpreted) (sch:S.checked_schema) (i:interp u sch) : prop =
+  forall (f:func_decl) (xs:targuments u sch f.domain). remainder_zero_case u sch i f xs
+
+(* The corrected root contract: R1-R7, one joint interpretation. *)
 let root_model (u:uninterpreted) (sch:S.checked_schema) (i:interp u sch) : prop =
   quantifier_laws u sch i /\ operator_law u sch i /\ lambda_law u sch i /\ constructor_law u sch i /\
-  recognizer_law u sch i /\ accessor_law u sch i
+  recognizer_law u sch i /\ accessor_law u sch i /\ remainder_zero_law u sch i
 
 (* ---------------------------------------------------------------------- *)
 (* L1: the standard model satisfies the root contract, for EVERY choice of  *)
@@ -895,6 +934,14 @@ val lemma_exists_case (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch
 
 val lemma_quantifier_laws (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
   : Lemma (quantifier_laws u sch (standard u sch uf))
+
+val lemma_int_rem_alias (sch:S.checked_schema) (f:func_decl)
+  : Lemma (requires classify (S.signature sch) f == IntRem)
+          (ensures canonical_int_rem f /\ classify (S.signature sch) (modulo_alias f) == IntMod /\
+                   not (datatype_kind f) /\ not (datatype_kind (modulo_alias f)))
+
+val lemma_remainder_zero_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
+  : Lemma (remainder_zero_law u sch (standard u sch uf))
 
 val lemma_operator_law (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch)
   : Lemma (operator_law u sch (standard u sch uf))
@@ -938,6 +985,7 @@ val lemma_eval_free_choice (u:uninterpreted) (sch:S.checked_schema) (uf:symbols 
                            (scope:list sort) (rho:V.environment (carrier u) (S.signature sch) scope)
                            (f:func_decl) (args:list expr)
   : Lemma (requires D.scoped scope (App f args) /\ not (datatype_kind f) /\
+                    classify (S.signature sch) f <> IntRem /\
                     None? (interpreted u sch f
                       (V.evaluate_args (S.signature sch) (standard u sch uf) scope rho args f.domain)))
           (ensures V.evaluate (S.signature sch) (standard u sch uf) scope rho (App f args) ==
@@ -1156,6 +1204,16 @@ val law_int_rem (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:f
                    (if int_of sch y < 0 then -(int_of sch x % int_of sch y)
                     else int_of sch x % int_of sch y))
 
+val law_int_rem_zero (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                    (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntRem /\ int_of sch y == 0)
+          (ensures i.application f [x; y] == i.application (modulo_alias f) [x; y])
+
+val law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                      (f:func_decl) (k:pos) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
+          (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0))
+
 val law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == ToReal)
@@ -1273,6 +1331,11 @@ val lemma_standard_int_divide_by_zero (u:uninterpreted) (sch:S.checked_schema) (
   : Lemma (requires (classify (S.signature sch) f == IntDiv \/ classify (S.signature sch) f == IntMod) /\
                     int_of sch y == 0)
           (ensures (standard u sch uf).application f [x; y] == uf.apply f [x; y])
+
+val lemma_standard_int_rem_by_zero (u:uninterpreted) (sch:S.checked_schema) (uf:symbols u sch) (f:func_decl)
+                                   (x y:tvalue u sch int_s)
+  : Lemma (requires classify (S.signature sch) f == IntRem /\ int_of sch y == 0)
+          (ensures (standard u sch uf).application f [x; y] == uf.apply (modulo_alias f) [x; y])
 
 val law_recognizer (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                    (f:func_decl{Some? (S.find_recognizer f sch.cases)})

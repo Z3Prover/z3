@@ -711,6 +711,10 @@ let pz_body : expr = eq (iadd x0 zero) x0
 let p1_body : expr = eq (iadd x0 one) x0
 let forall_int (body:expr) : expr = Quantifier Forall_k [int_s] bool_sort body
 
+#push-options "--using_facts_from 'Prims' --fuel 0 --ifuel 0"
+let lemma_integer_add_zero (n:int) : Lemma (n + 0 == n) = ()
+#pop-options
+
 (* forall x:Int. x + 0 = x  is true *)
 let forall_plus_zero (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u scope)
   : Lemma (D.scoped scope (forall_int pz_body) /\ bool_v (ev u i scope rho (forall_int pz_body)) == true) =
@@ -734,7 +738,7 @@ let forall_plus_zero (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env
         int_v sum;
         == { } int_v vx + int_v vz;
         == { } int_v v + 0;
-        == { } int_v v;
+        == { lemma_integer_add_zero (int_v v) } int_v v;
       };
       int_ext sum v;
       ev_eq u i (int_s :: scope) rho' (iadd x0 zero) x0
@@ -1660,6 +1664,57 @@ let int_signed_remainder_classes ()
 (* Numeral limits: only op_num_rational [n; d] with d > 0 (and d = 1 at Int)
    is a numeral law. A zero or negative denominator, or an Int numeral with
    d <> 1, is NOT given a standard meaning: it is a free symbol. *)
+let remainder_zero_symbols (u:TR.uninterpreted) (k:int) : TR.symbols u sch = {
+  TR.apply = (fun f xs ->
+    match TR.classify sigma f with
+    | TR.IntMod ->
+      (match xs with
+       | [x; _] -> TR.make #u #sigma int_s (TR.int_of sch x + k)
+       | _ -> FStar.Pervasives.false_elim ())
+    | _ ->
+      if f.range = int_s then TR.make #u #sigma int_s 99
+      else S.value_inhabitant sch (TR.default_value u) f.range);
+  TR.lambda = (fun bound t _ -> S.value_inhabitant sch (TR.default_value u) (ArraySort bound t));
+}
+
+let remainder_zero_value (u:TR.uninterpreted) (k n:int) : Lemma
+    (TR.root_model u sch (TR.standard u sch (remainder_zero_symbols u k)) /\
+     (TR.standard u sch (remainder_zero_symbols u k)).V.application TR.irem_decl
+       [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] ==
+       TR.make #u #sigma int_s (n + k) /\
+     (TR.standard u sch (remainder_zero_symbols u k)).V.application TR.idiv_decl
+       [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] ==
+       TR.make #u #sigma int_s 99) =
+  TR.lemma_standard_root u sch (remainder_zero_symbols u k);
+  TR.lemma_classify_irem sch;
+  TR.lemma_classify_imod sch;
+  TR.lemma_classify_idiv sch;
+  TR.lemma_standard_int_rem_by_zero u sch (remainder_zero_symbols u k) TR.irem_decl
+    (TR.make #u #sigma int_s n) (TR.make #u #sigma int_s 0);
+  TR.lemma_standard_int_divide_by_zero u sch (remainder_zero_symbols u k) TR.idiv_decl
+    (TR.make #u #sigma int_s n) (TR.make #u #sigma int_s 0);
+  assert_norm (TR.modulo_alias TR.irem_decl == TR.imod_decl);
+  assert_norm ((remainder_zero_symbols u k).TR.apply TR.imod_decl
+    [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] == TR.make #u #sigma int_s (n + k));
+  assert_norm ((remainder_zero_symbols u k).TR.apply TR.idiv_decl
+    [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] == TR.make #u #sigma int_s 99)
+
+let indexed_divisibility_standard (u:TR.uninterpreted) (uf:TR.symbols u sch) (n:int)
+  : Lemma (let i = TR.standard u sch uf in
+           let f = mk "divisible" op_divisible [int_s] bool_sort [3] in
+           TR.root_model u sch i /\
+           TR.truth sch (i.V.application f [TR.make #u #sigma int_s n]) ==
+           (TR.int_of sch (i.V.application TR.imod_decl
+             [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 3]) = 0)) =
+  let i = TR.standard u sch uf in
+  let f = mk "divisible" op_divisible [int_s] bool_sort [3] in
+  TR.lemma_standard_root u sch uf;
+  assert_norm (TR.classify sigma f == TR.IntDivisible 3);
+  TR.lemma_classify_imod sch;
+  TR.law_int_divisible i f 3 (TR.make #u #sigma int_s n);
+  TR.law_int_mod i TR.imod_decl
+    (TR.make #u #sigma int_s n) (TR.make #u #sigma int_s 3)
+
 let numeral_limits ()
   : Lemma (TR.classify sigma (mk "num" op_num_rational [] real_s [1; 0]) == TR.Other /\
            TR.classify sigma (mk "num" op_num_rational [] real_s [1; -2]) == TR.Other /\

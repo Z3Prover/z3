@@ -393,13 +393,21 @@ let lemma_compare (u:TR.uninterpreted) (pick:func_decl -> bool) (scope:list sort
                     TR.classify (S.signature PT.core_schema) f == TR.Compare TR.int_s r)
           (ensures rtruth u pick scope rho (App f [a; b]) ==
                    TR.icompare r (rint u pick scope rho a) (rint u pick scope rho b)) =
+  assert (f.domain == [TR.int_s; TR.int_s] /\ f.range == bool_sort /\
+          get_sort a == TR.int_s /\ get_sort b == TR.int_s /\
+          D.scoped scope a /\ D.scoped scope b);
   let sigma = S.signature PT.core_schema in
   let i = model u pick in
   lemma_model u pick;
   TR.lemma_not_registered PT.core_schema f;
   TR.lemma_eval_application i scope rho f [a; b];
-  let xs = V.evaluate_args sigma i scope rho [a; b] f.domain in
-  TR.lemma_operator i f xs
+  let x = V.evaluate sigma i scope rho a in
+  let y = V.evaluate sigma i scope rho b in
+  match r with
+  | Z3.Arith.Linear.Syntax.Le -> TR.law_int_le i f x y
+  | Z3.Arith.Linear.Syntax.Lt -> TR.law_int_lt i f x y
+  | Z3.Arith.Linear.Syntax.Ge -> TR.law_int_ge i f x y
+  | Z3.Arith.Linear.Syntax.Gt -> TR.law_int_gt i f x y
 
 let lemma_integer_pair (u:TR.uninterpreted)
                        (x y:TR.tvalue u PT.core_schema TR.int_s)
