@@ -24,6 +24,7 @@ module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
 module DV = ArenaBvDivisionTests
+module BVAcceptance = ArenaBvAcceptanceTests
 module A = ArenaArithTests
 module Quotient = ArenaQuotientTests
 module AS = Z3.Arith.Linear.Syntax
@@ -33,6 +34,8 @@ module Algebra = ArenaSequenceAlgebraTests
 module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
+module WindowSequence = ArenaSequenceWindowTests
+module GroundSequence = ArenaSequenceGroundTests
 module Field = ArenaFiniteFieldTermTests
 
 let truth : expr = App {
@@ -55,8 +58,14 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 9500 && I.v index < 9512) {
+  if (I.v index >= 9700 && I.v index < 9750) {
+    GroundSequence.run index
+  } else if (I.v index >= 9600 && I.v index < 9656) {
+    WindowSequence.run index
+  } else if (I.v index >= 9500 && I.v index < 9512) {
     Field.run index
+  } else if (I.v index >= 20000 && I.v index < 20300) {
+    BVAcceptance.run index
   } else if (I.v index >= 6000 && I.v index < 6032) {
     let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
     let offset = if I.v index < 6016 then 6000 else 6016;
@@ -1038,11 +1047,11 @@ fn run (index:I.t)
       ArenaReplay.check (Rewrite a b) a b
     }
     2220 -> {
-      let a, b = E.wide_pair 65;
+      let a, b = E.wide_pair 4096;
       ArenaReplay.check (Rewrite a b) a b
     }
     2221 -> {
-      let a, b = E.wide_pair 257;
+      let a, b = E.wide_pair 4097;
       ArenaReplay.check (Rewrite a b) a b
     }
     2222 -> {

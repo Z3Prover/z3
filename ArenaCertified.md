@@ -59,6 +59,37 @@ Remaining measured hotspots are `extended_binary_six_sound` (222.063 s) and
 `extended_comparison_bindings` (95.471 s); they need further explicit proof
 decomposition rather than larger SMT limits.
 
+**2026-12-14 second four-branch integration (`bf9a128d7`).** This round
+integrates `arena1` at `6d251b087`, `arena2` at `8626d5784`, `arena3` at
+`6289227dc`, and `arena4` at `b4ad9c4d4`. The complete 58-source producer
+closure passed in 45.40 s; genuine full C/provenance regeneration passed in
+39.17 s. All 78 producer/artifact hashes and all 342 replay/checker source
+hashes matched canonical native files and committed Git bytes, rather than
+Windows CRLF substitutes.
+
+The metadata-gated native build completed all 19 steps, and seven affected
+native suites passed in 0.23 s. The complete 295-source production closure
+passed in 193.03 s; an additional complete 231-source theory/test closure
+(34 sources outside production) passed in 1281.53 s. All 42 static/theory
+fixtures passed, with the subsequently corrected main fixture reverified.
+The fresh 1145-row replay passed in 376.51 s with **595 ACCEPT, 546 PARTIAL,
+4 unsupported, and zero REJECT**: 45 more ACCEPTs than the preceding full
+integration campaign. All 2595 runtime/harness tests passed with 4 skips.
+Independent compiled controls passed all 1394 main, 25 finite-field,
+8 finite-set, 191 BV and 16 array checks, totaling **1634 controls**.
+Round 93 preserves all 92 previous measured round records unchanged.
+
+Two explicit modular-idempotence proof steps fixed the finite-field
+`lemma_difference_sem` timeout: 92.975 s before timing out, versus a fresh
+isolated successful verification in 1.826 s, followed by the complete
+production gate. This is not a successful-before speed comparison.
+Contracts, applicability guards and production resource limits are unchanged.
+Main control registration now rejects overlapping IDs atomically; BV, field
+and sequence controls retain disjoint IDs. Runtime concat boundary fixtures
+now check acceptance at 4096 bits and rejection at 4097 bits, matching the
+new proven scoped checker. The narrower equality checker's independent
+257-bit rejection test remains intact.
+
 ## Table of contents
 
 - [Proof progress](#proof-progress)
@@ -98,6 +129,8 @@ decomposition rather than larger SMT limits.
     - [Seq-9: scalar-result checking and extraction containment](#seq-9-scalar-result-checking-and-extraction-containment)
     - [Seq-10: concat-aware predicates and certified leading containment](#seq-10-concat-aware-predicates-and-certified-leading-containment)
     - [Seq-11: length-aware traversal and certified outer extracts](#seq-11-length-aware-traversal-and-certified-outer-extracts)
+    - [Seq-12: clipped windows and length bounds](#seq-12-clipped-windows-and-length-bounds)
+    - [Seq-13: literal content and bounded ground evaluation](#seq-13-literal-content-and-bounded-ground-evaluation)
     - [F* compilation checkpoint](#f-compilation-checkpoint)
     - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
@@ -513,9 +546,16 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
+
+Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
+Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -1069,7 +1109,7 @@ For Certified ticks, retain these additional producer/checker restrictions:
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | Unary ADD or MUL application reduces to its sole operand | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | SUCCESS | 89.313 | SUCCESS | 924.318 | N/A | — |
 | Unary SUB application reduces to its sole operand | ✓ | ✓ | — | — | UNAVAILABLE | N/A | — | N/A | — | N/A | — |
-| Binary `x+0=0+x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | SUCCESS | 87.267 | SUCCESS | 887.148 | N/A | — |
+| Binary `x+0=0+x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | SUCCESS | 87.267 | SUCCESS | 887.148 | N/A | — |
 | Binary `x−0=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 87.198 | SUCCESS | 107.683 | N/A | — |
 | Binary `x×1=1×x=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 88.163 | SUCCESS | 122.070 | N/A | — |
 | Binary `x×0=0×x=0` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | SUCCESS | 91.227 | SUCCESS | 92.197 | N/A | — |
@@ -1081,8 +1121,8 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | General numeral ADD, MUL, SUB and NEG evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | SUCCESS | 94.196 | SUCCESS | 106.128 | N/A | — |
 | Negation lowers to multiplication by `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 96.136 | SUCCESS | 115.461 | N/A | — |
 | A normalized coefficient `ALL`, with `w>1`, renders as unary NEG | — | ✓ | partial | ✓ | ACCEPT 0; 0.007 | SUCCESS | 87.731 | SUCCESS | 98.880 | N/A | — |
-| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
-| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
+| ADD/MUL flattening at the first child, both arities at least two; legacy requires `flat` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | SUCCESS | 84.959 | SUCCESS | 93.137 | N/A | — |
+| ADD/MUL flattening at other operand positions; legacy requires `flat` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 87.158 | SUCCESS | 97.726 | N/A | — |
 | Additive numeral accumulation and modular wraparound, including separated/nested constants | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | SUCCESS | 86.008 | SUCCESS | 94.351 | N/A | — |
 | Multiplicative numeral accumulation modulo `2^w` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | FAILURE | 87.684 | SUCCESS | 98.168 | N/A | — |
 | `c×(d×x)` combines the coefficients, including with legacy `flat=false` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 88.782 | SUCCESS | 92.559 | N/A | — |
@@ -2152,6 +2192,99 @@ General prefix-window reassembly, arbitrary length-bound analysis, literal
 transport, typed `nth`/`nth_i`, and unconstrained `nth_u` remain separate gaps.
 The proved binary traversal patterns do not certify those algorithms.
 
+#### Seq-12: clipped windows and length bounds
+
+The full source-matching replay ACCEPTs **ten new Seq/regex rows**:
+r0590, r0609, r0612, r0618, r0622, r0624-r0625, r0631, r0633 and r0643.
+Coverage increases **94 -> 104/418**; whole-matrix coverage is
+**543 ACCEPT / 598 PARTIAL / 4 unsupported**. No prior ACCEPT is lost and no
+pending count increases against published Seq-11 `aa12b9361`.
+The focused preflight discharges all **25 original native rewrite leaves**.
+`Z3.Seq.WindowDispatch` proves clipped numeric window
+composition, prefix-window access, leading-unit clipping, prefix reassembly,
+shared offset/count skipping and nonpositive length arithmetic from primitive
+list/integer meanings. The scalar extension preserves both the existing
+one-level length endpoint and the flattened-concat endpoint. Requested-prefix
+bounds do not imply source bounds: the access proof explicitly handles
+truncated/empty sources. No equation constrains `nth_u`.
+
+The producer adds four guarded schemas, increasing **69 -> 73 schemas**:
+
+| Rewrite | Guard and scope |
+|---|---|
+| `extract(s,len(s),n) = empty` | Arbitrary source and signed requested count |
+| `at(s,len(s)) = empty` | Arbitrary source |
+| `extract(s,c*len(s),n) = empty` | Positive representable Int32 numeral `c`, either binary operand order |
+| `at(s,c*len(s)) = empty` | Same coefficient/operand guard |
+
+The packet ABI is unchanged. Faithfulness uses only primitive numeral,
+length and multiplication meanings, never an assumed out-of-bounds result.
+Row r0612 gains **partial** producer coverage: arbitrary flattened products
+and arbitrary-precision coefficients are not covered. The real full generator,
+native adapter tests and all **76** exact-byte provenance entries pass; **72**
+entries are unchanged, and the changed entries are Bounds' interface,
+implementation/tests and the generated sequence C file. The direct suite checks
+**366** Seq/regex applications and **132** fallback controls; all three affected
+native suites and the SMT/Python/help smoke checks pass.
+
+The complete **42-source** window/producer test closure, **279-source**
+production closure and all **32 fixtures** pass strict verification.
+All **1,093 compiled controls** pass, including **32 positive/24 negative**
+new window controls and regressions preserving both length endpoints.
+The Linux artifact/runtime audit passes **2,256 tests**; deferred progress
+snapshot tests run after refreshing the measured history. External columns
+and frozen historical entries remain unchanged. The SVG/GIF/HTML milestone
+labels explicitly show both the **ten ACCEPTs and four producer schemas**;
+row r0612 gains a partial-producer marker, not a full producer tick.
+
+New proof helpers reduce measured numeric-composition and shared-offset checks
+from approximately 4.3s/7.2s to 0.4s/0.3s, and prefix reassembly from 7.1s to
+1.4s, without relaxed budgets or altered NBE settings. These are local proof
+check timings, not solver-performance measurements. Publication targets
+`arena4`; the existing arena-only Pages publisher is not an arena4 deployment.
+
+#### Seq-13: literal content and bounded ground evaluation
+
+The complete source-matching campaign adds **eleven Seq/regex ACCEPT rows**:
+r0582-r0583, r0592, r0602, r0606, r0610, r0616-r0617, r0637, r0642
+and r0792. Coverage increases **104 -> 115/418**; whole-matrix coverage is
+**554 ACCEPT / 587 PARTIAL / 4 unsupported**. No prior ACCEPTs are lost and
+no pending counts increase across all 1,145 rows against Seq-12 `14e213e99`.
+The focused preflight validates all eleven native leaves for the ten target
+rows; full replay additionally closes concrete-string equality (r0792).
+`Z3.Seq.GroundDispatch` uses exact Z3 character code points,
+canonical character expressions and primitive list meanings, not assumed
+rewrite equations. Its bounded evaluator handles literal/unit conversion,
+concat, numeral power, extraction, `at` and exact length. Expansion is limited
+to 512 elements and depth 16; unknown sequence pieces retain fallback.
+Literal coalescing among unknown concat pieces (r0587) remains pending.
+
+All 26 positive and 24 negative classifier controls pass, including the
+0/196607 character boundaries, non-BMP characters, invalid metadata,
+wrong targets, open terms and expansion limits. The complete 37-source
+ground/producer proof closure passes with eight workers. The full campaign
+verifies **281 production sources**, **33 fixtures** and **1,143 compiled
+controls**; **2,306 artifact/runtime tests** pass. Certified producers add
+**six guarded schemas**, increasing **73 -> 79**: four binary empty/unit
+concat-length signatures and numeral powers of
+empty/unit sequences, preserving the packet ABI and signed-Int32 exponent
+limits. This is only partial producer coverage for r0592: general literal
+contents, nested compact pieces and arbitrary-precision exponents are not
+reflected by the fixed producer packet. Seq producer matrix coverage is
+**37 full / 22 partial** rows. Real regeneration and all **76** provenance
+entries pass; **71** hashes remain unchanged. Three affected native suites
+pass, including **422** Seq/regex applications and **144** fallback controls.
+Native extraction retains 1,141 passing cases and four unsupported inputs.
+
+The producer controls retain all 87 propositions and eleven theorem names.
+Closed Boolean computations avoid expanding every reducer branch over
+abstract local request variables during `assert_norm`: the longest control
+proof is 1.3 seconds, without admissions, increased limits or NBE changes.
+The SVG/GIF/HTML milestone labels show both **eleven ACCEPTs and six producer
+schemas**, retaining all frozen historical frames and external-result columns.
+Progress-snapshot tests run after refreshing the measured history. Publication
+targets `arena4`; the arena-only Pages publisher is not dispatched.
+
 #### F* compilation checkpoint
 
 The BV-only Pulse facade `Z3.Checker.BvRewrite` preserves the existing
@@ -2979,6 +3112,28 @@ The broader `finite_set` API size-regression assertion also fails in the untouch
 pre-milestone binary; see `ARENA_THEORY_GAPS_PLAN.md`. The latest merged round
 refreshes independent Pulse replay; external/Lean cells retain their historical
 measurements.
+
+**FS-2 certified producer:** Ten further rows now have generated producer
+coverage. Range intersection, range membership and range size support symbolic,
+unbounded Int bounds. Empty/singleton size, singleton equality, unary map and
+filter laws currently require Int elements; maps are Int-to-Int arrays and
+predicates are Int-to-Bool arrays. These seven restricted rows remain `partial`.
+Map distributes only over union; filters distribute over union, intersection
+and difference. Other carriers and unsupported signatures retain fallback.
+The private classifier checks sort identities, arity, parameters and child
+links; the shared Protocol ABI and retained producers are unchanged.
+
+The size proof constructs a finite interval by fresh insertions and proves
+its exact membership and cardinality inductively using `FStar.FiniteSet.Base`.
+It does not assume the rewrite's range-length formula as an endpoint equation.
+The complete seven-source implementation/test closure and real Custard
+extraction pass; shape/semantic separation reduces the former 10.7-second
+combined set proof to 1.2/3.2-second steps and a zero-fuel wrapper.
+Native validation passes 178 direct and canonical public applications,
+52 fallbacks, both proof modes, rollback and negative/reversed/singleton range
+size cases. All ten actual report fixtures pass on the arena path; fifteen
+generator/provenance controls pass. This producer-only evidence does not
+change any historical Pulse, Carcara, sea or repository Lean result.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 

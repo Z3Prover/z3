@@ -24,6 +24,17 @@ let nonpositive (n child:node) =
   (numeral n && I.lte n.number I.zero) || (negated n child && I.lte I.zero child.number)
 let empty_plan (r:plan) = r.kind = 309ul
 let selects (r:plan) (n:node) = r.kind = 1ul && r.result = n.id
+let source_length (p:request) (n:node) =
+  valid_id n && unary n 91ul && n.sort_tag = 1ul && n.width = 0ul &&
+  n.arg0 = p.left.id
+let past_end (p:request) =
+  p.right.width = 0ul &&
+  (source_length p p.right ||
+   (binary p.right 3ul && valid_id p.right0 && valid_id p.right1 &&
+    p.right.arg0 = p.right0.id && p.right.arg1 = p.right1.id &&
+    p.right0.width = 0ul && p.right1.width = 0ul &&
+    ((numeral p.right0 && I.gt p.right0.number I.zero && source_length p p.right1) ||
+     (source_length p p.right0 && numeral p.right1 && I.gt p.right1.number I.zero))))
 let covers_extract (p:request) =
   p.left.op = 100ul && p.left.arity = 3ul && p.left.parameters = 0ul &&
   same_sort p.factor p.left && valid_id p.atom && p.atom.sort_tag = 1ul &&
@@ -40,7 +51,7 @@ let checked (p:request) (r:plan) =
      p.source.arg2 = p.third.id && p.third.sort_tag = 1ul &&
      (((empty_seq p.left || negative p.right p.right0 ||
         nonpositive p.third p.bound ||
-        (unit p.left && positive p.right p.right0)) && empty_plan r) ||
+        (unit p.left && positive p.right p.right0) || past_end p) && empty_plan r) ||
       (is_zero p.right p.right0 &&
        ((unary p.third 91ul && p.third.arg0 = p.left.id) ||
         (unit p.left && positive p.third p.bound) ||
@@ -48,7 +59,7 @@ let checked (p:request) (r:plan) =
    else if p.source.op = 101ul then
      p.source.arity = 2ul && same_sort p.left p.source &&
      (((empty_seq p.left || negative p.right p.right0 ||
-        (unit p.left && positive p.right p.right0)) && empty_plan r) ||
+        (unit p.left && positive p.right p.right0) || past_end p) && empty_plan r) ||
       (unit p.left && is_zero p.right p.right0 && selects r p.left))
    else if p.source.op = 102ul || p.source.op = 103ul then
      p.source.arity = 2ul && unit p.left && is_zero p.right p.right0 &&
@@ -83,7 +94,14 @@ let faithful (#a:Type) (p:request) (v:U.t -> GTot (list a))
      p.left.arg0 = p.factor.id /\ p.left.arg1 = p.atom.id ==>
      v p.left.id == Q.extract (v p.factor.id) (n p.atom.id) (n p.left.arg2)) /\
   (unary p.third 91ul /\ p.third.arg0 = p.factor.id ==>
-     n p.third.id = Q.len (v p.factor.id))
+     n p.third.id = Q.len (v p.factor.id)) /\
+  (source_length p p.right ==> n p.right.id = Q.len (v p.left.id)) /\
+  (source_length p p.right0 ==> n p.right0.id = Q.len (v p.left.id)) /\
+  (source_length p p.right1 ==> n p.right1.id = Q.len (v p.left.id)) /\
+  (numeral p.right0 ==> n p.right0.id = I.v p.right0.number) /\
+  (numeral p.right1 ==> n p.right1.id = I.v p.right1.number) /\
+  (binary p.right 3ul /\ p.right.arg0 = p.right0.id /\ p.right.arg1 = p.right1.id ==>
+     n p.right.id = n p.right0.id * n p.right1.id)
 
 let source_seq (#a:Type) (p:request) (v:U.t -> GTot (list a))
                (n:U.t -> GTot int) : GTot (list a) =

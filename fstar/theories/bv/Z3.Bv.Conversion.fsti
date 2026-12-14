@@ -249,6 +249,34 @@ let cast_product (a b:expr) : bool =
      | _, _ -> false)
   | _, _ -> false
 
+let upper_bound (w:pos) (e:expr) : int =
+  match B.numeral e with
+  | Some (q, n) -> if q = w then n else pow2 w - 1
+  | None ->
+    (match B.concat_parts e with
+     | Some c ->
+       (match B.numeral c.left with
+        | Some (q, n) ->
+          if c.left_width + c.right_width = w && q = c.left_width
+          then (n + 1) * pow2 c.right_width - 1 else pow2 w - 1
+        | None -> pow2 w - 1)
+     | None ->
+       (match extension e with
+        | Some (q, false, n, _) -> if q = w then pow2 n - 1 else pow2 w - 1
+        | _ -> pow2 w - 1))
+
+let nonwrapping_binary (a b:expr) : bool =
+  match to_integer a, b with
+  | Some (false, w, App f [x; y]), App _ [u; v] ->
+    to_integer u = Some (false, w, x) && to_integer v = Some (false, w, y) &&
+    (match L.classify f [x; y], int_operation b with
+     | Some (q, L.Add), Some (A.Add, _) ->
+       q = w && upper_bound w x + upper_bound w y < pow2 w
+     | Some (q, L.Mul), Some (A.Mul, _) ->
+       q = w && upper_bound w x * upper_bound w y < pow2 w
+     | _, _ -> false)
+  | _, _ -> false
+
 let check (a b:expr) : bool =
   if not (Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
           D.scoped [] a && D.scoped [] b && get_sort a = get_sort b)
@@ -261,6 +289,7 @@ let check (a b:expr) : bool =
      | Some p, Some q -> L.zero w (difference p q)
      | _, _ -> false))
   | SortApp IntSymbol [] ->
+    nonwrapping_binary a b || nonwrapping_binary b a ||
     (match integer_form 64 a, integer_form 64 b with
      | Some p, Some q -> same_form p q
      | _, _ -> false)
