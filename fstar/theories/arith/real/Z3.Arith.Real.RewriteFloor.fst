@@ -3,6 +3,7 @@ module Z3.Arith.Real.RewriteFloor
 #set-options "--z3rlimit 10 --fuel 1 --ifuel 0"
 
 open FStar.Real
+module M = FStar.Math.Lemmas
 
 let lemma_integer (n:int) : Lemma (floor_interval (of_int n) n) = ()
 
@@ -28,3 +29,9 @@ let lemma_rational (n:int) (d:pos) (k:int)
   assert ((of_int n /. of_int d) *. of_int d == of_int n);
   assert (of_int (d * k) == of_int d *. of_int k);
   assert (of_int (d * (k + 1)) == of_int d *. of_int (k + 1))
+
+let lemma_quotient (n:int) (d:pos)
+  : Lemma (floor_interval (of_int n /. of_int d) (n / d)) =
+  M.lemma_div_mod n d;
+  M.lemma_mod_lt n d;
+  lemma_rational n d (n / d)

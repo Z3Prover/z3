@@ -2517,8 +2517,8 @@ publish a measured coverage gain.
 
 | Continuation checkpoint | Remaining families / evidence boundary | Status |
 |---|---|---|
-| C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Focused replay ACCEPT; 193 production dependencies and all 251 runtime controls pass. Whole-matrix measurement pending. |
-| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: first transport `to_int`/`is_int`/`abs` faithfully, then prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Standalone floor core verified; transport and dispatch integration next. |
+| C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Standalone floor and polynomial-integrality cores verified; transport and dispatch integration next. |
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Pending. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
@@ -2533,20 +2533,34 @@ Int-to-Real embeddings. The typed bridge reuses the existing cast-coherence
 lemma; numerical equality is converted to typed equality in a small separate
 proof, and existing bound-shape facts are explicitly supplied at their use
 site. The changed mathematical proofs verify with fresh SMT at limits no
-higher than 10. Actual native row **203** replays as **ACCEPT**, with all
+higher than 10. Actual native row **203** initially replays as **ACCEPT**, with
 **193 production dependencies**, **251 runtime controls** and four scheduler
-regressions passing. Wrong factors, uninterpreted/parameterized declarations
+regressions passing. After the concurrent BV/sequence merge, the focused
+campaign at `ba5c85850` verifies **215 production sources**, **18 fixture
+modules** and all **329 runtime controls**; rows **105, 106 and 203** all
+**ACCEPT**. The rebuilt `arena_certified_expansion` suite passes, including
+84 certified arithmetic applications and 48 native-fallback controls.
+Wrong factors, uninterpreted/parameterized declarations
 and unjustified same-sort casts have refusal fixtures. This focused campaign
 does not update the complete matrix or claim new certified producers.
 
 The C2 proof-core checkpoint adds
 `fstar\theories\arith\real\Z3.Arith.Real.RewriteFloor.fsti/.fst`.
 It proves floor-interval uniqueness, cancellation on integer embeddings,
-translation by any integer, and signed rational floor bounds with a positive
-denominator. Interface and implementation verify with fresh SMT state at
+translation by any integer, signed rational floor bounds with a positive
+denominator, and agreement with Euclidean integer division by a positive
+divisor. Interface and implementation verify with fresh SMT state at
 resource limit 10, without new axioms or admissions. This is a standalone
 mathematical core, not yet a primitive-model bridge or checker acceptance
 claim; no matrix cell or measured count changes.
+
+`fstar\theories\arith\Z3.Arith.RewriteIntegral.fsti/.fst` adds a
+computable guard for Int-sorted polynomial factors and constructs a ghost
+integer witness for their sum of products. The theorem preserves signed
+coefficients and repeated factors; opaque Real factors do not pass the
+guard. Interface and implementation verify with fresh SMT at resource
+limit 10, without new axioms or admissions. This supplies an integrality
+prerequisite, not a new `is_int` rewrite acceptance claim.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,

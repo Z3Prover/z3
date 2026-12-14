@@ -24,3 +24,6 @@ val lemma_translation (x:real) (n k:int)
 val lemma_rational (n:int) (d:pos) (k:int)
   : Lemma (requires d * k <= n /\ n < d * (k + 1))
           (ensures floor_interval (of_int n /. of_int d) k)
+
+val lemma_quotient (n:int) (d:pos)
+  : Lemma (floor_interval (of_int n /. of_int d) (n / d))
