@@ -501,7 +501,8 @@ def register():
     CASES[850]['engine'] = 'legacy'
     # These representative instances must use the generated producer, not
     # silently succeed through the native fallback of a broader matrix row.
-    for row in (584, 588, 851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
+    for row in (584, 588, 607, 608, 614, 615, 638, 639, 640, 641, 650,
+                851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
                 874, 875, 877, 879, 880, 881, 882, 883):
         CASES[row]['engine'] = 'certified'
     # The concat rule intentionally retains the lifted sequence ITEs beneath

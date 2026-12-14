@@ -44,7 +44,9 @@ let lemma_boolean_regex_producers () : Lemma True =
   assert_norm ((S.reduce (demorgan 94ul)).kind = 307ul /\
                (S.reduce (demorgan 94ul)).opcode = 95ul);
   assert_norm ((S.reduce (demorgan 95ul)).kind = 307ul /\
-               (S.reduce (demorgan 95ul)).opcode = 94ul);
+               (S.reduce (demorgan 95ul)).opcode = 94ul)
+
+let lemma_difference_xor_constants () : Lemma True =
   let difference = binary 97ul in
   assert_norm ((S.reduce difference).kind = 308ul);
   assert_norm (not (S.checked difference { (S.reduce difference) with second = 1ul }));
@@ -53,7 +55,9 @@ let lemma_boolean_regex_producers () : Lemma True =
   assert_norm ((S.reduce (none_right (binary 99ul))).result = 1ul);
   let full = all_left (binary 99ul) in
   assert_norm ((S.reduce full).kind = 305ul /\ (S.reduce full).operand = 2ul);
-  assert_norm (not (S.checked full { (S.reduce full) with operand = 1ul }));
+  assert_norm (not (S.checked full { (S.reduce full) with operand = 1ul }))
+
+let lemma_xor_complements_order () : Lemma True =
   let p = binary 99ul in
   let both = { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = 4ul };
                      right = { p.right with op = 96ul; arity = 1ul; arg0 = 5ul };
@@ -65,7 +69,9 @@ let lemma_boolean_regex_producers () : Lemma True =
                         left = p.right; right = p.left } in
   assert_norm ((S.reduce ordered).kind = 306ul /\ (S.reduce ordered).operand = 1ul /\
                (S.reduce ordered).second = 2ul);
-  assert_norm ((S.reduce p).kind = 0ul);
+  assert_norm ((S.reduce p).kind = 0ul)
+
+let lemma_demorgan_controls () : Lemma True =
   let d = demorgan 94ul in
   assert_norm (not (S.checked d { (S.reduce d) with opcode = 94ul }));
   assert_norm ((S.reduce { d with atom = { d.atom with width = 21ul } }).kind = 0ul);
@@ -82,7 +88,9 @@ let lemma_regex_producers () : Lemma True =
   assert_norm ((S.reduce (all_right (binary 95ul))).result = 1ul);
   assert_norm ((S.reduce (none_left (binary 95ul))).result = 1ul);
   assert_norm ((S.reduce (none_right (binary 95ul))).result = 2ul);
-  assert_norm ((S.reduce (self (binary 95ul))).result = 1ul);
+  assert_norm ((S.reduce (self (binary 95ul))).result = 1ul)
+
+let lemma_complement_difference_producers () : Lemma True =
   assert_norm ((S.reduce (none_left (unary 96ul))).kind = 304ul);
   assert_norm ((S.reduce (none_left (unary 96ul))).number = I.one);
   assert_norm ((S.reduce (all_left (unary 96ul))).kind = 304ul /\
@@ -126,12 +134,17 @@ let lemma_rejection_controls () : Lemma True =
   assert_norm ((S.reduce { p with left = { p.left with id = 4294967295ul } }).kind = 0ul);
   assert_norm ((S.reduce { p with source = { p.source with arg0 = 8ul } }).kind = 0ul);
   assert_norm ((S.reduce { p with source = { p.source with arg1 = 8ul } }).kind = 0ul);
-  assert_norm ((S.reduce { p with source = { p.source with arity = 3ul } }).kind = 0ul);
+  assert_norm ((S.reduce { p with source = { p.source with arity = 3ul } }).kind = 0ul)
+
+let lemma_sort_controls () : Lemma True =
+  let p = none_left (binary 94ul) in
   assert_norm ((S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul);
   assert_norm ((S.reduce { p with left = { p.left with sort_tag = 5ul } }).kind = 0ul);
   assert_norm ((S.reduce { p with left = { p.left with width = 21ul } }).kind = 0ul);
   assert_norm ((S.reduce { p with right = { p.right with width = 21ul } }).kind = 0ul);
-  assert_norm ((S.reduce { p with left = { p.left with arity = 1ul } }).kind = 0ul);
+  assert_norm ((S.reduce { p with left = { p.left with arity = 1ul } }).kind = 0ul)
+
+let lemma_fallback_controls () : Lemma True =
   assert_norm ((S.reduce (binary 94ul)).kind = 0ul);
   assert_norm ((S.reduce (binary 95ul)).kind = 0ul);
   assert_norm ((S.reduce (binary 98ul)).kind = 0ul);

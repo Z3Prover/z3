@@ -261,6 +261,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
 | Seq-2: certified regex Boolean algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 188 (+5/-0) | 1 (+0/-0) | 13 (+4/-0) |
+| Seq-3: certified extraction and access boundaries | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 194 (+6/-0) | 1 (+0/-0) | 18 (+5/-0) |
 
 ###### Arithmetic certification by round
 
@@ -306,8 +307,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-2: certified regex Boolean algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-3: certified extraction and access boundaries | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Ten new F*-verified regex Boolean schemas; 150 direct Seq/regex applications and 38 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
+**Latest round:** Twelve new F*-verified boundary schemas (40 cumulative Seq/regex schemas); 210 direct applications and 64 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1544,6 +1546,52 @@ selected fixtures use the certified engine and pass extraction. The **27**
 progress/history/parallel-verification tests pass (one optional browser skip).
 No new independent Pulse/external replay is claimed.
 
+Batch **Seq-3** adds **12 schemas**, bringing the cumulative total to **40**.
+`Z3.Arena.Seq.Bounds` reuses `Z3.Seq.Semantics`' concrete list interpretation,
+guided by `StrFuns.lean` and generic word semantics. Its complete local proof
+closure includes the implementation behind the sequence semantics interface.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| S06 | Extract from empty sequence returns empty | r0607 | F* producer |
+| S07 | Extract at a negative numeral offset returns empty | r0608 | F* producer |
+| S08 | Extract with nonpositive numeral length returns empty | r0608 | F* producer |
+| S09 | `extract(s,0,len(s)) = s` | r0614 | F* producer |
+| S10 | Extract unit at zero with positive numeral length returns unit | r0615 | F* producer |
+| S11 | Extract unit beyond its end returns empty | r0611 | F* producer |
+| S12 | Access empty sequence with `at` returns empty | r0638, r0639 | F* producer |
+| S13 | `at` at a negative numeral index returns empty | r0640 | F* producer |
+| S14 | `at(unit(x),0) = unit(x)` | r0641 | F* producer |
+| S15 | `at` on unit at a positive numeral index returns empty | r0649 | F* producer |
+| S16 | `nth(unit(x),0) = x` | r0650 | F* producer |
+| S17 | `nth_i(unit(x),0) = x` | r0650 | F* producer |
+
+`lemma_sequence_sound` proves list equality for extraction/`at`;
+`lemma_access_sound` proves that accepted element accesses are in range and
+return the advertised element. Neither theorem chooses values for undefined
+accesses. Canonical numeral and parsed unary-minus views have separate checked
+child bindings and faithful integer meanings; no negation/truncation overflow
+is used. The existing request's `bound` slot carries the extraction length's
+child, without changing the shared ABI. Opaque element sorts retain canonical
+sort IDs, so matching does not conflate distinct unknown sorts.
+
+The eleven affected matrix rows gain **six full and five partial** cells.
+Numeral-sign rows retain partial coverage for unsupported literal views;
+upper-bound/traversal rows cover only units, not general length analysis.
+The full-window matcher checks that the length belongs to the same sequence;
+empty extraction still succeeds when a different sequence supplies the length.
+
+**Seq-3 validation:** dependency-scheduled strict verification of all **10**
+local sources, real Custard-C regeneration, and the affected
+`arena_certified_expansion`, `arena_seq_rewriter`, `arena_rewriter` suites pass.
+The direct suite checks **210** Seq/regex applications and **64** fallbacks,
+including String, integer sequences and opaque-element access, both proof modes,
+rollback, oversized literals and out-of-bounds `nth`. All **nine** selected
+certified boundary fixtures pass. Splitting the existing large computational
+fixtures reduced a measured focused proof pass from **198.01s to 62.80s** before
+the signed-literal extension; those timings are not a solver performance claim.
+Independent Pulse/external replay remains unchanged.
+
 #### Certification stages
 
 The next run consists of four bounded batches. Publish each stage only after
@@ -1555,7 +1603,7 @@ and arity domains are covered.
 | Stage | Planned schemas | Status | Scope and proof foundation |
 |---|---:|---|---|
 | Seq-2 | 10 | Complete | Complementary union/intersection, both De Morgan laws, binary difference lowering, and XOR self/empty/full/double-complement/ordered-commutativity laws. Extend the existing pointwise Boolean interpretation; follow `SeqRewriter.lean` and `SmartXor.lean`. |
-| Seq-3 | 12 | Pending | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
+| Seq-3 | 12 | Complete | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
 | Seq-4 | 12 | Pending | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
 | Seq-5 | 14 | Pending | Empty/epsilon regex concatenation and elementary star/plus/option laws. Use full language semantics, not pointwise Boolean substitution; reuse the existing F* regex semantic lemmas with `SmartConcat.lean` and `SmartStar.lean` as guidance. |
 
@@ -1617,15 +1665,15 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Extract from map becomes map of extracted input | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — |
 | `extract(mapi(f,k,s),i,n) = mapi(f,k+i,extract(s,i,n))` | ✓ | — | — | — | PARTIAL 2; 0.371 | N/A | — | N/A | — |
 | Concrete-string extraction at nonnegative numeral offset and positive numeral length, clipped at string end | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
-| Extract from empty sequence becomes `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
-| Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.090 | N/A | — | N/A | — |
+| Extract from empty sequence becomes `ε` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
+| Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | partial | — | PARTIAL 1; 0.090 | N/A | — | N/A | — |
 | Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — |
 | Numeral offset at or beyond concrete-string length gives `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
-| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | — | — | — | PARTIAL 3; 0.506 | N/A | — | N/A | — |
+| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | — | PARTIAL 3; 0.506 | N/A | — | N/A | — |
 | Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | — | — | PARTIAL 1; 0.093 | N/A | — | N/A | — |
 | `extract(s,i,1)` becomes retained `at(s,i)` form | ✓ | — | — | — | PARTIAL 1; 0.090 | N/A | — | N/A | — |
-| `extract(s,0,len(s)) = s` | ✓ | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
-| `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — |
+| `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
+| `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | partial | — | PARTIAL 1; 0.087 | N/A | — | N/A | — |
 | Numeral extraction from compact ground concat slices pieces without expanding powers | ✓ | — | — | — | PARTIAL 2; 0.190 | N/A | — | N/A | — |
 | Numeral extraction from compact power produces periodic partial prefix, whole repetitions, and partial suffix | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — |
 | Numeral window ends within known minimum-length prefix: drop unused concat suffix | ✓ | — | — | — | PARTIAL 2; 0.291 | N/A | — | N/A | — |
@@ -1660,10 +1708,10 @@ before its general empty-source case.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
 | Numeral `at(literal,i)` selects singleton or empty outside bounds | ✓ | ✓ | — | — | PARTIAL 1; 0.078 | N/A | — | N/A | — |
-| `at(ε,i) = ε` when index is accepted by legacy `get_lengths` | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
-| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
-| `at(s,i) = ε`, negative numeral `i` | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
-| `at(unit(x),0) = unit(x)` | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
+| `at(ε,i) = ε` when index is accepted by legacy `get_lengths` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
+| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | ✓ | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
+| `at(s,i) = ε`, negative numeral `i` | ✓ | ✓ | partial | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
+| `at(unit(x),0) = unit(x)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
 | Numeral `at` on compact ground concat/power becomes ground slice | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
 | `at(extract(s,0,n),i) = at(s,i)`, numeral inner length and index with `i<n` | ✓ | — | — | — | PARTIAL 1; 0.109 | N/A | — | N/A | — |
 | `at(at(s,i),0) = at(s,i)` | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — |
@@ -1671,8 +1719,8 @@ before its general empty-source case.
 | Nonnegative length-sum index accounts for leading operands: remove them and adjust index | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — |
 | Positive constant index component consumes leading units | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — |
 | Zero residual index with no remaining length terms selects reached unit | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
-| Index traversal consumes all concat operands: return empty | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — |
-| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
+| Index traversal consumes all concat operands: return empty | ✓ | ✓ | partial | — | PARTIAL 1; 0.104 | N/A | — | N/A | — |
+| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
 | In-bounds unsigned numeral `nth`/`nth_i` of concrete string gives character constant | ✓ | ✓ | — | — | PARTIAL 1; 0.078 | N/A | — | N/A | — |
 | `nth` of recognized suffix with positive numeral start becomes guarded original-sequence access and `nth_u` cases | ✓ | — | — | — | PARTIAL 1; 2.208 | N/A | — | N/A | — |
 | Exact length recognized by `min_length`, numeral index: classify `nth` as `nth_i` or `nth_u` | ✓ | — | — | — | PARTIAL 1; 0.399 | N/A | — | N/A | — |

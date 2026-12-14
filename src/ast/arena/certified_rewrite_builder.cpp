@@ -72,6 +72,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         else if (s->get_decl_kind() == RE_SORT) result.sort_tag = 6;
         result.width = s->get_id();
     }
+    else result.width = s->get_id();
     result.arity = b.a.num_args(n);
     if (result.arity > 0) result.arg0 = b.a.arg(n, 0).index;
     if (result.arity > 1) result.arg1 = b.a.arg(n, 1).index;
@@ -185,6 +186,10 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_RE_DIFF: result.op = 97; break;
         case OP_RE_CONCAT: result.op = 98; break;
         case OP_RE_XOR: result.op = 99; break;
+        case OP_SEQ_EXTRACT: result.op = 100; break;
+        case OP_SEQ_AT: result.op = 101; break;
+        case OP_SEQ_NTH: result.op = 102; break;
+        case OP_SEQ_NTH_I: result.op = 103; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;
@@ -234,7 +239,10 @@ Z3_Arena_Protocol_request certified_rewrite_builder::describe(node_id source, no
 }
 
 Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source) const {
-    return describe(source, source);
+    auto p = describe(source, source);
+    if (p.source.op == 100)
+        p.bound = view({p.third.arg0});
+    return p;
 }
 
 Z3_Arena_Protocol_request certified_rewrite_builder::input(node_id source, params_ref const& params) const {
@@ -283,6 +291,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
     else if (plan.kind == 304)
         result = b.mk(m_seq_family, plan.number == 0 ? OP_RE_EMPTY_SET : OP_RE_FULL_SEQ_SET,
                       {}, 0, nullptr, b.a.get_sort(source));
+    else if (plan.kind == 309)
+        result = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind >= 305 && plan.kind <= 308) {
         auto* sort = b.a.get_sort(source);
         auto complement = [&](node_id n) {
