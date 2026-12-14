@@ -5,6 +5,7 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module RM = Z3.Arith.Integer.RewriteModular
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
@@ -65,7 +66,7 @@ let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
   (leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||
-   guarded_idempotent a b || guarded_idempotent b a)
+   guarded_idempotent a b || guarded_idempotent b a || RM.check a b)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

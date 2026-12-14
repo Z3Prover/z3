@@ -7,6 +7,7 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module RM = Z3.Arith.Integer.RewriteModular
 module M = FStar.Math.Lemmas
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
@@ -98,23 +99,6 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
         | _ -> ())
   | _ -> ()
 
-let lemma_binary_congruence (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
-    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
-    (f:func_decl)
-    (a:expr{D.scoped [] a /\ get_sort a == A.int_s})
-    (b:expr{D.scoped [] b /\ get_sort b == A.int_s})
-    (c:expr{D.scoped [] c /\ get_sort c == A.int_s})
-    (d:expr{D.scoped [] d /\ get_sort d == A.int_s})
-  : Lemma (requires DV.classify f <> DV.Other /\
-                    D.scoped [] (App f [a; b]) /\ D.scoped [] (App f [c; d]) /\
-                    T.evaluate s bc model other a == T.evaluate s bc model other c /\
-                    T.evaluate s bc model other b == T.evaluate s bc model other d)
-          (ensures T.evaluate s bc model other (App f [a; b]) ==
-                   T.evaluate s bc model other (App f [c; d])) =
-  let rho = T.empty_environment (S.signature s) in
-  DV.lemma_evaluate_division_at s bc model other [] rho f [a; b];
-  DV.lemma_evaluate_division_at s bc model other [] rho f [c; d]
-
 let lemma_guarded_self (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
     (f:func_decl) (x zero result:expr)
@@ -131,7 +115,7 @@ let lemma_guarded_self (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
   AR.lemma_int_numeral s bc model other [] rho 0 zero;
   AR.lemma_integer_equality s bc model other [] rho x zero;
   if T.truth s bc model other (R.mk_eq_expr x zero) then
-    lemma_binary_congruence s bc model other f x x zero zero
+    DV.lemma_binary_congruence s bc model other f x x zero zero
   else (
     let nx = AR.integer s bc model other [] rho x in
     assert (nx <> 0);
@@ -163,8 +147,8 @@ let lemma_guarded_idempotent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
   AR.lemma_int_numeral s bc model other [] rho 0 zero;
   AR.lemma_integer_equality s bc model other [] rho d zero;
   if T.truth s bc model other (R.mk_eq_expr d zero) then (
-    lemma_binary_congruence s bc model other f x d x zero;
-    lemma_binary_congruence s bc model other f inner d zero_inner zero)
+    DV.lemma_binary_congruence s bc model other f x d x zero;
+    DV.lemma_binary_congruence s bc model other f inner d zero_inner zero)
   else (
     let nx = AR.integer s bc model other [] rho x in
     let nd = AR.integer s bc model other [] rho d in
@@ -198,6 +182,7 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if leaf a b || guarded_self a b || guarded_idempotent a b
+  if RM.check a b then RM.lemma_check s bc model other a b
+  else if leaf a b || guarded_self a b || guarded_idempotent a b
   then lemma_forward s bc model other a b
   else lemma_forward s bc model other b a

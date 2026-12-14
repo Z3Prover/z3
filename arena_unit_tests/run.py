@@ -517,6 +517,20 @@ CONTROLS.update({
     9129: ("guarded_division_wrong_nonzero_value_refusal", 1),
     9130: ("guarded_division_untagged_operator_refusal", 1),
     9131: ("guarded_modulo_dropped_zero_branch_refusal", 1),
+    9140: ("modular_positive_coefficients", 0),
+    9141: ("modular_negative_divisor_coefficients", 0),
+    9142: ("modular_symbolic_multiple", 0),
+    9143: ("modular_negated_divisor", 0),
+    9144: ("modular_opaque_integer_atom", 0),
+    9145: ("modular_zero_divisor_congruence", 0),
+    9146: ("modular_wrong_coefficient_refusal", 1),
+    9147: ("modular_wrong_constant_refusal", 1),
+    9148: ("modular_changed_divisor_refusal", 1),
+    9149: ("modular_symbolic_remainder_offset_refusal", 1),
+    9150: ("modular_nonunit_negation_refusal", 1),
+    9151: ("modular_invented_zero_divisor_value_refusal", 1),
+    9152: ("modular_untagged_operator_refusal", 1),
+    9153: ("modular_parameterized_operator_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -851,6 +865,8 @@ def pulse(args):
         (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
+        (ROOT / "fstar" / "theories" / "arith" / "integer" /
+         "Z3.Arith.Integer.RewriteModularTests.fst", "modular-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvEqualityTests.fst", "bv-equality-verification.log", []),
         (HERE / "ArenaBvUnsignedSplitTests.fst", "bv-unsigned-split-verification.log", []),

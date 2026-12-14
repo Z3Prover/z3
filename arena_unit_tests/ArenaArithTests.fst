@@ -466,3 +466,33 @@ let lemma_guarded_division_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5]);
   assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11])
+
+let modular_normalization_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let n = num A.int_s in
+  let plus a b = add A.int_s [a; b] in
+  let times a b = mul A.int_s [a; b] in
+  let modulo a d = App ID.remainder_decl [a; d] in
+  let term = if variant = 4 then times x y else x in
+  let source = plus (times (n 7) term) (n 8) in
+  let reduced = plus (times (n 2) term) (n 3) in
+  let d = n (if variant = 1 then -5 else 5) in
+  match variant with
+  | 0 | 1 | 4 -> modulo source d, modulo reduced d
+  | 2 -> modulo (plus x (times (n 4) y)) y, modulo x y
+  | 3 -> modulo x (times (n (-1)) y), modulo x y
+  | 5 -> modulo (plus x (times (n 0) y)) (n 0), modulo x (n 0)
+  | 6 -> modulo source d, modulo (plus (times (n 3) x) (n 3)) d
+  | 7 -> modulo source d, modulo (plus (times (n 2) x) (n 2)) d
+  | 8 -> modulo source d, modulo reduced (n 3)
+  | 9 -> modulo (plus x (times (n 4) y)) y, modulo (plus x (n 1)) y
+  | 10 -> modulo x (times (n (-2)) y), modulo x y
+  | 11 -> modulo (plus x (n 1)) (n 0), modulo x (n 0)
+  | 12 -> App { ID.remainder_decl with interp = None } [source; d], modulo reduced d
+  | _ -> App { ID.remainder_decl with int_params = [1] } [source; d], modulo reduced d
+
+let lemma_modular_normalization_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modular_normalization_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_normalization_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11; 12; 13])

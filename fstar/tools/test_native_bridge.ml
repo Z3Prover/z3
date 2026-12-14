@@ -1287,6 +1287,40 @@ let arithmetic_guarded_division_transport () =
       "(ite (= (+ y (- 1)) 0) (mod (mod x 0) 0) (mod x (+ y (- 1))))"
   ]
 
+let arithmetic_modular_normalization_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected) ("native modular normalization mismatch: " ^ name);
+      require (accepted b a = expected) ("native reverse modular normalization mismatch: " ^ name)
+    | _ -> failwith ("expected a native modular equality: " ^ name) in
+  List.iter (check true) [
+    "positive divisor", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 3) 5)";
+    "negative divisor", "(mod (+ (* 7 x) 8) -5)", "(mod (+ (* 2 x) 3) -5)";
+    "symbolic multiple", "(mod (+ x (* 4 y)) y)", "(mod x y)";
+    "negative modulus", "(mod x (* -1 y))", "(mod x y)";
+    "opaque integer atom", "(mod (+ (* 7 (* x y)) 8) 5)", "(mod (+ (* 2 (* x y)) 3) 5)";
+    "zero-divisor congruence", "(mod (+ x (* 0 y)) 0)", "(mod x 0)"
+  ];
+  List.iter (check false) [
+    "wrong coefficient", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 3 x) 3) 5)";
+    "wrong constant", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 2) 5)";
+    "changed divisor", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 3) 3)";
+    "symbolic offset", "(mod (+ x (* 4 y)) y)", "(mod (+ x 1) y)";
+    "nonunit sign", "(mod x (* -2 y))", "(mod x y)";
+    "invented zero-divisor law", "(mod (+ x 1) 0)", "(mod x 0)"
+  ]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4347,6 +4381,7 @@ let () =
      "arithmetic-product-sign-transport", arithmetic_product_sign_transport;
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
+     "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;
