@@ -177,6 +177,20 @@ struct exporter {
             case OP_BREDAND: result = 142; break;
             case OP_CARRY: result = 143; break;
             case OP_XOR3: result = 144; break;
+            case OP_INT2BV: result = 145; break;
+            case OP_UBV2INT: result = 146; break;
+            case OP_SBV2INT: result = 147; break;
+            case OP_BNEG_OVFL: result = 148; break;
+            case OP_BSDIV_OVFL: result = 149; break;
+            case OP_BUADD_OVFL: result = 150; break;
+            case OP_BUSUB_OVFL: result = 151; break;
+            case OP_BSADD_OVFL: result = 152; break;
+            case OP_BSSUB_OVFL: result = 153; break;
+            case OP_BUMUL_OVFL: result = 154; break;
+            case OP_BSMUL_OVFL: result = 155; break;
+            case OP_BUMUL_NO_OVFL: result = 156; break;
+            case OP_BSMUL_NO_OVFL: result = 157; break;
+            case OP_BSMUL_NO_UDFL: result = 158; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
@@ -193,7 +207,8 @@ struct exporter {
             else {
                 bool parameterized = (result >= 119 && result <= 123) || result == 127;
                 unsigned width = parameterized || (result >= 140 && result <= 142) ||
-                    (result >= 131 && result <= 134) ||
+                    (result >= 131 && result <= 134) || result == 146 || result == 147 ||
+                    (result >= 148 && result <= 158) ||
                     (result >= 111 && result <= 116 && result != 113) ?
                     bv.get_bv_size(a->get_arg(0)) : bv.get_bv_size(a);
                 params.push_back(std::to_string(width));
@@ -233,22 +248,31 @@ struct exporter {
             }
         }
         if (d->get_family_id() == seq.get_family_id()) {
-            if (k != OP_STRING_CONST && d->get_num_parameters() != 0) return 0;
+            if (k == OP_SEQ_EMPTY) {
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_ast() ||
+                    d->get_parameter(0).get_ast() != a->get_sort()) return 0;
+            }
+            else if (k != OP_STRING_CONST && d->get_num_parameters() != 0) return 0;
             switch (k) {
-            case OP_SEQ_EMPTY: return 200;
-            case OP_SEQ_TO_RE: return 201;
-            case OP_RE_EMPTY_SET: return 202;
-            case OP_RE_FULL_SEQ_SET: return 203;
-            case OP_RE_CONCAT: return 204;
-            case OP_RE_STAR: return 205;
-            case OP_RE_PLUS: return 206;
-            case OP_RE_OPTION: return 207;
-            case OP_RE_COMPLEMENT: return 208;
-            case OP_RE_UNION: return 209;
-            case OP_RE_INTERSECT: return 210;
-            case OP_RE_DIFF: return 211;
-            case OP_RE_XOR: return 212;
-            case OP_STRING_CONST: return seq.str.is_empty(a) ? 200 : 0;
+            case OP_SEQ_EMPTY: return 400;
+            case OP_SEQ_UNIT: return 12;
+            case OP_SEQ_CONCAT: return 413;
+            case OP_SEQ_LENGTH: return 414;
+            case OP_SEQ_EXTRACT: return 415;
+            case OP_SEQ_AT: return 416;
+            case OP_SEQ_TO_RE: return 401;
+            case OP_RE_EMPTY_SET: return 402;
+            case OP_RE_FULL_SEQ_SET: return 403;
+            case OP_RE_CONCAT: return 404;
+            case OP_RE_STAR: return 405;
+            case OP_RE_PLUS: return 406;
+            case OP_RE_OPTION: return 407;
+            case OP_RE_COMPLEMENT: return 408;
+            case OP_RE_UNION: return 409;
+            case OP_RE_INTERSECT: return 410;
+            case OP_RE_DIFF: return 411;
+            case OP_RE_XOR: return 412;
+            case OP_STRING_CONST: return seq.str.is_empty(a) ? 400 : 0;
             default: return 0;
             }
         }
@@ -276,7 +300,7 @@ struct exporter {
             for (expr* arg : *a) args.push_back(expr_name(arg));
             unsigned op = tag(a, params);
             std::string declaration_name = a->get_decl()->get_name().str();
-            if (op == 200) declaration_name = "seq.empty";
+            if (op == 400) declaration_name = "seq.empty";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {

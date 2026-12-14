@@ -13,8 +13,11 @@ type operator =
   | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
+  | Int2bv | Ubv2int | Sbv2int
   | Opaque
   | ToInt | IsInt
+  | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
+  | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
 
 type sort_view =
   | Base of string
@@ -157,6 +160,12 @@ let operator = function
   | Z3enums.OP_BCOMP -> Bvcomp | Z3enums.OP_BREDOR -> Bvredor
   | Z3enums.OP_BREDAND -> Bvredand | Z3enums.OP_CARRY -> Bvcarry
   | Z3enums.OP_XOR3 -> Bvxor3
+  | Z3enums.OP_INT2BV -> Int2bv
+  | Z3enums.OP_BV2INT -> Ubv2int
+  | Z3enums.OP_SBV2INT -> Sbv2int
+  | Z3enums.OP_BUMUL_NO_OVFL -> BvumulNoovfl
+  | Z3enums.OP_BSMUL_NO_OVFL -> BvsmulNoovfl
+  | Z3enums.OP_BSMUL_NO_UDFL -> BvsmulNoudfl
   | Z3enums.OP_CONST_ARRAY -> ConstArray
   | Z3enums.OP_DT_CONSTRUCTOR -> DatatypeConstructor
   | Z3enums.OP_DT_RECOGNISER | Z3enums.OP_DT_IS -> DatatypeRecognizer
@@ -321,7 +330,15 @@ let view_expression a =
       let d = Z3native.get_app_decl c app in
       let id = Z.of_int (Z3native.get_func_decl_id c d) in
       let native_kind = Z3native.get_decl_kind c d in
-      let op = operator (Z3enums.decl_kind_of_int native_kind) in
+      let op = match Z3enums.decl_kind_of_int native_kind with
+        | Z3enums.OP_INTERNAL ->
+            (match symbol c (Z3native.get_decl_name c d) with
+             | "bvnego" -> Bvnego | "bvsdivo" -> Bvsdivo
+             | "bvuaddo" -> Bvuaddo | "bvusubo" -> Bvusubo
+             | "bvsaddo" -> Bvsaddo | "bvssubo" -> Bvssubo
+             | "bvumulo" -> Bvumulo | "bvsmulo" -> Bvsmulo
+             | _ -> Opaque)
+        | kind -> operator kind in
       let op = if (op = ToInt || op = IsInt) && Z3native.get_decl_num_parameters c d <> 0
                then Opaque else op in
       let numeral = if op = Rational || op = BvNumeral || op = FfNum
@@ -331,13 +348,30 @@ let view_expression a =
       let parameters = match op with
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
-          Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 ->
+          Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 | Int2bv ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]
+         | Ubv2int | Sbv2int ->
+            if Z3native.get_domain_size c d <> 1 then
+              fail "Malformed native bit-vector conversion";
+            [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]
          | Bvcomp | Bvredor | Bvredand ->
             let arity = if op = Bvcomp then 2 else 1 in
             if Z3native.get_domain_size c d <> arity then
               fail "Malformed native bit-vector comparison/reduction";
             [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]
+        | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo |
+          Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl ->
+           let arity = if op = Bvnego then 1 else 2 in
+           if Z3native.get_domain_size c d <> arity ||
+              Z3native.get_decl_num_parameters c d <> 0 ||
+              Z3enums.sort_kind_of_int (Z3native.get_sort_kind c range) <> Z3enums.BOOL_SORT
+           then fail "Malformed native bit-vector overflow predicate";
+           let width = Z3native.get_bv_sort_size c (Z3native.get_domain c d 0) in
+           if List.exists (fun i ->
+               Z3native.get_bv_sort_size c (Z3native.get_domain c d i) <> width)
+               (List.init arity Fun.id)
+           then fail "Mismatched native bit-vector overflow widths";
+           [Z.of_int width]
         | Bvult | Bvule | Bvuge | Bvslt | Bvsle | Bvsgt | Bvsge ->
             if Z3native.get_domain_size c d <> 2 then fail "Malformed native bit-vector comparison";
             [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]

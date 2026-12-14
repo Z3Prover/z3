@@ -21,9 +21,12 @@ module PC = ArenaBvPowerContextTests
 module SP = ArenaBvShiftProductTests
 module SC = ArenaBvShiftComposeTests
 module OO = ArenaBvOffsetOrderTests
+module CV = ArenaBvConversionTests
+module OV = ArenaBvOverflowTests
 module A = ArenaArithTests
 module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
+module Sequence = ArenaSequenceTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -60,6 +63,17 @@ fn run (index:I.t)
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 6300 && I.v index < 6308) {
     let a, b = Regex.at (I.v index - 6300) Regex.boolean_controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6400 && I.v index < 6450) {
+    let pairs = if I.v index < 6425 then Sequence.cases Sequence.string_seq else Sequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 6425 then 6400 else 6425;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6500 && I.v index < 6512) {
+    let a, b = Sequence.at (I.v index - 6500) Sequence.controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6520 && I.v index < 6522) {
+    let a, b = Sequence.at (I.v index - 6520) Sequence.equality_controls;
     ArenaReplay.check (Rewrite a b) a b
   } else {
   match I.v index {
@@ -1457,12 +1471,47 @@ fn run (index:I.t)
       let a, b = A.coercion_pair 3;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2365 -> {
+      let a, b = CV.positive_pair 22;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2366 -> {
+      let a, b = CV.positive_pair 23;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2367 -> {
+      let a, b = CV.negative_pair 13;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2368 -> {
+      let a, b = CV.positive_pair 24;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2369 -> {
+      let a, b = CV.negative_pair 14;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2370 -> {
+      let a, b = CV.negative_pair 15;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
-      if (I.v index >= 2400 && I.v index < 2424) {
+      if (I.v index >= 2330 && I.v index <= 2351) {
+        let a, b = CV.positive_pair (I.v index - 2330);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2352 && I.v index <= 2364) {
+        let a, b = CV.negative_pair (I.v index - 2352);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2400 && I.v index < 2424) {
         let a, b = A.cast_pair (I.v index - 2400);
         ArenaReplay.check (Rewrite a b) a b
-      }
-      else if (I.v index >= 100000 && I.v index < 50431648) {
+      } else if (I.v index >= 2500 && I.v index < 2568) {
+        let a, b = OV.positive_pair (I.v index - 2500);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2570 && I.v index < 2594) {
+        let a, b = OV.negative_pair (I.v index - 2570);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
         let b = (code / 256) % 256;

@@ -14,6 +14,7 @@ module B = Z3.Bv.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
+module Sequence = Z3.Seq.RewriteDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -21,7 +22,8 @@ let empty_schema : S.checked_schema =
   s
 
 let leaf_pending (a b:expr) : nat =
-  if Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b || Sets.check a b then 0
+  if Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
+     Sequence.check a b || Sets.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with
@@ -69,7 +71,8 @@ fn rec check_leaves (x:P.proof_or_list)
           let arithmetic = P.check_arithmetic_rewrite a b;
           let bitvector = P.check_bitvector_rewrite a b;
           let regex = P.check_regex_rewrite a b;
-          if (basic || arithmetic || bitvector || regex) { 0 } else { leaf_pending a b }
+          let sequence = P.check_sequence_rewrite a b;
+          if (basic || arithmetic || bitvector || regex || sequence) { 0 } else { leaf_pending a b }
         }
       }
     }

@@ -19,8 +19,11 @@ type operator =
   | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
+  | Int2bv | Ubv2int | Sbv2int
   | Opaque
   | ToInt | IsInt
+  | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
+  | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
 
 noeq
 type sort_view =
