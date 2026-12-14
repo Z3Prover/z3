@@ -37,6 +37,7 @@ module TraversalSequence = ArenaSequenceTraversalTests
 module WindowSequence = ArenaSequenceWindowTests
 module GroundSequence = ArenaSequenceGroundTests
 module SearchSequence = ArenaSequenceSearchTests
+module GroundPredicateSequence = ArenaSequenceGroundPredicateTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 module PB = ArenaPbTests
@@ -65,6 +66,10 @@ fn run (index:I.t)
     PB.run index
   } else if (I.v index >= 13000 && I.v index < 13316) {
     Arrays.run index
+  } else if (I.v index >= 9900 && I.v index < 9948) {
+    GroundPredicateSequence.cases_length ();
+    let a, b = FStar.List.Tot.index GroundPredicateSequence.cases (I.v index - 9900);
+    ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 9800 && I.v index < 9849) {
     SearchSequence.run index
   } else if (I.v index >= 9700 && I.v index < 9750) {

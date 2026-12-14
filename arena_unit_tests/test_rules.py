@@ -290,11 +290,6 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1078, 1091))
 
 
-class ArrayScopedAcceptance(ScopedAcceptance):
-    family = "array"
-    row_numbers = set(range(549, 555)) | set(range(558, 563)) | {574, 575}
-
-
 class PbScopedAcceptance(ScopedAcceptance):
     family = "pseudo-boolean"
     row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))

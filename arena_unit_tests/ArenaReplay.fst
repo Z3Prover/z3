@@ -27,6 +27,7 @@ module TraversalSequence = Z3.Seq.TraversalDispatch
 module WindowSequence = Z3.Seq.WindowDispatch
 module GroundSequence = Z3.Seq.GroundDispatch
 module SearchSequence = Z3.Seq.SearchDispatch
+module GroundPredicateSequence = Z3.Seq.GroundPredicateDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -38,7 +39,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
-     SearchSequence.check a b ||
+     SearchSequence.check a b || GroundPredicateSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
      PrimitiveArrays.check a b then 0
   else

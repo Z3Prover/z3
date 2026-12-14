@@ -70,6 +70,26 @@ let controls_search () : GTot bool =
   not (S.search_checked negative { (failed ()) with rule = 400ul; kind = 302ul; number = I.zero })
 let lemma_search () : Lemma True = assert_norm (controls_search ())
 
+let controls_boundary_equality () : GTot bool =
+  let base = binary 51ul in
+  let p = { base with source = { base.source with sort_tag = 0ul; width = 0ul };
+                     left = { base.left with sort_tag = 5ul; op = 88ul };
+                     right = { base.right with sort_tag = 5ul; op = 89ul; arity = 1ul; arg0 = 4ul } } in
+  let swapped = { p with left = p.right; right = p.left;
+                        source = { p.source with arg0 = p.right.id; arg1 = p.left.id } } in
+  (S.reduce p).kind = 4ul && (S.reduce p).number = I.zero &&
+  (S.reduce swapped).kind = 4ul && (S.reduce swapped).number = I.zero &&
+  (S.reduce { p with right = { p.right with width = 21ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with arg1 = 4ul } }).kind = 0ul &&
+  (S.reduce { p with source = { p.source with sort_tag = 1ul } }).kind = 0ul &&
+  (S.reduce { p with left = { p.left with parameters = 2ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with parameters = 1ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with arity = 2ul } }).kind = 0ul &&
+  (S.reduce { p with right = { p.right with op = 0ul; arity = 0ul } }).kind = 0ul &&
+  not (S.equality_checked p { (failed ()) with rule = 400ul; kind = 4ul; number = I.one })
+let lemma_boundary_equality () : Lemma True = assert_norm (controls_boundary_equality ())
+
 let controls_boolean_regex_producers () : GTot bool =
   ((S.reduce (complementary (binary 94ul))).number = I.one) && (
   ((S.reduce (complementary (binary 95ul))).number = I.zero) && (
