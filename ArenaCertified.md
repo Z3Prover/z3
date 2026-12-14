@@ -200,7 +200,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 369 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 393 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -266,6 +266,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Seq-4: certified predicates and membership | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 203 (+9/-0) | 1 (+0/-0) | 18 (+0/-0) |
 | Seq-5 dual-track regex closure certification | 206 | 0 | 0 | 53 | 359 | 12 | 0 | 135 (+0/-0) | 212 (+9/-0) | 1 (+0/-0) | 20 (+2/-0) |
 | finite-set-fs1-14 | 206 | 0 | 0 | 53 | 359 | 0 | 0 | 135 (+0/-0) | 226 (+14/-0) | 1 (+0/-0) | 20 (+0/-0) |
+| array-a1-13 | 206 | 0 | 0 | 53 | 359 | 0 | 0 | 135 (+0/-0) | 230 (+4/-0) | 1 (+0/-0) | 29 (+9/-0) |
 
 ###### Arithmetic certification by round
 
@@ -315,8 +316,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Seq-4: certified predicates and membership | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-5 dual-track regex closure certification | 79 | 1 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | finite-set-fs1-14 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| array-a1-13 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** FS-1: fourteen finite-set schemas; five-source F* closure and real Custard extraction; 144 direct and public checks, 36 fallbacks; three scoped native suites and four retention controls passed. Source 878d94d8c; no fresh Pulse/Carcara/sea/Lean replay.
+**Latest round:** A-1: 13 new array producer schemas (4 full, 9 partial); independent three-source F* closure and Custard C verified with strict warnings and checkout Z3 5.4.2. Native: 82 direct/canonical-public checks and 36 fallback controls in both proof modes, distinct store-chain composition, option/type rejection and rollback. Other producers and historical external replay are retained unchanged.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1395,37 +1397,50 @@ in `nested_values_are_full_function_spaces`,
 store-back fixtures use explicitly constructed nested functional arrays;
 they do not call the native arena plugin.
 
+**A-1 certified producer:** `certified_array_rewriter.cpp` calls the independently
+extracted `Z3_Arena_Array_Rewriter_classify`; it does not change the shared
+Protocol ABI. `Z3.Arena.Array.Rewriter` proves read/update, extensional equality,
+constant-map and unary set laws, including induction for distinct store chains.
+The four constant/identity rows marked ✓ support arbitrary valid index tuples.
+The nine `partial` rows require one Bool/Int index; decisive numeric distinctness
+is limited to Int32 literals, and constant maps are unary. Existing expansion
+and private-store guards remain effective; all other signatures use native
+fallback. Native construction and faithful reflection remain trust boundaries.
+The focused `arena_certified_array` suite checks direct production, canonical
+public normalization, both proof modes, type/option rejection and rollback.
+This producer-only milestone does not replace any historical replay result.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.149 | N/A | — | N/A | — | SUCCESS | 2445.311 |
-| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.194 | N/A | — | N/A | — | SUCCESS | 2446.670 |
-| Skip a chain of stores at distinct indices | ✓ | ✓ | — | — | PARTIAL 1; 0.178 | N/A | — | N/A | — | SUCCESS | 2462.394 |
-| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | PARTIAL 1; 0.332 | N/A | — | N/A | — | SUCCESS | 2785.882 |
+| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.149 | N/A | — | N/A | — | SUCCESS | 2445.311 |
+| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.194 | N/A | — | N/A | — | SUCCESS | 2446.670 |
+| Skip a chain of stores at distinct indices | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.178 | N/A | — | N/A | — | SUCCESS | 2462.394 |
+| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.332 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | PARTIAL 1; 0.369 | N/A | — | N/A | — | SUCCESS | 2461.930 |
-| `select(const(v),i) = v` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.134 | N/A | — | N/A | — | SUCCESS | 2483.879 |
+| `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.134 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | N/A | — |
-| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2743.294 |
-| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.124 | N/A | — | N/A | — | SUCCESS | 2479.839 |
+| Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | SUCCESS | 2743.294 |
+| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.124 | N/A | — | N/A | — | SUCCESS | 2479.839 |
 | Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | — | — | PARTIAL 1; 0.142 | N/A | — | N/A | — | FAILURE | 2523.786 |
 | Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | — | — | — | PARTIAL 1; 0.156 | N/A | — | N/A | — | FAILURE | 2527.103 |
-| `store(const(v),i,v) = const(v)` | ✓ | ✓ | — | — | PARTIAL 1; 0.100 | N/A | — | N/A | — | SUCCESS | 2810.701 |
-| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.102 | N/A | — | N/A | — | SUCCESS | 2494.366 |
-| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2582.506 |
+| `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.100 | N/A | — | N/A | — | SUCCESS | 2810.701 |
+| `store(a,i,select(a,i)) = a` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.102 | N/A | — | N/A | — | SUCCESS | 2494.366 |
+| `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — | N/A | — |
 | Double pointwise Boolean complement cancels | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2762.942 |
 | Pointwise AND/OR flattening and duplicate removal | ✓ | — | — | — | PARTIAL 1; 0.120 | N/A | — | N/A | — | SUCCESS | 2490.687 |
 | Pointwise complementary operands give the constant empty/full set | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | SUCCESS | 2550.353 |
 | Simplify complemented nested pointwise AND using known operands | ✓ | — | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | SUCCESS | 2503.112 |
-| Singleton array-set union/intersection = operand | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
+| Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
 | Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | — | — | PARTIAL 1; 0.106 | N/A | — | N/A | — | SUCCESS | 2646.852 |
 | Array-set difference lowered to intersection with complement | ✓ | ✓ | — | — | PARTIAL 1; 0.105 | N/A | — | N/A | — | SUCCESS | 2474.520 |
 | Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | — | — | PARTIAL 1; 0.223 | N/A | — | N/A | — | FAILURE | 2481.521 |
-| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — | SUCCESS | 2527.360 |
-| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | PARTIAL 1; 0.262 | N/A | — | N/A | — | FAILURE | 2642.313 |
+| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.260 | N/A | — | N/A | — | SUCCESS | 2527.360 |
+| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.262 | N/A | — | N/A | — | FAILURE | 2642.313 |
 | Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 5; 1.175 | N/A | — | N/A | — | SUCCESS | 2487.394 |
 | Constant-base store-chain equality also compares defaults when the domain is large enough | ✓ | — | — | ✓ | PARTIAL 1; 0.641 | N/A | — | N/A | — | SUCCESS | 2449.512 |
 | Constant-array/lambda equality becomes a universal body equality | ✓ | — | — | ✓ | PARTIAL 1; 0.235 | N/A | — | N/A | — | N/A | — |
