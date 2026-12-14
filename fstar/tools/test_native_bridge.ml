@@ -1035,6 +1035,49 @@ let arithmetic_cast_transport () =
     ["negative floor", "(assert (= (to_int (- (/ 1.0 2.0))) 0))";
      "nonintegral rational", "(assert (is_int (/ 1.0 2.0)))"]
 
+let arithmetic_bound_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check name native =
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [a; b] ->
+      require (accepted a b) ("native arithmetic bound was not certified: " ^ name);
+      require (not (accepted a (R.mk_not_expr b)))
+        ("native arithmetic bound accepted an inverted target: " ^ name)
+    | _ -> failwith ("expected two native arithmetic endpoints: " ^ name) in
+  List.iter (fun (name, source) -> check name (parse (context ()) source))
+    ["paired integer product",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (>= (* x x y y) 0))(assert true)";
+     "integer sum strict bound",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (< (+ (* x x) (* y y)) (- 1)))(assert false)";
+     "real sum strict bound",
+     "(declare-const r Real)(declare-const t Real)\
+      (assert (> (+ (* r r) (* t t)) (- 1.0)))(assert true)";
+     "impossible integer equality",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (= (+ (* x x) (* y y)) (- 1)))(assert false)";
+     "floor upper bound",
+     "(declare-const r Real)\
+      (assert (<= (to_int r) 2))(assert (< r 3.0))";
+     "floor equality interval",
+     "(declare-const r Real)\
+      (assert (= (to_int r) 2))(assert (and (>= r 2.0) (< r 3.0)))"];
+  let c = context () in
+  let real = Z3native.mk_real_sort c in
+  let r = Z3native.mk_const c (Z3native.mk_string_symbol c "r") real in
+  (* Post-order rewrite leaves contain signed numerals, not unary-minus apps. *)
+  check "negative floor bound"
+    [Z3native.mk_le c (Z3native.mk_real2int c r)
+       (Z3native.mk_numeral c "-2" (Z3native.mk_int_sort c));
+     Z3native.mk_lt c r (Z3native.mk_numeral c "-1" real)]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4088,6 +4131,7 @@ let () =
      "readable-edge-conditions", readable_edge_cases;
      "identity-and-binders", identity_and_binders;
      "arithmetic-cast-transport", arithmetic_cast_transport;
+     "arithmetic-bound-transport", arithmetic_bound_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;

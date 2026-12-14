@@ -224,3 +224,85 @@ let lemma_cast_cases () : Lemma True =
   assert_norm (L.for_all (fun index ->
     let a, b = cast_pair index in not (checked a b))
     [1; 3; 5; 7; 9; 13; 14; 15; 16; 17; 18; 19; 20; 22; 23])
+
+let comparison (name:string) (tag:decl_kind) (a b:expr) : expr =
+  app bool_sort name tag [a; b]
+
+let bound_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let r, t = atom A.real_s "r", atom A.real_s "t" in
+  let zero, minus_one = num A.int_s 0, num A.int_s (-1) in
+  let square = mul A.int_s [x; x] in
+  let sum = add A.int_s [square; mul A.int_s [y; y]] in
+  let negative = mul A.int_s [num A.int_s (-1); sum] in
+  let ge = comparison ">=" op_arith_ge in
+  let gt = comparison ">" op_arith_gt in
+  let lt = comparison "<" op_arith_lt in
+  let le = comparison "<=" op_arith_le in
+  let malformed name tag parameters =
+    App { decl_name = name; domain = [A.int_s; A.int_s]; range = A.int_s;
+         interp = tag; int_params = parameters } [x; x] in
+  match variant with
+  | 0 -> ge square zero, R.true_expr
+  | 1 -> ge square zero, R.false_expr
+  | 2 -> ge (mul A.int_s [x; x; y; y]) zero, R.true_expr
+  | 3 -> ge (mul A.int_s [x; x; x]) zero, R.true_expr
+  | 4 -> lt sum minus_one, R.false_expr
+  | 5 -> lt sum minus_one, R.true_expr
+  | 6 -> ge sum minus_one, R.true_expr
+  | 7 -> gt (add A.real_s [mul A.real_s [r; r]; mul A.real_s [t; t]])
+            (num A.real_s (-1)), R.true_expr
+  | 8 -> lt (add A.real_s [mul A.real_s [r; r]; mul A.real_s [t; t]])
+            (num A.real_s 0), R.true_expr
+  | 9 -> gt square zero, R.true_expr
+  | 10 -> le negative zero, R.true_expr
+  | 11 -> gt negative zero, R.true_expr
+  | 12 -> ge (mul A.int_s [zero; x]) zero, R.true_expr
+  | 13 -> ge (malformed "*" (Some op_arith_mul) [1]) zero, R.true_expr
+  | 14 -> ge (malformed "*" None []) zero, R.true_expr
+  | 15 -> ge (malformed "opaque" (Some op_arith_mul) []) zero, R.true_expr
+  | 16 -> R.mk_eq_expr sum minus_one, R.false_expr
+  | _ -> R.mk_eq_expr sum minus_one, R.true_expr
+
+let lemma_bound_cases () : Lemma True =
+  assert_norm (let a, b = bound_pair 0 in checked a b);
+  assert_norm (let a, b = bound_pair 2 in checked a b);
+  assert_norm (let a, b = bound_pair 4 in checked a b);
+  assert_norm (let a, b = bound_pair 6 in checked a b);
+  assert_norm (let a, b = bound_pair 7 in checked a b);
+  assert_norm (let a, b = bound_pair 10 in checked a b);
+  assert_norm (let a, b = bound_pair 12 in checked a b);
+  assert_norm (let a, b = bound_pair 16 in checked a b);
+  assert_norm (L.for_all (fun index ->
+    let a, b = bound_pair index in not (checked a b)) [1; 3; 5; 8; 9; 11; 13; 14; 15; 17])
+
+let floor_predicate_pair (variant:nat) : expr & expr =
+  let r = atom A.real_s "r" in
+  let floor = App RL.to_int_decl [r] in
+  let two = num A.int_s 2 in
+  let real_two, real_three = num A.real_s 2, num A.real_s 3 in
+  let ge = comparison ">=" op_arith_ge in
+  let gt = comparison ">" op_arith_gt in
+  let lt = comparison "<" op_arith_lt in
+  let le = comparison "<=" op_arith_le in
+  let interval lower upper = app bool_sort "and" op_and [lower; upper] in
+  match variant with
+  | 0 -> le floor two, lt r real_three
+  | 1 -> le floor two, le r real_three
+  | 2 -> ge floor two, ge r real_two
+  | 3 -> lt floor two, lt r real_two
+  | 4 -> gt floor two, ge r real_three
+  | 5 -> R.mk_eq_expr floor two, interval (ge r real_two) (lt r real_three)
+  | 6 -> R.mk_eq_expr floor two, interval (gt r real_two) (lt r real_three)
+  | 7 -> le floor (num A.int_s (-2)), lt r (num A.real_s (-1))
+  | 8 -> le (App { RL.to_int_decl with interp = None } [r]) two, lt r real_three
+  | 9 -> le (App { RL.to_int_decl with int_params = [1] } [r]) two, lt r real_three
+  | 10 -> le (App { RL.to_int_decl with decl_name = "opaque" } [r]) two, lt r real_three
+  | 11 -> le floor two, lt r real_two
+  | _ -> R.mk_eq_expr floor two, interval (ge r real_two) (le r real_three)
+
+let lemma_floor_predicate_cases () : Lemma True =
+  assert_norm (L.for_all (fun index ->
+    let a, b = floor_predicate_pair index in checked a b) [0; 2; 3; 4; 5; 7]);
+  assert_norm (L.for_all (fun index ->
+    let a, b = floor_predicate_pair index in not (checked a b)) [1; 6; 8; 9; 10; 11; 12])

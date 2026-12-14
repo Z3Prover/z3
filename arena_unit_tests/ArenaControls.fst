@@ -1454,6 +1454,14 @@ fn run (index:I.t)
         let a, b = A.cast_pair (I.v index - 2400);
         ArenaReplay.check (Rewrite a b) a b
       }
+      else if (I.v index >= 2500 && I.v index < 2518) {
+        let a, b = A.bound_pair (I.v index - 2500);
+        ArenaReplay.check (Rewrite a b) a b
+      }
+      else if (I.v index >= 2520 && I.v index < 2533) {
+        let a, b = A.floor_predicate_pair (I.v index - 2520);
+        ArenaReplay.check (Rewrite a b) a b
+      }
       else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
