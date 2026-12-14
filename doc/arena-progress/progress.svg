@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Seq-11 merged modulo and finite-field replay: 533 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-14T16:33:05.077315+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">Seq-12: 10 ACCEPTs + 4 certified schemas: 543 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-14T17:29:48.701286+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 244 (+0/-0) full, 35 (+14/-0) partial | Checker ACCEPT: 533 (+11/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 244 (+0/-0) full, 36 (+1/-0) partial | Checker ACCEPT: 543 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -18,7 +18,7 @@
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
-<text x="22" y="426" font-size="12" fill="#94a3b8">F* 94/418 matching rules checked</text>
+<text x="22" y="426" font-size="12" fill="#94a3b8">F* 104/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
 <text x="387" y="426" font-size="12" fill="#94a3b8">F* 0/44 matching rules checked</text>
 <text x="752" y="407" font-size="15">Finite sets (not array-backed sets)</text>
@@ -4489,13 +4489,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="185.12" cy="512.13" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="590"><title>Row 590: Collect literal/empty/unit length contributions after concat distribution
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M216.43 526.06l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="221.43" cy="531.06" r="1" fill="#fb923c"/>
 <path d="M216.43 521.56a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M216.43 521.56a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="216.43" cy="526.06" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="216.43" cy="526.06" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="591"><title>Row 591: Sequence ITE with equal exact branch lengths contributes that exact length
 F*: PARTIAL; producer: none; pending: 1
@@ -4644,13 +4642,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="228.97" y="510.63" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="609"><title>Row 609: Length expression classified negative by `sign_is_determined` gives `ε`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M179.16 541.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="184.16" cy="546.64" r="1" fill="#fb923c"/>
 <path d="M179.16 537.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M179.16 537.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="179.16" cy="541.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="179.16" cy="541.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="610"><title>Row 610: Numeral offset at or beyond concrete-string length gives `ε`
 F*: PARTIAL; producer: none; pending: 1
@@ -4671,13 +4667,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <rect x="230.03" y="529.66" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="612"><title>Row 612: Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M153.21 527.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="158.21" cy="532.71" r="1" fill="#fb923c"/>
 <path d="M153.21 523.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M153.21 523.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="153.21" cy="527.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="150.61" y="525.11" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="613"><title>Row 613: `extract(s,i,1)` becomes retained `at(s,i)` form
 F*: ACCEPT; producer: none; pending: 0
@@ -4719,13 +4713,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="163.34" cy="539.76" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="618"><title>Row 618: Numeral window ends within known minimum-length prefix: drop unused concat suffix
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M195.23 497.47l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="200.23" cy="502.47" r="1" fill="#fb923c"/>
 <path d="M195.23 492.97a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M195.23 492.97a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="195.23" cy="497.47" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="195.23" cy="497.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="619"><title>Row 619: Nonnegative length-sum offset accounts for leading operands: remove them and subtract their lengths
 F*: ACCEPT; producer: none; pending: 0
@@ -4749,13 +4741,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="234.18" cy="506.57" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="622"><title>Row 622: Length accounts for proper leading prefix: preserve prefix and extract residual length from tail
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M186.09 547.42l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="191.09" cy="552.42" r="1" fill="#fb923c"/>
 <path d="M186.09 542.92a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M186.09 542.92a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="186.09" cy="547.42" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="186.09" cy="547.42" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="623"><title>Row 623: Nested recognized suffix extracts combine offsets and subtract outer offset from inner length
 F*: PARTIAL; producer: none; pending: 1
@@ -4767,22 +4757,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="168.15" cy="499.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="624"><title>Row 624: Inner numeral extract starts at zero and covers outer nonnegative numeral window: remove inner extract
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M244.2 529.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="249.2" cy="534.0" r="1" fill="#fb923c"/>
 <path d="M244.2 524.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M244.2 524.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="244.2" cy="529.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="244.2" cy="529.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="625"><title>Row 625: Nested unsigned-numeral windows with outer offset not exceeding inner length: add offsets and clip length
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M149.08 534.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="154.08" cy="539.22" r="1" fill="#fb923c"/>
 <path d="M149.08 529.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M149.08 529.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="149.08" cy="534.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="149.08" cy="534.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="626"><title>Row 626: Nested recognized prefix extracts combine prefix lengths
 F*: PARTIAL; producer: none; pending: 1
@@ -4826,13 +4812,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="167.44" cy="546.39" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="631"><title>Row 631: `extract(unit(x)++t,k,k) = extract(t,k-1,k)`, nonconstant shared offset/length
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M183.44 494.07l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="188.44" cy="499.07" r="1" fill="#fb923c"/>
 <path d="M183.44 489.57a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M183.44 489.57a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="183.44" cy="494.07" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="183.44" cy="494.07" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="632"><title>Row 632: Zero-offset extraction from all-unit sequence with nonnumeral length becomes guarded prefix ITE chain
 F*: PARTIAL; producer: none; pending: 1
@@ -4844,13 +4828,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="240.34" cy="538.71" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="633"><title>Row 633: Unsigned numeral offset/length identifies complete leading-unit window: select those units
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M139.27 525.6l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="144.27" cy="530.6" r="1" fill="#fb923c"/>
 <path d="M139.27 521.1a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M139.27 521.1a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="139.27" cy="525.6" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="139.27" cy="525.6" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="634"><title>Row 634: Unsigned numeral window reaches end of all-unit remainder: return available remainder
 F*: ACCEPT; producer: none; pending: 0
@@ -4920,13 +4902,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="247.96" cy="506.43" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="643"><title>Row 643: `at(extract(s,0,n),i) = at(s,i)`, numeral inner length and index with `i&lt;n`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M176.06 552.28l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="181.06" cy="557.28" r="1" fill="#fb923c"/>
 <path d="M176.06 547.78a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M176.06 547.78a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="176.06" cy="552.28" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="176.06" cy="552.28" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="644"><title>Row 644: `at(at(s,i),0) = at(s,i)`
 F*: ACCEPT; producer: none; pending: 0

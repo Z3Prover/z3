@@ -15,6 +15,7 @@ discharge a checker leaf.
 | Seq-9: scalar results and native transport | At least 10 | Prove length and containment/prefix/suffix rewrites with typed scalar reflection, align native binary integer transport, and extend the certified producer with same-source extraction containment. | Complete: 11 new ACCEPT rows and one producer schema |
 | Seq-10: concat-aware predicates | At least 10 | Prove singleton containment, concat distribution, prefix/suffix cancellation and unit-equality obligations; extend the producer with leading-pair containment. | Complete: 13 new ACCEPT rows and one additional partial producer |
 | Seq-11: length-aware traversal | At least 10 | Prove concat-prefix skipping, reached-unit access, exact-length exhaustion and redundant outer extraction from primitive list bounds. Extend the producer with both redundant-outer-extract schemas. | Complete: 12 new ACCEPT rows and two complete producer schemas |
+| Seq-12: clipped windows and length bounds | At least 10 | Prove numeric window composition, prefix-window clipping/reassembly, shared offset/count skipping, nonpositive length arithmetic and nested-concat length reflection. Extend the producer with own-length and positive-scaled-length exhaustion. | Complete: 10 new ACCEPT rows and four guarded producer schemas |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -25,8 +26,10 @@ build the native exporter with the available core budget, then run a complete
 matching native/Pulse campaign. Require at least ten new ACCEPT rows and no
 coverage regressions. Update `ArenaCertified.md`, its dated history and all
 SVG/GIF/HTML visualizations before committing and pushing. Preserve external
-checker results and historical rounds. Trigger and check the bench publisher
-after every successful arena push.
+checker results and historical rounds. Publish new milestones to `arena4` only;
+immediately fetch and merge `origin/arena` after each push before starting the
+next milestone. The existing bench publisher hardcodes `arena`, so it does not
+publish `arena4` assets and must not be presented as an arena4 deployment.
 
 ### Seq-6 evidence
 
@@ -248,14 +251,46 @@ moduli, numerals and operator tags now reach the existing proved polynomial
 checker. The real proof ACCEPTs with four positive/eight negative regression
 controls; finite-field gains do not count toward the Seq-11 milestone.
 
+### Seq-12 evidence
+
+The complete source-matching campaign ACCEPTs ten new Seq/regex rows:
+r0590, r0609, r0612, r0618, r0622, r0624-r0625, r0631, r0633 and r0643.
+Coverage increases **94 -> 104/418**, with no lost ACCEPTs or increased pending
+counts across all 1,145 matrix rows against published Seq-11 `aa12b9361`.
+Whole-matrix coverage is **543 ACCEPT / 598 PARTIAL / 4 unsupported**.
+All 25 original native rewrite leaves pass the focused preflight. The complete
+**42-source** window/producer test closure, **279-source** production closure,
+**32 fixtures**, **1,093 compiled controls** and **2,256 artifact/runtime tests**
+pass; progress-snapshot tests run after refreshing the measured history.
+
+The certified producer now recognizes extraction/access exhaustion at its own
+length and positive machine-representable integer multiples of that length,
+without changing the packet ABI. Four guarded schemas increase **69 -> 73**;
+matrix coverage is **37 full / 21 partial** producer rows. Row r0612 is newly
+partial, not fully certified for arbitrary flattened products. Real producer
+regeneration, all **76** source/artifact hashes and three affected native suites
+pass, with **72** hashes unchanged. Direct native validation checks **366**
+Seq/regex applications and **132** fallback controls. SMT/Python/help smoke
+checks pass. Native extraction retains 1,141 passing cases and four unsupported
+inputs. The 56 new controls comprise 32 positives and 24 negatives.
+
+The window proofs use primitive list/integer meanings. Native subtraction
+intermediates are retained rather than replaced by final arithmetic forms.
+Both old one-level and new flattened length endpoints remain accepted.
+Prefix access covers truncated/empty sources, and `nth_u` stays unconstrained.
+Small helper lemmas reduced measured composition/shared-offset proof checks
+from approximately 4.3s/7.2s to 0.4s/0.3s without changing proof budgets.
+SVG/GIF/HTML record both the ten checker gains and four guarded producer
+schemas; external columns and all prior frozen history entries are retained.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
 |---|---|
-| Length arithmetic and in-bounds element access | Seq-11 checks length-sum prefix skipping, reached-unit `at` and exact-length exhaustion. Add literal/nested arithmetic normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
+| Length arithmetic and in-bounds element access | Seq-12 adds nested-concat length endpoints, primitive subtraction/negation and bounded sign/product reasoning. Add literal/conditional length normalization and typed `nth`/`nth_i` projections with explicit bounds; keep `nth_u` uninterpreted. |
 | Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Reassociation and empty-concat flattening are checked by Seq-8; literal folding still needs String code-point transport and ordering evidence. |
-| Nested slicing, compact powers and concat traversal | Seq-11 checks the two redundant outer windows and bounded binary prefix traversal. Add general window composition, prefix extraction/reassembly, minimum/maximum bounds and compact powers with overflow-free host-side indices; do not generalize these patterns to the full traversal algorithms. |
+| Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
 | First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
 | Sequence equality and compact ground utilities | Seq-10 checks unit injectivity and one-vs-two-unit contradictions. Add general endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |

@@ -34,6 +34,8 @@ static Z3_Arena_Protocol_plan Z3_Arena_Seq_Bounds_candidate(Z3_Arena_Protocol_re
 static bool Z3_Arena_Seq_Bounds_empty_seq(Z3_Arena_Protocol_node n);
 static bool Z3_Arena_Seq_Bounds_negative(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node child);
 static bool Z3_Arena_Seq_Bounds_nonpositive(Z3_Arena_Protocol_node n, Z3_Arena_Protocol_node child);
+static bool Z3_Arena_Seq_Bounds_source_length(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_node n);
+static bool Z3_Arena_Seq_Bounds_past_end(Z3_Arena_Protocol_request p);
 static bool Z3_Arena_Seq_Bounds_empty_plan(Z3_Arena_Protocol_plan r);
 static bool Z3_Arena_Seq_Bounds_selects(Z3_Arena_Protocol_plan r, Z3_Arena_Protocol_node n);
 static bool Z3_Arena_Seq_Bounds_checked(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_plan r);
@@ -421,6 +423,14 @@ static bool Z3_Arena_Seq_Bounds_nonpositive(Z3_Arena_Protocol_node n, Z3_Arena_P
   return ((Z3_Arena_Seq_Bounds_numeral(n) && (n.number <= 0)) || (Z3_Arena_Seq_Bounds_negated(n, child) && (0 <= child.number)));
 }
 
+static bool Z3_Arena_Seq_Bounds_source_length(Z3_Arena_Protocol_request p, Z3_Arena_Protocol_node n) {
+  return ((((Z3_Arena_Protocol_valid_id(n) && Z3_Arena_Protocol_unary(n, 91)) && (n.sort_tag == 1)) && (n.width == 0)) && (n.arg0 == p.left.id));
+}
+
+static bool Z3_Arena_Seq_Bounds_past_end(Z3_Arena_Protocol_request p) {
+  return ((p.right.width == 0) && (Z3_Arena_Seq_Bounds_source_length(p, p.right) || (((((((Z3_Arena_Protocol_binary(p.right, 3) && Z3_Arena_Protocol_valid_id(p.right0)) && Z3_Arena_Protocol_valid_id(p.right1)) && (p.right.arg0 == p.right0.id)) && (p.right.arg1 == p.right1.id)) && (p.right0.width == 0)) && (p.right1.width == 0)) && (((Z3_Arena_Seq_Bounds_numeral(p.right0) && (p.right0.number > 0)) && Z3_Arena_Seq_Bounds_source_length(p, p.right1)) || ((Z3_Arena_Seq_Bounds_source_length(p, p.right0) && Z3_Arena_Seq_Bounds_numeral(p.right1)) && (p.right1.number > 0))))));
+}
+
 static bool Z3_Arena_Seq_Bounds_empty_plan(Z3_Arena_Protocol_plan r) {
   return (r.kind == 309);
 }
@@ -434,11 +444,11 @@ static bool Z3_Arena_Seq_Bounds_checked(Z3_Arena_Protocol_request p, Z3_Arena_Pr
   if (_csc2) {
     bool _ct1;
     if (p.source.op == 100) {
-      _ct1 = ((((((p.source.arity == 3) && Z3_Arena_Seq_Bounds_same_sort(p.left, p.source)) && Z3_Arena_Protocol_valid_id(p.third)) && (p.source.arg2 == p.third.id)) && (p.third.sort_tag == 1)) && (((((Z3_Arena_Seq_Bounds_empty_seq(p.left) || Z3_Arena_Seq_Bounds_negative(p.right, p.right0)) || Z3_Arena_Seq_Bounds_nonpositive(p.third, p.bound)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.right, p.right0))) && Z3_Arena_Seq_Bounds_empty_plan(r)) || ((Z3_Arena_Seq_Bounds_is_zero(p.right, p.right0) && (((Z3_Arena_Protocol_unary(p.third, 91) && (p.third.arg0 == p.left.id)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.third, p.bound))) || Z3_Arena_Seq_Bounds_covers_extract(p))) && Z3_Arena_Seq_Bounds_selects(r, p.left))));
+      _ct1 = ((((((p.source.arity == 3) && Z3_Arena_Seq_Bounds_same_sort(p.left, p.source)) && Z3_Arena_Protocol_valid_id(p.third)) && (p.source.arg2 == p.third.id)) && (p.third.sort_tag == 1)) && ((((((Z3_Arena_Seq_Bounds_empty_seq(p.left) || Z3_Arena_Seq_Bounds_negative(p.right, p.right0)) || Z3_Arena_Seq_Bounds_nonpositive(p.third, p.bound)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.right, p.right0))) || Z3_Arena_Seq_Bounds_past_end(p)) && Z3_Arena_Seq_Bounds_empty_plan(r)) || ((Z3_Arena_Seq_Bounds_is_zero(p.right, p.right0) && (((Z3_Arena_Protocol_unary(p.third, 91) && (p.third.arg0 == p.left.id)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.third, p.bound))) || Z3_Arena_Seq_Bounds_covers_extract(p))) && Z3_Arena_Seq_Bounds_selects(r, p.left))));
     }
     else {
       if (p.source.op == 101) {
-        _ct1 = (((p.source.arity == 2) && Z3_Arena_Seq_Bounds_same_sort(p.left, p.source)) && ((((Z3_Arena_Seq_Bounds_empty_seq(p.left) || Z3_Arena_Seq_Bounds_negative(p.right, p.right0)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.right, p.right0))) && Z3_Arena_Seq_Bounds_empty_plan(r)) || ((Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_is_zero(p.right, p.right0)) && Z3_Arena_Seq_Bounds_selects(r, p.left))));
+        _ct1 = (((p.source.arity == 2) && Z3_Arena_Seq_Bounds_same_sort(p.left, p.source)) && (((((Z3_Arena_Seq_Bounds_empty_seq(p.left) || Z3_Arena_Seq_Bounds_negative(p.right, p.right0)) || (Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_positive(p.right, p.right0))) || Z3_Arena_Seq_Bounds_past_end(p)) && Z3_Arena_Seq_Bounds_empty_plan(r)) || ((Z3_Arena_Seq_Bounds_unit(p.left) && Z3_Arena_Seq_Bounds_is_zero(p.right, p.right0)) && Z3_Arena_Seq_Bounds_selects(r, p.left))));
       }
       else {
         if ((p.source.op == 102) || (p.source.op == 103)) {

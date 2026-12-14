@@ -57,6 +57,25 @@ let lemma_rewrite_integer (#a:eqtype) (v:expr -> GTot (Q.seq a))
      | _ -> ())
   | _ -> ()
 
+let lemma_rewrite_flattened_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v element integer boolean /\ rewrite_flattened_length e == Some out)
+          (ensures get_sort e == S.int_sort /\ integer e == integer out) =
+  assert (integer e == integer_meaning v integer e);
+  match integer_view e with
+  | Length x ->
+    assert (v x == S.meaning (S.view x) v element integer);
+    (match S.view x with
+     | S.Concat xs ->
+       S.lemma_flatten v element integer 512 xs;
+       S.lemma_flatten_sorts (get_sort x) 512 xs;
+       lemma_lengths v element integer boolean (get_sort x) (S.flatten 512 xs);
+       lemma_length_sorts (S.flatten 512 xs);
+       lemma_sum v element integer boolean (L.map length (S.flatten 512 xs))
+     | _ -> ())
+  | _ -> ()
+
 let lemma_suffix_self (#a:eqtype) (s:Q.seq a)
   : Lemma (Q.is_suffix s s == true) =
   W.lemma_prefix_reflexive (Q.reverse s)
@@ -117,11 +136,21 @@ let lemma_check_scalar (#a:eqtype) (v:expr -> GTot (Q.seq a))
   : Lemma (requires model v element integer boolean /\ check x y)
           (ensures (get_sort x == S.int_sort ==> integer x == integer y) /\
                    (get_sort x == bool_sort ==> boolean x == boolean y)) =
-  if rewrite x = Some y then lemma_rewrite v element integer boolean x y
-  else if rewrite y = Some x then lemma_rewrite v element integer boolean y x
-  else match rewrite x with
-       | Some out -> lemma_rewrite v element integer boolean x out;
-                     lemma_rewrite v element integer boolean y out
+  if base_check x y then (
+    if rewrite x = Some y then lemma_rewrite v element integer boolean x y
+    else if rewrite y = Some x then lemma_rewrite v element integer boolean y x
+    else match rewrite x with
+         | Some out -> lemma_rewrite v element integer boolean x out;
+                       lemma_rewrite v element integer boolean y out
+         | _ -> ())
+  else if rewrite_flattened_length x = Some y then
+    lemma_rewrite_flattened_length v element integer boolean x y
+  else if rewrite_flattened_length y = Some x then
+    lemma_rewrite_flattened_length v element integer boolean y x
+  else match rewrite_flattened_length x with
+       | Some out ->
+         lemma_rewrite_flattened_length v element integer boolean x out;
+         lemma_rewrite_flattened_length v element integer boolean y out
        | _ -> ()
 
 let lemma_check (#a:eqtype) (#base:sort -> Type0) (sigma:V.signature)
