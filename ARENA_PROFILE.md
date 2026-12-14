@@ -147,22 +147,118 @@ Deployment latency is tracked separately from local build/verification work.
 
 Merged source: `7e1c382d7`; fixed incoming tips are `arena1` `50395a2a6`,
 `arena2` `eaf9564e8`, `arena3` `7c1de664e`, and `arena4` `382be9701`.
-This round is **not yet validated or published**; do not treat registered
-controls or incoming branch measurements as combined verification results.
+The first complete combined validation passed at `a8c0b1782`:
+**620 ACCEPT, 521 PARTIAL, 4 unsupported, zero REJECT**; all 1837
+independent controls and 2743 runtime/harness tests passed with 4 skips.
+This round is **not yet published**. Compiler optimization experiments are
+recorded separately from this completed validation.
 
 | Phase | Status / measured seconds |
 |---|---|
 | Complete 60-source producer verification, four workers | Passed, 56.90 s |
 | Genuine full producer regeneration | Passed, 42.54 s; 80 provenance entries |
 | Complete merged 303-source production proof closure, four workers | Passed, 526.59 s verification; 531.25 s outer preparation |
-| Native build, affected tests and full replay | Pending |
-| Additional theory/static fixture verification | Pending |
-| 1837 registered independent controls | Execution pending |
+| Native CMake configure, four-worker build, seven affected suites | Passed, 2.58 s / 51.15 s / 0.36 s |
+| Complete 232-source additional theory/test closure, four workers | Passed, 1692.05 s; includes 35 sources outside production |
+| Static fixtures and changed theory regression modules, four workers | All 45 roots passed, 399.40 s |
+| Isolated control prerequisite validation | Passed: copied-cache 303-source production gate/setup 51.79 s; complete 304-source fixture-theory closure 52.39 s; 37 static fixture roots 336.51 s |
+| Complete native matrix extraction | Passed, 3.41 s; all 1145 rows |
+| Initial complete full Pulse campaign, `-O2` | Passed, 521.49 s: fixture verification 210.41 s, Cherry extraction 43.74 s, GCC compilation 257.66 s; remaining time includes preparation and runtime |
+| Initial runtime/harness suite | Passed, 2743 tests with 4 skips; process 4.77 s |
+| Independent compiled controls | All 1837 passed; five groups freshly verified, extracted and compiled |
 
 Producer verification and production verification use separate caches with
-four workers each, within the eight-worker ceiling. Before the next push,
+four workers each, within the eight-worker ceiling. After the native build,
+spare workers validated a copied private cache and completed all controls
+without waiting for the unrelated long-running legacy proof tests. The full
+replay then reused that validated private cache; the main proof cache retains
+one writer. Copying checked files does not establish validity: the private
+complete-closure gates ran before using them.
+
+Before the next push,
 replace pending entries with actual results, retain this dated baseline,
 refresh the chart for that push and record any additional fixes or retries.
+
+### Compiled-control attribution
+
+These are elapsed group task times, with up to four groups overlapping.
+All runtime results matched the expected positive/negative outcomes.
+
+| Group | Controls | Verification | Cherry extraction | GCC compilation | Complete task |
+|---|---:|---:|---:|---:|---:|
+| Main | 1534 | 2.54 s | 12.75 s | 97.83 s | 113.75 s |
+| Finite field | 25 | 2.20 s | 10.38 s | 70.75 s | 83.64 s |
+| Finite set | 20 | 2.36 s | 10.45 s | 69.47 s | 82.58 s |
+| BV | 191 | 2.27 s | 10.48 s | 71.95 s | 85.03 s |
+| Both array implementations | 67 | 2.20 s | 8.14 s | 56.42 s | 66.81 s |
+
+GCC accounts for about **86%** of the main group's elapsed chain, versus
+about 2% for verification. This measured compilation hotspot motivated the
+following bounded experiment, not higher SMT limits. Do not sum group
+durations as campaign wall time.
+
+### Adopted validation-library compilation improvement
+
+The replay harness now compiles validation libraries with
+`-O1 -foptimize-sibling-calls`, retaining C11, PIC, shared-library mode and
+`CHERRY_DEBUG`. Explicit sibling-call optimization preserves tail-call
+optimization rather than relying on the higher optimization level.
+Requested compiler flags are recorded in `results.json`.
+**Native solver/producer release build flags are unchanged.**
+
+Two concurrent fresh compiles used the identical verified main-control C
+source, GCC 15 and identical remaining flags/includes. Both resulting
+libraries passed all 1534 main controls:
+
+| Matched main-control compilation | `-O2` | `-O1` + explicit tail calls |
+|---|---:|---:|
+| Elapsed seconds | 81.92 | 45.40 |
+| Child user + system CPU-seconds | 81.41 | 44.84 |
+| Peak RSS, KiB | 636152 | 617436 |
+
+This is **44.9% less compiler CPU**, not a comparison of cached proofs.
+All five candidate control libraries passed all 1837 controls. The complete
+candidate replay also matched all 1141 replayable native rows and 1534 main
+controls exactly. Compiling its identical full-fixture C took 113.15 s,
+versus 257.66 s for the initial `-O2` campaign; those wall measurements had
+different overlapping work, so the matched CPU experiment is stronger
+evidence for attributing the improvement to compiler options.
+
+There is a measured runtime tradeoff. Seven alternating-order warmed samples
+of ten complete native-matrix traversals each had median elapsed times of
+2.319 s (`-O2`) and 2.944 s (`-O1` plus tail calls), including ctypes and
+fixture construction. Replay latency increased about **27%**, or **62.5 ms
+per complete 1141-case traversal**. This small validation-runtime cost is
+outweighed by roughly 145 s saved in the observed full-fixture compilation.
+Do not compare cross-round `pulse_ms` as a controlled solver-speed measurement
+across this compiler-option change.
+
+The final committed-source full campaign is still required before publication.
+Detailed C/binary hashes, all control/equivalence results, CPU/RSS and throughput
+samples are retained under `/root/arena-gcc-experiment-round3` and
+`/root/arena-gcc-pair-round3`.
+
+### Bounded normalizer experiment
+
+The identical private prefix of `Z3.Document.SoundnessTests` through
+`nonnegative_integer_products` was checked in two fresh private root caches
+with existing verified dependencies. Two experiment workers overlapped the
+four-worker additional-proof gate; neither canonical sources nor the main
+cache were written.
+
+| Mode | Seconds | Result |
+|---|---:|---|
+| Default normalization | 87.68 | Passed |
+| Global `--use_nbe true` | 176.06 | Failed with three assertion errors, including one SMT query timeout |
+
+This checks **one original fixture, not the complete module**. The private
+source SHA256 was
+`1ecdbe68d4efc9c7e6d291f1079bc8b1f1c381364a2d6531d75d2334a01e55e4`.
+The NBE attempt left residual checker expressions rather than discharging the
+assertions under the existing limits. No global NBE switch or resource increase
+was adopted. This is a rejected optimization experiment, not a speedup or a
+failure of the canonical proof gate. Receipts and diagnostic logs are under
+`/root/arena-profile-experiments-round3`.
 
 ## Analysis and prioritized next improvements
 

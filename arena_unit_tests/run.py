@@ -1278,7 +1278,9 @@ def pulse(args):
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
             log=output / "extraction.log")
     library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
-    command([args.cc, "-std=c11", "-O2", "-fPIC", "-shared", "-DCHERRY_DEBUG",
+    compiler_flags = ["-std=c11", "-O1", "-foptimize-sibling-calls",
+                      "-fPIC", "-shared", "-DCHERRY_DEBUG"]
+    command([args.cc, *compiler_flags,
              "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
              "-lm", "-o", output / "replay.so"], log=output / "compile.log")
     data.update(replay_sha256=sha256(output / "replay.so"))
@@ -1307,6 +1309,7 @@ def pulse(args):
         item["pulse"] = "ACCEPT" if pending == 0 else "PARTIAL" if pending < 4294967294 else "REJECT"
     data.update(provenance,
                 compiler=command([args.cc, "--version"]).splitlines()[0],
+                compiler_flags=compiler_flags,
                 verification_seconds=verification_seconds, replay_sha256=sha256(output / "replay.so"),
                 platform=platform.platform(), repeat=args.repeat, controls=controls,
                 pulse_timestamp=datetime.now(timezone.utc).isoformat(),
