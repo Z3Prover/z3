@@ -69,7 +69,10 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
     }
     else if (m_seq_family != null_family_id && s->get_family_id() == m_seq_family) {
         if (s->get_decl_kind() == SEQ_SORT) result.sort_tag = 5;
-        else if (s->get_decl_kind() == RE_SORT) result.sort_tag = 6;
+        else if (s->get_decl_kind() == RE_SORT) {
+            result.sort_tag = 6;
+            result.high = to_sort(s->get_parameter(0).get_ast())->get_id();
+        }
         result.width = s->get_id();
     }
     else result.width = s->get_id();
@@ -190,6 +193,11 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_SEQ_AT: result.op = 101; break;
         case OP_SEQ_NTH: result.op = 102; break;
         case OP_SEQ_NTH_I: result.op = 103; break;
+        case OP_SEQ_IN_RE: result.op = 104; break;
+        case OP_SEQ_TO_RE: result.op = 105; break;
+        case OP_SEQ_CONTAINS: result.op = 106; break;
+        case OP_SEQ_PREFIX: result.op = 107; break;
+        case OP_SEQ_SUFFIX: result.op = 108; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;
@@ -293,6 +301,8 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
                       {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 309)
         result = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, b.a.get_sort(source));
+    else if (plan.kind == 310)
+        result = b.mk_basic(OP_EQ, {{plan.operand}, {plan.second}});
     else if (plan.kind >= 305 && plan.kind <= 308) {
         auto* sort = b.a.get_sort(source);
         auto complement = [&](node_id n) {

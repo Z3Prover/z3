@@ -277,6 +277,19 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.str.mk_at(unit, huge), nullptr);
             check(sequences, extract(x, zero, other_length), nullptr);
             check(sequences, extract(x, one, length), nullptr);
+            expr_ref empty_equality(m.mk_eq(x, empty), m);
+            check(sequences, seq.str.mk_contains(x, empty), t);
+            check(sequences, seq.str.mk_contains(x, x), t);
+            check(sequences, seq.str.mk_contains(empty, x), empty_equality);
+            check(sequences, seq.str.mk_prefix(empty, x), t);
+            check(sequences, seq.str.mk_prefix(x, x), t);
+            check(sequences, seq.str.mk_prefix(x, empty), empty_equality);
+            check(sequences, seq.str.mk_suffix(empty, x), t);
+            check(sequences, seq.str.mk_suffix(x, x), t);
+            check(sequences, seq.str.mk_suffix(x, empty), empty_equality);
+            check(sequences, seq.str.mk_contains(x, y), nullptr);
+            check(sequences, seq.str.mk_prefix(x, y), nullptr);
+            check(sequences, seq.str.mk_suffix(x, y), nullptr);
             if (seq.is_string(s)) {
                 expr_ref literal(seq.str.mk_string(""), m);
                 check(sequences, seq.str.mk_concat(literal, x), x);
@@ -287,6 +300,12 @@ void tst_arena_certified_expansion() {
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);
             expr_ref q(m.mk_const(symbol("certified_re_q"), re_sort), m);
             expr_ref none(seq.re.mk_empty(re_sort), m), all(seq.re.mk_full_seq(re_sort), m);
+            expr_ref singleton(seq.re.mk_to_re(y), m);
+            expr_ref member_equality(m.mk_eq(x, y), m);
+            check(sequences, seq.re.mk_in_re(x, none), f);
+            check(sequences, seq.re.mk_in_re(x, all), t);
+            check(sequences, seq.re.mk_in_re(x, singleton), member_equality);
+            check(sequences, seq.re.mk_in_re(x, r), nullptr);
             expr_ref complement(seq.re.mk_complement(r), m);
             check(sequences, seq.re.mk_complement(complement), r);
             check(sequences, seq.re.mk_complement(none), all);

@@ -199,7 +199,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 325 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 329 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -262,6 +262,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
 | Seq-2: certified regex Boolean algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 188 (+5/-0) | 1 (+0/-0) | 13 (+4/-0) |
 | Seq-3: certified extraction and access boundaries | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 194 (+6/-0) | 1 (+0/-0) | 18 (+5/-0) |
+| Seq-4: certified predicates and membership | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 203 (+9/-0) | 1 (+0/-0) | 18 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -308,8 +309,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-2: certified regex Boolean algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-3: certified extraction and access boundaries | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-4: certified predicates and membership | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Twelve new F*-verified boundary schemas (40 cumulative Seq/regex schemas); 210 direct applications and 64 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
+**Latest round:** Twelve new F*-verified predicate/membership schemas (52 cumulative Seq/regex schemas); 258 direct applications and 80 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1592,6 +1594,45 @@ fixtures reduced a measured focused proof pass from **198.01s to 62.80s** before
 the signed-literal extension; those timings are not a solver performance claim.
 Independent Pulse/external replay remains unchanged.
 
+Batch **Seq-4** adds **12 schemas**, bringing the cumulative total to **52**.
+`Z3.Arena.Seq.Predicates` proves the generic sequence laws using
+`Z3.Seq.Semantics`' classical, arbitrary-element-type predicates. Small
+structural lemmas establish reflexivity and emptiness without requiring
+computational equality on elements.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| P01 | Membership in empty regex is false | r0936 | F* producer |
+| P02 | Membership in universal regex is true | r0937 | F* producer |
+| P03 | Membership in singleton regex is sequence equality | r0938 | F* producer |
+| P04 | Containment of empty needle is true | r0663 | F* producer |
+| P05 | Containment of empty haystack is needle-equals-empty | r0667 | F* producer |
+| P06 | Reflexive containment is true | r0664 | F* producer |
+| P07 | Empty candidate prefix is true | r0684 | F* producer |
+| P08 | Reflexive prefix is true | r0685 | F* producer |
+| P09 | Prefix of empty subject is candidate-equals-empty | r0686 | F* producer |
+| P10 | Empty candidate suffix is true | r0684 | F* producer |
+| P11 | Reflexive suffix is true | r0685 | F* producer |
+| P12 | Suffix of empty subject is candidate-equals-empty | r0686 | F* producer |
+
+`lemma_sound` establishes equivalence between the primitive source predicate
+and the constructed Boolean/equality plan. The existing Boolean-constant plan
+is reused; the new equality plan links two existing, identically sorted
+sequence nodes. Regex views carry their underlying sequence sort ID in the
+previously unused `high` field. Membership checks that evidence against the
+subject's opaque sort ID, then checks the singleton body's own sort and child
+link. Regex and sequence sort IDs themselves are never compared as if equal.
+The shared ABI is unchanged; marshaling and plan interpretation remain trusted.
+
+All **nine** affected matrix rows gain full producer coverage.
+**Seq-4 validation:** the complete **13-source** local proof closure passes
+dependency-scheduled strict verification; Custard-C regeneration and the three
+affected native suites pass. Direct Seq/regex validation checks **258**
+applications and **80** fallback controls. All **nine** selected certified
+fixtures pass; pure guard controls reject incompatible sort IDs, wrong singleton
+bodies, altered equality operands, malformed parameters and child links.
+Independent Pulse/external evidence retains its original dates.
+
 #### Certification stages
 
 The next run consists of four bounded batches. Publish each stage only after
@@ -1604,7 +1645,7 @@ and arity domains are covered.
 |---|---:|---|---|
 | Seq-2 | 10 | Complete | Complementary union/intersection, both De Morgan laws, binary difference lowering, and XOR self/empty/full/double-complement/ordered-commutativity laws. Extend the existing pointwise Boolean interpretation; follow `SeqRewriter.lean` and `SmartXor.lean`. |
 | Seq-3 | 12 | Complete | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
-| Seq-4 | 12 | Pending | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
+| Seq-4 | 12 | Complete | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
 | Seq-5 | 14 | Pending | Empty/epsilon regex concatenation and elementary star/plus/option laws. Use full language semantics, not pointwise Boolean substitution; reuse the existing F* regex semantic lemmas with `SmartConcat.lean` and `SmartStar.lean` as guidance. |
 
 Each stage checks malformed guards and plans, String and non-String sorts,
@@ -1745,11 +1786,11 @@ rows describe callable helper behavior, not additional dispatch branches.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
 | Concrete-string containment evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — |
-| `contains(s,ε) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
-| `contains(s,s) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
+| `contains(s,ε) = true` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
+| `contains(s,s) = true` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
 | Concrete needle occurs within contiguous concrete run of source concat: true | ✓ | ✓ | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — |
 | `contains(s,extract(s,i,n)) = true` | ✓ | — | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — |
-| `contains(ε,t) = (t=ε)` | ✓ | — | — | — | PARTIAL 1; 0.249 | N/A | — | N/A | — |
+| `contains(ε,t) = (t=ε)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.249 | N/A | — | N/A | — |
 | Source upper length bound at most one: `(needle=ε) or (source=needle)` | ✓ | — | — | — | PARTIAL 1; 0.559 | N/A | — | N/A | — |
 | Needle concat-unit vector occurs structurally within source vector: true | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — |
 | Both vectors consist of values and no structural matching window exists: false | ✓ | — | — | — | PARTIAL 1; 0.171 | N/A | — | N/A | — |
@@ -1777,9 +1818,9 @@ Evidence: **L:2907-3151; A:356-361**.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
 | Concrete-string prefix/suffix evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.130 | N/A | — | N/A | — |
-| Empty candidate prefix/suffix gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
-| Identical candidate and source gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
-| Empty source: candidate equals empty | ✓ | — | — | — | PARTIAL 1; 0.280 | N/A | — | N/A | — |
+| Empty candidate prefix/suffix gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
+| Identical candidate and source gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
+| Empty source: candidate equals empty | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.280 | N/A | — | N/A | — |
 | Fold seed is candidate; lambda retains accumulator at corresponding concat edge: true | ✓ | — | — | — | PARTIAL 2; 0.297 | N/A | — | N/A | — |
 | Compatible leading literals in prefix check: remove matched portion and continue | ✓ | — | — | — | PARTIAL 1; 0.224 | N/A | — | N/A | — |
 | Prefix candidate consumed within source's leading literal: true | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — |
@@ -2150,9 +2191,9 @@ rows require a definite decision within those limits, not general symbolic evalu
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
-| Membership in empty regex gives false | ✓ | ✓ | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — |
-| Membership in universal regex gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
-| Membership in singleton regex gives sequence equality | ✓ | ✓ | — | — | PARTIAL 1; 0.175 | N/A | — | N/A | — |
+| Membership in empty regex gives false | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.169 | N/A | — | N/A | — |
+| Membership in universal regex gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — |
+| Membership in singleton regex gives sequence equality | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.175 | N/A | — | N/A | — |
 | Concrete membership evaluates supported regex constants/singleton/range/Boolean operations/concat/option/star/plus | ✓ | ✓ | — | — | PARTIAL 1; 0.153 | N/A | — | N/A | — |
 | Concrete membership in retained ground regex loops: derivative evaluation when nullability decides | ✓ | — | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — |
 | Non-value compact ground sequence membership in ground regex: Boolean when witness acceptance decides | ✓ | — | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — |

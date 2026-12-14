@@ -7,6 +7,7 @@ module I = FStar.Int32
 module U = FStar.UInt32
 module L = FStar.List.Tot.Base
 module B = Z3.Arena.Seq.Bounds
+module P = Z3.Arena.Seq.Predicates
 
 (* Sequence/regex tags are 5/6; width carries the opaque sort identity. *)
 let same_sort (n s:node) = valid_id n && n.sort_tag = s.sort_tag && n.width = s.width
@@ -115,8 +116,11 @@ let candidate (p:request) : plan =
     else construct 306ul 99ul p.right p.left
   else failed ()
 
-let reduce (p:request) : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ B.checked p r} =
-  let r = candidate p in if checked p r then r else B.reduce p
+let reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ B.checked p r \/ P.checked p r} =
+  let r = candidate p in
+  if checked p r then r
+  else let r = B.reduce p in if r.kind <> 0ul then r else P.reduce p
 
 let faithful_seq (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   (empty_seq p.left ==> v p.left.id == []) /\
