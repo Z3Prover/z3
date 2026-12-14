@@ -37,6 +37,8 @@ module LIN = Z3.Arith.Real.Linear
 module RC = Z3.Arith.Real.RewriteCast
 module RSG = Z3.Arith.Real.RewriteBound
 module RFP = Z3.Arith.Real.RewriteFloorPredicate
+module RZ = Z3.Arith.Real.RewriteZero
+module RCON = Z3.Arith.Real.RewriteConsecutive
 module RO = Z3.Arith.Real.Order
 module RP = Z3.Arith.Real.Product
 module RPN = Z3.Arith.Real.Nonnegative
@@ -2324,6 +2326,18 @@ let lemma_real_rewrite (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
       FStar.Classical.exists_elim (T.evaluate s bc eq other a == T.evaluate s bc eq other b)
         #(RL.carrier base) #(fun reals -> RL.real_laws s bc eq other reals) ()
         (fun reals -> RFP.lemma_check s bc eq other reals [] (T.empty_environment (S.signature s)) a b);
+      V.lemma_sort_eq (get_sort b) (get_sort a);
+      T.lemma_equality s bc eq other a b)
+    else if RZ.check a b then (
+      FStar.Classical.exists_elim (T.evaluate s bc eq other a == T.evaluate s bc eq other b)
+        #(RL.carrier base) #(fun reals -> RL.real_laws s bc eq other reals) ()
+        (fun reals -> RZ.lemma_check s bc eq other reals [] (T.empty_environment (S.signature s)) a b);
+      V.lemma_sort_eq (get_sort b) (get_sort a);
+      T.lemma_equality s bc eq other a b)
+    else if RCON.check a b then (
+      FStar.Classical.exists_elim (T.evaluate s bc eq other a == T.evaluate s bc eq other b)
+        #(RL.carrier base) #(fun reals -> RL.real_laws s bc eq other reals) ()
+        (fun reals -> RCON.lemma_check s bc eq other reals [] (T.empty_environment (S.signature s)) a b);
       V.lemma_sort_eq (get_sort b) (get_sort a);
       T.lemma_equality s bc eq other a b)
     else if RB.check_large_equations a b then (

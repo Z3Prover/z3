@@ -203,6 +203,8 @@ private let lemma_guard_binary_value (truth:expr -> GTot bool) (f:func_decl) (x 
     BV.lemma_boolean_junction truth [x; y];
     assert_norm (BV.truth_any truth [x; y] == (truth x || truth y)))
 
+private let lemma_fuel_decreases (fuel:pos) : Lemma (fuel - 1 << fuel) = ()
+
 let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (project_guards:guard_projection) (fuel:nat) (w:pos) (k:nat) (e:expr) (c:Q.formula cell)
   : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
@@ -210,6 +212,7 @@ let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
           (ensures get_sort e == B.bv_sort w /\ k < w /\ Q.geval (value number truth) c == K.bit (number e) k)
           (decreases %[fuel; 1]) =
   assert (fuel > 0);
+  lemma_fuel_decreases fuel;
   match B.numeral e with
   | Some _ -> ()
   | None ->
@@ -245,6 +248,7 @@ and lemma_normalize_slice (number:expr -> GTot int) (truth:expr -> GTot bool)
           (ensures Q.geval (value number truth) c == K.bit (number e) k)
           (decreases %[fuel; 0]) =
     assert (fuel > 0);
+    lemma_fuel_decreases fuel;
     match classify e with
      | None ->
        (match B.word_parts e with
@@ -323,6 +327,7 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
   else if e = R.true_expr || e = R.false_expr then ()
   else (
   assert (fuel > 0);
+  lemma_fuel_decreases fuel;
   match bit_test e with
   | Some a ->
     lemma_bit_test e a;

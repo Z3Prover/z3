@@ -306,3 +306,62 @@ let lemma_floor_predicate_cases () : Lemma True =
     let a, b = floor_predicate_pair index in checked a b) [0; 2; 3; 4; 5; 7]);
   assert_norm (L.for_all (fun index ->
     let a, b = floor_predicate_pair index in not (checked a b)) [1; 6; 8; 9; 10; 11; 12])
+
+let zero_pair (variant:nat) : expr & expr =
+  let x, y, z = atom A.int_s "x", atom A.int_s "y", atom A.int_s "z" in
+  let r, t = atom A.real_s "r", atom A.real_s "t" in
+  let zero e = R.mk_eq_expr e (num (get_sort e) 0) in
+  let and_zero a b = app bool_sort "and" op_and [zero a; zero b] in
+  let or_zero a b = app bool_sort "or" op_or [zero a; zero b] in
+  let sum = add A.int_s [mul A.int_s [x; x]; mul A.int_s [y; y]] in
+  let real_sum = add A.real_s [mul A.real_s [r; r]; mul A.real_s [t; t]] in
+  let malformed parameters tag =
+    App { decl_name = "*"; domain = [A.int_s; A.int_s]; range = A.int_s;
+          interp = tag; int_params = parameters } [x; y] in
+  match variant with
+  | 0 -> comparison "<=" op_arith_le sum (num A.int_s 0), and_zero x y
+  | 1 -> zero sum, and_zero x y
+  | 2 -> zero real_sum, and_zero r t
+  | 3 -> zero (mul A.int_s [x; y]), or_zero x y
+  | 4 -> zero (mul A.real_s [t; r]), or_zero r t
+  | 5 -> zero (add A.int_s [mul A.int_s [x; y]; mul A.int_s [x; z]]),
+         or_zero x (add A.int_s [y; z])
+  | 6 -> zero sum, or_zero x y
+  | 7 -> zero (mul A.int_s [x; y]), and_zero x y
+  | 8 -> comparison "<" op_arith_lt sum (num A.int_s 0), and_zero x y
+  | 9 -> R.mk_eq_expr sum (num A.int_s (-1)), and_zero x y
+  | 10 -> zero (mul A.int_s [x; x]), or_zero x y
+  | 11 -> zero (malformed [] None), or_zero x y
+  | _ -> zero (malformed [1] (Some op_arith_mul)), or_zero x y
+
+let consecutive_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let r = atom A.real_s "r" in
+  let shifted a n = add (get_sort a) [a; num (get_sort a) n] in
+  let ge a b = comparison ">=" op_arith_ge a b in
+  let product a b = mul (get_sort a) [a; b] in
+  let bound a b = ge (product a b) (num (get_sort a) 0) in
+  match variant with
+  | 0 -> bound x (shifted x 1), R.true_expr
+  | 1 -> bound (shifted x 1) x, R.true_expr
+  | 2 -> bound x (shifted x (-1)), R.true_expr
+  | 3 -> bound (shifted x (-1)) x, R.true_expr
+  | 4 -> bound x (shifted x 1), R.false_expr
+  | 5 -> bound x (shifted x 2), R.true_expr
+  | 6 -> bound x (shifted x (-2)), R.true_expr
+  | 7 -> comparison ">" op_arith_gt (product x (shifted x 1)) (num A.int_s 0), R.true_expr
+  | 8 -> bound x (shifted y 1), R.true_expr
+  | 9 -> bound r (shifted r 1), R.true_expr
+  | 10 -> bound r (shifted r (-1)), R.true_expr
+  | _ ->
+    let bad = App { decl_name = "+"; domain = [A.int_s; A.int_s]; range = A.int_s;
+                    interp = Some op_arith_add; int_params = [1] } [x; num A.int_s 1] in
+    bound x bad, R.true_expr
+
+let lemma_zero_and_consecutive_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = zero_pair index in checked a b) [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = zero_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11; 12]);
+  assert_norm (L.for_all (fun index -> let a, b = consecutive_pair index in checked a b) [0; 1; 2; 3]);
+  assert_norm (L.for_all (fun index -> let a, b = consecutive_pair index in not (checked a b))
+    [4; 5; 6; 7; 8; 9; 10; 11])

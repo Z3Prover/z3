@@ -1142,6 +1142,54 @@ let arithmetic_bound_transport () =
        (Z3native.mk_numeral c "-2" (Z3native.mk_int_sort c));
      Z3native.mk_lt c r (Z3native.mk_numeral c "-1" real)]
 
+let arithmetic_zero_consecutive_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check name native =
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [a; b] ->
+      require (accepted a b) ("native arithmetic zero/consecutive rule was not certified: " ^ name);
+      require (not (accepted a (R.mk_not_expr b)))
+        ("native arithmetic zero/consecutive rule accepted an inverted target: " ^ name)
+    | _ -> failwith ("expected two native arithmetic endpoints: " ^ name) in
+  List.iter (fun (name, source) -> check name (parse (context ()) source))
+    ["integer nonpositive squares",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (<= (+ (* x x) (* y y)) 0))(assert (and (= x 0) (= y 0)))";
+     "integer zero squares",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (= (+ (* x x) (* y y)) 0))(assert (and (= x 0) (= y 0)))";
+     "real zero squares",
+     "(declare-const r Real)(declare-const t Real)\
+      (assert (= (+ (* r r) (* t t)) 0.0))(assert (and (= r 0.0) (= t 0.0)))";
+     "integer zero product",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (= (* x y) 0))(assert (or (= x 0) (= y 0)))";
+     "real zero product",
+     "(declare-const r Real)(declare-const t Real)\
+      (assert (= (* t r) 0.0))(assert (or (= r 0.0) (= t 0.0)))";
+     "factored zero product",
+     "(declare-const x Int)(declare-const y Int)(declare-const z Int)\
+      (assert (= (+ (* x y) (* x z)) 0))(assert (or (= x 0) (= (+ y z) 0)))";
+     "consecutive successor",
+     "(declare-const x Int)(assert (>= (* (+ x 1) x) 0))(assert true)";
+     "consecutive successor permutation",
+     "(declare-const x Int)(assert (>= (* x (+ x 1)) 0))(assert true)"];
+  let c = context () in
+  let sort = Z3native.mk_int_sort c in
+  let x = Z3native.mk_const c (Z3native.mk_string_symbol c "x") sort in
+  let shifted = Z3native.mk_add c 2 [x; Z3native.mk_numeral c "-1" sort] in
+  let zero = Z3native.mk_numeral c "0" sort in
+  List.iter (fun (name, factors) ->
+    check name [Z3native.mk_ge c (Z3native.mk_mul c 2 factors) zero; Z3native.mk_true c])
+    ["consecutive predecessor", [shifted; x];
+     "consecutive predecessor permutation", [x; shifted]]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4198,6 +4246,7 @@ let () =
      "identity-and-binders", identity_and_binders;
      "arithmetic-cast-transport", arithmetic_cast_transport;
      "arithmetic-bound-transport", arithmetic_bound_transport;
+     "arithmetic-zero-consecutive-transport", arithmetic_zero_consecutive_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;
