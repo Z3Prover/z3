@@ -253,6 +253,21 @@ void tst_arena_certified_expansion() {
             expr_ref length(seq.str.mk_length(x), m), other_length(seq.str.mk_length(y), m);
             expr_ref huge(arith.mk_numeral(rational("2147483648"), true), m);
             expr_ref two(arith.mk_int(2), m);
+            for (int offset : {-2147483647 - 1, -1, 0, 3, 2147483647}) {
+                expr_ref n(arith.mk_int(offset), m);
+                check(sequences, seq.str.mk_index(x, x, n), offset == 0 ? zero.get() : negative.get());
+                if (offset < 0) check(sequences, seq.str.mk_index(x, y, n), negative);
+            }
+            check(sequences, seq.str.mk_index(x, empty, zero), zero);
+            check(sequences, seq.str.mk_last_index(x, x), zero);
+            check(sequences, seq.str.mk_index(x, y, zero), nullptr);
+            check(sequences, seq.str.mk_index(x, empty, one), nullptr);
+            check(sequences, seq.str.mk_index(x, y, huge), nullptr);
+            check(sequences, seq.str.mk_index(x, x, huge), nullptr);
+            expr_ref huge_negative(arith.mk_numeral(rational("-2147483649"), true), m);
+            check(sequences, seq.str.mk_index(x, y, huge_negative), nullptr);
+            check(sequences, seq.str.mk_last_index(x, y), nullptr);
+            check(sequences, seq.str.mk_last_index(x, empty), nullptr);
             for (expr* left : {empty.get(), unit.get()})
                 for (expr* right : {empty.get(), unit.get()}) {
                     expr_ref joined(seq.str.mk_concat(left, right), m);

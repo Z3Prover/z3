@@ -301,6 +301,8 @@ struct exporter {
             case OP_SEQ_CONTAINS: return 419;
             case OP_SEQ_PREFIX: return 420;
             case OP_SEQ_SUFFIX: return 421;
+            case OP_SEQ_INDEX: return 424;
+            case OP_SEQ_LAST_INDEX: return 425;
             case OP_SEQ_TO_RE: return 401;
             case OP_RE_EMPTY_SET: return 402;
             case OP_RE_FULL_SEQ_SET: return 403;

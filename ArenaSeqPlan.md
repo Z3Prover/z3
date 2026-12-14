@@ -17,6 +17,7 @@ discharge a checker leaf.
 | Seq-11: length-aware traversal | At least 10 | Prove concat-prefix skipping, reached-unit access, exact-length exhaustion and redundant outer extraction from primitive list bounds. Extend the producer with both redundant-outer-extract schemas. | Complete: 12 new ACCEPT rows and two complete producer schemas |
 | Seq-12: clipped windows and length bounds | At least 10 | Prove numeric window composition, prefix-window clipping/reassembly, shared offset/count skipping, nonpositive length arithmetic and nested-concat length reflection. Extend the producer with own-length and positive-scaled-length exhaustion. | Complete: 10 new ACCEPT rows and four guarded producer schemas |
 | Seq-13: literal content and bounded ground evaluation | 11 | Transport exact Z3 character code points; prove literal/unit conversion, compact powers and lengths, extraction and `at` from primitive list semantics. Extend certified producers with binary empty/unit concat lengths and numeral powers of empty/unit sequences. | Complete: 115/418 ACCEPT; six guarded producer schemas; full matching replay and artifact tests pass |
+| Seq-14: first/last occurrence search | 12 | Follow Lean `StrFuns.indexOf`: primitive first/last occurrence recursion, offset clipping, empty/self needles and length impossibility; reflect exact native search declarations. Add guarded search-boundary producers without changing the packet ABI. | Complete: 127/418 ACCEPT; five guarded producer schemas; full matching replay and artifact tests pass |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -319,6 +320,39 @@ admissions, increased limits or NBE changes. SVG/GIF/HTML show both eleven
 checker ACCEPTs and six producer schemas; progress-snapshot tests run after
 the refresh. Frozen history and external columns remain unchanged.
 
+### Seq-14 evidence
+
+The complete source-matching campaign ACCEPTs twelve new Seq/regex rows:
+r0702-r0706, r0709, r0711, r0714 and r0718-r0721. Coverage increases
+**115 -> 127/418** against published Seq-13 `b4ad9c4d4`. Whole-matrix results
+are **583 ACCEPT / 558 PARTIAL / 4 unsupported**. Neither that baseline nor
+integrated arena `f8bdc579e` loses ACCEPTs or increases pending counts.
+Restored Seq-12/Seq-13 gains relative to the incoming arena campaign are
+integration gains, not additional Seq-14 improvements.
+
+The complete **47-source** focused closure, all **13 original native leaves**
+across twelve rows, **291 production sources**, **35 fixtures**, **1,328
+compiled controls** and **2,500 artifact/runtime tests** pass. The 49 new
+controls comprise 24 positives and 25 negatives, including overlapping
+occurrences, offset boundaries, non-BMP/surrogate characters, unknown-source
+extraction bounds, malformed metadata and incorrect last-index spelling.
+Native String last-index uses `seq.last_indexof`. Primitive list recursion
+encodes first/last extremality; no proposed rewrite equation is an assumption.
+
+Five guarded producer schemas increase **79 -> 84** without changing the
+packet ABI: negative offset, empty needle at zero, self first-search at zero
+or a positive numeral offset, and self last-search. Matrix producer coverage
+is **40 full / 24 partial** rows. Rows r0705/r0706/r0719 gain full coverage;
+r0704/r0709 remain partial because numeral packets require signed Int32.
+Unsupported shapes and larger numerals retain fallback. Real regeneration
+and all **78** provenance entries pass, with two new primitive-search sources
+and **71** preceding hashes retained. Three native suites pass, including
+**458** Seq/regex applications and **172** fallback controls. Native extraction
+retains 1,141 passing cases and four unsupported inputs; checkout-pinned
+SMT/Python/help smoke checks pass. SVG/GIF/HTML show both checker and producer
+gains while preserving all 87 preceding frozen history entries and external
+columns. Deferred progress-snapshot checks run after the refresh.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
@@ -327,7 +361,7 @@ the refresh. Frozen history and external columns remain unchanged.
 | Remaining contains, prefix, suffix and membership | Seq-10 adds singleton containment and binary concat/prefix/suffix cancellation proofs. Extend these bounded structural patterns to general vector traversal, checked contextual premises and singleton-language membership; distinguish String from arbitrary element sorts. |
 | Remaining concat normalization and literal folding | Seq-13 adds exact String code-point transport and bounded fully ground folding. Add partial literal coalescing among unknown concat pieces (r0587), general producer literal packets and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Seq-12 adds numeric window composition, bounded leading-unit windows and prefix reassembly. Add signed symbolic suffix/prefix trims, general minimum/maximum bounds and compact powers with overflow-free host-side indices; the full traversal algorithms remain unproved. |
-| First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
+| Remaining first/last occurrence search | Seq-14 proves primitive first/last recursion, offset clipping, empty/self needles, extraction bounds, length impossibility and bounded canonical-character search. Extend to symbolic concat skipping, contextual occurrence bounds and general element equality; preserve the `-1` failure convention and extremality. |
 | Sequence equality and compact ground utilities | Seq-13 adds concrete-string equality via checked literal/unit presentations and bounded expansion. Add general endpoint cancellation, length-split disjunctions and larger or partially symbolic compact utilities using the checked length/literal foundation. |
 | String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
