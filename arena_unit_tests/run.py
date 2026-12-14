@@ -938,9 +938,18 @@ PB_CONTROLS = {
     14202: ("pb_shared_pending_occurrences", 2),
 }
 add_controls(PB_CONTROLS)
+DATATYPE_CONTROLS = {
+    **{15000 + i: (f"datatype_accept_{i}", 0) for i in range(28)},
+    **{15100 + i: (f"datatype_reject_{i}", 1) for i in range(22)},
+    15200: ("datatype_wrong_advertised_root", 4294967295),
+    15201: ("datatype_disconnected_transitivity", 4294967295),
+    15202: ("datatype_shared_pending_occurrences", 2),
+}
+add_controls(DATATYPE_CONTROLS)
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582),
-                   "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113)}
+                   "pseudo-boolean": range(1092, 1113), "pseudo-Boolean": range(1092, 1113),
+                   "datatype": range(1113, 1124)}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1204,6 +1213,7 @@ def prepare(args):
             "theories/pb/Z3.PseudoBoolean.ExhaustiveDispatch.fst",
             "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
+            "theories/datatype/Z3.Datatype.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
             "theories/seq/Z3.Seq.TraversalDispatch.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
@@ -1331,6 +1341,7 @@ def pulse(args):
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "pseudo-boolean": "ArenaPbTests",
+                       "datatype": "ArenaDatatypeTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
                        "array": "ArenaArrayTests",
                        "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
@@ -1351,6 +1362,7 @@ def pulse(args):
         (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaPbTests.fst", "pb-verification.log", []),
         (HERE / "ArenaPseudoBooleanTests.fst", "pb-exhaustive-verification.log", []),
+        (HERE / "ArenaDatatypeTests.fst", "datatype-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1424,6 +1436,7 @@ def pulse(args):
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "pseudo-boolean": PB_CONTROLS,
+                           "datatype": DATATYPE_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
                            "array": ARRAY_CONTROLS,
                            "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
@@ -1599,6 +1612,15 @@ def update_scoped(args):
                   "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
                   "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
                   "rewrite-law axioms or fresh SMT solving.", ""]
+    if any(entry["replay"]["replay_scope"] == "datatype" for entry in mixed["scoped_replays"]):
+        notes += ["Datatype replay carries native sort/constructor identity, complete bounded "
+                  "constructor shapes and checked recognizer/accessor/update associations. "
+                  "The checker proves normalization over concrete tagged products with ordinary "
+                  "recognition, field projection, guarded updates and structural equality. "
+                  "It supports one or two constructors with at most two Int fields each and "
+                  "64 combined AST nodes, in closed scope. Wrong-constructor accessors retain "
+                  "an arbitrary primitive fallback; no unconditional accessor/update law, "
+                  "producer-certification assumption or fresh solver query is used.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -2162,7 +2184,7 @@ def main():
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
-                                                       "pseudo-boolean", "pseudo-Boolean"),
+                                                       "pseudo-boolean", "pseudo-Boolean", "datatype"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

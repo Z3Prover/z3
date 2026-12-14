@@ -185,6 +185,59 @@ publisher `49405191606` took 65 s; exact CoZ3 commit
 `2eadf370e7b18c354a09c163b1a26516c606ed87` deployed in Pages run
 `49405512384` (97 s build, 48 s deploy). All three exact live asset hashes
 matched. These are **prior deployment measurements**, not fourth-round timings.
+## arena3 datatype acceptance batch: 2026-12-14
+
+Source: `78083696f` merged with `d8084dceb`, plus the bounded datatype
+checker/transport. Eleven actual native rows (1113-1123) and all 53 datatype
+controls pass; the retained mixed total is 651 ACCEPT / 490 PARTIAL /
+4 unsupported. This is not a new whole-matrix campaign. This stream shares
+at most **32 workers**, rather than the historical eight-worker ceiling.
+
+| Phase | Seconds | Scope and interpretation |
+|---|---:|---|
+| Production verification | 207.22 | Complete 307-source gate; checked-cache reuse permitted; original successful gate, not the later cache-hit time |
+| Final scoped fixture verification | 306.89 | Dependency scheduling plus three fixture roots; 32-worker ceiling, actual parallelism limited by dependencies |
+| Of which: replay entry point | 74.62 | Command elapsed, included above |
+| Of which: datatype controls | 74.49 | Command elapsed, included above |
+| Of which: generated eleven-row fixture | 74.73 | Command elapsed, included above |
+| Cherry extraction | 79.60 | Final successful scoped extraction |
+| GCC compilation | 27.53 | `-O1 -foptimize-sibling-calls`; remaining flags retained in the receipt |
+| Native DAG runtime | 0.000014-0.000123 | Per-row median; not whole-campaign elapsed |
+| Focused harness tests | 17.10 | 72 tests; excludes the explicitly full-matrix-only runtime class |
+| Native regression suites | 0.20 | Four affected suites, two workers; overlap with the separate fixture task |
+| Merged shared-client fixture gate | 522.35 | 41 roots, 32 workers; includes dependency scheduling |
+| Merged regression Cherry extraction | 82.96 | Thirty-three retained PB/array cases and the main control entry point |
+| Merged regression GCC compilation | 39.54 | All 1,672 main controls and 33 native cases pass; same recorded O1 flags |
+
+```mermaid
+pie showData
+    title Datatype batch - selected successful gates across attempts (seconds)
+    "Production proof closure" : 207.22
+    "Final scoped fixture gate" : 306.89
+    "Cherry extraction" : 79.60
+    "GCC compilation" : 27.53
+```
+
+Receipts are `build\arena_datatype\*.log.timing.json` and `results.json`.
+The diagram excludes native builds, isolated proof diagnostics, failed
+attempts, tests, regression replays and deployment; it is not end-to-end time.
+The first runtime attempt correctly accepted an incorrectly sized 47-node
+"over-budget" fixture. The corrected test rejects 65 nodes and separately
+accepts exactly 64; proof contracts, budgets and resource limits did not change.
+Earlier syntax/type diagnostics and this failed fixture attempt are not
+successful-before performance baselines.
+
+Implemented proof changes use explicit integer parameter types, supported
+conditional syntax and small conjunction facts rather than higher SMT limits.
+The new interface and soundness implementation pass fresh unscaled checks.
+The scoped gate remains the largest measured successful phase; command-level
+times include initialization, dependency/cache work and typechecking, not just
+SMT search. Future profiling should separate those costs before proposing an
+F* or source-staging optimization. Neither all-core availability nor three
+requested fixture roots implies independent work for all 32 workers.
+The later 41-root shared-client gate is separately measured, not included in
+the diagram. Its 33 native cases are regression replays, not new closures;
+their original case dictionaries and receipts remain retained.
 
 ## Completed baseline: 2026-12-14, second integration
 

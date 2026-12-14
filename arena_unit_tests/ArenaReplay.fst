@@ -14,6 +14,7 @@ module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
 module PrimitiveArrays = Z3.Array.PrimitiveDispatch
 module PB = Z3.PseudoBoolean.RewriteDispatch
+module Datatypes = Z3.Datatype.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
@@ -36,7 +37,7 @@ let empty_schema : S.checked_schema =
   s
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
-  if ScopedConcat.check scope a b || PB.check a b ||
+  if ScopedConcat.check scope a b || PB.check a b || Datatypes.check a b ||
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||

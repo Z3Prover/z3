@@ -49,18 +49,29 @@ expensive validation, push milestones only to `arena3`, then immediately pull
    and fresh unscaled PB proof/client checks. Retain the incoming full campaign,
    all 95 earlier rounds and all 1,125 unselected cases. The new mixed snapshot
    is 615 ACCEPT / 526 PARTIAL / 4 unsupported; producer flags are unchanged.
-2. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
+2. **Validated: eleven datatype closures.** Rows 1113-1123 pass actual native
+   proof-DAG replay with 53 controls, including exact 64/65-node boundaries.
+   The bounded concrete tagged-product normalizer has fresh unscaled
+   soundness proofs; all 307 production dependencies pass. Structural shapes
+   and native constructor/accessor/update associations are checked. Scope is
+   one/two constructors with at most two Int fields each; wrong-constructor
+   projections retain arbitrary primitive meanings. This coherent eleven-row
+   batch precedes the broader map/binder work below. The retained integration
+   baseline is 640 ACCEPT; only these eleven are new closures, yielding
+   651 ACCEPT / 490 PARTIAL / 4 unsupported across 103 records, including the
+   separately labeled retained-union checkpoint and 101 unchanged old rounds.
+3. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
    555, 556 and 563-573 against their exact native DAGs. Carry mapped-function
    identity and complete signatures faithfully, define pointwise Boolean
    array/set semantics, and prove any required lambda/binder substitution.
    Do not relabel opaque mapped calls or extend Int-only claims to other
    carriers. Reach ten valid closures before replay; combine independent
    eligible obligations if some candidate rows require a larger proof boundary.
-3. **Then: finite/default array equality and binder obligations.** Rows
+4. **Then: finite/default array equality and binder obligations.** Rows
    576-581 need checked finite-domain/default reasoning and capture-aware
    substitution. Combine these six with a compatible unfinished batch rather
    than lowering the ten-gain threshold or counting old array closures again.
-4. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
+5. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
    rational transport and exact denominator/inequality reasoning. BV rows
    341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
    retain their configurable legacy-div0 boundary. Unsupported rows

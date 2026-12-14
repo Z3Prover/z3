@@ -54,6 +54,58 @@ the pinned proof backend and at most eight shared workers. The earlier dated
 and scoped branch receipts below retain their original measurements and scope.
 
 ## Twenty integer PB proof closures
+## Eleven datatype proof closures
+
+**Measured outcome (2026-12-14T23:00:01Z):** rows **1113-1123** changed
+from PARTIAL to **ACCEPT 0** on their actual native proof DAGs. The retained
+mixed snapshot is now **651 ACCEPT / 490 PARTIAL / 4 unsupported**.
+All **1,134 unselected case dictionaries** and the **101 historical rounds**
+are unchanged. A separately labeled retained-union checkpoint records the
+640-ACCEPT integration baseline, followed by this eleven-gain round:
+**103 records** in total. Neither incoming gains nor old PB gains are counted
+as new datatype closures.
+
+The checker proves normalization over concrete tagged products: recognizers,
+matching accessors, guarded updates, constructor disjointness and injectivity.
+Native transport carries structural datatype shapes and checks registered
+constructor/recognizer/accessor associations, update parameters and exact
+domains/ranges. Scope is closed formulas with one or two constructors, at
+most two Int fields per constructor and **64 combined AST nodes**.
+Wrong-constructor accessors retain an arbitrary primitive fallback.
+No rewrite-law axiom, producer-certification assumption or runtime solver
+query is used; broader recursive/mixed-field datatype signatures are not
+claimed.
+
+The interface and soundness implementation pass fresh, unscaled F*
+verification at local resource limit 10. All **53 compiled datatype controls**
+pass, including both directions, malformed declarations, unsupported
+signatures, proof-graph refusals and exact **64-node acceptance / 65-node
+refusal**. The complete **307-source production closure** passed with a
+32-worker budget in **207.22 s**. Final scoped fixture verification took
+**306.89 s**; actual native-DAG checks measured **0.014-0.123 ms** per row.
+The four affected native datatype/array/finite-set/expansion suites and
+rebuilt CLI/Python solving smokes pass.
+
+The final **41-module shared-client gate** and all **1,672 compiled main
+controls** pass. Fresh replay of the twenty retained integer PB cases and
+thirteen retained Int-array cases remains **ACCEPT 0**; these 33 regressions
+are not additional gains or replacements for their historical receipts.
+All **420 attested files**, including **80 producer/artifact entries**, match
+both the working bytes and staged Git blobs. Thirteen renderer tests and
+the focused harness/history tests pass.
+
+## Third integration: retained evidence
+
+The incoming `d8084dceb` full campaign measured 620 ACCEPT rows. This
+integration additionally retains the twenty PB ACCEPTs measured on `arena3`
+at 2026-12-14T21:22:12Z, with their original case dictionaries and complete
+scoped receipt. The mixed baseline is **640 ACCEPT / 501 PARTIAL /
+4 unsupported**. This evidence union is not a new whole-matrix replay and
+does not count the PB closures again as new gains. All 100 incoming historical
+rounds and the one missing PB round are preserved, for 101 historical rounds;
+the additional retained-union checkpoint is not a new replay.
+
+## Retained twenty integer PB proof closures
 
 **Measured outcome (2026-12-14T21:22:12Z):** rows **1092-1100 and
 1102-1112** changed from PARTIAL to **ACCEPT 0** on their actual native
@@ -89,6 +141,9 @@ not additional gains. The affected native array, finite-set and expansion
 suites, rebuilt CLI and Python binding smoke tests pass. Historical BV
 div0/XNOR profiles, raw-arity blockers and array carrier/binder boundaries
 remain unchanged.
+
+
+
 
 
 
@@ -172,28 +227,7 @@ new proven scoped checker. The narrower equality checker's independent
 
 
 
-The metadata-gated native build completed all 19 steps, and seven affected
-native suites passed in 0.23 s. The complete 295-source production closure
-passed in 193.03 s; an additional complete 231-source theory/test closure
-(34 sources outside production) passed in 1281.53 s. All 42 static/theory
-fixtures passed, with the subsequently corrected main fixture reverified.
-The fresh 1145-row replay passed in 376.51 s with **595 ACCEPT, 546 PARTIAL,
-4 unsupported, and zero REJECT**: 45 more ACCEPTs than the preceding full
-integration campaign. All 2595 runtime/harness tests passed with 4 skips.
-Independent compiled controls passed all 1394 main, 25 finite-field,
-8 finite-set, 191 BV and 16 array checks, totaling **1634 controls**.
-Round 93 preserves all 92 previous measured round records unchanged.
 
-Two explicit modular-idempotence proof steps fixed the finite-field
-`lemma_difference_sem` timeout: 92.975 s before timing out, versus a fresh
-isolated successful verification in 1.826 s, followed by the complete
-production gate. This is not a successful-before speed comparison.
-Contracts, applicability guards and production resource limits are unchanged.
-Main control registration now rejects overlapping IDs atomically; BV, field
-and sequence controls retain disjoint IDs. Runtime concat boundary fixtures
-now check acceptance at 4096 bits and rejection at 4097 bits, matching the
-new proven scoped checker. The narrower equality checker's independent
-257-bit rejection test remains intact.
 
 **2026-12-14 third four-branch integration (`e5bafc831`).** This round
 integrates `arena1` at `50395a2a6`, `arena2` at `eaf9564e8`, `arena3` at
@@ -828,12 +862,15 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`arena3: thirteen Int-array proof closures`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T19:50:23.886352+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-datatype-dt1-11-arena3`**: 11 native proof checks changed from PARTIAL to ACCEPT 0 (datatype); replayed 2026-12-14T23:00:01.737145+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
 
-Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
+Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
 
 Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
@@ -855,6 +892,7 @@ Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameter
 Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 
 Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
+Datatype replay carries native sort/constructor identity, complete bounded constructor shapes and checked recognizer/accessor/update associations. The checker proves normalization over concrete tagged products with ordinary recognition, field projection, guarded updates and structural equality. It supports one or two constructors with at most two Int fields each and 64 combined AST nodes, in closed scope. Wrong-constructor accessors retain an arbitrary primitive fallback; no unconditional accessor/update law, producer-certification assumption or fresh solver query is used.
 
 <!-- arena-scoped-acceptance:end -->
 

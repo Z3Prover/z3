@@ -300,6 +300,11 @@ class PseudoBooleanScopedAcceptance(ScopedAcceptance):
     row_numbers = {*range(1092, 1101), 1102}
 
 
+class DatatypeScopedAcceptance(ScopedAcceptance):
+    family = "datatype"
+    row_numbers = set(range(1113, 1124))
+
+
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 

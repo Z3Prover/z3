@@ -14,6 +14,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/pb_decl_plugin.h"
+#include "ast/datatype_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
@@ -93,8 +94,23 @@ struct exporter {
     ff_util fields;
     seq_util seq;
     pb_util pb;
+    datatype_util datatypes;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m), pb(m), datatypes(m) {}
+
+    bool datatype_shape(sort* s, unsigned& first, int& second) {
+        if (!datatypes.is_datatype(s)) return false;
+        auto const& constructors = *datatypes.get_datatype_constructors(s);
+        if (constructors.empty() || constructors.size() > 2) return false;
+        for (auto* constructor : constructors) {
+            if (constructor->get_arity() > 2) return false;
+            for (sort* field : *constructor)
+                if (!arith.is_int(field)) return false;
+        }
+        first = constructors[0]->get_arity();
+        second = constructors.size() == 1 ? -1 : static_cast<int>(constructors[1]->get_arity());
+        return true;
+    }
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
@@ -118,7 +134,66 @@ struct exporter {
             }
             return result + "] " + sort_text(get_array_range(s)) + ")";
         }
+        unsigned first;
+        int second;
+        if (datatype_shape(s, first, second)) {
+            auto descriptor = [&](unsigned index, unsigned arity) {
+                std::string result = "(SortApp (ExtensionSymbol 600 " + std::to_string(index) + ") [";
+                for (unsigned i = 0; i < arity; ++i) {
+                    if (i) result += "; ";
+                    result += "(SortApp IntSymbol [])";
+                }
+                return result + "])";
+            };
+            std::string result = "(SortApp (DatatypeSymbol " + std::to_string(s->get_id()) + ") [" + descriptor(0, first);
+            if (second >= 0) result += "; " + descriptor(1, static_cast<unsigned>(second));
+            return result + "])";
+        }
         return "(BaseSort " + quote("sort!" + std::to_string(s->get_id())) + ")";
+    }
+
+    unsigned datatype_tag(app* a, std::vector<std::string>& params) {
+        auto* f = a->get_decl();
+        auto kind = f->get_decl_kind();
+        if (kind != OP_DT_CONSTRUCTOR && kind != OP_DT_RECOGNISER && kind != OP_DT_IS &&
+            kind != OP_DT_ACCESSOR && kind != OP_DT_UPDATE_FIELD)
+            return 0;
+        if (f->get_arity() != a->get_num_args()) return 0;
+        for (unsigned i = 0; i < a->get_num_args(); ++i)
+            if (f->get_domain(i) != a->get_arg(i)->get_sort()) return 0;
+        bool construct = kind == OP_DT_CONSTRUCTOR;
+        if (!construct && f->get_arity() != (kind == OP_DT_UPDATE_FIELD ? 2u : 1u)) return 0;
+        sort* s = construct ? f->get_range() : f->get_domain(0);
+        unsigned first;
+        int second;
+        if (!datatype_shape(s, first, second)) return 0;
+        auto const& constructors = *datatypes.get_datatype_constructors(s);
+        for (unsigned c = 0; c < constructors.size(); ++c) {
+            auto* constructor = constructors[c];
+            unsigned tag = 0, field = 0;
+            if (construct && f == constructor) tag = 600;
+            else if (kind == OP_DT_RECOGNISER && f == datatypes.get_constructor_recognizer(constructor) &&
+                     m.is_bool(f->get_range())) tag = 601;
+            else if (kind == OP_DT_IS && f == datatypes.get_constructor_is(constructor) &&
+                     m.is_bool(f->get_range())) tag = 602;
+            else if (kind == OP_DT_ACCESSOR || kind == OP_DT_UPDATE_FIELD) {
+                auto const& accessors = *datatypes.get_constructor_accessors(constructor);
+                for (unsigned i = 0; i < accessors.size(); ++i) {
+                    if (kind == OP_DT_ACCESSOR && f == accessors[i]) { tag = 603; field = i; }
+                    else if (kind == OP_DT_UPDATE_FIELD && f->get_num_parameters() == 1 &&
+                             f->get_parameter(0).is_ast() && f->get_parameter(0).get_ast() == accessors[i] &&
+                             f->get_domain(1) == accessors[i]->get_range() && f->get_range() == s) {
+                        tag = 604;
+                        field = i;
+                    }
+                }
+            }
+            if (tag) {
+                params = {std::to_string(c), std::to_string(field)};
+                return tag;
+            }
+        }
+        return 0;
     }
 
     unsigned tag(app* a, std::vector<std::string>& params) {
@@ -138,6 +213,7 @@ struct exporter {
             }
         }
         rational n;
+        if (d->get_family_id() == datatypes.get_family_id()) return datatype_tag(a, params);
         if (d->get_family_id() == pb.get_family_id()) {
             unsigned result;
             bool cardinality = false;
@@ -396,6 +472,10 @@ struct exporter {
             if (op == 417) declaration_name = "seq.power";
             if (op == 422) declaration_name = "String";
             if (op == 423) declaration_name = "Char";
+            if (op >= 600 && op <= 604) {
+                char const* names[] = {"dt.constructor", "dt.symbolic-is", "dt.is", "dt.accessor", "dt.update"};
+                declaration_name = names[op - 600];
+            }
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {
