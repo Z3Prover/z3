@@ -8,12 +8,11 @@ Module Name:
 Abstract:
 
     Simplifier for "blasting" bit-vectors of size n into bit-vectors of size 1.
-    This simplifier only supports concat and extract operators.
+    Equality, ite, concat, extract and bvxor are decomposed bit by bit.
+    Other bit-vector terms, including bound variables, are kept and split
+    into 1-bit extracts.
     This transformation is useful for handling benchmarks that contain
     many BV equalities.
-
-    Remark: other operators can be mapped into concat/extract by using
-    the simplifiers.
 
 Author:
 
@@ -60,6 +59,7 @@ class bv1_blaster_simplifier : public dependent_expr_simplifier {
         typedef ptr_buffer<expr, 128> bit_buffer;
 
         void get_bits(expr* arg, bit_buffer& bits);
+        void mk_bits(bit_buffer const& bits, expr_ref& result);
         void mk_const(func_decl* f, expr_ref& result);
         void blast_bv_term(expr* t, expr_ref& result);
         void reduce_eq(expr* arg1, expr* arg2, expr_ref& result);
@@ -70,6 +70,7 @@ class bv1_blaster_simplifier : public dependent_expr_simplifier {
         void reduce_bin_xor(expr* arg1, expr* arg2, expr_ref& result);
         void reduce_xor(unsigned num_args, expr* const* args, expr_ref& result);
 
+        bool reduce_var(var* v, expr_ref& result, proof_ref& result_pr);
         br_status reduce_app(func_decl* f, unsigned num, expr* const* args,
                              expr_ref& result, proof_ref& result_pr);
 
@@ -102,4 +103,4 @@ public:
     void translate(dependent_expr_simplifier const& src, ast_translation& tr) override;
 };
 
-Z3_ADD_SIMPLIFIER(bv1_blast, "bv1-blast", "reduce bit-vector expressions into bit-vectors of size 1 (notes: only equality, extract and concat are supported).", alloc(bv1_blaster_simplifier, m, p, s));
+Z3_ADD_SIMPLIFIER(bv1_blast, "bv1-blast", "reduce bit-vector expressions into bit-vectors of size 1.", alloc(bv1_blaster_simplifier, m, p, s));

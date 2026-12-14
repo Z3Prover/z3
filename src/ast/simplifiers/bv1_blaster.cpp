@@ -8,7 +8,9 @@ Module Name:
 Abstract:
 
     Simplifier for "blasting" bit-vectors of size n into bit-vectors of size 1.
-    This simplifier only supports concat and extract operators.
+    Equality, ite, concat, extract and bvxor are decomposed bit by bit.
+    Other bit-vector terms, including bound variables, are kept and split
+    into 1-bit extracts.
     This transformation is useful for handling benchmarks that contain
     many BV equalities.
 
@@ -55,6 +57,14 @@ void bv1_blaster_simplifier::rw_cfg::get_bits(expr* arg, bit_buffer& bits) {
         bits.append(to_app(arg)->get_num_args(), to_app(arg)->get_args());
     else
         bits.push_back(arg);
+}
+
+void bv1_blaster_simplifier::rw_cfg::mk_bits(bit_buffer const& bits, expr_ref& result) {
+    SASSERT(!bits.empty());
+    if (bits.size() == 1)
+        result = bits[0];
+    else
+        result = butil().mk_concat(bits.size(), bits.data());
 }
 
 void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
@@ -127,7 +137,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_ite(expr* c, expr* t, expr* e, expr_
     unsigned num = t_bits.size();
     for (unsigned i = 0; i < num; ++i)
         new_ites.push_back(t_bits[i] == e_bits[i] ? t_bits[i] : m().mk_ite(c, t_bits[i], e_bits[i]));
-    result = butil().mk_concat(new_ites.size(), new_ites.data());
+    mk_bits(new_ites, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) {
@@ -146,7 +156,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_num(func_decl* f, expr_ref& result) 
         v = div(v, two);
     }
     std::reverse(bits.begin(), bits.end());
-    result = butil().mk_concat(bits.size(), bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, expr_ref& result) {
@@ -161,7 +171,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_extract(func_decl* f, expr* arg, exp
     bit_buffer bits;
     for (unsigned i = start; i <= end; ++i)
         bits.push_back(arg_bits[i]);
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* args, expr_ref& result) {
@@ -173,7 +183,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_concat(unsigned num, expr* const* ar
         get_bits(arg, arg_bits);
         bits.append(arg_bits.size(), arg_bits.data());
     }
-    result = butil().mk_concat(bits.size(), bits.empty() ? nullptr : bits.data());
+    mk_bits(bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr_ref& result) {
@@ -186,7 +196,7 @@ void bv1_blaster_simplifier::rw_cfg::reduce_bin_xor(expr* arg1, expr* arg2, expr
     unsigned num = bits1.size();
     for (unsigned i = 0; i < num; ++i)
         new_bits.push_back(m().mk_ite(m().mk_eq(bits1[i], bits2[i]), m_bit0, m_bit1));
-    result = butil().mk_concat(new_bits.size(), new_bits.data());
+    mk_bits(new_bits, result);
 }
 
 void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* args, expr_ref& result) {
@@ -198,6 +208,14 @@ void bv1_blaster_simplifier::rw_cfg::reduce_xor(unsigned num_args, expr* const* 
     reduce_bin_xor(args[0], args[1], result);
     for (unsigned i = 2; i < num_args; ++i)
         reduce_bin_xor(result, args[i], result);
+}
+
+bool bv1_blaster_simplifier::rw_cfg::reduce_var(var* v, expr_ref& result, proof_ref& result_pr) {
+    if (!butil().is_bv(v) || butil().get_bv_size(v) == 1)
+        return false;
+    blast_bv_term(v, result);
+    result_pr = m().mk_rewrite(v, result);
+    return true;
 }
 
 br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num, expr* const* args,
@@ -242,7 +260,9 @@ br_status bv1_blaster_simplifier::rw_cfg::reduce_app(func_decl* f, unsigned num,
             reduce_xor(num, args, result);
             return BR_DONE;
         default:
-            return BR_FAILED;
+            // other bit-vector operators are not blasted;
+            // bit-vector valued terms are split into extracts below.
+            break;
         }
     }
 

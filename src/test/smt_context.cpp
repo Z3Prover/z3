@@ -3719,6 +3719,36 @@ void tst_smt_context_long() {
     check_issue_12066_negated_divisor();
 }
 
+static void check_bv1_blast_undecomposed_terms() {
+    // bv1-blast used to treat any bit-vector term it does not split as one
+    // bit: here the extract of a 2-bit sum was taken as bit 0 of the sum.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(set-logic QF_BV)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(declare-const y (_ BitVec 2))\n"
+        "(assert (= x #b01))\n"
+        "(assert (= y #b00))\n"
+        "(assert (= ((_ extract 0 0) (bvadd x x)) ((_ extract 0 0) (bvadd y y))))\n"
+        "(check-sat-using (then bv1-blast smt))\n"
+        "(reset)\n"
+        "(set-logic QF_BV)\n"
+        "(declare-const z (_ BitVec 2))\n"
+        "(declare-const w (_ BitVec 2))\n"
+        "(assert (= z #b01))\n"
+        "(assert (= ((_ extract 1 1) (bvadd z w)) #b0))\n"
+        "(assert (= ((_ extract 0 0) (bvadd z w)) #b0))\n"
+        "(check-sat-using (then bv1-blast smt))\n"
+        "(get-value (w))\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\nsat\n((w #b11))\n");
+}
+
 void tst_smt_context()
 {
     check_nseq_bounded_replace_search();
@@ -4280,4 +4310,5 @@ void tst_smt_context()
     }
     check_unary_concat_rewrite();
     check_bv1_blast_scope();
+    check_bv1_blast_undecomposed_terms();
 }
