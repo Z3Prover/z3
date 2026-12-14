@@ -2780,12 +2780,23 @@ matrix counts and visualization measurements remain unchanged. The general
 OCaml/Cherry foreign importers still need the new cast mappings; this
 checkpoint's transport evidence is the arena matrix exporter.
 
+After merging the concurrent sequence producers and Lean report columns at
+`781c0a92e`, the native build and `arena_certified_expansion` pass; all twelve
+cast proof artifact sets are byte-identical to the checkpoint above. A fresh
+merged replay in `build\arena_arith_cast_merged\results.json` passes the
+221-source production gate, 18 fixtures and all 353 controls, with the same
+ten ACCEPTs and two PARTIALs. The merged scheduler/report regressions pass
+all 16 tests. All 44 generated-provenance input hashes match; two unchanged
+sequence proof files required restoring their verified LF checkout bytes.
+Neither generated code nor its recorded hashes were edited. The original
+archive stays pinned to its original source scope.
+
 The independent **C3 sign-core checkpoint** adds
 `fstar\theories\arith\Z3.Arith.RewriteSign.fsti/.fst`. It proves
 nonnegativity of squares/products, zero-product and zero-sum equivalences,
 the sign criterion for a product, and nonnegativity of `n*(n+1)` for every
 integer `n`. Computable polynomial guards recognize nonnegative integer
-coefficients with paired equal factors, and strict positivity when a
+coefficients with adjacent paired equal factors, and strict positivity when a
 positive constant term is present. Their proofs preserve zero coefficients
 and reject unpaired or negatively weighted factors. The interface and body
 pass fresh SMT at limit 10; the complete 32-source local closure passes in
