@@ -28,7 +28,7 @@ let single (v:expr) =
 let empty = F.empty_expr set
 let inc = F.member_expr x
 
-let classifier_controls () : Lemma =
+let classifier_controls () : Lemma True =
   assert_norm (F.check (un a a) a);
   assert_norm (F.check (un empty a) a);
   assert_norm (F.check (inter a empty) empty);
