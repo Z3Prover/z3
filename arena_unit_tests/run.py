@@ -431,6 +431,8 @@ CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(5
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
+CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
+CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
 CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
@@ -765,6 +767,7 @@ def pulse(args):
         (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
         (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
         (HERE / "ArenaBvOverflowTests.fst", "bv-overflow-verification.log", []),
+        (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
@@ -1217,10 +1220,27 @@ def progress_report(history):
               "recognizes internal overflow builtins only under OP_INTERNAL and checks "
               "their full signatures; a same-named user function stays opaque. These "
               "are independent checker gains, not new generated producer certifications.", "",
+              "The division engine (`Z3.Bv.Division`) recognizes the five genuine internal "
+              "division/remainder operators by native kind, with guarded binary signatures "
+              "and explicit word widths. Primitive total division semantics justify public/internal "
+              "aliases, numeral evaluation, unsigned remainder equalities, narrowing through "
+              "matched zero/sign extensions, and nested signed remainders with divisible "
+              "nonzero divisor magnitudes. Zero divisors and signed minimum/-1 retain "
+              "SMT-LIB bit-vector semantics; configurable div0 functions remain opaque. "
+              "Remainder equalities retain the existing width-256 equality-recognizer bound. "
+              "The distribution engine (`Z3.Bv.Distribution`) proves one bounded binary "
+              "distribution/factoring step, composing with the existing modular-linear "
+              "checker and optional outer additive zero. It introduces no new semantic "
+              "axiom. The 90 positive and 24 negative fixtures cover widths 1, 8, 65 and "
+              "256, negative divisors, zero division, signed overflow, wrong residues, "
+              "signs, operands, products and malformed metadata. Both new proof bodies "
+              "pass with fresh solvers at unscaled resource limit 10. Native bridge tests "
+              "cover all five internal kinds at four widths and an opaque user namesake. "
+              "These are checker improvements, not new generated producer certifications.", "",
               "**Next certification steps:** extend verified generated BV producers to remaining native "
               "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
-              "For replay, extend modular-polynomial reasoning to nonlinear "
-              "products, extend guard projection to wider word comparisons and add symbolic shift/rotation "
+              "For replay, extend modular-polynomial reasoning beyond bounded binary "
+              "distribution/factoring, extend guard projection to wider word comparisons and add symbolic shift/rotation "
               "reasoning, then add a bit-blast fallback with independently "
               "checked LRAT refutations. These remaining steps are not implemented or counted "
               "as certified here.", ""]

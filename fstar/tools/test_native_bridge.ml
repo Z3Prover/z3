@@ -156,6 +156,43 @@ let overflow_transport () =
       require (f.interp = None) "a user overflow namesake was interpreted as a builtin"
   | _ -> failwith "expected an uninterpreted overflow namesake"
 
+let internal_division_transport () =
+  List.iter (fun width ->
+      List.iter (fun (tag, make) ->
+          let c = context () in
+          let word = Z3native.mk_bv_sort c width in
+          let variable name = Z3native.mk_const c (Z3native.mk_string_symbol c name) word in
+          let x = variable "x" in
+          let y = variable "y" in
+          let params = Z3native.mk_params c in
+          Z3native.params_set_bool c params (Z3native.mk_string_symbol c "hi_div0") true;
+          let root = Z3native.simplify_ex c (make c x y) params in
+          let st = B.marshal_expressions (B.empty_state ()) [root] in
+          match B.cached_expression st root with
+          | A.App (f, [_; _]) ->
+              let word = fixture_sort (Printf.sprintf "BV%d" width) in
+              require (f.interp = Some tag) "internal division transport lost its operator tag";
+              require (f.int_params = [Z.of_int width]) "internal division transport lost its width";
+              require (f.domain = [word; word] && f.range = word)
+                "internal division transport changed its signature"
+          | _ -> failwith "expected a binary internal division application")
+        [Z3_Bv_Syntax.op_udiv_i, Z3native.mk_bvudiv;
+         Z3_Bv_Syntax.op_urem_i, Z3native.mk_bvurem;
+         Z3_Bv_Syntax.op_sdiv_i, Z3native.mk_bvsdiv;
+         Z3_Bv_Syntax.op_srem_i, Z3native.mk_bvsrem;
+         Z3_Bv_Syntax.op_smod_i, Z3native.mk_bvsmod])
+    [1; 8; 65; 256];
+  let c = context () in
+  let word = Z3native.mk_bv_sort c 8 in
+  let declaration = Z3native.mk_func_decl c (Z3native.mk_string_symbol c "bvudiv_i") 2 [word; word] word in
+  let x = Z3native.mk_const c (Z3native.mk_string_symbol c "x") word in
+  let root = Z3native.mk_app c declaration 2 [x; x] in
+  let st = B.marshal_expressions (B.empty_state ()) [root] in
+  match B.cached_expression st root with
+  | A.App (f, [_; _]) ->
+      require (f.interp = None) "a user division namesake was interpreted as a builtin"
+  | _ -> failwith "expected an uninterpreted division namesake"
+
 let deep_expression () =
   let c = context () in
   let int_sort = Z3native.mk_int_sort c in
@@ -4141,6 +4178,7 @@ let () =
      "bitvector-negated-bitwise-transport", negated_bitwise_transport;
      "integer-bitvector-conversion-transport", conversion_transport;
      "bitvector-overflow-transport", overflow_transport;
+     "bitvector-internal-division-transport", internal_division_transport;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;
      "exact-native-numerals", exact_numerals;

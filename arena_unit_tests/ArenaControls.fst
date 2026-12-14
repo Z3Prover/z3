@@ -23,6 +23,7 @@ module SC = ArenaBvShiftComposeTests
 module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
+module DV = ArenaBvDivisionTests
 module A = ArenaArithTests
 module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
@@ -1510,6 +1511,12 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 2570 && I.v index < 2594) {
         let a, b = OV.negative_pair (I.v index - 2570);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2600 && I.v index < 2690) {
+        let a, b = DV.positive_pair (I.v index - 2600);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2700 && I.v index < 2724) {
+        let a, b = DV.negative_pair (I.v index - 2700);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
