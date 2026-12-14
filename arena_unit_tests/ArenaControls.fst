@@ -31,6 +31,7 @@ module Sequence = ArenaSequenceTests
 module Algebra = ArenaSequenceAlgebraTests
 module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
+module TraversalSequence = ArenaSequenceTraversalTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -91,6 +92,14 @@ fn run (index:I.t)
     let pairs = if I.v index < 6817 then ScalarSequence.cases Sequence.string_seq else ScalarSequence.cases Sequence.integer_seq;
     let offset = if I.v index < 6817 then 6800 else 6817;
     let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7200 && I.v index < 7228) {
+    let pairs = if I.v index < 7214 then TraversalSequence.cases Sequence.string_seq else TraversalSequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 7214 then 7200 else 7214;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7300 && I.v index < 7320) {
+    let a, b = Sequence.at (I.v index - 7300) TraversalSequence.controls;
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 7000 && I.v index < 7032) {
     let pairs = if I.v index < 7016 then PredicateSequence.cases Sequence.string_seq else PredicateSequence.cases Sequence.integer_seq;

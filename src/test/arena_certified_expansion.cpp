@@ -284,6 +284,13 @@ void tst_arena_certified_expansion() {
             expr_ref count(m.mk_const(symbol("certified_extract_count"), arith.mk_int()), m);
             expr_ref own_slice(extract(x, offset, count), m);
             expr_ref other_slice(extract(y, offset, count), m);
+            check(sequences, extract(own_slice, zero, count), own_slice);
+            check(sequences, extract(own_slice, zero, length), own_slice);
+            expr_ref negative_slice(extract(x, offset, negative), m);
+            check(sequences, extract(negative_slice, zero, negative), negative_slice);
+            check(sequences, extract(own_slice, zero, other_length), nullptr);
+            check(sequences, extract(own_slice, one, count), nullptr);
+            check(sequences, extract(own_slice, zero, offset), nullptr);
             check(sequences, seq.str.mk_contains(x, own_slice), t);
             check(sequences, seq.str.mk_contains(x, extract(x, negative, count)), t);
             check(sequences, seq.str.mk_contains(x, other_slice), nullptr);
