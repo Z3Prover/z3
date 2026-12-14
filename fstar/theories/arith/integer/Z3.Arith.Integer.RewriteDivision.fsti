@@ -12,6 +12,23 @@ module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
 
+let signed_remainder (a b:expr) : bool =
+  get_sort a = A.int_s && get_sort b = A.int_s &&
+  (match a with
+   | App f [x; d] ->
+     DV.classify f = DV.SignedRemainder &&
+     (match A.numeral d with
+      | Some (k, 1) ->
+        k <> 0 &&
+        (if k = 1 || k = -1 then AR.int_numeral 0 b
+         else match A.numeral x with
+         | Some (n, 1) -> AR.int_numeral (DV.signed_remainder_of n k) b
+         | _ ->
+           let remainder = App DV.remainder_decl [x; d] in
+           if k > 0 then b = remainder else AR.negated_operand b = Some remainder)
+      | _ -> false)
+   | _ -> false)
+
 let leaf (a b:expr) : bool =
   get_sort a = A.int_s && get_sort b = A.int_s &&
   (match a with
@@ -51,7 +68,8 @@ let idempotent_endpoint (x d zero:expr) : expr =
 let guarded_self (a b:expr) : bool =
   match a, b with
   | App f [x; y], App _ [_; App _ [zero; _]; result] ->
-    x = y && DV.classify f <> DV.Other && AR.int_numeral 0 zero &&
+    x = y && (DV.classify f = DV.Quotient || DV.classify f = DV.Remainder) &&
+    AR.int_numeral 0 zero &&
     AR.int_numeral (if DV.classify f = DV.Quotient then 1 else 0) result &&
     b = self_endpoint f x zero result
   | _ -> false
@@ -80,7 +98,8 @@ let upper_bound (a b:expr) : bool =
 let check (a b:expr) : bool =
   get_sort a = get_sort b &&
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
+  (signed_remainder a b || signed_remainder b a ||
+   upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||
    guarded_idempotent a b || guarded_idempotent b a || RM.check a b || RQ.check a b)
 

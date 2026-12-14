@@ -1346,6 +1346,54 @@ let arithmetic_modular_normalization_transport () =
     "wrong modulo range verdict", "(< (mod x 5) 5)", "false"
   ]
 
+let arithmetic_signed_remainder_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [(A.App (f, args) as a); b])] ->
+      require (f.A.decl_name = "rem" && f.A.interp = Some (Z.of_int 37))
+        ("native signed remainder lost its distinct operator tag: " ^ name);
+      require (accepted a b = expected) ("native signed remainder mismatch: " ^ name);
+      require (accepted b a = expected) ("native reverse signed remainder mismatch: " ^ name);
+      if expected then
+        List.iter (fun forged ->
+          require (not (accepted (A.App (forged, args)) b))
+            ("native signed remainder accepted counterfeit metadata: " ^ name))
+          [{ f with A.interp = None };
+           { f with A.interp = Some (Z.of_int 34) };
+           { f with A.int_params = [Z.one] }]
+    | _ -> failwith ("expected a native signed remainder equality: " ^ name) in
+  List.iter (check true) [
+    "positive numerals", "(rem 7 3)", "1";
+    "negative numerator", "(rem -7 3)", "2";
+    "negative divisor", "(rem 7 -3)", "-1";
+    "both negative", "(rem -7 -3)", "-2";
+    "unit divisor", "(rem x 1)", "0";
+    "negative unit divisor", "(rem x -1)", "0";
+    "positive lowering", "(rem x 3)", "(mod x 3)";
+    "negative lowering", "(rem x -3)", "(* -1 (mod x -3))";
+    "compound numerator", "(rem (+ x y) 3)", "(mod (+ x y) 3)"
+  ];
+  List.iter (check false) [
+    "wrong numeral sign", "(rem -7 -3)", "2";
+    "missing negation", "(rem x -3)", "(mod x -3)";
+    "extra negation", "(rem x 3)", "(* -1 (mod x 3))";
+    "invented zero value", "(rem x 0)", "0";
+    "unproved zero alias", "(rem x 0)", "(mod x 0)";
+    "changed numerator", "(rem x 3)", "(mod y 3)";
+    "changed divisor", "(rem x 3)", "(mod x 4)";
+    "unproved symbolic lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (* -1 (mod x y)))"
+  ]
+
 let arithmetic_quotient_normalization_transport () =
   let schema = { S.sorts = []; cases = [] } in
   let accepted a b =
@@ -4467,6 +4515,7 @@ let () =
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
+     "arithmetic-signed-remainder-transport", arithmetic_signed_remainder_transport;
      "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
