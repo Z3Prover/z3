@@ -17,6 +17,7 @@
 # 35.6 of the 49.5 s of storecomm_t3_pp_sf_ai_00060_005.
 ############################################
 from pathlib import Path
+import random
 import re
 import sys
 import unittest
@@ -58,6 +59,36 @@ def store_chain_source(count):
     lines += ["(assert (not (= i j%d)))" % k for k in range(count)]
     lines += ["(assert (= (select a0 i) x))", "(assert (= (select a%d i) y))" % count, "(assert (not (= x y)))",
               "(check-sat)"]
+    return "\n".join(lines) + "\n"
+
+
+def value_conflict_chain_source(count, seed=1, values=(0, 1)):
+    """QF_UFLIA: x0 = x1, ..., x(n-1) = xn (each equality either way round, all of them shuffled), and
+    f(x0) = v, f(xn) = w for two different Int values. Z3 refutes it by one euf lemma of n + 2 literals,
+    every one a refuted equality: congruence merges f(x0) with f(xn), so the egraph merges the numerals
+    v and w, a conflict of two values. The clause has no positive equality for a path to end in."""
+    generator = random.Random(seed)
+    lines = ["(set-logic QF_UFLIA)", "(declare-fun f (Int) Int)"]
+    lines += ["(declare-const x%d Int)" % index for index in range(count + 1)]
+    assertions = ["(assert (= x%d x%d))" % ((index, index + 1) if generator.random() < 0.5 else (index + 1, index))
+                  for index in range(count)]
+    assertions += ["(assert (= (f x0) %s))" % lia_numeral(values[0]), "(assert (= (f x%d) %s))" % (
+        count, lia_numeral(values[1]))]
+    generator.shuffle(assertions)
+    return "\n".join(lines + assertions + ["(check-sat)"]) + "\n"
+
+
+def lia_numeral(value):
+    return str(value) if value >= 0 else "(- %d)" % -value
+
+
+def value_conflict_read_source(count):
+    """QF_AUFLIA: i0 = i1, ..., i(n-1) = in, and (select a i0) = 0, (select a in) = 1: the two reads are
+    merged by congruence over the indices, and with them the values 0 and 1."""
+    lines = ["(set-logic QF_AUFLIA)", "(declare-fun a () (Array Int Int))"]
+    lines += ["(declare-fun i%d () Int)" % index for index in range(count + 1)]
+    lines += ["(assert (= i%d i%d))" % (index, index + 1) for index in range(count)]
+    lines += ["(assert (= (select a i0) 0))", "(assert (= (select a i%d) 1))" % count, "(check-sat)"]
     return "\n".join(lines) + "\n"
 
 
@@ -144,6 +175,58 @@ class TestWideCongruenceLemmas(unittest.TestCase):
         certificate = proof_certificate.export_clause_log_certificate(source)
         text, lemmas = self.check_widest_within_budget(source, certificate, 200, count=3)
         self.assertGreater(len(lemmas), 1000)
+        _, report = lean_test_support.check(self, source, text=text, timeout=900)
+        self.assert_standard_axioms(report, "unsat")
+
+    # A conflict of two values. value_conflict_chain_source(n) gives one euf
+    # lemma of n + 2 refuted equalities and no positive one, so
+    # _congruence_proof writes no path ("a conflict over ... values" keeps
+    # grind) and the lemma is `unfold` and grind alone. Measured on
+    # 2026-12-12, build of 5240c0082 (state/iter-166/scratch: value.py
+    # exports, hb_closure.py bisects the lemma's declaration_closure, one
+    # Lean at a time):
+    #
+    #   n      Lean text   whole certificate          the lemma's heartbeats
+    #   100    0.06 MB     0.8 s, 0.46 GB
+    #   200    0.12 MB     1.8 s, 0.58 GB             31,250 to 34,375
+    #   400    0.25 MB     10.7 s, 0.96 GB
+    #   800    0.67 MB     FAILS after 76.9 s,        more than its own 1,000,000
+    #                      1.64 GB ("(deterministic) timeout at `grind`")
+    #
+    # (thousands, as `maxHeartbeats` counts them; about 160 a literal at 202).
+    # A scratch prototype (state/iter-166/scratch/proto) runs the same
+    # union-find, finds two numerals of different values in one class, and
+    # refutes the path between them, ascribed `(v : Int) = (w : Int)`, by
+    # `absurd ... (by decide)`: 1,250 to 1,500 at 202 literals and 3,000 to
+    # 4,000 at 802 (4 to 7 a literal); the certificate of 800 verifies in
+    # 2.0 s at 0.77 GB with the grind fallback removed.
+
+    def test_a_value_conflict_of_202_literals_stays_within_a_linear_heartbeat_budget(self):
+        # value_conflict_chain_source(200): one euf lemma of 202 literals,
+        # budget 40 a literal (8,080). Today the lemma needs 31,250 to 34,375
+        # (values 0 and 1), and with the values -2 and 3 the budget is gone
+        # within its `unfold` ("(deterministic) timeout at `transform`",
+        # about 1 s of Lean, 2026-12-12). The whole certificate verifies
+        # today in 1.8 s (export 0.1 s).
+        source = value_conflict_chain_source(200, values=(-2, 3))
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        text, _ = self.check_widest_within_budget(source, certificate, 200)
+        _, report = lean_test_support.check(self, source, text=text, timeout=900)
+        self.assert_standard_axioms(report, "unsat")
+
+    @lean_test_support.slow("value_conflict_chain_source(800): export 0.4 s, 0.7 MB of Lean; today the euf lemma "
+                            "fails within the closure's budget in seconds (the whole text after 77 s); about 4 s "
+                            "once the value conflict has a path")
+    def test_a_value_conflict_of_802_literals_verifies(self):
+        # value_conflict_chain_source(800): one euf lemma of 802 literals,
+        # above _CHUNKED_OPERANDS. Today the whole certificate FAILS after
+        # 76.9 s at 1.64 GB (the lemma out of its 1,000,000 heartbeats in
+        # grind); the budget (32,080) is checked first, so that the test
+        # fails fast. The prototype: 3,000 to 4,000 for the lemma, 2.0 s for
+        # the whole certificate.
+        source = value_conflict_chain_source(800)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        text, _ = self.check_widest_within_budget(source, certificate, 800)
         _, report = lean_test_support.check(self, source, text=text, timeout=900)
         self.assert_standard_axioms(report, "unsat")
 
@@ -236,6 +319,36 @@ class TestCongruenceProofs(unittest.TestCase):
         self.assertIn("(Eq.symm _h", attempt)
         self.assertIn("(classical_not_intro ", attempt)
         self.assertNotIn("classical_by_contradiction", attempt)
+
+    def test_value_conflicts_check_without_the_grind_fallback(self):
+        # A conflict of two values has no positive equality: the egraph
+        # merged two numerals of different values. Today _congruence_proof
+        # returns ([], None) for it and the lemma is grind alone, so the
+        # count of lemmas that keep grind once the attempts are stripped
+        # is not 0 (value chain: 1 of 1; storecomm: 118 of the 139 euf
+        # lemmas, two literals each, `i = 3` against `i = 5` and the like).
+        # Each certificate is then checked by Lean with every attempt alone
+        # (the grind fallback would mask a wrong path): about 2 s in all.
+        # SMT-LIB QF_AUFLIA storecomm/storecomm_t1_np_sf_ni_00020_006 (4 KB,
+        # z3test smtlib-sample): 0.63 MB of Lean, verifies in 1.3 s today.
+        storecomm = (_EXAMPLES / "data" / "QF_AUFLIA_storecomm_t1_np_sf_ni_00020_006.cvc.smt2").read_text()
+        for label, source in (("chain", value_conflict_chain_source(20)),
+                              ("negative values", value_conflict_chain_source(30, seed=2, values=(-2, 3))),
+                              ("array reads", value_conflict_read_source(12)), ("storecomm", storecomm)):
+            with self.subTest(source=label):
+                certificate = proof_certificate.export_clause_log_certificate(source)
+                graph = proof_to_lean._validate_graph(source, certificate)
+                lemmas = euf_lemmas(graph)
+                self.assertTrue(lemmas)
+                text = proof_to_lean.reconstruct(source, certificate)
+                alone = _ATTEMPT.sub(lambda match: "\n  %s\n" % match.group(1), text)
+                grind = [node for _, node in lemmas if "grind" in alone[
+                    alone.index("private theorem th_lemma_%d " % node):alone.index(
+                        "\n\n", alone.index("private theorem th_lemma_%d " % node))]]
+                self.assertEqual(grind, [], "%d of the %d euf lemmas are proved by grind alone"
+                                 % (len(grind), len(lemmas)))
+                _, report = lean_test_support.check(self, source, text=alone, timeout=300)
+                self.assert_standard_axioms(report)
 
     def assert_standard_axioms(self, report):
         if "'unsat' does not depend on any axioms" in report:

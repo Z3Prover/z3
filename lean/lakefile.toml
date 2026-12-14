@@ -8,3 +8,11 @@ name = "Z3Proofs"
 
 [[lean_lib]]
 name = "Z3SeqProofs"
+
+[[lean_lib]]
+name = "Z3Checker"
+precompileModules = true
+
+[[lean_exe]]
+name = "z3check"
+root = "Z3Checker.Main"
