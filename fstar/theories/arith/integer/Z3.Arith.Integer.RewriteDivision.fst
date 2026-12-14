@@ -28,6 +28,38 @@ let lemma_self_numeric (x:int)
   : Lemma (requires x <> 0) (ensures x / x == 1 /\ x % x == 0) = ()
 #pop-options
 
+let lemma_signed_remainder (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    signed_remainder a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match a with
+  | App f [x; d] ->
+    let k, _ = Some?.v (A.numeral d) in
+    let nx = AR.integer s bc model other [] rho x in
+    DV.lemma_signed_remainder_at s bc model other [] rho f x d;
+    AR.lemma_int_numeral s bc model other [] rho k d;
+    assert (AR.integer s bc model other [] rho a ==
+            (if k < 0 then -(nx % k) else nx % k));
+    if k = 1 || k = -1 then (
+      AR.lemma_int_numeral s bc model other [] rho 0 b;
+      lemma_unit_remainder nx k (nx % k))
+    else (
+      match A.numeral x with
+      | Some (n, 1) ->
+        AR.lemma_int_numeral s bc model other [] rho n x;
+        AR.lemma_int_numeral s bc model other [] rho (DV.signed_remainder_of n k) b
+      | _ ->
+        let remainder = App DV.remainder_decl [x; d] in
+        if k > 0 then ()
+        else AR.lemma_negated_operand s bc model other [] rho b remainder;
+        DV.lemma_classify_canonical ();
+        DV.lemma_remainder_at s bc model other [] rho DV.remainder_decl x d);
+    AR.lemma_integer_equality s bc model other [] rho a b
+  | _ -> ()
+
 #push-options "--using_facts_from 'Prims FStar.Math.Lemmas' --fuel 0 --ifuel 0"
 let lemma_modulo_idempotent (x k r:int)
   : Lemma (requires k <> 0 /\ r == x % k)
@@ -133,7 +165,8 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
 let lemma_guarded_self (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
     (f:func_decl) (x zero result:expr)
-  : Lemma (requires DV.division_laws s bc model other /\ DV.classify f <> DV.Other /\
+  : Lemma (requires DV.division_laws s bc model other /\
+                    (DV.classify f == DV.Quotient \/ DV.classify f == DV.Remainder) /\
                     AR.int_numeral 0 zero /\
                     AR.int_numeral (if DV.classify f = DV.Quotient then 1 else 0) result /\
                     D.scoped [] (App f [x; x]) /\ D.scoped [] (self_endpoint f x zero result))
@@ -213,7 +246,9 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if upper_bound a b then lemma_upper_bound s bc model other a b
+  if signed_remainder a b then lemma_signed_remainder s bc model other a b
+  else if signed_remainder b a then lemma_signed_remainder s bc model other b a
+  else if upper_bound a b then lemma_upper_bound s bc model other a b
   else if upper_bound b a then lemma_upper_bound s bc model other b a
   else if RQ.check a b then RQ.lemma_check s bc model other a b
   else if RM.check a b then RM.lemma_check s bc model other a b

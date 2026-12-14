@@ -18,6 +18,7 @@ type operator =
   | ToInt | IsInt
   | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
+  | Rem
 
 type sort_view =
   | Base of string
@@ -173,6 +174,7 @@ let operator = function
   | Z3enums.OP_SEQ_CONCAT -> Concat | Z3enums.OP_ADD -> Add | Z3enums.OP_MUL -> Mul
   | Z3enums.OP_SUB | Z3enums.OP_UMINUS -> Sub
   | Z3enums.OP_DIV -> Div | Z3enums.OP_IDIV -> IDiv | Z3enums.OP_MOD -> Mod
+  | Z3enums.OP_REM -> Rem
   | Z3enums.OP_LE -> Le | Z3enums.OP_LT -> Lt
   | Z3enums.OP_GE -> Ge | Z3enums.OP_GT -> Gt | Z3enums.OP_TO_REAL -> ToReal
   | Z3enums.OP_TO_INT -> ToInt | Z3enums.OP_IS_INT -> IsInt

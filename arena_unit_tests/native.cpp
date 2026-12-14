@@ -142,6 +142,7 @@ struct exporter {
             case OP_TO_REAL: return 31; case OP_IDIV: return 33; case OP_MOD: return 34;
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
+            case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             default: return 0;
             }
         }
