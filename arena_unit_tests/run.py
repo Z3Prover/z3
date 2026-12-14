@@ -531,6 +531,23 @@ CONTROLS.update({
     9151: ("modular_invented_zero_divisor_value_refusal", 1),
     9152: ("modular_untagged_operator_refusal", 1),
     9153: ("modular_parameterized_operator_refusal", 1),
+    9160: ("modular_nested_sum_positive", 0),
+    9161: ("modular_nested_sum_negative_divisor", 0),
+    9162: ("modular_nested_product_left", 0),
+    9163: ("modular_nested_sum_right", 0),
+    9164: ("modular_common_factor_positive", 0),
+    9165: ("modular_common_factor_negative_divisor", 0),
+    9166: ("modular_conditional_divisor", 0),
+    9167: ("modular_conditional_zero_divisor", 0),
+    9168: ("modular_nested_changed_divisor_refusal", 1),
+    9169: ("modular_nested_zero_divisor_refusal", 1),
+    9170: ("modular_common_factor_wrong_divisor_refusal", 1),
+    9171: ("modular_common_factor_changed_factor_refusal", 1),
+    9172: ("modular_common_zero_factor_refusal", 1),
+    9173: ("modular_conditional_swapped_branches_refusal", 1),
+    9174: ("modular_conditional_changed_guard_refusal", 1),
+    9175: ("modular_nested_parameterized_operator_refusal", 1),
+    9176: ("modular_nested_product_right", 0),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})

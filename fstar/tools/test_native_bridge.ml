@@ -1297,7 +1297,8 @@ let arithmetic_modular_normalization_transport () =
   let check expected (name, source, target) =
     let native = parse (context ())
       (Printf.sprintf
-        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+        "(declare-const x Int)(declare-const y Int)(declare-const c Bool)\
+         (declare-const other Bool)(assert (= %s %s))" source target) in
     let st = B.marshal_expressions (B.empty_state ()) native in
     match List.map (B.cached_expression st) native with
     | [A.App (_, [a; b])] ->
@@ -1310,7 +1311,16 @@ let arithmetic_modular_normalization_transport () =
     "symbolic multiple", "(mod (+ x (* 4 y)) y)", "(mod x y)";
     "negative modulus", "(mod x (* -1 y))", "(mod x y)";
     "opaque integer atom", "(mod (+ (* 7 (* x y)) 8) 5)", "(mod (+ (* 2 (* x y)) 3) 5)";
-    "zero-divisor congruence", "(mod (+ x (* 0 y)) 0)", "(mod x 0)"
+    "zero-divisor congruence", "(mod (+ x (* 0 y)) 0)", "(mod x 0)";
+    "nested sum positive", "(mod (+ (mod x 5) y) 5)", "(mod (+ x y) 5)";
+    "nested sum negative", "(mod (+ (mod x -5) y) -5)", "(mod (+ x y) -5)";
+    "nested product left", "(mod (* (mod x 5) y) 5)", "(mod (* x y) 5)";
+    "nested sum right", "(mod (+ y (mod x 5)) 5)", "(mod (+ y x) 5)";
+    "common positive factor", "(mod (* 2 x) 6)", "(* 2 (mod x 3))";
+    "common factor negative modulus", "(mod (* 2 x) -6)", "(* 2 (mod x -3))";
+    "conditional modulus", "(mod x (ite c 3 5))", "(ite c (mod x 3) (mod x 5))";
+    "conditional zero modulus", "(mod x (ite c 0 -3))", "(ite c (mod x 0) (mod x -3))";
+    "nested product right", "(mod (* y (mod x 5)) 5)", "(mod (* y x) 5)"
   ];
   List.iter (check false) [
     "wrong coefficient", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 3 x) 3) 5)";
@@ -1318,7 +1328,14 @@ let arithmetic_modular_normalization_transport () =
     "changed divisor", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 3) 3)";
     "symbolic offset", "(mod (+ x (* 4 y)) y)", "(mod (+ x 1) y)";
     "nonunit sign", "(mod x (* -2 y))", "(mod x y)";
-    "invented zero-divisor law", "(mod (+ x 1) 0)", "(mod x 0)"
+    "invented zero-divisor law", "(mod (+ x 1) 0)", "(mod x 0)";
+    "nested changed modulus", "(mod (+ (mod x 3) y) 5)", "(mod (+ x y) 5)";
+    "nested zero modulus", "(mod (+ (mod x 0) y) 0)", "(mod (+ x y) 0)";
+    "wrong reduced modulus", "(mod (* 2 x) 6)", "(* 2 (mod x 2))";
+    "changed common factor", "(mod (* 2 x) 6)", "(* 3 (mod x 3))";
+    "zero common factor", "(mod (* 0 x) 0)", "(* 0 (mod x 0))";
+    "swapped conditional branches", "(mod x (ite c 3 5))", "(ite c (mod x 5) (mod x 3))";
+    "changed conditional guard", "(mod x (ite c 3 5))", "(ite other (mod x 3) (mod x 5))"
   ]
 
 let concrete_datatype_model () =

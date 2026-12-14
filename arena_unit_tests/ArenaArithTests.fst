@@ -496,3 +496,43 @@ let lemma_modular_normalization_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5]);
   assert_norm (L.for_all (fun index -> let a, b = modular_normalization_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11; 12; 13])
+
+let modular_congruence_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let c = atom bool_sort "c" in
+  let n = num A.int_s in
+  let plus a b = add A.int_s [a; b] in
+  let times a b = mul A.int_s [a; b] in
+  let modulo a d = App ID.remainder_decl [a; d] in
+  let choose guard yes no = app A.int_s "if" op_ite [guard; yes; no] in
+  let d = n (if variant = 1 then -5 else 5) in
+  let source = modulo (plus (modulo x d) y) d in
+  let reduced = modulo (plus x y) d in
+  match variant with
+  | 0 | 1 -> source, reduced
+  | 2 -> modulo (times (modulo x d) y) d, modulo (times x y) d
+  | 3 -> modulo (plus y (modulo x d)) d, modulo (plus y x) d
+  | 4 -> modulo (times (n 2) x) (n 6), times (n 2) (modulo x (n 3))
+  | 5 -> modulo (times (n 2) x) (n (-6)), times (n 2) (modulo x (n (-3)))
+  | 6 | 7 ->
+    let a, b = if variant = 6 then n 3, n 5 else n 0, n (-3) in
+    modulo x (choose c a b), choose c (modulo x a) (modulo x b)
+  | 8 -> modulo (plus (modulo x (n 3)) y) d, reduced
+  | 9 -> modulo (plus (modulo x (n 0)) y) (n 0), modulo (plus x y) (n 0)
+  | 10 -> modulo (times (n 2) x) (n 6), times (n 2) (modulo x (n 2))
+  | 11 -> modulo (times (n 2) x) (n 6), times (n 3) (modulo x (n 3))
+  | 12 -> modulo (times (n 0) x) (n 0), times (n 0) (modulo x (n 0))
+  | 13 -> modulo x (choose c (n 3) (n 5)), choose c (modulo x (n 5)) (modulo x (n 3))
+  | 14 -> modulo x (choose c (n 3) (n 5)),
+         choose (atom bool_sort "other") (modulo x (n 3)) (modulo x (n 5))
+  | 16 -> modulo (times y (modulo x d)) d, modulo (times y x) d
+  | _ ->
+    let bad = { decl_name = "+"; domain = [A.int_s; A.int_s]; range = A.int_s;
+                interp = Some op_plus; int_params = [1] } in
+    modulo (App bad [modulo x d; y]) d, reduced
+
+let lemma_modular_congruence_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modular_congruence_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5; 6; 7; 16]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_congruence_pair index in not (checked a b))
+    [8; 9; 10; 11; 12; 13; 14; 15])
