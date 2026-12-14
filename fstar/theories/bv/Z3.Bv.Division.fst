@@ -226,6 +226,10 @@ private let lemma_operand (number:expr -> GTot int) (truth:expr -> GTot bool)
     M.pow2_le_compat q w;
     M.small_mod (number x) (pow2 q)
 
+private let lemma_value_regular (w:pos) (op:decl_kind) (x y:int)
+  : Lemma (value w op x y == value w (regular op) x y) =
+  assert (regular (regular op) == regular op)
+
 private let lemma_narrowing (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires context number truth /\ D.scoped [] a /\ D.scoped [] b /\ narrowing a b)
           (ensures get_sort a == get_sort b /\ get_sort a <> bool_sort /\ number a == number b)
@@ -241,6 +245,11 @@ private let lemma_narrowing (number:expr -> GTot int) (truth:expr -> GTot bool) 
   lemma_operand number truth signed d.width c.width c.lhs d.lhs;
   lemma_operand number truth signed d.width c.width c.rhs d.rhs;
   lemma_narrow_value d.width c.width op (number d.lhs) (number d.rhs);
+  lemma_value_regular c.width c.relation (number c.lhs) (number c.rhs);
+  lemma_value_regular d.width d.relation (number d.lhs) (number d.rhs);
+  assert (s.low == 0 /\ s.high + 1 == d.width /\ c.relation == d.relation);
+  assert_norm (pow2 0 == 1);
+  assert (number a == number s.operand % pow2 d.width) by (FStar.Tactics.V2.smt_sync' 0 0);
   assert (number a == number b) by (FStar.Tactics.V2.smt_sync' 0 0)
 
 private let lemma_nested (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)

@@ -242,6 +242,7 @@ instead of claiming that proof replay was rerun.
 ### Measured rewrite unit tests
 
 Measured 2026-12-14T20:27:48.283849+00:00 against base revision `bf9a128d7001afa4b449da063b69c689f29dc22c` and the source/binary hashes in `arena_unit_tests\results.json`.
+Measured 2026-12-14T20:08:49.541792+00:00 against base revision `fa0ea392d3c98ea4321875507bb48dd200ddf797` and the source/binary hashes in `arena_unit_tests\results.json`.
 
 Each matrix row has a named `test_rNNNN` in `arena_unit_tests\test_rules.py`. The fixtures cover one representative guarded instance per row, not all branches. Native extraction checks the independently specified target (separately normalized unless an exact retained form is required), native proof structure, and the actual source/result conclusion. Targets allow alpha-renaming and, outside exact mode, associative/commutative ordering. Original native proofs and transported proof fixtures are saved under `build\arena_unit_tests\native`.
 
@@ -268,6 +269,23 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 15.808 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.950 |
 | **Total** | 1145 | 1141 | 1141 | 595 | 546 | 4 | 213.207 |
+**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 678.46 s; dependency verification took 365.20 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.43`; compiler: `gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.5.0 - 64 bit - build hashcode 5b7ff75a075667444aac8538cd84f7d77255f9c8`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
+
+| Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Basic / Boolean rewrites | 64 | 64 | 64 | 58 | 6 | 0 | 8.088 |
+| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 131 | 90 | 1 | 35.706 |
+| Bit-vector rewrites | 262 | 259 | 259 | 245 | 14 | 3 | 10.963 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 1 | 32 | 0 | 7.434 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 94 | 324 | 0 | 95.853 |
+| Floating point and rounding modes | 44 | 44 | 44 | 0 | 44 | 0 | 8.339 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 14 | 20 | 0 | 6.266 |
+| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 6.082 |
+| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 0 | 21 | 0 | 7.531 |
+| Datatypes | 11 | 11 | 11 | 0 | 11 | 0 | 2.012 |
+| Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 16.218 |
+| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.691 |
+| **Total** | 1145 | 1141 | 1141 | 557 | 584 | 4 | 207.184 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -278,6 +296,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 1394 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 1255 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -395,6 +414,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration 928348748 | 245 | 10 | 0 | 14 | 550 | 17 | 21 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+11/-2) |
 | Four-branch integration bf9a128d7 | 252 | 7 | 0 | 7 | 595 | 45 | 0 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 55 (+9/-0) |
 | arena1-merge-f8bdc579e | 245 | 0 | 0 | 14 | 563 | 13 | 0 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 53 (+7/-0) |
+| arithmetic-native-unary-identities | 245 | 0 | 0 | 14 | 557 | 7 | 0 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -498,6 +518,7 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 
 **Latest round:** Merged all four updated streams; complete fresh native/Pulse replay and producer regeneration. Disjoint control namespaces preserve field, sequence and BV controls; explicit modular-idempotence proof steps retain every contract and production limit.
 | arena1-merge-f8bdc579e | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arithmetic-native-unary-identities | 131 | 7 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3548,46 +3569,38 @@ one unavailable**. The complete matching replay records **515 ACCEPT /
 The nonzero divisor-sign semantics are now transported and derived from the
 typed root model, rather than treating `rem` as an uninterpreted symbol or as
 Euclidean `mod`. Native unary-minus lowering and zero-divisor coherence were
-separate gaps at that checkpoint; the completion checkpoint below closes them.
-Certified arithmetic producer coverage remains **25 rows**.
+separate gaps at that checkpoint; the later completion checkpoint below closes
+them without choosing a numerical zero-divisor value. Certified arithmetic
+producer coverage remains **25 rows**.
 
-The historical **Checked signed-remainder completion** measurement
-(`arithmetic-signed-remainder-completion`, 2026-12-14 17:06 UTC) adds
-**rows 190/192/193**, bringing
-arithmetic to **127 ACCEPT / 94 PARTIAL / one unavailable**. The complete
-matching replay records **518 ACCEPT / 623 PARTIAL / four unavailable** and
-**1,017 passing controls**, with all preceding ACCEPTs retained. Canonical
-unary negation and the native sign ITE are checked using explicit root-model
-rem/mod coherence at zero, without assigning a numerical zero-divisor value.
-Certified arithmetic producer coverage remains **25 rows**.
-
-The current **Checked indexed integer divisibility** measurement
-(`arithmetic-indexed-divisibility`, 2026-12-14 18:25 UTC) adds **row 194**,
-bringing arithmetic to **128 ACCEPT / 93 PARTIAL / one unavailable**.
-The complete matching replay records **519 ACCEPT / 622 PARTIAL /
-four unavailable**, **1,041 passing controls**, and no regressions.
-Positive unsigned indices have faithful native transport and constructible
-typed-root meaning; the zero-index signature remains explicitly unsupported.
-Certified arithmetic producer coverage remains **25 rows**.
+The current **Checked native unary arithmetic identities** measurement
+(`arithmetic-native-unary-identities`, 2026-12-14 20:08 UTC) records
+**131 arithmetic ACCEPT / 90 PARTIAL / one unavailable** and
+**557 total ACCEPT / 584 PARTIAL / four unavailable**. Rows **195/201/204**
+are new beyond the union of the merged branches' accepted rows. Rows
+**190/192/193/194** restore the earlier arena2 completion/divisibility gains
+to the incoming measured baseline; all **554** previously accepted rows in
+that union remain accepted. The matching campaign verifies **281 production
+sources**, **32 fixture modules** and **1,255 runtime controls**, with no
+regressions. Arithmetic producer coverage remains **25 rows**.
 
 The focused `Z3.Arith.RewriteDispatch` handles Int linear normalization,
 rounding, indivisibility, exact binary distribution and matching contexts.
 Separate sorted-kernel routes provide Real linear/order reasoning and Int
 product permutation. Their existence does not imply that every native
 normal form, nonlinear product, or composed rewrite is accepted. In
-particular, arithmetic `rem` is not Euclidean `mod`; div/mod at zero remain
-arbitrary, with rem sharing mod's choice. Real casts/powers need their own
-primitive-model evidence.
+particular, arithmetic `rem` is not Euclidean `mod`, division by zero remains
+uninterpreted, and Real casts/powers need their own primitive-model evidence.
 
 | Milestone / family | Matrix rows | Implementation and acceptance criteria | Progress |
 |---|---|---|---|
 | A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; the A1 round has 73 checked, 148 PARTIAL, one unavailable; no regressions. |
-| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction uses independently checked polynomial identities. | Rows 133/164-194 ACCEPT for their measured signatures. The current campaign verifies 269 production sources, 29 fixture modules and 1,041 controls. Signed remainder retains R7 zero coherence; indexed divisibility has faithful positive-uint32 transport and primitive meaning. Its zero-index signature remains unsupported. |
+| A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction uses independently checked polynomial identities. | Rows 133/164-194 ACCEPT. Signed-remainder lowering, zero-divisor coherence and indexed divisibility are integrated and retained by the combined replay; zero-index divisibility remains an explicit unsupported boundary. |
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Continuation in progress, beginning with typed coercions; see the closure plan below. |
 | A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. |
-| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Current receipt: 519 ACCEPT, 622 PARTIAL, four unavailable; 1,041 controls pass. One new arithmetic gain and all preceding ACCEPTs are retained without regressions. Matrix, history and visualizations are regenerated from this matching full campaign; producer evidence remains separately tracked. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Current receipt: 557 ACCEPT, 584 PARTIAL, four unavailable; 1,255 controls pass. Three new identities and four restored branch-local arithmetic gains retain the merged union without regressions. Matrix, immutable history and visualizations use this matching full campaign; producer evidence remains separate. |
 
 Each completed implementation milestone is committed and pushed separately.
 The original delivery completed A1, the initial A2/A3 subsets and A6.
@@ -3599,10 +3612,10 @@ publish a measured coverage gain.
 | Continuation checkpoint | Remaining families / evidence boundary | Status |
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Full-corpus ACCEPT. Original merged focused receipt: 215 production dependencies, 18 fixture modules and 329 runtime controls pass at `ba5c85850`. |
-| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Cast/integrality dispatch and native transport verified. Full replay accepts comparison coercion 151 and floor rows 156/157, alongside 203/205-213. Identity casts, modular integrality and absolute values remain; see the checkpoints below. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Comparison coercion 151, floor rows 156/157, same-sort identities 201/204 and rows 203/205-213 ACCEPT. Exact native identity transport and arbitrary-value root witnesses are verified. Modular integrality 158-161 and absolute values 214/215 remain. |
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Euclidean modulo range, typed bounds, zero-product/sum-of-squares, factored zero/sign equations and consecutive-integer products integrated and measured: rows 133/134/136/138-145/149-150 ACCEPT. Remaining powers and sequence-length meaning remain. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
-| C5: Advanced division | Remaining rows 195-199: noncanonical division signatures and algebraic Real division; also retain the zero-index divisibility boundary and zero-divisor underspecification. | Signed-remainder rows 166/170/171/190-193 and positive-index divisibility row 194 are measured ACCEPT. R7 preserves rem/mod zero coherence. Divisibility preserves its unsigned index and uses constructible primitive meaning, not name matching. Row 196 still needs an available native construction fixture. |
+| C5: Advanced division | Remaining rows 196-199: unavailable native construction and algebraic Real division; retain zero-divisor underspecification. | Signed-remainder lowering/coherence 190/192/193, indexed divisibility 194 and raw unary Int division 195 ACCEPT, alongside the preceding guarded, quotient and modular rows. Row 196 still needs an available native construction fixture; algebraic division 197-199 remains. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
 | C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
 | C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Pending. |
@@ -4396,7 +4409,7 @@ The superseded standalone result is not the published merged measurement.
 These timings are not controlled throughput comparisons or new external-checker
 runs.
 
-The historical **C5 signed-remainder meaning checkpoint** adds a distinct canonical
+The **C5 signed-remainder meaning checkpoint** adds a distinct canonical
 native `Rem` operator and tag **37** in both transports. The OCaml runtime
 variant is appended to preserve existing constructor positions. Classification
 checks the exact name, tag, Int domain/range and empty parameters: a `rem`
@@ -4407,30 +4420,29 @@ The typed root contract now gives canonical nonzero `rem(x,d)` the meaning
 `arith_rewriter::mk_rem_core`, not dividend-sign truncation. This explicitly
 narrows the previous model class on that operator. `DivisionAgreement` derives
 the corresponding `SignedRemainder` law for every root model, and the standard
-construction remains a joint model for every choice of free symbols. At that
-checkpoint the law imposed no value or rem/mod alias at zero; the explicit R7
-extension in the completion checkpoint below supersedes that boundary.
+construction remains a joint model for every choice of free symbols. At zero
+the new law imposes no value or rem/mod alias; those rules remain pending.
 Existing generic guarded-self checks are explicitly restricted to their
 previous div/mod cases, rather than accidentally admitting a new operation.
 
 `RewriteDivision` checks signed numeral evaluation, either unit divisor,
 positive lowering and a negative leading-minus-one product target. The
 numeral regression fails before the new route. Independent controls
-**9260-9281** originally add **nine positive/thirteen refusal** cases, including all
+**9260-9281** add **nine positive/thirteen refusal** cases, including all
 numeral sign combinations, compound numerators, counterfeit operator/target
 metadata, changed operands/divisors and unproved zero-value/alias rewrites.
 The new native selector passes **nine accepted/eight refused parsed pairs in
 both directions**, plus **27 counterfeit-metadata refusals**.
 
-| Signed-remainder rows | Current measured result | Evidence / remaining boundary |
+| Signed-remainder rows | Current measured result | Remaining obligation |
 |---|---|---|
 | 166: signed numeral evaluation | ACCEPT | Nonzero divisor-sign semantics integrated. |
 | 170/171: either unit divisor | ACCEPT | Includes unrestricted add/mul numerators. |
 | 191: positive lowering with compound numerator | ACCEPT | Canonical modulo endpoint checked. |
-| 190: literal negative-divisor lowering | ACCEPT | The actual unary `-(mod x -3)` leaf is checked, before its separate conversion to a leading-minus-one product. |
-| 192/193: symbolic/zero-divisor lowering | ACCEPT | R7 supplies rem/mod coherence at zero; exact native sign ITEs and the zero alias are checked without fixing a numerical value. |
+| 190: literal negative-divisor lowering | PARTIAL, one pending leaf | The actual native leaf targets unary `-(mod x -3)`, before its separate conversion to `(* -1 (mod x -3))`. Parsed product-target controls do not certify that unary leaf. |
+| 192/193: symbolic/zero-divisor lowering | PARTIAL, one pending leaf each | Prove root/standard-model rem/mod coherence at zero, then connect the sign ITE and zero alias without assigning either operator a numerical value. |
 
-That checkpoint's complete matching receipt is
+The complete matching receipt is
 `build\arena_arith_signed_rem\results.json`, native base `f7999016b`
 plus the recorded transport/checker scope, timestamp
 **2026-12-14T16:01:30.877967+00:00**. All **1,141 native cases**,
@@ -4447,13 +4459,21 @@ failed attempts; the arithmetic limit remains **10**. The complete typed-model
 witness suite passes in **82.99 seconds** at its unchanged default limit **5**.
 Slow arithmetic, binder, datatype-evaluation and Boolean-reflection steps are
 split into explicit small facts; no proof budget is increased.
-That checkpoint's matrix, immutable history and SVG/GIF/HTML record **515 total /
+The matrix, immutable history and SVG/GIF/HTML now record **515 total /
 124 arithmetic ACCEPTs**, with exactly **four new arithmetic rows** and no
 regressions. Milestone continuation is on `arena2`; the existing Pages
 publisher still reads `arena`, so this does not claim an `arena2` deployment.
 Retain the unavailable row-196 construction boundary.
 
-The **C5 signed-remainder completion checkpoint** checks the native unary
+The arena2 arithmetic receipts below are retained across the arena pull. The
+incoming full campaign at `f8bdc579e` measured 550 ACCEPTs, including 124
+arithmetic rows, without rows 190/192/193/194. The later
+`arithmetic-native-unary-identities` combined-source campaign revalidates
+those four branch-local gains and adds 195/201/204. Historical measurements
+remain unchanged; the fresh campaign, not history merging, establishes the
+current 557 total and 131 arithmetic ACCEPTs.
+
+The historical **C5 signed-remainder completion checkpoint** checks the native unary
 minus in row **190** and the exact sign ITEs in **192/193**. Both unary
 negation and a leading-minus-one product are accepted; the ITE must retain
 the same numerator/divisor, canonical modulo branches, and the `>= d 0`
@@ -4521,7 +4541,7 @@ regressions. Arithmetic producer coverage remains **25 rows**. At that
 checkpoint, indexed divisibility and the other C5-C9 gaps remained; this was not full closure or
 an `arena2` Pages deployment.
 
-The **C5 indexed-divisibility checkpoint** preserves the declaration's
+The historical **C5 indexed-divisibility checkpoint** preserves the declaration's
 unsigned 32-bit index and checks
 `((_ divisible k) x) = (= (mod x k) 0)` for **1 <= k <= 4294967295**.
 It uses arithmetic tag **38**, the canonical unary `Int -> Bool` signature,
@@ -4586,11 +4606,95 @@ Continue with raw division signatures, algebraic division and the other
 C5-C9 gaps, retaining the zero-index divisibility boundary. This does not
 claim full arithmetic closure or an `arena2` Pages deployment.
 
-The identity-cast audit also confirms that raw rows **201/204** carry
-noncanonical signatures: `to_real : Real -> Real` and `to_int : Int -> Int`.
-Their kind tags alone do not grant them the meaning of the canonical
-`Int -> Real` and `Real -> Int` casts. They remain PARTIAL rather than being
-silently treated as identities under the typed model.
+The earlier identity-cast audit identified the raw signatures of rows
+**201/204** as `to_real : Real -> Real` and `to_int : Int -> Int`, distinct
+from the canonical cross-sort casts. Row **195** is unary **Int `div`**,
+not Real binary division. Their kind tags alone do not establish identities.
+
+The **C2/C5 native-unary-identity checkpoint** gives these exact signatures
+constructible meaning through singleton addition in the shared
+`Z3.Arith.Linear.Syntax.operation_of` classifier. It also handles the
+corresponding native unary Real `/` signature. The declaration plugin
+explicitly supplies the same-sort casts; `arith_rewriter::mk_app_core`
+returns the sole operand for unary division, and `mk_to_int_core` /
+`mk_to_real_core` implement the same-sort identities.
+
+This is a deliberate extension of the computed primitive/root classifier,
+not an unproved rewrite shortcut. Existing R2 sum semantics gives each
+singleton its operand. No model-law constructor or axiom is added. Integer
+and Real classification/application agreement must still verify, and the
+root witnesses cover arbitrary operands in every root model and in the
+constructed standard interpretation for every free-symbol interpretation.
+Existing polynomial normalization then checks both directions and compound
+contexts without a new dispatch path or increased normalization budget.
+The former polynomial-coercion fixture that rejected the same-sort Real
+identity now expects acceptance; its untagged/parameterized declarations and
+changed-operand controls remain refusals.
+
+| Native unary signature | Checked meaning | Preserved boundary |
+|---|---|---|
+| `div : Int -> Int` | Singleton Int sum | Binary Int div retains Euclidean meaning and arbitrary division-by-zero choice. |
+| `/ : Real -> Real` | Singleton Real sum | Binary Real division and its zero-divisor underspecification are unchanged. |
+| `to_real : Real -> Real` | Singleton Real sum | Canonical `Int -> Real` embedding remains a distinct operation. |
+| `to_int : Int -> Int` | Singleton Int sum | Canonical `Real -> Int` floor remains a distinct operation. |
+
+Recognition requires the exact name, tag, unary domain, matching operand
+and result sorts, and no parameters. Canonical embedding recognition
+explicitly requires domain `[Int]`, so the overloaded `to_real` name cannot
+mask the Real identity. All singleton-add aliases remain behind the usual
+numeric-sort and homogeneous-operand guards.
+Controls **9360-9399** cover four direct identities, four reverse rewrites,
+four distributed compound contexts and **28 refusals**: uninterpreted
+namesakes, extra parameters, wrong tags/names, changed operands, and nullary
+or binary applications. The ordinary binary division controls use unrelated
+symbolic operands rather than assuming a denominator is one.
+
+The public API constructs both same-sort casts without an error, but flags
+unary Int/Real division as an arity error even when it returns a raw AST.
+Such an error is not suppressed or counted as a successful public-API import.
+Unary Int division instead has the existing actual C++ raw-construction
+fixture for row 195. The OCaml selector checks the two public-API cast imports,
+their reverse equations, eight counterfeit-metadata refusals, two
+uninterpreted namesakes, and four ordinary binary-division/cross-sort-cast
+nonidentity controls. Unary Real division has computational/root witnesses,
+not a separate native matrix coverage claim.
+
+The expanded classifier also exposes previously implicit proof steps. The
+hardening separates pointwise numeric-valuation agreement, opaque-variable
+polynomial denotation, quotient projection and transport, and the elementary
+integer ITE/add identity. Singleton root sums normalize explicitly. Modular
+scaling consumes its multiplication fact without unfolding the surrounding
+model; merged BV narrowing explicitly transports internal operator values and
+normalizes extraction at bit zero. These are proof decompositions, not larger
+SMT budgets or weaker contracts. Changed implementation proofs and root-model
+witnesses pass fresh-solver checks at their existing unscaled limits.
+
+The merged OCaml build list now includes `Z3_Bv_Division.ml` and
+`Z3_Bv_Distribution.ml`; their omission otherwise leaves the merged rewrite
+dispatcher uncompilable. Its complete **288-source** production closure,
+extraction, compilation and linking pass, followed by ten selected native
+transport suites covering these identities, retained arithmetic milestones,
+typed root/Farkas clients and internal BV division. Native certified array and
+Basic/Arithmetic/BV/sequence expansion tests also pass after the merge.
+
+The matching receipt is `build\arena_native_identities_merged\results.json`,
+timestamp **2026-12-14T20:08:49.541792+00:00**, at native-extraction base
+`fa0ea392d3c98ea4321875507bb48dd200ddf797` plus its recorded source hashes.
+All **1,141 native cases**, **281 production sources**, **32 fixture modules**,
+**1,255 runtime controls** and **21 provenance/report gates** pass.
+Production verification records **365.20 seconds**; the corrected-fixture
+replay reuses that valid production stamp and records **678.46 seconds** of
+fixture verification. These shared-host measurements are not a controlled
+speed comparison. The unscaled mathematical closure checks **224 sources**,
+and changed implementation/root witnesses also pass fresh-solver profiles.
+
+The matrix, immutable history and SVG/GIF/HTML now record **557 total /
+131 arithmetic ACCEPTs**. Relative to the incoming measured baseline there
+are seven gains, comprising four revalidated arena2 rows and exactly three
+new identities beyond the merged accepted union; there are no regressions.
+All **87 preceding rounds** remain unchanged; history now contains
+**88 rounds**. This does not claim full arithmetic closure or an `arena2`
+Pages deployment. Continue with the remaining C2/C4-C9 gaps.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
