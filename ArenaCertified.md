@@ -14,6 +14,9 @@ Rounds retain their measured branch snapshots. The arithmetic-polynomial and
 15-rule BV milestones were verified in parallel; apparent regressions between
 those historical snapshots are not removal of proofs. The merged replay
 below measures their combined coverage.
+Producer snapshots likewise record the evidence available in each report;
+the final report-only integration restores the independently verified
+symbolic arithmetic producer ticks without changing the tested checker.
 
 ## Table of contents
 
@@ -245,7 +248,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Arithmetic polynomial bridges | 191 | 0 | 0 | 68 | 327 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | BV arithmetic, shifts and offsets | 206 | 15 | 0 | 53 | 334 | 15 | 8 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Merged BV and polynomial checker milestone | 206 | 0 | 0 | 53 | 342 | 8 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
-| Final merged BV milestone | 206 | 0 | 0 | 53 | 347 | 5 | 0 | 135 (+0/-0) | 176 (+0/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Guarded arithmetic division and symbolic producers | 191 | 0 | 15 | 68 | 332 | 5 | 15 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Final merged BV milestone | 206 | 15 | 0 | 53 | 347 | 15 | 0 | 135 (+0/-0) | 176 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
+| Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -286,9 +291,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Arithmetic polynomial bridges | 73 | 8 | 0 | 148 | 1 | 23 (+0/-0) | 0 (+0/-0) |
 | BV arithmetic, shifts and offsets | 65 | 0 | 8 | — | — | 23 (+0/-0) | 0 (+0/-0) |
 | Merged BV and polynomial checker milestone | 73 | 8 | 0 | 148 | 1 | 23 (+0/-0) | 0 (+0/-0) |
-| Final merged BV milestone | 78 | 5 | 0 | 143 | 1 | 23 (+0/-0) | 0 (+0/-0) |
+| Guarded arithmetic division and symbolic producers | 78 | 5 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
+| Final merged BV milestone | 78 | 0 | 0 | 143 | 1 | 23 (+0/-2) | 0 (+0/-0) |
+| Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
 
-**Latest round:** Retain all 15 BV improvements and all 70 completed audit rows while integrating guarded integer division. Verify 215 production sources, 18 fixture modules and 325 controls, with dependency-aware fixture verification using 32 workers.
+**Latest round:** Report-only integration: preserve the 347/794/4 verified checker snapshot and merge independently verified symbolic arithmetic producer coverage for rows 105/106. Source and replay artifacts are unchanged; this records combined evidence, not a new verification or replay.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -552,8 +559,8 @@ Except for the explicitly certified binary symbolic distribution rows, these bro
 | Int binary sum-order normalization, including the checked law `x+1=1+x` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — |
 | General summand sorting under `sort_sums`; comparators and constant placement differ | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — |
 | Distribute nonzero, nonunit rational scalar over a sum without requiring `som`, beyond the certified binary left-Int32 shape | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — |
-| Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — |
-| Real binary symbolic distribution under `som`, within expansion budget | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — |
+| Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — |
+| Real binary symbolic distribution under `som`, within expansion budget | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — |
 | General product-of-sums expansion under `som`, bounded by `som_blowup` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.078 | N/A | — | N/A | — |
 | Int binary factoring under `hoist_mul` and not `som`: `x*u+x*v=x*(u+v)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — |
 | Real binary common-factor factoring under `hoist_mul` and not `som` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — |
@@ -2399,6 +2406,12 @@ checks **65**, leaves **156 PARTIAL**, and has **one unavailable** fixture
 **23 rows have certified generated producers**; the other 199 do not.
 These are fixture/schema counts, not a proof of every native implementation.
 
+The latest **Guarded arithmetic division and symbolic producers** round checks
+**78 arithmetic schemas**, leaves **143 PARTIAL** and **one unavailable**, and
+records **25 certified arithmetic producer rows**. Against the baseline this
+is 13 additional checked schemas and two additional producer rows, with no
+regressions. Historical round counts below remain unchanged.
+
 The focused `Z3.Arith.RewriteDispatch` handles Int linear normalization,
 rounding, indivisibility, exact binary distribution and matching contexts.
 Separate sorted-kernel routes provide Real linear/order reasoning and Int
@@ -2410,17 +2423,23 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 | Milestone / family | Matrix rows | Implementation and acceptance criteria | Progress |
 |---|---|---|---|
 | A0: Inventory and evidence boundary | 65-286 | Pin baseline counts; distinguish producer proofs, checked rewrite leaves, and unavailable transport. | Complete; baseline above. |
-| A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; arithmetic 73 checked, 148 PARTIAL, one unavailable; no regressions. |
+| A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; the A1 round has 73 checked, 148 PARTIAL, one unavailable; no regressions. |
 | A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Measured subset complete: rows 164/165/168/169/174 ACCEPT. The merged 215-source closure, 18 fixture modules and 325 controls pass; the broader algebraic cases remain pending. |
-| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution implemented and verified; rows 105/106 certified by native tests; measured producer snapshot pending. |
+| A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
 | A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Follow-on; not covered by polynomial certification. |
-| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Required for each implemented batch. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Merged current-native round complete: 347 ACCEPT, 794 PARTIAL, four unavailable; 325 runtime controls pass; no regressions. |
 
 Each completed implementation milestone is committed and pushed separately.
 The first delivery targets A1 and the low-effort A2/A3 subsets, then A6;
 the table keeps the larger remaining semantic work explicit rather than
 turning a representative fixture into a full-schema certification claim.
+
+Validation for this delivery passes all **155 native suites**, all **193
+production checker dependencies**, all **247 extracted runtime controls**,
+and **1,476 replay/scope/progress tests** (20 skips). The final suite includes
+native-binary, source and artifact provenance gates; the refreshed corpus
+resolves the earlier archival binary-hash mismatch without weakening them.
 
 The measured **Arithmetic polynomial bridges** round completes A1 on the
 actual native endpoints for rows **94, 106-111 and 130**. The new
@@ -2465,8 +2484,10 @@ modular inversion and other unhandled algebraic cases remain pending.
 Fixture verification now uses F*'s dependency graph to schedule independent
 modules concurrently under `run.py pulse --jobs N`. Dependents start only
 after successful prerequisites; missing dependency rules and failed proofs
-stop the campaign. Scheduler regressions exercise overlap, immediate release
-of dependents, failure blocking and incomplete graphs. The current campaign
+stop the campaign. Artifact hashes are checked concurrently while fixture
+source order remains deterministic. Scheduler regressions exercise overlap,
+immediate release of dependents, failure blocking, incomplete graphs and
+F* dependency-scan options/source prerequisites. The current campaign
 uses all 32 available logical CPUs when the dependency graph exposes enough
 independent work; the final kernel and extraction steps remain serial.
 
@@ -2478,10 +2499,10 @@ case, including parameter updates and zero-budget refusal; existing scalar
 distribution remains available without `som`. Strict producer verification,
 C/provenance regeneration, actual native fixtures 105/106, and all 155 native
 unit suites pass. Focused tests also check mutated plans/sorts, proof validity,
-no AST-boundary allocation and rollback. The two producer ticks now reflect
-that native evidence; historical rounds retain their archived 23-row
-arithmetic producer snapshots until the next complete measured round records
-the new 25-row snapshot.
+no AST-boundary allocation and rollback. The two producer ticks reflect that
+native evidence. Historical rounds retain their archived 23-row arithmetic
+producer snapshots; the latest complete measured round records the new
+**25-row** snapshot.
 
 ### Lean SUCCESS / F* PARTIAL gap audit
 

@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Final merged BV milestone: 347 / 1145 matching rules checked by F*</text>
+<text x="24" y="62" font-size="17">Merged producer evidence and BV milestone: 347 / 1145 matching rules checked by F*</text>
 <text x="24" y="87" font-size="14">2026-12-14T00:08:29.089950+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
@@ -773,18 +773,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="599.18" cy="286.57" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="105"><title>Row 105: Int binary symbolic distribution under `som`: `x*(u+v)=x*u+x*v`, within expansion budget
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M551.09 322.92a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M551.09 322.92a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="551.09" cy="327.42" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M551.09 324.22l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="106"><title>Row 106: Real binary symbolic distribution under `som`, within expansion budget
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M533.15 275.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M533.15 275.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="533.15" cy="279.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<path d="M533.15 276.67l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="107"><title>Row 107: General product-of-sums expansion under `som`, bounded by `som_blowup`
 F*: ACCEPT; producer: none; pending: 0
