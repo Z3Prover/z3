@@ -630,6 +630,12 @@ let law_int_rem_zero (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
           (ensures i.application f [x; y] == i.application (modulo_alias f) [x; y]) =
   assert (remainder_zero_case u sch i f [x; y])
 
+let law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                      (f:func_decl) (k:pos) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
+          (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0)) =
+  lemma_operator i f [x]
+
 let law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == ToReal)

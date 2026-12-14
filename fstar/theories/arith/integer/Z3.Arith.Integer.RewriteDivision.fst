@@ -29,6 +29,39 @@ let lemma_self_numeric (x:int)
   : Lemma (requires x <> 0) (ensures x / x == 1 /\ x % x == 0) = ()
 #pop-options
 
+let lemma_divisible_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl) (x:expr) (k:pos)
+  : Lemma (requires D.scoped [] (App f [x]) /\ I.classify f == I.Divisible k)
+          (ensures T.truth s bc model other (App f [x]) ==
+                   (AR.integer s bc model other [] (T.empty_environment (S.signature s)) x % k = 0)) =
+  let rho = T.empty_environment (S.signature s) in
+  AR.lemma_application s bc model other [] rho f [x];
+  let v : V.value base (S.signature s) A.int_s = T.evaluate_at s bc model other [] rho x in
+  assert_norm (T.evaluate_arguments_at s bc model other [] rho [x] [A.int_s] == [v]);
+  T.lemma_truth_boolean s bc (I.number s model.T.integers v % k = 0)
+
+let lemma_divisibility (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    divisibility a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match a, b with
+  | App f [x], App g [App h [y; d]; zero] ->
+    (match I.classify f with
+     | I.Divisible k ->
+       lemma_divisible_at s bc model other f x k;
+       AR.lemma_int_numeral s bc model other [] rho k d;
+       AR.lemma_int_numeral s bc model other [] rho 0 zero;
+       DV.lemma_remainder_at s bc model other [] rho h y d;
+       AR.lemma_integer_equality s bc model other [] rho (App h [y; d]) zero;
+       T.lemma_equality_at s bc model other [] rho (App h [y; d]) zero;
+       T.lemma_boolean_equality_at s bc model other [] rho a b;
+       T.lemma_equality_at s bc model other [] rho a b
+     | _ -> ())
+  | _ -> ()
+
 let lemma_negative_operand (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
     (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
     (scope:list sort) (rho:V.environment base (S.signature s) scope) (e x:expr)
@@ -300,7 +333,9 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if signed_remainder a b then lemma_signed_remainder s bc model other a b
+  if divisibility a b then lemma_divisibility s bc model other a b
+  else if divisibility b a then lemma_divisibility s bc model other b a
+  else if signed_remainder a b then lemma_signed_remainder s bc model other a b
   else if signed_remainder b a then lemma_signed_remainder s bc model other b a
   else if remainder_lowering a b then lemma_remainder_lowering s bc model other a b
   else if remainder_lowering b a then lemma_remainder_lowering s bc model other b a

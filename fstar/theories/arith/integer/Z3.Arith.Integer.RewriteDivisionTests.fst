@@ -17,6 +17,20 @@ let quot (a:expr) (k:int) = App D.quotient_decl [a; num k]
 let modulo (a:expr) (k:int) = App D.remainder_decl [a; num k]
 let signed_remainder (a:expr) (k:int) = App D.signed_remainder_decl [a; num k]
 
+let divisible_decl = Z3.Arith.Integer.Semantics.divisible_decl 3
+let divisible_target = Z3.Proof.Clause.mk_eq_expr (modulo x 3) (num 0)
+
+let lemma_indexed_divisibility () : Lemma True =
+  assert_norm (R.check (App divisible_decl [x]) divisible_target);
+  assert_norm (R.check divisible_target (App divisible_decl [x]));
+  assert_norm (not (R.check (App { divisible_decl with int_params = [0] } [x]) divisible_target));
+  assert_norm (not (R.check (App { divisible_decl with int_params = [-3] } [x]) divisible_target));
+  assert_norm (not (R.check (App { divisible_decl with int_params = [] } [x]) divisible_target));
+  assert_norm (not (R.check (App { divisible_decl with int_params = [3; 3] } [x]) divisible_target));
+  assert_norm (not (R.check (App { divisible_decl with interp = None } [x]) divisible_target));
+  assert_norm (not (R.check (App divisible_decl [x])
+    (Z3.Proof.Clause.mk_eq_expr (modulo x 4) (num 0))))
+
 let lemma_signed_remainder_numerals () : Lemma True =
   assert_norm (R.check (signed_remainder (num 7) 3) (num 1));
   assert_norm (R.check (signed_remainder (num (-7)) 3) (num 2));

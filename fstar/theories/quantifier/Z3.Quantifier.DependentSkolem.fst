@@ -650,16 +650,13 @@ let lemma_instance (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carr
   if d.SK.negative then (
     Q.lemma_forall_truth s bc eq j c rho d.SK.bound_sorts d.SK.body;
     assert (Scope.scoped c q);
-    assert (Scope.scoped_args c [q]);
-    assert_norm (Scope.scoped c (App R.not_decl [q]) ==
-      (Scope.scoped c q && get_sort q = bool_sort));
+    lemma_negate_at s bc eq j c rho q;
+    assert (SK.negate q == App R.not_decl [q]);
     T.lemma_evaluate_core_at s bc eq j c rho R.not_decl [q];
     assert (T.truth_at s bc eq j c rho q == T.truth_at s bc eq j c rho (target_of d));
     lemma_negate_at s bc eq j c rho (target_of d);
     assert (SK.source d == App R.not_decl [q]);
-    assert (instance_of d == SK.negate (target_of d));
-    lemma_negate_at s bc eq j c rho q;
-    assert (SK.negate q == App R.not_decl [q]))
+    assert (instance_of d == SK.negate (target_of d)))
   else
     lemma_exists_truth s bc eq j c rho d.SK.bound_sorts d.SK.body
 

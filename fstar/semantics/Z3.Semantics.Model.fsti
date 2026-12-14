@@ -44,7 +44,8 @@ module Z3.Semantics.Model
    nonzero divisor: Euclidean division, the quotient x / y and the
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
    divisor-signed Int rem at a nonzero divisor (sharing mod's arbitrary
-   choice at zero, not assigning a numeric zero),
+   choice at zero, not assigning a numeric zero), positive-index Int divisibility
+   (the integer operand's Euclidean remainder modulo the index is zero),
    to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
@@ -248,7 +249,7 @@ type targuments (u:uninterpreted) (sch:S.checked_schema) (ts:list sort) =
 
 (* Every remaining choice of a model, with NO constraint: uninterpreted
    symbols, every operator outside the interpreted set below (including
-   integer div/mod, n-ary distinct, BV/FF/Seq/FP operators), real division by
+   integer div/mod at zero, n-ary distinct, BV/FF/Seq/FP operators), real division by
    zero, ill-matched datatype selectors, and select/store/lambda (and every
    other non-connective operator) at an array sort mentioning a datatype.
    `=` and `ite` at such a placeholder sort are NOT free: they are
@@ -304,6 +305,7 @@ type theory_op =
   | Store : list sort -> sort -> theory_op
   | Other
   | IntRem
+  | IntDivisible : pos -> theory_op
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -324,6 +326,9 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   | Divide -> f.domain = [real_s; real_s] && f.range = real_s && not (V.datatype_sort sigma real_s)
   | IntDiv | IntMod | IntRem ->
     f.domain = [int_s; int_s] && f.range = int_s && f.int_params = [] &&
+    not (V.datatype_sort sigma int_s)
+  | IntDivisible k ->
+    f.domain = [int_s] && f.range = bool_sort && f.int_params = [k] &&
     not (V.datatype_sort sigma int_s)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
               not (V.datatype_sort sigma int_s)
@@ -383,6 +388,12 @@ let canonical_int_rem (f:func_decl) : bool =
   f.decl_name = "rem" && f.interp = Some IDV.op_rem &&
   f.domain = [int_s; int_s] && f.range = int_s && f.int_params = []
 
+let divisibility_parameter (f:func_decl) : option pos =
+  if f.decl_name = "divisible" && f.interp = Some op_divisible &&
+     f.domain = [int_s] && f.range = bool_sort then
+    (match f.int_params with [k] -> if k > 0 && k <= 4294967295 then Some k else None | _ -> None)
+  else None
+
 (* Numerals, arithmetic, to_real and comparisons. Nullary policy (G2
    preparation, a deliberate change of the root class): a nullary canonical
    `+`/`*` (op_arith_add/op_arith_mul, no parameters) is NOT a numeral, so it
@@ -415,6 +426,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
+  else if s = bool_sort && f.domain = [int_s] && not (V.datatype_sort sigma int_s) then
+    (match divisibility_parameter f with Some k -> IntDivisible k | None -> Other)
   else if f.domain = [real_s] && f.int_params = [] && not (V.datatype_sort sigma real_s) then
     if s = int_s && not (V.datatype_sort sigma int_s) &&
        f.decl_name = "to_int" && f.interp = Some op_to_int then ToInt
@@ -589,6 +602,10 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
        let b = scalar #u #sigma int_s y in
        if b = 0 then None
        else Some (make #u #sigma int_s (if b < 0 then -(a % b) else a % b))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IntDivisible k ->
+    (match xs with
+     | [x] -> Some (boolean sch (scalar #u #sigma int_s x % k = 0))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1191,6 +1208,11 @@ val law_int_rem_zero (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
                     (x y:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntRem /\ int_of sch y == 0)
           (ensures i.application f [x; y] == i.application (modulo_alias f) [x; y])
+
+val law_int_divisible (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch)
+                      (f:func_decl) (k:pos) (x:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntDivisible k)
+          (ensures truth sch (i.application f [x]) == (int_of sch x % k = 0))
 
 val law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)

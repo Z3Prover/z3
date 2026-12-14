@@ -18,6 +18,16 @@ let negative_operand (e:expr) : option expr =
   | App f [x] -> if I.classify f = I.Calculate A.Sub then Some x else None
   | _ -> AR.negated_operand e
 
+let divisibility (a b:expr) : bool =
+  match a, b with
+  | App f [x], App g [App h [y; d]; zero] ->
+    (match I.classify f with
+     | I.Divisible k ->
+       x = y && g = R.eq_decl A.int_s && h = DV.remainder_decl &&
+       AR.int_numeral k d && AR.int_numeral 0 zero
+     | _ -> false)
+  | _ -> false
+
 let signed_remainder (a b:expr) : bool =
   get_sort a = A.int_s && get_sort b = A.int_s &&
   (match a with
@@ -118,7 +128,8 @@ let upper_bound (a b:expr) : bool =
 let check (a b:expr) : bool =
   get_sort a = get_sort b &&
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (signed_remainder a b || signed_remainder b a ||
+  (divisibility a b || divisibility b a ||
+   signed_remainder a b || signed_remainder b a ||
    remainder_lowering a b || remainder_lowering b a ||
    upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||

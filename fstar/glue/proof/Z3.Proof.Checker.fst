@@ -1396,6 +1396,10 @@ let lemma_scoped_proposition (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
                    T.truth s bc eq other (scoped_proposition p) == fact_holds s bc eq other p) =
   lemma_boolean_expressions s p.hypotheses;
   DT.lemma_boolean_domain p.hypotheses;
+  assert (D.scoped [] (App (R.and_decl p.hypotheses) p.hypotheses));
+  assert (D.scoped [] (proposition p.conclusion));
+  assert (get_sort (proposition p.conclusion) == bool_sort);
+  assert (D.scoped [] (scoped_proposition p));
   DT.lemma_conjunction s bc eq other p.hypotheses;
   T.lemma_truths s bc eq other p.hypotheses;
   T.lemma_evaluate_core s bc eq other implies_decl [

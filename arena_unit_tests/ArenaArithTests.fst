@@ -542,6 +542,47 @@ let lemma_remainder_lowering_cases () : Lemma True =
   assert_norm (L.for_all (fun index -> let a, b = remainder_lowering_pair index in not (checked a b))
     [5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15; 16; 17])
 
+let divisibility_pair (variant:nat) : expr & expr =
+  let n = num A.int_s in
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let k = if variant = 1 then 1 else if variant = 2 then 4294967295 else 3 in
+  let x = if variant = 3 then add A.int_s [x; y] else if variant = 4 then n (-7) else x in
+  let f = Z3.Arith.Integer.Semantics.divisible_decl k in
+  let f =
+    match variant with
+    | 5 -> { f with int_params = [0] }
+    | 6 -> { f with int_params = [-3] }
+    | 7 -> { f with int_params = [] }
+    | 8 -> { f with int_params = [3; 3] }
+    | 9 -> { f with interp = None }
+    | 10 -> { f with interp = Some op_rem }
+    | 11 -> { f with decl_name = "divides" }
+    | 12 -> { f with domain = [A.real_s] }
+    | 13 -> { f with domain = [BaseSort "Int"] }
+    | 23 -> { f with int_params = [4294967296] }
+    | _ -> f in
+  let source_x = if variant = 12 then atom A.real_s "x"
+                 else if variant = 13 then atom (BaseSort "Int") "x" else x in
+  let modulo =
+    if variant = 17 then { ID.remainder_decl with interp = None }
+    else if variant = 18 then { ID.remainder_decl with int_params = [1] }
+    else if variant = 21 then { ID.remainder_decl with interp = Some op_idiv }
+    else ID.remainder_decl in
+  let g = R.eq_decl A.int_s in
+  let g = if variant = 19 then { g with interp = None }
+          else if variant = 20 then { g with int_params = [1] } else g in
+  let divisor = if variant = 5 then 0 else if variant = 14 then 4
+                else if variant = 22 then -3 else k in
+  App f [source_x], App g [
+    App modulo [if variant = 15 then y else x; n divisor];
+    n (if variant = 16 then 1 else 0)]
+
+let lemma_divisibility_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = divisibility_pair index in checked a b)
+    [0; 1; 2; 3; 4]);
+  assert_norm (L.for_all (fun index -> let a, b = divisibility_pair index in not (checked a b))
+    [5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23])
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in

@@ -31,6 +31,7 @@ let native_tag_parity ()
       Native.operator_tag N.FfMul [] bool_sort == Some Ff.op_ff_mul /\
       Native.operator_tag N.FfNeg [] bool_sort == Some Ff.op_ff_neg /\
       Native.operator_tag N.FfBitsum [] bool_sort == Some Ff.op_ff_bitsum /\
+      Native.operator_tag N.Divisible [] bool_sort == Some Z3.Ast.Tags.op_divisible /\
       Native.operator_tag N.DatatypeConstructor [] bool_sort == Some Dt.op_constructor /\
       Native.operator_tag N.DatatypeRecognizer [] bool_sort == Some Dt.op_recognizer /\
       Native.operator_tag N.DatatypeAccessor [] bool_sort == Some Dt.op_accessor) = ()
