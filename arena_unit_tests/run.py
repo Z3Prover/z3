@@ -804,6 +804,15 @@ ARRAY_CONTROLS = {
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582)}
+ARRAY_PRIMITIVE_CONTROLS = {
+    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
+    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
+    13200: ("array_wrong_advertised_root", 4294967295),
+    13201: ("array_disconnected_transitivity", 4294967295),
+    13202: ("array_shared_pending_occurrences", 2),
+}
+ARRAY_CONTROLS.update(ARRAY_PRIMITIVE_CONTROLS)
+add_controls(ARRAY_PRIMITIVE_CONTROLS)
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1056,6 +1065,7 @@ def prepare(args):
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst"])))
@@ -1194,6 +1204,8 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
+        (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1239,6 +1251,9 @@ def pulse(args):
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
+        if family == "array":
+            checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
+                              "array-primitive-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1407,6 +1422,13 @@ def update_scoped(args):
                   "laws. The checker bounds each endpoint to 128 expression nodes. Opaque "
                   "map/as-array operators, other carriers, malformed declarations and "
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
+        notes += ["The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays "
+                  "with concrete primitive select/store/constant, Int equality, array extensional "
+                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
+                  "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
+                  "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
+                  "Other element/index sorts and broader array operations remain outside this engine. "
+                  "Producer certification flags and unrelated replay measurements are preserved.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")

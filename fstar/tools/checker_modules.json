@@ -66,6 +66,8 @@
     "theories/array/Z3.Array.Syntax.fst",
     "theories/array/Z3.Array.RewriteDispatch.fsti",
     "theories/array/Z3.Array.RewriteDispatch.fst",
+    "theories/array/Z3.Array.PrimitiveDispatch.fsti",
+    "theories/array/Z3.Array.PrimitiveDispatch.fst",
     "theories/finite_set/Z3.FiniteSet.Semantics.fsti",
     "theories/finite_set/Z3.FiniteSet.Semantics.fst",
     "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fsti",

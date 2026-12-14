@@ -90,6 +90,70 @@ now check acceptance at 4096 bits and rejection at 4097 bits, matching the
 new proven scoped checker. The narrower equality checker's independent
 257-bit rejection test remains intact.
 
+
+
+
+
+### Retained branch-evidence integration
+
+The historical round 87 combines the incoming 550-ACCEPT full campaign
+(2026-12-14T18:52:13Z) with seven BV closures measured at
+2026-12-14T17:25:21Z, retaining 557 ACCEPT rows. Original source bundles,
+timestamps and historical rounds are preserved. That report-only union was
+not a new whole-matrix replay. Subsequent scoped milestones record new
+measurements without retroactively replaying retained rows.
+
+
+
+
+
+
+### Thirteen Int-array proof closures
+
+**Measured outcome (2026-12-14T19:50:23Z):** rows **549-554, 558-562,
+574 and 575** changed from PARTIAL to ACCEPT 0 on their actual native proof
+DAGs. The mixed snapshot is **570 ACCEPT / 571 PARTIAL / 4 unsupported**
+across **88 historical rounds**. Arrays now have **14 ACCEPT / 19 PARTIAL**.
+Only these thirteen rows were freshly measured; the other rows retain their
+original evidence and timestamps. Producer certification flags are unchanged.
+
+`Z3.Array.RewriteDispatch` proves read-over-write at matching and distinct
+integer indices, guarded read expansion, constant reads, overwrite and shadow
+elimination, commuting distinct literal-index stores, redundant constant and
+read-back stores, constant-array equality and store/base equality. Shadow
+elimination does not assume that intervening indices are distinct. Equality of
+constant arrays uses the inhabited Int index domain, not an unrestricted
+scalar-sort generalization.
+
+The theorem uses a concrete primitive interpreter for one-dimensional
+Int-indexed, Int-valued arrays. Opaque scalar, array and Boolean terms have
+arbitrary interpretations; select, store, constants, integer equality,
+extensional array equality and integer ITE have their ordinary meanings.
+No rewrite-law axiom or fresh satisfiability query is used. Closed scope and
+exact declarations are checked; a combined 512-node budget and a 64-store
+shadow-search bound fail closed. Other array sorts, map/as-array operations
+and bound-variable array rewrites are not claimed by this engine.
+
+All **51 scoped controls** pass, including both rewrite directions, symbolic
+index aliasing, perturbed values/branches/bases, forged tags/signatures,
+unbound indices, both budget boundaries, malformed advertised roots,
+disconnected transitivity and repeated pending-leaf occurrences. The complete
+**289-source production proof closure** verifies. The new semantic proof and
+control fixture additionally pass with fresh solvers at unscaled resource
+limit 10 or below; structural evaluator termination uses induction fuel one.
+The native `arena_certified_array` and `arena_certified_expansion` suites pass.
+The shared entry point also passes **184 compiled controls** after verification
+of its **32-module fixture closure**: 51 array, 73 renumbered BV, 12 finite-field
+and 48 sequence-traversal controls.
+
+**Next array scope:** assess rows 555, 556 and 563-573 as a coherent
+thirteen-row map/as-array/array-set batch. It requires faithful mapped-function
+identity/signature transport, pointwise Boolean semantics and lambda/binder
+handling, not an extension of the current Int-only claim by relabeling.
+The six remaining array equality rows 576-581 need separate finite/default
+and binder obligations. Existing BV div0/XNOR profile boundaries and raw
+operator-arity blockers remain explicit and unchanged.
+
 ## Table of contents
 
 - [Proof progress](#proof-progress)
@@ -569,18 +633,63 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 The division engine (`Z3.Bv.Division`) recognizes the five genuine internal division/remainder operators by native kind, with guarded binary signatures and explicit word widths. Primitive total division semantics justify public/internal aliases, numeral evaluation, unsigned remainder equalities, narrowing through matched zero/sign extensions, and nested signed remainders with divisible nonzero divisor magnitudes. Zero divisors and signed minimum/-1 retain SMT-LIB bit-vector semantics; configurable div0 functions remain opaque. Remainder equalities retain the existing width-256 equality-recognizer bound. The distribution engine (`Z3.Bv.Distribution`) proves one bounded binary distribution/factoring step, composing with the existing modular-linear checker and optional outer additive zero. It introduces no new semantic axiom. The 90 positive and 24 negative fixtures cover widths 1, 8, 65 and 256, negative divisors, zero division, signed overflow, wrong residues, signs, operands, products and malformed metadata. Both new proof bodies pass with fresh solvers at unscaled resource limit 10. Native bridge tests cover all five internal kinds at four widths and an opaque user namesake. These are checker improvements, not new generated producer certifications.
 
 **Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning beyond bounded binary distribution/factoring, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
+#### Seven standard-semantics BV proof checks
+
+**Historical measured outcome (2026-12-14T17:25:21Z):** seven native DAGs reached ACCEPT 0, with 191 scoped BV
+controls and 252 shared-entry controls passing. The resulting mixed snapshot has
+252 BV ACCEPT / 7 PARTIAL / 3 unsupported and 528 overall ACCEPT across 79 rounds.
+
+The scoped batch targets rows **413, 434, 468, 469, 470, 500 and 501**.
+It uses the explicitly approved `--minimum-gains 7` exception; scoped publication
+still defaults to ten genuine PARTIAL-to-ACCEPT conversions. These are independent
+proof-checker improvements, not newly generated certified producer implementations.
+
+`Z3.Bv.SymbolicRotate` proves inverse cancellation for any supported width and
+symbolic-count addition/subtraction composition only when the width divides
+`2^width` (power-of-two widths). Its primitive model specifies bit addresses;
+it does not assume the rotation rewrite equations. Non-power-of-two composition
+and malformed rotation declarations remain unsupported by this checker.
+
+`Z3.Bv.Conversion` checks unsigned conversion through binary addition and
+multiplication only when proved operand upper bounds exclude word wraparound.
+Bounds come from numerals, numeral-prefix concatenations and zero extensions.
+Unconstrained wrapping arithmetic must not be interpreted as exact integer arithmetic.
+
+`Z3.Bv.RemainderBound` proves the guarded signed remainder-rounding comparison
+using truncation, signed encoding and modular arithmetic, not valuation enumeration.
+Divisor and cutoff must be positive signed values, the cutoff divisible by the
+divisor, and the exact target threshold `divisor + cutoff - 1` within signed range.
+Internal remainder uses the existing primitive division model and a nonzero divisor.
+
+`Z3.Bv.ScopedConcat` proves concat-equality splitting under an arbitrary binder
+environment from primitive concat, extract, equality and conjunction meanings.
+Replay extends that environment with the reversed binder-sort list at each
+quantifier. Unbound indices, wrong sorts/order and swapped projections stay pending.
+The new fixture module checks 40 positive and 24 negative pairs in both directions;
+nine replay controls additionally distinguish valid and invalid quantified scopes.
+The new engine proofs and scope traversal pass with fresh solvers at unscaled
+resource limits no greater than ten.
+
+The remaining measured BV gaps concern five configurable legacy division-by-zero
+rows (517, 520, 524, 526, 527) and two different odd-arity XNOR expansions (341, 342).
+Closing them requires an explicit
+semantics/profile decision; this batch does not silently reinterpret either case.
+
+**Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. Broader replay coverage can extend modular-polynomial reasoning, wider comparison guards and the remaining symbolic shift/rotation patterns, then add a bit-blast fallback with independently checked LRAT refutations. These further extensions are not implemented or counted as certified here.
 
 <!-- arena-unit-tests:end -->
 
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: ten scoped BV division and distribution closures`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T16:00:59.678015+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 **`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`arena3: thirteen Int-array proof closures`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T19:50:23.886352+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
@@ -590,6 +699,9 @@ Finite-field replay preserves structural prime moduli and plugin-derived arithme
 
 Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
+Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
+
+Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality and integer ITE semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
 
 <!-- arena-scoped-acceptance:end -->
 
