@@ -1676,6 +1676,19 @@ let lemma_word_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
     lemma_concat_association_rewrite_typed sigma i rho project bproject e result
   else lemma_not_concat_rewrite_typed sigma i rho project bproject e result
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_projection_comparison_shape (width:pos) (source:expr) (bit:nat)
+  : Lemma (requires D.scoped [] (B.projection_operand width source bit) /\
+                    get_sort (B.projection_operand width source bit) == B.bv_sort 1)
+          (ensures D.scoped [] (B.projection width source bit) /\
+                   B.unsigned_parts (B.projection width source bit) ==
+                     Some { B.width = 1; B.relation = B.op_ule; B.lhs = B.literal 1 1;
+                            B.rhs = B.projection_operand width source bit }) =
+  assert (D.scoped [] (B.literal 1 1) /\ get_sort (B.literal 1 1) == B.bv_sort 1);
+  assert (D.scoped_args [] [B.projection_operand width source bit]);
+  assert (D.scoped_args [] [B.literal 1 1; B.projection_operand width source bit])
+#pop-options
+
 #push-options "--fuel 4 --ifuel 2 --z3rlimit 100"
 let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
                      (width:pos) (source:expr) (bit:nat)
@@ -1704,6 +1717,7 @@ let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
   assert (number extracted == (number source / pow2 bit) % 2);
   let comparison : B.unsigned_comparison =
     { B.width = 1; B.relation = B.op_ule; B.lhs = B.literal 1 1; B.rhs = extracted } in
+  lemma_projection_comparison_shape width source bit;
   assert (B.unsigned_parts (B.projection width source bit) == Some comparison);
   assert (D.scoped [] (B.projection width source bit));
   lemma_unsigned_parts number truth (B.projection width source bit) comparison;
@@ -1951,6 +1965,37 @@ let rec lemma_extract_slices (number:expr -> GTot int) (truth:expr -> GTot bool)
   | _, _ -> ()
 #pop-options
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_distribute_arithmetic_shape (a b:expr) (s:B.extraction)
+                                             (f g:func_decl) (xs ys:list expr)
+  : Lemma (requires B.distribute a b /\ B.extract_parts a == Some s /\
+                    s.operand == App f xs /\ b == App g ys)
+          (ensures Some? (B.arith f xs) /\ Some? (B.arith g ys) /\ s.low == 0 /\
+            (match B.arith f xs with
+             | Some (w, op) -> w == s.source_width /\ B.arith g ys == Some (s.high + 1, op) /\
+                               B.slices w s.high xs ys
+             | None -> False)) = ()
+
+private let lemma_arithmetic_value (number:expr -> GTot int) (f:func_decl)
+                                  (args:list expr) (w:pos) (op:decl_kind)
+  : Lemma (requires arith_model number /\ D.scoped [] (App f args) /\
+                    B.arith f args == Some (w, op))
+          (ensures number (App f args) == B.calculate_nary w op (expression_words number w args)) =
+  let law : squash (forall (g:func_decl) (xs:list expr) (q:pos) (kind:decl_kind).
+    D.scoped [] (App g xs) /\ B.arith g xs == Some (q, kind) ==>
+    number (App g xs) == B.calculate_nary q kind (expression_words number q xs)) = () in
+  let at_f = FStar.Classical.Sugar.forall_elim f law in
+  let at_args = FStar.Classical.Sugar.forall_elim args at_f in
+  let at_width = FStar.Classical.Sugar.forall_elim w at_args in
+  let _ = FStar.Classical.Sugar.forall_elim op at_width in ()
+
+private let lemma_extract_zero_low_value (k:pos) (result source target:int)
+  : Lemma (requires result == (source / pow2 0) % pow2 k /\ source % pow2 k == target)
+          (ensures result == target) =
+  assert_norm (pow2 0 == 1);
+  lemma_div_one source
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 80"
 let lemma_extract_distribute (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires word_model number truth /\ arith_model number /\
@@ -1960,11 +2005,14 @@ let lemma_extract_distribute (number:expr -> GTot int) (truth:expr -> GTot bool)
   lemma_extract_parts number truth a s;
   match s.operand, b with
   | App f xs, App g ys ->
+    lemma_distribute_arithmetic_shape a b s f g xs ys;
     let w, op = Some?.v (B.arith f xs) in
     let k = s.high + 1 in
+    lemma_arithmetic_value number f xs w op;
+    lemma_arithmetic_value number g ys k op;
     lemma_extract_slices number truth w s.high xs ys;
     lemma_low_words k w op (expression_words number w xs) (expression_words number k ys);
-    assert_norm (pow2 0 == 1)
+    lemma_extract_zero_low_value k (number a) (number s.operand) (number b)
   | _, _ -> ()
 #pop-options
 
@@ -2056,6 +2104,18 @@ let lemma_extract_piece (number:expr -> GTot int) (truth:expr -> GTot bool)
   else lemma_extract_slice number truth w h l x y
 #pop-options
 
+#push-options "--fuel 2 --ifuel 1 --z3rlimit 10"
+private let lemma_extract_concat_across_values (n wx wy:pos) (x y:nat) (h l:nat)
+                                              (source left right a b:int)
+  : Lemma (requires y < pow2 n /\ l < n /\ n <= h /\ wx == h - n + 1 /\ wy == n - l /\
+                    source == x * pow2 n + y /\
+                    a == (source / pow2 l) % pow2 (wx + wy) /\
+                    b == left * pow2 wy + right /\
+                    left == (x / pow2 0) % pow2 wx /\ right == (y / pow2 l) % pow2 wy)
+          (ensures a == b) =
+  lemma_extract_concat_across n wx wy x y h l
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 100"
 let lemma_extract_concatenated (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires word_model number truth /\ D.scoped [] a /\ D.scoped [] b /\ B.concatenated a b)
@@ -2082,10 +2142,8 @@ let lemma_extract_concatenated (number:expr -> GTot int) (truth:expr -> GTot boo
     lemma_extract_piece number truth n d.right_width (n - 1) s.low c.right d.right;
     assert (d.left_width + d.right_width == k);
     assert (get_sort a == B.bv_sort k /\ get_sort b == B.bv_sort k);
-    lemma_extract_concat_across n d.left_width d.right_width x y s.high s.low;
-    assert (number b == (x / pow2 0 % pow2 d.left_width) * pow2 d.right_width +
-                        y / pow2 s.low % pow2 d.right_width);
-    assert (number a == (x * pow2 n + y) / pow2 s.low % pow2 k))
+    lemma_extract_concat_across_values n d.left_width d.right_width x y s.high s.low
+      (number s.operand) (number d.left) (number d.right) (number a) (number b))
 #pop-options
 
 let lemma_extract_check_typed (#base:sort -> Type0) (sigma:V.signature)
@@ -2169,6 +2227,20 @@ let lemma_exhaustive_bv_other_shape (tbl:B.leaf_table) (v:nat -> int) (w:pos) (e
   : Lemma (requires None? (B.numeral e) /\ (match e with App _ [_] | App _ [_; _] -> False | _ -> True))
           (ensures B.eval_bv tbl v w e == B.leaf tbl v w e) = ()
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_exhaustive_bv_concat_value (tbl:B.leaf_table) (v:nat -> int) (w:pos)
+                                            (f:func_decl) (x y:expr) (c:B.concatenation)
+                                            (nx ny n:int)
+  : Lemma (requires None? (B.numeral (App f [x; y])) /\ B.concat_parts (App f [x; y]) == Some c /\
+                    Some? (B.eval_bv tbl v w (App f [x; y])) /\
+                    Some? (B.eval_bv tbl v c.left_width x) /\ Some? (B.eval_bv tbl v c.right_width y) /\
+                    nx == Some?.v (B.eval_bv tbl v c.left_width x) /\
+                    ny == Some?.v (B.eval_bv tbl v c.right_width y) /\
+                    n == nx * pow2 c.right_width + ny)
+          (ensures n == Some?.v (B.eval_bv tbl v w (App f [x; y]))) =
+  lemma_exhaustive_bv_concat_shape tbl v w f x y c
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 60"
 let rec lemma_exhaustive_eval_bv (number:expr -> GTot int) (truth:expr -> GTot bool)
                       (tbl:B.leaf_table) (v:nat -> int) (w:pos) (e:expr)
@@ -2196,7 +2268,8 @@ let rec lemma_exhaustive_eval_bv (number:expr -> GTot int) (truth:expr -> GTot b
           lemma_exhaustive_bv_concat_shape tbl v w f x y c;
           lemma_concat_parts number truth e c;
           lemma_exhaustive_eval_bv number truth tbl v c.left_width x;
-          lemma_exhaustive_eval_bv number truth tbl v c.right_width y
+          lemma_exhaustive_eval_bv number truth tbl v c.right_width y;
+          lemma_exhaustive_bv_concat_value tbl v w f x y c (number x) (number y) (number e)
         | None, Some (q, op) ->
           if q = w && op = B.op_add then (
             lemma_exhaustive_bv_add_shape tbl v w f x y;

@@ -2853,7 +2853,7 @@ records **25 certified arithmetic producer rows**. Against the baseline this
 is 13 additional checked schemas and two additional producer rows, with no
 regressions. Historical round counts below remain unchanged.
 
-The current **Arithmetic sign and floor predicate bridges** round checks
+The original **Arithmetic sign and floor predicate bridges** receipt checks
 **96 arithmetic schemas**, leaves **125 PARTIAL** and **one unavailable**,
 and retains **25 certified arithmetic producer rows**. It adds 17 checked
 rows relative to the preceding `array-a1-13` measurement, with no regressions.
@@ -2876,7 +2876,7 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
 | A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Continuation in progress, beginning with typed coercions; see the closure plan below. |
 | A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. |
-| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Current sign/floor round complete: 376 ACCEPT, 765 PARTIAL, four unavailable; 424 runtime controls pass; no regressions. |
+| A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Original sign/floor receipt: 376 ACCEPT, 765 PARTIAL, four unavailable; 424 runtime controls pass; no regressions. Merged publication remains pending; proof-only checkpoints below do not alter measured coverage. |
 
 Each completed implementation milestone is committed and pushed separately.
 The original delivery completed A1, the initial A2/A3 subsets and A6.
@@ -2889,7 +2889,7 @@ publish a measured coverage gain.
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Full-corpus ACCEPT. Original merged focused receipt: 215 production dependencies, 18 fixture modules and 329 runtime controls pass at `ba5c85850`. |
 | C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Cast/integrality dispatch and native transport verified. Full replay accepts floor rows 156/157, alongside 203/205-213. Identity casts, comparison coercion, modular integrality and absolute values remain; see the checkpoints below. |
-| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Typed polynomial-bound checker integrated into kernel dispatch; rows 134/138-142 ACCEPT in full replay. All 237 production sources, 19 fixtures and 424 runtime controls pass. Zero-product/sum, consecutive-integer, factoring, power and length bridges remain. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Typed polynomial-bound checker integrated into kernel dispatch; rows 134/138-142 ACCEPT in the original full receipt (237 production sources, 19 fixtures, 424 runtime controls). Zero-product/sum, consecutive-integer, factoring, power and length bridges remain. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
@@ -3126,6 +3126,56 @@ Row 203 was already checked and is not counted as new. Source, native-binary,
 replay-binary and every proof-artifact hash match. The matrix, arithmetic
 progress table, `certification_rounds.json` and SVG/GIF/HTML visualizations
 are regenerated from this full measurement; producer coverage is unchanged.
+
+The subsequent shared-checker hardening checkpoint (`11ef29f1a`) preserves
+the BV public interfaces and existing solver limits. Private shape lemmas,
+explicit primitive-model instantiation and one-step recursive equations remove
+order-dependent proof searches. Forced whole-module verification passes in
+normal mode (**102.640 seconds**) and with refreshed SMT (**115.892 seconds**).
+These receipts precede the Seq-7 tag-isolation merge; they do not substitute
+for verification of that merged dependency closure. The unchanged BV-linear
+fixture also passes forced-fresh NBE verification in **106.81 seconds**;
+NBE is now selected for that fixture without dropping assertions or controls.
+The OCaml compilation list includes the independently integrated conversion
+module. None of these changes adds rewrite axioms or producer-coverage marks.
+
+The merged OCaml closure also exposed a missing explicit width bound in
+`Z3.Bv.UnsignedSplit.lemma_classify`. Instantiating the existing refined
+`needed_width` result supplies that bound without changing the public interface,
+computation or solver limits. Forced whole-module verification passes in normal
+mode (**23.213 seconds**) and with refreshed SMT (**23.409 seconds**).
+
+The following proof-decomposition checkpoint separates complement, conditional
+and Boolean-junction normalization shapes from quantified model reasoning in
+`Z3.Bv.Slice`. Forced actual-module verification passes in normal mode
+(**32.026 seconds**) and with refreshed SMT (**34.799 seconds**); neither run
+contains an SMT query taking one second or more.
+
+In `Z3.Bv.Soundness`, private lemmas separately establish projection and
+distribution shapes, instantiate primitive arithmetic laws, and reconstruct
+concatenation/extraction values without carrying the full quantified model.
+Every new helper uses a solver limit of **10**; existing public interfaces,
+computations and parent limits are unchanged. Forced actual-module verification
+passes in normal mode (**84.841 seconds**) and with refreshed SMT
+(**100.784 seconds**), with **no individual SMT query reaching two seconds**.
+The table compares recorded query maxima, not end-to-end campaign throughput;
+the archived baseline precedes Seq-7 tag isolation.
+
+| Proof | Archived maximum query (seconds) | After splitting, maximum across normal/fresh SMT (seconds) |
+|---|---:|---:|
+| Exhaustive BV evaluation | 7.15 | 0.16 |
+| Extract distribution | 6.49 | 0.45 |
+| Bit projection | 2.88 | 1.08 |
+| Extract across concatenation | 2.47 | 1.57 |
+
+These are proof-only receipts, not a new whole-matrix measurement. The previously
+validated merged archive `build\arena_arith_bounds_seq7_merged` retains its
+original source identity and timestamp: **423 ACCEPT / 718 PARTIAL / 4
+unavailable**, including **96 arithmetic ACCEPT / 125 PARTIAL / 1 unavailable**,
+**587 runtime controls**, matching source/artifact hashes and no regressions.
+It is not relabeled after subsequent proof-body changes. Updated matrix,
+arithmetic-progress and visualization data require the next matching complete
+campaign.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,

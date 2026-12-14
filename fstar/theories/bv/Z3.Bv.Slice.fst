@@ -139,6 +139,70 @@ private let lemma_zero_bit (k:nat) : Lemma (K.bit 0 k == false) =
   M.small_div 0 (pow2 k)
 #pop-options
 
+private let lemma_complement_form (projection:guard_projection) (fuel:nat) (w:pos) (k:nat)
+                                  (f:func_decl) (x:expr) (c:Q.formula cell)
+  : Lemma (requires B.numeral (App f [x]) == None /\
+                    K.classify f [x] == Some (w, K.Complement) /\
+                    normalize_bit projection fuel w k (App f [x]) == Some c)
+          (ensures Some? (normalize_bit projection (fuel - 1) w k x) /\
+                   c == Q.Not (Some?.v (normalize_bit projection (fuel - 1) w k x))) = ()
+
+private let lemma_slice_choice_form (projection:guard_projection) (fuel:pos) (w:pos) (k:nat)
+                                    (e guard t u:expr)
+  : Lemma (requires classify e == None /\ B.word_parts e == None /\
+                    B.ite_parts e == Some (guard, t, u))
+          (ensures normalize_slice projection fuel w k e ==
+            (match normalize_bit projection (fuel - 1) w k t,
+                   normalize_bit projection (fuel - 1) w k u with
+             | Some p, Some q ->
+               Some (Q.boolean_ite
+                 (if projection <> OpaqueGuards then normalize_guard projection (fuel - 1) guard
+                  else Q.Atom (Condition guard)) p q)
+             | _, _ -> Some (Q.Atom (Source e k)))) = ()
+
+private let lemma_guard_binary_form (projection:guard_projection) (fuel:pos)
+                                    (f:func_decl) (x y:expr)
+  : Lemma (requires get_sort x == bool_sort /\ get_sort y == bool_sort /\
+                    (f == R.or_decl [x; y] \/ f == BS.boolean_xor_decl))
+          (ensures normalize_guard projection fuel (App f [x; y]) ==
+            Q.Nary (if f = BS.boolean_xor_decl then Q.Xor else Q.Or)
+              [normalize_guard projection (fuel - 1) x;
+               normalize_guard projection (fuel - 1) y]) =
+  assert (get_sort (App f [x; y]) == bool_sort);
+  assert (App f [x; y] <> R.true_expr /\ App f [x; y] <> R.false_expr);
+  assert (f <> R.and_decl [x; y] /\ f <> R.eq_decl bool_sort);
+  assert (L.for_all (fun e -> get_sort e = bool_sort) []);
+  assert (L.for_all (fun e -> get_sort e = bool_sort) [y]);
+  assert (L.for_all (fun e -> get_sort e = bool_sort) [x; y]);
+  assert (normalize_guards projection (fuel - 1) [] == []);
+  assert (normalize_guards projection (fuel - 1) [y] ==
+    [normalize_guard projection (fuel - 1) y]);
+  assert (normalize_guards projection (fuel - 1) [x; y] ==
+    [normalize_guard projection (fuel - 1) x; normalize_guard projection (fuel - 1) y]);
+  assert (bit_test (App f [x; y]) == None) by
+    (FStar.Tactics.V2.norm [delta_only [`%bit_test; `%R.or_decl; `%BS.boolean_xor_decl]];
+     FStar.Tactics.V2.smt ())
+
+private let lemma_guard_binary_value (truth:expr -> GTot bool) (f:func_decl) (x y:expr)
+  : Lemma (requires BV.boolean_model truth /\ D.scoped [] x /\ D.scoped [] y /\
+                    get_sort x == bool_sort /\ get_sort y == bool_sort /\
+                    (f == R.or_decl [x; y] \/ f == BS.boolean_xor_decl))
+          (ensures truth (App f [x; y]) ==
+            Q.combine (if f = BS.boolean_xor_decl then Q.Xor else Q.Or) (truth x) (truth y)) =
+  if f = BS.boolean_xor_decl then (
+    let law : squash (forall (a b:expr).
+      D.scoped [] a /\ D.scoped [] b /\ get_sort a == bool_sort /\ get_sort b == bool_sort ==>
+      truth (R.mk_eq_expr a b) == (truth a = truth b) /\
+      truth (App BS.boolean_xor_decl [a; b]) == (truth a <> truth b) /\
+      truth (App BS.boolean_implies_decl [a; b]) == (not (truth a) || truth b)) = () in
+    let at_x = FStar.Classical.Sugar.forall_elim x law in
+    let _ = FStar.Classical.Sugar.forall_elim y at_x in ())
+  else (
+    assert (D.scoped_args [] [x; y]);
+    assert (L.for_all (fun e -> get_sort e = bool_sort) [x; y]);
+    BV.lemma_boolean_junction truth [x; y];
+    assert_norm (BV.truth_any truth [x; y] == (truth x || truth y)))
+
 let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (project_guards:guard_projection) (fuel:nat) (w:pos) (k:nat) (e:expr) (c:Q.formula cell)
   : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
@@ -161,8 +225,13 @@ let rec lemma_normalize_bit (number:expr -> GTot int) (truth:expr -> GTot bool)
           assert (q == w);
           assert (K.bit (number e) k == K.calculate K.Complement (K.bits number k args));
           (match args with
-           | [x] -> lemma_normalize_bit number truth project_guards (fuel - 1) w k x
-                      (Some?.v (normalize_bit project_guards (fuel - 1) w k x))
+           | [x] ->
+             lemma_complement_form project_guards fuel w k f x c;
+             let p = Some?.v (normalize_bit project_guards (fuel - 1) w k x) in
+             lemma_normalize_bit number truth project_guards (fuel - 1) w k x p;
+             assert (K.bits number k [x] == [K.bit (number x) k]);
+             assert (K.calculate K.Complement (K.bits number k [x]) == not (K.bit (number x) k));
+             assert (Q.geval (value number truth) c == not (Q.geval (value number truth) p))
            | _ -> ())
         | None -> lemma_normalize_slice number truth project_guards fuel w k e c)
      | _ -> lemma_normalize_slice number truth project_guards fuel w k e c)
@@ -187,6 +256,7 @@ and lemma_normalize_slice (number:expr -> GTot int) (truth:expr -> GTot bool)
         | None -> (match B.ite_parts e with
         | Some (guard, t, u) ->
           BV.lemma_ite_parts e guard t u;
+          lemma_slice_choice_form project_guards fuel w k e guard t u;
           (match normalize_bit project_guards (fuel - 1) w k t, normalize_bit project_guards (fuel - 1) w k u with
            | Some p, Some q ->
              lemma_normalize_bit number truth project_guards (fuel - 1) w k t p;
@@ -294,6 +364,8 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
            by (FStar.Tactics.V2.smt_sync' 0 0))
        else if (f = R.or_decl [x; y] || f = BS.boolean_xor_decl) &&
                get_sort x = bool_sort && get_sort y = bool_sort then (
+         lemma_guard_binary_form project_guards fuel f x y;
+         lemma_guard_binary_value truth f x y;
          lemma_normalize_guard number truth project_guards (fuel - 1) x;
          lemma_normalize_guard number truth project_guards (fuel - 1) y;
          lemma_binary_guard (value number truth) (if f = BS.boolean_xor_decl then Q.Xor else Q.Or)
