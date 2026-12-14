@@ -166,6 +166,7 @@ let lemma_combine (op:A.operation) (ps:list polynomial) (p:polynomial) (rho:expr
        lemma_sum rest rho;
        lemma_negate (sum rest) rho;
        P.lemma_append q (negate (sum rest)) (fun xs -> monomial xs rho))
+  | A.ToReal -> (match ps with [_] -> () | _ -> ())
   | _ -> ()
 
 let rec lemma_numeric_arguments (s:sort) (args:list expr)
@@ -187,9 +188,11 @@ let rec lemma_normalize (scope:list sort) (rho:expr -> real)
     (match e with
      | App f args ->
        (match A.operation_of f args with
-        | Some A.Add | Some A.Mul | Some A.Sub ->
+        | Some A.Add | Some A.Mul | Some A.Sub | Some A.ToReal ->
           let ps = Some?.v (normalize_args (fuel - 1) args) in
-          lemma_numeric_arguments f.range args;
+          if A.operation_of f args = Some A.ToReal then
+            (match args with [_] -> () | _ -> ())
+          else lemma_numeric_arguments f.range args;
           lemma_normalize_args scope rho (fuel - 1) args ps;
           lemma_combine (Some?.v (A.operation_of f args)) ps p rho
         | _ -> ())
