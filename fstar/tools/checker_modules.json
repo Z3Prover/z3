@@ -256,6 +256,8 @@
     "theories/seq/Z3.Seq.Rewrites.fst",
     "theories/seq/Z3.Seq.RewriteDispatch.fsti",
     "theories/seq/Z3.Seq.RewriteDispatch.fst",
+    "theories/seq/Z3.Seq.ScalarDispatch.fsti",
+    "theories/seq/Z3.Seq.ScalarDispatch.fst",
     "theories/regex/Z3.Regex.Semantics.fsti",
     "theories/regex/Z3.Regex.Semantics.fst",
     "theories/regex/Z3.Regex.Rewrites.fsti",

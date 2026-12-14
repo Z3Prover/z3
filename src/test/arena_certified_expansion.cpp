@@ -280,6 +280,13 @@ void tst_arena_certified_expansion() {
             expr_ref empty_equality(m.mk_eq(x, empty), m);
             check(sequences, seq.str.mk_contains(x, empty), t);
             check(sequences, seq.str.mk_contains(x, x), t);
+            expr_ref offset(m.mk_const(symbol("certified_extract_offset"), arith.mk_int()), m);
+            expr_ref count(m.mk_const(symbol("certified_extract_count"), arith.mk_int()), m);
+            expr_ref own_slice(extract(x, offset, count), m);
+            expr_ref other_slice(extract(y, offset, count), m);
+            check(sequences, seq.str.mk_contains(x, own_slice), t);
+            check(sequences, seq.str.mk_contains(x, extract(x, negative, count)), t);
+            check(sequences, seq.str.mk_contains(x, other_slice), nullptr);
             check(sequences, seq.str.mk_contains(empty, x), empty_equality);
             check(sequences, seq.str.mk_prefix(empty, x), t);
             check(sequences, seq.str.mk_prefix(x, x), t);

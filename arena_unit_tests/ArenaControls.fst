@@ -28,6 +28,7 @@ module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
 module Sequence = ArenaSequenceTests
 module Algebra = ArenaSequenceAlgebraTests
+module ScalarSequence = ArenaSequenceScalarTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -83,6 +84,14 @@ fn run (index:I.t)
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 6700 && I.v index < 6716) {
     let a, b = Algebra.at (I.v index - 6700) Algebra.controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6800 && I.v index < 6834) {
+    let pairs = if I.v index < 6817 then ScalarSequence.cases Sequence.string_seq else ScalarSequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 6817 then 6800 else 6817;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6900 && I.v index < 6920) {
+    let a, b = Sequence.at (I.v index - 6900) ScalarSequence.controls;
     ArenaReplay.check (Rewrite a b) a b
   } else {
   match I.v index {

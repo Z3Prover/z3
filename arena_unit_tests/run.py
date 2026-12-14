@@ -515,6 +515,8 @@ CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(1
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
 CONTROLS.update({6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)})
 CONTROLS.update({6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)})
+CONTROLS.update({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)})
+CONTROLS.update({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
 CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
@@ -837,6 +839,7 @@ def pulse(args):
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
         (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
+        (HERE / "ArenaSequenceScalarTests.fst", "sequence-scalar-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
