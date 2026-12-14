@@ -588,6 +588,14 @@ let law_int_mod (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:f
           (ensures int_of sch (i.application f [x; y]) == int_of sch x % int_of sch y) =
   lemma_operator i f [x; y]
 
+let law_int_rem (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntRem /\ int_of sch y <> 0)
+          (ensures int_of sch (i.application f [x; y]) ==
+                   (if int_of sch y < 0 then -(int_of sch x % int_of sch y)
+                    else int_of sch x % int_of sch y)) =
+  lemma_operator i f [x; y]
+
 let law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == ToReal)
@@ -1038,6 +1046,9 @@ let lemma_classify_idiv (sch:S.checked_schema)
   : Lemma (classify (S.signature sch) idiv_decl == IntDiv) = ()
 let lemma_classify_imod (sch:S.checked_schema)
   : Lemma (classify (S.signature sch) imod_decl == IntMod) = ()
+
+let lemma_classify_irem (sch:S.checked_schema)
+  : Lemma (classify (S.signature sch) irem_decl == IntRem) = ()
 
 (* Native records. Z3.Native.Proof.operator_tag gives binary Int + and * the
    tags op_plus/op_mul (every other arity, and every Real +/*, gets

@@ -24,6 +24,8 @@ type operator =
   | ToInt | IsInt
   | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
+  | Rem
+  | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
 
 noeq
 type sort_view =

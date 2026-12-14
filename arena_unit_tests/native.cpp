@@ -89,17 +89,18 @@ struct exporter {
     bv_util bv;
     array_util arrays;
     finite_set_util sets;
-    ff_util ff;
+    ff_util fields;
     seq_util seq;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), ff(m), seq(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m) {}
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
         if (arith.is_int(s)) return "(SortApp IntSymbol [])";
         if (arith.is_real(s)) return "(SortApp RealSymbol [])";
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
-        if (ff.is_ff(s)) return "(SortApp (FiniteFieldSymbol " + ff.modulus(s).to_string() + ") [])";
+        if (fields.is_ff(s))
+            return "(SortApp (FiniteFieldSymbol " + fields.modulus(s).to_string() + ") [])";
         sort* element = nullptr;
         if (sets.is_finite_set(s, element))
             return "(SortApp FiniteSetSymbol [" + sort_text(element) + "])";
@@ -150,14 +151,15 @@ struct exporter {
             case OP_TO_REAL: return 31; case OP_IDIV: return 33; case OP_MOD: return 34;
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
+            case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             default: return 0;
             }
         }
-        if (d->get_family_id() == ff.get_fid() && ff.is_ff(a)) {
-            auto modulus = ff.modulus(a->get_sort()).to_string();
+        if (d->get_family_id() == fields.get_fid() && fields.is_ff(a)) {
+            auto modulus = fields.modulus(a->get_sort()).to_string();
             if (k == OP_FF_NUM) {
                 if (a->get_num_args() != 0 || d->get_num_parameters() != 1 ||
-                    !d->get_parameter(0).is_rational() || !ff.is_numeral(a, n))
+                    !d->get_parameter(0).is_rational() || !fields.is_numeral(a, n))
                     return 0;
                 params = {modulus, n.to_string()};
                 return 300;
@@ -220,6 +222,11 @@ struct exporter {
             case OP_BUMUL_NO_OVFL: result = 156; break;
             case OP_BSMUL_NO_OVFL: result = 157; break;
             case OP_BSMUL_NO_UDFL: result = 158; break;
+            case OP_BUDIV_I: result = 159; break;
+            case OP_BUREM_I: result = 160; break;
+            case OP_BSDIV_I: result = 161; break;
+            case OP_BSREM_I: result = 162; break;
+            case OP_BSMOD_I: result = 163; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;

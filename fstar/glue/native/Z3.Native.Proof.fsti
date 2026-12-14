@@ -160,6 +160,9 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.BvumulNoovfl -> Some BV.op_umul_noovfl
   | N.BvsmulNoovfl -> Some BV.op_smul_noovfl
   | N.BvsmulNoudfl -> Some BV.op_smul_noudfl
+  | N.BvudivI -> Some BV.op_udiv_i | N.BvuremI -> Some BV.op_urem_i
+  | N.BvsdivI -> Some BV.op_sdiv_i | N.BvsremI -> Some BV.op_srem_i
+  | N.BvsmodI -> Some BV.op_smod_i
   | N.FfNum -> Some FF.op_ff_num | N.FfAdd -> Some FF.op_ff_add
   | N.FfMul -> Some FF.op_ff_mul | N.FfNeg -> Some FF.op_ff_neg
   | N.FfBitsum -> Some FF.op_ff_bitsum
@@ -171,6 +174,7 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Mul -> Some (if binary_int then op_mul else op_arith_mul)
   | N.Sub -> Some op_arith_sub | N.Div -> Some op_arith_div
   | N.IDiv -> Some Z3.Arith.Integer.Division.op_idiv | N.Mod -> Some Z3.Arith.Integer.Division.op_mod
+  | N.Rem -> Some op_rem
   | N.Le -> Some op_arith_le | N.Lt -> Some op_arith_lt
   | N.Ge -> Some op_arith_ge | N.Gt -> Some op_arith_gt
   | N.ToReal -> Some op_to_real | N.Rational -> Some op_num_rational

@@ -301,6 +301,7 @@ type theory_op =
   | Select : list sort -> sort -> theory_op
   | Store : list sort -> sort -> theory_op
   | Other
+  | IntRem
 
 let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
   match op with
@@ -319,7 +320,7 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     f.range = s && same_sorts s f.domain && (s = int_s || s = real_s) &&
     not (V.datatype_sort sigma s) && (o = A.Add || o = A.Mul || o = A.Sub)
   | Divide -> f.domain = [real_s; real_s] && f.range = real_s && not (V.datatype_sort sigma real_s)
-  | IntDiv | IntMod ->
+  | IntDiv | IntMod | IntRem ->
     f.domain = [int_s; int_s] && f.range = int_s && f.int_params = [] &&
     not (V.datatype_sort sigma int_s)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
@@ -374,6 +375,13 @@ let canonical_int_division (f:func_decl) (remainder:bool) : bool =
   f.interp = Some (if remainder then IDV.op_mod else IDV.op_idiv) &&
   f.domain = [int_s; int_s] && f.range = int_s && f.int_params = []
 
+(* Z3 rem has the divisor's sign, not truncating-division semantics.
+   The extended root contract constrains only nonzero divisors; it does not
+   yet equate rem x 0 and mod x 0. *)
+let canonical_int_rem (f:func_decl) : bool =
+  f.decl_name = "rem" && f.interp = Some IDV.op_rem &&
+  f.domain = [int_s; int_s] && f.range = int_s && f.int_params = []
+
 (* Numerals, arithmetic, to_real and comparisons. Nullary policy (G2
    preparation, a deliberate change of the root class): a nullary canonical
    `+`/`*` (op_arith_add/op_arith_mul, no parameters) is NOT a numeral, so it
@@ -401,7 +409,8 @@ let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op
      | Some A.Div -> if s = real_s && f.domain = [real_s; real_s] then Divide else Other
      | _ ->
        if canonical_int_division f false then IntDiv
-       else if canonical_int_division f true then IntMod else Other)
+       else if canonical_int_division f true then IntMod
+       else if canonical_int_rem f then IntRem else Other)
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
@@ -571,6 +580,14 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
        let b = scalar #u #sigma int_s y in
        if b = 0 then None   (* modulus zero: a free model choice *)
        else Some (make #u #sigma int_s (a % b))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IntRem ->
+    (match xs with
+     | [x; y] ->
+       let a = scalar #u #sigma int_s x in
+       let b = scalar #u #sigma int_s y in
+       if b = 0 then None
+       else Some (make #u #sigma int_s (if b < 0 then -(a % b) else a % b))
      | _ -> FStar.Pervasives.false_elim ())
   | ToReal ->
     (match xs with
@@ -1132,6 +1149,13 @@ val law_int_mod (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:f
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntMod /\ int_of sch y <> 0)
           (ensures int_of sch (i.application f [x; y]) == int_of sch x % int_of sch y)
 
+val law_int_rem (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch) (f:func_decl)
+                (x y:tvalue u sch int_s)
+  : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == IntRem /\ int_of sch y <> 0)
+          (ensures int_of sch (i.application f [x; y]) ==
+                   (if int_of sch y < 0 then -(int_of sch x % int_of sch y)
+                    else int_of sch x % int_of sch y))
+
 val law_to_real (#u:uninterpreted) (#sch:supported_schema) (i:interp u sch) (f:func_decl)
                 (x:tvalue u sch int_s)
   : Lemma (requires root_model u sch i /\ classify (S.signature sch) f == ToReal)
@@ -1479,11 +1503,15 @@ val lemma_classify_to_real (sch:supported_schema)
 
 let idiv_decl : func_decl = binary_decl int_s "div" IDV.op_idiv int_s
 let imod_decl : func_decl = binary_decl int_s "mod" IDV.op_mod int_s
+let irem_decl : func_decl = binary_decl int_s "rem" IDV.op_rem int_s
 val lemma_classify_idiv (sch:S.checked_schema)
   : Lemma (classify (S.signature sch) idiv_decl == IntDiv)
 
 val lemma_classify_imod (sch:S.checked_schema)
   : Lemma (classify (S.signature sch) imod_decl == IntMod)
+
+val lemma_classify_irem (sch:S.checked_schema)
+  : Lemma (classify (S.signature sch) irem_decl == IntRem)
 
 let native_plus_int : func_decl = binary_decl int_s "+" op_plus int_s
 let native_times_int : func_decl = binary_decl int_s "*" op_mul int_s

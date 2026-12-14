@@ -176,7 +176,11 @@ let lemma_shift (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
   let source = App DV.quotient_decl [n; d] in
   let target = sum_target f first q r d in
   lemma_construct s bc model other rho true d q;
+  assert (AR.integer s bc model other [] rho product ==
+          AR.integer s bc model other [] rho d * AR.integer s bc model other [] rho q);
   lemma_construct s bc model other rho false r product;
+  assert (AR.integer s bc model other [] rho sum ==
+          AR.integer s bc model other [] rho r + AR.integer s bc model other [] rho product);
   AR.lemma_arithmetic_equivalent s bc model other [] rho n sum;
   AR.lemma_integer_equality s bc model other [] rho n sum;
   AR.lemma_int_numeral s bc model other [] rho k d;

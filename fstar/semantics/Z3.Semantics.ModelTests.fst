@@ -726,7 +726,17 @@ let forall_plus_zero (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env
       assert_norm (ev u i (int_s :: scope) rho' x0 == v);
       ev_inum u i (int_s :: scope) rho' 0;
       ev_iadd u i (int_s :: scope) rho' x0 zero;
-      int_ext (ev u i (int_s :: scope) rho' (iadd x0 zero)) v;
+      assert_norm (zero == inum 0);
+      let sum = ev u i (int_s :: scope) rho' (iadd x0 zero) in
+      let vx = ev u i (int_s :: scope) rho' x0 in
+      let vz = ev u i (int_s :: scope) rho' zero in
+      calc (==) {
+        int_v sum;
+        == { } int_v vx + int_v vz;
+        == { } int_v v + 0;
+        == { } int_v v;
+      };
+      int_ext sum v;
       ev_eq u i (int_s :: scope) rho' (iadd x0 zero) x0
     | _ -> () in
   FStar.Classical.forall_intro inst
@@ -753,6 +763,12 @@ let x1i : expr = Var 1 int_s
 let halves_i : expr = eq (iadd y0i y0i) x1i
 let fa_halving_i : expr = Quantifier Forall_k [int_s] bool_sort (Quantifier Exists_k [int_s] bool_sort halves_i)
 
+#push-options "--using_facts_from 'Prims FStar.Real' --fuel 0 --ifuel 0"
+let lemma_halving_values (x y result:real)
+  : Lemma (requires y == x /. 2.0R /\ result == y +. y)
+          (ensures result == x) = ()
+#pop-options
+
 (* The witness step at one value of x, in a small context: y = x / 2. *)
 let halving_witness (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u scope)
                     (vx:TR.tvalue u sch real_s)
@@ -767,7 +783,10 @@ let halving_witness (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env 
   assert (ev u i (real_s :: real_s :: scope) rho'' y0r == vy);
   assert (ev u i (real_s :: real_s :: scope) rho'' x1r == vx);
   ev_radd u i (real_s :: real_s :: scope) rho'' y0r y0r;
-  real_ext (ev u i (real_s :: real_s :: scope) rho'' (radd y0r y0r)) vx;
+  TR.lemma_scalar_make #u #sigma real_s (x /. 2.0R);
+  let result = ev u i (real_s :: real_s :: scope) rho'' (radd y0r y0r) in
+  lemma_halving_values x (real_v vy) (real_v result);
+  real_ext result vx;
   ev_eq u i (real_s :: real_s :: scope) rho'' (radd y0r y0r) x1r
 
 (* forall x:Real. exists y:Real. y + y = x  is true (Real is not integer-coded) *)
@@ -922,6 +941,16 @@ let minus_body : expr = isub (Var 1 int_s) (Var 0 int_s)
 let minus_lam : expr = Quantifier Lambda_k [int_s; int_s] iii_s minus_body
 let read_minus : expr = App (TR.select_decl [int_s; int_s] int_s) [minus_lam; five; two]
 
+let lemma_two_int_variables (u:TR.uninterpreted) (i:TR.interp u sch)
+                           (scope:list sort) (rho:env u scope) (first second:TR.tvalue u sch int_s)
+  : Lemma (let extended = V.extend sigma scope [int_s; int_s] [first; second] rho in
+           ev u i (int_s :: int_s :: scope) extended (Var 0 int_s) == first /\
+           ev u i (int_s :: int_s :: scope) extended (Var 1 int_s) == second) =
+  assert_norm (ev u i (int_s :: int_s :: scope)
+    (V.extend sigma scope [int_s; int_s] [first; second] rho) (Var 0 int_s) == first);
+  assert_norm (ev u i (int_s :: int_s :: scope)
+    (V.extend sigma scope [int_s; int_s] [first; second] rho) (Var 1 int_s) == second)
+
 let read_minus_value (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u scope)
   : Lemma (D.scoped scope read_minus /\ int_v (ev u i scope rho read_minus) == 3) =
   ev_inum u i scope rho 5;
@@ -929,7 +958,10 @@ let read_minus_value (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env
   assert_norm (TR.free sigma iii_s);
   ev_at2 u i scope rho int_s int_s int_s minus_body five two;
   let rho' = V.extend sigma scope [int_s; int_s] [ev u i scope rho two; ev u i scope rho five] rho in
-  ev_isub u i (int_s :: int_s :: scope) rho' (Var 1 int_s) (Var 0 int_s)
+  lemma_two_int_variables u i scope rho (ev u i scope rho two) (ev u i scope rho five);
+  assert_norm (five == inum 5 /\ two == inum 2);
+  ev_isub u i (int_s :: int_s :: scope) rho' (Var 1 int_s) (Var 0 int_s);
+  assert (int_v (ev u i (int_s :: int_s :: scope) rho' minus_body) == 5 - 2)
 
 (* select (lambda x y. x - y) 5 2 = 3; the swapped-order value -3 is false *)
 let minus_reads (u:TR.uninterpreted) (i:model u) (scope:list sort) (rho:env u scope)
@@ -1320,6 +1352,12 @@ let ev_lcons (u:TR.uninterpreted) (i:TR.interp u lsch) (rho:lenv u)
   member_facts ();
   list_scoped ()
 
+let ev_lapp1 (u:TR.uninterpreted) (i:TR.interp u lsch) (rho:lenv u) (f:func_decl) (a:expr)
+  : Lemma (requires D.scoped [] a /\ f.domain == [get_sort a] /\ not (L.mem f lsigma))
+          (ensures D.scoped [] (App f [a]) /\
+                   evl u i rho (App f [a]) == i.V.application f [evl u i rho a]) =
+  V.lemma_sort_eq (get_sort a) (get_sort a)
+
 (* R5 for every root model: is-cons(cons 1 nil) true, is-cons(nil) false. *)
 let recognizers_cons (u:TR.uninterpreted) (i:lmodel u) (rho:lenv u)
   : Lemma (D.scoped [] (is_cons_of cons_one_nil) /\ D.scoped [] (is_cons_of nil_e) /\
@@ -1328,6 +1366,8 @@ let recognizers_cons (u:TR.uninterpreted) (i:lmodel u) (rho:lenv u)
   member_facts (); recognizer_facts (); list_scoped ();
   ev_lcons u i rho;
   TR.lemma_not_registered lsch is_cons_decl;
+  ev_lapp1 u i rho is_cons_decl cons_one_nil;
+  ev_lapp1 u i rho is_cons_decl nil_e;
   let ys : TR.targuments u lsch cons_decl.domain = [evl u i rho one; nil_v u] in
   TR.law_recognizer i is_cons_decl cons_case ys;
   TR.law_recognizer i is_cons_decl nil_case []
@@ -1340,6 +1380,8 @@ let recognizers_nil (u:TR.uninterpreted) (i:lmodel u) (rho:lenv u)
   member_facts (); recognizer_facts (); list_scoped ();
   ev_lcons u i rho;
   TR.lemma_not_registered lsch is_nil_decl;
+  ev_lapp1 u i rho is_nil_decl nil_e;
+  ev_lapp1 u i rho is_nil_decl cons_one_nil;
   let ys : TR.targuments u lsch cons_decl.domain = [evl u i rho one; nil_v u] in
   TR.law_recognizer i is_nil_decl nil_case [];
   TR.law_recognizer i is_nil_decl cons_case ys
@@ -1597,6 +1639,24 @@ let int_division_classes ()
   assert_norm (TR.classify sigma (mk "div" 33 [BaseSort "Int"; BaseSort "Int"] (BaseSort "Int") []) == TR.Other);
   assert_norm (TR.classify sigma (mk "div" op_arith_div [int_s; int_s] int_s []) == TR.Other)
 
+let int_signed_remainder_classes ()
+  : Lemma (TR.classify sigma (mk "rem" op_rem [int_s; int_s] int_s []) == TR.IntRem /\
+           TR.classify sigma (mk "rem" op_mod [int_s; int_s] int_s []) == TR.Other /\
+           TR.classify sigma (mk "mod" op_rem [int_s; int_s] int_s []) == TR.Other /\
+           TR.classify sigma (mk "rem" op_rem [int_s; int_s] int_s [1]) == TR.Other /\
+           TR.classify sigma (mk "rem" op_rem [real_s; real_s] real_s []) == TR.Other /\
+           TR.classify sigma (mk "rem" op_rem [int_s] int_s []) == TR.Other /\
+           TR.classify sigma (mk "rem" op_rem [int_s; int_s] real_s []) == TR.Other /\
+           TR.classify sigma (mk "rem" op_rem [BaseSort "Int"; BaseSort "Int"] (BaseSort "Int") []) == TR.Other) =
+  assert_norm (TR.classify sigma (mk "rem" op_rem [int_s; int_s] int_s []) == TR.IntRem);
+  assert_norm (TR.classify sigma (mk "rem" op_mod [int_s; int_s] int_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "mod" op_rem [int_s; int_s] int_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "rem" op_rem [int_s; int_s] int_s [1]) == TR.Other);
+  assert_norm (TR.classify sigma (mk "rem" op_rem [real_s; real_s] real_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "rem" op_rem [int_s] int_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "rem" op_rem [int_s; int_s] real_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "rem" op_rem [BaseSort "Int"; BaseSort "Int"] (BaseSort "Int") []) == TR.Other)
+
 (* Numeral limits: only op_num_rational [n; d] with d > 0 (and d = 1 at Int)
    is a numeral law. A zero or negative denominator, or an Int numeral with
    d <> 1, is NOT given a standard meaning: it is a free symbol. *)
@@ -1831,9 +1891,18 @@ let nary_and_small (u:TR.uninterpreted) (i:model u) (a:bool)
   TR.law_nary i and0_d B.And [];
   TR.law_nary i and1_d B.And [bv #u a]
 
+let lemma_three_booleans (u:TR.uninterpreted) (a b c:bool)
+  : Lemma (let values = TR.truths sch [bool_sort; bool_sort; bool_sort] [bv #u a; bv #u b; bv #u c] in
+           TR.combine B.And values == (a && b && c) /\
+           TR.combine B.Or values == (a || b || c)) =
+  assert_norm (TR.truths sch [bool_sort; bool_sort; bool_sort] [bv #u a; bv #u b; bv #u c] == [a; b; c]);
+  assert_norm (TR.combine B.And [a; b; c] == (a && b && c));
+  assert_norm (TR.combine B.Or [a; b; c] == (a || b || c))
+
 let nary_and3 (u:TR.uninterpreted) (i:model u) (a b c:bool)
   : Lemma (bool_v (i.V.application and3_d [bv #u a; bv #u b; bv #u c]) == (a && b && c)) =
   nary_bool_classes ();
+  lemma_three_booleans u a b c;
   TR.law_nary i and3_d B.And [bv #u a; bv #u b; bv #u c]
 
 let nary_and (u:TR.uninterpreted) (i:model u) (a b c:bool)
@@ -1851,6 +1920,7 @@ let nary_or0 (u:TR.uninterpreted) (i:model u)
 let nary_or3 (u:TR.uninterpreted) (i:model u) (a b c:bool)
   : Lemma (bool_v (i.V.application or3_d [bv #u a; bv #u b; bv #u c]) == (a || b || c)) =
   nary_bool_classes ();
+  lemma_three_booleans u a b c;
   TR.law_nary i or3_d B.Or [bv #u a; bv #u b; bv #u c]
 
 let nary_or (u:TR.uninterpreted) (i:model u) (a b c:bool)

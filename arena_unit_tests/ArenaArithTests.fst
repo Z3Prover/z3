@@ -467,6 +467,42 @@ let lemma_guarded_division_cases () : Lemma True =
   assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11])
 
+let signed_remainder_pair (variant:nat) : expr & expr =
+  let n = num A.int_s in
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let modulo a k = App ID.remainder_decl [a; n k] in
+  let rem a k = App ID.signed_remainder_decl [a; n k] in
+  let negative a = mul A.int_s [n (-1); a] in
+  match variant with
+  | 0 -> rem (n 7) 3, n 1
+  | 1 -> rem (n (-7)) 3, n 2
+  | 2 -> rem (n 7) (-3), n (-1)
+  | 3 -> rem (n (-7)) (-3), n (-2)
+  | 4 -> rem x 1, n 0
+  | 5 -> rem x (-1), n 0
+  | 6 -> rem x 3, modulo x 3
+  | 7 -> rem x (-3), negative (modulo x (-3))
+  | 8 -> let sum = add A.int_s [x; y] in rem sum 3, modulo sum 3
+  | 9 -> App { ID.signed_remainder_decl with interp = None } [x; n 3], modulo x 3
+  | 10 -> App { ID.signed_remainder_decl with int_params = [1] } [x; n 3], modulo x 3
+  | 11 -> App { ID.signed_remainder_decl with interp = Some op_mod } [x; n 3], modulo x 3
+  | 12 -> App { ID.signed_remainder_decl with decl_name = "mod" } [x; n 3], modulo x 3
+  | 13 -> rem (n (-7)) (-3), n 2
+  | 14 -> rem x (-3), modulo x (-3)
+  | 15 -> rem x 3, negative (modulo x 3)
+  | 16 -> rem x 0, n 0
+  | 17 -> rem x 0, modulo x 0
+  | 18 -> rem x 3, App { ID.remainder_decl with interp = None } [x; n 3]
+  | 19 -> rem x 3, App { ID.remainder_decl with int_params = [1] } [x; n 3]
+  | 20 -> rem x 3, modulo x 4
+  | _ -> rem x 3, modulo y 3
+
+let lemma_signed_remainder_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = signed_remainder_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5; 6; 7; 8]);
+  assert_norm (L.for_all (fun index -> let a, b = signed_remainder_pair index in not (checked a b))
+    [9; 10; 11; 12; 13; 14; 15; 16; 17; 18; 19; 20; 21])
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in
