@@ -47,6 +47,8 @@ let lemma_search_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a)) =
   else if p.left.id = p.right.id then J.lemma_index_self (v p.left.id) (I.v p.third.number)
   else J.lemma_index_empty (v p.left.id)
 
+let lemma_equality_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a)) = ()
+
 let lemma_regex_sound (p:request) (r:plan) (v:U.t -> GTot bool)
   : Lemma (requires checked p r /\ p.source.sort_tag = 6ul /\ faithful_re p v)
           (ensures source_re p v = plan_re r v) = ()

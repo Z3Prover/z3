@@ -648,6 +648,8 @@ CONTROLS.update({9700 + i: (f"sequence_ground_accept_{i}", 0) for i in range(26)
 CONTROLS.update({9726 + i: (f"sequence_ground_reject_{i}", 1) for i in range(24)})
 CONTROLS.update({9800 + i: (f"sequence_search_accept_{i}", 0) for i in range(24)})
 CONTROLS.update({9824 + i: (f"sequence_search_reject_{i}", 1) for i in range(25)})
+CONTROLS.update({9900 + i: (f"sequence_ground_predicate_accept_{i}", 0) for i in range(24)})
+CONTROLS.update({9924 + i: (f"sequence_ground_predicate_reject_{i}", 1) for i in range(24)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -935,7 +937,8 @@ def prepare(args):
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst",
-            "theories/seq/Z3.Seq.SearchDispatch.fst"])))
+            "theories/seq/Z3.Seq.SearchDispatch.fst",
+            "theories/seq/Z3.Seq.GroundPredicateDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1080,6 +1083,7 @@ def pulse(args):
         (HERE / "ArenaSequenceWindowTests.fst", "sequence-window-verification.log", []),
         (HERE / "ArenaSequenceGroundTests.fst", "sequence-ground-verification.log", []),
         (HERE / "ArenaSequenceSearchTests.fst", "sequence-search-verification.log", []),
+        (HERE / "ArenaSequenceGroundPredicateTests.fst", "sequence-ground-predicate-verification.log", []),
         (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
