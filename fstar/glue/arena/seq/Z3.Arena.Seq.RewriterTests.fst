@@ -42,13 +42,17 @@ let double_complement : request =
   { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } }
 
 let search (n:I.t) : request =
-  let p = binary 113ul in
-  { p with source = { p.source with sort_tag = 1ul; width = 0ul; arity = 3ul; arg2 = 4ul };
-           left = { p.left with sort_tag = 5ul };
-           right = { p.right with sort_tag = 5ul };
-           third = { leaf with id = 4ul; op = (if n = I.zero then 5ul else 6ul);
-                               sort_tag = 1ul; width = 0ul; parameters = 2ul;
-                               number_valid = true; number = n } }
+  { source = { leaf with id = 3ul; op = 113ul; sort_tag = 1ul; width = 0ul;
+                        arity = 3ul; arg0 = 1ul; arg1 = 2ul; arg2 = 4ul };
+    target = leaf; left = { leaf with sort_tag = 5ul };
+    right = { leaf with id = 2ul; sort_tag = 5ul };
+    atom = leaf; factor = { leaf with id = 4ul }; bound = leaf;
+    third = { leaf with id = 4ul; op = (if n = I.zero then 5ul else 6ul);
+                        sort_tag = 1ul; width = 0ul; parameters = 2ul;
+                        number_valid = true; number = n };
+    right0 = leaf; right1 = leaf;
+    flat = true; extract_prop = false; elim_sign_ext = true; not_simpl = false;
+    hi_div0 = true; bit2bool = true; split_concat_eq = false }
 let controls_search () : GTot bool =
   let p = search I.zero in let negative = search (-1l) in
   let minimum = search (-2147483648l) in let maximum = self (search 2147483647l) in
