@@ -1834,6 +1834,32 @@ let bv (#u:TR.uninterpreted) (b:bool) : TR.tvalue u sch bool_sort = TR.boolean #
 let iv (#u:TR.uninterpreted) (n:int) : TR.tvalue u sch int_s = TR.make #u #sigma int_s n
 let rv (#u:TR.uninterpreted) (x:real) : TR.tvalue u sch real_s = TR.make #u #sigma real_s x
 
+let int_absolute_metadata () : Lemma True =
+  assert_norm (TR.classify sigma A.int_abs_decl == TR.IntAbs);
+  assert_norm (L.for_all (fun f -> TR.classify sigma f = TR.Other) [
+    { A.int_abs_decl with interp = None };
+    { A.int_abs_decl with interp = Some op_idiv };
+    { A.int_abs_decl with int_params = [0] };
+    { A.int_abs_decl with decl_name = "absolute" };
+    { A.int_abs_decl with domain = [] };
+    { A.int_abs_decl with domain = [int_s; int_s] };
+    { A.int_abs_decl with domain = [real_s] };
+    { A.int_abs_decl with domain = [BaseSort "Int"] };
+    { A.int_abs_decl with range = real_s };
+    { A.int_abs_decl with domain = [real_s]; range = real_s }])
+
+let int_absolute_root (u:TR.uninterpreted) (i:model u) (x:int)
+  : Lemma (int_v (i.V.application A.int_abs_decl [iv #u x]) == abs x) =
+  assert_norm (TR.classify sigma A.int_abs_decl == TR.IntAbs);
+  TR.law_int_abs i A.int_abs_decl (iv #u x)
+
+let int_absolute_standard (u:TR.uninterpreted) (uf:TR.symbols u sch) (x:int)
+  : Lemma (let i = TR.standard u sch uf in
+           TR.root_model u sch i /\
+           int_v (i.V.application A.int_abs_decl [iv #u x]) == abs x) =
+  TR.lemma_standard_root u sch uf;
+  int_absolute_root u (TR.standard u sch uf) x
+
 let native_int_identity (u:TR.uninterpreted) (i:model u)
                         (f:func_decl{f == unary_idiv_d \/ f == same_sort_to_int_d}) (x:int)
   : Lemma (int_v (i.V.application f [iv #u x]) == x) =

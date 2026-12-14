@@ -176,6 +176,7 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.IDiv -> Some Z3.Arith.Integer.Division.op_idiv | N.Mod -> Some Z3.Arith.Integer.Division.op_mod
   | N.Rem -> Some op_rem
   | N.Divisible -> Some op_divisible
+  | N.Abs -> Some op_abs
   | N.Le -> Some op_arith_le | N.Lt -> Some op_arith_lt
   | N.Ge -> Some op_arith_ge | N.Gt -> Some op_arith_gt
   | N.ToReal -> Some op_to_real | N.Rational -> Some op_num_rational
