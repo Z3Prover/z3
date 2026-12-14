@@ -8,6 +8,7 @@ module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
 module M = FStar.Math.Lemmas
+module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
@@ -20,6 +21,9 @@ let lemma_unit_quotient (x k q:int)
 let lemma_unit_remainder (x k r:int)
   : Lemma (requires (k = 1 || k = -1) /\ r == x % k)
           (ensures r == 0) = ()
+
+let lemma_self_numeric (x:int)
+  : Lemma (requires x <> 0) (ensures x / x == 1 /\ x % x == 0) = ()
 #pop-options
 
 #push-options "--using_facts_from 'Prims FStar.Math.Lemmas' --fuel 0 --ifuel 0"
@@ -94,9 +98,106 @@ let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier 
         | _ -> ())
   | _ -> ()
 
+let lemma_binary_congruence (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl)
+    (a:expr{D.scoped [] a /\ get_sort a == A.int_s})
+    (b:expr{D.scoped [] b /\ get_sort b == A.int_s})
+    (c:expr{D.scoped [] c /\ get_sort c == A.int_s})
+    (d:expr{D.scoped [] d /\ get_sort d == A.int_s})
+  : Lemma (requires DV.classify f <> DV.Other /\
+                    D.scoped [] (App f [a; b]) /\ D.scoped [] (App f [c; d]) /\
+                    T.evaluate s bc model other a == T.evaluate s bc model other c /\
+                    T.evaluate s bc model other b == T.evaluate s bc model other d)
+          (ensures T.evaluate s bc model other (App f [a; b]) ==
+                   T.evaluate s bc model other (App f [c; d])) =
+  let rho = T.empty_environment (S.signature s) in
+  DV.lemma_evaluate_division_at s bc model other [] rho f [a; b];
+  DV.lemma_evaluate_division_at s bc model other [] rho f [c; d]
+
+let lemma_guarded_self (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl) (x zero result:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ DV.classify f <> DV.Other /\
+                    AR.int_numeral 0 zero /\
+                    AR.int_numeral (if DV.classify f = DV.Quotient then 1 else 0) result /\
+                    D.scoped [] (App f [x; x]) /\ D.scoped [] (self_endpoint f x zero result))
+          (ensures T.evaluate s bc model other (App f [x; x]) ==
+                   T.evaluate s bc model other (self_endpoint f x zero result)) =
+  let rho = T.empty_environment (S.signature s) in
+  T.lemma_choice_at s bc model other [] rho (T.ite_decl A.int_s)
+    (R.mk_eq_expr x zero) (App f [zero; zero]) result;
+  T.lemma_equality_at s bc model other [] rho x zero;
+  AR.lemma_int_numeral s bc model other [] rho 0 zero;
+  AR.lemma_integer_equality s bc model other [] rho x zero;
+  if T.truth s bc model other (R.mk_eq_expr x zero) then
+    lemma_binary_congruence s bc model other f x x zero zero
+  else (
+    let nx = AR.integer s bc model other [] rho x in
+    assert (nx <> 0);
+    lemma_self_numeric nx;
+    if DV.classify f = DV.Quotient then
+      DV.lemma_quotient_at s bc model other [] rho f x x
+    else DV.lemma_remainder_at s bc model other [] rho f x x;
+    AR.lemma_int_numeral s bc model other [] rho
+      (if DV.classify f = DV.Quotient then 1 else 0) result;
+    AR.lemma_integer_equality s bc model other [] rho (App f [x; x]) result)
+
+let lemma_guarded_idempotent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (x d zero:expr)
+  : Lemma (requires DV.division_laws s bc model other /\
+                    AR.int_numeral 0 zero /\
+                    D.scoped [] (App DV.remainder_decl [App DV.remainder_decl [x; d]; d]) /\
+                    D.scoped [] (idempotent_endpoint x d zero))
+          (ensures T.evaluate s bc model other
+                     (App DV.remainder_decl [App DV.remainder_decl [x; d]; d]) ==
+                   T.evaluate s bc model other (idempotent_endpoint x d zero)) =
+  let rho = T.empty_environment (S.signature s) in
+  let f = DV.remainder_decl in
+  let inner = App f [x; d] in
+  let zero_inner = App f [x; zero] in
+  T.lemma_choice_at s bc model other [] rho (T.ite_decl A.int_s)
+    (R.mk_eq_expr d zero) (App f [zero_inner; zero]) inner;
+  T.lemma_equality_at s bc model other [] rho d zero;
+  AR.lemma_int_numeral s bc model other [] rho 0 zero;
+  AR.lemma_integer_equality s bc model other [] rho d zero;
+  if T.truth s bc model other (R.mk_eq_expr d zero) then (
+    lemma_binary_congruence s bc model other f x d x zero;
+    lemma_binary_congruence s bc model other f inner d zero_inner zero)
+  else (
+    let nx = AR.integer s bc model other [] rho x in
+    let nd = AR.integer s bc model other [] rho d in
+    let ni = AR.integer s bc model other [] rho inner in
+    assert (nd <> 0);
+    DV.lemma_remainder_at s bc model other [] rho f x d;
+    DV.lemma_remainder_at s bc model other [] rho f inner d;
+    lemma_modulo_idempotent nx nd ni;
+    AR.lemma_integer_equality s bc model other [] rho (App f [inner; d]) inner)
+
+let lemma_forward (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    (leaf a b || guarded_self a b || guarded_idempotent a b))
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  if leaf a b then lemma_leaf s bc model other a b
+  else if guarded_self a b then
+    (match a, b with
+     | App f [x; _], App _ [_; App _ [zero; _]; result] ->
+       lemma_guarded_self s bc model other f x zero result
+     | _ -> ())
+  else
+    (match a, b with
+     | App _ [App _ [x; d]; _], App _ [_; App _ [App _ [_; zero]; _]; _] ->
+       lemma_guarded_idempotent s bc model other x d zero
+     | _ -> ())
+
 let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if leaf a b then lemma_leaf s bc model other a b else lemma_leaf s bc model other b a
+  if leaf a b || guarded_self a b || guarded_idempotent a b
+  then lemma_forward s bc model other a b
+  else lemma_forward s bc model other b a

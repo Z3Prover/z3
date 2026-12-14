@@ -1254,6 +1254,39 @@ let arithmetic_cast_comparison_transport () =
      (assert (<= (to_real (+ x y)) (to_real y)))\
      (assert (<= (+ (to_int (to_real (+ x y))) (* -1 (to_int (to_real y)))) 0))"
 
+let arithmetic_guarded_division_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)\
+         (assert (= %s %s))(assert (= %s 0))" source target source) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b]); A.App (_, [other; zero])] ->
+      require (a = other) ("guarded division endpoints have different sources: " ^ name);
+      require (accepted a b) ("native guarded division was not certified: " ^ name);
+      require (not (accepted a zero))
+        ("native guarded division discarded the zero-divisor case: " ^ name)
+    | _ -> failwith ("expected native guarded division equalities: " ^ name) in
+  List.iter check [
+    "self division", "(div x x)", "(ite (= x 0) (div 0 0) 1)";
+    "self modulo", "(mod x x)", "(ite (= x 0) (mod 0 0) 0)";
+    "symbolic idempotence", "(mod (mod x y) y)",
+      "(ite (= y 0) (mod (mod x 0) 0) (mod x y))";
+    "compound self division", "(div (+ x y) (+ x y))",
+      "(ite (= (+ x y) 0) (div 0 0) 1)";
+    "compound self modulo", "(mod (+ x y) (+ x y))",
+      "(ite (= (+ x y) 0) (mod 0 0) 0)";
+    "compound modulus", "(mod (mod x (+ y (- 1))) (+ y (- 1)))",
+      "(ite (= (+ y (- 1)) 0) (mod (mod x 0) 0) (mod x (+ y (- 1))))"
+  ]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4313,6 +4346,7 @@ let () =
      "arithmetic-zero-consecutive-transport", arithmetic_zero_consecutive_transport;
      "arithmetic-product-sign-transport", arithmetic_product_sign_transport;
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
+     "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;

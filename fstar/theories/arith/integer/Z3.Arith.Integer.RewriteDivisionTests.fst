@@ -57,3 +57,25 @@ let refusals () : bool =
   not (R.check (modulo x 1) real_zero)
 
 let lemma_refusals () : Lemma True = assert_norm (refusals ())
+
+let choose (guard yes no:expr) : expr =
+  App (Z3.Semantics.Core.ite_decl A.int_s) [guard; yes; no]
+
+let self_target (f:func_decl) : expr =
+  choose (Z3.Proof.Clause.mk_eq_expr x (num 0)) (App f [num 0; num 0])
+    (num (if f = D.quotient_decl then 1 else 0))
+
+let idempotent_target : expr =
+  choose (Z3.Proof.Clause.mk_eq_expr x (num 0))
+    (App D.remainder_decl [App D.remainder_decl [x; num 0]; num 0])
+    (App D.remainder_decl [x; x])
+
+let lemma_guarded_cases () : Lemma True =
+  assert_norm (R.check (App D.quotient_decl [x; x]) (self_target D.quotient_decl));
+  assert_norm (R.check (App D.remainder_decl [x; x]) (self_target D.remainder_decl));
+  assert_norm (R.check (App D.remainder_decl [App D.remainder_decl [x; x]; x])
+    idempotent_target);
+  assert_norm (not (R.check (App D.quotient_decl [x; x]) (num 1)));
+  assert_norm (not (R.check (App D.remainder_decl [x; x]) (num 0)));
+  assert_norm (not (R.check (App D.remainder_decl [App D.remainder_decl [x; x]; x])
+    (App D.remainder_decl [x; x])))
