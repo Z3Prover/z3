@@ -2610,6 +2610,12 @@ Wrong factors, uninterpreted/parameterized declarations
 and unjustified same-sort casts have refusal fixtures. This focused campaign
 does not update the complete matrix or claim new certified producers.
 
+The subsequent regex-producer-only merge leaves all 215 checker sources
+unchanged. A fresh native build and `arena_certified_expansion` pass; fresh
+extraction of rows 105, 106 and 203 produces byte-identical native artifacts
+to the merged C1 replay. The archived replay above remains pinned to
+`ba5c85850`; it is not relabeled as a new complete campaign.
+
 The C2 proof-core checkpoint adds
 `fstar\theories\arith\real\Z3.Arith.Real.RewriteFloor.fsti/.fst`.
 It proves floor-interval uniqueness, cancellation on integer embeddings,
