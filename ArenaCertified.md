@@ -2015,13 +2015,22 @@ native rewrite leaves**, including the `0 + len(B)` intermediate that precedes
 ordinary arithmetic normalization. The **20-source** semantic closure,
 affected actual checker/replay clients and **28 positive / 20 negative**
 controls pass strict verification without changing budgets or contracts.
-The full campaign verifies the **complete production closure** and **30** fixture
+The full campaign verifies the **complete production closure** and **31** fixture
 modules, passes **1,141** native cases and retains four unsupported inputs.
 Exact integrated replay/control/artifact totals appear in the latest measured
 round. Every prior ACCEPT and pending-count improvement is preserved, including
 the concurrent arithmetic and finite-set publications. Both branches' frozen
 measurements are preserved; the new combined replay supplies the integrated
 source-matching snapshot. No external-checker run is claimed.
+
+The merged finite-field normalizer exposed a transport gap: double negation
+produced two unproved leaves instead of one. Native export now preserves exact
+field moduli, canonical numerals and operator tags, including 127-bit moduli.
+Replay uses the existing primitive-semantic polynomial checker and its
+`lemma_term_equivalent_sound`, not assumed rewrite equations. The actual
+double-negation proof ACCEPTs in preflight, with four positive and eight negative
+controls. Any resulting finite-field ACCEPTs are separate from the twelve
+Seq/regex gains.
 
 The arena producer simultaneously gains two complete schemas:
 

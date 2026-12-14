@@ -32,6 +32,7 @@ module Algebra = ArenaSequenceAlgebraTests
 module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
+module Field = ArenaFiniteFieldTermTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -53,7 +54,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 6000 && I.v index < 6032) {
+  if (I.v index >= 9500 && I.v index < 9512) {
+    Field.run index
+  } else if (I.v index >= 6000 && I.v index < 6032) {
     let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
     let offset = if I.v index < 6016 then 6000 else 6016;
     let a, b = Regex.at (I.v index - offset) pairs;

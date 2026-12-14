@@ -603,6 +603,18 @@ CONTROLS.update({
     9249: ("modulo_range_remainder_alias_refusal", 1),
     9250: ("modulo_range_false_target_refusal", 1),
     9251: ("modulo_range_untagged_comparison_refusal", 1),
+    9500: ("field_negation_coefficient", 0),
+    9501: ("field_negated_coefficient", 0),
+    9502: ("field_double_negation", 0),
+    9503: ("field_negated_literal", 0),
+    9504: ("field_unchanged_negation_refusal", 1),
+    9505: ("field_wrong_coefficient_refusal", 1),
+    9506: ("field_wrong_atom_refusal", 1),
+    9507: ("field_wrong_modulus_refusal", 1),
+    9508: ("field_untagged_negation_refusal", 1),
+    9509: ("field_parameterized_negation_refusal", 1),
+    9510: ("field_noncanonical_numeral_refusal", 1),
+    9511: ("field_open_term_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -849,7 +861,8 @@ def prepare(args):
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
-            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst"])))
+            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
+            "theories/finite_field/Z3.FiniteField.Soundness.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -987,6 +1000,7 @@ def pulse(args):
         (HERE / "ArenaSequenceScalarTests.fst", "sequence-scalar-verification.log", []),
         (HERE / "ArenaSequencePredicateTests.fst", "sequence-predicate-verification.log", []),
         (HERE / "ArenaSequenceTraversalTests.fst", "sequence-traversal-verification.log", []),
+        (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
