@@ -14,6 +14,7 @@ z3_add_component(arena
     certified_finite_set_rewriter.cpp
     certified_array_rewriter.cpp
     certified_datatype_rewriter.cpp
+    certified_ff_rewriter.cpp
     certified_rewrite_builder.cpp
     datatype_rewriter.cpp
     dl_rewriter.cpp
@@ -28,6 +29,7 @@ z3_add_component(arena
     generated/Z3_Arena_FiniteSet_Rewriter.c
     generated/Z3_Arena_Array_Rewriter.c
     generated/Z3_Arena_Datatype_Rewriter.c
+    generated/Z3_Arena_FiniteField_Rewriter.c
     generated/Z3_Arena_Protocol.c
     proof_trace.cpp
     pb_rewriter.cpp

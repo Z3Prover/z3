@@ -1357,7 +1357,11 @@ let arithmetic_modular_normalization_transport () =
     "common factor negative modulus", "(mod (* 2 x) -6)", "(* 2 (mod x -3))";
     "conditional modulus", "(mod x (ite c 3 5))", "(ite c (mod x 3) (mod x 5))";
     "conditional zero modulus", "(mod x (ite c 0 -3))", "(ite c (mod x 0) (mod x -3))";
-    "nested product right", "(mod (* y (mod x 5)) 5)", "(mod (* y x) 5)"
+    "nested product right", "(mod (* y (mod x 5)) 5)", "(mod (* y x) 5)";
+    "modulo upper bound", "(< (mod x 5) 5)", "true";
+    "negative divisor upper bound", "(< (mod x -5) 5)", "true";
+    "wider modulo upper bound", "(< (mod x 5) 6)", "true";
+    "nested modulo upper bound", "(< (mod (mod x 7) 5) 5)", "true"
   ];
   List.iter (check false) [
     "wrong coefficient", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 3 x) 3) 5)";
@@ -1372,7 +1376,11 @@ let arithmetic_modular_normalization_transport () =
     "changed common factor", "(mod (* 2 x) 6)", "(* 3 (mod x 3))";
     "zero common factor", "(mod (* 0 x) 0)", "(* 0 (mod x 0))";
     "swapped conditional branches", "(mod x (ite c 3 5))", "(ite c (mod x 5) (mod x 3))";
-    "changed conditional guard", "(mod x (ite c 3 5))", "(ite other (mod x 3) (mod x 5))"
+    "changed conditional guard", "(mod x (ite c 3 5))", "(ite other (mod x 3) (mod x 5))";
+    "zero-divisor upper bound", "(< (mod x 0) 5)", "true";
+    "too small modulo upper bound", "(< (mod x 5) 4)", "true";
+    "negative modulo upper bound", "(< (mod x -5) -5)", "true";
+    "wrong modulo range verdict", "(< (mod x 5) 5)", "false"
   ]
 
 let arithmetic_quotient_normalization_transport () =

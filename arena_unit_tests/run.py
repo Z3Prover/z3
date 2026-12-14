@@ -591,6 +591,18 @@ CONTROLS.update({
     9224: ("quotient_expanded_changed_zero_numerator_refusal", 1),
     9225: ("quotient_expanded_invented_zero_value_refusal", 1),
     9226: ("quotient_expanded_parameterized_inner_choice_refusal", 1),
+    9240: ("modulo_range_positive_divisor", 0),
+    9241: ("modulo_range_negative_divisor", 0),
+    9242: ("modulo_range_wider_bound", 0),
+    9243: ("modulo_range_nested_numerator", 0),
+    9244: ("modulo_range_zero_divisor_refusal", 1),
+    9245: ("modulo_range_too_small_bound_refusal", 1),
+    9246: ("modulo_range_negative_bound_refusal", 1),
+    9247: ("modulo_range_untagged_operator_refusal", 1),
+    9248: ("modulo_range_parameterized_operator_refusal", 1),
+    9249: ("modulo_range_remainder_alias_refusal", 1),
+    9250: ("modulo_range_false_target_refusal", 1),
+    9251: ("modulo_range_untagged_comparison_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -606,6 +618,7 @@ FINITE_SET_CONTROLS = {
     7006: ("finite_set_disconnected_transitivity", 4294967295),
     7007: ("finite_set_shared_pending_occurrences", 2),
 }
+ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "bit-vector": range(287, 549)}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -618,6 +631,16 @@ CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
 CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
 CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
+BITVECTOR_CONTROLS = {
+    index: control for index, control in CONTROLS.items()
+    if 2600 <= index < 2690 or 2700 <= index < 2724
+}
+BITVECTOR_CONTROLS.update({
+    7800: ("bv_wrong_advertised_root", 4294967295),
+    7801: ("bv_disconnected_transitivity", 4294967295),
+    7802: ("bv_shared_pending_occurrences", 2),
+    7803: ("bv_reflexive_root", 0),
+})
 CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
@@ -931,6 +954,10 @@ def pulse(args):
     output = args.output.resolve()
     data = json.loads((output / "extracted.json").read_text(encoding="utf-8"))
     validate_sources(data)
+    family = getattr(args, "acceptance_family", None)
+    scoped = family is not None
+    if scoped and any(item["row"] not in ACCEPTANCE_ROWS[family] for item in data["cases"]):
+        raise ValueError(f"{family} scoped replay contains a different theory")
     (output / "results.json").unlink(missing_ok=True)
     provenance, z3version = prepare(args)
     import checker_scope
@@ -952,10 +979,8 @@ def pulse(args):
     for item in successful:
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                  "      ArenaReplay.check p a b", "    }"]
-    scoped = getattr(args, "acceptance_family", None) == "finite-set"
-    if scoped and any(not 1044 <= item["row"] <= 1077 for item in data["cases"]):
-        raise ValueError("Finite-set scoped replay contains a different theory")
-    controls_module = "ArenaFiniteSetTests" if scoped else "ArenaControls"
+    controls_module = ("ArenaFiniteSetTests" if family == "finite-set" else
+                       "ArenaBvAcceptanceTests" if family == "bit-vector" else "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -1004,9 +1029,15 @@ def pulse(args):
     if scoped:
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
-            (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
+        if family == "finite-set":
+            checks.insert(1, (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []))
+        else:
+            checks[1:1] = [
+                (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
+                (HERE / "ArenaBvAcceptanceTests.fst", "bv-acceptance-verification.log", []),
+            ]
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
@@ -1019,7 +1050,9 @@ def pulse(args):
     data.update(replay_sha256=sha256(output / "replay.so"))
     run = load_replay(output, data)
     controls = []
-    for index, (name, expected) in (FINITE_SET_CONTROLS if scoped else CONTROLS).items():
+    selected_controls = (FINITE_SET_CONTROLS if family == "finite-set" else
+                         BITVECTOR_CONTROLS if family == "bit-vector" else CONTROLS)
+    for index, (name, expected) in selected_controls.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
         if result != expected:
@@ -1044,7 +1077,7 @@ def pulse(args):
                 replay_source_sha256=sha256(source),
                 timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
     if scoped:
-        data["replay_scope"] = "finite-set"
+        data["replay_scope"] = family
     (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
     if any(item.get("pulse") == "REJECT" for item in successful):
@@ -1061,6 +1094,8 @@ def update_scoped(args):
     selected = {item["row"]: item for item in data["cases"]}
     if set(selected) != args.rows:
         raise ValueError("Scoped replay must contain exactly the selected rows")
+    if any(number not in ACCEPTANCE_ROWS[args.acceptance_family] for number in selected):
+        raise ValueError("Scoped replay contains a different theory")
     for item in selected.values():
         required = {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"}
         if not required <= item.get("artifacts_sha256", {}).keys():
@@ -1122,8 +1157,14 @@ def update_scoped(args):
               "membership, Boolean connectors and subset meanings, not rewrite-law axioms. "
               "The native AST/proof transport and extraction/compiler remain trust boundaries. "
               "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
-              "must not earn acceptance; shared pending leaves are counted by occurrence.", "",
-              "<!-- arena-scoped-acceptance:end -->"]
+              "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
+    if any(entry["replay"]["replay_scope"] == "bit-vector" for entry in mixed["scoped_replays"]):
+        notes += ["Bit-vector scoped replay verifies the selected native DAGs with the same "
+                  "structural/root checks and typed primitive BV model assumptions as full replay. "
+                  "It includes the division/distribution positive and negative controls, "
+                  "malformed advertised roots, disconnected transitivity and repeated pending "
+                  "leaf occurrences. Other theories retain their dated measurements.", ""]
+    notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
     (HERE / "results.json").write_text(json.dumps(mixed, indent=2) + "\n", encoding="utf-8")
@@ -1685,7 +1726,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set",),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "bit-vector"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):

@@ -467,6 +467,28 @@ let lemma_guarded_division_cases () : Lemma True =
   assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11])
 
+let modulo_range_pair (variant:nat) : expr & expr =
+  let n = num A.int_s in
+  let x = atom A.int_s "x" in
+  let d = if variant = 1 || variant = 6 then -5 else if variant = 4 then 0 else 5 in
+  let bound = if variant = 2 then 6 else if variant = 5 then 4 else if variant = 6 then -5 else 5 in
+  let f =
+    if variant = 7 then { ID.remainder_decl with interp = None }
+    else if variant = 8 then { ID.remainder_decl with int_params = [1] }
+    else if variant = 9 then { ID.remainder_decl with decl_name = "rem" }
+    else ID.remainder_decl in
+  let x = if variant = 3 then App ID.remainder_decl [x; n 7] else x in
+  let comparison = {
+    decl_name = "<"; domain = [A.int_s; A.int_s]; range = bool_sort;
+    interp = (if variant = 11 then None else Some op_arith_lt); int_params = [];
+  } in
+  App comparison [App f [x; n d]; n bound], (if variant = 10 then R.false_expr else R.true_expr)
+
+let lemma_modulo_range_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modulo_range_pair index in checked a b) [0; 1; 2; 3]);
+  assert_norm (L.for_all (fun index -> let a, b = modulo_range_pair index in not (checked a b))
+    [4; 5; 6; 7; 8; 9; 10; 11])
+
 let modular_normalization_pair (variant:nat) : expr & expr =
   let x, y = atom A.int_s "x", atom A.int_s "y" in
   let n = num A.int_s in
