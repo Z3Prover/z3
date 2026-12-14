@@ -75,6 +75,7 @@
     X(arena_certified_array) \
     X(arena_certified_datatype) \
     X(arena_certified_ff) \
+    X(arena_certified_pb) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \

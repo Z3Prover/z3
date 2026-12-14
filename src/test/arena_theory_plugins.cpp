@@ -159,11 +159,15 @@ void pb_rules(ast_manager& m) {
     rational negative[] = {rational(-2)};
     check<arena::pb_rewriter>(m, u.mk_eq(1, negative, single, rational(-2)), p);
     expr* residual_args[] = {yes, p, q};
-    expr* variables[] = {p, q};
+    expr_ref not_p(m.mk_not(p), m), not_q(m.mk_not(q), m);
+    expr* variables[] = {not_p, not_q};
     parameter residual_params[] = {parameter(1), parameter(1), parameter(1)};
     check<arena::pb_rewriter>(m, u.mk_at_most_k(3, residual_args, 2),
-        m.mk_app(u.get_family_id(), OP_PB_LE, 3, residual_params, 2, variables));
-    check<arena::pb_rewriter>(m, u.mk_le(2, coeffs, weighted, rational(1)), nullptr);
+        m.mk_app(u.get_family_id(), OP_PB_GE, 3, residual_params, 2, variables));
+    expr* mixed[] = {not_q, p};
+    parameter mixed_params[] = {parameter(2), parameter(2), parameter(2)};
+    check<arena::pb_rewriter>(m, u.mk_le(2, coeffs, weighted, rational(1)),
+        m.mk_app(u.get_family_id(), OP_PB_GE, 3, mixed_params, 2, mixed));
 }
 
 void ff_rules(ast_manager& m) {

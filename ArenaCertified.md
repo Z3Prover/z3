@@ -510,6 +510,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | accept-finite-set-fs2-10 | 245 | 0 | 0 | 14 | 573 | 23 | 33 | 135 (+0/-0) | 247 (+3/-3) | 1 (+0/-0) | 53 (+7/-4) |
 | Four-branch integration bf9a128d7 | 252 | 7 | 0 | 7 | 595 | 32 | 10 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 55 (+2/-0) |
 | Four-branch integration e5bafc831 | 252 | 0 | 0 | 7 | 620 | 25 | 0 | 135 (+0/-0) | 250 (+3/-0) | 1 (+0/-0) | 57 (+2/-0) |
+| pb-pb1-11 | 245 | 0 | 0 | 14 | 573 | 0 | 0 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 64 (+11/-0) |
 
 ###### Arithmetic certification by round
 
@@ -619,6 +620,7 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration e5bafc831 | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Merged all four updated streams; complete native/Pulse replay and genuine producer regeneration. Preserved both independently proved array engines and their controls under distinct namespaces; integrated extended finite-set, unary arithmetic and sequence/search paths without weakening contracts, provenance or production limits. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| pb-pb1-11 | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3414,24 +3416,51 @@ all historical replay cells, receipts and certified-unit-test ticks are retained
 
 Sources: `src\ast\rewriter\pb_rewriter.cpp:201-335`,
 `src\ast\rewriter\pb_rewriter_def.h:38-297`, and
-`src\ast\arena\pb_rewriter.cpp:8-50`. Bounds include the appropriate
+`src\ast\arena\pb_rewriter.cpp`. Bounds include the appropriate
 `<=`, `>=`, and `=` cases; Boolean variables denote zero/one.
+
+**PB-1 bounded certified producer:** Eleven normalization schemas use the
+independently extracted `Z3_Arena_Pb_Rewriter_check`, without changing the
+shared Protocol ABI or retained producers. The native candidate adds LE-to-GE
+orientation, negated/signed literal normalization, duplicate/complement
+combination, positive denominator clearing and inequality coefficient capping.
+The private checker enumerates all eight valuations of at most three Boolean
+atoms, not samples of opaque PB predicates. A structural induction relates
+bounded unsigned positive/negative accumulators to unbounded signed sums.
+The shared source/target packet has 32 nodes, depth at most 12, at most eight
+weighted arguments per constraint, and absolute integral coefficients/bounds
+at most 128 after exact positive denominator clearing. Declaration-derived
+tags, stable shared atom identities, Boolean/sum sorts, topological links and
+root/depth guards are checked; unsupported signatures retain fallback.
+These restrictions earn partial producer coverage, not arbitrary PB proofs.
+The two-source strict F* closure and real Custard extraction passed:
+18.51 seconds for implementation and 9.74 seconds for controls. Splitting
+operator induction from Boolean-cube introduction under zero fuel removed
+the previous final-wrapper SMT expansion failure without raising limits.
+The native suite passed 28 direct/canonical public checks and eight fallbacks
+across both proof modes, independent exhaustive legacy equivalence, proof
+structure and rollback. Theory-plugin/certified integration and all eleven
+selected report fixtures passed through the arena engine; eighteen generator
+controls passed. Three coupled fixture regressions also collapse an inequality
+to its sole sufficient literal when all other weights cannot reach the bound.
+This producer-only milestone retains every historical Pulse/external/Lean
+measurement; it does not claim new native proof-DAG ACCEPTs.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Remove true arguments and adjust the bound by their coefficients | ✓ | ✓ | — | — | PARTIAL 1; 0.244 | N/A | — | N/A | — | N/A | — |
-| Remove false arguments / zero coefficients | ✓ | ✓ | — | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
-| Decide tautological/infeasible constraints from coefficient-sum intervals | ✓ | ✓ | — | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
-| A singleton weighted constraint becomes true/false/literal/negated literal | ✓ | ✓ | — | — | PARTIAL 1; 0.257 | N/A | — | N/A | — | N/A | — |
-| Rebuild adjusted residual constraint after removing constants | ✓ | ✓ | — | — | PARTIAL 1; 0.272 | N/A | — | N/A | — | N/A | — |
-| Normalize `<=` to negated coefficients and `>=` | ✓ | — | — | — | PARTIAL 1; 0.957 | N/A | — | N/A | — | N/A | — |
-| `c*not(p)` moved into the bound and a signed coefficient of `p` | ✓ | — | — | — | PARTIAL 1; 0.617 | N/A | — | N/A | — | N/A | — |
-| Sort and combine repeated/complementary literals | ✓ | — | — | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
-| Convert negative coefficients into positive coefficients on negated literals | ✓ | — | — | — | PARTIAL 1; 0.273 | N/A | — | N/A | — | N/A | — |
-| Clear rational coefficient denominators | ✓ | — | — | — | PARTIAL 1; 0.298 | N/A | — | N/A | — | FAILURE | — |
-| Cap positive inequality coefficients at the bound | ✓ | — | — | — | PARTIAL 1; 0.281 | N/A | — | N/A | — | N/A | — |
+| Remove true arguments and adjust the bound by their coefficients | ✓ | ✓ | partial | — | PARTIAL 1; 0.244 | N/A | — | N/A | — | N/A | — |
+| Remove false arguments / zero coefficients | ✓ | ✓ | partial | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
+| Decide tautological/infeasible constraints from coefficient-sum intervals | ✓ | ✓ | partial | — | PARTIAL 1; 0.221 | N/A | — | N/A | — | N/A | — |
+| A singleton weighted constraint becomes true/false/literal/negated literal | ✓ | ✓ | partial | — | PARTIAL 1; 0.257 | N/A | — | N/A | — | N/A | — |
+| Rebuild adjusted residual constraint after removing constants | ✓ | ✓ | partial | — | PARTIAL 1; 0.272 | N/A | — | N/A | — | N/A | — |
+| Normalize `<=` to negated coefficients and `>=` | ✓ | ✓ | partial | — | PARTIAL 1; 0.957 | N/A | — | N/A | — | N/A | — |
+| `c*not(p)` moved into the bound and a signed coefficient of `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.617 | N/A | — | N/A | — | N/A | — |
+| Sort and combine repeated/complementary literals | ✓ | ✓ | partial | — | PARTIAL 1; 0.234 | N/A | — | N/A | — | N/A | — |
+| Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | — | PARTIAL 1; 0.273 | N/A | — | N/A | — | N/A | — |
+| Clear rational coefficient denominators | ✓ | ✓ | partial | — | PARTIAL 1; 0.298 | N/A | — | N/A | — | FAILURE | — |
+| Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | — | PARTIAL 1; 0.281 | N/A | — | N/A | — | N/A | — |
 | Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | — | — | — | PARTIAL 1; 0.667 | N/A | — | N/A | — | N/A | — |
 | GCD/cutting-plane coefficient and bound rounding | ✓ | — | — | — | PARTIAL 1; 0.301 | N/A | — | N/A | — | N/A | — |
 | Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | — | — | — | PARTIAL 1; 0.792 | N/A | — | N/A | — | N/A | — |
