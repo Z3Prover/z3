@@ -1578,6 +1578,12 @@ fn run (index:I.t)
       } else if (I.v index >= 9180 && I.v index < 9196) {
         let a, b = Quotient.pair (I.v index - 9180);
         ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9200 && I.v index < 9215) {
+        let a, b = Quotient.guarded_pair (I.v index - 9200);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9215 && I.v index < 9227) {
+        let a, b = Quotient.expanded_pair (I.v index - 9215);
+        ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
