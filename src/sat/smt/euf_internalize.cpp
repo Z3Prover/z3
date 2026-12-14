@@ -172,15 +172,26 @@ namespace euf {
 
         TRACE(euf, tout << "attach b" << v << " " << mk_bounded_pp(e, m) << "\n";);
         m_bool_var2expr.reserve(v + 1, nullptr);
+        // e can have two variables. goal2sat makes a second Tseitin variable when e is
+        // clausified after its cache was reset; with clause logging it registers e for
+        // that variable and finish_reinit attaches it after a pop. fpa::solver::unit_propagate
+        // attaches a new variable of an atom after a user pop, also without logging.
+        // The e-node of e keeps its variable w, which is registered for e in the scope
+        // of the e-node or an outer one. v can be of a deeper scope: the pop of that
+        // scope clears the expression of v and can delete v, while the e-node stays.
+        auto second_var = [&](sat::bool_var w) {
+            return w != v && bool_var2expr(v) == e && bool_var2expr(w) == e;
+        };
         if (m_bool_var2expr[v] && m_egraph.find(e)) {
-            if (m_egraph.find(e)->bool_var() != v) {
+            sat::bool_var w = m_egraph.find(e)->bool_var();
+            if (w != v && !second_var(w)) {
                 IF_VERBOSE(0, verbose_stream()
                  << "var " << v << "\n"
-                 << "found var " << m_egraph.find(e)->bool_var() << "\n"
+                 << "found var " << w << "\n"
                  << mk_pp(m_bool_var2expr[v], m) << "\n"
                  << mk_pp(e, m) << "\n");
             }
-            SASSERT(m_egraph.find(e)->bool_var() == v);
+            SASSERT(w == v || second_var(w));
             return lit;
         }
 
@@ -190,8 +201,9 @@ namespace euf {
         if (!n) 
             n = mk_enode(e, 0, nullptr);
         CTRACE(euf, n->bool_var() != sat::null_bool_var && n->bool_var() != v, display(tout << bpp(n) << " " << n->bool_var() << " vs " << v << "\n"));
-        SASSERT(n->bool_var() == sat::null_bool_var || n->bool_var() == v);
-        m_egraph.set_bool_var(n, v);
+        SASSERT(n->bool_var() == sat::null_bool_var || n->bool_var() == v || second_var(n->bool_var()));
+        if (n->bool_var() == sat::null_bool_var)
+            m_egraph.set_bool_var(n, v);
         if (si.is_bool_op(e)) 
             m_egraph.set_cgc_enabled(n, false);
         lbool val = s().value(lit);
