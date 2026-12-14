@@ -217,6 +217,25 @@ let lemma_real_equality_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bool
   lemma_real_injective s reals (T.evaluate_at s bc model other scope rho a)
                                (T.evaluate_at s bc model other scope rho b)
 
+let lemma_divide_meaning (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                         (integers:I.carrier base) (reals:carrier base)
+                         (f:func_decl{classify f == Divide})
+                         (x y:V.value base (S.signature s) A.real_s)
+                         (v:V.value base (S.signature s) f.range)
+  : Lemma (requires real_meaning s bc integers reals f [x; y] v)
+          (ensures ~(real_value s reals y == 0.0R) ==>
+                   real_value s reals v *. real_value s reals y == real_value s reals x) = ()
+
+#push-options "--fuel 0 --ifuel 0"
+let lemma_real_projection (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                          (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                          (reals:carrier base) (scope:list sort)
+                          (rho:V.environment base (S.signature s) scope)
+                          (e:expr{D.scoped scope e /\ get_sort e == A.real_s})
+  : Lemma (real_at s bc model other reals scope rho e ==
+           real_value s reals (T.evaluate_at s bc model other scope rho e)) = ()
+#pop-options
+
 (* Division by a nonzero divisor; x/0 has no law (a free model choice). *)
 let lemma_real_divide_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                          (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
@@ -229,13 +248,18 @@ let lemma_real_divide_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
                     real_at s bc model other reals scope rho a)) =
   V.lemma_sort_eq (get_sort a) A.real_s;
   V.lemma_sort_eq (get_sort b) A.real_s;
+  assert (D.scoped scope a /\ D.scoped scope b);
   lemma_evaluate_real_at s bc model other scope rho f [a; b];
   let va = T.evaluate_at s bc model other scope rho a in
   let vb = T.evaluate_at s bc model other scope rho b in
   let xs = T.evaluate_arguments_at s bc model other scope rho [a; b] f.domain in
   assert_norm (T.evaluate_arguments_at s bc model other scope rho [a; b] [A.real_s; A.real_s] == [va; vb]);
   assert (xs == [va; vb]);
-  assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs))
+  assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs));
+  lemma_divide_meaning s bc model.T.integers reals f va vb (T.application s bc model other f xs);
+  lemma_real_projection s bc model other reals scope rho a;
+  lemma_real_projection s bc model other reals scope rho b;
+  lemma_real_projection s bc model other reals scope rho (App f [a; b])
 
 let lemma_to_real_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                      (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

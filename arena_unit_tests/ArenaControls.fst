@@ -1606,6 +1606,9 @@ fn run (index:I.t)
       } else if (I.v index >= 9320 && I.v index < 9344) {
         let a, b = A.divisibility_pair (I.v index - 9320);
         ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9360 && I.v index < 9400) {
+        let a, b = A.native_identity_pair (I.v index - 9360);
+        ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;

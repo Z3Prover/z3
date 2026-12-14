@@ -354,6 +354,11 @@ let lemma_scaled (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrie
        AR.lemma_int_numeral s bc model other [] rho divisor e;
        lemma_remainder_value s bc model other f (App g [c; x]) d;
        lemma_remainder_value s bc model other i y e;
+       lemma_pair s bc model other h k (App i [y; e]) true;
+       assert (AR.integer s bc model other [] rho (App h [k; App i [y; e]]) ==
+               AR.integer s bc model other [] rho k *
+               AR.integer s bc model other [] rho (App i [y; e]))
+         by (FStar.Tactics.V2.smt_sync' 0 0);
        lemma_scale_values coefficient factor modulus divisor
          (AR.integer s bc model other [] rho c) (AR.integer s bc model other [] rho k)
          (AR.integer s bc model other [] rho d) (AR.integer s bc model other [] rho e)
