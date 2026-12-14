@@ -3662,6 +3662,29 @@ static void check_issue_12066_negated_divisor() {
     }
 }
 
+static void check_unary_concat_rewrite() {
+    // (concat t) with one argument used to crash the bit-vector rewriter
+    // (bvashr) or make it loop (bvxnor).
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(declare-const k (_ BitVec 1))\n"
+        "(declare-const c (_ BitVec 1))\n"
+        "(push 1)\n"
+        "(assert (= (bvashr (concat #b0) k) #b0))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(simplify (bvxnor c (concat #b1)))\n"
+        "(assert (distinct (bvxnor c (concat #b1)) c))\n"
+        "(check-sat)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\nc\nunsat\n");
+}
+
 void tst_smt_context()
 {
     check_ematching_parent_rlimit();
@@ -4228,4 +4251,5 @@ void tst_smt_context()
             qctx.assert_expr(a);
         VERIFY(l_false == qctx.check());
     }
+    check_unary_concat_rewrite();
 }

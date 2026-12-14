@@ -1712,6 +1712,10 @@ unsigned bv_rewriter::num_leading_zero_bits(expr* e) {
 
 
 br_status bv_rewriter::mk_concat(unsigned num_args, expr * const * args, expr_ref & result) {
+    if (num_args == 1) {
+        result = args[0];
+        return BR_DONE;
+    }
     expr_ref_buffer new_args(m);
     numeral v1;
     numeral v2;
