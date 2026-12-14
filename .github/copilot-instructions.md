@@ -131,6 +131,17 @@ complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
 
+A-2 extends that private Array ABI with unary read/map/as-array, literal store
+ordering, one intervening shadowed store and binary Boolean map/set laws.
+These remain partial Bool/Int-index signatures. Preserve `sort_store` and the
+arena's structural comparison order, not an assumed numeric ordering of Bool
+literals. Shadowed-store elimination does not require `sort_store`. Reflect
+Boolean map operators from checked basic declarations, never names, and retain
+fallback for OR/n-ary normalization and other unsupported signatures. Separate
+packet-shape obligations from pointwise Boolean reasoning; the wrapper uses
+zero unfolding fuel. Native tests must construct well-typed map declarations:
+the associative basic AND declaration is binary, not a three-argument function.
+
 Datatype-only producer edits use `build_arena_pilot.py --datatype-only` under
 the same retained-provenance rules. Verify the private interface,
 implementation and tests as a complete dependency closure. Constructor field
