@@ -3685,6 +3685,30 @@ static void check_unary_concat_rewrite() {
     ENSURE(out.str() == "sat\nc\nunsat\n");
 }
 
+static void check_bv1_blast_scope() {
+    // State kept by bv1-blast must be undone by pop: after the pop, x is no
+    // longer tied to the bits created inside the scope.
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::istringstream is(
+        "(set-logic QF_BV)\n"
+        "(set-simplifier bv1-blast)\n"
+        "(declare-const x (_ BitVec 2))\n"
+        "(push 1)\n"
+        "(assert (= x #b01))\n"
+        "(check-sat)\n"
+        "(pop 1)\n"
+        "(assert (= x #b10))\n"
+        "(check-sat-assuming ((= x #b01)))\n"
+        "(check-sat)\n");
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "sat\nunsat\nsat\n");
+}
+
 void tst_smt_context_long() {
     check_ematching_parent_rlimit();
     check_intblast_signed_mod();
@@ -4255,4 +4279,5 @@ void tst_smt_context()
         VERIFY(l_false == qctx.check());
     }
     check_unary_concat_rewrite();
+    check_bv1_blast_scope();
 }

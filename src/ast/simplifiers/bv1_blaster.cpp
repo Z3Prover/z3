@@ -83,6 +83,7 @@ void bv1_blaster_simplifier::rw_cfg::mk_const(func_decl* f, expr_ref& result) {
     m_saved.push_back(r);
     m_saved.push_back(f);
     m_const2bits.insert(f, r);
+    m_keys.push_back(f);
     result = r;
 }
 
@@ -258,9 +259,32 @@ void bv1_blaster_simplifier::collect_param_descrs(param_descrs& r) {
     insert_max_steps(r);
 }
 
+void bv1_blaster_simplifier::rw_cfg::push() {
+    m_keys_lim.push_back(m_keys.size());
+    m_newbits_lim.push_back(m_newbits.size());
+    m_saved_lim.push_back(m_saved.size());
+}
+
+void bv1_blaster_simplifier::rw_cfg::pop(unsigned n) {
+    if (n == 0)
+        return;
+    SASSERT(n <= m_keys_lim.size());
+    unsigned lvl = m_keys_lim.size() - n;
+    unsigned lim = m_keys_lim[lvl];
+    for (unsigned i = lim; i < m_keys.size(); ++i)
+        m_const2bits.remove(m_keys[i]);
+    m_keys.shrink(lim);
+    m_newbits.shrink(m_newbits_lim[lvl]);
+    m_saved.shrink(m_saved_lim[lvl]);
+    m_keys_lim.shrink(lvl);
+    m_newbits_lim.shrink(lvl);
+    m_saved_lim.shrink(lvl);
+}
+
 void bv1_blaster_simplifier::reduce() {
     auto& cfg = m_rw.cfg();
     unsigned prev_bits = cfg.m_newbits.size();
+    unsigned prev_keys = cfg.m_keys.size();
 
     expr_ref   new_curr(m);
     proof_ref  new_pr(m);
@@ -272,24 +296,30 @@ void bv1_blaster_simplifier::reduce() {
             m_fmls.update(idx, dependent_expr(m, new_curr, mp(d.pr(), new_pr), d.dep()));
     }
 
-    if (prev_bits == cfg.m_newbits.size())
-        return;
-
     // Hide newly introduced bit variables in the model
     for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
         m_fmls.model_trail().hide(cfg.m_newbits[i]);
 
     // Push definitions for constants whose bits were just introduced
-    obj_hashtable<func_decl> new_bit_set;
-    for (unsigned i = prev_bits; i < cfg.m_newbits.size(); ++i)
-        new_bit_set.insert(cfg.m_newbits[i]);
-
-    for (auto const& [f, v] : cfg.m_const2bits) {
-        SASSERT(cfg.butil().is_concat(v));
-        func_decl* first = to_app(to_app(v)->get_arg(0))->get_decl();
-        if (new_bit_set.contains(first))
-            m_fmls.model_trail().push(f, v, nullptr, {});
+    for (unsigned i = prev_keys; i < cfg.m_keys.size(); ++i) {
+        func_decl* f = cfg.m_keys[i];
+        m_fmls.model_trail().push(f, cfg.m_const2bits[f], nullptr, {});
     }
+}
+
+// The bit vectors introduced for constants, and the rewriter cache that
+// refers to them, are scoped together with the model trail entries that
+// define the constants. A constant blasted inside a scope gets fresh bits
+// and a fresh definition when it is used again after pop.
+void bv1_blaster_simplifier::push() {
+    m_rw.cfg().push();
+    dependent_expr_simplifier::push();
+}
+
+void bv1_blaster_simplifier::pop(unsigned n) {
+    dependent_expr_simplifier::pop(n);
+    m_rw.reset();
+    m_rw.cfg().pop(n);
 }
 
 void bv1_blaster_simplifier::translate(dependent_expr_simplifier const& src, ast_translation& tr) {
@@ -301,6 +331,7 @@ void bv1_blaster_simplifier::translate(dependent_expr_simplifier const& src, ast
         func_decl* new_f = tr(f);
         expr* new_bits = tr(bits);
         dst_cfg.m_const2bits.insert(new_f, new_bits);
+        dst_cfg.m_keys.push_back(new_f);
         dst_cfg.m_saved.push_back(new_f);
         dst_cfg.m_saved.push_back(new_bits);
     }

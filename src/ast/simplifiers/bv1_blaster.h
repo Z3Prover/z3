@@ -33,8 +33,12 @@ class bv1_blaster_simplifier : public dependent_expr_simplifier {
         ast_manager &             m_manager;
         bv_util                   m_util;
         obj_map<func_decl, expr*> m_const2bits;
+        ptr_vector<func_decl>     m_keys;      // domain of m_const2bits, in insertion order
         ptr_vector<func_decl>     m_newbits;
         ast_ref_vector            m_saved;
+        unsigned_vector           m_keys_lim;
+        unsigned_vector           m_newbits_lim;
+        unsigned_vector           m_saved_lim;
         expr_ref                  m_bit1;
         expr_ref                  m_bit0;
         unsigned long long        m_max_memory;
@@ -45,6 +49,8 @@ class bv1_blaster_simplifier : public dependent_expr_simplifier {
         bv_util const& butil() const { return m_util; }
 
         void cleanup_buffers() { m_saved.finalize(); }
+        void push();
+        void pop(unsigned n);
 
         rw_cfg(ast_manager& m, params_ref const& p);
         void updt_params(params_ref const& p);
@@ -91,6 +97,8 @@ public:
     void updt_params(params_ref const& p) override { m_rw.cfg().updt_params(p); }
     void collect_param_descrs(param_descrs& r) override;
     void reduce() override;
+    void push() override;
+    void pop(unsigned n) override;
     void translate(dependent_expr_simplifier const& src, ast_translation& tr) override;
 };
 
