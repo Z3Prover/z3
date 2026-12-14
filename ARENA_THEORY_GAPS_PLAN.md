@@ -166,6 +166,34 @@ The tested shared-root subterm traversal optimization remains outside this
 integration merge and will accompany the next genuine milestone.
 PB-1 publication and its post-push integration are complete; acceptance is next.
 
+### ACCEPT-PB-1 publication and post-push integration
+
+The ten integral PB conversions were pushed only to `origin/arena1` in
+`77618992255611c33c2fd009e5f02b0ace90d20a`, including the tested shared-root
+subterm traversal optimization. Bench publisher `49408804910` and exact-head
+CoZ3 Pages `49409016412` succeeded at CoZ3
+`e18ae10aa3ecae7450e646d7d1d343f96ba01f8e`. Committed and live GIF/SVG/HTML
+matched exactly (1,634,179 / 623,328 / 664,380 bytes).
+
+The required post-push arena pull integrates `d8084dceb` locally. Its 620
+fresh full-campaign ACCEPTs plus ten dated PB ACCEPTs give 630 retained
+ACCEPTs, not ten additional conversions. All four scoped receipts and both
+branches' 103 unique prior frames are preserved, with one integration-only
+snapshot. Incoming primitive-array/search dispatch, controls, timing receipts
+and profiling guidance coexist with the PB dispatcher. Real PB-only generation
+over the exact incoming complete metadata passed in 9.08s/8.70s, retaining
+the other producers. The merged native build, three affected native suites,
+fresh ten-row extraction and 76 focused harness/generator tests passed.
+
+The final merged replay passed all 305 production dependencies in 1061.83s,
+three scoped fixtures in 323.14s, 29 controls and ten retained native DAGs
+at ACCEPT 0 (0.0321-0.0590ms per row). All 421 recorded replay/dependency/
+producer hashes match both staged Git and worktree bytes; the broader
+preflight checked 424 current/changed inputs. The imported production gate,
+not the new PB lemma, dominates this validation; phase receipts are recorded
+in `ARENA_PROFILE.md`. Keep this integration local until the next validated
+milestone push. Publication and integration are complete; rewrites are next.
+
 A-2 precedes QR-1 because binder transformations span separate quantifier,
 lambda and beta-reduction paths outside the ordinary certified family dispatch.
 Binder work still needs capture-aware transport and integration at those entry

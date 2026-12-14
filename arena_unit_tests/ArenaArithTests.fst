@@ -163,7 +163,7 @@ let lemma_polynomial_coercions () : Lemma True =
   assert_norm (let a, b = coercion_pair 2 in not (P.check a b));
   assert_norm (let a, b = coercion_pair 3 in not (P.check a b));
   assert_norm (let r = atom A.real_s "r" in
-    not (P.check (App { RL.to_real_decl with domain = [A.real_s] } [r]) r))
+    P.check (App { RL.to_real_decl with domain = [A.real_s] } [r]) r)
 
 let cast_metadata_refusals (f:func_decl) : bool =
   L.for_all (fun g -> RL.Other? (RL.classify g)) [
@@ -582,6 +582,42 @@ let lemma_divisibility_cases () : Lemma True =
     [0; 1; 2; 3; 4]);
   assert_norm (L.for_all (fun index -> let a, b = divisibility_pair index in not (checked a b))
     [5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23])
+
+let native_identity_pair (variant:nat) : expr & expr =
+  let family, mutation = variant % 4, variant / 4 in
+  let s = if family = 0 || family = 3 then A.int_s else A.real_s in
+  let x, y = atom s "x", atom s "y" in
+  let name, tag =
+    if family = 0 then "div", op_idiv
+    else if family = 1 then "/", op_arith_div
+    else if family = 2 then "to_real", op_to_real
+    else "to_int", op_to_int in
+  let f = { decl_name = name; domain = [s]; range = s;
+            interp = Some tag; int_params = [] } in
+  let f =
+    if mutation = 3 then { f with interp = None }
+    else if mutation = 4 then { f with int_params = [1] }
+    else if mutation = 5 then { f with interp = Some op_mod }
+    else if mutation = 6 then { f with decl_name = "identity" }
+    else f in
+  if mutation = 1 then x, App f [x]
+  else if mutation = 2 then
+    mul s [App f [add s [x; y]]; y],
+    add s [mul s [x; y]; mul s [y; y]]
+  else if mutation = 8 then App { f with domain = [] } [], x
+  else if mutation = 9 then App { f with domain = [s; s] } [x; y], x
+  else App f [x], (if mutation = 7 then y else x)
+
+let lemma_native_identity_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = native_identity_pair index in P.check a b)
+    [0; 1; 2; 3]);
+  assert_norm (L.for_all (fun index -> let a, b = native_identity_pair index in P.check a b)
+    [4; 5; 6; 7]);
+  assert_norm (L.for_all (fun index -> let a, b = native_identity_pair index in P.check a b)
+    [8; 9; 10; 11]);
+  assert_norm (L.for_all (fun index -> let a, b = native_identity_pair index in not (P.check a b))
+    [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25;
+     26; 27; 28; 29; 30; 31; 32; 33; 34; 35; 36; 37; 38; 39])
 
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in

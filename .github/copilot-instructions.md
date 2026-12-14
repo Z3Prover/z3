@@ -15,6 +15,16 @@ the host, configuration or failure gives a reason. Do not install dependencies
 speculatively. Do not start a second build or scheduled iteration while the first
 is still using the same outputs.
 
+Before every push to `arena`, update `ARENA_PROFILE.md` with the measured build
+and validation timings for that push, a timing visualization, observed hotspots
+and implemented improvements. Distinguish cold work, warm-cache reuse, retries,
+overlapping tasks and end-to-end elapsed time. Retain dated baselines and source
+identities; do not invent missing timings or sum overlapping worker durations.
+Use command timing sidecars (`*.log.timing.json`) and phase receipts to separate
+F* verification, extraction, C compilation, native builds and runtime tests.
+Analyze opportunities in build orchestration, F* sources and F* itself without
+weakening proof contracts, dependency closures, cache/provenance checks or limits.
+
 ## Validate only the cone of influence
 
 The cone includes changed behavior, direct callers, shared invariants and proof

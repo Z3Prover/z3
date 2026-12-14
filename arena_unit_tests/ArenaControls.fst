@@ -36,7 +36,9 @@ module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
 module WindowSequence = ArenaSequenceWindowTests
 module GroundSequence = ArenaSequenceGroundTests
+module SearchSequence = ArenaSequenceSearchTests
 module Field = ArenaFiniteFieldTermTests
+module Arrays = ArenaArrayTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -58,7 +60,11 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 9700 && I.v index < 9750) {
+  if (I.v index >= 13000 && I.v index < 13203) {
+    Arrays.run index
+  } else if (I.v index >= 9800 && I.v index < 9849) {
+    SearchSequence.run index
+  } else if (I.v index >= 9700 && I.v index < 9750) {
     GroundSequence.run index
   } else if (I.v index >= 9600 && I.v index < 9656) {
     WindowSequence.run index
@@ -1614,6 +1620,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9320 && I.v index < 9344) {
         let a, b = A.divisibility_pair (I.v index - 9320);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9360 && I.v index < 9400) {
+        let a, b = A.native_identity_pair (I.v index - 9360);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;

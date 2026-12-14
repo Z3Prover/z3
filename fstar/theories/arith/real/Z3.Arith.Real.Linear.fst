@@ -101,6 +101,29 @@ let rec lemma_real_arguments (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
 
 let lemma_rational (n:int) (d:pos) : Lemma (of_int d *. (of_int n /. of_int d) == of_int n) = ()
 
+#push-options "--fuel 0 --ifuel 0"
+let lemma_numeric_valuation (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                            (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                            (reals:RL.carrier base) (scope:list sort)
+                            (rho:V.environment base (S.signature s) scope) (v:expr -> real) (e:expr)
+  : Lemma (requires v == RL.numeric_valuation s bc model other reals scope rho)
+          (ensures v e == RL.numeric_at s bc model other reals scope rho e) =
+  assert_norm (RL.numeric_valuation s bc model other reals scope rho e ==
+               RL.numeric_at s bc model other reals scope rho e)
+#pop-options
+
+#push-options "--using_facts_from 'Prims' --fuel 0 --ifuel 0"
+let lemma_transport_quotient (x y z a b c:real)
+  : Lemma (requires x == a /\ y == b /\ z == c /\ (~(b == 0.0R) ==> c *. b == a))
+          (ensures ~(y == 0.0R) ==> z *. y == x) = ()
+#pop-options
+
+#push-options "--using_facts_from 'Prims FStar.Real Z3.Ast.Syntax' --fuel 0 --ifuel 0"
+let lemma_variable_denotes (e:expr) (v:expr -> real)
+  : Lemma (E.denotes (P.variable e) (v e) v) =
+  assert_norm (E.denotes (P.variable e) (v e) v)
+#pop-options
+
 (* ---------------------------------------------------------------------- *)
 (* The linear normal form (A.linearize) against the typed numeric valuation *)
 (* (Int atoms read through the integer carrier, Real atoms through the Real *)
@@ -122,6 +145,7 @@ let lemma_linearize_integer_application (#base:sort -> Type0) (s:S.checked_schem
                      (RL.numeric_valuation s bc model other reals scope rho)) =
   let v = RL.numeric_valuation s bc model other reals scope rho in
   let xs = L.map v args in
+  lemma_numeric_valuation s bc model other reals scope rho v (App f args);
   I.lemma_calculate f args op;
   AR.lemma_application s bc model other scope rho f args;
   lemma_integer_arguments s bc model other reals scope rho args f.domain;
@@ -130,7 +154,11 @@ let lemma_linearize_integer_application (#base:sort -> Type0) (s:S.checked_schem
   AR.lemma_calculation op ns;
   match op with
   | A.Add -> E.lemma_sum ps xs v
-  | A.Mul -> (match P.product ps with Some q -> E.lemma_product ps xs q v | None -> ())
+  | A.Mul -> (match P.product ps with
+    | Some q -> E.lemma_product ps xs q v
+    | None ->
+      assert (p == P.variable (App f args));
+      lemma_variable_denotes (App f args) v)
   | A.Sub -> E.lemma_subtract ps xs p v
   | _ -> ()
 
@@ -149,6 +177,7 @@ let lemma_linearize_real_calculation (#base:sort -> Type0) (s:S.checked_schema) 
                      (RL.numeric_valuation s bc model other reals scope rho)) =
   let v = RL.numeric_valuation s bc model other reals scope rho in
   let xs = L.map v args in
+  lemma_numeric_valuation s bc model other reals scope rho v (App f args);
   lemma_real_operation f args op;
   RL.lemma_evaluate_real_at s bc model other scope rho f args;
   let ys = T.evaluate_arguments_at s bc model other scope rho args f.domain in
@@ -156,7 +185,11 @@ let lemma_linearize_real_calculation (#base:sort -> Type0) (s:S.checked_schema) 
   lemma_real_arguments s bc model other reals scope rho args f.domain;
   match op with
   | A.Add -> E.lemma_sum ps xs v
-  | A.Mul -> (match P.product ps with Some q -> E.lemma_product ps xs q v | None -> ())
+  | A.Mul -> (match P.product ps with
+    | Some q -> E.lemma_product ps xs q v
+    | None ->
+      assert (p == P.variable (App f args));
+      lemma_variable_denotes (App f args) v)
   | _ -> E.lemma_subtract ps xs p v
 
 (* The quotient value of a Real division by a nonzero divisor, in the one
@@ -201,8 +234,15 @@ let lemma_linearize_real_division (#base:sort -> Type0) (s:S.checked_schema) (bc
   lemma_real_operation f args A.Div;
   match args, ps with
   | [a; b], [pa; pb] ->
+    lemma_numeric_valuation s bc model other reals scope rho v a;
+    lemma_numeric_valuation s bc model other reals scope rho v b;
+    lemma_numeric_valuation s bc model other reals scope rho v (App f [a; b]);
     lemma_quotient_value s bc model other reals scope rho f a b;
-    lemma_quotient_denotes pa pb p (App f args) (v a) (v b) v
+    lemma_transport_quotient (v a) (v b) (v (App f [a; b]))
+      (RL.numeric_at s bc model other reals scope rho a)
+      (RL.numeric_at s bc model other reals scope rho b)
+      (RL.numeric_at s bc model other reals scope rho (App f [a; b]));
+    lemma_quotient_denotes pa pb p (App f [a; b]) (v a) (v b) v
   | _, _ -> ()
 
 let lemma_linearize_to_real (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)

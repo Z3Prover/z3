@@ -5,6 +5,30 @@ module A = Z3.Arith.Linear.Syntax
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
 
+let identity_decl (s:sort) (name:string) (tag:decl_kind) : func_decl =
+  { decl_name = name; domain = [s]; range = s; interp = Some tag; int_params = [] }
+
+let unary_int_div = identity_decl A.int_s "div" op_idiv
+
+let test_native_unary_identities () : Lemma True =
+  assert_norm (A.operation_of (identity_decl A.int_s "div" op_idiv) [Var 0 A.int_s] = Some A.Add);
+  assert_norm (A.operation_of (identity_decl A.real_s "/" op_arith_div) [Var 0 A.real_s] = Some A.Add);
+  assert_norm (A.operation_of (identity_decl A.real_s "to_real" op_to_real) [Var 0 A.real_s] = Some A.Add);
+  assert_norm (A.operation_of (identity_decl A.int_s "to_int" op_to_int) [Var 0 A.int_s] = Some A.Add)
+
+let test_native_unary_identity_boundaries () : Lemma True =
+  assert_norm (A.operation_of { unary_int_div with int_params = [1] } [Var 0 A.int_s] = None);
+  assert_norm (A.operation_of { unary_int_div with interp = None } [Var 0 A.int_s] = None);
+  assert_norm (A.operation_of { unary_int_div with decl_name = "/" } [Var 0 A.int_s] = None);
+  assert_norm (A.operation_of unary_int_div [] = None);
+  assert_norm (A.operation_of unary_int_div [Var 0 A.int_s; Var 1 A.int_s] = None);
+  assert_norm (A.operation_of (identity_decl A.real_s "div" op_idiv) [Var 0 A.real_s] = None);
+  assert_norm (A.operation_of (identity_decl A.int_s "/" op_arith_div) [Var 0 A.int_s] = None);
+  assert_norm (A.operation_of {
+    decl_name = "to_real"; domain = [A.int_s]; range = A.real_s;
+    interp = Some op_to_real; int_params = []
+  } [Var 0 A.int_s] = Some A.ToReal)
+
 let test_farkas_rounding_requires_integer_comparison () : Lemma True =
   let x = Var 0 A.int_s in
   let y = Var 1 A.real_s in

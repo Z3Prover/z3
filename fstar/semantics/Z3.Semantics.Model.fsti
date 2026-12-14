@@ -405,7 +405,10 @@ let divisibility_parameter (f:func_decl) : option pos =
    operators (arith_decl_plugin::mk_func_decl, "no arguments supplied to
    arithmetical operator"), so no SMT-LIB/native term is affected: the change
    only narrows the root class on non-SMT input and is no coverage gain.
-   Nullary `-` stays Other (operation_of needs an argument). *)
+   Nullary `-` stays Other (operation_of needs an argument).
+   Exact native unary div(Int), /(Real), to_int(Int), and to_real(Real)
+   declarations use singleton addition, hence identity, through the same
+   operation_of classifier. Binary division and cross-sort casts are unchanged. *)
 let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op} =
   let s = f.range in
   if (s = int_s || s = real_s) && not (V.datatype_sort sigma s) && f.domain = [] &&

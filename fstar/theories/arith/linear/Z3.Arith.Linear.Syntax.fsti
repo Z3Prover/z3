@@ -35,11 +35,25 @@ let numeral (e:expr) : option coefficient =
     else None
   | _ -> None
 
+let native_unary_identity (f:func_decl) (args:list expr) : bool =
+  match args with
+  | [x] ->
+    get_sort x = f.range &&
+    ((f.range = int_s &&
+      (application f args int_s "div" op_idiv ||
+       application f args int_s "to_int" op_to_int)) ||
+     (f.range = real_s &&
+      (application f args real_s "/" op_arith_div ||
+       application f args real_s "to_real" op_to_real)))
+  | _ -> false
+
 let operation_of (f:func_decl) (args:list expr) : option operation =
   let s = f.range in
-  if application f args real_s "to_real" op_to_real then
+  if f.domain = [int_s] && application f args real_s "to_real" op_to_real then
     (match args with [a] -> if get_sort a = int_s then Some ToReal else None | _ -> None)
   else if not (numeric_sort s && same_sort s args) then None
+  // Exact native unary identities share the semantics of singleton addition.
+  else if native_unary_identity f args then Some Add
   else if application f args s "+" op_arith_add ||
           (s = int_s && length args = 2 && application f args s "+" op_plus)
   then Some Add
