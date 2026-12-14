@@ -18,7 +18,12 @@ br_status datatype_rewriter::reduce(node_id n, node_id& result) {
         if (is(arg, OP_DT_UPDATE_FIELD)) {
             result = b.mk_app(f, {b.a.arg(arg, 0)}); return BR_REWRITE1;
         }
-        if (!is(arg, OP_DT_CONSTRUCTOR)) return BR_FAILED;
+        if (!is(arg, OP_DT_CONSTRUCTOR)) {
+            if (k != OP_DT_RECOGNISER) return BR_FAILED;
+            auto* canonical = u.get_constructor_is(u.get_recognizer_constructor(f));
+            result = b.mk_app(canonical, {arg});
+            return BR_REWRITE1;
+        }
         result = b.boolean(b.a.get_decl(arg) == u.get_recognizer_constructor(f)); return BR_DONE;
     }
     if (k == OP_DT_ACCESSOR) {

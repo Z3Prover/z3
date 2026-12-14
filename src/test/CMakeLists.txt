@@ -28,6 +28,7 @@ add_executable(test-z3
   arena_certified_expansion.cpp
   arena_certified_finite_set.cpp
   arena_certified_array.cpp
+  arena_certified_datatype.cpp
   ../../arena_unit_tests/native.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
