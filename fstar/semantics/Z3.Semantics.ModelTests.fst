@@ -1614,9 +1614,9 @@ let free_operators ()
    Z3.Semantics.Model): the canonical declarations (exact name, tag 33 / 34, domain
    [Int; Int], range Int, no parameter) have the classes IntDiv and IntMod,
    which give the Euclidean quotient and remainder at a NONZERO divisor (and
-   nothing at zero). Everything that differs from them in the name, the tag,
-   the arity, a sort (a Real division, a sort merely named Int) or a parameter,
-   and the Real division tag at Int, stays a free symbol. *)
+   nothing at zero). Native unary div is separately singleton addition.
+   The mismatching names, tags, n-ary signatures, sorts and parameters below
+   stay free symbols, including the Real division tag at Int. *)
 let int_division_classes ()
   : Lemma (TR.classify sigma (mk "div" 33 [int_s; int_s] int_s []) == TR.IntDiv /\
            TR.classify sigma (mk "mod" 34 [int_s; int_s] int_s []) == TR.IntMod /\
@@ -1626,7 +1626,7 @@ let int_division_classes ()
            TR.classify sigma (mk "div" 33 [int_s; int_s] int_s [1]) == TR.Other /\
            TR.classify sigma (mk "div" 33 [real_s; real_s] real_s []) == TR.Other /\
            TR.classify sigma (mk "div" 33 [int_s; int_s; int_s] int_s []) == TR.Other /\
-           TR.classify sigma (mk "div" 33 [int_s] int_s []) == TR.Other /\
+           TR.classify sigma (mk "div" 33 [int_s] int_s []) == TR.Arith int_s A.Add /\
            TR.classify sigma (mk "mod" 34 [int_s; int_s] real_s []) == TR.Other /\
            TR.classify sigma (mk "div" 33 [BaseSort "Int"; BaseSort "Int"] (BaseSort "Int") []) == TR.Other /\
            TR.classify sigma (mk "div" op_arith_div [int_s; int_s] int_s []) == TR.Other) =
@@ -1638,10 +1638,15 @@ let int_division_classes ()
   assert_norm (TR.classify sigma (mk "div" 33 [int_s; int_s] int_s [1]) == TR.Other);
   assert_norm (TR.classify sigma (mk "div" 33 [real_s; real_s] real_s []) == TR.Other);
   assert_norm (TR.classify sigma (mk "div" 33 [int_s; int_s; int_s] int_s []) == TR.Other);
-  assert_norm (TR.classify sigma (mk "div" 33 [int_s] int_s []) == TR.Other);
+  assert_norm (TR.classify sigma (mk "div" 33 [int_s] int_s []) == TR.Arith int_s A.Add);
   assert_norm (TR.classify sigma (mk "mod" 34 [int_s; int_s] real_s []) == TR.Other);
   assert_norm (TR.classify sigma (mk "div" 33 [BaseSort "Int"; BaseSort "Int"] (BaseSort "Int") []) == TR.Other);
   assert_norm (TR.classify sigma (mk "div" op_arith_div [int_s; int_s] int_s []) == TR.Other)
+
+let unary_idiv_d = mk "div" op_idiv [int_s] int_s []
+let unary_rdiv_d = mk "/" op_arith_div [real_s] real_s []
+let same_sort_to_int_d = mk "to_int" op_to_int [int_s] int_s []
+let same_sort_to_real_d = mk "to_real" op_to_real [real_s] real_s []
 
 let int_signed_remainder_classes ()
   : Lemma (TR.classify sigma (mk "rem" op_rem [int_s; int_s] int_s []) == TR.IntRem /\
@@ -1829,6 +1834,33 @@ let bv (#u:TR.uninterpreted) (b:bool) : TR.tvalue u sch bool_sort = TR.boolean #
 let iv (#u:TR.uninterpreted) (n:int) : TR.tvalue u sch int_s = TR.make #u #sigma int_s n
 let rv (#u:TR.uninterpreted) (x:real) : TR.tvalue u sch real_s = TR.make #u #sigma real_s x
 
+let native_int_identity (u:TR.uninterpreted) (i:model u)
+                        (f:func_decl{f == unary_idiv_d \/ f == same_sort_to_int_d}) (x:int)
+  : Lemma (int_v (i.V.application f [iv #u x]) == x) =
+  assert_norm (TR.classify sigma unary_idiv_d == TR.Arith int_s A.Add);
+  assert_norm (TR.classify sigma same_sort_to_int_d == TR.Arith int_s A.Add);
+  TR.law_int_nary i f A.Add [iv #u x]
+
+let native_real_identity (u:TR.uninterpreted) (i:model u)
+                         (f:func_decl{f == unary_rdiv_d \/ f == same_sort_to_real_d}) (x:real)
+  : Lemma (real_v (i.V.application f [rv #u x]) == x) =
+  assert_norm (TR.classify sigma unary_rdiv_d == TR.Arith real_s A.Add);
+  assert_norm (TR.classify sigma same_sort_to_real_d == TR.Arith real_s A.Add);
+  TR.law_real_nary i f A.Add [rv #u x]
+
+let native_identities_standard (u:TR.uninterpreted) (uf:TR.symbols u sch) (x:int) (r:real)
+  : Lemma (let i = TR.standard u sch uf in
+           TR.root_model u sch i /\
+           int_v (i.V.application unary_idiv_d [iv #u x]) == x /\
+           int_v (i.V.application same_sort_to_int_d [iv #u x]) == x /\
+           real_v (i.V.application unary_rdiv_d [rv #u r]) == r /\
+           real_v (i.V.application same_sort_to_real_d [rv #u r]) == r) =
+  TR.lemma_standard_root u sch uf;
+  native_int_identity u (TR.standard u sch uf) unary_idiv_d x;
+  native_int_identity u (TR.standard u sch uf) same_sort_to_int_d x;
+  native_real_identity u (TR.standard u sch uf) unary_rdiv_d r;
+  native_real_identity u (TR.standard u sch uf) same_sort_to_real_d r
+
 (* --- M1. Nullary + and * are the empty sum and empty product ------------- *)
 (* A deliberate change of the root class (it was a free choice before): it   *)
 (* matches Z3.Arith.Integer.Semantics's runtime classification, and Z3 never emits a    *)
@@ -2008,6 +2040,7 @@ let nary_int_classes ()
 
 let nary_int_add1 (u:TR.uninterpreted) (i:model u) (x:int)
   : Lemma (int_v (i.V.application add1_d [iv #u x]) == x) =
+  assert_norm (TR.isum (TR.ints sch add1_d.domain [iv #u x]) == x);
   nary_int_classes ();
   TR.law_int_nary i add1_d A.Add [iv #u x]
 

@@ -632,18 +632,6 @@ add_controls({
     9279: ("signed_remainder_parameterized_modulo_refusal", 1),
     9280: ("signed_remainder_changed_divisor_refusal", 1),
     9281: ("signed_remainder_changed_numerator_refusal", 1),
-    9500: ("field_negation_coefficient", 0),
-    9501: ("field_negated_coefficient", 0),
-    9502: ("field_double_negation", 0),
-    9503: ("field_negated_literal", 0),
-    9504: ("field_unchanged_negation_refusal", 1),
-    9505: ("field_wrong_coefficient_refusal", 1),
-    9506: ("field_wrong_atom_refusal", 1),
-    9507: ("field_wrong_modulus_refusal", 1),
-    9508: ("field_untagged_negation_refusal", 1),
-    9509: ("field_parameterized_negation_refusal", 1),
-    9510: ("field_noncanonical_numeral_refusal", 1),
-    9511: ("field_open_term_refusal", 1),
     9300: ("signed_remainder_native_unary_minus", 0),
     9301: ("signed_remainder_symbolic_unary_lowering", 0),
     9302: ("signed_remainder_symbolic_product_lowering", 0),
@@ -686,6 +674,58 @@ add_controls({
     9341: ("indexed_divisibility_wrong_modulo_tag_refusal", 1),
     9342: ("indexed_divisibility_negative_divisor_refusal", 1),
     9343: ("indexed_divisibility_out_of_range_index_refusal", 1),
+    9360: ("native_unary_integer_division", 0),
+    9361: ("native_unary_real_division", 0),
+    9362: ("native_same_sort_to_real", 0),
+    9363: ("native_same_sort_to_int", 0),
+    9364: ("native_unary_integer_division_reverse", 0),
+    9365: ("native_unary_real_division_reverse", 0),
+    9366: ("native_same_sort_to_real_reverse", 0),
+    9367: ("native_same_sort_to_int_reverse", 0),
+    9368: ("native_unary_integer_division_context", 0),
+    9369: ("native_unary_real_division_context", 0),
+    9370: ("native_same_sort_to_real_context", 0),
+    9371: ("native_same_sort_to_int_context", 0),
+    9372: ("native_unary_integer_division_untagged_refusal", 1),
+    9373: ("native_unary_real_division_untagged_refusal", 1),
+    9374: ("native_same_sort_to_real_untagged_refusal", 1),
+    9375: ("native_same_sort_to_int_untagged_refusal", 1),
+    9376: ("native_unary_integer_division_parameter_refusal", 1),
+    9377: ("native_unary_real_division_parameter_refusal", 1),
+    9378: ("native_same_sort_to_real_parameter_refusal", 1),
+    9379: ("native_same_sort_to_int_parameter_refusal", 1),
+    9380: ("native_unary_integer_division_wrong_tag_refusal", 1),
+    9381: ("native_unary_real_division_wrong_tag_refusal", 1),
+    9382: ("native_same_sort_to_real_wrong_tag_refusal", 1),
+    9383: ("native_same_sort_to_int_wrong_tag_refusal", 1),
+    9384: ("native_unary_integer_division_wrong_name_refusal", 1),
+    9385: ("native_unary_real_division_wrong_name_refusal", 1),
+    9386: ("native_same_sort_to_real_wrong_name_refusal", 1),
+    9387: ("native_same_sort_to_int_wrong_name_refusal", 1),
+    9388: ("native_unary_integer_division_changed_operand_refusal", 1),
+    9389: ("native_unary_real_division_changed_operand_refusal", 1),
+    9390: ("native_same_sort_to_real_changed_operand_refusal", 1),
+    9391: ("native_same_sort_to_int_changed_operand_refusal", 1),
+    9392: ("native_unary_integer_division_nullary_refusal", 1),
+    9393: ("native_unary_real_division_nullary_refusal", 1),
+    9394: ("native_same_sort_to_real_nullary_refusal", 1),
+    9395: ("native_same_sort_to_int_nullary_refusal", 1),
+    9396: ("native_unary_integer_division_binary_refusal", 1),
+    9397: ("native_unary_real_division_binary_refusal", 1),
+    9398: ("native_same_sort_to_real_binary_refusal", 1),
+    9399: ("native_same_sort_to_int_binary_refusal", 1),
+    9500: ("field_negation_coefficient", 0),
+    9501: ("field_negated_coefficient", 0),
+    9502: ("field_double_negation", 0),
+    9503: ("field_negated_literal", 0),
+    9504: ("field_unchanged_negation_refusal", 1),
+    9505: ("field_wrong_coefficient_refusal", 1),
+    9506: ("field_wrong_atom_refusal", 1),
+    9507: ("field_wrong_modulus_refusal", 1),
+    9508: ("field_untagged_negation_refusal", 1),
+    9509: ("field_parameterized_negation_refusal", 1),
+    9510: ("field_noncanonical_numeral_refusal", 1),
+    9511: ("field_open_term_refusal", 1),
 })
 add_controls({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 add_controls({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -708,6 +748,18 @@ FINITE_SET_CONTROLS = {
     7005: ("finite_set_wrong_advertised_root", 4294967295),
     7006: ("finite_set_disconnected_transitivity", 4294967295),
     7007: ("finite_set_shared_pending_occurrences", 2),
+    7008: ("finite_set_range_cardinality", 0),
+    7009: ("finite_set_map_singleton", 0),
+    7010: ("finite_set_filter_singleton", 0),
+    7011: ("finite_set_wrong_cardinality", 1),
+    7012: ("finite_set_map_intersection_refusal", 1),
+    7013: ("finite_set_filter_without_guard_refusal", 1),
+    7014: ("finite_set_opaque_range_refusal", 1),
+    7015: ("finite_set_parameterized_range_refusal", 1),
+    7016: ("finite_set_wrong_predicate_signature", 1),
+    7017: ("finite_set_extended_wrong_root", 4294967295),
+    7018: ("finite_set_extended_disconnected_transitivity", 4294967295),
+    7019: ("finite_set_extended_shared_pending_occurrences", 2),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -756,6 +808,15 @@ ARRAY_CONTROLS = {
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582)}
+ARRAY_PRIMITIVE_CONTROLS = {
+    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
+    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
+    13200: ("array_wrong_advertised_root", 4294967295),
+    13201: ("array_disconnected_transitivity", 4294967295),
+    13202: ("array_shared_pending_occurrences", 2),
+}
+ARRAY_CONTROLS.update(ARRAY_PRIMITIVE_CONTROLS)
+add_controls(ARRAY_PRIMITIVE_CONTROLS)
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -962,10 +1023,18 @@ def extract(args):
 
 
 def command(args, *, cwd=None, log=None):
+    started_at = datetime.now(timezone.utc).isoformat()
+    start = time.perf_counter()
     result = subprocess.run([str(x) for x in args], cwd=cwd, text=True, encoding="utf-8",
                             errors="replace", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    seconds = time.perf_counter() - start
     if log:
-        Path(log).write_text(result.stdout, encoding="utf-8")
+        log = Path(log)
+        log.write_text(result.stdout, encoding="utf-8")
+        log.with_name(log.name + ".timing.json").write_text(json.dumps({
+            "program": Path(str(args[0])).name, "started_at": started_at,
+            "seconds": seconds, "returncode": result.returncode,
+        }, indent=2) + "\n", encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"Command failed ({result.returncode}): {' '.join(map(str, args))}\n{result.stdout[-6000:]}")
     return result.stdout
@@ -1004,9 +1073,11 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
+            "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/array/Z3.Array.PrimitiveDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst",
@@ -1147,6 +1218,8 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaArrayPrimitiveTests.fst", "array-primitive-verification.log", []),
+        (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1194,6 +1267,9 @@ def pulse(args):
             (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
+        if family == "array":
+            checks.insert(1, (HERE / "ArenaArrayPrimitiveTests.fst",
+                              "array-primitive-verification.log", []))
         if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
@@ -1206,7 +1282,9 @@ def pulse(args):
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],
             log=output / "extraction.log")
     library = Path(command([args.fstar, "--locate_lib"]).strip()) / "ulib/c"
-    command([args.cc, "-std=c11", "-O2", "-fPIC", "-shared", "-DCHERRY_DEBUG",
+    compiler_flags = ["-std=c11", "-O1", "-foptimize-sibling-calls",
+                      "-fPIC", "-shared", "-DCHERRY_DEBUG"]
+    command([args.cc, *compiler_flags,
              "-I", library, "-I", generated, generated / "ArenaCases.c", library / "cherry.c",
              "-lm", "-o", output / "replay.so"], log=output / "compile.log")
     data.update(replay_sha256=sha256(output / "replay.so"))
@@ -1235,6 +1313,7 @@ def pulse(args):
         item["pulse"] = "ACCEPT" if pending == 0 else "PARTIAL" if pending < 4294967294 else "REJECT"
     data.update(provenance,
                 compiler=command([args.cc, "--version"]).splitlines()[0],
+                compiler_flags=compiler_flags,
                 verification_seconds=verification_seconds, replay_sha256=sha256(output / "replay.so"),
                 platform=platform.platform(), repeat=args.repeat, controls=controls,
                 pulse_timestamp=datetime.now(timezone.utc).isoformat(),
@@ -1329,6 +1408,14 @@ def update_scoped(args):
               "The native AST/proof transport and extraction/compiler remain trust boundaries. "
               "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
               "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
+    notes += ["Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, "
+              "Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. "
+              "Native range/size/map/filter tags come from checked finite-set declarations, "
+              "not names. Its theorem interprets primitive integer arithmetic, array "
+              "application, image/filter membership and finite-set cardinality. A fresh-insertion "
+              "interval proof plus extensional membership establishes size; the range-length "
+              "formula is not assumed. Images of intersection/difference, unsupported carriers "
+              "and malformed functions remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "finite-field" for entry in mixed["scoped_replays"]):
         notes += ["Finite-field replay preserves structural prime moduli and plugin-derived "
                   "arithmetic/literal tags. The proved checker enumerates every valuation over "
@@ -1354,6 +1441,13 @@ def update_scoped(args):
                   "laws. The checker bounds each endpoint to 128 expression nodes. Opaque "
                   "map/as-array operators, other carriers, malformed declarations and "
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
+        notes += ["The additional primitive array engine checks one-dimensional Int-indexed, Int-valued arrays "
+                  "with concrete primitive select/store/constant, Int equality, array extensional "
+                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
+                  "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
+                  "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
+                  "Other element/index sorts and broader array operations remain outside this engine. "
+                  "Producer certification flags and unrelated replay measurements are preserved.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")

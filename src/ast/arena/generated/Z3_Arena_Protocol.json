@@ -1,6 +1,6 @@
 {
   "fstar_version": "F* 2026.12.06\nplatform=Windows_x64\nsystem=Win32\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
-  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode 382be970133891000757c336976803db076b802f",
+  "solver_version": "Z3 version 5.5.0 - 64 bit - build hashcode 159a6ecf41cdee36fdd60ab5de41ed6ac9ff5c7c",
   "files": {
     "fstar/glue/arena/Z3.Arena.Protocol.fsti": "3650e20bd0b9fd5a48457b5ad1fc1f4b4c4e3c6fc846b45609ea09709e071040",
     "fstar/glue/arena/Z3.Arena.Protocol.fst": "9e74f0484f95edb884f2c6eabaf4db0026ab8c11b99c7c60f74000c998c86873",

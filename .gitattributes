@@ -13,6 +13,12 @@ src/api/dotnet/Properties/AssemblyInfo.cs text eol=crlf
 .github/workflows/*.lock.yml linguist-generated=true
 
 # Preserve the exact bytes hashed by certified arena provenance.
+arena_unit_tests/*.fst text eol=lf
+arena_unit_tests/*.py text eol=lf
+arena_unit_tests/*.cpp text eol=lf
+arena_unit_tests/*.h text eol=lf
+fstar/**/*.fst text eol=lf
+fstar/**/*.fsti text eol=lf
 fstar/Z3Arena*.fst -text whitespace=cr-at-eol,-blank-at-eof
 fstar/glue/arena/**/*.fst text eol=lf
 fstar/glue/arena/**/*.fsti text eol=lf

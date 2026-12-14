@@ -5,6 +5,7 @@ open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Proof.Semantics
 module F = Z3.Array.RewriteDispatch
+module Primitive = ArenaArrayPrimitiveTests
 module R = Z3.Proof.Clause
 module I = FStar.UInt32
 
@@ -91,6 +92,6 @@ fn run (index:I.t)
       let y = App F.choose_decl [R.mk_eq_expr i i; v; F.read a j];
       ArenaReplay.check (Rewrite x y) x y
     }
-    _ -> { 4294967295ul }
+    _ -> { Primitive.run index }
   }
 }

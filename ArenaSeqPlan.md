@@ -412,6 +412,26 @@ checks follow the refresh. Keep this merge local until the next qualifying
 milestone push; the next round starts only after the cooldown and a fresh arena
 fetch/integration.
 
+### Pre-Seq-16 integration receipt
+
+The next required pull integrates arena `d8084dceb` into `a8a915dee`.
+Complete matching replay passes **630 ACCEPT / 511 PARTIAL / 4 unsupported**
+with no ACCEPT losses or pending-count increases against either parent.
+Seq/regex remains **137/418**: inherited arithmetic/finite-set improvements
+do not count toward Seq-16's ten-rule publication threshold.
+
+The complete **60-source producer closure**, real regeneration, **80**
+producer/source hashes, **305 production sources**, **40 fixtures**,
+**1,582 compiled controls**, **2,779 artifact/runtime tests**, eight-worker
+native build and five affected native suites pass. Both parents' **102**
+frozen historical entries and external columns are retained, with a separate
+matching integration frame in SVG/GIF/HTML. All **70 reporting/provenance
+checks** pass, with four optional skips; pinned SMT/Python/help smokes pass.
+Production verification takes **811.23 seconds**; fixture
+verification takes **525.39 seconds**. Byte-equivalent LF formatting precedes
+the matching campaign, not a change to proof semantics or resource limits.
+Keep this integration local until the next qualifying milestone push.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |
