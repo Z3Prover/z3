@@ -76,6 +76,7 @@ open Z3.Proof.Semantics
 module L = FStar.List.Tot
 module Arithmetic = Z3.Arith.RewriteDispatch
 module BitVector = Z3.Bv.RewriteDispatch
+module BvRewrite = Z3.Checker.BvRewrite
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sequence = Z3.Seq.RewriteDispatch
@@ -117,7 +118,7 @@ fn check_bitvector_rewrite (source target:expr)
   returns accepted:bool
   ensures pure (accepted == BitVector.check source target)
 {
-  BitVector.check source target
+  BvRewrite.check_bitvector_rewrite source target
 }
 
 (* ----------------------------------------------------------------- *)
