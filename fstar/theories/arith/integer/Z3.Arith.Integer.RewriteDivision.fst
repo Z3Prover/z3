@@ -8,6 +8,7 @@ module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
 module RM = Z3.Arith.Integer.RewriteModular
+module RQ = Z3.Arith.Integer.RewriteQuotient
 module M = FStar.Math.Lemmas
 module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
@@ -182,7 +183,8 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if RM.check a b then RM.lemma_check s bc model other a b
+  if RQ.check a b then RQ.lemma_check s bc model other a b
+  else if RM.check a b then RM.lemma_check s bc model other a b
   else if leaf a b || guarded_self a b || guarded_idempotent a b
   then lemma_forward s bc model other a b
   else lemma_forward s bc model other b a

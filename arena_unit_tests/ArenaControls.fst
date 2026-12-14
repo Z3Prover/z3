@@ -24,6 +24,7 @@ module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
 module A = ArenaArithTests
+module Quotient = ArenaQuotientTests
 module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
 module Sequence = ArenaSequenceTests
@@ -1555,6 +1556,9 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9160 && I.v index < 9177) {
         let a, b = A.modular_congruence_pair (I.v index - 9160);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9180 && I.v index < 9196) {
+        let a, b = Quotient.pair (I.v index - 9180);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;

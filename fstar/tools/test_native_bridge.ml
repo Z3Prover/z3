@@ -1338,6 +1338,42 @@ let arithmetic_modular_normalization_transport () =
     "changed conditional guard", "(mod x (ite c 3 5))", "(ite other (mod x 3) (mod x 5))"
   ]
 
+let arithmetic_quotient_normalization_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected) ("native quotient normalization mismatch: " ^ name);
+      require (accepted b a = expected) ("native reverse quotient normalization mismatch: " ^ name)
+    | _ -> failwith ("expected a native quotient equality: " ^ name) in
+  List.iter (check true) [
+    "constant extraction", "(div (+ x 7) 3)", "(+ 2 (div (+ x 1) 3))";
+    "symbolic extraction", "(div (+ (* 6 x) y) 3)", "(+ (* 2 x) (div y 3))";
+    "negative extraction", "(div (+ (* 6 x) y) -3)", "(+ (* -2 x) (div y -3))";
+    "positive common factor", "(div (* 6 x) 9)", "(div (* 2 x) 3)";
+    "polynomial common factor", "(div (+ (* 6 x) 12) 9)", "(div (+ (* 2 x) 4) 3)";
+    "right extraction", "(div (+ (* 6 x) y) 3)", "(+ (div y 3) (* 2 x))";
+    "negative constant extraction", "(div (+ x 7) -3)", "(+ -2 (div (+ x 1) -3))";
+    "negative common factor", "(div (* 6 x) -9)", "(div (* 2 x) -3)"
+  ];
+  List.iter (check false) [
+    "zero extraction", "(div (+ x 1) 0)", "(+ 2 (div (+ x 1) 0))";
+    "wrong factor", "(div (+ (* 6 x) y) 3)", "(+ (* 3 x) (div y 3))";
+    "changed residual divisor", "(div (+ (* 6 x) y) 3)", "(+ (* 2 x) (div y 5))";
+    "wrong reduced numerator", "(div (* 6 x) 9)", "(div (* 3 x) 3)";
+    "wrong reduced divisor", "(div (* 6 x) 9)", "(div (* 2 x) 2)";
+    "zero scaling", "(div (* 0 x) 0)", "(div x 0)"
+  ]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4399,6 +4435,7 @@ let () =
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
      "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
      "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
+     "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;

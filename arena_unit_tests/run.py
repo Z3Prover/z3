@@ -548,6 +548,22 @@ CONTROLS.update({
     9174: ("modular_conditional_changed_guard_refusal", 1),
     9175: ("modular_nested_parameterized_operator_refusal", 1),
     9176: ("modular_nested_product_right", 0),
+    9180: ("quotient_constant_extraction", 0),
+    9181: ("quotient_symbolic_extraction", 0),
+    9182: ("quotient_negative_divisor_extraction", 0),
+    9183: ("quotient_positive_common_factor", 0),
+    9184: ("quotient_polynomial_common_factor", 0),
+    9185: ("quotient_extraction_right_operand", 0),
+    9186: ("quotient_negative_constant_extraction", 0),
+    9187: ("quotient_negative_divisor_common_factor", 0),
+    9188: ("quotient_zero_divisor_extraction_refusal", 1),
+    9189: ("quotient_wrong_extracted_factor_refusal", 1),
+    9190: ("quotient_changed_residual_divisor_refusal", 1),
+    9191: ("quotient_wrong_reduced_numerator_refusal", 1),
+    9192: ("quotient_wrong_reduced_divisor_refusal", 1),
+    9193: ("quotient_zero_divisor_scaling_refusal", 1),
+    9194: ("quotient_untagged_operator_refusal", 1),
+    9195: ("quotient_parameterized_addition_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -887,7 +903,10 @@ def pulse(args):
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteModularTests.fst", "modular-verification.log", []),
+        (ROOT / "fstar" / "theories" / "arith" / "integer" /
+         "Z3.Arith.Integer.RewriteQuotientTests.fst", "quotient-math-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
+        (HERE / "ArenaQuotientTests.fst", "quotient-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvEqualityTests.fst", "bv-equality-verification.log", []),
         (HERE / "ArenaBvUnsignedSplitTests.fst", "bv-unsigned-split-verification.log", []),
         (HERE / "ArenaBvPowerOfTwoTests.fst", "bv-power-verification.log", []),
