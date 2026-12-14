@@ -295,6 +295,11 @@ class ArrayScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(549, 555)) | set(range(558, 563)) | {574, 575}
 
 
+class PbScopedAcceptance(ScopedAcceptance):
+    family = "pseudo-boolean"
+    row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
+
+
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
     row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}

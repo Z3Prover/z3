@@ -10,6 +10,43 @@ its evidence and intentionally partial matrix coverage are tracked in the
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
+## Twenty integer PB proof closures
+
+**Measured outcome (2026-12-14T21:22:12Z):** rows **1092-1100 and
+1102-1112** changed from PARTIAL to **ACCEPT 0** on their actual native
+proof DAGs. The mixed snapshot is **615 ACCEPT / 526 PARTIAL / 4 unsupported**
+across **96 historical rounds**. The incoming 595-ACCEPT full campaign and
+all 95 preceding round records are retained; only these twenty rows are new
+measurements. All 1,125 unselected case dictionaries and producer flags remain
+unchanged.
+
+`Z3.PseudoBoolean.RewriteDispatch` interprets integer weighted sums,
+cardinalities and Boolean connectors. A proved Shannon compiler reduces
+integer threshold/equality constraints to the existing exhaustive Boolean
+truth-table theorem. Opaque Boolean atoms have arbitrary interpretations;
+no rewrite-law axiom or runtime solver query is used. Native transport checks
+plugin identity, exact integer coefficients/thresholds and Boolean signatures.
+The checker requires closed scope, at most three independent atoms, four
+arguments per weighted constraint, depth four and 64 combined AST nodes.
+Rational-coefficient row **1101** remains PARTIAL.
+
+All **69 PB controls** pass, including both directions, malformed declarations,
+unsupported signatures, resource boundaries and malformed proof graphs.
+The complete **297-source production closure** passed with 32 workers in
+**213.41 s**. The corrected PB interface, implementation, replay entry point
+and control fixture also pass with fresh solvers at unscaled resource limits;
+the new semantic proofs retain local resource limit 10. The shared entry point
+passes **1,530 compiled controls** after checking its **35-module fixture
+closure**. All **407** attested harness, proof, producer and artifact files
+match staged Git bytes, including all 78 producer/artifact hashes.
+
+The thirteen previously accepted Int-array rows were separately replayed:
+all remain ACCEPT 0, and all **67 array controls** pass. These are regressions,
+not additional gains. The affected native array, finite-set and expansion
+suites, rebuilt CLI and Python binding smoke tests pass. Historical BV
+div0/XNOR profiles, raw-arity blockers and array carrier/binder boundaries
+remain unchanged.
+
 
 
 
@@ -92,7 +129,28 @@ new proven scoped checker. The narrower equality checker's independent
 
 
 
+The metadata-gated native build completed all 19 steps, and seven affected
+native suites passed in 0.23 s. The complete 295-source production closure
+passed in 193.03 s; an additional complete 231-source theory/test closure
+(34 sources outside production) passed in 1281.53 s. All 42 static/theory
+fixtures passed, with the subsequently corrected main fixture reverified.
+The fresh 1145-row replay passed in 376.51 s with **595 ACCEPT, 546 PARTIAL,
+4 unsupported, and zero REJECT**: 45 more ACCEPTs than the preceding full
+integration campaign. All 2595 runtime/harness tests passed with 4 skips.
+Independent compiled controls passed all 1394 main, 25 finite-field,
+8 finite-set, 191 BV and 16 array checks, totaling **1634 controls**.
+Round 93 preserves all 92 previous measured round records unchanged.
 
+Two explicit modular-idempotence proof steps fixed the finite-field
+`lemma_difference_sem` timeout: 92.975 s before timing out, versus a fresh
+isolated successful verification in 1.826 s, followed by the complete
+production gate. This is not a successful-before speed comparison.
+Contracts, applicability guards and production resource limits are unchanged.
+Main control registration now rejects overlapping IDs atomically; BV, field
+and sequence controls retain disjoint IDs. Runtime concat boundary fixtures
+now check acceptance at 4096 bits and rejection at 4097 bits, matching the
+new proven scoped checker. The narrower equality checker's independent
+257-bit rejection test remains intact.
 
 **2026-12-14 third four-branch integration (`e5bafc831`).** This round
 integrates `arena1` at `50395a2a6`, `arena2` at `eaf9564e8`, `arena3` at
@@ -720,6 +778,11 @@ Bit-vector scoped replay verifies the selected native DAGs with the same structu
 Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
 
 Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays with concrete primitive select/store/constant, Int equality, array extensional equality and integer ITE semantics. Opaque terms have arbitrary interpretations; no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, a combined 512-node budget and a 64-store shadow-search limit fail closed. Other element/index sorts and broader array operations remain outside this engine. Producer certification flags and unrelated replay measurements are preserved.
+**`arena3: twenty integer PB proof closures`**: 20 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-boolean); replayed 2026-12-14T21:22:12.359608+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
 
 <!-- arena-scoped-acceptance:end -->
 

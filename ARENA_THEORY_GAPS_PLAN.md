@@ -34,6 +34,40 @@ Skipped busy ticks never advance the alternation; advance only after a pushed
 milestone's CoZ3 publication is verified. Stop only when both producer gaps and
 improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 
+## arena3 proof-acceptance checkpoint
+
+This checker stream follows the current `arena3` branch instructions, not the
+older `arena1` producer-stream publication steps below. Share at most 32
+workers across builds and tests. Batch at least ten genuine new closures before
+expensive validation, push milestones only to `arena3`, then immediately pull
+`origin arena`. Keep the five-minute arena monitor active.
+
+1. **Validated: twenty integer PB closures.** Rows 1092-1100 and 1102-1112
+   now pass actual native proof-DAG replay. Integer-sum semantics and a proved
+   Shannon compiler feed the exhaustive Boolean checker. All 69 scoped and
+   1,530 merged controls pass, together with the 297-source production closure
+   and fresh unscaled PB proof/client checks. Retain the incoming full campaign,
+   all 95 earlier rounds and all 1,125 unselected cases. The new mixed snapshot
+   is 615 ACCEPT / 526 PARTIAL / 4 unsupported; producer flags are unchanged.
+2. **Next candidate: thirteen array-map/as-array/set closures.** Assess rows
+   555, 556 and 563-573 against their exact native DAGs. Carry mapped-function
+   identity and complete signatures faithfully, define pointwise Boolean
+   array/set semantics, and prove any required lambda/binder substitution.
+   Do not relabel opaque mapped calls or extend Int-only claims to other
+   carriers. Reach ten valid closures before replay; combine independent
+   eligible obligations if some candidate rows require a larger proof boundary.
+3. **Then: finite/default array equality and binder obligations.** Rows
+   576-581 need checked finite-domain/default reasoning and capture-aware
+   substitution. Combine these six with a compatible unfinished batch rather
+   than lowering the ten-gain threshold or counting old array closures again.
+4. **Retain explicit semantic blockers.** Rational PB row 1101 needs faithful
+   rational transport and exact denominator/inequality reasoning. BV rows
+   341/342 need a resolved odd-arity XNOR interpretation; 517/520/524/526/527
+   retain their configurable legacy-div0 boundary. Unsupported rows
+   196/288/296/340 need genuine native arities or an explicit representation
+   change, not checker acceptance of nonexistent ASTs. Keep these out of gain
+   counts until their independent obligations are established.
+
 ## Ordered milestones
 
 | Milestone | Minimum improvements | Work and proof boundary |
