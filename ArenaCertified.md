@@ -2758,7 +2758,7 @@ publish a measured coverage gain.
 | Continuation checkpoint | Remaining families / evidence boundary | Status |
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
-| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Floor/`is_int` transport, inhabited primitive models and bounded dispatch verified; rows 205-213 ACCEPT in focused replay. Identity casts, absolute values, predicate bridges and foreign-importer transport remain; see the checkpoint below. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Floor/`is_int` transport, inhabited primitive models and bounded dispatch verified; rows 205-213 ACCEPT in focused replay. Actual OCaml/Cherry cast transport and native refutations pass. Identity casts, absolute values and predicate bridges remain; see the checkpoints below. |
 | C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Sign core and typed polynomial-bound checker verified, including the 63-source proof/regression closure; kernel dispatch and measured replay remain. No new replay acceptance claim. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
@@ -2860,9 +2860,9 @@ base `026046704` plus the C2 changes, with checker, harness, native binary,
 replay library and per-proof hashes. Production verification uses 16
 dependency-aware workers and the pinned Linux F*/checkout-Z3 toolchain.
 This is selected-row evidence, not a new complete campaign: historical
-matrix counts and visualization measurements remain unchanged. The general
-OCaml/Cherry foreign importers still need the new cast mappings; this
-checkpoint's transport evidence is the arena matrix exporter.
+matrix counts and visualization measurements remain unchanged. That
+checkpoint's transport evidence is the arena matrix exporter; the subsequent
+foreign-importer checkpoint below extends it to OCaml and Cherry.
 
 After merging the concurrent sequence producers and Lean report columns at
 `781c0a92e`, the native build and `arena_certified_expansion` pass; all twelve
@@ -2874,6 +2874,43 @@ all 16 tests. All 44 generated-provenance input hashes match; two unchanged
 sequence proof files required restoring their verified LF checkout bytes.
 Neither generated code nor its recorded hashes were edited. The original
 archive stays pinned to its original source scope.
+
+After the concurrent regex merge at `a1690680c`, a fresh replay in
+`build\arena_arith_cast_regex_merged\results.json` verifies **231 production
+sources**, **19 fixture modules** and all **393 runtime controls**. The twelve
+native cast cases retain **ten ACCEPTs and two PARTIALs**, with byte-identical
+proof artifact sets. Source/artifact digests and every control outcome were
+validated against the merged checkout. All **53 generated-provenance input
+hashes** match; six unchanged sequence/regex files required restoring their
+verified LF bytes. No generated code or provenance hash was edited.
+
+The **C2 foreign-importer checkpoint** appends native `ToInt`/`IsInt`
+constructors without renumbering existing cases and preserves the canonical
+tags, names, Real domain, result sorts and empty parameters in both backends.
+Unexpected declaration parameters downgrade the operation to opaque; genuine
+same-name uninterpreted functions remain opaque. The native marshaller's
+complete **87-source** proof closure passes. Real Cherry extraction, strict
+C++ compilation and native regressions pass after the **193-source** backend
+closure. Real OCaml extraction passes after its **260-source** production
+closure; its checker and native test executable compile and link against this
+checkout's static Z3 and official OCaml bindings.
+
+Both backends certify solver-generated refutations of the incorrect negative
+floor `to_int(-1/2) = 0` and `is_int(1/2)`. The OCaml named-test run passes
+`arithmetic-cast-transport`, `structured-sort-identity`,
+`exact-native-numerals`, `malformed-foreign-certificate`,
+`erased-refinement-runtime-guards`, `proof-callback-exceptions` and
+`proof-callback-ownership`. Named selection preserves the default full runner
+and fails for unknown test names. The build list now includes its missing
+reachable computational dependencies, but not the ghost-only floor module.
+The attempted full OCaml run still encounters an unrelated readable-diagnostic
+format expectation; the separately attempted `identity-and-binders` case
+expects rotate declarations to remain opaque although the importer now tags
+them. Neither unrelated expectation was changed or counted as passing.
+Evidence is recorded in the `foreign-*-verification.log`,
+`foreign-cherry-build.log` and `foreign-ocaml-*.log` files under the merged
+archive directory. This is native transport/refutation evidence, not a new
+complete matrix measurement or a claim that the remaining C2 rows are closed.
 
 The independent **C3 sign-core checkpoint** adds
 `fstar\theories\arith\Z3.Arith.RewriteSign.fsti/.fst`. It proves

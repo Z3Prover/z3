@@ -1001,6 +1001,67 @@ bool native_word_definitions(z3::context& context, z3::expr const& proof) {
     }
     return true;
 }
+
+bool native_arithmetic_casts(z3::context& context, z3::expr const& proof) {
+    auto real = context.real_sort();
+    auto x = context.real_const("cast-x");
+    z3::expr floor(context, Z3_mk_real2int(context, x));
+    z3::expr integral(context, Z3_mk_is_int(context, x));
+    auto opaque_floor = context.function("to_int", real, context.int_sort())(x);
+    auto opaque_integral = context.function("is_int", real, context.bool_sort())(x);
+    std::vector<std::pair<z3::expr, unsigned>> values{
+        {floor, 35}, {integral, 36}, {opaque_floor, 0}, {opaque_integral, 0}
+    };
+    for (auto const& [value, tag] : values) {
+        auto inputs = list<Prims_list__ast_Cons_s>({value});
+        auto marshaled = Z3_Native_Cherry_marshal(inputs, proof);
+        checker_drop_asts(inputs);
+        auto const& doc = *reinterpret_cast<Z3_Document_Syntax_document_Mk_document_s const*>(marshaled.document);
+        auto expression = reinterpret_cast<Prims_list__expr_Cons_s*>(doc.assertions)->hd;
+        auto const& decl = reinterpret_cast<Z3_Ast_Syntax_expr_App_s const*>(expression)->decl;
+        std::vector<std::string> domain;
+        each<Prims_list__sort_Cons_s>(decl.domain,
+            [&](auto sort) { domain.push_back(sort_shape(sort, 8)); });
+        bool ok = (tag ? decl.interp.tag == FSTAR_PERVASIVES_NATIVE_SOME__INT &&
+                         cherry_int_eq(decl.interp.val.Some, z(tag)) &&
+                         checker::text(decl.decl_name) == value.decl().name().str() :
+                         decl.interp.tag == FSTAR_PERVASIVES_NATIVE_NONE__INT) &&
+            domain == std::vector<std::string>{"Real"} &&
+            length<Prims_list__int_Cons_s>(decl.int_params) == 0 &&
+            sort_shape(decl.range, 8) == (value.is_int() ? "Int" : "Bool");
+        checker_drop_marshaled(marshaled);
+        if (!ok) {
+            std::cerr << "native arithmetic cast metadata failed: " << value << '\n';
+            return false;
+        }
+    }
+    for (auto source : {
+             "(assert (= (to_int (- (/ 1.0 2.0))) 0))",
+             "(assert (is_int (/ 1.0 2.0)))"}) {
+        z3::solver solver(context);
+        auto assertions = context.parse_string(source);
+        solver.add(assertions);
+        if (solver.check() != z3::unsat)
+            return false;
+        auto cast_proof = solver.proof();
+        std::vector<Z3_ast> native;
+        for (unsigned i = 0; i < assertions.size(); ++i)
+            native.push_back(assertions[i]);
+        auto inputs = list<Prims_list__ast_Cons_s>(native);
+        auto marshaled = Z3_Native_Cherry_marshal(inputs, cast_proof);
+        checker_drop_asts(inputs);
+        auto checked = Z3_Native_Cherry_check(false, marshaled);
+        bool ok = checked.tag == FSTAR_PERVASIVES_NATIVE_SOME__INT &&
+            cherry_int_eq(checked.val.Some, z(0));
+        checker_drop_result(checked);
+        checker_drop_marshaled(marshaled);
+        if (!ok) {
+            std::cerr << "native arithmetic cast refutation was not certified: " << source << '\n';
+            return false;
+        }
+    }
+    return true;
+}
 }
 
 int main() {
@@ -1020,7 +1081,8 @@ int main() {
         return 1;
     auto proof = solver.proof();
     checker::NativeSession session(context);
-    if (!structured_native_sorts(context, proof) || !native_word_definitions(context, proof))
+    if (!structured_native_sorts(context, proof) || !native_word_definitions(context, proof) ||
+        !native_arithmetic_casts(context, proof))
         return 1;
     {
         // The native parameter walks of an LP context (Z3.Native.Proof.marshal_parameters and parameter_expressions) at the

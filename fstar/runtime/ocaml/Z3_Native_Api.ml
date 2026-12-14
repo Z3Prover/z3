@@ -14,6 +14,7 @@ type operator =
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
   | Opaque
+  | ToInt | IsInt
 
 type sort_view =
   | Base of string
@@ -165,6 +166,7 @@ let operator = function
   | Z3enums.OP_DIV -> Div | Z3enums.OP_IDIV -> IDiv | Z3enums.OP_MOD -> Mod
   | Z3enums.OP_LE -> Le | Z3enums.OP_LT -> Lt
   | Z3enums.OP_GE -> Ge | Z3enums.OP_GT -> Gt | Z3enums.OP_TO_REAL -> ToReal
+  | Z3enums.OP_TO_INT -> ToInt | Z3enums.OP_IS_INT -> IsInt
   | Z3enums.OP_ANUM -> Rational | Z3enums.OP_BNUM -> BvNumeral
   | Z3enums.OP_FF_NUM -> FfNum | Z3enums.OP_FF_ADD -> FfAdd | Z3enums.OP_FF_MUL -> FfMul
   | Z3enums.OP_FF_NEG -> FfNeg | Z3enums.OP_FF_BITSUM -> FfBitsum
@@ -320,6 +322,8 @@ let view_expression a =
       let id = Z.of_int (Z3native.get_func_decl_id c d) in
       let native_kind = Z3native.get_decl_kind c d in
       let op = operator (Z3enums.decl_kind_of_int native_kind) in
+      let op = if (op = ToInt || op = IsInt) && Z3native.get_decl_num_parameters c d <> 0
+               then Opaque else op in
       let numeral = if op = Rational || op = BvNumeral || op = FfNum
                     then Some (rational (Z3native.get_numeral_string c a))
                     else None in
