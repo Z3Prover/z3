@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">array-a2-11: 524 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-14T16:43:12.371394+00:00; F* replay 2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">accept-array-a1-13: 537 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped array replay 2026-12-14T18:04:08.926356+00:00; other rows retained from 2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 46 (+11/-0) partial | Checker ACCEPT: 524 (+0/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 46 (+0/-0) partial | Checker ACCEPT: 537 (+13/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -16,7 +16,7 @@
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 235/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
-<text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
+<text x="1117" y="206" font-size="12" fill="#94a3b8">F* 14/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
 <text x="22" y="426" font-size="12" fill="#94a3b8">F* 82/418 matching rules checked</text>
 <text x="387" y="407" font-size="15">Floating point and rounding modes</text>
@@ -4132,58 +4132,46 @@ Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="880.74" cy="240.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="549"><title>Row 549: `select(store(a,i,v),i) = v`, including multidimensional indices
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1295.53 302.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1300.53" cy="307.0" r="1" fill="#fb923c"/>
 <path d="M1295.53 297.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1295.53 297.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1295.53" cy="302.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1295.53" cy="302.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="550"><title>Row 550: `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1282.93 305.36l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1287.93" cy="310.36" r="1" fill="#fb923c"/>
 <path d="M1282.93 300.86a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1282.93 300.86a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1282.93" cy="305.36" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1282.93" cy="305.36" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="551"><title>Row 551: Skip a chain of stores at distinct indices
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M1291.08 295.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1296.08" cy="300.61" r="1" fill="#fb923c"/>
 <path d="M1291.08 291.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1291.08 291.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1291.08" cy="295.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1291.08" cy="295.61" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="552"><title>Row 552: Unresolved select/store lowered to an index-equality ITE (expansion guards)
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1298.91 308.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1303.91" cy="313.03" r="1" fill="#fb923c"/>
 <path d="M1298.91 303.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1298.91 303.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1298.91" cy="308.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1298.91" cy="308.03" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="553"><title>Row 553: Expand select/store when indices are arbitrary model values / shared-array heuristics
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1273.65 300.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1278.65" cy="305.5" r="1" fill="#fb923c"/>
 <path d="M1273.65 296.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1273.65 296.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1273.65" cy="300.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1273.65" cy="300.5" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="554"><title>Row 554: `select(const(v),i) = v`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1305.49 296.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1310.49" cy="301.89" r="1" fill="#fb923c"/>
 <path d="M1305.49 292.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1305.49 292.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1305.49 293.69l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1305.49 293.69l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="555"><title>Row 555: `select(map(f,as),i) = f(select(as,i))`
 F*: PARTIAL; producer: partial; pending: 1
@@ -4211,49 +4199,39 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="1311.43" cy="306.06" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="558"><title>Row 558: `store(store(a,i,v),i,w) = store(a,i,w)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1267.7 306.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1272.7" cy="311.77" r="1" fill="#fb923c"/>
 <path d="M1267.7 302.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1267.7 302.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1267.7" cy="306.77" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1267.7" cy="306.77" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="559"><title>Row 559: Reorder stores at distinct indices (`sort_store`)
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1300.75 290.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1305.75" cy="295.09" r="1" fill="#fb923c"/>
 <path d="M1300.75 285.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1300.75 285.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="1298.15" y="287.48999999999995" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="1298.15" y="287.48999999999995" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="560"><title>Row 560: Squash a shadowed store through intervening distinct stores (bounded legacy search)
-F*: PARTIAL; producer: partial; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1297.94 315.14l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1302.94" cy="320.14" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M1297.94 310.64a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1297.94 310.64a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="1295.3400000000001" y="312.53999999999996" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="1295.3400000000001" y="312.53999999999996" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="561"><title>Row 561: `store(const(v),i,v) = const(v)`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1266.06 294.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1271.06" cy="299.8" r="1" fill="#fb923c"/>
 <path d="M1266.06 290.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1266.06 290.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1266.06 291.6l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1266.06 291.6l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="562"><title>Row 562: `store(a,i,select(a,i)) = a`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1318.08 298.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1323.08" cy="303.8" r="1" fill="#fb923c"/>
 <path d="M1318.08 294.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1318.08 294.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1318.08" cy="298.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1318.08" cy="298.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="563"><title>Row 563: `map(f,const(vs)) = const(f(vs))`
 F*: PARTIAL; producer: none; pending: 1
@@ -4355,22 +4333,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <rect x="1306.66" y="316.83" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="574"><title>Row 574: `const(v) = const(w)` becomes `v = w`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1252.35 295.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1257.35" cy="300.77" r="1" fill="#fb923c"/>
 <path d="M1252.35 291.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1252.35 291.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1252.35 292.57l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1252.35 292.57l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="575"><title>Row 575: `store(a,i,v) = a` becomes `select(a,i) = v`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1326.57 293.23l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1331.57" cy="298.23" r="1" fill="#fb923c"/>
 <path d="M1326.57 288.73a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1326.57 288.73a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1326.57" cy="293.23" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1326.57" cy="293.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="576"><title>Row 576: Same-base store-chain equality checked at every written index (`expand_store_eq`)
 F*: PARTIAL; producer: none; pending: 5

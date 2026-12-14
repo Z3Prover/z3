@@ -639,7 +639,26 @@ FINITE_FIELD_CONTROLS = {
     7117: ("finite_field_prime_three", 0),
     7118: ("finite_field_prime_five", 0),
 }
-SCOPED_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092)}
+ARRAY_CONTROLS = {
+    7200: ("array_read_same", 0),
+    7201: ("array_wrong_read", 1),
+    7202: ("array_unknown_indices_not_distinct", 1),
+    7203: ("array_spoofed_read", 1),
+    7204: ("array_parameterized_read", 1),
+    7205: ("array_unsupported_carrier", 1),
+    7206: ("array_wrong_advertised_root", 4294967295),
+    7207: ("array_disconnected_transitivity", 4294967295),
+    7208: ("array_shared_pending_occurrences", 2),
+    7209: ("array_wrong_reordered_values", 1),
+    7210: ("array_unknown_reorder_indices", 1),
+    7211: ("array_shadowed_store", 0),
+    7212: ("array_wrong_shadow_index", 1),
+    7213: ("array_wrong_constant_equality", 1),
+    7214: ("array_wrong_store_equality", 1),
+    7215: ("array_wrong_ite_condition", 1),
+}
+SCOPED_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+               "array": range(549, 582)}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -870,7 +889,8 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
-            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst"])))
+            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
+            "theories/array/Z3.Array.RewriteDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -990,7 +1010,8 @@ def pulse(args):
     if scoped and any(item["row"] not in SCOPED_ROWS[family] for item in data["cases"]):
         raise ValueError(f"{family} scoped replay contains a different theory")
     controls_module = {"finite-set": "ArenaFiniteSetTests",
-                       "finite-field": "ArenaFiniteFieldTests"}.get(family, "ArenaControls")
+                       "finite-field": "ArenaFiniteFieldTests",
+                       "array": "ArenaArrayTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -1055,7 +1076,8 @@ def pulse(args):
     run = load_replay(output, data)
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
-                           "finite-field": FINITE_FIELD_CONTROLS}.get(family, CONTROLS)
+                           "finite-field": FINITE_FIELD_CONTROLS,
+                           "array": ARRAY_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1171,6 +1193,15 @@ def update_scoped(args):
                   "atoms. Its theorem uses concrete modular add/multiply/negation, weighted "
                   "bitsum and field equality, not rewrite-law assumptions or fresh solver calls. "
                   "Larger signatures remain pending.", ""]
+    if any(entry["replay"]["replay_scope"] == "array" for entry in mixed["scoped_replays"]):
+        notes += ["Array replay currently covers one Int index and Int elements, with exact "
+                  "select/store/constant/equality/ITE declaration signatures and canonical "
+                  "integer-literal distinctness. Its theorem interprets only primitive "
+                  "functional reads, updates, constants, equality, ITE and integer values; "
+                  "store commutation and shadow elimination are derived from proved array "
+                  "laws. The checker bounds each endpoint to 128 expression nodes. Opaque "
+                  "map/as-array operators, other carriers, malformed declarations and "
+                  "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -1716,7 +1747,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "array"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):

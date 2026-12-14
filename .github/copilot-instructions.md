@@ -263,6 +263,18 @@ Do not use pending-count reductions, new producer ticks, fresh SMT refutations
 or changed labels as proof acceptance. Preserve malformed-proof and unsupported
 controls, including disconnected roots and repeated shared leaf occurrences.
 
+Array acceptance uses `--acceptance-family array` with `ArenaArrayTests` and
+rows 549-581. The first scoped batch converts thirteen prior PARTIAL rows:
+549-554, 558-562, 574-575. Its checker currently requires one Int index, Int
+elements and at most 128 nodes per endpoint; declarations, tags, parameters,
+literal denominators and child sorts must match exactly. Primitive functional
+read/store/constant/equality/ITE semantics justify the derived array laws;
+do not infer map/as-array meanings from their opaque transported names. Retain
+wrong-result, unknown-index, unsupported-carrier, spoofed/parameterized-operator,
+disconnected-root and shared-leaf-occurrence controls. Use the same scoped
+publication/preservation gate as finite sets and fields, never a full-matrix
+replay merely to validate these selected rows.
+
 ## Cross-machine handoff and safe publication
 
 ### Arena1 milestone stream

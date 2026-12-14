@@ -440,9 +440,13 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 
 **`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
+
+Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -1513,20 +1517,20 @@ measurements for the five newly supported arena subsets.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.139 | N/A | — | N/A | — | SUCCESS | 2445.311 |
-| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.154 | N/A | — | N/A | — | SUCCESS | 2446.670 |
-| Skip a chain of stores at distinct indices | ✓ | ✓ | — | — | PARTIAL 2; 0.357 | N/A | — | N/A | — | SUCCESS | 2462.394 |
-| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | PARTIAL 1; 0.292 | N/A | — | N/A | — | SUCCESS | 2785.882 |
-| Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | PARTIAL 1; 0.386 | N/A | — | N/A | — | SUCCESS | 2461.930 |
-| `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.132 | N/A | — | N/A | — | SUCCESS | 2483.879 |
+| `select(store(a,i,v),i) = v`, including multidimensional indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | SUCCESS | 2445.311 |
+| `select(store(a,i,v),j) = select(a,j)` for decidably distinct indices | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | SUCCESS | 2446.670 |
+| Skip a chain of stores at distinct indices | ✓ | ✓ | — | — | ACCEPT 0; 0.062 | N/A | — | N/A | — | SUCCESS | 2462.394 |
+| Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | ACCEPT 0; 0.059 | N/A | — | N/A | — | SUCCESS | 2785.882 |
+| Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | ACCEPT 0; 0.045 | N/A | — | N/A | — | SUCCESS | 2461.930 |
+| `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | partial | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | partial | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
 | Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | SUCCESS | 2743.294 |
-| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.114 | N/A | — | N/A | — | SUCCESS | 2479.839 |
-| Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | partial | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | FAILURE | 2523.786 |
-| Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | ✓ | partial | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | FAILURE | 2527.103 |
-| `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.092 | N/A | — | N/A | — | SUCCESS | 2810.701 |
-| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.093 | N/A | — | N/A | — | SUCCESS | 2494.366 |
+| `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.023 | N/A | — | N/A | — | SUCCESS | 2479.839 |
+| Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | partial | — | ACCEPT 0; 0.030 | N/A | — | N/A | — | FAILURE | 2523.786 |
+| Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | ✓ | partial | — | ACCEPT 0; 0.035 | N/A | — | N/A | — | FAILURE | 2527.103 |
+| `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.015 | N/A | — | N/A | — | SUCCESS | 2810.701 |
+| `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | SUCCESS | 2494.366 |
 | `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | N/A | — |
@@ -1538,8 +1542,8 @@ measurements for the five newly supported arena subsets.
 | Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | partial | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | SUCCESS | 2646.852 |
 | Array-set difference lowered to intersection with complement | ✓ | ✓ | partial | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | SUCCESS | 2474.520 |
 | Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | partial | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | FAILURE | 2481.521 |
-| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.245 | N/A | — | N/A | — | SUCCESS | 2527.360 |
-| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — | FAILURE | 2642.313 |
+| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.065 | N/A | — | N/A | — | SUCCESS | 2527.360 |
+| `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | ACCEPT 0; 0.087 | N/A | — | N/A | — | FAILURE | 2642.313 |
 | Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 5; 1.163 | N/A | — | N/A | — | SUCCESS | 2487.394 |
 | Constant-base store-chain equality also compares defaults when the domain is large enough | ✓ | — | — | ✓ | PARTIAL 1; 0.589 | N/A | — | N/A | — | SUCCESS | 2449.512 |
 | Constant-array/lambda equality becomes a universal body equality | ✓ | — | — | ✓ | PARTIAL 1; 0.187 | N/A | — | N/A | — | N/A | — |

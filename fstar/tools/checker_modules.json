@@ -64,6 +64,8 @@
     "glue/proof/Z3.Proof.Distinct.fst",
     "theories/array/Z3.Array.Syntax.fsti",
     "theories/array/Z3.Array.Syntax.fst",
+    "theories/array/Z3.Array.RewriteDispatch.fsti",
+    "theories/array/Z3.Array.RewriteDispatch.fst",
     "glue/definition/Z3.Definition.Recognition.fsti",
     "glue/definition/Z3.Definition.Recognition.fst",
     "theories/arith/linear/Z3.Arith.Linear.Semantics.fsti",

@@ -230,6 +230,12 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1078, 1091))
 
 
+class ArrayScopedAcceptance(ScopedAcceptance):
+    family = "array"
+    row_numbers = {549, 550, 551, 552, 553, 554, 558,
+                   559, 560, 561, 562, 574, 575}
+
+
 class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
