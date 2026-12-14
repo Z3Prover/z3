@@ -340,6 +340,10 @@ private let lemma_word_equality (number:expr -> GTot int) (truth:expr -> GTot bo
           (ensures truth (R.mk_eq_expr x y) == (number x = number y)) =
   ()
 
+private let lemma_equation_value (left right value:int) (result:bool)
+  : Lemma (requires value == left - right /\ result == (left = right))
+          (ensures result == (value = 0)) = ()
+
 private let lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bool)
                                 (e:expr) (p:L.form)
   : Lemma (requires assumptions number truth /\ D.scoped [] e /\ equation_form e == Some p)
@@ -361,7 +365,8 @@ private let lemma_equation_form (number:expr -> GTot int) (truth:expr -> GTot bo
             assert (get_sort x == B.bv_sort w /\ get_sort y == B.bv_sort w)
               by (FStar.Tactics.V2.smt_sync' 1 0);
             lemma_word_equality number truth w x y
-          | _ -> ())
+          | _ -> ());
+    lemma_equation_value (number x) (number y) (L.value p (atom_number number)) (truth e)
   | _ -> ()
 
 private let lemma_impossible_equality (number:expr -> GTot int) (truth:expr -> GTot bool) (e:expr)
