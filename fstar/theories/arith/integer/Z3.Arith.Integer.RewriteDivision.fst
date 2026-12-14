@@ -39,6 +39,36 @@ let lemma_modulo_idempotent (x k r:int)
     M.lemma_mod_mod r x (-k))
 #pop-options
 
+let lemma_modulo_upper (x k limit:int)
+  : Lemma (requires k <> 0 /\ (if k > 0 then k else -k) <= limit)
+          (ensures x % k < limit) =
+  DV.lemma_euclid x k
+
+let lemma_upper_bound (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (a b:expr)
+  : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\
+                    upper_bound a b)
+          (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
+  let rho = T.empty_environment (S.signature s) in
+  match A.comparison a with
+  | Some (A.Lt, App f [x; d], bound) ->
+    let k, _ = Some?.v (A.numeral d) in
+    let limit, _ = Some?.v (A.numeral bound) in
+    AR.lemma_comparison s bc model other [] rho a (App f [x; d]) bound A.Lt;
+    DV.lemma_remainder_at s bc model other [] rho f x d;
+    AR.lemma_int_numeral s bc model other [] rho k d;
+    AR.lemma_int_numeral s bc model other [] rho limit bound;
+    lemma_modulo_upper (AR.integer s bc model other [] rho x) k limit;
+    (match b with
+     | App g [] ->
+       T.lemma_evaluate_core_at s bc model other [] rho g [];
+       T.lemma_truth_boolean s bc true
+     | _ -> ());
+    T.lemma_boolean_equality_at s bc model other [] rho a b;
+    T.lemma_equality_at s bc model other [] rho a b
+  | _ -> ()
+
 let lemma_leaf (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                (a b:expr)
@@ -183,7 +213,9 @@ let lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
                 (a b:expr)
   : Lemma (requires DV.division_laws s bc model other /\ D.scoped [] a /\ D.scoped [] b /\ check a b)
           (ensures T.evaluate s bc model other a == T.evaluate s bc model other b) =
-  if RQ.check a b then RQ.lemma_check s bc model other a b
+  if upper_bound a b then lemma_upper_bound s bc model other a b
+  else if upper_bound b a then lemma_upper_bound s bc model other b a
+  else if RQ.check a b then RQ.lemma_check s bc model other a b
   else if RM.check a b then RM.lemma_check s bc model other a b
   else if leaf a b || guarded_self a b || guarded_idempotent a b
   then lemma_forward s bc model other a b

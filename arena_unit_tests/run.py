@@ -591,6 +591,18 @@ CONTROLS.update({
     9224: ("quotient_expanded_changed_zero_numerator_refusal", 1),
     9225: ("quotient_expanded_invented_zero_value_refusal", 1),
     9226: ("quotient_expanded_parameterized_inner_choice_refusal", 1),
+    9240: ("modulo_range_positive_divisor", 0),
+    9241: ("modulo_range_negative_divisor", 0),
+    9242: ("modulo_range_wider_bound", 0),
+    9243: ("modulo_range_nested_numerator", 0),
+    9244: ("modulo_range_zero_divisor_refusal", 1),
+    9245: ("modulo_range_too_small_bound_refusal", 1),
+    9246: ("modulo_range_negative_bound_refusal", 1),
+    9247: ("modulo_range_untagged_operator_refusal", 1),
+    9248: ("modulo_range_parameterized_operator_refusal", 1),
+    9249: ("modulo_range_remainder_alias_refusal", 1),
+    9250: ("modulo_range_false_target_refusal", 1),
+    9251: ("modulo_range_untagged_comparison_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
