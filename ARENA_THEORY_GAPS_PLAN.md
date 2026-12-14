@@ -87,7 +87,7 @@ Keep a ledger of delivered rows and explicit restrictions below.
 
 | Milestone | State | Evidence |
 |---|---|---|
-| FS-1 | Validated; integrating | Fourteen schemas implemented. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Native tests passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. |
+| FS-1 | Complete | Fourteen schemas certified and recorded in the report and producer-only round `finite-set-fs1-14`. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Integrated native source `878d94d8c` passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. Historical replay cells are preserved. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
 
 The broader `finite_set` API suite fails its existing size-regression assertion

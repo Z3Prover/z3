@@ -265,6 +265,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Seq-3: certified extraction and access boundaries | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 194 (+6/-0) | 1 (+0/-0) | 18 (+5/-0) |
 | Seq-4: certified predicates and membership | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 203 (+9/-0) | 1 (+0/-0) | 18 (+0/-0) |
 | Seq-5 dual-track regex closure certification | 206 | 0 | 0 | 53 | 359 | 12 | 0 | 135 (+0/-0) | 212 (+9/-0) | 1 (+0/-0) | 20 (+2/-0) |
+| finite-set-fs1-14 | 206 | 0 | 0 | 53 | 359 | 0 | 0 | 135 (+0/-0) | 226 (+14/-0) | 1 (+0/-0) | 20 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -313,8 +314,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Seq-3: certified extraction and access boundaries | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-4: certified predicates and membership | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-5 dual-track regex closure certification | 79 | 1 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs1-14 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** 14 new F*-certified implementation schemas (66 cumulative Seq/regex); 11 new independent regex ACCEPT rows, plus one previously landed arithmetic gain; 359 total ACCEPTs, no losses; all 369 compiled Pulse controls pass.
+**Latest round:** FS-1: fourteen finite-set schemas; five-source F* closure and real Custard extraction; 144 direct and public checks, 36 fallbacks; three scoped native suites and four retention controls passed. Source 878d94d8c; no fresh Pulse/Carcara/sea/Lean replay.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2449,26 +2451,45 @@ Sources: `src\ast\rewriter\finite_set_rewriter.cpp:25-753`,
 Legacy deliberately leaves membership through union/intersection/difference
 symbolic; its singleton equality does not generally decompose symbolic elements.
 
+**FS-1: fourteen certified producer schemas.** The registered finite-set adapter
+uses `fstar\glue\arena\finite_set\Z3.Arena.FiniteSet.Rewriter.fsti` and three
+checked soundness lemmas for pointwise set operations, extensional subset
+lowering, and membership over arbitrary element carriers. A private typed
+transport checks exact sort identities and child links without changing the
+legacy producer ABI. Real Custard extraction and retained source/artifact hashes
+are recorded in `src\ast\arena\generated\Z3_Arena_Protocol.json`.
+
+Validation on integrated source `878d94d8c`: five-source F* implementation/test
+closure with F* 2026.12.06 and checkout Z3 5.4.2; four incremental-provenance
+regressions; 144 direct certified applications, 144 canonical public-path checks,
+and 36 unsupported fallbacks across Int, Bool, and uninterpreted carriers and
+both proof modes. `arena_certified_finite_set`, `arena_certified_expansion`, and
+`finite_set_rewriter` passed. Native proof checks validate structure and facts;
+auxiliary semantic conditions are not a fresh independent checker replay.
+The broader `finite_set` API size-regression assertion also fails in the untouched
+pre-milestone binary; see `ARENA_THEORY_GAPS_PLAN.md`. Pulse and all external/Lean
+cells below retain their historical measurements.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | — | — | PARTIAL 1; 0.088 | N/A | — | N/A | — | N/A | — |
-| `union(s,empty) = s` (either order) | ✓ | ✓ | — | — | PARTIAL 1; 0.088 | N/A | — | N/A | — | N/A | — |
-| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
-| Union/intersection absorption | ✓ | ✓ | — | — | PARTIAL 1; 0.094 | N/A | — | N/A | — | N/A | — |
+| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.088 | N/A | — | N/A | — | N/A | — |
+| `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.088 | N/A | — | N/A | — | N/A | — |
+| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
+| Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.094 | N/A | — | N/A | — | N/A | — |
 | Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | — | — | — | PARTIAL 1; 0.457 | N/A | — | N/A | — | N/A | — |
-| `difference(s,s) = empty` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
-| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
-| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
-| `subset(s,empty) = (s = empty)` | ✓ | ✓ | — | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| General subset = intersection equality | ✓ | ✓ | — | — | PARTIAL 1; 0.236 | N/A | — | N/A | — | N/A | — |
-| `in(x,empty) = false` | ✓ | ✓ | — | — | PARTIAL 1; 0.149 | N/A | — | N/A | — | N/A | — |
-| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | — | — | PARTIAL 1; 0.236 | N/A | — | N/A | — | N/A | — |
+| `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
+| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
+| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
+| `subset(s,empty) = (s = empty)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
+| General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.236 | N/A | — | N/A | — | N/A | — |
+| `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.149 | N/A | — | N/A | — | N/A | — |
+| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.236 | N/A | — | N/A | — | N/A | — |
 | `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | — | — | PARTIAL 1; 0.689 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over union | — | ✓ | — | — | PARTIAL 1; 0.521 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over intersection | — | ✓ | — | — | PARTIAL 1; 0.536 | N/A | — | N/A | — | N/A | — |
-| Membership in difference = left membership and negated right membership | — | ✓ | — | — | PARTIAL 1; 0.557 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over union | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.521 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over intersection | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.536 | N/A | — | N/A | — | N/A | — |
+| Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.557 | N/A | — | N/A | — | N/A | — |
 | `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | — | — | PARTIAL 1; 0.124 | N/A | — | N/A | — | N/A | — |
 | `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.420 | N/A | — | N/A | — | N/A | — |
 | Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | — | — | PARTIAL 1; 0.105 | N/A | — | N/A | — | N/A | — |
