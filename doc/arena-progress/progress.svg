@@ -4,17 +4,17 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arithmetic-modulo-range: 511 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena3: ten scoped BV division and distribution closures: 521 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped bit-vector replay 2026-12-14T16:00:59.678015+00:00; other rows retained from 2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 35 (+0/-0) partial | Checker ACCEPT: 511 (+1/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 35 (+14/-0) partial | Checker ACCEPT: 521 (+1/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
 <text x="387" y="206" font-size="12" fill="#94a3b8">F* 120/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
-<text x="752" y="206" font-size="12" fill="#94a3b8">F* 235/262 matching rules checked</text>
+<text x="752" y="206" font-size="12" fill="#94a3b8">F* 245/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
@@ -2411,22 +2411,18 @@ Carcara: SUCCESS; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="894.53" cy="313.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="310"><title>Row 310: Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: TIMEOUT; Lean: TIMEOUT; matching artifact: True</title>
-<path d="M933.33 282.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="938.33" cy="287.8" r="1" fill="#fb923c"/>
 <path d="M933.33 278.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M933.33 278.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="933.33" cy="282.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="933.33" cy="282.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="311"><title>Row 311: Common multiplicative factors are hoisted from summands with `hoist_mul=true`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: SUCCESS; Lean: TIMEOUT; matching artifact: True</title>
-<path d="M944.26 319.43l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="949.26" cy="324.43" r="1" fill="#fb923c"/>
 <path d="M944.26 314.93a4.5 4.5 0 0 0 0 9" fill="none" stroke="#38bdf8" stroke-width=".8"/>
 <path d="M944.26 314.93a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="944.26" cy="319.43" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="944.26" cy="319.43" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="312"><title>Row 312: Common uniquely occurring summands are hoisted out of ITE leaves with `hoist_ite=true`
 F*: ACCEPT; producer: none; pending: 0
@@ -2902,22 +2898,18 @@ Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="929.19" cy="263.23" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="379"><title>Row 379: Low extraction of internal UDIV/UREM of matched zero-extended operands removes the extensions when extracted width equals both inner widths
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M972.66 332.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="977.66" cy="337.22" r="1" fill="#fb923c"/>
 <path d="M972.66 327.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M972.66 327.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="972.66" cy="332.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="972.66" cy="332.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="380"><title>Row 380: Low extraction of internal SDIV/SREM of matched sign-extended operands removes the extensions when extracted width equals both inner widths
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M850.11 296.39l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="855.11" cy="301.39" r="1" fill="#fb923c"/>
 <path d="M850.11 291.89a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M850.11 291.89a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="850.11" cy="296.39" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="850.11" cy="296.39" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="381"><title>Row 381: Low extraction of constant ASHR becomes an offset slice when `high &lt; w−amount`
 F*: ACCEPT; producer: none; pending: 0
@@ -3358,22 +3350,18 @@ Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="952.38" cy="350.59" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="443"><title>Row 443: Equality of UREM or UREM_I to `r` is false when numeral divisor `d!=0` and `r&gt;=d`
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M841.27 275.68l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="846.27" cy="280.68" r="1" fill="#fb923c"/>
 <path d="M841.27 271.18a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M841.27 271.18a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="841.27" cy="275.68" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="841.27" cy="275.68" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="444"><title>Row 444: Equality of UREM or UREM_I to `r` becomes dividend equality when numeral `d+r&gt;=2^w`, after the preceding rejection
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1021.32 292.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1026.3200000000002" cy="297.03" r="1" fill="#fb923c"/>
 <path d="M1021.32 287.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1021.32 287.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1021.32" cy="292.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1021.32" cy="292.03" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="445"><title>Row 445: Equality of OR/XOR/NOT to a numeral blasts into per-bit equalities when width exceeds one and `blast_eq_value=true`
 F*: ACCEPT; producer: none; pending: 0
@@ -3899,22 +3887,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M996.15 249.44l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="518"><title>Row 518: Regular operation with `hi_div0=true` lowers to its internal operation after special cases
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M936.84 363.46l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="941.84" cy="368.46" r="1" fill="#fb923c"/>
 <path d="M936.84 358.96a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M936.84 358.96a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M936.84 360.26l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M936.84 360.26l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="519"><title>Row 519: Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M836.05 260.74l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="841.05" cy="265.74" r="1" fill="#fb923c"/>
 <path d="M836.05 256.24a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M836.05 256.24a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M836.05 257.54l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M836.05 257.54l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="520"><title>Row 520: Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE
 F*: PARTIAL; producer: full; pending: 1
@@ -3926,22 +3910,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1044.58 298.05l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="521"><title>Row 521: General nonzero-divisor numeral quotient/remainder/modulo evaluation
-F*: PARTIAL; producer: none; pending: 2
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M837.62 344.54l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="842.62" cy="349.54" r="1" fill="#fb923c"/>
 <path d="M837.62 340.04a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M837.62 340.04a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="837.62" cy="344.54" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="837.62" cy="344.54" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="522"><title>Row 522: `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M934.06 239.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="939.06" cy="244.88" r="1" fill="#fb923c"/>
 <path d="M934.06 235.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M934.06 235.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="934.06" cy="239.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="934.06" cy="239.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="523"><title>Row 523: `urem(0,x)=0` under total semantics
 F*: ACCEPT; producer: full; pending: 0

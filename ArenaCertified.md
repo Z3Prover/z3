@@ -434,9 +434,11 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`accept-finite-set-fs1-14`**: 14 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T14:50:21.105159+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`arena3: ten scoped BV division and distribution closures`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T16:00:59.678015+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks and typed primitive BV model assumptions as full replay. It includes the division/distribution positive and negative controls, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -1011,8 +1013,8 @@ For Certified ticks, retain these additional producer/checker restrictions:
 | Additive operands are reordered when `bv_sort_ac=true` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.005 | SUCCESS | 83.233 | SUCCESS | 868.827 | N/A | — |
 | Multiplicative factors are canonically reordered | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 84.167 | SUCCESS | 1685.270 | N/A | — |
 | A numeral coefficient distributes over one ADD operand | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 85.087 | SUCCESS | 99.266 | N/A | — |
-| Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup` | ✓ | — | — | — | PARTIAL 1; 0.213 | TIMEOUT | — | TIMEOUT | 10021.194 | N/A | — |
-| Common multiplicative factors are hoisted from summands with `hoist_mul=true` | ✓ | — | — | — | PARTIAL 1; 0.187 | SUCCESS | 86.430 | TIMEOUT | 10018.800 | N/A | — |
+| Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup` | ✓ | — | — | — | ACCEPT 0; 0.075 | TIMEOUT | — | TIMEOUT | 10021.194 | N/A | — |
+| Common multiplicative factors are hoisted from summands with `hoist_mul=true` | ✓ | — | — | — | ACCEPT 0; 0.055 | SUCCESS | 86.430 | TIMEOUT | 10018.800 | N/A | — |
 | Common uniquely occurring summands are hoisted out of ITE leaves with `hoist_ite=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.045 | FAILURE | 89.248 | SUCCESS | 251.603 | N/A | — |
 | ADD becomes OR when every bit position has at most one potentially nonzero operand, using numeral/concat zero-bit recognition | ✓ | — | — | ✓ | ACCEPT 0; 0.087 | FAILURE | 81.603 | SUCCESS | 1295.286 | N/A | — |
 | A SHL factor is hoisted: `shl(x,s)×ys = shl(x×ys,s)` | ✓ | — | — | ✓ | ACCEPT 0; 0.029 | UNSUPPORTED | — | SUCCESS | 5096.143 | N/A | — |
@@ -1119,8 +1121,8 @@ Certified: producer `bitwise`; plans 1/3/5/100/146/147. Independent proofs: Comm
 | Arena low extraction distributes over ADD/MUL/NEG without the parameter when every operand is a numeral, concat, zero extension or sign extension | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | FAILURE | 78.873 | SUCCESS | 174.095 | N/A | — |
 | Arena lookahead distributes extraction over bitwise operators, or low extraction over ADD/MUL/NEG, independently of `bv_extract_prop` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.034 | FAILURE | 83.607 | SUCCESS | 300.659 | N/A | — |
 | With `bv_extract_prop=true`, legacy ADD/MUL extraction trims a common removable high prefix using `propagate_extract`, including nonzero low indices | ✓ | — | — | ✓ | ACCEPT 0; 0.018 | FAILURE | 84.962 | SUCCESS | 163.562 | N/A | — |
-| Low extraction of internal UDIV/UREM of matched zero-extended operands removes the extensions when extracted width equals both inner widths | ✓ | — | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
-| Low extraction of internal SDIV/SREM of matched sign-extended operands removes the extensions when extracted width equals both inner widths | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
+| Low extraction of internal UDIV/UREM of matched zero-extended operands removes the extensions when extracted width equals both inner widths | ✓ | — | — | — | ACCEPT 0; 0.040 | N/A | — | N/A | — | N/A | — |
+| Low extraction of internal SDIV/SREM of matched sign-extended operands removes the extensions when extracted width equals both inner widths | ✓ | — | — | — | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
 | Low extraction of constant ASHR becomes an offset slice when `high < w−amount` | ✓ | — | — | ✓ | ACCEPT 0; 0.012 | FAILURE | 85.273 | SUCCESS | 163.843 | N/A | — |
 | `zext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 83.714 | SUCCESS | 168.475 | N/A | — |
 | `sext_0(x)=x` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 82.324 | SUCCESS | 167.623 | N/A | — |
@@ -1227,8 +1229,8 @@ Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison
 | Numeral-versus-sum equality is scaled by an invertible summand coefficient when every summand has the recognized numeral/coefficient form | ✓ | — | — | ✓ | ACCEPT 0; 0.108 | FAILURE | 139.436 | SUCCESS | 1041.847 | N/A | — |
 | Monomials shared across equality sides cancel or combine, and constants move to the selected side | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 89.226 | SUCCESS | 184.030 | N/A | — |
 | A numeral-versus-ADD equality isolates one summand as `term = numeral−remaining_sum` | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | FAILURE | 91.868 | SUCCESS | 172.874 | N/A | — |
-| Equality of UREM or UREM_I to `r` is false when numeral divisor `d!=0` and `r>=d` | ✓ | — | — | — | PARTIAL 2; 0.285 | N/A | — | N/A | — | N/A | — |
-| Equality of UREM or UREM_I to `r` becomes dividend equality when numeral `d+r>=2^w`, after the preceding rejection | ✓ | — | — | — | PARTIAL 2; 0.361 | N/A | — | N/A | — | N/A | — |
+| Equality of UREM or UREM_I to `r` is false when numeral divisor `d!=0` and `r>=d` | ✓ | — | — | — | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
+| Equality of UREM or UREM_I to `r` becomes dividend equality when numeral `d+r>=2^w`, after the preceding rejection | ✓ | — | — | — | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
 | Equality of OR/XOR/NOT to a numeral blasts into per-bit equalities when width exceeds one and `blast_eq_value=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.358 | FAILURE | 104.644 | SUCCESS | 1349.517 | N/A | — |
 | Otherwise unreduced numeral-left BV equality is reoriented to numeral-right | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | SUCCESS | 90.619 | SUCCESS | 98.509 | N/A | — |
 
@@ -1367,11 +1369,11 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | Signed total quotient by zero gives `ite(sign(x),1,ALL)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.881 | SUCCESS | 165.742 | N/A | — |
 | Total remainder/modulo by zero returns the dividend | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | TIMEOUT | — | SUCCESS | 988.638 | N/A | — |
 | Regular zero-divisor operation with `hi_div0=false` becomes its unary div0 function | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.108 | N/A | — | N/A | — | N/A | — |
-| Regular operation with `hi_div0=true` lowers to its internal operation after special cases | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | N/A | — |
-| Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.112 | N/A | — | N/A | — | N/A | — |
+| Regular operation with `hi_div0=true` lowers to its internal operation after special cases | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
+| Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.019 | N/A | — | N/A | — | N/A | — |
 | Regular operation with a potentially zero divisor and `hi_div0=false` becomes the div0/internal ITE | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.203 | N/A | — | N/A | — | N/A | — |
-| General nonzero-divisor numeral quotient/remainder/modulo evaluation | ✓ | ✓ | — | — | PARTIAL 2; 0.206 | N/A | — | N/A | — | N/A | — |
-| `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0` | ✓ | — | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — | N/A | — |
+| General nonzero-divisor numeral quotient/remainder/modulo evaluation | ✓ | ✓ | — | — | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| `srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0` | ✓ | — | — | — | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
 | `urem(0,x)=0` under total semantics | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | UNSUPPORTED | — | SUCCESS | 279.756 | N/A | — |
 | `urem(0,x)` with configured div0 semantics becomes `ite(x=0,urem0(0),0)` | ✓ | ✓ | ✓ | — | PARTIAL 2; 0.305 | N/A | — | N/A | — | N/A | — |
 | `urem(x−1,x)=x−1` under total semantics, with recognized binary ADD of `ALL` | ✓ | — | — | ✓ | ACCEPT 0; 0.007 | TIMEOUT | — | SUCCESS | 1037.697 | N/A | — |

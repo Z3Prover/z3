@@ -7726,7 +7726,7 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.9233,
+      "native_ms": 9.1619,
       "detail": "2",
       "proof_sha256": "6bea6daf1385008fe279703b286bbd6792c6c8224942882403ad1e66c141f787",
       "proof_bytes": 326,
@@ -7739,9 +7739,11 @@
         ".proof.json": "b08bae4f98124aba43c4ef21d12885bffa7e14595f1fa8637fade2cc574a223d"
       },
       "native_pending": 2,
-      "pulse_ms": 0.213101,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0755,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 311,
@@ -7751,7 +7753,7 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.8691,
+      "native_ms": 9.0896,
       "detail": "3",
       "proof_sha256": "d091acb0f6fe1229aeeb2846d22cc5be6344788b5f97fc2125f4325a51ed511c",
       "proof_bytes": 676,
@@ -7764,9 +7766,11 @@
         ".proof.json": "4b2ddb65a045d48cdce572b8502def5269f93b67e081ec50cd22e1afbb5e1940"
       },
       "native_pending": 3,
-      "pulse_ms": 0.187101,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0549,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 312,
@@ -9434,22 +9438,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 9.6646,
+      "native_ms": 11.375,
       "detail": "3",
       "proof_sha256": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
       "proof_bytes": 766,
       "artifacts_sha256": {
         ".proof": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
-        ".fst.inc": "0accf6158b2ecf4412c2a561e958e5f2152e5addfd846f9c4c37c42a129f4c58",
+        ".fst.inc": "61874da6a3487a67203457e187b60f8afc21209c801ec1019a2de85327be1ac4",
         ".source.smt2": "139d8c7d62fc30497818dfc91870b847bbfd34526ba9a22f195900b2c1430269",
         ".actual.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
         ".expected.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
         ".proof.json": "99545625443e8c9c5c70f320870ecbb2edf3a2261edaeb092f6db8a2392649af"
       },
       "native_pending": 3,
-      "pulse_ms": 0.147801,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0395,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 380,
@@ -9459,22 +9465,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 9.71,
+      "native_ms": 10.3016,
       "detail": "3",
       "proof_sha256": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
       "proof_bytes": 945,
       "artifacts_sha256": {
         ".proof": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
-        ".fst.inc": "7a4a72c05314e5d4dca8c35a6162c3b38a083a1d4e44b8c327b932d7ee9c88fd",
+        ".fst.inc": "2e8cd15f9be220f0692452d59ed025a75d8715e02f36f672c53932b15854b959",
         ".source.smt2": "651a1477a6eba90b0381fbc48adac055c6d5c3d30da24f748d99164007b7a942",
         ".actual.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
         ".expected.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
         ".proof.json": "78b3c17d4a889869e9c71b29a39d98295397e49f918205fb05531938c3b421af"
       },
       "native_pending": 3,
-      "pulse_ms": 0.128001,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0338,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 381,
@@ -11033,22 +11041,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.0579,
+      "native_ms": 8.5908,
       "detail": "2",
       "proof_sha256": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
       "proof_bytes": 248,
       "artifacts_sha256": {
         ".proof": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
-        ".fst.inc": "b2ca60deb81fcdf40e345b61c92b607d706df041d4609c12d2179da3f20e2c9f",
+        ".fst.inc": "e2c8355848cd50f2401b4d22cf37e78517f15154889087d2f57d47f0bd042d6b",
         ".source.smt2": "57a95eec4a603f8c6a1fc88c1f6b121ad941efe78a4eb18cebd980714c822df0",
         ".actual.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
         ".expected.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
         ".proof.json": "e28c995f6758364b2d758b154f001b4df79d0c795c72a1d5a9af2b548011bf7d"
       },
       "native_pending": 2,
-      "pulse_ms": 0.285402,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0442,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 444,
@@ -11058,22 +11068,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 7.8334,
+      "native_ms": 7.7901,
       "detail": "2",
       "proof_sha256": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
       "proof_bytes": 258,
       "artifacts_sha256": {
         ".proof": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
-        ".fst.inc": "88cda8729fc9e115b5e212e036c787c46e2930bb8893a19358ebd6ee26ebb7fb",
+        ".fst.inc": "6d57b42a1a5472ad4c25642b226af712250428be41465ccebf52ea2f1e8dc86c",
         ".source.smt2": "1bbd58b217d2698b6571be057016c48967fac6ba7378cee2ddb0eae104632a7f",
         ".actual.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
         ".expected.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
         ".proof.json": "21232fb9d49fc27198c6a86c6f47d157a6fd242d7bd49b0591ba3fe3a83c3ddf"
       },
       "native_pending": 2,
-      "pulse_ms": 0.361103,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0512,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 445,
@@ -12908,22 +12920,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.3005,
+      "native_ms": 7.9871,
       "detail": "1",
       "proof_sha256": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
       "proof_bytes": 54,
       "artifacts_sha256": {
         ".proof": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
-        ".fst.inc": "9e883b44390ea1d6d2a9f31e9df4c4a7634d1fa346a73b189e3dc03fc3af71a6",
+        ".fst.inc": "f12d3adb207aa863e66228f242ad6c96aab005f3b121d0297e50f597196f4c54",
         ".source.smt2": "0632bd7961314d3dfbbd974a342e70264c2dcb4131d3abcbefcb2587a406d517",
         ".actual.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
         ".expected.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
         ".proof.json": "945f577ef602cebae5de67f239464ae905dbeb398b0feb60a1f3809dd7f8c57d"
       },
       "native_pending": 1,
-      "pulse_ms": 0.110101,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.018,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 519,
@@ -12933,22 +12947,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 7.5471,
+      "native_ms": 7.6762,
       "detail": "1",
       "proof_sha256": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
       "proof_bytes": 60,
       "artifacts_sha256": {
         ".proof": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
-        ".fst.inc": "de0671d294c4fb33c9b61b8e50cfef0d7f12add4abf0d8c531cb6cde7a417208",
+        ".fst.inc": "d867f7a6b0dd7f7bab99b8354d11bce2c9dfc4dedf5770b6b3ee2760d0b78a68",
         ".source.smt2": "e71d4fd35d0433c2ab5ec8ab2fc1385a4b1908ee7cca65519d572c4414700478",
         ".actual.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
         ".expected.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
         ".proof.json": "f183581f94e0bb64cb7c0e0a97f14563a7016fdacacb0eefdb11c0f40124a586"
       },
       "native_pending": 1,
-      "pulse_ms": 0.1124,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0194,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 520,
@@ -12983,22 +12999,24 @@
       "engine": "arena",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.0212,
+      "native_ms": 7.729,
       "detail": "2",
       "proof_sha256": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
       "proof_bytes": 171,
       "artifacts_sha256": {
         ".proof": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
-        ".fst.inc": "b9744f3713d31d34757488f905fe479ac4e4d724d85ba8fa5495d71ce6ae4e41",
+        ".fst.inc": "2644d782d8914a986126386a7d77cd1eabd6d98d09e9de7c033dd35ad60ba6cf",
         ".source.smt2": "44356ec7b1d7f53d7814a3aeaf1ef1277aab9a81e08c7351fb32afda89aa3104",
         ".actual.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
         ".expected.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
         ".proof.json": "8ea505cc485fa5a9b4a1f29d0bcdcdc550d51229337e180d4cb6cc806c240764"
       },
       "native_pending": 2,
-      "pulse_ms": 0.206301,
-      "pending": 2,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.034,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 522,
@@ -13008,22 +13026,24 @@
       "engine": "legacy",
       "proof_origin": "rewriter proof",
       "status": "PASS",
-      "native_ms": 8.0683,
+      "native_ms": 7.7268,
       "detail": "3",
       "proof_sha256": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
       "proof_bytes": 479,
       "artifacts_sha256": {
         ".proof": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
-        ".fst.inc": "1e7f9fdd8f8aaa13347e33c1ddb641ce051e9e09c6d4745ce6a19ed9edff3dc7",
+        ".fst.inc": "c62427237366d0a079949987b0870a0f11c723441eaf3f016ce21745de6ea764",
         ".source.smt2": "37c9b38fe3dea7d32aac59673d515346229909b99dffe24606eeca8746657101",
         ".actual.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
         ".expected.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
         ".proof.json": "086628755cdee8697c1f3e39c6ceba8dcd868111b740e3f5359dd962a86edd33"
       },
       "native_pending": 3,
-      "pulse_ms": 0.130901,
-      "pending": 1,
-      "pulse": "PARTIAL"
+      "pulse_ms": 0.0356,
+      "pending": 0,
+      "pulse": "ACCEPT",
+      "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+      "replay_scope": "bit-vector"
     },
     {
       "row": 523,
@@ -33726,5 +33746,1444 @@
   ],
   "pulse_timestamp": "2026-12-14T15:17:43.795441+00:00",
   "replay_source_sha256": "f3976eb65d1e490e792f5eb29c9ce98f1d8dccfa3afb5233b79623d00d297da7",
-  "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead"
+  "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead",
+  "snapshot_kind": "mixed-replay",
+  "scoped_replays": [
+    {
+      "round": "arena3: ten scoped BV division and distribution closures",
+      "replay": {
+        "timestamp": "2026-12-14T15:53:44.535173+00:00",
+        "revision": "516d511eab70cdebb2f0fbef4df4daef3d157f68",
+        "test_z3": "build/test-z3.exe",
+        "test_z3_sha256": "4ee0ebdf8775898fc491bbedf06313bb5984c42be4dcbef793c52e0a8391c01d",
+        "sources_sha256": {
+          "arena_unit_tests/ArenaArithTests.fst": "2f9b79b727d91a6c9b8f6aa6cebd3d2c1625c90c3ca41bfcd8c05e879297d84a",
+          "arena_unit_tests/ArenaBasicTests.fst": "26068db58650810ed2172fc7e34dd157f35bfcc77079015f3d81d3df8ff2c6e0",
+          "arena_unit_tests/ArenaBvAcceptanceTests.fst": "35b840d1188e74f79f3cc43ad0402ae0601edad3bf42e24ba94ecff55e16e8d4",
+          "arena_unit_tests/ArenaBvBitwiseTests.fst": "961b34ab5ad2a5044cf7f007d019116831e9ff65b732d0972339ad4de5abdcc4",
+          "arena_unit_tests/ArenaBvBlockArithmeticTests.fst": "0701a5357315fbe1b3fb455a8baa6ea795f25cd52a96d376a24afa2988c4af9f",
+          "arena_unit_tests/ArenaBvBuilders.fst": "f1b68258c0dade5e6814eb29e81f7459a83a14b6c29bf918875b72670a7e41d4",
+          "arena_unit_tests/ArenaBvConversionTests.fst": "7fb3c02a49c4a3fdf34024430aa33421768acb560ed92b5047d6087c547edf75",
+          "arena_unit_tests/ArenaBvDivisionTests.fst": "f24ed3215d3fca8596ed0c685aff6b78a00dbfb5a05aae826f6952184a754f1f",
+          "arena_unit_tests/ArenaBvEqualityTests.fst": "227641f2461d2fc8035e66e35b2e003cc3d4cc842b06837f3bee941dfb8e25ee",
+          "arena_unit_tests/ArenaBvLinearTests.fst": "866b52aeb6c9f788ff8ae45570819c0947be65b138c7c9b6c43e5b778e08e944",
+          "arena_unit_tests/ArenaBvOffsetOrderTests.fst": "584de32b77479dce9a1c83e870dc3b357abb68d4f37e2b8f9ce6b7b66f65b516",
+          "arena_unit_tests/ArenaBvOverflowTests.fst": "9c5a38189f3d146dcd5674fb71d2faf3b2fd893260eb01b59e4d7b159203a21e",
+          "arena_unit_tests/ArenaBvPowerContextTests.fst": "add3860155aedbd11177b28a1d06e542830410191c84cbd238ce4555690d348f",
+          "arena_unit_tests/ArenaBvPowerOfTwoTests.fst": "8d25725c96f1614aeefd7a78e0191cedde3940e5bc8eec3ff39b728832e618f5",
+          "arena_unit_tests/ArenaBvSelfShiftTests.fst": "c1889ac31b9783edba03cb6affa804821ea2708ff572790e3a856c15e412175f",
+          "arena_unit_tests/ArenaBvShiftComposeTests.fst": "d2e8cb93ef5ce7374caae8d5857d75e1a153cf8878b3b2bd4e9efeb9633220bb",
+          "arena_unit_tests/ArenaBvShiftProductTests.fst": "255015e75f302bb5064c82b1a9727466d32b5713f93d48461b331bb3c259ca9d",
+          "arena_unit_tests/ArenaBvSliceTests.fst": "b9d0671e520c65c6907273897f8408bf8a3e9b89aff3dde2f49d717b4d4b6d4c",
+          "arena_unit_tests/ArenaBvUnsignedSplitTests.fst": "d5a1092b91c1fea22854380975f310a47c22e787f888ac3da9fb33fe757daab3",
+          "arena_unit_tests/ArenaControls.fst": "aee82ca28bf8110c1f2937c205cbc49a2273b79ac5da82cd7b55daaa85fe23bb",
+          "arena_unit_tests/ArenaFiniteSetTests.fst": "675e4e46d9b4d9f2e6f0253a387fabf08141530bbdb8bb57f35950a65e2b550b",
+          "arena_unit_tests/ArenaQuotientTests.fst": "8f5749984769b7df8ace9c882a5c68f1ecf03814bfc7ee6298db3f149605061a",
+          "arena_unit_tests/ArenaReplay.fst": "b4a93ecb216aada87a60d964ce3dd407549c97bb9f90ee5704d0f15610cb7027",
+          "arena_unit_tests/ArenaSeqTests.fst": "30e6b561745ef1722ee38836cde847f32561f473cbbbbd12d01b2be10c796aab",
+          "arena_unit_tests/ArenaSequenceAlgebraTests.fst": "4fc9d3c9be94941153e9e70e62667e685ae536e224f024905d668b8b3fca63b9",
+          "arena_unit_tests/ArenaSequencePredicateTests.fst": "9f598d8aff9bb617d172dab5d16937cc5bdb26ea05874008c236f032017267fb",
+          "arena_unit_tests/ArenaSequenceScalarTests.fst": "831bd110b4d5019d8bed71b6eb19ca8a8166bd92ba58c1d18a3e5aeb75a77c3e",
+          "arena_unit_tests/ArenaSequenceTests.fst": "34b20b6324be2cb29462918d98e20c712e88bb5f6d5b3451acd1b2afae7a6496",
+          "arena_unit_tests/cases_bv.py": "da731d9255b7018f29f868f7aafee83740c1545e8194ece71fa175d4a62a5294",
+          "arena_unit_tests/cases_seq.py": "e423e627351bfeb4c785e7086a7e3db50f17361cce5cb2747dd967d0b31e5cb9",
+          "arena_unit_tests/cases_theories.py": "e62b9529c66534668d765e4164cb8d673657d3c6312ec407106bd20918154783",
+          "arena_unit_tests/external.py": "6673f3e051b9a2397488b5b94162afd878c27e7ab7399ce571f2573de637d995",
+          "arena_unit_tests/fixtures.py": "a14ce0baa64bc55cd87a13236c9636e92bfc8ee51b514d311bbd8b17f5238ec5",
+          "arena_unit_tests/native.cpp": "6b1113efd6db94f84b843ea2fbe905a2ceeec5aa7a4b91d3d3014fe8b6992d25",
+          "arena_unit_tests/native_bv.h": "0e597c04c4044f5b787e3c34902e98a6c7d0340c82bd2772db437f5d30994971",
+          "arena_unit_tests/native_seq.h": "469fb0b81ee70fbcfa95887a98ebc082efc8a8699dc534188addd1808b2f03da",
+          "arena_unit_tests/native_theories.h": "0561687fd7380648aecba151d0755146709213e87350f486f9341b5c3097b746",
+          "arena_unit_tests/run.py": "09794ea784d02b0ef09d9092c67ceade39da65df35a7a9fa7e7b374882e9d429",
+          "arena_unit_tests/test_external.py": "08536dbb798c567d421f00bf35b2b05d545d08ac6694e866f01848ac98eec686",
+          "arena_unit_tests/test_rules.py": "f0a68ef1fa4ed63710cd250a46471433e6b4baf6d849851b5d7a99a72e8fbd3c"
+        },
+        "cases": [
+          {
+            "row": 310,
+            "section": "Bit-vector rewrites",
+            "rule": "Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup`",
+            "id": "r0310",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 9.1619,
+            "detail": "2",
+            "proof_sha256": "6bea6daf1385008fe279703b286bbd6792c6c8224942882403ad1e66c141f787",
+            "proof_bytes": 326,
+            "artifacts_sha256": {
+              ".proof": "6bea6daf1385008fe279703b286bbd6792c6c8224942882403ad1e66c141f787",
+              ".fst.inc": "e3daee65ebf97363702c2af0376716faa4aa8a801c4efc01f7d470102a6a95b1",
+              ".source.smt2": "415546b0d724f86489dcb71e8051a5828b22eb122099aa06b2427bead712fe32",
+              ".actual.smt2": "2e012e0ba4b8ee7c9776d927b497d86669ab30b9f5e2d6f833853e4f8b8f0050",
+              ".expected.smt2": "2e012e0ba4b8ee7c9776d927b497d86669ab30b9f5e2d6f833853e4f8b8f0050",
+              ".proof.json": "b08bae4f98124aba43c4ef21d12885bffa7e14595f1fa8637fade2cc574a223d"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.0755,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 311,
+            "section": "Bit-vector rewrites",
+            "rule": "Common multiplicative factors are hoisted from summands with `hoist_mul=true`",
+            "id": "r0311",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 9.0896,
+            "detail": "3",
+            "proof_sha256": "d091acb0f6fe1229aeeb2846d22cc5be6344788b5f97fc2125f4325a51ed511c",
+            "proof_bytes": 676,
+            "artifacts_sha256": {
+              ".proof": "d091acb0f6fe1229aeeb2846d22cc5be6344788b5f97fc2125f4325a51ed511c",
+              ".fst.inc": "9b5a28db0a53e4d2ffd6c9069d7702ce8ce3ff31bc0d2b43951ffa0b06f26e8d",
+              ".source.smt2": "9fa98423ff3dc22ace462a5ac94d576a921bb2b1375da1625001aef77c1369e5",
+              ".actual.smt2": "49426af7acb4fb826a13615a9d8fc7406f87dc2085a19137d43d166e407c8260",
+              ".expected.smt2": "49426af7acb4fb826a13615a9d8fc7406f87dc2085a19137d43d166e407c8260",
+              ".proof.json": "4b2ddb65a045d48cdce572b8502def5269f93b67e081ec50cd22e1afbb5e1940"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.0549,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 379,
+            "section": "Bit-vector rewrites",
+            "rule": "Low extraction of internal UDIV/UREM of matched zero-extended operands removes the extensions when extracted width equals both inner widths",
+            "id": "r0379",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 11.375,
+            "detail": "3",
+            "proof_sha256": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
+            "proof_bytes": 766,
+            "artifacts_sha256": {
+              ".proof": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
+              ".fst.inc": "61874da6a3487a67203457e187b60f8afc21209c801ec1019a2de85327be1ac4",
+              ".source.smt2": "139d8c7d62fc30497818dfc91870b847bbfd34526ba9a22f195900b2c1430269",
+              ".actual.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
+              ".expected.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
+              ".proof.json": "99545625443e8c9c5c70f320870ecbb2edf3a2261edaeb092f6db8a2392649af"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.0395,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 380,
+            "section": "Bit-vector rewrites",
+            "rule": "Low extraction of internal SDIV/SREM of matched sign-extended operands removes the extensions when extracted width equals both inner widths",
+            "id": "r0380",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 10.3016,
+            "detail": "3",
+            "proof_sha256": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
+            "proof_bytes": 945,
+            "artifacts_sha256": {
+              ".proof": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
+              ".fst.inc": "2e8cd15f9be220f0692452d59ed025a75d8715e02f36f672c53932b15854b959",
+              ".source.smt2": "651a1477a6eba90b0381fbc48adac055c6d5c3d30da24f748d99164007b7a942",
+              ".actual.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
+              ".expected.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
+              ".proof.json": "78b3c17d4a889869e9c71b29a39d98295397e49f918205fb05531938c3b421af"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.0338,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 443,
+            "section": "Bit-vector rewrites",
+            "rule": "Equality of UREM or UREM_I to `r` is false when numeral divisor `d!=0` and `r>=d`",
+            "id": "r0443",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 8.5908,
+            "detail": "2",
+            "proof_sha256": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
+            "proof_bytes": 248,
+            "artifacts_sha256": {
+              ".proof": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
+              ".fst.inc": "e2c8355848cd50f2401b4d22cf37e78517f15154889087d2f57d47f0bd042d6b",
+              ".source.smt2": "57a95eec4a603f8c6a1fc88c1f6b121ad941efe78a4eb18cebd980714c822df0",
+              ".actual.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
+              ".expected.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
+              ".proof.json": "e28c995f6758364b2d758b154f001b4df79d0c795c72a1d5a9af2b548011bf7d"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.0442,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 444,
+            "section": "Bit-vector rewrites",
+            "rule": "Equality of UREM or UREM_I to `r` becomes dividend equality when numeral `d+r>=2^w`, after the preceding rejection",
+            "id": "r0444",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.7901,
+            "detail": "2",
+            "proof_sha256": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
+            "proof_bytes": 258,
+            "artifacts_sha256": {
+              ".proof": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
+              ".fst.inc": "6d57b42a1a5472ad4c25642b226af712250428be41465ccebf52ea2f1e8dc86c",
+              ".source.smt2": "1bbd58b217d2698b6571be057016c48967fac6ba7378cee2ddb0eae104632a7f",
+              ".actual.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
+              ".expected.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
+              ".proof.json": "21232fb9d49fc27198c6a86c6f47d157a6fd242d7bd49b0591ba3fe3a83c3ddf"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.0512,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 518,
+            "section": "Bit-vector rewrites",
+            "rule": "Regular operation with `hi_div0=true` lowers to its internal operation after special cases",
+            "id": "r0518",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.9871,
+            "detail": "1",
+            "proof_sha256": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
+            "proof_bytes": 54,
+            "artifacts_sha256": {
+              ".proof": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
+              ".fst.inc": "f12d3adb207aa863e66228f242ad6c96aab005f3b121d0297e50f597196f4c54",
+              ".source.smt2": "0632bd7961314d3dfbbd974a342e70264c2dcb4131d3abcbefcb2587a406d517",
+              ".actual.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
+              ".expected.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
+              ".proof.json": "945f577ef602cebae5de67f239464ae905dbeb398b0feb60a1f3809dd7f8c57d"
+            },
+            "native_pending": 1,
+            "pulse_ms": 0.018,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 519,
+            "section": "Bit-vector rewrites",
+            "rule": "Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard",
+            "id": "r0519",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.6762,
+            "detail": "1",
+            "proof_sha256": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
+            "proof_bytes": 60,
+            "artifacts_sha256": {
+              ".proof": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
+              ".fst.inc": "d867f7a6b0dd7f7bab99b8354d11bce2c9dfc4dedf5770b6b3ee2760d0b78a68",
+              ".source.smt2": "e71d4fd35d0433c2ab5ec8ab2fc1385a4b1908ee7cca65519d572c4414700478",
+              ".actual.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
+              ".expected.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
+              ".proof.json": "f183581f94e0bb64cb7c0e0a97f14563a7016fdacacb0eefdb11c0f40124a586"
+            },
+            "native_pending": 1,
+            "pulse_ms": 0.0194,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 521,
+            "section": "Bit-vector rewrites",
+            "rule": "General nonzero-divisor numeral quotient/remainder/modulo evaluation",
+            "id": "r0521",
+            "engine": "arena",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.729,
+            "detail": "2",
+            "proof_sha256": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
+            "proof_bytes": 171,
+            "artifacts_sha256": {
+              ".proof": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
+              ".fst.inc": "2644d782d8914a986126386a7d77cd1eabd6d98d09e9de7c033dd35ad60ba6cf",
+              ".source.smt2": "44356ec7b1d7f53d7814a3aeaf1ef1277aab9a81e08c7351fb32afda89aa3104",
+              ".actual.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
+              ".expected.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
+              ".proof.json": "8ea505cc485fa5a9b4a1f29d0bcdcdc550d51229337e180d4cb6cc806c240764"
+            },
+            "native_pending": 2,
+            "pulse_ms": 0.034,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          },
+          {
+            "row": 522,
+            "section": "Bit-vector rewrites",
+            "rule": "`srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0`",
+            "id": "r0522",
+            "engine": "legacy",
+            "proof_origin": "rewriter proof",
+            "status": "PASS",
+            "native_ms": 7.7268,
+            "detail": "3",
+            "proof_sha256": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
+            "proof_bytes": 479,
+            "artifacts_sha256": {
+              ".proof": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
+              ".fst.inc": "c62427237366d0a079949987b0870a0f11c723441eaf3f016ce21745de6ea764",
+              ".source.smt2": "37c9b38fe3dea7d32aac59673d515346229909b99dffe24606eeca8746657101",
+              ".actual.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
+              ".expected.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
+              ".proof.json": "086628755cdee8697c1f3e39c6ceba8dcd868111b740e3f5359dd962a86edd33"
+            },
+            "native_pending": 3,
+            "pulse_ms": 0.0356,
+            "pending": 0,
+            "pulse": "ACCEPT"
+          }
+        ],
+        "replay_sha256": "895aa52f6a32d29e4687df1245f6564bc206e889638b3ea4c5747e991396d47c",
+        "dependencies_sha256": {
+          "fstar/ast/Z3.Ast.Binding.fst": "e8cdc801f9c54dd2a3ff8fe4eec1315914642ad34355dcfe1f339f98082eaa48",
+          "fstar/ast/Z3.Ast.Binding.fsti": "9bc52fc3229eb7edbd9a5b2210f54b75017545fffe616d43bff312d06c4e4e2c",
+          "fstar/ast/Z3.Ast.Operators.fst": "fb260844cca5d4d086a428f17ead2f52007f03a4d25ae2990af4e6f77dd465aa",
+          "fstar/ast/Z3.Ast.Operators.fsti": "79d11247b10488ae4ac01c34f9c5ccab9db1db905ec8336ff1bd6e1641cea597",
+          "fstar/ast/Z3.Ast.Scope.fst": "c4000a8ba4a42ac0a481373cf3fc969c1fc0992c612e55994a521724b8c0175d",
+          "fstar/ast/Z3.Ast.Scope.fsti": "1a7dfd50556261441276e14a108ead9fbced964325961727c925c8a97e1b0120",
+          "fstar/ast/Z3.Ast.Substitution.fst": "b212f12dd92aeee2e4f00555bbc4f819fa67d1e00b187983fc86c56b46c5cd29",
+          "fstar/ast/Z3.Ast.Substitution.fsti": "205c994231fc6e77b6043c52c3c01c4261d3c8c58b3f0756e5751a72ea12fee0",
+          "fstar/ast/Z3.Ast.Syntax.fst": "d496df01583216462f2acf31514009d134cf5612148d2c84f4a6278f91ffe21d",
+          "fstar/ast/Z3.Ast.Syntax.fsti": "229f5c196fe4f6ead77ebce1b7d87cbf86f3b57559cc0128fd7e569d0e68c9fd",
+          "fstar/ast/Z3.Ast.Tags.fst": "bb377993c18d5f2f928990fffa95c01720e2ca6bf809c7df8d4c737b88338f1a",
+          "fstar/ast/Z3.Ast.Tags.fsti": "d1cb48a5a50f8baf6065633ef0967556031dcf274fc287d3904fd3174bf7769b",
+          "fstar/glue/arena/bv/Z3.Arena.Bv.Semantics.fst": "3440a7d5e6db5c78c282f2e7c3ebbb5e81686996ae192f71ca49d092c92dcd47",
+          "fstar/glue/arena/bv/Z3.Arena.Bv.Semantics.fsti": "d6dd57e953f309837e4bb87ccf04866af277a36299173b498496c951033e7ed3",
+          "fstar/glue/checker/Z3.Checker.BvRewrite.fst": "885a4bf47493116a7117a3f02471d377f1703f3c4cb517cd34da786ab5721f27",
+          "fstar/glue/checker/Z3.Checker.BvRewrite.fsti": "49fc62fb9f85c61e03c2e077a87c29fd37b34f05322670c1431f4fe31b43dfaf",
+          "fstar/glue/checker/Z3.Checker.InMemory.fst": "c34128aad9af72ca8057a621ffb8b47d4fbd2f254f2a348eeb6a4ae27a7115cf",
+          "fstar/glue/checker/Z3.Checker.InMemory.fsti": "2ed90074e309fbaf7603b5812f373fe447d506d4ee39d675ed4265676ff50ab4",
+          "fstar/glue/definition/Z3.Definition.Conditional.fst": "ba7329b87e5a7e052b3d0f365c2110368922a87a4f829585911fd0a3d943dad3",
+          "fstar/glue/definition/Z3.Definition.Conditional.fsti": "4b2612ba6ee11e196e2cd3ae456adf5eeac86bc695ba728d0204978927aca9c1",
+          "fstar/glue/definition/Z3.Definition.Recognition.fst": "2928e6cfab567d6af374f22a5f70de9d548589b4383f6fbf774eddc66110d874",
+          "fstar/glue/definition/Z3.Definition.Recognition.fsti": "94c8c10157a15b12740421bb02a69fa7d65f7105c69fc9e78daeee0d6f383b5d",
+          "fstar/glue/definition/Z3.Definition.Syntax.fst": "5a565c52566dba3d3f9cceaaf6fb1a33ead6ed3a9c52575f7bd70874fda79195",
+          "fstar/glue/definition/Z3.Definition.Syntax.fsti": "066e5fe4839ec1850ad5169583334a98a1ccae730f45c1ce45608771ec813276",
+          "fstar/glue/document/Z3.Document.Preparation.fst": "1f321f8efad7f0d864e8829ba86efe289702714402973651f2fabd557c24801f",
+          "fstar/glue/document/Z3.Document.Preparation.fsti": "14adcaf6c1b5a9a3a2016e162cee05d786f6e2c57be5e036926a97b6ea9865f2",
+          "fstar/glue/document/Z3.Document.Syntax.fst": "9bfa79961a96e8a09dcc1f02420651c336ea3ece1779e8980f11dbeb54d3b067",
+          "fstar/glue/document/Z3.Document.Syntax.fsti": "6f7a42e4bc404e3cd16536dc4b12a2723d2b94a4a228b81cc9ac0c2eda2ac149",
+          "fstar/glue/proof/Z3.Proof.BasicRewrite.fst": "d32788af3e38651edae6571d8df36f4b4e14c07d0f270bd8e019aa4bb9ce3001",
+          "fstar/glue/proof/Z3.Proof.BasicRewrite.fsti": "055de0cd435cdea46c9483331d5071daaff089461c6f7b61ba8dc758874bcdcc",
+          "fstar/glue/proof/Z3.Proof.BinderScope.fst": "11db49bc3dac09ed05bb9592df858b9cc34bdd2a343db483318816f7026f352e",
+          "fstar/glue/proof/Z3.Proof.BinderScope.fsti": "874df193f37cc091f1a9f7bee58205d87f37181271dd92ea264151c598cdfcde",
+          "fstar/glue/proof/Z3.Proof.BinderScopeSoundness.fst": "bda07ec426748b2bde58ae1b19eb3104ab67b139229204fcde1714e6c1d5d9a8",
+          "fstar/glue/proof/Z3.Proof.BinderScopeSoundness.fsti": "6d16d0a78893029bbb0694722d3f1a54201d906e231b48672448f57e977290b9",
+          "fstar/glue/proof/Z3.Proof.Checker.fst": "5933cb278abbe3240d05b8aee6b4a009f614db383eb130e96719a676feb0ea9c",
+          "fstar/glue/proof/Z3.Proof.Checker.fsti": "b8210db3656b9d885a0a9b9b3096d19bca4034ba7fd24203b33c9472e3443539",
+          "fstar/glue/proof/Z3.Proof.ClausalSemantics.fst": "7982f84e583e53ff01f118ef13b2127cca53e87e5f43237cf64ebc65cc2030b6",
+          "fstar/glue/proof/Z3.Proof.ClausalSemantics.fsti": "27bbf18aadec93770bf6e9bfdeff52a83ab8123d4022ec64f709590d010a5983",
+          "fstar/glue/proof/Z3.Proof.Clause.fst": "4669d62b42c0fb186eefa209d0d65530e0f91ced4268926fdcbc6ecd3ab0c7d8",
+          "fstar/glue/proof/Z3.Proof.Clause.fsti": "c18bc5148caf36c791d77afd0843a31dd307fdea292fd5622bb2d59b82c46c37",
+          "fstar/glue/proof/Z3.Proof.ConditionalRewrite.fst": "2e73a2524905e0eac9444590d17aca09ad73c70e2a819dd5b131daaa65a58501",
+          "fstar/glue/proof/Z3.Proof.ConditionalRewrite.fsti": "b420e67bc9618c27d6e9e8e6d8aedbbbf6e2a207ae4af359534c2493fc8ace85",
+          "fstar/glue/proof/Z3.Proof.Distinct.fst": "df6efd047f52b21e65c9c7043298a28c2bd8b706bc602ea8537dd72633b2021f",
+          "fstar/glue/proof/Z3.Proof.Distinct.fsti": "39ae3a699239af05570b5f126010e6b2797bad58faa94d9c96761f7d533831de",
+          "fstar/glue/proof/Z3.Proof.Hypotheses.fst": "3e8f02ee6f6f10241421efd0aecd164f349439cd98c86d275a03066757caeb71",
+          "fstar/glue/proof/Z3.Proof.Hypotheses.fsti": "7f8eda164490876dd48ce83673d3869a27f63079af61b9a91c4f87915272b4c1",
+          "fstar/glue/proof/Z3.Proof.Index.fst": "324985fb8d1f8043710402b3977fe8ebe17b51c27401fadd30d8e0ceb6a94c90",
+          "fstar/glue/proof/Z3.Proof.Index.fsti": "a215ea54f7a75b522eae9ef5571cb03f39360d2ed5df4c8dfa3ef58c1270ba2f",
+          "fstar/glue/proof/Z3.Proof.Normalize.fst": "b7f215a4f5d348533abf1d563b08ff814e0fcc5cee209778c1af19c3c1a856ea",
+          "fstar/glue/proof/Z3.Proof.Normalize.fsti": "bb041a083ef3b2bd7ac1f54f86c1f1815a33ad00443db44c4682259d5ffde7b1",
+          "fstar/glue/proof/Z3.Proof.Observation.Semantics.fst": "4c3e8bace401e03d2119ede1d603a651822415353ddb79b1460d8db7b2fddcbb",
+          "fstar/glue/proof/Z3.Proof.Observation.Semantics.fsti": "f9db37cb317b2cae3d5903f9547d859f0213ffebc34e3b2266803e37468209a7",
+          "fstar/glue/proof/Z3.Proof.Observation.Syntax.fst": "2ee12c644e3fe4c0f2e1b9b4d3e9f71b3ce3b728ce677db3d95911112ae7eb64",
+          "fstar/glue/proof/Z3.Proof.Observation.Syntax.fsti": "3df0c2a26c323580e67b12f7f420f725be4cc0ada5a578386402680169277ebf",
+          "fstar/glue/proof/Z3.Proof.Semantics.fst": "93f3e4affb786d0c9c3db6eea437f6e2998b5317eca0fa53c5dfa04badd88913",
+          "fstar/glue/proof/Z3.Proof.Semantics.fsti": "8fd4b2dad9326bce2c958ae7efeeb3cb5c6f216008ec3bb854be6c3df87f0f47",
+          "fstar/glue/proof/Z3.Proof.Syntax.fst": "9ce29e1b214f1dcef2b4b30b20929f22353bed4c9db253992e4925327a2d36a3",
+          "fstar/glue/proof/Z3.Proof.Syntax.fsti": "9c1ce7086f1e8ad502605c1b57ffe3095b399c3eaaac16b1290e9e7f3f669d30",
+          "fstar/semantics/Z3.Semantics.Binding.fst": "352d73ba1ef1524aabdb26bb1a23f25507f687dca0336ff3239277c7b67aac65",
+          "fstar/semantics/Z3.Semantics.Binding.fsti": "57dd80c65341acc3b1a1c398d1c04bc87e3bf160ece5b7d2b32ba148f1ec6bcc",
+          "fstar/semantics/Z3.Semantics.Core.fst": "c6d790a68fecad2bb8816ab95380b1a16925366a292f1f4cd159ee612da68624",
+          "fstar/semantics/Z3.Semantics.Core.fsti": "39117e99ebb7d467192d8926daf4782bd304891195b8493ed160398675852a29",
+          "fstar/theories/arith/Z3.Arith.IteAdd.fst": "19521c7a6f932a001e0befa04e79c320a7a0d10be708a4ecf34454159d6df743",
+          "fstar/theories/arith/Z3.Arith.IteAdd.fsti": "896d17bc83d45126a2b1a90f53065b75f96b6861b1dfd056762770838b8203be",
+          "fstar/theories/arith/Z3.Arith.Polynomial.fst": "4d215c2695fe2eae91dbc9f61676fad5c90398ed7362cb46e4b22f3a5994be73",
+          "fstar/theories/arith/Z3.Arith.Polynomial.fsti": "297c8dcb488b9880db740bb336f31269555c56413355fcca0d6a1d748835751f",
+          "fstar/theories/arith/Z3.Arith.RewriteDispatch.fst": "98d1434d89099ef12b56daa848a03465e2969545e7ae1b9ec301eb508556b2a9",
+          "fstar/theories/arith/Z3.Arith.RewriteDispatch.fsti": "fbbe9015d626a8e025bd9070409984f2c3913adddd58236eb7a3b0e6af143ed5",
+          "fstar/theories/arith/Z3.Arith.RewriteIntegral.fst": "80744d8976282036d47872a682ecec48a51f381a7d3f49bbcde0262b8fbcc225",
+          "fstar/theories/arith/Z3.Arith.RewriteIntegral.fsti": "0a935bd1ad002b9be3b3f72ded94f124761e2581d8e82fdd876add98ffb9da9e",
+          "fstar/theories/arith/Z3.Arith.RewritePolynomial.fst": "fcac74c203479edbcaf3a542c3f58105c42eb3fc8a4cae6aece952c0581822d5",
+          "fstar/theories/arith/Z3.Arith.RewritePolynomial.fsti": "2c9275d0367b65296d0abaa2a8c7b506fa30433934907c93c39bfe18341bea8a",
+          "fstar/theories/arith/Z3.Arith.RewriteSign.fst": "961c709b07f41adfce004886f7e26e242f7be412253bacd31645c09733661fbc",
+          "fstar/theories/arith/Z3.Arith.RewriteSign.fsti": "57af4dbef9a82f661cb14d8b6f292edf8532a758b4aad41bb4b1d61f0fec3a3c",
+          "fstar/theories/arith/Z3.Arith.Soundness.fst": "822ddd7c0a453e0e730f073b61019683ad355d2ca35278ee37b0e4fa0c4bb772",
+          "fstar/theories/arith/Z3.Arith.Soundness.fsti": "1862f75a3c4e447b9b72c2e28d891f26784e72b2d739eef76a0843bbc2e7df59",
+          "fstar/theories/arith/Z3.Arith.Syntax.fst": "1646318b6f80c3ddc6960a0981f19fb1c2a2a4b0ef02a53217dfb8b2012c1edc",
+          "fstar/theories/arith/Z3.Arith.Syntax.fsti": "a2086145263c6809ee958b73ab8cc696b8b1d55dc30472db7395fa0ef54477ff",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Bounds.fst": "a078722d82010e3b67334693014388302c9f0c41280272c8040326d70feb72af",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Bounds.fsti": "7737d68b475a6a19fdcc28acef86af5a5d0b19800b916824dcd88212cf66de18",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionExtension.fst": "b1e9921e4f80c1056207f948ab49661511fbc3276b7d432b786d8f82dff878b2",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionExtension.fsti": "6820704fb57ee1f2eaf93123ef3dbdbc63303da8f5d96eeb7a491a90f196d4c6",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fst": "86a0ec486a8df4e32b5e7ba8cac41a3e653f94ea8eb39d699711efd74fb13b5e",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.DivisionSoundness.fsti": "8ef955808a69cee8f78a9c66c84ff2b4e2ce5640de1c43bbc59d7399585d6658",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ProductZero.fst": "db859db790e1ca4f8efbbb19855efeffb65b169880664c128afc1778655b5d71",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.ProductZero.fsti": "27f5dc54c6f0b92d68707f1d989a6130ec1de1817a1f89effefd0de3e4e7f65c",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.QuotientClause.fst": "641fe16aecc46e73c0dd7729f8c3c39ea81226abced504dde68ed40c4e9f3561",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.QuotientClause.fsti": "258250d85cb626464b6d42c9c02bfbe0d07a11a98b9ec8292a2b03c6aeccdce7",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Rewrite.fst": "2f9fd3bba8a08fd44b0838ba969c950f0fe6ebd819f28116883bb5399716fab1",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Rewrite.fsti": "d57a196593961b09d7290c7b73c02178add11625292219e939ab43cd7427f50a",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fst": "fe226ae4e744ed0b3a34ff39e9d65b551e61fb3a7755c35b8d875c1262c997af",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteDivision.fsti": "3be68ac7886155264dee02cb54b2b706e07e1170d1e7deae4a55e4b2fb0cadb2",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteModular.fst": "f79263d3c36e86da6fa0754f0d70453948b92c17c64feb8aa468dbd8718bf17f",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteModular.fsti": "7bcc1833d85b62938b33086b793c8ccd5c6c4d65b12e616ec21e29d2edbc2abd",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fst": "01f6f5eb6b4d1ff3e1ebe2d89ab06e22715a7b07ee03f653f4979469c5896723",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.RewriteQuotient.fsti": "45a6dd39401aead6a1ae16f2e84990863f868191fbddbe084b9edec2f2472893",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Semantics.fst": "956a51000e42b22b06c028b21feb32b358791e025a535768c8ce5c17908fb02b",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Semantics.fsti": "2306beb9314862310af852ec59ed54c115f3c19d36110ea0ec025a21f7e1c734",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SmallQuotient.fst": "329399816625bfb4ea32eabd48a8df1c42caf77293653a19efe65910ee576ada",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SmallQuotient.fsti": "061d3dca08cc3860bea663d9c83180715616d3f74d767dcfd42692daa834f126",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Split.fst": "9ab131999a1b845707a6730ad516f11ce4d3bce8d746b32d9adc6946db2fb7be",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.Split.fsti": "b69b0e238e5c9bfedb5bb7b93311d7546d342063f4850604ef372c1e5192df46",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SplitReplay.fst": "9f1e944a3e4f437d462b9ff49ce2e27fe9c7239f5c8c951c6c1c49928e77f478",
+          "fstar/theories/arith/integer/Z3.Arith.Integer.SplitReplay.fsti": "02324dea5ac09877845d2116c9114d0cad850d9bf35ee4ab9a30351a6ad77829",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Certificate.fst": "a41325ccd857b6ec71a4f187483cccd91b24bd232c9d19c8e37e0019fac4fefc",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Certificate.fsti": "00f6145f5815da3e2a84a7b02bf8eb16014e25c50dc429d4bc1bac81ee285617",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.GomorySyntax.fst": "6af765332b4b5f3879f81917ce2d3460d311f0952ce7e25dff013928168e25e7",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.GomorySyntax.fsti": "7fd7920caa3c9e4f0e0603d1db73f835eea8822fc2b2c0e9e058d54e8d382b1c",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.IntegerCutSyntax.fst": "3fd72930b296e3d9da25604c413ff527984314f2053bfcc110cd05fd5f65163b",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.IntegerCutSyntax.fsti": "53ffdbb8d965850b58d7e0ae41d4972034404a5d07d1fea65a27f89b0f96904f",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Semantics.fst": "3ca654a7a739c51d237f184d903a0352408d3c1a77e826dd0361ce0732066d62",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Semantics.fsti": "c3a62c508e9120f6b90c59527f65dd29345a60e02591997312b9b9d713ba81d5",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Syntax.fst": "d13092442f20325c560e5d79c19a7799239b7ff846a8ca63fc204b90abe4680d",
+          "fstar/theories/arith/linear/Z3.Arith.Linear.Syntax.fsti": "870ae3097ece802c9428a2e58a5aa956d244946c385ec0ad36f83aac3ba1fd72",
+          "fstar/theories/arith/real/Z3.Arith.Real.Bounds.fst": "94e0db2b277beec2031cd4e4f91ebda4cb67e4621fc161975c960b7088bb6ee0",
+          "fstar/theories/arith/real/Z3.Arith.Real.Bounds.fsti": "03d1fbf539e992f0856f8ccabefa515abc6d42873bb4a627da6dfb60d8dc3a24",
+          "fstar/theories/arith/real/Z3.Arith.Real.DivisionClause.fst": "7dd3c5fe35a608f459d6855dcea42ff88b235dbbfe1b57a30b07099c7ffccb2e",
+          "fstar/theories/arith/real/Z3.Arith.Real.DivisionClause.fsti": "9910eebbedba7f04285230a062cf52ccf8dd24e232be43690875b8f34cb11983",
+          "fstar/theories/arith/real/Z3.Arith.Real.GreaterOne.fst": "153b215df79973ac36ddfbfa92526c91b2f966d88173bea946e6bfd77377d00d",
+          "fstar/theories/arith/real/Z3.Arith.Real.GreaterOne.fsti": "02a8f53addcc7a0d53ffe92d9a0695e2e2f53c0273dbef8979cf6dbb65a9f916",
+          "fstar/theories/arith/real/Z3.Arith.Real.Linear.fst": "65bfb076534b2f1a8bcb6401180025f6941ce631b28a034d0c574a17e2585f20",
+          "fstar/theories/arith/real/Z3.Arith.Real.Linear.fsti": "55cbe317d9bd7322c3fc34845db7ae88c71a797db93e2c55750d11e3c0e0968c",
+          "fstar/theories/arith/real/Z3.Arith.Real.ModelExtension.fst": "fc85878e2019a1a53a983fcc9f7e4214b662fdc59d08c5ad451d2c0ecf37e6d6",
+          "fstar/theories/arith/real/Z3.Arith.Real.ModelExtension.fsti": "d6a8e6a4c90910fa9d6b40b834daae929601b565f18f304c7a84fd3bbb0c9e44",
+          "fstar/theories/arith/real/Z3.Arith.Real.Nonnegative.fst": "d629f5bcddeb155f9a4a6f3bb554e78da11a8269311fd190d65f3a40b28a7ec1",
+          "fstar/theories/arith/real/Z3.Arith.Real.Nonnegative.fsti": "a08d19a900f40fb905bcc3a64aceead8c63f4b8dac4b794a8cea68c36dc666be",
+          "fstar/theories/arith/real/Z3.Arith.Real.Order.fst": "b0e8ce4976fcb73113970cf9c8403d6be4101fc6e0820146c531eaf6e460808e",
+          "fstar/theories/arith/real/Z3.Arith.Real.Order.fsti": "90af35ab3693b81395f2c10f25067562bca0d0b2c41b9cd4981a4df9deaf7028",
+          "fstar/theories/arith/real/Z3.Arith.Real.Product.fst": "26f53dec044a98f206a5cee25eca27072c00aae79c568abab81df5dfc9be9dd5",
+          "fstar/theories/arith/real/Z3.Arith.Real.Product.fsti": "cdf5a3f65daa551881cc1a31d72cff06ed17717b94843c9b09a64ce5e6787c4e",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteBound.fst": "41a2444989469ef16a8b230c3e71a157d02dc9669b359552ca6766024983ed49",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteBound.fsti": "e833d07d402c59535fc8bfb1ca0274fe054d53672d963c00f5a25db7183e5612",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCast.fst": "f0879733eaeb71951c63b08fec093aaf09d2b4925d787d36318f06796eda3bb4",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCast.fsti": "8e5697171fbdeab13db50afbe33913cde8b9d68e199378723e3b78195aea18e4",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fst": "3d9862cd40279e5b28f287ffad10e57384bed743734f1fe2b2dfef8d7ec4ab81",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteCastComparison.fsti": "21f4a9db39e2fe60985b5b11ed0c7980fa253d556b27bea8c21bf2ace5ad7937",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteConsecutive.fst": "23aea4cc7154751f8bec81498a255cd68de7e5f1e936f0cfc72034481caee94b",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteConsecutive.fsti": "3bdad36faa6e4e3887055b13947f53e1edb605a3cd6b67f4481086bcf5007776",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloor.fst": "5e0f58a9018391447ef23f80ef23de601b7fc9f14ad13b837a120ebdb172a927",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloor.fsti": "4e6b2f736b6117c5fda1b081f25614bb7660866176ad40278b7d46a2823f88e6",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloorPredicate.fst": "39541ec795a6068c22476c3902a9a1273357c04df35592de0babb6b4dc473535",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteFloorPredicate.fsti": "ba7db4578ae659d981b2af39ac2c5ad9605b28ce3dadd4df046d835e75182561",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteProductSign.fst": "39336cae2a1f446592855310a38db28195a65266ef33e7f9ccac313e8b7a006a",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteProductSign.fsti": "b0f3780251c06013a877dffc8b8f138da4de582945333fe06e4bcda9b17cbf8c",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteZero.fst": "e6e07c8b3562d39b24014ab4be3f29756307d6f8a70e615c30ae5753d00fe06a",
+          "fstar/theories/arith/real/Z3.Arith.Real.RewriteZero.fsti": "91743a0af460d5d086cce63e120596cde16c0609f762c78071f2fbfe1d284736",
+          "fstar/theories/arith/real/Z3.Arith.Real.Semantics.fst": "f1743636cd9c8a41f06b193de7ab50c959fc4828a6681dfe0bc9ab2c9be09984",
+          "fstar/theories/arith/real/Z3.Arith.Real.Semantics.fsti": "1808a1b4ab5d9d37a18f28e6c5bc42288a44172268983aa02beac09a18c60456",
+          "fstar/theories/array/Z3.Array.Semantics.fst": "74eefbdfae025c5055675f6a1b98618fdb2bdd24b70f981eac0117041afef5a3",
+          "fstar/theories/array/Z3.Array.Semantics.fsti": "78b1d3f5de3f4b5eb59d35dedb9bba3c6662e74656b7027c4744a0d4fdb13f6e",
+          "fstar/theories/array/Z3.Array.Soundness.fst": "816ff1e2756ce583eb62616af5c99288437866e6118cead782e06a153637d87e",
+          "fstar/theories/array/Z3.Array.Soundness.fsti": "59f7581f48236a2e85fc661902bb72ee6cd00fe449f5755ae8142ac356f90672",
+          "fstar/theories/array/Z3.Array.Syntax.fst": "0547bcba4b955e240532e44dffec7900ce6c32b7df183f48f9975c8ded432d27",
+          "fstar/theories/array/Z3.Array.Syntax.fsti": "e73d545e739d1dbe3f2cde0da3101f326a1f3404bcb6d13975bffd4d816d7366",
+          "fstar/theories/boolean/Z3.Bool.Conjunction.fst": "56ffaf104ce74c527edbc7a5719e5e5d3c6caa35b200f2373fce0f91e6991b73",
+          "fstar/theories/boolean/Z3.Bool.Conjunction.fsti": "13d16dea5f662bdc0e9554bc43c97009f5e0213d32f015ebce4eca06c114ac67",
+          "fstar/theories/boolean/Z3.Bool.NormalForm.fst": "56af6e48f952d95fab147e705940174b2f46056397e1955c71c176b310107a8f",
+          "fstar/theories/boolean/Z3.Bool.NormalForm.fsti": "83d62ba7f8780fcfecf6243f40439e8e812edaf67bd7c5999a19ce13c7458ddb",
+          "fstar/theories/boolean/Z3.Bool.Rewrite.fst": "bc63910dd6543482bd929802ca9f3f97c8d1b4880dee23b0a909966c3a7b95cb",
+          "fstar/theories/boolean/Z3.Bool.Rewrite.fsti": "a6e03139ee4353af23dd2131ffb45f3ebbb96e3b8859969e81d1a73ac9c2fc7d",
+          "fstar/theories/boolean/Z3.Bool.Rewriter.fst": "b0ac1fc8f4e7818f3223504a464775edbfaad9d2b504290caa596d9f91c4999a",
+          "fstar/theories/boolean/Z3.Bool.Rewriter.fsti": "d7309e7bafbf7af27e7950e22f21ef6e3a3724a5882342f218b2d7d1a588eee8",
+          "fstar/theories/boolean/Z3.Bool.Semantics.fst": "04552f4e95fcc80e5ff52d612d4252226e2161b1b6e0443d84096a4464bc8b57",
+          "fstar/theories/boolean/Z3.Bool.Semantics.fsti": "5e82b90280952a64bde208e0bb03bfd01d33ae5eab9671b5b4a1eb85a3d6a375",
+          "fstar/theories/boolean/Z3.Bool.Soundness.fst": "867e09a84c729067f83cb5caaa131e64bcd4d9735f9fe5e94257714418851a3e",
+          "fstar/theories/boolean/Z3.Bool.Soundness.fsti": "0df1b9894bac236310c273fc1a27dd066d6db15fe3788cd240b6aeac55fae9a5",
+          "fstar/theories/boolean/Z3.Bool.Syntax.fst": "4fe8f671a8e82be63aab84a414511bc72e56fc2923d77da38ff4cfb34739e1fb",
+          "fstar/theories/boolean/Z3.Bool.Syntax.fsti": "30b54413d5b1d7ce1ee4549423bad94b311ccc4a0c80a2124b37f8c80b1652a2",
+          "fstar/theories/boolean/Z3.Bool.TruthTable.fst": "6e830acafeeaef341719c71d054d5f5eb88a2fb3f007395eaec307658c0fab50",
+          "fstar/theories/boolean/Z3.Bool.TruthTable.fsti": "e096a06000c3a992e81362fc251958ba243513f517dabb48fd9bdbae3b97474c",
+          "fstar/theories/bv/Z3.Bv.Bitwise.fst": "7b4720ba8e20ba4f883fa48cf62d5ff783f04e66f2537f3dc31a52e556d87b97",
+          "fstar/theories/bv/Z3.Bv.Bitwise.fsti": "2dcb8a316131799443d77fc54de5eaf7c8f5254d63df41856d2fd121b3d46ca4",
+          "fstar/theories/bv/Z3.Bv.BlockArithmetic.fst": "9b3bcc580270d91e876b67723f35129462c3b8c1000888d729d97babda4d8cec",
+          "fstar/theories/bv/Z3.Bv.BlockArithmetic.fsti": "60ea32783ce498353c4c0614b1478ea9385d9a4400e37779ff1295b9622dbcc2",
+          "fstar/theories/bv/Z3.Bv.Conversion.fst": "32da3c591e3590298498f5007b4679d5a20f5270437715486f2bbde598e285c6",
+          "fstar/theories/bv/Z3.Bv.Conversion.fsti": "fcde7395bfcac903e0d50d679f09d7a2ce7eab20594a922a4996e7b65fa2496a",
+          "fstar/theories/bv/Z3.Bv.Distribution.fst": "c2472816586b6057688049c43203f6134bd595db8c925596ccd772dd792d7b63",
+          "fstar/theories/bv/Z3.Bv.Distribution.fsti": "8a4938cbfaffeea1a295c43dddd488faf5916e05cd89554052ad946b61c09163",
+          "fstar/theories/bv/Z3.Bv.Division.fst": "0258719662ac45d261d3722194530d97774b4560cd06eecb3c7bda7ad01c5418",
+          "fstar/theories/bv/Z3.Bv.Division.fsti": "945933e867d1e5296cefe422be5b7040be5e8e127ab33d3fe09ad807bd9a7f48",
+          "fstar/theories/bv/Z3.Bv.Equality.fst": "676c1668c453a945994a9a53e508a4ff67436f2e89d39fd8aa023154c001c044",
+          "fstar/theories/bv/Z3.Bv.Equality.fsti": "cacb5239cce77dee8be4ad916cc751406f2f62a27e5326d842078f283d426b57",
+          "fstar/theories/bv/Z3.Bv.FreshSyntax.fst": "43ea865eb54798b24c4223324c3767f1a110f52e2982266bbebe848fe7746336",
+          "fstar/theories/bv/Z3.Bv.FreshSyntax.fsti": "5bb4ae16406b6790005c7b0b64b4bbbf7c952eeb0b284b58e89967b0e8091891",
+          "fstar/theories/bv/Z3.Bv.Linear.fst": "661294ec8accc4f9babca9b9390c1356486c21908ed0de7af6dd745080b6c705",
+          "fstar/theories/bv/Z3.Bv.Linear.fsti": "bb7d55834ad3afb144a92a4865cb061a29bcc1dd048843a8c6f9174ca5e18762",
+          "fstar/theories/bv/Z3.Bv.ModularOrder.fst": "24ce07ceefa52f7c674c554cf084d4100455f3dd59e39d6eeaa3072d6f0106fd",
+          "fstar/theories/bv/Z3.Bv.ModularOrder.fsti": "965e95642d9adf6e8fc811123b05fb4b65fffe32578c74c1fa9e8f4c491889e6",
+          "fstar/theories/bv/Z3.Bv.NumericBits.fst": "60ba72bb9ac311c361d7bf82513ca97186ea3e24bddbaa16725e758bafc78438",
+          "fstar/theories/bv/Z3.Bv.NumericBits.fsti": "27bd77b740e0c4811a74b87ddddeaef7d541fe0570136911b9ba315144920aaf",
+          "fstar/theories/bv/Z3.Bv.OffsetOrder.fst": "b016520ce46c2069404119740657082ce4985666ac85ea379e215b01ecb419e5",
+          "fstar/theories/bv/Z3.Bv.OffsetOrder.fsti": "55e1ea593cae9cdde76d109d0ae34833b1f5432f1cc4e41a266a764cf62cc037",
+          "fstar/theories/bv/Z3.Bv.Overflow.fst": "09b4bf82529c56f1cb941c97698c38735300c9643bddfd09890063ba28caee5f",
+          "fstar/theories/bv/Z3.Bv.Overflow.fsti": "6838d48d744381c56965373979ad0119c538c4562b0c5f51df09863a30ff9e6c",
+          "fstar/theories/bv/Z3.Bv.PowerContext.fst": "5bde5c077be2d9b9d3935c874ade38d8e75212d3ef0924e01b3f9949efd067c8",
+          "fstar/theories/bv/Z3.Bv.PowerContext.fsti": "00c563a444dede58e071dbcf5926843776c41d82c220552fe76e03ddc36eea4d",
+          "fstar/theories/bv/Z3.Bv.PowerOfTwo.fst": "296dd2f442f935bda8db95daf5c1380ccdeb6217f48d3f7edfe3105d48e9d663",
+          "fstar/theories/bv/Z3.Bv.PowerOfTwo.fsti": "d2453e9216220129009086eeae5b84fb2cb73c3b4e585006f26b5c9a68704279",
+          "fstar/theories/bv/Z3.Bv.RewriteDispatch.fst": "17ee3a128db270ff3ac2599e56d0791f5ebacc7ccf790e01203c93720a08ecca",
+          "fstar/theories/bv/Z3.Bv.RewriteDispatch.fsti": "63dc09084f92d4ff29351370727d0f3f1b5053e94d64a28ac6e42930cc431dae",
+          "fstar/theories/bv/Z3.Bv.SelfShift.fst": "1b9eb9bd5732eb58a10ebab546177216a75d2237c87ee87b138cc9d43d49315b",
+          "fstar/theories/bv/Z3.Bv.SelfShift.fsti": "ebba7d2122470c9881db72ab6d0c873c9c49565f3e5a96a01969c916aa66ad8f",
+          "fstar/theories/bv/Z3.Bv.Semantics.fst": "4db086e3ca4bf3cfd8275e2623aaa5575ee27d474c1ffbf7a3bbdcdd531152bf",
+          "fstar/theories/bv/Z3.Bv.Semantics.fsti": "fccb86afd65b2dda77e368688e51959140e373e020089a38085ac7fcb8826e54",
+          "fstar/theories/bv/Z3.Bv.ShiftArithmetic.fst": "8debb06e74f97a44bc51e836593516dda19791ab09e979d31fbe7af46a558fe6",
+          "fstar/theories/bv/Z3.Bv.ShiftArithmetic.fsti": "61bb1393ce5909a6d0cfa8d0bc54c43e2d9f07f3860c8e124af4d04cb3e4d634",
+          "fstar/theories/bv/Z3.Bv.ShiftCompose.fst": "b00e22ea419e6e5c4346a6d3c2307932e646d20e26fe655de2e880bc2b52ad90",
+          "fstar/theories/bv/Z3.Bv.ShiftCompose.fsti": "8c757d5933cfa38d08a615e7580fdb6cb6fe201a97a2e1f301c4f9550f275353",
+          "fstar/theories/bv/Z3.Bv.ShiftProduct.fst": "184c4cbd65418da54753a0645dd85153dc8c9cd9c0d78a49ef65157bc4700657",
+          "fstar/theories/bv/Z3.Bv.ShiftProduct.fsti": "0e241fbaf6ed7389768a158aa5536a35fa4304d529adf939abd0d7b5da08605c",
+          "fstar/theories/bv/Z3.Bv.Signed.fst": "173ad652e5d7fa52a2c2546d249bbbc282aa97e818ebeb9d104cc95d31d3ec39",
+          "fstar/theories/bv/Z3.Bv.Signed.fsti": "56365a67bbdff208b972b7d86ea0f1710f3a8fcd2ee169518194541116096dc8",
+          "fstar/theories/bv/Z3.Bv.Slice.fst": "18e0daf11e3b5369faf3b3f36bba25b34ffb69b18ee16aead6d380af08016507",
+          "fstar/theories/bv/Z3.Bv.Slice.fsti": "28940d638cbcde45c74458df16f263b4508ce36b4e049f308a5d5747ed02c110",
+          "fstar/theories/bv/Z3.Bv.Soundness.fst": "765e4eb9b28282faa3b308d1acfde2cc74cf3f3d4309da857d74e8559f59e4ca",
+          "fstar/theories/bv/Z3.Bv.Soundness.fsti": "bf84a6be7c7f18e2086dbc149e03091f8aeb7a8ba14a1854afa1d0a3c5e6983d",
+          "fstar/theories/bv/Z3.Bv.Syntax.fst": "965febc1c6e73bcb3f9e5810d1b9768572dc9ff76d8237c7d16f6892a987497e",
+          "fstar/theories/bv/Z3.Bv.Syntax.fsti": "183cd325a6fdeb3e1c6971a55371d7637b385ddef4ced5a90fc2ccc0ba6a9f9e",
+          "fstar/theories/bv/Z3.Bv.UnsignedSplit.fst": "c44402457728a3ca38f1d722fd38243e47aa2483435f1360f0e9280c4389550c",
+          "fstar/theories/bv/Z3.Bv.UnsignedSplit.fsti": "1de8f8fcf90bc09c163d1b42bd07f26eb9bb697464e51c9e078e749116ad7b66",
+          "fstar/theories/datatype/Z3.Datatype.Signature.fst": "c276f3b9b501fd50b3ed3b8c480f0722ca63cfe1cc8d959b475f47a4b3a76aeb",
+          "fstar/theories/datatype/Z3.Datatype.Signature.fsti": "00dadf56c055a7b465a815f9b6bda575ac9c5c8e46eb1187614898b2810d6cfd",
+          "fstar/theories/datatype/Z3.Datatype.Soundness.fst": "7621dc4fe405babeb813cfa0252f63c901350b1bb828ec3ea928588bec62dd29",
+          "fstar/theories/datatype/Z3.Datatype.Soundness.fsti": "3817e264115d61a3fff9de8aa4074b3ddf1262f43020f5ca7f968488be677aa3",
+          "fstar/theories/datatype/Z3.Datatype.Syntax.fst": "2efd6c628c39827ef302e2ce734a20d82ff5a982918f563f1482ee010fefe3ea",
+          "fstar/theories/datatype/Z3.Datatype.Syntax.fsti": "e1afcc38109ad93a6891bdb56ce8817419998f00596287c9b7e154458efed018",
+          "fstar/theories/datatype/Z3.Datatype.Value.fst": "3690a41b936475139a016a3bdb1872710b34293f584a9aed85a48386865617eb",
+          "fstar/theories/datatype/Z3.Datatype.Value.fsti": "356e602da72584d0386fbfb51e7c4f5f873e5c95bccbcd306e8bddd09086add6",
+          "fstar/theories/finite_field/Z3.FiniteField.Certificate.fst": "10f9741c82fb333b5752883805c8f80373ca1b79b629e9eb750c559a38c4b5c8",
+          "fstar/theories/finite_field/Z3.FiniteField.Certificate.fsti": "562a9e8abcb2954bb49e1495a2e17513a560382380ff99d940e428dc4f7676fa",
+          "fstar/theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst": "c2efe33a5250534c5801b53305b32e894bb1548a9856ad25a2eb1577a9962287",
+          "fstar/theories/finite_set/Z3.FiniteSet.RewriteDispatch.fsti": "bf9c3497699c1b5ed2520e14ba288de4ae49c2bd982bcfd314ad20dc574d319e",
+          "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst": "e0c34c336a75305c44ee6be2737cee7addf89479d7596cbdf4f01991add66549",
+          "fstar/theories/finite_set/Z3.FiniteSet.Semantics.fsti": "e68160f0a833c71167aa51e0e1a3bcf1f6b615e1768ffd80ba808db6be5f2d1f",
+          "fstar/theories/quantifier/Z3.Quantifier.DependentSkolem.fst": "8b9cd08da807e9a510e6579c9ccc82baec687a99b5ff74ca63befbd7469f971c",
+          "fstar/theories/quantifier/Z3.Quantifier.DependentSkolem.fsti": "a0a1df53d2203653b3e9dc0db3c432f3e090d5ac4c6e68a8ca15d606aa904fae",
+          "fstar/theories/quantifier/Z3.Quantifier.ExistentialDer.fst": "17fe6000edaf6e6ce963fb6d3d652f2c6b8359e2018b255bcce9a73e3d6354e9",
+          "fstar/theories/quantifier/Z3.Quantifier.ExistentialDer.fsti": "d8c372be0c9c08b7cd88084c92889d559595ccc6f1e838a88d75a7e7e94313e5",
+          "fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fst": "290eff22e4ea58186dfe9484abe40a74499b8e5274aa15bc9bdd18cfdee8470f",
+          "fstar/theories/quantifier/Z3.Quantifier.NnfReplay.fsti": "60a8ea5dc297f41e69ae6cfd431d8ee8851a68d56fdaaf38274b963f767d7271",
+          "fstar/theories/quantifier/Z3.Quantifier.Semantics.fst": "24bf8909fe96450efa79f29afb62e0e7ab6b0161c5bfe06edb7a71aa68d732ff",
+          "fstar/theories/quantifier/Z3.Quantifier.Semantics.fsti": "0ffd9fc44c9e8013878644a574da1b2526110c3d69e8788bf33490c1c6b8cca1",
+          "fstar/theories/quantifier/Z3.Quantifier.Skolem.fst": "de22008ee2920186642e853d361d207682b0aa394e9a7a3a5083e59ce1217ce3",
+          "fstar/theories/quantifier/Z3.Quantifier.Skolem.fsti": "c2f81f5ee0df4e0112826083b8f7c76110426c8202268a94e37a72ec966fb0f0",
+          "fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fst": "05ff07d33fc395fa8a32ae2476f5d84a2c947bd7114987e229776e7fe1900457",
+          "fstar/theories/quantifier/Z3.Quantifier.SkolemSoundness.fsti": "f36e431047f0b9e22c5cb9025ba75fd1dfa6ecec2194d959d1c32d89a44486da",
+          "fstar/theories/regex/Z3.Regex.RewriteDispatch.fst": "fa39f220e91d9601ac0864565c616db4b1825dfdf0ca4c120a515e0953347103",
+          "fstar/theories/regex/Z3.Regex.RewriteDispatch.fsti": "98fdfcbacf7ad1cb3a04c397cf0443564169498350ef5fb643d59238d4b80653",
+          "fstar/theories/regex/Z3.Regex.Rewrites.fst": "61f0d9f7406e7786c5af778d62a997a1265f8cff2fc007bf081fa1918bd1499b",
+          "fstar/theories/regex/Z3.Regex.Rewrites.fsti": "92b86ebef8ef7576626e71330402341dfe3d1d02d539d01d0a267d9eb89a99ee",
+          "fstar/theories/regex/Z3.Regex.Semantics.fst": "8b2d25d6d9eab485b34cf343f7c80814096f089510c7048775893125d4e712c9",
+          "fstar/theories/regex/Z3.Regex.Semantics.fsti": "853f8f3bf2db5d735806378b25473b95f0338943c16c3e8f1fb1c717e64768f8",
+          "fstar/theories/seq/Z3.Seq.PredicateDispatch.fst": "124235ef8688a59fd74ef798ea716c6dee99c8f90a8c9621f5e3c3044847805a",
+          "fstar/theories/seq/Z3.Seq.PredicateDispatch.fsti": "0584380d63d17dde26b8e08ba87ece937e6ef55a0ebd393298ad0b17ed65651b",
+          "fstar/theories/seq/Z3.Seq.PredicateLaws.fst": "4da0d114ed0c3a57982fbf442695b87b7869cd653646a655ca34655fc11eb4e3",
+          "fstar/theories/seq/Z3.Seq.PredicateLaws.fsti": "8b62186a520b1c3aa3adce5758b7bc63bf03b7e772d517d2212fda9261f23885",
+          "fstar/theories/seq/Z3.Seq.RewriteDispatch.fst": "31b8a23b807f2f6cbbe1071b40504dbf48ea8fbb8f8abe83bb748facd452ac29",
+          "fstar/theories/seq/Z3.Seq.RewriteDispatch.fsti": "60d22ae21d7751b474f91bc6681c2bc30573ed34678044590d6e68f37b5f3f06",
+          "fstar/theories/seq/Z3.Seq.Rewrites.fst": "fe3ce8a538c3373ae31ee83b07175bc60415dfd37b5be3439efe11de49ce5d60",
+          "fstar/theories/seq/Z3.Seq.Rewrites.fsti": "7e21993bb239988a0c069594dcd5dd454af226df83d81d535e938f2fd763505e",
+          "fstar/theories/seq/Z3.Seq.ScalarDispatch.fst": "0f150e0153ceb53fcbee1de97eebd46123f0f5bb960d7634269398aa75107ffd",
+          "fstar/theories/seq/Z3.Seq.ScalarDispatch.fsti": "6dba91c692d39b65595a6a20e3082011e6134603c242b74285393966e6f48d85",
+          "fstar/theories/seq/Z3.Seq.Semantics.fst": "801c2ce84205758a3488ec8a6f94af380ffb80bd5d6f7b811b0990b12db45fd1",
+          "fstar/theories/seq/Z3.Seq.Semantics.fsti": "0a89c48473899978a9d98bf0b79ffa08c7dfdc31a910286d586c050779e9aead",
+          "fstar/util/Z3.Util.IdTable-c.cherry.fst": "e7091280b5488d6af830b59e1cdc917d26a6ee2007013f88a1efc4e95753f49e",
+          "fstar/util/Z3.Util.IdTable.fst": "68dcf64892191f53f5b049b6fdb8e500f6da012e2c3d3170291a2c102b701c63",
+          "fstar/util/Z3.Util.IdTable.fsti": "b9887dc5f381e922bcb4e109b6ab8429bac2762b6cfd6ce9956235111c016bdc",
+          "fstar/util/Z3.Util.List.fst": "62839490bd4aa6ffb38c2fa1fda175626f35bd72f2636f948e3a47f4f8bb5fb0",
+          "fstar/util/Z3.Util.List.fsti": "8e425bd724e965921380f3f937f5228667c2fba0546c567a2eb2995be2f97f9c",
+          "fstar/util/Z3.Util.ProofSet.fst": "95a519e5d54bbf54227502685ce611adaeed3da641ce40c48a2b077dcd3e837d",
+          "fstar/util/Z3.Util.ProofSet.fsti": "9fd029284c0610dbc664adaab411f9671fa091794718a267c41741477940b3e5",
+          "fstar/util/Z3.Util.RelationalReachability.fst": "d4efc600f186feff01b40ac84525eb9b85559229aecbe0173e924086dd3ae024",
+          "fstar/util/Z3.Util.RelationalReachability.fsti": "d611cf0304454b47036e5afc3ceed7f3070e5dc7d5864f7670ce9b25f76ecbe0"
+        },
+        "fstar": "F* 2026.12.06\nplatform=Linux_x86_64\nsystem=Unix\ncompiler=OCaml 5.3.0\ndate=2026-12-06 20:33:06 +0000\ncommit=0d8280a1334fbb451565ec9936b718e430631d51",
+        "smt": "Z3 version 5.5.0 - 64 bit - build hashcode 7160ecdbdb81260010cdd054a745282ab7c2158b",
+        "z3rlimit_factor": 16,
+        "dependency_verification_seconds": 162.540872431,
+        "compiler": "gcc-15 (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+        "verification_seconds": 257.5904168200001,
+        "platform": "Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+        "repeat": 5,
+        "controls": [
+          {
+            "index": 2600,
+            "name": "bv_division_distribution_accept_0",
+            "result": 0
+          },
+          {
+            "index": 2601,
+            "name": "bv_division_distribution_accept_1",
+            "result": 0
+          },
+          {
+            "index": 2602,
+            "name": "bv_division_distribution_accept_2",
+            "result": 0
+          },
+          {
+            "index": 2603,
+            "name": "bv_division_distribution_accept_3",
+            "result": 0
+          },
+          {
+            "index": 2604,
+            "name": "bv_division_distribution_accept_4",
+            "result": 0
+          },
+          {
+            "index": 2605,
+            "name": "bv_division_distribution_accept_5",
+            "result": 0
+          },
+          {
+            "index": 2606,
+            "name": "bv_division_distribution_accept_6",
+            "result": 0
+          },
+          {
+            "index": 2607,
+            "name": "bv_division_distribution_accept_7",
+            "result": 0
+          },
+          {
+            "index": 2608,
+            "name": "bv_division_distribution_accept_8",
+            "result": 0
+          },
+          {
+            "index": 2609,
+            "name": "bv_division_distribution_accept_9",
+            "result": 0
+          },
+          {
+            "index": 2610,
+            "name": "bv_division_distribution_accept_10",
+            "result": 0
+          },
+          {
+            "index": 2611,
+            "name": "bv_division_distribution_accept_11",
+            "result": 0
+          },
+          {
+            "index": 2612,
+            "name": "bv_division_distribution_accept_12",
+            "result": 0
+          },
+          {
+            "index": 2613,
+            "name": "bv_division_distribution_accept_13",
+            "result": 0
+          },
+          {
+            "index": 2614,
+            "name": "bv_division_distribution_accept_14",
+            "result": 0
+          },
+          {
+            "index": 2615,
+            "name": "bv_division_distribution_accept_15",
+            "result": 0
+          },
+          {
+            "index": 2616,
+            "name": "bv_division_distribution_accept_16",
+            "result": 0
+          },
+          {
+            "index": 2617,
+            "name": "bv_division_distribution_accept_17",
+            "result": 0
+          },
+          {
+            "index": 2618,
+            "name": "bv_division_distribution_accept_18",
+            "result": 0
+          },
+          {
+            "index": 2619,
+            "name": "bv_division_distribution_accept_19",
+            "result": 0
+          },
+          {
+            "index": 2620,
+            "name": "bv_division_distribution_accept_20",
+            "result": 0
+          },
+          {
+            "index": 2621,
+            "name": "bv_division_distribution_accept_21",
+            "result": 0
+          },
+          {
+            "index": 2622,
+            "name": "bv_division_distribution_accept_22",
+            "result": 0
+          },
+          {
+            "index": 2623,
+            "name": "bv_division_distribution_accept_23",
+            "result": 0
+          },
+          {
+            "index": 2624,
+            "name": "bv_division_distribution_accept_24",
+            "result": 0
+          },
+          {
+            "index": 2625,
+            "name": "bv_division_distribution_accept_25",
+            "result": 0
+          },
+          {
+            "index": 2626,
+            "name": "bv_division_distribution_accept_26",
+            "result": 0
+          },
+          {
+            "index": 2627,
+            "name": "bv_division_distribution_accept_27",
+            "result": 0
+          },
+          {
+            "index": 2628,
+            "name": "bv_division_distribution_accept_28",
+            "result": 0
+          },
+          {
+            "index": 2629,
+            "name": "bv_division_distribution_accept_29",
+            "result": 0
+          },
+          {
+            "index": 2630,
+            "name": "bv_division_distribution_accept_30",
+            "result": 0
+          },
+          {
+            "index": 2631,
+            "name": "bv_division_distribution_accept_31",
+            "result": 0
+          },
+          {
+            "index": 2632,
+            "name": "bv_division_distribution_accept_32",
+            "result": 0
+          },
+          {
+            "index": 2633,
+            "name": "bv_division_distribution_accept_33",
+            "result": 0
+          },
+          {
+            "index": 2634,
+            "name": "bv_division_distribution_accept_34",
+            "result": 0
+          },
+          {
+            "index": 2635,
+            "name": "bv_division_distribution_accept_35",
+            "result": 0
+          },
+          {
+            "index": 2636,
+            "name": "bv_division_distribution_accept_36",
+            "result": 0
+          },
+          {
+            "index": 2637,
+            "name": "bv_division_distribution_accept_37",
+            "result": 0
+          },
+          {
+            "index": 2638,
+            "name": "bv_division_distribution_accept_38",
+            "result": 0
+          },
+          {
+            "index": 2639,
+            "name": "bv_division_distribution_accept_39",
+            "result": 0
+          },
+          {
+            "index": 2640,
+            "name": "bv_division_distribution_accept_40",
+            "result": 0
+          },
+          {
+            "index": 2641,
+            "name": "bv_division_distribution_accept_41",
+            "result": 0
+          },
+          {
+            "index": 2642,
+            "name": "bv_division_distribution_accept_42",
+            "result": 0
+          },
+          {
+            "index": 2643,
+            "name": "bv_division_distribution_accept_43",
+            "result": 0
+          },
+          {
+            "index": 2644,
+            "name": "bv_division_distribution_accept_44",
+            "result": 0
+          },
+          {
+            "index": 2645,
+            "name": "bv_division_distribution_accept_45",
+            "result": 0
+          },
+          {
+            "index": 2646,
+            "name": "bv_division_distribution_accept_46",
+            "result": 0
+          },
+          {
+            "index": 2647,
+            "name": "bv_division_distribution_accept_47",
+            "result": 0
+          },
+          {
+            "index": 2648,
+            "name": "bv_division_distribution_accept_48",
+            "result": 0
+          },
+          {
+            "index": 2649,
+            "name": "bv_division_distribution_accept_49",
+            "result": 0
+          },
+          {
+            "index": 2650,
+            "name": "bv_division_distribution_accept_50",
+            "result": 0
+          },
+          {
+            "index": 2651,
+            "name": "bv_division_distribution_accept_51",
+            "result": 0
+          },
+          {
+            "index": 2652,
+            "name": "bv_division_distribution_accept_52",
+            "result": 0
+          },
+          {
+            "index": 2653,
+            "name": "bv_division_distribution_accept_53",
+            "result": 0
+          },
+          {
+            "index": 2654,
+            "name": "bv_division_distribution_accept_54",
+            "result": 0
+          },
+          {
+            "index": 2655,
+            "name": "bv_division_distribution_accept_55",
+            "result": 0
+          },
+          {
+            "index": 2656,
+            "name": "bv_division_distribution_accept_56",
+            "result": 0
+          },
+          {
+            "index": 2657,
+            "name": "bv_division_distribution_accept_57",
+            "result": 0
+          },
+          {
+            "index": 2658,
+            "name": "bv_division_distribution_accept_58",
+            "result": 0
+          },
+          {
+            "index": 2659,
+            "name": "bv_division_distribution_accept_59",
+            "result": 0
+          },
+          {
+            "index": 2660,
+            "name": "bv_division_distribution_accept_60",
+            "result": 0
+          },
+          {
+            "index": 2661,
+            "name": "bv_division_distribution_accept_61",
+            "result": 0
+          },
+          {
+            "index": 2662,
+            "name": "bv_division_distribution_accept_62",
+            "result": 0
+          },
+          {
+            "index": 2663,
+            "name": "bv_division_distribution_accept_63",
+            "result": 0
+          },
+          {
+            "index": 2664,
+            "name": "bv_division_distribution_accept_64",
+            "result": 0
+          },
+          {
+            "index": 2665,
+            "name": "bv_division_distribution_accept_65",
+            "result": 0
+          },
+          {
+            "index": 2666,
+            "name": "bv_division_distribution_accept_66",
+            "result": 0
+          },
+          {
+            "index": 2667,
+            "name": "bv_division_distribution_accept_67",
+            "result": 0
+          },
+          {
+            "index": 2668,
+            "name": "bv_division_distribution_accept_68",
+            "result": 0
+          },
+          {
+            "index": 2669,
+            "name": "bv_division_distribution_accept_69",
+            "result": 0
+          },
+          {
+            "index": 2670,
+            "name": "bv_division_distribution_accept_70",
+            "result": 0
+          },
+          {
+            "index": 2671,
+            "name": "bv_division_distribution_accept_71",
+            "result": 0
+          },
+          {
+            "index": 2672,
+            "name": "bv_division_distribution_accept_72",
+            "result": 0
+          },
+          {
+            "index": 2673,
+            "name": "bv_division_distribution_accept_73",
+            "result": 0
+          },
+          {
+            "index": 2674,
+            "name": "bv_division_distribution_accept_74",
+            "result": 0
+          },
+          {
+            "index": 2675,
+            "name": "bv_division_distribution_accept_75",
+            "result": 0
+          },
+          {
+            "index": 2676,
+            "name": "bv_division_distribution_accept_76",
+            "result": 0
+          },
+          {
+            "index": 2677,
+            "name": "bv_division_distribution_accept_77",
+            "result": 0
+          },
+          {
+            "index": 2678,
+            "name": "bv_division_distribution_accept_78",
+            "result": 0
+          },
+          {
+            "index": 2679,
+            "name": "bv_division_distribution_accept_79",
+            "result": 0
+          },
+          {
+            "index": 2680,
+            "name": "bv_division_distribution_accept_80",
+            "result": 0
+          },
+          {
+            "index": 2681,
+            "name": "bv_division_distribution_accept_81",
+            "result": 0
+          },
+          {
+            "index": 2682,
+            "name": "bv_division_distribution_accept_82",
+            "result": 0
+          },
+          {
+            "index": 2683,
+            "name": "bv_division_distribution_accept_83",
+            "result": 0
+          },
+          {
+            "index": 2684,
+            "name": "bv_division_distribution_accept_84",
+            "result": 0
+          },
+          {
+            "index": 2685,
+            "name": "bv_division_distribution_accept_85",
+            "result": 0
+          },
+          {
+            "index": 2686,
+            "name": "bv_division_distribution_accept_86",
+            "result": 0
+          },
+          {
+            "index": 2687,
+            "name": "bv_division_distribution_accept_87",
+            "result": 0
+          },
+          {
+            "index": 2688,
+            "name": "bv_division_distribution_accept_88",
+            "result": 0
+          },
+          {
+            "index": 2689,
+            "name": "bv_division_distribution_accept_89",
+            "result": 0
+          },
+          {
+            "index": 2700,
+            "name": "bv_division_distribution_reject_0",
+            "result": 1
+          },
+          {
+            "index": 2701,
+            "name": "bv_division_distribution_reject_1",
+            "result": 1
+          },
+          {
+            "index": 2702,
+            "name": "bv_division_distribution_reject_2",
+            "result": 1
+          },
+          {
+            "index": 2703,
+            "name": "bv_division_distribution_reject_3",
+            "result": 1
+          },
+          {
+            "index": 2704,
+            "name": "bv_division_distribution_reject_4",
+            "result": 1
+          },
+          {
+            "index": 2705,
+            "name": "bv_division_distribution_reject_5",
+            "result": 1
+          },
+          {
+            "index": 2706,
+            "name": "bv_division_distribution_reject_6",
+            "result": 1
+          },
+          {
+            "index": 2707,
+            "name": "bv_division_distribution_reject_7",
+            "result": 1
+          },
+          {
+            "index": 2708,
+            "name": "bv_division_distribution_reject_8",
+            "result": 1
+          },
+          {
+            "index": 2709,
+            "name": "bv_division_distribution_reject_9",
+            "result": 1
+          },
+          {
+            "index": 2710,
+            "name": "bv_division_distribution_reject_10",
+            "result": 1
+          },
+          {
+            "index": 2711,
+            "name": "bv_division_distribution_reject_11",
+            "result": 1
+          },
+          {
+            "index": 2712,
+            "name": "bv_division_distribution_reject_12",
+            "result": 1
+          },
+          {
+            "index": 2713,
+            "name": "bv_division_distribution_reject_13",
+            "result": 1
+          },
+          {
+            "index": 2714,
+            "name": "bv_division_distribution_reject_14",
+            "result": 1
+          },
+          {
+            "index": 2715,
+            "name": "bv_division_distribution_reject_15",
+            "result": 1
+          },
+          {
+            "index": 2716,
+            "name": "bv_division_distribution_reject_16",
+            "result": 1
+          },
+          {
+            "index": 2717,
+            "name": "bv_division_distribution_reject_17",
+            "result": 1
+          },
+          {
+            "index": 2718,
+            "name": "bv_division_distribution_reject_18",
+            "result": 1
+          },
+          {
+            "index": 2719,
+            "name": "bv_division_distribution_reject_19",
+            "result": 1
+          },
+          {
+            "index": 2720,
+            "name": "bv_division_distribution_reject_20",
+            "result": 1
+          },
+          {
+            "index": 2721,
+            "name": "bv_division_distribution_reject_21",
+            "result": 1
+          },
+          {
+            "index": 2722,
+            "name": "bv_division_distribution_reject_22",
+            "result": 1
+          },
+          {
+            "index": 2723,
+            "name": "bv_division_distribution_reject_23",
+            "result": 1
+          },
+          {
+            "index": 7800,
+            "name": "bv_wrong_advertised_root",
+            "result": 4294967295
+          },
+          {
+            "index": 7801,
+            "name": "bv_disconnected_transitivity",
+            "result": 4294967295
+          },
+          {
+            "index": 7802,
+            "name": "bv_shared_pending_occurrences",
+            "result": 2
+          },
+          {
+            "index": 7803,
+            "name": "bv_reflexive_root",
+            "result": 0
+          }
+        ],
+        "pulse_timestamp": "2026-12-14T16:00:59.678015+00:00",
+        "replay_source_sha256": "9aa818181bfa129ca4090e2f863c8bcde2fbbb7f17d7ddb6e5b55edede245647",
+        "timing": "median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead",
+        "replay_scope": "bit-vector"
+      },
+      "retained_results_sha256": "11a7a8beec1ff23507c3f3325a59decdf8eccbfe58f0ab4463b9fed9c7736b35",
+      "previous_cases": [
+        {
+          "row": 310,
+          "section": "Bit-vector rewrites",
+          "rule": "Products distribute over ADD operands with `som=true`, `flat=true`, subject to `som_blowup`",
+          "id": "r0310",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.9233,
+          "detail": "2",
+          "proof_sha256": "6bea6daf1385008fe279703b286bbd6792c6c8224942882403ad1e66c141f787",
+          "proof_bytes": 326,
+          "artifacts_sha256": {
+            ".proof": "6bea6daf1385008fe279703b286bbd6792c6c8224942882403ad1e66c141f787",
+            ".fst.inc": "e3daee65ebf97363702c2af0376716faa4aa8a801c4efc01f7d470102a6a95b1",
+            ".source.smt2": "415546b0d724f86489dcb71e8051a5828b22eb122099aa06b2427bead712fe32",
+            ".actual.smt2": "2e012e0ba4b8ee7c9776d927b497d86669ab30b9f5e2d6f833853e4f8b8f0050",
+            ".expected.smt2": "2e012e0ba4b8ee7c9776d927b497d86669ab30b9f5e2d6f833853e4f8b8f0050",
+            ".proof.json": "b08bae4f98124aba43c4ef21d12885bffa7e14595f1fa8637fade2cc574a223d"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.213101,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 311,
+          "section": "Bit-vector rewrites",
+          "rule": "Common multiplicative factors are hoisted from summands with `hoist_mul=true`",
+          "id": "r0311",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.8691,
+          "detail": "3",
+          "proof_sha256": "d091acb0f6fe1229aeeb2846d22cc5be6344788b5f97fc2125f4325a51ed511c",
+          "proof_bytes": 676,
+          "artifacts_sha256": {
+            ".proof": "d091acb0f6fe1229aeeb2846d22cc5be6344788b5f97fc2125f4325a51ed511c",
+            ".fst.inc": "9b5a28db0a53e4d2ffd6c9069d7702ce8ce3ff31bc0d2b43951ffa0b06f26e8d",
+            ".source.smt2": "9fa98423ff3dc22ace462a5ac94d576a921bb2b1375da1625001aef77c1369e5",
+            ".actual.smt2": "49426af7acb4fb826a13615a9d8fc7406f87dc2085a19137d43d166e407c8260",
+            ".expected.smt2": "49426af7acb4fb826a13615a9d8fc7406f87dc2085a19137d43d166e407c8260",
+            ".proof.json": "4b2ddb65a045d48cdce572b8502def5269f93b67e081ec50cd22e1afbb5e1940"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.187101,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 379,
+          "section": "Bit-vector rewrites",
+          "rule": "Low extraction of internal UDIV/UREM of matched zero-extended operands removes the extensions when extracted width equals both inner widths",
+          "id": "r0379",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 9.6646,
+          "detail": "3",
+          "proof_sha256": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
+          "proof_bytes": 766,
+          "artifacts_sha256": {
+            ".proof": "46e1338f728c67f7fbc8f55f2562d6837dd37e2b089af40e14d18f34c75876a6",
+            ".fst.inc": "0accf6158b2ecf4412c2a561e958e5f2152e5addfd846f9c4c37c42a129f4c58",
+            ".source.smt2": "139d8c7d62fc30497818dfc91870b847bbfd34526ba9a22f195900b2c1430269",
+            ".actual.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
+            ".expected.smt2": "4f3e8b41d0724531533d5a4af2dac973b24b1ddb5b8957ccb3e7c951e283ef21",
+            ".proof.json": "99545625443e8c9c5c70f320870ecbb2edf3a2261edaeb092f6db8a2392649af"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.147801,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 380,
+          "section": "Bit-vector rewrites",
+          "rule": "Low extraction of internal SDIV/SREM of matched sign-extended operands removes the extensions when extracted width equals both inner widths",
+          "id": "r0380",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 9.71,
+          "detail": "3",
+          "proof_sha256": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
+          "proof_bytes": 945,
+          "artifacts_sha256": {
+            ".proof": "f4ee5f281e0b8f91283191ed100f6fe8d6777a30eaec3b72e93cecd7b137153f",
+            ".fst.inc": "7a4a72c05314e5d4dca8c35a6162c3b38a083a1d4e44b8c327b932d7ee9c88fd",
+            ".source.smt2": "651a1477a6eba90b0381fbc48adac055c6d5c3d30da24f748d99164007b7a942",
+            ".actual.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
+            ".expected.smt2": "3039eb82d68d466cd44b2e0b4b1e5e2ee6580ea36c5d361f53e613560a4964f6",
+            ".proof.json": "78b3c17d4a889869e9c71b29a39d98295397e49f918205fb05531938c3b421af"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.128001,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 443,
+          "section": "Bit-vector rewrites",
+          "rule": "Equality of UREM or UREM_I to `r` is false when numeral divisor `d!=0` and `r>=d`",
+          "id": "r0443",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.0579,
+          "detail": "2",
+          "proof_sha256": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
+          "proof_bytes": 248,
+          "artifacts_sha256": {
+            ".proof": "4d3d780fa637e36951703bca6ac201546d17078bf7e3966d9892c7806d9dd3b4",
+            ".fst.inc": "b2ca60deb81fcdf40e345b61c92b607d706df041d4609c12d2179da3f20e2c9f",
+            ".source.smt2": "57a95eec4a603f8c6a1fc88c1f6b121ad941efe78a4eb18cebd980714c822df0",
+            ".actual.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
+            ".expected.smt2": "75dbba8fd110adbe0bda707bcbfe667247f5a2d590c5380781abcde1ac20062d",
+            ".proof.json": "e28c995f6758364b2d758b154f001b4df79d0c795c72a1d5a9af2b548011bf7d"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.285402,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 444,
+          "section": "Bit-vector rewrites",
+          "rule": "Equality of UREM or UREM_I to `r` becomes dividend equality when numeral `d+r>=2^w`, after the preceding rejection",
+          "id": "r0444",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 7.8334,
+          "detail": "2",
+          "proof_sha256": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
+          "proof_bytes": 258,
+          "artifacts_sha256": {
+            ".proof": "6dfa44891c955d56568c70b2302d7c3126cc1817e170a10a47bcbd116b218920",
+            ".fst.inc": "88cda8729fc9e115b5e212e036c787c46e2930bb8893a19358ebd6ee26ebb7fb",
+            ".source.smt2": "1bbd58b217d2698b6571be057016c48967fac6ba7378cee2ddb0eae104632a7f",
+            ".actual.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
+            ".expected.smt2": "68f34ff410b020ccdd03beaea3e546a6da94560303ba057f32959a935a286b11",
+            ".proof.json": "21232fb9d49fc27198c6a86c6f47d157a6fd242d7bd49b0591ba3fe3a83c3ddf"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.361103,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 518,
+          "section": "Bit-vector rewrites",
+          "rule": "Regular operation with `hi_div0=true` lowers to its internal operation after special cases",
+          "id": "r0518",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.3005,
+          "detail": "1",
+          "proof_sha256": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
+          "proof_bytes": 54,
+          "artifacts_sha256": {
+            ".proof": "a78584df09f13570e6b760454de0534a37d512e75278e9d6c4c62c5ab1510f8d",
+            ".fst.inc": "9e883b44390ea1d6d2a9f31e9df4c4a7634d1fa346a73b189e3dc03fc3af71a6",
+            ".source.smt2": "0632bd7961314d3dfbbd974a342e70264c2dcb4131d3abcbefcb2587a406d517",
+            ".actual.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
+            ".expected.smt2": "6cf4e37a61a4960a5abcd2c48f70f385d8250e825e2323d6d1b0578e2237c269",
+            ".proof.json": "945f577ef602cebae5de67f239464ae905dbeb398b0feb60a1f3809dd7f8c57d"
+          },
+          "native_pending": 1,
+          "pulse_ms": 0.110101,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 519,
+          "section": "Bit-vector rewrites",
+          "rule": "Regular operation with a known nonzero numeral divisor lowers to internal form after special cases; legacy SMOD can introduce a subsequently decidable guard",
+          "id": "r0519",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 7.5471,
+          "detail": "1",
+          "proof_sha256": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
+          "proof_bytes": 60,
+          "artifacts_sha256": {
+            ".proof": "ec605bbe9c54cdd8e4af08752fd5a373dedc17d97982dddd09738c02d55206b3",
+            ".fst.inc": "de0671d294c4fb33c9b61b8e50cfef0d7f12add4abf0d8c531cb6cde7a417208",
+            ".source.smt2": "e71d4fd35d0433c2ab5ec8ab2fc1385a4b1908ee7cca65519d572c4414700478",
+            ".actual.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
+            ".expected.smt2": "6ef0c294b5f66fdba2be9ffd6bf3cae3a429420ac6645d8f55d713510d031e90",
+            ".proof.json": "f183581f94e0bb64cb7c0e0a97f14563a7016fdacacb0eefdb11c0f40124a586"
+          },
+          "native_pending": 1,
+          "pulse_ms": 0.1124,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 521,
+          "section": "Bit-vector rewrites",
+          "rule": "General nonzero-divisor numeral quotient/remainder/modulo evaluation",
+          "id": "r0521",
+          "engine": "arena",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.0212,
+          "detail": "2",
+          "proof_sha256": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
+          "proof_bytes": 171,
+          "artifacts_sha256": {
+            ".proof": "908250bd506b4a49a6137c3119e588ec70c717aeec93bf91c8982c85585cdfaa",
+            ".fst.inc": "b9744f3713d31d34757488f905fe479ac4e4d724d85ba8fa5495d71ce6ae4e41",
+            ".source.smt2": "44356ec7b1d7f53d7814a3aeaf1ef1277aab9a81e08c7351fb32afda89aa3104",
+            ".actual.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
+            ".expected.smt2": "f633eb551ae74e9c9948d946b53a496f7b33cf9dc5702e7d7b80cf5a6ce4b976",
+            ".proof.json": "8ea505cc485fa5a9b4a1f29d0bcdcdc550d51229337e180d4cb6cc806c240764"
+          },
+          "native_pending": 2,
+          "pulse_ms": 0.206301,
+          "pending": 2,
+          "pulse": "PARTIAL"
+        },
+        {
+          "row": 522,
+          "section": "Bit-vector rewrites",
+          "rule": "`srem(srem_i(x,d1),d2)` becomes `srem_i(x,d2)` for nonzero signed numeral divisors and `d1 mod d2=0`",
+          "id": "r0522",
+          "engine": "legacy",
+          "proof_origin": "rewriter proof",
+          "status": "PASS",
+          "native_ms": 8.0683,
+          "detail": "3",
+          "proof_sha256": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
+          "proof_bytes": 479,
+          "artifacts_sha256": {
+            ".proof": "85e2ae79bf17be057e65bae44ae941f3e9c997e19167455d6371c7efc9118a91",
+            ".fst.inc": "1e7f9fdd8f8aaa13347e33c1ddb641ce051e9e09c6d4745ce6a19ed9edff3dc7",
+            ".source.smt2": "37c9b38fe3dea7d32aac59673d515346229909b99dffe24606eeca8746657101",
+            ".actual.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
+            ".expected.smt2": "0a0dad0f10ce93beb6e1bdfe8fcbfb0f4b1e8f3f1206815042aa65c121724528",
+            ".proof.json": "086628755cdee8697c1f3e39c6ceba8dcd868111b740e3f5359dd962a86edd33"
+          },
+          "native_pending": 3,
+          "pulse_ms": 0.130901,
+          "pending": 1,
+          "pulse": "PARTIAL"
+        }
+      ]
+    }
+  ]
 }
