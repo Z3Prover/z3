@@ -382,6 +382,8 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2421: ("floor_integral_translation", 0),
             2422: ("floor_wrong_translation_offset", 1),
             2423: ("floor_partially_integral_product_refusal", 1)}
+CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
+CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
 
 
 def sha256(path):
@@ -699,6 +701,7 @@ def pulse(args):
     verify_fixtures(common, [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
+        (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),

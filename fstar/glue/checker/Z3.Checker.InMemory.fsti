@@ -77,6 +77,15 @@ module L = FStar.List.Tot
 module Arithmetic = Z3.Arith.RewriteDispatch
 module BitVector = Z3.Bv.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
+module Regex = Z3.Regex.RewriteDispatch
+
+fn check_regex_rewrite (source target:expr)
+  requires emp
+  returns accepted:bool
+  ensures pure (accepted == Regex.check source target)
+{
+  Regex.check source target
+}
 
 fn check_basic_rewrite (source target:expr)
   requires emp
