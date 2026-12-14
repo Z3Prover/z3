@@ -624,7 +624,7 @@ FINITE_FIELD_CONTROLS = {
     7102: ("finite_field_wrong_residue", 1),
     7103: ("finite_field_spoofed_operator", 1),
     7104: ("finite_field_parameterized_operator", 1),
-    7105: ("finite_field_mismatched_carrier", 4294967295),
+    7105: ("finite_field_mismatched_carrier", 1),
     7106: ("finite_field_composite_modulus", 1),
     7107: ("finite_field_unsupported_prime", 1),
     7108: ("finite_field_fourth_atom", 1),
@@ -885,11 +885,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
+    mirror_verification_sources(ROOT / "fstar", verification_directory,
+                                {name: hashes["fstar/" + name] for name in sources})
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
-        mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                    {name: hashes["fstar/" + name] for name in sources})
         wrapper = cache / "arena-verify-fstar"
         wrapper.write_text("#!/bin/sh\nexec " + shlex.join([str(args.fstar), "--z3rlimit_factor", "16"]) + ' "$@"\n')
         wrapper.chmod(0o700)
@@ -998,6 +998,7 @@ def pulse(args):
     common = [args.fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
+              *checker_scope.include_arguments(cache / "arena-production-sources"),
               *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
@@ -1081,6 +1082,7 @@ def pulse(args):
                 timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
     if scoped:
         data["replay_scope"] = family
+    validate_sources(data)
     (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
     if any(item.get("pulse") == "REJECT" for item in successful):
