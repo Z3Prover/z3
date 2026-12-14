@@ -925,7 +925,8 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
-            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst"])))
+            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
+            "theories/finite_field/Z3.FiniteField.Soundness.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()

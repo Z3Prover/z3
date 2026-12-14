@@ -79,13 +79,26 @@ let signed_overflow_plan_sound (w:pos) (op:N.t{op=62ul \/ op=63ul}) (x y:U.uint_
   else (
     U.lemma_msb_pow2 #w (U.sub_mod #w x y); E.signed_sub_overflow_signs w x y)
 
+#push-options "--fuel 3 --ifuel 0 --z3rlimit 20 --using_facts_from 'Prims FStar Z3.Arena.Protocol Z3.Arena.Bv.CertificateModel'"
 let extended_overflow_bindings (p:request) (r:plan)
   : Lemma (requires extended_checked p r /\ (r.kind=142ul \/ r.kind=143ul))
     (ensures bool_binary_shape p /\ p.source.sort_tag=0ul /\ p.source.arity=2ul /\ p.source.arg0=p.left.id /\ p.source.arg1=p.right.id /\
       N.v p.left.width>0 /\ r.operand=p.left.id /\ r.second=p.right.id /\ r.opcode=p.source.op /\
       (r.kind=142ul ==> p.source.op=62ul \/ p.source.op=63ul) /\
       (r.kind=143ul ==> 64<=N.v p.source.op /\ N.v p.source.op<=68 /\
-        (p.source.op=64ul \/ p.source.op=65ul \/ p.source.op=66ul \/ p.source.op=67ul \/ p.source.op=68ul))) = ()
+        (p.source.op=64ul \/ p.source.op=65ul \/ p.source.op=66ul \/ p.source.op=67ul \/ p.source.op=68ul))) =
+  if r.kind=142ul then (
+    assert_norm (extended_checked p {r with kind=142ul} ==
+      (bool_binary_shape p && (p.source.op=62ul || p.source.op=63ul) &&
+       declaration_parameter p.left.width && recipe_binding p {r with kind=142ul} 142ul));
+    assert (r == {r with kind=142ul}))
+  else (
+    assert_norm (extended_checked p {r with kind=143ul} ==
+      (bool_binary_shape p &&
+       (p.source.op=64ul || p.source.op=65ul || p.source.op=66ul || p.source.op=67ul || p.source.op=68ul) &&
+       N.lte p.left.width 1073741823ul && recipe_binding p {r with kind=143ul} 143ul));
+    assert (r == {r with kind=143ul}))
+#pop-options
 
 #push-options "--fuel 0 --ifuel 0 --z3rlimit 200"
 let extended_overflow_values (p:request) (r:plan) (m:semantic_snapshot) (w:pos{w=N.v p.left.width})
@@ -120,23 +133,66 @@ let extended_overflow_sound (p:request) (r:plan) (m:semantic_snapshot)
   else multiplication_plan_sound w p.source.op (E.int2bv_value w (m.value p.left.id)) (E.int2bv_value w (m.value p.right.id))
 #pop-options
 
+#push-options "--using_facts_from 'Prims FStar Z3.Arena.Protocol Z3.Arena.Bv.CertificateModel Z3.Arena.Bv.Semantics Z3.Arena.Bv.OperatorCertificates.unmodeled_source_value'"
 let extended_ternary_sound (p:request) (r:plan) (m:semantic_snapshot)
   : Lemma (requires extended_checked p r /\ extra_faithful p m /\ (r.kind=144ul \/ r.kind=145ul))
     (ensures source_value p m==plan_value p r m) =
+  if r.kind=144ul then (
+    assert_norm (extended_checked p {r with kind=144ul} ==
+      (bool_ternary_shape p && p.source.op=74ul &&
+       emitted {r with kind=144ul} 144ul p.left.id p.right.id p.source.op p.source.high p.source.low p.source.width J.zero 0ul p.third.id));
+    assert (r == {r with kind=144ul}))
+  else (
+    assert_norm (extended_checked p {r with kind=145ul} ==
+      (bool_ternary_shape p && p.source.op=75ul &&
+       emitted {r with kind=145ul} 145ul p.left.id p.right.id p.source.op p.source.high p.source.low p.source.width J.zero 0ul p.third.id));
+    assert (r == {r with kind=145ul}));
+  assert (bool_ternary_shape p /\ r.operand=p.left.id /\ r.second=p.right.id /\ r.third=p.third.id /\
+    (r.kind=144ul ==> p.source.op=74ul) /\ (r.kind=145ul ==> p.source.op=75ul)) by
+    (FStar.Tactics.V2.smt_sync' 1 0);
+  assert (p.source.sort_tag=0ul /\ p.source.arity=3ul /\
+    p.source.arg0=p.left.id /\ p.source.arg1=p.right.id /\ p.source.arg2=p.third.id) by
+    (FStar.Tactics.V2.smt_sync' 1 0);
   unmodeled_source_value p m;
   let a=m.value p.left.id=1 in let b=m.value p.right.id=1 in let c=m.value p.third.id=1 in
   assert (m.value p.left.id==(if a then 1 else 0));
   assert (m.value p.right.id==(if b then 1 else 0));
   assert (m.value p.third.id==(if c then 1 else 0));
-  if r.kind=144ul then E.carry_boolean a b c else E.xor3_boolean a b c
+  if r.kind=144ul then (
+    E.carry_boolean a b c;
+    assert_norm (additional_operation_value m {p.source with sort_tag=0ul; op=74ul} m.top_children m.top_operands ==
+      truth_value (at m.top_operands 0 + at m.top_operands 1 + at m.top_operands 2 >= 2));
+    assert (p.source == {p.source with sort_tag=0ul; op=74ul});
+    assert_norm (plan_value p {r with kind=144ul} m ==
+      truth_value (((m.value r.operand=1) && (m.value r.second=1)) ||
+                   ((m.value r.operand=1) && (m.value r.third=1)) ||
+                   ((m.value r.second=1) && (m.value r.third=1))));
+    assert (r == {r with kind=144ul});
+    assert (source_value p m==plan_value p r m) by (FStar.Tactics.V2.smt_sync' 0 0))
+  else (
+    E.xor3_boolean a b c;
+    assert_norm (additional_operation_value m {p.source with sort_tag=0ul; op=75ul} m.top_children m.top_operands ==
+      truth_value ((at m.top_operands 0 + at m.top_operands 1 + at m.top_operands 2) % 2 = 1));
+    assert (p.source == {p.source with sort_tag=0ul; op=75ul});
+    assert_norm (plan_value p {r with kind=145ul} m ==
+      truth_value (((m.value r.operand=1) <> (m.value r.second=1)) <> (m.value r.third=1)));
+    assert (r == {r with kind=145ul});
+    assert (source_value p m==plan_value p r m) by (FStar.Tactics.V2.smt_sync' 0 0))
+#pop-options
 
+#push-options "--fuel 3 --ifuel 0 --z3rlimit 20 --using_facts_from 'Prims FStar Z3.Arena.Protocol Z3.Arena.Bv.CertificateModel'"
 let nand_bindings (p:request) (r:plan)
   : Lemma (requires extended_checked p r /\ r.kind=147ul)
     (ensures binary_shape p /\ N.v p.source.width>0 /\ p.source.sort_tag=3ul /\
       p.source.width=p.left.width /\ ~(modeled_opcode p.source.op) /\
       p.source.arg0=p.left.id /\ p.source.arg1=p.right.id /\ p.source.arity=2ul /\
       r.operand=p.left.id /\ r.second=p.right.id /\ r.opcode=p.source.op /\
-      (p.source.op=77ul \/ p.source.op=78ul \/ p.source.op=79ul)) = ()
+      (p.source.op=77ul \/ p.source.op=78ul \/ p.source.op=79ul)) =
+  assert_norm (extended_checked p {r with kind=147ul} ==
+    (binary_shape p && (p.source.op=77ul || p.source.op=78ul || p.source.op=79ul) &&
+     recipe_binding p {r with kind=147ul} 147ul));
+  assert (r == {r with kind=147ul})
+#pop-options
 let nand_application (m:semantic_snapshot) (n:node) (ids:list N.t) (xs:list int)
   (w:pos{w=N.v n.width})
   : Lemma (requires n.sort_tag=3ul /\ (n.op=77ul \/ n.op=78ul \/ n.op=79ul))
