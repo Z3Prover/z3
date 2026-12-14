@@ -584,3 +584,72 @@ successes, skips, failures and retries; measured hotspot improvements with
 comparable before/after conditions; unmeasured costs and remaining hypotheses.
 Keep deployment timing distinct, and confirm the published report/visuals
 before marking publication live.
+
+## 2026-12-14: arena1 PB acceptance and local arena integration
+
+Published source: `77618992255611c33c2fd009e5f02b0ace90d20a`, on `arena1`.
+Ten integral PB rows changed from PARTIAL to real native-DAG ACCEPT 0;
+all 29 scoped controls passed. The complete 16-source PB dispatcher closure
+took 34.59s on four workers. Its environment/lookup/cube/final proof steps
+took 509/157/25/65ms; the cube uses zero unfolding fuel. Small semantic and
+environment lemmas avoid a large universal SMT expansion. Twelve focused
+harness tests and incremental native compilation passed. The initial local
+alias-resolution failure was corrected before the successful closure.
+
+Before publication, the complete 299-source production preparation took
+30.22s and three scoped fixtures took 287.95s with the warm private cache.
+Native-DAG replay took 0.0246-0.0445ms per row. All 413 recorded inputs matched
+staged Git bytes. Bench `49408804910`, Pages `49409016412` and all three exact
+live progress assets passed publication verification; deployment is not
+included in the proof timings.
+
+The post-push pull of arena `d8084dceb` invalidated production dependencies.
+The following successful **local integration** measurements retain 630
+combined ACCEPTs and all historical evidence; they do not claim a new full
+matrix campaign or another ten conversions. The native build used eight
+workers, then the proof gate used four; these pools did not overlap. Three
+affected native suites and 76 source-rooted harness/generator tests passed.
+Real PB-only regeneration took 9.08s/8.70s for implementation/controls and
+retained the incoming producer hashes. All 421 final recorded inputs match
+both worktree and staged Git bytes.
+
+| Successful integration phase | Seconds | Evidence |
+|---|---:|---|
+| Production preparation, including verification orchestration | 1061.83 | Final replay receipt; complete 305-source implementation closure |
+| Production verifier subprocess, included above | 1056.36 | `dependency-verification.log.timing.json`; do not add twice |
+| Three scoped fixtures, including dependency scan | 323.14 | Final replay receipt; same production gate and strict options |
+| Cherry extraction | 83.83 | `extraction.log.timing.json` |
+| GCC 15 replay compilation | 26.63 | `compile.log.timing.json`; incoming `-O1 -foptimize-sibling-calls`, `CHERRY_DEBUG` retained |
+| Warmed ten-row native-DAG replay | 0.0321-0.0590ms/row | Final receipt; includes construction and checker traversal |
+
+```mermaid
+pie showData
+    title Local arena1 integration - selected non-overlapping phases (seconds)
+    "Production preparation" : 1061.83
+    "Scoped fixtures" : 323.14
+    "Cherry extraction" : 83.83
+    "Replay C compilation" : 26.63
+```
+
+Production preparation is about 71% of this selected subtotal. The verifier
+completed with `Z3.Bv.Soundness`; the receipts do not provide independent
+per-module wall times, so cached declaration profiles must not be used to
+attribute the entire gate to that module. These phase totals are not the
+whole round clock: native builds, data reconciliation, initial dependency
+discovery, audits, publication and waiting are not all individually timed.
+Do not repeat unrelated suites or bypass the complete-closure/source-byte
+gate to improve the apparent timing. Preserve interface-safe small lemmas
+and warm native-Linux caches for the next scoped batch.
+
+### PB-2 native producer-only round
+
+Ten new report-linked PB schemas reuse the byte-identical bounded exhaustive
+kernel and generated artifacts. No proof input, ABI or replay source changed:
+F* regeneration, production preparation, Cherry compilation and full matrix
+replay were not rerun. This is cone exclusion, not a claimed timing improvement
+for those phases. The incremental native build used eight workers. Its
+54 direct/public positives, eight fallbacks and two affected integration
+suites passed; all ten report fixtures passed with `engine=arena`. The final
+coupled integration rerun took 0.03s after updating two expected residual PB
+forms to their new canonical ORs. Build/extraction wall times were not measured.
+Historical real replay timing and byte-provenance receipts remain unchanged.

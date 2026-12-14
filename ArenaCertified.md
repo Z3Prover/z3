@@ -618,6 +618,10 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-absolute-values-arena-integration | 252 | 0 | 0 | 7 | 600 | 5 | 20 | 135 (+0/-0) | 244 (+0/-3) | 1 (+0/-0) | 46 (+0/-9) |
 | Four-branch integration e5bafc831 | 252 | 0 | 0 | 7 | 620 | 22 | 2 | 135 (+0/-0) | 250 (+6/-0) | 1 (+0/-0) | 57 (+11/-0) |
 | Four-branch integration 4f3f40277 | 252 | 0 | 0 | 7 | 652 | 32 | 0 | 135 (+0/-0) | 251 (+1/-0) | 1 (+0/-0) | 68 (+11/-0) |
+| arena1-merge-fdf185848 | 252 | 7 | 0 | 7 | 605 | 32 | 0 | 135 (+0/-0) | 247 (+0/-0) | 1 (+0/-0) | 66 (+2/-0) |
+| accept-pb-pb1-10 | 252 | 0 | 0 | 7 | 615 | 10 | 15 | 135 (+0/-0) | 247 (+0/-3) | 1 (+0/-0) | 66 (+11/-2) |
+| arena1-merge-d8084dceb | 252 | 0 | 0 | 7 | 630 | 15 | 0 | 135 (+0/-0) | 250 (+3/-0) | 1 (+0/-0) | 68 (+2/-0) |
+| pb-pb2-10 | 252 | 0 | 0 | 7 | 630 | 0 | 0 | 135 (+0/-0) | 250 (+0/-0) | 1 (+0/-0) | 78 (+10/-0) |
 
 ###### Arithmetic certification by round
 
@@ -733,6 +737,10 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration 4f3f40277 | 133 | 2 | 0 | 88 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Merged all four updated streams; complete native/Pulse replay and genuine producer regeneration. Preserved both independently proved array engines and their controls under distinct namespaces; integrated bounded certified PB producers, integer PB replay, canonical integer absolute-value semantics and sequence ground predicates/boundary equality without weakening contracts, provenance or production limits. Validation-only C compilation uses O1 with explicit tail-call optimization; see ARENA_PROFILE.md for measured build/runtime tradeoffs.
+| arena1-merge-fdf185848 | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-pb-pb1-10 | 128 | 0 | 3 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| arena1-merge-d8084dceb | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| pb-pb2-10 | 131 | 0 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -814,6 +822,16 @@ Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays with c
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Pseudo-Boolean replay interprets genuine integer threshold/coefficient parameters and cardinalities, with exact declarations and Boolean signatures. A proved Shannon compiler reduces weighted sums to the existing exhaustive Boolean truth-table checker, not a fresh solver query. Scope is closed Boolean formulas with at most three atoms, four arguments per weighted constraint, depth four and 64 combined AST nodes. Nonintegral native parameters and larger signatures remain pending.
+
+**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+**`accept-pb-pb1-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (pseudo-Boolean); replayed 2026-12-14T22:26:07.012318+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
+
+Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact integer bounds and coefficients, including implicit unit cardinality weights. The checker proves equality of signed mathematical sum predicates for every valuation of at most three Boolean atoms, independently checks atom coverage, and preserves native proof-DAG structural/root checks. Each endpoint has at most 128 nodes, each constraint at most eight terms, and coefficients/bounds have magnitude at most 128. Unsupported signatures, nonintegral transport and malformed parameters remain pending. This is exhaustive semantics, not sampled PB predicates, rewrite-law axioms or fresh SMT solving.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -3606,6 +3624,19 @@ to its sole sufficient literal when all other weights cannot reach the bound.
 This producer-only milestone retains every historical Pulse/external/Lean
 measurement; it does not claim new native proof-DAG ACCEPTs.
 
+PB-2 adds ten further bounded producer schemas: tight-sum and GCD
+normalization, common-coefficient intervals, subthreshold pruning, both EQ
+endpoints, unit OR/AND and mandatory/sufficient-literal decomposition.
+The new pruning witness has multiple sufficient literals (`[5,5,1] >= 5`),
+unlike PB-1's sole-sufficient shortcut. The unchanged exhaustive kernel,
+packet bounds, generated artifacts and ABI validate these new candidates;
+no F* source changed and no redundant proof regeneration was run.
+All 54 direct/public positives and eight fallbacks pass in both proof modes,
+with independent exhaustive legacy equivalence, proof structure and rollback.
+The affected theory-plugin/certified integration suites and all ten selected
+report fixtures pass through arena. Producer-only round `pb-pb2-10` leaves
+every historical replay measurement unchanged.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -3621,16 +3652,16 @@ measurement; it does not claim new native proof-DAG ACCEPTs.
 | Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
 | Clear rational coefficient denominators | ✓ | ✓ | partial | — | PARTIAL 1; 0.276 | N/A | — | N/A | — | FAILURE | — |
 | Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
-| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
-| GCD/cutting-plane coefficient and bound rounding | ✓ | — | — | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
-| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
-| Prune coefficients whose total cannot reach the inequality threshold | ✓ | — | — | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
-| Equality with zero target becomes conjunction of negated operands | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
-| Equality at total slack becomes conjunction of operands | ✓ | — | — | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
-| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
-| Unit-weight all-required constraint becomes AND | ✓ | — | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
-| Pull mandatory literals into a conjunction | ✓ | — | — | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
-| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | — | — | ✓ | ACCEPT 0; 0.074 | N/A | — | N/A | — | N/A | — |
+| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
+| GCD/cutting-plane coefficient and bound rounding | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
+| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.035 | N/A | — | N/A | — | N/A | — |
+| Prune coefficients whose total cannot reach the inequality threshold | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.027 | N/A | — | N/A | — | N/A | — |
+| Equality with zero target becomes conjunction of negated operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| Equality at total slack becomes conjunction of operands | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
+| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
+| Unit-weight all-required constraint becomes AND | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
+| Pull mandatory literals into a conjunction | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
+| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.074 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

@@ -51,7 +51,7 @@ void tst_arena_certified_pb() {
         arena::rewrite_builder builder(a);
         params_ref params;
         arena::certified_pb_rewriter producer(builder, params);
-        auto check = [&](expr* source, bool supported = true) {
+        auto check = [&](expr* source, bool supported = true, expr* expected = nullptr) {
             expr_ref before(source, m);
             auto mark = a.mark();
             auto root = bridge.import_expr(before);
@@ -83,6 +83,12 @@ void tst_arena_certified_pb() {
                 rewriter(before, normalized, proof);
                 rewriter(after, canonical, canonical_proof);
                 ENSURE(normalized == canonical);
+                if (expected) {
+                    expr_ref wanted(m);
+                    proof_ref expected_proof(m);
+                    rewriter(expected, wanted, expected_proof);
+                    ENSURE(normalized == wanted);
+                }
                 equivalent(before, normalized);
                 if (proofs) ENSURE(m.get_fact(proof) == m.mk_eq(before, normalized));
                 ++applications;
@@ -104,6 +110,42 @@ void tst_arena_certified_pb() {
         check(make(OP_PB_GE, {rational(1), rational(1), rational(1)}, {p, p, q}, rational(2)));
         check(make(OP_PB_GE, {rational(-2), rational(1)}, {p, q}, rational(0)));
         check(make(OP_PB_GE, {rational(5), rational(1)}, {p, q}, rational(2)));
+        auto basic = [&](decl_kind kind, std::initializer_list<expr*> args) -> expr* {
+            pins.push_back(m.mk_app(m.get_basic_family_id(), kind,
+                                    static_cast<unsigned>(args.size()), args.begin()));
+            return pins.back();
+        };
+        auto and_pq = basic(OP_AND, {p, q});
+        auto or_pq = basic(OP_OR, {p, q});
+        auto and_pqr = basic(OP_AND, {p, q, r});
+        auto or_pqr = basic(OP_OR, {p, q, r});
+        auto not_or_pq = basic(OP_NOT, {or_pq});
+        auto or_qr = basic(OP_OR, {q, r});
+        auto mandatory = basic(OP_AND, {p, or_qr});
+        auto and_qr = basic(OP_AND, {q, r});
+        auto sufficient = basic(OP_OR, {p, and_qr});
+        expr* triple[] = {p, q, r};
+        pins.push_back(u.mk_at_least_k(3, triple, 1));
+        auto at_least_one = pins.back();
+        pins.push_back(u.mk_at_least_k(3, triple, 2));
+        auto majority = pins.back();
+        pins.push_back(u.mk_at_least_k(3, triple, 3));
+        auto at_least_all = pins.back();
+        check(make(OP_PB_GE, {rational(2), rational(4)}, {p, q}, rational(6)), true, and_pq);
+        check(make(OP_PB_GE, {rational(2), rational(2), rational(2)}, {p, q, r}, rational(3)), true, majority);
+        check(make(OP_PB_GE, {rational(3), rational(3), rational(3)}, {p, q, r}, rational(3)), true, or_pqr);
+        check(make(OP_PB_GE, {rational(5), rational(5), rational(1)}, {p, q, r}, rational(5)), true, or_pq);
+        check(make(OP_PB_EQ, {rational(2), rational(3)}, {p, q}, rational(0)), true, not_or_pq);
+        check(make(OP_PB_EQ, {rational(2), rational(3)}, {p, q}, rational(5)), true, and_pq);
+        check(at_least_one, true, or_pqr);
+        check(at_least_all, true, and_pqr);
+        check(make(OP_PB_GE, {rational(3), rational(2), rational(1)}, {p, q, r}, rational(4)), true, mandatory);
+        check(make(OP_PB_GE, {rational(3), rational(2), rational(1)}, {p, q, r}, rational(3)), true, sufficient);
+        check(make(OP_PB_GE, {rational(3), rational(4), rational(4)}, {p, q, r}, rational(5)), true, majority);
+        check(make(OP_PB_GE, {rational(5), rational(4), rational(2)}, {p, q, r}, rational(5)), true, sufficient);
+        auto interval_boundary = make(OP_PB_GE, {rational(2), rational(3), rational(3)}, {p, q, r}, rational(5));
+        check(make(OP_PB_GE, {rational(-2), rational(3), rational(3)}, {not_p, q, r}, rational(3)),
+              true, interval_boundary);
         check(make(OP_PB_GE, {rational(129), rational(1)}, {p, q}, rational(1)), false);
         check(make(OP_PB_GE, {rational(1), rational(1), rational(1), rational(1)}, {p, q, r, w}, rational(2)), false);
         check(make(OP_PB_GE, {rational(1), rational(1), rational(1), rational(1), rational(1),
@@ -116,7 +158,7 @@ void tst_arena_certified_pb() {
         }
         check(make(OP_PB_GE, {rational(1), rational(1)}, {deep, q}, rational(1)), false);
     }
-    ENSURE(applications == 28 && fallbacks == 8);
-    std::cout << "PB eleven-schema direct/public checks: " << applications
+    ENSURE(applications == 54 && fallbacks == 8);
+    std::cout << "PB twenty-one-schema direct/public checks: " << applications
               << "; unsupported fallbacks: " << fallbacks << "\n";
 }

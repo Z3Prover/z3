@@ -44,6 +44,20 @@ private let lemma_nested_index (w:pos) (left inner:bool) (a b:int) (k:nat)
   M.lemma_mod_twice (k + delta left b) w;
   lemma_congruent w ((k + delta left b) % w) (k + delta left b) (delta inner a)
 
+private let lemma_composed_index (w:pos) (left inner:bool)
+                                 (outer_amount inner_amount target_amount:int) (k:nat)
+  : Lemma (requires target_amount % w ==
+              (if left = inner then outer_amount + inner_amount
+               else outer_amount - inner_amount) % w)
+          (ensures index w inner inner_amount (index w left outer_amount k) ==
+                   index w left target_amount k) =
+  lemma_nested_index w left inner inner_amount outer_amount k;
+  let raw = if left = inner then outer_amount + inner_amount
+            else outer_amount - inner_amount in
+  lemma_congruent w target_amount raw k;
+  if left then (if inner then () else ())
+  else (if inner then () else ())
+
 private let lemma_nested_mod (x:int) (a b:pos)
   : Lemma (requires a % b = 0)
           (ensures (x % a) % b == x % b) =
@@ -113,9 +127,6 @@ private let lemma_composition (number:expr -> GTot int) (a b:expr)
     let target = Some?.v (parts b) in
     lemma_shape b target;
     lemma_amount number w outer inner target;
-    let raw = if outer.left = inner.left
-      then number outer.amount + number inner.amount
-      else number outer.amount - number inner.amount in
     let each (k:nat) : Lemma (k < w ==> K.bit (number a) k == K.bit (number b) k) =
       if k < w then (
         assert (K.bit (number a) k ==
@@ -126,9 +137,8 @@ private let lemma_composition (number:expr -> GTot int) (a b:expr)
                     (index w outer.left (number outer.amount) k)));
         assert (K.bit (number b) k ==
                 K.bit (number inner.word) (index w outer.left (number target.amount) k));
-        lemma_nested_index w outer.left inner.left
-          (number inner.amount) (number outer.amount) k;
-        lemma_congruent w (number target.amount) raw k) in
+        lemma_composed_index w outer.left inner.left
+          (number outer.amount) (number inner.amount) (number target.amount) k) in
     FStar.Classical.forall_intro each);
   assert (0 <= number a /\ number a < pow2 w /\ 0 <= number b /\ number b < pow2 w);
   N.lemma_equal_numbers w (number a) (number b)

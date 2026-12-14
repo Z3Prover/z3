@@ -295,13 +295,18 @@ class PbScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1092, 1101)) | set(range(1102, 1113))
 
 
-class BvScopedAcceptance(ScopedAcceptance):
-    family = "bit-vector"
-    row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
+class PseudoBooleanScopedAcceptance(ScopedAcceptance):
+    family = "pseudo-Boolean"
+    row_numbers = {*range(1092, 1101), 1102}
 
 
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
+
+
+class BvScopedAcceptance(ScopedAcceptance):
+    family = "bit-vector"
+    row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
 
 
 class ArrayScopedAcceptance(ScopedAcceptance):
