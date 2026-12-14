@@ -14,6 +14,9 @@ let boolean (r:plan) (b:bool) =
   r.kind = 4ul && r.number = (if b then I.one else I.zero)
 let equality (r:plan) (x y:node) =
   r.kind = 310ul && r.operand = x.id && r.second = y.id
+let extracted (p:request) =
+  p.right.op = 100ul && p.right.arity = 3ul && p.right.parameters = 0ul &&
+  p.right.arg0 = p.left.id
 
 let checked (p:request) (r:plan) =
   r.rule = 400ul && binary p.source p.source.op && p.source.sort_tag = 0ul &&
@@ -27,7 +30,7 @@ let checked (p:request) (r:plan) =
        p.right.arg0 = p.right0.id && equality r p.left p.right0))
    else if same_sort p.right p.left then
      if p.source.op = 106ul then
-       ((empty p.right || p.left.id = p.right.id) && boolean r true) ||
+       ((empty p.right || p.left.id = p.right.id || extracted p) && boolean r true) ||
        (empty p.left && equality r p.right p.left)
      else if p.source.op = 107ul || p.source.op = 108ul then
        ((empty p.left || p.left.id = p.right.id) && boolean r true) ||
@@ -44,6 +47,7 @@ let candidate (p:request) : plan =
     if p.right.op = 92ul || p.right.op = 93ul then constant (p.right.op = 93ul)
     else equal p.left p.right0
   else if p.left.id = p.right.id ||
+          (p.source.op = 106ul && extracted p) ||
           (p.source.op = 106ul && empty p.right) ||
           ((p.source.op = 107ul || p.source.op = 108ul) && empty p.left)
   then constant true
@@ -51,8 +55,11 @@ let candidate (p:request) : plan =
 let reduce (p:request) : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r} =
   let r = candidate p in if checked p r then r else failed ()
 
-let faithful (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
-  (empty p.left ==> v p.left.id == []) /\ (empty p.right ==> v p.right.id == [])
+let faithful (#a:Type) (p:request) (v:U.t -> GTot (list a))
+    (integer:U.t -> GTot int) : GTot prop =
+  (empty p.left ==> v p.left.id == []) /\ (empty p.right ==> v p.right.id == []) /\
+  (extracted p ==> v p.right.id ==
+    Q.extract (v p.left.id) (integer p.right.arg1) (integer p.right.arg2))
 let source (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   if p.source.op = 104ul then
     if p.right.op = 92ul then False else if p.right.op = 93ul then True
@@ -64,5 +71,6 @@ let target (#a:Type) (r:plan) (v:U.t -> GTot (list a)) : GTot prop =
   if r.kind = 4ul then r.number = I.one else v r.operand == v r.second
 
 val lemma_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
-  : Lemma (requires checked p r /\ faithful p v)
+    (integer:U.t -> GTot int)
+  : Lemma (requires checked p r /\ faithful p v integer)
           (ensures source p v <==> target r v)

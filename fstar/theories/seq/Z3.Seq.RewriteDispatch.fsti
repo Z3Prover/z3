@@ -117,7 +117,7 @@ let at_expr (s:sort) (x i:expr) =
 let power_expr (s:sort) (x n:expr) =
   App (decl op_seq_power "seq.power" [s; int_sort] s) [x; n]
 let multiply_expr (x y:expr) =
-  App (decl op_arith_mul "*" [int_sort; int_sort] int_sort) [x; y]
+  App (decl op_mul "*" [int_sort; int_sort] int_sort) [x; y]
 let rec repeat_expr (x:expr) (n:nat) : Tot (list expr) =
   if n = 0 then [] else x :: repeat_expr x (n - 1)
 let expand_power (s:sort) (x n:expr) : option expr =
@@ -186,7 +186,7 @@ let integer_meaning (#a:Type) (v:expr -> GTot (Q.seq a))
      | App _ [x] -> if length_of e x then Q.len (v x) else integer e
      | App f [x; y] ->
        if get_sort x = int_sort && get_sort y = int_sort &&
-          f = decl op_arith_mul "*" [int_sort; int_sort] int_sort
+          f = decl op_mul "*" [int_sort; int_sort] int_sort
        then integer x * integer y else integer e
      | _ -> integer e)
 let model (#a:Type) (v:expr -> GTot (Q.seq a))
