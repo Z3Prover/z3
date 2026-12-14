@@ -8,6 +8,7 @@ module F = Z3.FiniteSet.RewriteDispatch
 module R = Z3.Proof.Clause
 module I = FStar.UInt32
 
+let int_sort = SortApp IntSymbol []
 let set = SortApp FiniteSetSymbol [int_sort]
 let atom (name:string) (s:sort) =
   App { decl_name = name; domain = []; range = s; interp = None; int_params = [] } []
