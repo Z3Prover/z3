@@ -11,6 +11,7 @@ module U = Z3.Proof.Syntax
 module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module B = Z3.Bv.RewriteDispatch
+module ScopedConcat = Z3.Bv.ScopedConcat
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
@@ -22,66 +23,81 @@ module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
 module TraversalSequence = Z3.Seq.TraversalDispatch
+module WindowSequence = Z3.Seq.WindowDispatch
+module GroundSequence = Z3.Seq.GroundDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
   assert_norm (S.valid s);
   s
 
-let leaf_pending (a b:expr) : nat =
-  if Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
+let leaf_pending_in (scope:list sort) (a b:expr) : nat =
+  if ScopedConcat.check scope a b ||
+     Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
-     TraversalSequence.check a b || Sets.check a b || ExtendedSets.check a b || Fields.check a b ||
-     Arrays.check a b || Field.term_equivalent a b then 0
+     TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
+     Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
+     Arrays.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with
     | Some (_, 0) -> 0
     | _ -> 1
 
-let rec pending (p:proof) : Tot nat (decreases p) =
+let leaf_pending (a b:expr) : nat = leaf_pending_in [] a b
+
+let rec pending_in (scope:list sort) (p:proof) : Tot nat (decreases p) =
   match p with
   | Refl _ -> 0
-  | Sym q | QuantIntro _ _ q -> pending q
-  | Trans q r -> pending q + pending r
-  | Congr _ _ _ ps -> pending_list ps
-  | Rewrite a b -> leaf_pending a b
+  | Sym q -> pending_in scope q
+  | QuantIntro _ bs q -> pending_in (FStar.List.Tot.append (FStar.List.Tot.rev bs) scope) q
+  | Trans q r -> pending_in scope q + pending_in scope r
+  | Congr _ _ _ ps -> pending_list_in scope ps
+  | Rewrite a b -> leaf_pending_in scope a b
 
-and pending_list (ps:list proof) : Tot nat (decreases ps) =
+and pending_list_in (scope:list sort) (ps:list proof) : Tot nat (decreases ps) =
   match ps with
   | [] -> 0
-  | p :: rest -> pending p + pending_list rest
+  | p :: rest -> pending_in scope p + pending_list_in scope rest
 
-let pending_either (x:P.proof_or_list) : nat =
+let pending (p:proof) : nat = pending_in [] p
+let pending_list (ps:list proof) : nat = pending_list_in [] ps
+
+let pending_either_in (scope:list sort) (x:P.proof_or_list) : nat =
   match x with
-  | P.PNode p -> pending p
-  | P.PList ps -> pending_list ps
+  | P.PNode p -> pending_in scope p
+  | P.PList ps -> pending_list_in scope ps
 
-fn rec check_leaves (x:P.proof_or_list)
+let pending_either (x:P.proof_or_list) : nat = pending_either_in [] x
+
+fn rec check_leaves_in (scope:list sort) (x:P.proof_or_list)
   requires emp
   returns result:nat
-  ensures pure (result == pending_either x)
+  ensures pure (result == pending_either_in scope x)
   decreases P.combined_size x
 {
   match x {
     P.PNode p -> {
       match p {
         Refl _ -> { 0 }
-        Sym q -> { check_leaves (P.PNode q) }
-        QuantIntro _ _ q -> { check_leaves (P.PNode q) }
+        Sym q -> { check_leaves_in scope (P.PNode q) }
+        QuantIntro _ bs q -> {
+          check_leaves_in (FStar.List.Tot.append (FStar.List.Tot.rev bs) scope) (P.PNode q)
+        }
         Trans q r -> {
-          let left = check_leaves (P.PNode q);
-          let right = check_leaves (P.PNode r);
+          let left = check_leaves_in scope (P.PNode q);
+          let right = check_leaves_in scope (P.PNode r);
           left + right
         }
-        Congr _ _ _ ps -> { check_leaves (P.PList ps) }
+        Congr _ _ _ ps -> { check_leaves_in scope (P.PList ps) }
         Rewrite a b -> {
           let basic = P.check_basic_rewrite a b;
           let arithmetic = P.check_arithmetic_rewrite a b;
           let bitvector = P.check_bitvector_rewrite a b;
           let regex = P.check_regex_rewrite a b;
           let sequence = P.check_sequence_rewrite a b;
-          if (basic || arithmetic || bitvector || regex || sequence) { 0 } else { leaf_pending a b }
+          if (basic || arithmetic || bitvector || regex || sequence) { 0 }
+          else { leaf_pending_in scope a b }
         }
       }
     }
@@ -89,13 +105,21 @@ fn rec check_leaves (x:P.proof_or_list)
       match ps {
         [] -> { 0 }
         p :: rest -> {
-          let head = check_leaves (P.PNode p);
-          let tail = check_leaves (P.PList rest);
+          let head = check_leaves_in scope (P.PNode p);
+          let tail = check_leaves_in scope (P.PList rest);
           head + tail
         }
       }
     }
   }
+}
+
+fn check_leaves (x:P.proof_or_list)
+  requires emp
+  returns result:nat
+  ensures pure (result == pending_either x)
+{
+  check_leaves_in [] x
 }
 
 let outcome (p:proof) (source target:expr) : nat =

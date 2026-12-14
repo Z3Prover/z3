@@ -16,16 +16,17 @@ module Z3.Arith.Integer.DivisionSoundness
          value is the F* quotient (x / y) resp. remainder (x % y) of the
          arguments' Int values.
 
-   A zero divisor has NO law: x div 0 and x mod 0 stay free, argument-
-   dependent choices of `other`, as at Real. So nothing here proves an
+   At zero, x div 0 and x mod 0 stay free, argument-dependent choices of
+   `other`, as at Real; x rem 0 shares x mod 0's choice. Nothing here proves an
    identity between a division and its `div0`/`mod0` alias, and a clause that
    is only valid by the guard (d = 0, d <= 0, d >= 0) is only provable under
    the corresponding nonzero divisor.
 
    Derivation: Z3.Arith.Integer.DivisionAgreement derives `division_model` from R2 of ANY
-   model of the typed root contract (TR.root_model; the root classes IntDiv
-   and IntMod of Z3.Semantics.Model), and shows the standard root model satisfies
-   it jointly with R1-R6 and the Real laws. The model-contract change (the root class now
+   model of the typed root contract (TR.root_model; the root classes IntDiv,
+   IntMod and IntRem of Z3.Semantics.Model), with R7 supplying zero coherence.
+   The standard root model satisfies these jointly with R1-R7 and the Real laws.
+   The model-contract change (the root class now
    fixes div/mod at a nonzero divisor) is documented in Z3.Semantics.Model. *)
 
 open Z3.Ast.Syntax
@@ -125,10 +126,22 @@ let division_meaning (#base:sort -> Type0) (s:S.checked_schema) (integers:I.carr
      | _ -> True)
   | Other -> True
 
+let signed_remainder_zero_case (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (x y:V.value base (S.signature s) A.int_s) : prop =
+  I.number s model.T.integers y == 0 ==>
+  T.application s bc model other signed_remainder_decl [x; y] ==
+  T.application s bc model other remainder_decl [x; y]
+
+let signed_remainder_zero_law (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) : prop =
+  forall (x y:V.value base (S.signature s) A.int_s). signed_remainder_zero_case s bc model other x y
+
 let division_laws (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                   (model:T.scalar_model base) (other:V.interpretation base (S.signature s)) : prop =
-  forall (f:func_decl) (xs:V.arguments base (S.signature s) f.domain).
-    division_meaning s model.T.integers f xs (T.application s bc model other f xs)
+  (forall (f:func_decl) (xs:V.arguments base (S.signature s) f.domain).
+    division_meaning s model.T.integers f xs (T.application s bc model other f xs)) /\
+  signed_remainder_zero_law s bc model other
 
 (* ---------------------------------------------------------------------- *)
 (* Classified division operators are theory operators                        *)
@@ -231,6 +244,16 @@ val lemma_signed_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.b
                     AR.integer s bc model other scope rho (App f [a; b]) ==
                     signed_remainder_of (AR.integer s bc model other scope rho a)
                                         (AR.integer s bc model other scope rho b)))
+
+val lemma_signed_remainder_zero_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (scope:list sort) (rho:V.environment base (S.signature s) scope)
+    (f:func_decl) (a b:expr)
+  : Lemma (requires division_laws s bc model other /\ D.scoped scope (App f [a; b]) /\
+                    classify f == SignedRemainder /\ AR.integer s bc model other scope rho b == 0)
+          (ensures D.scoped scope (App remainder_decl [a; b]) /\
+                   T.evaluate_at s bc model other scope rho (App f [a; b]) ==
+                   T.evaluate_at s bc model other scope rho (App remainder_decl [a; b]))
 
 let quotient_arguments (e:expr) : option (expr & expr) =
   match e with

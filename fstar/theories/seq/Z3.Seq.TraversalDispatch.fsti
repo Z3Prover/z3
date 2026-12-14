@@ -71,6 +71,46 @@ let check (x y:expr) =
   S.sequence_sort (get_sort x) &&
   (Some? (rewrite x) || Some? (rewrite y)) && normalize 16 x = normalize 16 y
 
+val lemma_pair (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e x y:expr)
+  : Lemma (requires C.model v element integer boolean /\ pair e == Some (x, y))
+          (ensures v e == Q.concat (v x) (v y) /\
+            get_sort x == get_sort e /\ get_sort y == get_sort e /\
+            S.sequence_sort (get_sort e))
+val lemma_piece_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x n:expr)
+  : Lemma (requires C.model v element integer boolean /\ piece_length x n)
+          (ensures integer n == Q.len (v x))
+val lemma_nonnegative (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (i:expr)
+  : Lemma (requires C.model v element integer boolean /\ nonnegative i)
+          (ensures integer i >= 0)
+val lemma_extract_value (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (x i n:expr)
+  : Lemma (requires C.model v element integer boolean /\
+      S.sequence_sort (get_sort x) /\ get_sort i == S.int_sort /\ get_sort n == S.int_sort)
+    (ensures v (extract x i n) == Q.extract (v x) (integer i) (integer n))
+val lemma_at_value (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (s:sort) (x i:expr)
+  : Lemma (requires C.model v element integer boolean /\
+      S.sequence_sort s /\ get_sort x == s /\ get_sort i == S.int_sort)
+    (ensures v (S.at_expr s x i) == Q.at (v x) (integer i))
+val lemma_source_shape (e:expr)
+  : Lemma (ensures
+      (match S.view e with
+       | S.Extract x i n ->
+         S.sequence_sort (get_sort e) /\ get_sort x == get_sort e /\
+         get_sort i == S.int_sort /\ get_sort n == S.int_sort
+       | S.At x i ->
+         S.sequence_sort (get_sort e) /\ get_sort x == get_sort e /\
+         get_sort i == S.int_sort
+       | _ -> True))
+
 val lemma_rewrite (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (e out:expr)

@@ -440,6 +440,99 @@ private let lemma_word_bounds (number:expr -> GTot int) (w:pos) (e:expr)
           (ensures 0 <= number e /\ number e < pow2 w) =
   ()
 
+private let lemma_upper_bound (number:expr -> GTot int) (truth:expr -> GTot bool)
+                              (w:pos) (e:expr)
+  : Lemma (requires assumptions number truth /\ D.scoped [] e /\ get_sort e == B.bv_sort w)
+          (ensures 0 <= number e /\ number e <= upper_bound w e) =
+  lemma_word_bounds number w e;
+  match B.numeral e with
+  | Some (q, n) ->
+    assert (upper_bound w e == (if q = w then n else pow2 w - 1))
+      by (FStar.Tactics.V2.smt_sync' 1 0);
+    BV.lemma_numeral_parts number truth e q n
+  | None ->
+    (match B.concat_parts e with
+     | Some c ->
+       BV.lemma_concat_parts number truth e c;
+       (match B.numeral c.left with
+        | Some (q, n) ->
+          assert (upper_bound w e ==
+            (if c.left_width + c.right_width = w && q = c.left_width
+             then (n + 1) * pow2 c.right_width - 1 else pow2 w - 1))
+            by (FStar.Tactics.V2.norm [delta_only [`%upper_bound]];
+                FStar.Tactics.V2.smt_sync' 0 0);
+          BV.lemma_numeral_parts number truth c.left q n;
+          assert (0 <= number c.right /\ number c.right < pow2 c.right_width);
+          if c.left_width + c.right_width = w && q = c.left_width then (
+            assert (number e == n * pow2 c.right_width + number c.right)
+              by (FStar.Tactics.V2.smt_sync' 0 0);
+            assert (number e <= (n + 1) * pow2 c.right_width - 1)
+              by (FStar.Tactics.V2.smt_sync' 0 0));
+          assert (0 <= number e /\ number e <= upper_bound w e)
+            by (FStar.Tactics.V2.smt_sync' 0 0)
+        | None ->
+          assert (upper_bound w e == pow2 w - 1) by (FStar.Tactics.V2.smt_sync' 1 0))
+     | None ->
+       (match extension e with
+        | Some (q, false, n, x) ->
+          assert (upper_bound w e == (if q = w then pow2 n - 1 else pow2 w - 1))
+            by (FStar.Tactics.V2.smt_sync' 1 0);
+          Slice.lemma_classify e q (Slice.Extend false n x);
+          assert (0 <= number x /\ number x < pow2 n);
+          assert (number e == number x % pow2 q);
+          M.pow2_plus (q - n) n;
+          M.lemma_mult_le_right (pow2 n) 1 (pow2 (q - n));
+          assert (pow2 n <= pow2 q) by (FStar.Tactics.V2.smt_sync' 0 0);
+          M.small_mod (number x) (pow2 q);
+          assert (number e <= pow2 n - 1) by (FStar.Tactics.V2.smt_sync' 0 0)
+        | _ -> ()))
+
+private let lemma_nonwrapping_binary (number:expr -> GTot int) (truth:expr -> GTot bool)
+                                     (a b:expr)
+  : Lemma (requires assumptions number truth /\ D.scoped [] a /\ D.scoped [] b /\
+                    nonwrapping_binary a b)
+          (ensures number a == number b) =
+  let _, w, word = Some?.v (to_integer a) in
+  lemma_integer_shape a false w word;
+  match word, b with
+  | App f [x; y], App _ [u; v] ->
+    lemma_integer_shape u false w x;
+    lemma_integer_shape v false w y;
+    assert (number a == number word /\ number u == number x /\ number v == number y);
+    lemma_upper_bound number truth w x;
+    lemma_upper_bound number truth w y;
+    let _, op = Some?.v (L.classify f [x; y]) in
+    let iop, _ = Some?.v (int_operation b) in
+    L.lemma_application number f [x; y] w op;
+    assert (number b == int_calculate iop (L.numbers [u; v] number));
+    assert_norm (L.numbers [x; y] number == [number x; number y]);
+    assert_norm (L.numbers [u; v] number == [number u; number v]);
+    if op = L.Add then (
+      assert (iop == A.Add);
+      assert (upper_bound w x + upper_bound w y < pow2 w)
+        by (FStar.Tactics.V2.norm [delta_only [`%nonwrapping_binary]];
+            FStar.Tactics.V2.smt_sync' 0 0);
+      assert_norm (L.calculate L.Add [number x; number y] == number x + number y);
+      assert_norm (int_calculate A.Add [number u; number v] == number u + number v);
+      assert (0 <= number x + number y /\ number x + number y < pow2 w)
+        by (FStar.Tactics.V2.smt_sync' 0 0);
+      M.small_mod (number x + number y) (pow2 w);
+      assert (number a == number b) by (FStar.Tactics.V2.smt_sync' 0 0))
+    else (
+      assert (op == L.Mul /\ iop == A.Mul);
+      assert (upper_bound w x * upper_bound w y < pow2 w)
+        by (FStar.Tactics.V2.norm [delta_only [`%nonwrapping_binary]];
+            FStar.Tactics.V2.smt_sync' 0 0);
+      assert_norm (L.calculate L.Mul [number x; number y] == number x * number y);
+      assert_norm (int_calculate A.Mul [number u; number v] == number u * number v);
+      M.lemma_mult_le_right (number x) (number y) (upper_bound w y);
+      M.lemma_mult_le_left (upper_bound w y) (number x) (upper_bound w x);
+      assert (0 <= number x * number y /\ number x * number y < pow2 w)
+        by (FStar.Tactics.V2.smt_sync' 0 0);
+      M.small_mod (number x * number y) (pow2 w);
+      assert (number a == number b) by (FStar.Tactics.V2.smt_sync' 0 0))
+  | _, _ -> ()
+
 #push-options "--fuel 0 --ifuel 1"
 let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires assumptions number truth /\ check a b)
@@ -473,11 +566,14 @@ let lemma_check (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
       M.small_mod (number a) (pow2 w);
       M.small_mod (number b) (pow2 w))
   | SortApp IntSymbol [] ->
-    let p = Some?.v (integer_form 64 a) in
-    let q = Some?.v (integer_form 64 b) in
-    lemma_integer_form number truth 64 a p;
-    lemma_integer_form number truth 64 b q;
-    lemma_same_form p q (atom_number number)
+    if nonwrapping_binary a b then lemma_nonwrapping_binary number truth a b
+    else if nonwrapping_binary b a then lemma_nonwrapping_binary number truth b a
+    else (
+      let p = Some?.v (integer_form 64 a) in
+      let q = Some?.v (integer_form 64 b) in
+      lemma_integer_form number truth 64 a p;
+      lemma_integer_form number truth 64 b q;
+      lemma_same_form p q (atom_number number))
   | SortApp BoolSymbol [] ->
     (match equation_form a, equation_form b with
      | Some p, Some q ->

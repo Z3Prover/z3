@@ -206,6 +206,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_RE_STAR: result.op = 109; break;
         case OP_RE_PLUS: result.op = 110; break;
         case OP_RE_OPTION: result.op = 111; break;
+        case OP_SEQ_POWER: result.op = 112; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;

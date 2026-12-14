@@ -387,7 +387,7 @@ let uf_adversary (u:TR.uninterpreted) : TR.symbols u esch = {
     match DV.classify f with
     | DV.Remainder -> (TR.make #u #(S.signature esch) integer (-1) <: TR.tvalue u esch f.range)
     | DV.Quotient -> (TR.make #u #(S.signature esch) integer 5 <: TR.tvalue u esch f.range)
-    | DV.Other -> S.value_inhabitant esch (TR.default_value u) f.range);
+    | DV.SignedRemainder | DV.Other -> S.value_inhabitant esch (TR.default_value u) f.range);
   TR.lambda = (fun bound t _ -> S.value_inhabitant esch (TR.default_value u) (ArraySort bound t));
 }
 
@@ -446,11 +446,13 @@ let lemma_quot_nonzero (u:TR.uninterpreted) (rho:V.environment (TR.carrier u) (S
 
 let lemma_rem_zero (u:TR.uninterpreted) (rho:V.environment (TR.carrier u) (S.signature esch) iscope) (a b:expr)
   : Lemma (requires D.scoped iscope (rem a b) /\ iv u rho b == 0) (ensures iv u rho (rem a b) == (-1)) =
+  assert (D.scoped iscope a /\ D.scoped iscope b /\
+          get_sort a == integer /\ get_sort b == integer);
   lemma_cm u;
   DV.lemma_classify_canonical ();
   DV.lemma_evaluate_division_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho DV.remainder_decl [a; b];
-  let va = T.evaluate_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho a in
-  let vb = T.evaluate_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho b in
+  let va:TR.tvalue u esch integer = T.evaluate_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho a in
+  let vb:TR.tvalue u esch integer = T.evaluate_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho b in
   let xs = T.evaluate_arguments_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho [a; b]
              DV.remainder_decl.domain in
   assert_norm (T.evaluate_arguments_at esch (TR.booleans u) (SR.root_scalars u) (cm u) iscope rho [a; b]

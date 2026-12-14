@@ -24,6 +24,18 @@ type operation =
   | Calculate : A.operation -> operation
   | Compare : A.relation -> operation
   | Other
+  | Divisible : pos -> operation
+
+let divisibility_parameter (f:func_decl) : option pos =
+  if f.decl_name = "divisible" && f.interp = Some op_divisible &&
+     f.domain = [A.int_s] && f.range = bool_sort then
+    (match f.int_params with [k] -> if k > 0 && k <= 4294967295 then Some k else None | _ -> None)
+  else None
+
+let divisible_decl (k:pos) : func_decl = {
+  decl_name = "divisible"; domain = [A.int_s]; range = bool_sort;
+  interp = Some op_divisible; int_params = [k];
+}
 
 let operation_typed (f:func_decl) (op:operation) : bool =
   match op with
@@ -33,6 +45,7 @@ let operation_typed (f:func_decl) (op:operation) : bool =
     (a = A.Add || a = A.Mul || a = A.Sub)
   | Compare r ->
     f.domain = [A.int_s; A.int_s] && f.range = bool_sort && r <> A.Eq
+  | Divisible k -> f.domain = [A.int_s] && f.range = bool_sort && f.int_params = [k]
   | Other -> true
 
 let classify (f:func_decl) : op:operation{operation_typed f op} =
@@ -50,7 +63,7 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
     (match A.comparison (App f [Var 0 A.int_s; Var 0 A.int_s]) with
      | Some (r, _, _) -> if r <> A.Eq then Compare r else Other
      | _ -> Other)
-  else Other
+  else match divisibility_parameter f with Some k -> Divisible k | None -> Other
 
 let rec sum (xs:list int) : Tot int (decreases xs) =
   match xs with [] -> 0 | x :: rest -> x + sum rest
@@ -115,6 +128,10 @@ let application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier
     (match xs with
      | [x; y] -> V.Scalar bool_sort
          (bc.encode_bool (compare r (number s integers x) (number s integers y)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | Divisible k ->
+    (match xs with
+     | [x] -> V.Scalar bool_sort (bc.encode_bool (number s integers x % k = 0))
      | _ -> FStar.Pervasives.false_elim ())
   | Other -> S.application s bc other f xs
 

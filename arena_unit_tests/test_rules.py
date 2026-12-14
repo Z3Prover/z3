@@ -127,6 +127,17 @@ class VerificationMirror(unittest.TestCase):
             run.mirror_verification_sources(self.source, self.mirror, {"../outside.fst": "unused"})
 
 
+class ControlRegistration(unittest.TestCase):
+    def test_overlapping_groups_are_rejected_without_losing_controls(self):
+        controls = {}
+        with patch.object(run, "CONTROLS", controls):
+            run.add_controls({1: ("field_accept", 0)})
+            run.add_controls({2: ("sequence_accept", 0)})
+            with self.assertRaisesRegex(ValueError, "Duplicate replay control IDs"):
+                run.add_controls({1: ("bv_reject", 1), 3: ("new_control", 0)})
+        self.assertEqual(controls, {1: ("field_accept", 0), 2: ("sequence_accept", 0)})
+
+
 class ScopedAcceptance(unittest.TestCase):
     family = "finite-set"
     row_numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,
@@ -199,9 +210,11 @@ class ScopedAcceptance(unittest.TestCase):
             if old["row"] not in self.numbers:
                 self.assertEqual({k: v for k, v in old.items() if k != "line"},
                                  {k: v for k, v in new.items() if k != "line"})
+            self.assertEqual(new["unit_test"], "\u2713" if old["row"] in self.numbers else old["unit_test"])
         self.publish.assert_called_once()
 
     def test_partial_count_reductions_are_not_acceptance_improvements(self):
+        self.args.minimum_gains = 7
         for item in self.data["cases"]:
             item.update(pulse="PARTIAL", pending=1)
         with self.assertRaisesRegex(ValueError, "genuine PARTIAL-to-ACCEPT"):
@@ -224,6 +237,31 @@ class ScopedAcceptance(unittest.TestCase):
             self.update()
         self.publish.assert_not_called()
 
+    def select_seven(self):
+        self.numbers = set(sorted(self.numbers)[:7])
+        self.args.rows = self.numbers
+        self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
+
+    def test_smaller_batch_requires_explicit_threshold(self):
+        self.select_seven()
+        with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
+            self.update()
+        self.publish.assert_not_called()
+
+    def test_explicit_smaller_batch_records_its_threshold(self):
+        self.select_seven()
+        self.args.minimum_gains = 7
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 7)
+        self.assertEqual(len(result["scoped_replays"][-1]["previous_cases"]), 7)
+
+    def test_nonpositive_threshold_is_rejected(self):
+        self.args.minimum_gains = 0
+        with self.assertRaisesRegex(ValueError, "must be positive"):
+            self.update()
+        self.publish.assert_not_called()
+
 
 class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
@@ -234,15 +272,15 @@ class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
 
 
+class BvScopedAcceptance(ScopedAcceptance):
+    family = "bit-vector"
+    row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
+
+
 class ArrayScopedAcceptance(ScopedAcceptance):
     family = "array"
     row_numbers = {549, 550, 551, 552, 553, 554, 558,
                    559, 560, 561, 562, 574, 575}
-
-
-class BvScopedAcceptance(ScopedAcceptance):
-    family = "bit-vector"
-    row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
 
 
 class CertificationProgress(unittest.TestCase):

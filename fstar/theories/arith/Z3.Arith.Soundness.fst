@@ -45,6 +45,7 @@ let lemma_application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_c
     assert (A.numeral (App f []) == None);
     assert (A.operation_of f (S.dummy_fields f.domain) == None);
     assert (A.comparison (App f [Var 0 A.int_s; Var 0 A.int_s]) == None);
+    assert (I.divisibility_parameter f == None);
     assert (I.classify f == I.Other)
   );
   assert (T.classify f == T.Other);

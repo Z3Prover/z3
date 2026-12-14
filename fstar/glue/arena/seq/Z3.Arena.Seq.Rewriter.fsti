@@ -9,6 +9,7 @@ module L = FStar.List.Tot.Base
 module B = Z3.Arena.Seq.Bounds
 module P = Z3.Arena.Seq.Predicates
 module C = Z3.Arena.Seq.Closures
+module Q = Z3.Seq.Semantics
 
 (* Sequence/regex tags are 5/6; width carries the opaque sort identity. *)
 let same_sort (n s:node) = valid_id n && n.sort_tag = s.sort_tag && n.width = s.width
@@ -34,6 +35,33 @@ let demorgan_plan (p:request) (r:plan) =
   p.left.arg0 = p.factor.id && p.left.arg1 = p.atom.id &&
   r.kind = 307ul && r.opcode = (if p.left.op = 94ul then 95ul else 94ul) &&
   r.operand = p.factor.id && r.second = p.atom.id
+
+let short_piece (n:node) =
+  (empty_seq n && U.lte n.parameters 1ul) || unary n 89ul
+let compact_length (p:request) : option I.t =
+  if p.source.width <> 0ul || not (same_sort p.factor p.left) ||
+     p.left.arg0 <> p.factor.id || not (short_piece p.factor) then None
+  else if binary p.left 90ul && same_sort p.atom p.left &&
+          p.left.arg1 = p.atom.id && short_piece p.atom then
+    Some (if unary p.factor 89ul && unary p.atom 89ul then 2l
+          else if unary p.factor 89ul || unary p.atom 89ul then I.one else I.zero)
+  else if binary p.left 112ul && valid_id p.atom && literal p.atom &&
+          p.atom.width = 0ul && p.left.arg1 = p.atom.id then
+    Some (if empty_seq p.factor || I.lte p.atom.number I.zero then I.zero else p.atom.number)
+  else None
+let compact_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 302ul && unary p.source 91ul &&
+  p.source.sort_tag = 1ul && valid_id p.source && valid_id p.left &&
+  p.source.arg0 = p.left.id && p.left.sort_tag = 5ul &&
+  (match compact_length p with Some n -> r.number = n | _ -> false)
+let compact_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ compact_checked p r} =
+  if not (unary p.source 91ul) then failed () else
+  match compact_length p with
+  | Some n ->
+    let r = { (failed ()) with rule = 400ul; kind = 302ul; number = n } in
+    if compact_checked p r then r else failed ()
+  | None -> failed ()
 
 let checked (p:request) (r:plan) =
   r.rule = 400ul && valid_id p.source && valid_id p.left &&
@@ -118,11 +146,13 @@ let candidate (p:request) : plan =
   else failed ()
 
 let reduce (p:request)
-  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/
            B.checked p r \/ P.checked p r \/ C.checked p r} =
   let r = candidate p in
   if checked p r then r
-  else let r = B.reduce p in
+  else let r = compact_reduce p in
+    if r.kind <> 0ul then r
+    else let r = B.reduce p in
     if r.kind <> 0ul then r
     else let r = P.reduce p in if r.kind <> 0ul then r else C.reduce p
 
@@ -131,6 +161,16 @@ let faithful_seq (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   (empty_seq p.right ==> v p.right.id == []) /\
   (unary p.left 89ul ==> L.length (v p.left.id) = 1)
 
+let faithful_compact (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
+  (empty_seq p.factor ==> v p.factor.id == []) /\
+  (empty_seq p.atom ==> v p.atom.id == []) /\
+  (unary p.factor 89ul ==> L.length (v p.factor.id) = 1) /\
+  (unary p.atom 89ul ==> L.length (v p.atom.id) = 1) /\
+  (binary p.left 90ul ==>
+    v p.left.id == Q.concat (v p.factor.id) (v p.atom.id)) /\
+  (binary p.left 112ul /\ literal p.atom ==>
+    v p.left.id == Q.power (v p.factor.id) (I.v p.atom.number))
+
 val lemma_concat_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
   : Lemma (requires checked p r /\ p.source.sort_tag = 5ul /\ faithful_seq p v)
           (ensures (if p.source.arity = 1ul then v p.left.id
@@ -138,6 +178,10 @@ val lemma_concat_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
 
 val lemma_length_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
   : Lemma (requires checked p r /\ p.source.sort_tag = 1ul /\ faithful_seq p v)
+          (ensures L.length (v p.left.id) = I.v r.number)
+
+val lemma_compact_length_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
+  : Lemma (requires compact_checked p r /\ faithful_compact p v)
           (ensures L.length (v p.left.id) = I.v r.number)
 
 (* Membership at any fixed word; pointwise equality establishes language equality. *)

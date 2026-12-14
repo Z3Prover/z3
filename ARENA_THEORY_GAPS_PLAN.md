@@ -128,6 +128,43 @@ change, never historical proof-replay measurements.
 Use `build_arena_pilot.py --pb-only` with its private cache and retain all
 other producer hashes and the shared ABI.
 
+### PB-1 publication and post-push integration
+
+The eleven bounded producer improvements were pushed only to `arena1` in
+`803eebe84d804b9f8e3361bdc38292a3f012eb34`. Bench publisher `49394346409`
+and exact-head CoZ3 Pages `49394657811` succeeded at CoZ3
+`7ca06d3a9b977562cf007b8d3ab21afb10b8a1cd`. Committed and live GIF/SVG/HTML
+matched the pushed blobs exactly (1,450,213 / 628,344 / 627,027 bytes).
+
+The required post-push pull integrates arena `fdf185848` locally, retaining
+all 595 newer upstream ACCEPTs plus ten individually dated FS-2 ACCEPTs:
+605 retained ACCEPTs, not ten new conversions. Both branches' 96 unique history
+frames and all three existing scoped receipts are preserved. Incoming full
+producer provenance is the real PB-only generator's retention base; verified
+regeneration passed in 8.60s/8.95s without changing other producer artifacts.
+The merged native build, affected producer/integration suites and ten-row FS-2
+extraction pass; 55 merged generator/scope/control tests pass. The local merge
+also preserves upstream collision-checked controls and window/ground/array/BV
+dispatch alongside the FS-2 semantic dispatcher. Fresh merged FS-2 replay is
+validation of retained behavior, not a new improvement milestone.
+Keep this integration local until the next validated milestone push.
+
+The final canonical-byte merged replay passed all 297 production dependencies
+in 50.31s, three scoped fixtures in 291.07s, twenty controls and ten retained
+native proof DAGs at ACCEPT 0 (0.0138-0.1381 ms per row). All 410 recorded
+replay, dependency and producer hashes match both worktree and staged blobs;
+all 97 frames, including the integration snapshot, remain intact. Two imported
+ExtractLengthProduct inputs needed EOL-only formatting to their staged LF
+bytes; the successful intermediate CRLF receipt was preserved separately,
+and the selected cone was replayed rather than rewriting evidence hashes.
+An imported SymbolicRotate composition timeout was repaired with a private
+four-direction modular-index lemma, without changing its interface, guards or
+limits. Focused verification took 10.068s, with the largest helper query
+4.21s and composition query 0.19s; the complete production closure then passed.
+The tested shared-root subterm traversal optimization remains outside this
+integration merge and will accompany the next genuine milestone.
+PB-1 publication and its post-push integration are complete; acceptance is next.
+
 A-2 precedes QR-1 because binder transformations span separate quantifier,
 lambda and beta-reduction paths outside the ordinary certified family dispatch.
 Binder work still needs capture-aware transport and integration at those entry

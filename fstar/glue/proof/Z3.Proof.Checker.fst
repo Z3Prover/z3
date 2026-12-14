@@ -1396,6 +1396,10 @@ let lemma_scoped_proposition (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bo
                    T.truth s bc eq other (scoped_proposition p) == fact_holds s bc eq other p) =
   lemma_boolean_expressions s p.hypotheses;
   DT.lemma_boolean_domain p.hypotheses;
+  assert (D.scoped [] (App (R.and_decl p.hypotheses) p.hypotheses));
+  assert (D.scoped [] (proposition p.conclusion));
+  assert (get_sort (proposition p.conclusion) == bool_sort);
+  assert (D.scoped [] (scoped_proposition p));
   DT.lemma_conjunction s bc eq other p.hypotheses;
   T.lemma_truths s bc eq other p.hypotheses;
   T.lemma_evaluate_core s bc eq other implies_decl [
@@ -2868,6 +2872,11 @@ let lemma_check_document (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
     assert_norm (T.cut 1 R.false_expr == B.Bool false);
     T.lemma_cut s bc eq other 1 R.false_expr)
 
+#push-options "--using_facts_from 'Prims' --fuel 0 --ifuel 0"
+let lemma_zero_local_pending (pending local:nat)
+  : Lemma (requires pending + local <= 0) (ensures local == 0) = ()
+#pop-options
+
 let rec lemma_entries_array (#base:sort -> Type0) (s:S.checked_schema)
                       (bc:S.boolean_carrier base) (eq:T.scalar_model base)
                       (other:V.interpretation base (S.signature s))
@@ -2893,7 +2902,7 @@ let rec lemma_entries_array (#base:sort -> Type0) (s:S.checked_schema)
     let fact, local = Some?.v (check_node_cached_array s assertions node) in
     lemma_pending_array s assertions (I.index_put cache next fact)
       (next + 1) (pending + local) rest result 0;
-    assert (local == 0);
+    lemma_zero_local_pending pending local;
     lemma_premise_lookup s bc eq other cache e.premise_ids node.premises;
     lemma_check_node_context_array s assertions node fact local;
     if real_node s node then lemma_real_node_entry s cache e node;

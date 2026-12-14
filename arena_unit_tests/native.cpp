@@ -122,6 +122,11 @@ struct exporter {
     unsigned tag(app* a, std::vector<std::string>& params) {
         auto* d = a->get_decl();
         auto k = d->get_decl_kind();
+        unsigned character;
+        if (seq.is_const_char(a, character)) {
+            params.push_back(std::to_string(character));
+            return 423;
+        }
         if (d->get_family_id() == m.get_basic_family_id()) {
             switch (k) {
             case OP_NOT: return 1; case OP_EQ: return 7; case OP_TRUE: return 8;
@@ -147,6 +152,11 @@ struct exporter {
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
+            case OP_IDIVIDES:
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
+                    return 0;
+                params = {std::to_string(static_cast<unsigned>(d->get_parameter(0).get_int()))};
+                return 38;
             default: return 0;
             }
         }
@@ -312,7 +322,15 @@ struct exporter {
             case OP_RE_INTERSECT: return 410;
             case OP_RE_DIFF: return 411;
             case OP_RE_XOR: return 412;
-            case OP_STRING_CONST: return seq.str.is_empty(a) ? 400 : 0;
+            case OP_STRING_CONST: {
+                zstring text;
+                if (!seq.str.is_string(a, text)) return 0;
+                if (text.empty()) return 400;
+                if (text.length() > 512) return 0;
+                for (unsigned i = 0; i < text.length(); ++i)
+                    params.push_back(std::to_string(text[i]));
+                return 422;
+            }
             default: return 0;
             }
         }
@@ -342,6 +360,8 @@ struct exporter {
             std::string declaration_name = a->get_decl()->get_name().str();
             if (op == 400) declaration_name = "seq.empty";
             if (op == 417) declaration_name = "seq.power";
+            if (op == 422) declaration_name = "String";
+            if (op == 423) declaration_name = "Char";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {

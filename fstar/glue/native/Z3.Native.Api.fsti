@@ -26,6 +26,7 @@ type operator =
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
   | Rem
   | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
+  | Divisible
 
 noeq
 type sort_view =

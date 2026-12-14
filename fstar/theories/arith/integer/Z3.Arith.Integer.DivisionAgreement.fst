@@ -6,11 +6,11 @@ module Z3.Arith.Integer.DivisionAgreement
    Z3.Semantics.Model gives the canonical Int div and mod the classes IntDiv and
    IntMod: the Euclidean quotient x / y and remainder x % y of F* for a NONZERO
    divisor, free (uf.apply) at a zero divisor. For EVERY model i of the typed
-   root contract (TR.root_model u sch i, R1-R6) over EVERY checked schema, the
+   root contract (TR.root_model u sch i, R1-R7) over EVERY checked schema, the
    Sorted interpretation over the root scalars on top of i satisfies
    DV.division_laws; the Int carrier is the identity of the root, so no
    carrier is existentially assumed (the Real laws need one). The standard
-   root model satisfies R1-R6, the Real laws (when the schema gate holds) and
+   root model satisfies R1-R7, the Real laws (when the schema gate holds) and
    the division laws at once, for every choice of uninterpreted carriers and
    free symbols, so the class is inhabited.
 
@@ -24,8 +24,9 @@ module Z3.Arith.Integer.DivisionAgreement
    R3-R6, and R2 at every other operator, read only those (so the previous
    class, which left mod free, contained it); it is NOT a root model of the
    corrected class (`lemma_mod_minus_one_not_root`: R2 at mod 0 1 demands 0). The change fixes nothing
-   at a zero divisor and nothing for a declaration that differs from the
-   canonical div or mod in name, tag, sorts or parameters. *)
+   numerically at a zero divisor and nothing for a declaration that differs from
+   canonical metadata. R7 additionally equates canonical rem and mod at zero;
+   the standard model redirects rem to the same arbitrary mod free choice. *)
 
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
@@ -129,19 +130,29 @@ let lemma_root_meaning (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp 
        if TR.int_of sch y = 0 then () else TR.law_int_rem i f x y
      | _ -> ())
 
-(* For EVERY root model i (R1-R6) over a checked schema, the Sorted
+(* For EVERY root model i (R1-R7) over a checked schema, the Sorted
    interpretation over the root scalars on top of i satisfies the Sorted
    division laws (the Int carrier is the root's identity). *)
 let lemma_root_division_laws (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
   : Lemma (requires TR.root_model u sch i)
           (ensures DV.division_laws sch (TR.booleans u) (SR.root_scalars u) i) =
+  let zero_case (x y:TR.tvalue u sch A.int_s)
+    : Lemma (DV.signed_remainder_zero_case sch (TR.booleans u) (SR.root_scalars u) i x y) =
+    lemma_root_declarations ();
+    TR.lemma_classify_irem sch;
+    SR.lemma_number sch y;
+    SR.lemma_application_agreement u sch i DV.signed_remainder_decl [x; y];
+    SR.lemma_application_agreement u sch i DV.remainder_decl [x; y];
+    assert_norm (TR.modulo_alias TR.irem_decl == TR.imod_decl);
+    if TR.int_of sch y = 0 then TR.law_int_rem_zero i TR.irem_decl x y in
+  FStar.Classical.forall_intro_2 zero_case;
   introduce forall (f:func_decl) (xs:TR.targuments u sch f.domain).
     DV.division_meaning sch (SR.root_integers u) f xs
       (T.application sch (TR.booleans u) (SR.root_scalars u) i f xs)
   with lemma_root_meaning u sch i f xs
 
 (* Joint realizability: the standard root model, for EVERY u and uf,
-   satisfies R1-R6 and the Sorted division laws at once. *)
+   satisfies R1-R7 and the Sorted division laws at once. *)
 let lemma_standard_division_root (u:TR.uninterpreted) (sch:S.checked_schema) (uf:TR.symbols u sch)
   : Lemma (ensures TR.root_model u sch (TR.standard u sch uf) /\
                    DV.division_laws sch (TR.booleans u) (SR.root_scalars u) (TR.standard u sch uf)) =
@@ -149,7 +160,7 @@ let lemma_standard_division_root (u:TR.uninterpreted) (sch:S.checked_schema) (uf
   lemma_root_division_laws u sch (TR.standard u sch uf)
 
 (* ... and the Real laws too when the Real gate holds: one model of the whole
-   class used by the checker (R1-R6, Real laws, division laws). *)
+   class used by the checker (R1-R7, Real laws, division laws). *)
 let lemma_standard_joint_root (u:TR.uninterpreted) (sch:S.checked_schema) (uf:TR.symbols u sch)
   : Lemma (requires RL.real_primitive sch)
           (ensures TR.root_model u sch (TR.standard u sch uf) /\
