@@ -92,6 +92,28 @@ let negated_bitwise_transport () =
           | _ -> failwith "expected a binary negated bitwise application") [1; 8; 65; 256])
     ["bvxnor", Z3_Bv_Syntax.op_xnor; "bvnand", Z3_Bv_Syntax.op_nand; "bvnor", Z3_Bv_Syntax.op_nor]
 
+let conversion_transport () =
+  List.iter (fun width ->
+      let word = fixture_sort (Printf.sprintf "BV%d" width) in
+      let integer = fixture_sort "Int" in
+      List.iter (fun (text, tag, domain, range) ->
+          let c = context () in
+          let root = List.hd (parse c text) in
+          let st = B.marshal_expressions (B.empty_state ()) [root] in
+          match B.cached_expression st root with
+          | A.App (_, [A.App (f, [_]); _]) ->
+              require (f.interp = Some tag) "conversion transport lost its operator tag";
+              require (f.int_params = [Z.of_int width]) "conversion transport lost its bit-vector width";
+              require (f.domain = [domain] && f.range = range) "conversion transport changed its sorts"
+          | _ -> failwith "expected a unary integer/bit-vector conversion")
+        [Printf.sprintf "(declare-const n Int)(assert (= ((_ int_to_bv %d) n) (_ bv0 %d)))" width width,
+           Z3_Bv_Syntax.op_int2bv, integer, word;
+         Printf.sprintf "(declare-const x (_ BitVec %d))(assert (= (ubv_to_int x) 0))" width,
+           Z3_Bv_Syntax.op_ubv2int, word, integer;
+         Printf.sprintf "(declare-const x (_ BitVec %d))(assert (= (sbv_to_int x) 0))" width,
+           Z3_Bv_Syntax.op_sbv2int, word, integer])
+    [1; 8; 65; 256]
+
 let deep_expression () =
   let c = context () in
   let int_sort = Z3native.mk_int_sort c in
@@ -4075,6 +4097,7 @@ let () =
     ["structured-sort-identity", structured_sorts;
      "shared-expression-identity", shared_expressions;
      "bitvector-negated-bitwise-transport", negated_bitwise_transport;
+     "integer-bitvector-conversion-transport", conversion_transport;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;
      "exact-native-numerals", exact_numerals;

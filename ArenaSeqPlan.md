@@ -61,6 +61,15 @@ branch's evidence. Sequence implementation checkpoint: `e6057ae18`.
 The final artifact/runtime suite passes 1,682 tests with four unsupported-input
 skips; reporting, history and external-adapter tests also pass.
 
+The final integration also preserves the independently published BV-conversion
+milestone (`a250ccf34`). Its fourteen gains are not sequence gains. The combined
+full campaign records 415 whole-matrix ACCEPTs, still 47 Seq/regex ACCEPTs,
+235 verified production sources, 556 compiled controls and 1,723 passing
+artifact/runtime tests with four unsupported-input skips. Against each branch's
+published baseline there are no lost ACCEPTs or increased pending counts.
+All 68 producer source/generated hashes and existing external results are retained;
+Seq/regex producer coverage remains 66 schemas.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

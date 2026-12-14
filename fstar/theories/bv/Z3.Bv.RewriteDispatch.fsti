@@ -17,6 +17,7 @@ module PowerContext = Z3.Bv.PowerContext
 module ShiftProduct = Z3.Bv.ShiftProduct
 module ShiftCompose = Z3.Bv.ShiftCompose
 module OffsetOrder = Z3.Bv.OffsetOrder
+module Conversion = Z3.Bv.Conversion
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
@@ -36,7 +37,8 @@ let check (a b:expr) : bool =
        Linear.check a b || Linear.check_equality a b || Linear.check_choice a b ||
        Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b ||
        UnsignedSplit.check a b || Power.check a b || Blocks.check a b || SelfShift.check a b ||
-       PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b || OffsetOrder.check a b
+       PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b || OffsetOrder.check a b ||
+       Conversion.check a b
 
 val lemma_engine_width (a b:expr)
   : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b ||
@@ -61,5 +63,7 @@ val lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     Bitwise.model (BV.typed_number sigma i rho project) /\
                     Slice.model (BV.typed_number sigma i rho project) /\
                     Slice.guard_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
+                    Conversion.model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
+                    Conversion.integer_reflection sigma i rho project /\
                     BV.word_reflection sigma i rho project /\ BV.boolean_reflection sigma i rho bproject)
           (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b)
