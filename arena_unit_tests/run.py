@@ -625,6 +625,18 @@ CONTROLS.update({
     9279: ("signed_remainder_parameterized_modulo_refusal", 1),
     9280: ("signed_remainder_changed_divisor_refusal", 1),
     9281: ("signed_remainder_changed_numerator_refusal", 1),
+    9500: ("field_negation_coefficient", 0),
+    9501: ("field_negated_coefficient", 0),
+    9502: ("field_double_negation", 0),
+    9503: ("field_negated_literal", 0),
+    9504: ("field_unchanged_negation_refusal", 1),
+    9505: ("field_wrong_coefficient_refusal", 1),
+    9506: ("field_wrong_atom_refusal", 1),
+    9507: ("field_wrong_modulus_refusal", 1),
+    9508: ("field_untagged_negation_refusal", 1),
+    9509: ("field_parameterized_negation_refusal", 1),
+    9510: ("field_noncanonical_numeral_refusal", 1),
+    9511: ("field_open_term_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -660,6 +672,12 @@ FINITE_FIELD_CONTROLS = {
     7116: ("finite_field_prime_two", 0),
     7117: ("finite_field_prime_three", 0),
     7118: ("finite_field_prime_five", 0),
+    7119: ("finite_field_canonical_transport", 0),
+    7120: ("finite_field_canonical_wrong_modulus", 1),
+    7121: ("finite_field_canonical_missing_modulus", 1),
+    7122: ("finite_field_canonical_wrong_literal_sort", 1),
+    7123: ("finite_field_canonical_noncanonical_literal", 1),
+    7124: ("finite_field_canonical_bitsum_weights", 0),
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549)}
@@ -672,6 +690,8 @@ CONTROLS.update({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)
 CONTROLS.update({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
 CONTROLS.update({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
+CONTROLS.update({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
+CONTROLS.update({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
 CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
 CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
@@ -1046,6 +1066,8 @@ def pulse(args):
         (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
         (HERE / "ArenaSequenceScalarTests.fst", "sequence-scalar-verification.log", []),
         (HERE / "ArenaSequencePredicateTests.fst", "sequence-predicate-verification.log", []),
+        (HERE / "ArenaSequenceTraversalTests.fst", "sequence-traversal-verification.log", []),
+        (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /

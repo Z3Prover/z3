@@ -5,6 +5,7 @@ module Z3.Arena.Seq.Bounds
 open Z3.Arena.Protocol
 module U = FStar.UInt32
 module Q = Z3.Seq.Semantics
+module T = Z3.Seq.TraversalLaws
 
 let rec lemma_full (#a:Type) (s:list a)
   : Lemma (Q.extract_nat s 0 (Q.len s) == s) =
@@ -15,7 +16,10 @@ let lemma_sequence_sound (#a:Type) (p:request) (r:plan)
   : Lemma (requires checked p r /\ (p.source.op = 100ul \/ p.source.op = 101ul) /\
                     faithful p v e n)
           (ensures source_seq p v n == plan_seq r v) =
-  if p.source.op = 100ul && r.kind = 1ul then lemma_full (v p.left.id)
+  if p.source.op = 100ul && r.kind = 1ul then (
+    if covers_extract p then
+      T.lemma_extract_outer (v p.factor.id) (n p.atom.id) (n p.left.arg2) (n p.third.id)
+    else lemma_full (v p.left.id))
   else ()
 
 let lemma_access_sound (#a:Type) (p:request) (r:plan)

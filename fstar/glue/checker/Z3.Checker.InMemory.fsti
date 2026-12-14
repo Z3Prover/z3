@@ -82,14 +82,16 @@ module Regex = Z3.Regex.RewriteDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
+module TraversalSequence = Z3.Seq.TraversalDispatch
 
 fn check_sequence_rewrite (source target:expr)
   requires emp
   returns accepted:bool
   ensures pure (accepted == (Sequence.check source target || ScalarSequence.check source target ||
-                            PredicateSequence.check source target))
+                            PredicateSequence.check source target || TraversalSequence.check source target))
 {
-  Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target
+  Sequence.check source target || ScalarSequence.check source target || PredicateSequence.check source target ||
+  TraversalSequence.check source target
 }
 
 fn check_regex_rewrite (source target:expr)

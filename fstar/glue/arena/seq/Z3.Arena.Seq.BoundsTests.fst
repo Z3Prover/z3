@@ -58,3 +58,27 @@ let lemma_signed_literals () : Lemma True =
                           bound = { slice.third with id = 6ul } } in
   assert_norm ((B.reduce count).kind = 309ul);
   assert_norm ((B.reduce { count with bound = { count.bound with number_valid = false } }).kind = 0ul)
+
+let nested : request =
+  { slice with
+    left = { slice.left with op = 100ul; arity = 3ul; arg0 = 4ul; arg1 = 6ul; arg2 = 5ul };
+    factor = { slice.left with id = 4ul };
+    atom = { slice.right with id = 6ul };
+    third = { slice.third with op = 0ul; arity = 0ul; parameters = 0ul } }
+let nested_length =
+  { nested with third = { nested.third with op = 91ul; arity = 1ul; arg0 = 4ul };
+                left = { nested.left with arg2 = 7ul } }
+
+let lemma_outer_extract () : Lemma True =
+  assert_norm ((B.reduce nested).result = 1ul);
+  assert_norm ((B.reduce nested_length).result = 1ul);
+  assert_norm ((B.reduce { nested with third = { nested.third with number = I.int_to_t (-2) } }).result = 1ul);
+  assert_norm ((B.reduce { nested with left = { nested.left with arg2 = 7ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested_length with third = { nested_length.third with arg0 = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with left = { nested.left with arg0 = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with left = { nested.left with arg1 = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with left = { nested.left with arity = 2ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with left = { nested.left with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with factor = { nested.factor with width = 21ul } }).kind = 0ul);
+  assert_norm ((B.reduce { nested with atom = { nested.atom with sort_tag = 5ul } }).kind = 0ul);
+  assert_norm (not (B.checked nested { (B.reduce nested) with result = 4ul }))
