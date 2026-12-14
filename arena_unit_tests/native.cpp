@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
+#include "ast/arena/certified_seq_rewriter.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
@@ -558,12 +559,14 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
                 arena::certified_basic_rewriter basic(builder, params);
                 arena::certified_arith_rewriter arithmetic(builder, params);
                 arena::certified_bv_rewriter bitvectors(builder, params);
+                arena::certified_seq_rewriter sequences(builder, params);
                 auto id = bridge.import_expr(source);
                 auto family = to_app(source)->get_family_id();
                 arena::certified_rewriter_plugin* plugin = nullptr;
                 if (family == m.get_basic_family_id()) plugin = &basic;
                 if (family == arith_util(m).get_family_id()) plugin = &arithmetic;
                 if (family == bv_util(m).get_family_id()) plugin = &bitvectors;
+                if (family == seq_util(m).get_family_id()) plugin = &sequences;
                 if (!plugin) throw std::runtime_error("no certified producer for fixture family");
                 arena::node_id target;
                 symbol label;

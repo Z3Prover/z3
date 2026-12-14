@@ -776,7 +776,7 @@ def update(args):
     refresh_dashboard()
 
 
-def certification_history(data, name=None, note=None, history=None, producer_rows=None):
+def certification_history(data, name=None, note=None, history=None, producer_rows=None, producer_only=False):
     if history is None:
         history = json.loads((HERE / "certification_rounds.json").read_text(encoding="utf-8"))
     identity = hashlib.sha256(json.dumps(
@@ -802,10 +802,17 @@ def certification_history(data, name=None, note=None, history=None, producer_row
                                                if row["certified"] == "partial"),
                    producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3_Arena_Protocol.json"))
     previous = history["rounds"][-1]
+    if producer_only and (not name or any(entry["round"] == name for entry in history["rounds"])):
+        raise ValueError("A producer snapshot requires a new round name")
     if name and name != previous["round"]:
         if any(entry["round"] == name for entry in history["rounds"]):
             raise ValueError("A certification round name cannot be reused")
         current.update(round=name, timestamp=data["pulse_timestamp"], revision=data["revision"], note=note or "")
+        if producer_only:
+            current.update(timestamp=datetime.now(timezone.utc).isoformat(),
+                           replay_timestamp=data["pulse_timestamp"],
+                           revision=subprocess.check_output(
+                               ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
         history = dict(history, rounds=[*history["rounds"], current])
     elif any(previous.get(key) != value for key, value in current.items()):
         raise ValueError("Changed certification coverage requires a new --round name")

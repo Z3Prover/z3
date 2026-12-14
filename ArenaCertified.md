@@ -4,6 +4,9 @@ This report tracks migration from native arena rewriting to generated,
 F*-verified rule producers. The matrix compares all theory rewriters; generated
 certification currently covers Basic/Arithmetic schemas and BV identity,
 structural, comparison, shift, conversion, overflow and division groups.
+The first sequence/regex producer batch adds 18 checked algebraic schemas;
+its evidence and intentionally partial matrix coverage are tracked in the
+[sequence certification batch table](#sequence-certification-batches).
 Certification of a group does not imply complete parity with every native
 rule or parameter.
 
@@ -51,6 +54,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
     - [Certification and fixture linkage](#certification-and-fixture-linkage)
   - [Arrays and array-backed sets](#arrays-and-array-backed-sets)
   - [Strings, sequences, regular expressions, and characters](#strings-sequences-regular-expressions-and-characters)
+    - [Sequence certification batches](#sequence-certification-batches)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
     - [Sequence extraction](#sequence-extraction)
     - [Sequence `at`, `nth`, and `nth_i`](#sequence-at-nth-and-nth_i)
@@ -150,6 +154,9 @@ snapshots. Install the rendering dependency with
 Give each fresh replay a new `run.py update --round` label, even when coverage
 is unchanged, so its timestamp remains recorded. Repeating an update on the
 same snapshot is idempotent.
+Producer-only milestones use `scripts\arena_progress.py --producer-round <name>
+--producer-note <evidence>`; these retain and label the older F* replay timestamp
+instead of claiming that proof replay was rerun.
 <!-- arena-progress:end -->
 
 <!-- arena-unit-tests:start -->
@@ -251,6 +258,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Guarded arithmetic division and symbolic producers | 191 | 0 | 15 | 68 | 332 | 5 | 15 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Final merged BV milestone | 206 | 15 | 0 | 53 | 347 | 15 | 0 | 135 (+0/-0) | 176 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
 | Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
+| Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
 
 ###### Arithmetic certification by round
 
@@ -294,8 +302,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Guarded arithmetic division and symbolic producers | 78 | 5 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
 | Final merged BV milestone | 78 | 0 | 0 | 143 | 1 | 23 (+0/-2) | 0 (+0/-0) |
 | Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
+| Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Report-only integration: preserve the 347/794/4 verified checker snapshot and merge independently verified symbolic arithmetic producer coverage for rows 105/106. Source and replay artifacts are unchanged; this records combined evidence, not a new verification or replay.
+**Latest round:** 18 F*-verified Seq/regex schemas across 13 matrix rows (5 full, 8 partial); 94 direct certified applications and 38 fallback controls; 155/155 native tests and 12 certified fixture extractions pass. Producer-only milestone: independent proof replay and external evidence retain their recorded dates.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1422,12 +1431,81 @@ Sources: **L** = `src\ast\rewriter\seq_rewriter.cpp`, **A** =
 `∅` the empty regex, `Σ*` the universal regex, `Σ` the all-character regex,
 and `T(s)` the singleton regex of sequence `s`.
 
-No generated sequence/character producer or qualifying positive same-law
-fixture was identified. `Z3.Regex.CertificateTests.test_existing_regex_semantics`
-checks abstract language/certificate contracts, not these AST rewrites.
-The sequence-associativity-shaped leaf in `Z3.Checker.InMemoryTests:112-139`
-uses trusted rewrite leaves and uninterpreted declarations; it is not checked
-rewrite evidence. Generic Basic certificates remain accounted for above.
+`Z3.Arena.Seq.Rewriter` now provides generated certified sequence/regex
+producers. The initial batch follows the pointwise language interpretation of
+`Z3SeqProofs.unionNorm_correct`, `interNorm_correct` and `complR_correct` in
+`lean/Z3SeqProofs/SeqRewriter.lean`, and the list semantics used throughout
+`lean/Z3SeqProofs/NSeq/Word.lean`. F* checks the implementation and its guards;
+the Lean theorems are design guidance, not an unchecked cross-language import.
+Character rewrites and the broader sequence/regex algorithms remain unported.
+The independent Pulse rewrite-leaf checker is unchanged by this producer batch.
+
+#### Sequence certification batches
+
+Batch **Seq-1** contains **18 schemas** (22 oriented constructor cases before
+sort/literal variants), spanning 13 existing matrix rows. `ε` below denotes
+the empty sequence, not the empty regex. Binary laws accept exactly two
+operands; unary laws accept exactly one. All requests check child bindings,
+arity, parameters, valid IDs and opaque sequence/regex sort identity.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| S01 | Unary sequence concat returns its operand | r0584 | F* producer |
+| S02 | `concat(ε,s) = s` | r0585 | F* producer |
+| S03 | `concat(s,ε) = s` | r0585 | F* producer |
+| S04 | `len(ε) = 0` | r0588 | F* producer |
+| S05 | `len(unit(x)) = 1` | r0588 | F* producer |
+| R01 | Double regex complement returns the body | r0868 | F* producer |
+| R02 | Complement of empty regex is universal | r0869 | F* producer |
+| R03 | Complement of universal regex is empty | r0869 | F* producer |
+| R04 | Union with empty regex returns the other operand, either order | r0853 | F* producer |
+| R05 | Union with universal regex returns universal, either order | r0855 | F* producer |
+| R06 | Binary regex union is idempotent | r0851 | F* producer |
+| R07 | Intersection with empty regex returns empty, either order | r0856 | F* producer |
+| R08 | Intersection with universal regex returns the other operand, either order | r0854 | F* producer |
+| R09 | Binary regex intersection is idempotent | r0852 | F* producer |
+| R10 | Difference of identical regexes is empty | r0874 | F* producer |
+| R11 | Empty regex minus any regex is empty | r0874 | F* producer |
+| R12 | Any regex minus universal regex is empty | r0874 | F* producer |
+| R13 | Any regex minus empty regex is unchanged | r0875 | F* producer |
+
+`lemma_concat_sound` and `lemma_length_sound` quantify over arbitrary sequence
+element types. `lemma_regex_sound` proves equality of membership at any word
+under a faithful valuation of the snapshot's regex nodes; no alphabet-size or
+string-only assumption is added. The producer's return refinement guarantees
+that a nonfailure plan passed the independent applicability checker. A new
+plan kind builds the empty/universal regex using the original result sort.
+The C++ marshaler, plan interpreter, arena/proof machinery, Custard extraction
+and C compiler remain trust boundaries, as for the existing producers.
+
+`Z3.Arena.Seq.RewriterTests` checks positive plans and mutations of targets,
+constants, sorts, arities, parameters and child connections.
+`arena_certified_expansion` runs the real generated producer with proofs
+enabled/disabled for String and `(Seq Int)`, checks proof conclusions,
+allocation-free matching, rollback and deliberate native-fallback cases.
+Broad matrix rows retain `partial` where n-ary normalization or arbitrary
+literal folding is not yet certified. Unary regex concat/union/intersection
+remain uncertified: their left-associative declarations do not survive arena
+import at unary arity. Independent Pulse cells and their
+unit-test ticks retain their dated replay evidence, not the new producer
+tests. The producer-only visual milestone records both timestamps; it also
+retains the historical ASHR extraction mismatch, which has since been fixed
+and validated separately on master and arena.
+
+**Seq-1 validation:** all producer/proof/test modules passed strict F*
+verification with the pinned 2026.12.06 compiler and checkout-built Z3.
+The generated C builds successfully. Native expansion tests passed **94**
+direct Seq/regex certified applications and **38** fallback controls; the
+full native suite passed **155/155**. All **12** representative fixtures routed
+explicitly through the generated Seq producer extracted matching proofs;
+the separately rerun ASHR fixture also passed. Progress/history tests passed
+(the optional browser test was unavailable). Independent Pulse/external
+replay was not rerun and is not included in these counts.
+
+Next batches: epsilon/empty regex concatenation, closure/loop identities,
+sequence length distribution and extraction, followed by contextual guards.
+These remain native fallback until their actual guards and result plans have
+semantic proofs; the Lean smart-constructor correctness theorems guide that work.
 
 #### Sequence construction, length, and power
 
@@ -1439,11 +1517,11 @@ Evidence: **L:431-930; A:10-101,284-305**.
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
 | `unit(concrete character)` becomes singleton string (`coalesce_chars`) | ✓ | ✓ | — | — | PARTIAL 1; 0.073 | N/A | — | N/A | — |
 | Nonempty string literal becomes character-unit concatenation when coalescing is disabled | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
-| Unary sequence concat becomes argument | ✓ | ✓ | — | — | PARTIAL 1; 0.073 | N/A | — | N/A | — |
-| Remove empty concat operands; all-empty concat becomes `ε` | ✓ | ✓ | — | — | PARTIAL 2; 0.156 | N/A | — | N/A | — |
+| Unary sequence concat becomes argument | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.073 | N/A | — | N/A | — |
+| Remove empty concat operands; all-empty concat becomes `ε` | ✓ | ✓ | partial | — | PARTIAL 2; 0.156 | N/A | — | N/A | — |
 | Flatten/reassociate sequence concatenations | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — |
 | Coalesce adjacent concrete string pieces when enabled | ✓ | ✓ | — | — | PARTIAL 1; 0.102 | N/A | — | N/A | — |
-| Length of literal, empty sequence, or unit becomes constant | ✓ | ✓ | — | — | PARTIAL 1; 0.103 | N/A | — | N/A | — |
+| Length of literal, empty sequence, or unit becomes constant | ✓ | ✓ | partial | — | PARTIAL 1; 0.103 | N/A | — | N/A | — |
 | Length of concat becomes sum of operand lengths | ✓ | ✓ | — | — | PARTIAL 1; 0.162 | N/A | — | N/A | — |
 | Collect literal/empty/unit length contributions after concat distribution | ✓ | ✓ | — | — | PARTIAL 3; 0.475 | N/A | — | N/A | — |
 | Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | — | PARTIAL 1; 0.194 | N/A | — | N/A | — |
@@ -1835,12 +1913,12 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
 | Unary regex union/intersection gives argument | ✓ | ✓ | — | — | PARTIAL 1; 0.074 | N/A | — | N/A | — |
-| Union idempotence and duplicate direct operand removal | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
-| Intersection idempotence and duplicate direct operand removal | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
-| Union with empty regex gives other operand | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
-| Intersection with universal regex gives other operand | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
-| Union with universal regex gives universal regex | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
-| Intersection with empty regex gives empty regex | ✓ | ✓ | — | — | PARTIAL 1; 0.114 | N/A | — | N/A | — |
+| Union idempotence and duplicate direct operand removal | ✓ | ✓ | partial | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
+| Intersection idempotence and duplicate direct operand removal | ✓ | ✓ | partial | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
+| Union with empty regex gives other operand | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
+| Intersection with universal regex gives other operand | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
+| Union with universal regex gives universal regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
+| Intersection with empty regex gives empty regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.114 | N/A | — | N/A | — |
 | Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.229 | N/A | — | N/A | — |
 | Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
 | Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.108 | N/A | — | N/A | — |
@@ -1852,14 +1930,14 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | `E` intersect known nullable regex gives `E` | ✓ | — | — | — | PARTIAL 1; 0.095 | N/A | — | N/A | — |
 | `E` intersect known nonnullable regex gives empty regex | ✓ | — | — | — | PARTIAL 1; 0.098 | N/A | — | N/A | — |
 | `E` intersect unknown-nullability regex: `ite(nullable(R),E,∅)` | ✓ | — | — | — | PARTIAL 1; 0.181 | N/A | — | N/A | — |
-| Double regex complement gives original regex | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
-| Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | — | — | PARTIAL 1; 0.075 | N/A | — | N/A | — |
+| Double regex complement gives original regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
+| Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.075 | N/A | — | N/A | — |
 | Complement of intersection gives union of complements | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
 | Complement of union gives intersection of complements | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — |
 | Complement of epsilon regex gives `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
 | Complement of regex ITE gives ITE of complements | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — |
-| `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
-| `R\∅ = R` | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
+| `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
+| `R\∅ = R` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
 | Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
 | Other difference gives intersection with complemented right operand | ✓ | — | — | — | PARTIAL 1; 0.098 | N/A | — | N/A | — |
 | Unary difference/XOR gives argument | ✓ | — | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |

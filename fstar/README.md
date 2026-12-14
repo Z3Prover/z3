@@ -152,7 +152,7 @@ SMT backend:
 python fstar\tools\build_arena_pilot.py --fstar C:\fstar\fstar\bin\fstar.exe --smt build\z3.exe --build-dir build\arena-pilot
 ```
 
-Add `--check` to verify all eleven F* modules and require byte-identical regenerated
+Add `--check` to verify all registered producer/proof/test modules and require byte-identical regenerated
 C/header files without updating them. The script also runs in Linux/WSL with
 native paths; this pilot was validated with Linux AArch64 F* and the Windows
 ARM64 checkout Z3 through WSL interop. Its build directory retains
@@ -161,6 +161,7 @@ The modules have their own verification entry point, not the native proof
 checker's OCaml extraction manifest.
 
 `arena::arena_rewriter` registers certified Basic/Arith/Bv adapters by default
+and a certified Seq adapter when the sequence family is installed,
 in a separate family-indexed registry. It tries certified reduction before
 native reduction and never invokes the native reducer after certified success.
 Failed certified attempts roll back their scratch allocations before fallback.
@@ -200,6 +201,25 @@ unary NEG plan. Its independent certificate follows from modular arithmetic
 identity behavior is retained. N-ary coefficient normalization is still native
 fallback, so `ArenaCertified.md` records this as partial producer coverage,
 separately from full-schema producer ticks and checked-proof replay counts.
+
+The sequence producer (`glue/arena/seq/Z3.Arena.Seq.Rewriter.*`) follows
+`lean/Z3SeqProofs/SeqRewriter.lean`'s pointwise language interpretation for
+regex union/intersection/complement and its list-based sequence semantics.
+The first batch certifies 18 schemas: unary/empty sequence concatenation,
+empty/unit length, empty/full
+regex Boolean laws, idempotence, double complement, and trivial differences.
+Sequence laws hold for arbitrary element types; regex proofs hold at every
+word under a faithful membership valuation. The snapshot's `width` field
+carries opaque sort identity for sequence/regex nodes, not a length or a BV
+width. The checker requires matching sort identities and connected child IDs.
+Its mutation controls reject wrong targets, constants, sorts, arities,
+parameters and disconnected snapshots. Native n-ary normalization, literal
+lengths other than empty, regex concatenation with two operands, and closure,
+range and derivative rules retain native fallback. Unary regex constructors
+remain uncertified because arena import rejects their left-associative
+declarations at unary arity. See the sequence batch
+table in `ArenaCertified.md`; certified producers do not imply that the
+independent Pulse proof-leaf checker can replay their extracted proofs.
 
 ### Standalone Cherry checker
 
