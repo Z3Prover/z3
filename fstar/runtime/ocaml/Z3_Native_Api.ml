@@ -19,6 +19,7 @@ type operator =
   | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
   | Rem
+  | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
 
 type sort_view =
   | Base of string
@@ -154,6 +155,9 @@ let operator = function
   | Z3enums.OP_SLT -> Bvslt | Z3enums.OP_SLEQ -> Bvsle
   | Z3enums.OP_SGT -> Bvsgt | Z3enums.OP_SGEQ -> Bvsge
   | Z3enums.OP_BSDIV -> Bvsdiv | Z3enums.OP_BSREM -> Bvsrem | Z3enums.OP_BSMOD -> Bvsmod
+  | Z3enums.OP_BUDIV_I -> BvudivI | Z3enums.OP_BUREM_I -> BvuremI
+  | Z3enums.OP_BSDIV_I -> BvsdivI | Z3enums.OP_BSREM_I -> BvsremI
+  | Z3enums.OP_BSMOD_I -> BvsmodI
   | Z3enums.OP_BSHL -> Bvshl | Z3enums.OP_BLSHR -> Bvlshr
   | Z3enums.OP_BASHR -> Bvashr
   | Z3enums.OP_BIT2BOOL -> Bvbit2bool
@@ -348,6 +352,14 @@ let view_expression a =
                     else None in
       let range = Z3native.get_range c d in
       let parameters = match op with
+        | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI ->
+            let width = Z3native.get_bv_sort_size c range in
+            if Z3native.get_domain_size c d <> 2 ||
+               Z3native.get_decl_num_parameters c d <> 0 ||
+               List.exists (fun i ->
+                 Z3native.get_bv_sort_size c (Z3native.get_domain c d i) <> width) [0; 1]
+            then fail "Malformed native internal bit-vector division";
+            [Z.of_int width]
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
           Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 | Int2bv ->

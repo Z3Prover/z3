@@ -196,6 +196,11 @@ struct exporter {
             case OP_BUMUL_NO_OVFL: result = 156; break;
             case OP_BSMUL_NO_OVFL: result = 157; break;
             case OP_BSMUL_NO_UDFL: result = 158; break;
+            case OP_BUDIV_I: result = 159; break;
+            case OP_BUREM_I: result = 160; break;
+            case OP_BSDIV_I: result = 161; break;
+            case OP_BSREM_I: result = 162; break;
+            case OP_BSMOD_I: result = 163; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;

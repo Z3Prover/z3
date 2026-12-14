@@ -19,6 +19,8 @@ module ShiftCompose = Z3.Bv.ShiftCompose
 module OffsetOrder = Z3.Bv.OffsetOrder
 module Conversion = Z3.Bv.Conversion
 module Overflow = Z3.Bv.Overflow
+module Division = Z3.Bv.Division
+module Distribution = Z3.Bv.Distribution
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
@@ -55,7 +57,7 @@ private let lemma_check_cases (a b:expr)
              Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b ||
              UnsignedSplit.check a b || Power.check a b || Blocks.check a b || SelfShift.check a b ||
              PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b || OffsetOrder.check a b ||
-             Conversion.check a b || Overflow.check a b))
+             Conversion.check a b || Overflow.check a b || Division.check a b || Distribution.check a b))
   = ()
 
 private let lemma_reflect (#base:sort -> Type0) (sigma:V.signature)
@@ -70,6 +72,39 @@ private let lemma_reflect (#base:sort -> Type0) (sigma:V.signature)
   = match get_sort a with SortApp (BvSymbol _) [] -> () | _ -> ()
 #pop-options
 
+#push-options "--z3rlimit 10 --using_facts_from '* -Z3.Bv.Division.model'"
+private let lemma_division_typed (#base:sort -> Type0) (sigma:V.signature)
+                (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                (project:(s:sort -> V.value base sigma s -> GTot int))
+                (bproject:(s:sort -> V.value base sigma s -> GTot bool)) (a b:expr)
+  : Lemma (requires Division.check a b /\
+            Division.context (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
+            BV.word_reflection sigma i rho project /\ BV.boolean_reflection sigma i rho bproject)
+          (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b)
+  =
+  Division.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b;
+  assert (get_sort a == get_sort b) by (FStar.Tactics.V2.smt_sync' 0 0);
+  match get_sort a with
+  | SortApp (BvSymbol _) [] -> lemma_reflect sigma i rho project a b
+  | SortApp BoolSymbol [] -> ()
+  | _ -> ()
+
+private let lemma_distribution_typed (#base:sort -> Type0) (sigma:V.signature)
+                (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                (project:(s:sort -> V.value base sigma s -> GTot int))
+                (bproject:(s:sort -> V.value base sigma s -> GTot bool)) (a b:expr)
+  : Lemma (requires Distribution.check a b /\
+            BV.word_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
+            Linear.model (BV.typed_number sigma i rho project) /\ BV.word_reflection sigma i rho project)
+          (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b)
+  =
+  Distribution.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b;
+  assert (get_sort a == get_sort b) by (FStar.Tactics.V2.smt_sync' 0 0);
+  lemma_reflect sigma i rho project a b
+#pop-options
+
+(* Primitive division semantics and recognizer details stay inside their engines. *)
+#push-options "--using_facts_from '* -Z3.Bv.Division.model -Z3.Bv.Division.check -Z3.Bv.Distribution.check' --z3rlimit 10"
 let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                 (i:V.interpretation base sigma) (rho:V.environment base sigma [])
                 (project:(s:sort -> V.value base sigma s -> GTot int))
@@ -87,6 +122,7 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     Slice.guard_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     Conversion.model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     Overflow.model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
+                    Division.model (BV.typed_number sigma i rho project) /\
                     Conversion.integer_reflection sigma i rho project /\
                     BV.word_reflection sigma i rho project /\ BV.boolean_reflection sigma i rho bproject)
           (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b) =
@@ -122,6 +158,8 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     OffsetOrder.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Overflow.check a b then
     Overflow.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if Division.check a b then lemma_division_typed sigma i rho project bproject a b
+  else if Distribution.check a b then lemma_distribution_typed sigma i rho project bproject a b
   else if Conversion.check a b then (
     Conversion.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b;
     match get_sort a with
@@ -162,3 +200,4 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
      else Slice.lemma_check (BV.typed_number sigma i rho project)
                            (BV.typed_truth sigma i rho bproject) a b);
     lemma_reflect sigma i rho project a b)
+#pop-options

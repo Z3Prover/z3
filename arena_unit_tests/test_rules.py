@@ -144,7 +144,7 @@ class ScopedAcceptance(unittest.TestCase):
         self.report = root / "report.md"
         self.report.write_text(run.REPORT.read_text(encoding="utf-8"), encoding="utf-8")
         self.baseline = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
-        self.numbers = self.row_numbers
+        self.numbers = set(self.row_numbers)
         for item in self.baseline["cases"]:
             if item["row"] in self.numbers:
                 item.update(pulse="PARTIAL", pending=1)
@@ -228,6 +228,11 @@ class ScopedAcceptance(unittest.TestCase):
 class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))
+
+
+class BvScopedAcceptance(ScopedAcceptance):
+    family = "bit-vector"
+    row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
 
 
 class CertificationProgress(unittest.TestCase):
