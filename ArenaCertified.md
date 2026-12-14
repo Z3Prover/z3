@@ -5239,6 +5239,17 @@ Arithmetic remains **136 ACCEPT / 85 PARTIAL / one unavailable**, with
 the matching matrix/history/visuals contain **104 rounds**. Remaining
 arithmetic gaps and the absence of an arena2 Pages deployment remain explicit.
 
+**Post-push integration note:** After publishing that 625-ACCEPT campaign to
+`arena2`, the required pull imported the fourth arena integration,
+`22d4b7b1d19edf45fa6f4431aee2e0dbd9b742be`, including integer PB checking,
+bounded PB producers and sequence ground-predicate/boundary-equality work.
+Both parents' producer cells and all **108 immutable history rounds** are
+retained. The complete **625-ACCEPT** results and **104-round** visuals above
+remain their dated pre-pull snapshot; the incoming **652-ACCEPT** campaign
+retains its own provenance. Neither is presented as a fresh combined replay
+of this newer merged tree. A later matching campaign must refresh the
+matrix/results/visuals together before claiming combined coverage.
+
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
 and **1,476 replay/scope/progress tests** (20 skips). The final suite includes
