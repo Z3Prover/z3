@@ -220,8 +220,8 @@ preflight. The native `0 + len(B)` intermediate is retained after consuming
 a unit; existing arithmetic checking discharges the following simplification.
 The complete **20-source** traversal closure, actual checker/replay clients,
 and **28 positive / 20 negative** controls pass strict verification without
-resource increases. The matching full campaign passes all **269** production
-proof sources, **30** fixture modules and **1,141** native cases, retaining
+resource increases. The matching full campaign passes the **complete production
+closure**, **30** fixture modules and **1,141** native cases, retaining
 four unsupported inputs. Exact integrated controls and artifact/runtime totals
 appear in the latest measured report round.
 
@@ -234,7 +234,9 @@ generic list-bound theorem, not checker answers or assumed rewrite equations.
 All **72** producer hashes match verified files and Git-staged bytes.
 Native validation passes **346** Seq/regex applications and **120** fallback
 controls in both proof modes. All **158** native tests and SMT/Python/help
-smoke checks pass. Historical rounds and external-result columns are retained.
+smoke checks pass. Historical rounds from both concurrent branches and
+external-result columns are retained. The final merged replay preserves the
+finite-set publication as well as all twelve sequence gains.
 Implementation checkpoint: `6f4a9ed1c`.
 
 ## Remaining dependency-ordered backlog
