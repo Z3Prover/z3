@@ -12,14 +12,14 @@ class ReachedVerifier(Exception):
 
 
 class IncrementalArenaTests(unittest.TestCase):
-    def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False):
+    def run_with_changed_digest(self, relative, array=False, datatype=False, finite_field=False, pb=False):
         target = pilot.ROOT / relative
         digest = pilot.digest
         with tempfile.TemporaryDirectory() as output:
             args = argparse.Namespace(
                 fstar=Path(output) / "fstar", smt=Path(output) / "z3",
-                build_dir=Path(output), check=False, finite_set_only=not (array or datatype or finite_field),
-                array_only=array, datatype_only=datatype, finite_field_only=finite_field)
+                build_dir=Path(output), check=False, finite_set_only=not (array or datatype or finite_field or pb),
+                array_only=array, datatype_only=datatype, finite_field_only=finite_field, pb_only=pb)
             with patch.object(pilot, "digest", side_effect=lambda path:
                               "0" * 64 if path == target else digest(path)):
                 with patch.object(pilot, "run", side_effect=ReachedVerifier) as run:
@@ -97,6 +97,32 @@ class IncrementalArenaTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
             self.run_with_changed_digest(
                 "fstar/glue/arena/Z3.Arena.Protocol.fsti", finite_field=True)
+
+    def test_pb_scope_rejects_changed_finite_field_checker(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "src/ast/arena/generated/Z3_Arena_FiniteField_Rewriter.c", pb=True)
+
+    def test_pb_scope_rejects_shared_protocol_change(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", pb=True)
+
+    def test_pb_scope_starts_with_its_private_implementation(self):
+        with tempfile.TemporaryDirectory() as output:
+            args = argparse.Namespace(
+                fstar=Path(output) / "fstar", smt=Path(output) / "z3",
+                build_dir=Path(output), check=False, finite_set_only=False,
+                array_only=False, datatype_only=False, finite_field_only=False, pb_only=True)
+
+            def run(command):
+                if command[-1] == "--version":
+                    return "Z3 version 5.4.2" if command[0] == args.smt else "FStar"
+                self.assertEqual(Path(command[-1]), pilot.PB)
+                raise ReachedVerifier
+
+            with patch.object(pilot, "run", side_effect=run):
+                with self.assertRaises(ReachedVerifier):
+                    pilot.build(args)
 
 
 if __name__ == "__main__":
