@@ -4,6 +4,7 @@ module Z3.Arena.Array.RewriterTests
 
 open Z3.Arena.Array.Rewriter
 module I = FStar.Int32
+module U = FStar.UInt32
 
 let leaf : node = {
   id = 1ul; op = 0ul; sort = 200ul; kind = 2ul; dims = 1ul;
@@ -11,6 +12,7 @@ let leaf : node = {
   arity = 0ul; parameters = 0ul; arg0 = 0ul; arg1 = 0ul; arg2 = 0ul; last = 0ul;
   number = I.zero; number_valid = false;
   function_id = 0ul; function_arity = 0ul; function_domain = 0ul; function_range = 0ul;
+  function_op = 0ul;
 }
 let index_node = { leaf with id = 10ul; sort = 100ul; kind = 1ul; dims = 0ul }
 let value_node = { leaf with id = 20ul; sort = 300ul; kind = 3ul; dims = 0ul }
@@ -19,7 +21,9 @@ let read : request = {
   a = { leaf with op = 2ul; arity = 3ul; arg0 = 3ul; arg1 = 10ul; arg2 = 20ul; last = 20ul };
   i = index_node; v = value_node; base = { leaf with id = 3ul };
   si = index_node; sv = value_node; other0 = leaf; other1 = index_node;
+  deep0 = leaf; deep1 = index_node; deep2 = value_node;
   private_store = false; blast = false; expand_store = true; expand_ite = true;
+  sort_store = false; index_before = false;
 }
 let different = {
   read with i = { index_node with op = 9ul; number_valid = true };
@@ -109,3 +113,85 @@ let lemma_multidimensional_constants () : Lemma True =
                       source = { const_write.source with dims = 2ul; arity = 4ul } } = 7ul);
   assert_norm (classify { const_eq with a = { const_eq.a with dims = 2ul };
                                       i = { const_eq.i with dims = 2ul } } = 10ul)
+
+let map_read = {
+  read with a = { mapped.source with id = 1ul; arg0 = 3ul }; base = read.base;
+}
+let function_read = {
+  map_read with a = { map_read.a with op = 12ul; arity = 0ul; function_domain = 100ul };
+}
+let ordered = {
+  write with a = different.a; i = different.i; si = different.si;
+             sort_store = true; index_before = true;
+}
+let overwritten = {
+  write with a = { write.a with arg1 = 11ul }; si = { index_node with id = 11ul };
+             base = { read.a with id = 3ul; arg0 = 4ul };
+             deep0 = { leaf with id = 4ul }; deep1 = index_node; deep2 = value_node;
+}
+let bool_array (id:U.t) : node = { leaf with id = id; range_kind = 0ul }
+let bool_map (id arity op first second:U.t) : node = {
+  (bool_array id) with op = 4ul; arity = arity; parameters = 1ul;
+    arg0 = first; arg1 = second; function_id = 77ul; function_arity = arity;
+    function_domain = 300ul; function_range = 300ul; function_op = op;
+}
+let bool_inputs = {
+  read with source = bool_map 4ul 2ul 2ul 1ul 2ul;
+            a = bool_array 1ul; i = bool_array 2ul; base = bool_array 3ul;
+}
+let double_not = {
+  bool_inputs with source = bool_map 4ul 1ul 1ul 1ul 0ul;
+                   a = bool_map 1ul 1ul 1ul 3ul 0ul;
+}
+let absorption = {
+  bool_inputs with i = bool_map 2ul 2ul 2ul 1ul 3ul;
+                   other0 = bool_array 1ul; other1 = bool_array 3ul;
+}
+let contradiction = { bool_inputs with i = bool_map 2ul 1ul 1ul 1ul 0ul }
+let negated_nested = {
+  bool_inputs with i = bool_map 2ul 1ul 1ul 5ul 0ul;
+                   other0 = bool_map 5ul 2ul 2ul 1ul 3ul;
+                   deep0 = bool_array 1ul; deep1 = bool_array 3ul;
+}
+let union = { bool_inputs with source = { bool_inputs.source with op = 10ul } }
+let difference = {
+  bool_inputs with source = { bool_inputs.source with op = 13ul; parameters = 0ul };
+}
+let subset = {
+  bool_inputs with source = { bool_inputs.source with op = 14ul; parameters = 0ul;
+                                                     kind = 0ul; sort = 300ul };
+}
+
+let lemma_extended_positive () : Lemma True =
+  assert_norm (classify map_read = 13ul);
+  assert_norm (classify function_read = 14ul);
+  assert_norm (classify ordered = 15ul);
+  assert_norm (classify overwritten = 16ul);
+  assert_norm (classify double_not = 17ul);
+  assert_norm (classify absorption = 18ul);
+  assert_norm (classify contradiction = 19ul);
+  assert_norm (classify negated_nested = 20ul);
+  assert_norm (classify union = 21ul);
+  assert_norm (classify difference = 22ul);
+  assert_norm (classify subset = 23ul)
+
+let lemma_extended_read_guards () : Lemma True =
+  assert_norm (classify { map_read with a = { map_read.a with function_domain = 999ul } } = 0ul);
+  assert_norm (classify { function_read with a = { function_read.a with function_domain = 999ul } } = 0ul)
+
+let lemma_extended_store_guards () : Lemma True =
+  assert_norm (classify { ordered with sort_store = false } = 0ul);
+  assert_norm (classify { ordered with index_before = false } = 0ul);
+  assert_norm (classify { overwritten with deep0 = { overwritten.deep0 with sort = 999ul } } = 0ul);
+  assert_norm (classify { overwritten with deep1 = { overwritten.deep1 with id = 99ul } } = 0ul)
+
+let lemma_extended_map_guards () : Lemma True =
+  assert_norm (classify { double_not with a = { double_not.a with function_op = 0ul } } = 0ul);
+  assert_norm (classify { absorption with i = { absorption.i with parameters = 0ul } } = 0ul);
+  assert_norm (classify { contradiction with i = { contradiction.i with arg0 = 99ul } } = 0ul);
+  assert_norm (classify { negated_nested with deep0 = { negated_nested.deep0 with sort = 999ul } } = 0ul)
+
+let lemma_extended_set_guards () : Lemma True =
+  assert_norm (classify { union with source = { union.source with parameters = 0ul } } = 0ul);
+  assert_norm (classify { difference with source = { difference.source with parameters = 1ul } } = 0ul);
+  assert_norm (classify { subset with source = { subset.source with sort = 999ul } } = 0ul)

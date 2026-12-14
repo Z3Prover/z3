@@ -25,6 +25,7 @@ type operator =
   | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
   | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
   | Rem
+  | BvudivI | BvuremI | BvsdivI | BvsremI | BvsmodI
   | Divisible
 
 noeq

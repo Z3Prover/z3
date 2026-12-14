@@ -23,6 +23,7 @@ module SC = ArenaBvShiftComposeTests
 module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
+module DV = ArenaBvDivisionTests
 module A = ArenaArithTests
 module Quotient = ArenaQuotientTests
 module AS = Z3.Arith.Linear.Syntax
@@ -31,6 +32,8 @@ module Sequence = ArenaSequenceTests
 module Algebra = ArenaSequenceAlgebraTests
 module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
+module TraversalSequence = ArenaSequenceTraversalTests
+module Field = ArenaFiniteFieldTermTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -52,7 +55,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 6000 && I.v index < 6032) {
+  if (I.v index >= 9500 && I.v index < 9512) {
+    Field.run index
+  } else if (I.v index >= 6000 && I.v index < 6032) {
     let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
     let offset = if I.v index < 6016 then 6000 else 6016;
     let a, b = Regex.at (I.v index - offset) pairs;
@@ -91,6 +96,14 @@ fn run (index:I.t)
     let pairs = if I.v index < 6817 then ScalarSequence.cases Sequence.string_seq else ScalarSequence.cases Sequence.integer_seq;
     let offset = if I.v index < 6817 then 6800 else 6817;
     let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7200 && I.v index < 7228) {
+    let pairs = if I.v index < 7214 then TraversalSequence.cases Sequence.string_seq else TraversalSequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 7214 then 7200 else 7214;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7300 && I.v index < 7320) {
+    let a, b = Sequence.at (I.v index - 7300) TraversalSequence.controls;
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 7000 && I.v index < 7032) {
     let pairs = if I.v index < 7016 then PredicateSequence.cases Sequence.string_seq else PredicateSequence.cases Sequence.integer_seq;
@@ -1544,6 +1557,12 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 2570 && I.v index < 2594) {
         let a, b = OV.negative_pair (I.v index - 2570);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2600 && I.v index < 2690) {
+        let a, b = DV.positive_pair (I.v index - 2600);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2700 && I.v index < 2724) {
+        let a, b = DV.negative_pair (I.v index - 2700);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9040 && I.v index < 9053) {
         let a, b = A.zero_pair (I.v index - 9040);

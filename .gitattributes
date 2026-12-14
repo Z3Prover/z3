@@ -21,6 +21,7 @@ fstar/theories/seq/Z3.Seq.Semantics.fsti text eol=lf
 fstar/theories/seq/Z3.Seq.Semantics.fst* text eol=lf
 fstar/theories/seq/Z3.Seq.Rewrites.fst* text eol=lf
 fstar/theories/seq/Z3.Seq.PredicateLaws.fst* -text whitespace=cr-at-eol
+fstar/theories/seq/Z3.Seq.TraversalLaws.fst* -text whitespace=cr-at-eol
 fstar/theories/regex/Z3.Regex.Semantics.fst* text eol=lf
 fstar/theories/regex/Z3.Regex.Rewrites.fst* text eol=lf
 fstar/tools/checker_scope.py text eol=lf
