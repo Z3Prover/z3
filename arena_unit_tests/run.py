@@ -505,6 +505,18 @@ CONTROLS.update({
     9109: ("cast_comparison_untagged_embedding_refusal", 1),
     9110: ("cast_comparison_parameterized_floor_refusal", 1),
     9111: ("cast_comparison_missing_negation_refusal", 1),
+    9120: ("guarded_self_division", 0),
+    9121: ("guarded_self_modulo", 0),
+    9122: ("guarded_symbolic_modulo_idempotence", 0),
+    9123: ("guarded_compound_self_division", 0),
+    9124: ("guarded_compound_self_modulo", 0),
+    9125: ("guarded_compound_modulus_idempotence", 0),
+    9126: ("guarded_division_zero_value_refusal", 1),
+    9127: ("guarded_modulo_zero_value_refusal", 1),
+    9128: ("guarded_modulo_missing_zero_nesting_refusal", 1),
+    9129: ("guarded_division_wrong_nonzero_value_refusal", 1),
+    9130: ("guarded_division_untagged_operator_refusal", 1),
+    9131: ("guarded_modulo_dropped_zero_branch_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})

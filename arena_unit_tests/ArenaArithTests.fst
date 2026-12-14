@@ -436,3 +436,33 @@ let lemma_cast_comparison_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5]);
   assert_norm (L.for_all (fun index -> let a, b = cast_comparison_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11])
+
+let guarded_division_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let x = if variant = 3 || variant = 4 then add A.int_s [x; y] else x in
+  let d = if variant = 5 then add A.int_s [y; num A.int_s (-1)] else y in
+  let literal n = App { decl_name = "Int"; domain = []; range = A.int_s;
+                        interp = Some op_num_rational; int_params = [n; 1] } [] in
+  let zero, one = literal 0, literal 1 in
+  let quot = variant = 0 || variant = 3 || variant = 6 || variant = 9 || variant = 10 in
+  let f = if quot then ID.quotient_decl else ID.remainder_decl in
+  let apply a b = App f [a; b] in
+  let nested = variant = 2 || variant = 5 || variant = 8 || variant = 11 in
+  let source = if nested then apply (apply x d) d else apply x x in
+  let guard = R.mk_eq_expr (if nested then d else x) zero in
+  let yes = if nested then apply (apply x zero) zero else apply zero zero in
+  let no = if nested then apply x d else if quot then one else zero in
+  let choose a b = app A.int_s "if" op_ite [guard; a; b] in
+  match variant with
+  | 0 | 1 | 2 | 3 | 4 | 5 -> source, choose yes no
+  | 6 | 7 -> source, choose zero no
+  | 8 -> source, choose (apply x zero) no
+  | 9 -> source, choose yes zero
+  | 10 -> App { f with interp = None } [x; x], choose yes no
+  | _ -> source, no
+
+let lemma_guarded_division_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11])

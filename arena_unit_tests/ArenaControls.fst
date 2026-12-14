@@ -1547,6 +1547,9 @@ fn run (index:I.t)
       } else if (I.v index >= 9100 && I.v index < 9112) {
         let a, b = A.cast_comparison_pair (I.v index - 9100);
         ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9120 && I.v index < 9132) {
+        let a, b = A.guarded_division_pair (I.v index - 9120);
+        ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
