@@ -5,6 +5,9 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module RM = Z3.Arith.Integer.RewriteModular
+module RQ = Z3.Arith.Integer.RewriteQuotient
+module R = Z3.Proof.Clause
 module S = Z3.Datatype.Signature
 module T = Z3.Semantics.Core
 module V = Z3.Datatype.Value
@@ -34,9 +37,37 @@ let leaf (a b:expr) : bool =
       | _ -> false)
    | _ -> false)
 
+let conditional (guard yes no:expr) : expr =
+  App (T.ite_decl A.int_s) [guard; yes; no]
+
+let self_endpoint (f:func_decl) (x zero result:expr) : expr =
+  conditional (R.mk_eq_expr x zero) (App f [zero; zero]) result
+
+let idempotent_endpoint (x d zero:expr) : expr =
+  conditional (R.mk_eq_expr d zero)
+    (App DV.remainder_decl [App DV.remainder_decl [x; zero]; zero])
+    (App DV.remainder_decl [x; d])
+
+let guarded_self (a b:expr) : bool =
+  match a, b with
+  | App f [x; y], App _ [_; App _ [zero; _]; result] ->
+    x = y && DV.classify f <> DV.Other && AR.int_numeral 0 zero &&
+    AR.int_numeral (if DV.classify f = DV.Quotient then 1 else 0) result &&
+    b = self_endpoint f x zero result
+  | _ -> false
+
+let guarded_idempotent (a b:expr) : bool =
+  match a, b with
+  | App f [App g [x; d]; k], App _ [_; App _ [App _ [_; zero]; _]; _] ->
+    f = DV.remainder_decl && g = f && k = d && AR.int_numeral 0 zero &&
+    b = idempotent_endpoint x d zero
+  | _ -> false
+
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (leaf a b || leaf b a)
+  (leaf a b || leaf b a ||
+   guarded_self a b || guarded_self b a ||
+   guarded_idempotent a b || guarded_idempotent b a || RM.check a b || RQ.check a b)
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

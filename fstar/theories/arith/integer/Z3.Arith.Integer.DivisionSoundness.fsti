@@ -160,6 +160,20 @@ val lemma_evaluate_division_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.
                    T.application s bc model other f
                      (T.evaluate_arguments_at s bc model other scope rho args f.domain))
 
+val lemma_binary_congruence (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl)
+    (a:expr{D.scoped [] a /\ get_sort a == A.int_s})
+    (b:expr{D.scoped [] b /\ get_sort b == A.int_s})
+    (c:expr{D.scoped [] c /\ get_sort c == A.int_s})
+    (d:expr{D.scoped [] d /\ get_sort d == A.int_s})
+  : Lemma (requires classify f <> Other /\
+                    D.scoped [] (App f [a; b]) /\ D.scoped [] (App f [c; d]) /\
+                    T.evaluate s bc model other a == T.evaluate s bc model other c /\
+                    T.evaluate s bc model other b == T.evaluate s bc model other d)
+          (ensures T.evaluate s bc model other (App f [a; b]) ==
+                   T.evaluate s bc model other (App f [c; d]))
+
 val lemma_quotient_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                       (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                       (scope:list sort) (rho:V.environment base (S.signature s) scope)

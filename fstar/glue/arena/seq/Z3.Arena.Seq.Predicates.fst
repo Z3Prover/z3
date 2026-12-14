@@ -22,11 +22,33 @@ let lemma_reverse_empty (#a:Type) (s:list a)
   : Lemma ((Q.reverse s == []) <==> (s == [])) =
   match s with [] -> () | x::tail -> lemma_concat_unit (Q.reverse tail) x
 
+let rec lemma_extract_prefix (#a:Type) (s:list a) (n:nat)
+  : Lemma (Q.semantic_prefix (Q.extract_nat s 0 n) s == true) =
+  match s with
+  | [] -> ()
+  | _ :: rest -> if n > 0 then lemma_extract_prefix rest (n - 1)
+
+let rec lemma_contains_extract_nat (#a:Type) (s:list a) (i n:nat)
+  : Lemma (Q.semantic_contains s (Q.extract_nat s i n) == true)
+          (decreases s) =
+  match s with
+  | [] -> ()
+  | _ :: rest ->
+    if i > 0 then lemma_contains_extract_nat rest (i - 1) n
+    else lemma_extract_prefix s n
+
+let lemma_contains_extract (#a:Type) (s:list a) (i n:int)
+  : Lemma (Q.semantic_contains s (Q.extract s i n) == true) =
+  if i >= 0 && n > 0 then lemma_contains_extract_nat s i n
+
 let lemma_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
-  : Lemma (requires checked p r /\ faithful p v)
+    (integer:U.t -> GTot int)
+  : Lemma (requires checked p r /\ faithful p v integer)
           (ensures source p v <==> target r v) =
   if p.source.op = 104ul then ()
   else if p.source.op = 106ul then (
+    if extracted p then
+      lemma_contains_extract (v p.left.id) (integer p.right.arg1) (integer p.right.arg2);
     lemma_prefix_self (v p.left.id);
     lemma_prefix_empty (v p.right.id))
   else if p.source.op = 107ul then (

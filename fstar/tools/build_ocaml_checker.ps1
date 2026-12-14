@@ -185,6 +185,7 @@ try {
     "Z3_Arith_Real_RewriteCast.ml", "Z3_Arith_RewriteSign.ml", "Z3_Arith_Real_RewriteBound.ml",
     "Z3_Arith_Real_RewriteFloorPredicate.ml", "Z3_Arith_Real_RewriteZero.ml",
     "Z3_Arith_Real_RewriteConsecutive.ml", "Z3_Arith_Real_RewriteProductSign.ml",
+    "Z3_Arith_Real_RewriteCastComparison.ml",
     "Z3_Proof_ConditionalRewrite.ml",
     "Z3_Arith_Nonlinear_Lemma.ml", "Z3_Arith_Factor.ml", "Z3_Arith_Linear_Certificate.ml", "Z3_Arith_Linear_ReplaySyntax.ml", "Z3_Arith_Linear_GomorySyntax.ml", "Z3_Arith_Integer_Lattice.ml", "Z3_Arith_Linear_IntegerCutSyntax.ml", "Z3_Arith_Integer_Division.ml", "Z3_FiniteField_Certificate.ml",
     "Z3_Quantifier_Nnf.ml", "Z3_Quantifier_Vacuity.ml", "Z3_Quantifier_Pull.ml",
@@ -196,7 +197,7 @@ try {
     "Z3_Bv_OffsetOrder.ml",     "Z3_Bv_Conversion.ml", "Z3_Bv_Overflow.ml", "Z3_Bv_Signed.ml", "Z3_Bv_RewriteDispatch.ml", "Z3_Bv_FreshSyntax.ml",
     "Z3_Datatype_Value.ml", "Z3_Datatype_Signature.ml", "Z3_Proof_Normalize.ml",
     "Z3_Proof_Syntax.ml", "Z3_Proof_CongruenceSyntax.ml", "Z3_Proof_RelationalRule.ml", "Z3_Proof_ModusPonens.ml", "Z3_Proof_Node.ml", "Z3_Document_Syntax.ml", "Z3_Document_Preparation.ml", "Z3_Document_Replay.ml", "Z3_Proof_BinderScope.ml", "Z3_Proof_ClauseSoundness.ml",
-    "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml",     "Z3_Arith_Integer_RewriteDivision.ml",
+    "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml", "Z3_Arith_Integer_RewriteModular.ml", "Z3_Arith_Integer_RewriteQuotient.ml", "Z3_Arith_Integer_RewriteDivision.ml",
     "Z3_Arith_Real_Semantics.ml", "Z3_Arith_Real_Linear.ml", "Z3_Arith_Real_Order.ml",
     "Z3_Arith_Real_Product.ml", "Z3_Quantifier_Semantics.ml", "Z3_Datatype_Soundness.ml", "Z3_Quantifier_SkolemSoundness.ml", "Z3_Quantifier_DependentSkolem.ml", "Z3_Quantifier_NnfReplay.ml", "Z3_Quantifier_ExistentialDer.ml", "Z3_Arith_Integer_Bounds.ml", "Z3_Arith_Real_Bounds.ml", "Z3_Arith_Real_Nonnegative.ml", "Z3_Arith_Real_GreaterOne.ml", "Z3_Arith_Real_DivisionClause.ml", "Z3_Arith_Integer_QuotientClause.ml", "Z3_Definition_Conditional.ml", "Z3_Arith_IteAdd.ml", "Z3_Proof_Checker.ml",
     "Z3_FiniteField_Tags.ml", "Z3_Native_Api.ml", "Z3_Native_Proof.ml", "Z3_Native_Cli.ml", "main.ml"
