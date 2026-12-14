@@ -156,6 +156,7 @@
     X(smt_context) \
     X(sat_config) \
     X(sat_unsat_core) \
+    X(sat_euf_recfun_assumptions) \
     X(sat_stale_lowest) \
     X(sat_smt_proof_reinit) \
     X(theory_dl) \
