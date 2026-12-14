@@ -109,3 +109,103 @@ let lemma_controls () : Lemma True =
   assert_norm ((S.reduce (binary 124ul)).kind = 0ul);
   assert_norm ((S.reduce (binary 127ul)).kind = 0ul);
   assert_norm ((S.reduce { member with right = { member.right with width = 12ul } }).kind = 0ul)
+
+let int_leaf (id:FStar.UInt32.t) : node =
+  { leaf with id = id; sort_tag = 1ul; sort_id = 10ul; width = 0ul }
+
+let extension (p:request) : S.extension = {
+  packet = p; integer_sort = 10ul; boolean_sort = 11ul;
+  function_dims = 1ul; function_domain = 10ul; function_range = 10ul;
+}
+
+let ranges : S.extension =
+  let q = binary 123ul in
+  extension { q with
+    left = { q.left with op = 127ul; arity = 2ul; arg0 = 4ul; arg1 = 5ul };
+    right = { q.right with op = 127ul; arity = 2ul; arg0 = 6ul; arg1 = 7ul };
+    factor = int_leaf 4ul; atom = int_leaf 5ul;
+    right0 = int_leaf 6ul; right1 = int_leaf 7ul }
+
+let range_member : S.extension =
+  let q = member in
+  extension { q with
+    right = { q.right with op = 127ul; arity = 2ul; arg0 = 5ul; arg1 = 6ul };
+    right0 = int_leaf 5ul; right1 = int_leaf 6ul }
+
+let size : S.extension =
+  let q = ranges.packet in
+  extension { q with source = { (int_leaf 3ul) with op = 128ul; arity = 1ul; arg0 = 1ul } }
+
+let map (filter:bool) : S.extension =
+  let q = binary (if filter then 130ul else 129ul) in
+  let p = extension { q with left = { q.left with sort_tag = 8ul; sort_id = 40ul; width = 0ul } } in
+  { p with function_range = (if filter then 11ul else 10ul) }
+
+let with_empty (p:S.extension) : S.extension =
+  { p with packet = empty_right p.packet }
+
+let with_singleton (p:S.extension) : S.extension =
+  let q = p.packet in
+  { p with packet = { q with right = { q.right with op = 121ul; arity = 1ul; arg0 = 5ul };
+                            right0 = int_leaf 5ul } }
+
+let with_distribution (p:S.extension) (op:FStar.UInt32.t) : S.extension =
+  let q = p.packet in
+  { p with packet = { q with right = { q.right with op = op; arity = 2ul; arg0 = 5ul; arg1 = 6ul } } }
+
+let singletons : S.extension =
+  let q = binary 131ul in
+  extension { q with
+    source = { q.source with sort_tag = 0ul; sort_id = 11ul };
+    left = { q.left with op = 121ul; arity = 1ul; arg0 = 4ul };
+    right = { q.right with op = 121ul; arity = 1ul; arg0 = 5ul };
+    factor = int_leaf 4ul; right0 = int_leaf 5ul }
+
+let lemma_extended_ranges () : Lemma True =
+  assert_norm (S.classify_extension ranges = 1ul);
+  assert_norm (S.classify_extension range_member = 2ul);
+  assert_norm (S.classify_extension size = 4ul);
+  let q = size.packet in
+  assert_norm (S.classify_extension
+    { size with packet = { q with left = { q.left with op = 120ul; arity = 0ul; parameters = 1ul } } } = 3ul);
+  assert_norm (S.classify_extension
+    { size with packet = { q with left = { q.left with op = 121ul; arity = 1ul } } } = 3ul)
+
+let lemma_extended_functions () : Lemma True =
+  assert_norm (S.classify_extension (with_empty (map false)) = 5ul);
+  assert_norm (S.classify_extension (with_singleton (map false)) = 5ul);
+  assert_norm (S.classify_extension (with_distribution (map false) 122ul) = 6ul);
+  assert_norm (S.classify_extension (with_empty (map true)) = 7ul);
+  assert_norm (S.classify_extension (with_singleton (map true)) = 8ul);
+  assert_norm (S.classify_extension (with_distribution (map true) 122ul) = 9ul);
+  assert_norm (S.classify_extension (with_distribution (map true) 123ul) = 9ul);
+  assert_norm (S.classify_extension (with_distribution (map true) 124ul) = 9ul);
+  assert_norm (S.classify_extension singletons = 10ul)
+
+let lemma_extended_range_guards () : Lemma True =
+  let q = ranges.packet in
+  assert_norm (S.classify_extension
+    { ranges with packet = { q with source = { q.source with arg0 = 9ul } } } = 0ul);
+  assert_norm (S.classify_extension
+    { ranges with packet = { q with left = { q.left with parameters = 1ul } } } = 0ul);
+  assert_norm (S.classify_extension
+    { ranges with packet = { q with factor = { q.factor with sort_id = 11ul } } } = 0ul);
+  assert_norm (S.classify_extension
+    { ranges with packet = { q with right1 = { q.right1 with id = 4294967295ul } } } = 0ul);
+  assert_norm (S.classify_extension
+    { ranges with packet = { q with source = { q.source with width = 11ul } } } = 0ul)
+
+let lemma_extended_function_guards () : Lemma True =
+  let p = with_distribution (map false) 122ul in
+  assert_norm (S.classify_extension { p with function_dims = 2ul } = 0ul);
+  assert_norm (S.classify_extension { p with function_domain = 11ul } = 0ul);
+  assert_norm (S.classify_extension { p with function_range = 11ul } = 0ul);
+  let q = p.packet in
+  assert_norm (S.classify_extension
+    { p with packet = { q with right0 = { q.right0 with width = 11ul } } } = 0ul);
+  assert_norm (S.classify_extension
+    { p with packet = { q with right = { q.right with arg1 = 5ul } } } = 0ul);
+  assert_norm (S.classify_extension (with_distribution (map false) 123ul) = 0ul);
+  let q = singletons.packet in
+  assert_norm (S.classify_extension
+    { singletons with packet = { q with right0 = { q.right0 with sort_id = 11ul } } } = 0ul)

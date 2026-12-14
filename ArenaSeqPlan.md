@@ -394,6 +394,24 @@ smoke checks pass. SVG/GIF/HTML distinguish the ten checker gains and one
 producer schema, preserving all 88 preceding frozen history entries and
 external columns. Deferred progress-snapshot checks run after the refresh.
 
+### Post-Seq-15 integration receipt
+
+After publishing Seq-15 at `159a6ecf4`, the immediate required pull integrates
+arena `fdf185848`. Fresh combined-source replay passes **617 ACCEPT /
+524 PARTIAL / 4 unsupported**, retaining **137/418 Seq/regex ACCEPTs** and every
+ACCEPT/pending-count improvement from both parents. This is integration
+evidence, not another ten-rule Seq milestone.
+
+The complete **60-source producer closure**, real regeneration, all **80**
+provenance entries, **301 production sources**, **38 fixtures**, **1,491 compiled
+controls**, **2,680 artifact/runtime tests**, eight-worker native build and five
+affected native suites pass. Pinned SMT/Python/help smoke checks pass.
+All **95** preceding frozen history entries and external columns are retained;
+a separate matching integration frame updates SVG/GIF/HTML. Progress/provenance
+checks follow the refresh. Keep this merge local until the next qualifying
+milestone push; the next round starts only after the cooldown and a fresh arena
+fetch/integration.
+
 ## Remaining dependency-ordered backlog
 
 | Gap | Required semantic work before acceptance |

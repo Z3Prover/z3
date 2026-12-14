@@ -46,6 +46,8 @@ PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
 PROOFS += [*[ROOT / "fstar" / "theories" / "regex" / f"Z3.Regex.{name}.fst"
              for name in ("Semantics", "Rewrites")],
            MODULE.parent / "seq" / "Z3.Arena.Seq.Closures.fst"]
+FINITE_SET_PROOFS = [ROOT / "fstar" / "theories" / "finite_set" / "Z3.FiniteSet.Semantics.fst"]
+PROOFS += FINITE_SET_PROOFS
 
 
 def output_name(module, suffix):
@@ -79,7 +81,8 @@ def build(args):
     producers = [selected] if incremental else PRODUCERS
     tests = [producers[0].with_name(producers[0].stem + "Tests.fst")] if incremental else TESTS
     modules = (*(() if scope in ("Array", "Datatype", "FiniteField") else (MODULE,)),
-               *(() if incremental else PROOFS), *producers, *tests)
+               *(() if incremental else PROOFS),
+               *(FINITE_SET_PROOFS if scope == "FiniteSet" else ()), *producers, *tests)
     sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
                if source.is_file()]
     extracted = producers if incremental else (MODULE, *producers)
@@ -115,6 +118,8 @@ def build(args):
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
                    if module == MODULE else
                    [f"{module.stem}.{'transport' if module == FINITE_SET else 'check' if module == FINITE_FIELD else 'classify' if module in (ARRAY, DATATYPE) else 'reduce'}"])
+        if module == FINITE_SET:
+            entries.append(f"{module.stem}.classify_extension")
         command = [*common, "--codegen", "C", "--odir", generated,
                    "-o", generated / output_name(module, "c")]
         for entry in entries:

@@ -7,10 +7,12 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/arith_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
+#include "ast/array_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
 #include <iostream>
+#include <utility>
 
 void tst_arena_certified_finite_set() {
     unsigned applications = 0, fallbacks = 0, public_applications = 0;
@@ -52,7 +54,9 @@ void tst_arena_certified_finite_set() {
                 auto asts = m.get_num_asts();
                 arena::node_id result;
                 symbol rule;
-                auto status = producer.reduce(id, result, rule);
+                auto status = m.is_eq(before) ?
+                    producer.reduce_eq(a.arg(id, 0), a.arg(id, 1), result, rule) :
+                    producer.reduce(id, result, rule);
                 ENSURE(m.get_num_asts() == asts);
                 if (!expected) {
                     ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
@@ -130,6 +134,92 @@ void tst_arena_certified_finite_set() {
             check(fs.mk_size(s), nullptr);
             func_decl_ref lookalike(m.mk_func_decl(symbol("set.union"), set_sort, set_sort, set_sort), m);
             check(m.mk_app(lookalike.get(), s.get(), s.get()), nullptr);
+            if (!arith.is_int(carrier)) {
+                expr_ref unsupported(fs.mk_size(empty), m);
+                check(unsupported, nullptr);
+                continue;
+            }
+            array_util arrays(m);
+            sort_ref function_sort(arrays.mk_array_sort(carrier, carrier), m);
+            sort_ref predicate_sort(arrays.mk_array_sort(carrier, m.mk_bool_sort()), m);
+            expr_ref function(m.mk_const(symbol("certified_set_function"), function_sort), m);
+            expr_ref predicate(m.mk_const(symbol("certified_set_predicate"), predicate_sort), m);
+            expr_ref u(m.mk_const(symbol("certified_set_u"), carrier), m);
+            expr_ref w(m.mk_const(symbol("certified_set_w"), carrier), m);
+            expr_ref z(m.mk_const(symbol("certified_set_z"), carrier), m);
+            expr_ref range(fs.mk_range(x, y), m), other_range(fs.mk_range(u, w), m);
+            expr_ref lower_test(arith.mk_le(x, u), m), upper_test(arith.mk_le(y, w), m);
+            expr_ref lower(m.mk_ite(lower_test, u, x), m), upper(m.mk_ite(upper_test, y, w), m);
+            expr_ref source(fs.mk_intersect(range, other_range), m);
+            expr_ref expected(fs.mk_range(lower, upper), m);
+            check(source, expected);
+            expr_ref lower_member(arith.mk_le(x, z), m), upper_member(arith.mk_le(z, y), m);
+            source = fs.mk_in(z, range);
+            expected = m.mk_and(lower_member, upper_member);
+            check(source, expected);
+            expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m);
+            source = fs.mk_size(empty);
+            check(source, zero);
+            source = fs.mk_size(singleton);
+            check(source, one);
+            expr_ref condition(arith.mk_le(x, y), m);
+            expr_ref distance(arith.mk_sub(y, x), m);
+            expr_ref count(arith.mk_add(distance, one), m);
+            source = fs.mk_size(range);
+            expected = m.mk_ite(condition, count, zero);
+            check(source, expected);
+            for (auto bounds : {std::pair{-3, -1}, std::pair{2, 1}, std::pair{4, 4}}) {
+                expr_ref low(arith.mk_int(bounds.first), m), high(arith.mk_int(bounds.second), m);
+                expr_ref interval(fs.mk_range(low, high), m);
+                expr_ref nonempty(arith.mk_le(low, high), m);
+                expr_ref span(arith.mk_sub(high, low), m);
+                expr_ref length(arith.mk_add(span, one), m);
+                source = fs.mk_size(interval);
+                expected = m.mk_ite(nonempty, length, zero);
+                check(source, expected);
+            }
+            source = fs.mk_map(function, empty);
+            check(source, empty);
+            expr_ref mapped_element(arrays.mk_select(function, y), m);
+            source = fs.mk_map(function, singleton);
+            expected = fs.mk_singleton(mapped_element);
+            check(source, expected);
+            expr_ref mapped_s(fs.mk_map(function, s), m), mapped_t(fs.mk_map(function, t), m);
+            source = fs.mk_map(function, united);
+            expected = fs.mk_union(mapped_s, mapped_t);
+            check(source, expected);
+            source = fs.mk_filter(predicate, empty);
+            check(source, empty);
+            expr_ref selected(arrays.mk_select(predicate, y), m);
+            source = fs.mk_filter(predicate, singleton);
+            expected = m.mk_ite(selected, singleton, empty);
+            check(source, expected);
+            expr_ref filtered_s(fs.mk_filter(predicate, s), m), filtered_t(fs.mk_filter(predicate, t), m);
+            source = fs.mk_filter(predicate, united);
+            expected = fs.mk_union(filtered_s, filtered_t);
+            check(source, expected);
+            source = fs.mk_filter(predicate, intersection);
+            expected = fs.mk_intersect(filtered_s, filtered_t);
+            check(source, expected);
+            source = fs.mk_filter(predicate, difference);
+            expected = fs.mk_difference(filtered_s, filtered_t);
+            check(source, expected);
+            expr_ref singleton_x(fs.mk_singleton(x), m);
+            source = m.mk_eq(singleton_x, singleton);
+            check(source, element_equality);
+            source = fs.mk_map(function, intersection);
+            check(source, nullptr);
+            source = fs.mk_map(function, difference);
+            check(source, nullptr);
+            source = fs.mk_filter(predicate, s);
+            check(source, nullptr);
+            source = fs.mk_map(function, s);
+            check(source, nullptr);
+            expr_ref unsupported_function(m.mk_const(symbol("certified_set_bool_map"), predicate_sort), m);
+            source = fs.mk_map(unsupported_function, singleton);
+            check(source, nullptr);
+            source = m.mk_eq(singleton_x, empty);
+            check(source, nullptr);
         }
     }
     ENSURE(applications >= 140 && applications == public_applications && fallbacks >= 36);

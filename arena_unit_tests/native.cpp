@@ -152,6 +152,11 @@ struct exporter {
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
+            case OP_IDIVIDES:
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_int())
+                    return 0;
+                params = {std::to_string(static_cast<unsigned>(d->get_parameter(0).get_int()))};
+                return 38;
             default: return 0;
             }
         }

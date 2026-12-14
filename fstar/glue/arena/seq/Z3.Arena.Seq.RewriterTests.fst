@@ -87,6 +87,9 @@ let controls_boundary_equality () : GTot bool =
   not (S.equality_checked p { (failed ()) with rule = 400ul; kind = 4ul; number = I.one })
 let lemma_boundary_equality () : Lemma True = assert_norm (controls_boundary_equality ())
 
+let double_complement : request =
+  { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } }
+
 let controls_boolean_regex_producers () : GTot bool =
   ((S.reduce (complementary (binary 94ul))).number = I.one) && (
   ((S.reduce (complementary (binary 95ul))).number = I.zero) && (
@@ -155,8 +158,7 @@ let controls_complement_difference_producers () : GTot bool =
   ((S.reduce (none_left (unary 96ul))).number = I.one) && (
   ((S.reduce (all_left (unary 96ul))).kind = 304ul /\
                (S.reduce (all_left (unary 96ul))).number = I.zero) && (
-  let double = { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } } in
-  ((S.reduce double).result = 4ul) && (
+  ((S.reduce double_complement).result = 4ul) && (
   ((S.reduce (none_left (binary 97ul))).kind = 304ul) && (
   ((S.reduce (all_right (binary 97ul))).kind = 304ul) && (
   ((S.reduce (self (binary 97ul))).kind = 304ul) && (
@@ -253,10 +255,9 @@ let controls_fallback_controls () : GTot bool =
   ((S.reduce (unary 98ul)).kind = 0ul) && (
   ((S.reduce (unary 96ul)).kind = 0ul) && (
   let complement = none_left (unary 96ul) in
-  (not (S.checked complement (S.constant 304ul false))) && (
-  let double = { (unary 96ul) with left = { leaf with op = 96ul; arity = 1ul; arg0 = 4ul } } in
-  ((S.reduce { double with factor = { double.factor with width = 21ul } }).kind = 0ul) && (
-  ((S.reduce { double with factor = { double.factor with id = 5ul } }).kind = 0ul)
+  (not (S.checked complement { (S.reduce complement) with number = I.zero })) && (
+  ((S.reduce { double_complement with factor = { double_complement.factor with width = 21ul } }).kind = 0ul) && (
+  ((S.reduce { double_complement with factor = { double_complement.factor with id = 5ul } }).kind = 0ul)
 )))))))))
 
 let lemma_boolean_regex_producers () : Lemma True =
