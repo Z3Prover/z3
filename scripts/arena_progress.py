@@ -137,6 +137,7 @@ def organize_document(text):
     text = text.replace("measured native-proof replay campaign below",
                         "measured native-proof replay campaign in [Proof progress](#proof-progress)")
     text, measured = remove_block(text, "arena-unit-tests")
+    text, scoped = remove_block(text, "arena-scoped-acceptance")
     text, external = remove_block(text, "arena-external")
     text, lean = remove_block(text, "arena-lean")
     text, _ = remove_block(text, "arena-progress")
@@ -165,6 +166,8 @@ def organize_document(text):
     parts = ["## Proof progress", VISUAL_TEXT.strip()]
     if measured:
         parts.append(shift_headings(measured, 3))
+    if scoped:
+        parts.append(shift_headings(scoped, 3))
     parts += ["<!-- arena-rule-matrix:start -->", matrix, "<!-- arena-rule-matrix:end -->"]
     for chapter, keys in CHAPTERS.items():
         parts.append("## " + chapter)
@@ -204,6 +207,14 @@ def build_data(rows, history, results, external):
                if case["status"] == "PASS" and case.get("pulse") == "ACCEPT" and case.get("pending") == 0}
     if checked != set(history["rounds"][-1]["checked_rows"]):
         raise ValueError("Latest checked rows disagree with the measured result snapshot")
+    for entry in results.get("scoped_replays", []):
+        replay = entry["replay"]
+        frame = next((r for r in history["rounds"] if r["round"] == entry["round"]), None)
+        provenance = hashlib.sha256(json.dumps(replay, sort_keys=True).encode()).hexdigest()
+        if frame is None or frame.get("scope_provenance_sha256") != provenance:
+            raise ValueError("Scoped replay provenance disagrees with its recorded round")
+        if set(frame.get("scoped_replay_rows", [])) != {case["row"] for case in replay["cases"]}:
+            raise ValueError("Scoped replay rows disagree with their receipt")
     arithmetic = {row["row"] for row in rows if row["section"] == "Arithmetic / polynomial rewrites"}
     for entry in history["rounds"]:
         for key in ("checked_rows", "producer_certified_rows", "producer_partial_rows"):
@@ -243,10 +254,12 @@ def build_data(rows, history, results, external):
         fresh = all(old.get(key) and old[key] == current.get(key) for key in keys)
         nodes.append(dict(row=number, rule=row["rule"], theory=group, x=round(x, 2), y=round(y, 2),
                           native=case["status"], pulse=case.get("pulse"), pending=case.get("pending"),
+                          pulse_timestamp=case.get("pulse_timestamp", results["pulse_timestamp"]),
                           carcara=evidence.get("carcara", {}).get("outcome", "N/A"),
                           lean=evidence.get("sea", {}).get("outcome", "N/A"), external_fresh=fresh))
     rounds = [{key: entry.get(key) for key in
-               ("round", "timestamp", "replay_timestamp", "revision", "note", "checked_rows",
+               ("round", "timestamp", "replay_timestamp", "replay_scope", "scoped_replay_rows",
+                "revision", "note", "checked_rows",
                 "producer_certified_rows", "producer_partial_rows",
                 "arithmetic_partial", "arithmetic_unavailable")} for entry in history["rounds"]]
     for frame, entry in zip(rounds, history["rounds"]):
@@ -366,6 +379,9 @@ def render_svg(data):
 
 
 def measurement_label(entry):
+    if entry.get("scoped_replay_rows"):
+        return (f'Scoped {entry["replay_scope"]} replay {entry["timestamp"]}; '
+                f'other rows retained from {entry["replay_timestamp"]}')
     if entry.get("replay_timestamp"):
         return f'Producer {entry["timestamp"]}; F* replay {entry["replay_timestamp"]}'
     return entry["timestamp"]
@@ -482,7 +498,8 @@ function draw(){
  ctx.fillStyle=C.text;ctx.font="24px system-ui";ctx.fillText("Certified arena proof progress",24,35);
  ctx.font="17px system-ui";ctx.fillText(r.round+" | "+r.checked_rows.length+"/"+D.nodes.length+" F* checked",24,65);
  ctx.font="14px system-ui";ctx.fillText(r.timestamp+" | revision "+r.revision.slice(0,10)+
-  (r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:""),24,93);
+  (r.scoped_replay_rows?" | Scoped replay; other rows retained from "+r.replay_timestamp:
+   r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:""),24,93);
  ctx.fillText("Gold diamond/square: certified/partial producer. Other-checker rings remain a dated snapshot.",24,122);
  const certification=certificationSummary(index);
  document.getElementById("certification").textContent=certification;
@@ -505,7 +522,8 @@ function draw(){
   if(selected===n){ctx.strokeStyle="white";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke()}
  });ctx.globalAlpha=1;
  document.getElementById("summary").textContent=(index+1)+"/"+D.rounds.length+" | "+r.round+" | "+r.timestamp+
-  (r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:"")+
+  (r.scoped_replay_rows?" | Scoped replay; other rows retained from "+r.replay_timestamp:
+   r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:"")+
   " | "+r.checked_rows.length+" checked rules. "+
   (D.theories.includes("Arithmetic / polynomial rewrites")?
    "Arithmetic: "+r.arithmetic_checked_rows.length+" checked, "+
@@ -516,6 +534,7 @@ function details(n){const index=Number(slider.value),r=D.rounds[index],latest=in
  document.getElementById("details").textContent="Row "+n.row+"\n"+D.theories[n.theory]+"\n\n"+n.rule+
  "\n\nF*: "+state(n,r,latest)+"\nCertified implementation: "+producer(n,r)+
  "\nPending leaf occurrences: "+(latest?(n.pending===null?"not recorded":n.pending):r.checked_rows.includes(n.row)?0:"not recorded")+
+ "\nLatest row replay timestamp: "+n.pulse_timestamp+
  "\n\nDated external snapshot:\nCarcara: "+n.carcara+"\nsea-arena-lean: "+n.lean+
  "\nNative proof artifacts match latest: "+n.external_fresh+"\n\nRound:\n"+r.round+"\n"+r.timestamp+
  (r.replay_timestamp?"\nF* replay retained from "+r.replay_timestamp:"")}

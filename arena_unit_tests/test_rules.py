@@ -85,6 +85,129 @@ class ParallelVerification(unittest.TestCase):
             run.verify_fixtures(common, self.checks(), Path(output), 2)
 
 
+class VerificationMirror(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.source = Path(directory.name) / "source"
+        self.mirror = Path(directory.name) / "mirror"
+        (self.source / "theory").mkdir(parents=True)
+        self.path = self.source / "theory" / "Proof.fst"
+        self.path.write_bytes(b"module Proof\n")
+        self.hashes = {"theory/Proof.fst": run.sha256(self.path)}
+
+    def test_preserves_bytes_and_replaces_tampered_copy(self):
+        run.mirror_verification_sources(self.source, self.mirror, self.hashes)
+        mirrored = self.mirror / "theory" / "Proof.fst"
+        self.assertEqual(mirrored.read_bytes(), self.path.read_bytes())
+        timestamp = mirrored.stat().st_mtime_ns
+        run.mirror_verification_sources(self.source, self.mirror, self.hashes)
+        self.assertEqual(mirrored.stat().st_mtime_ns, timestamp)
+        mirrored.write_bytes(b"tampered")
+        run.mirror_verification_sources(self.source, self.mirror, self.hashes)
+        self.assertEqual(run.sha256(mirrored), self.hashes["theory/Proof.fst"])
+
+    def test_rejects_source_changed_after_hashing(self):
+        self.path.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "source changed"):
+            run.mirror_verification_sources(self.source, self.mirror, self.hashes)
+
+    def test_removes_stale_sources_without_removing_other_artifacts(self):
+        self.mirror.mkdir()
+        (self.mirror / "Stale.fsti").write_bytes(b"stale")
+        retained = self.mirror / "verification.log"
+        retained.write_bytes(b"retained")
+        run.mirror_verification_sources(self.source, self.mirror, self.hashes)
+        self.assertFalse((self.mirror / "Stale.fsti").exists())
+        self.assertEqual(retained.read_bytes(), b"retained")
+
+    def test_rejects_paths_outside_the_selected_tree(self):
+        with self.assertRaisesRegex(ValueError, "escapes its directory"):
+            run.mirror_verification_sources(self.source, self.mirror, {"../outside.fst": "unused"})
+
+
+class ScopedAcceptance(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        root = Path(self.directory.name)
+        self.output = root / "output"
+        self.output.mkdir()
+        (self.output / "native").mkdir()
+        self.here = root / "receipts"
+        self.here.mkdir()
+        self.report = root / "report.md"
+        self.report.write_text(run.REPORT.read_text(encoding="utf-8"), encoding="utf-8")
+        self.baseline = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
+        self.numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,
+                        1052, 1053, 1054, 1055, 1057, 1058, 1059}
+        for item in self.baseline["cases"]:
+            if item["row"] in self.numbers:
+                item.update(pulse="PARTIAL", pending=1)
+        (self.here / "results.json").write_text(json.dumps(self.baseline), encoding="utf-8")
+        (self.output / "replay.so").write_bytes(b"isolated replay fixture")
+        cases = []
+        for original in self.baseline["cases"]:
+            if original["row"] not in self.numbers:
+                continue
+            item = copy.deepcopy(original)
+            item.update(status="PASS", pulse="ACCEPT", pending=0, pulse_ms=0.01)
+            item["artifacts_sha256"] = {}
+            for suffix in (".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"):
+                path = self.output / "native" / (item["id"] + suffix)
+                path.write_bytes(b"isolated native artifact")
+                item["artifacts_sha256"][suffix] = run.sha256(path)
+            cases.append(item)
+        self.data = dict(cases=cases, sources_sha256=run.source_hashes(),
+                         dependencies_sha256={}, replay_scope="finite-set",
+                         replay_sha256=run.sha256(self.output / "replay.so"),
+                         pulse_timestamp="scoped-time", revision="scoped-source")
+        self.args = SimpleNamespace(output=self.output, round="test-scoped",
+                                    round_note="test", rows=self.numbers, acceptance_family="finite-set")
+        self.publish = self.enterContext(patch.object(run, "refresh_dashboard"))
+        self.enterContext(patch.object(run, "REPORT", self.report))
+        self.enterContext(patch.object(run, "HERE", self.here))
+        self.enterContext(patch.object(run, "validate_sources"))
+        self.enterContext(patch.object(run, "certification_history",
+                                      return_value=dict(rounds=[dict(round="test-scoped")])))
+
+    def update(self):
+        (self.output / "results.json").write_text(json.dumps(self.data), encoding="utf-8")
+        run.update_scoped(self.args)
+
+    def test_scoped_replay_preserves_other_rows_and_original_evidence(self):
+        original_report = run.matrix_rows(self.report.read_text(encoding="utf-8"))
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        for old, new in zip(self.baseline["cases"], result["cases"]):
+            if old["row"] in self.numbers:
+                self.assertEqual((new["pulse"], new["pending"]), ("ACCEPT", 0))
+                self.assertEqual(new["pulse_timestamp"], "scoped-time")
+            else:
+                self.assertEqual(old, new)
+        self.assertEqual(result["pulse_timestamp"], self.baseline["pulse_timestamp"])
+        self.assertEqual(result["scoped_replays"][-1]["previous_cases"],
+                         [c for c in self.baseline["cases"] if c["row"] in self.numbers])
+        self.assertEqual(run.matrix_rows(self.report.read_text(encoding="utf-8"))[0]["rule"],
+                         original_report[0]["rule"])
+        self.publish.assert_called_once()
+
+    def test_partial_count_reductions_are_not_acceptance_improvements(self):
+        for item in self.data["cases"]:
+            item.update(pulse="PARTIAL", pending=1)
+        with self.assertRaisesRegex(ValueError, "genuine PARTIAL-to-ACCEPT"):
+            self.update()
+        self.assertEqual(json.loads((self.here / "results.json").read_text(encoding="utf-8")), self.baseline)
+        self.publish.assert_not_called()
+
+    def test_changed_native_proof_blocks_publication(self):
+        item = self.data["cases"][0]
+        (self.output / "native" / (item["id"] + ".proof")).write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
+            self.update()
+        self.publish.assert_not_called()
+
+
 class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
