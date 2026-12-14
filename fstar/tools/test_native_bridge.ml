@@ -1227,6 +1227,43 @@ let arithmetic_zero_consecutive_transport () =
     ["consecutive predecessor", [shifted; x];
      "consecutive predecessor permutation", [x; shifted]]
 
+let arithmetic_product_sign_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  List.iter (fun (name, source) ->
+    let native = parse (context ()) source in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [a; b] ->
+      require (accepted a b) ("native arithmetic product sign was not certified: " ^ name);
+      require (not (accepted a (R.mk_not_expr b)))
+        ("native arithmetic product sign accepted an inverted target: " ^ name)
+    | _ -> failwith ("expected two native product-sign endpoints: " ^ name))
+    ["integer product",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (<= (* x y) 0))\
+      (assert (or (not (= (>= x 0) (>= y 0))) (or (= x 0) (= y 0))))";
+     "integer factor permutation",
+     "(declare-const x Int)(declare-const y Int)\
+      (assert (<= (* y x) 0))\
+      (assert (or (not (= (>= x 0) (>= y 0))) (or (= x 0) (= y 0))))";
+     "native factored integer leaf",
+     "(declare-const x Int)(declare-const y Int)(declare-const z Int)\
+      (assert (<= (+ (* x y) (* x z)) 0))\
+      (assert (or (not (= (>= x 0) (>= (+ z y) 0))) (or (= x 0) (= (+ z y) 0))))";
+     "real product",
+     "(declare-const x Real)(declare-const y Real)\
+      (assert (<= (* x y) 0.0))\
+      (assert (or (not (= (>= x 0.0) (>= y 0.0))) (or (= x 0.0) (= y 0.0))))";
+     "factored real product",
+     "(declare-const x Real)(declare-const y Real)(declare-const z Real)\
+      (assert (<= (+ (* x y) (* x z)) 0.0))\
+      (assert (or (not (= (>= x 0.0) (>= (+ z y) 0.0))) (or (= x 0.0) (= (+ z y) 0.0))))"]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4285,6 +4322,7 @@ let () =
      "arithmetic-cast-transport", arithmetic_cast_transport;
      "arithmetic-bound-transport", arithmetic_bound_transport;
      "arithmetic-zero-consecutive-transport", arithmetic_zero_consecutive_transport;
+     "arithmetic-product-sign-transport", arithmetic_product_sign_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;

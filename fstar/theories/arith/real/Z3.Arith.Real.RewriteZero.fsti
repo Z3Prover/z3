@@ -2,6 +2,7 @@ module Z3.Arith.Real.RewriteZero
 
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
+open FStar.Real
 module A = Z3.Arith.Linear.Syntax
 module D = Z3.Ast.Scope
 module PW = Z3.Arith.RewritePolynomial
@@ -46,6 +47,33 @@ let check (a b:expr) : bool =
      (if conjunction then (r = A.Eq || r = A.Le) && PW.check e (squares x y)
       else r = A.Eq && PW.check e (product x y))
    | _, _ -> false)
+
+val lemma_binary (scope:list sort) (v:expr -> real) (name:string) (tag:decl_kind) (x y:expr)
+  : Lemma (requires PW.faithful scope v /\ D.scoped scope x /\ D.scoped scope y /\
+                    A.numeric_sort (get_sort x) /\ get_sort x == get_sort y /\
+                    ((name == "*" /\ tag == op_arith_mul) \/
+                     (name == "+" /\ tag == op_arith_add)))
+          (ensures D.scoped scope (binary name tag x y) /\
+                   get_sort (binary name tag x y) == get_sort x /\
+                   v (binary name tag x y) ==
+                     (if name = "*" then v x *. v y else v x +. v y))
+
+val lemma_endpoints (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                    (reals:RL.carrier base) (scope:list sort)
+                    (rho:V.environment base (S.signature s) scope)
+                    (e:expr) (conjunction:bool) (x y:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
+                    endpoints e == Some (conjunction, x, y))
+          (ensures D.scoped scope x /\ D.scoped scope y /\
+                   A.numeric_sort (get_sort x) /\ A.numeric_sort (get_sort y) /\
+                   get_sort e == bool_sort /\
+                   (T.truth_at s bc model other scope rho e <==>
+                    (if conjunction
+                     then RL.numeric_at s bc model other reals scope rho x == 0.0R /\
+                          RL.numeric_at s bc model other reals scope rho y == 0.0R
+                     else RL.numeric_at s bc model other reals scope rho x == 0.0R \/
+                          RL.numeric_at s bc model other reals scope rho y == 0.0R)))
 
 val lemma_check (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
