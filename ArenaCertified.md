@@ -269,6 +269,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | finite-set-fs1-14 | 206 | 0 | 0 | 53 | 359 | 0 | 0 | 135 (+0/-0) | 226 (+14/-0) | 1 (+0/-0) | 20 (+0/-0) |
 | array-a1-13 | 206 | 0 | 0 | 53 | 359 | 0 | 0 | 135 (+0/-0) | 230 (+4/-0) | 1 (+0/-0) | 29 (+9/-0) |
 | Seq-6 independent regex Boolean checker | 206 | 0 | 0 | 53 | 387 | 28 | 0 | 135 (+0/-0) | 230 (+0/-0) | 1 (+0/-0) | 29 (+0/-0) |
+| datatype-dt1-11 | 206 | 0 | 0 | 53 | 387 | 0 | 0 | 135 (+0/-0) | 241 (+11/-0) | 1 (+0/-0) | 29 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -320,8 +321,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | finite-set-fs1-14 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | array-a1-13 | 79 | 0 | 0 | 142 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-6 independent regex Boolean checker | 88 | 9 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| datatype-dt1-11 | 88 | 0 | 0 | 133 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** 19 new Seq/regex ACCEPT rows (14 -> 33 of 418); no losses. Whole-matrix 359 -> 387 includes 9 previously landed arithmetic gains. All 231 production sources, 1141 native cases and 451 compiled controls pass. Producer schemas unchanged; concurrent array evidence retained.
+**Latest round:** DT-1: all 11 datatype schemas certified with an independent private ABI and primitive tagged-product proofs. Three-source F* closure passed strict verification on four ready workers in 20.49s; real Custard extraction preserves all retained producer hashes. Native: 56 direct/canonical-public checks, 18 fallback controls and two native canonicalizations, both proof modes; zero-, two- and three-field mixed/recursive products. Constructor signatures, selected fields, unspecified selectors and resource limits are preserved. Historical external replay is unchanged.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
