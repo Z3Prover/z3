@@ -5,6 +5,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_rewrite_builder.h"
 #include "ast/arena/generated/Z3_Arena_Protocol.h"
 #include "ast/seq_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -74,6 +75,10 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
             result.high = to_sort(s->get_parameter(0).get_ast())->get_id();
         }
         result.width = s->get_id();
+    }
+    else if (m_finite_set_family != null_family_id && s->get_family_id() == m_finite_set_family) {
+        result.sort_tag = 7;
+        result.width = to_sort(s->get_parameter(0).get_ast())->get_id();
     }
     else result.width = s->get_id();
     result.arity = b.a.num_args(n);
@@ -204,6 +209,18 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         default: break;
         }
     }
+    else if (m_finite_set_family != null_family_id && decl->get_family_id() == m_finite_set_family) {
+        switch (decl->get_decl_kind()) {
+        case OP_FINITE_SET_EMPTY: result.op = 120; break;
+        case OP_FINITE_SET_SINGLETON: result.op = 121; break;
+        case OP_FINITE_SET_UNION: result.op = 122; break;
+        case OP_FINITE_SET_INTERSECT: result.op = 123; break;
+        case OP_FINITE_SET_DIFFERENCE: result.op = 124; break;
+        case OP_FINITE_SET_SUBSET: result.op = 125; break;
+        case OP_FINITE_SET_IN: result.op = 126; break;
+        default: break;
+        }
+    }
     rational value;
     if (b.numeral(n, value)) {
         result.op = value.is_zero() ? 5 : 6;
@@ -303,6 +320,21 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         result = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 310)
         result = b.mk_basic(OP_EQ, {{plan.operand}, {plan.second}});
+    else if (plan.kind == 400) {
+        parameter s(b.a.get_sort(source));
+        result = b.mk(m_finite_set_family, OP_FINITE_SET_EMPTY, {}, 1, &s);
+    }
+    else if (plan.kind == 402) {
+        auto intersection = b.mk(m_finite_set_family, OP_FINITE_SET_INTERSECT,
+                                 {{plan.operand}, {plan.second}});
+        result = b.mk_basic(OP_EQ, {intersection, {plan.operand}});
+    }
+    else if (plan.kind == 403) {
+        auto left = b.mk(m_finite_set_family, OP_FINITE_SET_IN, {{plan.third}, {plan.operand}});
+        auto right = b.mk(m_finite_set_family, OP_FINITE_SET_IN, {{plan.third}, {plan.second}});
+        if (plan.opcode == 124) right = b.negate(right);
+        result = b.mk_basic(plan.opcode == 122 ? OP_OR : OP_AND, {left, right});
+    }
     else if (plan.kind >= 305 && plan.kind <= 308) {
         auto* sort = b.a.get_sort(source);
         auto complement = [&](node_id n) {

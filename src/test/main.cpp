@@ -71,6 +71,7 @@
     X(arena_seq_rewriter) \
     X(arena_theory_plugins) \
     X(arena_certified_expansion) \
+    X(arena_certified_finite_set) \
     X(optional) \
     X(bit_vector) \
     X(fixed_bit_vector) \
