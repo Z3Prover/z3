@@ -275,6 +275,11 @@ assertions. These replay bounds differ from the producer's sixteen-node packet.
 Do not use pending-count reductions, new producer ticks, fresh SMT refutations
 or changed labels as proof acceptance. Preserve malformed-proof and unsupported
 controls, including disconnected roots and repeated shared leaf occurrences.
+The same scoped path supports `--acceptance-family bit-vector` for BV rows
+287-548. It verifies the complete production closure, `ArenaReplay`, the
+division/distribution fixtures, selected native DAGs and 118 BV/root controls.
+Use it to publish ten genuine PARTIAL-to-ACCEPT conversions while preserving
+unrelated dated measurements during concurrent theory development.
 
 Array acceptance uses `--acceptance-family array` with `ArenaArrayTests` and
 rows 549-581. The first scoped batch converts thirteen prior PARTIAL rows:

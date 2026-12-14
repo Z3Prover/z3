@@ -49,10 +49,11 @@ type operation =
   | Quotient
   | Remainder
   | Other
+  | SignedRemainder
 
 let operation_typed (f:func_decl) (op:operation) : bool =
   match op with
-  | Quotient | Remainder -> f.domain = [A.int_s; A.int_s] && f.range = A.int_s
+  | Quotient | Remainder | SignedRemainder -> f.domain = [A.int_s; A.int_s] && f.range = A.int_s
   | Other -> true
 
 let canonical (f:func_decl) (remainder:bool) : bool =
@@ -60,12 +61,17 @@ let canonical (f:func_decl) (remainder:bool) : bool =
   f.interp = Some (if remainder then IDV.op_mod else IDV.op_idiv) &&
   f.domain = [A.int_s; A.int_s] && f.range = A.int_s && f.int_params = []
 
+let canonical_signed_remainder (f:func_decl) : bool =
+  f.decl_name = "rem" && f.interp = Some IDV.op_rem &&
+  f.domain = [A.int_s; A.int_s] && f.range = A.int_s && f.int_params = []
+
 let classify (f:func_decl) : op:operation{operation_typed f op} =
   if canonical f false then Quotient
   else if canonical f true then Remainder
+  else if canonical_signed_remainder f then SignedRemainder
   else Other
 
-(* The two canonical declarations, as the checkers write them. *)
+(* Canonical declarations, as the checkers write them. *)
 let quotient_decl : func_decl = {
   decl_name = "div"; domain = [A.int_s; A.int_s]; range = A.int_s;
   interp = Some IDV.op_idiv; int_params = [];
@@ -76,11 +82,19 @@ let remainder_decl : func_decl = {
   interp = Some IDV.op_mod; int_params = [];
 }
 
+let signed_remainder_decl : func_decl = {
+  decl_name = "rem"; domain = [A.int_s; A.int_s]; range = A.int_s;
+  interp = Some IDV.op_rem; int_params = [];
+}
+
 val lemma_classify_canonical ()
-  : Lemma (classify quotient_decl == Quotient /\ classify remainder_decl == Remainder)
+  : Lemma (classify quotient_decl == Quotient /\ classify remainder_decl == Remainder /\
+           classify signed_remainder_decl == SignedRemainder)
 
 let quotient_of (x y:int) : int = if y = 0 then 0 else x / y
 let remainder_of (x y:int) : int = if y = 0 then 0 else x % y
+let signed_remainder_of (x y:int) : int =
+  if y < 0 then -remainder_of x y else remainder_of x y
 
 (* The Euclidean facts the guarded clauses read. *)
 val lemma_euclid (x d:int)
@@ -104,6 +118,11 @@ let division_meaning (#base:sort -> Type0) (s:S.checked_schema) (integers:I.carr
      | [x; y] -> ~(I.number s integers y == 0) ==>
                  I.number s integers v == remainder_of (I.number s integers x) (I.number s integers y)
      | _ -> True)
+  | SignedRemainder ->
+    (match xs with
+     | [x; y] -> ~(I.number s integers y == 0) ==>
+                 I.number s integers v == signed_remainder_of (I.number s integers x) (I.number s integers y)
+     | _ -> True)
   | Other -> True
 
 let division_laws (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
@@ -116,7 +135,7 @@ let division_laws (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carri
 (* ---------------------------------------------------------------------- *)
 
 let theory_tag (f:func_decl) : bool =
-  f.interp = Some IDV.op_idiv || f.interp = Some IDV.op_mod
+  f.interp = Some IDV.op_idiv || f.interp = Some IDV.op_mod || f.interp = Some IDV.op_rem
 
 val lemma_classified_tag (f:func_decl)
   : Lemma (requires ~(Other? (classify f))) (ensures theory_tag f)
@@ -199,6 +218,19 @@ val lemma_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
                     AR.integer s bc model other scope rho (App f [a; b]) ==
                     remainder_of (AR.integer s bc model other scope rho a)
                                  (AR.integer s bc model other scope rho b)))
+
+val lemma_signed_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                              (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                              (f:func_decl) (a b:expr)
+  : Lemma (requires division_laws s bc model other /\ D.scoped scope (App f [a; b]) /\
+                    classify f == SignedRemainder)
+          (ensures D.scoped scope a /\ D.scoped scope b /\ get_sort a == A.int_s /\ get_sort b == A.int_s /\
+                   get_sort (App f [a; b]) == A.int_s /\
+                   (~(AR.integer s bc model other scope rho b == 0) ==>
+                    AR.integer s bc model other scope rho (App f [a; b]) ==
+                    signed_remainder_of (AR.integer s bc model other scope rho a)
+                                        (AR.integer s bc model other scope rho b)))
 
 let quotient_arguments (e:expr) : option (expr & expr) =
   match e with

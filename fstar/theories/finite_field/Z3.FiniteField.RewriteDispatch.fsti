@@ -13,13 +13,25 @@ type residue (p:modulus) = v:U.t{U.v v < U.v p}
 type assignment (p:modulus) = expr -> residue p
 let field_sort (p:modulus) = SortApp (FiniteFieldSymbol (U.v p)) []
 
-(* Codes 500..504 are supplied only by the native finite-field plugin. *)
 let opcode (p:modulus) (f:func_decl) (args:list expr) : nat =
   let s = field_sort p in
   if f.domain <> L.map get_sort args then 0
   else if f.interp = None && f.range = s then 1
   else if f.interp = Some 500 && f.domain = [] && f.range = s then
     (match f.int_params with [n] -> if 0 <= n && n < U.v p then 500 else 0 | _ -> 0)
+  else if f.interp = Some 300 && f.domain = [] && f.range = s then
+    (match f.int_params with
+     | [q; n] -> if q = U.v p && 0 <= n && n < U.v p then 500 else 0
+     | _ -> 0)
+  else if f.interp = Some 301 || f.interp = Some 302 ||
+          f.interp = Some 303 || f.interp = Some 304 then
+    if f.int_params <> [U.v p] || f.range <> s ||
+       not (L.for_all (fun a -> get_sort a = s) args) then 0
+    else if f.interp = Some 301 && L.length args >= 2 then 501
+    else if f.interp = Some 302 && L.length args >= 2 then 502
+    else if f.interp = Some 303 && L.length args = 1 then 503
+    else if f.interp = Some 304 && L.length args >= 2 then 504
+    else 0
   else if f.int_params <> [] then 0
   else if f.range = s && L.for_all (fun a -> get_sort a = s) args then
     if f.interp = Some 501 && args <> [] then 501
@@ -68,6 +80,7 @@ let rec evaluate (p:modulus) (env:assignment p) (e:expr)
     else if op = 500 then
       (match f.int_params with
        | [n] -> if 0 <= n && n < U.v p then U.uint_to_t n else 0ul
+       | [q; n] -> if q = U.v p && 0 <= n && n < U.v p then U.uint_to_t n else 0ul
        | _ -> 0ul)
     else if op = 8 then 1ul
     else if op = 501 || op = 502 || op = 504 then evaluate_args p env op args

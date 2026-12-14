@@ -73,6 +73,11 @@ let op_smulo : decl_kind = 155
 let op_umul_noovfl : decl_kind = 156
 let op_smul_noovfl : decl_kind = 157
 let op_smul_noudfl : decl_kind = 158
+let op_udiv_i : decl_kind = 159
+let op_urem_i : decl_kind = 160
+let op_sdiv_i : decl_kind = 161
+let op_srem_i : decl_kind = 162
+let op_smod_i : decl_kind = 163
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

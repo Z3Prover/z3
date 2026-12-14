@@ -146,8 +146,30 @@ struct exporter {
             case OP_TO_REAL: return 31; case OP_IDIV: return 33; case OP_MOD: return 34;
             case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
             case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
+            case OP_REM: return d->get_num_parameters() == 0 ? 37 : 0;
             default: return 0;
             }
+        }
+        if (d->get_family_id() == fields.get_fid() && fields.is_ff(a)) {
+            auto modulus = fields.modulus(a->get_sort()).to_string();
+            if (k == OP_FF_NUM) {
+                if (a->get_num_args() != 0 || d->get_num_parameters() != 1 ||
+                    !d->get_parameter(0).is_rational() || !fields.is_numeral(a, n))
+                    return 0;
+                params = {modulus, n.to_string()};
+                return 300;
+            }
+            if (d->get_num_parameters() != 0) return 0;
+            unsigned result = 0;
+            switch (k) {
+            case OP_FF_ADD: result = 301; break;
+            case OP_FF_MUL: result = 302; break;
+            case OP_FF_NEG: result = 303; break;
+            case OP_FF_BITSUM: result = 304; break;
+            default: return 0;
+            }
+            params = {modulus};
+            return result;
         }
         if (d->get_family_id() == bv.get_family_id()) {
             unsigned result = 0;
@@ -195,6 +217,11 @@ struct exporter {
             case OP_BUMUL_NO_OVFL: result = 156; break;
             case OP_BSMUL_NO_OVFL: result = 157; break;
             case OP_BSMUL_NO_UDFL: result = 158; break;
+            case OP_BUDIV_I: result = 159; break;
+            case OP_BUREM_I: result = 160; break;
+            case OP_BSDIV_I: result = 161; break;
+            case OP_BSREM_I: result = 162; break;
+            case OP_BSMOD_I: result = 163; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
@@ -227,22 +254,6 @@ struct exporter {
                 }
             }
             return result;
-        }
-        if (d->get_family_id() == fields.get_fid()) {
-            if (k == OP_FF_NUM) {
-                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_rational() ||
-                    !fields.is_numeral(a, n)) return 0;
-                params.push_back(n.to_string());
-                return 500;
-            }
-            if (d->get_num_parameters() != 0) return 0;
-            switch (k) {
-            case OP_FF_ADD: return 501;
-            case OP_FF_MUL: return 502;
-            case OP_FF_NEG: return 503;
-            case OP_FF_BITSUM: return 504;
-            default: return 0;
-            }
         }
         if (d->get_family_id() == arrays.get_family_id()) {
             switch (k) {
@@ -547,6 +558,46 @@ void test_arithmetic_cast_transport() {
     }
 }
 
+void test_finite_field_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    ff_util ff(m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (auto prime : {"7", "170141183460469231731687303715884105727"}) {
+        auto* s = ff.mk_sort(rational(prime));
+        if (e.sort_text(s) != "(SortApp (FiniteFieldSymbol " + std::string(prime) + ") [])")
+            throw std::runtime_error("incorrect finite-field modulus transport");
+        expr_ref x(m.mk_const("field-x", s), m), y(m.mk_const("field-y", s), m);
+        expr_ref numeral(ff.mk_numeral(rational(-1), s), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(numeral), parameters) != 300 ||
+            parameters != std::vector<std::string>{prime, (rational(prime) - rational(1)).to_string()})
+            throw std::runtime_error("incorrect canonical finite-field numeral transport");
+        for (auto [kind, expected] : {std::pair{OP_FF_ADD, 301u}, std::pair{OP_FF_MUL, 302u},
+                                     std::pair{OP_FF_NEG, 303u}, std::pair{OP_FF_BITSUM, 304u}}) {
+            expr* args[] = {x, y};
+            unsigned arity = kind == OP_FF_NEG ? 1 : 2;
+            expr_ref term(ff.mk_app(kind, arity, args), m);
+            if (e.tag(to_app(term), parameters) != expected ||
+                parameters != std::vector<std::string>{prime})
+                throw std::runtime_error("incorrect finite-field operator transport");
+            auto name = to_app(term)->get_decl()->get_name();
+            sort* domain[] = {s, s};
+            func_decl_ref opaque(m.mk_func_decl(name, arity, domain, s), m);
+            expr_ref counterfeit(m.mk_app(opaque, arity, args), m);
+            if (e.tag(to_app(counterfeit), parameters) != 0)
+                throw std::runtime_error("uninterpreted finite-field operator acquired a builtin tag");
+            parameter extra(1);
+            func_decl_info info(ff.get_fid(), kind, 1, &extra);
+            func_decl_ref altered(m.mk_func_decl(name, arity, domain, s, info), m);
+            expr_ref parameterized(m.mk_app(altered, arity, args), m);
+            if (e.tag(to_app(parameterized), parameters) != 0)
+                throw std::runtime_error("parameterized finite-field operator acquired a builtin tag");
+        }
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -569,6 +620,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     test_rotation_parameters();
     test_bit_predicate_parameters();
     test_arithmetic_cast_transport();
+    test_finite_field_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

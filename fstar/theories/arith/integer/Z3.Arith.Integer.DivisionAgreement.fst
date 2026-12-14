@@ -53,10 +53,15 @@ let lemma_canonical_quotient (f:func_decl)
 let lemma_canonical_remainder (f:func_decl)
   : Lemma (requires DV.canonical f true) (ensures f == DV.remainder_decl) = ()
 
+let lemma_canonical_signed_remainder (f:func_decl)
+  : Lemma (requires DV.canonical_signed_remainder f) (ensures f == DV.signed_remainder_decl) = ()
+
 let lemma_root_declarations ()
-  : Lemma (TR.idiv_decl == DV.quotient_decl /\ TR.imod_decl == DV.remainder_decl) =
+  : Lemma (TR.idiv_decl == DV.quotient_decl /\ TR.imod_decl == DV.remainder_decl /\
+           TR.irem_decl == DV.signed_remainder_decl) =
   assert_norm (TR.idiv_decl == DV.quotient_decl);
-  assert_norm (TR.imod_decl == DV.remainder_decl)
+  assert_norm (TR.imod_decl == DV.remainder_decl);
+  assert_norm (TR.irem_decl == DV.signed_remainder_decl)
 
 let lemma_quotient_classify (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires DV.classify f == DV.Quotient)
@@ -71,6 +76,13 @@ let lemma_remainder_classify (sch:S.checked_schema) (f:func_decl)
   lemma_canonical_remainder f;
   lemma_root_declarations ();
   TR.lemma_classify_imod sch
+
+let lemma_signed_remainder_classify (sch:S.checked_schema) (f:func_decl)
+  : Lemma (requires DV.classify f == DV.SignedRemainder)
+          (ensures TR.classify (S.signature sch) f == TR.IntRem) =
+  lemma_canonical_signed_remainder f;
+  lemma_root_declarations ();
+  TR.lemma_classify_irem sch
 
 (* The two classifications cannot drift: the root class is IntDiv/IntMod
    exactly on the declarations the Sorted layer classifies (both directions
@@ -106,6 +118,15 @@ let lemma_root_meaning (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp 
        SR.lemma_number sch y;
        SR.lemma_number sch (i.V.application f [x; y]);
        if TR.int_of sch y = 0 then () else TR.law_int_mod i f x y
+     | _ -> ())
+  | DV.SignedRemainder ->
+    lemma_signed_remainder_classify sch f;
+    (match xs with
+     | [x; y] ->
+       SR.lemma_number sch x;
+       SR.lemma_number sch y;
+       SR.lemma_number sch (i.V.application f [x; y]);
+       if TR.int_of sch y = 0 then () else TR.law_int_rem i f x y
      | _ -> ())
 
 (* For EVERY root model i (R1-R6) over a checked schema, the Sorted
