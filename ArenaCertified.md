@@ -186,7 +186,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Basic / Boolean rewrites | 64 | 64 | 64 | 58 | 6 | 0 | 7.752 |
 | Arithmetic / polynomial rewrites | 222 | 221 | 221 | 120 | 101 | 1 | 35.390 |
 | Bit-vector rewrites | 262 | 259 | 259 | 235 | 24 | 3 | 12.091 |
-| Arrays and array-backed sets | 33 | 33 | 33 | 1 | 32 | 0 | 7.282 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 14 | 19 | 0 | 5.237 |
 | Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 82 | 336 | 0 | 93.546 |
 | Floating point and rounding modes | 44 | 44 | 44 | 0 | 44 | 0 | 7.846 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 14 | 20 | 0 | 5.943 |
@@ -195,7 +195,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Datatypes | 11 | 11 | 11 | 0 | 11 | 0 | 1.857 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 15.676 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.652 |
-| **Total** | 1145 | 1141 | 1141 | 524 | 617 | 4 | 201.814 |
+| **Total** | 1145 | 1141 | 1141 | 537 | 604 | 4 | 199.769 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -302,6 +302,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-modulo-range | 235 | 0 | 0 | 24 | 511 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
 | accept-finite-field-ff1-13 | 235 | 0 | 0 | 24 | 524 | 13 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
 | array-a2-11 | 235 | 0 | 0 | 24 | 524 | 0 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 46 (+11/-0) |
+| accept-array-a1-13 | 235 | 0 | 0 | 24 | 537 | 13 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 46 (+0/-0) |
+| finite-set-fs2-10 | 235 | 0 | 0 | 24 | 537 | 0 | 0 | 135 (+0/-0) | 245 (+3/-0) | 1 (+0/-0) | 53 (+7/-0) |
 
 ###### Arithmetic certification by round
 
@@ -382,8 +384,10 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arithmetic-modulo-range | 120 | 1 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | accept-finite-field-ff1-13 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | array-a2-11 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-array-a1-13 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-set-fs2-10 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Eleven new partial array producer schemas, rows555,556,559,560,566-569,571-573, including five new arena subsets. Base648302a69 plus owned Array F*/adapter/test/generated changes. Strict three-source closure and real retained-provenance Custard extraction passed; native134 direct/public applications,52 fallbacks,both proof modes/rollback; certified expansion/theory plugins and13 generator controls passed; all11 selected report fixtures PASS through arena. Bounds: one Bool/Int index,unary general maps/as-array,distinct Bool/Int32 ordering under sort_store,one intervening shadowed store,binary Boolean map/set laws. Pointwise Boolean queries below0.4s; zero-fuel wrapper. Historical replay/external/Lean results unchanged; producer gains are not ACCEPT conversions.
+**Latest round:** Ten finite-set schemas: symbolic Int range laws and cardinality from finite insertion, restricted Int map/filter/size/singleton equality, seven-source strict closure, real dual-entry Custard extraction, fifteen retention controls, 178 direct/public checks and 52 fallbacks, ten actual arena fixtures; historical replay retained
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2847,6 +2851,28 @@ pre-milestone binary; see `ARENA_THEORY_GAPS_PLAN.md`. The latest merged round
 refreshes independent Pulse replay; external/Lean cells retain their historical
 measurements.
 
+**FS-2 certified producer:** Ten further rows now have generated producer
+coverage. Range intersection, range membership and range size support symbolic,
+unbounded Int bounds. Empty/singleton size, singleton equality, unary map and
+filter laws currently require Int elements; maps are Int-to-Int arrays and
+predicates are Int-to-Bool arrays. These seven restricted rows remain `partial`.
+Map distributes only over union; filters distribute over union, intersection
+and difference. Other carriers and unsupported signatures retain fallback.
+The private classifier checks sort identities, arity, parameters and child
+links; the shared Protocol ABI and retained producers are unchanged.
+
+The size proof constructs a finite interval by fresh insertions and proves
+its exact membership and cardinality inductively using `FStar.FiniteSet.Base`.
+It does not assume the rewrite's range-length formula as an endpoint equation.
+The complete seven-source implementation/test closure and real Custard
+extraction pass; shape/semantic separation reduces the former 10.7-second
+combined set proof to 1.2/3.2-second steps and a zero-fuel wrapper.
+Native validation passes 178 direct and canonical public applications,
+52 fallbacks, both proof modes, rollback and negative/reversed/singleton range
+size cases. All ten actual report fixtures pass on the arena path; fifteen
+generator/provenance controls pass. This producer-only evidence does not
+change any historical Pulse, Carcara, sea or repository Lean result.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -2855,7 +2881,7 @@ measurements.
 | `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
-| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | — | — | — | PARTIAL 1; 0.464 | N/A | — | N/A | — | N/A | — |
+| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.464 | N/A | — | N/A | — | N/A | — |
 | `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
@@ -2863,19 +2889,19 @@ measurements.
 | General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
 | `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.020 | N/A | — | N/A | — | N/A | — |
 | `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.061 | N/A | — | N/A | — | N/A | — |
-| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | — | — | PARTIAL 1; 0.583 | N/A | — | N/A | — | N/A | — |
+| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.583 | N/A | — | N/A | — | N/A | — |
 | Membership distributed over union | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.047 | N/A | — | N/A | — | N/A | — |
 | Membership distributed over intersection | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
 | Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.050 | N/A | — | N/A | — | N/A | — |
-| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | — | — | PARTIAL 1; 0.113 | N/A | — | N/A | — | N/A | — |
-| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.461 | N/A | — | N/A | — | N/A | — |
-| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | — | — | PARTIAL 1; 0.103 | N/A | — | N/A | — | N/A | — |
-| Map distributed over union | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
-| Filter of empty set = empty | ✓ | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
-| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | — | — | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
-| Filter distributed over union/intersection/difference | ✓ | — | — | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
+| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | partial | — | PARTIAL 1; 0.113 | N/A | — | N/A | — | N/A | — |
+| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.461 | N/A | — | N/A | — | N/A | — |
+| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | partial | — | PARTIAL 1; 0.103 | N/A | — | N/A | — | N/A | — |
+| Map distributed over union | ✓ | ✓ | partial | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
+| Filter of empty set = empty | ✓ | ✓ | partial | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
+| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | partial | — | PARTIAL 1; 0.162 | N/A | — | N/A | — | N/A | — |
+| Filter distributed over union/intersection/difference | ✓ | ✓ | partial | — | PARTIAL 1; 0.129 | N/A | — | N/A | — | N/A | — |
 | Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
-| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | — | — | PARTIAL 1; 0.250 | N/A | — | N/A | — | N/A | — |
+| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | partial | — | PARTIAL 1; 0.250 | N/A | — | N/A | — | N/A | — |
 | Normalize unions of finite unique values for equality | ✓ | — | — | — | PARTIAL 1; 0.201 | N/A | — | N/A | — | N/A | — |
 | Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | — | PARTIAL 1; 0.197 | N/A | — | N/A | — | N/A | — |
 | Bounded filter equality over empty domain = true | ✓ | — | — | — | PARTIAL 1; 0.175 | N/A | — | N/A | — | N/A | — |

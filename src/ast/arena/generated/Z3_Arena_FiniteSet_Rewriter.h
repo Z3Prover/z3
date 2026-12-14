@@ -11,13 +11,42 @@
 extern "C" {
 #endif
 
+typedef struct Z3_Arena_FiniteSet_Rewriter_node_s Z3_Arena_FiniteSet_Rewriter_node;
+typedef struct Z3_Arena_FiniteSet_Rewriter_request_s Z3_Arena_FiniteSet_Rewriter_request;
+typedef struct Z3_Arena_FiniteSet_Rewriter_extension_s Z3_Arena_FiniteSet_Rewriter_extension;
 typedef struct Z3_Arena_Protocol_node_s Z3_Arena_Protocol_node;
 typedef struct Z3_Arena_Protocol_request_s Z3_Arena_Protocol_request;
 typedef struct Z3_Arena_FiniteSet_Rewriter_sort_ids_s Z3_Arena_FiniteSet_Rewriter_sort_ids;
 typedef struct Z3_Arena_Protocol_plan_s Z3_Arena_Protocol_plan;
-typedef struct Z3_Arena_FiniteSet_Rewriter_node_s Z3_Arena_FiniteSet_Rewriter_node;
-typedef struct Z3_Arena_FiniteSet_Rewriter_request_s Z3_Arena_FiniteSet_Rewriter_request;
 
+struct Z3_Arena_FiniteSet_Rewriter_node_s {
+  uint32_t id;
+  uint32_t op;
+  uint32_t sort_tag;
+  uint32_t sort_id;
+  uint32_t width;
+  uint32_t arity;
+  uint32_t parameters;
+  uint32_t arg0;
+  uint32_t arg1;
+};
+struct Z3_Arena_FiniteSet_Rewriter_request_s {
+  Z3_Arena_FiniteSet_Rewriter_node source;
+  Z3_Arena_FiniteSet_Rewriter_node left;
+  Z3_Arena_FiniteSet_Rewriter_node right;
+  Z3_Arena_FiniteSet_Rewriter_node factor;
+  Z3_Arena_FiniteSet_Rewriter_node atom;
+  Z3_Arena_FiniteSet_Rewriter_node right0;
+  Z3_Arena_FiniteSet_Rewriter_node right1;
+};
+struct Z3_Arena_FiniteSet_Rewriter_extension_s {
+  Z3_Arena_FiniteSet_Rewriter_request packet;
+  uint32_t integer_sort;
+  uint32_t boolean_sort;
+  uint32_t function_dims;
+  uint32_t function_domain;
+  uint32_t function_range;
+};
 struct Z3_Arena_Protocol_node_s {
   uint32_t id;
   uint32_t op;
@@ -78,27 +107,8 @@ struct Z3_Arena_Protocol_plan_s {
   uint32_t high;
   uint32_t low;
 };
-struct Z3_Arena_FiniteSet_Rewriter_node_s {
-  uint32_t id;
-  uint32_t op;
-  uint32_t sort_tag;
-  uint32_t sort_id;
-  uint32_t width;
-  uint32_t arity;
-  uint32_t parameters;
-  uint32_t arg0;
-  uint32_t arg1;
-};
-struct Z3_Arena_FiniteSet_Rewriter_request_s {
-  Z3_Arena_FiniteSet_Rewriter_node source;
-  Z3_Arena_FiniteSet_Rewriter_node left;
-  Z3_Arena_FiniteSet_Rewriter_node right;
-  Z3_Arena_FiniteSet_Rewriter_node factor;
-  Z3_Arena_FiniteSet_Rewriter_node atom;
-  Z3_Arena_FiniteSet_Rewriter_node right0;
-  Z3_Arena_FiniteSet_Rewriter_node right1;
-};
 
+uint32_t Z3_Arena_FiniteSet_Rewriter_classify_extension(Z3_Arena_FiniteSet_Rewriter_extension p);
 Z3_Arena_Protocol_plan Z3_Arena_FiniteSet_Rewriter_transport(Z3_Arena_Protocol_request p, Z3_Arena_FiniteSet_Rewriter_sort_ids ids);
 
 

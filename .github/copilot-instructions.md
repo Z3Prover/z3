@@ -123,6 +123,19 @@ and rejects changes to retained sources or generated artifacts. Retained
 producer evidence keeps its original tool provenance. Use the full generator
 for a shared-protocol or other-producer change; never bypass its hash checks.
 
+FS-2's private extension adds a second classifier entry and the finite-set
+semantic interface/implementation to that closure (seven sources total).
+It covers symbolic Int ranges and restricted Int map/filter/size/singleton
+equality laws. Verify and extract both `transport` and `classify_extension`;
+do not omit the semantic implementation or hand-edit the shared Protocol.
+Range cardinality is proved from a finite fresh-insertion construction, with
+exact membership and count, not an assumed size formula. Keep map-intersection
+and map-difference fallback: only images of union distribute unconditionally.
+Separate packet-shape proofs from set-law proofs and use a zero-fuel wrapper.
+The newly hashed finite-set semantic sources are pinned LF in `.gitattributes`.
+Before committing, compare metadata hashes against staged Git blobs as well as
+worktree bytes: Windows CRLF may otherwise pass locally and fail on Linux.
+
 Array-only producer edits use `build_arena_pilot.py --array-only` with a private
 warm output/cache. Its independent ABI needs only the array interface,
 implementation and tests; retain the exact existing producer hashes and their
