@@ -399,6 +399,8 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2368: ("unsigned_integer_equality_native_zero_extension", 0),
             2369: ("unsigned_integer_equality_wrong_sign_extension_refusal", 1),
             2370: ("unsigned_integer_equality_wrong_extension_width_refusal", 1)}
+CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
+CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
 
 
 def sha256(path):
@@ -716,6 +718,7 @@ def pulse(args):
     verify_fixtures(common, [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
+        (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
@@ -1151,6 +1154,20 @@ def progress_report(history):
               "fixtures check this fallback. Noncanonical declarations remain opaque. Fixtures exercise widths 1, 8, 13, "
               "65, and 256, empty/unary junctions, dropped OR operands, polarity and connector "
               "confusion, malformed metadata and argument sorts, and bit 64.", "",
+              "The conversion engine (`Z3.Bv.Conversion`) transports INT2BV, UBV2INT and "
+              "SBV2INT with one explicit word width. Exact integer forms and modular word "
+              "forms check numerals, signed/unsigned round trips, narrowing, widening, arithmetic "
+              "casts, signed conditional expansion, concat positional arithmetic, and unsigned "
+              "integer equalities and bounds. Equality alignment checks the native zero-extension "
+              "intermediate as well as concat lowering. Nonlinear and n-ary products have a "
+              "separate pointwise cast-homomorphism proof; other nonlinear terms remain opaque. "
+              "Soundness uses primitive operator meanings and typed integer/word/Boolean "
+              "reflection, never conversion-rewrite axioms. The 25 positive and 16 negative "
+              "fixtures include widths 1, 8, 65 and 66, negative and large integers, malformed "
+              "metadata, wrong sign fill, lost narrow overflow, wrapped integer equality and "
+              "changed product factors. Conversion proofs also pass with fresh solvers at "
+              "unscaled resource limit 10. The common 512-node, depth-64 and width-4096 "
+              "bounds remain fail-closed.", "",
               "**Next certification steps:** extend verified generated BV producers to remaining native "
               "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
               "For replay, extend modular-polynomial reasoning to nonlinear "

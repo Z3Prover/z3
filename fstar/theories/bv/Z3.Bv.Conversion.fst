@@ -157,6 +157,7 @@ let rec lemma_integer_form (number:expr -> GTot int) (truth:expr -> GTot bool)
   : Lemma (requires assumptions number truth /\ D.scoped [] e /\ integer_form fuel e == Some p)
           (ensures number e == L.value p (atom_number number))
           (decreases %[fuel; 0]) =
+  assert (fuel > 0) by (FStar.Tactics.V2.smt_sync' 1 0);
   match int_numeral e with
   | Some _ -> ()
   | None ->

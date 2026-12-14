@@ -12,6 +12,7 @@ module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module B = Z3.Bv.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
+module Regex = Z3.Regex.RewriteDispatch
 
 let empty_schema : S.checked_schema =
   let s = { S.sorts = []; cases = [] } in
@@ -19,7 +20,7 @@ let empty_schema : S.checked_schema =
   s
 
 let leaf_pending (a b:expr) : nat =
-  if Basic.check a b || A.check 64 a b || B.check a b then 0
+  if Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with
@@ -66,7 +67,8 @@ fn rec check_leaves (x:P.proof_or_list)
           let basic = P.check_basic_rewrite a b;
           let arithmetic = P.check_arithmetic_rewrite a b;
           let bitvector = P.check_bitvector_rewrite a b;
-          if (basic || arithmetic || bitvector) { 0 } else { leaf_pending a b }
+          let regex = P.check_regex_rewrite a b;
+          if (basic || arithmetic || bitvector || regex) { 0 } else { leaf_pending a b }
         }
       }
     }

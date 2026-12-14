@@ -499,16 +499,16 @@ def register():
     # the arena plugin can apply its unary rule. Test the available route.
     CASES[829]['engine'] = 'legacy'
     CASES[850]['engine'] = 'legacy'
-    # The partial boundary producer covers units, not these stronger
-    # conditional upper bounds or symbolic concat-offset traversals.
-    CASES[611]['engine'] = 'legacy'
-    CASES[649]['engine'] = 'legacy'
+    # These broad fixtures exceed the certified unit-only bounds subsets.
+    for row in (611, 649):
+        CASES[row]['engine'] = 'legacy'
     # These representative instances must use the generated producer, not
     # silently succeed through the native fallback of a broader matrix row.
     for row in (584, 588, 607, 608, 614, 615, 638, 639, 640, 641, 650,
                 663, 664, 667, 684, 685, 686,
-                851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
-                874, 875, 877, 879, 880, 881, 882, 883, 936, 937, 938):
+                827, 828, 851, 852, 853, 854, 855, 856, 858, 868, 869, 870, 871,
+                874, 875, 877, 879, 880, 881, 882, 883, 884, 885, 886, 887,
+                898, 899, 902, 903, 904, 936, 937, 938):
         CASES[row]['engine'] = 'certified'
     # The concat rule intentionally retains the lifted sequence ITEs beneath
     # to_re; normalizing this expected term again hoists those ITEs instead.

@@ -24,6 +24,7 @@ module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module A = ArenaArithTests
 module AS = Z3.Arith.Linear.Syntax
+module Regex = ArenaSeqTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -45,6 +46,15 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
+  if (I.v index >= 6000 && I.v index < 6032) {
+    let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
+    let offset = if I.v index < 6016 then 6000 else 6016;
+    let a, b = Regex.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6100 && I.v index < 6108) {
+    let a, b = Regex.at (I.v index - 6100) Regex.controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else {
   match I.v index {
     2001 -> { ArenaReplay.check (Trans (Refl truth) (Refl falsehood)) truth falsehood }
     2002 -> {
@@ -1486,5 +1496,6 @@ fn run (index:I.t)
         4294967295ul
       }
     }
+  }
   }
 }
