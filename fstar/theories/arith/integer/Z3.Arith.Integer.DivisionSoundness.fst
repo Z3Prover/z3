@@ -16,16 +16,17 @@ module Z3.Arith.Integer.DivisionSoundness
          value is the F* quotient (x / y) resp. remainder (x % y) of the
          arguments' Int values.
 
-   A zero divisor has NO law: x div 0 and x mod 0 stay free, argument-
-   dependent choices of `other`, as at Real. So nothing here proves an
+   At zero, x div 0 and x mod 0 stay free, argument-dependent choices of
+   `other`, as at Real; x rem 0 shares x mod 0's choice. Nothing here proves an
    identity between a division and its `div0`/`mod0` alias, and a clause that
    is only valid by the guard (d = 0, d <= 0, d >= 0) is only provable under
    the corresponding nonzero divisor.
 
    Derivation: Z3.Arith.Integer.DivisionAgreement derives `division_model` from R2 of ANY
-   model of the typed root contract (TR.root_model; the root classes IntDiv
-   and IntMod of Z3.Semantics.Model), and shows the standard root model satisfies
-   it jointly with R1-R6 and the Real laws. The model-contract change (the root class now
+   model of the typed root contract (TR.root_model; the root classes IntDiv,
+   IntMod and IntRem of Z3.Semantics.Model), with R7 supplying zero coherence.
+   The standard root model satisfies these jointly with R1-R7 and the Real laws.
+   The model-contract change (the root class now
    fixes div/mod at a nonzero divisor) is documented in Z3.Semantics.Model. *)
 
 open Z3.Ast.Syntax
@@ -101,11 +102,26 @@ let lemma_division_application (#base:sort -> Type0) (s:S.checked_schema) (bc:S.
 (* An interpretation that agrees with `other` on every classified division
    operator inherits the division laws (the model overrides of the epsilon and
    dependent-Skolem routes only change uninterpreted witness symbols). *)
+let lemma_zero_law_transfer (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other newer:V.interpretation base (S.signature s))
+  : Lemma (requires signed_remainder_zero_law s bc model other /\ division_agreement s other newer)
+          (ensures signed_remainder_zero_law s bc model newer) =
+  lemma_classify_canonical ();
+  let aux (x y:V.value base (S.signature s) A.int_s)
+    : Lemma (signed_remainder_zero_case s bc model newer x y) =
+    lemma_division_application s bc model other signed_remainder_decl [x; y];
+    lemma_division_application s bc model newer signed_remainder_decl [x; y];
+    lemma_division_application s bc model other remainder_decl [x; y];
+    lemma_division_application s bc model newer remainder_decl [x; y];
+    assert (signed_remainder_zero_case s bc model other x y) in
+  FStar.Classical.forall_intro_2 aux
+
 let lemma_division_laws_transfer (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                  (model:T.scalar_model base)
                                  (other newer:V.interpretation base (S.signature s))
   : Lemma (requires division_laws s bc model other /\ division_agreement s other newer)
           (ensures division_laws s bc model newer) =
+  lemma_zero_law_transfer s bc model other newer;
   introduce forall (f:func_decl) (xs:V.arguments base (S.signature s) f.domain).
     division_meaning s model.T.integers f xs (T.application s bc model newer f xs)
   with (
@@ -214,6 +230,28 @@ let lemma_signed_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.b
   assert_norm (T.evaluate_arguments_at s bc model other scope rho [a; b] [A.int_s; A.int_s] == [va; vb]);
   assert (xs == [va; vb]);
   assert (division_meaning s model.T.integers f xs (T.application s bc model other f xs))
+
+let lemma_signed_remainder_zero_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (scope:list sort) (rho:V.environment base (S.signature s) scope)
+    (f:func_decl) (a b:expr)
+  : Lemma (requires division_laws s bc model other /\ D.scoped scope (App f [a; b]) /\
+                    classify f == SignedRemainder /\ AR.integer s bc model other scope rho b == 0)
+          (ensures D.scoped scope (App remainder_decl [a; b]) /\
+                   T.evaluate_at s bc model other scope rho (App f [a; b]) ==
+                   T.evaluate_at s bc model other scope rho (App remainder_decl [a; b])) =
+  lemma_signed_remainder_at s bc model other scope rho f a b;
+  assert (f == signed_remainder_decl);
+  lemma_classify_canonical ();
+  lemma_evaluate_division_at s bc model other scope rho f [a; b];
+  lemma_evaluate_division_at s bc model other scope rho remainder_decl [a; b];
+  let va = T.evaluate_at s bc model other scope rho a in
+  let vb = T.evaluate_at s bc model other scope rho b in
+  assert_norm (T.evaluate_arguments_at s bc model other scope rho [a; b] [A.int_s; A.int_s] == [va; vb]);
+  assert (I.number s model.T.integers vb == 0);
+  assert (signed_remainder_zero_case s bc model other va vb);
+  assert (T.application s bc model other signed_remainder_decl [va; vb] ==
+          T.application s bc model other remainder_decl [va; vb])
 
 (* ---------------------------------------------------------------------- *)
 (* Atoms of the guarded clauses                                              *)

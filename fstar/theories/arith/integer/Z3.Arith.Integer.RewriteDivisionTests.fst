@@ -29,6 +29,18 @@ let signed_remainder_negative : expr =
     interp = Some op_mul; int_params = [];
   } [num (-1); modulo x (-3)]
 
+let unary_minus : func_decl = {
+  decl_name = "-"; domain = [A.int_s]; range = A.int_s;
+  interp = Some op_arith_sub; int_params = [];
+}
+
+let lemma_signed_remainder_unary () : Lemma True =
+  assert_norm (R.check (signed_remainder x (-3)) (App unary_minus [modulo x (-3)]));
+  assert_norm (not (R.check (signed_remainder x (-3))
+    (App { unary_minus with interp = None } [modulo x (-3)])));
+  assert_norm (not (R.check (signed_remainder x (-3))
+    (App { unary_minus with int_params = [1] } [modulo x (-3)])))
+
 let lemma_signed_remainder_symbolic () : Lemma True =
   assert_norm (R.check (signed_remainder x 1) (num 0));
   assert_norm (R.check (signed_remainder x (-1)) (num 0));
@@ -37,7 +49,7 @@ let lemma_signed_remainder_symbolic () : Lemma True =
   assert_norm (not (R.check (signed_remainder x (-3)) (modulo x (-3))));
   assert_norm (not (R.check (signed_remainder (num (-7)) (-3)) (num 2)));
   assert_norm (not (R.check (signed_remainder x 0) (num 0)));
-  assert_norm (not (R.check (signed_remainder x 0) (modulo x 0)))
+  assert_norm (R.check (signed_remainder x 0) (modulo x 0))
 
 let lemma_numeral_cases () : Lemma True =
   assert_norm (R.check (quot (num 7) 3) (num 2));

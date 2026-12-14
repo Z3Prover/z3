@@ -6,11 +6,11 @@ module Z3.Arith.Integer.DivisionAgreement
    Z3.Semantics.Model gives the canonical Int div and mod the classes IntDiv and
    IntMod: the Euclidean quotient x / y and remainder x % y of F* for a NONZERO
    divisor, free (uf.apply) at a zero divisor. For EVERY model i of the typed
-   root contract (TR.root_model u sch i, R1-R6) over EVERY checked schema, the
+   root contract (TR.root_model u sch i, R1-R7) over EVERY checked schema, the
    Sorted interpretation over the root scalars on top of i satisfies
    DV.division_laws; the Int carrier is the identity of the root, so no
    carrier is existentially assumed (the Real laws need one). The standard
-   root model satisfies R1-R6, the Real laws (when the schema gate holds) and
+   root model satisfies R1-R7, the Real laws (when the schema gate holds) and
    the division laws at once, for every choice of uninterpreted carriers and
    free symbols, so the class is inhabited.
 
@@ -24,8 +24,9 @@ module Z3.Arith.Integer.DivisionAgreement
    R3-R6, and R2 at every other operator, read only those (so the previous
    class, which left mod free, contained it); it is NOT a root model of the
    corrected class (`lemma_mod_minus_one_not_root`: R2 at mod 0 1 demands 0). The change fixes nothing
-   at a zero divisor and nothing for a declaration that differs from the
-   canonical div or mod in name, tag, sorts or parameters. *)
+   numerically at a zero divisor and nothing for a declaration that differs from
+   canonical metadata. R7 additionally equates canonical rem and mod at zero;
+   the standard model redirects rem to the same arbitrary mod free choice. *)
 
 open Z3.Ast.Syntax
 open Z3.Ast.Tags

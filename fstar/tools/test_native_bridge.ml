@@ -1381,6 +1381,11 @@ let arithmetic_signed_remainder_transport () =
     "negative unit divisor", "(rem x -1)", "0";
     "positive lowering", "(rem x 3)", "(mod x 3)";
     "negative lowering", "(rem x -3)", "(* -1 (mod x -3))";
+    "native unary lowering", "(rem x -3)", "(- (mod x -3))";
+    "zero alias", "(rem x 0)", "(mod x 0)";
+    "symbolic unary lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (- (mod x y)))";
+    "symbolic product lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (* -1 (mod x y)))";
+    "zero sign lowering", "(rem x 0)", "(ite (>= 0 0) (mod x 0) (- (mod x 0)))";
     "compound numerator", "(rem (+ x y) 3)", "(mod (+ x y) 3)"
   ];
   List.iter (check false) [
@@ -1388,10 +1393,14 @@ let arithmetic_signed_remainder_transport () =
     "missing negation", "(rem x -3)", "(mod x -3)";
     "extra negation", "(rem x 3)", "(* -1 (mod x 3))";
     "invented zero value", "(rem x 0)", "0";
-    "unproved zero alias", "(rem x 0)", "(mod x 0)";
+    "changed zero numerator", "(rem x 0)", "(mod y 0)";
     "changed numerator", "(rem x 3)", "(mod y 3)";
     "changed divisor", "(rem x 3)", "(mod x 4)";
-    "unproved symbolic lowering", "(rem x y)", "(ite (>= y 0) (mod x y) (* -1 (mod x y)))"
+    "swapped branches", "(rem x y)", "(ite (>= y 0) (- (mod x y)) (mod x y))";
+    "changed sign bound", "(rem x y)", "(ite (>= y 1) (mod x y) (- (mod x y)))";
+    "changed sign operand", "(rem x y)", "(ite (>= x 0) (mod x y) (- (mod x y)))";
+    "changed negative operand", "(rem x y)", "(ite (>= y 0) (mod x y) (- (mod y y)))";
+    "missing symbolic guard", "(rem x y)", "(mod x y)"
   ]
 
 let arithmetic_quotient_normalization_transport () =

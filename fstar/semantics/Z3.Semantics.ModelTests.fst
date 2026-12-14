@@ -1660,6 +1660,41 @@ let int_signed_remainder_classes ()
 (* Numeral limits: only op_num_rational [n; d] with d > 0 (and d = 1 at Int)
    is a numeral law. A zero or negative denominator, or an Int numeral with
    d <> 1, is NOT given a standard meaning: it is a free symbol. *)
+let remainder_zero_symbols (u:TR.uninterpreted) (k:int) : TR.symbols u sch = {
+  TR.apply = (fun f xs ->
+    match TR.classify sigma f with
+    | TR.IntMod ->
+      (match xs with
+       | [x; _] -> TR.make #u #sigma int_s (TR.int_of sch x + k)
+       | _ -> FStar.Pervasives.false_elim ())
+    | _ ->
+      if f.range = int_s then TR.make #u #sigma int_s 99
+      else S.value_inhabitant sch (TR.default_value u) f.range);
+  TR.lambda = (fun bound t _ -> S.value_inhabitant sch (TR.default_value u) (ArraySort bound t));
+}
+
+let remainder_zero_value (u:TR.uninterpreted) (k n:int) : Lemma
+    (TR.root_model u sch (TR.standard u sch (remainder_zero_symbols u k)) /\
+     (TR.standard u sch (remainder_zero_symbols u k)).V.application TR.irem_decl
+       [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] ==
+       TR.make #u #sigma int_s (n + k) /\
+     (TR.standard u sch (remainder_zero_symbols u k)).V.application TR.idiv_decl
+       [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] ==
+       TR.make #u #sigma int_s 99) =
+  TR.lemma_standard_root u sch (remainder_zero_symbols u k);
+  TR.lemma_classify_irem sch;
+  TR.lemma_classify_imod sch;
+  TR.lemma_classify_idiv sch;
+  TR.lemma_standard_int_rem_by_zero u sch (remainder_zero_symbols u k) TR.irem_decl
+    (TR.make #u #sigma int_s n) (TR.make #u #sigma int_s 0);
+  TR.lemma_standard_int_divide_by_zero u sch (remainder_zero_symbols u k) TR.idiv_decl
+    (TR.make #u #sigma int_s n) (TR.make #u #sigma int_s 0);
+  assert_norm (TR.modulo_alias TR.irem_decl == TR.imod_decl);
+  assert_norm ((remainder_zero_symbols u k).TR.apply TR.imod_decl
+    [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] == TR.make #u #sigma int_s (n + k));
+  assert_norm ((remainder_zero_symbols u k).TR.apply TR.idiv_decl
+    [TR.make #u #sigma int_s n; TR.make #u #sigma int_s 0] == TR.make #u #sigma int_s 99)
+
 let numeral_limits ()
   : Lemma (TR.classify sigma (mk "num" op_num_rational [] real_s [1; 0]) == TR.Other /\
            TR.classify sigma (mk "num" op_num_rational [] real_s [1; -2]) == TR.Other /\

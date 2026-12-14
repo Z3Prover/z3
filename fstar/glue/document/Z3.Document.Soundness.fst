@@ -647,6 +647,22 @@ let lemma_override_accessor_at (u:TR.uninterpreted) (sch:S.checked_schema) (d:E.
                    V.has_sort (S.signature sch) r.S.matched_case.S.constructor.range v);
       lemma_override_application u sch d vs i f [v])
 
+let lemma_override_remainder_zero (u:TR.uninterpreted) (sch:S.checked_schema) (d:E.definition sch)
+    (vs:V.arguments (TR.carrier u) (S.signature sch) (L.rev d.SK.bound_sorts)) (i:TR.interp u sch)
+  : Lemma (requires TR.remainder_zero_law u sch i)
+          (ensures TR.remainder_zero_law u sch (E.override sch d vs i)) =
+  introduce forall (f:func_decl) (xs:TR.targuments u sch f.domain).
+    TR.remainder_zero_case u sch (E.override sch d vs i) f xs
+  with (
+    if TR.classify (S.signature sch) f = TR.IntRem then (
+      TR.lemma_int_rem_alias sch f;
+      if Some? (SK.component f d.SK.witnesses) then lemma_witness_safe sch d.SK.witnesses f
+      else lemma_override_application u sch d vs i f xs;
+      let g = TR.modulo_alias f in
+      if Some? (SK.component g d.SK.witnesses) then lemma_witness_safe sch d.SK.witnesses g
+      else lemma_override_application u sch d vs i g xs;
+      assert (TR.remainder_zero_case u sch i f xs)))
+
 let lemma_root_override (u:TR.uninterpreted) (sch:S.checked_schema) (d:E.definition sch)
                         (vs:V.arguments (TR.carrier u) (S.signature sch) (L.rev d.SK.bound_sorts))
                         (i:TR.interp u sch)
@@ -654,6 +670,7 @@ let lemma_root_override (u:TR.uninterpreted) (sch:S.checked_schema) (d:E.definit
           (ensures TR.root_model u sch (E.override sch d vs i)) =
   lemma_override_quantifier_laws u sch d vs i;
   lemma_override_operator_law u sch d vs i;
+  lemma_override_remainder_zero u sch d vs i;
   introduce forall (f:func_decl). TR.recognizer_at u sch (E.override sch d vs i) f
   with (assert (TR.recognizer_at u sch i f); lemma_override_recognizer_at u sch d vs i f);
   introduce forall (f:func_decl). TR.accessor_at u sch (E.override sch d vs i) f
@@ -747,6 +764,23 @@ let lemma_doverride_operator_law (u:TR.uninterpreted) (sch:S.checked_schema)
     if Some? (SK.component f d.SK.witnesses) then DS.lemma_safe_component sch d.SK.witnesses f
     else lemma_doverride_application u sch bc eq choice d i f xs)
 
+let lemma_doverride_remainder_zero (u:TR.uninterpreted) (sch:S.checked_schema)
+    (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
+    (choice:E.hilbert_choice (TR.carrier u) sch) (d:DS.definition sch) (i:TR.interp u sch)
+  : Lemma (requires TR.remainder_zero_law u sch i)
+          (ensures TR.remainder_zero_law u sch (DS.doverride sch bc eq choice d i)) =
+  introduce forall (f:func_decl) (xs:TR.targuments u sch f.domain).
+    TR.remainder_zero_case u sch (DS.doverride sch bc eq choice d i) f xs
+  with (
+    if TR.classify (S.signature sch) f = TR.IntRem then (
+      TR.lemma_int_rem_alias sch f;
+      if Some? (SK.component f d.SK.witnesses) then DS.lemma_safe_component sch d.SK.witnesses f
+      else lemma_doverride_application u sch bc eq choice d i f xs;
+      let g = TR.modulo_alias f in
+      if Some? (SK.component g d.SK.witnesses) then DS.lemma_safe_component sch d.SK.witnesses g
+      else lemma_doverride_application u sch bc eq choice d i g xs;
+      assert (TR.remainder_zero_case u sch i f xs)))
+
 let lemma_root_doverride (u:TR.uninterpreted) (sch:S.checked_schema)
                          (bc:S.boolean_carrier (TR.carrier u)) (eq:T.scalar_model (TR.carrier u))
                          (choice:E.hilbert_choice (TR.carrier u) sch) (d:DS.definition sch)
@@ -762,6 +796,7 @@ let lemma_root_doverride (u:TR.uninterpreted) (sch:S.checked_schema)
     TR.exists_case u sch j bound body
   with assert (TR.exists_case u sch i bound body);
   lemma_doverride_operator_law u sch bc eq choice d i;
+  lemma_doverride_remainder_zero u sch bc eq choice d i;
   introduce forall (f:func_decl). TR.recognizer_at u sch j f
   with (assert (TR.recognizer_at u sch i f); lemma_doverride_recognizer_at u sch bc eq choice d i f);
   introduce forall (f:func_decl). TR.accessor_at u sch j f
