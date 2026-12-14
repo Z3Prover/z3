@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-merge-d8084dceb: 630 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-14T22:33:56.673685+00:00; F* replay 2026-12-14T22:00:17.125431+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">pb-pb2-10: 630 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-14T23:16:07.452008+00:00; F* replay 2026-12-14T22:00:17.125431+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 250 (+3/-0) full, 68 (+2/-0) partial | Checker ACCEPT: 630 (+15/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 250 (+0/-0) full, 78 (+10/-0) partial | Checker ACCEPT: 630 (+0/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -8684,94 +8684,94 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="203.15" y="727.49" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1103"><title>Row 1103: Tight bound equal to coefficient sum: normalize coefficients to one
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M202.94 755.14l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="207.94" cy="760.14" r="1" fill="#fb923c"/>
 <path d="M202.94 750.64a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M202.94 750.64a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="202.94" cy="755.14" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="200.34" y="752.54" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1104"><title>Row 1104: GCD/cutting-plane coefficient and bound rounding
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M171.06 734.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="176.06" cy="739.8" r="1" fill="#fb923c"/>
 <path d="M171.06 730.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M171.06 730.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="171.06" cy="734.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="168.46" y="732.1999999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1105"><title>Row 1105: Equal-threshold / common coefficient-interval reduction to cardinality
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M223.08 738.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="228.08" cy="743.8" r="1" fill="#fb923c"/>
 <path d="M223.08 734.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M223.08 734.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="223.08" cy="738.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="220.48000000000002" y="736.1999999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1106"><title>Row 1106: Prune coefficients whose total cannot reach the inequality threshold
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M177.86 754.65l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="182.86" cy="759.65" r="1" fill="#fb923c"/>
 <path d="M177.86 750.15a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M177.86 750.15a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="177.86" cy="754.65" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="175.26000000000002" y="752.05" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1107"><title>Row 1107: Equality with zero target becomes conjunction of negated operands
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M191.04 726.15l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="196.04" cy="731.15" r="1" fill="#fb923c"/>
 <path d="M191.04 721.65a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M191.04 721.65a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="191.04" cy="726.15" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="188.44" y="723.55" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1108"><title>Row 1108: Equality at total slack becomes conjunction of operands
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M219.31 752.63l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="224.31" cy="757.63" r="1" fill="#fb923c"/>
 <path d="M219.31 748.13a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M219.31 748.13a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="219.31" cy="752.63" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="216.71" y="750.03" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1109"><title>Row 1109: Unit-weight at-least-one becomes OR (legacy small-size guard)
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M162.29 742.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="167.29" cy="747.7" r="1" fill="#fb923c"/>
 <path d="M162.29 738.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M162.29 738.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="162.29" cy="742.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="159.69" y="740.1" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1110"><title>Row 1110: Unit-weight all-required constraint becomes AND
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M218.86 729.68l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="223.86" cy="734.68" r="1" fill="#fb923c"/>
 <path d="M218.86 725.18a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M218.86 725.18a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="218.86" cy="729.68" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="216.26000000000002" y="727.0799999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1111"><title>Row 1111: Pull mandatory literals into a conjunction
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M193.4 759.91l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="198.4" cy="764.91" r="1" fill="#fb923c"/>
 <path d="M193.4 755.41a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M193.4 755.41a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="193.4" cy="759.91" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="190.8" y="757.31" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1112"><title>Row 1112: Pull individually sufficient literals into a disjunction with residual PB constraint
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: partial; pending: 2
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <path d="M172.3 727.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="177.3" cy="732.89" r="1" fill="#fb923c"/>
 <path d="M172.3 723.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M172.3 723.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="172.3" cy="727.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="169.70000000000002" y="725.29" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1113"><title>Row 1113: Canonicalize symbolic recognizer declaration to `is-C`
 F*: PARTIAL; producer: full; pending: 1

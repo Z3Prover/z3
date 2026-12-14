@@ -514,6 +514,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Four-branch integration e5bafc831 | 252 | 0 | 0 | 7 | 620 | 15 | 0 | 135 (+0/-0) | 250 (+3/-0) | 1 (+0/-0) | 57 (+2/-11) |
 | accept-pb-pb1-10 | 252 | 0 | 0 | 7 | 615 | 10 | 15 | 135 (+0/-0) | 247 (+0/-3) | 1 (+0/-0) | 66 (+11/-2) |
 | arena1-merge-d8084dceb | 252 | 0 | 0 | 7 | 630 | 15 | 0 | 135 (+0/-0) | 250 (+3/-0) | 1 (+0/-0) | 68 (+2/-0) |
+| pb-pb2-10 | 252 | 0 | 0 | 7 | 630 | 0 | 0 | 135 (+0/-0) | 250 (+0/-0) | 1 (+0/-0) | 78 (+10/-0) |
 
 ###### Arithmetic certification by round
 
@@ -625,8 +626,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration e5bafc831 | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | accept-pb-pb1-10 | 128 | 0 | 3 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arena1-merge-d8084dceb | 131 | 3 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| pb-pb2-10 | 131 | 0 | 0 | 90 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Integration-only snapshot: retain incoming full replay plus ten dated PB ACCEPTs and both producer histories; no new certification claim
+**Latest round:** Ten bounded PB producer schemas (rows 1103-1112); 54 direct/public positives and eight fallbacks in both proof modes, independent exhaustive equivalence, three affected native suites and ten arena-engine report fixtures pass. Existing exhaustive proof kernel, ABI and all generated producer artifacts unchanged; no unrelated suites, redundant F* regeneration or fresh Pulse ACCEPT claim.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -3462,6 +3464,19 @@ to its sole sufficient literal when all other weights cannot reach the bound.
 This producer-only milestone retains every historical Pulse/external/Lean
 measurement; it does not claim new native proof-DAG ACCEPTs.
 
+PB-2 adds ten further bounded producer schemas: tight-sum and GCD
+normalization, common-coefficient intervals, subthreshold pruning, both EQ
+endpoints, unit OR/AND and mandatory/sufficient-literal decomposition.
+The new pruning witness has multiple sufficient literals (`[5,5,1] >= 5`),
+unlike PB-1's sole-sufficient shortcut. The unchanged exhaustive kernel,
+packet bounds, generated artifacts and ABI validate these new candidates;
+no F* source changed and no redundant proof regeneration was run.
+All 54 direct/public positives and eight fallbacks pass in both proof modes,
+with independent exhaustive legacy equivalence, proof structure and rollback.
+The affected theory-plugin/certified integration suites and all ten selected
+report fixtures pass through arena. Producer-only round `pb-pb2-10` leaves
+every historical replay measurement unchanged.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -3477,16 +3492,16 @@ measurement; it does not claim new native proof-DAG ACCEPTs.
 | Convert negative coefficients into positive coefficients on negated literals | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.033 | N/A | — | N/A | — | N/A | — |
 | Clear rational coefficient denominators | ✓ | ✓ | partial | ✓ | PARTIAL 1; 0.298 | N/A | — | N/A | — | FAILURE | — |
 | Cap positive inequality coefficients at the bound | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
-| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | — | — | — | PARTIAL 1; 0.667 | N/A | — | N/A | — | N/A | — |
-| GCD/cutting-plane coefficient and bound rounding | ✓ | — | — | — | PARTIAL 1; 0.301 | N/A | — | N/A | — | N/A | — |
-| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | — | — | — | PARTIAL 1; 0.792 | N/A | — | N/A | — | N/A | — |
-| Prune coefficients whose total cannot reach the inequality threshold | ✓ | — | — | — | PARTIAL 1; 0.235 | N/A | — | N/A | — | N/A | — |
-| Equality with zero target becomes conjunction of negated operands | ✓ | — | — | — | PARTIAL 1; 0.640 | N/A | — | N/A | — | N/A | — |
-| Equality at total slack becomes conjunction of operands | ✓ | — | — | — | PARTIAL 1; 0.581 | N/A | — | N/A | — | N/A | — |
-| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | — | — | — | PARTIAL 1; 0.800 | N/A | — | N/A | — | N/A | — |
-| Unit-weight all-required constraint becomes AND | ✓ | — | — | — | PARTIAL 1; 0.857 | N/A | — | N/A | — | N/A | — |
-| Pull mandatory literals into a conjunction | ✓ | — | — | — | PARTIAL 1; 1.015 | N/A | — | N/A | — | N/A | — |
-| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | — | — | — | PARTIAL 2; 1.238 | N/A | — | N/A | — | N/A | — |
+| Tight bound equal to coefficient sum: normalize coefficients to one | ✓ | ✓ | partial | — | PARTIAL 1; 0.667 | N/A | — | N/A | — | N/A | — |
+| GCD/cutting-plane coefficient and bound rounding | ✓ | ✓ | partial | — | PARTIAL 1; 0.301 | N/A | — | N/A | — | N/A | — |
+| Equal-threshold / common coefficient-interval reduction to cardinality | ✓ | ✓ | partial | — | PARTIAL 1; 0.792 | N/A | — | N/A | — | N/A | — |
+| Prune coefficients whose total cannot reach the inequality threshold | ✓ | ✓ | partial | — | PARTIAL 1; 0.235 | N/A | — | N/A | — | N/A | — |
+| Equality with zero target becomes conjunction of negated operands | ✓ | ✓ | partial | — | PARTIAL 1; 0.640 | N/A | — | N/A | — | N/A | — |
+| Equality at total slack becomes conjunction of operands | ✓ | ✓ | partial | — | PARTIAL 1; 0.581 | N/A | — | N/A | — | N/A | — |
+| Unit-weight at-least-one becomes OR (legacy small-size guard) | ✓ | ✓ | partial | — | PARTIAL 1; 0.800 | N/A | — | N/A | — | N/A | — |
+| Unit-weight all-required constraint becomes AND | ✓ | ✓ | partial | — | PARTIAL 1; 0.857 | N/A | — | N/A | — | N/A | — |
+| Pull mandatory literals into a conjunction | ✓ | ✓ | partial | — | PARTIAL 1; 1.015 | N/A | — | N/A | — | N/A | — |
+| Pull individually sufficient literals into a disjunction with residual PB constraint | ✓ | ✓ | partial | — | PARTIAL 2; 1.238 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

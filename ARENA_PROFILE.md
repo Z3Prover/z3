@@ -479,3 +479,16 @@ discovery, audits, publication and waiting are not all individually timed.
 Do not repeat unrelated suites or bypass the complete-closure/source-byte
 gate to improve the apparent timing. Preserve interface-safe small lemmas
 and warm native-Linux caches for the next scoped batch.
+
+### PB-2 native producer-only round
+
+Ten new report-linked PB schemas reuse the byte-identical bounded exhaustive
+kernel and generated artifacts. No proof input, ABI or replay source changed:
+F* regeneration, production preparation, Cherry compilation and full matrix
+replay were not rerun. This is cone exclusion, not a claimed timing improvement
+for those phases. The incremental native build used eight workers. Its
+54 direct/public positives, eight fallbacks and two affected integration
+suites passed; all ten report fixtures passed with `engine=arena`. The final
+coupled integration rerun took 0.03s after updating two expected residual PB
+forms to their new canonical ORs. Build/extraction wall times were not measured.
+Historical real replay timing and byte-provenance receipts remain unchanged.
