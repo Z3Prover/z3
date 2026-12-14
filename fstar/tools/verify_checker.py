@@ -119,10 +119,12 @@ def main():
     parser.add_argument('--smt', required=True)
     parser.add_argument('--z3version', required=True)
     parser.add_argument('--jobs', type=int, default=DEFAULT_JOBS)
+    parser.add_argument('--directory', type=Path, default=checker_scope.ROOT)
     parser.add_argument('sources', nargs='+')
     args = parser.parse_args()
     try:
-        verify(args.sources, args.fstar, args.cache_dir, args.smt, args.z3version, args.jobs)
+        verify(args.sources, args.fstar, args.cache_dir, args.smt, args.z3version, args.jobs,
+               directory=args.directory)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
         if isinstance(error, subprocess.CalledProcessError):
             print(error.stdout or '', flush=True)

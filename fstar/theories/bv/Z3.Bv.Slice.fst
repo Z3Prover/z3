@@ -459,6 +459,12 @@ let lemma_check_bit (number:expr -> GTot int) (truth:expr -> GTot bool) (w:pos) 
   else if check_bit_mode BooleanGuards w k a b then lemma_check_bit_mode number truth BooleanGuards w k a b
   else lemma_check_bit_mode number truth NaryGuards w k a b
 
+#push-options "--fuel 0 --ifuel 0 --using_facts_from 'Prims'"
+private let lemma_slice_step (w:pos) (start count:nat)
+  : Lemma (requires count > 0 /\ start + count == w)
+          (ensures count - 1 >= 0 /\ count - 1 < count /\ start + 1 + (count - 1) == w) = ()
+#pop-options
+
 let rec lemma_check_bits (number:expr -> GTot int) (truth:expr -> GTot bool)
                         (w:pos) (start count:nat) (a b:expr)
   : Lemma (requires model number /\ BV.choice_model number truth /\ guard_model number truth /\
@@ -472,6 +478,7 @@ let rec lemma_check_bits (number:expr -> GTot int) (truth:expr -> GTot bool)
     M.small_div (number a) (pow2 w);
     M.small_div (number b) (pow2 w))
   else (
+    lemma_slice_step w start count;
     lemma_check_bit number truth w start a b;
     lemma_check_bits number truth w (start + 1) (count - 1) a b;
     M.small_div 0 (pow2 (start + 1));

@@ -26,6 +26,14 @@ complete batch before expensive validation; use small diagnostic checks only
 when an implementation failure needs investigation. Do not publish a plan-only
 or sub-ten-improvement milestone.
 
+Scheduled rounds also alternate with proof-acceptance milestones: convert at
+least ten valid report-row PARTIAL checks to ACCEPT 0 using the actual native
+proof DAG and sound semantic leaf checks. Begin with the fourteen FS-1 rows.
+Pending-count reductions, certificate ticks and relabeling do not count.
+Skipped busy ticks never advance the alternation; advance only after a pushed
+milestone's CoZ3 publication is verified. Stop only when both producer gaps and
+improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
+
 ## Ordered milestones
 
 | Milestone | Minimum improvements | Work and proof boundary |
@@ -93,7 +101,50 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | FS-1 | Complete | Fourteen schemas certified and recorded in the report and producer-only round `finite-set-fs1-14`. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Integrated native source `878d94d8c` passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. Historical replay cells are preserved. |
 | A-1 | Complete | Thirteen new producer schemas: four fully covered constant/identity rows and nine explicitly partial Bool/Int-indexed rows. Three-source F* interface/implementation/test closure verified with strict warnings and the pinned checkout Z3 5.4.2; real Custard extraction retains the exact other producers, including finite sets. Native evidence: 82 direct and canonical public checks, 36 unsupported fallbacks, both proof modes, distinct multi-store composition and rollback; certified integration also passed. Producer-only round `array-a1-13` preserves all historical checker measurements. |
 | DT-1 | Complete | All eleven datatype schemas are certified with a private tagged-product checker, including native symbolic-recognizer canonicalization. Constructor/accessor association, sort/arity signatures, selected fields and resource limits are reflected explicitly. Wrong-constructor accessors and unsafe multi-constructor update projections retain native fallback. Three-source F* closure passed with strict warnings on four ready workers in 20.49 seconds; real Custard extraction retains the other producers unchanged. Native evidence: 56 direct/canonical public checks, 18 rejection controls and two native canonicalizations in both proof modes, including zero-, two- and three-field mixed/recursive products. Shared certified integration passed. Producer-only round `datatype-dt1-11` preserves all historical checker measurements. |
+| ACCEPT-FS-1 | Validated; publication pending | Fourteen genuine report-row PARTIAL-to-ACCEPT 0 conversions passed real native proof-DAG replay at integrated source 8251ce614, retaining upstream arena e88b58e95. Structural element sorts, plugin-derived operator tags, typed empty aliases and primitive semantic leaves are checked; all eight positive/tampering/unsupported controls passed. The complete 269-source production closure and three scoped fixtures passed, with real Cherry extraction and GCC 15.2.0 runtime compilation. Round `accept-finite-set-fs1-14` retains all 1,131 unselected rows and prior history frames; exact source/dependency/proof hashes and focused harness/progress regressions are audited before publication. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
+
+During ACCEPT-FS-1 preparation, imported proof bottlenecks were split without
+changing their interfaces or checker guards: polynomial append fell from a
+two-hour failing query to 205 ms, its algebra step from 67 seconds to 9 ms,
+and the Slice recursive-index obligation from a 334-second failure to 355 ms.
+The complete polynomial production closure passed (30 sources, four workers,
+83.43 seconds); Linear, OffsetOrder and Slice implementations also passed
+focused strict verification. Production preparation now stages its exact
+source closure byte-for-byte on native Linux storage, retaining source/tool
+hashes and success-only stamps; 25 focused harness and real F* integration
+tests passed. These build fixes do not count as report-row acceptance gains.
+The exact 235-source production closure subsequently passed in 27.881 seconds
+with four workers on the byte-checked native source mirror, producing a complete
+checked-digest success stamp. The fourteen-row real Pulse replay and publication
+remain pending.
+
+After integrating concurrent arena progress, the production closure grew to 243
+sources and failed in the imported conversion proof before Pulse replay.
+Its singleton-word proof took 388.998 seconds before failing. Explicit singleton
+linear-form normalization and separate equation-form/value links reduced that
+lemma to 876 ms and the equation lemma to 759 ms; the complete Conversion
+implementation passed bounded diagnostics in 29.257 seconds. Interfaces,
+primitive semantics, resource limits and checker guards are unchanged.
+The updated complete production closure and actual acceptance replay still
+require validation; no finite-set acceptance gains have been published.
+
+The integrated 243-source production closure, three scoped fixtures and real
+Cherry extraction subsequently passed. GCC 15.2.0 compiled the runtime with its
+guaranteed-tail-call requirement intact; all eight controls passed and thirteen
+rows reached ACCEPT 0. Row 1049 remained PARTIAL because its plugin-tagged native
+empty set is named `seq.empty` rather than `set.empty`. Typed empty-alias
+matching now has a proved semantic link and positive/name-spoofing regressions;
+its complete 18-source production closure passed in 56.69 seconds. Fresh
+fourteen-row runtime evidence and publication remain pending.
+
+The final integrated 269-source production closure, three scoped fixtures,
+Cherry/GCC 15 runtime and all fourteen native DAGs passed at `8251ce614`.
+All eight controls passed. An imported modular sign proof that failed after
+12.708 seconds now uses explicit remainder bounds and uniqueness: its helper
+passed in 95 ms and the sign wrapper in 19 ms, with unchanged contracts.
+Earlier pending replay notes above describe intermediate checkpoints; only
+publication and live CoZ3 verification remain.
 
 The broader `finite_set` API suite fails its existing size-regression assertion
 at `src\test\finite_set.cpp:420`. The identical failure was reproduced with the

@@ -13,6 +13,7 @@ module A = Z3.Arith.RewriteDispatch
 module B = Z3.Bv.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
+module Sets = Z3.FiniteSet.RewriteDispatch
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
 module PredicateSequence = Z3.Seq.PredicateDispatch
@@ -24,7 +25,8 @@ let empty_schema : S.checked_schema =
 
 let leaf_pending (a b:expr) : nat =
   if Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
-     Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b then 0
+     Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
+     Sets.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with

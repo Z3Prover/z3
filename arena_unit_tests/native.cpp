@@ -9,6 +9,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
+#include "ast/finite_set_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
@@ -86,15 +87,19 @@ struct exporter {
     arith_util arith;
     bv_util bv;
     array_util arrays;
+    finite_set_util sets;
     seq_util seq;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), seq(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), seq(m) {}
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
         if (arith.is_int(s)) return "(SortApp IntSymbol [])";
         if (arith.is_real(s)) return "(SortApp RealSymbol [])";
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
+        sort* element = nullptr;
+        if (sets.is_finite_set(s, element))
+            return "(SortApp FiniteSetSymbol [" + sort_text(element) + "])";
         if (seq.is_char(s)) return "(SortApp CharSymbol [])";
         if (seq.is_seq(s) || seq.is_re(s))
             return "(SortApp " + std::string(seq.is_seq(s) ? "SeqSymbol" : "ReSymbol") +
@@ -228,6 +233,23 @@ struct exporter {
             switch (k) {
             case OP_SELECT: return 3; case OP_STORE: return 4;
             case OP_CONST_ARRAY: return 32; default: return 0;
+            }
+        }
+        if (d->get_family_id() == sets.get_family_id()) {
+            if (k == OP_FINITE_SET_EMPTY) {
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_ast() ||
+                    d->get_parameter(0).get_ast() != a->get_sort()) return 0;
+                return 400;
+            }
+            if (d->get_num_parameters() != 0) return 0;
+            switch (k) {
+            case OP_FINITE_SET_SINGLETON: return 401;
+            case OP_FINITE_SET_UNION: return 402;
+            case OP_FINITE_SET_INTERSECT: return 403;
+            case OP_FINITE_SET_DIFFERENCE: return 404;
+            case OP_FINITE_SET_SUBSET: return 405;
+            case OP_FINITE_SET_IN: return 406;
+            default: return 0;
             }
         }
         if (d->get_family_id() == seq.get_family_id()) {

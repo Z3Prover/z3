@@ -12,19 +12,50 @@ module L = FStar.List.Tot
 module P = Z3.Arith.Linear.Semantics
 module R = Z3.Arith.Syntax
 
-#push-options "--using_facts_from 'Prims FStar.Real' --fuel 0 --ifuel 0 --z3smtopt '(set-option :smt.arith.nl.grobner_expand_terms true)'"
+#push-options "--using_facts_from 'Prims FStar.Real' --fuel 0 --ifuel 0"
+let lemma_times_associative (a b c:real)
+  : Lemma (a *. (b *. c) == (a *. b) *. c) = ()
+
+let lemma_times_commutative (a b:real)
+  : Lemma (a *. b == b *. a) = ()
+
+let lemma_times_distributive (a b c:real)
+  : Lemma (a *. (b +. c) == a *. b +. a *. c) = ()
+
 let lemma_times_step (a b x y tail:real)
   : Lemma ((a *. b) *. (x *. y) +. a *. x *. tail ==
-           a *. x *. (b *. y +. tail)) = ()
+           a *. x *. (b *. y +. tail)) =
+  lemma_times_associative a b (x *. y);
+  lemma_times_associative b x y;
+  lemma_times_commutative b x;
+  lemma_times_associative x b y;
+  lemma_times_associative a x (b *. y);
+  lemma_times_distributive (a *. x) (b *. y) tail
 
 let lemma_times_sum (a x y z:real)
-  : Lemma (a *. x *. z +. y *. z == (a *. x +. y) *. z) = ()
+  : Lemma (a *. x *. z +. y *. z == (a *. x +. y) *. z) =
+  lemma_times_commutative (a *. x +. y) z;
+  lemma_times_distributive z (a *. x) y;
+  lemma_times_commutative z (a *. x);
+  lemma_times_commutative z y
 #pop-options
 
+#push-options "--fuel 0 --ifuel 1"
 let rec lemma_monomial_append (xs ys:list expr) (rho:expr -> real)
   : Lemma (monomial (xs @ ys) rho == monomial xs rho *. monomial ys rho)
           (decreases xs) =
-  match xs with [] -> () | _ :: rest -> lemma_monomial_append rest ys rho
+  match xs with
+  | [] ->
+    assert_norm ([] @ ys == ys);
+    assert_norm (monomial [] rho == 1.0R)
+  | x :: rest ->
+    lemma_monomial_append rest ys rho;
+    assert_norm ((x :: rest) @ ys == x :: (rest @ ys));
+    assert_norm (monomial (x :: (rest @ ys)) rho ==
+      rho x *. monomial (rest @ ys) rho);
+    assert_norm (monomial (x :: rest) rho == rho x *. monomial rest rho);
+    lemma_times_associative (rho x) (monomial rest rho) (monomial ys rho)
+#pop-options
 
 let rec lemma_remove (x:expr) (xs ys:list expr) (rho:expr -> real)
   : Lemma (requires R.remove_factor x xs == Some ys)

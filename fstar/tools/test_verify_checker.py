@@ -183,6 +183,19 @@ class CompilerIntegrationTests(unittest.TestCase):
                                       os.environ['Z3_EXE'], version, jobs, directory)
                 self.assertEqual(len(list((directory / 'cache').glob('*.checked'))), len(sources))
 
+    def test_cli_verifies_the_requested_source_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            sources, version = self.fixture(directory)
+            result = subprocess.run(
+                [os.sys.executable, str(Path(verify_checker.__file__).resolve()),
+                 '--directory', str(directory), '--fstar', os.environ['FSTAR_EXE'],
+                 '--cache-dir', str(directory / 'cache'), '--smt', os.environ['Z3_EXE'],
+                 '--z3version', version, '--jobs', '2', *sources],
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(len(list((directory / 'cache').glob('*.checked'))), len(sources))
+
     def test_a_checked_interface_cannot_hide_a_failing_implementation(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
