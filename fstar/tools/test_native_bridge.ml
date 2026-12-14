@@ -1385,7 +1385,8 @@ let arithmetic_quotient_normalization_transport () =
   let check expected (name, source, target) =
     let native = parse (context ())
       (Printf.sprintf
-        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+        "(declare-const x Int)(declare-const y Int)(declare-const z Int)\
+         (assert (= %s %s))" source target) in
     let st = B.marshal_expressions (B.empty_state ()) native in
     match List.map (B.cached_expression st) native with
     | [A.App (_, [a; b])] ->
@@ -1400,7 +1401,18 @@ let arithmetic_quotient_normalization_transport () =
     "polynomial common factor", "(div (+ (* 6 x) 12) 9)", "(div (+ (* 2 x) 4) 3)";
     "right extraction", "(div (+ (* 6 x) y) 3)", "(+ (div y 3) (* 2 x))";
     "negative constant extraction", "(div (+ x 7) -3)", "(+ -2 (div (+ x 1) -3))";
-    "negative common factor", "(div (* 6 x) -9)", "(div (* 2 x) -3)"
+    "negative common factor", "(div (* 6 x) -9)", "(div (* 2 x) -3)";
+    "guarded cancellation", "(div (* x y) x)", "(ite (= x 0) (div (* x y) 0) y)";
+    "guarded distribution", "(div (+ (* 2 x) (* 2 y)) 2)",
+      "(ite (= 2 0) (div (+ (* 2 x) (* 2 y)) 0) (+ x y))";
+    "guarded compound divisor", "(div (* (+ x y) z) (+ x y))",
+      "(ite (= (+ x y) 0) (div (* (+ x y) z) 0) z)";
+    "guarded right factor", "(div (* x y) y)", "(ite (= y 0) (div (* x y) 0) x)";
+    "native reversed guard", "(div (* x y) x)", "(ite (= 0 x) (div (* x y) 0) y)";
+    "native expanded leaf", "(div (* x y) x)",
+      "(ite (= 0 x) (div (* x y) 0) (ite (= 0 x) (div 0 0) (ite (>= x 0) (div y 1) (div (- y) (- 1)))))";
+    "expanded forward guard", "(div (* x y) x)",
+      "(ite (= x 0) (div (* x y) 0) (ite (= x 0) (div 0 0) (ite (>= x 0) (div y 1) (div (- y) (- 1)))))"
   ];
   List.iter (check false) [
     "zero extraction", "(div (+ x 1) 0)", "(+ 2 (div (+ x 1) 0))";
@@ -1408,7 +1420,19 @@ let arithmetic_quotient_normalization_transport () =
     "changed residual divisor", "(div (+ (* 6 x) y) 3)", "(+ (* 2 x) (div y 5))";
     "wrong reduced numerator", "(div (* 6 x) 9)", "(div (* 3 x) 3)";
     "wrong reduced divisor", "(div (* 6 x) 9)", "(div (* 2 x) 2)";
-    "zero scaling", "(div (* 0 x) 0)", "(div x 0)"
+    "zero scaling", "(div (* 0 x) 0)", "(div x 0)";
+    "guarded wrong factor", "(div (* x y) x)", "(ite (= x 0) (div (* x y) 0) (+ y 1))";
+    "missing cancellation guard", "(div (* x y) x)", "y";
+    "invented zero branch", "(div (* x y) x)", "(ite (= x 0) 0 y)";
+    "changed zero numerator", "(div (* x y) x)", "(ite (= x 0) (div y 0) y)";
+    "changed cancellation guard", "(div (* x y) x)", "(ite (= z 0) (div (* x y) 0) y)";
+    "wrong guard constant", "(div (* x y) x)", "(ite (= x 1) (div (* x y) 1) y)";
+    "negative scaling factor", "(div (* -6 x) -9)", "(div (* 2 x) 3)";
+    "reversed wrong divisor", "(div (* x y) x)", "(ite (= 0 z) (div (* x y) 0) y)";
+    "expanded wrong inner guard", "(div (* x y) x)",
+      "(ite (= 0 x) (div (* x y) 0) (ite (= 0 z) (div 0 0) (ite (>= x 0) (div y 1) (div (- y) (- 1)))))";
+    "expanded wrong negative divisor", "(div (* x y) x)",
+      "(ite (= 0 x) (div (* x y) 0) (ite (= 0 x) (div 0 0) (ite (>= x 0) (div y 1) (div (- y) 1))))"
   ]
 
 let concrete_datatype_model () =
