@@ -513,7 +513,11 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
 
 Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
@@ -3012,7 +3016,7 @@ change any historical Pulse, Carcara, sea or repository Lean result.
 | `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
-| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.468 | N/A | — | N/A | — | N/A | — |
+| Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.087 | N/A | — | N/A | — | N/A | — |
 | `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
 | `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
@@ -3020,19 +3024,19 @@ change any historical Pulse, Carcara, sea or repository Lean result.
 | General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.038 | N/A | — | N/A | — | N/A | — |
 | `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
 | `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.063 | N/A | — | N/A | — | N/A | — |
-| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.632 | N/A | — | N/A | — | N/A | — |
+| `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.106 | N/A | — | N/A | — | N/A | — |
 | Membership distributed over union | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.049 | N/A | — | N/A | — | N/A | — |
 | Membership distributed over intersection | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
 | Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
-| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | partial | — | PARTIAL 1; 0.133 | N/A | — | N/A | — | N/A | — |
-| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.441 | N/A | — | N/A | — | N/A | — |
-| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | partial | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | N/A | — |
-| Map distributed over union | ✓ | ✓ | partial | — | PARTIAL 1; 0.134 | N/A | — | N/A | — | N/A | — |
-| Filter of empty set = empty | ✓ | ✓ | partial | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | N/A | — |
-| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | partial | — | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| Filter distributed over union/intersection/difference | ✓ | ✓ | partial | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
+| `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | partial | — | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
+| `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | ✓ | — | ACCEPT 0; 0.101 | N/A | — | N/A | — | N/A | — |
+| Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | partial | — | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
+| Map distributed over union | ✓ | ✓ | partial | — | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
+| Filter of empty set = empty | ✓ | ✓ | partial | — | ACCEPT 0; 0.013 | N/A | — | N/A | — | N/A | — |
+| Filter of singleton = predicate-controlled singleton/empty ITE | ✓ | ✓ | partial | — | ACCEPT 0; 0.029 | N/A | — | N/A | — | N/A | — |
+| Filter distributed over union/intersection/difference | ✓ | ✓ | partial | — | ACCEPT 0; 0.034 | N/A | — | N/A | — | N/A | — |
 | Equality of empty and singleton = false; empty = empty gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.176 | N/A | — | N/A | — | N/A | — |
-| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | partial | — | PARTIAL 1; 0.263 | N/A | — | N/A | — | N/A | — |
+| `singleton(x) = singleton(y)` becomes `x = y`, symbolic elements | — | ✓ | partial | — | ACCEPT 0; 0.066 | N/A | — | N/A | — | N/A | — |
 | Normalize unions of finite unique values for equality | ✓ | — | — | — | PARTIAL 1; 0.222 | N/A | — | N/A | — | N/A | — |
 | Evaluate intersection/difference of finite unique-value sets during equality | ✓ | — | — | — | PARTIAL 1; 0.230 | N/A | — | N/A | — | N/A | — |
 | Bounded filter equality over empty domain = true | ✓ | — | — | — | PARTIAL 1; 0.179 | N/A | — | N/A | — | N/A | — |

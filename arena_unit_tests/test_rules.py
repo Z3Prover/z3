@@ -230,6 +230,10 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1078, 1091))
 
 
+class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
+    row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}
+
+
 class ArrayScopedAcceptance(ScopedAcceptance):
     family = "array"
     row_numbers = {549, 550, 551, 552, 553, 554, 558,

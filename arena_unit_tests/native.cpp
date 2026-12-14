@@ -275,6 +275,10 @@ struct exporter {
             case OP_FINITE_SET_DIFFERENCE: return 404;
             case OP_FINITE_SET_SUBSET: return 405;
             case OP_FINITE_SET_IN: return 406;
+            case OP_FINITE_SET_RANGE: return 600;
+            case OP_FINITE_SET_SIZE: return 601;
+            case OP_FINITE_SET_MAP: return 602;
+            case OP_FINITE_SET_FILTER: return 603;
             default: return 0;
             }
         }
