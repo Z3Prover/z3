@@ -315,6 +315,14 @@ val lemma_real_constant_equation (#base:sort -> Type0) (s:S.checked_schema) (bc:
                     real_constant_equation e result)
           (ensures T.evaluate_at s bc model other scope rho e == T.evaluate_at s bc model other scope rho result)
 
+val lemma_polynomial_primitive (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                              (reals:RL.carrier base) (scope:list sort)
+                              (rho:V.environment base (S.signature s) scope) (e:expr)
+  : Lemma (requires RL.real_laws s bc model other reals /\ D.scoped scope e /\
+                    A.numeric_sort (get_sort e))
+          (ensures PW.primitive e (RL.numeric_valuation s bc model other reals scope rho))
+
 val lemma_real_equivalent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                           (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
                           (reals:RL.carrier base) (scope:list sort)

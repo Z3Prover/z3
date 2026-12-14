@@ -56,3 +56,18 @@ let lemma_exists (x:real) : Lemma (exists (n:int). floor_interval x n) =
 let floor (x:real) : GTot (n:int{floor_interval x n}) =
   lemma_exists x;
   ID.indefinite_description_ghost int (fun n -> floor_interval x n)
+
+let lemma_integral_iff (x:real) (n:int)
+  : Lemma (requires floor_interval x n)
+          (ensures ((exists (m:int). x == of_int m) <==> x == of_int n)) =
+  if ID.strong_excluded_middle (exists (m:int). x == of_int m) then (
+    let m = ID.indefinite_description_ghost int (fun m -> x == of_int m) in
+    lemma_integer_cast x n m)
+
+let lemma_rational_integral (n:int) (d:pos)
+  : Lemma ((exists (m:int). of_int n /. of_int d == of_int m) <==> n % d == 0) =
+  lemma_quotient n d;
+  lemma_integral_iff (of_int n /. of_int d) (n / d);
+  M.lemma_div_mod n d;
+  assert (of_int n == of_int d *. of_int (n / d) +. of_int (n % d));
+  assert ((of_int n /. of_int d) *. of_int d == of_int n)

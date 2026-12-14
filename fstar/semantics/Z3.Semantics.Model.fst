@@ -44,7 +44,7 @@ module Z3.Semantics.Model
    divisor, Int div and mod (the canonical SMT-LIB declarations, with a
    nonzero divisor: Euclidean division, the quotient x / y and the
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
-   to_real, <= < >= > over Int or Real, select and store at every
+   to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int abs, Int div
@@ -744,6 +744,18 @@ let law_select_lambda (#u:uninterpreted) (#sch:S.checked_schema) (i:interp u sch
   let sigma = S.signature sch in
   lemma_select_value i bound t (i.quantification Lambda_k bound t body) ix;
   lemma_from_to #u #sigma bound ix;
+  assert (i.quantification Lambda_k bound t body ==
+          make #u #sigma (ArraySort bound t) (graph u sch bound t body));
+  lemma_scalar_make #u #sigma (ArraySort bound t) (graph u sch bound t body);
+  assert_norm (read #(indices u bound) #(carrier u t) (graph u sch bound t body)
+                 (to_indices #u #sigma bound ix) ==
+               scalar #u #sigma t
+                 (body (reverse_arguments sigma bound (from_indices #u #sigma bound
+                   (to_indices #u #sigma bound ix)))));
+  assert (read #(indices u bound) #(carrier u t)
+            (scalar #u #sigma (ArraySort bound t) (i.quantification Lambda_k bound t body))
+            (to_indices #u #sigma bound ix) ==
+          scalar #u #sigma t (body (reverse_arguments sigma bound ix)));
   lemma_make_scalar #u #sigma t (body (reverse_arguments sigma bound ix))
 
 (* --- The free choices of the STANDARD family (by design not root laws) --- *)

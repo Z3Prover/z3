@@ -38,3 +38,5 @@ let op_to_real : decl_kind = 31
 let op_const_array : decl_kind = 32
 let op_idiv : decl_kind = 33
 let op_mod : decl_kind = 34
+let op_to_int : decl_kind = 35
+let op_is_int : decl_kind = 36
