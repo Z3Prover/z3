@@ -275,7 +275,11 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2244: ("integer_modulo_zero_divisor_refusal", 1),
             2245: ("integer_division_uninterpreted_refusal", 1),
             2246: ("integer_division_parameterized_refusal", 1),
-            2247: ("integer_remainder_not_modulo", 1)}
+            2247: ("integer_remainder_not_modulo", 1),
+            2248: ("to_real_nonlinear_product", 0),
+            2249: ("to_real_wrong_product_factor", 1),
+            2250: ("to_real_uninterpreted_refusal", 1),
+            2251: ("to_real_parameterized_refusal", 1)}
 
 
 def sha256(path):

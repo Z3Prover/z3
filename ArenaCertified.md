@@ -2406,16 +2406,51 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; A1 round has 73 checked, 148 PARTIAL, one unavailable; no regressions. |
 | A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Initial subset complete: five newly checked rows, 164/165/168/169/174; all 193 dependencies and runtime controls pass. Advanced quotient/modular families remain open. |
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
-| A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
-| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Follow-on; not covered by polynomial certification. |
+| A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Continuation in progress, beginning with typed coercions; see the closure plan below. |
+| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. |
 | A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Current-native round complete: 332 ACCEPT, 809 PARTIAL, four unavailable; 247 runtime controls pass; no regressions. |
 
 Each completed implementation milestone is committed and pushed separately.
-The first delivery targets A1 and the low-effort A2/A3 subsets, then A6;
-the table keeps the larger remaining semantic work explicit rather than
-turning a representative fixture into a full-schema certification claim.
+The original delivery completed A1, the initial A2/A3 subsets and A6.
+The continuation targets all remaining arithmetic checker gaps, including
+A4/A5, in proof-sized milestones. A focused checkpoint does not change the
+whole-matrix counts above; only a fresh complete native/Pulse campaign can
+publish a measured coverage gain.
 
-Validation for this delivery passes all **155 native suites**, all **193
+| Continuation checkpoint | Remaining families / evidence boundary | Status |
+|---|---|---|
+| C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Focused replay ACCEPT; 193 production dependencies and all 251 runtime controls pass. Whole-matrix measurement pending. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: first transport `to_int`/`is_int`/`abs` faithfully, then prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Standalone floor core verified; transport and dispatch integration next. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Pending. |
+| C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
+| C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
+| C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
+| C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
+| C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Pending. |
+| C9: Complex arithmetic | Rows 280-285: establish constructor/projection semantics and prove componentwise rewrites. | Pending. |
+| C10: Complete replay | All 222 arithmetic schemas plus cross-theory controls: fresh native extraction, production proof closure, replay, history and visualization updates; no arithmetic PARTIAL/unavailable rows or regressions. | Pending; no closure claim yet. |
+
+The C1 checkpoint extends bounded polynomial normalization with canonical
+Int-to-Real embeddings. The typed bridge reuses the existing cast-coherence
+lemma; numerical equality is converted to typed equality in a small separate
+proof, and existing bound-shape facts are explicitly supplied at their use
+site. The changed mathematical proofs verify with fresh SMT at limits no
+higher than 10. Actual native row **203** replays as **ACCEPT**, with all
+**193 production dependencies**, **251 runtime controls** and four scheduler
+regressions passing. Wrong factors, uninterpreted/parameterized declarations
+and unjustified same-sort casts have refusal fixtures. This focused campaign
+does not update the complete matrix or claim new certified producers.
+
+The C2 proof-core checkpoint adds
+`fstar\theories\arith\real\Z3.Arith.Real.RewriteFloor.fsti/.fst`.
+It proves floor-interval uniqueness, cancellation on integer embeddings,
+translation by any integer, and signed rational floor bounds with a positive
+denominator. Interface and implementation verify with fresh SMT state at
+resource limit 10, without new axioms or admissions. This is a standalone
+mathematical core, not yet a primitive-model bridge or checker acceptance
+claim; no matrix cell or measured count changes.
+
+Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
 and **1,476 replay/scope/progress tests** (20 skips). The final suite includes
 native-binary, source and artifact provenance gates; the refreshed corpus

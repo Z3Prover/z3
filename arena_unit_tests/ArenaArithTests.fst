@@ -12,6 +12,7 @@ module ID = Z3.Arith.Integer.DivisionSoundness
 module L = FStar.List.Tot
 module P = Z3.Arith.RewritePolynomial
 module R = Z3.Proof.Clause
+module RL = Z3.Arith.Real.Semantics
 module S = Z3.Datatype.Signature
 module U = Z3.Proof.Syntax
 
@@ -145,3 +146,20 @@ let lemma_division_routes () : Lemma True =
     U.kind = U.Unverified "th-lemma"; conclusion = U.Equal (I.quot I.x 1) I.x;
     premises = []
   }))
+
+let coercion_pair (variant:nat) : expr & expr =
+  let x, y, z = atom A.int_s "x", atom A.int_s "y", atom A.int_s "z" in
+  let cast (a:expr) = App RL.to_real_decl [a] in
+  let source = mul A.int_s [x; y] in
+  let f = if variant = 2 then { RL.to_real_decl with interp = None }
+          else if variant = 3 then { RL.to_real_decl with int_params = [1] }
+          else RL.to_real_decl in
+  App f [source], mul A.real_s [cast x; cast (if variant = 1 then z else y)]
+
+let lemma_polynomial_coercions () : Lemma True =
+  assert_norm (let a, b = coercion_pair 0 in checked a b);
+  assert_norm (let a, b = coercion_pair 1 in not (checked a b));
+  assert_norm (let a, b = coercion_pair 2 in not (P.check a b));
+  assert_norm (let a, b = coercion_pair 3 in not (P.check a b));
+  assert_norm (let r = atom A.real_s "r" in
+    not (P.check (App { RL.to_real_decl with domain = [A.real_s] } [r]) r))

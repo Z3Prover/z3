@@ -1068,6 +1068,22 @@ fn run (index:I.t)
       let a, b = A.division_pair 15;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2248 -> {
+      let a, b = A.coercion_pair 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2249 -> {
+      let a, b = A.coercion_pair 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2250 -> {
+      let a, b = A.coercion_pair 2;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2251 -> {
+      let a, b = A.coercion_pair 3;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
