@@ -46,6 +46,7 @@ namespace smt {
         th->m_used_lits.reset();
         th->m_stack.reset();
         th->m_parent.reset();
+        th->m_oc_no_const_arrays.reset();
     }
 
     theory_datatype::final_check_st::~final_check_st() {
@@ -803,13 +804,20 @@ namespace smt {
         int num_vars = get_num_vars();
         final_check_status r = FC_DONE;
         final_check_st _guard(this); 
+        // The second level is reached on the request of occurs_check_const_arrays.
+        if (level >= 2 && m_oc_second_level)
+            m_oc_const_arrays = true;
+        // The values of constant arrays are arguments of arrays at the second level, and from
+        // then on at the first level too, see occurs_check_const_arrays.
+        oc_args oc(level >= 2 || m_oc_const_arrays ? oc_args::DEFINITE : oc_args::NONE);
+        m_oc_second_level = false;
         for (int v = 0; v < num_vars; ++v) {
             if (v == static_cast<int>(m_find.find(v))) {
                 enode * node = get_enode(v);
                 sort* s = node->get_sort();
                 if (!m_util.is_datatype(s))
                     continue;
-                if (m_util.is_recursive(s) && !oc_cycle_free(node) && occurs_check(node)) {
+                if (m_util.is_recursive(s) && !oc_cycle_free(node) && occurs_check(node, oc)) {
                     // conflict was detected... 
                     // return...
                     return FC_CONTINUE;
@@ -820,12 +828,73 @@ namespace smt {
                     if (d->m_constructor == nullptr) {
                         clear_mark();
                         mk_split(v);
+                        // the split can make stores and constant arrays relevant
+                        m_oc_no_const_arrays.reset();
                         r = FC_CONTINUE;
                     }
                 }
             }
         }
+        if (r == FC_DONE && oc.m_skipped)
+            r = occurs_check_const_arrays(level);
         return r;
+    }
+
+    /**
+       \brief The occurs check of final_check_eh found values of constant arrays that it did
+       not take as arguments of the arrays, see get_const_array_args. Repeat the occurs check
+       with these values as arguments. A cycle that is found here is not a conflict.
+
+       At the first level, ask for the second level: with FC_GIVEUP the context repeats the
+       final check at the second level, when no theory has anything else to do. So up to the
+       first state of a search that would be accepted without the values of constant arrays,
+       the search is the same as without them.
+
+       From that state on (m_oc_const_arrays) final_check_eh takes the definite arguments at
+       the first level too. Otherwise a branch of the search with a cycle through a definite
+       argument is left only when every theory accepts a state in it, and the search for such
+       a state can be long.
+
+       At the second level final_check_eh has reported a cycle through definite arguments as
+       a conflict. For a cycle through possible arguments:
+
+       - Create the selects that are missing. With them the values of the array are arguments
+         of the array, and model construction does not use the value of the constant array.
+
+       - Without selects to create (the index domain has an unknown size) it is not known
+         whether there is a model. Return FC_GIVEUP.
+    */
+    final_check_status theory_datatype::occurs_check_const_arrays(unsigned level) {
+        expr_ref_vector selects(m);
+        oc_args oc(oc_args::POSSIBLE, level >= 2 ? &selects : nullptr);
+        clear_mark();
+        m_stack.reset();
+        m_parent.reset();
+        bool found = false;
+        int num_vars = get_num_vars();
+        for (int v = 0; v < num_vars && !found; ++v) {
+            if (v != static_cast<int>(m_find.find(v)))
+                continue;
+            enode * node = get_enode(v);
+            sort* s = node->get_sort();
+            if (m_util.is_datatype(s) && m_util.is_recursive(s) && !oc_cycle_free(node))
+                found = occurs_check(node, oc);
+        }
+        clear_mark();
+        m_stack.reset();
+        m_parent.reset();
+        if (!found)
+            return FC_DONE;
+        if (level < 2) {
+            m_oc_second_level = true;
+            return FC_GIVEUP;
+        }
+        TRACE(datatype, tout << "occurs check with possible arguments: " << selects << "\n";);
+        for (expr* sel : selects) {
+            ctx.internalize(sel, false);
+            ctx.mark_as_relevant(sel);
+        }
+        return selects.empty() ? FC_GIVEUP : FC_CONTINUE;
     }
 
     // Assuming `app` is equal to a constructor term, return the constructor enode
@@ -838,7 +907,7 @@ namespace smt {
         return d->m_constructor;
     }
 
-    void theory_datatype::explain_is_child(enode* parent, enode* child) {
+    void theory_datatype::explain_is_child(enode* parent, enode* child, oc_args& oc) {
         enode * parentc = oc_get_cstor(parent);        
         if (parent != parentc) 
             m_used_eqs.push_back(enode_pair(parent, parentc));
@@ -846,7 +915,7 @@ namespace smt {
         // collect equalities on all children that may have been used.
         bool found = false;
         for (enode * arg : enode::args(parentc)) {
-            for (enode* aarg : get_nested_args(arg, &m_used_eqs, &m_used_lits)) {
+            for (enode* aarg : get_nested_args(arg, oc, &m_used_eqs, &m_used_lits)) {
                 if (aarg->get_root() == child->get_root()) {
                     if (aarg != child) {
                         m_used_eqs.push_back(enode_pair(aarg, child));
@@ -859,17 +928,17 @@ namespace smt {
     }
 
     // explain the cycle root -> ... -> app -> root
-    void theory_datatype::occurs_check_explain(enode * app, enode * root) {
+    void theory_datatype::occurs_check_explain(enode * app, enode * root, oc_args& oc) {
         TRACE(datatype, tout << "occurs_check_explain " << mk_bounded_pp(app->get_expr(), m) << " <-> " << mk_bounded_pp(root->get_expr(), m) << "\n";);
 
         // first: explain that root=v, given that app=cstor(...,v,...)
 
-        explain_is_child(app, root);
+        explain_is_child(app, root, oc);
 
         // now explain app=cstor(..,v,..) where v=root, and recurse with parent of app
         while (app->get_root() != root->get_root()) {
             enode* parent_app = m_parent[app->get_root()];
-            explain_is_child(parent_app, app);
+            explain_is_child(parent_app, app, oc);
             SASSERT(is_constructor(parent_app));
             app = parent_app;            
         }
@@ -889,7 +958,7 @@ namespace smt {
     }
 
     // start exploring subgraph below `app`
-    bool theory_datatype::occurs_check_enter(enode * app) {
+    bool theory_datatype::occurs_check_enter(enode * app, oc_args& oc) {
         app = app->get_root();
         theory_var v = app->get_th_var(get_id());
         if (v == null_theory_var) {
@@ -906,7 +975,8 @@ namespace smt {
             if (oc_cycle_free(aarg)) 
                 return false;                
             if (oc_on_stack(aarg)) {
-                occurs_check_explain(parent, aarg);
+                if (oc.is_conflict())
+                    occurs_check_explain(parent, aarg, oc);
                 return true;
             }
             if (m_util.is_datatype(aarg->get_sort())) {
@@ -917,7 +987,7 @@ namespace smt {
         };
         
         for (enode * arg : enode::args(parent)) {
-            for (enode* aarg : get_nested_args(arg))
+            for (enode* aarg : get_nested_args(arg, oc))
                 if (process_arg(aarg))
                     return true;
         }
@@ -937,8 +1007,268 @@ namespace smt {
         return true;
     }
 
+    /**
+       \brief Return true if the index domain of the array sort s has an uninterpreted sort
+       and no infinite interpreted sort. The array solver does not fix the size of such a domain.
+       This is the test of theory_array_full::instantiate_default_store_axiom.
+    */
+    bool theory_datatype::has_unknown_domain(sort* s) const {
+        bool unknown = false;
+        for (unsigned i = 0; i < get_array_arity(s); ++i) {
+            sort* d = get_array_domain(s, i);
+            if (m.is_uninterp(d))
+                unknown = true;
+            else if (d->is_infinite())
+                return false;
+        }
+        return unknown;
+    }
+
+    namespace {
+        /**
+           \brief The arrays that an array n is connected to by stores. A store is followed in
+           both directions: from the store to its array argument and from the array argument
+           to the store.
+
+           Step 0 is the class of n. Every other step is a class of arrays that is one store
+           away from an earlier step. A class is reached once, in breadth first order.
+
+           A step counts the different indices of the stores on the path from n. Two indices
+           are different if they are not equal in the current state, so the count is an upper
+           bound for the number of indices that the stores overwrite. It stops at domain_size,
+           the number of indices of the array sort, UINT_MAX if that number is not known.
+        */
+        class store_paths {
+            struct step {
+                enode*   m_root;        // the class of arrays that is reached
+                unsigned m_parent;      // from this step
+                enode*   m_store;       // by this store,
+                bool     m_down;        // true: from the store to its array argument, false: from the array argument to the store
+                unsigned m_num_indices; // number of different indices of the stores on the path
+                unsigned m_last_new;    // the last step on the path whose store has an index that is new on the path
+            };
+            context&             ctx;
+            array_util&          m_autil;
+            enode*               m_array;
+            unsigned             m_domain_size;
+            svector<step>        m_steps;
+            obj_hashtable<enode> m_visited;
+
+            static bool same_index(enode* s1, enode* s2) {
+                for (unsigned k = 1; k + 1 < s1->get_num_args(); ++k)
+                    if (s1->get_arg(k)->get_root() != s2->get_arg(k)->get_root())
+                        return false;
+                return true;
+            }
+
+            // Iterate over the steps on the path to step i whose stores have different indices.
+            unsigned last_index(unsigned i) const { return m_steps[i].m_last_new; }
+            unsigned prev_index(unsigned j) const { return m_steps[m_steps[j].m_parent].m_last_new; }
+
+            // the step on the path to step i whose store has the same index as store
+            unsigned find_index(unsigned i, enode* store) const {
+                for (unsigned j = last_index(i); j != UINT_MAX; j = prev_index(j))
+                    if (same_index(m_steps[j].m_store, store))
+                        return j;
+                return UINT_MAX;
+            }
+
+            void add_step(enode* root, unsigned parent, enode* store, bool down) {
+                if (m_visited.contains(root))
+                    return;
+                m_visited.insert(root);
+                step st = { root, parent, store, down, m_steps[parent].m_num_indices, m_steps[parent].m_last_new };
+                if (st.m_num_indices < m_domain_size && find_index(parent, store) == UINT_MAX) {
+                    st.m_num_indices++;
+                    st.m_last_new = m_steps.size();
+                }
+                m_steps.push_back(st);
+            }
+
+            static void add_eq(enode* a, enode* b, enode_pair_vector& eqs) {
+                SASSERT(a->get_root() == b->get_root());
+                if (a != b)
+                    eqs.push_back(enode_pair(a, b));
+            }
+
+        public:
+            store_paths(context& ctx, array_util& autil, enode* n, unsigned domain_size):
+                ctx(ctx), m_autil(autil), m_array(n), m_domain_size(domain_size) {
+                m_steps.push_back({ n->get_root(), UINT_MAX, nullptr, false, 0, UINT_MAX });
+                m_visited.insert(n->get_root());
+            }
+
+            unsigned size() const { return m_steps.size(); }
+
+            enode* root(unsigned i) const { return m_steps[i].m_root; }
+
+            // Add the steps for the arrays that are one store away from the arrays of step i.
+            void expand(unsigned i) {
+                enode* r = root(i);
+                for (enode* sib : *r)
+                    if (ctx.is_relevant(sib) && m_autil.is_store(sib->get_expr()))
+                        add_step(sib->get_arg(0)->get_root(), i, sib, true);
+                for (enode* p : r->get_parents())
+                    if (ctx.is_relevant(p) && m_autil.is_store(p->get_expr()) && p->get_arg(0)->get_root() == r)
+                        add_step(p->get_root(), i, p, false);
+            }
+
+            // The stores on the path to step i can overwrite every index of n.
+            bool covers_domain(unsigned i) const { return m_steps[i].m_num_indices >= m_domain_size; }
+
+            /**
+               \brief The stores on the path to step i do not cover the domain: n and member, an
+               array in the class of step i, have the same value at an index. Add to eqs the
+               equalities that this depends on: the equalities that make the path, and for a
+               store that is not counted the equalities with the indices of an earlier store.
+            */
+            void explain(unsigned i, enode* member, enode_pair_vector& eqs) const {
+                SASSERT(!covers_domain(i));
+                enode* exit = member;
+                while (true) {
+                    step const& st = m_steps[i];
+                    if (!st.m_store) {
+                        add_eq(m_array, exit, eqs);
+                        break;
+                    }
+                    add_eq(st.m_down ? st.m_store->get_arg(0) : st.m_store, exit, eqs);
+                    exit = st.m_down ? st.m_store : st.m_store->get_arg(0);
+                    if (st.m_last_new != i) {
+                        unsigned j = find_index(st.m_parent, st.m_store);
+                        VERIFY(j != UINT_MAX);
+                        for (unsigned k = 1; k + 1 < st.m_store->get_num_args(); ++k)
+                            add_eq(st.m_store->get_arg(k), m_steps[j].m_store->get_arg(k), eqs);
+                    }
+                    i = st.m_parent;
+                }
+            }
+
+            /**
+               \brief The stores on the path to step i cover the domain. Return true if n does
+               not have a relevant select at each of their indices. The selects that are missing
+               are added to selects.
+            */
+            bool missing_selects(unsigned i, expr_ref_vector* selects) const {
+                ast_manager& m = ctx.get_manager();
+                bool missing = false;
+                for (unsigned j = last_index(i); j != UINT_MAX; j = prev_index(j)) {
+                    enode* store = m_steps[j].m_store;
+                    ptr_buffer<expr> args;
+                    args.push_back(m_array->get_expr());
+                    for (unsigned k = 1; k + 1 < store->get_num_args(); ++k)
+                        args.push_back(store->get_arg(k)->get_expr());
+                    app_ref sel(m_autil.mk_select(args.size(), args.data()), m);
+                    if (ctx.e_internalized(sel) && ctx.is_relevant(sel.get()))
+                        continue;
+                    missing = true;
+                    if (selects)
+                        selects->push_back(sel);
+                }
+                return missing;
+            }
+        };
+    }
+
+    /**
+       \brief n is an array. Find the constant arrays (const v) that n is connected to by
+       stores, and decide whether v is an argument of n:
+
+       - definite: the stores between n and (const v) leave an index untouched. n has the
+         value v at that index. The equalities that connect n to (const v) are added to used_eqs.
+
+       - possible: the stores can overwrite every index, and n does not have a select at each
+         of these indices; or the size of the index domain is not known. Model construction
+         builds the value of n from its selects when they cover the index domain, and it uses
+         v otherwise (theory_array_base::mk_value).
+
+       - not an argument: the stores can overwrite every index and n has a select at each
+         of these indices. The selects are arguments of n already.
+
+       v is added to result when oc.m_mode includes its case, otherwise oc.m_skipped is set.
+
+       The walk over the stores is the same for every array that it reaches. When it finds
+       no constant array, the classes that it reached are kept in m_oc_no_const_arrays: no
+       array of these classes has a value to add. Within a final check the classes do not
+       change, but the walk takes the relevant stores and constant arrays only, and a term
+       can become relevant: with a case split, and with default(n) that get_nested_args
+       creates, for which the array solver instantiates axioms. The set is emptied at
+       these two places and at the start of every final check.
+
+       Only arrays with a small index domain or a domain of unknown size are considered.
+       Otherwise the array solver equates default(n) with v, and default(n) is an argument of n.
+
+       The possible case follows what the array solver does: the walk over stores is the walk
+       of theory_array_full::check_const_arrays, and the use of selects is the one of model
+       construction. If the array solver changes and this function does not, a cycle can be
+       missed. Then model construction fails with "a value depends on itself" and the answer
+       is unknown; a possible argument does not make a conflict, so the answer is not wrong.
+    */
+    void theory_datatype::get_const_array_args(enode* n, oc_args& oc, ptr_vector<enode>& result, enode_pair_vector* used_eqs) {
+        // In this mode it is enough to know whether there is a value.
+        bool detect_only = oc.m_mode == oc_args::NONE;
+        if (detect_only && (oc.m_skipped || used_eqs))
+            return;
+        if (m_oc_no_const_arrays.contains(n->get_root()))
+            return;
+        sort* s = n->get_sort();
+        // A domain of unknown size is treated as a domain that the stores cannot cover.
+        unsigned domain_size = UINT_MAX;
+        bool unknown_domain = has_unknown_domain(s);
+        if (!unknown_domain && !array_util::has_small_domain(s, domain_size))
+            return;
+
+        store_paths paths(ctx, m_autil, n, domain_size);
+
+        auto add_possible = [&](enode* v) {
+            if (oc.m_mode == oc_args::POSSIBLE)
+                result.push_back(v);
+            else
+                oc.m_skipped = true;
+        };
+
+        // cnst is a constant array in the class of step i
+        auto add_value = [&](unsigned i, enode* cnst) {
+            enode* v = cnst->get_arg(0);
+            if (unknown_domain)
+                add_possible(v);
+            else if (!paths.covers_domain(i)) {
+                if (detect_only)
+                    oc.m_skipped = true;
+                else {
+                    result.push_back(v);
+                    if (used_eqs)
+                        paths.explain(i, cnst, *used_eqs);
+                }
+            }
+            else if (!used_eqs && paths.missing_selects(i, oc.m_selects))
+                add_possible(v);
+        };
+
+        bool has_const = false;
+        unsigned i = 0;
+        for (; i < paths.size(); ++i) {
+            if (!used_eqs && !m.inc())
+                break;
+            if (detect_only && oc.m_skipped)
+                break;
+            for (enode* sib : *paths.root(i)) {
+                if (!ctx.is_relevant(sib) || !m_autil.is_const(sib->get_expr()))
+                    continue;
+                has_const = true;
+                // The value of a constant array in the class of n is default(n), an argument of n already.
+                if (i > 0)
+                    add_value(i, sib);
+            }
+            paths.expand(i);
+        }
+        // The walk is complete and there is no constant array.
+        if (i == paths.size() && !has_const)
+            for (unsigned j = 0; j < paths.size(); ++j)
+                m_oc_no_const_arrays.insert(paths.root(j));
+    }
+
     ptr_vector<enode> const& theory_datatype::get_nested_args(
-        enode* n, enode_pair_vector* used_eqs, literal_vector* used_lits) {
+        enode* n, oc_args& oc, enode_pair_vector* used_eqs, literal_vector* used_lits) {
         m_args.reset();
         ptr_vector<enode> todo;
         obj_hashtable<enode> visited;
@@ -960,8 +1290,11 @@ namespace smt {
                 break;
             if (m_autil.is_array(n->get_sort())) {
                 app_ref def(m_autil.mk_default(n->get_expr()), m);
-                if (!ctx.e_internalized(def))
+                if (!ctx.e_internalized(def)) {
                     ctx.internalize(def, false);
+                    // the array solver can make stores and constant arrays relevant for def
+                    m_oc_no_const_arrays.reset();
+                }
                 add_todo(ctx.get_enode(def));
                 for (enode* p : n->get_root()->get_parents()) {
                     if (!m_autil.is_select(p->get_expr()) || p->get_arg(0)->get_root() != n->get_root())
@@ -970,6 +1303,10 @@ namespace smt {
                     if (used_eqs && n != p->get_arg(0))
                         used_eqs->push_back(enode_pair(n, p->get_arg(0)));
                 }
+                ptr_vector<enode> const_values;
+                get_const_array_args(n, oc, const_values, used_eqs);
+                for (enode* v : const_values)
+                    add_todo(v);
                 continue;
             }
             if (m_fsutil.is_finite_set(n->get_sort())) {
@@ -1008,7 +1345,7 @@ namespace smt {
        a2 = cons(v2, a3)
        a3 = cons(v3, a1)
     */
-    bool theory_datatype::occurs_check(enode * n) {
+    bool theory_datatype::occurs_check(enode * n, oc_args& oc) {
         TRACE(datatype_verbose, tout << "occurs check: " << enode_pp(n, ctx) << "\n";);
         m_stats.m_occurs_check++;
 
@@ -1027,7 +1364,7 @@ namespace smt {
 
             switch (op) {
             case ENTER:
-                res = occurs_check_enter(app);
+                res = occurs_check_enter(app, oc);
                 break;
 
             case EXIT:
@@ -1036,7 +1373,7 @@ namespace smt {
             }
         }
 
-        if (res) {
+        if (res && oc.is_conflict()) {
             // m_used_eqs should contain conflict
             clear_mark();
             ctx.set_conflict(ctx.mk_justification(ext_theory_conflict_justification(

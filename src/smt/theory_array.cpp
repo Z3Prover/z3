@@ -436,23 +436,10 @@ namespace smt {
         return true;
     }
 
-    bool theory_array::has_large_domain(sort *s, rational& sz) {
+    bool theory_array::has_large_domain(sort *s) {
         SASSERT(is_array_sort(s));
-        unsigned dim = get_dimension(s);
-        parameter const *params = s->get_info()->get_parameters();
-        sz = rational(1);
-        for (unsigned i = 0; i < dim; ++i) {
-            SASSERT(params[i].is_ast());
-            sort *d = to_sort(params[i].get_ast());
-            if (d->is_infinite() || d->is_very_big()) {
-                return true;
-            }
-            sz *= rational(d->get_num_elements().size(), rational::ui64());
-            if (sz >= rational(1 << 14)) {
-                return true;
-            }
-        }
-        return false;
+        unsigned num_indices = 0;
+        return !array_util::has_small_domain(s, num_indices);
     }
 
     final_check_status theory_array::mk_interface_eqs_at_final_check() {

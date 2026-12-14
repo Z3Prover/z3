@@ -792,10 +792,9 @@ namespace smt {
     }
 
     bool theory_array_full::instantiate_default_lambda_def_axiom(enode* arr) {
-        rational sz;
         // On large domains, defaults are preserved by stores, so evaluating
         // every lambda at a fixed index is incompatible with a store at that index.
-        if (has_large_domain(arr->get_expr()->get_sort(), sz))
+        if (has_large_domain(arr->get_expr()->get_sort()))
             return false;
         if (!ctx.add_fingerprint(this, m_default_lambda_fingerprint, 1, &arr))
             return false;
@@ -930,7 +929,6 @@ namespace smt {
         def2 = mk_default(store_app->get_arg(0));
 
         bool is_new = false;
-        rational sz;
         bool unknown_domain = false;
         for (unsigned i = 0; i < get_array_arity(store_app->get_sort()); ++i) {
             sort* s = get_array_domain(store_app->get_sort(), i);
@@ -945,7 +943,7 @@ namespace smt {
         if (has_unitary_domain(store_app)) {
             def2 = store_app->get_arg(num_args - 1);
         }        
-        else if (unknown_domain || !has_large_domain(store_app->get_sort(), sz)) {
+        else if (unknown_domain || !has_large_domain(store_app->get_sort())) {
             //
             // let A = store(B, i, v)
             // 
@@ -1108,8 +1106,7 @@ namespace smt {
         // Otherwise an observed default cannot be reconstructed soundly here.
         obj_hashtable<enode> visited;
         for (enode* n : m_lambdas) {
-            rational sz;
-            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort(), sz) ||
+            if (!ctx.is_relevant(n) || !has_large_domain(n->get_sort()) ||
                 visited.contains(n->get_root()))
                 continue;
             ptr_vector<enode> todo;

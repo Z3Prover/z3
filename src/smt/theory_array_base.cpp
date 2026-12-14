@@ -1204,15 +1204,8 @@ namespace smt {
         if (sel_set != nullptr) {
             // The selects have different indices. When there are as many selects as
             // index tuples, the array value does not use the else value.
-            rational domain_size(1);
-            for (unsigned i = 0; domain_size.is_pos() && i < get_array_arity(s); ++i) {
-                sort * d = get_array_domain(s, i);
-                if (m.is_uninterp(d) || d->is_infinite() || d->is_very_big())
-                    domain_size = rational::zero();
-                else
-                    domain_size *= rational(d->get_num_elements().size(), rational::ui64());
-            }
-            if (domain_size.is_pos() && domain_size == rational(sel_set->size()))
+            unsigned domain_size = 0;
+            if (array_util::has_small_domain(s, domain_size) && domain_size == sel_set->size())
                 result->set_covered_domain(sel_set->size());
         }
         if (sel_set != nullptr) {
