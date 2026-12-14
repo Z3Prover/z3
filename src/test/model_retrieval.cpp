@@ -20,6 +20,7 @@ Copyright (c) 2015 Microsoft Corporation
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 static char const* array_datatypes = R"(
 (define-sort InoxSet (T) (Array T Bool))
@@ -124,11 +125,230 @@ static void test_irrelevant_datatype_value() {
     ENSURE(md);
 }
 
+namespace {
+    // Sets a global parameter for the duration of the scope and restores the previous value.
+    class scoped_global_option {
+        std::string m_id;
+        std::string m_old;
+        bool m_had = false;
+    public:
+        scoped_global_option(char const* id, char const* value) : m_id(id) {
+            Z3_string v = nullptr;
+            m_had = Z3_global_param_get(id, &v);
+            if (m_had && v)
+                m_old = v;
+            Z3_global_param_set(id, value);
+        }
+        ~scoped_global_option() {
+            if (m_had)
+                Z3_global_param_set(m_id.c_str(), m_old.c_str());
+        }
+    };
+}
+
+// Issue #12071. The values of a model are built in the order of their dependencies.
+// The dependencies can have a cycle: the else value of an array is the value of the
+// constant array that it is connected to by stores, and that can be the datatype value
+// that contains the array; a fresh value waits for the values of its sort, and one of
+// them can be built from it. mk_values read the value of a dependency that was not built.
+static void test_array_default_in_datatype() {
+    scoped_global_option rlimit("rlimit", "20000000");
+    scoped_global_option validate("model_validate", "true");
+    auto mk_context = []() {
+        Z3_config cfg = Z3_mk_config();
+        Z3_context ctx = Z3_mk_context(cfg);
+        Z3_del_config(cfg);
+        Z3_set_error_handler(ctx, nullptr);
+        return ctx;
+    };
+    auto eval = [&](std::string const& input) {
+        Z3_context ctx = mk_context();
+        std::string response = Z3_eval_smtlib2_string(ctx, input.c_str());
+        Z3_del_context(ctx);
+        return response;
+    };
+    auto check = [&](std::string const& input, std::string const& expected) {
+        std::string response = eval(input);
+        if (response != expected)
+            std::cout << input << "\nexpected:\n" << expected << "\nresponse:\n" << response << "\n";
+        ENSURE(response == expected);
+    };
+    // The input of the issue: the stores overwrite both indices, the value of the constant
+    // array is not a value of the array. The assertion is evaluated in the model.
+    // With (push) the model is built on request, after (check-sat).
+    std::string issue =
+        "(declare-datatype T ((leaf) (node (c (Seq (Array Bool T))))))\n"
+        "(declare-const t T)\n";
+    std::string issue_eq =
+        "(= t (node (seq.unit (store (store ((as const (Array Bool T)) t) false leaf) true leaf))))";
+    for (char const* push : { "", "(push)\n" })
+        check(issue + push + "(assert " + issue_eq + ")\n"
+              "(check-sat)\n(eval " + issue_eq + ")\n(eval ((_ is node) t))\n",
+              "sat\ntrue\ntrue\n");
+    // one index is left: t would contain itself
+    check(issue +
+          "(assert (= t (node (seq.unit (store ((as const (Array Bool T)) t) false leaf)))))\n"
+          "(check-sat)\n", "unsat\n");
+
+    // every index of a finite index sort is overwritten
+    struct domain { char const* sort; std::vector<char const*> indices; };
+    domain domains[] = {
+        { "Bool", { "true", "false" } },
+        { "(_ BitVec 1)", { "#b0", "#b1" } },
+        { "(_ BitVec 2)", { "#b00", "#b01", "#b10", "#b11" } },
+        { "E", { "e1", "e2", "e3" } },
+        { "U", { "u1" } }
+    };
+    for (auto const& d : domains) {
+        std::string decls =
+            "(declare-datatype E ((e1) (e2) (e3)))\n"
+            "(declare-datatype U ((u1)))\n"
+            "(declare-datatype T ((leaf) (node (c (Array " + std::string(d.sort) + " T)))))\n"
+            "(declare-const t T)\n";
+        std::string a = "((as const (Array " + std::string(d.sort) + " T)) t)";
+        // no store: t is a value of the array
+        check(decls + "(assert (= t (node " + a + ")))\n(check-sat)\n", "unsat\n");
+        for (char const* i : d.indices)
+            a = "(store " + a + " " + i + " leaf)";
+        std::string eq = "(= t (node " + a + "))";
+        for (char const* push : { "", "(push)\n" })
+            check(decls + push + "(assert " + eq + ")\n"
+                  "(check-sat)\n(eval " + eq + ")\n(eval ((_ is node) t))\n",
+                  "sat\ntrue\ntrue\n");
+    }
+    // the indices are not values, incremental use
+    check("(declare-datatype T ((leaf) (node (c (Array Bool T)))))\n"
+          "(declare-const t T)\n(declare-const i Bool)\n(declare-const j Bool)\n"
+          "(assert (= t (node (store (store ((as const (Array Bool T)) t) i leaf) j leaf))))\n"
+          "(check-sat)\n(eval (= i j))\n"
+          "(push)\n(assert (= i j))\n(check-sat)\n(pop)\n"
+          "(check-sat)\n(eval (= i j))\n",
+          "sat\nfalse\nunsat\nsat\nfalse\n");
+    // mutually recursive datatypes, arrays below sequences and tuples
+    check("(declare-datatype P (par (A B) ((mkp (fst A) (snd B)))))\n"
+          "(declare-datatypes ((A 0) (B 0))\n"
+          " (((al) (an (af (P Int (Array Bool B))))) ((bl) (bn (bf (Seq A))))))\n"
+          "(declare-const a A)\n(declare-const b B)\n"
+          "(declare-const x (Array Bool B))\n"
+          "(assert (= b (bn (seq.unit a))))\n"
+          "(assert (= a (an (mkp 1 x))))\n"
+          "(push)\n"
+          "(assert (= x (store (store ((as const (Array Bool B)) b) true bl) false bl)))\n"
+          "(check-sat)\n"
+          "(eval (= x (store (store ((as const (Array Bool B)) b) true bl) false bl)))\n"
+          "(pop)\n"
+          "(assert (= x (store (store ((as const (Array Bool B)) b) false bl) true (bn (as seq.empty (Seq A))))))\n"
+          "(check-sat)\n"
+          "(eval (= x (store (store ((as const (Array Bool B)) b) false bl) true (bn (as seq.empty (Seq A))))))\n",
+          "sat\ntrue\nsat\ntrue\n");
+    // the stores are above the array n: both values of n are overwritten to give the constant array
+    check("(declare-datatype T ((leaf) (node (c (Array Bool T)))))\n"
+          "(declare-const t T)\n(declare-const n (Array Bool T))\n(declare-const x T)\n(declare-const y T)\n"
+          "(push)\n"
+          "(assert (= t (node n)))\n"
+          "(assert (= ((as const (Array Bool T)) t) (store (store n true x) false y)))\n"
+          "(check-sat)\n(eval (and (= x t) (= y t) ((_ is node) t)))\n",
+          "sat\ntrue\n");
+    // The array below t0 gets a fresh value for its other indices. A fresh value is built
+    // after the values of its sort, and one of them is the constant array that is built from t0.
+    for (char const* index : { "Bool", "Int" }) {
+        std::string i(index);
+        std::string eq = "(= t0 (node ((as const (Array " + i + " (Array " + i + " T))) ((as const (Array " + i + " T)) t0))))";
+        check("(declare-datatype T ((leaf) (node (c (Array " + i + " (Array " + i + " T))))))\n"
+              "(declare-const t0 T)\n(declare-const t1 T)\n"
+              "(assert ((_ is node) t1))\n"
+              "(push)\n"
+              "(assert (not " + eq + "))\n"
+              "(check-sat)\n(eval " + eq + ")\n",
+              "sat\nfalse\n");
+    }
+    // An array that depends on a fresh value, which waits for a value that is built from the array.
+    // No value depends on a value that is being built: mk_values takes some value for the fresh
+    // value, as before, and the order of the values is not changed.
+    check("(declare-datatype T ((leaf) (node (c (Array (_ BitVec 1) (Array Bool T)))) (node2 (l T) (r T))))\n"
+          "(declare-const t1 T)\n(declare-const t2 T)\n(declare-const i (_ BitVec 1))\n"
+          "(declare-fun g (Bool) T)\n"
+          "(push)\n"
+          "(assert (= t1 (node (store (store (c t2) i (_ as-array g)) i (_ as-array g)))))\n"
+          "(check-sat)\n",
+          "sat\n");
+    // Both kinds of cycles: the array of t2 is built from t2, and t0 and t1 get fresh values.
+    // After the first cycle is broken the order is computed again, and then a dependency
+    // on a fresh value that is being built is broken as well: t1 gets a fresh value, not
+    // some value of the sort. The constructor node2 gives the sort enough values.
+    {
+        std::string diseq = "(and (not (= t1 t0)) (not (= t1 leaf)) (not (= t0 leaf)))";
+        std::string eq = "(= t2 (node (seq.++ (seq.unit (store (store ((as const (Array Bool T)) t2) true leaf) false t1))"
+                         " (seq.unit ((as const (Array Bool T)) leaf)))))";
+        check("(declare-datatype T ((leaf) (node (c (Seq (Array Bool T)))) (node2 (l T) (r T))))\n"
+              "(declare-const t0 T)\n(declare-const t1 T)\n(declare-const t2 T)\n"
+              "(assert " + diseq + ")\n(assert " + eq + ")\n"
+              "(check-sat)\n(eval " + diseq + ")\n(eval " + eq + ")\n",
+              "sat\ntrue\ntrue\n");
+    }
+    // A cycle that is left. Two of the four indices are overwritten, so t is a value of the
+    // array and the input has no model; the datatype solver does not exclude that yet.
+    // Model construction fails with an error instead of a read of a missing value,
+    // and the context can be used afterwards.
+    {
+        std::string decls =
+            "(declare-datatype T ((leaf) (node (c (Seq (Array (_ BitVec 2) T))))))\n"
+            "(declare-const t T)\n";
+        std::string eq =
+            "(assert (= t (node (seq.unit (store (store ((as const (Array (_ BitVec 2) T)) t) #b00 leaf) #b01 leaf)))))\n";
+        char const* error = "model construction failed: a value depends on itself";
+        // without scopes the answer is unknown
+        check(decls + eq + "(check-sat)\n(get-info :reason-unknown)\n",
+              std::string("unknown\n(:reason-unknown \"") + error + "\")\n");
+        // An uninterpreted index sort. There is a model, where the sort has one element;
+        // model construction does not look for it.
+        check("(declare-sort U 0)\n"
+              "(declare-datatype T ((leaf) (node (c (Array U T)))))\n"
+              "(declare-const t T)\n(declare-const u U)\n"
+              "(assert (= t (node (store ((as const (Array U T)) t) u leaf))))\n"
+              "(check-sat)\n(get-info :reason-unknown)\n",
+              std::string("unknown\n(:reason-unknown \"") + error + "\")\n");
+        // with scopes the model is built on request
+        Z3_context ctx = mk_context();
+        std::string response = Z3_eval_smtlib2_string(ctx, (decls + "(push)\n" + eq + "(check-sat)\n(get-model)\n").c_str());
+        if (response.find(error) == std::string::npos)
+            std::cout << "response:\n" << response << "\n";
+        ENSURE(response.find(error) != std::string::npos);
+        ENSURE(response.find("define-fun") == std::string::npos);
+        response = Z3_eval_smtlib2_string(ctx,
+            "(pop)\n(assert (= t leaf))\n(check-sat)\n(get-value (t))\n"
+            "(push)\n(assert (not (= t leaf)))\n(check-sat)\n(pop)\n"
+            "(check-sat)\n(get-value (t))\n");
+        if (response != "sat\n((t leaf))\nunsat\nsat\n((t leaf))\n")
+            std::cout << "response:\n" << response << "\n";
+        ENSURE(response == "sat\n((t leaf))\nunsat\nsat\n((t leaf))\n");
+        Z3_del_context(ctx);
+    }
+    // The new core builds the values in the order of their dependencies too, and it
+    // read the value of a dependency that was not built. It fails with the same error.
+    {
+        scoped_global_option euf("sat.euf", "true");
+        char const* unknown = "unknown\n(:reason-unknown \"model construction failed: a value depends on itself\")\n";
+        check("(declare-datatype T ((leaf) (node (c (Array Bool (Array Bool T))))))\n"
+              "(declare-const t T)\n"
+              "(define-fun k ((x T)) (Array Bool T) ((as const (Array Bool T)) x))\n"
+              "(assert (= t (node (store ((as const (Array Bool (Array Bool T))) (k t)) false (k leaf)))))\n"
+              "(check-sat)\n(get-info :reason-unknown)\n", unknown);
+        check("(declare-datatype T ((leaf) (node (c (Array Int (Array Bool T))))))\n"
+              "(declare-const t0 T)\n(declare-const t1 T)\n(declare-const b Bool)\n(declare-const i Int)\n"
+              "(assert (or (= t0 (node (c t0))) (= t0 (node (store ((as const (Array Int (Array Bool T)))"
+              " (store (store ((as const (Array Bool T)) t0) b t0) b t0)) i ((as const (Array Bool T)) t0))))))\n"
+              "(assert (not (= t1 t0)))\n"
+              "(check-sat)\n(get-info :reason-unknown)\n", unknown);
+    }
+}
+
 void tst_model_retrieval()
 {          
     memory::initialize(0);
     test_array_datatype_model();
     test_irrelevant_datatype_value();
+    test_array_default_in_datatype();
     smt_params params;
     params.m_model = true;
 
