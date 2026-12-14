@@ -762,8 +762,40 @@ ARRAY_CONTROLS = {
     7214: ("array_wrong_store_equality", 1),
     7215: ("array_wrong_ite_condition", 1),
 }
+PSEUDO_BOOLEAN_CONTROLS = {
+    7900: ("pb_true_argument", 0),
+    7901: ("pb_wrong_literal", 1),
+    7902: ("pb_signed_coefficients", 0),
+    7903: ("pb_cardinality_direction", 0),
+    7904: ("pb_zero_equality", 0),
+    7905: ("pb_duplicate_atom", 0),
+    7906: ("pb_complementary_literal", 0),
+    7907: ("pb_missing_coefficient", 1),
+    7908: ("pb_wrong_advertised_root", 4294967295),
+    7909: ("pb_disconnected_transitivity", 4294967295),
+    7910: ("pb_shared_pending_occurrences", 2),
+    7911: ("pb_fourth_atom", 1),
+    7912: ("pb_coefficient_bound", 1),
+    7913: ("pb_threshold_bound", 1),
+    7914: ("pb_negative_coefficient_bound", 1),
+    7915: ("pb_excess_coefficient", 1),
+    7916: ("pb_missing_parameters", 1),
+    7917: ("pb_unknown_tag", 1),
+    7918: ("pb_spoofed_operator", 1),
+    7919: ("pb_wrong_domain", 1),
+    7920: ("pb_wrong_range", 1),
+    7921: ("pb_unbound_variable", 1),
+    7922: ("pb_term_bound", 1),
+    7923: ("pb_expression_budget", 1),
+    7924: ("pb_three_atom_equivalence", 0),
+    7925: ("pb_three_atom_counterexample", 1),
+    7926: ("pb_zero_false_arguments", 0),
+    7927: ("pb_coefficient_capping", 0),
+    7928: ("pb_wrong_threshold_reduction", 1),
+}
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
-                   "bit-vector": range(287, 549), "array": range(549, 582)}
+                   "bit-vector": range(287, 549), "array": range(549, 582),
+                   "pseudo-Boolean": range(1092, 1113)}
 add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -1016,6 +1048,7 @@ def prepare(args):
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/pb/Z3.PseudoBoolean.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
             "theories/seq/Z3.Seq.WindowDispatch.fst",
             "theories/seq/Z3.Seq.GroundDispatch.fst"])))
@@ -1140,7 +1173,8 @@ def pulse(args):
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
                        "bit-vector": "ArenaBvAcceptanceTests",
-                       "array": "ArenaArrayTests"}.get(family, "ArenaControls")
+                       "array": "ArenaArrayTests",
+                       "pseudo-Boolean": "ArenaPseudoBooleanTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -1220,7 +1254,8 @@ def pulse(args):
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS,
-                           "array": ARRAY_CONTROLS}.get(family, CONTROLS)
+                           "array": ARRAY_CONTROLS,
+                           "pseudo-Boolean": PSEUDO_BOOLEAN_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
@@ -1367,6 +1402,16 @@ def update_scoped(args):
                   "laws. The checker bounds each endpoint to 128 expression nodes. Opaque "
                   "map/as-array operators, other carriers, malformed declarations and "
                   "unsupported signatures remain pending; structural/root checks are unchanged.", ""]
+    if any(entry["replay"]["replay_scope"] == "pseudo-Boolean" for entry in mixed["scoped_replays"]):
+        notes += ["Pseudo-Boolean replay carries plugin-derived inequality/equality tags and exact "
+                  "integer bounds and coefficients, including implicit unit cardinality weights. "
+                  "The checker proves equality of signed mathematical sum predicates for every "
+                  "valuation of at most three Boolean atoms, independently checks atom coverage, "
+                  "and preserves native proof-DAG structural/root checks. Each endpoint has at most "
+                  "128 nodes, each constraint at most eight terms, and coefficients/bounds have "
+                  "magnitude at most 128. Unsupported signatures, nonintegral transport and malformed "
+                  "parameters remain pending. This is exhaustive semantics, not sampled PB predicates, "
+                  "rewrite-law axioms or fresh SMT solving.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -1929,7 +1974,8 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array",
+                                                       "pseudo-Boolean"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

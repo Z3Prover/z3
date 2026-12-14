@@ -267,6 +267,10 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     family = "finite-field"
     row_numbers = set(range(1078, 1091))
 
+class PseudoBooleanScopedAcceptance(ScopedAcceptance):
+    family = "pseudo-Boolean"
+    row_numbers = {*range(1092, 1101), 1102}
+
 
 class FiniteSetExtendedScopedAcceptance(ScopedAcceptance):
     row_numbers = {1048, 1056, 1060, 1061, 1062, 1063, 1064, 1065, 1066, 1068}

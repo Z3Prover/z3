@@ -293,6 +293,18 @@ metadata. If line endings differ, format only byte-different inputs to their
 staged form, preserve the old receipt, and replay the selected cone again;
 never rewrite measured hashes to pretend the old bytes were verified.
 
+Pseudo-Boolean acceptance uses `--acceptance-family pseudo-Boolean`,
+`ArenaPseudoBooleanTests` and rows 1092-1112. The first ten conversions are
+1092-1100 and 1102; do not relabel the rational-coefficient row 1101.
+Native transport derives LE/GE/EQ tags and exact integer parameters from the
+PB plugin, including implicit unit cardinality weights. The semantic checker
+enumerates every valuation of three Boolean atoms and independently checks
+coverage, types, coefficient arity, eight-term/magnitude-128 limits and
+128-node endpoints. Retain all 29 controls, including malformed parameters,
+unsupported signatures, roots and repeated pending leaves. Split environment,
+lookup and Boolean-cube proofs; the cube uses zero unfolding fuel and verifies
+in 25ms. No producer regeneration is needed for this separate AST dispatcher.
+
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
 Count only prior PARTIAL rows that reach actual ACCEPT 0. Its semantic checker

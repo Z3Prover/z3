@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena1-merge-fdf185848: 605 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Producer 2026-12-14T21:20:49.766920+00:00; F* replay 2026-12-14T20:27:48.283849+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">accept-pb-pb1-10: 615 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped pseudo-Boolean replay 2026-12-14T22:26:07.012318+00:00; other rows retained from 2026-12-14T20:27:48.283849+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 247 (+0/-0) full, 66 (+2/-0) partial | Checker ACCEPT: 605 (+32/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 247 (+0/-0) full, 66 (+0/-0) partial | Checker ACCEPT: 615 (+10/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -26,7 +26,7 @@
 <text x="1117" y="407" font-size="15">Finite fields</text>
 <text x="1117" y="426" font-size="12" fill="#94a3b8">F* 14/14 matching rules checked</text>
 <text x="22" y="627" font-size="15">Pseudo-Booleans / cardinality const...</text>
-<text x="22" y="646" font-size="12" fill="#94a3b8">F* 0/21 matching rules checked</text>
+<text x="22" y="646" font-size="12" fill="#94a3b8">F* 10/21 matching rules checked</text>
 <text x="387" y="627" font-size="15">Datatypes</text>
 <text x="387" y="646" font-size="12" fill="#94a3b8">F* 0/11 matching rules checked</text>
 <text x="752" y="627" font-size="15">Finite domains and recursive functi...</text>
@@ -8635,85 +8635,67 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="1315.48" y="516.1999999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1092"><title>Row 1092: Remove true arguments and adjust the bound by their coefficients
-F*: PARTIAL; producer: partial; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M200.53 742.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="205.53" cy="747.0" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M200.53 737.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M200.53 737.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="197.93" y="739.4" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="197.93" y="739.4" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1093"><title>Row 1093: Remove false arguments / zero coefficients
-F*: PARTIAL; producer: partial; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M187.93 745.36l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="192.93" cy="750.36" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M187.93 740.86a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M187.93 740.86a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="185.33" y="742.76" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="185.33" y="742.76" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1094"><title>Row 1094: Decide tautological/infeasible constraints from coefficient-sum intervals
-F*: PARTIAL; producer: partial; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M196.08 735.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="201.08" cy="740.61" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M196.08 731.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M196.08 731.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="193.48000000000002" y="733.01" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="193.48000000000002" y="733.01" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1095"><title>Row 1095: A singleton weighted constraint becomes true/false/literal/negated literal
-F*: PARTIAL; producer: partial; pending: 1
-Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M203.91 748.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="208.91" cy="753.03" r="1" fill="#fb923c"/>
+F*: ACCEPT; producer: partial; pending: 0
+Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M203.91 743.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M203.91 743.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="201.31" y="745.43" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="201.31" y="745.43" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1096"><title>Row 1096: Rebuild adjusted residual constraint after removing constants
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M178.65 740.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="183.65" cy="745.5" r="1" fill="#fb923c"/>
 <path d="M178.65 736.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M178.65 736.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="176.05" y="737.9" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="176.05" y="737.9" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1097"><title>Row 1097: Normalize `&lt;=` to negated coefficients and `&gt;=`
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M210.49 736.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="215.49" cy="741.89" r="1" fill="#fb923c"/>
 <path d="M210.49 732.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M210.49 732.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="207.89000000000001" y="734.29" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="207.89000000000001" y="734.29" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1098"><title>Row 1098: `c*not(p)` moved into the bound and a signed coefficient of `p`
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M189.82 752.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="194.82" cy="757.0" r="1" fill="#fb923c"/>
 <path d="M189.82 747.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M189.82 747.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="187.22" y="749.4" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="187.22" y="749.4" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1099"><title>Row 1099: Sort and combine repeated/complementary literals
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M185.12 732.13l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="190.12" cy="737.13" r="1" fill="#fb923c"/>
 <path d="M185.12 727.63a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M185.12 727.63a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="182.52" y="729.53" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="182.52" y="729.53" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1100"><title>Row 1100: Convert negative coefficients into positive coefficients on negated literals
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M216.43 746.06l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="221.43" cy="751.06" r="1" fill="#fb923c"/>
 <path d="M216.43 741.56a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M216.43 741.56a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="213.83" y="743.4599999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="213.83" y="743.4599999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1101"><title>Row 1101: Clear rational coefficient denominators
 F*: PARTIAL; producer: partial; pending: 1
@@ -8725,13 +8707,11 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <rect x="170.1" y="744.17" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1102"><title>Row 1102: Cap positive inequality coefficients at the bound
-F*: PARTIAL; producer: partial; pending: 1
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M205.75 730.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="210.75" cy="735.09" r="1" fill="#fb923c"/>
 <path d="M205.75 725.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M205.75 725.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<rect x="203.15" y="727.49" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<rect x="203.15" y="727.49" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1103"><title>Row 1103: Tight bound equal to coefficient sum: normalize coefficients to one
 F*: PARTIAL; producer: none; pending: 1

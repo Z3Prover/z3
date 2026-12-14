@@ -11,6 +11,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
 #include "ast/ff_decl_plugin.h"
+#include "ast/pb_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
@@ -90,9 +91,10 @@ struct exporter {
     array_util arrays;
     finite_set_util sets;
     ff_util fields;
+    pb_util pb;
     seq_util seq;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), pb(m), seq(m) {}
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
@@ -136,6 +138,26 @@ struct exporter {
             }
         }
         rational n;
+        if (d->get_family_id() == pb.get_family_id()) {
+            unsigned result;
+            switch (k) {
+            case OP_AT_MOST_K: case OP_PB_LE: result = 550; break;
+            case OP_AT_LEAST_K: case OP_PB_GE: result = 551; break;
+            case OP_PB_EQ: result = 552; break;
+            default: return 0;
+            }
+            if (!m.is_bool(a) ||
+                d->get_num_parameters() != ((k == OP_AT_MOST_K || k == OP_AT_LEAST_K) ? 1 : a->get_num_args() + 1))
+                return 0;
+            for (expr* arg : *a)
+                if (!m.is_bool(arg)) return 0;
+            for (unsigned i = 0; i <= a->get_num_args(); ++i) {
+                rational value = i == 0 ? pb.get_k(a) : pb.get_coeff(a, i - 1);
+                if (!value.is_int()) { params.clear(); return 0; }
+                params.push_back(value.to_string());
+            }
+            return result;
+        }
         if (arith.is_numeral(a, n)) {
             params = {numerator(n).to_string(), denominator(n).to_string()};
             return 22;

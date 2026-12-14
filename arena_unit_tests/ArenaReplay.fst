@@ -18,6 +18,7 @@ module Sets = Z3.FiniteSet.RewriteDispatch
 module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module Fields = Z3.FiniteField.RewriteDispatch
 module Arrays = Z3.Array.RewriteDispatch
+module PseudoBoolean = Z3.PseudoBoolean.RewriteDispatch
 module Field = Z3.FiniteField.Soundness
 module Sequence = Z3.Seq.RewriteDispatch
 module ScalarSequence = Z3.Seq.ScalarDispatch
@@ -37,7 +38,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
      Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
-     Arrays.check a b then 0
+     Arrays.check a b || PseudoBoolean.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
     match K.check_node empty_schema [] node with
