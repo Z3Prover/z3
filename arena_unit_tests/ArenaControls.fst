@@ -35,6 +35,7 @@ module ScalarSequence = ArenaSequenceScalarTests
 module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
 module Field = ArenaFiniteFieldTermTests
+module Arrays = ArenaArrayTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -56,7 +57,9 @@ fn run (index:I.t)
   returns result:I.t
   ensures emp
 {
-  if (I.v index >= 12000 && I.v index < 12210) {
+  if (I.v index >= 13000 && I.v index < 13203) {
+    Arrays.run index
+  } else if (I.v index >= 12000 && I.v index < 12210) {
     BVAcceptance.run index
   } else if (I.v index >= 9500 && I.v index < 9512) {
     Field.run index

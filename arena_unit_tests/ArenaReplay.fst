@@ -12,6 +12,7 @@ module I = FStar.UInt32
 module A = Z3.Arith.RewriteDispatch
 module B = Z3.Bv.RewriteDispatch
 module ScopedConcat = Z3.Bv.ScopedConcat
+module Arrays = Z3.Array.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
@@ -28,7 +29,7 @@ let empty_schema : S.checked_schema =
   s
 
 let leaf_pending_in (scope:list sort) (a b:expr) : nat =
-  if ScopedConcat.check scope a b ||
+  if ScopedConcat.check scope a b || Arrays.check a b ||
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || Sets.check a b || Fields.check a b ||

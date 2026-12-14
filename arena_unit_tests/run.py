@@ -680,6 +680,7 @@ FINITE_FIELD_CONTROLS = {
     7124: ("finite_field_canonical_bitsum_weights", 0),
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "array": range(549, 582),
                    "bit-vector": range(287, 549)}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
@@ -698,6 +699,14 @@ CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in 
 CONTROLS.update({12000 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
 CONTROLS.update({12100 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
 CONTROLS.update({12200 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
+ARRAY_CONTROLS = {
+    **{13000 + i: (f"array_primitive_accept_{i}", 0) for i in range(26)},
+    **{13100 + i: (f"array_primitive_reject_{i}", 1) for i in range(22)},
+    13200: ("array_wrong_advertised_root", 4294967295),
+    13201: ("array_disconnected_transitivity", 4294967295),
+    13202: ("array_shared_pending_occurrences", 2),
+}
+CONTROLS.update(ARRAY_CONTROLS)
 BITVECTOR_CONTROLS = {
     index: control for index, control in CONTROLS.items()
     if 2600 <= index < 2690 or 2700 <= index < 2724
@@ -930,6 +939,8 @@ def prepare(args):
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
             "theories/bv/Z3.Bv.ScopedConcat.fst",
+            "theories/array/Z3.Array.RewriteDispatch.fst",
+            "theories/seq/Z3.Seq.TraversalDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
@@ -1052,6 +1063,7 @@ def pulse(args):
                  "      ArenaReplay.check p a b", "    }"]
     controls_module = {"finite-set": "ArenaFiniteSetTests",
                        "finite-field": "ArenaFiniteFieldTests",
+                       "array": "ArenaArrayTests",
                        "bit-vector": "ArenaBvAcceptanceTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
@@ -1066,6 +1078,7 @@ def pulse(args):
     start = time.perf_counter()
     checks = [
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaArrayTests.fst", "array-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
         (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
@@ -1129,6 +1142,7 @@ def pulse(args):
     controls = []
     controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
                            "finite-field": FINITE_FIELD_CONTROLS,
+                           "array": ARRAY_CONTROLS,
                            "bit-vector": BITVECTOR_CONTROLS}.get(family, CONTROLS)
     for index, (name, expected) in controls_for_family.items():
         result = run(index)
@@ -1259,6 +1273,14 @@ def update_scoped(args):
                   "wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, "
                   "malformed advertised roots, disconnected transitivity and repeated pending "
                   "leaf occurrences. Other theories retain their dated measurements.", ""]
+    if any(entry["replay"]["replay_scope"] == "array" for entry in mixed["scoped_replays"]):
+        notes += ["Array scoped replay checks one-dimensional Int-indexed, Int-valued arrays "
+                  "with concrete primitive select/store/constant, Int equality, array extensional "
+                  "equality and integer ITE semantics. Opaque terms have arbitrary interpretations; "
+                  "no rewrite-law axiom or fresh satisfiability query is used. Strict declarations, "
+                  "a combined 512-node budget and a 64-store shadow-search limit fail closed. "
+                  "Other element/index sorts and broader array operations remain outside this engine. "
+                  "Producer certification flags and unrelated replay measurements are preserved.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
@@ -1821,7 +1843,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector", "array"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

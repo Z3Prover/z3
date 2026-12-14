@@ -257,6 +257,11 @@ class FiniteFieldScopedAcceptance(ScopedAcceptance):
     row_numbers = set(range(1078, 1091))
 
 
+class ArrayScopedAcceptance(ScopedAcceptance):
+    family = "array"
+    row_numbers = set(range(549, 555)) | set(range(558, 563)) | {574, 575}
+
+
 class BvScopedAcceptance(ScopedAcceptance):
     family = "bit-vector"
     row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
