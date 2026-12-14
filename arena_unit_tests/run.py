@@ -480,6 +480,19 @@ CONTROLS.update({
     9069: ("consecutive_real_successor_refusal", 1),
     9070: ("consecutive_real_predecessor_refusal", 1),
     9071: ("consecutive_parameterized_offset_refusal", 1),
+    9080: ("product_sign_integer", 0),
+    9081: ("product_sign_factor_permutation", 0),
+    9082: ("product_sign_integer_factoring", 0),
+    9083: ("product_sign_real", 0),
+    9084: ("product_sign_real_factoring", 0),
+    9085: ("product_sign_strict_bound_refusal", 1),
+    9086: ("product_sign_nonzero_bound_refusal", 1),
+    9087: ("product_sign_equal_signs_refusal", 1),
+    9088: ("product_sign_missing_zero_refusal", 1),
+    9089: ("product_sign_changed_factor_refusal", 1),
+    9090: ("product_sign_parameterized_negation_refusal", 1),
+    9091: ("product_sign_parameterized_comparison_refusal", 1),
+    9092: ("product_sign_zero_conjunction_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})

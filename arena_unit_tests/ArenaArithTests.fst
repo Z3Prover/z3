@@ -365,3 +365,42 @@ let lemma_zero_and_consecutive_cases () : Lemma True =
   assert_norm (L.for_all (fun index -> let a, b = consecutive_pair index in checked a b) [0; 1; 2; 3]);
   assert_norm (L.for_all (fun index -> let a, b = consecutive_pair index in not (checked a b))
     [4; 5; 6; 7; 8; 9; 10; 11])
+
+let product_sign_pair (variant:nat) : expr & expr =
+  let s = if variant = 3 || variant = 4 then A.real_s else A.int_s in
+  let x, y, z = atom s "x", atom s "y", atom s "z" in
+  let c = num s 0 in
+  let ge a = comparison ">=" op_arith_ge a c in
+  let zero a = R.mk_eq_expr a c in
+  let disjoin a b = app bool_sort "or" op_or [a; b] in
+  let factors = variant = 2 || variant = 4 in
+  let second = if factors then add s [z; y] else y in
+  let signs = R.mk_eq_expr (ge x) (ge second) in
+  let different = R.mk_not_expr signs in
+  let zeros = disjoin (zero x) (zero second) in
+  let target = disjoin different zeros in
+  let product = mul s [x; second] in
+  let source = if factors then add s [mul s [x; y]; mul s [x; z]]
+               else if variant = 1 then mul s [y; x] else product in
+  let bound = comparison "<=" op_arith_le source c in
+  match variant with
+  | 0 | 1 | 2 | 3 | 4 -> bound, target
+  | 5 -> comparison "<" op_arith_lt source c, target
+  | 6 -> comparison "<=" op_arith_le source (num s (-1)), target
+  | 7 -> bound, disjoin signs zeros
+  | 8 -> bound, different
+  | 9 -> comparison "<=" op_arith_le (mul s [x; x]) c, target
+  | 10 ->
+    let bad = App { R.not_decl with int_params = [1] } [signs] in
+    bound, disjoin bad zeros
+  | 11 ->
+    let bad = App { decl_name = ">="; domain = [s; s]; range = bool_sort;
+                    interp = Some op_arith_ge; int_params = [1] } [x; c] in
+    bound, disjoin (R.mk_not_expr (R.mk_eq_expr bad (ge y))) zeros
+  | _ -> bound, disjoin different (app bool_sort "and" op_and [zero x; zero y])
+
+let lemma_product_sign_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = product_sign_pair index in checked a b)
+    [0; 1; 2; 3; 4]);
+  assert_norm (L.for_all (fun index -> let a, b = product_sign_pair index in not (checked a b))
+    [5; 6; 7; 8; 9; 10; 11; 12])
