@@ -21,6 +21,7 @@ module PC = ArenaBvPowerContextTests
 module SP = ArenaBvShiftProductTests
 module SC = ArenaBvShiftComposeTests
 module OO = ArenaBvOffsetOrderTests
+module CV = ArenaBvConversionTests
 module A = ArenaArithTests
 module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
@@ -1457,20 +1458,47 @@ fn run (index:I.t)
       let a, b = A.coercion_pair 3;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2365 -> {
+      let a, b = CV.positive_pair 22;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2366 -> {
+      let a, b = CV.positive_pair 23;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2367 -> {
+      let a, b = CV.negative_pair 13;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2368 -> {
+      let a, b = CV.positive_pair 24;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2369 -> {
+      let a, b = CV.negative_pair 14;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2370 -> {
+      let a, b = CV.negative_pair 15;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
-      if (I.v index >= 2400 && I.v index < 2424) {
+      if (I.v index >= 2330 && I.v index <= 2351) {
+        let a, b = CV.positive_pair (I.v index - 2330);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2352 && I.v index <= 2364) {
+        let a, b = CV.negative_pair (I.v index - 2352);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 2400 && I.v index < 2424) {
         let a, b = A.cast_pair (I.v index - 2400);
         ArenaReplay.check (Rewrite a b) a b
-      }
-      else if (I.v index >= 2500 && I.v index < 2518) {
+      } else if (I.v index >= 2500 && I.v index < 2518) {
         let a, b = A.bound_pair (I.v index - 2500);
         ArenaReplay.check (Rewrite a b) a b
-      }
-      else if (I.v index >= 2520 && I.v index < 2533) {
+      } else if (I.v index >= 2520 && I.v index < 2533) {
         let a, b = A.floor_predicate_pair (I.v index - 2520);
         ArenaReplay.check (Rewrite a b) a b
-      }
-      else if (I.v index >= 100000 && I.v index < 50431648) {
+      } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
         let a = code % 256;
         let b = (code / 256) % 256;

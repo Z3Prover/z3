@@ -358,6 +358,47 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2327: ("to_real_wrong_product_factor", 1),
             2328: ("to_real_uninterpreted_refusal", 1),
             2329: ("to_real_parameterized_refusal", 1),
+            2330: ("int_to_bv_numeral", 0),
+            2331: ("unsigned_conversion_roundtrip", 0),
+            2332: ("unsigned_conversion_narrowing", 0),
+            2333: ("unsigned_conversion_widening", 0),
+            2334: ("signed_conversion_narrowing", 0),
+            2335: ("signed_conversion_widening", 0),
+            2336: ("int_to_bv_addition", 0),
+            2337: ("int_to_bv_subtraction", 0),
+            2338: ("signed_to_integer_expansion", 0),
+            2339: ("unsigned_to_integer_numeral", 0),
+            2340: ("signed_to_integer_numeral", 0),
+            2341: ("unsigned_to_integer_concat", 0),
+            2342: ("unsigned_to_integer_constant_equality", 0),
+            2343: ("unsigned_to_integer_width_alignment", 0),
+            2344: ("negative_int_to_bit", 0),
+            2345: ("wide_integer_conversion", 0),
+            2346: ("wide_signed_conversion_narrowing", 0),
+            2347: ("sign_bit_conversion_widening", 0),
+            2348: ("unsigned_to_integer_upper_bound", 0),
+            2349: ("unsigned_to_integer_negative_bound", 0),
+            2350: ("int_to_bv_negation", 0),
+            2351: ("int_to_bv_scaled_product", 0),
+            2352: ("opaque_int_to_bv_refusal", 1),
+            2353: ("conversion_extra_parameter_refusal", 1),
+            2354: ("conversion_wrong_domain_refusal", 1),
+            2355: ("conversion_zero_width_refusal", 1),
+            2356: ("conversion_excess_width_refusal", 1),
+            2357: ("signed_conversion_zero_fill_refusal", 1),
+            2358: ("unsigned_conversion_sign_fill_refusal", 1),
+            2359: ("conversion_wrong_slice_refusal", 1),
+            2360: ("conversion_lost_narrow_overflow_refusal", 1),
+            2361: ("conversion_wrapped_integer_equality_refusal", 1),
+            2362: ("signed_unsigned_integer_confusion_refusal", 1),
+            2363: ("conversion_wrong_source_width_refusal", 1),
+            2364: ("signed_conversion_swapped_branches_refusal", 1),
+            2365: ("int_to_bv_nonlinear_product", 0),
+            2366: ("int_to_bv_nary_nonlinear_product", 0),
+            2367: ("int_to_bv_changed_factor_refusal", 1),
+            2368: ("unsigned_integer_equality_native_zero_extension", 0),
+            2369: ("unsigned_integer_equality_wrong_sign_extension_refusal", 1),
+            2370: ("unsigned_integer_equality_wrong_extension_width_refusal", 1),
             2400: ("floor_negative_rational", 0),
             2401: ("floor_wrong_negative_rounding", 1),
             2402: ("floor_integer_embedding", 0),
@@ -749,6 +790,7 @@ def pulse(args):
         (HERE / "ArenaBvShiftProductTests.fst", "bv-shift-product-verification.log", []),
         (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
         (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
+        (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
@@ -1171,6 +1213,20 @@ def progress_report(history):
               "fixtures check this fallback. Noncanonical declarations remain opaque. Fixtures exercise widths 1, 8, 13, "
               "65, and 256, empty/unary junctions, dropped OR operands, polarity and connector "
               "confusion, malformed metadata and argument sorts, and bit 64.", "",
+              "The conversion engine (`Z3.Bv.Conversion`) transports INT2BV, UBV2INT and "
+              "SBV2INT with one explicit word width. Exact integer forms and modular word "
+              "forms check numerals, signed/unsigned round trips, narrowing, widening, arithmetic "
+              "casts, signed conditional expansion, concat positional arithmetic, and unsigned "
+              "integer equalities and bounds. Equality alignment checks the native zero-extension "
+              "intermediate as well as concat lowering. Nonlinear and n-ary products have a "
+              "separate pointwise cast-homomorphism proof; other nonlinear terms remain opaque. "
+              "Soundness uses primitive operator meanings and typed integer/word/Boolean "
+              "reflection, never conversion-rewrite axioms. The 25 positive and 16 negative "
+              "fixtures include widths 1, 8, 65 and 66, negative and large integers, malformed "
+              "metadata, wrong sign fill, lost narrow overflow, wrapped integer equality and "
+              "changed product factors. Conversion proofs also pass with fresh solvers at "
+              "unscaled resource limit 10. The common 512-node, depth-64 and width-4096 "
+              "bounds remain fail-closed.", "",
               "**Next certification steps:** extend verified generated BV producers to remaining native "
               "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
               "For replay, extend modular-polynomial reasoning to nonlinear "

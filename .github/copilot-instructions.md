@@ -128,6 +128,14 @@ complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
 
+Datatype-only producer edits use `build_arena_pilot.py --datatype-only` under
+the same retained-provenance rules. Verify the private interface,
+implementation and tests as a complete dependency closure. Constructor field
+lists are unbounded by a fixed transport packet: reflect checked declaration
+signatures and selected-field links, and enforce native resource limits in
+field loops. Wrong-constructor accessors and unsafe multi-constructor update
+projections must retain fallback rather than inventing a selector value.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
