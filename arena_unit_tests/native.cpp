@@ -211,22 +211,31 @@ struct exporter {
             }
         }
         if (d->get_family_id() == seq.get_family_id()) {
-            if (k != OP_STRING_CONST && d->get_num_parameters() != 0) return 0;
+            if (k == OP_SEQ_EMPTY) {
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_ast() ||
+                    d->get_parameter(0).get_ast() != a->get_sort()) return 0;
+            }
+            else if (k != OP_STRING_CONST && d->get_num_parameters() != 0) return 0;
             switch (k) {
-            case OP_SEQ_EMPTY: return 200;
-            case OP_SEQ_TO_RE: return 201;
-            case OP_RE_EMPTY_SET: return 202;
-            case OP_RE_FULL_SEQ_SET: return 203;
-            case OP_RE_CONCAT: return 204;
-            case OP_RE_STAR: return 205;
-            case OP_RE_PLUS: return 206;
-            case OP_RE_OPTION: return 207;
-            case OP_RE_COMPLEMENT: return 208;
-            case OP_RE_UNION: return 209;
-            case OP_RE_INTERSECT: return 210;
-            case OP_RE_DIFF: return 211;
-            case OP_RE_XOR: return 212;
-            case OP_STRING_CONST: return seq.str.is_empty(a) ? 200 : 0;
+            case OP_SEQ_EMPTY: return 400;
+            case OP_SEQ_UNIT: return 12;
+            case OP_SEQ_CONCAT: return 413;
+            case OP_SEQ_LENGTH: return 414;
+            case OP_SEQ_EXTRACT: return 415;
+            case OP_SEQ_AT: return 416;
+            case OP_SEQ_TO_RE: return 401;
+            case OP_RE_EMPTY_SET: return 402;
+            case OP_RE_FULL_SEQ_SET: return 403;
+            case OP_RE_CONCAT: return 404;
+            case OP_RE_STAR: return 405;
+            case OP_RE_PLUS: return 406;
+            case OP_RE_OPTION: return 407;
+            case OP_RE_COMPLEMENT: return 408;
+            case OP_RE_UNION: return 409;
+            case OP_RE_INTERSECT: return 410;
+            case OP_RE_DIFF: return 411;
+            case OP_RE_XOR: return 412;
+            case OP_STRING_CONST: return seq.str.is_empty(a) ? 400 : 0;
             default: return 0;
             }
         }
@@ -254,7 +263,7 @@ struct exporter {
             for (expr* arg : *a) args.push_back(expr_name(arg));
             unsigned op = tag(a, params);
             std::string declaration_name = a->get_decl()->get_name().str();
-            if (op == 200) declaration_name = "seq.empty";
+            if (op == 400) declaration_name = "seq.empty";
             if (!op) declaration_name = "decl!" + std::to_string(a->get_decl()->get_id()) + ":" + declaration_name;
             value << "App { decl_name = " << quote(declaration_name) << "; domain = [";
             for (unsigned i = 0; i < a->get_num_args(); ++i) {

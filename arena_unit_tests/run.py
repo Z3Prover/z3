@@ -386,6 +386,9 @@ CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
 CONTROLS.update({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
+CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
+CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
 
 
 def sha256(path):
@@ -704,6 +707,7 @@ def pulse(args):
         (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
         (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
         (HERE / "ArenaSeqTests.fst", "seq-verification.log", []),
+        (HERE / "ArenaSequenceTests.fst", "sequence-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
