@@ -10,6 +10,7 @@ module B = Z3.Arena.Seq.Bounds
 module P = Z3.Arena.Seq.Predicates
 module C = Z3.Arena.Seq.Closures
 module Q = Z3.Seq.Semantics
+module J = Z3.Seq.Search
 
 (* Sequence/regex tags are 5/6; width carries the opaque sort identity. *)
 let same_sort (n s:node) = valid_id n && n.sort_tag = s.sort_tag && n.width = s.width
@@ -61,6 +62,31 @@ let compact_reduce (p:request)
   | Some n ->
     let r = { (failed ()) with rule = 400ul; kind = 302ul; number = n } in
     if compact_checked p r then r else failed ()
+  | None -> failed ()
+
+let search_value (p:request) : option I.t =
+  if p.source.op = 114ul && p.left.id = p.right.id then Some I.zero
+  else if p.source.op = 113ul && valid_id p.third && literal p.third &&
+          p.third.width = 0ul && p.source.arg2 = p.third.id then
+    if I.lt p.third.number I.zero then Some (-1l)
+    else if p.left.id = p.right.id then
+      Some (if p.third.number = I.zero then I.zero else -1l)
+    else if empty_seq p.right && U.lte p.right.parameters 1ul && p.third.number = I.zero
+    then Some I.zero else None
+  else None
+let search_checked (p:request) (r:plan) =
+  r.rule = 400ul && r.kind = 302ul && valid_id p.source &&
+  valid_id p.left && same_sort p.right p.left && p.left.sort_tag = 5ul &&
+  p.source.sort_tag = 1ul && p.source.width = 0ul && p.source.parameters = 0ul &&
+  p.source.arg0 = p.left.id && p.source.arg1 = p.right.id &&
+  ((p.source.op = 113ul && p.source.arity = 3ul) || binary p.source 114ul) &&
+  (match search_value p with Some n -> r.number = n | _ -> false)
+let search_reduce (p:request)
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ search_checked p r} =
+  match search_value p with
+  | Some n ->
+    let r = { (failed ()) with rule = 400ul; kind = 302ul; number = n } in
+    if search_checked p r then r else failed ()
   | None -> failed ()
 
 let checked (p:request) (r:plan) =
@@ -146,11 +172,13 @@ let candidate (p:request) : plan =
   else failed ()
 
 let reduce (p:request)
-  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/
+  : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r \/ compact_checked p r \/ search_checked p r \/
            B.checked p r \/ P.checked p r \/ C.checked p r} =
   let r = candidate p in
   if checked p r then r
   else let r = compact_reduce p in
+    if r.kind <> 0ul then r
+    else let r = search_reduce p in
     if r.kind <> 0ul then r
     else let r = B.reduce p in
     if r.kind <> 0ul then r
@@ -183,6 +211,13 @@ val lemma_length_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
 val lemma_compact_length_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
   : Lemma (requires compact_checked p r /\ faithful_compact p v)
           (ensures L.length (v p.left.id) = I.v r.number)
+
+let search_source (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot int =
+  if p.source.op = 113ul then J.semantic_index (v p.left.id) (v p.right.id) (I.v p.third.number)
+  else J.semantic_last (v p.left.id) (v p.right.id)
+val lemma_search_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
+  : Lemma (requires search_checked p r /\ (empty_seq p.right ==> v p.right.id == []))
+          (ensures search_source p v == I.v r.number)
 
 (* Membership at any fixed word; pointwise equality establishes language equality. *)
 let faithful_re (p:request) (v:U.t -> GTot bool) : GTot prop =
