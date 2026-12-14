@@ -434,9 +434,11 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`accept-finite-set-fs1-14`**: 14 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T14:50:21.105159+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -2898,19 +2900,19 @@ all historical replay cells, receipts and certified-unit-test ticks are retained
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Literal add/multiply/negation modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| Add/multiply associative flattening | ✓ | ✓ | partial | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
-| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — | N/A | — |
-| Multiply by zero = zero | ✓ | ✓ | partial | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| `-(-x) = x` | ✓ | ✓ | partial | — | PARTIAL 1; 0.079 | N/A | — | N/A | — | N/A | — |
-| `-x = (p-1)*x`, symbolic operand | ✓ | ✓ | partial | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
-| Sort symbolic factors and canonical monomials | ✓ | ✓ | partial | — | PARTIAL 1; 0.092 | N/A | — | N/A | — | N/A | — |
-| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | ✓ | partial | — | PARTIAL 1; 0.115 | N/A | — | N/A | — | N/A | — |
-| Distribute numeral scalars over sums while collecting terms | ✓ | ✓ | partial | — | PARTIAL 1; 0.153 | N/A | — | N/A | — | N/A | — |
-| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.095 | N/A | — | N/A | — | N/A | — |
-| Literal field equality | ✓ | ✓ | partial | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
-| Equality normalized by additive cancellation; constant residual decides truth | ✓ | ✓ | partial | — | PARTIAL 3; 0.343 | N/A | — | N/A | — | N/A | — |
-| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | ✓ | partial | — | PARTIAL 2; 0.347 | N/A | — | N/A | — | N/A | — |
+| Literal add/multiply/negation modulo `p` | ✓ | ✓ | partial | — | ACCEPT 0; 0.142 | N/A | — | N/A | — | N/A | — |
+| Add/multiply associative flattening | ✓ | ✓ | partial | — | ACCEPT 0; 0.323 | N/A | — | N/A | — | N/A | — |
+| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | partial | — | ACCEPT 0; 0.135 | N/A | — | N/A | — | N/A | — |
+| Multiply by zero = zero | ✓ | ✓ | partial | — | ACCEPT 0; 0.139 | N/A | — | N/A | — | N/A | — |
+| `-(-x) = x` | ✓ | ✓ | partial | — | ACCEPT 0; 0.341 | N/A | — | N/A | — | N/A | — |
+| `-x = (p-1)*x`, symbolic operand | ✓ | ✓ | partial | — | ACCEPT 0; 0.174 | N/A | — | N/A | — | N/A | — |
+| Sort symbolic factors and canonical monomials | ✓ | ✓ | partial | — | ACCEPT 0; 0.212 | N/A | — | N/A | — | N/A | — |
+| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | ✓ | partial | — | ACCEPT 0; 0.365 | N/A | — | N/A | — | N/A | — |
+| Distribute numeral scalars over sums while collecting terms | ✓ | ✓ | partial | — | ACCEPT 0; 0.563 | N/A | — | N/A | — | N/A | — |
+| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | partial | — | ACCEPT 0; 0.178 | N/A | — | N/A | — | N/A | — |
+| Literal field equality | ✓ | ✓ | partial | — | ACCEPT 0; 0.182 | N/A | — | N/A | — | N/A | — |
+| Equality normalized by additive cancellation; constant residual decides truth | ✓ | ✓ | partial | — | ACCEPT 0; 0.812 | N/A | — | N/A | — | N/A | — |
+| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | ✓ | partial | — | ACCEPT 0; 0.809 | N/A | — | N/A | — | N/A | — |
 | Orient affine equality around an occurs-safe uninterpreted constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | N/A | — |
 
 </div>

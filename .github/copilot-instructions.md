@@ -254,6 +254,19 @@ controls, including disconnected roots and repeated shared leaf occurrences.
 
 ## Cross-machine handoff and safe publication
 
+### Arena1 milestone stream
+
+Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
+local work. Commit and push each validated milestone to `origin/arena1`, never
+to `arena`. After every successful push, publish its visuals with
+`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1`
+and verify the publisher, Pages deployment and exact live artifacts.
+Then pull `origin arena` into `arena1` before beginning the next milestone;
+preserve concurrent changes and revalidate only the intersecting cone. Keep the
+merge local until the next milestone push, and never force-push either branch.
+This branch-specific flow overrides the generic arena publication instructions
+below for this milestone stream.
+
 Record the changed behavior, exact selectors/row IDs, source revision and dirty
 scope, build/backend/tool identity, commands, outcomes, timings, and remaining
 blocker in the existing progress section or session handoff. Include owned active

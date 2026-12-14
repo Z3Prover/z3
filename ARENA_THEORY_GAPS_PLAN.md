@@ -87,12 +87,14 @@ Keep a ledger of delivered rows and explicit restrictions below.
    retain and label the older native/Pulse replay timestamp. Preserve all
    Carcara, sea, and repository Lean cells/receipts. Regenerate visuals only
    when publishing changed progress.
-7. Fetch and merge concurrent `arena` work before pushing without force. Recheck
-   only intersecting dependencies. Do not replay unchanged proofs merely because
-   another milestone changed unrelated fixtures or report measurements.
-8. After every successful push, dispatch `update-coz3-pages.yml` in
-   `Z3Prover/bench`; check its result and downstream Pages deployment. Do not
-   wait for the daily schedule to publish the new progress visuals.
+7. Keep this milestone stream on `arena1`; commit and push milestones only to
+   `origin/arena1`, without force. After every push, pull `origin arena` into
+   `arena1` before starting the next milestone. Preserve concurrent changes and
+   recheck only intersecting dependencies, not unchanged proofs or measurements.
+8. Immediately after every successful push, dispatch `update-coz3-pages.yml` in
+   `Z3Prover/bench` with `-f arena_ref=arena1`; verify its result, downstream Pages
+   deployment and exact live visuals. Then complete the arena pull before the
+   next milestone. Do not wait for the daily publication schedule.
 
 ## Execution ledger
 
@@ -103,7 +105,11 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | DT-1 | Complete | All eleven datatype schemas are certified with a private tagged-product checker, including native symbolic-recognizer canonicalization. Constructor/accessor association, sort/arity signatures, selected fields and resource limits are reflected explicitly. Wrong-constructor accessors and unsafe multi-constructor update projections retain native fallback. Three-source F* closure passed with strict warnings on four ready workers in 20.49 seconds; real Custard extraction retains the other producers unchanged. Native evidence: 56 direct/canonical public checks, 18 rejection controls and two native canonicalizations in both proof modes, including zero-, two- and three-field mixed/recursive products. Shared certified integration passed. Producer-only round `datatype-dt1-11` preserves all historical checker measurements. |
 | ACCEPT-FS-1 | Complete and published | Fourteen genuine report-row PARTIAL-to-ACCEPT 0 conversions passed real native proof-DAG replay at integrated source 8251ce614 and were pushed in cc25e87e4, retaining upstream arena e88b58e95. All eight controls, the 269-source production closure, three scoped fixtures, Cherry/GCC 15 runtime, exact fourteen-row provenance/preservation audit and 24 focused tests (one optional skip) passed. Bench publisher 49314043148 and CoZ3 Pages 49314301285 succeeded; live GIF/SVG/HTML exactly match the pushed artifacts. All 1,131 unselected rows and prior history frames are retained. |
 | FF-1 | Fourteen bounded schemas validated; larger signatures remain open | All fourteen rows have native arena paths and partial generated-producer coverage for primes 2/3/5/7, three independent atoms, a shared sixteen-node packet and depth eight. The private checker proves exhaustive endpoint equality for every field valuation; no sampling, solver substitution, rewrite-law axioms or symbolic factor cancellation. Canonical residue/sort/tag/Boolean checks and occurs-safe orientation retain fallback. The complete two-source production/test closure passed in 19.83 seconds; Custard extraction preserves all other producers/provenance. Native evidence: 112 direct/public applications, 56 fallbacks, nine packet controls, both proof modes; affected native integration and thirteen harness tests passed. Producer-only round `finite-field-ff1-14` retains all historical checker measurements. Broader prime fields, larger signatures and a future partial-to-ACCEPT replay remain explicit gaps. |
+| ACCEPT-FF-1 | Validated on arena1 | Thirteen genuine PARTIAL-to-ACCEPT 0 conversions, rows 1078-1090, passed actual native proof-DAG replay at integrated source `512e3d6c7`; row 1091 was already accepted and is not counted. The complete 271-source production implementation closure, three scoped fixtures, Cherry/GCC 15 runtime and all nineteen controls passed. Strict verification took 256.62 seconds for production preparation and 303.09 seconds for fixtures; measured native-DAG replay is 0.135-0.812 ms per row. The checker proves concrete modular equivalence for all assignments over primes 2/3/5/7 with at most three independent atoms and 128 nodes per endpoint; independent atom coverage, typed plugin/literal transport, unsupported signatures and root/structure refusal remain intact. Round `accept-finite-field-ff1-13` preserves all 1,132 other rows, existing producer coverage and all 71 prior history frames. Publish to arena1, verify its selected-ref CoZ3 artifacts, then pull arena before the next milestone. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
+
+ACCEPT-FF-1 closes FF-1's future replay gap for these thirteen measured rows;
+the broader prime-field and producer-signature restrictions remain open.
 
 During ACCEPT-FS-1 preparation, imported proof bottlenecks were split without
 changing their interfaces or checker guards: polynomial append fell from a
