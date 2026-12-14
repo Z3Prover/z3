@@ -26,6 +26,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
 - [Proof progress](#proof-progress)
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
+    - [Seven standard-semantics BV proof checks](#seven-standard-semantics-bv-proof-checks)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
@@ -502,7 +503,7 @@ The modular-linear normalizer now also compares residues at a requested width in
 
 Repeat now has faithful native transport (input width plus repetition count) and a primitive periodic bit-address meaning in the slice engine: output bit `k` selects input bit `k mod input_width`. Positive counts, result width, domains, and operand sorts are checked before normalization. The same engine consequently composes repeat with concat, extract, sign fill, and Boolean operators; no repeat-specific rewrite equations are assumed. Focused fixtures cover widths 1, 8, 65, and 256, nested repetition, malformed/zero counts, opaque lookalikes, wrong periods, width limits, and a 65th-bit counterexample. Native F*/OCaml operator constructors and tags are synchronized; the proof corpus exercises the C++ exporter, while separate strict tag verification and ML syntax checks cover the bridge changes, not a full OCaml native-bridge execution.
 
-Constant rotations now use the same periodic bit-address engine: left rotation by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation maps it to `(k + n) mod width`. Both parameterized rotations and extended rotations with canonical numeral counts are transported and checked; symbolic counts remain opaque. Counts reduce modulo the actual word width, including non-power-of-two widths, and are not truncated to a machine word. Native parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, composition, inverse rotations, XOR distribution, malformed declarations, incorrect direction/modulus, and count and data bits above bit 64. No rotation-specific rewrite equations are assumed.
+Constant rotations now use the same periodic bit-address engine: left rotation by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation maps it to `(k + n) mod width`. Both parameterized rotations and extended rotations with canonical numeral counts are transported and checked; symbolic counts remain opaque to this constant-count engine and use the separate checker below. Counts reduce modulo the actual word width, including non-power-of-two widths, and are not truncated to a machine word. Native parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, composition, inverse rotations, XOR distribution, malformed declarations, incorrect direction/modulus, and count and data bits above bit 64. No rotation-specific rewrite equations are assumed.
 
 Constant SHL, LSHR, and ASHR now normalize through the same bit-address engine. SHL maps bit `k` to `k - n` when it is nonnegative, LSHR maps to `k + n` when it is below the width, and their other output bits are zero. ASHR maps to `min(k + n, width - 1)`, so oversized counts saturate at the sign bit instead of wrapping or being masked to a machine word. ASHR has faithful native transport; numeral counts must have the operand's width and be canonical. Focused fixtures cover widths 1, 8, 13, 65, and 256, nested shifts, extraction, Boolean composition, sign versus zero fill, malformed counts, and valid and invalid 65-bit count cases. Symbolic counts remain outside this engine; sign-controlled targets use the guard projection described below. The soundness proof uses primitive bit meanings, not shift-rewrite axioms.
 
@@ -521,6 +522,49 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 The division engine (`Z3.Bv.Division`) recognizes the five genuine internal division/remainder operators by native kind, with guarded binary signatures and explicit word widths. Primitive total division semantics justify public/internal aliases, numeral evaluation, unsigned remainder equalities, narrowing through matched zero/sign extensions, and nested signed remainders with divisible nonzero divisor magnitudes. Zero divisors and signed minimum/-1 retain SMT-LIB bit-vector semantics; configurable div0 functions remain opaque. Remainder equalities retain the existing width-256 equality-recognizer bound. The distribution engine (`Z3.Bv.Distribution`) proves one bounded binary distribution/factoring step, composing with the existing modular-linear checker and optional outer additive zero. It introduces no new semantic axiom. The 90 positive and 24 negative fixtures cover widths 1, 8, 65 and 256, negative divisors, zero division, signed overflow, wrong residues, signs, operands, products and malformed metadata. Both new proof bodies pass with fresh solvers at unscaled resource limit 10. Native bridge tests cover all five internal kinds at four widths and an opaque user namesake. These are checker improvements, not new generated producer certifications.
 
 **Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning beyond bounded binary distribution/factoring, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
+#### Seven standard-semantics BV proof checks
+
+**Measured outcome:** seven native DAGs reached ACCEPT 0, with 191 scoped BV
+controls and 252 shared-entry controls passing. The resulting mixed snapshot has
+252 BV ACCEPT / 7 PARTIAL / 3 unsupported and 528 overall ACCEPT across 79 rounds.
+
+The scoped batch targets rows **413, 434, 468, 469, 470, 500 and 501**.
+It uses the explicitly approved `--minimum-gains 7` exception; scoped publication
+still defaults to ten genuine PARTIAL-to-ACCEPT conversions. These are independent
+proof-checker improvements, not newly generated certified producer implementations.
+
+`Z3.Bv.SymbolicRotate` proves inverse cancellation for any supported width and
+symbolic-count addition/subtraction composition only when the width divides
+`2^width` (power-of-two widths). Its primitive model specifies bit addresses;
+it does not assume the rotation rewrite equations. Non-power-of-two composition
+and malformed rotation declarations remain unsupported by this checker.
+
+`Z3.Bv.Conversion` checks unsigned conversion through binary addition and
+multiplication only when proved operand upper bounds exclude word wraparound.
+Bounds come from numerals, numeral-prefix concatenations and zero extensions.
+Unconstrained wrapping arithmetic must not be interpreted as exact integer arithmetic.
+
+`Z3.Bv.RemainderBound` proves the guarded signed remainder-rounding comparison
+using truncation, signed encoding and modular arithmetic, not valuation enumeration.
+Divisor and cutoff must be positive signed values, the cutoff divisible by the
+divisor, and the exact target threshold `divisor + cutoff - 1` within signed range.
+Internal remainder uses the existing primitive division model and a nonzero divisor.
+
+`Z3.Bv.ScopedConcat` proves concat-equality splitting under an arbitrary binder
+environment from primitive concat, extract, equality and conjunction meanings.
+Replay extends that environment with the reversed binder-sort list at each
+quantifier. Unbound indices, wrong sorts/order and swapped projections stay pending.
+The new fixture module checks 40 positive and 24 negative pairs in both directions;
+nine replay controls additionally distinguish valid and invalid quantified scopes.
+The new engine proofs and scope traversal pass with fresh solvers at unscaled
+resource limits no greater than ten.
+
+The remaining measured BV gaps concern five configurable legacy division-by-zero
+rows (517, 520, 524, 526, 527) and two different odd-arity XNOR expansions (341, 342).
+Closing them requires an explicit
+semantics/profile decision; this batch does not silently reinterpret either case.
+
+**Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. Broader replay coverage can extend modular-polynomial reasoning, wider comparison guards and the remaining symbolic shift/rotation patterns, then add a bit-blast fallback with independently checked LRAT refutations. These further extensions are not implemented or counted as certified here.
 
 <!-- arena-unit-tests:end -->
 
@@ -531,11 +575,14 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 
 **`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
 Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
 Array replay currently covers one Int index and Int elements, with exact select/store/constant/equality/ITE declaration signatures and canonical integer-literal distinctness. Its theorem interprets only primitive functional reads, updates, constants, equality, ITE and integer values; store commutation and shadow elimination are derived from proved array laws. The checker bounds each endpoint to 128 expression nodes. Opaque map/as-array operators, other carriers, malformed declarations and unsupported signatures remain pending; structural/root checks are unchanged.
+Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
 
 <!-- arena-scoped-acceptance:end -->
 

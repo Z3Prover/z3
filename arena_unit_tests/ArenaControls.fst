@@ -24,6 +24,7 @@ module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
 module DV = ArenaBvDivisionTests
+module BVAcceptance = ArenaBvAcceptanceTests
 module A = ArenaArithTests
 module Quotient = ArenaQuotientTests
 module AS = Z3.Arith.Linear.Syntax
@@ -57,6 +58,10 @@ fn run (index:I.t)
 {
   if (I.v index >= 9500 && I.v index < 9512) {
     Field.run index
+  } else if ((I.v index >= 9400 && I.v index < 9440) ||
+             (I.v index >= 9700 && I.v index < 9724) ||
+             (I.v index >= 9600 && I.v index < 9609)) {
+    BVAcceptance.run index
   } else if (I.v index >= 6000 && I.v index < 6032) {
     let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
     let offset = if I.v index < 6016 then 6000 else 6016;
