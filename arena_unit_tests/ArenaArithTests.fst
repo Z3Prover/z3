@@ -436,3 +436,103 @@ let lemma_cast_comparison_cases () : Lemma True =
     [0; 1; 2; 3; 4; 5]);
   assert_norm (L.for_all (fun index -> let a, b = cast_comparison_pair index in not (checked a b))
     [6; 7; 8; 9; 10; 11])
+
+let guarded_division_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let x = if variant = 3 || variant = 4 then add A.int_s [x; y] else x in
+  let d = if variant = 5 then add A.int_s [y; num A.int_s (-1)] else y in
+  let literal n = App { decl_name = "Int"; domain = []; range = A.int_s;
+                        interp = Some op_num_rational; int_params = [n; 1] } [] in
+  let zero, one = literal 0, literal 1 in
+  let quot = variant = 0 || variant = 3 || variant = 6 || variant = 9 || variant = 10 in
+  let f = if quot then ID.quotient_decl else ID.remainder_decl in
+  let apply a b = App f [a; b] in
+  let nested = variant = 2 || variant = 5 || variant = 8 || variant = 11 in
+  let source = if nested then apply (apply x d) d else apply x x in
+  let guard = R.mk_eq_expr (if nested then d else x) zero in
+  let yes = if nested then apply (apply x zero) zero else apply zero zero in
+  let no = if nested then apply x d else if quot then one else zero in
+  let choose a b = app A.int_s "if" op_ite [guard; a; b] in
+  match variant with
+  | 0 | 1 | 2 | 3 | 4 | 5 -> source, choose yes no
+  | 6 | 7 -> source, choose zero no
+  | 8 -> source, choose (apply x zero) no
+  | 9 -> source, choose yes zero
+  | 10 -> App { f with interp = None } [x; x], choose yes no
+  | _ -> source, no
+
+let lemma_guarded_division_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = guarded_division_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11])
+
+let modular_normalization_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let n = num A.int_s in
+  let plus a b = add A.int_s [a; b] in
+  let times a b = mul A.int_s [a; b] in
+  let modulo a d = App ID.remainder_decl [a; d] in
+  let term = if variant = 4 then times x y else x in
+  let source = plus (times (n 7) term) (n 8) in
+  let reduced = plus (times (n 2) term) (n 3) in
+  let d = n (if variant = 1 then -5 else 5) in
+  match variant with
+  | 0 | 1 | 4 -> modulo source d, modulo reduced d
+  | 2 -> modulo (plus x (times (n 4) y)) y, modulo x y
+  | 3 -> modulo x (times (n (-1)) y), modulo x y
+  | 5 -> modulo (plus x (times (n 0) y)) (n 0), modulo x (n 0)
+  | 6 -> modulo source d, modulo (plus (times (n 3) x) (n 3)) d
+  | 7 -> modulo source d, modulo (plus (times (n 2) x) (n 2)) d
+  | 8 -> modulo source d, modulo reduced (n 3)
+  | 9 -> modulo (plus x (times (n 4) y)) y, modulo (plus x (n 1)) y
+  | 10 -> modulo x (times (n (-2)) y), modulo x y
+  | 11 -> modulo (plus x (n 1)) (n 0), modulo x (n 0)
+  | 12 -> App { ID.remainder_decl with interp = None } [source; d], modulo reduced d
+  | _ -> App { ID.remainder_decl with int_params = [1] } [source; d], modulo reduced d
+
+let lemma_modular_normalization_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modular_normalization_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_normalization_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11; 12; 13])
+
+let modular_congruence_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let c = atom bool_sort "c" in
+  let n = num A.int_s in
+  let plus a b = add A.int_s [a; b] in
+  let times a b = mul A.int_s [a; b] in
+  let modulo a d = App ID.remainder_decl [a; d] in
+  let choose guard yes no = app A.int_s "if" op_ite [guard; yes; no] in
+  let d = n (if variant = 1 then -5 else 5) in
+  let source = modulo (plus (modulo x d) y) d in
+  let reduced = modulo (plus x y) d in
+  match variant with
+  | 0 | 1 -> source, reduced
+  | 2 -> modulo (times (modulo x d) y) d, modulo (times x y) d
+  | 3 -> modulo (plus y (modulo x d)) d, modulo (plus y x) d
+  | 4 -> modulo (times (n 2) x) (n 6), times (n 2) (modulo x (n 3))
+  | 5 -> modulo (times (n 2) x) (n (-6)), times (n 2) (modulo x (n (-3)))
+  | 6 | 7 ->
+    let a, b = if variant = 6 then n 3, n 5 else n 0, n (-3) in
+    modulo x (choose c a b), choose c (modulo x a) (modulo x b)
+  | 8 -> modulo (plus (modulo x (n 3)) y) d, reduced
+  | 9 -> modulo (plus (modulo x (n 0)) y) (n 0), modulo (plus x y) (n 0)
+  | 10 -> modulo (times (n 2) x) (n 6), times (n 2) (modulo x (n 2))
+  | 11 -> modulo (times (n 2) x) (n 6), times (n 3) (modulo x (n 3))
+  | 12 -> modulo (times (n 0) x) (n 0), times (n 0) (modulo x (n 0))
+  | 13 -> modulo x (choose c (n 3) (n 5)), choose c (modulo x (n 5)) (modulo x (n 3))
+  | 14 -> modulo x (choose c (n 3) (n 5)),
+         choose (atom bool_sort "other") (modulo x (n 3)) (modulo x (n 5))
+  | 16 -> modulo (times y (modulo x d)) d, modulo (times y x) d
+  | _ ->
+    let bad = { decl_name = "+"; domain = [A.int_s; A.int_s]; range = A.int_s;
+                interp = Some op_plus; int_params = [1] } in
+    modulo (App bad [modulo x d; y]) d, reduced
+
+let lemma_modular_congruence_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modular_congruence_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5; 6; 7; 16]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_congruence_pair index in not (checked a b))
+    [8; 9; 10; 11; 12; 13; 14; 15])

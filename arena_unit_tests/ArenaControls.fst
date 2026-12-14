@@ -24,10 +24,13 @@ module OO = ArenaBvOffsetOrderTests
 module CV = ArenaBvConversionTests
 module OV = ArenaBvOverflowTests
 module A = ArenaArithTests
+module Quotient = ArenaQuotientTests
 module AS = Z3.Arith.Linear.Syntax
 module Regex = ArenaSeqTests
 module Sequence = ArenaSequenceTests
 module Algebra = ArenaSequenceAlgebraTests
+module ScalarSequence = ArenaSequenceScalarTests
+module PredicateSequence = ArenaSequencePredicateTests
 
 let truth : expr = App {
   decl_name = "true"; domain = []; range = SortApp BoolSymbol [];
@@ -83,6 +86,22 @@ fn run (index:I.t)
     ArenaReplay.check (Rewrite a b) a b
   } else if (I.v index >= 6700 && I.v index < 6716) {
     let a, b = Algebra.at (I.v index - 6700) Algebra.controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6800 && I.v index < 6834) {
+    let pairs = if I.v index < 6817 then ScalarSequence.cases Sequence.string_seq else ScalarSequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 6817 then 6800 else 6817;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7000 && I.v index < 7032) {
+    let pairs = if I.v index < 7016 then PredicateSequence.cases Sequence.string_seq else PredicateSequence.cases Sequence.integer_seq;
+    let offset = if I.v index < 7016 then 7000 else 7016;
+    let a, b = Sequence.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 7100 && I.v index < 7120) {
+    let a, b = Sequence.at (I.v index - 7100) PredicateSequence.controls;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6900 && I.v index < 6920) {
+    let a, b = Sequence.at (I.v index - 6900) ScalarSequence.controls;
     ArenaReplay.check (Rewrite a b) a b
   } else {
   match I.v index {
@@ -1537,6 +1556,18 @@ fn run (index:I.t)
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 9100 && I.v index < 9112) {
         let a, b = A.cast_comparison_pair (I.v index - 9100);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9120 && I.v index < 9132) {
+        let a, b = A.guarded_division_pair (I.v index - 9120);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9140 && I.v index < 9154) {
+        let a, b = A.modular_normalization_pair (I.v index - 9140);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9160 && I.v index < 9177) {
+        let a, b = A.modular_congruence_pair (I.v index - 9160);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9180 && I.v index < 9196) {
+        let a, b = Quotient.pair (I.v index - 9180);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;

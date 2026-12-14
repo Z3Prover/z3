@@ -1254,6 +1254,126 @@ let arithmetic_cast_comparison_transport () =
      (assert (<= (to_real (+ x y)) (to_real y)))\
      (assert (<= (+ (to_int (to_real (+ x y))) (* -1 (to_int (to_real y)))) 0))"
 
+let arithmetic_guarded_division_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)\
+         (assert (= %s %s))(assert (= %s 0))" source target source) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b]); A.App (_, [other; zero])] ->
+      require (a = other) ("guarded division endpoints have different sources: " ^ name);
+      require (accepted a b) ("native guarded division was not certified: " ^ name);
+      require (not (accepted a zero))
+        ("native guarded division discarded the zero-divisor case: " ^ name)
+    | _ -> failwith ("expected native guarded division equalities: " ^ name) in
+  List.iter check [
+    "self division", "(div x x)", "(ite (= x 0) (div 0 0) 1)";
+    "self modulo", "(mod x x)", "(ite (= x 0) (mod 0 0) 0)";
+    "symbolic idempotence", "(mod (mod x y) y)",
+      "(ite (= y 0) (mod (mod x 0) 0) (mod x y))";
+    "compound self division", "(div (+ x y) (+ x y))",
+      "(ite (= (+ x y) 0) (div 0 0) 1)";
+    "compound self modulo", "(mod (+ x y) (+ x y))",
+      "(ite (= (+ x y) 0) (mod 0 0) 0)";
+    "compound modulus", "(mod (mod x (+ y (- 1))) (+ y (- 1)))",
+      "(ite (= (+ y (- 1)) 0) (mod (mod x 0) 0) (mod x (+ y (- 1))))"
+  ]
+
+let arithmetic_modular_normalization_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)(declare-const c Bool)\
+         (declare-const other Bool)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected) ("native modular normalization mismatch: " ^ name);
+      require (accepted b a = expected) ("native reverse modular normalization mismatch: " ^ name)
+    | _ -> failwith ("expected a native modular equality: " ^ name) in
+  List.iter (check true) [
+    "positive divisor", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 3) 5)";
+    "negative divisor", "(mod (+ (* 7 x) 8) -5)", "(mod (+ (* 2 x) 3) -5)";
+    "symbolic multiple", "(mod (+ x (* 4 y)) y)", "(mod x y)";
+    "negative modulus", "(mod x (* -1 y))", "(mod x y)";
+    "opaque integer atom", "(mod (+ (* 7 (* x y)) 8) 5)", "(mod (+ (* 2 (* x y)) 3) 5)";
+    "zero-divisor congruence", "(mod (+ x (* 0 y)) 0)", "(mod x 0)";
+    "nested sum positive", "(mod (+ (mod x 5) y) 5)", "(mod (+ x y) 5)";
+    "nested sum negative", "(mod (+ (mod x -5) y) -5)", "(mod (+ x y) -5)";
+    "nested product left", "(mod (* (mod x 5) y) 5)", "(mod (* x y) 5)";
+    "nested sum right", "(mod (+ y (mod x 5)) 5)", "(mod (+ y x) 5)";
+    "common positive factor", "(mod (* 2 x) 6)", "(* 2 (mod x 3))";
+    "common factor negative modulus", "(mod (* 2 x) -6)", "(* 2 (mod x -3))";
+    "conditional modulus", "(mod x (ite c 3 5))", "(ite c (mod x 3) (mod x 5))";
+    "conditional zero modulus", "(mod x (ite c 0 -3))", "(ite c (mod x 0) (mod x -3))";
+    "nested product right", "(mod (* y (mod x 5)) 5)", "(mod (* y x) 5)"
+  ];
+  List.iter (check false) [
+    "wrong coefficient", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 3 x) 3) 5)";
+    "wrong constant", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 2) 5)";
+    "changed divisor", "(mod (+ (* 7 x) 8) 5)", "(mod (+ (* 2 x) 3) 3)";
+    "symbolic offset", "(mod (+ x (* 4 y)) y)", "(mod (+ x 1) y)";
+    "nonunit sign", "(mod x (* -2 y))", "(mod x y)";
+    "invented zero-divisor law", "(mod (+ x 1) 0)", "(mod x 0)";
+    "nested changed modulus", "(mod (+ (mod x 3) y) 5)", "(mod (+ x y) 5)";
+    "nested zero modulus", "(mod (+ (mod x 0) y) 0)", "(mod (+ x y) 0)";
+    "wrong reduced modulus", "(mod (* 2 x) 6)", "(* 2 (mod x 2))";
+    "changed common factor", "(mod (* 2 x) 6)", "(* 3 (mod x 3))";
+    "zero common factor", "(mod (* 0 x) 0)", "(* 0 (mod x 0))";
+    "swapped conditional branches", "(mod x (ite c 3 5))", "(ite c (mod x 5) (mod x 3))";
+    "changed conditional guard", "(mod x (ite c 3 5))", "(ite other (mod x 3) (mod x 5))"
+  ]
+
+let arithmetic_quotient_normalization_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check expected (name, source, target) =
+    let native = parse (context ())
+      (Printf.sprintf
+        "(declare-const x Int)(declare-const y Int)(assert (= %s %s))" source target) in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [A.App (_, [a; b])] ->
+      require (accepted a b = expected) ("native quotient normalization mismatch: " ^ name);
+      require (accepted b a = expected) ("native reverse quotient normalization mismatch: " ^ name)
+    | _ -> failwith ("expected a native quotient equality: " ^ name) in
+  List.iter (check true) [
+    "constant extraction", "(div (+ x 7) 3)", "(+ 2 (div (+ x 1) 3))";
+    "symbolic extraction", "(div (+ (* 6 x) y) 3)", "(+ (* 2 x) (div y 3))";
+    "negative extraction", "(div (+ (* 6 x) y) -3)", "(+ (* -2 x) (div y -3))";
+    "positive common factor", "(div (* 6 x) 9)", "(div (* 2 x) 3)";
+    "polynomial common factor", "(div (+ (* 6 x) 12) 9)", "(div (+ (* 2 x) 4) 3)";
+    "right extraction", "(div (+ (* 6 x) y) 3)", "(+ (div y 3) (* 2 x))";
+    "negative constant extraction", "(div (+ x 7) -3)", "(+ -2 (div (+ x 1) -3))";
+    "negative common factor", "(div (* 6 x) -9)", "(div (* 2 x) -3)"
+  ];
+  List.iter (check false) [
+    "zero extraction", "(div (+ x 1) 0)", "(+ 2 (div (+ x 1) 0))";
+    "wrong factor", "(div (+ (* 6 x) y) 3)", "(+ (* 3 x) (div y 3))";
+    "changed residual divisor", "(div (+ (* 6 x) y) 3)", "(+ (* 2 x) (div y 5))";
+    "wrong reduced numerator", "(div (* 6 x) 9)", "(div (* 3 x) 3)";
+    "wrong reduced divisor", "(div (* 6 x) 9)", "(div (* 2 x) 2)";
+    "zero scaling", "(div (* 0 x) 0)", "(div x 0)"
+  ]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4313,6 +4433,9 @@ let () =
      "arithmetic-zero-consecutive-transport", arithmetic_zero_consecutive_transport;
      "arithmetic-product-sign-transport", arithmetic_product_sign_transport;
      "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
+     "arithmetic-guarded-division-transport", arithmetic_guarded_division_transport;
+     "arithmetic-modular-normalization-transport", arithmetic_modular_normalization_transport;
+     "arithmetic-quotient-normalization-transport", arithmetic_quotient_normalization_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;

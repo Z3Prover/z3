@@ -39,6 +39,32 @@ let lemma_membership () : Lemma True =
   assert_norm ((P.reduce { single with right0 = { single.right0 with width = 11ul } }).kind = 0ul);
   assert_norm ((P.reduce { single with right0 = { single.right0 with id = 5ul } }).kind = 0ul)
 
+let lemma_contains_extraction () : Lemma True =
+  let base = predicate 106ul in
+  let p = { base with right = { base.right with op = 100ul; arity = 3ul;
+      arg0 = base.left.id; arg1 = 7ul; arg2 = 8ul } } in
+  assert_norm ((P.reduce p).kind = 4ul /\ (P.reduce p).number = I.one);
+  assert_norm (not (P.checked p { (P.reduce p) with number = I.zero }));
+  assert_norm ((P.reduce { p with right = { p.right with arg0 = 9ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with right = { p.right with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with right = { p.right with arity = 2ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with right = { p.right with width = 11ul } }).kind = 0ul)
+
+let lemma_contains_front_pair () : Lemma True =
+  let base = predicate 106ul in
+  let p = { base with left = { base.left with op = 90ul; arity = 2ul; arg0 = 7ul; arg1 = 8ul };
+      atom = { base.left with id = 8ul; op = 90ul; arity = 2ul; arg0 = 9ul; arg1 = 10ul };
+      right = { base.right with op = 90ul; arity = 2ul; arg0 = 7ul; arg1 = 9ul } } in
+  assert_norm ((P.reduce p).kind = 4ul /\ (P.reduce p).number = I.one);
+  assert_norm (not (P.checked p { (P.reduce p) with number = I.zero }));
+  assert_norm ((P.reduce { p with atom = { p.atom with id = 11ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with atom = { p.atom with arg0 = 11ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with atom = { p.atom with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with atom = { p.atom with arity = 3ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with atom = { p.atom with width = 11ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with right = { p.right with arg0 = 11ul } }).kind = 0ul);
+  assert_norm ((P.reduce { p with left = { p.left with arity = 3ul } }).kind = 0ul)
+
 let lemma_controls () : Lemma True =
   let p = empty_left (predicate 106ul) in
   assert_norm (not (P.checked p { (P.reduce p) with operand = 1ul }));

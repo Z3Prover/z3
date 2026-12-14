@@ -127,6 +127,23 @@ let lemma_evaluate_division_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.
                      (T.evaluate_arguments_at s bc model other scope rho args f.domain)) =
   lemma_classified_not_registered s f
 
+let lemma_binary_congruence (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+    (f:func_decl)
+    (a:expr{D.scoped [] a /\ get_sort a == A.int_s})
+    (b:expr{D.scoped [] b /\ get_sort b == A.int_s})
+    (c:expr{D.scoped [] c /\ get_sort c == A.int_s})
+    (d:expr{D.scoped [] d /\ get_sort d == A.int_s})
+  : Lemma (requires classify f <> Other /\
+                    D.scoped [] (App f [a; b]) /\ D.scoped [] (App f [c; d]) /\
+                    T.evaluate s bc model other a == T.evaluate s bc model other c /\
+                    T.evaluate s bc model other b == T.evaluate s bc model other d)
+          (ensures T.evaluate s bc model other (App f [a; b]) ==
+                   T.evaluate s bc model other (App f [c; d])) =
+  let rho = T.empty_environment (S.signature s) in
+  lemma_evaluate_division_at s bc model other [] rho f [a; b];
+  lemma_evaluate_division_at s bc model other [] rho f [c; d]
+
 (* The division law of one application div a b at an arbitrary scope and
    environment: its operands are Int terms of the scope, and a nonzero value
    of b gives the quotient of the operands' values. *)
