@@ -62,6 +62,17 @@ let op_xor3 : decl_kind = 144
 let op_int2bv : decl_kind = 145
 let op_ubv2int : decl_kind = 146
 let op_sbv2int : decl_kind = 147
+let op_nego : decl_kind = 148
+let op_sdivo : decl_kind = 149
+let op_uaddo : decl_kind = 150
+let op_usubo : decl_kind = 151
+let op_saddo : decl_kind = 152
+let op_ssubo : decl_kind = 153
+let op_umulo : decl_kind = 154
+let op_smulo : decl_kind = 155
+let op_umul_noovfl : decl_kind = 156
+let op_smul_noovfl : decl_kind = 157
+let op_smul_noudfl : decl_kind = 158
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

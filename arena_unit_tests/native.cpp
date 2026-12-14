@@ -175,6 +175,17 @@ struct exporter {
             case OP_INT2BV: result = 145; break;
             case OP_UBV2INT: result = 146; break;
             case OP_SBV2INT: result = 147; break;
+            case OP_BNEG_OVFL: result = 148; break;
+            case OP_BSDIV_OVFL: result = 149; break;
+            case OP_BUADD_OVFL: result = 150; break;
+            case OP_BUSUB_OVFL: result = 151; break;
+            case OP_BSADD_OVFL: result = 152; break;
+            case OP_BSSUB_OVFL: result = 153; break;
+            case OP_BUMUL_OVFL: result = 154; break;
+            case OP_BSMUL_OVFL: result = 155; break;
+            case OP_BUMUL_NO_OVFL: result = 156; break;
+            case OP_BSMUL_NO_OVFL: result = 157; break;
+            case OP_BSMUL_NO_UDFL: result = 158; break;
             case OP_SIGN_EXT: result = 120; break;
             case OP_REPEAT: result = 121; break;
             case OP_ROTATE_LEFT: result = 122; break;
@@ -192,6 +203,7 @@ struct exporter {
                 bool parameterized = (result >= 119 && result <= 123) || result == 127;
                 unsigned width = parameterized || (result >= 140 && result <= 142) ||
                     (result >= 131 && result <= 134) || result == 146 || result == 147 ||
+                    (result >= 148 && result <= 158) ||
                     (result >= 111 && result <= 116 && result != 113) ?
                     bv.get_bv_size(a->get_arg(0)) : bv.get_bv_size(a);
                 params.push_back(std::to_string(width));

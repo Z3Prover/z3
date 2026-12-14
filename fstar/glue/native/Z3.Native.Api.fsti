@@ -22,6 +22,8 @@ type operator =
   | Int2bv | Ubv2int | Sbv2int
   | Opaque
   | ToInt | IsInt
+  | Bvnego | Bvsdivo | Bvuaddo | Bvusubo | Bvsaddo | Bvssubo
+  | Bvumulo | Bvsmulo | BvumulNoovfl | BvsmulNoovfl | BvsmulNoudfl
 
 noeq
 type sort_view =
