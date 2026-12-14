@@ -34,6 +34,12 @@ let classifier_controls () : Lemma True =
   assert_norm (F.check (inter a empty) empty);
   assert_norm (F.check (un a (inter b a)) a);
   assert_norm (F.check (diff a a) empty);
+  let native_empty = App { decl_name = "seq.empty"; domain = []; range = set;
+                           interp = Some 400; int_params = [] } [] in
+  assert_norm (F.check (diff a a) native_empty);
+  let fake_empty = App { decl_name = "seq.empty"; domain = []; range = set;
+                         interp = None; int_params = [] } [] in
+  assert_norm (not (F.check (diff a a) fake_empty));
   assert_norm (F.check (diff a empty) a);
   assert_norm (F.check (subset a a) R.true_expr);
   assert_norm (F.check (subset a empty) (R.mk_eq_expr empty a));

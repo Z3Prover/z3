@@ -129,6 +129,15 @@ primitive semantics, resource limits and checker guards are unchanged.
 The updated complete production closure and actual acceptance replay still
 require validation; no finite-set acceptance gains have been published.
 
+The integrated 243-source production closure, three scoped fixtures and real
+Cherry extraction subsequently passed. GCC 15.2.0 compiled the runtime with its
+guaranteed-tail-call requirement intact; all eight controls passed and thirteen
+rows reached ACCEPT 0. Row 1049 remained PARTIAL because its plugin-tagged native
+empty set is named `seq.empty` rather than `set.empty`. Typed empty-alias
+matching now has a proved semantic link and positive/name-spoofing regressions;
+its complete 18-source production closure passed in 56.69 seconds. Fresh
+fourteen-row runtime evidence and publication remain pending.
+
 The broader `finite_set` API suite fails its existing size-regression assertion
 at `src\test\finite_set.cpp:420`. The identical failure was reproduced with the
 untouched pre-milestone binary (`ab0de0b6d5fac4ca8ac67ea7a16bd34aaaa6fb58`);

@@ -96,6 +96,9 @@ requirements; do not assume one installation supports all backends. Select an
 explicit checkout-built SMT executable and its actual `--z3version`. Prefer a
 native Linux solver for Linux F*/Pulse; Windows/WSL solver pipes have stalled.
 Keep high-I/O Linux builds/toolchains on WSL's native filesystem, not `/mnt/c`.
+The Cherry backend in F* 2026.12.06 requires GCC 15+ on x86-64/AArch64 for
+guaranteed tail calls. Use `run.py pulse --cc gcc-15` with a compatible installed
+compiler; do not select Clang or disable the runtime's guaranteed-tail-call gate.
 
 For a focused proof round, obtain the complete local closure of changed roots
 and affected test/client roots using `checker_scope.dependency_command` and

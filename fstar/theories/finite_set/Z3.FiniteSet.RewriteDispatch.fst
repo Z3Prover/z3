@@ -100,6 +100,8 @@ let lemma_matches (#v:eqtype) (sets:expr -> GTot (F.fset v))
           (ensures equivalent sets truth a b) =
   if a = b then ()
   else match view a, view b with
+       | Empty, Empty ->
+         assert (sets a == F.empty_set /\ sets b == F.empty_set)
        | Equal _ _, Equal _ _ -> ()
        | _, _ -> ()
 

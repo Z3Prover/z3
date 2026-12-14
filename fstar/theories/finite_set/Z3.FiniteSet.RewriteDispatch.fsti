@@ -100,7 +100,10 @@ let rewrite (e:expr) : option expr =
   | _ -> None
 
 let matches (a b:expr) =
-  a = b || (match view a, view b with Equal x y, Equal u v -> x = v && y = u | _, _ -> false)
+  a = b || (match view a, view b with
+            | Empty, Empty -> get_sort a = get_sort b
+            | Equal x y, Equal u v -> x = v && y = u
+            | _, _ -> false)
 
 let check (a b:expr) =
   Some? (expression_budget 512 a) && Some? (expression_budget 512 b) &&
