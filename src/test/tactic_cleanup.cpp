@@ -15,19 +15,30 @@ Abstract:
 
     A tactical that has not run its tactic does not pass cleanup() on to it.
 
-    The checks with the counting tactic are the regression tests. The last part is
-    a cross-check with the inputs of #12133: a check-sat that stops at a resource
-    limit, followed by the same check-sat without the limit. Which limits stop a
-    tactic while it holds state depends on the build.
+    exec() cleans the tactic up after a run that threw, also when the exception is
+    not a tactic_exception: a canceled rewriter throws a rewriter_exception, a
+    canceled SAT solver a subclass of default_exception. It does not clean the
+    tactic up after a z3_error (out of memory).
+
+    The checks with the counting tactic are the regression tests. The last parts are
+    a cross-check with the inputs of #12133 and with a goal for exec(): a run that
+    stops at a resource limit, followed by the same run without the limit. Which
+    limits stop a tactic while it holds state depends on the build.
 
 --*/
 #include "api/z3.h"
+#include "ast/arith_decl_plugin.h"
 #include "ast/reg_decl_plugins.h"
+#include "ast/rewriter/rewriter_types.h"
+#include "smt/tactic/smt_tactic_core.h"
+#include "tactic/core/elim_term_ite_tactic.h"
 #include "tactic/goal.h"
 #include "tactic/tactic.h"
 #include "tactic/tactical.h"
 #include "tactic/probe.h"
 #include "util/debug.h"
+#include "util/error_codes.h"
+#include "util/rlimit.h"
 #include <cstdlib>
 #include <functional>
 #include <iostream>
@@ -40,16 +51,27 @@ namespace {
         unsigned m_cleanups = 0;
     };
 
-    // Counts its runs and the calls of cleanup(). Throws like a canceled run if m_throw.
+    // What the counting tactic throws: nothing, what a canceled tactic or a canceled rewriter throws,
+    // the base class of the other exceptions of a canceled run (SAT solver, polynomials), or an
+    // out-of-memory error.
+    enum throw_kind { no_throw, throw_tactic, throw_rewriter, throw_default, throw_error };
+
+    // Counts its runs and the calls of cleanup().
     class counting_tactic : public tactic {
         counters & m_c;
-        bool       m_throw;
+        throw_kind m_throw;
     public:
-        counting_tactic(counters & c, bool thrw) : m_c(c), m_throw(thrw) {}
+        counting_tactic(counters & c, throw_kind thrw) : m_c(c), m_throw(thrw) {}
         void operator()(goal_ref const & in, goal_ref_buffer & result) override {
             ++m_c.m_runs;
-            if (m_throw)
+            if (m_throw == throw_tactic)
                 throw tactic_exception("canceled");
+            if (m_throw == throw_rewriter)
+                throw rewriter_exception("canceled");
+            if (m_throw == throw_default)
+                throw default_exception("canceled");
+            if (m_throw == throw_error)
+                throw z3_error(ERR_MEMOUT);   // the exception object only: the memory manager is not involved
             result.push_back(in.get());
         }
         void cleanup() override { ++m_c.m_cleanups; }
@@ -102,7 +124,7 @@ namespace {
     // The tactic throws: the cleanup() that follows reaches it, in every run, and once if the tactical is guarded.
     void check_throw(ast_manager & m, test_case const & tc) {
         counters c;
-        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, true));
+        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, throw_tactic));
         for (unsigned i = 1; i <= 2; ++i) {
             run(m, *t);
             t->cleanup();
@@ -114,7 +136,7 @@ namespace {
     // A normal run is cleaned once: a second cleanup() is not passed on.
     void check_normal(ast_manager & m, test_case const & tc) {
         counters c;
-        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, false));
+        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, no_throw));
         run(m, *t);
         t->cleanup();
         t->cleanup();
@@ -124,9 +146,33 @@ namespace {
     // Without a run, cleanup() is not passed on.
     void check_not_run(ast_manager & m, test_case const & tc) {
         counters c;
-        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, false));
+        tactic_ref t = tc.m_wrap(alloc(counting_tactic, c, no_throw));
         t->cleanup();
         expect(c.m_runs == 0 && c.m_cleanups == 0, tc.m_name, "no run", c);
+    }
+
+    // exec() cleans the tactic up once after every run, whatever the run throws. The caller does not call cleanup().
+    // The exception is a z3_error (out of memory): exec() passes it on and leaves the tactic as it is,
+    // because cleanup() allocates.
+    void check_exec(ast_manager & m, char const * name, throw_kind thrw, wrap_fn const & wrap) {
+        counters c;
+        tactic_ref t = wrap(alloc(counting_tactic, c, thrw));
+        for (unsigned i = 1; i <= 2; ++i) {
+            goal_ref g = mk_goal(m);
+            goal_ref_buffer result;
+            throw_kind caught = no_throw;
+            try {
+                exec(*t, g, result);
+            }
+            catch (z3_error &) {
+                caught = throw_error;
+            }
+            catch (z3_exception &) {
+                caught = thrw == throw_error ? no_throw : thrw;
+            }
+            unsigned cleanups = thrw == throw_error ? 0 : i;
+            expect(caught == thrw && c.m_runs == i && c.m_cleanups == cleanups, name, i == 1 ? "first run" : "second run", c);
+        }
     }
 
     tactic * skip() { return mk_skip_tactic(); }
@@ -164,6 +210,62 @@ namespace {
         // limit 1 stops the first check in any build
         if (stopped == 0)
             fail(name, "no limit stopped the first check");
+    }
+
+    // x = (ite b 1 0), x = 1, not b
+    goal_ref mk_ite_goal(ast_manager & m) {
+        arith_util a(m);
+        goal_ref g = alloc(goal, m, false, true, false);
+        expr_ref b(m.mk_const(symbol("b"), m.mk_bool_sort()), m);
+        expr_ref x(m.mk_const(symbol("x"), a.mk_int()), m);
+        expr_ref one(a.mk_int(1), m), zero(a.mk_int(0), m);
+        g->assert_expr(m.mk_eq(x, m.mk_ite(b, one, zero)));
+        g->assert_expr(m.mk_eq(x, one));
+        g->assert_expr(m.mk_not(b));
+        return g;
+    }
+
+    // exec() of (then elim-term-ite smt) that stops at a resource limit, then the same tactic on
+    // the same goal without a limit: the answer is unsat. limit == 0 runs without the first run
+    // and returns its resource count.
+    uint64_t check_exec_limit(unsigned limit, unsigned & stopped) {
+        ast_manager m;
+        reg_decl_plugins(m);
+        tactic_ref t = and_then(mk_elim_term_ite_tactic(m), mk_smt_tactic_core(m));
+        if (limit > 0) {
+            goal_ref g = mk_ite_goal(m);
+            goal_ref_buffer result;
+            scoped_rlimit _rl(m.limit(), limit);
+            try {
+                exec(*t, g, result);
+            }
+            catch (z3_exception &) {
+                ++stopped;
+            }
+        }
+        goal_ref g = mk_ite_goal(m);
+        model_ref md;
+        labels_vec labels;
+        proof_ref pr(m);
+        expr_dependency_ref core(m);
+        std::string reason;
+        lbool r = check_sat(*t, g, md, labels, pr, core, reason);
+        if (r != l_false)
+            fail("exec elim-term-ite", "rlimit " + std::to_string(limit) + ": " + (r == l_true ? "sat" : "unknown " + reason));
+        return m.limit().count();
+    }
+
+    void check_exec_limits() {
+        unsigned stopped = 0;
+        unsigned failures = g_failures;
+        uint64_t max_limit = check_exec_limit(0, stopped);
+        if (max_limit > 100000)
+            fail("exec elim-term-ite", "resource count " + std::to_string(max_limit));
+        for (unsigned limit = 1; limit <= max_limit && g_failures == failures; ++limit)
+            check_exec_limit(limit, stopped);
+        // limit 1 stops the first run in any build
+        if (stopped == 0 && g_failures == failures)
+            fail("exec elim-term-ite", "no limit stopped the first run");
     }
 }
 
@@ -212,6 +314,19 @@ void tst_tactic_cleanup() {
             check_not_run(m, tc);
         }
     }
+    // exec(): the tactic alone and below tacticals
+    wrap_fn alone = [](tactic * t) { return t; };
+    wrap_fn nested = [](tactic * t) { return annotate_tactic("t", and_then(skip(), clean(t))); };
+    check_exec(m, "exec, normal run", no_throw, alone);
+    check_exec(m, "exec, tactic_exception", throw_tactic, alone);
+    check_exec(m, "exec, rewriter_exception", throw_rewriter, alone);
+    check_exec(m, "exec, default_exception", throw_default, alone);
+    check_exec(m, "exec, z3_error", throw_error, alone);
+    check_exec(m, "exec annotate(and-then(clean)), normal run", no_throw, nested);
+    check_exec(m, "exec annotate(and-then(clean)), tactic_exception", throw_tactic, nested);
+    check_exec(m, "exec annotate(and-then(clean)), rewriter_exception", throw_rewriter, nested);
+    check_exec(m, "exec annotate(and-then(clean)), default_exception", throw_default, nested);
+    check_exec(m, "exec annotate(and-then(clean)), z3_error", throw_error, nested);
     // ctx-simplify stopped with pushed scopes
     check_limits("nl",
                  "(declare-const x Int)(declare-fun f (Int) Int)"
@@ -221,5 +336,7 @@ void tst_tactic_cleanup() {
                  "(set-logic QF_FF)(declare-const b Bool)(declare-const x (_ FiniteField 17))"
                  "(assert (= x (ite b (as ff1 (_ FiniteField 17)) (as ff0 (_ FiniteField 17)))))"
                  "(assert (= x (as ff1 (_ FiniteField 17))))(assert (not b))");
+    // elim-term-ite stopped with a cached name, under exec()
+    check_exec_limits();
     ENSURE(g_failures == 0);
 }
