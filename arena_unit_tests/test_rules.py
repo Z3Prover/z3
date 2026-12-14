@@ -8,6 +8,7 @@ certification. Known native bugs are expected failures, not passing rewrites.
 import json
 import copy
 import os
+import re
 import subprocess
 from pathlib import Path
 import tempfile
@@ -398,6 +399,18 @@ class CertificationProgress(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "fresh replay requires a new --round"):
                     run.update(args)
                 self.assertEqual(refresh.call_count, 2)
+
+
+class ControlRegistry(unittest.TestCase):
+    def test_runtime_control_ranges_do_not_overlap(self):
+        source = (run.HERE / "ArenaControls.fst").read_text(encoding="utf-8")
+        ranges = sorted((int(lo), int(hi) + (operator == "<="))
+                        for lo, operator, hi in re.findall(
+                            r"I\.v index >= (\d+) && I\.v index (<=?) (\d+)", source))
+        self.assertTrue(ranges)
+        for previous, current in zip(ranges, ranges[1:]):
+            with self.subTest(previous=previous, current=current):
+                self.assertLessEqual(previous[1], current[0])
 
 
 class RewriteRules(unittest.TestCase):

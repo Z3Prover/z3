@@ -50,7 +50,10 @@ let lemma_classify (number:expr -> GTot int) (truth:expr -> GTot bool) (e:expr) 
        | Some m -> lemma_zero_prefix number truth c.lhs m
        | None ->
          (match B.numeral c.lhs with
-          | Some (w, n) -> BV.lemma_numeral_parts number truth c.lhs w n
+          | Some (w, n) ->
+            BV.lemma_numeral_parts number truth c.lhs w n;
+            let m = B.needed_width w n in
+            assert (n < pow2 m)
           | None -> ())))
   | None -> ()
 

@@ -522,6 +522,8 @@ let rec lemma_add_bits (truth:expr -> GTot bool) (carry:expr) (xs ys:list expr)
           (decreases xs) =
   match xs, ys with
   | a :: rest, b :: tail ->
+    assert_norm (L.length (a :: rest) == 1 + L.length rest);
+    assert (L.length xs == 1 + L.length rest);
     assert_norm (L.for_all (fun x -> get_sort x = bool_sort) (a :: rest) ==
       (get_sort a = bool_sort && L.for_all (fun x -> get_sort x = bool_sort) rest));
     assert_norm (L.for_all (fun x -> get_sort x = bool_sort) (b :: tail) ==
@@ -534,7 +536,6 @@ let rec lemma_add_bits (truth:expr -> GTot bool) (carry:expr) (xs ys:list expr)
     let head = B.sum_bit a b carry in
     assert (L.length sums == L.length rest);
     assert_norm (L.length (head :: sums) == 1 + L.length sums);
-    assert (L.length xs == 1 + L.length rest);
     assert (L.length (head :: sums) == L.length xs);
     assert (B.add_bits carry xs ys == (head :: sums, overflow));
     assert_norm (D.scoped_args [] (head :: sums) ==
@@ -675,22 +676,48 @@ let lemma_unsigned_shape (width:pos) (op:decl_kind) (a b:expr)
   assert (sort_eq (B.bv_sort width) (B.bv_sort width));
   assert (sorts_match [a; b] [B.bv_sort width; B.bv_sort width])
 
+let lemma_negation_shape (a:expr)
+  : Lemma (requires D.scoped [] a /\ get_sort a == bool_sort)
+          (ensures D.scoped [] (R.mk_not_expr a) /\ get_sort (R.mk_not_expr a) == bool_sort) =
+  lemma_boolean_app R.not_decl [a]
+
+let lemma_compare_step_components (a b lower:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ D.scoped [] lower /\
+                    get_sort a == bool_sort /\ get_sort b == bool_sort /\ get_sort lower == bool_sort)
+          (ensures D.scoped [] (B.compare_step a b lower) /\ get_sort (B.compare_step a b lower) == bool_sort /\
+                   D.scoped [] (R.mk_eq_expr a b) /\ get_sort (R.mk_eq_expr a b) == bool_sort /\
+                   D.scoped [] (R.mk_not_expr a) /\ get_sort (R.mk_not_expr a) == bool_sort) =
+  lemma_boolean_app (R.eq_decl bool_sort) [a; b];
+  lemma_negation_shape a;
+  lemma_boolean_app BS.boolean_ite_decl [R.mk_eq_expr a b; lower; R.mk_not_expr a]
+
 let lemma_compare_step_shape (a b lower:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ D.scoped [] lower /\
                     get_sort a == bool_sort /\ get_sort b == bool_sort /\ get_sort lower == bool_sort)
           (ensures D.scoped [] (B.compare_step a b lower) /\ get_sort (B.compare_step a b lower) == bool_sort) =
-  lemma_boolean_app (R.eq_decl bool_sort) [a; b];
-  assert (D.scoped [] (R.mk_not_expr a));
-  lemma_boolean_app BS.boolean_ite_decl [R.mk_eq_expr a b; lower; R.mk_not_expr a]
+  lemma_compare_step_components a b lower
 
+#push-options "--using_facts_from 'Prims Z3.Bv.Soundness.boolean_model'"
 let lemma_compare_step (truth:expr -> GTot bool) (a b lower:expr)
   : Lemma (requires boolean_model truth /\ D.scoped [] a /\ D.scoped [] b /\ D.scoped [] lower /\
                     get_sort a == bool_sort /\ get_sort b == bool_sort /\ get_sort lower == bool_sort)
           (ensures truth (B.compare_step a b lower) ==
                      (if truth a = truth b then truth lower else not (truth a))) =
-  lemma_compare_step_shape a b lower;
+  lemma_compare_step_components a b lower;
+  assert_norm (B.compare_step a b lower ==
+    App BS.boolean_ite_decl [R.mk_eq_expr a b; lower; R.mk_not_expr a]);
   assert (truth (R.mk_eq_expr a b) == (truth a = truth b));
-  assert (truth (R.mk_not_expr a) == not (truth a))
+  assert (truth (R.mk_not_expr a) == not (truth a));
+  let law : squash (forall (c x y:expr).
+    D.scoped [] c /\ D.scoped [] x /\ D.scoped [] y /\
+    get_sort c == bool_sort /\ get_sort x == bool_sort /\ get_sort y == bool_sort ==>
+    truth (App BS.boolean_ite_decl [c; x; y]) == (if truth c then truth x else truth y)) = () in
+  let at_condition = FStar.Classical.Sugar.forall_elim (R.mk_eq_expr a b) law in
+  let at_then = FStar.Classical.Sugar.forall_elim lower at_condition in
+  let _ = FStar.Classical.Sugar.forall_elim (R.mk_not_expr a) at_then in
+  assert (truth (B.compare_step a b lower) ==
+    (if truth (R.mk_eq_expr a b) then truth lower else truth (R.mk_not_expr a)))
+#pop-options
 #pop-options
 
 let lemma_unsigned_parts (number:expr -> GTot int) (truth:expr -> GTot bool)
@@ -724,6 +751,14 @@ let rec lemma_le_bits (truth:expr -> GTot bool) (lower:expr) (xs ys:list expr)
           (decreases xs) =
   match xs, ys with
   | a :: rest, b :: tail ->
+    assert_norm (B.le_bits lower (a :: rest) (b :: tail) ==
+      B.le_bits (B.compare_step a b lower) rest tail);
+    assert_norm (bit_values truth (a :: rest) == truth a :: bit_values truth rest);
+    assert_norm (bit_values truth (b :: tail) == truth b :: bit_values truth tail);
+    assert_norm (B.le_values (truth lower)
+      (truth a :: bit_values truth rest) (truth b :: bit_values truth tail) ==
+      B.le_values (if truth a = truth b then truth lower else not (truth a))
+        (bit_values truth rest) (bit_values truth tail));
     lemma_compare_step_shape a b lower;
     lemma_compare_step truth a b lower;
     lemma_le_bits truth (B.compare_step a b lower) rest tail
@@ -772,6 +807,21 @@ let lemma_split_compare (width:pos) (m:pos{m < width}) (n:nat{n < pow2 m})
   M.small_mod (x / pow2 m) (pow2 (width - m))
 
 #push-options "--fuel 4 --ifuel 2"
+let lemma_alternative_shape (w:pos) (upper zero lower:expr)
+  : Lemma (requires D.scoped [] upper /\ D.scoped [] zero /\ D.scoped [] lower /\
+                    get_sort upper == B.bv_sort w /\ get_sort zero == B.bv_sort w /\
+                    get_sort lower == bool_sort)
+          (ensures D.scoped [] (R.mk_eq_expr upper zero) /\
+                   get_sort (R.mk_eq_expr upper zero) == bool_sort /\
+                   D.scoped [] (R.mk_not_expr (R.mk_eq_expr upper zero)) /\
+                   get_sort (R.mk_not_expr (R.mk_eq_expr upper zero)) == bool_sort /\
+                   D.scoped [] (B.alternative upper zero lower) /\
+                   get_sort (B.alternative upper zero lower) == bool_sort) =
+  assert (D.scoped [] (R.mk_eq_expr upper zero));
+  lemma_negation_shape (R.mk_eq_expr upper zero);
+  lemma_boolean_app (R.or_decl [R.mk_not_expr (R.mk_eq_expr upper zero); lower])
+    [R.mk_not_expr (R.mk_eq_expr upper zero); lower]
+
 let lemma_alternative (number:expr -> GTot int) (truth:expr -> GTot bool)
                       (w:pos) (upper zero lower:expr)
   : Lemma (requires order_model number truth /\ D.scoped [] upper /\ D.scoped [] zero /\
@@ -781,13 +831,9 @@ let lemma_alternative (number:expr -> GTot int) (truth:expr -> GTot bool)
                    get_sort (B.alternative upper zero lower) == bool_sort /\
                    truth (B.alternative upper zero lower) ==
                      (number upper <> number zero || truth lower)) =
-  assert (D.scoped [] (R.mk_eq_expr upper zero));
-  assert (get_sort (R.mk_eq_expr upper zero) == bool_sort);
+  lemma_alternative_shape w upper zero lower;
   assert (truth (R.mk_eq_expr upper zero) == (number upper = number zero));
-  assert (D.scoped [] (R.mk_not_expr (R.mk_eq_expr upper zero)));
-  assert (truth (R.mk_not_expr (R.mk_eq_expr upper zero)) == (number upper <> number zero));
-  lemma_boolean_app (R.or_decl [R.mk_not_expr (R.mk_eq_expr upper zero); lower])
-    [R.mk_not_expr (R.mk_eq_expr upper zero); lower]
+  assert (truth (R.mk_not_expr (R.mk_eq_expr upper zero)) == (number upper <> number zero))
 #pop-options
 
 let lemma_split_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool) (e result:expr)
@@ -978,6 +1024,33 @@ let rec lemma_boolean_domain_map (args:list expr)
   : Lemma (R.boolean_domain args == L.map (fun _ -> bool_sort) args) (decreases args) =
   match args with [] -> () | _ :: rest -> lemma_boolean_domain_map rest
 
+let lemma_boolean_pair_shape (a b:expr)
+  : Lemma (requires D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == bool_sort /\ get_sort b == bool_sort)
+          (ensures D.scoped_args [] [a; b] /\
+                   L.for_all (fun e -> get_sort e = bool_sort) [a; b] /\
+                   D.scoped [] (App (R.and_decl [a; b]) [a; b]) /\
+                   get_sort (App (R.and_decl [a; b]) [a; b]) == bool_sort /\
+                   D.scoped [] (App BS.boolean_xor_decl [a; b]) /\
+                   get_sort (App BS.boolean_xor_decl [a; b]) == bool_sort) =
+  lemma_boolean_domain_map [a; b];
+  lemma_boolean_app (R.and_decl [a; b]) [a; b];
+  lemma_boolean_app BS.boolean_xor_decl [a; b]
+
+let lemma_boolean_conjunction (truth:expr -> GTot bool) (a b:expr)
+  : Lemma (requires boolean_model truth /\ D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == bool_sort /\ get_sort b == bool_sort)
+          (ensures D.scoped [] (App (R.and_decl [a; b]) [a; b]) /\
+                   get_sort (App (R.and_decl [a; b]) [a; b]) == bool_sort /\
+                   truth (App (R.and_decl [a; b]) [a; b]) == (truth a && truth b)) =
+  lemma_boolean_pair_shape a b;
+  let law : squash (forall (args:list expr).
+    D.scoped_args [] args /\ L.for_all (fun e -> get_sort e = bool_sort) args ==>
+    truth (App (R.and_decl args) args) == truth_all truth args /\
+    truth (App (R.or_decl args) args) == truth_any truth args) = () in
+  let _ = FStar.Classical.Sugar.forall_elim [a; b] law in
+  assert_norm (truth_all truth [a; b] == (truth a && truth b))
+
 let lemma_equality_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (e result:expr)
   : Lemma (requires order_model number truth /\ D.scoped [] e /\
@@ -1066,8 +1139,7 @@ let lemma_concat_numeral_equality (number:expr -> GTot int) (truth:expr -> GTot 
   assert (truth l == (number c.left = n / p));
   assert (D.scoped [] r /\ D.scoped [] l);
   assert (get_sort r == bool_sort /\ get_sort l == bool_sort);
-  lemma_boolean_domain_map [r; l];
-  lemma_boolean_app (R.and_decl [r; l]) [r; l];
+  lemma_boolean_conjunction truth r l;
   assert (result == App (R.and_decl [r; l]) [r; l]);
   calc (==) {
     truth result;
@@ -1076,6 +1148,19 @@ let lemma_concat_numeral_equality (number:expr -> GTot int) (truth:expr -> GTot 
     == { } (number a = number b);
   }
 #pop-options
+
+let lemma_word_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
+                        (w:pos) (a b:expr)
+  : Lemma (requires order_model number truth /\ D.scoped [] a /\ D.scoped [] b /\
+                    get_sort a == B.bv_sort w /\ get_sort b == B.bv_sort w)
+          (ensures truth (R.mk_eq_expr a b) == (number a = number b)) =
+  let law : squash (forall (width:pos) (x y:expr).
+    D.scoped [] x /\ D.scoped [] y /\
+    get_sort x == B.bv_sort width /\ get_sort y == B.bv_sort width ==>
+    truth (R.mk_eq_expr x y) == (number x = number y)) = () in
+  let at_width = FStar.Classical.Sugar.forall_elim w law in
+  let at_left = FStar.Classical.Sugar.forall_elim a at_width in
+  let _ = FStar.Classical.Sugar.forall_elim b at_left in ()
 
 let lemma_concat_equality_rewrite (number:expr -> GTot int) (truth:expr -> GTot bool)
                                   (e result:expr)
@@ -1088,7 +1173,10 @@ let lemma_concat_equality_rewrite (number:expr -> GTot int) (truth:expr -> GTot 
     if Some? (B.concat_numeral_equality a b) then
       lemma_concat_numeral_equality number truth a b result
     else lemma_concat_numeral_equality number truth b a result;
-    let c = if Some? (B.concat_parts a) then Some?.v (B.concat_parts a) else Some?.v (B.concat_parts b) in
+    let c:B.concatenation = if Some? (B.concat_parts a) then Some?.v (B.concat_parts a) else Some?.v (B.concat_parts b) in
+    if Some? (B.concat_parts a) then lemma_concat_parts number truth a c
+    else lemma_concat_parts number truth b c;
+    lemma_word_equality number truth (c.left_width + c.right_width) a b;
     assert (e == R.mk_eq_expr a b);
     assert (truth e == (number a = number b))
   | _ -> ()
@@ -1186,6 +1274,7 @@ let lemma_word_definition_rewrite (number:expr -> GTot int) (truth:expr -> GTot 
        lemma_equality_shape x (B.literal w n);
        assert (D.scoped [] eq /\ get_sort eq == bool_sort);
        assert (truth eq == (number x = n));
+       lemma_negation_shape eq;
        let c = if all then eq else R.mk_not_expr eq in
        assert (D.scoped [] c /\ get_sort c == bool_sort);
        assert (truth c == (if all then number x = n else number x <> n));
@@ -1210,6 +1299,9 @@ let lemma_boolean_definition_expansion (truth:expr -> GTot bool) (d:B.boolean_de
       let xy = App (R.and_decl [x; y]) [x; y] in
       let xz = App (R.and_decl [x; z]) [x; z] in
       let yz = App (R.and_decl [y; z]) [y; z] in
+      lemma_boolean_pair_shape x y;
+      lemma_boolean_pair_shape x z;
+      lemma_boolean_pair_shape y z;
       lemma_boolean_junction truth [x; y];
       lemma_boolean_junction truth [x; z];
       lemma_boolean_junction truth [y; z];
@@ -1231,8 +1323,8 @@ let lemma_boolean_definition_expansion (truth:expr -> GTot bool) (d:B.boolean_de
         FStar.Tactics.V2.Bare.smt ()))
     else (
       let xy = App BS.boolean_xor_decl [x; y] in
-      lemma_boolean_app BS.boolean_xor_decl [x; y];
-      lemma_boolean_app BS.boolean_xor_decl [xy; z];
+      lemma_boolean_pair_shape x y;
+      lemma_boolean_pair_shape xy z;
       assert (truth xy == (truth x <> truth y));
       assert (truth result == (truth xy <> truth z)))
 #pop-options
@@ -1332,6 +1424,10 @@ let lemma_mixed_comparison (number:expr -> GTot int) (truth:expr -> GTot bool)
     else lemma_numeral_branch number truth width c t target false)
 #pop-options
 
+let lemma_mixed_numerals (a b:expr)
+  : Lemma (requires Some? (B.mixed_comparison a b) \/ Some? (B.mixed_comparison b a))
+          (ensures Some? (B.numeral a) \/ Some? (B.numeral b)) = ()
+
 let lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
                          (e result:expr)
   : Lemma (requires order_model number truth /\ choice_model number truth /\ D.scoped [] e /\
@@ -1340,6 +1436,7 @@ let lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
                    truth e == truth result) =
   match e with
   | App _ [a; b] ->
+    lemma_mixed_numerals a b;
     if Some? (B.mixed_comparison a b) then
       lemma_mixed_comparison number truth a b result
     else lemma_mixed_comparison number truth b a result;
@@ -1347,6 +1444,7 @@ let lemma_mixed_equality (number:expr -> GTot int) (truth:expr -> GTot bool)
     if Some? (B.numeral a) then lemma_numeral_parts number truth a width n
     else lemma_numeral_parts number truth b width n;
     assert (get_sort a == B.bv_sort width /\ get_sort b == B.bv_sort width);
+    lemma_word_equality number truth width a b;
     assert (e == R.mk_eq_expr a b);
     assert (truth e == (number a = number b))
   | _ -> ()
@@ -1578,6 +1676,19 @@ let lemma_word_rewrite_typed (#base:sort -> Type0) (sigma:V.signature)
     lemma_concat_association_rewrite_typed sigma i rho project bproject e result
   else lemma_not_concat_rewrite_typed sigma i rho project bproject e result
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_projection_comparison_shape (width:pos) (source:expr) (bit:nat)
+  : Lemma (requires D.scoped [] (B.projection_operand width source bit) /\
+                    get_sort (B.projection_operand width source bit) == B.bv_sort 1)
+          (ensures D.scoped [] (B.projection width source bit) /\
+                   B.unsigned_parts (B.projection width source bit) ==
+                     Some { B.width = 1; B.relation = B.op_ule; B.lhs = B.literal 1 1;
+                            B.rhs = B.projection_operand width source bit }) =
+  assert (D.scoped [] (B.literal 1 1) /\ get_sort (B.literal 1 1) == B.bv_sort 1);
+  assert (D.scoped_args [] [B.projection_operand width source bit]);
+  assert (D.scoped_args [] [B.literal 1 1; B.projection_operand width source bit])
+#pop-options
+
 #push-options "--fuel 4 --ifuel 2 --z3rlimit 100"
 let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
                      (width:pos) (source:expr) (bit:nat)
@@ -1606,6 +1717,7 @@ let lemma_projection (number:expr -> GTot int) (truth:expr -> GTot bool)
   assert (number extracted == (number source / pow2 bit) % 2);
   let comparison : B.unsigned_comparison =
     { B.width = 1; B.relation = B.op_ule; B.lhs = B.literal 1 1; B.rhs = extracted } in
+  lemma_projection_comparison_shape width source bit;
   assert (B.unsigned_parts (B.projection width source bit) == Some comparison);
   assert (D.scoped [] (B.projection width source bit));
   lemma_unsigned_parts number truth (B.projection width source bit) comparison;
@@ -1853,6 +1965,37 @@ let rec lemma_extract_slices (number:expr -> GTot int) (truth:expr -> GTot bool)
   | _, _ -> ()
 #pop-options
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_distribute_arithmetic_shape (a b:expr) (s:B.extraction)
+                                             (f g:func_decl) (xs ys:list expr)
+  : Lemma (requires B.distribute a b /\ B.extract_parts a == Some s /\
+                    s.operand == App f xs /\ b == App g ys)
+          (ensures Some? (B.arith f xs) /\ Some? (B.arith g ys) /\ s.low == 0 /\
+            (match B.arith f xs with
+             | Some (w, op) -> w == s.source_width /\ B.arith g ys == Some (s.high + 1, op) /\
+                               B.slices w s.high xs ys
+             | None -> False)) = ()
+
+private let lemma_arithmetic_value (number:expr -> GTot int) (f:func_decl)
+                                  (args:list expr) (w:pos) (op:decl_kind)
+  : Lemma (requires arith_model number /\ D.scoped [] (App f args) /\
+                    B.arith f args == Some (w, op))
+          (ensures number (App f args) == B.calculate_nary w op (expression_words number w args)) =
+  let law : squash (forall (g:func_decl) (xs:list expr) (q:pos) (kind:decl_kind).
+    D.scoped [] (App g xs) /\ B.arith g xs == Some (q, kind) ==>
+    number (App g xs) == B.calculate_nary q kind (expression_words number q xs)) = () in
+  let at_f = FStar.Classical.Sugar.forall_elim f law in
+  let at_args = FStar.Classical.Sugar.forall_elim args at_f in
+  let at_width = FStar.Classical.Sugar.forall_elim w at_args in
+  let _ = FStar.Classical.Sugar.forall_elim op at_width in ()
+
+private let lemma_extract_zero_low_value (k:pos) (result source target:int)
+  : Lemma (requires result == (source / pow2 0) % pow2 k /\ source % pow2 k == target)
+          (ensures result == target) =
+  assert_norm (pow2 0 == 1);
+  lemma_div_one source
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 80"
 let lemma_extract_distribute (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires word_model number truth /\ arith_model number /\
@@ -1862,11 +2005,14 @@ let lemma_extract_distribute (number:expr -> GTot int) (truth:expr -> GTot bool)
   lemma_extract_parts number truth a s;
   match s.operand, b with
   | App f xs, App g ys ->
+    lemma_distribute_arithmetic_shape a b s f g xs ys;
     let w, op = Some?.v (B.arith f xs) in
     let k = s.high + 1 in
+    lemma_arithmetic_value number f xs w op;
+    lemma_arithmetic_value number g ys k op;
     lemma_extract_slices number truth w s.high xs ys;
     lemma_low_words k w op (expression_words number w xs) (expression_words number k ys);
-    assert_norm (pow2 0 == 1)
+    lemma_extract_zero_low_value k (number a) (number s.operand) (number b)
   | _, _ -> ()
 #pop-options
 
@@ -1958,6 +2104,18 @@ let lemma_extract_piece (number:expr -> GTot int) (truth:expr -> GTot bool)
   else lemma_extract_slice number truth w h l x y
 #pop-options
 
+#push-options "--fuel 2 --ifuel 1 --z3rlimit 10"
+private let lemma_extract_concat_across_values (n wx wy:pos) (x y:nat) (h l:nat)
+                                              (source left right a b:int)
+  : Lemma (requires y < pow2 n /\ l < n /\ n <= h /\ wx == h - n + 1 /\ wy == n - l /\
+                    source == x * pow2 n + y /\
+                    a == (source / pow2 l) % pow2 (wx + wy) /\
+                    b == left * pow2 wy + right /\
+                    left == (x / pow2 0) % pow2 wx /\ right == (y / pow2 l) % pow2 wy)
+          (ensures a == b) =
+  lemma_extract_concat_across n wx wy x y h l
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 100"
 let lemma_extract_concatenated (number:expr -> GTot int) (truth:expr -> GTot bool) (a b:expr)
   : Lemma (requires word_model number truth /\ D.scoped [] a /\ D.scoped [] b /\ B.concatenated a b)
@@ -1984,10 +2142,8 @@ let lemma_extract_concatenated (number:expr -> GTot int) (truth:expr -> GTot boo
     lemma_extract_piece number truth n d.right_width (n - 1) s.low c.right d.right;
     assert (d.left_width + d.right_width == k);
     assert (get_sort a == B.bv_sort k /\ get_sort b == B.bv_sort k);
-    lemma_extract_concat_across n d.left_width d.right_width x y s.high s.low;
-    assert (number b == (x / pow2 0 % pow2 d.left_width) * pow2 d.right_width +
-                        y / pow2 s.low % pow2 d.right_width);
-    assert (number a == (x * pow2 n + y) / pow2 s.low % pow2 k))
+    lemma_extract_concat_across_values n d.left_width d.right_width x y s.high s.low
+      (number s.operand) (number d.left) (number d.right) (number a) (number b))
 #pop-options
 
 let lemma_extract_check_typed (#base:sort -> Type0) (sigma:V.signature)
@@ -2071,6 +2227,20 @@ let lemma_exhaustive_bv_other_shape (tbl:B.leaf_table) (v:nat -> int) (w:pos) (e
   : Lemma (requires None? (B.numeral e) /\ (match e with App _ [_] | App _ [_; _] -> False | _ -> True))
           (ensures B.eval_bv tbl v w e == B.leaf tbl v w e) = ()
 
+#push-options "--fuel 3 --ifuel 1 --z3rlimit 10"
+private let lemma_exhaustive_bv_concat_value (tbl:B.leaf_table) (v:nat -> int) (w:pos)
+                                            (f:func_decl) (x y:expr) (c:B.concatenation)
+                                            (nx ny n:int)
+  : Lemma (requires None? (B.numeral (App f [x; y])) /\ B.concat_parts (App f [x; y]) == Some c /\
+                    Some? (B.eval_bv tbl v w (App f [x; y])) /\
+                    Some? (B.eval_bv tbl v c.left_width x) /\ Some? (B.eval_bv tbl v c.right_width y) /\
+                    nx == Some?.v (B.eval_bv tbl v c.left_width x) /\
+                    ny == Some?.v (B.eval_bv tbl v c.right_width y) /\
+                    n == nx * pow2 c.right_width + ny)
+          (ensures n == Some?.v (B.eval_bv tbl v w (App f [x; y]))) =
+  lemma_exhaustive_bv_concat_shape tbl v w f x y c
+#pop-options
+
 #push-options "--fuel 3 --ifuel 2 --z3rlimit 60"
 let rec lemma_exhaustive_eval_bv (number:expr -> GTot int) (truth:expr -> GTot bool)
                       (tbl:B.leaf_table) (v:nat -> int) (w:pos) (e:expr)
@@ -2098,7 +2268,8 @@ let rec lemma_exhaustive_eval_bv (number:expr -> GTot int) (truth:expr -> GTot b
           lemma_exhaustive_bv_concat_shape tbl v w f x y c;
           lemma_concat_parts number truth e c;
           lemma_exhaustive_eval_bv number truth tbl v c.left_width x;
-          lemma_exhaustive_eval_bv number truth tbl v c.right_width y
+          lemma_exhaustive_eval_bv number truth tbl v c.right_width y;
+          lemma_exhaustive_bv_concat_value tbl v w f x y c (number x) (number y) (number e)
         | None, Some (q, op) ->
           if q = w && op = B.op_add then (
             lemma_exhaustive_bv_add_shape tbl v w f x y;

@@ -1514,11 +1514,23 @@ fn run (index:I.t)
       } else if (I.v index >= 2400 && I.v index < 2424) {
         let a, b = A.cast_pair (I.v index - 2400);
         ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9000 && I.v index < 9018) {
+        let a, b = A.bound_pair (I.v index - 9000);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9020 && I.v index < 9033) {
+        let a, b = A.floor_predicate_pair (I.v index - 9020);
+        ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 2500 && I.v index < 2568) {
         let a, b = OV.positive_pair (I.v index - 2500);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 2570 && I.v index < 2594) {
         let a, b = OV.negative_pair (I.v index - 2570);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9040 && I.v index < 9053) {
+        let a, b = A.zero_pair (I.v index - 9040);
+        ArenaReplay.check (Rewrite a b) a b
+      } else if (I.v index >= 9060 && I.v index < 9072) {
+        let a, b = A.consecutive_pair (I.v index - 9060);
         ArenaReplay.check (Rewrite a b) a b
       } else if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;
