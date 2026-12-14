@@ -63,9 +63,24 @@ let guarded_idempotent (a b:expr) : bool =
     b = idempotent_endpoint x d zero
   | _ -> false
 
+let upper_bound (a b:expr) : bool =
+  b = R.true_expr &&
+  (match A.comparison a with
+   | Some (A.Lt, App f [_; d], bound) ->
+     DV.classify f = DV.Remainder &&
+     (match A.numeral d with
+      | Some (k, 1) ->
+        k <> 0 &&
+        (match A.numeral bound with
+         | Some (limit, 1) -> (if k > 0 then k else -k) <= limit
+         | _ -> false)
+      | _ -> false)
+   | _ -> false)
+
 let check (a b:expr) : bool =
+  get_sort a = get_sort b &&
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&
-  (leaf a b || leaf b a ||
+  (upper_bound a b || upper_bound b a || leaf a b || leaf b a ||
    guarded_self a b || guarded_self b a ||
    guarded_idempotent a b || guarded_idempotent b a || RM.check a b || RQ.check a b)
 
