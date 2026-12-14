@@ -114,6 +114,48 @@ let conversion_transport () =
            Z3_Bv_Syntax.op_sbv2int, word, integer])
     [1; 8; 65; 256]
 
+let overflow_transport () =
+  List.iter (fun width ->
+      let word = fixture_sort (Printf.sprintf "BV%d" width) in
+      List.iter (fun (name, tag, unary) ->
+          let c = context () in
+          let root = List.hd (parse c (Printf.sprintf
+              "(declare-const x (_ BitVec %d))(declare-const y (_ BitVec %d))\
+               (assert (%s x%s))" width width name (if unary then "" else " y"))) in
+          let st = B.marshal_expressions (B.empty_state ()) [root] in
+          match B.cached_expression st root with
+          | A.App (f, args) ->
+              require (f.interp = Some tag) "overflow transport lost its operator tag";
+              require (f.int_params = [Z.of_int width]) "overflow transport lost its width";
+              require (f.range = fixture_sort "Bool" &&
+                       f.domain = List.map (fun _ -> word) args &&
+                       List.length args = (if unary then 1 else 2))
+                "overflow transport changed its signature"
+          | _ -> failwith "expected a bit-vector overflow predicate")
+        ["bvnego", Z3_Bv_Syntax.op_nego, true;
+         "bvsdivo", Z3_Bv_Syntax.op_sdivo, false;
+         "bvuaddo", Z3_Bv_Syntax.op_uaddo, false;
+         "bvusubo", Z3_Bv_Syntax.op_usubo, false;
+         "bvsaddo", Z3_Bv_Syntax.op_saddo, false;
+         "bvssubo", Z3_Bv_Syntax.op_ssubo, false;
+         "bvumulo", Z3_Bv_Syntax.op_umulo, false;
+         "bvsmulo", Z3_Bv_Syntax.op_smulo, false;
+         "bvumul_noovfl", Z3_Bv_Syntax.op_umul_noovfl, false;
+         "bvsmul_noovfl", Z3_Bv_Syntax.op_smul_noovfl, false;
+         "bvsmul_noudfl", Z3_Bv_Syntax.op_smul_noudfl, false])
+    [1; 8; 65; 256];
+  let c = context () in
+  let word = Z3native.mk_bv_sort c 8 in
+  let name = Z3native.mk_string_symbol c "bvnego" in
+  let declaration = Z3native.mk_func_decl c name 1 [word] (Z3native.mk_bool_sort c) in
+  let x = Z3native.mk_const c (Z3native.mk_string_symbol c "x") word in
+  let root = Z3native.mk_app c declaration 1 [x] in
+  let st = B.marshal_expressions (B.empty_state ()) [root] in
+  match B.cached_expression st root with
+  | A.App (f, [_]) ->
+      require (f.interp = None) "a user overflow namesake was interpreted as a builtin"
+  | _ -> failwith "expected an uninterpreted overflow namesake"
+
 let deep_expression () =
   let c = context () in
   let int_sort = Z3native.mk_int_sort c in
@@ -4141,6 +4183,7 @@ let () =
      "shared-expression-identity", shared_expressions;
      "bitvector-negated-bitwise-transport", negated_bitwise_transport;
      "integer-bitvector-conversion-transport", conversion_transport;
+     "bitvector-overflow-transport", overflow_transport;
      "deep-expression-worklist", deep_expression;
      "proof-DAG-cache", proof_cache;
      "exact-native-numerals", exact_numerals;

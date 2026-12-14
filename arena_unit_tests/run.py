@@ -424,37 +424,37 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2422: ("floor_wrong_translation_offset", 1),
             2423: ("floor_partially_integral_product_refusal", 1)}
 CONTROLS.update({
-    2500: ("sign_square_nonnegative", 0),
-    2501: ("sign_square_wrong_truth", 1),
-    2502: ("sign_paired_product", 0),
-    2503: ("sign_odd_product_refusal", 1),
-    2504: ("sign_sum_negative_bound_false", 0),
-    2505: ("sign_sum_wrong_truth", 1),
-    2506: ("sign_sum_lower_bound", 0),
-    2507: ("sign_real_strict_lower_bound", 0),
-    2508: ("sign_real_sum_negative_refusal", 1),
-    2509: ("sign_square_strict_refusal", 1),
-    2510: ("sign_nonpositive_dual", 0),
-    2511: ("sign_nonpositive_wrong_truth", 1),
-    2512: ("sign_zero_coefficient", 0),
-    2513: ("sign_parameterized_multiply_refusal", 1),
-    2514: ("sign_untagged_multiply_refusal", 1),
-    2515: ("sign_wrong_name_multiply_refusal", 1),
-    2516: ("sign_sum_negative_equality_false", 0),
-    2517: ("sign_sum_negative_equality_wrong_truth", 1),
-    2520: ("floor_comparison_upper_bound", 0),
-    2521: ("floor_comparison_wrong_strictness", 1),
-    2522: ("floor_comparison_lower_bound", 0),
-    2523: ("floor_comparison_strict_upper_bound", 0),
-    2524: ("floor_comparison_strict_lower_bound", 0),
-    2525: ("floor_comparison_equality_interval", 0),
-    2526: ("floor_comparison_open_lower_refusal", 1),
-    2527: ("floor_comparison_negative_bound", 0),
-    2528: ("floor_comparison_untagged_refusal", 1),
-    2529: ("floor_comparison_parameterized_refusal", 1),
-    2530: ("floor_comparison_wrong_name_refusal", 1),
-    2531: ("floor_comparison_wrong_offset_refusal", 1),
-    2532: ("floor_comparison_closed_upper_refusal", 1),
+    9000: ("sign_square_nonnegative", 0),
+    9001: ("sign_square_wrong_truth", 1),
+    9002: ("sign_paired_product", 0),
+    9003: ("sign_odd_product_refusal", 1),
+    9004: ("sign_sum_negative_bound_false", 0),
+    9005: ("sign_sum_wrong_truth", 1),
+    9006: ("sign_sum_lower_bound", 0),
+    9007: ("sign_real_strict_lower_bound", 0),
+    9008: ("sign_real_sum_negative_refusal", 1),
+    9009: ("sign_square_strict_refusal", 1),
+    9010: ("sign_nonpositive_dual", 0),
+    9011: ("sign_nonpositive_wrong_truth", 1),
+    9012: ("sign_zero_coefficient", 0),
+    9013: ("sign_parameterized_multiply_refusal", 1),
+    9014: ("sign_untagged_multiply_refusal", 1),
+    9015: ("sign_wrong_name_multiply_refusal", 1),
+    9016: ("sign_sum_negative_equality_false", 0),
+    9017: ("sign_sum_negative_equality_wrong_truth", 1),
+    9020: ("floor_comparison_upper_bound", 0),
+    9021: ("floor_comparison_wrong_strictness", 1),
+    9022: ("floor_comparison_lower_bound", 0),
+    9023: ("floor_comparison_strict_upper_bound", 0),
+    9024: ("floor_comparison_strict_lower_bound", 0),
+    9025: ("floor_comparison_equality_interval", 0),
+    9026: ("floor_comparison_open_lower_refusal", 1),
+    9027: ("floor_comparison_negative_bound", 0),
+    9028: ("floor_comparison_untagged_refusal", 1),
+    9029: ("floor_comparison_parameterized_refusal", 1),
+    9030: ("floor_comparison_wrong_name_refusal", 1),
+    9031: ("floor_comparison_wrong_offset_refusal", 1),
+    9032: ("floor_comparison_closed_upper_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -463,6 +463,8 @@ CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
+CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
+CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 def sha256(path):
@@ -795,6 +797,7 @@ def pulse(args):
         (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
         (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
         (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
+        (HERE / "ArenaBvOverflowTests.fst", "bv-overflow-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
@@ -1231,6 +1234,22 @@ def progress_report(history):
               "changed product factors. Conversion proofs also pass with fresh solvers at "
               "unscaled resource limit 10. The common 512-node, depth-64 and width-4096 "
               "bounds remain fail-closed.", "",
+              "The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, "
+              "unsigned/signed addition and subtraction, multiplication overflow, and "
+              "unsigned/signed multiplication no-overflow/no-underflow predicates. "
+              "Soundness connects guarded AST recognition to primitive arithmetic meanings "
+              "using the existing signed-sign and widened-product lemmas; no rewrite "
+              "equations are assumed. Widened products retain the width-4096 bound. "
+              "The signed positive-one shortcut excludes width one, where bit pattern 1 "
+              "denotes -1. The 68 positive and 24 negative fixtures cover widths 1, 8, "
+              "65 and 256, constant boundaries, malformed signatures and perturbed "
+              "results. Both predicate complements and native direct widened-product "
+              "expansions check, including expansions emitted before constant folding. "
+              "The new soundness proofs pass with fresh solvers at unscaled resource "
+              "limit 10. Native transport "
+              "recognizes internal overflow builtins only under OP_INTERNAL and checks "
+              "their full signatures; a same-named user function stays opaque. These "
+              "are independent checker gains, not new generated producer certifications.", "",
               "**Next certification steps:** extend verified generated BV producers to remaining native "
               "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
               "For replay, extend modular-polynomial reasoning to nonlinear "
