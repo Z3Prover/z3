@@ -1002,6 +1002,39 @@ let identity_and_binders () =
   require ((List.nth opaque 0).decl_name <> (List.nth opaque 1).decl_name)
     "opaque declaration identity was lost"
 
+let arithmetic_cast_transport () =
+  let c = context () in
+  let native = parse c
+      "(declare-const r Real)\
+       (assert (= (to_int r) 0))(assert (is_int r))" in
+  let real = Z3native.mk_real_sort c in
+  let r = Z3native.mk_const c (Z3native.mk_string_symbol c "opaque-r") real in
+  let opaque name range =
+    let d = Z3native.mk_func_decl c (Z3native.mk_string_symbol c name) 1 [real] range in
+    Z3native.mk_app c d 1 [r] in
+  let native = native @ [opaque "to_int" (Z3native.mk_int_sort c);
+                         opaque "is_int" (Z3native.mk_bool_sort c)] in
+  let st = B.marshal_expressions (B.empty_state ()) native in
+  List.iter (fun (name, tag, range) ->
+    let declarations = List.filter (fun d -> d.A.interp = Some tag) st.all_declarations in
+    require (List.length declarations = 1) ("native cast tag missing: " ^ name);
+    let d = List.hd declarations in
+    require (d.A.decl_name = name && d.domain = [fixture_sort "Real"] &&
+             d.range = range && d.int_params = [])
+      ("native cast metadata changed: " ^ name))
+    ["to_int", Z3_Ast_Tags.op_to_int, fixture_sort "Int";
+     "is_int", Z3_Ast_Tags.op_is_int, A.bool_sort];
+  require (List.length (List.filter (fun d -> d.A.interp = None && d.domain <> [])
+                         st.all_declarations) = 2)
+    "uninterpreted casts acquired builtin semantics";
+  List.iter (fun (name, source) ->
+    let assertions, proof = unsat source in
+    let doc, schema = B.marshal_with_datatypes assertions proof in
+    require (SP.check_document_epsilon schema doc = Some Z.zero)
+      ("native arithmetic cast refutation was not certified: " ^ name))
+    ["negative floor", "(assert (= (to_int (- (/ 1.0 2.0))) 0))";
+     "nonintegral rational", "(assert (is_int (/ 1.0 2.0)))"]
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4038,8 +4071,7 @@ let structured_sorts () =
 
 let () =
   ignore (N.version ());
-  List.iter (fun (name, test) ->
-      test (); Printf.printf "PASS %s\n%!" name)
+  let tests =
     ["structured-sort-identity", structured_sorts;
      "shared-expression-identity", shared_expressions;
      "bitvector-negated-bitwise-transport", negated_bitwise_transport;
@@ -4055,6 +4087,7 @@ let () =
      "readable-same-proof-document", readable_same_proof;
      "readable-edge-conditions", readable_edge_cases;
      "identity-and-binders", identity_and_binders;
+     "arithmetic-cast-transport", arithmetic_cast_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;
@@ -4095,4 +4128,10 @@ let () =
      "malformed-foreign-certificate", malformed_foreign_certificate;
      "erased-refinement-runtime-guards", erased_refinement_guards;
      "proof-callback-exceptions", proof_callback_exceptions;
-     "proof-callback-ownership", proof_callback_ownership]
+     "proof-callback-ownership", proof_callback_ownership] in
+  let selected = match Array.to_list Sys.argv with
+    | [_] -> tests
+    | _ :: names -> List.map (fun name -> name, List.assoc name tests) names
+    | [] -> tests in
+  List.iter (fun (name, test) ->
+      test (); Printf.printf "PASS %s\n%!" name) selected

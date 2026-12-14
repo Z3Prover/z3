@@ -164,6 +164,7 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Le -> Some op_arith_le | N.Lt -> Some op_arith_lt
   | N.Ge -> Some op_arith_ge | N.Gt -> Some op_arith_gt
   | N.ToReal -> Some op_to_real | N.Rational -> Some op_num_rational
+  | N.ToInt -> Some op_to_int | N.IsInt -> Some op_is_int
   | N.Opaque -> None
 
 let marshal_declaration (st:state) (d:N.declaration) (args:list expr)

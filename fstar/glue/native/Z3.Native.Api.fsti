@@ -20,6 +20,7 @@ type operator =
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
   | Opaque
+  | ToInt | IsInt
 
 noeq
 type sort_view =
