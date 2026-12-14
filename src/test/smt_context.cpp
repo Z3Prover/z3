@@ -459,6 +459,29 @@ struct scoped_set_gparam {
     }
 };
 
+static void check_const_array_store_chain(bool sat_smt) {
+    // Two constant arrays that are equal to stores over a common base. Index
+    // #b10 would have to map to both #b0 and #b1, so the formula is unsat.
+    scoped_set_gparam sat_smt_param("sat.smt", sat_smt ? "true" : "false");
+    ast_manager m;
+    reg_decl_plugins(m);
+    cmd_context cmd(false, &m);
+    cmd.set_solver_factory(mk_smt_strategic_solver_factory());
+    std::ostringstream out;
+    cmd.set_regular_stream(out);
+    std::string input = R"(
+        (set-option :model_validate true)
+        (set-logic QF_ABV)
+        (declare-const a (Array (_ BitVec 2) (_ BitVec 1)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b0) (store a #b00 #b0)))
+        (assert (= ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b1) (store a #b01 #b1)))
+        (check-sat)
+    )";
+    std::istringstream is(input);
+    ENSURE(parse_smt2_commands(cmd, is));
+    ENSURE(out.str() == "unsat\n");
+}
+
 // Running into the unfolding budget is slow in debug builds. Use a small budget.
 struct scoped_recfun_unfold_limit : scoped_set_gparam {
     scoped_recfun_unfold_limit(char const* limit): scoped_set_gparam("rewriter.max_recfun_unfoldings", limit) {}
@@ -3666,6 +3689,8 @@ void tst_smt_context()
 {
     check_ematching_parent_rlimit();
     check_nseq_bounded_replace_search();
+    check_const_array_store_chain(false);
+    check_const_array_store_chain(true);
     check_elim_predicates_named_assertions();
     check_nseq_incremental_length_model();
     check_nseq_ambient_literal_proof();
