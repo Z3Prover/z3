@@ -17,6 +17,20 @@ let re_constant (r:plan) (full:bool) =
   r.kind = 304ul && r.number = (if full then I.one else I.zero)
 let length_constant (r:plan) (unit:bool) =
   r.kind = 302ul && r.number = (if unit then I.one else I.zero)
+let complement_link (s n child:node) =
+  unary n 96ul && same_sort n s && same_sort child s && n.arg0 = child.id
+let complements (p:request) =
+  (complement_link p.source p.left p.factor && p.factor.id = p.right.id) ||
+  (complement_link p.source p.right p.right0 && p.right0.id = p.left.id)
+let unary_plan (r:plan) (n:node) = r.kind = 305ul && r.operand = n.id
+let binary_plan (r:plan) (op:U.t) (x y:node) =
+  r.kind = 306ul && r.opcode = op && r.operand = x.id && r.second = y.id
+let demorgan_plan (p:request) (r:plan) =
+  (binary p.left 94ul || binary p.left 95ul) &&
+  same_sort p.factor p.source && same_sort p.atom p.source &&
+  p.left.arg0 = p.factor.id && p.left.arg1 = p.atom.id &&
+  r.kind = 307ul && r.opcode = (if p.left.op = 94ul then 95ul else 94ul) &&
+  r.operand = p.factor.id && r.second = p.atom.id
 
 let checked (p:request) (r:plan) =
   r.rule = 400ul && valid_id p.source && valid_id p.left &&
@@ -33,41 +47,71 @@ let checked (p:request) (r:plan) =
      if unary p.source 96ul then
        (unary p.left 96ul && same_sort p.factor p.source &&
         p.left.arg0 = p.factor.id && selects r p.factor) ||
-       (empty_re p.left && re_constant r true) || (full_re p.left && re_constant r false)
+       (empty_re p.left && re_constant r true) || (full_re p.left && re_constant r false) ||
+       demorgan_plan p r
      else if p.source.arity = 2ul && same_sort p.right p.source && p.source.arg1 = p.right.id then
        if p.source.op = 94ul then
          ((empty_re p.left || p.left.id = p.right.id) && selects r p.right) ||
          (empty_re p.right && selects r p.left) ||
-         (full_re p.left && selects r p.left) || (full_re p.right && selects r p.right)
+         (full_re p.left && selects r p.left) || (full_re p.right && selects r p.right) ||
+         (complements p && re_constant r true)
        else if p.source.op = 95ul then
          ((full_re p.left || p.left.id = p.right.id) && selects r p.right) ||
          (full_re p.right && selects r p.left) ||
-         (empty_re p.left && selects r p.left) || (empty_re p.right && selects r p.right)
+         (empty_re p.left && selects r p.left) || (empty_re p.right && selects r p.right) ||
+         (complements p && re_constant r false)
        else if p.source.op = 97ul then
          ((p.left.id = p.right.id || empty_re p.left || full_re p.right) && re_constant r false) ||
-         (empty_re p.right && selects r p.left)
+         (empty_re p.right && selects r p.left) ||
+         (r.kind = 308ul && r.operand = p.left.id && r.second = p.right.id)
+       else if p.source.op = 99ul then
+         (p.left.id = p.right.id && re_constant r false) ||
+         (empty_re p.left && selects r p.right) || (empty_re p.right && selects r p.left) ||
+         (full_re p.left && unary_plan r p.right) || (full_re p.right && unary_plan r p.left) ||
+         (complement_link p.source p.left p.factor &&
+          complement_link p.source p.right p.right0 && binary_plan r 99ul p.factor p.right0) ||
+         (U.gt p.left.id p.right.id && binary_plan r 99ul p.right p.left)
        else false
      else false
    else false)
 
 let constant (kind:U.t) (one:bool) : plan =
   { (failed ()) with rule = 400ul; kind = kind; number = (if one then I.one else I.zero) }
+let construct (kind op:U.t) (x y:node) : plan =
+  { (failed ()) with rule = 400ul; kind = kind; opcode = op; operand = x.id; second = y.id }
 
 let candidate (p:request) : plan =
   if p.source.op = 90ul then
     existing 400ul (if p.source.arity <> 1ul && empty_seq p.left then p.right.id else p.left.id)
   else if p.source.op = 91ul then constant 302ul (unary p.left 89ul)
   else if p.source.op = 96ul then
-    if unary p.left 96ul then existing 400ul p.factor.id else constant 304ul (empty_re p.left)
+    if unary p.left 96ul then existing 400ul p.factor.id
+    else if binary p.left 94ul || binary p.left 95ul then
+      construct 307ul (if p.left.op = 94ul then 95ul else 94ul) p.factor p.atom
+    else constant 304ul (empty_re p.left)
   else if p.source.op = 94ul then
-    existing 400ul (if empty_re p.left || full_re p.right || p.left.id = p.right.id
-                   then p.right.id else p.left.id)
+    if complements p then constant 304ul true
+    else existing 400ul (if empty_re p.left || full_re p.right || p.left.id = p.right.id
+                        then p.right.id else p.left.id)
   else if p.source.op = 95ul then
-    existing 400ul (if full_re p.left || empty_re p.right || p.left.id = p.right.id
-                   then p.right.id else p.left.id)
+    if complements p then constant 304ul false
+    else existing 400ul (if full_re p.left || empty_re p.right || p.left.id = p.right.id
+                        then p.right.id else p.left.id)
   else if p.source.op = 97ul then
     if empty_re p.right && not (empty_re p.left) && p.left.id <> p.right.id
-    then existing 400ul p.left.id else constant 304ul false
+    then existing 400ul p.left.id
+    else if p.left.id = p.right.id || empty_re p.left || full_re p.right
+    then constant 304ul false
+    else construct 308ul 95ul p.left p.right
+  else if p.source.op = 99ul then
+    if p.left.id = p.right.id then constant 304ul false
+    else if empty_re p.left then existing 400ul p.right.id
+    else if empty_re p.right then existing 400ul p.left.id
+    else if full_re p.left then construct 305ul 96ul p.right p.right
+    else if full_re p.right then construct 305ul 96ul p.left p.left
+    else if complement_link p.source p.left p.factor &&
+            complement_link p.source p.right p.right0 then construct 306ul 99ul p.factor p.right0
+    else construct 306ul 99ul p.right p.left
   else failed ()
 
 let reduce (p:request) : r:plan{(r.rule = 0ul /\ r.kind = 0ul) \/ checked p r} =
@@ -91,16 +135,28 @@ val lemma_length_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
 let faithful_re (p:request) (v:U.t -> GTot bool) : GTot prop =
   (empty_re p.left ==> not (v p.left.id)) /\ (full_re p.left ==> v p.left.id) /\
   (empty_re p.right ==> not (v p.right.id)) /\ (full_re p.right ==> v p.right.id) /\
-  (unary p.left 96ul ==> v p.left.id = not (v p.factor.id))
+  (unary p.left 96ul ==> v p.left.id = not (v p.factor.id)) /\
+  (unary p.right 96ul ==> v p.right.id = not (v p.right0.id)) /\
+  (binary p.left 94ul ==> v p.left.id = (v p.factor.id || v p.atom.id)) /\
+  (binary p.left 95ul ==> v p.left.id = (v p.factor.id && v p.atom.id))
 
 let source_re (p:request) (v:U.t -> GTot bool) : GTot bool =
   if p.source.op = 96ul then not (v p.left.id)
   else if p.source.op = 94ul then v p.left.id || v p.right.id
   else if p.source.op = 95ul then v p.left.id && v p.right.id
-  else v p.left.id && not (v p.right.id)
+  else if p.source.op = 97ul then v p.left.id && not (v p.right.id)
+  else v p.left.id <> v p.right.id
+
+let binary_re (op:U.t) (x y:bool) : GTot bool =
+  if op = 94ul then x || y else if op = 95ul then x && y else x <> y
 
 let plan_re (r:plan) (v:U.t -> GTot bool) : GTot bool =
-  if r.kind = 1ul then v r.result else r.number = I.one
+  if r.kind = 1ul then v r.result
+  else if r.kind = 304ul then r.number = I.one
+  else if r.kind = 305ul then not (v r.operand)
+  else if r.kind = 306ul then binary_re r.opcode (v r.operand) (v r.second)
+  else if r.kind = 307ul then binary_re r.opcode (not (v r.operand)) (not (v r.second))
+  else v r.operand && not (v r.second)
 
 val lemma_regex_sound (p:request) (r:plan) (v:U.t -> GTot bool)
   : Lemma (requires checked p r /\ p.source.sort_tag = 6ul /\ faithful_re p v)

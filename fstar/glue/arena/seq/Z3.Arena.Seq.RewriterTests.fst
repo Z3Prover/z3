@@ -30,6 +30,47 @@ let all_left (p:request) = { p with left = { p.left with op = 93ul } }
 let all_right (p:request) = { p with right = { p.right with op = 93ul } }
 let self (p:request) =
   { p with source = { p.source with arg1 = p.left.id }; right = p.left }
+let complementary (p:request) =
+  { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = p.right.id };
+           factor = p.right }
+let demorgan (op:FStar.UInt32.t) =
+  let p = unary 96ul in
+  { p with left = { p.left with op = op; arity = 2ul; arg0 = 4ul; arg1 = 5ul };
+           atom = { leaf with id = 5ul } }
+
+let lemma_boolean_regex_producers () : Lemma True =
+  assert_norm ((S.reduce (complementary (binary 94ul))).number = I.one);
+  assert_norm ((S.reduce (complementary (binary 95ul))).number = I.zero);
+  assert_norm ((S.reduce (demorgan 94ul)).kind = 307ul /\
+               (S.reduce (demorgan 94ul)).opcode = 95ul);
+  assert_norm ((S.reduce (demorgan 95ul)).kind = 307ul /\
+               (S.reduce (demorgan 95ul)).opcode = 94ul);
+  let difference = binary 97ul in
+  assert_norm ((S.reduce difference).kind = 308ul);
+  assert_norm (not (S.checked difference { (S.reduce difference) with second = 1ul }));
+  assert_norm ((S.reduce (self (binary 99ul))).kind = 304ul);
+  assert_norm ((S.reduce (none_left (binary 99ul))).result = 2ul);
+  assert_norm ((S.reduce (none_right (binary 99ul))).result = 1ul);
+  let full = all_left (binary 99ul) in
+  assert_norm ((S.reduce full).kind = 305ul /\ (S.reduce full).operand = 2ul);
+  assert_norm (not (S.checked full { (S.reduce full) with operand = 1ul }));
+  let p = binary 99ul in
+  let both = { p with left = { p.left with op = 96ul; arity = 1ul; arg0 = 4ul };
+                     right = { p.right with op = 96ul; arity = 1ul; arg0 = 5ul };
+                     right0 = { leaf with id = 5ul } } in
+  assert_norm ((S.reduce both).kind = 306ul /\ (S.reduce both).operand = 4ul /\
+               (S.reduce both).second = 5ul);
+  assert_norm (not (S.checked both { (S.reduce both) with opcode = 94ul }));
+  let ordered = { p with source = { p.source with arg0 = 2ul; arg1 = 1ul };
+                        left = p.right; right = p.left } in
+  assert_norm ((S.reduce ordered).kind = 306ul /\ (S.reduce ordered).operand = 1ul /\
+               (S.reduce ordered).second = 2ul);
+  assert_norm ((S.reduce p).kind = 0ul);
+  let d = demorgan 94ul in
+  assert_norm (not (S.checked d { (S.reduce d) with opcode = 94ul }));
+  assert_norm ((S.reduce { d with atom = { d.atom with width = 21ul } }).kind = 0ul);
+  assert_norm ((S.reduce { d with atom = { d.atom with id = 6ul } }).kind = 0ul);
+  assert_norm ((S.reduce { d with left = { d.left with parameters = 1ul } }).kind = 0ul)
 
 let lemma_regex_producers () : Lemma True =
   assert_norm ((S.reduce (none_left (binary 94ul))).result = 2ul);
@@ -93,7 +134,6 @@ let lemma_rejection_controls () : Lemma True =
   assert_norm ((S.reduce { p with left = { p.left with arity = 1ul } }).kind = 0ul);
   assert_norm ((S.reduce (binary 94ul)).kind = 0ul);
   assert_norm ((S.reduce (binary 95ul)).kind = 0ul);
-  assert_norm ((S.reduce (binary 97ul)).kind = 0ul);
   assert_norm ((S.reduce (binary 98ul)).kind = 0ul);
   assert_norm ((S.reduce (unary 94ul)).kind = 0ul);
   assert_norm ((S.reduce (unary 95ul)).kind = 0ul);
