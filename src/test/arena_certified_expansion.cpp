@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
+#include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "solver/solver.h"
@@ -50,6 +51,8 @@ void tst_arena_certified_expansion() {
             ENSURE(statistics.import_visits == imports && statistics.export_visits == exports);
             ENSURE(statistics.materializations == materializations && m.get_num_asts() == asts);
             if (!expected) {
+                if (status != BR_FAILED || a.num_nodes() != nodes)
+                    std::cerr << "Unexpected certified reduction: " << mk_pp(before, m) << "\n";
                 ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
                 ++rejected;
                 arithmetic_fallbacks += &plugin == &arithmetic;
@@ -280,7 +283,35 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_diff(none, r), none);
             check(sequences, seq.re.mk_diff(r, all), none);
             check(sequences, seq.re.mk_diff(r, none), r);
-            check(sequences, seq.re.mk_diff(r, q), nullptr);
+            expr_ref complement_q(seq.re.mk_complement(q), m);
+            auto binary_re = [&](decl_kind op, expr* left, expr* right) {
+                expr* args[] = {left, right};
+                return expr_ref(m.mk_app(seq.get_family_id(), op, 2, args), m);
+            };
+            expr_ref difference(binary_re(OP_RE_INTERSECT, r, complement_q), m);
+            check(sequences, seq.re.mk_diff(r, q), difference);
+            for (bool swap : {false, true}) {
+                check(sequences, binary_re(OP_RE_UNION, swap ? complement.get() : r.get(),
+                                           swap ? r.get() : complement.get()), all);
+                check(sequences, binary_re(OP_RE_INTERSECT, swap ? complement.get() : r.get(),
+                                           swap ? r.get() : complement.get()), none);
+                check(sequences, binary_re(OP_RE_XOR, swap ? none.get() : r.get(),
+                                           swap ? r.get() : none.get()), r);
+                check(sequences, binary_re(OP_RE_XOR, swap ? all.get() : r.get(),
+                                           swap ? r.get() : all.get()), complement);
+            }
+            expr_ref united(binary_re(OP_RE_UNION, r, q), m);
+            expr_ref intersected(binary_re(OP_RE_INTERSECT, r, q), m);
+            expr_ref demorgan_union(binary_re(OP_RE_INTERSECT, complement, complement_q), m);
+            expr_ref demorgan_intersection(binary_re(OP_RE_UNION, complement, complement_q), m);
+            check(sequences, seq.re.mk_complement(united), demorgan_union);
+            check(sequences, seq.re.mk_complement(intersected), demorgan_intersection);
+            check(sequences, binary_re(OP_RE_XOR, r, r), none);
+            expr_ref symmetric_difference(binary_re(OP_RE_XOR, r, q), m);
+            check(sequences, binary_re(OP_RE_XOR, complement, complement_q), symmetric_difference);
+            expr_ref ordered_xor(binary_re(OP_RE_XOR, r, united), m);
+            check(sequences, binary_re(OP_RE_XOR, united, r), ordered_xor);
+            check(sequences, ordered_xor, nullptr);
             check(sequences, seq.re.mk_complement(r), nullptr);
             check(sequences, seq.re.mk_concat(r, q), nullptr);
         }

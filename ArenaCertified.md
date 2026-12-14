@@ -55,6 +55,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
   - [Arrays and array-backed sets](#arrays-and-array-backed-sets)
   - [Strings, sequences, regular expressions, and characters](#strings-sequences-regular-expressions-and-characters)
     - [Sequence certification batches](#sequence-certification-batches)
+    - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
     - [Sequence extraction](#sequence-extraction)
     - [Sequence `at`, `nth`, and `nth_i`](#sequence-at-nth-and-nth_i)
@@ -259,6 +260,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Final merged BV milestone | 206 | 15 | 0 | 53 | 347 | 15 | 0 | 135 (+0/-0) | 176 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
 | Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
+| Seq-2: certified regex Boolean algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 188 (+5/-0) | 1 (+0/-0) | 13 (+4/-0) |
 
 ###### Arithmetic certification by round
 
@@ -303,8 +305,9 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Final merged BV milestone | 78 | 0 | 0 | 143 | 1 | 23 (+0/-2) | 0 (+0/-0) |
 | Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-2: certified regex Boolean algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** 18 F*-verified Seq/regex schemas across 13 matrix rows (5 full, 8 partial); 94 direct certified applications and 38 fallback controls; 155/155 native tests and 12 certified fixture extractions pass. Producer-only milestone: independent proof replay and external evidence retain their recorded dates.
+**Latest round:** Ten new F*-verified regex Boolean schemas; 150 direct Seq/regex applications and 38 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1502,10 +1505,73 @@ the separately rerun ASHR fixture also passed. Progress/history tests passed
 (the optional browser test was unavailable). Independent Pulse/external
 replay was not rerun and is not included in these counts.
 
-Next batches: epsilon/empty regex concatenation, closure/loop identities,
-sequence length distribution and extraction, followed by contextual guards.
-These remain native fallback until their actual guards and result plans have
-semantic proofs; the Lean smart-constructor correctness theorems guide that work.
+Batch **Seq-2** adds **10 schemas**, bringing the cumulative total to **28**.
+It follows the Boolean language laws in `SeqRewriter.lean` and `SmartXor.lean`.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| R14 | Union of complementary operands is universal, either order | r0858 | F* producer |
+| R15 | Intersection of complementary operands is empty, either order | r0858 | F* producer |
+| R16 | Complement of binary intersection is union of complements | r0870 | F* producer |
+| R17 | Complement of binary union is intersection of complements | r0871 | F* producer |
+| R18 | Binary difference is intersection with complemented right operand | r0877 | F* producer |
+| R19 | XOR of identical operands is empty | r0879 | F* producer |
+| R20 | XOR with empty regex returns the other operand, either order | r0880 | F* producer |
+| R21 | XOR with universal regex complements the other operand, either order | r0881 | F* producer |
+| R22 | XOR of two complements is XOR of their bodies | r0882 | F* producer |
+| R23 | XOR operands with descending canonical arena IDs are swapped | r0883 | F* producer |
+
+The expanded `lemma_regex_sound` proves all ten schemas using membership at an
+arbitrary word. New checked plans construct complements, binary Boolean regex
+operators, De Morgan results and difference lowerings without materializing ASTs
+during matching. Mutations cover operand/opcode substitution and disconnected
+or ill-sorted nested nodes. The adapter and plan interpreter remain trusted.
+
+The nine new matrix cells are **five full and four partial**. Complement-pair
+and De Morgan rows remain partial because the producer handles binary nodes,
+not the broader n-ary normalization algorithms. Ordering remains partial because
+the certified guard uses canonical arena IDs, not legacy expression IDs.
+Independent operands have import-order-dependent IDs; the native ordering tests
+use a shared subterm to force the intended order. Multi-argument XOR declarations
+are lowered to binary applications before the producer sees them.
+
+**Seq-2 validation:** strict F* verification and real Custard-C regeneration
+passed with the pinned compiler and checkout solver. The affected
+`arena_certified_expansion`, `arena_seq_rewriter` and `arena_rewriter` suites
+passed; the direct suite checks **150** Seq/regex applications and **38**
+fallback controls across both sequence sorts and proof modes. All **nine**
+selected fixtures use the certified engine and pass extraction. The **27**
+progress/history/parallel-verification tests pass (one optional browser skip).
+No new independent Pulse/external replay is claimed.
+
+#### Certification stages
+
+The next run consists of four bounded batches. Publish each stage only after
+at least ten new rewrite schemas have semantic proofs and direct generated-
+producer tests. Count schemas separately from operand orientations, test
+instances and matrix rows; broad rows remain partial until their full guard
+and arity domains are covered.
+
+| Stage | Planned schemas | Status | Scope and proof foundation |
+|---|---:|---|---|
+| Seq-2 | 10 | Complete | Complementary union/intersection, both De Morgan laws, binary difference lowering, and XOR self/empty/full/double-complement/ordered-commutativity laws. Extend the existing pointwise Boolean interpretation; follow `SeqRewriter.lean` and `SmartXor.lean`. |
+| Seq-3 | 12 | Pending | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
+| Seq-4 | 12 | Pending | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
+| Seq-5 | 14 | Pending | Empty/epsilon regex concatenation and elementary star/plus/option laws. Use full language semantics, not pointwise Boolean substitution; reuse the existing F* regex semantic lemmas with `SmartConcat.lean` and `SmartStar.lean` as guidance. |
+
+Each stage checks malformed guards and plans, String and non-String sorts,
+proofs enabled/disabled, rollback and deliberate fallback. Verify the changed
+roots' complete local proof closure, regenerate C/provenance, run affected
+native suites and selected fixture rows, then update this table and the visual
+producer milestone before committing/pushing. Budget independent validation
+jobs across the available cores. Independent Pulse/external results retain
+their original dates unless actually replayed.
+
+Follow-on work, outside these four stages: complete n-ary normalization and
+literal folding, length distribution, guarded slicing, loops/ranges, certified
+nullability/derivatives/subset reasoning, replacement and map/fold algorithms,
+then contextual discrimination-tree rewriting with explicit premise evidence.
+None of these is certified merely by listing it here.
 
 #### Sequence construction, length, and power
 
@@ -1920,7 +1986,7 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Union with universal regex gives universal regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
 | Intersection with empty regex gives empty regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.114 | N/A | — | N/A | — |
 | Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.229 | N/A | — | N/A | — |
-| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
+| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
 | Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.108 | N/A | — | N/A | — |
 | Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — |
 | Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.115 | N/A | — | N/A | — |
@@ -1932,20 +1998,20 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | `E` intersect unknown-nullability regex: `ite(nullable(R),E,∅)` | ✓ | — | — | — | PARTIAL 1; 0.181 | N/A | — | N/A | — |
 | Double regex complement gives original regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
 | Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.075 | N/A | — | N/A | — |
-| Complement of intersection gives union of complements | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
-| Complement of union gives intersection of complements | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — |
+| Complement of intersection gives union of complements | ✓ | ✓ | partial | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
+| Complement of union gives intersection of complements | ✓ | ✓ | partial | — | PARTIAL 1; 0.117 | N/A | — | N/A | — |
 | Complement of epsilon regex gives `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
 | Complement of regex ITE gives ITE of complements | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — |
 | `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
 | `R\∅ = R` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
 | Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
-| Other difference gives intersection with complemented right operand | ✓ | — | — | — | PARTIAL 1; 0.098 | N/A | — | N/A | — |
+| Other difference gives intersection with complemented right operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.098 | N/A | — | N/A | — |
 | Unary difference/XOR gives argument | ✓ | — | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
-| XOR of identical operands gives empty regex | ✓ | — | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
-| XOR with empty regex gives other operand | ✓ | — | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
-| XOR with universal regex gives complement of other operand | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
-| Both XOR operands complemented: XOR of bodies | ✓ | — | — | — | PARTIAL 1; 0.107 | N/A | — | N/A | — |
-| XOR operands out of expression-ID order: swap | ✓ | — | — | — | PARTIAL 1; 0.100 | N/A | — | N/A | — |
+| XOR of identical operands gives empty regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
+| XOR with empty regex gives other operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.080 | N/A | — | N/A | — |
+| XOR with universal regex gives complement of other operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
+| Both XOR operands complemented: XOR of bodies | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.107 | N/A | — | N/A | — |
+| XOR operands out of expression-ID order: swap | ✓ | ✓ | partial | — | PARTIAL 1; 0.100 | N/A | — | N/A | — |
 
 </div>
 

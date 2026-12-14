@@ -184,6 +184,7 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_RE_COMPLEMENT: result.op = 96; break;
         case OP_RE_DIFF: result.op = 97; break;
         case OP_RE_CONCAT: result.op = 98; break;
+        case OP_RE_XOR: result.op = 99; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;
@@ -282,6 +283,34 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
     else if (plan.kind == 304)
         result = b.mk(m_seq_family, plan.number == 0 ? OP_RE_EMPTY_SET : OP_RE_FULL_SEQ_SET,
                       {}, 0, nullptr, b.a.get_sort(source));
+    else if (plan.kind >= 305 && plan.kind <= 308) {
+        auto* sort = b.a.get_sort(source);
+        auto complement = [&](node_id n) {
+            return b.mk(m_seq_family, OP_RE_COMPLEMENT, {n}, 0, nullptr, sort);
+        };
+        auto binary = [&](unsigned op, node_id x, node_id y) {
+            decl_kind k;
+            switch (op) {
+            case 94: k = OP_RE_UNION; break;
+            case 95: k = OP_RE_INTERSECT; break;
+            case 99: k = OP_RE_XOR; break;
+            default: throw std::invalid_argument("invalid certified regex operator tag");
+            }
+            return b.mk(m_seq_family, k, {x, y}, 0, nullptr, sort);
+        };
+        node_id x{plan.operand}, y{plan.second};
+        if (plan.kind == 305) result = complement(x);
+        else if (plan.kind == 306) result = binary(plan.opcode, x, y);
+        else if (plan.kind == 307) {
+            auto left = complement(x);
+            auto right = complement(y);
+            result = binary(plan.opcode, left, right);
+        }
+        else {
+            auto right = complement(y);
+            result = binary(95, x, right);
+        }
+    }
     else if (plan.kind == 303) {
         auto left = b.mk_arith(OP_MUL, {{plan.operand}, {plan.second}});
         auto right = b.mk_arith(OP_MUL, {{plan.operand}, {plan.third}});
