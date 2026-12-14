@@ -37,6 +37,7 @@ add_executable(test-z3
   qfbv_default_params.cpp
   bv_canonical_sums.cpp
   tactic_scope.cpp
+  tactic_cleanup.cpp
   cube_clause.cpp
   datalog_parser.cpp
   ddnf.cpp

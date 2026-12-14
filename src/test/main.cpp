@@ -85,6 +85,7 @@
     X(qfbv_default_params) \
     X(bv_canonical_sums) \
     X(tactic_scope) \
+    X(tactic_cleanup) \
     X(timeout) \
     X(proof_checker) \
     X(proof_replay) \
