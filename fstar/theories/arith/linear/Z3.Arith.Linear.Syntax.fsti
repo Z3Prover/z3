@@ -18,6 +18,11 @@ let int_s : sort = (SortApp IntSymbol [])
 let real_s : sort = (SortApp RealSymbol [])
 let numeric_sort (s:sort) : bool = s = int_s || s = real_s
 
+let int_abs_decl : func_decl = {
+  decl_name = "abs"; domain = [int_s]; range = int_s;
+  interp = Some op_abs; int_params = [];
+}
+
 let rec same_sort (s:sort) (args:list expr) : Tot bool (decreases args) =
   match args with [] -> true | a :: rest -> get_sort a = s && same_sort s rest
 

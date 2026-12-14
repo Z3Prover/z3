@@ -20,6 +20,9 @@ let lemma_value (#base:sort -> Type0) (s:S.checked_schema) (integers:carrier bas
   | V.Scalar _ _ -> ()
   | V.Constructor f _ -> lemma_registered_sort (S.signature s) f
 
+let lemma_number (#base:sort -> Type0) (s:S.checked_schema) (integers:carrier base) (n:int)
+  : Lemma (number s integers (value s integers n) == n) = ()
+
 let rec lemma_argument_sorts (args:list expr) (ss:list sort)
   : Lemma (requires sorts_match args ss)
           (ensures L.map get_sort args == ss /\

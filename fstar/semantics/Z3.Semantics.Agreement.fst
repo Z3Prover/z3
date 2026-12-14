@@ -70,7 +70,11 @@ let lemma_int_primitive (sch:S.checked_schema)
 let lemma_numeric_agreement (sch:S.checked_schema) (f:func_decl)
   : Lemma (int_op (I.classify f) == int_part (TR.numeric (S.signature sch) f)) =
   lemma_int_primitive sch;
-  lemma_integer_sorts f.domain
+  lemma_integer_sorts f.domain;
+  if f = A.int_abs_decl then (
+    assert_norm (I.classify A.int_abs_decl == I.Absolute);
+    assert (TR.numeric (S.signature sch) f == TR.IntAbs))
+  else ()
 
 (* On the Sorted integer layer's domain (the core classifier says Other),
    the Sorted integer classifier is exactly the Int part of the root
@@ -246,6 +250,14 @@ let lemma_integer_layer (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp
   | I.Calculate o -> lemma_calculate_layer u sch i o f xs
   | I.Compare r -> lemma_compare_layer u sch i r f xs
   | I.Divisible k -> lemma_divisible_layer u sch i k f xs
+  | I.Absolute ->
+    lemma_integer_classify sch f;
+    (match xs with
+     | [x] ->
+       lemma_number sch x;
+       TR.law_int_abs i f x;
+       lemma_int_ext sch (i.V.application f [x]) (abs (TR.int_of sch x))
+     | _ -> ())
   | I.Other -> lemma_datatype_layer u sch i f xs
 
 (* Core layer (Z3.Semantics.Core.application), one lemma per operation class. *)
