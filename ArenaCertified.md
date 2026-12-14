@@ -26,6 +26,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
 - [Proof progress](#proof-progress)
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
+  - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
   - [Arithmetic / polynomial rewrites](#arithmetic--polynomial-rewrites)
@@ -394,6 +395,15 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 **Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning to nonlinear products, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
 
 <!-- arena-unit-tests:end -->
+
+<!-- arena-scoped-acceptance:start -->
+### Scoped proof-acceptance milestones
+
+**`accept-finite-set-fs1-14`**: 14 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T10:12:21.512066+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
+Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+<!-- arena-scoped-acceptance:end -->
 
 <!-- arena-rule-matrix:start -->
 
@@ -2625,22 +2635,22 @@ measurements.
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.088 | N/A | — | N/A | — | N/A | — |
-| `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
-| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
-| Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.090 | N/A | — | N/A | — | N/A | — |
+| `union(s,s) = s`; `intersect(s,s) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `union(s,empty) = s` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `intersect(s,empty) = empty` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| Union/intersection absorption | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.015 | N/A | — | N/A | — | N/A | — |
 | Intersection of ranges uses max(lower bounds), min(upper bounds) | ✓ | — | — | — | PARTIAL 1; 0.437 | N/A | — | N/A | — | N/A | — |
-| `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
-| `subset(s,empty) = (s = empty)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.180 | N/A | — | N/A | — | N/A | — |
-| General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.190 | N/A | — | N/A | — | N/A | — |
-| `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
-| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.240 | N/A | — | N/A | — | N/A | — |
+| `difference(s,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `difference(s,empty) = s`; `difference(empty,s) = empty` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.011 | N/A | — | N/A | — | N/A | — |
+| `subset(s,s) = true`; `subset(empty,s) = true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
+| `subset(s,empty) = (s = empty)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.025 | N/A | — | N/A | — | N/A | — |
+| General subset = intersection equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.030 | N/A | — | N/A | — | N/A | — |
+| `in(x,empty) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
+| `in(x,singleton(y)) = (x = y)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
 | `in(x,range(lo,hi)) = and(lo <= x,x <= hi)` | ✓ | ✓ | — | — | PARTIAL 1; 0.622 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over union | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.546 | N/A | — | N/A | — | N/A | — |
-| Membership distributed over intersection | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.575 | N/A | — | N/A | — | N/A | — |
-| Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | PARTIAL 1; 0.584 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over union | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.041 | N/A | — | N/A | — | N/A | — |
+| Membership distributed over intersection | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.042 | N/A | — | N/A | — | N/A | — |
+| Membership in difference = left membership and negated right membership | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
 | `size(empty) = 0`; `size(singleton(x)) = 1` | ✓ | ✓ | — | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | N/A | — |
 | `size(range(lo,hi)) = max(0,hi-lo+1)` | ✓ | ✓ | — | — | PARTIAL 1; 0.450 | N/A | — | N/A | — | N/A | — |
 | Map of empty set = empty; map of singleton = singleton of application | ✓ | ✓ | — | — | PARTIAL 1; 0.102 | N/A | — | N/A | — | N/A | — |
