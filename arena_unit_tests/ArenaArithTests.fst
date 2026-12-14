@@ -6,6 +6,9 @@ open Z3.Ast.Syntax
 open Z3.Ast.Tags
 module A = Z3.Arith.Linear.Syntax
 module C = Z3.Proof.Checker
+module D = Z3.Document.Syntax
+module I = Z3.Arith.Integer.RewriteDivisionTests
+module ID = Z3.Arith.Integer.DivisionSoundness
 module L = FStar.List.Tot
 module P = Z3.Arith.RewritePolynomial
 module R = Z3.Proof.Clause
@@ -101,3 +104,44 @@ let lemma_equality_bounds () : Lemma True =
     not (C.real_rewrite schema { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] }));
   assert_norm (let a, b = equality_bounds_pair A.real_s false in checked a b);
   assert_norm (let a, b = equality_bounds_pair A.real_s true in not (checked a b))
+
+let division_pair (index:nat) : expr & expr =
+  match index with
+  | 0 -> I.quot (I.num 7) (-3), I.num (-2)
+  | 1 -> I.quot (I.num 7) (-3), I.num (-3)
+  | 2 -> I.modulo (I.num (-7)) (-3), I.num 2
+  | 3 -> I.modulo (I.num (-7)) (-3), I.num 1
+  | 4 -> I.quot I.x 1, I.x
+  | 5 -> I.quot I.x (-1), I.negative
+  | 6 -> I.quot I.x (-1), I.x
+  | 7 -> I.modulo I.x (-1), I.num 0
+  | 8 -> I.modulo (I.modulo I.x 3) 3, I.modulo I.x 3
+  | 9 -> I.modulo (I.modulo I.x (-3)) (-3), I.modulo I.x (-3)
+  | 10 -> I.modulo (I.modulo I.x 5) 3, I.modulo I.x 5
+  | 11 -> I.quot I.x 0, I.num 0
+  | 12 -> I.modulo I.x 0, I.num 0
+  | 13 -> App { ID.quotient_decl with interp = None } [I.x; I.num 1], I.x
+  | 14 -> App { ID.quotient_decl with int_params = [1] } [I.x; I.num 1], I.x
+  | _ -> App { ID.remainder_decl with decl_name = "rem" } [I.x; I.num 1], I.num 0
+
+let division_routes () : bool =
+  L.for_all (fun index ->
+    let a, b = division_pair index in
+    let expected = index = 0 || index = 2 || index = 4 || index = 5 ||
+                   index = 7 || index = 8 || index = 9 in
+    let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in
+    C.division_order node = expected &&
+    C.division_order_entry { D.rule = U.RewriteRule; formula = R.mk_eq_expr a b;
+                             premise_ids = [] } = expected)
+    [0; 1; 2; 3; 4; 5; 6; 7; 8; 9; 10; 11; 12; 13; 14; 15]
+
+let lemma_division_routes () : Lemma True =
+  assert_norm (division_routes ());
+  assert_norm (not (C.division_order {
+    U.kind = U.RewriteRule; conclusion = U.Equal (I.quot I.x 1) I.x;
+    premises = [{ U.conclusion = U.Holds R.true_expr; hypotheses = [] }]
+  }));
+  assert_norm (not (C.division_order {
+    U.kind = U.Unverified "th-lemma"; conclusion = U.Equal (I.quot I.x 1) I.x;
+    premises = []
+  }))

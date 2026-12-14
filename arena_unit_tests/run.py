@@ -7,7 +7,9 @@ For optional Carcara/sea-arena-lean replay after extract, see external.py.
 
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime, timezone
+from graphlib import TopologicalSorter
 import hashlib
 import importlib
 import importlib.util
@@ -335,7 +337,23 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2306: ("integer_equality_to_bounds", 0),
             2307: ("integer_equality_wrong_bound_direction", 1),
             2308: ("real_equality_to_bounds", 0),
-            2309: ("real_equality_wrong_bound_direction", 1)}
+            2309: ("real_equality_wrong_bound_direction", 1),
+            2310: ("integer_division_negative_literal", 0),
+            2311: ("integer_division_wrong_negative_quotient", 1),
+            2312: ("integer_modulo_negative_literal", 0),
+            2313: ("integer_modulo_wrong_negative_remainder", 1),
+            2314: ("integer_division_unit", 0),
+            2315: ("integer_division_negative_unit", 0),
+            2316: ("integer_division_wrong_negative_unit", 1),
+            2317: ("integer_modulo_negative_unit", 0),
+            2318: ("integer_modulo_idempotent_positive", 0),
+            2319: ("integer_modulo_idempotent_negative", 0),
+            2320: ("integer_modulo_wrong_nested_divisor", 1),
+            2321: ("integer_division_zero_divisor_refusal", 1),
+            2322: ("integer_modulo_zero_divisor_refusal", 1),
+            2323: ("integer_division_uninterpreted_refusal", 1),
+            2324: ("integer_division_parameterized_refusal", 1),
+            2325: ("integer_remainder_not_modulo", 1)}
 
 
 def sha256(path):
@@ -578,6 +596,41 @@ def load_replay(output, data):
     return run
 
 
+def verify_fixtures(common, checks, output, jobs):
+    checks = {source.name: (source, log, options) for source, log, options in checks}
+    scan = [common[0]]
+    for index, option in enumerate(common):
+        if option == "--include":
+            scan.extend(common[index:index + 2])
+    dependencies = command([*scan, "--dep", "full", *(item[0] for item in checks.values())],
+                           log=output / "fixture-dependencies.log")
+
+    def name(token):
+        return Path(token.strip().replace("\\ ", " ").replace("\\", "/")).name.removesuffix(".checked")
+
+    graph = {}
+    for line in dependencies.replace("\\\n", " ").splitlines():
+        target, separator, edges = line.partition(".checked:")
+        if separator and name(target) in checks:
+            graph[name(target)] = {name(token) for token in re.findall(r"(?:\\.|[^\s])+", edges)
+                                   if token.endswith(".checked") and name(token) in checks}
+    if checks.keys() != graph.keys():
+        raise RuntimeError("Missing fixture dependency rules: " + ", ".join(sorted(checks.keys() - graph.keys())))
+    sorter = TopologicalSorter(graph)
+    sorter.prepare()
+    print(f"Verifying {len(checks)} fixture modules with up to {jobs} workers", flush=True)
+    with ThreadPoolExecutor(max_workers=jobs) as workers:
+        running = {}
+        while sorter.is_active():
+            for source in sorter.get_ready():
+                path, log, options = checks[source]
+                running[workers.submit(command, [*common, *options, path], log=output / log)] = source
+            completed, _ = wait(running, return_when=FIRST_COMPLETED)
+            for future in completed:
+                future.result()
+                sorter.done(running.pop(future))
+
+
 def pulse(args):
     if sys.platform != "linux":
         raise RuntimeError("Run the pulse phase in Linux/WSL with the native phase's --output directory")
@@ -593,10 +646,13 @@ def pulse(args):
     source = generated / "ArenaCases.fst"
     text = ["module ArenaCases", "#lang-pulse", "open Pulse.Lib.Pervasives",
             "open Z3.Ast.Syntax", "open Z3.Proof.Semantics", "module I = FStar.UInt32"]
-    for item in successful:
+    def fixture_source(item):
         for suffix in item["artifacts_sha256"]:
             validate_artifact(output, item, suffix)
-        text.append(validate_artifact(output, item, ".fst.inc").read_text(encoding="utf-8"))
+        return validate_artifact(output, item, ".fst.inc").read_text(encoding="utf-8")
+
+    with ThreadPoolExecutor(max_workers=args.jobs) as workers:
+        text.extend(workers.map(fixture_source, successful))
     text += ["fn run (index:I.t)", "  requires emp", "  returns result:I.t", "  ensures emp", "{",
              "  match I.v index {"]
     for item in successful:
@@ -612,25 +668,27 @@ def pulse(args):
               *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
-    command(common + [HERE / "ArenaReplay.fst"], log=output / "pulse-verification.log")
-    command(common + [HERE / "ArenaBasicTests.fst"], log=output / "basic-verification.log")
-    command(common + ["--use_nbe", "true", HERE / "ArenaArithTests.fst"],
-            log=output / "arith-verification.log")
-    command(common + [HERE / "ArenaBvEqualityTests.fst"], log=output / "bv-equality-verification.log")
-    command(common + [HERE / "ArenaBvUnsignedSplitTests.fst"], log=output / "bv-unsigned-split-verification.log")
-    command(common + [HERE / "ArenaBvPowerOfTwoTests.fst"], log=output / "bv-power-two-verification.log")
-    command(common + [HERE / "ArenaBvBlockArithmeticTests.fst"], log=output / "bv-block-arithmetic-verification.log")
-    command(common + [HERE / "ArenaBvSelfShiftTests.fst"], log=output / "bv-self-shift-verification.log")
-    command(common + [HERE / "ArenaBvPowerContextTests.fst"], log=output / "bv-power-context-verification.log")
-    command(common + [HERE / "ArenaBvShiftProductTests.fst"], log=output / "bv-shift-product-verification.log")
-    command(common + [HERE / "ArenaBvShiftComposeTests.fst"], log=output / "bv-shift-compose-verification.log")
-    command(common + [HERE / "ArenaBvOffsetOrderTests.fst"], log=output / "bv-offset-order-verification.log")
-    command(common + [HERE / "ArenaBvLinearTests.fst"], log=output / "bv-linear-verification.log")
-    command(common + [HERE / "ArenaBvBitwiseTests.fst"], log=output / "bv-bitwise-verification.log")
-    command(common + ["--use_nbe", "true", HERE / "ArenaBvSliceTests.fst"],
-            log=output / "bv-slice-verification.log")
-    command(common + [HERE / "ArenaControls.fst"], log=output / "control-verification.log")
-    command(common + [source], log=output / "fixture-verification.log")
+    verify_fixtures(common, [
+        (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+        (HERE / "ArenaBasicTests.fst", "basic-verification.log", []),
+        (ROOT / "fstar" / "theories" / "arith" / "integer" /
+         "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
+        (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
+        (HERE / "ArenaBvEqualityTests.fst", "bv-equality-verification.log", []),
+        (HERE / "ArenaBvUnsignedSplitTests.fst", "bv-unsigned-split-verification.log", []),
+        (HERE / "ArenaBvPowerOfTwoTests.fst", "bv-power-verification.log", []),
+        (HERE / "ArenaBvBlockArithmeticTests.fst", "bv-block-verification.log", []),
+        (HERE / "ArenaBvSelfShiftTests.fst", "bv-self-shift-verification.log", []),
+        (HERE / "ArenaBvPowerContextTests.fst", "bv-power-context-verification.log", []),
+        (HERE / "ArenaBvShiftProductTests.fst", "bv-shift-product-verification.log", []),
+        (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
+        (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
+        (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
+        (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
+        (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
+        (HERE / "ArenaControls.fst", "control-verification.log", []),
+        (source, "fixture-verification.log", []),
+    ], output, args.jobs)
     verification_seconds = time.perf_counter() - start
     command(common + ["--codegen", "Cherry", "--custard_entry", "ArenaCases.run",
                       "--odir", generated, "-o", generated / "ArenaCases.c", source],

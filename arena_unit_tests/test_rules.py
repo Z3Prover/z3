@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
+from threading import Barrier, Event
 import unittest
 from unittest.mock import patch
 
@@ -20,6 +21,68 @@ import run
 
 FIXTURES, UNAVAILABLE = run.load_fixtures()
 ROWS = run.matrix_rows(run.REPORT.read_text(encoding="utf-8"))
+
+
+class ParallelVerification(unittest.TestCase):
+    dependencies = ("A.fst.checked: A.fst fstar/Base.fsti.checked\n"
+                    "B.fst.checked: B.fst\nC.fst.checked: C.fst A.fst.checked\n")
+
+    def checks(self):
+        return [(Path(name + ".fst"), name + ".log", []) for name in ("C", "B", "A")]
+
+    def test_independent_checks_overlap_and_release_dependents(self):
+        together, parent, child = Barrier(2), Event(), Event()
+
+        def verify(arguments, **kwargs):
+            if "--dep" in arguments:
+                return self.dependencies
+            name = arguments[-1].stem
+            if name in ("A", "B"):
+                together.wait(timeout=10)
+            if name == "A":
+                parent.set()
+            elif name == "B":
+                self.assertTrue(child.wait(timeout=10))
+            else:
+                self.assertTrue(parent.is_set())
+                child.set()
+
+        with tempfile.TemporaryDirectory() as output, patch.object(run, "command", side_effect=verify):
+            run.verify_fixtures(["fstar"], self.checks(), Path(output), 2)
+
+    def test_failed_check_blocks_dependents(self):
+        started = []
+
+        def verify(arguments, **kwargs):
+            if "--dep" in arguments:
+                return self.dependencies
+            started.append(arguments[-1].stem)
+            if arguments[-1].stem == "A":
+                raise RuntimeError("proof failed")
+
+        with tempfile.TemporaryDirectory() as output, patch.object(run, "command", side_effect=verify):
+            with self.assertRaisesRegex(RuntimeError, "proof failed"):
+                run.verify_fixtures(["fstar"], self.checks(), Path(output), 2)
+        self.assertNotIn("C", started)
+
+    def test_missing_dependency_rules_fail_closed(self):
+        with tempfile.TemporaryDirectory() as output, patch.object(run, "command", return_value=""):
+            with self.assertRaisesRegex(RuntimeError, "Missing fixture dependency rules"):
+                run.verify_fixtures(["fstar"], self.checks(), Path(output), 2)
+
+    def test_dependency_scan_uses_only_source_search_options(self):
+        common = ["fstar", "--cache_checked_modules", "--cache_dir", "cache", "--include", "sources"]
+
+        def verify(arguments, **kwargs):
+            if "--dep" in arguments:
+                self.assertEqual(arguments[:5], ["fstar", "--include", "sources", "--dep", "full"])
+                self.assertNotIn("--cache_checked_modules", arguments)
+                self.assertNotIn("--cache_dir", arguments)
+                return self.dependencies
+            self.assertEqual(arguments[:len(common)], common)
+
+        with tempfile.TemporaryDirectory() as output, patch.object(run, "command", side_effect=verify):
+            run.verify_fixtures(common, self.checks(), Path(output), 2)
 
 
 class CertificationProgress(unittest.TestCase):

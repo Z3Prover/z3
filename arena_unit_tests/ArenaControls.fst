@@ -1359,6 +1359,70 @@ fn run (index:I.t)
       let a, b = A.equality_bounds_pair AS.real_s true;
       ArenaReplay.check (Rewrite a b) a b
     }
+    2310 -> {
+      let a, b = A.division_pair 0;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2311 -> {
+      let a, b = A.division_pair 1;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2312 -> {
+      let a, b = A.division_pair 2;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2313 -> {
+      let a, b = A.division_pair 3;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2314 -> {
+      let a, b = A.division_pair 4;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2315 -> {
+      let a, b = A.division_pair 5;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2316 -> {
+      let a, b = A.division_pair 6;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2317 -> {
+      let a, b = A.division_pair 7;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2318 -> {
+      let a, b = A.division_pair 8;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2319 -> {
+      let a, b = A.division_pair 9;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2320 -> {
+      let a, b = A.division_pair 10;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2321 -> {
+      let a, b = A.division_pair 11;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2322 -> {
+      let a, b = A.division_pair 12;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2323 -> {
+      let a, b = A.division_pair 13;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2324 -> {
+      let a, b = A.division_pair 14;
+      ArenaReplay.check (Rewrite a b) a b
+    }
+    2325 -> {
+      let a, b = A.division_pair 15;
+      ArenaReplay.check (Rewrite a b) a b
+    }
     _ -> {
       if (I.v index >= 100000 && I.v index < 50431648) {
         let code = I.v index - 100000;

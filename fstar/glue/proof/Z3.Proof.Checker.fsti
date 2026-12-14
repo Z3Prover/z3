@@ -42,6 +42,7 @@ module RDC = Z3.Arith.Real.DivisionClause
 module SI = Z3.Arith.Integer.Semantics
 module IZ = Z3.Arith.Integer.ProductZero
 module DV = Z3.Arith.Integer.DivisionSoundness
+module DW = Z3.Arith.Integer.RewriteDivision
 module IQ = Z3.Arith.Integer.QuotientClause
 module CD = Z3.Definition.Conditional
 module IA = Z3.Arith.IteAdd
@@ -1459,8 +1460,7 @@ let real_node (s:S.checked_schema) (node:U.proof_node) : bool =
   real_farkas s node || real_rewrite s node || real_order s node || real_equality s node ||
   real_product s node || real_product_clause s node
 
-(* A closed guarded Int div/mod clause (division_clause above), judged from the
-   entry formula alone: no premise, rule label or payload is read. It is a
+(* A closed guarded Int div/mod clause, or a premise-free checked div/mod rewrite. It is a
    theorem of every Sorted model satisfying the Sorted Int division laws
    (Z3.Arith.Integer.DivisionSoundness.division_laws). No schema gate: Int is never a
    datatype sort of a checked schema, and the laws are derived from R2 of the
@@ -1472,7 +1472,9 @@ let division_order (node:U.proof_node) : bool =
     if not (D.scoped [] c && get_sort c = bool_sort) then false
     else if division_clause c then true
     else integer_quotient_clause c
-  | U.Equal _ _ | U.Observational _ _ -> false
+  | U.Equal a b | U.Observational a b ->
+    node.kind = U.RewriteRule && Nil? node.premises &&
+    D.scoped [] a && D.scoped [] b && DW.check a b
 
 (* The node kernels that read the Sorted division laws. *)
 let division_node (node:U.proof_node) : bool = division_order node
@@ -2505,12 +2507,15 @@ let rec needs_real_semantics (s:S.checked_schema) (entries:list P.entry) : Tot b
                             real_product_clause_entry e || real_equality_entry e)) ||
     needs_real_semantics s rest
 
-(* An entry whose formula is a guarded Int div/mod clause (division_order reads
-   the division laws for exactly those). *)
+(* Entries whose clauses or rewrite equations can read the division laws. *)
 let division_order_entry (e:P.entry) : bool =
   if not (order_rule e.P.rule) then false
   else if division_clause e.P.formula then true
   else integer_quotient_clause e.P.formula
+    || (e.P.rule = U.RewriteRule &&
+        (match U.classify_fact e.P.formula with
+         | Some (U.Equal a b) | Some (U.Observational a b) -> DW.check a b
+         | _ -> false))
 
 let rec needs_division_semantics (entries:list P.entry) : Tot bool (decreases entries) =
   match entries with

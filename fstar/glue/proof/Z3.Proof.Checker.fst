@@ -42,6 +42,7 @@ module RDC = Z3.Arith.Real.DivisionClause
 module SI = Z3.Arith.Integer.Semantics
 module IZ = Z3.Arith.Integer.ProductZero
 module DV = Z3.Arith.Integer.DivisionSoundness
+module DW = Z3.Arith.Integer.RewriteDivision
 module IQ = Z3.Arith.Integer.QuotientClause
 module CD = Z3.Definition.Conditional
 module IA = Z3.Arith.IteAdd
@@ -2362,7 +2363,11 @@ let lemma_division_order (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolea
   | U.Holds c ->
     if division_clause c then lemma_division_clause s bc eq other c
     else IQ.lemma_check s bc eq other c
-  | _ -> ()
+  | U.Equal a b | U.Observational a b ->
+    DW.lemma_check s bc eq other a b;
+    assert (get_sort a = LA.int_s /\ get_sort b = LA.int_s);
+    V.lemma_sort_eq (get_sort b) (get_sort a);
+    T.lemma_equality s bc eq other a b
 
 (* An accepted ITE rewrite equation is true in every Sorted model: the ITE
    laws at the scope [] and the empty environment. *)
