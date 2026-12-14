@@ -182,6 +182,22 @@ class CertificationProgress(unittest.TestCase):
                                           producer_rows=[])
         self.assertIn("| 0 (\u2014/\u2014) | 0 (\u2014/\u2014) |", run.progress_report(result))
 
+    def test_producer_snapshot_does_not_redate_replay(self):
+        previous = copy.deepcopy(self.history)
+        with patch.object(run.subprocess, "check_output", return_value="new-revision\n"):
+            result = run.certification_history(self.data, "Test: producer only", "No new replay",
+                                               history=self.history, producer_only=True)
+        current = result["rounds"][-1]
+        self.assertEqual(self.history, previous)
+        self.assertEqual(current["replay_timestamp"], self.data["pulse_timestamp"])
+        self.assertNotEqual(current["timestamp"], self.data["pulse_timestamp"])
+        self.assertEqual(current["revision"], "new-revision")
+        self.assertEqual(current["checked_rows"], previous["rounds"][-1]["checked_rows"])
+        with self.assertRaisesRegex(ValueError, "requires a new round"):
+            run.certification_history(self.data, current["round"], history=result, producer_only=True)
+        with self.assertRaisesRegex(ValueError, "requires a new round"):
+            run.certification_history(self.data, history=result, producer_only=True)
+
     def test_partial_producers_are_separate_and_require_a_round(self):
         rows = copy.deepcopy(ROWS)
         row = next(row for row in rows if 287 <= row["row"] <= 548 and row["certified"] == "\u2014")

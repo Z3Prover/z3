@@ -6,6 +6,8 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_basic_rewriter.h"
 #include "ast/arena/certified_arith_rewriter.h"
 #include "ast/arena/certified_bv_rewriter.h"
+#include "ast/arena/certified_seq_rewriter.h"
+#include "ast/seq_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
 #include "ast/reg_decl_plugins.h"
@@ -18,6 +20,7 @@ void tst_arena_certified_expansion() {
     unsigned applications = 0, rejected = 0;
     unsigned arithmetic_applications = 0, arithmetic_fallbacks = 0;
     unsigned bv_applications = 0, bv_fallbacks = 0;
+    unsigned seq_applications = 0, seq_fallbacks = 0;
     for (bool proofs : {false, true}) {
         ast_manager m(ast_config{proofs ? PGM_ENABLED : PGM_DISABLED});
         reg_decl_plugins(m);
@@ -30,6 +33,7 @@ void tst_arena_certified_expansion() {
         arena::certified_basic_rewriter basic(builder, params);
         arena::certified_arith_rewriter arithmetic(builder, params);
         arena::certified_bv_rewriter bitvectors(builder, params);
+        arena::certified_seq_rewriter sequences(builder, params);
         auto check = [&](arena::certified_rewriter_plugin& plugin, expr* source, expr* expected) {
             expr_ref before(source, m), after(expected, m);
             auto mark = a.mark();
@@ -50,6 +54,7 @@ void tst_arena_certified_expansion() {
                 ++rejected;
                 arithmetic_fallbacks += &plugin == &arithmetic;
                 bv_fallbacks += &plugin == &bitvectors;
+                seq_fallbacks += &plugin == &sequences;
             }
             else {
                 ENSURE(status != BR_FAILED && bridge.export_expr(result) == after);
@@ -78,6 +83,7 @@ void tst_arena_certified_expansion() {
                 ++applications;
                 arithmetic_applications += &plugin == &arithmetic;
                 bv_applications += &plugin == &bitvectors;
+                seq_applications += &plugin == &sequences;
             }
             a.rollback(mark);
             ENSURE(a.num_nodes() == 0 && a.num_proof_records() == 0 && a.check_invariant());
@@ -223,6 +229,63 @@ void tst_arena_certified_expansion() {
                 check(bitvectors, bv.mk_bv_ashr(x, shift), expected);
             }
         }
+        seq_util seq(m);
+        for (sort* s : {seq.str.mk_string_sort(), seq.str.mk_seq(arith.mk_int())}) {
+            expr_ref x(m.mk_const(symbol("certified_seq_x"), s), m);
+            expr_ref y(m.mk_const(symbol("certified_seq_y"), s), m);
+            expr_ref empty(seq.str.mk_empty(s), m);
+            expr_ref zero(arith.mk_int(0), m), one(arith.mk_int(1), m);
+            expr* unary[] = {x};
+            check(sequences, m.mk_app(seq.get_family_id(), OP_SEQ_CONCAT, 1, unary), x);
+            check(sequences, seq.str.mk_concat(empty, x), x);
+            check(sequences, seq.str.mk_concat(x, empty), x);
+            check(sequences, seq.str.mk_length(empty), zero);
+            check(sequences, seq.str.mk_concat(x, y), nullptr);
+            check(sequences, seq.str.mk_length(x), nullptr);
+            expr_ref element(m.mk_const(symbol("certified_seq_element"),
+                                        to_sort(s->get_parameter(0).get_ast())), m);
+            expr_ref unit(seq.str.mk_unit(element), m);
+            check(sequences, seq.str.mk_length(unit), one);
+            if (seq.is_string(s)) {
+                expr_ref literal(seq.str.mk_string(""), m);
+                check(sequences, seq.str.mk_concat(literal, x), x);
+                check(sequences, seq.str.mk_concat(x, literal), x);
+                check(sequences, seq.str.mk_length(literal), zero);
+            }
+            auto* re_sort = seq.re.mk_re(s);
+            expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);
+            expr_ref q(m.mk_const(symbol("certified_re_q"), re_sort), m);
+            expr_ref none(seq.re.mk_empty(re_sort), m), all(seq.re.mk_full_seq(re_sort), m);
+            expr_ref complement(seq.re.mk_complement(r), m);
+            check(sequences, seq.re.mk_complement(complement), r);
+            check(sequences, seq.re.mk_complement(none), all);
+            check(sequences, seq.re.mk_complement(all), none);
+            for (bool swap : {false, true}) {
+                expr* args[] = {swap ? r.get() : none.get(), swap ? none.get() : r.get()};
+                check(sequences, m.mk_app(seq.get_family_id(), OP_RE_UNION, 2, args), r);
+                check(sequences, m.mk_app(seq.get_family_id(), OP_RE_INTERSECT, 2, args), none);
+                expr* full_args[] = {swap ? r.get() : all.get(), swap ? all.get() : r.get()};
+                check(sequences, m.mk_app(seq.get_family_id(), OP_RE_UNION, 2, full_args), all);
+                check(sequences, m.mk_app(seq.get_family_id(), OP_RE_INTERSECT, 2, full_args), r);
+            }
+            for (auto op : {OP_RE_UNION, OP_RE_INTERSECT}) {
+                expr* args[] = {r, r};
+                check(sequences, m.mk_app(seq.get_family_id(), op, 2, args), r);
+                expr* distinct[] = {r, q};
+                check(sequences, m.mk_app(seq.get_family_id(), op, 2, distinct), nullptr);
+                expr* nary[] = {r, none, q};
+                check(sequences, m.mk_app(seq.get_family_id(), op, 3, nary), nullptr);
+            }
+            check(sequences, seq.re.mk_diff(r, r), none);
+            check(sequences, seq.re.mk_diff(none, r), none);
+            check(sequences, seq.re.mk_diff(r, all), none);
+            check(sequences, seq.re.mk_diff(r, none), r);
+            check(sequences, seq.re.mk_diff(r, q), nullptr);
+            check(sequences, seq.re.mk_complement(r), nullptr);
+            check(sequences, seq.re.mk_concat(r, q), nullptr);
+        }
+        check(sequences, m.mk_not(p), nullptr);
+
         // The normal driver must retain rule-labelled, locally reconstructible proofs.
         arena::arena_rewriter rewriter(a, params);
         expr_ref source(m.mk_implies(p, p), m), result(m);
@@ -234,10 +297,12 @@ void tst_arena_certified_expansion() {
             ENSURE(m.get_rewrite_rule(proof) == to_app(source)->get_decl()->get_name());
         }
     }
-    std::cout << "certified Basic/Arithmetic applications: " << applications - bv_applications
-              << ", native-fallback controls: " << rejected - bv_fallbacks << "\n";
+    std::cout << "certified Basic/Arithmetic applications: " << applications - bv_applications - seq_applications
+              << ", native-fallback controls: " << rejected - bv_fallbacks - seq_fallbacks << "\n";
     std::cout << "arithmetic certified applications: " << arithmetic_applications
               << ", native-fallback controls: " << arithmetic_fallbacks << "\n";
     std::cout << "BV certified applications: " << bv_applications
               << ", native-fallback controls: " << bv_fallbacks << "\n";
+    std::cout << "Seq/regex certified applications: " << seq_applications
+              << ", native-fallback controls: " << seq_fallbacks << "\n";
 }

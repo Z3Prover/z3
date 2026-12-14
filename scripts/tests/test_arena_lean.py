@@ -41,6 +41,13 @@ class ArenaLeanTests(unittest.TestCase):
             arena_lean.prepare({"prelude": "(declare-const p Bool)"},
                                "(rewrite (= p p))", "p", "(not p)")
 
+    def test_root_matching_does_not_confuse_snapshot_numeral_folding_with_corruption(self):
+        with patch.object(arena_lean.proof_to_lean, "reconstruct", return_value="Lean"):
+            _, certificate, _ = arena_lean.prepare(
+                {"prelude": ""}, "((_ rewrite to_real) (= (to_real 3) 3.0))",
+                "(to_real 3)", "3.0")
+        self.assertEqual(1, certificate["rule_counts"]["rewrite"])
+
     @unittest.skipUnless(sys.platform == "linux" and shutil.which("elan"),
                          "Lean integration requires Linux and elan")
     def test_lean_kernel_accepts_native_rewrite_and_rejects_corruption(self):

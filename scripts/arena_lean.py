@@ -96,10 +96,11 @@ def prepare(item, proof, before, after):
     assertions, fragment = proof_certificate.parse_assertions(source, context, integer=True)
     terms = z3.parse_smt2_string(
         item["prelude"] + "\n" + "\n".join(
-            "(assert " + external.sexpr(step[2]) + ")" for step in steps),
+            "(assert " + external.sexpr(step[2]) + ")" for step in steps)
+        + f"\n(assert (= {before.strip()} {after.strip()}))",
         ctx=context,
     )
-    claim = assertions[0].arg(0)
+    claim = terms[-1]
     if not z3.is_eq(terms[root]) or not terms[root].eq(claim):
         raise ValueError("native proof root does not match the advertised source and actual result")
     builder = proof_certificate.DagBuilder()

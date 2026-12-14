@@ -14,10 +14,11 @@ import checker_scope
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "fstar" / "glue/arena/Z3.Arena.Protocol.fst"
-TESTS = ROOT / "fstar" / "glue/arena/Z3.Arena.RewriterTests.fst"
+TESTS = [ROOT / "fstar" / "glue/arena" / name for name in
+         ("Z3.Arena.RewriterTests.fst", "seq/Z3.Arena.Seq.RewriterTests.fst")]
 DESTINATION = ROOT / "src" / "ast" / "arena" / "generated"
 PRODUCERS = [MODULE.parent / theory.lower() / f"Z3.Arena.{theory}.Rewriter.fst"
-             for theory in ("Bool", "Arith", "Bv")]
+             for theory in ("Bool", "Arith", "Bv", "Seq")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -53,7 +54,7 @@ def build(args):
               "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(ROOT / "fstar"),
               "--smt", smt, "--z3version", match.group(1)]
     log = [run([fstar, "--version"]).strip(), version]
-    modules = (MODULE, *PROOFS, *PRODUCERS, TESTS)
+    modules = (MODULE, *PROOFS, *PRODUCERS, *TESTS)
     sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
                if source.is_file()]
     for module in sources:
@@ -104,7 +105,7 @@ def build(args):
         for name in names:
             shutil.copyfile(generated / name, DESTINATION / name)
         (DESTINATION / "Z3_Arena_Protocol.json").write_text(
-            json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("Verified certified reducers, extracted C, and provenance agree.", flush=True)
 
 

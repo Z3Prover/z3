@@ -9,16 +9,63 @@ module Linear = Z3.Bv.Linear
 module Bitwise = Z3.Bv.Bitwise
 module Slice = Z3.Bv.Slice
 module Equality = Z3.Bv.Equality
+module UnsignedSplit = Z3.Bv.UnsignedSplit
+module Power = Z3.Bv.PowerOfTwo
+module Blocks = Z3.Bv.BlockArithmetic
+module SelfShift = Z3.Bv.SelfShift
+module PowerContext = Z3.Bv.PowerContext
+module ShiftProduct = Z3.Bv.ShiftProduct
+module ShiftCompose = Z3.Bv.ShiftCompose
+module OffsetOrder = Z3.Bv.OffsetOrder
 module Signed = Z3.Bv.Signed
 module D = Z3.Ast.Scope
 module V = Z3.Datatype.Value
 
 let lemma_engine_width (a b:expr)
-  : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b)
+  : Lemma (requires Linear.check a b || Bitwise.check a b || Slice.check a b ||
+                    Power.check a b || Blocks.check a b || SelfShift.check a b ||
+                    PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b)
           (ensures (match get_sort a with
                    | SortApp (BvSymbol w) [] -> w > 0 /\ w <= 4096 /\ get_sort b == B.bv_sort w
                    | _ -> False)) =
-  if Linear.check a b then () else if Bitwise.check a b then () else ()
+  if Linear.check a b then () else if Bitwise.check a b then ()
+  else if Power.check a b then Power.lemma_width a b
+  else if Blocks.check a b then Blocks.lemma_width a b
+  else if SelfShift.check a b then SelfShift.lemma_width a b
+  else if PowerContext.check a b then PowerContext.lemma_width a b
+  else if ShiftProduct.check a b then ShiftProduct.lemma_width a b
+  else if ShiftCompose.check a b then ShiftCompose.lemma_width a b else ()
+
+#push-options "--z3rlimit 10"
+private let lemma_check_cases (a b:expr)
+  : Lemma (requires check a b)
+          (ensures D.scoped [] a /\ D.scoped [] b /\
+            (B.word_rewrite a = Some b || B.word_rewrite b = Some a || B.equivalent a b ||
+             B.division_rewrite a = Some b || B.division_rewrite b = Some a ||
+             B.ite_identity a = Some b || B.ite_identity b = Some a ||
+             B.value_rewrite a = Some b || B.value_rewrite b = Some a ||
+             B.prefix_rewrite a = Some b || B.prefix_rewrite b = Some a ||
+             Signed.check a b ||
+             (get_sort a = bool_sort && get_sort b = bool_sort &&
+              (B.order_rewrite_all a = Some b || B.order_rewrite_all b = Some a)) ||
+             B.definition_rewrite a = Some b || B.definition_rewrite b = Some a ||
+             Linear.check a b || Linear.check_equality a b || Linear.check_choice a b ||
+             Bitwise.check a b || Slice.check a b || Slice.check_boolean a b || Equality.check a b ||
+             UnsignedSplit.check a b || Power.check a b || Blocks.check a b || SelfShift.check a b ||
+             PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b || OffsetOrder.check a b))
+  = ()
+
+private let lemma_reflect (#base:sort -> Type0) (sigma:V.signature)
+                (i:V.interpretation base sigma) (rho:V.environment base sigma [])
+                (project:(s:sort -> V.value base sigma s -> GTot int)) (a b:expr)
+  : Lemma (requires BV.word_reflection sigma i rho project /\ D.scoped [] a /\ D.scoped [] b /\
+                    (match get_sort a with
+                     | SortApp (BvSymbol w) [] -> w > 0 /\ w <= 4096 /\ get_sort b == B.bv_sort w
+                     | _ -> False) /\
+                    BV.typed_number sigma i rho project a == BV.typed_number sigma i rho project b)
+          (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b)
+  = match get_sort a with SortApp (BvSymbol _) [] -> () | _ -> ()
+#pop-options
 
 let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                 (i:V.interpretation base sigma) (rho:V.environment base sigma [])
@@ -37,6 +84,7 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
                     Slice.guard_model (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) /\
                     BV.word_reflection sigma i rho project /\ BV.boolean_reflection sigma i rho bproject)
           (ensures V.evaluate sigma i [] rho a == V.evaluate sigma i [] rho b) =
+  lemma_check_cases a b;
   if B.definition_rewrite a = Some b then BV.lemma_definition_rewrite_typed sigma i rho project bproject a b
   else if B.definition_rewrite b = Some a then BV.lemma_definition_rewrite_typed sigma i rho project bproject b a
   else if B.word_rewrite a = Some b then BV.lemma_word_rewrite_typed sigma i rho project bproject a b
@@ -62,6 +110,10 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject a b
   else if B.order_rewrite_all b = Some a then
     BV.lemma_order_rewrite_all_typed sigma i rho project bproject b a
+  else if UnsignedSplit.check a b then
+    UnsignedSplit.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
+  else if OffsetOrder.check a b then
+    OffsetOrder.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Equality.check a b then
     Equality.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else if Slice.check_boolean a b then
@@ -73,13 +125,25 @@ let lemma_check (#base:sort -> Type0) (sigma:V.signature)
   else if Signed.check a b then
     Signed.lemma_check (BV.typed_number sigma i rho project) (BV.typed_truth sigma i rho bproject) a b
   else (
+    assert (Linear.check a b || Bitwise.check a b || Slice.check a b ||
+            Power.check a b || Blocks.check a b || SelfShift.check a b ||
+            PowerContext.check a b || ShiftProduct.check a b || ShiftCompose.check a b)
+      by (FStar.Tactics.V2.smt_sync' 0 0);
     lemma_engine_width a b;
     (if Linear.check a b then Linear.lemma_check (BV.typed_number sigma i rho project)
                                (BV.typed_truth sigma i rho bproject) a b
      else if Bitwise.check a b then Bitwise.lemma_check (BV.typed_number sigma i rho project) a b
+     else if Power.check a b then Power.lemma_check (BV.typed_number sigma i rho project)
+                                    (BV.typed_truth sigma i rho bproject) a b
+     else if Blocks.check a b then Blocks.lemma_check (BV.typed_number sigma i rho project)
+                                      (BV.typed_truth sigma i rho bproject) a b
+     else if SelfShift.check a b then SelfShift.lemma_check (BV.typed_number sigma i rho project)
+                                         (BV.typed_truth sigma i rho bproject) a b
+     else if PowerContext.check a b then PowerContext.lemma_check (BV.typed_number sigma i rho project)
+                                            (BV.typed_truth sigma i rho bproject) a b
+     else if ShiftProduct.check a b then ShiftProduct.lemma_check (BV.typed_number sigma i rho project) a b
+     else if ShiftCompose.check a b then ShiftCompose.lemma_check (BV.typed_number sigma i rho project)
+                                            (BV.typed_truth sigma i rho bproject) a b
      else Slice.lemma_check (BV.typed_number sigma i rho project)
                            (BV.typed_truth sigma i rho bproject) a b);
-    match get_sort a with
-    | SortApp (BvSymbol w) [] ->
-      assert (w > 0 /\ get_sort a == B.bv_sort w /\ get_sort b == B.bv_sort w)
-    | _ -> ())
+    lemma_reflect sigma i rho project a b)

@@ -24,6 +24,17 @@ let lemma_guard_boolean_equality (projection:guard_projection) (fuel:pos) (x y:e
             Q.Eq (normalize_guard projection (fuel - 1) x)
                  (normalize_guard projection (fuel - 1) y)) = ()
 
+private let lemma_guard_ite (projection:guard_projection) (fuel:pos) (c t u:expr)
+  : Lemma (requires get_sort c == bool_sort /\ get_sort t == bool_sort /\ get_sort u == bool_sort)
+          (ensures normalize_guard projection fuel (App BS.boolean_ite_decl [c; t; u]) ==
+            Q.boolean_ite (normalize_guard projection (fuel - 1) c)
+              (normalize_guard projection (fuel - 1) t) (normalize_guard projection (fuel - 1) u)) = ()
+
+private let lemma_guard_atom (number:expr -> GTot int) (truth:expr -> GTot bool)
+                            (projection:guard_projection) (fuel:nat) (e:expr)
+  : Lemma (requires normalize_guard projection fuel e == Q.Atom (Condition e))
+          (ensures Q.geval (value number truth) (normalize_guard projection fuel e) == truth e) = ()
+
 let rec lemma_operands (args:list expr) (ws:list int) (acc ps:list (pos & expr))
   : Lemma (requires D.scoped_args [] args /\ valid_operands acc /\ operands args ws acc == Some ps)
           (ensures valid_operands ps)
@@ -262,7 +273,12 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
        then (
          assert (truth e == not (truth x));
          lemma_guard_not project_guards fuel x;
-         lemma_normalize_guard number truth project_guards (fuel - 1) x; ())
+         lemma_normalize_guard number truth project_guards (fuel - 1) x;
+         assert_norm (Q.geval (value number truth) (Q.Not (normalize_guard project_guards (fuel - 1) x)) ==
+                      not (Q.geval (value number truth) (normalize_guard project_guards (fuel - 1) x)));
+         assert (Q.geval (value number truth) (normalize_guard project_guards fuel e) == truth e)
+           by (FStar.Tactics.V2.smt_sync' 0 0))
+       else lemma_guard_atom number truth project_guards fuel e
      | [x; y] ->
        if f = R.eq_decl bool_sort && get_sort x = bool_sort && get_sort y = bool_sort then (
          assert (truth e == (truth x = truth y));
@@ -289,18 +305,28 @@ and lemma_normalize_guard (number:expr -> GTot int) (truth:expr -> GTot bool)
                lemma_normalize_bit number truth project_guards (fuel - 1) 1 0 x p;
                lemma_normalize_bit number truth project_guards (fuel - 1) 1 0 y q;
                assert (truth e == (K.bit (number x) 0 = K.bit (number y) 0));
-               assert_norm (normalize_guard project_guards fuel e == Q.Eq p q)
-             | _, _ -> ())
+               assert_norm (normalize_guard project_guards fuel e == Q.Eq p q);
+               assert_norm (Q.geval (value number truth) (Q.Eq p q) ==
+                            (Q.geval (value number truth) p = Q.geval (value number truth) q));
+               assert (Q.geval (value number truth) (normalize_guard project_guards fuel e) == truth e)
+                 by (FStar.Tactics.V2.smt_sync' 0 0)
+             | _, _ -> lemma_guard_atom number truth project_guards fuel e)
+       else lemma_guard_atom number truth project_guards fuel e
      | [c; t; u] ->
        if f = BS.boolean_ite_decl && get_sort c = bool_sort &&
           get_sort t = bool_sort && get_sort u = bool_sort then (
+         assert (truth e == (if truth c then truth t else truth u));
+         lemma_guard_ite project_guards fuel c t u;
          lemma_normalize_guard number truth project_guards (fuel - 1) c;
          lemma_normalize_guard number truth project_guards (fuel - 1) t;
          lemma_normalize_guard number truth project_guards (fuel - 1) u;
          Q.lemma_boolean_ite_geval (value number truth) (normalize_guard project_guards (fuel - 1) c)
-           (normalize_guard project_guards (fuel - 1) t) (normalize_guard project_guards (fuel - 1) u))
-     | _ -> ())
-     | _ -> ()))
+           (normalize_guard project_guards (fuel - 1) t) (normalize_guard project_guards (fuel - 1) u);
+         assert (Q.geval (value number truth) (normalize_guard project_guards fuel e) == truth e)
+           by (FStar.Tactics.V2.smt_sync' 0 0))
+       else lemma_guard_atom number truth project_guards fuel e
+     | _ -> lemma_guard_atom number truth project_guards fuel e)
+     | _ -> lemma_guard_atom number truth project_guards fuel e))
 
 and lemma_normalize_guards (number:expr -> GTot int) (truth:expr -> GTot bool)
                            (project_guards:guard_projection) (fuel:nat) (args:list expr)

@@ -499,6 +499,10 @@ def register():
     # the arena plugin can apply its unary rule. Test the available route.
     CASES[829]['engine'] = 'legacy'
     CASES[850]['engine'] = 'legacy'
+    # These representative instances must use the generated producer, not
+    # silently succeed through the native fallback of a broader matrix row.
+    for row in (584, 588, 851, 852, 853, 854, 855, 856, 868, 869, 874, 875):
+        CASES[row]['engine'] = 'certified'
     # The concat rule intentionally retains the lifted sequence ITEs beneath
     # to_re; normalizing this expected term again hoists those ITEs instead.
     CASES[831]['exact'] = True

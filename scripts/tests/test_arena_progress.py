@@ -66,6 +66,20 @@ class ArenaProgress(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "arithmetic_partial disagrees"):
             progress.build_data(rows, history, results, external)
 
+    def test_producer_snapshot_retains_the_dated_replay(self):
+        rows, history, results, external = self.data(raw=True)
+        history["rounds"].append(dict(round="producer", timestamp="three", replay_timestamp="two",
+                                     revision="new", checked_rows=[1, 2],
+                                     producer_certified_rows=[2, 3], producer_partial_rows=[]))
+        data = progress.build_data(rows, history, results, external)
+        self.assertEqual(progress.node_state(data["nodes"][2], data["rounds"][-1], True), ("PARTIAL", "full"))
+        self.assertIn("Producer three; F* replay two", progress.render_svg(data))
+        self.assertIn("replay_timestamp", progress.render_html(data))
+        self.assertEqual(history["rounds"][-2]["producer_certified_rows"], [2])
+        history["rounds"][-1]["replay_timestamp"] = "unmeasured"
+        with self.assertRaisesRegex(ValueError, "Latest result snapshot"):
+            progress.build_data(rows, history, results, external)
+
     def test_stale_external_artifacts_do_not_earn_colored_rings(self):
         first, stale = self.data()["nodes"][:2]
         self.assertTrue(first["external_fresh"])
