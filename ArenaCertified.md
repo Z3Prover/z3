@@ -190,12 +190,12 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 82 | 336 | 0 | 93.546 |
 | Floating point and rounding modes | 44 | 44 | 44 | 0 | 44 | 0 | 7.846 |
 | Finite sets (not array-backed sets) | 34 | 34 | 34 | 14 | 20 | 0 | 5.943 |
-| Finite fields | 14 | 14 | 14 | 1 | 13 | 0 | 1.946 |
+| Finite fields | 14 | 14 | 14 | 14 | 0 | 0 | 4.473 |
 | Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 0 | 21 | 0 | 7.306 |
 | Datatypes | 11 | 11 | 11 | 0 | 11 | 0 | 1.857 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 15.676 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.652 |
-| **Total** | 1145 | 1141 | 1141 | 511 | 630 | 4 | 199.287 |
+| **Total** | 1145 | 1141 | 1141 | 524 | 617 | 4 | 201.814 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -300,6 +300,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | accept-finite-set-fs1-14 | 235 | 0 | 0 | 24 | 510 | 14 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+0/-0) |
 | finite-field-ff1-14 | 235 | 0 | 0 | 24 | 510 | 0 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+14/-0) |
 | arithmetic-modulo-range | 235 | 0 | 0 | 24 | 511 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| accept-finite-field-ff1-13 | 235 | 0 | 0 | 24 | 524 | 13 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| array-a2-11 | 235 | 0 | 0 | 24 | 524 | 0 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 46 (+11/-0) |
 
 ###### Arithmetic certification by round
 
@@ -378,8 +380,10 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | accept-finite-set-fs1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | finite-field-ff1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-modulo-range | 120 | 1 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-finite-field-ff1-13 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| array-a2-11 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Row 133 newly ACCEPT in the complete merged replay: 511 total/120 arithmetic ACCEPTs, all incoming finite-set gains retained, no regressions, 977 controls plus eight separately checked finite-set structural controls. Replay native base cc25e87e4; later disjoint finite-field producer coverage is retained without redating this replay.
+**Latest round:** Eleven new partial array producer schemas, rows555,556,559,560,566-569,571-573, including five new arena subsets. Base648302a69 plus owned Array F*/adapter/test/generated changes. Strict three-source closure and real retained-provenance Custard extraction passed; native134 direct/public applications,52 fallbacks,both proof modes/rollback; certified expansion/theory plugins and13 generator controls passed; all11 selected report fixtures PASS through arena. Bounds: one Bool/Int index,unary general maps/as-array,distinct Bool/Int32 ordering under sort_store,one intervening shadowed store,binary Boolean map/set laws. Pointwise Boolean queries below0.4s; zero-fuel wrapper. Historical replay/external/Lean results unchanged; producer gains are not ACCEPT conversions.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -434,9 +438,11 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 <!-- arena-scoped-acceptance:start -->
 ### Scoped proof-acceptance milestones
 
-**`accept-finite-set-fs1-14`**: 14 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T14:50:21.105159+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-finite-field-ff1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (finite-field); replayed 2026-12-14T16:07:58.768306+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -1486,6 +1492,23 @@ The focused `arena_certified_array` suite checks direct production, canonical
 public normalization, both proof modes, type/option rejection and rollback.
 This producer-only milestone does not replace any historical replay result.
 
+**A-2 certified producer:** Eleven additional rows have partial coverage:
+unary select/map and select/as-array, distinct literal store ordering, one
+intervening shadowed-store elimination, double Boolean complement, binary AND
+absorption and complementary operands, complemented nested AND, binary union,
+difference and subset lowering. These signatures require one Bool/Int index.
+Store ordering retains `sort_store` and the arena's structural order, with
+distinct Bool/Int32 literals; shadow elimination does not require that option
+or decidable intervening-index inequality. Boolean map tags come from the
+actual typed basic declarations, not function names. OR/n-ary map
+normalization, deeper store searches, other index sorts and multidimensional
+signatures remain uncovered. Separate shape and pointwise proofs keep the
+Boolean wrapper at zero unfolding fuel without changing its contract.
+The focused native suite passes 134 direct/canonical public checks and 52
+fallback controls, including proof-enabled execution and rollback. Replay and
+external-checker cells below remain historical, including older legacy-path
+measurements for the five newly supported arena subsets.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -1496,25 +1519,25 @@ This producer-only milestone does not replace any historical replay result.
 | Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | PARTIAL 1; 0.292 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | PARTIAL 1; 0.386 | N/A | — | N/A | — | SUCCESS | 2461.930 |
 | `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.132 | N/A | — | N/A | — | SUCCESS | 2483.879 |
-| `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | SUCCESS | 2474.572 |
-| `select(as-array(f),is) = f(is)` | ✓ | ✓ | — | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
+| `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | partial | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | SUCCESS | 2474.572 |
+| `select(as-array(f),is) = f(is)` | ✓ | ✓ | partial | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | N/A | — |
 | Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | SUCCESS | 2743.294 |
 | `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.114 | N/A | — | N/A | — | SUCCESS | 2479.839 |
-| Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | — | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | FAILURE | 2523.786 |
-| Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | FAILURE | 2527.103 |
+| Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | partial | — | PARTIAL 1; 0.136 | N/A | — | N/A | — | FAILURE | 2523.786 |
+| Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | ✓ | partial | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | FAILURE | 2527.103 |
 | `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.092 | N/A | — | N/A | — | SUCCESS | 2810.701 |
 | `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.093 | N/A | — | N/A | — | SUCCESS | 2494.366 |
 | `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | SUCCESS | 2608.898 |
 | Map over lambdas/constant arrays becomes a lambda | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | N/A | — |
-| Double pointwise Boolean complement cancels | ✓ | — | — | — | PARTIAL 1; 0.083 | N/A | — | N/A | — | SUCCESS | 2762.942 |
-| Pointwise AND/OR flattening and duplicate removal | ✓ | — | — | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | SUCCESS | 2490.687 |
-| Pointwise complementary operands give the constant empty/full set | ✓ | — | — | — | PARTIAL 1; 0.094 | N/A | — | N/A | — | SUCCESS | 2550.353 |
-| Simplify complemented nested pointwise AND using known operands | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | SUCCESS | 2503.112 |
+| Double pointwise Boolean complement cancels | ✓ | ✓ | partial | — | PARTIAL 1; 0.083 | N/A | — | N/A | — | SUCCESS | 2762.942 |
+| Pointwise AND/OR flattening and duplicate removal | ✓ | ✓ | partial | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | SUCCESS | 2490.687 |
+| Pointwise complementary operands give the constant empty/full set | ✓ | ✓ | partial | — | PARTIAL 1; 0.094 | N/A | — | N/A | — | SUCCESS | 2550.353 |
+| Simplify complemented nested pointwise AND using known operands | ✓ | ✓ | partial | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | SUCCESS | 2503.112 |
 | Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.077 | N/A | — | N/A | — | N/A | — |
-| Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | SUCCESS | 2646.852 |
-| Array-set difference lowered to intersection with complement | ✓ | ✓ | — | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | SUCCESS | 2474.520 |
-| Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | — | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | FAILURE | 2481.521 |
+| Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | partial | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | SUCCESS | 2646.852 |
+| Array-set difference lowered to intersection with complement | ✓ | ✓ | partial | — | PARTIAL 1; 0.110 | N/A | — | N/A | — | SUCCESS | 2474.520 |
+| Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | partial | — | PARTIAL 1; 0.191 | N/A | — | N/A | — | FAILURE | 2481.521 |
 | `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.245 | N/A | — | N/A | — | SUCCESS | 2527.360 |
 | `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | PARTIAL 1; 0.260 | N/A | — | N/A | — | FAILURE | 2642.313 |
 | Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 5; 1.163 | N/A | — | N/A | — | SUCCESS | 2487.394 |
@@ -2898,19 +2921,19 @@ all historical replay cells, receipts and certified-unit-test ticks are retained
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Literal add/multiply/negation modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| Add/multiply associative flattening | ✓ | ✓ | partial | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
-| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — | N/A | — |
-| Multiply by zero = zero | ✓ | ✓ | partial | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| `-(-x) = x` | ✓ | ✓ | partial | — | PARTIAL 1; 0.079 | N/A | — | N/A | — | N/A | — |
-| `-x = (p-1)*x`, symbolic operand | ✓ | ✓ | partial | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
-| Sort symbolic factors and canonical monomials | ✓ | ✓ | partial | — | PARTIAL 1; 0.092 | N/A | — | N/A | — | N/A | — |
-| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | ✓ | partial | — | PARTIAL 1; 0.115 | N/A | — | N/A | — | N/A | — |
-| Distribute numeral scalars over sums while collecting terms | ✓ | ✓ | partial | — | PARTIAL 1; 0.153 | N/A | — | N/A | — | N/A | — |
-| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.095 | N/A | — | N/A | — | N/A | — |
-| Literal field equality | ✓ | ✓ | partial | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
-| Equality normalized by additive cancellation; constant residual decides truth | ✓ | ✓ | partial | — | PARTIAL 3; 0.343 | N/A | — | N/A | — | N/A | — |
-| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | ✓ | partial | — | PARTIAL 2; 0.347 | N/A | — | N/A | — | N/A | — |
+| Literal add/multiply/negation modulo `p` | ✓ | ✓ | partial | — | ACCEPT 0; 0.142 | N/A | — | N/A | — | N/A | — |
+| Add/multiply associative flattening | ✓ | ✓ | partial | — | ACCEPT 0; 0.323 | N/A | — | N/A | — | N/A | — |
+| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | partial | — | ACCEPT 0; 0.135 | N/A | — | N/A | — | N/A | — |
+| Multiply by zero = zero | ✓ | ✓ | partial | — | ACCEPT 0; 0.139 | N/A | — | N/A | — | N/A | — |
+| `-(-x) = x` | ✓ | ✓ | partial | — | ACCEPT 0; 0.341 | N/A | — | N/A | — | N/A | — |
+| `-x = (p-1)*x`, symbolic operand | ✓ | ✓ | partial | — | ACCEPT 0; 0.174 | N/A | — | N/A | — | N/A | — |
+| Sort symbolic factors and canonical monomials | ✓ | ✓ | partial | — | ACCEPT 0; 0.212 | N/A | — | N/A | — | N/A | — |
+| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | ✓ | partial | — | ACCEPT 0; 0.365 | N/A | — | N/A | — | N/A | — |
+| Distribute numeral scalars over sums while collecting terms | ✓ | ✓ | partial | — | ACCEPT 0; 0.563 | N/A | — | N/A | — | N/A | — |
+| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | partial | — | ACCEPT 0; 0.178 | N/A | — | N/A | — | N/A | — |
+| Literal field equality | ✓ | ✓ | partial | — | ACCEPT 0; 0.182 | N/A | — | N/A | — | N/A | — |
+| Equality normalized by additive cancellation; constant residual decides truth | ✓ | ✓ | partial | — | ACCEPT 0; 0.812 | N/A | — | N/A | — | N/A | — |
+| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | ✓ | partial | — | ACCEPT 0; 0.809 | N/A | — | N/A | — | N/A | — |
 | Orient affine equality around an occurs-safe uninterpreted constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.098 | N/A | — | N/A | — | N/A | — |
 
 </div>

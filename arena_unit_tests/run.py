@@ -618,6 +618,28 @@ FINITE_SET_CONTROLS = {
     7006: ("finite_set_disconnected_transitivity", 4294967295),
     7007: ("finite_set_shared_pending_occurrences", 2),
 }
+FINITE_FIELD_CONTROLS = {
+    7100: ("finite_field_distribution", 0),
+    7101: ("finite_field_wrong_distribution", 1),
+    7102: ("finite_field_wrong_residue", 1),
+    7103: ("finite_field_spoofed_operator", 1),
+    7104: ("finite_field_parameterized_operator", 1),
+    7105: ("finite_field_mismatched_carrier", 1),
+    7106: ("finite_field_composite_modulus", 1),
+    7107: ("finite_field_unsupported_prime", 1),
+    7108: ("finite_field_fourth_atom", 1),
+    7109: ("finite_field_wrong_advertised_root", 4294967295),
+    7110: ("finite_field_disconnected_transitivity", 4294967295),
+    7111: ("finite_field_shared_pending_occurrences", 2),
+    7112: ("finite_field_bitsum_weights", 0),
+    7113: ("finite_field_wrong_bitsum_weights", 1),
+    7114: ("finite_field_wrong_equality_rhs", 1),
+    7115: ("finite_field_noncanonical_literal", 1),
+    7116: ("finite_field_prime_two", 0),
+    7117: ("finite_field_prime_three", 0),
+    7118: ("finite_field_prime_five", 0),
+}
+SCOPED_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092)}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -847,7 +869,8 @@ def prepare(args):
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
-            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst"])))
+            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
+            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -862,11 +885,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
+    mirror_verification_sources(ROOT / "fstar", verification_directory,
+                                {name: hashes["fstar/" + name] for name in sources})
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
-        mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                    {name: hashes["fstar/" + name] for name in sources})
         wrapper = cache / "arena-verify-fstar"
         wrapper.write_text("#!/bin/sh\nexec " + shlex.join([str(args.fstar), "--z3rlimit_factor", "16"]) + ' "$@"\n')
         wrapper.chmod(0o700)
@@ -962,10 +985,12 @@ def pulse(args):
     for item in successful:
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                  "      ArenaReplay.check p a b", "    }"]
-    scoped = getattr(args, "acceptance_family", None) == "finite-set"
-    if scoped and any(not 1044 <= item["row"] <= 1077 for item in data["cases"]):
-        raise ValueError("Finite-set scoped replay contains a different theory")
-    controls_module = "ArenaFiniteSetTests" if scoped else "ArenaControls"
+    family = getattr(args, "acceptance_family", None)
+    scoped = family is not None
+    if scoped and any(item["row"] not in SCOPED_ROWS[family] for item in data["cases"]):
+        raise ValueError(f"{family} scoped replay contains a different theory")
+    controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "finite-field": "ArenaFiniteFieldTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -973,6 +998,7 @@ def pulse(args):
     common = [args.fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
+              *checker_scope.include_arguments(cache / "arena-production-sources"),
               *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
@@ -1013,7 +1039,7 @@ def pulse(args):
     if scoped:
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
-            (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []),
+            (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
     verify_fixtures(common, checks, output, args.jobs)
@@ -1028,7 +1054,9 @@ def pulse(args):
     data.update(replay_sha256=sha256(output / "replay.so"))
     run = load_replay(output, data)
     controls = []
-    for index, (name, expected) in (FINITE_SET_CONTROLS if scoped else CONTROLS).items():
+    controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "finite-field": FINITE_FIELD_CONTROLS}.get(family, CONTROLS)
+    for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
         if result != expected:
@@ -1053,7 +1081,8 @@ def pulse(args):
                 replay_source_sha256=sha256(source),
                 timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
     if scoped:
-        data["replay_scope"] = "finite-set"
+        data["replay_scope"] = family
+    validate_sources(data)
     (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
     if any(item.get("pulse") == "REJECT" for item in successful):
@@ -1070,6 +1099,8 @@ def update_scoped(args):
     selected = {item["row"]: item for item in data["cases"]}
     if set(selected) != args.rows:
         raise ValueError("Scoped replay must contain exactly the selected rows")
+    if any(number not in SCOPED_ROWS[args.acceptance_family] for number in selected):
+        raise ValueError("Scoped replay contains rows outside acceptance family")
     for item in selected.values():
         required = {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"}
         if not required <= item.get("artifacts_sha256", {}).keys():
@@ -1131,8 +1162,16 @@ def update_scoped(args):
               "membership, Boolean connectors and subset meanings, not rewrite-law axioms. "
               "The native AST/proof transport and extraction/compiler remain trust boundaries. "
               "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
-              "must not earn acceptance; shared pending leaves are counted by occurrence.", "",
-              "<!-- arena-scoped-acceptance:end -->"]
+              "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
+    if any(entry["replay"]["replay_scope"] == "finite-field" for entry in mixed["scoped_replays"]):
+        notes += ["Finite-field replay preserves structural prime moduli and plugin-derived "
+                  "arithmetic/literal tags. The proved checker enumerates every valuation over "
+                  "primes 2/3/5/7 for at most three independent opaque field atoms and 128 "
+                  "expression nodes per endpoint; an independent coverage check rejects missing "
+                  "atoms. Its theorem uses concrete modular add/multiply/negation, weighted "
+                  "bitsum and field equality, not rewrite-law assumptions or fresh solver calls. "
+                  "Larger signatures remain pending.", ""]
+    notes += ["<!-- arena-scoped-acceptance:end -->"]
     text = replace_report_block(text, "arena-scoped-acceptance", "\n".join(notes))
     REPORT.write_text(text, encoding="utf-8")
     (HERE / "results.json").write_text(json.dumps(mixed, indent=2) + "\n", encoding="utf-8")
@@ -1677,7 +1716,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set",),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):

@@ -45,7 +45,7 @@ improvable valid PARTIAL checks are exhausted, retaining explicit blockers.
 | QR-1: binders and recursive definitions | 22 | The thirteen binder/lambda/DER rows and nine finite-domain/recursive-function rows. Establish capture-avoiding transport, declaration/pattern preservation, substitution composition and termination/resource guards. Combine these groups rather than publish a nine-improvement recursive-function milestone. |
 | FS-2: ranges, sizes, images, and filters | 10 | Rows 1048, 1056, 1060-1066, 1068. Prove interval/cardinality facts and singleton/image/filter behavior; implement native gaps in map/filter distribution without importing unsound image-intersection laws. |
 | FS-3: bounded set equality | 10 | Rows 1067, 1069-1077. Finite normalization, equality and bounded-filter elimination, with explicit domain enumeration, binder independence, projection and extrema guards. |
-| A-2/A-3: remaining array and array-set schemas | 10 / 10 | The remaining 20 array rows: select over map/as-array, guarded store ordering, pointwise Boolean maps/set lowering, store-chain equality, lambda views and nested updates. Use extensional models and checked finite-domain/default conditions; do not double-count binder rows. Extend A-1's partial signatures without recounting its delivered schemas. |
+| A-2/A-3: remaining array and array-set schemas | 11 / at least 10 combined | A-2 covers rows 555, 556, 559, 560, 566-569, 571-573 with restricted typed signatures. Combine the nine remaining rows with another unfinished theory batch rather than publishing a sub-ten milestone. Remaining work includes n-ary store maps, lambda views, store-chain/default equality and nested updates. Use extensional models and checked finite-domain/default conditions; do not double-count binder rows or A-1's delivered schemas. |
 | PB-1/PB-2: pseudo-Boolean normalization | 11 / 10 | The 21 PB rows: coefficient/bound adjustment, interval decisions, literal extraction, signed normalization, denominator/GCD rounding and residual constraints. Validate coefficient arithmetic and all inequality directions. |
 | FP batches | 11 each | Partition the 44 floating-point/rounding-mode rows into four non-overlapping batches. Preserve NaN, signed zero, infinities, rounding modes and exact format constraints; reuse existing IEEE semantics rather than approximate real arithmetic. |
 | Remaining basic/Boolean batches | At least 10 each | Inventory the unported basic rows after the requested-theory milestones. Batch remaining typed Boolean/ITE/distinct schemas, preserving options and DAG/sharing guards. Combine a final remainder with another unfinished milestone rather than publishing fewer than ten improvements. |
@@ -87,12 +87,14 @@ Keep a ledger of delivered rows and explicit restrictions below.
    retain and label the older native/Pulse replay timestamp. Preserve all
    Carcara, sea, and repository Lean cells/receipts. Regenerate visuals only
    when publishing changed progress.
-7. Fetch and merge concurrent `arena` work before pushing without force. Recheck
-   only intersecting dependencies. Do not replay unchanged proofs merely because
-   another milestone changed unrelated fixtures or report measurements.
-8. After every successful push, dispatch `update-coz3-pages.yml` in
-   `Z3Prover/bench`; check its result and downstream Pages deployment. Do not
-   wait for the daily schedule to publish the new progress visuals.
+7. Keep this milestone stream on `arena1`; commit and push milestones only to
+   `origin/arena1`, without force. After every push, pull `origin arena` into
+   `arena1` before starting the next milestone. Preserve concurrent changes and
+   recheck only intersecting dependencies, not unchanged proofs or measurements.
+8. Immediately after every successful push, dispatch `update-coz3-pages.yml` in
+   `Z3Prover/bench` with `-f arena_ref=arena1`; verify its result, downstream Pages
+   deployment and exact live visuals. Then complete the arena pull before the
+   next milestone. Do not wait for the daily publication schedule.
 
 ## Execution ledger
 
@@ -103,7 +105,19 @@ Keep a ledger of delivered rows and explicit restrictions below.
 | DT-1 | Complete | All eleven datatype schemas are certified with a private tagged-product checker, including native symbolic-recognizer canonicalization. Constructor/accessor association, sort/arity signatures, selected fields and resource limits are reflected explicitly. Wrong-constructor accessors and unsafe multi-constructor update projections retain native fallback. Three-source F* closure passed with strict warnings on four ready workers in 20.49 seconds; real Custard extraction retains the other producers unchanged. Native evidence: 56 direct/canonical public checks, 18 rejection controls and two native canonicalizations in both proof modes, including zero-, two- and three-field mixed/recursive products. Shared certified integration passed. Producer-only round `datatype-dt1-11` preserves all historical checker measurements. |
 | ACCEPT-FS-1 | Complete and published | Fourteen genuine report-row PARTIAL-to-ACCEPT 0 conversions passed real native proof-DAG replay at integrated source 8251ce614 and were pushed in cc25e87e4, retaining upstream arena e88b58e95. All eight controls, the 269-source production closure, three scoped fixtures, Cherry/GCC 15 runtime, exact fourteen-row provenance/preservation audit and 24 focused tests (one optional skip) passed. Bench publisher 49314043148 and CoZ3 Pages 49314301285 succeeded; live GIF/SVG/HTML exactly match the pushed artifacts. All 1,131 unselected rows and prior history frames are retained. |
 | FF-1 | Fourteen bounded schemas validated; larger signatures remain open | All fourteen rows have native arena paths and partial generated-producer coverage for primes 2/3/5/7, three independent atoms, a shared sixteen-node packet and depth eight. The private checker proves exhaustive endpoint equality for every field valuation; no sampling, solver substitution, rewrite-law axioms or symbolic factor cancellation. Canonical residue/sort/tag/Boolean checks and occurs-safe orientation retain fallback. The complete two-source production/test closure passed in 19.83 seconds; Custard extraction preserves all other producers/provenance. Native evidence: 112 direct/public applications, 56 fallbacks, nine packet controls, both proof modes; affected native integration and thirteen harness tests passed. Producer-only round `finite-field-ff1-14` retains all historical checker measurements. Broader prime fields, larger signatures and a future partial-to-ACCEPT replay remain explicit gaps. |
+| ACCEPT-FF-1 | Validated on arena1 | Thirteen genuine PARTIAL-to-ACCEPT 0 conversions, rows 1078-1090, passed actual native proof-DAG replay at integrated source `512e3d6c7`; row 1091 was already accepted and is not counted. The complete 271-source production implementation closure, three scoped fixtures, Cherry/GCC 15 runtime and all nineteen controls passed. Strict verification took 256.62 seconds for production preparation and 303.09 seconds for fixtures; measured native-DAG replay is 0.135-0.812 ms per row. The checker proves concrete modular equivalence for all assignments over primes 2/3/5/7 with at most three independent atoms and 128 nodes per endpoint; independent atom coverage, typed plugin/literal transport, unsupported signatures and root/structure refusal remain intact. Round `accept-finite-field-ff1-13` preserves all 1,132 other rows, existing producer coverage and all 71 prior history frames. Publish to arena1, verify its selected-ref CoZ3 artifacts, then pull arena before the next milestone. |
+| A-2 | Eleven restricted schemas validated on arena1 | Rows 555, 556, 559, 560, 566-569, 571-573 gain partial generated-producer coverage, including five new arena subsets. Base `648302a69` plus owned Array interface/implementation/tests, native adapter/tests and regenerated Array artifacts. One Bool/Int index; unary general maps/as-array, Bool/Int32 distinct ordering under `sort_store`, one intervening overwritten store, binary Boolean AND/map/set signatures. No OR/n-ary map normalization, arbitrary index carriers, deeper store search or lambda claim. Strict complete three-source closure and real Custard extraction passed; retained producers/source hashes and ABI are unchanged. Final generation: 10.09s interface, 39.27s implementation, 16.93s tests; split pointwise Boolean queries below 0.4s and zero-fuel wrapper. Native suite: 134 direct/public applications and 52 fallbacks, both proof modes and rollback; certified expansion/theory plugins and thirteen generator controls passed. All eleven real report fixtures passed selected arena extraction. Producer-only round `array-a2-11` retains replay/external/Lean evidence. |
 | Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
+
+A-2 precedes QR-1 because binder transformations span separate quantifier,
+lambda and beta-reduction paths outside the ordinary certified family dispatch.
+Binder work still needs capture-aware transport and integration at those entry
+points; a Boolean sample checker over opaque bound expressions is not a sound
+substitute. The existing independent Array ABI provides a bounded eleven-row
+milestone without importing that wider integration cone.
+
+ACCEPT-FF-1 closes FF-1's future replay gap for these thirteen measured rows;
+the broader prime-field and producer-signature restrictions remain open.
 
 During ACCEPT-FS-1 preparation, imported proof bottlenecks were split without
 changing their interfaces or checker guards: polynomial append fell from a

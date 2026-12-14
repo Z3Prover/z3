@@ -128,6 +128,10 @@ class VerificationMirror(unittest.TestCase):
 
 
 class ScopedAcceptance(unittest.TestCase):
+    family = "finite-set"
+    row_numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,
+                   1052, 1053, 1054, 1055, 1057, 1058, 1059}
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -140,8 +144,7 @@ class ScopedAcceptance(unittest.TestCase):
         self.report = root / "report.md"
         self.report.write_text(run.REPORT.read_text(encoding="utf-8"), encoding="utf-8")
         self.baseline = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))
-        self.numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,
-                        1052, 1053, 1054, 1055, 1057, 1058, 1059}
+        self.numbers = self.row_numbers
         for item in self.baseline["cases"]:
             if item["row"] in self.numbers:
                 item.update(pulse="PARTIAL", pending=1)
@@ -160,11 +163,11 @@ class ScopedAcceptance(unittest.TestCase):
                 item["artifacts_sha256"][suffix] = run.sha256(path)
             cases.append(item)
         self.data = dict(cases=cases, sources_sha256=run.source_hashes(),
-                         dependencies_sha256={}, replay_scope="finite-set",
+                         dependencies_sha256={}, replay_scope=self.family,
                          replay_sha256=run.sha256(self.output / "replay.so"),
                          pulse_timestamp="scoped-time", revision="scoped-source")
         self.args = SimpleNamespace(output=self.output, round="test-scoped",
-                                    round_note="test", rows=self.numbers, acceptance_family="finite-set")
+                                    round_note="test", rows=self.numbers, acceptance_family=self.family)
         self.publish = self.enterContext(patch.object(run, "refresh_dashboard"))
         self.enterContext(patch.object(run, "REPORT", self.report))
         self.enterContext(patch.object(run, "HERE", self.here))
@@ -191,6 +194,11 @@ class ScopedAcceptance(unittest.TestCase):
                          [c for c in self.baseline["cases"] if c["row"] in self.numbers])
         self.assertEqual(run.matrix_rows(self.report.read_text(encoding="utf-8"))[0]["rule"],
                          original_report[0]["rule"])
+        for old, new in zip(original_report, run.matrix_rows(self.report.read_text(encoding="utf-8"))):
+            self.assertEqual(old["certified"], new["certified"])
+            if old["row"] not in self.numbers:
+                self.assertEqual({k: v for k, v in old.items() if k != "line"},
+                                 {k: v for k, v in new.items() if k != "line"})
         self.publish.assert_called_once()
 
     def test_partial_count_reductions_are_not_acceptance_improvements(self):
@@ -207,6 +215,19 @@ class ScopedAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Changed proof artifact"):
             self.update()
         self.publish.assert_not_called()
+
+    def test_scoped_family_cannot_be_relabelled(self):
+        other = "finite-field" if self.family == "finite-set" else "finite-set"
+        self.args.acceptance_family = other
+        self.data["replay_scope"] = other
+        with self.assertRaisesRegex(ValueError, "outside acceptance family"):
+            self.update()
+        self.publish.assert_not_called()
+
+
+class FiniteFieldScopedAcceptance(ScopedAcceptance):
+    family = "finite-field"
+    row_numbers = set(range(1078, 1091))
 
 
 class CertificationProgress(unittest.TestCase):

@@ -11,11 +11,14 @@ type node = {
   arity: U.t; parameters: U.t; arg0: U.t; arg1: U.t; arg2: U.t; last: U.t;
   number: I.t; number_valid: bool;
   function_id: U.t; function_arity: U.t; function_domain: U.t; function_range: U.t;
+  function_op: U.t;
 }
 type request = {
   source: node; a: node; i: node; v: node; base: node; si: node; sv: node;
   other0: node; other1: node;
+  deep0: node; deep1: node; deep2: node;
   private_store: bool; blast: bool; expand_store: bool; expand_ite: bool;
+  sort_store: bool; index_before: bool;
 }
 let valid (n:node) = U.lt n.id 3758096384ul
 let unary (n:node) (op:U.t) (parameters:U.t) =
@@ -55,6 +58,19 @@ let equality (p:request) =
   valid p.source && p.source.op = 6ul && p.source.kind = 0ul &&
   p.source.arity = 2ul && p.source.parameters = 0ul &&
   same_array p.a p.i && p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
+let boolean_map (n:node) (arity op:U.t) =
+  single n && n.range_kind = 0ul && n.op = 4ul && n.parameters = 1ul &&
+  n.arity = arity && n.function_arity = arity && n.function_op = op &&
+  n.function_domain = n.range && n.function_range = n.range
+let boolean_inputs (p:request) =
+  single p.a && p.a.range_kind = 0ul && same_array p.a p.i &&
+  valid p.source && p.source.arity = 2ul &&
+  p.source.arg0 = p.a.id && p.source.arg1 = p.i.id
+let deep_store (p:request) =
+  p.base.op = 2ul && p.base.arity = 3ul && p.base.parameters = 0ul &&
+  same_array p.base p.deep0 && valid p.deep1 && valid p.deep2 &&
+  p.base.arg0 = p.deep0.id && p.base.arg1 = p.deep1.id && p.base.arg2 = p.deep2.id &&
+  p.deep1.sort = p.base.domain && p.deep2.sort = p.base.range
 let applicable (p:request) (rule:U.t) =
   if rule = 1ul then scalar_select p && stored p && same_index p.i p.si
   else if rule = 2ul then scalar_select p && stored p && distinct_index p.i p.si
@@ -81,6 +97,39 @@ let applicable (p:request) (rule:U.t) =
   else if rule = 11ul then equality p && single p.a && stored p && p.i.id = p.base.id
   else if rule = 12ul then same_array p.source p.a && p.source.range_kind = 0ul &&
     (unary p.source 10ul 1ul || unary p.source 11ul 0ul) && p.source.arg0 = p.a.id
+  else if rule = 13ul then scalar_select p && unary p.a 4ul 1ul && single p.base &&
+    p.a.arg0 = p.base.id && p.a.domain = p.base.domain &&
+    p.a.function_arity = 1ul && p.a.function_domain = p.base.range &&
+    p.a.function_range = p.a.range
+  else if rule = 14ul then scalar_select p && p.a.op = 12ul && p.a.arity = 0ul &&
+    p.a.parameters = 1ul && p.a.function_arity = 1ul &&
+    p.a.function_domain = p.a.domain && p.a.function_range = p.a.range
+  else if rule = 15ul then scalar_store p && stored p && distinct_index p.i p.si &&
+    p.sort_store && p.index_before
+  else if rule = 16ul then scalar_store p && stored p && deep_store p && same_index p.i p.deep1
+  else if rule = 17ul then boolean_map p.source 1ul 1ul && boolean_map p.a 1ul 1ul &&
+    same_array p.source p.a && same_array p.a p.base &&
+    p.source.arg0 = p.a.id && p.a.arg0 = p.base.id
+  else if rule = 18ul then boolean_inputs p && same_array p.source p.a &&
+    boolean_map p.source 2ul 2ul && boolean_map p.i 2ul 2ul &&
+    same_array p.i p.other0 && same_array p.i p.other1 &&
+    p.i.arg0 = p.other0.id && p.i.arg1 = p.other1.id &&
+    (p.a.id = p.other0.id || p.a.id = p.other1.id)
+  else if rule = 19ul then boolean_inputs p && same_array p.source p.a &&
+    boolean_map p.source 2ul 2ul && boolean_map p.i 1ul 1ul && p.i.arg0 = p.a.id
+  else if rule = 20ul then boolean_inputs p && same_array p.source p.a &&
+    boolean_map p.source 2ul 2ul && boolean_map p.i 1ul 1ul &&
+    same_array p.i p.other0 && p.i.arg0 = p.other0.id &&
+    boolean_map p.other0 2ul 2ul &&
+    same_array p.other0 p.deep0 && same_array p.other0 p.deep1 &&
+    p.other0.arg0 = p.deep0.id && p.other0.arg1 = p.deep1.id &&
+    (p.a.id = p.deep0.id || p.a.id = p.deep1.id)
+  else if rule = 21ul then boolean_inputs p && same_array p.source p.a &&
+    p.source.op = 10ul && p.source.parameters = 1ul
+  else if rule = 22ul then boolean_inputs p && same_array p.source p.a &&
+    p.source.op = 13ul && p.source.parameters = 0ul
+  else if rule = 23ul then boolean_inputs p && p.source.kind = 0ul &&
+    p.source.sort = p.a.range && p.source.op = 14ul && p.source.parameters = 0ul
   else false
 let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   if applicable p 1ul then 1ul else if applicable p 2ul then 2ul
@@ -88,7 +137,13 @@ let classify (p:request) : r:U.t{r = 0ul \/ applicable p r} =
   else if applicable p 5ul then 5ul else if applicable p 6ul then 6ul
   else if applicable p 7ul then 7ul else if applicable p 8ul then 8ul
   else if applicable p 9ul then 9ul else if applicable p 10ul then 10ul
-  else if applicable p 11ul then 11ul else if applicable p 12ul then 12ul else 0ul
+  else if applicable p 11ul then 11ul else if applicable p 12ul then 12ul
+  else if applicable p 13ul then 13ul else if applicable p 14ul then 14ul
+  else if applicable p 16ul then 16ul else if applicable p 15ul then 15ul
+  else if applicable p 17ul then 17ul else if applicable p 18ul then 18ul
+  else if applicable p 19ul then 19ul else if applicable p 20ul then 20ul
+  else if applicable p 21ul then 21ul else if applicable p 22ul then 22ul
+  else if applicable p 23ul then 23ul else 0ul
 
 type index = | Integer: int -> index | Boolean: bool -> index
 let literal (n:node) (ix:U.t -> GTot index) : GTot prop =
@@ -150,3 +205,52 @@ let unary_set (op:U.t) (value:bool) : GTot bool =
   if op = 10ul then false || value else true && value
 val lemma_unary_set (p:request) (value:bool)
   : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value)
+
+val lemma_select_map (#b #c:Type0) (p:request) (base:index -> GTot b)
+                     (mapped:index -> GTot c) (f:b -> GTot c) (point:index)
+  : Lemma (requires applicable p 13ul /\ (forall j. mapped j == f (base j)))
+          (ensures mapped point == f (base point))
+val lemma_select_as_array (#b:Type0) (p:request) (array:index -> GTot b)
+                          (f:index -> GTot b) (point:index)
+  : Lemma (requires applicable p 14ul /\ (forall j. array j == f j))
+          (ensures array point == f point)
+val lemma_store_order (#b:Type0) (p:request) (base:index -> GTot b)
+                      (ix:U.t -> GTot index) (value:U.t -> GTot b) (j:index)
+  : Lemma (requires applicable p 15ul /\ literal p.i ix /\ literal p.si ix)
+          (ensures update (update base (ix p.si.id) (value p.sv.id))
+                          (ix p.i.id) (value p.v.id) j ==
+                   update (update base (ix p.i.id) (value p.v.id))
+                          (ix p.si.id) (value p.sv.id) j)
+val lemma_nonconsecutive_store (#b:Type0) (p:request) (base:index -> GTot b)
+                               (ix:U.t -> GTot index) (value:U.t -> GTot b) (j:index)
+  : Lemma (requires applicable p 16ul)
+          (ensures update (update (update base (ix p.deep1.id) (value p.deep2.id))
+                                  (ix p.si.id) (value p.sv.id))
+                          (ix p.i.id) (value p.v.id) j ==
+                   update (update base (ix p.si.id) (value p.sv.id))
+                          (ix p.i.id) (value p.v.id) j)
+
+(* Primitive pointwise map/set meanings, never accepted rewrite equations. *)
+let boolean_meaning (n:node) (av:U.t -> index -> GTot bool) : GTot prop =
+  forall j.
+    (n.op = 4ul /\ n.function_op = 1ul ==> av n.id j == not (av n.arg0 j)) /\
+    (n.op = 4ul /\ n.function_op = 2ul ==> av n.id j == (av n.arg0 j && av n.arg1 j)) /\
+    (n.op = 10ul ==> av n.id j == (av n.arg0 j || av n.arg1 j)) /\
+    (n.op = 13ul ==> av n.id j == (av n.arg0 j && not (av n.arg1 j)))
+let boolean_target (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index) : GTot bool =
+  if r = 17ul then av p.base.id j
+  else if r = 18ul then av p.i.id j
+  else if r = 19ul then false
+  else if r = 20ul then av p.a.id j &&
+    not (av (if p.a.id = p.deep0.id then p.deep1.id else p.deep0.id) j)
+  else if r = 21ul then av p.a.id j || av p.i.id j
+  else av p.a.id j && not (av p.i.id j)
+val lemma_boolean (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index)
+  : Lemma (requires applicable p r /\ U.gte r 17ul /\ U.lte r 22ul /\
+                    boolean_meaning p.source av /\ boolean_meaning p.a av /\
+                    boolean_meaning p.i av /\ boolean_meaning p.other0 av)
+          (ensures av p.source.id j == boolean_target p r av j)
+val lemma_subset (p:request) (av:U.t -> index -> GTot bool)
+  : Lemma (requires applicable p 23ul)
+          (ensures (forall j. av p.a.id j ==> av p.i.id j) <==>
+                   (forall j. (av p.a.id j && av p.i.id j) == av p.a.id j))

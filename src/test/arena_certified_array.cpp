@@ -132,6 +132,34 @@ void tst_arena_certified_array() {
             expr_ref applied(m.mk_app(function, x.get()), m);
             expr_ref mapped_constant(arrays.mk_const_array(mapped->get_sort(), applied), m);
             check(mapped, mapped_constant);
+            expr* bases[] = {base};
+            expr_ref mapped_base(arrays.mk_map(function, 1, bases), m);
+            expr_ref selected_map(arrays.mk_select(mapped_base, index), m);
+            expr_ref mapped_read(m.mk_app(function, left.get()), m);
+            check(selected_map, mapped_read);
+            func_decl_ref index_function(m.mk_func_decl(symbol("array_function"), domain, opaque), m);
+            expr_ref as_array(arrays.mk_as_array(index_function), m);
+            expr_ref applied_index(m.mk_app(index_function, index.get()), m);
+            check(arrays.mk_select(as_array, index), applied_index);
+            params_ref sorted(params);
+            sorted.set_bool("sort_store", true);
+            auto order_mark = a.mark();
+            auto zero_id = bridge.import_expr(zero);
+            auto one_id = bridge.import_expr(one);
+            bool zero_first = builder.compare(zero_id, one_id) < 0;
+            a.rollback(order_mark);
+            expr* low = zero_first ? zero.get() : one.get();
+            expr* high = zero_first ? one.get() : zero.get();
+            expr_ref reverse(store(store(base, high, y), low, x), m);
+            expr_ref in_order(store(store(base, low, x), high, y), m);
+            check(reverse, in_order, &sorted);
+            params_ref unsorted(params);
+            unsorted.set_bool("sort_store", false);
+            check(reverse, nullptr, &unsorted);
+            expr_ref chain(store(first, one, y), m);
+            expr_ref overwrite(store(chain, zero, y), m);
+            expr_ref without_first(store(store(base, one, y), zero, y), m);
+            check(overwrite, without_first, &unsorted);
             expr_ref other_constant(arrays.mk_const_array(array_sort, y), m);
             expr_ref eq_values(m.mk_eq(x, y), m);
             check(m.mk_eq(constant, other_constant), eq_values);
@@ -144,6 +172,39 @@ void tst_arena_certified_array() {
             expr* sets[] = {set};
             check(m.mk_app(arrays.get_family_id(), OP_SET_UNION, 1, sets), set);
             check(m.mk_app(arrays.get_family_id(), OP_SET_INTERSECT, 1, sets), set);
+            expr_ref set_b(m.mk_const(symbol("array_set_b"), set_sort), m);
+            auto map_bool = [&](decl_kind op, std::initializer_list<expr*> operands) {
+                ptr_buffer<sort, 3> signature;
+                signature.resize(static_cast<unsigned>(operands.size()), m.mk_bool_sort());
+                func_decl_ref f(m.mk_func_decl(m.get_basic_family_id(), op, 0, nullptr,
+                                               signature.size(), signature.data()), m);
+                return expr_ref(arrays.mk_map(f, static_cast<unsigned>(operands.size()), operands.begin()), m);
+            };
+            expr_ref not_a(map_bool(OP_NOT, {set})), not_b(map_bool(OP_NOT, {set_b}));
+            expr_ref both(map_bool(OP_AND, {set, set_b}));
+            expr_ref both_reversed(map_bool(OP_AND, {set_b, set}));
+            expr_ref neither(map_bool(OP_NOT, {both}));
+            expr_ref neither_reversed(map_bool(OP_NOT, {both_reversed}));
+            expr_ref residual(map_bool(OP_AND, {set, not_b}));
+            expr_ref empty(arrays.mk_const_array(set_sort, m.mk_false()), m);
+            check(map_bool(OP_NOT, {not_a}), set);
+            check(map_bool(OP_AND, {set, both}), both);
+            check(map_bool(OP_AND, {set, both_reversed}), both_reversed);
+            check(map_bool(OP_AND, {set, not_a}), empty);
+            check(map_bool(OP_AND, {set, neither}), residual);
+            check(map_bool(OP_AND, {set, neither_reversed}), residual);
+            expr* two_sets[] = {set, set_b};
+            expr_ref joined(map_bool(OP_OR, {set, set_b}));
+            check(m.mk_app(arrays.get_family_id(), OP_SET_UNION, 2, two_sets), joined);
+            check(m.mk_app(arrays.get_family_id(), OP_SET_DIFFERENCE, 2, two_sets), residual);
+            expr_ref subset_target(m.mk_eq(both, set), m);
+            check(m.mk_app(arrays.get_family_id(), OP_SET_SUBSET, 2, two_sets), subset_target);
+            check(map_bool(OP_AND, {set, not_b}), nullptr);
+            check(map_bool(OP_OR, {set, set_b}), nullptr);
+            func_decl_ref fake_not(m.mk_func_decl(symbol("not"), m.mk_bool_sort(), m.mk_bool_sort()), m);
+            expr* fake_args[] = {set};
+            expr_ref not_named_not(arrays.mk_map(fake_not, 1, fake_args), m);
+            check(map_bool(OP_NOT, {not_named_not}), nullptr);
             check(arrays.mk_select(base, index), nullptr);
             check(store(base, index, x), nullptr);
             check(m.mk_eq(base, second_array), nullptr);
@@ -168,7 +229,7 @@ void tst_arena_certified_array() {
             check(arrays.mk_select(opaque_store, x), nullptr);
         }
     }
-    ENSURE(applications >= 80 && fallbacks >= 36);
+    ENSURE(applications >= 130 && fallbacks >= 52);
     std::cout << "Certified array applications/public checks: " << applications
               << "; unsupported fallbacks: " << fallbacks << "\n";
 }
