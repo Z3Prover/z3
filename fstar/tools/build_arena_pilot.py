@@ -15,13 +15,17 @@ import checker_scope
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "fstar" / "glue/arena/Z3.Arena.Protocol.fst"
 TESTS = [ROOT / "fstar" / "glue/arena" / name for name in
-         ("Z3.Arena.RewriterTests.fst", "seq/Z3.Arena.Seq.RewriterTests.fst")]
+         ("Z3.Arena.RewriterTests.fst", "seq/Z3.Arena.Seq.RewriterTests.fst",
+          "seq/Z3.Arena.Seq.BoundsTests.fst", "seq/Z3.Arena.Seq.PredicateTests.fst")]
 DESTINATION = ROOT / "src" / "ast" / "arena" / "generated"
 PRODUCERS = [MODULE.parent / theory.lower() / f"Z3.Arena.{theory}.Rewriter.fst"
              for theory in ("Bool", "Arith", "Bv", "Seq")]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
+PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Bounds.fst",
+           MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 
 
 def output_name(module, suffix):

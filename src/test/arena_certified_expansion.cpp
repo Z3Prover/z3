@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/seq_decl_plugin.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/proofs/proof_checker.h"
+#include "ast/ast_pp.h"
 #include "ast/reg_decl_plugins.h"
 #include "ast/rewriter/th_rewriter.h"
 #include "solver/solver.h"
@@ -50,6 +51,8 @@ void tst_arena_certified_expansion() {
             ENSURE(statistics.import_visits == imports && statistics.export_visits == exports);
             ENSURE(statistics.materializations == materializations && m.get_num_asts() == asts);
             if (!expected) {
+                if (status != BR_FAILED || a.num_nodes() != nodes)
+                    std::cerr << "Unexpected certified reduction: " << mk_pp(before, m) << "\n";
                 ENSURE(status == BR_FAILED && a.num_nodes() == nodes);
                 ++rejected;
                 arithmetic_fallbacks += &plugin == &arithmetic;
@@ -246,6 +249,47 @@ void tst_arena_certified_expansion() {
                                         to_sort(s->get_parameter(0).get_ast())), m);
             expr_ref unit(seq.str.mk_unit(element), m);
             check(sequences, seq.str.mk_length(unit), one);
+            expr_ref negative(arith.mk_int(-1), m), three(arith.mk_int(3), m);
+            expr_ref length(seq.str.mk_length(x), m), other_length(seq.str.mk_length(y), m);
+            expr_ref huge(arith.mk_numeral(rational("2147483648"), true), m);
+            auto extract = [&](expr* source, expr* offset, expr* count) {
+                expr* args[] = {source, offset, count};
+                return expr_ref(m.mk_app(seq.get_family_id(), OP_SEQ_EXTRACT, 3, args), m);
+            };
+            check(sequences, extract(empty, zero, length), empty);
+            check(sequences, extract(x, negative, length), empty);
+            check(sequences, extract(x, length, zero), empty);
+            check(sequences, extract(x, length, negative), empty);
+            expr_ref parsed_negative(arith.mk_uminus(one), m);
+            check(sequences, extract(x, length, parsed_negative), empty);
+            check(sequences, extract(x, zero, length), x);
+            check(sequences, extract(unit, zero, three), unit);
+            check(sequences, extract(unit, one, length), empty);
+            check(sequences, seq.str.mk_at(empty, length), empty);
+            check(sequences, seq.str.mk_at(x, negative), empty);
+            check(sequences, seq.str.mk_at(unit, zero), unit);
+            check(sequences, seq.str.mk_at(unit, one), empty);
+            check(sequences, seq.str.mk_nth(unit, zero), element);
+            check(sequences, seq.str.mk_nth_i(unit, zero), element);
+            check(sequences, seq.str.mk_nth(unit, one), nullptr);
+            check(sequences, seq.str.mk_nth_i(unit, one), nullptr);
+            check(sequences, seq.str.mk_nth_u(unit, zero), nullptr);
+            check(sequences, seq.str.mk_at(unit, huge), nullptr);
+            check(sequences, extract(x, zero, other_length), nullptr);
+            check(sequences, extract(x, one, length), nullptr);
+            expr_ref empty_equality(m.mk_eq(x, empty), m);
+            check(sequences, seq.str.mk_contains(x, empty), t);
+            check(sequences, seq.str.mk_contains(x, x), t);
+            check(sequences, seq.str.mk_contains(empty, x), empty_equality);
+            check(sequences, seq.str.mk_prefix(empty, x), t);
+            check(sequences, seq.str.mk_prefix(x, x), t);
+            check(sequences, seq.str.mk_prefix(x, empty), empty_equality);
+            check(sequences, seq.str.mk_suffix(empty, x), t);
+            check(sequences, seq.str.mk_suffix(x, x), t);
+            check(sequences, seq.str.mk_suffix(x, empty), empty_equality);
+            check(sequences, seq.str.mk_contains(x, y), nullptr);
+            check(sequences, seq.str.mk_prefix(x, y), nullptr);
+            check(sequences, seq.str.mk_suffix(x, y), nullptr);
             if (seq.is_string(s)) {
                 expr_ref literal(seq.str.mk_string(""), m);
                 check(sequences, seq.str.mk_concat(literal, x), x);
@@ -256,6 +300,12 @@ void tst_arena_certified_expansion() {
             expr_ref r(m.mk_const(symbol("certified_re_r"), re_sort), m);
             expr_ref q(m.mk_const(symbol("certified_re_q"), re_sort), m);
             expr_ref none(seq.re.mk_empty(re_sort), m), all(seq.re.mk_full_seq(re_sort), m);
+            expr_ref singleton(seq.re.mk_to_re(y), m);
+            expr_ref member_equality(m.mk_eq(x, y), m);
+            check(sequences, seq.re.mk_in_re(x, none), f);
+            check(sequences, seq.re.mk_in_re(x, all), t);
+            check(sequences, seq.re.mk_in_re(x, singleton), member_equality);
+            check(sequences, seq.re.mk_in_re(x, r), nullptr);
             expr_ref complement(seq.re.mk_complement(r), m);
             check(sequences, seq.re.mk_complement(complement), r);
             check(sequences, seq.re.mk_complement(none), all);
@@ -280,10 +330,45 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_diff(none, r), none);
             check(sequences, seq.re.mk_diff(r, all), none);
             check(sequences, seq.re.mk_diff(r, none), r);
-            check(sequences, seq.re.mk_diff(r, q), nullptr);
+            expr_ref complement_q(seq.re.mk_complement(q), m);
+            auto binary_re = [&](decl_kind op, expr* left, expr* right) {
+                expr* args[] = {left, right};
+                return expr_ref(m.mk_app(seq.get_family_id(), op, 2, args), m);
+            };
+            expr_ref difference(binary_re(OP_RE_INTERSECT, r, complement_q), m);
+            check(sequences, seq.re.mk_diff(r, q), difference);
+            for (bool swap : {false, true}) {
+                check(sequences, binary_re(OP_RE_UNION, swap ? complement.get() : r.get(),
+                                           swap ? r.get() : complement.get()), all);
+                check(sequences, binary_re(OP_RE_INTERSECT, swap ? complement.get() : r.get(),
+                                           swap ? r.get() : complement.get()), none);
+                check(sequences, binary_re(OP_RE_XOR, swap ? none.get() : r.get(),
+                                           swap ? r.get() : none.get()), r);
+                check(sequences, binary_re(OP_RE_XOR, swap ? all.get() : r.get(),
+                                           swap ? r.get() : all.get()), complement);
+            }
+            expr_ref united(binary_re(OP_RE_UNION, r, q), m);
+            expr_ref intersected(binary_re(OP_RE_INTERSECT, r, q), m);
+            expr_ref demorgan_union(binary_re(OP_RE_INTERSECT, complement, complement_q), m);
+            expr_ref demorgan_intersection(binary_re(OP_RE_UNION, complement, complement_q), m);
+            check(sequences, seq.re.mk_complement(united), demorgan_union);
+            check(sequences, seq.re.mk_complement(intersected), demorgan_intersection);
+            check(sequences, binary_re(OP_RE_XOR, r, r), none);
+            expr_ref symmetric_difference(binary_re(OP_RE_XOR, r, q), m);
+            check(sequences, binary_re(OP_RE_XOR, complement, complement_q), symmetric_difference);
+            expr_ref ordered_xor(binary_re(OP_RE_XOR, r, united), m);
+            check(sequences, binary_re(OP_RE_XOR, united, r), ordered_xor);
+            check(sequences, ordered_xor, nullptr);
             check(sequences, seq.re.mk_complement(r), nullptr);
             check(sequences, seq.re.mk_concat(r, q), nullptr);
         }
+        sort_ref opaque(m.mk_uninterpreted_sort(symbol("certified_seq_element_sort")), m);
+        expr_ref opaque_element(m.mk_const(symbol("certified_opaque_element"), opaque), m);
+        expr_ref opaque_unit(seq.str.mk_unit(opaque_element), m);
+        expr_ref access_zero(arith.mk_int(0), m), access_one(arith.mk_int(1), m);
+        check(sequences, seq.str.mk_nth(opaque_unit, access_zero), opaque_element);
+        check(sequences, seq.str.mk_nth_i(opaque_unit, access_zero), opaque_element);
+        check(sequences, seq.str.mk_nth(opaque_unit, access_one), nullptr);
         check(sequences, m.mk_not(p), nullptr);
 
         // The normal driver must retain rule-labelled, locally reconstructible proofs.

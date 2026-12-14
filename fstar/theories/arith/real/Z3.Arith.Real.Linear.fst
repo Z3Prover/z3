@@ -603,8 +603,31 @@ let lemma_polynomial_primitive (#base:sort -> Type0) (s:S.checked_schema) (bc:S.
             assert (RL.real_meaning s bc model.T.integers reals f ys
               (T.application s bc model other f ys));
             lemma_real_arguments s bc model other reals scope rho args f.domain)
+        | Some A.ToReal ->
+          assert (f.range = A.real_s);
+          lemma_real_operation f args A.ToReal;
+          (match args with
+           | [a] -> RL.lemma_to_real_coherent s bc model other reals scope rho f a
+           | _ -> ())
         | _ -> ())
      | _ -> ())
+
+let lemma_numeric_equality (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                           (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                           (reals:RL.carrier base) (scope:list sort)
+                           (rho:V.environment base (S.signature s) scope) (a b:expr)
+  : Lemma (requires RL.real_primitive s /\ D.scoped scope a /\ D.scoped scope b /\
+                    A.numeric_sort (get_sort a) /\ get_sort a == get_sort b /\
+                    RL.numeric_valuation s bc model other reals scope rho a ==
+                    RL.numeric_valuation s bc model other reals scope rho b)
+          (ensures T.evaluate_at s bc model other scope rho a == T.evaluate_at s bc model other scope rho b) =
+  if get_sort a = A.int_s then (
+    RL.lemma_numeric_int_agreement s bc model other reals scope rho a;
+    RL.lemma_numeric_int_agreement s bc model other reals scope rho b;
+    assert (AR.integer s bc model other scope rho a == AR.integer s bc model other scope rho b);
+    AR.lemma_integer_equality s bc model other scope rho a b)
+  else RL.lemma_real_injective s reals (T.evaluate_at s bc model other scope rho a)
+    (T.evaluate_at s bc model other scope rho b)
 
 (* A Real rewrite leaf accepted by real_equivalent is a semantic identity at
    every scope and environment of the Sorted interpretation. *)
@@ -624,10 +647,7 @@ let lemma_real_equivalent (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boole
         lemma_polynomial_primitive s bc model other reals scope rho e in
     FStar.Classical.forall_intro primitive;
     PW.lemma_check scope v a b;
-    if get_sort a = A.int_s then
-      AR.lemma_integer_equality s bc model other scope rho a b
-    else RL.lemma_real_injective s reals (T.evaluate_at s bc model other scope rho a)
-      (T.evaluate_at s bc model other scope rho b))
+    lemma_numeric_equality s bc model other reals scope rho a b)
   else if get_sort a = A.real_s && get_sort b = A.real_s &&
      (RW.numeric_equivalent a b || RW.commuted_product a = Some b) then (
     (if RW.numeric_equivalent a b then (
@@ -784,6 +804,8 @@ let lemma_implied_equality (#base:sort -> Type0) (s:S.checked_schema) (bc:S.bool
       lemma_refutes s bc model other reals facts (equality_bound lower a b) in
   bound true;
   bound false;
+  lemma_equality_bound true a b;
+  lemma_equality_bound false a b;
   lemma_comparison s bc model other reals [] rho (equality_bound true a b) a b A.Le;
   lemma_comparison s bc model other reals [] rho (equality_bound false a b) a b A.Ge;
   RL.lemma_real_equality_at s bc model other reals [] rho a b

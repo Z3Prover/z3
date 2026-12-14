@@ -60,6 +60,7 @@ let combine (op:A.operation) (ps:list polynomial) : option polynomial =
       | [p] -> negate p
       | p :: rest -> p @ negate (sum rest) in
     if L.length p <= 256 then Some p else None
+  | A.ToReal -> (match ps with [p] -> Some p | _ -> None)
   | _ -> None
 
 let rec normalize (fuel:nat) (e:expr)
@@ -71,7 +72,7 @@ let rec normalize (fuel:nat) (e:expr)
     (match e with
      | App f args ->
        (match A.operation_of f args with
-        | Some A.Add | Some A.Mul | Some A.Sub ->
+        | Some A.Add | Some A.Mul | Some A.Sub | Some A.ToReal ->
           (match normalize_args (fuel - 1) args with
            | Some ps -> combine (Some?.v (A.operation_of f args)) ps
            | None -> None)
@@ -91,6 +92,7 @@ let calculate (op:A.operation) (xs:list real) : real =
   match op with
   | A.Add -> E.numeric_sum xs
   | A.Mul -> E.numeric_product xs
+  | A.ToReal -> (match xs with [x] -> x | _ -> 0.0R)
   | _ -> E.numeric_subtract xs
 
 let primitive (e:expr) (rho:expr -> real) : prop =
@@ -100,7 +102,7 @@ let primitive (e:expr) (rho:expr -> real) : prop =
     (match e with
      | App f args ->
        (match A.operation_of f args with
-        | Some A.Add | Some A.Mul | Some A.Sub ->
+        | Some A.Add | Some A.Mul | Some A.Sub | Some A.ToReal ->
           rho e == calculate (Some?.v (A.operation_of f args)) (L.map rho args)
         | _ -> True)
      | _ -> True)

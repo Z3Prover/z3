@@ -55,6 +55,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
   - [Arrays and array-backed sets](#arrays-and-array-backed-sets)
   - [Strings, sequences, regular expressions, and characters](#strings-sequences-regular-expressions-and-characters)
     - [Sequence certification batches](#sequence-certification-batches)
+    - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
     - [Sequence extraction](#sequence-extraction)
     - [Sequence `at`, `nth`, and `nth_i`](#sequence-at-nth-and-nth_i)
@@ -199,7 +200,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 - `r0296`: N-ary OP_BSUB cannot be a well-sorted AST with the genuine fixed-binary, non-associative BV declaration. Plugin and AST constructors reject its arity, and the arena independently checks it. legacy-bv-local can test the reducer's argument-vector branch but cannot supply a well-sorted n-ary SUB source for the required extracted equality proof without a declaration/AST representation change.
 - `r0340`: N-ary OP_BNAND/OP_BNOR cannot be well-sorted ASTs with their genuine fixed-binary, non-associative BV declarations. Plugin and AST constructors reject these arities, and the arena independently checks them. Testing mk_app_core on argument vectors alone does not provide the well-sorted n-ary source required for extracted equality proofs; fake family-tagged declarations would bypass the declaration contract.
 
-**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 325 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 329 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -260,6 +261,9 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Final merged BV milestone | 206 | 15 | 0 | 53 | 347 | 15 | 0 | 135 (+0/-0) | 176 (+0/-2) | 1 (+0/-0) | 1 (+0/-0) |
 | Merged producer evidence and BV milestone | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 178 (+2/-0) | 1 (+0/-0) | 1 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 183 (+5/-0) | 1 (+0/-0) | 9 (+8/-0) |
+| Seq-2: certified regex Boolean algebra | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 188 (+5/-0) | 1 (+0/-0) | 13 (+4/-0) |
+| Seq-3: certified extraction and access boundaries | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 194 (+6/-0) | 1 (+0/-0) | 18 (+5/-0) |
+| Seq-4: certified predicates and membership | 206 | 0 | 0 | 53 | 347 | 0 | 0 | 135 (+0/-0) | 203 (+9/-0) | 1 (+0/-0) | 18 (+0/-0) |
 
 ###### Arithmetic certification by round
 
@@ -304,8 +308,11 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Final merged BV milestone | 78 | 0 | 0 | 143 | 1 | 23 (+0/-2) | 0 (+0/-0) |
 | Merged producer evidence and BV milestone | 78 | 0 | 0 | 143 | 1 | 25 (+2/-0) | 0 (+0/-0) |
 | Seq-1: certified sequence and regex algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-2: certified regex Boolean algebra | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-3: certified extraction and access boundaries | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-4: certified predicates and membership | 78 | 0 | 0 | 143 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** 18 F*-verified Seq/regex schemas across 13 matrix rows (5 full, 8 partial); 94 direct certified applications and 38 fallback controls; 155/155 native tests and 12 certified fixture extractions pass. Producer-only milestone: independent proof replay and external evidence retain their recorded dates.
+**Latest round:** Twelve new F*-verified predicate/membership schemas (52 cumulative Seq/regex schemas); 258 direct applications and 80 fallback controls; affected native suites and nine certified fixture extractions pass. Producer-only snapshot; prior Pulse/external replay dates retained.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1503,10 +1510,158 @@ the separately rerun ASHR fixture also passed. Progress/history tests passed
 (the optional browser test was unavailable). Independent Pulse/external
 replay was not rerun and is not included in these counts.
 
-Next batches: epsilon/empty regex concatenation, closure/loop identities,
-sequence length distribution and extraction, followed by contextual guards.
-These remain native fallback until their actual guards and result plans have
-semantic proofs; the Lean smart-constructor correctness theorems guide that work.
+Batch **Seq-2** adds **10 schemas**, bringing the cumulative total to **28**.
+It follows the Boolean language laws in `SeqRewriter.lean` and `SmartXor.lean`.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| R14 | Union of complementary operands is universal, either order | r0858 | F* producer |
+| R15 | Intersection of complementary operands is empty, either order | r0858 | F* producer |
+| R16 | Complement of binary intersection is union of complements | r0870 | F* producer |
+| R17 | Complement of binary union is intersection of complements | r0871 | F* producer |
+| R18 | Binary difference is intersection with complemented right operand | r0877 | F* producer |
+| R19 | XOR of identical operands is empty | r0879 | F* producer |
+| R20 | XOR with empty regex returns the other operand, either order | r0880 | F* producer |
+| R21 | XOR with universal regex complements the other operand, either order | r0881 | F* producer |
+| R22 | XOR of two complements is XOR of their bodies | r0882 | F* producer |
+| R23 | XOR operands with descending canonical arena IDs are swapped | r0883 | F* producer |
+
+The expanded `lemma_regex_sound` proves all ten schemas using membership at an
+arbitrary word. New checked plans construct complements, binary Boolean regex
+operators, De Morgan results and difference lowerings without materializing ASTs
+during matching. Mutations cover operand/opcode substitution and disconnected
+or ill-sorted nested nodes. The adapter and plan interpreter remain trusted.
+
+The nine new matrix cells are **five full and four partial**. Complement-pair
+and De Morgan rows remain partial because the producer handles binary nodes,
+not the broader n-ary normalization algorithms. Ordering remains partial because
+the certified guard uses canonical arena IDs, not legacy expression IDs.
+Independent operands have import-order-dependent IDs; the native ordering tests
+use a shared subterm to force the intended order. Multi-argument XOR declarations
+are lowered to binary applications before the producer sees them.
+
+**Seq-2 validation:** strict F* verification and real Custard-C regeneration
+passed with the pinned compiler and checkout solver. The affected
+`arena_certified_expansion`, `arena_seq_rewriter` and `arena_rewriter` suites
+passed; the direct suite checks **150** Seq/regex applications and **38**
+fallback controls across both sequence sorts and proof modes. All **nine**
+selected fixtures use the certified engine and pass extraction. The **27**
+progress/history/parallel-verification tests pass (one optional browser skip).
+No new independent Pulse/external replay is claimed.
+
+Batch **Seq-3** adds **12 schemas**, bringing the cumulative total to **40**.
+`Z3.Arena.Seq.Bounds` reuses `Z3.Seq.Semantics`' concrete list interpretation,
+guided by `StrFuns.lean` and generic word semantics. Its complete local proof
+closure includes the implementation behind the sequence semantics interface.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| S06 | Extract from empty sequence returns empty | r0607 | F* producer |
+| S07 | Extract at a negative numeral offset returns empty | r0608 | F* producer |
+| S08 | Extract with nonpositive numeral length returns empty | r0608 | F* producer |
+| S09 | `extract(s,0,len(s)) = s` | r0614 | F* producer |
+| S10 | Extract unit at zero with positive numeral length returns unit | r0615 | F* producer |
+| S11 | Extract unit beyond its end returns empty | r0611 | F* producer |
+| S12 | Access empty sequence with `at` returns empty | r0638, r0639 | F* producer |
+| S13 | `at` at a negative numeral index returns empty | r0640 | F* producer |
+| S14 | `at(unit(x),0) = unit(x)` | r0641 | F* producer |
+| S15 | `at` on unit at a positive numeral index returns empty | r0649 | F* producer |
+| S16 | `nth(unit(x),0) = x` | r0650 | F* producer |
+| S17 | `nth_i(unit(x),0) = x` | r0650 | F* producer |
+
+`lemma_sequence_sound` proves list equality for extraction/`at`;
+`lemma_access_sound` proves that accepted element accesses are in range and
+return the advertised element. Neither theorem chooses values for undefined
+accesses. Canonical numeral and parsed unary-minus views have separate checked
+child bindings and faithful integer meanings; no negation/truncation overflow
+is used. The existing request's `bound` slot carries the extraction length's
+child, without changing the shared ABI. Opaque element sorts retain canonical
+sort IDs, so matching does not conflate distinct unknown sorts.
+
+The eleven affected matrix rows gain **six full and five partial** cells.
+Numeral-sign rows retain partial coverage for unsupported literal views;
+upper-bound/traversal rows cover only units, not general length analysis.
+The full-window matcher checks that the length belongs to the same sequence;
+empty extraction still succeeds when a different sequence supplies the length.
+
+**Seq-3 validation:** dependency-scheduled strict verification of all **10**
+local sources, real Custard-C regeneration, and the affected
+`arena_certified_expansion`, `arena_seq_rewriter`, `arena_rewriter` suites pass.
+The direct suite checks **210** Seq/regex applications and **64** fallbacks,
+including String, integer sequences and opaque-element access, both proof modes,
+rollback, oversized literals and out-of-bounds `nth`. All **nine** selected
+certified boundary fixtures pass. Splitting the existing large computational
+fixtures reduced a measured focused proof pass from **198.01s to 62.80s** before
+the signed-literal extension; those timings are not a solver performance claim.
+Independent Pulse/external replay remains unchanged.
+
+Batch **Seq-4** adds **12 schemas**, bringing the cumulative total to **52**.
+`Z3.Arena.Seq.Predicates` proves the generic sequence laws using
+`Z3.Seq.Semantics`' classical, arbitrary-element-type predicates. Small
+structural lemmas establish reflexivity and emptiness without requiring
+computational equality on elements.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| P01 | Membership in empty regex is false | r0936 | F* producer |
+| P02 | Membership in universal regex is true | r0937 | F* producer |
+| P03 | Membership in singleton regex is sequence equality | r0938 | F* producer |
+| P04 | Containment of empty needle is true | r0663 | F* producer |
+| P05 | Containment of empty haystack is needle-equals-empty | r0667 | F* producer |
+| P06 | Reflexive containment is true | r0664 | F* producer |
+| P07 | Empty candidate prefix is true | r0684 | F* producer |
+| P08 | Reflexive prefix is true | r0685 | F* producer |
+| P09 | Prefix of empty subject is candidate-equals-empty | r0686 | F* producer |
+| P10 | Empty candidate suffix is true | r0684 | F* producer |
+| P11 | Reflexive suffix is true | r0685 | F* producer |
+| P12 | Suffix of empty subject is candidate-equals-empty | r0686 | F* producer |
+
+`lemma_sound` establishes equivalence between the primitive source predicate
+and the constructed Boolean/equality plan. The existing Boolean-constant plan
+is reused; the new equality plan links two existing, identically sorted
+sequence nodes. Regex views carry their underlying sequence sort ID in the
+previously unused `high` field. Membership checks that evidence against the
+subject's opaque sort ID, then checks the singleton body's own sort and child
+link. Regex and sequence sort IDs themselves are never compared as if equal.
+The shared ABI is unchanged; marshaling and plan interpretation remain trusted.
+
+All **nine** affected matrix rows gain full producer coverage.
+**Seq-4 validation:** the complete **13-source** local proof closure passes
+dependency-scheduled strict verification; Custard-C regeneration and the three
+affected native suites pass. Direct Seq/regex validation checks **258**
+applications and **80** fallback controls. All **nine** selected certified
+fixtures pass; pure guard controls reject incompatible sort IDs, wrong singleton
+bodies, altered equality operands, malformed parameters and child links.
+Independent Pulse/external evidence retains its original dates.
+
+#### Certification stages
+
+The next run consists of four bounded batches. Publish each stage only after
+at least ten new rewrite schemas have semantic proofs and direct generated-
+producer tests. Count schemas separately from operand orientations, test
+instances and matrix rows; broad rows remain partial until their full guard
+and arity domains are covered.
+
+| Stage | Planned schemas | Status | Scope and proof foundation |
+|---|---:|---|---|
+| Seq-2 | 10 | Complete | Complementary union/intersection, both De Morgan laws, binary difference lowering, and XOR self/empty/full/double-complement/ordered-commutativity laws. Extend the existing pointwise Boolean interpretation; follow `SeqRewriter.lean` and `SmartXor.lean`. |
+| Seq-3 | 12 | Complete | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
+| Seq-4 | 12 | Complete | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
+| Seq-5 | 14 | Pending | Empty/epsilon regex concatenation and elementary star/plus/option laws. Use full language semantics, not pointwise Boolean substitution; reuse the existing F* regex semantic lemmas with `SmartConcat.lean` and `SmartStar.lean` as guidance. |
+
+Each stage checks malformed guards and plans, String and non-String sorts,
+proofs enabled/disabled, rollback and deliberate fallback. Verify the changed
+roots' complete local proof closure, regenerate C/provenance, run affected
+native suites and selected fixture rows, then update this table and the visual
+producer milestone before committing/pushing. Budget independent validation
+jobs across the available cores. Independent Pulse/external results retain
+their original dates unless actually replayed.
+
+Follow-on work, outside these four stages: complete n-ary normalization and
+literal folding, length distribution, guarded slicing, loops/ranges, certified
+nullability/derivatives/subset reasoning, replacement and map/fold algorithms,
+then contextual discrimination-tree rewriting with explicit premise evidence.
+None of these is certified merely by listing it here.
 
 #### Sequence construction, length, and power
 
@@ -1552,15 +1707,15 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Extract from map becomes map of extracted input | ✓ | — | — | — | PARTIAL 1; 0.128 | N/A | — | N/A | — | N/A | — |
 | `extract(mapi(f,k,s),i,n) = mapi(f,k+i,extract(s,i,n))` | ✓ | — | — | — | PARTIAL 2; 0.371 | N/A | — | N/A | — | N/A | — |
 | Concrete-string extraction at nonnegative numeral offset and positive numeral length, clipped at string end | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| Extract from empty sequence becomes `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
-| Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.090 | N/A | — | N/A | — | N/A | — |
+| Extract from empty sequence becomes `ε` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
+| Negative numeral offset or nonpositive numeral length gives `ε` | ✓ | ✓ | partial | — | PARTIAL 1; 0.090 | N/A | — | N/A | — | N/A | — |
 | Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | N/A | — |
 | Numeral offset at or beyond concrete-string length gives `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — | N/A | — |
-| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | — | — | — | PARTIAL 3; 0.506 | N/A | — | N/A | — | N/A | — |
+| Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | — | PARTIAL 3; 0.506 | N/A | — | N/A | — | N/A | — |
 | Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | — | — | PARTIAL 1; 0.093 | N/A | — | N/A | — | N/A | — |
 | `extract(s,i,1)` becomes retained `at(s,i)` form | ✓ | — | — | — | PARTIAL 1; 0.090 | N/A | — | N/A | — | N/A | — |
-| `extract(s,0,len(s)) = s` | ✓ | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
-| `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | — | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
+| `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
+| `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | partial | — | PARTIAL 1; 0.087 | N/A | — | N/A | — | N/A | — |
 | Numeral extraction from compact ground concat slices pieces without expanding powers | ✓ | — | — | — | PARTIAL 2; 0.190 | N/A | — | N/A | — | N/A | — |
 | Numeral extraction from compact power produces periodic partial prefix, whole repetitions, and partial suffix | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | N/A | — |
 | Numeral window ends within known minimum-length prefix: drop unused concat suffix | ✓ | — | — | — | PARTIAL 2; 0.291 | N/A | — | N/A | — | N/A | — |
@@ -1595,10 +1750,10 @@ before its general empty-source case.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Numeral `at(literal,i)` selects singleton or empty outside bounds | ✓ | ✓ | — | — | PARTIAL 1; 0.078 | N/A | — | N/A | — | N/A | — |
-| `at(ε,i) = ε` when index is accepted by legacy `get_lengths` | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
-| `at(s,i) = ε`, negative numeral `i` | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| `at(unit(x),0) = unit(x)` | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
+| `at(ε,i) = ε` when index is accepted by legacy `get_lengths` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
+| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | ✓ | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
+| `at(s,i) = ε`, negative numeral `i` | ✓ | ✓ | partial | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
+| `at(unit(x),0) = unit(x)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
 | Numeral `at` on compact ground concat/power becomes ground slice | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
 | `at(extract(s,0,n),i) = at(s,i)`, numeral inner length and index with `i<n` | ✓ | — | — | — | PARTIAL 1; 0.109 | N/A | — | N/A | — | N/A | — |
 | `at(at(s,i),0) = at(s,i)` | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | N/A | — |
@@ -1606,8 +1761,8 @@ before its general empty-source case.
 | Nonnegative length-sum index accounts for leading operands: remove them and adjust index | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — | N/A | — |
 | Positive constant index component consumes leading units | ✓ | — | — | — | PARTIAL 1; 0.138 | N/A | — | N/A | — | N/A | — |
 | Zero residual index with no remaining length terms selects reached unit | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
-| Index traversal consumes all concat operands: return empty | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — | N/A | — |
-| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
+| Index traversal consumes all concat operands: return empty | ✓ | ✓ | partial | — | PARTIAL 1; 0.104 | N/A | — | N/A | — | N/A | — |
+| `nth(unit(x),0) = nth_i(unit(x),0) = x` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
 | In-bounds unsigned numeral `nth`/`nth_i` of concrete string gives character constant | ✓ | ✓ | — | — | PARTIAL 1; 0.078 | N/A | — | N/A | — | N/A | — |
 | `nth` of recognized suffix with positive numeral start becomes guarded original-sequence access and `nth_u` cases | ✓ | — | — | — | PARTIAL 1; 2.208 | N/A | — | N/A | — | N/A | — |
 | Exact length recognized by `min_length`, numeral index: classify `nth` as `nth_i` or `nth_u` | ✓ | — | — | — | PARTIAL 1; 0.399 | N/A | — | N/A | — | N/A | — |
@@ -1632,11 +1787,11 @@ rows describe callable helper behavior, not additional dispatch branches.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Concrete-string containment evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.126 | N/A | — | N/A | — | N/A | — |
-| `contains(s,ε) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
-| `contains(s,s) = true` | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
+| `contains(s,ε) = true` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
+| `contains(s,s) = true` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
 | Concrete needle occurs within contiguous concrete run of source concat: true | ✓ | ✓ | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | N/A | — |
 | `contains(s,extract(s,i,n)) = true` | ✓ | — | — | — | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
-| `contains(ε,t) = (t=ε)` | ✓ | — | — | — | PARTIAL 1; 0.249 | N/A | — | N/A | — | N/A | — |
+| `contains(ε,t) = (t=ε)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.249 | N/A | — | N/A | — | N/A | — |
 | Source upper length bound at most one: `(needle=ε) or (source=needle)` | ✓ | — | — | — | PARTIAL 1; 0.559 | N/A | — | N/A | — | N/A | — |
 | Needle concat-unit vector occurs structurally within source vector: true | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
 | Both vectors consist of values and no structural matching window exists: false | ✓ | — | — | — | PARTIAL 1; 0.171 | N/A | — | N/A | — | N/A | — |
@@ -1664,9 +1819,9 @@ Evidence: **L:2907-3151; A:356-361**.
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Concrete-string prefix/suffix evaluation | ✓ | ✓ | — | — | PARTIAL 1; 0.130 | N/A | — | N/A | — | N/A | — |
-| Empty candidate prefix/suffix gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
-| Identical candidate and source gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
-| Empty source: candidate equals empty | ✓ | — | — | — | PARTIAL 1; 0.280 | N/A | — | N/A | — | N/A | — |
+| Empty candidate prefix/suffix gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
+| Identical candidate and source gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | N/A | — |
+| Empty source: candidate equals empty | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.280 | N/A | — | N/A | — | N/A | — |
 | Fold seed is candidate; lambda retains accumulator at corresponding concat edge: true | ✓ | — | — | — | PARTIAL 2; 0.297 | N/A | — | N/A | — | N/A | — |
 | Compatible leading literals in prefix check: remove matched portion and continue | ✓ | — | — | — | PARTIAL 1; 0.224 | N/A | — | N/A | — | N/A | — |
 | Prefix candidate consumed within source's leading literal: true | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | N/A | — |
@@ -1921,7 +2076,7 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | Union with universal regex gives universal regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.081 | N/A | — | N/A | — | N/A | — |
 | Intersection with empty regex gives empty regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.114 | N/A | — | N/A | — | N/A | — |
 | Normalize union/intersection through sorted binary-set merging | ✓ | — | — | — | PARTIAL 2; 0.229 | N/A | — | N/A | — | N/A | — |
-| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
+| Complementary operands encountered in union/intersection give universal/empty regex respectively | ✓ | ✓ | partial | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
 | Bounded subset checker proves `R` subset of `S`: union keeps `S`, intersection keeps `R` | ✓ | — | — | — | PARTIAL 1; 0.108 | N/A | — | N/A | — | N/A | — |
 | Union with `Σ+`, other operand positive minimum length: `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | N/A | — |
 | Intersection with `Σ+`, other operand positive minimum length: other operand | ✓ | — | — | — | PARTIAL 1; 0.115 | N/A | — | N/A | — | N/A | — |
@@ -1933,20 +2088,20 @@ Subset guards delegate to the bounded `seq_subset.cpp` checker.
 | `E` intersect unknown-nullability regex: `ite(nullable(R),E,∅)` | ✓ | — | — | — | PARTIAL 1; 0.181 | N/A | — | N/A | — | N/A | — |
 | Double regex complement gives original regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
 | Complement of empty/universal regex gives universal/empty regex respectively | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.075 | N/A | — | N/A | — | N/A | — |
-| Complement of intersection gives union of complements | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
-| Complement of union gives intersection of complements | ✓ | — | — | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | N/A | — |
+| Complement of intersection gives union of complements | ✓ | ✓ | partial | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
+| Complement of union gives intersection of complements | ✓ | ✓ | partial | — | PARTIAL 1; 0.117 | N/A | — | N/A | — | N/A | — |
 | Complement of epsilon regex gives `Σ+` | ✓ | — | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
 | Complement of regex ITE gives ITE of complements | ✓ | — | — | — | PARTIAL 1; 0.192 | N/A | — | N/A | — | N/A | — |
 | `R\R`, `∅\R`, or `R\Σ*` gives empty regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
 | `R\∅ = R` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.081 | N/A | — | N/A | — | N/A | — |
 | Difference operands recognized by range-predicate conversion: canonical predicate difference | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
-| Other difference gives intersection with complemented right operand | ✓ | — | — | — | PARTIAL 1; 0.098 | N/A | — | N/A | — | N/A | — |
+| Other difference gives intersection with complemented right operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.098 | N/A | — | N/A | — | N/A | — |
 | Unary difference/XOR gives argument | ✓ | — | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — | N/A | — |
-| XOR of identical operands gives empty regex | ✓ | — | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| XOR with empty regex gives other operand | ✓ | — | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
-| XOR with universal regex gives complement of other operand | ✓ | — | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
-| Both XOR operands complemented: XOR of bodies | ✓ | — | — | — | PARTIAL 1; 0.107 | N/A | — | N/A | — | N/A | — |
-| XOR operands out of expression-ID order: swap | ✓ | — | — | — | PARTIAL 1; 0.100 | N/A | — | N/A | — | N/A | — |
+| XOR of identical operands gives empty regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
+| XOR with empty regex gives other operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
+| XOR with universal regex gives complement of other operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | N/A | — |
+| Both XOR operands complemented: XOR of bodies | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.107 | N/A | — | N/A | — | N/A | — |
+| XOR operands out of expression-ID order: swap | ✓ | ✓ | partial | — | PARTIAL 1; 0.100 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -2037,9 +2192,9 @@ rows require a definite decision within those limits, not general symbolic evalu
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Membership in empty regex gives false | ✓ | ✓ | — | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | N/A | — |
-| Membership in universal regex gives true | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
-| Membership in singleton regex gives sequence equality | ✓ | ✓ | — | — | PARTIAL 1; 0.175 | N/A | — | N/A | — | N/A | — |
+| Membership in empty regex gives false | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.169 | N/A | — | N/A | — | N/A | — |
+| Membership in universal regex gives true | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
+| Membership in singleton regex gives sequence equality | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.175 | N/A | — | N/A | — | N/A | — |
 | Concrete membership evaluates supported regex constants/singleton/range/Boolean operations/concat/option/star/plus | ✓ | ✓ | — | — | PARTIAL 1; 0.153 | N/A | — | N/A | — | N/A | — |
 | Concrete membership in retained ground regex loops: derivative evaluation when nullability decides | ✓ | — | — | — | PARTIAL 1; 0.144 | N/A | — | N/A | — | N/A | — |
 | Non-value compact ground sequence membership in ground regex: Boolean when witness acceptance decides | ✓ | — | — | — | PARTIAL 1; 0.146 | N/A | — | N/A | — | N/A | — |
@@ -2505,16 +2660,80 @@ uninterpreted, and Real casts/powers need their own primitive-model evidence.
 | A1: Polynomial shape and Boolean arithmetic bridges | 94, 106-111, 130 | Reuse primitive Int/Real meanings for multiplicative identities, distribution/factoring and equality-to-inequalities. Check actual native endpoints, not just hand-written canonical forms; reject changed factors, sorts, declarations and bounds. | Complete: eight newly checked rows; the A1 round has 73 checked, 148 PARTIAL, one unavailable; no regressions. |
 | A2: Guarded integer division/modulo | 133, 164-194 | Start with numeral evaluation, unit divisors and same-modulus identities using `DivisionSoundness`; preserve negative divisors and all zero-divisor branches. Quotient extraction and modular inversion need subsequent algebraic certificates. | Measured subset complete: rows 164/165/168/169/174 ACCEPT. The merged 215-source closure, 18 fixture modules and 325 controls pass; the broader algebraic cases remain pending. |
 | A3: Certified producer expansion | Applicable A1/A2 subsets | Prefer existing construction-plan kinds and independent plan checks; preserve rewrite options and refusal behavior. Regenerate C/provenance and test native producer use before changing Certified cells. | Binary symbolic distribution complete: rows 105/106 certified and measured; 25 arithmetic producer rows, with options and rollback preserved. |
-| A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Follow-on; unsupported cases remain pending. |
-| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Follow-on; not covered by polynomial certification. |
+| A4: Coercions, integrality, signs and powers | 112-115, 134-151, 156-162, 200-239 | Add typed primitive bridges and bounded normalization; prove floor intervals, parity and power-domain side conditions before connecting dispatch. Algebraic-number evaluation needs explicit representation evidence. | Continuation in progress, beginning with typed coercions; see the closure plan below. |
+| A5: Transcendentals, indexed integers and complex arithmetic | 118-119, 137, 162, 197-199, 240-286 | Establish the missing semantics/transport first; do not infer arithmetic-family semantics from a printed name. Keep the upstream row-279 arithmetic ASHR fix as a native regression gate; it does not supply missing checker semantics. | Included in the continuation; not covered by polynomial certification. |
 | A6: Measured reporting and regression gates | All 222; full 1,145-row replay | Record arithmetic checked/new/regressed counts and producer counts by round, preserve row identities and source hashes, regenerate matrix/visualizations from fresh verified replay, and run negative controls. | Merged current-native round complete: 347 ACCEPT, 794 PARTIAL, four unavailable; 325 runtime controls pass; no regressions. |
 
 Each completed implementation milestone is committed and pushed separately.
-The first delivery targets A1 and the low-effort A2/A3 subsets, then A6;
-the table keeps the larger remaining semantic work explicit rather than
-turning a representative fixture into a full-schema certification claim.
+The original delivery completed A1, the initial A2/A3 subsets and A6.
+The continuation targets all remaining arithmetic checker gaps, including
+A4/A5, in proof-sized milestones. A focused checkpoint does not change the
+whole-matrix counts above; only a fresh complete native/Pulse campaign can
+publish a measured coverage gain.
 
-Validation for this delivery passes all **155 native suites**, all **193
+| Continuation checkpoint | Remaining families / evidence boundary | Status |
+|---|---|---|
+| C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Standalone floor and polynomial-integrality cores verified; transport and dispatch integration next. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Pending. |
+| C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
+| C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
+| C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
+| C7: Transcendentals | Rows 240-270: typed trig/hyperbolic/exponential/logarithm meanings and proved domain-sensitive identities. | Pending. |
+| C8: Indexed integer operations | Rows 271-279: preserve width parameters and bridge Int/BV representations, including signed arithmetic shift. | Pending. |
+| C9: Complex arithmetic | Rows 280-285: establish constructor/projection semantics and prove componentwise rewrites. | Pending. |
+| C10: Complete replay | All 222 arithmetic schemas plus cross-theory controls: fresh native extraction, production proof closure, replay, history and visualization updates; no arithmetic PARTIAL/unavailable rows or regressions. | Pending; no closure claim yet. |
+
+The C1 checkpoint extends bounded polynomial normalization with canonical
+Int-to-Real embeddings. The typed bridge reuses the existing cast-coherence
+lemma; numerical equality is converted to typed equality in a small separate
+proof, and existing bound-shape facts are explicitly supplied at their use
+site. The changed mathematical proofs verify with fresh SMT at limits no
+higher than 10. Actual native row **203** initially replays as **ACCEPT**, with
+**193 production dependencies**, **251 runtime controls** and four scheduler
+regressions passing. After the concurrent BV/sequence merge, the focused
+campaign at `ba5c85850` verifies **215 production sources**, **18 fixture
+modules** and all **329 runtime controls**; rows **105, 106 and 203** all
+**ACCEPT**. The rebuilt `arena_certified_expansion` suite passes, including
+84 certified arithmetic applications and 48 native-fallback controls.
+Wrong factors, uninterpreted/parameterized declarations
+and unjustified same-sort casts have refusal fixtures. This focused campaign
+does not update the complete matrix or claim new certified producers.
+
+The subsequent regex-producer-only merge leaves all 215 checker sources
+unchanged. A fresh native build and `arena_certified_expansion` pass; fresh
+extraction of rows 105, 106 and 203 produces byte-identical native artifacts
+to the merged C1 replay. The archived replay above remains pinned to
+`ba5c85850`; it is not relabeled as a new complete campaign.
+
+The C2 proof-core checkpoint adds
+`fstar\theories\arith\real\Z3.Arith.Real.RewriteFloor.fsti/.fst`.
+It proves floor-interval uniqueness, cancellation on integer embeddings,
+translation by any integer, signed rational floor bounds with a positive
+denominator, and agreement with Euclidean integer division by a positive
+divisor. Interface and implementation verify with fresh SMT state at
+resource limit 10, without new axioms or admissions. This is a standalone
+mathematical core, not yet a primitive-model bridge or checker acceptance
+claim; no matrix cell or measured count changes.
+
+The floor core now also proves existence for every Real value from
+`FStar.Real.archimedean` and a decreasing bounded integer search. Its ghost
+`floor` function returns an integer satisfying the interval contract.
+Witness selection uses the same standard-library classical choice already
+used by the root model, not a new floor axiom. Both sources pass fresh-SMT
+verification at limit 10. This supplies the missing standard-model witness
+needed before strengthening the root and Sorted contracts with `to_int`;
+those contracts and rewrite acceptance remain unchanged in this checkpoint.
+
+`fstar\theories\arith\Z3.Arith.RewriteIntegral.fsti/.fst` adds a
+computable guard for Int-sorted polynomial factors and constructs a ghost
+integer witness for their sum of products. The theorem preserves signed
+coefficients and repeated factors; opaque Real factors do not pass the
+guard. Interface and implementation verify with fresh SMT at resource
+limit 10, without new axioms or admissions. This supplies an integrality
+prerequisite, not a new `is_int` rewrite acceptance claim.
+
+Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
 and **1,476 replay/scope/progress tests** (20 skips). The final suite includes
 native-binary, source and artifact provenance gates; the refreshed corpus
@@ -2988,6 +3207,7 @@ python3 scripts/arena_lean.py report --output <fresh-output>
 ```
 
 `--rows 1,2,...` supports focused replay; only a complete matching receipt can update the report.
+The checked source snapshot is retained in commit 1967932b0; later producer-only milestones preserve these Lean receipts rather than claiming another Lean replay.
 <!-- arena-lean:end -->
 
 ## Architecture and trust boundary
