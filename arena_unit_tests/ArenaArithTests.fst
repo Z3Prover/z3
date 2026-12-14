@@ -404,3 +404,35 @@ let lemma_product_sign_cases () : Lemma True =
     [0; 1; 2; 3; 4]);
   assert_norm (L.for_all (fun index -> let a, b = product_sign_pair index in not (checked a b))
     [5; 6; 7; 8; 9; 10; 11; 12])
+
+let cast_comparison_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let x = if variant = 5 then add A.int_s [x; y] else x in
+  let real a = App RL.to_real_decl [a] in
+  let floor a = App RL.to_int_decl [real a] in
+  let difference a b = add A.int_s [floor a; mul A.int_s [num A.int_s (-1); floor b]] in
+  let name, tag = match variant with
+    | 1 -> "<", op_arith_lt | 2 -> ">=", op_arith_ge | 3 -> ">", op_arith_gt
+    | _ -> "<=", op_arith_le in
+  let compare a b = if variant = 4 then R.mk_eq_expr a b else comparison name tag a b in
+  let source = compare (real x) (real y) in
+  let target = compare (difference x y) (num A.int_s 0) in
+  match variant with
+  | 0 | 1 | 2 | 3 | 4 | 5 -> source, target
+  | 6 -> source, comparison "<" op_arith_lt (difference x y) (num A.int_s 0)
+  | 7 -> source, comparison "<=" op_arith_le (difference x y) (num A.int_s (-1))
+  | 8 -> source, comparison "<=" op_arith_le (difference y x) (num A.int_s 0)
+  | 9 ->
+    let bad = App { RL.to_real_decl with interp = None } [x] in
+    comparison "<=" op_arith_le bad (real y), target
+  | 10 ->
+    let bad = App { RL.to_int_decl with int_params = [1] } [real x] in
+    source, comparison "<=" op_arith_le
+      (add A.int_s [bad; mul A.int_s [num A.int_s (-1); floor y]]) (num A.int_s 0)
+  | _ -> source, comparison "<=" op_arith_le (add A.int_s [floor x; floor y]) (num A.int_s 0)
+
+let lemma_cast_comparison_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = cast_comparison_pair index in checked a b)
+    [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = cast_comparison_pair index in not (checked a b))
+    [6; 7; 8; 9; 10; 11])

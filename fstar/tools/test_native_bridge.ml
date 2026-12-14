@@ -1227,6 +1227,33 @@ let arithmetic_product_sign_transport () =
       (assert (<= (+ (* x y) (* x z)) 0.0))\
       (assert (or (not (= (>= x 0.0) (>= (+ z y) 0.0))) (or (= x 0.0) (= (+ z y) 0.0))))"]
 
+let arithmetic_cast_comparison_transport () =
+  let schema = { S.sorts = []; cases = [] } in
+  let accepted a b =
+    match SP.check_node schema []
+      { U.kind = U.RewriteRule; conclusion = U.Equal (a, b); premises = [] } with
+    | Some (_, pending) -> Z.equal pending Z.zero
+    | None -> false in
+  let check name source =
+    let native = parse (context ()) source in
+    let st = B.marshal_expressions (B.empty_state ()) native in
+    match List.map (B.cached_expression st) native with
+    | [a; b] ->
+      require (accepted a b) ("native arithmetic cast comparison was not certified: " ^ name);
+      require (not (accepted a (R.mk_not_expr b)))
+        ("native arithmetic cast comparison accepted an inverted target: " ^ name)
+    | _ -> failwith ("expected two native cast-comparison endpoints: " ^ name) in
+  List.iter (fun op -> check op
+    (Printf.sprintf
+      "(declare-const x Int)(declare-const y Int)\
+       (assert (%s (to_real x) (to_real y)))\
+       (assert (%s (+ (to_int (to_real x)) (* -1 (to_int (to_real y)))) 0))" op op))
+    ["<="; "<"; ">="; ">"; "="];
+  check "compound integer operand"
+    "(declare-const x Int)(declare-const y Int)\
+     (assert (<= (to_real (+ x y)) (to_real y)))\
+     (assert (<= (+ (to_int (to_real (+ x y))) (* -1 (to_int (to_real y)))) 0))"
+
 let concrete_datatype_model () =
   let module V = Z3_Datatype_Value in
   let module S = Z3_Datatype_Signature in
@@ -4285,6 +4312,7 @@ let () =
      "arithmetic-bound-transport", arithmetic_bound_transport;
      "arithmetic-zero-consecutive-transport", arithmetic_zero_consecutive_transport;
      "arithmetic-product-sign-transport", arithmetic_product_sign_transport;
+     "arithmetic-cast-comparison-transport", arithmetic_cast_comparison_transport;
      "concrete-sort-indexed-datatype-model", concrete_datatype_model;
      "contextual-sorted-datatype-proof-kernel", sorted_datatype_checker;
      "sorted-integer-Farkas", sorted_integer_farkas;
