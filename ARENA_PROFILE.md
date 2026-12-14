@@ -143,15 +143,28 @@ The publisher job took 70 s. Downstream Pages build and deploy jobs took
 All three live HTTP assets matched the published Git blobs and SHA256 hashes.
 Deployment latency is tracked separately from local build/verification work.
 
-## Current local integration: third round
+## Validated integration: 2026-12-14, third round
 
 Merged source: `7e1c382d7`; fixed incoming tips are `arena1` `50395a2a6`,
 `arena2` `eaf9564e8`, `arena3` `7c1de664e`, and `arena4` `382be9701`.
 The first complete combined validation passed at `a8c0b1782`:
 **620 ACCEPT, 521 PARTIAL, 4 unsupported, zero REJECT**; all 1837
-independent controls and 2743 runtime/harness tests passed with 4 skips.
-This round is **not yet published**. Compiler optimization experiments are
-recorded separately from this completed validation.
+independent controls passed, and the runtime/harness suite completed
+2743 tests with 4 skips.
+Final validated source:
+`e5bafc831753936610e745bd1ac5e924d38a43ce`.
+Its complete optimized campaign retained those outcomes and test counts.
+All 352 replay/checker source hashes matched committed Git bytes; round 100
+preserves all 99 preceding round dictionaries exactly. The native C++ build
+receipt identifies `a8c0b1782`: the later change only affects validation
+compilation/profiling, and an exact Git diff confirmed unchanged native and
+F* proof sources.
+
+The integration started at 20:39:49.199 UTC; the final Pulse stamp is
+22:00:17.125 UTC, **80m27.93s later**. This includes merging, proof work,
+diagnostics, optimization experiments and orchestration. The immediately
+following runtime suite, report generation and deployment are separate;
+publication is verified after the push, not predicted in this report.
 
 | Phase | Status / measured seconds |
 |---|---|
@@ -166,6 +179,12 @@ recorded separately from this completed validation.
 | Initial complete full Pulse campaign, `-O2` | Passed, 521.49 s: fixture verification 210.41 s, Cherry extraction 43.74 s, GCC compilation 257.66 s; remaining time includes preparation and runtime |
 | Initial runtime/harness suite | Passed, 2743 tests with 4 skips; process 4.77 s |
 | Independent compiled controls | All 1837 passed; five groups freshly verified, extracted and compiled |
+| Final committed-source native matrix extraction | Passed, 3.57 s; all 1145 rows |
+| Final complete full Pulse campaign, `-O1` + explicit tail calls | Passed, 167.80 s: fixture verification 19.41 s, Cherry extraction 27.29 s, GCC compilation 110.54 s |
+| Final runtime/harness suite | Passed, 2743 tests with 4 skips; process 4.36 s |
+| Basic SMT solving, CLI help and native build-rooted Python | Passed, 0.46 s |
+| Report generation, hash attestation and transfer | Passed, 15.45 s; six artifacts, all 99 historical rounds retained |
+| Visual-report tests | Passed, 13 tests with one optional browser-dependency skip; unittest 0.25 s |
 
 Producer verification and production verification use separate caches with
 four workers each, within the eight-worker ceiling. After the native build,
@@ -175,9 +194,68 @@ replay then reused that validated private cache; the main proof cache retains
 one writer. Copying checked files does not establish validity: the private
 complete-closure gates ran before using them.
 
-Before the next push,
-replace pending entries with actual results, retain this dated baseline,
-refresh the chart for that push and record any additional fixes or retries.
+The final 167.80-second campaign is not a controlled 521.49-to-167.80
+compiler-only comparison: verified fixture-cache reuse reduced verification
+from 210.41 s to 19.41 s, and extraction ran under different conditions.
+The matched compilation experiment below isolates compiler CPU savings.
+
+### Instrumented overlap timeline
+
+The timeline shows elapsed phases in UTC, not summed CPU work. Producer
+verification and the initial 303-source production gate predate command
+sidecars and appear in the table rather than with invented start times.
+Diagnostics and orchestration gaps are not represented as solver work.
+The initial replay-proof start is derived from its measured duration and
+the immediately following extraction start; a shared graph-log filename
+was overwritten by the parallel static-fixture scan, not reused as timing
+evidence. Proof caches and checker outputs remained separate.
+
+```mermaid
+gantt
+    title Third integration - instrumented local phases (UTC)
+    dateFormat YYYY-MM-DDTHH:mm:ss
+    axisFormat %H:%M
+    section Native
+    Configure build and seven suites :done, n1, 2026-12-14T21:06:09, 54s
+    section Parallel proofs and controls
+    Additional theory and tests 232 sources :done, p1, 2026-12-14T21:06:45, 1692s
+    Main static fixtures 45 roots :done, p2, 2026-12-14T21:34:57, 399s
+    Private production proof 303 sources :done, p3, 2026-12-14T21:22:14, 48s
+    Private fixture theory 304 sources :done, p4, 2026-12-14T21:23:04, 52s
+    Private static fixtures 37 roots :done, p5, 2026-12-14T21:23:56, 337s
+    Five control compilation chains :done, p6, 2026-12-14T21:29:36, 149s
+    section Initial full replay
+    Fixture verification :done, b1, 2026-12-14T21:32:57, 210s
+    Cherry extraction :done, b2, 2026-12-14T21:36:27, 44s
+    GCC O2 :done, b3, 2026-12-14T21:37:11, 258s
+    section Final committed source
+    Cached fixture verification :done, f1, 2026-12-14T21:57:37, 19s
+    Cherry extraction :done, f2, 2026-12-14T21:57:57, 27s
+    GCC O1 with tail calls :done, f3, 2026-12-14T21:58:24, 111s
+```
+
+### Fresh third-round proof hotspots
+
+These are declaration typechecking/normalization times from the newly
+verified document/division test modules, not exclusively SMT time:
+
+| Declaration | Seconds |
+|---|---:|
+| `Document.SoundnessTests.nonnegative_integer_products` | 84.315 |
+| `DivisionSoundnessTests.d2_certified` | 84.063 |
+| `Document.SoundnessTests.nonpositive_integer_products` | 76.007 |
+| `Document.SoundnessTests.integer_constant_product_certified` | 75.184 |
+| `DivisionSoundnessTests.d1_positives` | 74.222 |
+| `Document.SoundnessTests.positive_integer_products` | 68.521 |
+| `Document.SoundnessTests.both_nonpositive_integer_products` | 55.242 |
+| `Document.SoundnessTests.negative_integer_products` | 51.958 |
+
+The complete additional closure remains the longest measured proof gate,
+at 28m12.05s. Its four-worker schedule, updated dependencies and workload
+differ from the baseline's eight-worker run; these declarations are not
+a controlled regression comparison. CPU-active fixture normalization was
+also observed in `ArenaArithTests`. More compiler workers cannot shorten
+one serial declaration normalization or one large GCC translation unit.
 
 ### Compiled-control attribution
 
@@ -233,7 +311,9 @@ outweighed by roughly 145 s saved in the observed full-fixture compilation.
 Do not compare cross-round `pulse_ms` as a controlled solver-speed measurement
 across this compiler-option change.
 
-The final committed-source full campaign is still required before publication.
+The final committed-source full campaign subsequently passed in 167.80 s,
+including 110.54 s compilation, with all 620 ACCEPT / 521 PARTIAL outcomes
+unchanged and no REJECT. The source-rooted 2743-test suite also passed.
 Detailed C/binary hashes, all control/equivalence results, CPU/RSS and throughput
 samples are retained under `/root/arena-gcc-experiment-round3` and
 `/root/arena-gcc-pair-round3`.
@@ -275,10 +355,11 @@ failure of the canonical proof gate. Receipts and diagnostic logs are under
 3. **Avoid cache contention.** Allocate a shared worker budget across ready
    dependency nodes. Never run two writers against the same checked cache.
    Use isolated extraction/control outputs and attest every reused input.
-4. **Investigate replay extraction/compilation after measuring them separately.**
-   If generated C dominates, try bounded fixture shards and incremental
-   compilation while retaining one complete, provenance-bound final campaign.
-   If Cherry dominates, changing C++ build flags will not address the hotspot.
+4. **Keep the measured validation-only compilation improvement.** Next test
+   bounded fixture shards or incremental compilation for the large generated
+   C translation unit, retaining one complete provenance-bound campaign and
+   tail-call requirements. Compare extraction independently; changing native
+   C++ release flags would not address the measured validation-C hotspot.
 
 ### F* source organization and proofs
 
@@ -325,6 +406,16 @@ the dated receipt in `ArenaCertified.md`. Detailed local receipts are retained
 under `/root/arena-pilot-round2`, `/root/arena-replay-round2`,
 `/root/arena-controls-round2` and `/root/arena-proof-round2`; native command
 timelines are in `/root/arena-build/.ninja_log`.
+
+The third integration's committed `results.json` records its actual compiler
+flags and final source identity. Producer receipts are under
+`/root/arena-pilot-round3`; initial native, production, additional-proof and
+baseline replay receipts are under `/root/arena-replay-round3`; independent
+controls/private-cache verification are under `/root/arena-controls-round3`;
+the final optimized campaign and report receipt are under
+`/root/arena-replay-round3-final`. Compiler and normalizer experiments have
+their separate directories identified above. Successful original receipts
+were retained rather than overwritten by the optimized final campaign.
 
 For each push, record the source/tool identities, actual validation cone,
 cache state and shared parallelism; phase times and a refreshed visualization;
