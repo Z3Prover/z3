@@ -185,6 +185,7 @@ try {
     "Z3_Arith_Real_RewriteCast.ml", "Z3_Arith_RewriteSign.ml", "Z3_Arith_Real_RewriteBound.ml",
     "Z3_Arith_Real_RewriteFloorPredicate.ml", "Z3_Arith_Real_RewriteZero.ml",
     "Z3_Arith_Real_RewriteConsecutive.ml", "Z3_Arith_Real_RewriteProductSign.ml",
+    "Z3_Arith_Real_RewriteCastComparison.ml",
     "Z3_Proof_ConditionalRewrite.ml",
     "Z3_Arith_Nonlinear_Lemma.ml", "Z3_Arith_Factor.ml", "Z3_Arith_Linear_Certificate.ml", "Z3_Arith_Linear_ReplaySyntax.ml", "Z3_Arith_Linear_GomorySyntax.ml", "Z3_Arith_Integer_Lattice.ml", "Z3_Arith_Linear_IntegerCutSyntax.ml", "Z3_Arith_Integer_Division.ml", "Z3_FiniteField_Certificate.ml",
     "Z3_Quantifier_Nnf.ml", "Z3_Quantifier_Vacuity.ml", "Z3_Quantifier_Pull.ml",

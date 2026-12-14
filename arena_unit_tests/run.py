@@ -493,6 +493,18 @@ CONTROLS.update({
     9090: ("product_sign_parameterized_negation_refusal", 1),
     9091: ("product_sign_parameterized_comparison_refusal", 1),
     9092: ("product_sign_zero_conjunction_refusal", 1),
+    9100: ("cast_comparison_nonstrict", 0),
+    9101: ("cast_comparison_strict", 0),
+    9102: ("cast_comparison_ge", 0),
+    9103: ("cast_comparison_gt", 0),
+    9104: ("cast_comparison_equality", 0),
+    9105: ("cast_comparison_compound_integer", 0),
+    9106: ("cast_comparison_changed_relation_refusal", 1),
+    9107: ("cast_comparison_nonzero_bound_refusal", 1),
+    9108: ("cast_comparison_swapped_operands_refusal", 1),
+    9109: ("cast_comparison_untagged_embedding_refusal", 1),
+    9110: ("cast_comparison_parameterized_floor_refusal", 1),
+    9111: ("cast_comparison_missing_negation_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
