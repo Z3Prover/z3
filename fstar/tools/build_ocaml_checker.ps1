@@ -191,7 +191,7 @@ try {
     "Z3_Lambda_Syntax.ml",     "Z3_Bv_Syntax.ml", "Z3_Bv_Linear.ml", "Z3_Bv_Bitwise.ml", "Z3_Bv_Slice.ml",
     "Z3_Bv_Equality.ml", "Z3_Bv_UnsignedSplit.ml", "Z3_Bv_PowerOfTwo.ml", "Z3_Bv_BlockArithmetic.ml",
     "Z3_Bv_SelfShift.ml", "Z3_Bv_PowerContext.ml", "Z3_Bv_ShiftProduct.ml", "Z3_Bv_ShiftCompose.ml",
-    "Z3_Bv_OffsetOrder.ml", "Z3_Bv_Signed.ml", "Z3_Bv_RewriteDispatch.ml", "Z3_Bv_FreshSyntax.ml",
+    "Z3_Bv_OffsetOrder.ml", "Z3_Bv_Conversion.ml", "Z3_Bv_Signed.ml", "Z3_Bv_RewriteDispatch.ml", "Z3_Bv_FreshSyntax.ml",
     "Z3_Datatype_Value.ml", "Z3_Datatype_Signature.ml", "Z3_Proof_Normalize.ml",
     "Z3_Proof_Syntax.ml", "Z3_Proof_CongruenceSyntax.ml", "Z3_Proof_RelationalRule.ml", "Z3_Proof_ModusPonens.ml", "Z3_Proof_Node.ml", "Z3_Document_Syntax.ml", "Z3_Document_Preparation.ml", "Z3_Document_Replay.ml", "Z3_Proof_BinderScope.ml", "Z3_Proof_ClauseSoundness.ml",
     "Z3_Arith_Integer_Semantics.ml", "Z3_Semantics_Core.ml", "Z3_Arith_Soundness.ml", "Z3_Arith_RewriteDispatch.ml", "Z3_Arith_Integer_SplitReplay.ml", "Z3_Arith_Integer_DivisionSoundness.ml",     "Z3_Arith_Integer_RewriteDivision.ml",

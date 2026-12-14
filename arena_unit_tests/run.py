@@ -791,7 +791,7 @@ def pulse(args):
         (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
         (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
         (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
-        (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
+        (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaControls.fst", "control-verification.log", []),
