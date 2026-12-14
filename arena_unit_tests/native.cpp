@@ -10,6 +10,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/ast_smt2_pp.h"
 #include "ast/array_decl_plugin.h"
 #include "ast/finite_set_decl_plugin.h"
+#include "ast/ff_decl_plugin.h"
 #include "ast/bv_decl_plugin.h"
 #include "ast/seq_decl_plugin.h"
 #include "ast/proofs/proof_checker.h"
@@ -88,15 +89,18 @@ struct exporter {
     bv_util bv;
     array_util arrays;
     finite_set_util sets;
+    ff_util fields;
     seq_util seq;
     std::set<unsigned> expressions, proofs;
-    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), seq(m) {}
+    exporter(ast_manager& m, std::ostream& out): m(m), out(out), arith(m), bv(m), arrays(m), sets(m), fields(m), seq(m) {}
 
     std::string sort_text(sort* s) {
         if (m.is_bool(s)) return "(SortApp BoolSymbol [])";
         if (arith.is_int(s)) return "(SortApp IntSymbol [])";
         if (arith.is_real(s)) return "(SortApp RealSymbol [])";
         if (bv.is_bv_sort(s)) return "(SortApp (BvSymbol " + std::to_string(bv.get_bv_size(s)) + ") [])";
+        if (fields.is_ff(s))
+            return "(SortApp (FiniteFieldSymbol " + fields.modulus(s).to_string() + ") [])";
         sort* element = nullptr;
         if (sets.is_finite_set(s, element))
             return "(SortApp FiniteSetSymbol [" + sort_text(element) + "])";
@@ -223,6 +227,22 @@ struct exporter {
                 }
             }
             return result;
+        }
+        if (d->get_family_id() == fields.get_fid()) {
+            if (k == OP_FF_NUM) {
+                if (d->get_num_parameters() != 1 || !d->get_parameter(0).is_rational() ||
+                    !fields.is_numeral(a, n)) return 0;
+                params.push_back(n.to_string());
+                return 500;
+            }
+            if (d->get_num_parameters() != 0) return 0;
+            switch (k) {
+            case OP_FF_ADD: return 501;
+            case OP_FF_MUL: return 502;
+            case OP_FF_NEG: return 503;
+            case OP_FF_BITSUM: return 504;
+            default: return 0;
+            }
         }
         if (d->get_family_id() == arrays.get_family_id()) {
             switch (k) {
