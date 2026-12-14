@@ -27,3 +27,7 @@ val lemma_rational (n:int) (d:pos) (k:int)
 
 val lemma_quotient (n:int) (d:pos)
   : Lemma (floor_interval (of_int n /. of_int d) (n / d))
+
+val lemma_exists (x:real) : Lemma (exists (n:int). floor_interval x n)
+
+val floor (x:real) : GTot (n:int{floor_interval x n})

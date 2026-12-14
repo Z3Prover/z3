@@ -2626,6 +2626,15 @@ resource limit 10, without new axioms or admissions. This is a standalone
 mathematical core, not yet a primitive-model bridge or checker acceptance
 claim; no matrix cell or measured count changes.
 
+The floor core now also proves existence for every Real value from
+`FStar.Real.archimedean` and a decreasing bounded integer search. Its ghost
+`floor` function returns an integer satisfying the interval contract.
+Witness selection uses the same standard-library classical choice already
+used by the root model, not a new floor axiom. Both sources pass fresh-SMT
+verification at limit 10. This supplies the missing standard-model witness
+needed before strengthening the root and Sorted contracts with `to_int`;
+those contracts and rewrite acceptance remain unchanged in this checkpoint.
+
 `fstar\theories\arith\Z3.Arith.RewriteIntegral.fsti/.fst` adds a
 computable guard for Int-sorted polynomial factors and constructs a ghost
 integer witness for their sum of products. The theorem preserves signed
