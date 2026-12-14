@@ -153,6 +153,13 @@ let operator_tag (op:N.operator) (dom:list sort) (range:sort) : option decl_kind
   | N.Int2bv -> Some BV.op_int2bv
   | N.Ubv2int -> Some BV.op_ubv2int
   | N.Sbv2int -> Some BV.op_sbv2int
+  | N.Bvnego -> Some BV.op_nego | N.Bvsdivo -> Some BV.op_sdivo
+  | N.Bvuaddo -> Some BV.op_uaddo | N.Bvusubo -> Some BV.op_usubo
+  | N.Bvsaddo -> Some BV.op_saddo | N.Bvssubo -> Some BV.op_ssubo
+  | N.Bvumulo -> Some BV.op_umulo | N.Bvsmulo -> Some BV.op_smulo
+  | N.BvumulNoovfl -> Some BV.op_umul_noovfl
+  | N.BvsmulNoovfl -> Some BV.op_smul_noovfl
+  | N.BvsmulNoudfl -> Some BV.op_smul_noudfl
   | N.FfNum -> Some FF.op_ff_num | N.FfAdd -> Some FF.op_ff_add
   | N.FfMul -> Some FF.op_ff_mul | N.FfNeg -> Some FF.op_ff_neg
   | N.FfBitsum -> Some FF.op_ff_bitsum

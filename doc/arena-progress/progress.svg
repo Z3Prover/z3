@@ -4,17 +4,17 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">Seq-7 publication with integrated BV evidence: 415 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-14T06:33:42.174598+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">BV overflow predicates: 430 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-14T07:59:24.437848+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 241 (+0/-0) full, 20 (+0/-9) partial | Checker ACCEPT: 415 (+14/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 241 (+0/-0) full, 20 (+0/-0) partial | Checker ACCEPT: 430 (+15/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
 <text x="387" y="206" font-size="12" fill="#94a3b8">F* 88/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
-<text x="752" y="206" font-size="12" fill="#94a3b8">F* 220/262 matching rules checked</text>
+<text x="752" y="206" font-size="12" fill="#94a3b8">F* 235/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
@@ -4049,139 +4049,109 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="867.77" cy="246.48" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="528"><title>Row 528: Negation overflow becomes `x=SMIN`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1039.73 322.93l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1044.73" cy="327.93" r="1" fill="#fb923c"/>
 <path d="M1039.73 318.43a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1039.73 318.43a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1039.73 319.73l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1039.73 319.73l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="529"><title>Row 529: Signed division overflow becomes `x=SMIN and y=ALL`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M812.92 326.82l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="817.92" cy="331.82" r="1" fill="#fb923c"/>
 <path d="M812.92 322.32a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M812.92 322.32a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M812.92 323.62l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M812.92 323.62l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="530"><title>Row 530: Unsigned addition overflow elimination: widened-sum high bit in legacy, wrapped-sum comparison in arena
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M975.42 244.3l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="980.42" cy="249.3" r="1" fill="#fb923c"/>
 <path d="M975.42 239.8a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M975.42 239.8a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M975.42 241.10000000000002l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M975.42 241.10000000000002l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="531"><title>Row 531: Unsigned subtraction overflow becomes `x&lt;u y`, subsequently normalized by legacy strict-comparison lowering
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M963.03 362.34l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="968.03" cy="367.34" r="1" fill="#fb923c"/>
 <path d="M963.03 357.84a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M963.03 357.84a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M963.03 359.14l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M963.03 359.14l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="532"><title>Row 532: Signed addition overflow/underflow elimination: sign/range split in legacy, `sx=sy and sx!=sr` in arena; Certified requires `w&lt;=M`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M818.17 270.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="823.17" cy="275.77" r="1" fill="#fb923c"/>
 <path d="M818.17 266.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M818.17 266.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M818.17 267.57l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M818.17 267.57l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="533"><title>Row 533: Signed subtraction overflow elimination: minimum-divisor/addition split in legacy, `sx!=sy and sx!=sr` in arena; Certified requires `w&lt;=M`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1044.68 287.56l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1049.68" cy="292.56" r="1" fill="#fb923c"/>
 <path d="M1044.68 283.06a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1044.68 283.06a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1044.68 284.36l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1044.68 284.36l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="534"><title>Row 534: Unsigned multiplication overflow becomes NOT of its no-overflow predicate
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M855.41 354.69l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="860.41" cy="359.69" r="1" fill="#fb923c"/>
 <path d="M855.41 350.19a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M855.41 350.19a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M855.41 351.49l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M855.41 351.49l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="535"><title>Row 535: Signed multiplication overflow becomes the complement of both signed no-overflow and no-underflow checks
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M907.67 238.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="912.67" cy="243.64" r="1" fill="#fb923c"/>
 <path d="M907.67 234.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M907.67 234.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M907.67 235.44l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M907.67 235.44l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="536"><title>Row 536: Unsigned multiplication no-overflow becomes `high_w(P)=0`; Certified requires `w&lt;=1073741823`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1020.48 342.73l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1025.48" cy="347.73" r="1" fill="#fb923c"/>
 <path d="M1020.48 338.23a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1020.48 338.23a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1020.48 339.53000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1020.48 339.53000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="537"><title>Row 537: Signed multiplication no-overflow becomes `P&lt;=s SMAX` in doubled width; same Certified width bound
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M801.32 305.43l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="806.32" cy="310.43" r="1" fill="#fb923c"/>
 <path d="M801.32 300.93a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M801.32 300.93a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M801.32 302.23l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M801.32 302.23l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="538"><title>Row 538: Signed multiplication no-underflow becomes `SMIN&lt;=s P` in doubled width; same Certified width bound
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1011.91 256.04l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1016.91" cy="261.04" r="1" fill="#fb923c"/>
 <path d="M1011.91 251.54000000000002a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1011.91 251.54000000000002a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M1011.91 252.84000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M1011.91 252.84000000000003l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="539"><title>Row 539: Unsigned multiplication no-overflow returns true when either operand is zero or one
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M920.75 366.47l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="925.75" cy="371.47" r="1" fill="#fb923c"/>
 <path d="M920.75 361.97a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M920.75 361.97a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="920.75" cy="366.47" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="920.75" cy="366.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="540"><title>Row 540: Signed multiplication no-overflow/no-underflow returns true when either operand is zero
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M844.02 252.88l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="849.02" cy="257.88" r="1" fill="#fb923c"/>
 <path d="M844.02 248.38a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M844.02 248.38a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="844.02" cy="252.88" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="844.02" cy="252.88" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="541"><title>Row 541: Signed multiplication no-overflow/no-underflow returns true when either operand is positive one, `w!=1`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1048.92 309.86l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1053.92" cy="314.86" r="1" fill="#fb923c"/>
 <path d="M1048.92 305.36a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1048.92 305.36a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1048.92" cy="309.86" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1048.92" cy="309.86" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="542"><title>Row 542: Numeral unsigned/signed multiplication no-overflow/no-underflow evaluates
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M823.19 339.7l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="828.19" cy="344.7" r="1" fill="#fb923c"/>
 <path d="M823.19 335.2a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M823.19 335.2a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="823.19" cy="339.7" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="823.19" cy="339.7" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="543"><title>Row 543: ITE of matched zero-prefixed binary concats factors the zero extension when inner widths agree
 F*: ACCEPT; producer: none; pending: 0

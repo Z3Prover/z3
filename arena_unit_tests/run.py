@@ -430,6 +430,8 @@ CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
+CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
+CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 def sha256(path):
@@ -762,6 +764,7 @@ def pulse(args):
         (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
         (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
         (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
+        (HERE / "ArenaBvOverflowTests.fst", "bv-overflow-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
@@ -1198,6 +1201,22 @@ def progress_report(history):
               "changed product factors. Conversion proofs also pass with fresh solvers at "
               "unscaled resource limit 10. The common 512-node, depth-64 and width-4096 "
               "bounds remain fail-closed.", "",
+              "The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, "
+              "unsigned/signed addition and subtraction, multiplication overflow, and "
+              "unsigned/signed multiplication no-overflow/no-underflow predicates. "
+              "Soundness connects guarded AST recognition to primitive arithmetic meanings "
+              "using the existing signed-sign and widened-product lemmas; no rewrite "
+              "equations are assumed. Widened products retain the width-4096 bound. "
+              "The signed positive-one shortcut excludes width one, where bit pattern 1 "
+              "denotes -1. The 68 positive and 24 negative fixtures cover widths 1, 8, "
+              "65 and 256, constant boundaries, malformed signatures and perturbed "
+              "results. Both predicate complements and native direct widened-product "
+              "expansions check, including expansions emitted before constant folding. "
+              "The new soundness proofs pass with fresh solvers at unscaled resource "
+              "limit 10. Native transport "
+              "recognizes internal overflow builtins only under OP_INTERNAL and checks "
+              "their full signatures; a same-named user function stays opaque. These "
+              "are independent checker gains, not new generated producer certifications.", "",
               "**Next certification steps:** extend verified generated BV producers to remaining native "
               "literal evaluation and polynomial-organization cases, independently of proof-replay gains. "
               "For replay, extend modular-polynomial reasoning to nonlinear "
