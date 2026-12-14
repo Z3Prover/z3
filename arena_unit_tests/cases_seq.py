@@ -499,6 +499,10 @@ def register():
     # the arena plugin can apply its unary rule. Test the available route.
     CASES[829]['engine'] = 'legacy'
     CASES[850]['engine'] = 'legacy'
+    # The partial boundary producer covers units, not these stronger
+    # conditional upper bounds or symbolic concat-offset traversals.
+    CASES[611]['engine'] = 'legacy'
+    CASES[649]['engine'] = 'legacy'
     # These representative instances must use the generated producer, not
     # silently succeed through the native fallback of a broader matrix row.
     for row in (584, 588, 607, 608, 614, 615, 638, 639, 640, 641, 650,

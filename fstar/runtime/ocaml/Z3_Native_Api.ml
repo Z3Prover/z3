@@ -13,6 +13,7 @@ type operator =
   | Bvrotateleft | Bvrotateright | Bvextrotateleft | Bvextrotateright
   | FfNum | FfAdd | FfMul | FfNeg | FfBitsum
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
+  | Int2bv | Ubv2int | Sbv2int
   | Opaque
 
 type sort_view =
@@ -156,6 +157,9 @@ let operator = function
   | Z3enums.OP_BCOMP -> Bvcomp | Z3enums.OP_BREDOR -> Bvredor
   | Z3enums.OP_BREDAND -> Bvredand | Z3enums.OP_CARRY -> Bvcarry
   | Z3enums.OP_XOR3 -> Bvxor3
+  | Z3enums.OP_INT2BV -> Int2bv
+  | Z3enums.OP_BV2INT -> Ubv2int
+  | Z3enums.OP_SBV2INT -> Sbv2int
   | Z3enums.OP_CONST_ARRAY -> ConstArray
   | Z3enums.OP_DT_CONSTRUCTOR -> DatatypeConstructor
   | Z3enums.OP_DT_RECOGNISER | Z3enums.OP_DT_IS -> DatatypeRecognizer
@@ -327,8 +331,12 @@ let view_expression a =
       let parameters = match op with
         | Bvand | Bvor | Bvxor | Bvxnor | Bvnand | Bvnor | Bvnot | Bvadd | Bvmul | Bvsub | Bvneg |
           Bvudiv | Bvurem | Bvsdiv | Bvsrem | Bvsmod | Bvshl | Bvlshr | Bvashr | BvNumeral | Bvmkbv |
-          Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 ->
+          Bvextrotateleft | Bvextrotateright | Bvbit0 | Bvbit1 | Int2bv ->
             [Z.of_int (Z3native.get_bv_sort_size c range)]
+         | Ubv2int | Sbv2int ->
+            if Z3native.get_domain_size c d <> 1 then
+              fail "Malformed native bit-vector conversion";
+            [Z.of_int (Z3native.get_bv_sort_size c (Z3native.get_domain c d 0))]
          | Bvcomp | Bvredor | Bvredand ->
             let arity = if op = Bvcomp then 2 else 1 in
             if Z3native.get_domain_size c d <> arity then

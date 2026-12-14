@@ -23,6 +23,9 @@ let native_tag_parity ()
       Native.operator_tag N.Bvxnor [] bool_sort == Some Bv.op_xnor /\
       Native.operator_tag N.Bvnand [] bool_sort == Some Bv.op_nand /\
       Native.operator_tag N.Bvnor [] bool_sort == Some Bv.op_nor /\
+      Native.operator_tag N.Int2bv [(SortApp IntSymbol [])] (Bv.bv_sort 8) == Some Bv.op_int2bv /\
+      Native.operator_tag N.Ubv2int [Bv.bv_sort 8] (SortApp IntSymbol []) == Some Bv.op_ubv2int /\
+      Native.operator_tag N.Sbv2int [Bv.bv_sort 8] (SortApp IntSymbol []) == Some Bv.op_sbv2int /\
       Native.operator_tag N.FfNum [] bool_sort == Some Ff.op_ff_num /\
       Native.operator_tag N.FfAdd [] bool_sort == Some Ff.op_ff_add /\
       Native.operator_tag N.FfMul [] bool_sort == Some Ff.op_ff_mul /\

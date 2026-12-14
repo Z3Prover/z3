@@ -59,6 +59,9 @@ let op_redor : decl_kind = 141
 let op_redand : decl_kind = 142
 let op_carry : decl_kind = 143
 let op_xor3 : decl_kind = 144
+let op_int2bv : decl_kind = 145
+let op_ubv2int : decl_kind = 146
+let op_sbv2int : decl_kind = 147
 
 let bv_sort (width:int) : sort = SortApp (BvSymbol width) []
 

@@ -224,6 +224,8 @@
     "theories/bv/Z3.Bv.OffsetOrder.fst",
     "theories/bv/Z3.Bv.Signed.fsti",
     "theories/bv/Z3.Bv.Signed.fst",
+    "theories/bv/Z3.Bv.Conversion.fsti",
+    "theories/bv/Z3.Bv.Conversion.fst",
     "theories/bv/Z3.Bv.RewriteDispatch.fsti",
     "theories/bv/Z3.Bv.RewriteDispatch.fst",
     "theories/finite_field/Z3.FiniteField.Soundness.fsti",
