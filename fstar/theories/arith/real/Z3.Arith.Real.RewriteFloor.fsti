@@ -31,3 +31,10 @@ val lemma_quotient (n:int) (d:pos)
 val lemma_exists (x:real) : Lemma (exists (n:int). floor_interval x n)
 
 val floor (x:real) : GTot (n:int{floor_interval x n})
+
+val lemma_integral_iff (x:real) (n:int)
+  : Lemma (requires floor_interval x n)
+          (ensures ((exists (m:int). x == of_int m) <==> x == of_int n))
+
+val lemma_rational_integral (n:int) (d:pos)
+  : Lemma ((exists (m:int). of_int n /. of_int d == of_int m) <==> n % d == 0)

@@ -34,6 +34,7 @@ module IC = Z3.Arith.Linear.IntegerCutSyntax
 module GS = Z3.Arith.Linear.GomorySyntax
 module RL = Z3.Arith.Real.Semantics
 module LIN = Z3.Arith.Real.Linear
+module RC = Z3.Arith.Real.RewriteCast
 module RO = Z3.Arith.Real.Order
 module RP = Z3.Arith.Real.Product
 module RPN = Z3.Arith.Real.Nonnegative
@@ -1298,13 +1299,14 @@ let bounds_equation (sort:sort) (e:expr) : bool =
 (* A premise-free rewrite step whose closed equation the Real normal forms
    (Z3.Arith.Real.Linear.real_equivalent: Real and Int-with-to_real linear
    renormalization, comparison orientation and strictness, binary Real
-   product commutation) prove, enabled by the same schema gate. *)
+   product commutation) or checked floor/integrality identities prove,
+   enabled by the same schema gate. *)
 let real_rewrite (s:S.checked_schema) (node:U.proof_node) : bool =
   node.kind = U.RewriteRule && Nil? node.premises && RL.real_primitive s &&
   (match node.conclusion with
    | U.Equal a b | U.Observational a b ->
      D.scoped [] a && D.scoped [] b &&
-     (LIN.real_equivalent a b ||
+     (LIN.real_equivalent a b || RC.check [] a b ||
       NR.real_conditional_rewrite_ok true a b ||
       (bounds_equation LA.real_s a && bounds_equation LA.real_s b && RB.check_large_equations a b) ||
       (get_sort a = bool_sort && get_sort b = bool_sort &&

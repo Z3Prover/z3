@@ -15,6 +15,7 @@ module AR = Z3.Arith.Soundness
 module R = Z3.Proof.Clause
 module D = Z3.Ast.Scope
 module L = FStar.List.Tot
+module F = Z3.Arith.Real.RewriteFloor
 
 noeq
 type carrier (base:sort -> Type0) = {
@@ -30,6 +31,8 @@ type operation =
   | Calculate : A.operation -> operation
   | Divide
   | ToReal
+  | ToInt
+  | IsInt
   | Compare : A.relation -> operation
   | Other
 
@@ -39,6 +42,8 @@ let operation_typed (f:func_decl) (op:operation) : bool =
   | Calculate o -> f.range = A.real_s && real_sorts f.domain && (o = A.Add || o = A.Mul || o = A.Sub)
   | Divide -> f.domain = [A.real_s; A.real_s] && f.range = A.real_s
   | ToReal -> f.domain = [A.int_s] && f.range = A.real_s
+  | ToInt -> f.domain = [A.real_s] && f.range = A.int_s
+  | IsInt -> f.domain = [A.real_s] && f.range = bool_sort
   | Compare r -> f.domain = [A.real_s; A.real_s] && f.range = bool_sort && r <> A.Eq
   | Other -> true
 
@@ -56,6 +61,10 @@ let classify (f:func_decl) : op:operation{operation_typed f op} =
      | _ -> Other)
   else if f.range = A.real_s && f.domain = [A.int_s] then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
+  else if f.domain = [A.real_s] && f.int_params = [] then
+    if f.range = A.int_s && f.decl_name = "to_int" && f.interp = Some op_to_int then ToInt
+    else if f.range = bool_sort && f.decl_name = "is_int" && f.interp = Some op_is_int then IsInt
+    else Other
   else match f.domain with
   | [a; b] ->
     if a = A.real_s && b = A.real_s && f.range = bool_sort then
@@ -102,6 +111,15 @@ let real_meaning (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrie
   | ToReal ->
     (match xs with
      | [x] -> real_value s reals v == of_int (I.number s integers x)
+     | _ -> True)
+  | ToInt ->
+    (match xs with
+     | [x] -> F.floor_interval (real_value s reals x) (I.number s integers v)
+     | _ -> True)
+  | IsInt ->
+    (match xs with
+     | [x] -> (T.truth_value s bc v == true <==>
+                (exists (n:int). real_value s reals x == of_int n))
      | _ -> True)
   | Compare r ->
     (match xs with
@@ -175,6 +193,14 @@ let to_real_decl : func_decl = {
   decl_name = "to_real"; domain = [A.int_s]; range = A.real_s; interp = Some op_to_real; int_params = [];
 }
 
+let to_int_decl : func_decl = {
+  decl_name = "to_int"; domain = [A.real_s]; range = A.int_s; interp = Some op_to_int; int_params = [];
+}
+
+let is_int_decl : func_decl = {
+  decl_name = "is_int"; domain = [A.real_s]; range = bool_sort; interp = Some op_is_int; int_params = [];
+}
+
 val lemma_classify_numeral (n:int) (d:pos)
   : Lemma (classify (real_numeral_decl n d) == Numeral n d)
 
@@ -194,7 +220,7 @@ let theory_tag (f:func_decl) : bool =
   f.interp = Some op_num_rational || f.interp = Some op_arith_add || f.interp = Some op_arith_mul ||
   f.interp = Some op_arith_sub || f.interp = Some op_arith_div || f.interp = Some op_to_real ||
   f.interp = Some op_arith_le || f.interp = Some op_arith_lt || f.interp = Some op_arith_ge ||
-  f.interp = Some op_arith_gt
+  f.interp = Some op_arith_gt || f.interp = Some op_to_int || f.interp = Some op_is_int
 
 val lemma_classified_tag (f:func_decl)
   : Lemma (requires ~(Other? (classify f))) (ensures theory_tag f)
@@ -323,6 +349,24 @@ val lemma_to_real_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_ca
           (ensures D.scoped scope a /\ get_sort a == A.int_s /\
                    real_at s bc model other reals scope rho (App f [a]) ==
                    of_int (AR.integer s bc model other scope rho a))
+
+val lemma_to_int_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                    (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                    (f:func_decl) (a:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a]) /\ classify f == ToInt)
+          (ensures D.scoped scope a /\ get_sort a == A.real_s /\
+                   F.floor_interval (real_at s bc model other reals scope rho a)
+                     (AR.integer s bc model other scope rho (App f [a])))
+
+val lemma_is_int_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                    (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                    (f:func_decl) (a:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a]) /\ classify f == IsInt)
+          (ensures D.scoped scope a /\ get_sort a == A.real_s /\
+                   (T.truth_at s bc model other scope rho (App f [a]) <==>
+                    (exists (n:int). real_at s bc model other reals scope rho a == of_int n)))
 
 val lemma_numeric_int_agreement (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
                                 (model:T.scalar_model base) (other:V.interpretation base (S.signature s))

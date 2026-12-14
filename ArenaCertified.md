@@ -2758,8 +2758,8 @@ publish a measured coverage gain.
 | Continuation checkpoint | Remaining families / evidence boundary | Status |
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
-| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Standalone floor and polynomial-integrality cores verified; transport and dispatch integration next. |
-| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Pending. |
+| C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Floor/`is_int` transport, inhabited primitive models and bounded dispatch verified; rows 205-213 ACCEPT in focused replay. Identity casts, absolute values, predicate bridges and foreign-importer transport remain; see the checkpoint below. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Sign core and typed polynomial-bound checker verified, including the 63-source proof/regression closure; kernel dispatch and measured replay remain. No new replay acceptance claim. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
@@ -2816,6 +2816,92 @@ coefficients and repeated factors; opaque Real factors do not pass the
 guard. Interface and implementation verify with fresh SMT at resource
 limit 10, without new axioms or admissions. This supplies an integrality
 prerequisite, not a new `is_int` rewrite acceptance claim.
+
+The subsequent **C2 floor/integrality bridge** connects these cores to the
+checker. The arena matrix exporter preserves canonical `to_int`/`is_int`
+identities with tags 35/36 and refuses extra parameters. Root and Sorted
+semantics give `to_int` its floor interval and `is_int` the existence of an
+integer embedding. The strengthened root contract has an inhabited standard
+model, and its agreement with Sorted semantics verifies. No old axiomatic
+cast interface, new assumption or admission is used.
+
+`Z3.Arith.Real.RewriteCast` checks signed rational floors, cancellation of
+integer embeddings, guarded binary distribution, integer translations,
+polynomial/rational integrality and the defining equality for `is_int`.
+Addition distribution requires at least one integral operand; multiplication
+requires both. These checks cover the inserted casts in the actual native
+proof chains, not just endpoint equalities. Each operand has a 256-visit
+budget and normalization/search depth is 64. Fresh-SMT soundness verification
+at resource limit 10 discharges 181 queries; the slowest takes 1.07 seconds.
+
+| Focused C2 row | Checked rewrite family | Pulse outcome | Median replay ms |
+|---|---|---|---|
+| 205 | Negative rational floor | ACCEPT 0 | 0.0162 |
+| 206 | Floor of an integer embedding | ACCEPT 0 | 0.0103 |
+| 207 | Integral product distribution and cancellation | ACCEPT 0 | 0.0543 |
+| 208 | Integer translation through a sum | ACCEPT 0 | 0.0417 |
+| 209 | Integral subtraction, including intermediate casts | ACCEPT 0 | 0.1207 |
+| 210 | Nonintegral rational predicate | ACCEPT 0 | 0.0111 |
+| 211 | Integrality of an integer embedding | ACCEPT 0 | 0.0119 |
+| 212 | Integrality of a signed polynomial product | ACCEPT 0 | 0.0560 |
+| 213 | Defining floor/embedding equality for `is_int` | ACCEPT 0 | 0.0605 |
+
+This checkpoint verifies **221 production sources**, all **18 fixed fixture
+modules**, and all **353 extracted runtime controls**. The 24 new controls
+(2400-2423) include wrong negative rounding, changed operands, fractional
+sum/product refusals, unjustified integrality, counterfeit names/tags/sorts
+and extra parameters. The 16 harness scheduler/report regressions also pass.
+Native extraction passes rows **201, 203-213**; compiled replay returns ten
+ACCEPTs (including existing row 203) and two PARTIALs (same-sort identity
+casts 201/204, one pending leaf each).
+
+Evidence is in `build\arena_arith_cast_models\results.json`, extracted from
+base `026046704` plus the C2 changes, with checker, harness, native binary,
+replay library and per-proof hashes. Production verification uses 16
+dependency-aware workers and the pinned Linux F*/checkout-Z3 toolchain.
+This is selected-row evidence, not a new complete campaign: historical
+matrix counts and visualization measurements remain unchanged. The general
+OCaml/Cherry foreign importers still need the new cast mappings; this
+checkpoint's transport evidence is the arena matrix exporter.
+
+After merging the concurrent sequence producers and Lean report columns at
+`781c0a92e`, the native build and `arena_certified_expansion` pass; all twelve
+cast proof artifact sets are byte-identical to the checkpoint above. A fresh
+merged replay in `build\arena_arith_cast_merged\results.json` passes the
+221-source production gate, 18 fixtures and all 353 controls, with the same
+ten ACCEPTs and two PARTIALs. The merged scheduler/report regressions pass
+all 16 tests. All 44 generated-provenance input hashes match; two unchanged
+sequence proof files required restoring their verified LF checkout bytes.
+Neither generated code nor its recorded hashes were edited. The original
+archive stays pinned to its original source scope.
+
+The independent **C3 sign-core checkpoint** adds
+`fstar\theories\arith\Z3.Arith.RewriteSign.fsti/.fst`. It proves
+nonnegativity of squares/products, zero-product and zero-sum equivalences,
+the sign criterion for a product, and nonnegativity of `n*(n+1)` for every
+integer `n`. Computable polynomial guards recognize nonnegative integer
+coefficients with adjacent paired equal factors, and strict positivity when a
+positive constant term is present. Their proofs preserve zero coefficients
+and reject unpaired or negatively weighted factors. The interface and body
+pass fresh SMT at limit 10; the complete 32-source local closure passes in
+an isolated cache with four workers. These are mathematical prerequisites
+for nonlinear bounds, not yet kernel dispatch or new matrix ACCEPTs.
+
+The **C3 typed-bound checkpoint** adds
+`fstar\theories\arith\real\Z3.Arith.Real.RewriteBound.fsti/.fst` and its
+focused regression module. It normalizes both oriented differences of
+canonical Int/Real comparison operands and derives constant truth values
+from the proved nonnegative/strictly-positive polynomial guards. The typed
+bridge uses the existing faithful primitive valuation and comparison
+theorems; it does not assume signs for opaque atoms or weaken declaration
+checks. Each input has a 256-visit budget and normalization depth is 64.
+Strict positivity requires a positive constant term; a bare square is not
+silently treated as positive. Fresh SMT at limit 10 discharges 87 queries,
+slowest 0.09 seconds. The complete 63-source proof/regression closure passes
+with two workers in 396.03 seconds. Computational regressions cover paired
+products, sums, Real strict bounds, sign duals, zero coefficients, odd
+products, wrong truth values and forged metadata. This checkpoint is not
+yet imported by the kernel and makes no new matrix acceptance claim.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,

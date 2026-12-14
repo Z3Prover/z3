@@ -117,6 +117,22 @@ let lemma_root_meaning (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp 
        lemma_real_value sch (i.V.application f [x]);
        SR.lemma_number sch x
      | _ -> ())
+  | RL.ToInt ->
+    lemma_real_classify sch f;
+    (match xs with
+     | [x] ->
+       TR.lemma_operator i f [x];
+       lemma_real_value sch x;
+       SR.lemma_number sch (i.V.application f [x])
+     | _ -> ())
+  | RL.IsInt ->
+    lemma_real_classify sch f;
+    (match xs with
+     | [x] ->
+       TR.lemma_operator i f [x];
+       lemma_real_value sch x;
+       SR.lemma_truth_value sch (i.V.application f [x])
+     | _ -> ())
   | RL.Compare r ->
     lemma_real_classify sch f;
     (match xs with
