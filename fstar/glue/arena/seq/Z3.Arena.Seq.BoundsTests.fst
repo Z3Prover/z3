@@ -82,3 +82,31 @@ let lemma_outer_extract () : Lemma True =
   assert_norm ((B.reduce { nested with factor = { nested.factor with width = 21ul } }).kind = 0ul);
   assert_norm ((B.reduce { nested with atom = { nested.atom with sort_tag = 5ul } }).kind = 0ul);
   assert_norm (not (B.checked nested { (B.reduce nested) with result = 4ul }))
+
+let scaled : request =
+  { slice with
+    right = { slice.right with op = 3ul; arity = 2ul; parameters = 0ul;
+                              arg0 = 6ul; arg1 = 7ul; number_valid = false };
+    right0 = { slice.third with id = 6ul; number = I.int_to_t 3 };
+    right1 = { slice.third with id = 7ul; op = 91ul; arity = 1ul; parameters = 0ul;
+                               arg0 = slice.left.id; number_valid = false } }
+
+let lemma_length_bounds () : Lemma True =
+  assert_norm ((B.reduce scaled).kind = 309ul);
+  let commuted = { scaled with right0 = scaled.right1; right1 = scaled.right0;
+                   right = { scaled.right with arg0 = 7ul; arg1 = 6ul } } in
+  assert_norm ((B.reduce commuted).kind = 309ul);
+  let direct = { slice with right = { scaled.right1 with id = slice.right.id } } in
+  assert_norm ((B.reduce direct).kind = 309ul);
+  assert_norm ((B.reduce { direct with source = { direct.source with op = 101ul; arity = 2ul } }).kind = 309ul);
+  assert_norm ((B.reduce { scaled with source = { scaled.source with op = 101ul; arity = 2ul } }).kind = 309ul);
+  assert_norm ((B.reduce { scaled with right0 = { scaled.right0 with number = I.zero } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right0 = { scaled.right0 with number = I.int_to_t (-1) } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right0 = { scaled.right0 with number_valid = false } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right1 = { scaled.right1 with arg0 = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right = { scaled.right with arg1 = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right = { scaled.right with parameters = 1ul } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right1 = { scaled.right1 with sort_tag = 2ul } }).kind = 0ul);
+  assert_norm ((B.reduce { scaled with right1 = { scaled.right1 with width = 8ul } }).kind = 0ul);
+  assert_norm ((B.reduce { direct with right = { direct.right with arg0 = 8ul } }).kind = 0ul);
+  assert_norm (not (B.checked scaled { (B.reduce scaled) with kind = 1ul; result = scaled.left.id }))

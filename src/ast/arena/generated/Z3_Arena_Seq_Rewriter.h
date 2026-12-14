@@ -14,6 +14,7 @@ extern "C" {
 typedef struct Z3_Arena_Protocol_node_s Z3_Arena_Protocol_node;
 typedef struct Z3_Arena_Protocol_request_s Z3_Arena_Protocol_request;
 typedef struct Z3_Arena_Protocol_plan_s Z3_Arena_Protocol_plan;
+typedef struct FStar_Pervasives_Native_option__int32_s FStar_Pervasives_Native_option__int32;
 
 struct Z3_Arena_Protocol_node_s {
   uint32_t id;
@@ -65,6 +66,16 @@ struct Z3_Arena_Protocol_plan_s {
   uint32_t width;
   uint32_t high;
   uint32_t low;
+};
+enum FStar_Pervasives_Native_option__int32_tags {
+  FSTAR_PERVASIVES_NATIVE_NONE__INT32,
+  FSTAR_PERVASIVES_NATIVE_SOME__INT32
+};
+struct FStar_Pervasives_Native_option__int32_s {
+  enum FStar_Pervasives_Native_option__int32_tags tag;
+  union {
+    int32_t Some;
+  } val;
 };
 
 Z3_Arena_Protocol_plan Z3_Arena_Seq_Rewriter_reduce(Z3_Arena_Protocol_request p);

@@ -61,6 +61,8 @@ symbolic arithmetic producer ticks without changing the tested checker.
     - [Seq-9: scalar-result checking and extraction containment](#seq-9-scalar-result-checking-and-extraction-containment)
     - [Seq-10: concat-aware predicates and certified leading containment](#seq-10-concat-aware-predicates-and-certified-leading-containment)
     - [Seq-11: length-aware traversal and certified outer extracts](#seq-11-length-aware-traversal-and-certified-outer-extracts)
+    - [Seq-12: clipped windows and length bounds](#seq-12-clipped-windows-and-length-bounds)
+    - [Seq-13: literal content and bounded ground evaluation](#seq-13-literal-content-and-bounded-ground-evaluation)
     - [F* compilation checkpoint](#f-compilation-checkpoint)
     - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
@@ -208,6 +210,7 @@ decomposition rather than larger SMT limits.
 
 Measured 2026-12-14T18:52:13.710787+00:00 against base revision `92834874858b200aee8c851b4a04bb6d58f691cc` and the source/binary hashes in `arena_unit_tests\results.json`.
 Measured 2026-12-14T18:25:44.405513+00:00 against base revision `6ed6a385956fb24818965e5b5033db739b6d7f9a` and the source/binary hashes in `arena_unit_tests\results.json`.
+Measured 2026-12-14T18:44:37.674794+00:00 against base revision `14e213e999fe7dd3d5c9469ffcb7643484111e07` and the source/binary hashes in `arena_unit_tests\results.json`.
 
 Each matrix row has a named `test_rNNNN` in `arena_unit_tests\test_rules.py`. The fixtures cover one representative guarded instance per row, not all branches. Native extraction checks the independently specified target (separately normalized unless an exact retained form is required), native proof structure, and the actual source/result conclusion. Targets allow alpha-renaming and, outside exact mode, associative/commutative ordering. Original native proofs and transported proof fixtures are saved under `build\arena_unit_tests\native`.
 
@@ -251,6 +254,23 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 15.575 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.659 |
 | **Total** | 1145 | 1141 | 1141 | 519 | 622 | 4 | 202.475 |
+**Timing:** milliseconds are medians of 5 warmed calls, including fixture construction, Pulse traversal, semantic leaf checks, and Python ctypes overhead; F* verification and C compilation are excluded. This is checker execution latency, not end-to-end solver time or a performance threshold. The generated fixture/control/adapter verification took 254.90 s; dependency verification took 421.39 s. Runtime: `Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.39`; compiler: `x86_64-linux-gnu-gcc-15 (Ubuntu 15.2.0-14ubuntu1~24~ppa1) 15.2.0`. F*: `F* 2026.12.06`; SMT: `Z3 version 5.5.0 - 64 bit - build hashcode 14e213e999fe7dd3d5c9469ffcb7643484111e07`. Verification uses strict warnings and an SMT resource-limit factor of 16, without admitting modules or disabling proof obligations.
+
+| Theory | Rows | Native matches | Proofs replayed | ACCEPT | PARTIAL | No replay | Sum ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Basic / Boolean rewrites | 64 | 64 | 64 | 58 | 6 | 0 | 8.818 |
+| Arithmetic / polynomial rewrites | 222 | 221 | 221 | 120 | 101 | 1 | 41.635 |
+| Bit-vector rewrites | 262 | 259 | 259 | 235 | 24 | 3 | 14.632 |
+| Arrays and array-backed sets | 33 | 33 | 33 | 1 | 32 | 0 | 9.713 |
+| Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 115 | 303 | 0 | 119.754 |
+| Floating point and rounding modes | 44 | 44 | 44 | 0 | 44 | 0 | 9.004 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 14 | 20 | 0 | 6.803 |
+| Finite fields | 14 | 14 | 14 | 11 | 3 | 0 | 0.992 |
+| Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 0 | 21 | 0 | 8.785 |
+| Datatypes | 11 | 11 | 11 | 0 | 11 | 0 | 2.171 |
+| Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 16.603 |
+| Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 3.049 |
+| **Total** | 1145 | 1141 | 1141 | 554 | 587 | 4 | 241.959 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -262,6 +282,7 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 1173 controls are executed by the generated Pulse entry point and by the Python unit suite.
 **Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 1041 controls are executed by the generated Pulse entry point and by the Python unit suite.
+**Replay controls:** disconnected transitivity, missing congruence premises, and a wrong advertised root must REJECT. The invalid rewrite leaves `true = false`, XOR of distinct bit addresses equaling zero, and complement commuting with zero extension must remain PARTIAL, never ACCEPT, as must distributing a nonzero-offset extract over addition while losing lower carry bits, discarding required high-bit precision, discarding narrow-word overflow, using an incorrect repeat period, truncating a repeated word above bit 64, reversing rotation direction, using an incorrect rotation modulus, truncating a wide rotation count, replacing arithmetic sign fill by zero fill, wrapping a shift count modulo the width, truncating a wide shift count, changing a conditional guard, swapping conditional branches, truncating a conditional branch above bit 64, truncating a guard's bit index, inverting sign or equality guards, accepting malformed bit predicates, reversing packed bit order, selecting the wrong packed bit, dropping bit 64, confusing Boolean connectors, dropping n-ary OR operands, or accepting malformed connectors. Valid extract/complement, low-extract/addition, repeat-expansion, constant-rotation expansion, wide-count rotation, arithmetic-shift expansion, and wide-count arithmetic-shift saturation, conditional-extract distribution, and wide conditional projection, one-bit equality projection, sign-controlled arithmetic fill, Boolean bit-predicate equality, wide guard projection, opaque-guard budget fallback, packed-word concatenation and bit selection, and canonical Boolean connector projections must ACCEPT. Odd-coefficient equalities, wide product commutativity, total division by zero, and predecessor remainder must ACCEPT; even-coefficient cancellation, wrong constants/divisors, and wrong endpoint truth values must remain PARTIAL. All 1143 controls are executed by the generated Pulse entry point and by the Python unit suite.
 
 Reproduce after building `test-z3` with CMake (replace the F*/SMT/cache paths with your local toolchain; the cache is populated by verified dependencies):
 
@@ -374,6 +395,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | finite-set-fs2-10 | 235 | 0 | 0 | 24 | 537 | 0 | 0 | 135 (+0/-0) | 245 (+3/-0) | 1 (+0/-0) | 53 (+7/-0) |
 | arithmetic-signed-remainder-completion | 235 | 0 | 0 | 24 | 518 | 3 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
 | arithmetic-indexed-divisibility | 235 | 0 | 0 | 24 | 519 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+0/-0) |
+| Seq-12: 10 ACCEPTs + 4 certified schemas | 235 | 0 | 0 | 24 | 543 | 10 | 0 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 36 (+1/-0) |
+| Seq-13: 11 ACCEPTs + 6 certified schemas | 235 | 0 | 0 | 24 | 554 | 11 | 0 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 37 (+1/-0) |
 
 ###### Arithmetic certification by round
 
@@ -472,6 +495,8 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | finite-set-fs2-10 | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-signed-remainder-completion | 127 | 3 | 0 | 94 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-indexed-divisibility | 128 | 1 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-12: 10 ACCEPTs + 4 certified schemas | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| Seq-13: 11 ACCEPTs + 6 certified schemas | 120 | 0 | 0 | 101 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -1321,13 +1346,13 @@ or generated-producer coverage. Signed comparisons are not handled by this path.
 | Unsigned `MIN<=x` or `x<=MAX` gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 82.191 | SUCCESS | 169.165 | N/A | — |
 | Signed `MIN<=x` or `x<=MAX` gives true | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | FAILURE | 80.237 | SUCCESS | 161.282 | N/A | — |
 | Unsigned `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | FAILURE | 82.119 | SUCCESS | 154.438 | N/A | — |
-| Signed `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | FAILURE | 86.997 | SUCCESS | 157.537 | N/A | — |
-| Unsigned endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 94.539 | SUCCESS | 161.157 | N/A | — |
+| Signed `x<MIN` or `MAX<x` gives false | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 86.997 | SUCCESS | 157.537 | N/A | — |
+| Unsigned endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 94.539 | SUCCESS | 161.157 | N/A | — |
 | Signed endpoint comparison `x<=MIN` or `MAX<=x` becomes equality | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 81.688 | SUCCESS | 174.642 | N/A | — |
-| Unsigned strict comparison normalizes to negated reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.374 | SUCCESS | 161.873 | N/A | — |
-| Signed strict comparison normalizes to negated reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 80.567 | SUCCESS | 156.965 | N/A | — |
+| Unsigned strict comparison normalizes to negated reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 84.374 | SUCCESS | 161.873 | N/A | — |
+| Signed strict comparison normalizes to negated reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 80.567 | SUCCESS | 156.965 | N/A | — |
 | UGE normalizes to reversed ULE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 83.207 | SUCCESS | 160.521 | N/A | — |
-| SGE normalizes to reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 81.826 | SUCCESS | 157.460 | N/A | — |
+| SGE normalizes to reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 81.826 | SUCCESS | 157.460 | N/A | — |
 | General numeral signed/unsigned comparison evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | SUCCESS | 83.681 | SUCCESS | 164.233 | N/A | — |
 | SLE of equally zero-prefixed binary concats becomes ULE of equal-width suffixes | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | FAILURE | 87.687 | SUCCESS | 160.994 | N/A | — |
 | Signed `(x−srem_i(x,c1))<=c2` becomes `x<=c1+c2−1`, in the recognized ADD/MUL form, with signed `c1>0`, `c2>0`, `c2 mod c1=0`, and `c1+c2−1<2^(w−1)` | ✓ | — | — | — | PARTIAL 1; 0.271 | N/A | — | N/A | — | N/A | — |
@@ -1431,7 +1456,7 @@ The historical catalog below excludes in-range nonzero ASHR; the current produce
 |---|---|---|---|---|---:|---|---:|---|---:|---|---:|
 | BIT0/BIT1 constructors become width-one numerals | ✓ | — | — | ✓ | ACCEPT 0; 0.002 | SUCCESS | 74.608 | SUCCESS | 101.140 | N/A | — |
 | Numeral `bit_i` evaluates, with a valid index | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.005 | SUCCESS | 81.632 | SUCCESS | 154.162 | N/A | — |
-| `bit_i(mkbv(bs))=bs[i]`, LSB-first | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.071 | FAILURE | 85.602 | SUCCESS | 364.068 | N/A | — |
+| `bit_i(mkbv(bs))=bs[i]`, LSB-first | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.074 | FAILURE | 85.602 | SUCCESS | 364.068 | N/A | — |
 | `bit_i(extract(h,l,x))=bit_(i+l)(x)` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 90.997 | SUCCESS | 167.250 | N/A | — |
 | `bit_i(~x)=not(bit_i(x))` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 87.205 | SUCCESS | 192.060 | N/A | — |
 | Bit selection from concat chooses the containing child and adjusts the index | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 93.043 | SUCCESS | 165.866 | N/A | — |
@@ -1510,7 +1535,7 @@ These rows cover regular and internal total forms where stated. Regular forms us
 | Unsigned quotient by `2^k`, `0<k<w`, becomes logical right shift or its concat decomposition | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | FAILURE | 85.510 | SUCCESS | 160.449 | N/A | — |
 | Unsigned remainder by `2^k`, `0<k<w`, keeps the low bits using zero-prefix extraction or mask `2^k−1` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.031 | UNSUPPORTED | — | SUCCESS | 174.549 | N/A | — |
 | Unsigned total quotient by zero gives `ALL` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.005 | FAILURE | 90.378 | SUCCESS | 161.932 | N/A | — |
-| Signed total quotient by zero gives `ite(sign(x),1,ALL)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | FAILURE | 84.881 | SUCCESS | 165.742 | N/A | — |
+| Signed total quotient by zero gives `ite(sign(x),1,ALL)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | FAILURE | 84.881 | SUCCESS | 165.742 | N/A | — |
 | Total remainder/modulo by zero returns the dividend | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.004 | TIMEOUT | — | SUCCESS | 988.638 | N/A | — |
 | Regular zero-divisor operation with `hi_div0=false` becomes its unary div0 function | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.135 | N/A | — | N/A | — | N/A | — |
 | Regular operation with `hi_div0=true` lowers to its internal operation after special cases | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.022 | N/A | — | N/A | — | N/A | — |
@@ -2219,6 +2244,99 @@ General prefix-window reassembly, arbitrary length-bound analysis, literal
 transport, typed `nth`/`nth_i`, and unconstrained `nth_u` remain separate gaps.
 The proved binary traversal patterns do not certify those algorithms.
 
+#### Seq-12: clipped windows and length bounds
+
+The full source-matching replay ACCEPTs **ten new Seq/regex rows**:
+r0590, r0609, r0612, r0618, r0622, r0624-r0625, r0631, r0633 and r0643.
+Coverage increases **94 -> 104/418**; whole-matrix coverage is
+**543 ACCEPT / 598 PARTIAL / 4 unsupported**. No prior ACCEPT is lost and no
+pending count increases against published Seq-11 `aa12b9361`.
+The focused preflight discharges all **25 original native rewrite leaves**.
+`Z3.Seq.WindowDispatch` proves clipped numeric window
+composition, prefix-window access, leading-unit clipping, prefix reassembly,
+shared offset/count skipping and nonpositive length arithmetic from primitive
+list/integer meanings. The scalar extension preserves both the existing
+one-level length endpoint and the flattened-concat endpoint. Requested-prefix
+bounds do not imply source bounds: the access proof explicitly handles
+truncated/empty sources. No equation constrains `nth_u`.
+
+The producer adds four guarded schemas, increasing **69 -> 73 schemas**:
+
+| Rewrite | Guard and scope |
+|---|---|
+| `extract(s,len(s),n) = empty` | Arbitrary source and signed requested count |
+| `at(s,len(s)) = empty` | Arbitrary source |
+| `extract(s,c*len(s),n) = empty` | Positive representable Int32 numeral `c`, either binary operand order |
+| `at(s,c*len(s)) = empty` | Same coefficient/operand guard |
+
+The packet ABI is unchanged. Faithfulness uses only primitive numeral,
+length and multiplication meanings, never an assumed out-of-bounds result.
+Row r0612 gains **partial** producer coverage: arbitrary flattened products
+and arbitrary-precision coefficients are not covered. The real full generator,
+native adapter tests and all **76** exact-byte provenance entries pass; **72**
+entries are unchanged, and the changed entries are Bounds' interface,
+implementation/tests and the generated sequence C file. The direct suite checks
+**366** Seq/regex applications and **132** fallback controls; all three affected
+native suites and the SMT/Python/help smoke checks pass.
+
+The complete **42-source** window/producer test closure, **279-source**
+production closure and all **32 fixtures** pass strict verification.
+All **1,093 compiled controls** pass, including **32 positive/24 negative**
+new window controls and regressions preserving both length endpoints.
+The Linux artifact/runtime audit passes **2,256 tests**; deferred progress
+snapshot tests run after refreshing the measured history. External columns
+and frozen historical entries remain unchanged. The SVG/GIF/HTML milestone
+labels explicitly show both the **ten ACCEPTs and four producer schemas**;
+row r0612 gains a partial-producer marker, not a full producer tick.
+
+New proof helpers reduce measured numeric-composition and shared-offset checks
+from approximately 4.3s/7.2s to 0.4s/0.3s, and prefix reassembly from 7.1s to
+1.4s, without relaxed budgets or altered NBE settings. These are local proof
+check timings, not solver-performance measurements. Publication targets
+`arena4`; the existing arena-only Pages publisher is not an arena4 deployment.
+
+#### Seq-13: literal content and bounded ground evaluation
+
+The complete source-matching campaign adds **eleven Seq/regex ACCEPT rows**:
+r0582-r0583, r0592, r0602, r0606, r0610, r0616-r0617, r0637, r0642
+and r0792. Coverage increases **104 -> 115/418**; whole-matrix coverage is
+**554 ACCEPT / 587 PARTIAL / 4 unsupported**. No prior ACCEPTs are lost and
+no pending counts increase across all 1,145 rows against Seq-12 `14e213e99`.
+The focused preflight validates all eleven native leaves for the ten target
+rows; full replay additionally closes concrete-string equality (r0792).
+`Z3.Seq.GroundDispatch` uses exact Z3 character code points,
+canonical character expressions and primitive list meanings, not assumed
+rewrite equations. Its bounded evaluator handles literal/unit conversion,
+concat, numeral power, extraction, `at` and exact length. Expansion is limited
+to 512 elements and depth 16; unknown sequence pieces retain fallback.
+Literal coalescing among unknown concat pieces (r0587) remains pending.
+
+All 26 positive and 24 negative classifier controls pass, including the
+0/196607 character boundaries, non-BMP characters, invalid metadata,
+wrong targets, open terms and expansion limits. The complete 37-source
+ground/producer proof closure passes with eight workers. The full campaign
+verifies **281 production sources**, **33 fixtures** and **1,143 compiled
+controls**; **2,306 artifact/runtime tests** pass. Certified producers add
+**six guarded schemas**, increasing **73 -> 79**: four binary empty/unit
+concat-length signatures and numeral powers of
+empty/unit sequences, preserving the packet ABI and signed-Int32 exponent
+limits. This is only partial producer coverage for r0592: general literal
+contents, nested compact pieces and arbitrary-precision exponents are not
+reflected by the fixed producer packet. Seq producer matrix coverage is
+**37 full / 22 partial** rows. Real regeneration and all **76** provenance
+entries pass; **71** hashes remain unchanged. Three affected native suites
+pass, including **422** Seq/regex applications and **144** fallback controls.
+Native extraction retains 1,141 passing cases and four unsupported inputs.
+
+The producer controls retain all 87 propositions and eleven theorem names.
+Closed Boolean computations avoid expanding every reducer branch over
+abstract local request variables during `assert_norm`: the longest control
+proof is 1.3 seconds, without admissions, increased limits or NBE changes.
+The SVG/GIF/HTML milestone labels show both **eleven ACCEPTs and six producer
+schemas**, retaining all frozen historical frames and external-result columns.
+Progress-snapshot tests run after refreshing the measured history. Publication
+targets `arena4`; the arena-only Pages publisher is not dispatched.
+
 #### F* compilation checkpoint
 
 The BV-only Pulse facade `Z3.Checker.BvRewrite` preserves the existing
@@ -2322,7 +2440,7 @@ Evidence: **L:431-930; A:10-101,284-305**.
 | Length of concat becomes sum of operand lengths | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.016 | N/A | — | N/A | — | N/A | — |
 | Collect literal/empty/unit length contributions after concat distribution | ✓ | ✓ | — | — | PARTIAL 1; 0.304 | N/A | — | N/A | — | N/A | — |
 | Sequence ITE with equal exact branch lengths contributes that exact length | ✓ | — | — | — | PARTIAL 1; 0.232 | N/A | — | N/A | — | N/A | — |
-| Compute compact ground length through concats and numeral sequence powers | ✓ | — | — | — | PARTIAL 1; 0.150 | N/A | — | N/A | — | N/A | — |
+| Compute compact ground length through concats and numeral sequence powers | ✓ | — | partial | — | PARTIAL 1; 0.150 | N/A | — | N/A | — | N/A | — |
 | `len(replace(s,p,q)) = len(s)` when `eq_length(p,q)` proves equal exact lengths | ✓ | — | — | — | PARTIAL 1; 0.155 | N/A | — | N/A | — | N/A | — |
 | `len(map(f,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.142 | N/A | — | N/A | — | N/A | — |
 | `len(mapi(f,i,s)) = len(s)` | ✓ | — | — | — | PARTIAL 1; 0.151 | N/A | — | N/A | — | N/A | — |
@@ -2353,7 +2471,7 @@ Evidence: **L:1132-1474; A:307-325**. Compact ground slicing has work/depth guar
 | Length expression classified negative by `sign_is_determined` gives `ε` | ✓ | — | — | — | PARTIAL 1; 0.220 | N/A | — | N/A | — | N/A | — |
 | Numeral offset at or beyond concrete-string length gives `ε` | ✓ | ✓ | — | — | PARTIAL 1; 0.103 | N/A | — | N/A | — | N/A | — |
 | Numeral offset at or beyond computed upper length bound gives `ε` | ✓ | ✓ | partial | — | PARTIAL 1; 0.357 | N/A | — | N/A | — | N/A | — |
-| Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
+| Product offset contains `len(source)` and every other flattened factor is numeral at least one: result `ε` | ✓ | — | partial | — | PARTIAL 1; 0.116 | N/A | — | N/A | — | N/A | — |
 | `extract(s,i,1)` becomes retained `at(s,i)` form | ✓ | — | — | ✓ | ACCEPT 0; 0.012 | N/A | — | N/A | — | N/A | — |
 | `extract(s,0,len(s)) = s` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | `extract(unit(x),0,n) = unit(x)`, positive numeral `n` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.010 | N/A | — | N/A | — | N/A | — |
@@ -2392,7 +2510,7 @@ before its general empty-source case.
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
 | Numeral `at(literal,i)` selects singleton or empty outside bounds | ✓ | ✓ | — | — | PARTIAL 1; 0.105 | N/A | — | N/A | — | N/A | — |
 | `at(ε,i) = ε` when index is accepted by legacy `get_lengths` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.008 | N/A | — | N/A | — | N/A | — |
-| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | N/A | — | N/A | — | N/A | — |
+| `at(ε,i) = ε` even when index is not accepted by legacy `get_lengths` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | N/A | — | N/A | — | N/A | — |
 | `at(s,i) = ε`, negative numeral `i` | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.008 | N/A | — | N/A | — | N/A | — |
 | `at(unit(x),0) = unit(x)` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | Numeral `at` on compact ground concat/power becomes ground slice | ✓ | — | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — | N/A | — |

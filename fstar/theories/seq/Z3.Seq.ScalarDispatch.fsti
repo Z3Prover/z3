@@ -21,6 +21,10 @@ let length (x:expr) =
 let sum (xs:list expr) =
   let tag = match xs with [_; _] -> op_plus | _ -> op_arith_add in
   App (S.decl tag "+" (L.map (fun _ -> S.int_sort) xs) S.int_sort) xs
+let negate (x:expr) =
+  App (S.decl op_arith_sub "-" [S.int_sort] S.int_sort) [x]
+let subtract (x y:expr) =
+  App (S.decl op_arith_sub "-" [S.int_sort; S.int_sort] S.int_sort) [x; y]
 let truth (b:bool) =
   App (S.decl (if b then op_true else op_false) (if b then "true" else "false") [] bool_sort) []
 let equal (x y:expr) =
@@ -36,6 +40,8 @@ type integer_shape =
   | Length : expr -> integer_shape
   | Sum : list expr -> integer_shape
   | Product : expr -> expr -> integer_shape
+  | Negate : expr -> integer_shape
+  | Difference : expr -> expr -> integer_shape
   | IntegerOther
 
 let integer_view (e:expr) : integer_shape =
@@ -46,9 +52,13 @@ let integer_view (e:expr) : integer_shape =
     else if e = sum xs &&
        S.same_sorts S.int_sort xs then Sum xs
     else (match xs with
+      | [x] ->
+        if get_sort x = S.int_sort && e = negate x then Negate x else IntegerOther
       | [x; y] ->
         if get_sort x = S.int_sort && get_sort y = S.int_sort &&
-           e = S.multiply_expr x y then Product x y else IntegerOther
+           e = S.multiply_expr x y then Product x y
+        else if get_sort x = S.int_sort && get_sort y = S.int_sort &&
+                e = subtract x y then Difference x y else IntegerOther
       | _ -> IntegerOther)
   | _ -> IntegerOther
 
@@ -86,6 +96,14 @@ let rewrite_integer (e:expr) : option expr =
      | _ -> None)
   | _ -> None
 
+let rewrite_flattened_length (e:expr) : option expr =
+  match integer_view e with
+  | Length x ->
+    (match S.view x with
+     | S.Concat xs -> Some (sum (L.map length (S.flatten 512 xs)))
+     | _ -> None)
+  | _ -> None
+
 let rewrite_boolean (e:expr) : option expr =
   match boolean_view e with
   | Contains x y ->
@@ -102,12 +120,16 @@ let rewrite_boolean (e:expr) : option expr =
 let rewrite (e:expr) =
   if get_sort e = S.int_sort then rewrite_integer e
   else if get_sort e = bool_sort then rewrite_boolean e else None
+let base_check (x y:expr) =
+  rewrite x = Some y || rewrite y = Some x ||
+  (Some? (rewrite x) && rewrite x = rewrite y)
 let check (x y:expr) =
   Some? (expression_budget 512 x) && Some? (expression_budget 512 y) &&
   D.scoped [] x && D.scoped [] y && get_sort x = get_sort y &&
   (get_sort x = S.int_sort || get_sort x = bool_sort) &&
-  (rewrite x = Some y || rewrite y = Some x ||
-   (Some? (rewrite x) && rewrite x = rewrite y))
+  (base_check x y || rewrite_flattened_length x = Some y ||
+   rewrite_flattened_length y = Some x ||
+   (Some? (rewrite_flattened_length x) && rewrite_flattened_length x = rewrite_flattened_length y))
 
 let rec sum_values (integer:expr -> GTot int) (xs:list expr) : GTot int =
   match xs with [] -> 0 | x :: rest -> integer x + sum_values integer rest
@@ -120,6 +142,8 @@ let integer_meaning (#a:Type) (v:expr -> GTot (Q.seq a))
      | Length x -> Q.len (v x)
      | Sum xs -> sum_values integer xs
      | Product x y -> integer x * integer y
+     | Negate x -> - (integer x)
+     | Difference x y -> integer x - integer y
      | IntegerOther -> integer e)
 let boolean_meaning (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (boolean:expr -> GTot bool) (e:expr) : GTot bool =
@@ -141,6 +165,11 @@ val lemma_rewrite_integer (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (e out:expr)
   : Lemma (requires model v element integer boolean /\ rewrite_integer e == Some out)
           (ensures integer e == integer out)
+val lemma_rewrite_flattened_length (#a:eqtype) (v:expr -> GTot (Q.seq a))
+    (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
+    (e out:expr)
+  : Lemma (requires model v element integer boolean /\ rewrite_flattened_length e == Some out)
+          (ensures get_sort e == S.int_sort /\ integer e == integer out)
 val lemma_rewrite_boolean (#a:eqtype) (v:expr -> GTot (Q.seq a))
     (element:expr -> GTot a) (integer:expr -> GTot int) (boolean:expr -> GTot bool)
     (e out:expr)
