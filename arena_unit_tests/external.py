@@ -592,17 +592,23 @@ def report(args):
     validate_results(data, args.output)
     lines = text.splitlines()
     for row in rows:
-        fields = lines[row["line"]].strip("|").split("|")[:6]
+        original_fields = lines[row["line"]].strip("|").split("|")
+        fields = original_fields[:6]
         if len(fields) != 6:
             raise ValueError("Run the existing Pulse campaign before adding external columns")
         for checker in CHECKERS:
             result = cases[row["row"]][checker]
             fields += [" " + result["outcome"] + " ", f' {result["ms"]:.3f} ' if "ms" in result else " — "]
+        fields += original_fields[10:]
         lines[row["line"]] = "|" + "|".join(fields) + "|"
     for i, line in enumerate(lines):
         if line.startswith("| Rule") and "Pulse replay" in line:
-            lines[i] = "|" + "|".join(line.strip("|").split("|")[:6]) + "| " + " | ".join(COLUMNS) + " |"
-            lines[i + 1] = "|" + "|".join(lines[i + 1].strip("|").split("|")[:6]) + "|---|---:|---|---:|"
+            heading = line.strip("|").split("|")
+            separator = lines[i + 1].strip("|").split("|")
+            tail = "|".join(heading[10:]) + "|" if len(heading) > 10 else ""
+            tail_separator = "|".join(separator[10:]) + "|" if len(separator) > 10 else ""
+            lines[i] = "|" + "|".join(heading[:6]) + "| " + " | ".join(COLUMNS) + " |" + tail
+            lines[i + 1] = "|" + "|".join(separator[:6]) + "|---|---:|---|---:|" + tail_separator
     text = "\n".join(lines) + "\n"
     text = run.replace_report_block(text, "arena-external", summary(data))
     run.REPORT.write_text(text, encoding="utf-8", newline="\n")

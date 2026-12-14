@@ -201,6 +201,33 @@ class ExternalAdapters(unittest.TestCase):
         original = "| rule | ✓ | ✓ | — | ✓ | ACCEPT 0; 1.0 |"
         extended = original + " SUCCESS | 1.0 | FAILURE | 2.0 |"
         self.assertEqual(run.matrix_rows(original), run.matrix_rows(extended))
+        self.assertEqual(run.matrix_rows(original),
+                         run.matrix_rows(extended + " SUCCESS | 3.0 |"))
+
+    def test_external_refresh_preserves_in_repository_lean_columns(self):
+        original = ("# Report\n| Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay |"
+                    " Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |\n"
+                    "|---|---|---|---|---|---:|---|---:|---|---:|---|---:|\n"
+                    "| native rule | ✓ | ✓ | — | ✓ | ACCEPT 0; 1.234 | FAILURE | 9.000 |"
+                    " FAILURE | 8.000 | SUCCESS | 4.500 |\n## Integration\nExisting evidence.\n")
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            report = output / "report.md"
+            report.write_text(original, encoding="utf-8")
+            snapshots = output / "snapshots"
+            snapshots.mkdir()
+            (output / "extracted.json").write_text("{}")
+            data = dict(timestamp="test", matrix_sha256=external.identity(run.matrix_rows(original)),
+                        sources_sha256={}, extracted_sha256=run.sha256(output / "extracted.json"),
+                        timeout_seconds=1, tools={}, cases=[dict(row=1, id="r0001",
+                        carcara=dict(outcome="SUCCESS", ms=2), sea=dict(outcome="FAILURE", ms=3))])
+            (output / "external_results.json").write_text(json.dumps(data))
+            with patch.object(run, "REPORT", report), patch.object(run, "HERE", snapshots), \
+                 patch.object(run, "refresh_dashboard"):
+                external.report(SimpleNamespace(output=output))
+            text = report.read_text(encoding="utf-8")
+            self.assertIn("| SUCCESS | 2.000 | FAILURE | 3.000 | SUCCESS | 4.500 |", text)
+            self.assertIn("| Z3 Lean | Z3 Lean ms |", text)
 
     def test_report_columns_and_idempotence(self):
         original = ("# Report\n| Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) |\n"

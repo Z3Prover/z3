@@ -327,7 +327,7 @@ def matrix_rows(text):
         if line.startswith("| ") and ("\u2713" in line or "\u2014" in line):
             fields = line.strip().strip("|").split("|")
             # Measured columns, when present, are not part of the rule identity.
-            if len(fields) not in (5, 6, 10):
+            if len(fields) not in (5, 6, 10, 12):
                 raise ValueError(f"Unexpected matrix shape at line {line_number + 1}")
             rows.append(dict(row=len(rows) + 1, line=line_number, section=section,
                              rule=fields[0].strip(), legacy=fields[1].strip(),
@@ -670,7 +670,7 @@ def update(args):
         fields = original_fields[:5]
         if result["status"] == "PASS" and result.get("pulse") == "ACCEPT":
             fields[4] = " \u2713 "
-        external = "|".join(original_fields[6:]) + "|" if len(original_fields) == 10 else ""
+        external = "|".join(original_fields[6:]) + "|" if len(original_fields) >= 10 else ""
         lines[row["line"]] = "|" + "|".join(fields) + f"| {statistic} |" + external
     first = lines.index("<!-- arena-rule-matrix:start -->") if "<!-- arena-rule-matrix:start -->" in lines else 0
     for i in range(first, rows[-1]["line"]):

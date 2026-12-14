@@ -135,6 +135,7 @@ def organize_document(text):
                         "measured native-proof replay campaign in [Proof progress](#proof-progress)")
     text, measured = remove_block(text, "arena-unit-tests")
     text, external = remove_block(text, "arena-external")
+    text, lean = remove_block(text, "arena-lean")
     text, _ = remove_block(text, "arena-progress")
     text = re.sub(r"<!-- arena-rule-matrix:(?:start|end) -->\n?", "", text)
     found = list(headings(text))
@@ -168,8 +169,11 @@ def organize_document(text):
             block = blocks.pop(MAJOR[key], None)
             if block:
                 parts.append(shift_headings(block, 3))
-        if chapter == "Checker integration and remaining gaps" and external:
-            parts += ["## External proof-checker evidence", shift_headings(external, 3)]
+        if chapter == "Checker integration and remaining gaps" and (external or lean):
+            parts.append("## External proof-checker evidence")
+            for evidence in (external, lean):
+                if evidence:
+                    parts.append(shift_headings(evidence, 3))
     if blocks:
         raise ValueError(f"Unplaced report sections: {list(blocks)}")
     body = "\n\n".join(parts) + "\n"
