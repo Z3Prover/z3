@@ -198,6 +198,9 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         case OP_SEQ_CONTAINS: result.op = 106; break;
         case OP_SEQ_PREFIX: result.op = 107; break;
         case OP_SEQ_SUFFIX: result.op = 108; break;
+        case OP_RE_STAR: result.op = 109; break;
+        case OP_RE_PLUS: result.op = 110; break;
+        case OP_RE_OPTION: result.op = 111; break;
         case OP_STRING_CONST:
             if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
             break;
@@ -303,6 +306,12 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
         result = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 310)
         result = b.mk_basic(OP_EQ, {{plan.operand}, {plan.second}});
+    else if (plan.kind == 311) {
+        auto* sort = b.a.get_sort(source);
+        auto* sequence_sort = to_sort(sort->get_parameter(0).get_ast());
+        auto empty = b.mk(m_seq_family, OP_SEQ_EMPTY, {}, 0, nullptr, sequence_sort);
+        result = b.mk(m_seq_family, OP_SEQ_TO_RE, {empty}, 0, nullptr, sort);
+    }
     else if (plan.kind >= 305 && plan.kind <= 308) {
         auto* sort = b.a.get_sort(source);
         auto complement = [&](node_id n) {

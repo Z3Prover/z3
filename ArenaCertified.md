@@ -1633,6 +1633,54 @@ fixtures pass; pure guard controls reject incompatible sort IDs, wrong singleton
 bodies, altered equality operands, malformed parameters and child links.
 Independent Pulse/external evidence retains its original dates.
 
+Batch **Seq-5** adds **14 producer-certified schemas**, bringing the cumulative
+total to **66**. This counts verified implementations, not independent checker
+ACCEPTs. `Z3.Arena.Seq.Closures` uses full languages and reuses the implementations
+of `Z3.Regex.Semantics` and `Z3.Regex.Rewrites`, guided by `SmartConcat.lean`
+and `SmartStar.lean`. Unlike the arbitrary-`Type` predicate batch, these proofs
+retain the existing regex library's `eqtype` alphabet contract.
+
+| ID | Rewrite | Matrix row | Evidence |
+|---|---|---|---|
+| R24 | Binary regex concat with empty regex is empty, either order | r0827 | F* producer |
+| R25 | Binary regex concat with epsilon returns the other operand, either order | r0828 | F* producer |
+| R26 | Star of star returns the inner star | r0884 | F* producer |
+| R27 | Star of universal regex is universal | r0885 | F* producer |
+| R28 | Star of empty regex is epsilon | r0886 | F* producer |
+| R29 | Star of epsilon is epsilon | r0887 | F* producer |
+| R30 | Plus of empty regex is empty | r0898 | F* producer |
+| R31 | Plus of epsilon is epsilon | r0898 | F* producer |
+| R32 | Plus of star returns that star | r0899 | F* producer |
+| R33 | Plus of universal regex is universal | r0899 | F* producer |
+| R34 | Option of empty regex is epsilon | r0902 | F* producer |
+| R35 | Option of epsilon is epsilon | r0903 | F* producer |
+| R36 | Option of star returns that star | r0904 | F* producer |
+| R37 | Option of universal regex is universal | r0904 | F* producer |
+
+`lemma_sound` proves equivalence of complete languages, including concatenation
+witnesses and finite powers for closure. Checked epsilon views bind the empty
+sequence child and its actual sequence sort; the new epsilon plan constructs
+that sequence before constructing its singleton regex. It does not confuse
+empty language with the language containing the empty word. Nine matrix rows
+gain full producer coverage; the two concat rows remain partial because the
+broader n-ary normalization algorithms are not certified.
+
+**Seq-5 implementation validation:** all **22** local proof sources passed
+dependency-scheduled strict verification in **143.80s**, followed by real
+Custard-C regeneration. The three affected native suites passed; direct tests
+check **322** Seq/regex applications and **92** fallbacks, including both concat
+orders, String/integer sequences, both proof modes and rollback. All **11**
+selected certified closure fixtures match their expected results.
+
+The independent `Z3.Regex.RewriteDispatch` checker recognizes canonical typed
+ASTs, not arena plans or rule labels. Its language-equivalence proof and typed
+reflection theorem require primitive constructor meanings, not assumed rewrite
+equations. The Pulse wrapper traverses the actual extracted proof and checks
+each rewrite leaf. Stable transport tags distinguish interpreted operators
+from opaque lookalikes; only genuine empty string literals are transported as
+empty sequences. Measured independent ACCEPT counts are recorded separately
+below; producer certification never increments them by itself.
+
 #### Certification stages
 
 The next run consists of four bounded batches. Publish each stage only after
@@ -1646,7 +1694,7 @@ and arity domains are covered.
 | Seq-2 | 10 | Complete | Complementary union/intersection, both De Morgan laws, binary difference lowering, and XOR self/empty/full/double-complement/ordered-commutativity laws. Extend the existing pointwise Boolean interpretation; follow `SeqRewriter.lean` and `SmartXor.lean`. |
 | Seq-3 | 12 | Complete | Empty/negative/nonpositive/full-window/unit extraction; empty/negative/unit `at`; valid unit `nth` and `nth_i`. Preserve SMT-LIB boundary semantics using generic list proofs and `StrFuns.lean`. |
 | Seq-4 | 12 | Complete | Membership in empty/full/singleton regexes; empty/reflexive containment, prefix and suffix. Reuse the sequence groundwork and validate sequence/regex element-sort compatibility. |
-| Seq-5 | 14 | Pending | Empty/epsilon regex concatenation and elementary star/plus/option laws. Use full language semantics, not pointwise Boolean substitution; reuse the existing F* regex semantic lemmas with `SmartConcat.lean` and `SmartStar.lean` as guidance. |
+| Seq-5 | 14 | Complete | Empty/epsilon regex concatenation and elementary star/plus/option laws. Full language semantics and implementation-inclusive F* proofs; independent AST checker support is measured separately from producer coverage. |
 
 Each stage checks malformed guards and plans, String and non-String sorts,
 proofs enabled/disabled, rollback and deliberate fallback. Verify the changed
@@ -2032,8 +2080,8 @@ the explicitly implemented symmetric operand orders.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
-| Empty regex concatenated with anything gives empty regex | ✓ | ✓ | — | — | PARTIAL 1; 0.093 | N/A | — | N/A | — |
-| Remove epsilon-regex concat factor | ✓ | ✓ | — | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
+| Empty regex concatenated with anything gives empty regex | ✓ | ✓ | partial | — | PARTIAL 1; 0.093 | N/A | — | N/A | — |
+| Remove epsilon-regex concat factor | ✓ | ✓ | partial | — | PARTIAL 1; 0.085 | N/A | — | N/A | — |
 | Unary regex concat gives argument | ✓ | ✓ | — | — | PARTIAL 1; 0.074 | N/A | — | N/A | — |
 | `T(s)·T(t) = T(s++t)` | ✓ | ✓ | — | — | PARTIAL 1; 0.106 | N/A | — | N/A | — |
 | Both factors are ITE trees with singleton leaves: singleton regex of concatenated lifted sequence expressions | ✓ | — | — | — | PARTIAL 1; 0.390 | N/A | — | N/A | — |
@@ -2114,10 +2162,10 @@ standalone `star(plus(R))`.
 
 | Rule | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|
-| Star of star gives inner star | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
-| Star of universal regex gives universal regex | ✓ | ✓ | — | — | PARTIAL 1; 0.077 | N/A | — | N/A | — |
-| Star of empty regex gives epsilon regex | ✓ | ✓ | — | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |
-| Star of epsilon regex gives epsilon regex | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
+| Star of star gives inner star | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.086 | N/A | — | N/A | — |
+| Star of universal regex gives universal regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.077 | N/A | — | N/A | — |
+| Star of empty regex gives epsilon regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |
+| Star of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.082 | N/A | — | N/A | — |
 | Star of all-character regex gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.074 | N/A | — | N/A | — |
 | Star of plus gives star of body, including all-character specialization | ✓ | — | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
 | Outer star of union with exposed starred arm removes that arm's star | ✓ | ✓ | — | — | PARTIAL 1; 0.116 | N/A | — | N/A | — |
@@ -2128,13 +2176,13 @@ standalone `star(plus(R))`.
 | Star of `Σ*·R` gives `E` union `Σ*·R` | ✓ | — | — | — | PARTIAL 1; 0.112 | N/A | — | N/A | — |
 | Star of ITE whose branches are all-character/universal gives universal regex | ✓ | — | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — |
 | Other star of regex ITE gives ITE of branch stars | ✓ | — | — | — | PARTIAL 1; 0.181 | N/A | — | N/A | — |
-| Plus of empty/epsilon regex gives operand | ✓ | ✓ | — | — | PARTIAL 1; 0.074 | N/A | — | N/A | — |
-| Plus of star/universal regex gives operand | ✓ | ✓ | — | — | PARTIAL 1; 0.083 | N/A | — | N/A | — |
+| Plus of empty/epsilon regex gives operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.074 | N/A | — | N/A | — |
+| Plus of star/universal regex gives operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.083 | N/A | — | N/A | — |
 | Plus of plus gives inner plus | ✓ | — | — | — | PARTIAL 1; 0.090 | N/A | — | N/A | — |
 | Other plus, excluding canonical all-character plus, gives body concatenated with star | ✓ | — | — | — | PARTIAL 1; 0.092 | N/A | — | N/A | — |
-| Option of empty regex gives epsilon regex | ✓ | ✓ | — | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |
-| Option of epsilon regex gives epsilon regex | ✓ | ✓ | — | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
-| Option of star/universal regex gives operand | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
+| Option of empty regex gives epsilon regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |
+| Option of epsilon regex gives epsilon regex | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.081 | N/A | — | N/A | — |
+| Option of star/universal regex gives operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.084 | N/A | — | N/A | — |
 | General option gives normalized union with epsilon regex | ✓ | — | — | — | PARTIAL 1; 0.091 | N/A | — | N/A | — |
 | Parameterized bounded loop has lower bound above upper bound: empty regex | ✓ | — | — | — | PARTIAL 1; 0.075 | N/A | — | N/A | — |
 | Parameterized loop of empty regex: epsilon for zero lower bound, otherwise empty | ✓ | — | — | — | PARTIAL 1; 0.079 | N/A | — | N/A | — |

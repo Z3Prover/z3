@@ -50,6 +50,16 @@ class ArenaProgress(unittest.TestCase):
         self.assertEqual(progress.node_state(node, data["rounds"][-1], True), ("PARTIAL", "unknown"))
         self.assertEqual(progress.node_state(data["nodes"][1], data["rounds"][-1], True), ("ACCEPT", "full"))
 
+    def test_implementation_and_checker_gains_are_distinct(self):
+        data = self.data()
+        data["rounds"][0].update(producer_certified_rows=[], producer_partial_rows=[2])
+        summary = progress.certification_summary(data, 1)
+        self.assertIn("implementations: 1 (+1/-0) full, 0 (+0/-1) partial", summary)
+        self.assertIn("Checker ACCEPT: 2 (+1/-0)", summary)
+        self.assertIn(summary, progress.render_svg(data))
+        del data["rounds"][0]["producer_certified_rows"]
+        self.assertIn("implementations: unrecorded", progress.certification_summary(data, 0))
+
     def test_arithmetic_history_is_bound_to_measured_rows(self):
         rows, history, results, external = self.data(raw=True)
         rows[2]["section"] = "Arithmetic / polynomial rewrites"

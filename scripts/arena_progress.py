@@ -285,6 +285,23 @@ def label(theory):
     return short if len(short) < 38 else short[:35] + "..."
 
 
+def certification_summary(data, index):
+    entry = data["rounds"][index]
+    previous = data["rounds"][index - 1] if index else {}
+
+    def count(key):
+        rows, old = entry.get(key), previous.get(key)
+        if rows is None:
+            return "unrecorded"
+        if old is None:
+            return str(len(rows))
+        return f"{len(rows)} (+{len(set(rows) - set(old))}/-{len(set(old) - set(rows))})"
+
+    return (f'Certified implementations: {count("producer_certified_rows")} full, '
+            f'{count("producer_partial_rows")} partial | '
+            f'Checker ACCEPT: {count("checked_rows")}')
+
+
 def render_svg(data):
     entry = data["rounds"][-1]
     height = data["height"]
@@ -307,6 +324,8 @@ def render_svg(data):
              'red native mismatch/rejection | gray unknown</text>',
              '<text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | '
              'left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>']
+    parts.append(f'<text x="24" y="158" font-size="14" font-weight="bold" '
+                 f'fill="{COLORS["producer"]}">{escape(certification_summary(data, len(data["rounds"]) - 1))}</text>')
     for group, theory in enumerate(data["theories"]):
         members = [n for n in data["nodes"] if n["theory"] == group]
         count = sum(n["row"] in entry["checked_rows"] for n in members)
@@ -367,9 +386,7 @@ def render_gif(data, path):
                   font=small, fill=COLORS["text"])
         draw.text((24, 128), "Gold diamond/square: certified/partial producer | arcs: Carcara (left), Lean (right); gray = stale/missing",
                   font=small, fill=COLORS["text"])
-        producers = entry.get("producer_certified_rows")
-        producer_label = "not recorded" if producers is None else f"{len(producers)} fully certified rule rows"
-        draw.text((24, 151), "Producer snapshot: " + producer_label, font=small, fill=COLORS["muted"])
+        draw.text((24, 151), certification_summary(data, index), font=small, fill=COLORS["producer"])
         for group, theory in enumerate(data["theories"]):
             members = [n for n in data["nodes"] if n["theory"] == group]
             accepted = sum(n["row"] in entry["checked_rows"] for n in members)
@@ -425,6 +442,7 @@ Gold diamond/square: full/partial producer certification. Historical producer sn
 <label><input id="rings" type="checkbox" checked>Other checkers</label>
 <label><input id="obligations" type="checkbox" checked>Latest pending leaves</label>
 <p id="summary" aria-live="polite"></p>
+<p id="certification" style="color:#fde047;font-size:1.1rem;font-weight:bold" aria-live="polite"></p>
 <main><canvas id="cloud" width="1480" height="1150" aria-label="Theory-clustered rule progress"></canvas>
 <aside id="details">Select or hover a rule for its evidence. Satellites aggregate latest pending leaf occurrences; historical counts are not inferred.
 
@@ -447,6 +465,13 @@ function producer(n,r){return (r.producer_certified_rows||[]).includes(n.row)?"f
 function ring(n,tool){return !n.external_fresh?C.UNKNOWN:n[tool]==="SUCCESS"?C[tool]:n[tool]==="FAILURE"?C.failure:C.UNKNOWN}
 function matches(n){return (theory.value===""||n.theory===Number(theory.value))&&
  (!search.value||String(n.row)===search.value||n.rule.toLowerCase().includes(search.value.toLowerCase()))}
+function certificationSummary(index){
+ const r=D.rounds[index],old=index?D.rounds[index-1]:{};
+ function count(key){const rows=r[key],prior=old[key];
+  if(rows==null)return "unrecorded";if(prior==null)return String(rows.length);
+  return rows.length+" (+"+rows.filter(n=>!prior.includes(n)).length+"/-"+prior.filter(n=>!rows.includes(n)).length+")"}
+ return "Certified implementations: "+count("producer_certified_rows")+" full, "+count("producer_partial_rows")+
+  " partial | Checker ACCEPT: "+count("checked_rows")}
 function draw(){
  const index=Number(slider.value),r=D.rounds[index],latest=index===D.rounds.length-1;
  ctx.fillStyle=C.background;ctx.fillRect(0,0,D.width,D.height);ctx.globalAlpha=1;
@@ -455,6 +480,9 @@ function draw(){
  ctx.font="14px system-ui";ctx.fillText(r.timestamp+" | revision "+r.revision.slice(0,10)+
   (r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:""),24,93);
  ctx.fillText("Gold diamond/square: certified/partial producer. Other-checker rings remain a dated snapshot.",24,122);
+ const certification=certificationSummary(index);
+ document.getElementById("certification").textContent=certification;
+ ctx.fillStyle=C.producer;ctx.font="bold 14px system-ui";ctx.fillText(certification,24,153);
  D.theories.forEach((name,i)=>{const ns=D.nodes.filter(n=>n.theory===i),accepted=ns.filter(n=>r.checked_rows.includes(n.row)).length;
   ctx.fillStyle=C.text;ctx.font="14px system-ui";ctx.fillText(name.length>38?name.slice(0,35)+"...":name,22+i%4*365,190+Math.floor(i/4)*220);
   ctx.fillStyle=C.muted;ctx.font="12px system-ui";ctx.fillText("F* "+accepted+"/"+ns.length+" matching rules checked",22+i%4*365,210+Math.floor(i/4)*220)});

@@ -306,6 +306,29 @@ void tst_arena_certified_expansion() {
             check(sequences, seq.re.mk_in_re(x, all), t);
             check(sequences, seq.re.mk_in_re(x, singleton), member_equality);
             check(sequences, seq.re.mk_in_re(x, r), nullptr);
+            expr_ref epsilon(seq.re.mk_to_re(empty), m);
+            expr_ref star(seq.re.mk_star(r), m);
+            for (bool swap : {false, true}) {
+                check(sequences, seq.re.mk_concat(swap ? r.get() : none.get(),
+                                                 swap ? none.get() : r.get()), none);
+                check(sequences, seq.re.mk_concat(swap ? r.get() : epsilon.get(),
+                                                 swap ? epsilon.get() : r.get()), r);
+            }
+            check(sequences, seq.re.mk_star(star), star);
+            check(sequences, seq.re.mk_star(all), all);
+            check(sequences, seq.re.mk_star(none), epsilon);
+            check(sequences, seq.re.mk_star(epsilon), epsilon);
+            check(sequences, seq.re.mk_plus(none), none);
+            check(sequences, seq.re.mk_plus(epsilon), epsilon);
+            check(sequences, seq.re.mk_plus(star), star);
+            check(sequences, seq.re.mk_plus(all), all);
+            check(sequences, seq.re.mk_opt(none), epsilon);
+            check(sequences, seq.re.mk_opt(epsilon), epsilon);
+            check(sequences, seq.re.mk_opt(star), star);
+            check(sequences, seq.re.mk_opt(all), all);
+            check(sequences, star, nullptr);
+            check(sequences, seq.re.mk_plus(r), nullptr);
+            check(sequences, seq.re.mk_opt(r), nullptr);
             expr_ref complement(seq.re.mk_complement(r), m);
             check(sequences, seq.re.mk_complement(complement), r);
             check(sequences, seq.re.mk_complement(none), all);
