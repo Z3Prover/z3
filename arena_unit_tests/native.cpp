@@ -135,6 +135,8 @@ struct exporter {
             case OP_LE: return 27; case OP_LT: return 28;
             case OP_GE: return 29; case OP_GT: return 30;
             case OP_TO_REAL: return 31; case OP_IDIV: return 33; case OP_MOD: return 34;
+            case OP_TO_INT: return d->get_num_parameters() == 0 ? 35 : 0;
+            case OP_IS_INT: return d->get_num_parameters() == 0 ? 36 : 0;
             default: return 0;
             }
         }
@@ -444,6 +446,33 @@ void test_rotation_parameters() {
 
 }
 
+void test_arithmetic_cast_transport() {
+    ast_manager m(ast_config{PGM_ENABLED});
+    reg_decl_plugins(m);
+    arith_util arith(m);
+    sort* real = arith.mk_real();
+    expr_ref x(m.mk_const("cast-x", real), m);
+    std::ostringstream output;
+    exporter e(m, output);
+    for (auto [kind, expected] : {std::pair{OP_TO_INT, 35u}, std::pair{OP_IS_INT, 36u}}) {
+        expr_ref cast(m.mk_app(arith.get_family_id(), kind, x.get()), m);
+        std::vector<std::string> parameters;
+        if (e.tag(to_app(cast), parameters) != expected || !parameters.empty())
+            throw std::runtime_error("incorrect arithmetic cast transport");
+        auto name = to_app(cast)->get_decl()->get_name();
+        func_decl_ref opaque(m.mk_func_decl(name, real, cast->get_sort()), m);
+        expr_ref counterfeit(m.mk_app(opaque.get(), x.get()), m);
+        if (e.tag(to_app(counterfeit), parameters) != 0)
+            throw std::runtime_error("uninterpreted arithmetic cast acquired a builtin tag");
+        parameter p(1);
+        func_decl_info info(arith.get_family_id(), kind, 1, &p);
+        func_decl_ref parameterized(m.mk_func_decl(name, real, cast->get_sort(), info), m);
+        expr_ref altered(m.mk_app(parameterized.get(), x.get()), m);
+        if (e.tag(to_app(altered), parameters) != 0)
+            throw std::runtime_error("parameterized arithmetic cast acquired a builtin tag");
+    }
+}
+
 void test_bit_predicate_parameters() {
     ast_manager m(ast_config{PGM_ENABLED});
     reg_decl_plugins(m);
@@ -465,6 +494,7 @@ void tst_arena_unit_tests(char** argv, int argc, int& i) {
     if (i + 2 >= argc) throw std::runtime_error("arena_unit_tests needs cases.tsv and output-directory");
     test_rotation_parameters();
     test_bit_predicate_parameters();
+    test_arithmetic_cast_transport();
     std::ifstream input(argv[++i]);
     std::filesystem::path directory(argv[++i]);
     if (!input) throw std::runtime_error("cannot open arena cases");

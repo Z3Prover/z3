@@ -37,13 +37,15 @@ let real_op (op:RL.operation) : TR.theory_op =
   | RL.Calculate o -> TR.Arith TR.real_s o
   | RL.Divide -> TR.Divide
   | RL.ToReal -> TR.ToReal
+  | RL.ToInt -> TR.ToInt
+  | RL.IsInt -> TR.IsInt
   | RL.Compare r -> TR.Compare TR.real_s r
   | RL.Other -> TR.Other
 
 let real_part (op:TR.theory_op) : TR.theory_op =
   match op with
   | TR.Numeral s _ _ | TR.Arith s _ | TR.Compare s _ -> if s = TR.real_s then op else TR.Other
-  | TR.Divide | TR.ToReal -> op
+  | TR.Divide | TR.ToReal | TR.ToInt | TR.IsInt -> op
   | _ -> TR.Other
 
 val lemma_real_sorts (ss:list sort)

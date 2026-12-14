@@ -44,7 +44,7 @@ module Z3.Semantics.Model
    divisor, Int div and mod (the canonical SMT-LIB declarations, with a
    nonzero divisor: Euclidean division, the quotient x / y and the
    remainder x % y of F*, x = y * (x / y) + x % y and 0 <= x % y < |y|),
-   to_real, <= < >= > over Int or Real, select and store at every
+   to_real, floor-valued to_int, is_int, <= < >= > over Int or Real, select and store at every
    datatype-free array sort (any arity, nested), lambda at every
    datatype-free array sort, forall/exists over every sort. Everything else
    is a free choice in `symbols` (uninterpreted symbols, Int abs, Int div
@@ -85,6 +85,7 @@ module LP = FStar.List.Tot.Properties
 module FE = FStar.FunctionalExtensionality
 module ID = FStar.IndefiniteDescription
 module IDV = Z3.Ast.Tags
+module F = Z3.Arith.Real.RewriteFloor
 
 (* ---------------------------------------------------------------------- *)
 (* Carriers                                                                 *)
@@ -294,6 +295,8 @@ type theory_op =
   | IntDiv
   | IntMod
   | ToReal
+  | ToInt
+  | IsInt
   | Compare : sort -> A.relation -> theory_op
   | Select : list sort -> sort -> theory_op
   | Store : list sort -> sort -> theory_op
@@ -321,6 +324,9 @@ let op_typed (sigma:V.signature) (f:func_decl) (op:theory_op) : bool =
     not (V.datatype_sort sigma int_s)
   | ToReal -> f.domain = [int_s] && f.range = real_s && not (V.datatype_sort sigma real_s) &&
               not (V.datatype_sort sigma int_s)
+  | ToInt -> f.domain = [real_s] && f.range = int_s && not (V.datatype_sort sigma real_s) &&
+             not (V.datatype_sort sigma int_s)
+  | IsInt -> f.domain = [real_s] && f.range = bool_sort && not (V.datatype_sort sigma real_s)
   | Compare s r ->
     f.domain = [s; s] && f.range = bool_sort && (s = int_s || s = real_s) &&
     not (V.datatype_sort sigma s) && r <> A.Eq
@@ -380,7 +386,7 @@ let canonical_int_division (f:func_decl) (remainder:bool) : bool =
    arithmetical operator"), so no SMT-LIB/native term is affected: the change
    only narrows the root class on non-SMT input and is no coverage gain.
    Nullary `-` stays Other (operation_of needs an argument). *)
-let numeric (sigma:V.signature) (f:func_decl) : theory_op =
+let numeric (sigma:V.signature) (f:func_decl) : op:theory_op{op_typed sigma f op} =
   let s = f.range in
   if (s = int_s || s = real_s) && not (V.datatype_sort sigma s) && f.domain = [] &&
      Some? (A.numeral (App f [])) then
@@ -399,6 +405,11 @@ let numeric (sigma:V.signature) (f:func_decl) : theory_op =
   else if s = real_s && f.domain = [int_s] && not (V.datatype_sort sigma real_s) &&
           not (V.datatype_sort sigma int_s) then
     (match A.operation_of f (S.dummy_fields f.domain) with Some A.ToReal -> ToReal | _ -> Other)
+  else if f.domain = [real_s] && f.int_params = [] && not (V.datatype_sort sigma real_s) then
+    if s = int_s && not (V.datatype_sort sigma int_s) &&
+       f.decl_name = "to_int" && f.interp = Some op_to_int then ToInt
+    else if s = bool_sort && f.decl_name = "is_int" && f.interp = Some op_is_int then IsInt
+    else Other
   else match f.domain with
   | [a; b] ->
     if a = b && (a = int_s || a = real_s) && f.range = bool_sort && not (V.datatype_sort sigma a) then
@@ -564,6 +575,14 @@ let interpreted (u:uninterpreted) (sch:S.checked_schema)
   | ToReal ->
     (match xs with
      | [x] -> Some (make #u #sigma real_s (of_int (scalar #u #sigma int_s x)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | ToInt ->
+    (match xs with
+     | [x] -> Some (make #u #sigma int_s (F.floor (scalar #u #sigma real_s x)))
+     | _ -> FStar.Pervasives.false_elim ())
+  | IsInt ->
+    (match xs with
+     | [x] -> Some (boolean sch (decide (exists (n:int). scalar #u #sigma real_s x == of_int n)))
      | _ -> FStar.Pervasives.false_elim ())
   | Compare s r ->
     (match xs with

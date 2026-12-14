@@ -18,11 +18,13 @@ enum class verified_rule : unsigned { none, not_not, add_zero, int_lt_round, ext
 class certified_rewrite_builder {
     rewrite_builder& b;
     family_id m_seq_family;
+    family_id m_finite_set_family;
     Z3_Arena_Protocol_node_s view(node_id n) const;
     Z3_Arena_Protocol_request_s describe(node_id source, node_id target) const;
 public:
     explicit certified_rewrite_builder(rewrite_builder& builder):
-        b(builder), m_seq_family(builder.m.get_family_id("seq")) {}
+        b(builder), m_seq_family(builder.m.get_family_id("seq")),
+        m_finite_set_family(builder.m.get_family_id("finite_set")) {}
     Z3_Arena_Protocol_request_s input(node_id source) const;
     Z3_Arena_Protocol_request_s input(node_id source, params_ref const& params) const;
     Z3_Arena_Protocol_request_s input_eq(node_id lhs, node_id rhs, params_ref const& params) const;

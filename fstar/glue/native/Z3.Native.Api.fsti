@@ -21,6 +21,7 @@ type operator =
   | Bvbit0 | Bvbit1 | Bvcomp | Bvredor | Bvredand | Bvcarry | Bvxor3
   | Int2bv | Ubv2int | Sbv2int
   | Opaque
+  | ToInt | IsInt
 
 noeq
 type sort_view =

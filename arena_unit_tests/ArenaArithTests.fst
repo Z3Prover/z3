@@ -13,6 +13,7 @@ module L = FStar.List.Tot
 module P = Z3.Arith.RewritePolynomial
 module R = Z3.Proof.Clause
 module RL = Z3.Arith.Real.Semantics
+module RC = Z3.Arith.Real.RewriteCast
 module S = Z3.Datatype.Signature
 module U = Z3.Proof.Syntax
 
@@ -163,3 +164,63 @@ let lemma_polynomial_coercions () : Lemma True =
   assert_norm (let a, b = coercion_pair 3 in not (P.check a b));
   assert_norm (let r = atom A.real_s "r" in
     not (P.check (App { RL.to_real_decl with domain = [A.real_s] } [r]) r))
+
+let cast_metadata_refusals (f:func_decl) : bool =
+  L.for_all (fun g -> RL.Other? (RL.classify g)) [
+    { f with interp = None };
+    { f with int_params = [1] };
+    { f with decl_name = "opaque-cast" };
+    { f with domain = [BaseSort "Real"] };
+    { f with domain = [A.real_s; A.real_s] };
+    { f with range = A.real_s }
+  ]
+
+let lemma_cast_metadata () : Lemma True =
+  assert_norm (RL.classify RL.to_int_decl == RL.ToInt);
+  assert_norm (RL.classify RL.is_int_decl == RL.IsInt);
+  assert_norm (cast_metadata_refusals RL.to_int_decl);
+  assert_norm (cast_metadata_refusals RL.is_int_decl);
+  assert_norm (RL.Other? (RL.classify { RL.to_int_decl with interp = Some op_is_int }));
+  assert_norm (RL.Other? (RL.classify { RL.is_int_decl with interp = Some op_to_int }))
+
+let cast_pair (variant:nat) : expr & expr =
+  let x, y = atom A.int_s "x", atom A.int_s "y" in
+  let r, q = atom A.real_s "r", atom A.real_s "q" in
+  let tx, ty = RC.to_real x, RC.to_real y in
+  let rational n d = App (RL.real_numeral_decl n d) [] in
+  let is_int e = App RL.is_int_decl [e] in
+  match variant with
+  | 0 -> RC.to_int (rational (-7) 2), num A.int_s (-4)
+  | 1 -> RC.to_int (rational (-7) 2), num A.int_s (-3)
+  | 2 -> RC.to_int tx, x
+  | 3 -> RC.to_int tx, y
+  | 4 -> RC.to_int (mul A.real_s [tx; ty]), mul A.int_s [RC.to_int tx; RC.to_int ty]
+  | 5 -> RC.to_int (mul A.real_s [r; q]), mul A.int_s [RC.to_int r; RC.to_int q]
+  | 6 -> RC.to_int (add A.real_s [tx; r]), add A.int_s [RC.to_int tx; RC.to_int r]
+  | 7 -> RC.to_int (add A.real_s [r; q]), add A.int_s [RC.to_int r; RC.to_int q]
+  | 8 -> is_int (rational 3 2), R.false_expr
+  | 9 -> is_int (rational 3 2), R.true_expr
+  | 10 -> is_int (rational (-4) 2), R.true_expr
+  | 11 -> is_int (mul A.real_s [app A.real_s "-" op_arith_sub [tx]; ty]), R.true_expr
+  | 12 -> is_int r, RC.integrality_definition r
+  | 13 -> is_int r, R.true_expr
+  | 14 -> App { RL.to_int_decl with interp = None } [tx], x
+  | 15 -> App { RL.to_int_decl with int_params = [1] } [tx], x
+  | 16 -> App { RL.is_int_decl with interp = None } [tx], R.true_expr
+  | 17 -> App { RL.is_int_decl with int_params = [1] } [tx], R.true_expr
+  | 18 -> App { RL.to_int_decl with decl_name = "opaque-cast" } [tx], x
+  | 19 ->
+    let fake = BaseSort "Real" in
+    App { RL.is_int_decl with domain = [fake] } [atom fake "r"], R.true_expr
+  | 20 -> App { RL.is_int_decl with decl_name = "opaque-cast" } [tx], R.true_expr
+  | 21 -> RC.to_int (add A.real_s [tx; r]), add A.int_s [x; RC.to_int r]
+  | 22 -> RC.to_int (add A.real_s [tx; r]), add A.int_s [x; num A.int_s 1; RC.to_int r]
+  | _ -> RC.to_int (mul A.real_s [tx; r]), mul A.int_s [RC.to_int tx; RC.to_int r]
+
+let lemma_cast_cases () : Lemma True =
+  assert_norm (L.for_all (fun index ->
+    let a, b = cast_pair index in checked a b)
+    [0; 2; 4; 6; 8; 10; 11; 12; 21]);
+  assert_norm (L.for_all (fun index ->
+    let a, b = cast_pair index in not (checked a b))
+    [1; 3; 5; 7; 9; 13; 14; 15; 16; 17; 18; 19; 20; 22; 23])

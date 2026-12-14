@@ -1,0 +1,23 @@
+/*++
+Copyright (c) 2026 Microsoft Corporation
+
+--*/
+#pragma once
+
+#include "ast/arena/certified_rewriter_plugin.h"
+#include "ast/arena/certified_rewrite_builder.h"
+
+namespace arena {
+
+class certified_finite_set_rewriter : public certified_rewriter_plugin {
+    family_id m_family;
+    certified_rewrite_builder m_builder;
+    rewrite_builder& b;
+public:
+    explicit certified_finite_set_rewriter(rewrite_builder& b, params_ref const& params):
+        certified_rewriter_plugin(params), m_family(b.m.get_family_id("finite_set")), m_builder(b), b(b) {}
+    family_id get_family_id() const override { return m_family; }
+    br_status reduce(node_id n, node_id& result, symbol& rule) override;
+};
+
+}

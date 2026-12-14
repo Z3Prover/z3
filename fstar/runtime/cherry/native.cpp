@@ -141,6 +141,7 @@ static Z3_Native_Api_operator operator_of(Z3_decl_kind kind) {
     OP(DT_ACCESSOR, DATATYPEACCESSOR); OP(SEQ_CONCAT, CONCAT); OP(ADD, ADD); OP(MUL, MUL);
     OP(SUB, SUB); OP(UMINUS, SUB); OP(DIV, DIV); OP(IDIV, IDIV); OP(MOD, MOD);
     OP(LE, LE); OP(LT, LT); OP(GE, GE); OP(GT, GT); OP(TO_REAL, TOREAL);
+    OP(TO_INT, TOINT); OP(IS_INT, ISINT);
     OP(ANUM, RATIONAL); OP(BNUM, BVNUMERAL);
     OP(FF_NUM, FFNUM); OP(FF_ADD, FFADD); OP(FF_MUL, FFMUL); OP(FF_NEG, FFNEG);
     OP(FF_BITSUM, FFBITSUM);
@@ -417,6 +418,9 @@ extern "C" Z3_Native_Api_expression_view Z3_Native_Api_view_expression(Z3_ast as
         auto id = Z3_get_func_decl_id(c, decl);
         auto native_kind = Z3_get_decl_kind(c, decl);
         auto op = operator_of(native_kind);
+        if ((op == Z3_NATIVE_API_TOINT || op == Z3_NATIVE_API_ISINT) &&
+            Z3_get_decl_num_parameters(c, decl) != 0)
+            op = Z3_NATIVE_API_OPAQUE;
         auto range = keep_sort(Z3_get_range(c, decl));
         FStar_Pervasives_Native_option__tuple2_int_int numeral{};
         if (op == Z3_NATIVE_API_RATIONAL || op == Z3_NATIVE_API_BVNUMERAL || op == Z3_NATIVE_API_FFNUM)

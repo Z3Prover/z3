@@ -117,6 +117,12 @@ let check (a b:expr) : bool =
    | Some p, Some q -> P.all_zero (collect (p @ negate q) [])
    | _, _ -> false)
 
+val lemma_normalize (scope:list sort) (rho:expr -> real)
+                    (fuel:nat) (e:expr) (p:polynomial)
+  : Lemma (requires faithful scope rho /\ D.scoped scope e /\
+                    A.numeric_sort (get_sort e) /\ normalize fuel e == Some p)
+          (ensures value p rho == rho e)
+
 val lemma_check (scope:list sort) (rho:expr -> real) (a b:expr)
   : Lemma (requires faithful scope rho /\ D.scoped scope a /\ D.scoped scope b /\ check a b)
           (ensures rho a == rho b)

@@ -1,0 +1,98 @@
+# Closing the remaining arena theory gaps
+
+Baseline: `fc383e092` on `arena`. Follow `.github/copilot-instructions.md`.
+This plan excludes arithmetic, bit-vector, and sequence/regex rewrite rules.
+Their existing semantic dependencies may be reused, but their rewrite engines,
+coverage claims, and historical checker measurements are not this work's targets.
+
+## Inventory and completion criteria
+
+The remaining sections contain 243 report rows: Boolean/basic 64, arrays 33,
+floating point/rounding modes 44, finite sets 34, finite fields 14,
+pseudo-Booleans 21, datatypes 11, finite domains/recursive functions 9, and
+binders/lambdas/DER 13. The five specifically requested groups contain 105 rows.
+Native support, abstract semantic lemmas, certified producer support, and proof
+replay are different claims. None of those five groups currently has a registered
+certified arena producer.
+
+A counted improvement is a newly supported, semantically proved rewrite schema
+on the real arena path, mapped to an existing report row. Do not count plumbing,
+test cases, operand-order variants, formatting, or rejection controls as separate
+improvements. A restricted implementation earns `partial`, not an unrestricted
+certification tick. Retain native fallback for every uncovered case.
+
+Each published milestone must contain at least ten improvements. Build the
+complete batch before expensive validation; use small diagnostic checks only
+when an implementation failure needs investigation. Do not publish a plan-only
+or sub-ten-improvement milestone.
+
+## Ordered milestones
+
+| Milestone | Minimum improvements | Work and proof boundary |
+|---|---:|---|
+| FS-1: structural finite sets and membership | 14 | Rows 1044-1047, 1049-1055, 1057-1059: idempotence, empty identities/annihilation, absorption, difference, subset lowering, empty/singleton membership, and membership through union/intersection/difference. Add a typed certified producer and native adapter; prove pointwise set laws and global subset/extensionality obligations. |
+| A-1: array reads, updates, and maps | 12 | Read-over-write same/distinct/unresolved indices, constant reads, select over ITE/map, overwrite, guarded store reordering, redundant/constant stores, constant maps, and constant-array equality. Preserve expansion/sharing options and exact index-tuple signatures. |
+| DT-1: constructor-aware datatypes | 11 | All eleven datatype rows: canonical recognizers, constructor tests, matching accessors, guarded updates, disjointness and injectivity. Carry checked constructor/accessor signatures; never choose a value for an accessor on the wrong constructor. |
+| FF-1: modular field rewriting | 14 | All fourteen finite-field rows, with explicit supported modulus/width bounds, prime/nonzero-coefficient evidence for inverse-based rewrites, exact modular normalization and occurs-safe orientation. Ring laws alone are not native producer certification. |
+| QR-1: binders and recursive definitions | 22 | The thirteen binder/lambda/DER rows and nine finite-domain/recursive-function rows. Establish capture-avoiding transport, declaration/pattern preservation, substitution composition and termination/resource guards. Combine these groups rather than publish a nine-improvement recursive-function milestone. |
+| FS-2: ranges, sizes, images, and filters | 10 | Rows 1048, 1056, 1060-1066, 1068. Prove interval/cardinality facts and singleton/image/filter behavior; implement native gaps in map/filter distribution without importing unsound image-intersection laws. |
+| FS-3: bounded set equality | 10 | Rows 1067, 1069-1077. Finite normalization, equality and bounded-filter elimination, with explicit domain enumeration, binder independence, projection and extrema guards. |
+| A-2/A-3: remaining array and array-set schemas | 11 / 10 | The remaining 21 array rows: pointwise Boolean maps/set lowering, store-chain equality, as-array/lambda views and nested updates. Use extensional models and checked finite-domain/default conditions; do not double-count binder rows. |
+| PB-1/PB-2: pseudo-Boolean normalization | 11 / 10 | The 21 PB rows: coefficient/bound adjustment, interval decisions, literal extraction, signed normalization, denominator/GCD rounding and residual constraints. Validate coefficient arithmetic and all inequality directions. |
+| FP batches | 11 each | Partition the 44 floating-point/rounding-mode rows into four non-overlapping batches. Preserve NaN, signed zero, infinities, rounding modes and exact format constraints; reuse existing IEEE semantics rather than approximate real arithmetic. |
+| Remaining basic/Boolean batches | At least 10 each | Inventory the unported basic rows after the requested-theory milestones. Batch remaining typed Boolean/ITE/distinct schemas, preserving options and DAG/sharing guards. Combine a final remainder with another unfinished milestone rather than publishing fewer than ten improvements. |
+
+The row IDs above are baseline identities, not permission to overwrite a moving
+report. Resolve rows by their rule labels when merging concurrent progress.
+Keep a ledger of delivered rows and explicit restrictions below.
+
+## Validation and publication budget
+
+1. Use a clean, short-path worktree and private build/extraction/cache outputs.
+   Keep Linux F* toolchains and high-I/O caches on WSL's native filesystem.
+   Reuse known compatible toolchains; do not rebuild or install speculatively.
+2. Verify the selected F* roots and their complete checked implementation closure
+   with `checker_scope` and `verify_checker.py`, using up to four ready workers
+   within the host's CPU/memory budget. Preserve strict warnings and solver pins.
+3. Only after the milestone reaches ten improvements, regenerate affected
+   Custard-C producers through the real generator. Preverify its actual closure
+   into the same cache. Never edit generated C or provenance hashes by hand.
+   A shared protocol/ABI change requires its affected producers and clients.
+   FS-1 uses a private typed transport, leaving the legacy ABI unchanged.
+   Use `build_arena_pilot.py --finite-set-only` for this cone: it verifies the
+   five-source implementation/test closure, checks retained source/artifact
+   hashes, and carries their original tool provenance forward. Never use that
+   mode to hide a shared-protocol or other-producer change.
+4. Build only required native targets incrementally with CMake/Ninja and a bounded
+   multicore budget. Run the changed theory's native suite and focused certified
+   producer tests, including proof-enabled execution, malformed metadata,
+   cross-sort rejection, unsupported-case fallback and rollback. Add public-path
+   coverage for the newly registered family.
+5. Use selected-row native extraction/replay where it covers the change. Do not
+   run `test-z3 /a`, unrelated binding smoke tests, the full Pulse fixture set,
+   all external checkers, or full matrix campaigns for a producer-only milestone.
+6. Update `ArenaCertified.md` with exact supported schemas and measured evidence.
+   Record producer-only progress using `arena_progress.py --producer-round`;
+   retain and label the older native/Pulse replay timestamp. Preserve all
+   Carcara, sea, and repository Lean cells/receipts. Regenerate visuals only
+   when publishing changed progress.
+7. Fetch and merge concurrent `arena` work before pushing without force. Recheck
+   only intersecting dependencies. Do not replay unchanged proofs merely because
+   another milestone changed unrelated fixtures or report measurements.
+8. After every successful push, dispatch `update-coz3-pages.yml` in
+   `Z3Prover/bench`; check its result and downstream Pages deployment. Do not
+   wait for the daily schedule to publish the new progress visuals.
+
+## Execution ledger
+
+| Milestone | State | Evidence |
+|---|---|---|
+| FS-1 | Complete | Fourteen schemas certified and recorded in the report and producer-only round `finite-set-fs1-14`. Private typed transport, three soundness lemmas, and the five-source F* implementation/test closure passed with strict warnings, F* 2026.12.06 and checkout Z3 5.4.2. Real extraction and four incremental-provenance controls passed; retained producers and their ABI are unchanged. Integrated native source `878d94d8c` passed: 144 direct and 144 canonical public applications, 36 unsupported fallbacks, both proof modes; finite_set_rewriter and arena_certified_expansion passed. Historical replay cells are preserved. |
+| Other milestones | Planned | Execute against the latest report and preceding milestone evidence. |
+
+The broader `finite_set` API suite fails its existing size-regression assertion
+at `src\test\finite_set.cpp:420`. The identical failure was reproduced with the
+untouched pre-milestone binary (`ab0de0b6d5fac4ca8ac67ea7a16bd34aaaa6fb58`);
+this batch does not change that test or the finite-set theory solver.
+Native proof checks above validate proof structure and facts; their auxiliary
+semantic conditions are not a fresh Pulse/Lean/external replay claim.

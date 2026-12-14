@@ -15,6 +15,7 @@ module AR = Z3.Arith.Soundness
 module R = Z3.Proof.Clause
 module D = Z3.Ast.Scope
 module L = FStar.List.Tot
+module F = Z3.Arith.Real.RewriteFloor
 
 let lemma_classify_numeral (n:int) (d:pos)
   : Lemma (classify (real_numeral_decl n d) == Numeral n d) = ()
@@ -251,6 +252,42 @@ let lemma_to_real_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_ca
   assert_norm (T.evaluate_arguments_at s bc model other scope rho [a] [A.int_s] == [va]);
   assert (xs == [va]);
   assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs))
+
+#push-options "--z3rlimit 10"
+
+let lemma_to_int_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                    (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                    (f:func_decl) (a:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a]) /\ classify f == ToInt)
+          (ensures D.scoped scope a /\ get_sort a == A.real_s /\
+                   F.floor_interval (real_at s bc model other reals scope rho a)
+                     (AR.integer s bc model other scope rho (App f [a]))) =
+  V.lemma_sort_eq (get_sort a) A.real_s;
+  lemma_evaluate_real_at s bc model other scope rho f [a];
+  let va = T.evaluate_at s bc model other scope rho a in
+  let xs = T.evaluate_arguments_at s bc model other scope rho [a] f.domain in
+  assert_norm (T.evaluate_arguments_at s bc model other scope rho [a] [A.real_s] == [va]);
+  assert (xs == [va]);
+  assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs))
+
+let lemma_is_int_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                    (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                    (reals:carrier base) (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                    (f:func_decl) (a:expr)
+  : Lemma (requires real_laws s bc model other reals /\ D.scoped scope (App f [a]) /\ classify f == IsInt)
+          (ensures D.scoped scope a /\ get_sort a == A.real_s /\
+                   (T.truth_at s bc model other scope rho (App f [a]) <==>
+                    (exists (n:int). real_at s bc model other reals scope rho a == of_int n))) =
+  V.lemma_sort_eq (get_sort a) A.real_s;
+  lemma_evaluate_real_at s bc model other scope rho f [a];
+  let va = T.evaluate_at s bc model other scope rho a in
+  let xs = T.evaluate_arguments_at s bc model other scope rho [a] f.domain in
+  assert_norm (T.evaluate_arguments_at s bc model other scope rho [a] [A.real_s] == [va]);
+  assert (xs == [va]);
+  assert (real_meaning s bc model.T.integers reals f xs (T.application s bc model other f xs))
+
+#pop-options
 
 (* One coherent numeric valuation: on Int terms the mixed valuation IS the
    existing Int valuation of Z3.Arith.Soundness (same model, same integer

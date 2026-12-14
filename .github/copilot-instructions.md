@@ -113,6 +113,13 @@ order. An interface change can affect many clients; a proof-body-only change
 usually does not require rechecking unrelated interface clients. Required local
 implementations must still pass before extraction.
 
+Finite-set-only producer edits can use `build_arena_pilot.py --finite-set-only`
+with the same explicit compiler, SMT backend, and warm build directory. This
+checks the finite-set implementation/test closure, preserves the legacy ABI,
+and rejects changes to retained sources or generated artifacts. Retained
+producer evidence keeps its original tool provenance. Use the full generator
+for a shared-protocol or other-producer change; never bypass its hash checks.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
@@ -188,3 +195,9 @@ checkout is conflicted, publish an independent change from a clean worktree.
 Commit only owned files. Never force-push shared `arena`; if the remote advances,
 integrate it in the clean worktree and revalidate only the affected cone. Keep a
 stash until restoration succeeds; do not silently drop it on conflicts.
+
+After every push to `arena`, trigger the bench publisher:
+`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench`.
+Check the dispatched `Update CoZ3 Pages` run and its downstream Pages deployment
+before claiming the progress visuals are live. Trigger once per successful push,
+including later milestone and integration pushes; do not rely on the schedule.
