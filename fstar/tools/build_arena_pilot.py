@@ -18,9 +18,11 @@ TESTS = [ROOT / "fstar" / "glue/arena" / name for name in
          ("Z3.Arena.RewriterTests.fst", "seq/Z3.Arena.Seq.RewriterTests.fst",
           "seq/Z3.Arena.Seq.BoundsTests.fst", "seq/Z3.Arena.Seq.PredicateTests.fst",
           "seq/Z3.Arena.Seq.ClosureTests.fst")]
+TESTS += [MODULE.parent / "finite_set" / "Z3.Arena.FiniteSet.RewriterTests.fst"]
 DESTINATION = ROOT / "src" / "ast" / "arena" / "generated"
 PRODUCERS = [MODULE.parent / theory.lower() / f"Z3.Arena.{theory}.Rewriter.fst"
              for theory in ("Bool", "Arith", "Bv", "Seq")]
+PRODUCERS += [MODULE.parent / "finite_set" / "Z3.Arena.FiniteSet.Rewriter.fst"]
 PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
@@ -55,6 +57,27 @@ def build(args):
     generated.mkdir(parents=True, exist_ok=True)
     fstar = args.fstar.resolve()
     smt = args.smt.resolve()
+    incremental = args.finite_set_only
+    producers = [PRODUCERS[-1]] if incremental else PRODUCERS
+    tests = [TESTS[-1]] if incremental else TESTS
+    modules = (MODULE, *(() if incremental else PROOFS), *producers, *tests)
+    sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
+               if source.is_file()]
+    extracted = producers if incremental else (MODULE, *producers)
+    names = [output_name(module, suffix) for module in extracted for suffix in ("c", "h")]
+    previous = None
+    if incremental:
+        provenance = DESTINATION / "Z3_Arena_Protocol.json"
+        previous = json.loads(provenance.read_text(encoding="utf-8"))
+        if not previous["verified"]:
+            raise RuntimeError("Cannot retain unverified producers")
+        shared = {MODULE, MODULE.with_suffix(".fsti")}
+        changed = {path.relative_to(ROOT).as_posix() for path in sources if path not in shared}
+        changed.add(Path(__file__).resolve().relative_to(ROOT).as_posix())
+        changed.update((DESTINATION / name).relative_to(ROOT).as_posix() for name in names)
+        for name, expected in previous["files"].items():
+            if name not in changed and digest(ROOT / name) != expected:
+                raise RuntimeError(f"Unselected producer dependency changed: {name}")
     version = run([smt, "--version"]).strip()
     match = re.search(r"Z3 version (\d+\.\d+\.\d+)", version)
     if not match:
@@ -63,37 +86,43 @@ def build(args):
               "--cache_dir", cache, "--include", cache, *checker_scope.include_arguments(ROOT / "fstar"),
               "--smt", smt, "--z3version", match.group(1)]
     log = [run([fstar, "--version"]).strip(), version]
-    modules = (MODULE, *PROOFS, *PRODUCERS, *TESTS)
-    sources = [source for module in modules for source in (module.with_suffix(".fsti"), module)
-               if source.is_file()]
     for module in sources:
         start = time.monotonic()
         log.append(run([*common, "--query_stats", "--cache_checked_modules", module]))
         timing = f"Verified {module.name} in {time.monotonic() - start:.2f}s"
         log.append(timing)
         print(timing, flush=True)
-    for module in (MODULE, *PRODUCERS):
+    for module in extracted:
         entries = (["Z3.Arena.Protocol.classify", "Z3.Arena.Protocol.check", "Z3.Arena.Protocol.failed"]
-                   if module == MODULE else [f"{module.stem}.reduce"])
+                   if module == MODULE else
+                   [f"{module.stem}.{'transport' if module == PRODUCERS[-1] else 'reduce'}"])
         command = [*common, "--codegen", "C", "--odir", generated,
                    "-o", generated / output_name(module, "c")]
         for entry in entries:
             command += ["--custard_entry", entry]
         log.append(run([*command, module]))
-    names = [output_name(module, suffix) for module in (MODULE, *PRODUCERS) for suffix in ("c", "h")]
     for name in names:
         if name.endswith(".c") and "custard_init_globals" in (generated / name).read_text(encoding="utf-8"):
             raise RuntimeError(f"{name} requires mutable global initialization")
-    layouts = []
-    for module in (MODULE, *PRODUCERS):
+    directory = DESTINATION if incremental else generated
+    header = (directory / output_name(MODULE, "h")).read_text(encoding="utf-8")
+    base = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
+    if not base:
+        raise RuntimeError("Missing shared protocol C ABI")
+    for module in extracted:
         header = (generated / output_name(module, "h")).read_text(encoding="utf-8")
-        layouts.append(dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S)))
-    if not layouts[0] or any(layout != layouts[0] for layout in layouts[1:]):
-        raise RuntimeError("Generated theory modules disagree on the shared view/plan C ABI")
+        layout = dict(re.findall(r"struct (Z3_Arena_Protocol_\w+_s) (\{.*?\};)", header, re.S))
+        if (not layout or any(base.get(name) != body for name, body in layout.items())
+                or (module != PRODUCERS[-1] and layout != base)):
+            raise RuntimeError("Generated theory modules disagree on the shared view/plan C ABI")
     files = {path.relative_to(ROOT).as_posix(): digest(path)
              for path in (*sources, Path(__file__).resolve(), Path(checker_scope.__file__).resolve())}
     files.update({(DESTINATION / name).relative_to(ROOT).as_posix(): digest(generated / name)
                   for name in names})
+    retained = {}
+    if previous:
+        retained = {name: value for name, value in previous["files"].items() if name not in files}
+        files = {**retained, **files}
     metadata = {
         "fstar_version": log[0],
         "solver_version": version,
@@ -101,6 +130,15 @@ def build(args):
         "backend": "Custard C",
         "verified": True,
     }
+    if previous:
+        metadata["retained_provenance"] = {
+            **previous.get("retained_provenance", {
+                "metadata_sha256": digest(DESTINATION / "Z3_Arena_Protocol.json"),
+                "fstar_version": previous["fstar_version"],
+                "solver_version": previous["solver_version"],
+            }),
+            "files": sorted(retained),
+        }
     (output / "verification.log").write_text("\n".join(log), encoding="utf-8")
     if args.check:
         for name in names:
@@ -124,6 +162,8 @@ if __name__ == "__main__":
     parser.add_argument("--smt", type=Path, required=True)
     parser.add_argument("--build-dir", type=Path, required=True)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--finite-set-only", action="store_true",
+                        help="Verify/extract only finite sets; reject changed retained dependencies")
     try:
         build(parser.parse_args())
     except subprocess.CalledProcessError as error:

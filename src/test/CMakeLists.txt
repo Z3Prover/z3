@@ -26,6 +26,7 @@ add_executable(test-z3
   arena_seq_rewriter.cpp
   arena_theory_plugins.cpp
   arena_certified_expansion.cpp
+  arena_certified_finite_set.cpp
   ../../arena_unit_tests/native.cpp
   arith_simplifier_plugin.cpp
   ast.cpp
