@@ -2675,7 +2675,7 @@ publish a measured coverage gain.
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
 | C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Floor/`is_int` transport, inhabited primitive models and bounded dispatch verified; rows 205-213 ACCEPT in focused replay. Identity casts, absolute values, predicate bridges and foreign-importer transport remain; see the checkpoint below. |
-| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Pending. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Standalone sign and polynomial-guard core verified, including its 32-source closure; typed bridge and dispatch remain. No new replay acceptance claim. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
@@ -2779,6 +2779,18 @@ This is selected-row evidence, not a new complete campaign: historical
 matrix counts and visualization measurements remain unchanged. The general
 OCaml/Cherry foreign importers still need the new cast mappings; this
 checkpoint's transport evidence is the arena matrix exporter.
+
+The independent **C3 sign-core checkpoint** adds
+`fstar\theories\arith\Z3.Arith.RewriteSign.fsti/.fst`. It proves
+nonnegativity of squares/products, zero-product and zero-sum equivalences,
+the sign criterion for a product, and nonnegativity of `n*(n+1)` for every
+integer `n`. Computable polynomial guards recognize nonnegative integer
+coefficients with paired equal factors, and strict positivity when a
+positive constant term is present. Their proofs preserve zero coefficients
+and reject unpaired or negatively weighted factors. The interface and body
+pass fresh SMT at limit 10; the complete 32-source local closure passes in
+an isolated cache with four workers. These are mathematical prerequisites
+for nonlinear bounds, not yet kernel dispatch or new matrix ACCEPTs.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
