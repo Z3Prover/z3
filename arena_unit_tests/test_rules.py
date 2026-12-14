@@ -235,6 +235,12 @@ class BvScopedAcceptance(ScopedAcceptance):
     row_numbers = {310, 311, 379, 380, 443, 444, 518, 519, 521, 522}
 
 
+class ArrayScopedAcceptance(ScopedAcceptance):
+    family = "array"
+    row_numbers = {549, 550, 551, 552, 553, 554, 558,
+                   559, 560, 561, 562, 574, 575}
+
+
 class CertificationProgress(unittest.TestCase):
     def setUp(self):
         self.data = json.loads((run.HERE / "results.json").read_text(encoding="utf-8"))

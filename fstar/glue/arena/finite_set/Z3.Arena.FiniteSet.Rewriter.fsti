@@ -5,6 +5,8 @@ module Z3.Arena.FiniteSet.Rewriter
 open Z3.Arena.Protocol
 module U = FStar.UInt32
 module I = FStar.Int32
+module F = Z3.FiniteSet.Semantics
+module C = FStar.FiniteSet.Base
 
 type node = {
   id: U.t; op: U.t; sort_tag: U.t; sort_id: U.t; width: U.t;
@@ -166,3 +168,177 @@ val lemma_membership_sound (#a:Type0) (p:request) (r:plan) (v:U.t -> a -> GTot b
   : Lemma (requires checked p r /\ p.source.op = 126ul /\ p.source.sort_tag = 0ul /\
                     faithful p v eq element)
           (ensures v p.right.id (element p.left.id) = target_membership r v eq element)
+
+type extension = {
+  packet: request;
+  integer_sort: U.t; boolean_sort: U.t;
+  function_dims: U.t; function_domain: U.t; function_range: U.t;
+}
+
+let int_node (p:extension) (n:node) =
+  valid_id n && n.sort_tag = 1ul && n.sort_id = p.integer_sort
+let int_set (p:extension) (n:node) =
+  valid_id n && n.sort_tag = 7ul && n.width = p.integer_sort
+let range_node (p:extension) (n lo hi:node) =
+  int_set p n && binary n 127ul && int_node p lo && int_node p hi &&
+  n.arg0 = lo.id && n.arg1 = hi.id
+let singleton_node (p:extension) (n x:node) =
+  int_set p n && unary n 121ul && int_node p x && n.arg0 = x.id
+let extended_root (p:extension) =
+  let q = p.packet in
+  valid_id q.source && valid_id q.left && q.source.parameters = 0ul &&
+  q.source.arg0 = q.left.id &&
+  (q.source.arity = 1ul ||
+   (q.source.arity = 2ul && valid_id q.right && q.source.arg1 = q.right.id))
+let function_node (p:extension) (filter:bool) =
+  let q = p.packet in
+  q.left.sort_tag = 8ul && p.function_dims = 1ul &&
+  p.function_domain = p.integer_sort &&
+  p.function_range = (if filter then p.boolean_sort else p.integer_sort)
+let input_set (p:extension) =
+  let q = p.packet in
+  int_set p q.right && same_set q.right q.source
+let distributed_set (p:extension) =
+  let q = p.packet in
+  binary q.right q.right.op &&
+  int_set p q.right0 && same_set q.right0 q.right &&
+  int_set p q.right1 && same_set q.right1 q.right &&
+  q.right.arg0 = q.right0.id && q.right.arg1 = q.right1.id
+
+let classify_extension (p:extension) : U.t =
+  let q = p.packet in
+  if not (extended_root p) then 0ul
+  else if q.source.op = 123ul && q.source.arity = 2ul &&
+          same_set q.left q.source && same_set q.right q.source &&
+          range_node p q.left q.factor q.atom && range_node p q.right q.right0 q.right1
+  then 1ul
+  else if q.source.op = 126ul && q.source.arity = 2ul &&
+          q.source.sort_tag = 0ul && q.source.sort_id = p.boolean_sort &&
+          int_node p q.left && range_node p q.right q.right0 q.right1
+  then 2ul
+  else if q.source.op = 128ul && q.source.arity = 1ul &&
+          int_node p q.source && int_set p q.left
+  then
+    if empty_set q.left || singleton_node p q.left q.factor then 3ul
+    else if range_node p q.left q.factor q.atom then 4ul else 0ul
+  else if q.source.op = 129ul && q.source.arity = 2ul &&
+          function_node p false && input_set p
+  then
+    if empty_set q.right || singleton_node p q.right q.right0 then 5ul
+    else if q.right.op = 122ul && distributed_set p then 6ul else 0ul
+  else if q.source.op = 130ul && q.source.arity = 2ul &&
+          function_node p true && input_set p
+  then
+    if empty_set q.right then 7ul
+    else if singleton_node p q.right q.right0 then 8ul
+    else if (q.right.op = 122ul || q.right.op = 123ul || q.right.op = 124ul) &&
+            distributed_set p then 9ul else 0ul
+  else if q.source.op = 131ul && q.source.arity = 2ul &&
+          q.source.sort_tag = 0ul && q.source.sort_id = p.boolean_sort &&
+          same_set q.left q.right &&
+          singleton_node p q.left q.factor && singleton_node p q.right q.right0
+  then 10ul else 0ul
+
+let faithful_extension (p:extension) (sets:U.t -> GTot (F.fset int))
+                       (element:U.t -> GTot int) : GTot prop =
+  let q = p.packet in
+  (empty_set q.left ==> sets q.left.id == F.empty_set) /\
+  (empty_set q.right ==> sets q.right.id == F.empty_set) /\
+  (unary q.left 121ul ==> sets q.left.id == F.singleton (element q.factor.id)) /\
+  (unary q.right 121ul ==> sets q.right.id == F.singleton (element q.right0.id)) /\
+  (binary q.left 127ul ==>
+     sets q.left.id == F.range_set (element q.factor.id) (element q.atom.id)) /\
+  (binary q.right 127ul ==>
+     sets q.right.id == F.range_set (element q.right0.id) (element q.right1.id)) /\
+  (binary q.right 122ul ==> sets q.right.id == F.union (sets q.right0.id) (sets q.right1.id)) /\
+  (binary q.right 123ul ==> sets q.right.id == F.intersect (sets q.right0.id) (sets q.right1.id)) /\
+  (binary q.right 124ul ==> sets q.right.id == F.difference (sets q.right0.id) (sets q.right1.id))
+
+let extension_source (p:extension) (sets:U.t -> GTot (F.fset int))
+                     (f:int -> int) (predicate:int -> bool) : GTot (F.fset int) =
+  let q = p.packet in
+  if q.source.op = 123ul then F.intersect (sets q.left.id) (sets q.right.id)
+  else if q.source.op = 129ul then F.map_set f (sets q.right.id)
+  else F.filter_set predicate (sets q.right.id)
+
+let extension_target_for (code:U.t) (p:extension) (sets:U.t -> GTot (F.fset int))
+                     (element:U.t -> GTot int) (f:int -> int) (predicate:int -> bool)
+  : GTot (F.fset int) =
+  let q = p.packet in
+  if code = 1ul then
+    let l1, u1, l2, u2 = element q.factor.id, element q.atom.id,
+                          element q.right0.id, element q.right1.id in
+    F.range_set (if l1 <= l2 then l2 else l1) (if u1 <= u2 then u1 else u2)
+  else if code = 5ul then
+    if empty_set q.right then F.empty_set else F.singleton (f (element q.right0.id))
+  else if code = 6ul then F.union (F.map_set f (sets q.right0.id)) (F.map_set f (sets q.right1.id))
+  else if code = 7ul then F.empty_set
+  else if code = 8ul then
+    if predicate (element q.right0.id) then F.singleton (element q.right0.id) else F.empty_set
+  else
+    let a, b = F.filter_set predicate (sets q.right0.id), F.filter_set predicate (sets q.right1.id) in
+    if q.right.op = 122ul then F.union a b
+    else if q.right.op = 123ul then F.intersect a b else F.difference a b
+
+let extension_target (p:extension) (sets:U.t -> GTot (F.fset int))
+                     (element:U.t -> GTot int) (f:int -> int) (predicate:int -> bool)
+  : GTot (F.fset int) =
+  extension_target_for (classify_extension p) p sets element f predicate
+
+let set_case (p:extension) (code:U.t) =
+  let q = p.packet in
+  if code = 1ul then q.source.op = 123ul && binary q.left 127ul && binary q.right 127ul
+  else if code = 5ul then q.source.op = 129ul && (empty_set q.right || unary q.right 121ul)
+  else if code = 6ul then q.source.op = 129ul && binary q.right 122ul
+  else if code = 7ul then q.source.op = 130ul && empty_set q.right
+  else if code = 8ul then q.source.op = 130ul && unary q.right 121ul
+  else if code = 9ul then q.source.op = 130ul &&
+    (binary q.right 122ul || binary q.right 123ul || binary q.right 124ul)
+  else false
+
+val lemma_extension_set (p:extension) (sets:U.t -> GTot (F.fset int))
+                        (element:U.t -> GTot int) (f:int -> int) (predicate:int -> bool)
+  : Lemma (requires faithful_extension p sets element /\
+                    (classify_extension p = 1ul || classify_extension p = 5ul ||
+                     classify_extension p = 6ul || classify_extension p = 7ul ||
+                     classify_extension p = 8ul || classify_extension p = 9ul))
+          (ensures extension_source p sets f predicate ==
+                   extension_target p sets element f predicate)
+
+val lemma_extension_member (p:extension) (sets:U.t -> GTot (F.fset int))
+                           (element:U.t -> GTot int)
+  : Lemma (requires faithful_extension p sets element /\ classify_extension p = 2ul)
+          (ensures (F.mem (sets p.packet.right.id) (element p.packet.left.id) <==>
+                    (element p.packet.right0.id <= element p.packet.left.id /\
+                     element p.packet.left.id <= element p.packet.right1.id)))
+
+val lemma_extension_equality (p:extension) (sets:U.t -> GTot (F.fset int))
+                             (element:U.t -> GTot int)
+  : Lemma (requires faithful_extension p sets element /\ classify_extension p = 10ul)
+          (ensures ((sets p.packet.left.id == sets p.packet.right.id) <==>
+                    (element p.packet.factor.id == element p.packet.right0.id)))
+
+let rec finite_range (lo:int) (count:nat) : GTot (C.set int) (decreases count) =
+  if count = 0 then C.emptyset else C.insert lo (finite_range (lo + 1) (count - 1))
+
+let finite_interval (lo hi:int) : GTot (C.set int) =
+  finite_range lo (if lo <= hi then hi - lo + 1 else 0)
+
+let extension_size_model (p:extension) (element:U.t -> GTot int) : GTot (C.set int) =
+  let q = p.packet in
+  if empty_set q.left then C.emptyset
+  else if unary q.left 121ul then C.singleton (element q.factor.id)
+  else finite_interval (element q.factor.id) (element q.atom.id)
+
+let extension_size_target (p:extension) (element:U.t -> GTot int) : GTot int =
+  let q = p.packet in
+  if empty_set q.left then 0 else if unary q.left 121ul then 1
+  else let lo, hi = element q.factor.id, element q.atom.id in
+       if lo <= hi then hi - lo + 1 else 0
+
+val lemma_extension_size (p:extension) (sets:U.t -> GTot (F.fset int))
+                         (element:U.t -> GTot int)
+  : Lemma (requires faithful_extension p sets element /\
+                    (classify_extension p = 3ul || classify_extension p = 4ul))
+          (ensures C.cardinality (extension_size_model p element) == extension_size_target p element /\
+                   (forall x. C.mem x (extension_size_model p element) <==> F.mem (sets p.packet.left.id) x))

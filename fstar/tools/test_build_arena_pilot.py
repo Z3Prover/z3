@@ -42,6 +42,14 @@ class IncrementalArenaTests(unittest.TestCase):
             self.run_with_changed_digest(
                 "fstar/glue/arena/finite_set/Z3.Arena.FiniteSet.Rewriter.fsti")
 
+    def test_selected_finite_set_semantics_can_be_regenerated(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest("fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst")
+
+    def test_array_scope_retains_finite_set_semantics(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest("fstar/theories/finite_set/Z3.FiniteSet.Semantics.fst", array=True)
+
     def test_unverified_previous_producers_are_rejected(self):
         with patch.object(pilot.json, "loads", return_value={"verified": False}):
             with self.assertRaisesRegex(RuntimeError, "Cannot retain unverified producers"):
