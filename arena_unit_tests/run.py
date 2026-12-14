@@ -631,9 +631,13 @@ CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
 CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
 CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
+CONTROLS.update({9400 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
+CONTROLS.update({9500 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
+CONTROLS.update({9600 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
 BITVECTOR_CONTROLS = {
     index: control for index, control in CONTROLS.items()
     if 2600 <= index < 2690 or 2700 <= index < 2724
+    or 9400 <= index < 9440 or 9500 <= index < 9524 or 9600 <= index < 9609
 }
 BITVECTOR_CONTROLS.update({
     7800: ("bv_wrong_advertised_root", 4294967295),
@@ -860,7 +864,8 @@ def prepare(args):
     sources = sorted(checker_scope.verification_closure(
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
-            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst"])))
+            "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
+            "theories/bv/Z3.Bv.ScopedConcat.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -1019,6 +1024,8 @@ def pulse(args):
         (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
         (HERE / "ArenaBvOverflowTests.fst", "bv-overflow-verification.log", []),
         (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
+        (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
+        (HERE / "ArenaBvAcceptanceTests.fst", "bv-acceptance-verification.log", []),
         (HERE / "ArenaBvBuilders.fst", "bv-builders-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", ["--use_nbe", "true"]),
@@ -1035,7 +1042,9 @@ def pulse(args):
             checks.insert(1, (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []))
         else:
             checks[1:1] = [
+                (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
+                (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
                 (HERE / "ArenaBvAcceptanceTests.fst", "bv-acceptance-verification.log", []),
             ]
     verify_fixtures(common, checks, output, args.jobs)
@@ -1085,6 +1094,9 @@ def pulse(args):
 
 
 def update_scoped(args):
+    minimum_gains = getattr(args, "minimum_gains", 10)
+    if minimum_gains < 1:
+        raise ValueError("The minimum acceptance gain must be positive")
     data = json.loads((args.output / "results.json").read_text(encoding="utf-8"))
     validate_sources(data)
     if not args.round or not args.rows or data.get("replay_scope") != args.acceptance_family:
@@ -1110,13 +1122,14 @@ def update_scoped(args):
         raise ValueError("Scoped update requires a complete retained snapshot")
     if any(row["rule"] != retained[row["row"]]["rule"] for row in rows):
         raise ValueError("Retained rule identities changed")
-    if len(selected) < 10 or any(
+    if len(selected) < minimum_gains or any(
         item["rule"] != retained[number]["rule"] or
         retained[number].get("pulse") != "PARTIAL" or
         item["status"] != "PASS" or item.get("pulse") != "ACCEPT" or item.get("pending") != 0
         for number, item in selected.items()
     ):
-        raise ValueError("An acceptance milestone requires ten genuine PARTIAL-to-ACCEPT row conversions")
+        raise ValueError(f"An acceptance milestone requires at least {minimum_gains} "
+                         "genuine PARTIAL-to-ACCEPT row conversions")
     omitted = {"prelude", "source", "expected", "options", "exact", "line",
                "legacy", "arena", "certified", "unit_test"}
     receipt = dict(data, cases=[{k: v for k, v in item.items() if k not in omitted}
@@ -1124,7 +1137,7 @@ def update_scoped(args):
     mixed = dict(baseline, snapshot_kind="mixed-replay",
                  cases=[dict(item) for item in baseline["cases"]])
     mixed["scoped_replays"] = [*baseline.get("scoped_replays", []), dict(
-        round=args.round, replay=receipt,
+        round=args.round, replay=receipt, minimum_gains=minimum_gains,
         retained_results_sha256=sha256(HERE / "results.json"),
         previous_cases=[retained[number] for number in sorted(selected)])]
     for item in mixed["cases"]:
@@ -1136,11 +1149,13 @@ def update_scoped(args):
         timestamp=data["pulse_timestamp"], revision=data["revision"],
         replay_timestamp=baseline["pulse_timestamp"], replay_scope=data["replay_scope"],
         scoped_replay_rows=sorted(selected),
+        minimum_gains=minimum_gains,
         scope_provenance_sha256=hashlib.sha256(json.dumps(receipt, sort_keys=True).encode()).hexdigest())
     lines = text.splitlines()
     for row in rows:
         if row["row"] in selected:
             fields = lines[row["line"]].split("|")
+            fields[5] = " \u2713 "
             fields[6] = f" ACCEPT 0; {selected[row['row']]['pulse_ms']:.3f} "
             lines[row["line"]] = "|".join(fields)
     text = "\n".join(lines) + "\n"
@@ -1160,8 +1175,10 @@ def update_scoped(args):
               "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
     if any(entry["replay"]["replay_scope"] == "bit-vector" for entry in mixed["scoped_replays"]):
         notes += ["Bit-vector scoped replay verifies the selected native DAGs with the same "
-                  "structural/root checks and typed primitive BV model assumptions as full replay. "
-                  "It includes the division/distribution positive and negative controls, "
+                  "structural/root checks as full replay and documented primitive BV model assumptions. "
+                  "Bound-variable concat splits additionally use the current binder environment. "
+                  "It includes the applicable BV positive and negative controls, "
+                  "wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, "
                   "malformed advertised roots, disconnected transitivity and repeated pending "
                   "leaf occurrences. Other theories retain their dated measurements.", ""]
     notes += ["<!-- arena-scoped-acceptance:end -->"]
@@ -1728,6 +1745,8 @@ def main():
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
     parser.add_argument("--acceptance-family", choices=("finite-set", "bit-vector"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
+    parser.add_argument("--minimum-gains", type=int, default=10,
+                        help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")
     args = parser.parse_args()
     if args.phase in ("prepare", "pulse") and not all((args.fstar, args.smt, args.cache)):
         parser.error("prepare/pulse require --fstar, --smt, and --cache")

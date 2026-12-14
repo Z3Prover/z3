@@ -26,6 +26,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
 - [Proof progress](#proof-progress)
   - [Progress visualization](#progress-visualization)
   - [Measured rewrite unit tests](#measured-rewrite-unit-tests)
+    - [Seven standard-semantics BV proof checks](#seven-standard-semantics-bv-proof-checks)
   - [Scoped proof-acceptance milestones](#scoped-proof-acceptance-milestones)
 - [Per-rule implementation and certification matrix](#per-rule-implementation-and-certification-matrix)
   - [Basic / Boolean rewrites](#basic--boolean-rewrites)
@@ -411,7 +412,7 @@ The modular-linear normalizer now also compares residues at a requested width in
 
 Repeat now has faithful native transport (input width plus repetition count) and a primitive periodic bit-address meaning in the slice engine: output bit `k` selects input bit `k mod input_width`. Positive counts, result width, domains, and operand sorts are checked before normalization. The same engine consequently composes repeat with concat, extract, sign fill, and Boolean operators; no repeat-specific rewrite equations are assumed. Focused fixtures cover widths 1, 8, 65, and 256, nested repetition, malformed/zero counts, opaque lookalikes, wrong periods, width limits, and a 65th-bit counterexample. Native F*/OCaml operator constructors and tags are synchronized; the proof corpus exercises the C++ exporter, while separate strict tag verification and ML syntax checks cover the bridge changes, not a full OCaml native-bridge execution.
 
-Constant rotations now use the same periodic bit-address engine: left rotation by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation maps it to `(k + n) mod width`. Both parameterized rotations and extended rotations with canonical numeral counts are transported and checked; symbolic counts remain opaque. Counts reduce modulo the actual word width, including non-power-of-two widths, and are not truncated to a machine word. Native parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, composition, inverse rotations, XOR distribution, malformed declarations, incorrect direction/modulus, and count and data bits above bit 64. No rotation-specific rewrite equations are assumed.
+Constant rotations now use the same periodic bit-address engine: left rotation by `n` maps output bit `k` to `(k + width - n) mod width`, and right rotation maps it to `(k + n) mod width`. Both parameterized rotations and extended rotations with canonical numeral counts are transported and checked; symbolic counts remain opaque to this constant-count engine and use the separate checker below. Counts reduce modulo the actual word width, including non-power-of-two widths, and are not truncated to a machine word. Native parameterized counts are decoded as unsigned 32-bit quantities, matching Z3's signed parameter storage. Focused fixtures cover widths 1, 8, 13, 65, and 256, composition, inverse rotations, XOR distribution, malformed declarations, incorrect direction/modulus, and count and data bits above bit 64. No rotation-specific rewrite equations are assumed.
 
 Constant SHL, LSHR, and ASHR now normalize through the same bit-address engine. SHL maps bit `k` to `k - n` when it is nonnegative, LSHR maps to `k + n` when it is below the width, and their other output bits are zero. ASHR maps to `min(k + n, width - 1)`, so oversized counts saturate at the sign bit instead of wrapping or being masked to a machine word. ASHR has faithful native transport; numeral counts must have the operand's width and be canonical. Focused fixtures cover widths 1, 8, 13, 65, and 256, nested shifts, extraction, Boolean composition, sign versus zero fill, malformed counts, and valid and invalid 65-bit count cases. Symbolic counts remain outside this engine; sign-controlled targets use the guard projection described below. The soundness proof uses primitive bit meanings, not shift-rewrite axioms.
 
@@ -427,7 +428,49 @@ The conversion engine (`Z3.Bv.Conversion`) transports INT2BV, UBV2INT and SBV2IN
 
 The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigned/signed addition and subtraction, multiplication overflow, and unsigned/signed multiplication no-overflow/no-underflow predicates. Soundness connects guarded AST recognition to primitive arithmetic meanings using the existing signed-sign and widened-product lemmas; no rewrite equations are assumed. Widened products retain the width-4096 bound. The signed positive-one shortcut excludes width one, where bit pattern 1 denotes -1. The 68 positive and 24 negative fixtures cover widths 1, 8, 65 and 256, constant boundaries, malformed signatures and perturbed results. Both predicate complements and native direct widened-product expansions check, including expansions emitted before constant folding. The new soundness proofs pass with fresh solvers at unscaled resource limit 10. Native transport recognizes internal overflow builtins only under OP_INTERNAL and checks their full signatures; a same-named user function stays opaque. These are independent checker gains, not new generated producer certifications.
 
-**Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. For replay, extend modular-polynomial reasoning to nonlinear products, extend guard projection to wider word comparisons and add symbolic shift/rotation reasoning, then add a bit-blast fallback with independently checked LRAT refutations. These remaining steps are not implemented or counted as certified here.
+#### Seven standard-semantics BV proof checks
+
+**Measured outcome:** seven native DAGs reached ACCEPT 0, with 191 scoped BV
+controls and 252 shared-entry controls passing. The resulting mixed snapshot has
+252 BV ACCEPT / 7 PARTIAL / 3 unsupported and 528 overall ACCEPT across 79 rounds.
+
+The scoped batch targets rows **413, 434, 468, 469, 470, 500 and 501**.
+It uses the explicitly approved `--minimum-gains 7` exception; scoped publication
+still defaults to ten genuine PARTIAL-to-ACCEPT conversions. These are independent
+proof-checker improvements, not newly generated certified producer implementations.
+
+`Z3.Bv.SymbolicRotate` proves inverse cancellation for any supported width and
+symbolic-count addition/subtraction composition only when the width divides
+`2^width` (power-of-two widths). Its primitive model specifies bit addresses;
+it does not assume the rotation rewrite equations. Non-power-of-two composition
+and malformed rotation declarations remain unsupported by this checker.
+
+`Z3.Bv.Conversion` checks unsigned conversion through binary addition and
+multiplication only when proved operand upper bounds exclude word wraparound.
+Bounds come from numerals, numeral-prefix concatenations and zero extensions.
+Unconstrained wrapping arithmetic must not be interpreted as exact integer arithmetic.
+
+`Z3.Bv.RemainderBound` proves the guarded signed remainder-rounding comparison
+using truncation, signed encoding and modular arithmetic, not valuation enumeration.
+Divisor and cutoff must be positive signed values, the cutoff divisible by the
+divisor, and the exact target threshold `divisor + cutoff - 1` within signed range.
+Internal remainder uses the existing primitive division model and a nonzero divisor.
+
+`Z3.Bv.ScopedConcat` proves concat-equality splitting under an arbitrary binder
+environment from primitive concat, extract, equality and conjunction meanings.
+Replay extends that environment with the reversed binder-sort list at each
+quantifier. Unbound indices, wrong sorts/order and swapped projections stay pending.
+The new fixture module checks 40 positive and 24 negative pairs in both directions;
+nine replay controls additionally distinguish valid and invalid quantified scopes.
+The new engine proofs and scope traversal pass with fresh solvers at unscaled
+resource limits no greater than ten.
+
+The remaining measured BV gaps concern five configurable legacy division-by-zero
+rows (517, 520, 524, 526, 527) and two different odd-arity XNOR expansions (341, 342).
+Closing them requires an explicit
+semantics/profile decision; this batch does not silently reinterpret either case.
+
+**Next certification steps:** extend verified generated BV producers to remaining native literal evaluation and polynomial-organization cases, independently of proof-replay gains. Broader replay coverage can extend modular-polynomial reasoning, wider comparison guards and the remaining symbolic shift/rotation patterns, then add a bit-blast fallback with independently checked LRAT refutations. These further extensions are not implemented or counted as certified here.
 
 <!-- arena-unit-tests:end -->
 
@@ -436,9 +479,11 @@ The overflow engine (`Z3.Bv.Overflow`) checks negation, signed division, unsigne
 
 **`arena3: ten scoped BV division and distribution closures`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T16:00:59.678015+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
+**`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
 
-Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks and typed primitive BV model assumptions as full replay. It includes the division/distribution positive and negative controls, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
+Bit-vector scoped replay verifies the selected native DAGs with the same structural/root checks as full replay and documented primitive BV model assumptions. Bound-variable concat splits additionally use the current binder environment. It includes the applicable BV positive and negative controls, wrapping conversions, non-power-of-two rotation composition, incorrect binder scopes, malformed advertised roots, disconnected transitivity and repeated pending leaf occurrences. Other theories retain their dated measurements.
 
 <!-- arena-scoped-acceptance:end -->
 
@@ -1186,7 +1231,7 @@ or generated-producer coverage. Signed comparisons are not handled by this path.
 | SGE normalizes to reversed SLE | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.007 | FAILURE | 81.826 | SUCCESS | 157.460 | N/A | — |
 | General numeral signed/unsigned comparison evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | SUCCESS | 83.681 | SUCCESS | 164.233 | N/A | — |
 | SLE of equally zero-prefixed binary concats becomes ULE of equal-width suffixes | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | FAILURE | 87.687 | SUCCESS | 160.994 | N/A | — |
-| Signed `(x−srem_i(x,c1))<=c2` becomes `x<=c1+c2−1`, in the recognized ADD/MUL form, with signed `c1>0`, `c2>0`, `c2 mod c1=0`, and `c1+c2−1<2^(w−1)` | ✓ | — | — | — | PARTIAL 1; 0.246 | N/A | — | N/A | — | N/A | — |
+| Signed `(x−srem_i(x,c1))<=c2` becomes `x<=c1+c2−1`, in the recognized ADD/MUL form, with signed `c1>0`, `c2>0`, `c2 mod c1=0`, and `c1+c2−1<2^(w−1)` | ✓ | — | — | ✓ | ACCEPT 0; 0.037 | N/A | — | N/A | — | N/A | — |
 | Unsigned `c<=d+x` becomes a wraparound bound formula, with separate `c=d`, `c>d` and `c<d` conjunction/disjunction cases | ✓ | — | — | ✓ | ACCEPT 0; 0.025 | FAILURE | 93.383 | SUCCESS | 981.212 | N/A | — |
 | Concat comparison with unequal leading numeral prefixes decides true/false; `bv_le_extra=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.007 | FAILURE | 22.216 | SUCCESS | 944.467 | N/A | — |
 | Equal leading numeral portions of concat operands are removed and suffixes compared unsigned; `bv_le_extra=true` | ✓ | — | — | ✓ | ACCEPT 0; 0.010 | FAILURE | 82.484 | SUCCESS | 906.604 | N/A | — |
@@ -1220,7 +1265,7 @@ Certified: `comparisons`, plans 4/6/112/113; independent Extra `extra_comparison
 | Width-one `~x=c` flips the compared bit; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.027 | FAILURE | 88.922 | SUCCESS | 311.435 | N/A | — |
 | Width-one OR/XOR equality to zero/one becomes Boolean OR/XOR, optionally negated; `bit2bool=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.043 | FAILURE | 91.084 | SUCCESS | 401.491 | N/A | — |
 | Concat equality splits against a non-variable opposite operand; `split_concat_eq=true` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.032 | SUCCESS | 88.072 | SUCCESS | 172.408 | N/A | — |
-| Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true` | — | ✓ | ✓ | — | PARTIAL 1; 0.009 | N/A | — | N/A | — | N/A | — |
+| Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true` | — | ✓ | ✓ | ✓ | ACCEPT 0; 0.009 | N/A | — | N/A | — | N/A | — |
 | Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false` | ✓ | — | — | ✓ | ACCEPT 0; 0.035 | FAILURE | 93.210 | SUCCESS | 169.237 | N/A | — |
 | Numeral equality with concat removes matching numeral children, rejects mismatches, and repacks remaining symbolic children | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.040 | FAILURE | 85.817 | SUCCESS | 178.845 | N/A | — |
 | Invertible numeral coefficient cancellation: `c×x=d` | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | FAILURE | 86.555 | SUCCESS | 187.201 | N/A | — |
@@ -1267,9 +1312,9 @@ Certified: `comparisons`, plans 4/113/127/128; independent Extra `extra_equality
 | Other extended rotate with recognized unsigned-32-bit numeral amount reduces modulo width and concatenates two slices | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.021 | N/A | — | N/A | — | N/A | — |
 | Extended rotate with a numeral amount above unsigned-32-bit range still reduces modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.077 | N/A | — | N/A | — | N/A | — |
 | Numeral parameterized or constant-amount extended rotation evaluates, reducing the amount modulo width | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.038 | SUCCESS | 84.919 | SUCCESS | 295.007 | N/A | — |
-| Opposite extended rotations with the same symbolic amount cancel, for any width | ✓ | — | — | — | PARTIAL 1; 0.114 | N/A | — | N/A | — | N/A | — |
-| Nested same-direction extended rotations add symbolic amounts when width is a power of two | ✓ | — | — | — | PARTIAL 1; 0.142 | N/A | — | N/A | — | N/A | — |
-| Nested opposite-direction extended rotations subtract symbolic amounts when width is a power of two | ✓ | — | — | — | PARTIAL 1; 0.154 | N/A | — | N/A | — | N/A | — |
+| Opposite extended rotations with the same symbolic amount cancel, for any width | ✓ | — | — | ✓ | ACCEPT 0; 0.017 | N/A | — | N/A | — | N/A | — |
+| Nested same-direction extended rotations add symbolic amounts when width is a power of two | ✓ | — | — | ✓ | ACCEPT 0; 0.028 | N/A | — | N/A | — | N/A | — |
+| Nested opposite-direction extended rotations subtract symbolic amounts when width is a power of two | ✓ | — | — | ✓ | ACCEPT 0; 0.039 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
@@ -1336,8 +1381,8 @@ bitwise-constructor fixture evidence, not the generated-producer trust boundary.
 | Direct numeral UBV2INT evaluation | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.006 | N/A | — | N/A | — | N/A | — |
 | Numeral SBV2INT evaluates; legacy uses signed-to-unsigned lowering and arithmetic normalization | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.051 | N/A | — | N/A | — | N/A | — |
 | UBV2INT of concat with at least two children becomes a positional weighted sum | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.018 | N/A | — | N/A | — | N/A | — |
-| UBV2INT distributes over MUL when the sum of significant operand widths is at most `w`, or is `w+1` with a power-of-two numeral factor | ✓ | — | — | — | PARTIAL 1; 0.525 | N/A | — | N/A | — | N/A | — |
-| UBV2INT distributes over ADD when arity is at most one, or every operand has more than `arity−2` recognized leading zero bits | ✓ | — | — | — | PARTIAL 1; 0.280 | N/A | — | N/A | — | N/A | — |
+| UBV2INT distributes over MUL when the sum of significant operand widths is at most `w`, or is `w+1` with a power-of-two numeral factor | ✓ | — | — | ✓ | ACCEPT 0; 0.053 | N/A | — | N/A | — | N/A | — |
+| UBV2INT distributes over ADD when arity is at most one, or every operand has more than `arity−2` recognized leading zero bits | ✓ | — | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | N/A | — |
 | `ubv2int(x)=c` becomes BV equality when `0<=c<2^w`; otherwise false | ✓ | — | — | ✓ | ACCEPT 0; 0.036 | N/A | — | N/A | — | N/A | — |
 | Equality of two UBV2INT applications becomes BV equality after zero-extending the narrower operand | ✓ | — | — | ✓ | ACCEPT 0; 0.044 | N/A | — | N/A | — | N/A | — |
 

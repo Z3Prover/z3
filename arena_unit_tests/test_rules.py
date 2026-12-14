@@ -194,9 +194,12 @@ class ScopedAcceptance(unittest.TestCase):
                          [c for c in self.baseline["cases"] if c["row"] in self.numbers])
         self.assertEqual(run.matrix_rows(self.report.read_text(encoding="utf-8"))[0]["rule"],
                          original_report[0]["rule"])
+        for old, new in zip(original_report, run.matrix_rows(self.report.read_text(encoding="utf-8"))):
+            self.assertEqual(new["unit_test"], "\u2713" if old["row"] in self.numbers else old["unit_test"])
         self.publish.assert_called_once()
 
     def test_partial_count_reductions_are_not_acceptance_improvements(self):
+        self.args.minimum_gains = 7
         for item in self.data["cases"]:
             item.update(pulse="PARTIAL", pending=1)
         with self.assertRaisesRegex(ValueError, "genuine PARTIAL-to-ACCEPT"):
@@ -215,6 +218,31 @@ class ScopedAcceptance(unittest.TestCase):
         self.args.acceptance_family = "bit-vector" if self.family == "finite-set" else "finite-set"
         self.data["replay_scope"] = self.args.acceptance_family
         with self.assertRaisesRegex(ValueError, "different theory"):
+            self.update()
+        self.publish.assert_not_called()
+
+    def select_seven(self):
+        self.numbers = set(sorted(self.numbers)[:7])
+        self.args.rows = self.numbers
+        self.data["cases"] = [c for c in self.data["cases"] if c["row"] in self.numbers]
+
+    def test_smaller_batch_requires_explicit_threshold(self):
+        self.select_seven()
+        with self.assertRaisesRegex(ValueError, "at least 10 genuine"):
+            self.update()
+        self.publish.assert_not_called()
+
+    def test_explicit_smaller_batch_records_its_threshold(self):
+        self.select_seven()
+        self.args.minimum_gains = 7
+        self.update()
+        result = json.loads((self.here / "results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["scoped_replays"][-1]["minimum_gains"], 7)
+        self.assertEqual(len(result["scoped_replays"][-1]["previous_cases"]), 7)
+
+    def test_nonpositive_threshold_is_rejected(self):
+        self.args.minimum_gains = 0
+        with self.assertRaisesRegex(ValueError, "must be positive"):
             self.update()
         self.publish.assert_not_called()
 

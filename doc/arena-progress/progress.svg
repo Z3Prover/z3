@@ -4,17 +4,17 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arena3: ten scoped BV division and distribution closures: 521 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped bit-vector replay 2026-12-14T16:00:59.678015+00:00; other rows retained from 2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arena3: seven standard-semantics BV closures: 528 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Scoped bit-vector replay 2026-12-14T17:25:21.604724+00:00; other rows retained from 2026-12-14T15:17:43.795441+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 35 (+14/-0) partial | Checker ACCEPT: 521 (+1/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 35 (+0/-0) partial | Checker ACCEPT: 528 (+7/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
 <text x="387" y="206" font-size="12" fill="#94a3b8">F* 120/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
-<text x="752" y="206" font-size="12" fill="#94a3b8">F* 245/262 matching rules checked</text>
+<text x="752" y="206" font-size="12" fill="#94a3b8">F* 252/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
 <text x="1117" y="206" font-size="12" fill="#94a3b8">F* 1/33 matching rules checked</text>
 <text x="22" y="407" font-size="15">Strings / sequences / regex / chars</text>
@@ -3136,13 +3136,11 @@ Carcara: FAILURE; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="922.66" cy="256.54" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="413"><title>Row 413: Signed `(x−srem_i(x,c1))&lt;=c2` becomes `x&lt;=c1+c2−1`, in the recognized ADD/MUL form, with signed `c1&gt;0`, `c2&gt;0`, `c2 mod c1=0`, and `c1+c2−1&lt;2^(w−1)`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M986.17 334.83l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="991.17" cy="339.83" r="1" fill="#fb923c"/>
 <path d="M986.17 330.33a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M986.17 330.33a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="986.17" cy="334.83" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="986.17" cy="334.83" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="414"><title>Row 414: Unsigned `c&lt;=d+x` becomes a wraparound bound formula, with separate `c=d`, `c&gt;d` and `c&lt;d` conjunction/disjunction cases
 F*: ACCEPT; producer: none; pending: 0
@@ -3285,13 +3283,11 @@ Carcara: SUCCESS; Lean: SUCCESS; matching artifact: True</title>
 <path d="M935.12 249.94l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="434"><title>Row 434: Concat equality splits against a bare de Bruijn variable; `split_concat_eq=true`
-F*: PARTIAL; producer: full; pending: 1
+F*: ACCEPT; producer: full; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: False</title>
-<path d="M981.35 341.71l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="986.35" cy="346.71" r="1" fill="#fb923c"/>
 <path d="M981.35 337.21a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M981.35 337.21a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<path d="M981.35 338.51l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
+<path d="M981.35 338.51l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="435"><title>Row 435: Concat equality automatically splits against concat, numeral or BOR with `split_concat_eq=false`
 F*: ACCEPT; producer: none; pending: 0
@@ -3525,31 +3521,25 @@ Carcara: SUCCESS; Lean: SUCCESS; matching artifact: True</title>
 <circle cx="927.56" cy="247.47" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="468"><title>Row 468: Opposite extended rotations with the same symbolic amount cancel, for any width
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M994.3 343.22l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="999.3" cy="348.22" r="1" fill="#fb923c"/>
 <path d="M994.3 338.72a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M994.3 338.72a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="994.3" cy="343.22" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="994.3" cy="343.22" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="469"><title>Row 469: Nested same-direction extended rotations add symbolic amounts when width is a power of two
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M819.94 295.87l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="824.94" cy="300.87" r="1" fill="#fb923c"/>
 <path d="M819.94 291.37a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M819.94 291.37a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="819.94" cy="295.87" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="819.94" cy="295.87" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="470"><title>Row 470: Nested opposite-direction extended rotations subtract symbolic amounts when width is a power of two
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M1010.68 269.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="1015.68" cy="274.61" r="1" fill="#fb923c"/>
 <path d="M1010.68 265.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1010.68 265.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1010.68" cy="269.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="1010.68" cy="269.61" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="471"><title>Row 471: BIT0/BIT1 constructors become width-one numerals
 F*: ACCEPT; producer: none; pending: 0
@@ -3755,22 +3745,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1037.87 290.2l3.2 3.2 -3.2 3.2 -3.2 -3.2Z" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="500"><title>Row 500: UBV2INT distributes over MUL when the sum of significant operand widths is at most `w`, or is `w+1` with a power-of-two numeral factor
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M852.8 348.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="857.8" cy="353.0" r="1" fill="#fb923c"/>
 <path d="M852.8 343.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M852.8 343.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="852.8" cy="348.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="852.8" cy="348.0" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="501"><title>Row 501: UBV2INT distributes over ADD when arity is at most one, or every operand has more than `arity−2` recognized leading zero bits
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M918.33 242.64l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="923.33" cy="247.64" r="1" fill="#fb923c"/>
 <path d="M918.33 238.14a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M918.33 238.14a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="918.33" cy="242.64" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="918.33" cy="242.64" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="502"><title>Row 502: `ubv2int(x)=c` becomes BV equality when `0&lt;=c&lt;2^w`; otherwise false
 F*: ACCEPT; producer: none; pending: 0
