@@ -394,6 +394,7 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | Seq-13: 11 ACCEPTs + 6 certified schemas | 235 | 0 | 0 | 24 | 554 | 33 | 16 | 135 (+0/-0) | 244 (+2/-3) | 1 (+0/-0) | 37 (+2/-18) |
 | Four-branch integration 928348748 | 245 | 10 | 0 | 14 | 550 | 17 | 21 | 135 (+0/-0) | 244 (+0/-0) | 1 (+0/-0) | 46 (+11/-2) |
 | Four-branch integration bf9a128d7 | 252 | 7 | 0 | 7 | 595 | 45 | 0 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 55 (+9/-0) |
+| arena1-merge-f8bdc579e | 245 | 0 | 0 | 14 | 563 | 13 | 0 | 135 (+0/-0) | 247 (+3/-0) | 1 (+0/-0) | 53 (+7/-0) |
 
 ###### Arithmetic certification by round
 
@@ -496,6 +497,7 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | Four-branch integration bf9a128d7 | 128 | 4 | 0 | 93 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 **Latest round:** Merged all four updated streams; complete fresh native/Pulse replay and producer regeneration. Disjoint control namespaces preserve field, sequence and BV controls; explicit modular-idempotence proof steps retain every contract and production limit.
+| arena1-merge-f8bdc579e | 124 | 0 | 0 | 97 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -557,8 +559,11 @@ The division engine (`Z3.Bv.Division`) recognizes the five genuine internal divi
 **`accept-array-a1-13`**: 13 native proof checks changed from PARTIAL to ACCEPT 0 (array); replayed 2026-12-14T18:04:08.926356+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 **`arena3: seven standard-semantics BV closures`**: 7 native proof checks changed from PARTIAL to ACCEPT 0 (bit-vector); replayed 2026-12-14T17:25:21.604724+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
+**`accept-finite-set-fs2-10`**: 10 native proof checks changed from PARTIAL to ACCEPT 0 (finite-set); replayed 2026-12-14T20:18:54.269268+00:00. All structural/root checks and semantic leaves passed. Other rows and the dated full-campaign summary remain historical.
 
 Finite-set replay carries structural element-sort identities and plugin-derived operator tags. Its semantic theorem assumes primitive element equality (including reflection of extensional equality for set-valued elements), extensional membership, Boolean connectors and subset meanings, not rewrite-law axioms. The native AST/proof transport and extraction/compiler remain trust boundaries. Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts must not earn acceptance; shared pending leaves are counted by occurrence.
+
+Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. Native range/size/map/filter tags come from checked finite-set declarations, not names. Its theorem interprets primitive integer arithmetic, array application, image/filter membership and finite-set cardinality. A fresh-insertion interval proof plus extensional membership establishes size; the range-length formula is not assumed. Images of intersection/difference, unsupported carriers and malformed functions remain pending.
 
 Finite-field replay preserves structural prime moduli and plugin-derived arithmetic/literal tags. The proved checker enumerates every valuation over primes 2/3/5/7 for at most three independent opaque field atoms and 128 expression nodes per endpoint; an independent coverage check rejects missing atoms. Its theorem uses concrete modular add/multiply/negation, weighted bitsum and field equality, not rewrite-law assumptions or fresh solver calls. Larger signatures remain pending.
 

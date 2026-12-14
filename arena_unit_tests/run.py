@@ -704,6 +704,18 @@ FINITE_SET_CONTROLS = {
     7005: ("finite_set_wrong_advertised_root", 4294967295),
     7006: ("finite_set_disconnected_transitivity", 4294967295),
     7007: ("finite_set_shared_pending_occurrences", 2),
+    7008: ("finite_set_range_cardinality", 0),
+    7009: ("finite_set_map_singleton", 0),
+    7010: ("finite_set_filter_singleton", 0),
+    7011: ("finite_set_wrong_cardinality", 1),
+    7012: ("finite_set_map_intersection_refusal", 1),
+    7013: ("finite_set_filter_without_guard_refusal", 1),
+    7014: ("finite_set_opaque_range_refusal", 1),
+    7015: ("finite_set_parameterized_range_refusal", 1),
+    7016: ("finite_set_wrong_predicate_signature", 1),
+    7017: ("finite_set_extended_wrong_root", 4294967295),
+    7018: ("finite_set_extended_disconnected_transitivity", 4294967295),
+    7019: ("finite_set_extended_shared_pending_occurrences", 2),
 }
 FINITE_FIELD_CONTROLS = {
     7100: ("finite_field_distribution", 0),
@@ -1000,6 +1012,7 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
+            "theories/finite_set/Z3.FiniteSet.ExtendedDispatch.fst",
             "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
             "theories/finite_field/Z3.FiniteField.Soundness.fst",
             "theories/array/Z3.Array.RewriteDispatch.fst",
@@ -1321,6 +1334,14 @@ def update_scoped(args):
               "The native AST/proof transport and extraction/compiler remain trust boundaries. "
               "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
               "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
+    notes += ["Extended finite-set replay supports Int ranges, size, unary Int-to-Int maps, "
+              "Int-to-Bool filters and singleton equality, with 128 nodes per endpoint. "
+              "Native range/size/map/filter tags come from checked finite-set declarations, "
+              "not names. Its theorem interprets primitive integer arithmetic, array "
+              "application, image/filter membership and finite-set cardinality. A fresh-insertion "
+              "interval proof plus extensional membership establishes size; the range-length "
+              "formula is not assumed. Images of intersection/difference, unsupported carriers "
+              "and malformed functions remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "finite-field" for entry in mixed["scoped_replays"]):
         notes += ["Finite-field replay preserves structural prime moduli and plugin-derived "
                   "arithmetic/literal tags. The proved checker enumerates every valuation over "

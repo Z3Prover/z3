@@ -15,6 +15,7 @@ module ScopedConcat = Z3.Bv.ScopedConcat
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
 module Sets = Z3.FiniteSet.RewriteDispatch
+module ExtendedSets = Z3.FiniteSet.ExtendedDispatch
 module Fields = Z3.FiniteField.RewriteDispatch
 module Field = Z3.FiniteField.Soundness
 module Arrays = Z3.Array.RewriteDispatch
@@ -35,7 +36,7 @@ let leaf_pending_in (scope:list sort) (a b:expr) : nat =
      Basic.check a b || A.check 64 a b || B.check a b || Regex.check a b ||
      Sequence.check a b || ScalarSequence.check a b || PredicateSequence.check a b ||
      TraversalSequence.check a b || WindowSequence.check a b || GroundSequence.check a b ||
-     Sets.check a b || Fields.check a b || Field.term_equivalent a b ||
+     Sets.check a b || ExtendedSets.check a b || Fields.check a b || Field.term_equivalent a b ||
      Arrays.check a b then 0
   else
     let node = { U.kind = U.RewriteRule; conclusion = U.Equal a b; premises = [] } in

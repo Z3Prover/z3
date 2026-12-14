@@ -261,6 +261,25 @@ provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
 
+FS-2 acceptance extends that scope with typed Int ranges/cardinality,
+Int-to-Int array maps, Int-to-Bool array filters and singleton equality.
+Range/size/map/filter tags must come from checked finite-set declarations.
+Keep the primitive membership/cardinality coherence and fresh-insertion range
+proof; do not assume the size formula or infer operators from opaque names.
+Use the twenty finite-set controls, including unsupported map-intersection,
+malformed predicates, parameterized/opaque ranges and disconnected roots.
+Separate range/member/size/map/filter/equality lemmas from packet shape and keep
+the zero-fuel wrapper; a combined lemma previously cost 15.544 seconds.
+After a merge, report newly invalidated dependency costs separately from the
+changed proof family. A slow imported proof is not a reason to bypass the
+complete-closure gate or rerun unrelated campaigns.
+Replay inputs and production proof sources default to LF in `.gitattributes`,
+with older byte-preserving producer exceptions retained. Audit all recorded
+replay/dependency hashes against staged blobs, not just generated producer
+metadata. If line endings differ, format only byte-different inputs to their
+staged form, preserve the old receipt, and replay the selected cone again;
+never rewrite measured hashes to pretend the old bytes were verified.
+
 Finite-field acceptance uses the same scoped phases with
 `--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
 Count only prior PARTIAL rows that reach actual ACCEPT 0. Its semantic checker
