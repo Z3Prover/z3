@@ -5,6 +5,7 @@ module Z3.Arena.Seq.Predicates
 open Z3.Arena.Protocol
 module U = FStar.UInt32
 module Q = Z3.Seq.Semantics
+module P = Z3.Seq.PredicateLaws
 
 let rec lemma_prefix_self (#a:Type) (s:list a)
   : Lemma (Q.semantic_prefix s s = true) =
@@ -49,6 +50,8 @@ let lemma_sound (#a:Type) (p:request) (r:plan) (v:U.t -> GTot (list a))
   else if p.source.op = 106ul then (
     if extracted p then
       lemma_contains_extract (v p.left.id) (integer p.right.arg1) (integer p.right.arg2);
+    if front_pair p then
+      P.lemma_contains_front_pair (v p.left.arg0) (v p.atom.arg0) (v p.atom.arg1);
     lemma_prefix_self (v p.left.id);
     lemma_prefix_empty (v p.right.id))
   else if p.source.op = 107ul then (

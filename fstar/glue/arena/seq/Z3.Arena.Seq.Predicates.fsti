@@ -17,6 +17,10 @@ let equality (r:plan) (x y:node) =
 let extracted (p:request) =
   p.right.op = 100ul && p.right.arity = 3ul && p.right.parameters = 0ul &&
   p.right.arg0 = p.left.id
+let front_pair (p:request) =
+  binary p.left 90ul && binary p.atom 90ul && binary p.right 90ul &&
+  same_sort p.atom p.left && p.atom.id = p.left.arg1 &&
+  p.left.arg0 = p.right.arg0 && p.atom.arg0 = p.right.arg1
 
 let checked (p:request) (r:plan) =
   r.rule = 400ul && binary p.source p.source.op && p.source.sort_tag = 0ul &&
@@ -30,7 +34,7 @@ let checked (p:request) (r:plan) =
        p.right.arg0 = p.right0.id && equality r p.left p.right0))
    else if same_sort p.right p.left then
      if p.source.op = 106ul then
-       ((empty p.right || p.left.id = p.right.id || extracted p) && boolean r true) ||
+       ((empty p.right || p.left.id = p.right.id || extracted p || front_pair p) && boolean r true) ||
        (empty p.left && equality r p.right p.left)
      else if p.source.op = 107ul || p.source.op = 108ul then
        ((empty p.left || p.left.id = p.right.id) && boolean r true) ||
@@ -47,7 +51,7 @@ let candidate (p:request) : plan =
     if p.right.op = 92ul || p.right.op = 93ul then constant (p.right.op = 93ul)
     else equal p.left p.right0
   else if p.left.id = p.right.id ||
-          (p.source.op = 106ul && extracted p) ||
+          (p.source.op = 106ul && (extracted p || front_pair p)) ||
           (p.source.op = 106ul && empty p.right) ||
           ((p.source.op = 107ul || p.source.op = 108ul) && empty p.left)
   then constant true
@@ -59,7 +63,10 @@ let faithful (#a:Type) (p:request) (v:U.t -> GTot (list a))
     (integer:U.t -> GTot int) : GTot prop =
   (empty p.left ==> v p.left.id == []) /\ (empty p.right ==> v p.right.id == []) /\
   (extracted p ==> v p.right.id ==
-    Q.extract (v p.left.id) (integer p.right.arg1) (integer p.right.arg2))
+    Q.extract (v p.left.id) (integer p.right.arg1) (integer p.right.arg2)) /\
+  (binary p.left 90ul ==> v p.left.id == Q.concat (v p.left.arg0) (v p.left.arg1)) /\
+  (binary p.atom 90ul ==> v p.atom.id == Q.concat (v p.atom.arg0) (v p.atom.arg1)) /\
+  (binary p.right 90ul ==> v p.right.id == Q.concat (v p.right.arg0) (v p.right.arg1))
 let source (#a:Type) (p:request) (v:U.t -> GTot (list a)) : GTot prop =
   if p.source.op = 104ul then
     if p.right.op = 92ul then False else if p.right.op = 93ul then True

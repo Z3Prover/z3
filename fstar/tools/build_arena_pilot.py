@@ -34,6 +34,7 @@ PROOFS = [MODULE.parent / "bv" / f"Z3.Arena.Bv.{name}.fst" for name in (
     "Semantics", "CertificateModel", "CoreCertificates", "StructuralCertificates",
     "OperatorCertificates", "Certificates")]
 PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Semantics.fst",
+           ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.PredicateLaws.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Bounds.fst",
            MODULE.parent / "seq" / "Z3.Arena.Seq.Predicates.fst"]
 PROOFS += [ROOT / "fstar" / "theories" / "seq" / "Z3.Seq.Rewrites.fst",
