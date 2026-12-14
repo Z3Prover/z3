@@ -78,6 +78,15 @@ module Arithmetic = Z3.Arith.RewriteDispatch
 module BitVector = Z3.Bv.RewriteDispatch
 module Basic = Z3.Proof.BasicRewrite
 module Regex = Z3.Regex.RewriteDispatch
+module Sequence = Z3.Seq.RewriteDispatch
+
+fn check_sequence_rewrite (source target:expr)
+  requires emp
+  returns accepted:bool
+  ensures pure (accepted == Sequence.check source target)
+{
+  Sequence.check source target
+}
 
 fn check_regex_rewrite (source target:expr)
   requires emp

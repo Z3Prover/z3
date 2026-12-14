@@ -242,6 +242,8 @@
     "theories/bv/Z3.Bv.RewriteDispatch.fst",
     "theories/seq/Z3.Seq.Rewrites.fsti",
     "theories/seq/Z3.Seq.Rewrites.fst",
+    "theories/seq/Z3.Seq.RewriteDispatch.fsti",
+    "theories/seq/Z3.Seq.RewriteDispatch.fst",
     "theories/regex/Z3.Regex.Semantics.fsti",
     "theories/regex/Z3.Regex.Semantics.fst",
     "theories/regex/Z3.Regex.Rewrites.fsti",

@@ -9,7 +9,7 @@ track (66 Seq/regex schemas); a producer tick does not discharge a checker leaf.
 | Milestone | Target new ACCEPT rows | Implementation and proof foundation | Status |
 |---|---:|---|---|
 | Seq-6: regex Boolean algebra | At least 10 | Extend canonical typed AST transport and `Z3.Regex.RewriteDispatch` for union, intersection, complement, difference and XOR. Prove language equivalence from primitive meanings, including malformed-declaration and wrong-target controls. | Complete: 19 new ACCEPT rows |
-| Seq-7: sequence construction and boundaries | At least 10 | Add independent typed sequence checking for empty/unary concatenation, empty/negative/full-window/unit extraction and empty/negative/unit access. Reuse list semantics and established boundary lemmas; do not constrain out-of-bounds element access. Target r0584-r0585, r0607-r0608, r0613-r0615, r0638-r0641 and r0644-r0645. | Planned |
+| Seq-7: sequence construction and boundaries | At least 10 | Add independent typed sequence checking for empty/unary concatenation, empty/negative/full-window/unit extraction and empty/negative/unit access. Reuse list semantics and established boundary lemmas; do not constrain out-of-bounds element access. | Complete: 14 new ACCEPT rows |
 
 For each milestone, count newly ACCEPTed matrix rows against the preceding
 published measurement, not test instances, operand orientations or producer
@@ -33,6 +33,42 @@ production checker closure passed strict verification. The artifact suite
 passed 1,618 tests with four unsupported-input skips. The matching integrated
 replay retains the concurrent array-producer milestone and all historical rounds.
 Sequence/regex coverage increases 14 -> 33 of 418 matrix rows.
+Published milestone: `1aba5143e`.
+
+### Seq-7 evidence
+
+The complete replay independently ACCEPTs fourteen new sequence rows:
+r0584-r0585, r0607-r0608, r0613-r0615, r0638-r0641, r0644-r0645 and r0795.
+The extra equality fixture uses empty-concat rewriting, checked congruence
+and reflexivity; it does not certify the complete equality-normalization
+algorithm or add a producer tick. No non-sequence gains or lost ACCEPTs occur.
+Whole-matrix coverage increases 387 -> 401; sequence/regex coverage increases
+33 -> 47 of 418 rows. All 515 compiled controls pass, including fifty new
+positive and twelve negative boundary cases over String and integer sequences,
+and two equality-context controls through the actual kernel fallback.
+The complete 14-source sequence semantic closure and expanded 233-source
+production checker closure pass strict verification. Native extraction passes
+1,141 cases with the same four unsupported inputs. Generic empty-sequence
+transport now validates and preserves its legitimate sort parameter.
+The first artifact audit also caught seven increased PARTIAL leaf counts:
+transport tags 200-202 collided with datatype schema tags. Sequence/regex
+transport now reserves 400-416, with direct equality-context regression controls.
+The final matching replay preserves every previously accepted row and every
+existing pending count; no baseline is raised. Historical branch snapshots
+are retained unchanged, including the concurrent datatype-producer milestone.
+A separate full replay records their merged state rather than rewriting either
+branch's evidence. Sequence implementation checkpoint: `e6057ae18`.
+The final artifact/runtime suite passes 1,682 tests with four unsupported-input
+skips; reporting, history and external-adapter tests also pass.
+
+The final integration also preserves the independently published BV-conversion
+milestone (`a250ccf34`). Its fourteen gains are not sequence gains. The combined
+full campaign records 415 whole-matrix ACCEPTs, still 47 Seq/regex ACCEPTs,
+235 verified production sources, 556 compiled controls and 1,723 passing
+artifact/runtime tests with four unsupported-input skips. Against each branch's
+published baseline there are no lost ACCEPTs or increased pending counts.
+All 68 producer source/generated hashes and existing external results are retained;
+Seq/regex producer coverage remains 66 schemas.
 
 ## Remaining dependency-ordered backlog
 
@@ -42,9 +78,12 @@ Sequence/regex coverage increases 14 -> 33 of 418 matrix rows.
 | Contains, prefix, suffix and membership | Typed Boolean results, equality reflection and singleton-language membership; distinguish String from arbitrary element sorts. |
 | General n-ary normalization and literal folding | Certified flattening/folding, String code-point transport, associativity and ordering evidence. |
 | Nested slicing, compact powers and concat traversal | Length arithmetic, clipping, exact/minimum/maximum bounds and overflow-free host-side indices. |
+| First/last occurrence search | Certified search with starting-offset clipping, the `-1` failure convention and first/last-occurrence extremality; do not assume an occurrence is minimal. |
+| Sequence equality and compact ground utilities | Endpoint cancellation, length-split disjunctions, exact ground equality and budgeted expansion, using the checked length/literal foundation. |
+| String/character comparisons and conversions | Lexicographic order, code-point limits, numeric parsing/printing and invalid-input conventions; preserve the distinction between characters and arbitrary sequence elements. |
 | Regex loops, ranges and reverse | Repetition bounds, alphabet/code-point limits and congruence with complete language semantics. |
 | Nullability, derivatives, inclusion and ground matching | Certified recursive algorithms and termination/budget evidence, not assumed analysis answers. |
 | Replacement, conversion, map and folds | Typed higher-order/array semantics and all empty-pattern/boundary conventions. |
-| Contextual rewriting | Explicit checked premises and context dependencies, then discrimination-tree indexing; never certify an ambient-context assumption as an unconditional rewrite. |
+| Contextual rewriting and open terms | Explicit checked premises and context dependencies, capture-avoiding lifting under binders, then discrimination-tree indexing; never certify an ambient-context assumption as an unconditional rewrite. |
 
 These are not counted as complete or ACCEPTed merely by appearing in the plan.
