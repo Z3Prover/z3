@@ -12,13 +12,13 @@ class ReachedVerifier(Exception):
 
 
 class IncrementalArenaTests(unittest.TestCase):
-    def run_with_changed_digest(self, relative):
+    def run_with_changed_digest(self, relative, array=False):
         target = pilot.ROOT / relative
         digest = pilot.digest
         with tempfile.TemporaryDirectory() as output:
             args = argparse.Namespace(
                 fstar=Path(output) / "fstar", smt=Path(output) / "z3",
-                build_dir=Path(output), check=False, finite_set_only=True)
+                build_dir=Path(output), check=False, finite_set_only=not array, array_only=array)
             with patch.object(pilot, "digest", side_effect=lambda path:
                               "0" * 64 if path == target else digest(path)):
                 with patch.object(pilot, "run", side_effect=ReachedVerifier) as run:
@@ -45,6 +45,20 @@ class IncrementalArenaTests(unittest.TestCase):
         with patch.object(pilot.json, "loads", return_value={"verified": False}):
             with self.assertRaisesRegex(RuntimeError, "Cannot retain unverified producers"):
                 self.run_with_changed_digest("unused")
+
+    def test_array_scope_rejects_changed_finite_set_producer(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest(
+                "src/ast/arena/generated/Z3_Arena_FiniteSet_Rewriter.c", array=True)
+
+    def test_array_scope_allows_selected_source(self):
+        with self.assertRaises(ReachedVerifier):
+            self.run_with_changed_digest(
+                "fstar/glue/arena/array/Z3.Arena.Array.Rewriter.fsti", array=True)
+
+    def test_array_scope_rejects_shared_protocol_change(self):
+        with self.assertRaisesRegex(RuntimeError, "Unselected producer dependency changed"):
+            self.run_with_changed_digest("fstar/glue/arena/Z3.Arena.Protocol.fsti", array=True)
 
 
 if __name__ == "__main__":

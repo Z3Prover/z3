@@ -55,6 +55,7 @@ symbolic arithmetic producer ticks without changing the tested checker.
   - [Arrays and array-backed sets](#arrays-and-array-backed-sets)
   - [Strings, sequences, regular expressions, and characters](#strings-sequences-regular-expressions-and-characters)
     - [Sequence certification batches](#sequence-certification-batches)
+    - [Independent sequence checker milestones](#independent-sequence-checker-milestones)
     - [Certification stages](#certification-stages)
     - [Sequence construction, length, and power](#sequence-construction-length-and-power)
     - [Sequence extraction](#sequence-extraction)
@@ -457,10 +458,10 @@ checked by `Z3.Bool.SoundnessTests.equivalence_covers_scoped_demorgan`.
 | `and(not(p),not(q)) = not(or(p,q))`, De Morgan normalization (`elim_and`) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | SUCCESS | 85.501 | SUCCESS | 96.518 | SUCCESS | 2589.149 |
 | Absorb `and(p,or(p,q)) = p` and dual (legacy contextual route) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.008 | SUCCESS | 86.477 | SUCCESS | 108.993 | SUCCESS | 2680.458 |
 | A junction together with its negation collapses, including after flattening | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.011 | FAILURE | 92.491 | SUCCESS | 90.399 | SUCCESS | 2674.805 |
-| Contextual substitution inside nested equality/ITE/negated disjunction (`local_ctx`) | ✓ | — | — | ✓ | ACCEPT 0; 0.013 | SUCCESS | 84.820 | SUCCESS | 88.713 | SUCCESS | 2704.686 |
+| Contextual substitution inside nested equality/ITE/negated disjunction (`local_ctx`) | ✓ | — | — | ✓ | ACCEPT 0; 0.014 | SUCCESS | 84.820 | SUCCESS | 88.713 | SUCCESS | 2704.686 |
 | Binary `xor(p,p) = false` | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | FAILURE | 78.494 | SUCCESS | 86.602 | SUCCESS | 2889.124 |
 | Binary `xor(p,false) = p` (either order) | ✓ | ✓ | ✓ | ✓ | ACCEPT 0; 0.006 | FAILURE | 85.063 | SUCCESS | 96.414 | SUCCESS | 2490.399 |
-| Binary `xor(p,true) = not(p)` (either order) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.007 | FAILURE | 81.687 | SUCCESS | 89.228 | SUCCESS | 2533.855 |
+| Binary `xor(p,true) = not(p)` (either order) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.006 | FAILURE | 81.687 | SUCCESS | 89.228 | SUCCESS | 2533.855 |
 | Binary `xor(p,q) = not(p = q)` | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.009 | SUCCESS | 86.419 | SUCCESS | 91.621 | SUCCESS | 2501.496 |
 | Empty/singleton XOR = false/operand | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.021 | SUCCESS | 86.831 | SUCCESS | 92.666 | SUCCESS | 2652.107 |
 | N-ary XOR input lowered by a left fold (legacy core accepts at most two) | — | ✓ | — | ✓ | ACCEPT 0; 0.025 | SUCCESS | 87.006 | SUCCESS | 84.783 | SUCCESS | 2715.714 |
@@ -1403,6 +1404,19 @@ in `nested_values_are_full_function_spaces`,
 store-back fixtures use explicitly constructed nested functional arrays;
 they do not call the native arena plugin.
 
+**A-1 certified producer:** `certified_array_rewriter.cpp` calls the independently
+extracted `Z3_Arena_Array_Rewriter_classify`; it does not change the shared
+Protocol ABI. `Z3.Arena.Array.Rewriter` proves read/update, extensional equality,
+constant-map and unary set laws, including induction for distinct store chains.
+The four constant/identity rows marked ✓ support arbitrary valid index tuples.
+The nine `partial` rows require one Bool/Int index; decisive numeric distinctness
+is limited to Int32 literals, and constant maps are unary. Existing expansion
+and private-store guards remain effective; all other signatures use native
+fallback. Native construction and faithful reflection remain trust boundaries.
+The focused `arena_certified_array` suite checks direct production, canonical
+public normalization, both proof modes, type/option rejection and rollback.
+This producer-only milestone does not replace any historical replay result.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
@@ -1412,14 +1426,14 @@ they do not call the native arena plugin.
 | Skip a chain of stores at distinct indices | ✓ | ✓ | — | — | PARTIAL 1; 0.196 | N/A | — | N/A | — | SUCCESS | 2462.394 |
 | Unresolved select/store lowered to an index-equality ITE (expansion guards) | ✓ | ✓ | — | — | PARTIAL 1; 0.283 | N/A | — | N/A | — | SUCCESS | 2785.882 |
 | Expand select/store when indices are arbitrary model values / shared-array heuristics | ✓ | — | — | — | PARTIAL 1; 0.388 | N/A | — | N/A | — | SUCCESS | 2461.930 |
-| `select(const(v),i) = v` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.120 | N/A | — | N/A | — | SUCCESS | 2483.879 |
+| `select(const(v),i) = v` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.120 | N/A | — | N/A | — | SUCCESS | 2483.879 |
 | `select(map(f,as),i) = f(select(as,i))` | ✓ | ✓ | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | SUCCESS | 2474.572 |
 | `select(as-array(f),is) = f(is)` | ✓ | ✓ | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
 | Select over ITE distributed to branches (`expand_select_ite`; legacy sharing alternative) | ✓ | ✓ | — | ✓ | ACCEPT 0; 0.082 | N/A | — | N/A | — | SUCCESS | 2743.294 |
 | `store(store(a,i,v),i,w) = store(a,i,w)` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.113 | N/A | — | N/A | — | SUCCESS | 2479.839 |
 | Reorder stores at distinct indices (`sort_store`) | ✓ | ✓ | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — | FAILURE | 2523.786 |
 | Squash a shadowed store through intervening distinct stores (bounded legacy search) | ✓ | — | — | — | PARTIAL 1; 0.147 | N/A | — | N/A | — | FAILURE | 2527.103 |
-| `store(const(v),i,v) = const(v)` | ✓ | ✓ | — | — | PARTIAL 1; 0.089 | N/A | — | N/A | — | SUCCESS | 2810.701 |
+| `store(const(v),i,v) = const(v)` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.089 | N/A | — | N/A | — | SUCCESS | 2810.701 |
 | `store(a,i,select(a,i)) = a` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.091 | N/A | — | N/A | — | SUCCESS | 2494.366 |
 | `map(f,const(vs)) = const(f(vs))` | ✓ | ✓ | — | — | PARTIAL 1; 0.086 | N/A | — | N/A | — | SUCCESS | 2582.506 |
 | Map over stores at shared indices, allowing constant-array arguments | ✓ | — | — | — | PARTIAL 1; 0.131 | N/A | — | N/A | — | SUCCESS | 2608.898 |
@@ -1428,11 +1442,11 @@ they do not call the native arena plugin.
 | Pointwise AND/OR flattening and duplicate removal | ✓ | — | — | — | PARTIAL 1; 0.104 | N/A | — | N/A | — | SUCCESS | 2490.687 |
 | Pointwise complementary operands give the constant empty/full set | ✓ | — | — | — | PARTIAL 1; 0.096 | N/A | — | N/A | — | SUCCESS | 2550.353 |
 | Simplify complemented nested pointwise AND using known operands | ✓ | — | — | — | PARTIAL 1; 0.122 | N/A | — | N/A | — | SUCCESS | 2503.112 |
-| Singleton array-set union/intersection = operand | ✓ | ✓ | — | — | PARTIAL 1; 0.075 | N/A | — | N/A | — | N/A | — |
+| Singleton array-set union/intersection = operand | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.075 | N/A | — | N/A | — | N/A | — |
 | Array-set union/intersection/complement lowered to Boolean maps | ✓ | ✓ | — | — | PARTIAL 1; 0.091 | N/A | — | N/A | — | SUCCESS | 2646.852 |
 | Array-set difference lowered to intersection with complement | ✓ | ✓ | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | SUCCESS | 2474.520 |
 | Array-set subset lowered to equality (different equivalent normal forms) | ✓ | ✓ | — | — | PARTIAL 1; 0.178 | N/A | — | N/A | — | FAILURE | 2481.521 |
-| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | — | — | PARTIAL 1; 0.236 | N/A | — | N/A | — | SUCCESS | 2527.360 |
+| `const(v) = const(w)` becomes `v = w` | ✓ | ✓ | ✓ | — | PARTIAL 1; 0.236 | N/A | — | N/A | — | SUCCESS | 2527.360 |
 | `store(a,i,v) = a` becomes `select(a,i) = v` | ✓ | ✓ | — | — | PARTIAL 1; 0.250 | N/A | — | N/A | — | FAILURE | 2642.313 |
 | Same-base store-chain equality checked at every written index (`expand_store_eq`) | ✓ | ✓ | — | — | PARTIAL 5; 1.163 | N/A | — | N/A | — | SUCCESS | 2487.394 |
 | Constant-base store-chain equality also compares defaults when the domain is large enough | ✓ | — | — | ✓ | PARTIAL 1; 0.517 | N/A | — | N/A | — | SUCCESS | 2449.512 |
@@ -1704,6 +1718,33 @@ closure rows above now independently ACCEPT. Whole-matrix ACCEPTs increase
 **347 -> 359**, with no losses: **11** regex gains from this batch and **1**
 arithmetic gain (`r0203`) from previously landed polynomial/real checker
 changes. No new external Carcara or Lean replay is claimed.
+
+#### Independent sequence checker milestones
+
+The [remaining-gap plan](ArenaSeqPlan.md) separates checker ACCEPT gains from
+the 66 certified producer schemas above. Milestones require at least ten new
+ACCEPTed matrix rows, no lost ACCEPTs, complete semantic proofs, compiled
+positive/negative controls and a matching full replay.
+
+| Milestone | Newly ACCEPTed Seq/regex rows | Independent proof and controls |
+|---|---:|---|
+| Seq-5: regex concat and closure | 11 | Primitive language semantics and typed reflection; 32 positive and 8 negative controls. |
+| Seq-6: regex Boolean algebra | 19 | Union/intersection identities, complements, De Morgan, difference and XOR; 50 positive and 8 negative controls across String and integer-sequence alphabets. |
+
+Seq-6 ACCEPTs are r0851-r0856, r0858, r0868-r0871, r0874-r0875, r0877 and
+r0879-r0883. Its complete 18-source semantic proof closure passes strict F*;
+primitive language meanings, not the desired rewrite equations, form the
+model contract. Canonical tags, declaration names, parameters, operand and
+result sorts reject uninterpreted or malformed lookalikes. No producer schemas
+or external-checker successes are added by this checker-only milestone.
+
+**Seq-6 validation:** the integrated production checker verifies all 231 local
+sources. The complete native/Pulse campaign passes 1,141 native cases and 451
+compiled controls, with four unsupported inputs and no rejected proofs.
+Whole-matrix ACCEPTs increase **359 -> 387** without losses: **19** are new
+regex rows and **9** (r0205-r0213) are previously landed arithmetic work.
+The sequence cluster increases **14 -> 33 of 418 rows**. All 1,618 artifact
+tests pass with the same four unsupported-input skips.
 
 #### Certification stages
 

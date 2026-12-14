@@ -36,6 +36,11 @@ type shape =
   | Plus : expr -> shape
   | Option : expr -> shape
   | Concat : expr -> expr -> shape
+  | Complement : expr -> shape
+  | Union : expr -> expr -> shape
+  | Inter : expr -> expr -> shape
+  | Diff : expr -> expr -> shape
+  | Xor : expr -> expr -> shape
   | Opaque : expr -> shape
 
 let view (e:expr) : shape =
@@ -51,13 +56,26 @@ let view (e:expr) : shape =
       if get_sort x <> f.range then Opaque e
       else if f = decl op_re_star "re.*" [f.range] f.range then Star x
       else if f = decl op_re_plus "re.+" [f.range] f.range then Plus x
-      else if f = decl op_re_option "re.opt" [f.range] f.range then Option x else Opaque e
+      else if f = decl op_re_option "re.opt" [f.range] f.range then Option x
+      else if f = decl op_re_complement "re.comp" [f.range] f.range then Complement x else Opaque e
     | [x; y] ->
-      if get_sort x = f.range && get_sort y = f.range &&
-         f = decl op_re_concat "re.++" [f.range; f.range] f.range
-      then Concat x y else Opaque e
+      if get_sort x <> f.range || get_sort y <> f.range then Opaque e
+      else if f = decl op_re_concat "re.++" [f.range; f.range] f.range then Concat x y
+      else if f = decl op_re_union "re.union" [f.range; f.range] f.range then Union x y
+      else if f = decl op_re_inter "re.inter" [f.range; f.range] f.range then Inter x y
+      else if f = decl op_re_diff "re.diff" [f.range; f.range] f.range then Diff x y
+      else if f = decl op_re_xor "re.xor" [f.range; f.range] f.range then Xor x y
+      else Opaque e
     | _ -> Opaque e)
   | _ -> Opaque e
+
+let unary_expr (s:sort) (tag:int) (name:string) (x:expr) =
+  App (decl tag name [s] s) [x]
+let binary_expr (s:sort) (tag:int) (name:string) (x y:expr) =
+  App (decl tag name [s; s] s) [x; y]
+let complement_expr (s:sort) (x:expr) = unary_expr s op_re_complement "re.comp" x
+let full_expr (s:sort) = App (decl op_re_full "re.all" [] s) []
+let complementary (x y:expr) = view x = Complement y || view y = Complement x
 
 let rewrite (e:expr) : option expr =
   match view e with
@@ -77,6 +95,37 @@ let rewrite (e:expr) : option expr =
      | Empty -> Some (epsilon_expr (get_sort e))
      | Full | Epsilon | Star _ -> Some x
      | _ -> None)
+  | Complement x ->
+    (match view x with
+     | Complement y -> Some y
+     | Empty -> Some (full_expr (get_sort e))
+     | Full -> Some (empty_expr (get_sort e))
+     | Union a b -> Some (binary_expr (get_sort e) op_re_inter "re.inter"
+                           (complement_expr (get_sort e) a) (complement_expr (get_sort e) b))
+     | Inter a b -> Some (binary_expr (get_sort e) op_re_union "re.union"
+                           (complement_expr (get_sort e) a) (complement_expr (get_sort e) b))
+     | _ -> None)
+  | Union x y ->
+    if complementary x y || view x = Full || view y = Full then Some (full_expr (get_sort e))
+    else if view x = Empty || x = y then Some y
+    else if view y = Empty then Some x else None
+  | Inter x y ->
+    if complementary x y || view x = Empty || view y = Empty then Some (empty_expr (get_sort e))
+    else if view x = Full || x = y then Some y
+    else if view y = Full then Some x else None
+  | Diff x y ->
+    if x = y || view x = Empty || view y = Full then Some (empty_expr (get_sort e))
+    else if view y = Empty then Some x
+    else Some (binary_expr (get_sort e) op_re_inter "re.inter" x (complement_expr (get_sort e) y))
+  | Xor x y ->
+    if x = y then Some (empty_expr (get_sort e))
+    else if view x = Empty then Some y
+    else if view y = Empty then Some x
+    else if view x = Full then Some (complement_expr (get_sort e) y)
+    else if view y = Full then Some (complement_expr (get_sort e) x)
+    else (match view x, view y with
+      | Complement a, Complement b -> Some (binary_expr (get_sort e) op_re_xor "re.xor" a b)
+      | _, _ -> Some (binary_expr (get_sort e) op_re_xor "re.xor" y x))
   | _ -> None
 
 let check (a b:expr) =
@@ -93,6 +142,11 @@ let meaning (#a:eqtype) (s:shape) (v:expr -> GTot (R.lang a)) : GTot (R.lang a) 
   | Plus x -> R.re_plus (v x)
   | Option x -> R.re_opt (v x)
   | Concat x y -> R.re_concat (v x) (v y)
+  | Complement x -> R.re_compl (v x)
+  | Union x y -> R.re_union (v x) (v y)
+  | Inter x y -> R.re_inter (v x) (v y)
+  | Diff x y -> R.re_diff (v x) (v y)
+  | Xor x y -> R.re_xor (v x) (v y)
   | Opaque e -> v e
 
 (* Primitive constructor meanings, not equations justified by the checker. *)

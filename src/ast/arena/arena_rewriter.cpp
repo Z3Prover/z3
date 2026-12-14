@@ -24,6 +24,7 @@ Copyright (c) 2026 Microsoft Corporation
 #include "ast/arena/certified_bv_rewriter.h"
 #include "ast/arena/certified_seq_rewriter.h"
 #include "ast/arena/certified_finite_set_rewriter.h"
+#include "ast/arena/certified_array_rewriter.h"
 #include "ast/arena/proof_trace.h"
 #include "ast/arena/rewrite_arena_bridge.h"
 #include "ast/expr_substitution.h"
@@ -100,6 +101,7 @@ struct arena_rewriter::imp : lookahead_rewriter::reducer {
         register_certified_plugin(alloc(certified_basic_rewriter, b, params));
         register_certified_plugin(alloc(certified_arith_rewriter, b, params));
         register_certified_plugin(alloc(certified_bv_rewriter, b, params));
+        register_certified_plugin(alloc(certified_array_rewriter, b, params));
         if (manager.has_plugin(symbol("seq"))) register_certified_plugin(alloc(certified_seq_rewriter, b, params));
         if (manager.has_plugin(symbol("finite_set")))
             register_certified_plugin(alloc(certified_finite_set_rewriter, b, params));

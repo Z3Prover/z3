@@ -120,6 +120,14 @@ and rejects changes to retained sources or generated artifacts. Retained
 producer evidence keeps its original tool provenance. Use the full generator
 for a shared-protocol or other-producer change; never bypass its hash checks.
 
+Array-only producer edits use `build_arena_pilot.py --array-only` with a private
+warm output/cache. Its independent ABI needs only the array interface,
+implementation and tests; retain the exact existing producer hashes and their
+provenance, including finite sets. Switching scopes records the preceding
+complete metadata as the retention parent; repeated generation of the same
+scope keeps that parent stable. Never claim a restricted array signature as
+full row coverage, or loosen sort/link/option guards to match a fixture.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
