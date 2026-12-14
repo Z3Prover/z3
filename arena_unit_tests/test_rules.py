@@ -127,6 +127,17 @@ class VerificationMirror(unittest.TestCase):
             run.mirror_verification_sources(self.source, self.mirror, {"../outside.fst": "unused"})
 
 
+class ControlRegistration(unittest.TestCase):
+    def test_overlapping_groups_are_rejected_without_losing_controls(self):
+        controls = {}
+        with patch.object(run, "CONTROLS", controls):
+            run.add_controls({1: ("field_accept", 0)})
+            run.add_controls({2: ("sequence_accept", 0)})
+            with self.assertRaisesRegex(ValueError, "Duplicate replay control IDs"):
+                run.add_controls({1: ("bv_reject", 1), 3: ("new_control", 0)})
+        self.assertEqual(controls, {1: ("field_accept", 0), 2: ("sequence_accept", 0)})
+
+
 class ScopedAcceptance(unittest.TestCase):
     family = "finite-set"
     row_numbers = {1044, 1045, 1046, 1047, 1049, 1050, 1051,

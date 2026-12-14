@@ -423,7 +423,14 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2421: ("floor_integral_translation", 0),
             2422: ("floor_wrong_translation_offset", 1),
             2423: ("floor_partially_integral_product_refusal", 1)}
-CONTROLS.update({
+def add_controls(controls):
+    repeated = CONTROLS.keys() & controls.keys()
+    if repeated:
+        raise ValueError(f"Duplicate replay control IDs: {sorted(repeated)}")
+    CONTROLS.update(controls)
+
+
+add_controls({
     9000: ("sign_square_nonnegative", 0),
     9001: ("sign_square_wrong_truth", 1),
     9002: ("sign_paired_product", 0),
@@ -680,14 +687,14 @@ CONTROLS.update({
     9342: ("indexed_divisibility_negative_divisor_refusal", 1),
     9343: ("indexed_divisibility_out_of_range_index_refusal", 1),
 })
-CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
-CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
-CONTROLS.update({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
-CONTROLS.update({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
-CONTROLS.update({9600 + i: (f"sequence_window_accept_{i}", 0) for i in range(32)})
-CONTROLS.update({9632 + i: (f"sequence_window_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({9700 + i: (f"sequence_ground_accept_{i}", 0) for i in range(26)})
-CONTROLS.update({9726 + i: (f"sequence_ground_reject_{i}", 1) for i in range(24)})
+add_controls({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
+add_controls({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
+add_controls({6200 + i: (f"regex_boolean_accept_{i}", 0) for i in range(50)})
+add_controls({6300 + i: (f"regex_boolean_reject_{i}", 1) for i in range(8)})
+add_controls({9600 + i: (f"sequence_window_accept_{i}", 0) for i in range(32)})
+add_controls({9632 + i: (f"sequence_window_reject_{i}", 1) for i in range(24)})
+add_controls({9700 + i: (f"sequence_ground_accept_{i}", 0) for i in range(26)})
+add_controls({9726 + i: (f"sequence_ground_reject_{i}", 1) for i in range(24)})
 FINITE_SET_CONTROLS = {
     7000: ("finite_set_idempotence", 0),
     7001: ("finite_set_wrong_union", 1),
@@ -745,27 +752,27 @@ ARRAY_CONTROLS = {
 }
 ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
                    "bit-vector": range(287, 549), "array": range(549, 582)}
-CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
-CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
-CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
-CONTROLS.update({6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)})
-CONTROLS.update({6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)})
-CONTROLS.update({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)})
-CONTROLS.update({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
-CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
-CONTROLS.update({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
-CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
-CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
-CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({9400 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
-CONTROLS.update({9700 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({9600 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
+add_controls({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
+add_controls({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
+add_controls({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
+add_controls({6600 + i: (f"sequence_algebra_accept_{i}", 0) for i in range(28)})
+add_controls({6700 + i: (f"sequence_algebra_reject_{i}", 1) for i in range(16)})
+add_controls({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)})
+add_controls({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
+add_controls({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
+add_controls({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
+add_controls({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
+add_controls({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
+add_controls({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
+add_controls({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
+add_controls({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
+add_controls({20000 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
+add_controls({20100 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
+add_controls({20200 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
 BITVECTOR_CONTROLS = {
     index: control for index, control in CONTROLS.items()
     if 2600 <= index < 2690 or 2700 <= index < 2724
-    or 9400 <= index < 9440 or 9700 <= index < 9724 or 9600 <= index < 9609
+    or 20000 <= index < 20040 or 20100 <= index < 20124 or 20200 <= index < 20209
 }
 BITVECTOR_CONTROLS.update({
     7800: ("bv_wrong_advertised_root", 4294967295),
@@ -773,7 +780,7 @@ BITVECTOR_CONTROLS.update({
     7802: ("bv_shared_pending_occurrences", 2),
     7803: ("bv_reflexive_root", 0),
 })
-CONTROLS.update({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
+add_controls({2570 + i: (f"bv_overflow_reject_{i}", 1) for i in range(24)})
 
 
 def sha256(path):

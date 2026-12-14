@@ -64,9 +64,7 @@ fn run (index:I.t)
     WindowSequence.run index
   } else if (I.v index >= 9500 && I.v index < 9512) {
     Field.run index
-  } else if ((I.v index >= 9400 && I.v index < 9440) ||
-             (I.v index >= 9700 && I.v index < 9724) ||
-             (I.v index >= 9600 && I.v index < 9609)) {
+  } else if (I.v index >= 20000 && I.v index < 20300) {
     BVAcceptance.run index
   } else if (I.v index >= 6000 && I.v index < 6032) {
     let pairs = if I.v index < 6016 then Regex.cases Regex.string_re else Regex.cases Regex.integer_re;
