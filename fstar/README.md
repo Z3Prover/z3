@@ -82,6 +82,23 @@ Checking an interface alone is not certification: the build must also check its
 local implementation before extraction. A proof-body-only edit should not
 invalidate already checked interfaces or clients.
 
+For BV-only Pulse clients, use `Z3.Checker.BvRewrite` instead of importing the
+cross-theory `Z3.Checker.InMemory` interface. The latter delegates to the same
+verified entry point, so its public contract is unchanged. Arena fixture builders
+live in `arena_unit_tests/ArenaBvBuilders.fst`; import those constructors rather
+than another test module and its computational proofs. This keeps linear,
+bitwise and slice fixture verification independent and avoids invalidating them
+when sequence/regex interfaces change.
+
+The arena campaign enables `--use_nbe true` for the large linear, bitwise and
+slice computations without removing assertions or changing proof/resource
+limits. When comparing normalizers, use `--force --timing` on the selected
+fixture with an isolated output cache and unchanged cached dependencies.
+Otherwise a successful cache hit can be mistaken for faster proof checking.
+Keep ordinary builds incremental; do not force the entire closure for timing.
+Profile before splitting proofs: computational normalization, SMT queries,
+dependency discovery and generated-C compilation need different optimizations.
+
 The legacy `Z3.Arith.Rewriter.Cast`, `Z3.Arith.Rewriter.Order`, and
 `Z3.Arith.Nonlinear.Semantics` developments are interface-only specifications.
 Their pre-existing assumptions remain explicit; they are outside the strict

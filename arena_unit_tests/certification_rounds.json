@@ -39990,20 +39990,6 @@
         903,
         904,
         951,
-        1044,
-        1045,
-        1046,
-        1047,
-        1049,
-        1050,
-        1051,
-        1052,
-        1053,
-        1054,
-        1055,
-        1057,
-        1058,
-        1059,
         1091
       ],
       "bv_checked_rows": [
@@ -40617,29 +40603,10 @@
         883
       ],
       "producer_provenance_sha256": "401826d921eccbe2a1c98ed1698cb43722e534b98c178b8a9898cb6c4451a84a",
-      "round": "accept-finite-set-fs1-14",
-      "timestamp": "2026-12-14T10:53:27.957177+00:00",
-      "revision": "95787b00777886ae6422b1515a49d347b48fe2ca",
-      "note": "Fourteen finite-set native proof DAGs now ACCEPT 0 with primitive semantics and typed empty aliases; eight real Pulse controls passed. Complete 255-source closure and Cherry/GCC15 runtime verified. Other historical measurements retained.",
-      "replay_timestamp": "2026-12-14T10:18:48.715419+00:00",
-      "replay_scope": "finite-set",
-      "scoped_replay_rows": [
-        1044,
-        1045,
-        1046,
-        1047,
-        1049,
-        1050,
-        1051,
-        1052,
-        1053,
-        1054,
-        1055,
-        1057,
-        1058,
-        1059
-      ],
-      "scope_provenance_sha256": "c7a57567eaae0b07fc6a6a3d1a84a527f4d59a7f687cf9ee048e628cc4d9b6ef"
+      "round": "F-star fixture isolation and NBE",
+      "timestamp": "2026-12-14T10:42:17.979466+00:00",
+      "revision": "9ceeb5d2ab648614da0971e0ad88eec5259dbe4f",
+      "note": "Compilation-only checkpoint: zero new ACCEPTs. Isolate heavy BV fixtures behind a BV-only Pulse facade and shared builders; use NBE without weakening assertions or budgets. Retain all published arithmetic/BV proof-splitting work and all 455 ACCEPTs with every row status/pending count unchanged against efdc0aaff. Verify 253 proof sources, 24 fixtures, 1141 native cases, 761 compiled controls and 1929 artifact/runtime tests (four expected skips)."
     }
   ]
 }

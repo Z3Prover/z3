@@ -438,6 +438,8 @@
     "theories/quantifier/Z3.Quantifier.SkolemSoundnessTests.fst",
     "glue/proof/Z3.Proof.Justifications.fsti",
     "glue/proof/Z3.Proof.Justifications.fst",
+    "glue/checker/Z3.Checker.BvRewrite.fsti",
+    "glue/checker/Z3.Checker.BvRewrite.fst",
     "glue/checker/Z3.Checker.InMemory.fsti",
     "glue/checker/Z3.Checker.InMemory.fst",
     "glue/arena/Z3.Arena.Protocol.fsti",

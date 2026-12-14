@@ -4,25 +4,20 @@ module ArenaBvLinearTests
 open Pulse.Lib.Pervasives
 open Z3.Ast.Syntax
 open Z3.Ast.Tags
-open Z3.Checker.InMemory
+open Z3.Checker.BvRewrite
 module BV = Z3.Bv.Syntax
 module C = Z3.Bv.RewriteDispatch
 module R = Z3.Proof.Clause
 module Signed = Z3.Bv.Signed
 module Sem = Z3.Bv.Semantics
 module U = FStar.UInt
+module T = ArenaBvBuilders
 
-let variable (w:pos) (name:string) : expr =
-  App { decl_name = name; domain = []; range = BV.bv_sort w;
-        interp = None; int_params = [] } []
-let binary (w:pos) (op:decl_kind) (a b:expr) : expr =
-  App { decl_name = "binary"; domain = [BV.bv_sort w; BV.bv_sort w]; range = BV.bv_sort w;
-        interp = Some op; int_params = [w] } [a; b]
-let add (w:pos) (a b:expr) = binary w BV.op_add a b
-let num (w:pos) (n:int) = BV.literal w n
-let unary (w:pos) (op:decl_kind) (a:expr) : expr =
-  App { decl_name = "unary"; domain = [BV.bv_sort w]; range = BV.bv_sort w;
-        interp = Some op; int_params = [w] } [a]
+let variable = T.variable
+let binary = T.binary
+let add = T.add
+let num = T.num
+let unary = T.unary
 let x = variable 4 "x"
 let y = variable 4 "y"
 
