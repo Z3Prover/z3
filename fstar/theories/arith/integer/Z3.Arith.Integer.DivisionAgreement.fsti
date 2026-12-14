@@ -53,8 +53,12 @@ val lemma_canonical_quotient (f:func_decl)
 val lemma_canonical_remainder (f:func_decl)
   : Lemma (requires DV.canonical f true) (ensures f == DV.remainder_decl)
 
+val lemma_canonical_signed_remainder (f:func_decl)
+  : Lemma (requires DV.canonical_signed_remainder f) (ensures f == DV.signed_remainder_decl)
+
 val lemma_root_declarations ()
-  : Lemma (TR.idiv_decl == DV.quotient_decl /\ TR.imod_decl == DV.remainder_decl)
+  : Lemma (TR.idiv_decl == DV.quotient_decl /\ TR.imod_decl == DV.remainder_decl /\
+           TR.irem_decl == DV.signed_remainder_decl)
 
 val lemma_quotient_classify (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires DV.classify f == DV.Quotient)
@@ -63,6 +67,10 @@ val lemma_quotient_classify (sch:S.checked_schema) (f:func_decl)
 val lemma_remainder_classify (sch:S.checked_schema) (f:func_decl)
   : Lemma (requires DV.classify f == DV.Remainder)
           (ensures TR.classify (S.signature sch) f == TR.IntMod)
+
+val lemma_signed_remainder_classify (sch:S.checked_schema) (f:func_decl)
+  : Lemma (requires DV.classify f == DV.SignedRemainder)
+          (ensures TR.classify (S.signature sch) f == TR.IntRem)
 
 val lemma_root_meaning (u:TR.uninterpreted) (sch:S.checked_schema) (i:TR.interp u sch)
                        (f:func_decl) (xs:TR.targuments u sch f.domain)

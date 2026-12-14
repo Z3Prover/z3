@@ -53,17 +53,28 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
                 case OP_SELECT: n.op = 1; break;
                 case OP_STORE: n.op = 2; break;
                 case OP_CONST_ARRAY: n.op = 3; break;
-                case OP_ARRAY_MAP: {
-                    n.op = 4;
-                    auto* f = arrays.get_map_func_decl(decl);
+                case OP_ARRAY_MAP:
+                case OP_AS_ARRAY: {
+                    n.op = decl->get_decl_kind() == OP_ARRAY_MAP ? 4 : 12;
+                    auto* f = n.op == 4 ? arrays.get_map_func_decl(decl) : arrays.get_as_array_func_decl(decl);
                     n.function_id = f->get_id();
                     n.function_arity = f->get_arity();
                     if (f->get_arity()) n.function_domain = f->get_domain(0)->get_id();
                     n.function_range = f->get_range()->get_id();
+                    if (f->get_family_id() == b.m.get_basic_family_id() &&
+                        ((f->get_decl_kind() == OP_NOT && f->get_arity() == 1) ||
+                         (f->get_decl_kind() == OP_AND && f->get_arity() == 2))) {
+                        bool boolean = b.m.is_bool(f->get_range());
+                        for (unsigned i = 0; i < f->get_arity(); ++i)
+                            boolean &= b.m.is_bool(f->get_domain(i));
+                        if (boolean) n.function_op = f->get_decl_kind() == OP_NOT ? 1 : 2;
+                    }
                     break;
                 }
                 case OP_SET_UNION: n.op = 10; break;
                 case OP_SET_INTERSECT: n.op = 11; break;
+                case OP_SET_DIFFERENCE: n.op = 13; break;
+                case OP_SET_SUBSET: n.op = 14; break;
                 default: break;
                 }
             }
@@ -94,6 +105,10 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.sv = view(child(p.a, 2));
     p.other0 = view(child(equality ? p.i : p.v, 0));
     p.other1 = view(child(p.v, 1));
+    auto deep = p.source.op == 4 && p.source.arity == 2 ? p.other0 : p.base;
+    p.deep0 = view(child(deep, 0));
+    p.deep1 = view(child(deep, 1));
+    p.deep2 = view(child(deep, 2));
     if (equality) {
         p.source.op = 6;
         p.source.kind = 0;
@@ -108,10 +123,23 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     p.blast = params.blast_select_store();
     p.expand_store = params.expand_select_store();
     p.expand_ite = params.expand_select_ite();
+    p.sort_store = params.sort_store();
+    p.index_before = p.sort_store && p.source.op == 2 && p.a.op == 2 &&
+        p.i.id != node_id::null_index && p.si.id != node_id::null_index &&
+        p.i.arity == 0 && p.si.arity == 0 &&
+        b.compare({p.i.id}, {p.si.id}) < 0;
     auto code = Z3_Arena_Array_Rewriter_classify(p);
     auto select = [&](node_id array, node_id index) { return b.mk(get_family_id(), OP_SELECT, {array, index}); };
     auto store = [&](node_id array, node_id index, node_id value) {
         return b.mk(get_family_id(), OP_STORE, {array, index, value});
+    };
+    auto boolean_map = [&](decl_kind op, std::initializer_list<node_id> args) {
+        ptr_buffer<sort, 2> domain;
+        domain.resize(static_cast<unsigned>(args.size()), b.m.mk_bool_sort());
+        func_decl_ref f(b.m.mk_func_decl(b.m.get_basic_family_id(), op, 0, nullptr,
+                                       domain.size(), domain.data()), b.m);
+        parameter function(f.get());
+        return b.mk(get_family_id(), OP_ARRAY_MAP, args, 1, &function);
     };
     node_id a{p.a.id}, i{p.i.id}, v{p.v.id}, base{p.base.id}, si{p.si.id}, sv{p.sv.id};
     switch (code) {
@@ -144,6 +172,52 @@ br_status certified_array_rewriter::rewrite(node_id lhs, node_id rhs, bool equal
     case 11: {
         auto selected = select(base, si);
         result = b.mk_basic(OP_EQ, {selected, sv});
+        break;
+    }
+    case 13: {
+        auto selected = select(base, i);
+        auto* f = arrays.get_map_func_decl(b.a.get_decl(a));
+        result = b.mk_app(f, {selected});
+        break;
+    }
+    case 14: {
+        auto* f = arrays.get_as_array_func_decl(b.a.get_decl(a));
+        result = b.mk_app(f, {i});
+        break;
+    }
+    case 15: {
+        auto inner = store(base, i, v);
+        result = store(inner, si, sv);
+        break;
+    }
+    case 16: {
+        auto inner = store({p.deep0.id}, si, sv);
+        result = store(inner, i, v);
+        break;
+    }
+    case 17: result = base; break;
+    case 18: result = i; break;
+    case 19: {
+        auto value = b.boolean(false);
+        parameter sort(b.a.get_sort(lhs));
+        result = b.mk(get_family_id(), OP_CONST_ARRAY, {value}, 1, &sort);
+        break;
+    }
+    case 20: {
+        node_id other{p.a.id == p.deep0.id ? p.deep1.id : p.deep0.id};
+        auto complement = boolean_map(OP_NOT, {other});
+        result = boolean_map(OP_AND, {a, complement});
+        break;
+    }
+    case 21: result = boolean_map(OP_OR, {a, i}); break;
+    case 22: {
+        auto complement = boolean_map(OP_NOT, {i});
+        result = boolean_map(OP_AND, {a, complement});
+        break;
+    }
+    case 23: {
+        auto intersection = boolean_map(OP_AND, {a, i});
+        result = b.mk_basic(OP_EQ, {intersection, a});
         break;
     }
     default: throw std::logic_error("invalid certified array rule");

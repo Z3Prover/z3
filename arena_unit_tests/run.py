@@ -603,6 +603,40 @@ CONTROLS.update({
     9249: ("modulo_range_remainder_alias_refusal", 1),
     9250: ("modulo_range_false_target_refusal", 1),
     9251: ("modulo_range_untagged_comparison_refusal", 1),
+    9260: ("signed_remainder_positive_numerals", 0),
+    9261: ("signed_remainder_negative_numerator", 0),
+    9262: ("signed_remainder_negative_divisor", 0),
+    9263: ("signed_remainder_both_negative", 0),
+    9264: ("signed_remainder_unit_divisor", 0),
+    9265: ("signed_remainder_negative_unit_divisor", 0),
+    9266: ("signed_remainder_positive_lowering", 0),
+    9267: ("signed_remainder_negative_lowering", 0),
+    9268: ("signed_remainder_compound_numerator", 0),
+    9269: ("signed_remainder_untagged_operator_refusal", 1),
+    9270: ("signed_remainder_parameterized_operator_refusal", 1),
+    9271: ("signed_remainder_modulo_tag_refusal", 1),
+    9272: ("signed_remainder_modulo_name_refusal", 1),
+    9273: ("signed_remainder_wrong_numeral_sign_refusal", 1),
+    9274: ("signed_remainder_missing_negation_refusal", 1),
+    9275: ("signed_remainder_extra_negation_refusal", 1),
+    9276: ("signed_remainder_zero_value_refusal", 1),
+    9277: ("signed_remainder_zero_modulo_alias_refusal", 1),
+    9278: ("signed_remainder_untagged_modulo_refusal", 1),
+    9279: ("signed_remainder_parameterized_modulo_refusal", 1),
+    9280: ("signed_remainder_changed_divisor_refusal", 1),
+    9281: ("signed_remainder_changed_numerator_refusal", 1),
+    9500: ("field_negation_coefficient", 0),
+    9501: ("field_negated_coefficient", 0),
+    9502: ("field_double_negation", 0),
+    9503: ("field_negated_literal", 0),
+    9504: ("field_unchanged_negation_refusal", 1),
+    9505: ("field_wrong_coefficient_refusal", 1),
+    9506: ("field_wrong_atom_refusal", 1),
+    9507: ("field_wrong_modulus_refusal", 1),
+    9508: ("field_untagged_negation_refusal", 1),
+    9509: ("field_parameterized_negation_refusal", 1),
+    9510: ("field_noncanonical_numeral_refusal", 1),
+    9511: ("field_open_term_refusal", 1),
 })
 CONTROLS.update({6000 + i: (f"regex_closure_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({6100 + i: (f"regex_closure_reject_{i}", 1) for i in range(8)})
@@ -618,7 +652,35 @@ FINITE_SET_CONTROLS = {
     7006: ("finite_set_disconnected_transitivity", 4294967295),
     7007: ("finite_set_shared_pending_occurrences", 2),
 }
-ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "bit-vector": range(287, 549)}
+FINITE_FIELD_CONTROLS = {
+    7100: ("finite_field_distribution", 0),
+    7101: ("finite_field_wrong_distribution", 1),
+    7102: ("finite_field_wrong_residue", 1),
+    7103: ("finite_field_spoofed_operator", 1),
+    7104: ("finite_field_parameterized_operator", 1),
+    7105: ("finite_field_mismatched_carrier", 1),
+    7106: ("finite_field_composite_modulus", 1),
+    7107: ("finite_field_unsupported_prime", 1),
+    7108: ("finite_field_fourth_atom", 1),
+    7109: ("finite_field_wrong_advertised_root", 4294967295),
+    7110: ("finite_field_disconnected_transitivity", 4294967295),
+    7111: ("finite_field_shared_pending_occurrences", 2),
+    7112: ("finite_field_bitsum_weights", 0),
+    7113: ("finite_field_wrong_bitsum_weights", 1),
+    7114: ("finite_field_wrong_equality_rhs", 1),
+    7115: ("finite_field_noncanonical_literal", 1),
+    7116: ("finite_field_prime_two", 0),
+    7117: ("finite_field_prime_three", 0),
+    7118: ("finite_field_prime_five", 0),
+    7119: ("finite_field_canonical_transport", 0),
+    7120: ("finite_field_canonical_wrong_modulus", 1),
+    7121: ("finite_field_canonical_missing_modulus", 1),
+    7122: ("finite_field_canonical_wrong_literal_sort", 1),
+    7123: ("finite_field_canonical_noncanonical_literal", 1),
+    7124: ("finite_field_canonical_bitsum_weights", 0),
+}
+ACCEPTANCE_ROWS = {"finite-set": range(1044, 1078), "finite-field": range(1078, 1092),
+                   "bit-vector": range(287, 549)}
 CONTROLS.update({6400 + i: (f"sequence_boundary_accept_{i}", 0) for i in range(50)})
 CONTROLS.update({6500 + i: (f"sequence_boundary_reject_{i}", 1) for i in range(12)})
 CONTROLS.update({6520 + i: (f"sequence_equality_context_accept_{i}", 0) for i in range(2)})
@@ -628,16 +690,18 @@ CONTROLS.update({6800 + i: (f"sequence_scalar_accept_{i}", 0) for i in range(34)
 CONTROLS.update({6900 + i: (f"sequence_scalar_reject_{i}", 1) for i in range(20)})
 CONTROLS.update({7000 + i: (f"sequence_predicate_accept_{i}", 0) for i in range(32)})
 CONTROLS.update({7100 + i: (f"sequence_predicate_reject_{i}", 1) for i in range(20)})
+CONTROLS.update({7200 + i: (f"sequence_traversal_accept_{i}", 0) for i in range(28)})
+CONTROLS.update({7300 + i: (f"sequence_traversal_reject_{i}", 1) for i in range(20)})
 CONTROLS.update({2500 + i: (f"bv_overflow_accept_{i}", 0) for i in range(68)})
 CONTROLS.update({2600 + i: (f"bv_division_distribution_accept_{i}", 0) for i in range(90)})
 CONTROLS.update({2700 + i: (f"bv_division_distribution_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({9400 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
-CONTROLS.update({9500 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
-CONTROLS.update({9600 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
+CONTROLS.update({12000 + i: (f"bv_standard_gap_accept_{i}", 0) for i in range(40)})
+CONTROLS.update({12100 + i: (f"bv_standard_gap_reject_{i}", 1) for i in range(24)})
+CONTROLS.update({12200 + i: (f"bv_scoped_concat_{i}", 0 if i < 4 else 1) for i in range(9)})
 BITVECTOR_CONTROLS = {
     index: control for index, control in CONTROLS.items()
     if 2600 <= index < 2690 or 2700 <= index < 2724
-    or 9400 <= index < 9440 or 9500 <= index < 9524 or 9600 <= index < 9609
+    or 12000 <= index < 12040 or 12100 <= index < 12124 or 12200 <= index < 12209
 }
 BITVECTOR_CONTROLS.update({
     7800: ("bv_wrong_advertised_root", 4294967295),
@@ -865,7 +929,9 @@ def prepare(args):
         checker_scope.dependency_command(str(args.fstar), [
             "glue/proof/Z3.Proof.Checker.fst", "glue/checker/Z3.Checker.InMemory.fst",
             "theories/finite_set/Z3.FiniteSet.RewriteDispatch.fst",
-            "theories/bv/Z3.Bv.ScopedConcat.fst"])))
+            "theories/bv/Z3.Bv.ScopedConcat.fst",
+            "theories/finite_field/Z3.FiniteField.RewriteDispatch.fst",
+            "theories/finite_field/Z3.FiniteField.Soundness.fst"])))
     hashes = {(ROOT / "fstar" / name).relative_to(ROOT).as_posix(): sha256(ROOT / "fstar" / name)
               for name in sources}
     version = command([args.smt, "--version"]).strip()
@@ -880,11 +946,11 @@ def prepare(args):
     previous = json.loads(stamp.read_text()) if stamp.is_file() else {}
     checked = {name: sha256(cache / (Path(name).name + ".checked")) for name in sources
                if (cache / (Path(name).name + ".checked")).is_file()}
+    mirror_verification_sources(ROOT / "fstar", verification_directory,
+                                {name: hashes["fstar/" + name] for name in sources})
     if previous.get("identity") != identity or previous.get("checked") != checked or len(checked) != len(sources):
         print(f"Verifying {len(sources)} checker dependencies", flush=True)
         start = time.perf_counter()
-        mirror_verification_sources(ROOT / "fstar", verification_directory,
-                                    {name: hashes["fstar/" + name] for name in sources})
         wrapper = cache / "arena-verify-fstar"
         wrapper.write_text("#!/bin/sh\nexec " + shlex.join([str(args.fstar), "--z3rlimit_factor", "16"]) + ' "$@"\n')
         wrapper.chmod(0o700)
@@ -984,8 +1050,9 @@ def pulse(args):
     for item in successful:
         text += [f"    {item['row']} -> {{", f"      let p, a, b = fixture_{item['id']} ();",
                  "      ArenaReplay.check p a b", "    }"]
-    controls_module = ("ArenaFiniteSetTests" if family == "finite-set" else
-                       "ArenaBvAcceptanceTests" if family == "bit-vector" else "ArenaControls")
+    controls_module = {"finite-set": "ArenaFiniteSetTests",
+                       "finite-field": "ArenaFiniteFieldTests",
+                       "bit-vector": "ArenaBvAcceptanceTests"}.get(family, "ArenaControls")
     text += [f"    _ -> {{ {controls_module}.run index }}", "  }", "}"]
     source.write_text("\n".join(text) + "\n", encoding="utf-8")
     cache = args.cache.resolve()
@@ -993,6 +1060,7 @@ def pulse(args):
     common = [args.fstar, "--message_format", "human", "--warn_error", "@1..999",
               "--z3rlimit_factor", "16",
               "--cache_checked_modules", "--cache_dir", cache, "--include", cache,
+              *checker_scope.include_arguments(cache / "arena-production-sources"),
               *checker_scope.include_arguments(ROOT / "fstar"), "--include", HERE, "--include", generated,
               "--smt", args.smt, "--z3version", z3version]
     start = time.perf_counter()
@@ -1004,6 +1072,8 @@ def pulse(args):
         (HERE / "ArenaSequenceAlgebraTests.fst", "sequence-algebra-verification.log", []),
         (HERE / "ArenaSequenceScalarTests.fst", "sequence-scalar-verification.log", []),
         (HERE / "ArenaSequencePredicateTests.fst", "sequence-predicate-verification.log", []),
+        (HERE / "ArenaSequenceTraversalTests.fst", "sequence-traversal-verification.log", []),
+        (HERE / "ArenaFiniteFieldTermTests.fst", "finite-field-term-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (ROOT / "fstar" / "theories" / "arith" / "integer" /
@@ -1036,16 +1106,14 @@ def pulse(args):
     if scoped:
         checks = [
             (HERE / "ArenaReplay.fst", "pulse-verification.log", []),
+            (HERE / (controls_module + ".fst"), family + "-verification.log", []),
             (source, "fixture-verification.log", []),
         ]
-        if family == "finite-set":
-            checks.insert(1, (HERE / "ArenaFiniteSetTests.fst", "finite-set-verification.log", []))
-        else:
+        if family == "bit-vector":
             checks[1:1] = [
                 (HERE / "ArenaBvConversionTests.fst", "bv-conversion-verification.log", []),
                 (HERE / "ArenaBvDivisionTests.fst", "bv-division-distribution-verification.log", []),
                 (HERE / "ArenaBvGapTests.fst", "bv-standard-gaps-verification.log", []),
-                (HERE / "ArenaBvAcceptanceTests.fst", "bv-acceptance-verification.log", []),
             ]
     verify_fixtures(common, checks, output, args.jobs)
     verification_seconds = time.perf_counter() - start
@@ -1059,9 +1127,10 @@ def pulse(args):
     data.update(replay_sha256=sha256(output / "replay.so"))
     run = load_replay(output, data)
     controls = []
-    selected_controls = (FINITE_SET_CONTROLS if family == "finite-set" else
-                         BITVECTOR_CONTROLS if family == "bit-vector" else CONTROLS)
-    for index, (name, expected) in selected_controls.items():
+    controls_for_family = {"finite-set": FINITE_SET_CONTROLS,
+                           "finite-field": FINITE_FIELD_CONTROLS,
+                           "bit-vector": BITVECTOR_CONTROLS}.get(family, CONTROLS)
+    for index, (name, expected) in controls_for_family.items():
         result = run(index)
         controls.append(dict(index=index, name=name, result=result))
         if result != expected:
@@ -1087,6 +1156,7 @@ def pulse(args):
                 timing="median of warmed calls; includes fixture construction, Pulse traversal, semantic leaf checks and ctypes overhead")
     if scoped:
         data["replay_scope"] = family
+    validate_sources(data)
     (output / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(dict(Counter(item.get("pulse", item["status"]) for item in data["cases"])))
     if any(item.get("pulse") == "REJECT" for item in successful):
@@ -1107,7 +1177,7 @@ def update_scoped(args):
     if set(selected) != args.rows:
         raise ValueError("Scoped replay must contain exactly the selected rows")
     if any(number not in ACCEPTANCE_ROWS[args.acceptance_family] for number in selected):
-        raise ValueError("Scoped replay contains a different theory")
+        raise ValueError("Scoped replay contains rows outside acceptance family")
     for item in selected.values():
         required = {".proof", ".fst.inc", ".source.smt2", ".actual.smt2", ".expected.smt2"}
         if not required <= item.get("artifacts_sha256", {}).keys():
@@ -1173,6 +1243,14 @@ def update_scoped(args):
               "The native AST/proof transport and extraction/compiler remain trust boundaries. "
               "Changed inputs, roots, connectors, declaration tags, parameters and carrier sorts "
               "must not earn acceptance; shared pending leaves are counted by occurrence.", ""]
+    if any(entry["replay"]["replay_scope"] == "finite-field" for entry in mixed["scoped_replays"]):
+        notes += ["Finite-field replay preserves structural prime moduli and plugin-derived "
+                  "arithmetic/literal tags. The proved checker enumerates every valuation over "
+                  "primes 2/3/5/7 for at most three independent opaque field atoms and 128 "
+                  "expression nodes per endpoint; an independent coverage check rejects missing "
+                  "atoms. Its theorem uses concrete modular add/multiply/negation, weighted "
+                  "bitsum and field equality, not rewrite-law assumptions or fresh solver calls. "
+                  "Larger signatures remain pending.", ""]
     if any(entry["replay"]["replay_scope"] == "bit-vector" for entry in mixed["scoped_replays"]):
         notes += ["Bit-vector scoped replay verifies the selected native DAGs with the same "
                   "structural/root checks as full replay and documented primitive BV model assumptions. "
@@ -1743,7 +1821,7 @@ def main():
     parser.add_argument("--repeat", type=int, default=5)
     parser.add_argument("--round", help="Append a uniquely named measured certification round")
     parser.add_argument("--round-note", help="Description of the checker changes in this round")
-    parser.add_argument("--acceptance-family", choices=("finite-set", "bit-vector"),
+    parser.add_argument("--acceptance-family", choices=("finite-set", "finite-field", "bit-vector"),
                         help="Verify/replay only this acceptance family's fixtures and controls")
     parser.add_argument("--minimum-gains", type=int, default=10,
                         help="Minimum genuine scoped conversions; lower only for an explicitly approved smaller batch")

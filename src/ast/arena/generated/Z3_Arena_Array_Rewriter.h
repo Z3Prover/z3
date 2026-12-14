@@ -36,6 +36,7 @@ struct Z3_Arena_Array_Rewriter_node_s {
   uint32_t function_arity;
   uint32_t function_domain;
   uint32_t function_range;
+  uint32_t function_op;
 };
 struct Z3_Arena_Array_Rewriter_request_s {
   Z3_Arena_Array_Rewriter_node source;
@@ -47,10 +48,15 @@ struct Z3_Arena_Array_Rewriter_request_s {
   Z3_Arena_Array_Rewriter_node sv;
   Z3_Arena_Array_Rewriter_node other0;
   Z3_Arena_Array_Rewriter_node other1;
+  Z3_Arena_Array_Rewriter_node deep0;
+  Z3_Arena_Array_Rewriter_node deep1;
+  Z3_Arena_Array_Rewriter_node deep2;
   bool private_store;
   bool blast;
   bool expand_store;
   bool expand_ite;
+  bool sort_store;
+  bool index_before;
 };
 
 uint32_t Z3_Arena_Array_Rewriter_classify(Z3_Arena_Array_Rewriter_request p);

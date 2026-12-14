@@ -46,9 +46,11 @@ module L = FStar.List.Tot
    Z3's `div` and `mod`). Everything else (another name or tag, a div over
    Real, a sort merely named Int, a parameter) is `Other`. *)
 let lemma_classify_canonical ()
-  : Lemma (classify quotient_decl == Quotient /\ classify remainder_decl == Remainder) =
+  : Lemma (classify quotient_decl == Quotient /\ classify remainder_decl == Remainder /\
+           classify signed_remainder_decl == SignedRemainder) =
   assert_norm (classify quotient_decl == Quotient);
-  assert_norm (classify remainder_decl == Remainder)
+  assert_norm (classify remainder_decl == Remainder);
+  assert_norm (classify signed_remainder_decl == SignedRemainder)
 
 (* The meaning of a nonzero divisor: F*'s own Euclidean / and % on int (the
    SMT-LIB div and mod), as total functions (the zero divisor is never
@@ -181,6 +183,28 @@ let lemma_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_
                     AR.integer s bc model other scope rho (App f [a; b]) ==
                     remainder_of (AR.integer s bc model other scope rho a)
                                  (AR.integer s bc model other scope rho b))) =
+  V.lemma_sort_eq (get_sort a) A.int_s;
+  V.lemma_sort_eq (get_sort b) A.int_s;
+  lemma_evaluate_division_at s bc model other scope rho f [a; b];
+  let va = T.evaluate_at s bc model other scope rho a in
+  let vb = T.evaluate_at s bc model other scope rho b in
+  let xs = T.evaluate_arguments_at s bc model other scope rho [a; b] f.domain in
+  assert_norm (T.evaluate_arguments_at s bc model other scope rho [a; b] [A.int_s; A.int_s] == [va; vb]);
+  assert (xs == [va; vb]);
+  assert (division_meaning s model.T.integers f xs (T.application s bc model other f xs))
+
+let lemma_signed_remainder_at (#base:sort -> Type0) (s:S.checked_schema) (bc:S.boolean_carrier base)
+                              (model:T.scalar_model base) (other:V.interpretation base (S.signature s))
+                              (scope:list sort) (rho:V.environment base (S.signature s) scope)
+                              (f:func_decl) (a b:expr)
+  : Lemma (requires division_laws s bc model other /\ D.scoped scope (App f [a; b]) /\
+                    classify f == SignedRemainder)
+          (ensures D.scoped scope a /\ D.scoped scope b /\ get_sort a == A.int_s /\ get_sort b == A.int_s /\
+                   get_sort (App f [a; b]) == A.int_s /\
+                   (~(AR.integer s bc model other scope rho b == 0) ==>
+                    AR.integer s bc model other scope rho (App f [a; b]) ==
+                    signed_remainder_of (AR.integer s bc model other scope rho a)
+                                        (AR.integer s bc model other scope rho b))) =
   V.lemma_sort_eq (get_sort a) A.int_s;
   V.lemma_sort_eq (get_sort b) A.int_s;
   lemma_evaluate_division_at s bc model other scope rho f [a; b];

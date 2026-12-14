@@ -47,6 +47,73 @@ let lemma_constant_store (#b:Type0) (same:b) (test:bool)
 let lemma_unary_set (p:request) (value:bool)
   : Lemma (requires applicable p 12ul) (ensures unary_set p.source.op value = value) = ()
 
+let lemma_select_map #b #c p base mapped f point = ()
+let lemma_select_as_array #b p array f point = ()
+let lemma_store_order #b p base ix value j =
+  lemma_distinct p.i p.si ix;
+  if j = ix p.i.id then () else if j = ix p.si.id then () else ()
+let lemma_nonconsecutive_store #b p base ix value j =
+  if j = ix p.i.id then () else if j = ix p.si.id then () else ()
+let lemma_point_not (n:node) (av:U.t -> index -> GTot bool) (j:index)
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\ n.function_op = 1ul)
+          (ensures av n.id j == not (av n.arg0 j)) = ()
+let lemma_point_and (n:node) (av:U.t -> index -> GTot bool) (j:index)
+  : Lemma (requires boolean_meaning n av /\ n.op = 4ul /\ n.function_op = 2ul)
+          (ensures av n.id j == (av n.arg0 j && av n.arg1 j)) = ()
+let boolean_shape (p:request) (r:U.t) =
+  p.source.arg0 = p.a.id &&
+  (if r = 17ul then
+     p.source.op = 4ul && p.source.function_op = 1ul &&
+     p.a.op = 4ul && p.a.function_op = 1ul && p.a.arg0 = p.base.id
+   else p.source.arg1 = p.i.id &&
+     (if r = 21ul then p.source.op = 10ul
+      else if r = 22ul then p.source.op = 13ul
+      else p.source.op = 4ul && p.source.function_op = 2ul &&
+        (if r = 18ul then
+           p.i.op = 4ul && p.i.function_op = 2ul &&
+           p.i.arg0 = p.other0.id && p.i.arg1 = p.other1.id &&
+           (p.a.id = p.other0.id || p.a.id = p.other1.id)
+         else p.i.op = 4ul && p.i.function_op = 1ul &&
+           (if r = 19ul then p.i.arg0 = p.a.id
+            else p.i.arg0 = p.other0.id &&
+              p.other0.op = 4ul && p.other0.function_op = 2ul &&
+              p.other0.arg0 = p.deep0.id && p.other0.arg1 = p.deep1.id &&
+              (p.a.id = p.deep0.id || p.a.id = p.deep1.id)))))
+let lemma_boolean_shape (p:request) (r:U.t)
+  : Lemma (requires applicable p r /\ U.gte r 17ul /\ U.lte r 22ul)
+          (ensures boolean_shape p r) =
+  if r = 17ul then () else if r = 18ul then () else if r = 19ul then ()
+  else if r = 20ul then () else if r = 21ul then () else ()
+let lemma_boolean_points (p:request) (r:U.t) (av:U.t -> index -> GTot bool) (j:index)
+  : Lemma (requires boolean_shape p r /\ U.gte r 17ul /\ U.lte r 22ul /\
+                    boolean_meaning p.source av /\ boolean_meaning p.a av /\
+                    boolean_meaning p.i av /\ boolean_meaning p.other0 av)
+          (ensures av p.source.id j == boolean_target p r av j) =
+  if r = 17ul then (
+    lemma_point_not p.source av j;
+    lemma_point_not p.a av j)
+  else if r = 18ul then (
+    lemma_point_and p.source av j;
+    lemma_point_and p.i av j)
+  else if r = 19ul then (
+    lemma_point_and p.source av j;
+    lemma_point_not p.i av j)
+  else if r = 20ul then (
+    lemma_point_and p.source av j;
+    lemma_point_not p.i av j;
+    lemma_point_and p.other0 av j;
+    if p.a.id = p.deep0.id then () else ())
+  else ()
+#push-options "--fuel 0 --ifuel 0"
+let lemma_boolean p r av j =
+  lemma_boolean_shape p r;
+  lemma_boolean_points p r av j
+#pop-options
+let lemma_subset p av =
+  let point (j:index) : Lemma ((av p.a.id j ==> av p.i.id j) <==>
+                              (av p.a.id j && av p.i.id j) == av p.a.id j) = () in
+  FStar.Classical.forall_intro point
+
 let rec away (#b:Type0) (stores:list (index & b)) (point:index) : GTot prop =
   match stores with
   | [] -> True

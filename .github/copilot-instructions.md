@@ -131,6 +131,17 @@ complete metadata as the retention parent; repeated generation of the same
 scope keeps that parent stable. Never claim a restricted array signature as
 full row coverage, or loosen sort/link/option guards to match a fixture.
 
+A-2 extends that private Array ABI with unary read/map/as-array, literal store
+ordering, one intervening shadowed store and binary Boolean map/set laws.
+These remain partial Bool/Int-index signatures. Preserve `sort_store` and the
+arena's structural comparison order, not an assumed numeric ordering of Bool
+literals. Shadowed-store elimination does not require `sort_store`. Reflect
+Boolean map operators from checked basic declarations, never names, and retain
+fallback for OR/n-ary normalization and other unsupported signatures. Separate
+packet-shape obligations from pointwise Boolean reasoning; the wrapper uses
+zero unfolding fuel. Native tests must construct well-typed map declarations:
+the associative basic AND declaration is binary, not a three-argument function.
+
 Datatype-only producer edits use `build_arena_pilot.py --datatype-only` under
 the same retained-provenance rules. Verify the private interface,
 implementation and tests as a complete dependency closure. Constructor field
@@ -214,6 +225,9 @@ Windows-mounted source I/O in WSL. The mirror preserves source bytes and warm
 file timestamps, removes stale proof sources, and rejects changed originals
 before writing a successful stamp. Keep the cache on native Linux storage;
 do not replace this byte-checked staging with an unvalidated source copy.
+Fixture verification and Cherry extraction search that attested native mirror
+before the Windows source tree. Revalidate its bytes even when reusing the
+production stamp; never prefer an unchecked stale mirror for faster imports.
 
 `arena_unit_tests\external.py check --rows ...` supports focused external replay.
 Only a complete matching campaign may update its report. Similarly, use a fresh
@@ -233,6 +247,18 @@ finite-set --rows ... --round <unique-name>`. This records exact scoped replay
 provenance, prior selected-row evidence and a retained snapshot hash. It updates
 only measured cells and keeps other rows and the dated full-campaign metadata
 historical; mixed progress visuals label scoped and retained replay times.
+
+Finite-field acceptance uses the same scoped phases with
+`--acceptance-family finite-field`, `ArenaFiniteFieldTests`, and rows 1078-1091.
+Count only prior PARTIAL rows that reach actual ACCEPT 0. Its semantic checker
+preserves plugin-derived tags and structural moduli, exhaustively enumerates
+primes 2/3/5/7 with at most three independent field atoms, and limits each
+endpoint to 128 expression nodes. Atom collection is not trusted: a separate
+coverage check must account for every opaque field term. Keep unsupported
+moduli, excess atoms, malformed operators/literals and invalid root connections
+pending or rejected as appropriate. Split enumeration and environment/lookup
+proofs into explicit small lemmas; do not normalize all valuations in ghost
+assertions. These replay bounds differ from the producer's sixteen-node packet.
 Do not use pending-count reductions, new producer ticks, fresh SMT refutations
 or changed labels as proof acceptance. Preserve malformed-proof and unsupported
 controls, including disconnected roots and repeated shared leaf occurrences.
@@ -243,6 +269,19 @@ Use it to publish ten genuine PARTIAL-to-ACCEPT conversions while preserving
 unrelated dated measurements during concurrent theory development.
 
 ## Cross-machine handoff and safe publication
+
+### Arena1 milestone stream
+
+Continue the theory-gap/acceptance milestone stream on `arena1`, preserving its
+local work. Commit and push each validated milestone to `origin/arena1`, never
+to `arena`. After every successful push, publish its visuals with
+`gh workflow run update-coz3-pages.yml --repo Z3Prover/bench -f arena_ref=arena1`
+and verify the publisher, Pages deployment and exact live artifacts.
+Then pull `origin arena` into `arena1` before beginning the next milestone;
+preserve concurrent changes and revalidate only the intersecting cone. Keep the
+merge local until the next milestone push, and never force-push either branch.
+This branch-specific flow overrides the generic arena publication instructions
+below for this milestone stream.
 
 Record the changed behavior, exact selectors/row IDs, source revision and dirty
 scope, build/backend/tool identity, commands, outcomes, timings, and remaining

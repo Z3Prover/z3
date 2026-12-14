@@ -24,6 +24,12 @@ let nonpositive (n child:node) =
   (numeral n && I.lte n.number I.zero) || (negated n child && I.lte I.zero child.number)
 let empty_plan (r:plan) = r.kind = 309ul
 let selects (r:plan) (n:node) = r.kind = 1ul && r.result = n.id
+let covers_extract (p:request) =
+  p.left.op = 100ul && p.left.arity = 3ul && p.left.parameters = 0ul &&
+  same_sort p.factor p.left && valid_id p.atom && p.atom.sort_tag = 1ul &&
+  p.left.arg0 = p.factor.id && p.left.arg1 = p.atom.id &&
+  ((p.third.id = p.left.arg2) ||
+   (unary p.third 91ul && p.third.arg0 = p.factor.id))
 
 let checked (p:request) (r:plan) =
   r.rule = 400ul && valid_id p.source && valid_id p.left && valid_id p.right &&
@@ -37,7 +43,8 @@ let checked (p:request) (r:plan) =
         (unit p.left && positive p.right p.right0)) && empty_plan r) ||
       (is_zero p.right p.right0 &&
        ((unary p.third 91ul && p.third.arg0 = p.left.id) ||
-        (unit p.left && positive p.third p.bound)) && selects r p.left))
+        (unit p.left && positive p.third p.bound) ||
+        covers_extract p) && selects r p.left))
    else if p.source.op = 101ul then
      p.source.arity = 2ul && same_sort p.left p.source &&
      (((empty_seq p.left || negative p.right p.right0 ||
@@ -53,7 +60,8 @@ let candidate (p:request) : plan =
   else if is_zero p.right p.right0 &&
           ((p.source.op = 100ul &&
             ((unary p.third 91ul && p.third.arg0 = p.left.id) ||
-             (unit p.left && positive p.third p.bound))) ||
+             (unit p.left && positive p.third p.bound) ||
+             covers_extract p)) ||
            (p.source.op = 101ul && unit p.left))
   then existing 400ul p.left.id
   else { (failed ()) with rule = 400ul; kind = 309ul }
@@ -70,7 +78,12 @@ let faithful (#a:Type) (p:request) (v:U.t -> GTot (list a))
   (negated p.right p.right0 ==> n p.right.id = - (I.v p.right0.number)) /\
   (negated p.third p.bound ==> n p.third.id = - (I.v p.bound.number)) /\
   (unary p.third 91ul /\ p.third.arg0 = p.left.id ==>
-     n p.third.id = Q.len (v p.left.id))
+     n p.third.id = Q.len (v p.left.id)) /\
+  (p.left.op = 100ul /\ p.left.arity = 3ul /\ p.left.parameters = 0ul /\
+     p.left.arg0 = p.factor.id /\ p.left.arg1 = p.atom.id ==>
+     v p.left.id == Q.extract (v p.factor.id) (n p.atom.id) (n p.left.arg2)) /\
+  (unary p.third 91ul /\ p.third.arg0 = p.factor.id ==>
+     n p.third.id = Q.len (v p.factor.id))
 
 let source_seq (#a:Type) (p:request) (v:U.t -> GTot (list a))
                (n:U.t -> GTot int) : GTot (list a) =

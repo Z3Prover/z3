@@ -196,6 +196,10 @@ class ScopedAcceptance(unittest.TestCase):
                          original_report[0]["rule"])
         for old, new in zip(original_report, run.matrix_rows(self.report.read_text(encoding="utf-8"))):
             self.assertEqual(new["unit_test"], "\u2713" if old["row"] in self.numbers else old["unit_test"])
+            self.assertEqual(old["certified"], new["certified"])
+            if old["row"] not in self.numbers:
+                self.assertEqual({k: v for k, v in old.items() if k != "line"},
+                                 {k: v for k, v in new.items() if k != "line"})
         self.publish.assert_called_once()
 
     def test_partial_count_reductions_are_not_acceptance_improvements(self):
@@ -214,10 +218,11 @@ class ScopedAcceptance(unittest.TestCase):
             self.update()
         self.publish.assert_not_called()
 
-    def test_wrong_theory_blocks_publication(self):
-        self.args.acceptance_family = "bit-vector" if self.family == "finite-set" else "finite-set"
-        self.data["replay_scope"] = self.args.acceptance_family
-        with self.assertRaisesRegex(ValueError, "different theory"):
+    def test_scoped_family_cannot_be_relabelled(self):
+        other = "finite-field" if self.family == "finite-set" else "finite-set"
+        self.args.acceptance_family = other
+        self.data["replay_scope"] = other
+        with self.assertRaisesRegex(ValueError, "outside acceptance family"):
             self.update()
         self.publish.assert_not_called()
 
@@ -245,6 +250,11 @@ class ScopedAcceptance(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must be positive"):
             self.update()
         self.publish.assert_not_called()
+
+
+class FiniteFieldScopedAcceptance(ScopedAcceptance):
+    family = "finite-field"
+    row_numbers = set(range(1078, 1091))
 
 
 class BvScopedAcceptance(ScopedAcceptance):
