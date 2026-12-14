@@ -53,6 +53,14 @@ fn run (index:I.t)
   } else if (I.v index >= 6100 && I.v index < 6108) {
     let a, b = Regex.at (I.v index - 6100) Regex.controls;
     ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6200 && I.v index < 6250) {
+    let pairs = if I.v index < 6225 then Regex.boolean_cases Regex.string_re else Regex.boolean_cases Regex.integer_re;
+    let offset = if I.v index < 6225 then 6200 else 6225;
+    let a, b = Regex.at (I.v index - offset) pairs;
+    ArenaReplay.check (Rewrite a b) a b
+  } else if (I.v index >= 6300 && I.v index < 6308) {
+    let a, b = Regex.at (I.v index - 6300) Regex.boolean_controls;
+    ArenaReplay.check (Rewrite a b) a b
   } else {
   match I.v index {
     2001 -> { ArenaReplay.check (Trans (Refl truth) (Refl falsehood)) truth falsehood }

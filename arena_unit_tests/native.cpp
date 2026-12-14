@@ -221,6 +221,11 @@ struct exporter {
             case OP_RE_STAR: return 205;
             case OP_RE_PLUS: return 206;
             case OP_RE_OPTION: return 207;
+            case OP_RE_COMPLEMENT: return 208;
+            case OP_RE_UNION: return 209;
+            case OP_RE_INTERSECT: return 210;
+            case OP_RE_DIFF: return 211;
+            case OP_RE_XOR: return 212;
             case OP_STRING_CONST: return seq.str.is_empty(a) ? 200 : 0;
             default: return 0;
             }
