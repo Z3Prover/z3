@@ -2629,24 +2629,42 @@ Sources: `src\ast\rewriter\datatype_rewriter.cpp:25-173` and
 claimed: the legacy `OP_DT_SUBTERM` branch itself returns `BR_FAILED`.
 Positive semantic fixtures are `Z3.Datatype.NativeModelTests.a2_recognizers`
 and `a2_matched`, plus `Z3.Datatype.ValueTests.wrong_constructor_selectors`'s
-matching-constructor case. They certify those concrete model-level behaviors,
-not an arena datatype producer.
+matching-constructor case. Those older fixtures certify concrete model-level
+behaviors, not the native producer below.
+
+**DT-1 certified producer:** `certified_datatype_rewriter.cpp` calls the
+independently extracted `Z3_Arena_Datatype_Rewriter_classify`; its private ABI
+does not change Protocol or the other producers. `Z3.Arena.Datatype.Rewriter`
+proves symbolic/canonical recognizer equivalence, single-constructor and
+constructor tests, update-preserving recognition, matched projections,
+single-constructor update projections, constructor rebuilding, disjointness
+and finite-product injectivity from primitive tagged-product meanings.
+Native reflection checks constructor/accessor association, sort/arity
+signatures and selected-field links. Field loops enforce resource limits
+without a fixed packet-width restriction. Wrong-constructor accessors and
+unsafe multi-constructor update projections retain fallback; no selector
+value is guessed. Native fallback also canonicalizes previously unsupported
+symbolic recognizers. The focused native suite passed 56 direct/canonical
+public checks, 18 rejection controls and two native canonicalizations in both
+proof modes, including zero-, two- and three-field mixed/recursive products.
+Native construction and reflection remain trust boundaries; this producer-only
+milestone does not replace any historical external replay result.
 
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Canonicalize symbolic recognizer declaration to `is-C` | ✓ | — | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
-| Recognizer on a single-constructor sort = true | ✓ | ✓ | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
-| Recognizer through field update = recognizer on original datatype | ✓ | ✓ | — | — | PARTIAL 1; 0.179 | N/A | — | N/A | — | N/A | — |
-| `is-C(C(args)) = true`; `is-C(D(args)) = false` for `C != D` | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
-| Matching accessor of a constructor = corresponding field | ✓ | ✓ | — | ✓ | PARTIAL 1; 0.120 | N/A | — | N/A | — | N/A | — |
-| Accessor of updated field = new value (single-constructor sort) | ✓ | ✓ | — | — | PARTIAL 1; 0.119 | N/A | — | N/A | — | N/A | — |
-| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | — | — | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
-| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | — | — | PARTIAL 1; 0.108 | N/A | — | N/A | — | N/A | — |
-| Field update on a different constructor leaves it unchanged | ✓ | ✓ | — | — | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
-| Different constructors are unequal | ✓ | ✓ | — | — | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
-| Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | — | — | PARTIAL 1; 0.667 | N/A | — | N/A | — | N/A | — |
+| Canonicalize symbolic recognizer declaration to `is-C` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
+| Recognizer on a single-constructor sort = true | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
+| Recognizer through field update = recognizer on original datatype | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.179 | N/A | — | N/A | — | N/A | — |
+| `is-C(C(args)) = true`; `is-C(D(args)) = false` for `C != D` | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.139 | N/A | — | N/A | — | N/A | — |
+| Matching accessor of a constructor = corresponding field | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.120 | N/A | — | N/A | — | N/A | — |
+| Accessor of updated field = new value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.119 | N/A | — | N/A | — | N/A | — |
+| Other accessor through update = accessor on original value (single-constructor sort) | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.123 | N/A | — | N/A | — | N/A | — |
+| Field update on matching constructor rebuilds that constructor | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.108 | N/A | — | N/A | — | N/A | — |
+| Field update on a different constructor leaves it unchanged | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.084 | N/A | — | N/A | — | N/A | — |
+| Different constructors are unequal | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.158 | N/A | — | N/A | — | N/A | — |
+| Equality of matching constructors becomes conjunction of field equalities | ✓ | ✓ | ✓ | ✓ | PARTIAL 1; 0.667 | N/A | — | N/A | — | N/A | — |
 
 </div>
 
