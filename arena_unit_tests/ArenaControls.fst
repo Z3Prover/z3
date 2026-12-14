@@ -36,6 +36,7 @@ module PredicateSequence = ArenaSequencePredicateTests
 module TraversalSequence = ArenaSequenceTraversalTests
 module WindowSequence = ArenaSequenceWindowTests
 module GroundSequence = ArenaSequenceGroundTests
+module SearchSequence = ArenaSequenceSearchTests
 module Field = ArenaFiniteFieldTermTests
 module Arrays = ArenaArrayTests
 
@@ -61,6 +62,8 @@ fn run (index:I.t)
 {
   if (I.v index >= 13000 && I.v index < 13203) {
     Arrays.run index
+  } else if (I.v index >= 9800 && I.v index < 9849) {
+    SearchSequence.run index
   } else if (I.v index >= 9700 && I.v index < 9750) {
     GroundSequence.run index
   } else if (I.v index >= 9600 && I.v index < 9656) {
