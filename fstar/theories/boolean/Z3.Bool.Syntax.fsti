@@ -19,6 +19,10 @@ let boolean_xor_decl : func_decl =
   { decl_name = "xor"; domain = [bool_sort; bool_sort];
     range = bool_sort; interp = Some op_xor; int_params = [] }
 
+let boolean_implies_decl : func_decl =
+  { decl_name = "=>"; domain = [bool_sort; bool_sort];
+    range = bool_sort; interp = Some op_implies; int_params = [] }
+
 let native_bool_op (f:func_decl) (args:list expr) : B.bool_op =
   if not (boolean_args args) then B.Opaque
   else if f = R.and_decl args && boolean_args args then B.BNary B.And

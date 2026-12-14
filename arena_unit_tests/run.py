@@ -250,36 +250,114 @@ CONTROLS = {2001: ("disconnected_transitivity", 4294967295),
             2219: ("word_equality_missing_bit", 1),
             2220: ("wide_word_equality_partition", 0),
             2221: ("word_equality_width_bound", 1),
-            2222: ("integer_polynomial_distribution", 0),
-            2223: ("integer_polynomial_wrong_factor", 1),
-            2224: ("real_polynomial_distribution", 0),
-            2225: ("real_polynomial_wrong_factor", 1),
-            2226: ("integer_polynomial_repeated_factors", 0),
-            2227: ("integer_polynomial_wrong_multiplicity", 1),
-            2228: ("integer_equality_to_bounds", 0),
-            2229: ("integer_equality_wrong_bound_direction", 1),
-            2230: ("real_equality_to_bounds", 0),
-            2231: ("real_equality_wrong_bound_direction", 1),
-            2232: ("integer_division_negative_literal", 0),
-            2233: ("integer_division_wrong_negative_quotient", 1),
-            2234: ("integer_modulo_negative_literal", 0),
-            2235: ("integer_modulo_wrong_negative_remainder", 1),
-            2236: ("integer_division_unit", 0),
-            2237: ("integer_division_negative_unit", 0),
-            2238: ("integer_division_wrong_negative_unit", 1),
-            2239: ("integer_modulo_negative_unit", 0),
-            2240: ("integer_modulo_idempotent_positive", 0),
-            2241: ("integer_modulo_idempotent_negative", 0),
-            2242: ("integer_modulo_wrong_nested_divisor", 1),
-            2243: ("integer_division_zero_divisor_refusal", 1),
-            2244: ("integer_modulo_zero_divisor_refusal", 1),
-            2245: ("integer_division_uninterpreted_refusal", 1),
-            2246: ("integer_division_parameterized_refusal", 1),
-            2247: ("integer_remainder_not_modulo", 1),
-            2248: ("to_real_nonlinear_product", 0),
-            2249: ("to_real_wrong_product_factor", 1),
-            2250: ("to_real_uninterpreted_refusal", 1),
-            2251: ("to_real_parameterized_refusal", 1)}
+            2222: ("unsigned_zero_prefix_rhs", 0),
+            2223: ("unsigned_zero_prefix_lhs", 0),
+            2224: ("unsigned_numeral_native_split", 0),
+            2225: ("unsigned_split_wrong_connective", 1),
+            2226: ("unsigned_split_wrong_guard", 1),
+            2227: ("unsigned_split_opaque_implication", 1),
+            2228: ("unsigned_split_wide_prefix", 0),
+            2229: ("unsigned_split_wide_numeral", 0),
+            2230: ("unsigned_split_truncated_numeral", 1),
+            2231: ("unsigned_split_nonzero_prefix", 1),
+            2232: ("power_two_multiplication", 0),
+            2233: ("non_power_two_multiplication", 1),
+            2234: ("power_two_division", 0),
+            2235: ("power_two_wrong_zero_division", 1),
+            2236: ("power_two_wide_multiplication", 0),
+            2237: ("power_two_wrong_wide_multiplier", 1),
+            2238: ("power_two_wide_division", 0),
+            2239: ("power_two_wrong_wide_divisor", 1),
+            2240: ("power_two_remainder_mask", 0),
+            2241: ("power_two_wrong_remainder_mask", 1),
+            2242: ("power_two_wide_remainder_mask", 0),
+            2243: ("power_two_truncated_remainder_mask", 1),
+            2244: ("carry_free_block_addition_to_or", 0),
+            2245: ("carry_free_block_addition_to_concat", 0),
+            2246: ("block_addition_overlapping_low_bits", 1),
+            2247: ("block_addition_overlapping_high_bits", 1),
+            2248: ("carry_free_wide_block_addition", 0),
+            2249: ("block_addition_missing_low_word", 1),
+            2250: ("logical_self_shift_zero", 0),
+            2251: ("logical_self_shift_reverse", 0),
+            2252: ("logical_self_shift_width_one", 0),
+            2253: ("logical_self_shift_wide_word", 0),
+            2254: ("logical_shift_distinct_count", 1),
+            2255: ("left_self_shift_not_zero", 1),
+            2256: ("arithmetic_self_shift_not_zero", 1),
+            2257: ("logical_self_shift_wrong_result", 1),
+            2258: ("logical_self_shift_opaque_metadata", 1),
+            2259: ("logical_self_shift_over_width_limit", 1),
+            2260: ("low_product_mask", 0),
+            2261: ("low_product_mask_reverse", 0),
+            2262: ("low_product_mask_swapped", 0),
+            2263: ("low_product_mask_wide", 0),
+            2264: ("low_product_mask_exposes_product_bit", 1),
+            2265: ("low_product_mask_wrong_multiplier", 1),
+            2266: ("low_product_mask_wide_wrong_mask", 1),
+            2267: ("low_product_mask_opaque_metadata", 1),
+            2268: ("low_product_mask_wrong_result", 1),
+            2269: ("low_product_mask_over_width_limit", 1),
+            2270: ("symbolic_shift_product", 0),
+            2271: ("symbolic_shift_product_reverse", 0),
+            2272: ("symbolic_shift_product_width_one", 0),
+            2273: ("symbolic_shift_product_wide", 0),
+            2274: ("symbolic_shift_product_wrong_count", 1),
+            2275: ("symbolic_shift_product_wrong_shift_kind", 1),
+            2276: ("symbolic_shift_product_wrong_product", 1),
+            2277: ("symbolic_shift_product_arithmetic_source", 1),
+            2278: ("symbolic_shift_product_opaque_metadata", 1),
+            2279: ("symbolic_shift_product_over_width_limit", 1),
+            2280: ("guarded_nested_shift", 0),
+            2281: ("guarded_nested_shift_reverse", 0),
+            2282: ("guarded_nested_shift_width_one", 0),
+            2283: ("guarded_nested_shift_wide", 0),
+            2284: ("guarded_nested_shift_wrong_count_operator", 1),
+            2285: ("guarded_nested_shift_reversed_guard", 1),
+            2286: ("guarded_nested_shift_wrong_else_value", 1),
+            2287: ("guarded_nested_shift_missing_guard", 1),
+            2288: ("guarded_nested_shift_opaque_ite", 1),
+            2289: ("guarded_nested_shift_over_width_limit", 1),
+            2290: ("modular_offset_self_bound", 0),
+            2291: ("modular_offset_self_bound_reverse", 0),
+            2292: ("modular_offset_difference", 0),
+            2293: ("modular_offset_wrap_interval", 0),
+            2294: ("modular_offset_self_bound_wide", 0),
+            2295: ("modular_offset_interval_width_one", 0),
+            2296: ("modular_offset_wrong_self_bound", 1),
+            2297: ("modular_offset_wrong_difference", 1),
+            2298: ("modular_offset_interval_off_by_one", 1),
+            2299: ("modular_offset_changed_tail", 1),
+            2300: ("integer_polynomial_distribution", 0),
+            2301: ("integer_polynomial_wrong_factor", 1),
+            2302: ("real_polynomial_distribution", 0),
+            2303: ("real_polynomial_wrong_factor", 1),
+            2304: ("integer_polynomial_repeated_factors", 0),
+            2305: ("integer_polynomial_wrong_multiplicity", 1),
+            2306: ("integer_equality_to_bounds", 0),
+            2307: ("integer_equality_wrong_bound_direction", 1),
+            2308: ("real_equality_to_bounds", 0),
+            2309: ("real_equality_wrong_bound_direction", 1),
+            2310: ("integer_division_negative_literal", 0),
+            2311: ("integer_division_wrong_negative_quotient", 1),
+            2312: ("integer_modulo_negative_literal", 0),
+            2313: ("integer_modulo_wrong_negative_remainder", 1),
+            2314: ("integer_division_unit", 0),
+            2315: ("integer_division_negative_unit", 0),
+            2316: ("integer_division_wrong_negative_unit", 1),
+            2317: ("integer_modulo_negative_unit", 0),
+            2318: ("integer_modulo_idempotent_positive", 0),
+            2319: ("integer_modulo_idempotent_negative", 0),
+            2320: ("integer_modulo_wrong_nested_divisor", 1),
+            2321: ("integer_division_zero_divisor_refusal", 1),
+            2322: ("integer_modulo_zero_divisor_refusal", 1),
+            2323: ("integer_division_uninterpreted_refusal", 1),
+            2324: ("integer_division_parameterized_refusal", 1),
+            2325: ("integer_remainder_not_modulo", 1),
+            2326: ("to_real_nonlinear_product", 0),
+            2327: ("to_real_wrong_product_factor", 1),
+            2328: ("to_real_uninterpreted_refusal", 1),
+            2329: ("to_real_parameterized_refusal", 1)}
 
 
 def sha256(path):
@@ -601,6 +679,14 @@ def pulse(args):
          "Z3.Arith.Integer.RewriteDivisionTests.fst", "division-verification.log", []),
         (HERE / "ArenaArithTests.fst", "arith-verification.log", ["--use_nbe", "true"]),
         (HERE / "ArenaBvEqualityTests.fst", "bv-equality-verification.log", []),
+        (HERE / "ArenaBvUnsignedSplitTests.fst", "bv-unsigned-split-verification.log", []),
+        (HERE / "ArenaBvPowerOfTwoTests.fst", "bv-power-verification.log", []),
+        (HERE / "ArenaBvBlockArithmeticTests.fst", "bv-block-verification.log", []),
+        (HERE / "ArenaBvSelfShiftTests.fst", "bv-self-shift-verification.log", []),
+        (HERE / "ArenaBvPowerContextTests.fst", "bv-power-context-verification.log", []),
+        (HERE / "ArenaBvShiftProductTests.fst", "bv-shift-product-verification.log", []),
+        (HERE / "ArenaBvShiftComposeTests.fst", "bv-shift-compose-verification.log", []),
+        (HERE / "ArenaBvOffsetOrderTests.fst", "bv-offset-order-verification.log", []),
         (HERE / "ArenaBvLinearTests.fst", "bv-linear-verification.log", []),
         (HERE / "ArenaBvBitwiseTests.fst", "bv-bitwise-verification.log", []),
         (HERE / "ArenaBvSliceTests.fst", "bv-slice-verification.log", ["--use_nbe", "true"]),
@@ -694,7 +780,7 @@ def update(args):
     refresh_dashboard()
 
 
-def certification_history(data, name=None, note=None, history=None, producer_rows=None):
+def certification_history(data, name=None, note=None, history=None, producer_rows=None, producer_only=False):
     if history is None:
         history = json.loads((HERE / "certification_rounds.json").read_text(encoding="utf-8"))
     identity = hashlib.sha256(json.dumps(
@@ -720,10 +806,17 @@ def certification_history(data, name=None, note=None, history=None, producer_row
                                                if row["certified"] == "partial"),
                    producer_provenance_sha256=sha256(ROOT / "src" / "ast" / "arena" / "generated" / "Z3_Arena_Protocol.json"))
     previous = history["rounds"][-1]
+    if producer_only and (not name or any(entry["round"] == name for entry in history["rounds"])):
+        raise ValueError("A producer snapshot requires a new round name")
     if name and name != previous["round"]:
         if any(entry["round"] == name for entry in history["rounds"]):
             raise ValueError("A certification round name cannot be reused")
         current.update(round=name, timestamp=data["pulse_timestamp"], revision=data["revision"], note=note or "")
+        if producer_only:
+            current.update(timestamp=datetime.now(timezone.utc).isoformat(),
+                           replay_timestamp=data["pulse_timestamp"],
+                           revision=subprocess.check_output(
+                               ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip())
         history = dict(history, rounds=[*history["rounds"], current])
     elif any(previous.get(key) != value for key, value in current.items()):
         raise ValueError("Changed certification coverage requires a new --round name")
@@ -740,7 +833,7 @@ def progress_report(history):
         old = {n for n in previous if bounds is None or bounds[0] <= n <= bounds[1]}
         return f"{len(current)} (+{len(current - old)}/-{len(old - current)})"
 
-    lines = ["### Certification progress by round", "",
+    lines = ["#### Certification progress by round", "",
              "Checked counts are matching native cases with zero pending semantic leaves. "
              "Newly checked cases and regressions are set differences against the preceding round, "
              "not net changes. Producer columns separately count matrix rows marked Certified, "
@@ -767,7 +860,7 @@ def progress_report(history):
                      f"{producer_count(partial_producers, old_partial_producers, (287, 548))} | "
                      f"{producer_count(partial_producers, old_partial_producers)} |")
         previous = entry
-    lines += ["", "#### Arithmetic certification by round", "",
+    lines += ["", "##### Arithmetic certification by round", "",
               "Arithmetic counts cover matrix rows 65-286. Historical checked and producer counts "
               "are derived from their recorded row IDs; a dash for historical partial/unavailable counts "
               "means those per-theory outcomes were not retained. Newly checked/regressed values "
@@ -865,6 +958,30 @@ def progress_report(history):
               "each bit projection to depth 64. `ArenaBvEqualityTests.fst` verifies positive "
               "and negative partitions/targets, missing bits, wide words, malformed metadata "
               "and over-bound inputs on every pulse run.", "",
+              "The unsigned-split engine (`Z3.Bv.UnsignedSplit`) checks the native "
+              "zero-prefix/numeral ULE intermediate, preserving implication and unreduced "
+              "low extracts. Its proof uses quotient/remainder bounds and the canonical "
+              "primitive implication meaning, not a split-rewrite axiom. "
+              "`Z3.Bv.PowerOfTwo` proves multiplication/division/remainder by powers of "
+              "two through concat/extract arithmetic; `Z3.Bv.BlockArithmetic` proves "
+              "carry-free addition of complementary zero-padded blocks. Both compose "
+              "with the existing slice checker for bitwise targets, without new bitwise "
+              "axioms. `Z3.Bv.SelfShift` proves logical right shift of a word by itself "
+              "is zero, using numeric bit reconstruction and `n < 2^n`, without "
+              "assigning that meaning to left or arithmetic shifts. "
+              "Inputs retain the 512-node and 4096-bit primitive bounds. "
+              "`Z3.Bv.PowerContext` transports power-of-two reductions through bitwise contexts. "
+              "`Z3.Bv.ShiftArithmetic` supplies modular symbolic-SHL arithmetic; "
+              "`ShiftProduct` checks multiplication transport and `ShiftCompose` checks "
+              "nested shifts with the native modular count-overflow guard. "
+              "`Z3.Bv.OffsetOrder` checks numeral self-bounds, shared-tail n-ary offset "
+              "comparisons and wraparound intervals using `Z3.Bv.ModularOrder`. "
+              "The unsigned-split, power-of-two, block-arithmetic, self-shift, low-product, "
+              "shift-product, shift-composition and offset-order fixtures run every "
+              "replay; controls cover 65/66-bit words, constants above bit 64, incorrect "
+              "connectives/guards, overlapping blocks, wrong masks/divisors, shift kinds, "
+              "opaque shift declarations, count overflow, off-by-one interval endpoints, "
+              "changed additive tails and oversized widths.", "",
               "The pointwise bitwise engine (`theories/bv/Z3.Bv.Bitwise.fst`) reduces AND/OR/XOR/NOT at each bit "
               "to `Z3.Bool.TruthTable` skeletons with a common, structurally identified atom set. "
               "The existing verified Boolean truth-table checker establishes bit equality; "

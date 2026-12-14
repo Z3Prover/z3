@@ -1,4 +1,4 @@
-module Z3.Bv.OffsetOrderTests
+module ArenaBvOffsetOrderTests
 
 open Z3.Ast.Syntax
 module B = Z3.Bv.Syntax

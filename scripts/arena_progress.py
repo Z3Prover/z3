@@ -75,6 +75,9 @@ snapshots. Install the rendering dependency with
 Give each fresh replay a new `run.py update --round` label, even when coverage
 is unchanged, so its timestamp remains recorded. Repeating an update on the
 same snapshot is idempotent.
+Producer-only milestones use `scripts\\arena_progress.py --producer-round <name>
+--producer-note <evidence>`; these retain and label the older F* replay timestamp
+instead of claiming that proof replay was rerun.
 <!-- arena-progress:end -->
 """
 
@@ -187,7 +190,8 @@ def build_data(rows, history, results, external):
         raise ValueError("Progress history belongs to different matrix rules")
     if external and external["matrix_sha256"] != matrix_identity(rows, external=True):
         raise ValueError("External evidence belongs to different matrix rules")
-    if not history["rounds"] or results["pulse_timestamp"] != history["rounds"][-1]["timestamp"]:
+    latest = history["rounds"][-1] if history["rounds"] else {}
+    if not history["rounds"] or results["pulse_timestamp"] != latest.get("replay_timestamp", latest.get("timestamp")):
         raise ValueError("Latest result snapshot does not match the latest recorded round")
     cases = {item["row"]: item for item in results["cases"]}
     if set(cases) != {row["row"] for row in rows}:
@@ -238,7 +242,7 @@ def build_data(rows, history, results, external):
                           carcara=evidence.get("carcara", {}).get("outcome", "N/A"),
                           lean=evidence.get("sea", {}).get("outcome", "N/A"), external_fresh=fresh))
     rounds = [{key: entry.get(key) for key in
-               ("round", "timestamp", "revision", "note", "checked_rows",
+               ("round", "timestamp", "replay_timestamp", "revision", "note", "checked_rows",
                 "producer_certified_rows", "producer_partial_rows",
                 "arithmetic_partial", "arithmetic_unavailable")} for entry in history["rounds"]]
     for frame, entry in zip(rounds, history["rounds"]):
@@ -297,7 +301,7 @@ def render_svg(data):
              '<text x="24" y="34" font-size="24">Certified arena proof progress</text>',
              f'<text x="24" y="62" font-size="17">{escape(entry["round"])}: '
              f'{len(entry["checked_rows"])} / {len(data["nodes"])} matching rules checked by F*</text>',
-             f'<text x="24" y="87" font-size="14">{escape(entry["timestamp"])}; '
+             f'<text x="24" y="87" font-size="14">{escape(measurement_label(entry))}; '
              f'external rings: snapshot {escape(data["external_timestamp"])}</text>',
              '<text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | '
              'red native mismatch/rejection | gray unknown</text>',
@@ -338,6 +342,12 @@ def render_svg(data):
     return "\n".join(parts) + "\n"
 
 
+def measurement_label(entry):
+    if entry.get("replay_timestamp"):
+        return f'Producer {entry["timestamp"]}; F* replay {entry["replay_timestamp"]}'
+    return entry["timestamp"]
+
+
 def render_gif(data, path):
     from PIL import Image, ImageDraw, ImageFont
     font = ImageFont.load_default(size=15)
@@ -351,7 +361,7 @@ def render_gif(data, path):
         draw.text((24, 15), "Certified arena proof progress", font=title, fill=COLORS["text"])
         draw.text((24, 51), f'{index + 1}/{len(data["rounds"])}  {entry["round"]}  |  '
                   f'{len(entry["checked_rows"])} / {len(data["nodes"])} F* checked', font=font, fill=COLORS["text"])
-        draw.text((24, 77), f'{entry["timestamp"]}  |  external snapshot: {data["external_timestamp"]}',
+        draw.text((24, 77), f'{measurement_label(entry)}  |  external snapshot: {data["external_timestamp"]}',
                   font=small, fill=COLORS["muted"])
         draw.text((24, 103), "Core: green ACCEPT | orange PARTIAL | purple unavailable | red mismatch/rejection | gray unrecorded",
                   font=small, fill=COLORS["text"])
@@ -442,7 +452,8 @@ function draw(){
  ctx.fillStyle=C.background;ctx.fillRect(0,0,D.width,D.height);ctx.globalAlpha=1;
  ctx.fillStyle=C.text;ctx.font="24px system-ui";ctx.fillText("Certified arena proof progress",24,35);
  ctx.font="17px system-ui";ctx.fillText(r.round+" | "+r.checked_rows.length+"/"+D.nodes.length+" F* checked",24,65);
- ctx.font="14px system-ui";ctx.fillText(r.timestamp+" | revision "+r.revision.slice(0,10),24,93);
+ ctx.font="14px system-ui";ctx.fillText(r.timestamp+" | revision "+r.revision.slice(0,10)+
+  (r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:""),24,93);
  ctx.fillText("Gold diamond/square: certified/partial producer. Other-checker rings remain a dated snapshot.",24,122);
  D.theories.forEach((name,i)=>{const ns=D.nodes.filter(n=>n.theory===i),accepted=ns.filter(n=>r.checked_rows.includes(n.row)).length;
   ctx.fillStyle=C.text;ctx.font="14px system-ui";ctx.fillText(name.length>38?name.slice(0,35)+"...":name,22+i%4*365,190+Math.floor(i/4)*220);
@@ -462,6 +473,7 @@ function draw(){
   if(selected===n){ctx.strokeStyle="white";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke()}
  });ctx.globalAlpha=1;
  document.getElementById("summary").textContent=(index+1)+"/"+D.rounds.length+" | "+r.round+" | "+r.timestamp+
+  (r.replay_timestamp?" | Producer snapshot; F* replay "+r.replay_timestamp:"")+
   " | "+r.checked_rows.length+" checked rules. "+
   (D.theories.includes("Arithmetic / polynomial rewrites")?
    "Arithmetic: "+r.arithmetic_checked_rows.length+" checked, "+
@@ -473,7 +485,8 @@ function details(n){const index=Number(slider.value),r=D.rounds[index],latest=in
  "\n\nF*: "+state(n,r,latest)+"\nCertified implementation: "+producer(n,r)+
  "\nPending leaf occurrences: "+(latest?(n.pending===null?"not recorded":n.pending):r.checked_rows.includes(n.row)?0:"not recorded")+
  "\n\nDated external snapshot:\nCarcara: "+n.carcara+"\nsea-arena-lean: "+n.lean+
- "\nNative proof artifacts match latest: "+n.external_fresh+"\n\nRound:\n"+r.round+"\n"+r.timestamp}
+ "\nNative proof artifacts match latest: "+n.external_fresh+"\n\nRound:\n"+r.round+"\n"+r.timestamp+
+ (r.replay_timestamp?"\nF* replay retained from "+r.replay_timestamp:"")}
 function stop(){if(timer!==null)clearInterval(timer);timer=null;document.getElementById("play").textContent="Play"}
 document.getElementById("play").onclick=()=>{if(timer!==null){stop();return}if(Number(slider.value)===D.rounds.length-1)slider.value=0;
  draw();document.getElementById("play").textContent="Pause";timer=setInterval(()=>{if(Number(slider.value)>=D.rounds.length-1){stop();return}
@@ -499,19 +512,29 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, default=ROOT / "ArenaCertified.md")
     parser.add_argument("--output", type=Path, default=ROOT / "doc" / "arena-progress")
+    parser.add_argument("--producer-round", help="Record a new certified-producer snapshot without rerunning proof replay")
+    parser.add_argument("--producer-note", help="Validation evidence and scope of the producer-only milestone")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "arena_unit_tests"))
     import run
     report = args.report.read_text(encoding="utf-8")
     rows = run.matrix_rows(report)
     load = lambda name: json.loads((ROOT / "arena_unit_tests" / name).read_text(encoding="utf-8"))
-    data = build_data(rows, load("certification_rounds.json"), load("results.json"), load("external_results.json"))
+    history, results = load("certification_rounds.json"), load("results.json")
+    if args.producer_round:
+        history = run.certification_history(results, args.producer_round, args.producer_note,
+                                            history=history, producer_rows=rows, producer_only=True)
+        report = run.replace_report_block(report, "arena-unit-tests", run.measurement_report(results, history))
+    data = build_data(rows, history, results, load("external_results.json"))
     args.output.mkdir(parents=True, exist_ok=True)
     svg, page = render_svg(data), render_html(data)
     render_gif(data, args.output / "progress.gif")
     (args.output / "progress.svg").write_text(svg, encoding="utf-8")
     (args.output / "replay.html").write_text(page, encoding="utf-8")
     args.report.write_text(organize_document(report), encoding="utf-8")
+    if args.producer_round:
+        (ROOT / "arena_unit_tests" / "certification_rounds.json").write_text(
+            json.dumps(history, indent=2) + "\n", encoding="utf-8")
     print(f'Generated {len(data["nodes"])} rule cores across {len(data["rounds"])} measured rounds')
 
 

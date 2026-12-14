@@ -4,6 +4,7 @@ Copyright (c) 2026 Microsoft Corporation
 --*/
 #include "ast/arena/certified_rewrite_builder.h"
 #include "ast/arena/generated/Z3_Arena_Protocol.h"
+#include "ast/seq_decl_plugin.h"
 #include <algorithm>
 #include <stdexcept>
 
@@ -65,6 +66,11 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
     else if (b.bv.is_bv_sort(s)) {
         result.sort_tag = 3;
         result.width = b.bv.get_bv_size(s);
+    }
+    else if (m_seq_family != null_family_id && s->get_family_id() == m_seq_family) {
+        if (s->get_decl_kind() == SEQ_SORT) result.sort_tag = 5;
+        else if (s->get_decl_kind() == RE_SORT) result.sort_tag = 6;
+        result.width = s->get_id();
     }
     result.arity = b.a.num_args(n);
     if (result.arity > 0) result.arg0 = b.a.arg(n, 0).index;
@@ -165,6 +171,25 @@ Z3_Arena_Protocol_node certified_rewrite_builder::view(node_id n) const {
         else if (result.parameters != 0 && result.op != 0)
             result.op = 0;
     }
+    else if (m_seq_family != null_family_id && decl->get_family_id() == m_seq_family) {
+        switch (decl->get_decl_kind()) {
+        case OP_SEQ_EMPTY: result.op = 88; break;
+        case OP_SEQ_UNIT: result.op = 89; break;
+        case OP_SEQ_CONCAT: result.op = 90; break;
+        case OP_SEQ_LENGTH: result.op = 91; break;
+        case OP_RE_EMPTY_SET: result.op = 92; break;
+        case OP_RE_FULL_SEQ_SET: result.op = 93; break;
+        case OP_RE_UNION: result.op = 94; break;
+        case OP_RE_INTERSECT: result.op = 95; break;
+        case OP_RE_COMPLEMENT: result.op = 96; break;
+        case OP_RE_DIFF: result.op = 97; break;
+        case OP_RE_CONCAT: result.op = 98; break;
+        case OP_STRING_CONST:
+            if (decl->get_parameter(0).get_zstring().empty()) result.op = 88;
+            break;
+        default: break;
+        }
+    }
     rational value;
     if (b.numeral(n, value)) {
         result.op = value.is_zero() ? 5 : 6;
@@ -254,6 +279,9 @@ br_status certified_rewrite_builder::apply(node_id source, Z3_Arena_Protocol_pla
     }
     else if (plan.kind == 302)
         result = b.number(rational(plan.number), b.a.get_sort(source));
+    else if (plan.kind == 304)
+        result = b.mk(m_seq_family, plan.number == 0 ? OP_RE_EMPTY_SET : OP_RE_FULL_SEQ_SET,
+                      {}, 0, nullptr, b.a.get_sort(source));
     else if (plan.kind == 303) {
         auto left = b.mk_arith(OP_MUL, {{plan.operand}, {plan.second}});
         auto right = b.mk_arith(OP_MUL, {{plan.operand}, {plan.third}});

@@ -94,7 +94,8 @@ let boolean_model (truth:expr -> GTot bool) : prop =
   (forall (a b:expr).
     D.scoped [] a /\ D.scoped [] b /\ get_sort a == bool_sort /\ get_sort b == bool_sort ==>
     truth (R.mk_eq_expr a b) == (truth a = truth b) /\
-    truth (App BS.boolean_xor_decl [a; b]) == (truth a <> truth b)) /\
+    truth (App BS.boolean_xor_decl [a; b]) == (truth a <> truth b) /\
+    truth (App BS.boolean_implies_decl [a; b]) == (not (truth a) || truth b)) /\
   (forall (c a b:expr).
     D.scoped [] c /\ D.scoped [] a /\ D.scoped [] b /\
     get_sort c == bool_sort /\ get_sort a == bool_sort /\ get_sort b == bool_sort ==>
@@ -323,6 +324,10 @@ val lemma_boolean_app (f:func_decl) (args:list expr)
                     L.for_all (fun a -> get_sort a = bool_sort) args /\
                     f.domain == L.map (fun _ -> bool_sort) args /\ f.range == bool_sort)
           (ensures D.scoped [] (App f args) /\ get_sort (App f args) == bool_sort)
+
+val lemma_equality_shape (x y:expr)
+  : Lemma (requires D.scoped [] x /\ D.scoped [] y /\ get_sort x == get_sort y)
+          (ensures D.scoped [] (R.mk_eq_expr x y) /\ get_sort (R.mk_eq_expr x y) == bool_sort)
 
 val lemma_full_adder_shape (a b carry:expr)
   : Lemma (requires D.scoped [] a /\ D.scoped [] b /\ D.scoped [] carry /\
