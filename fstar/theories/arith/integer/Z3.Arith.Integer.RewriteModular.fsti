@@ -7,6 +7,7 @@ module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
 module I = Z3.Arith.Integer.Semantics
 module L = FStar.List.Tot
+module M = FStar.Math.Lemmas
 module P = Z3.Arith.Linear.Semantics
 module R = Z3.Arith.Syntax
 module S = Z3.Datatype.Signature
@@ -124,8 +125,54 @@ let distributed (a b:expr) : bool =
     f = DV.remainder_decl && ite = T.ite_decl A.int_s && b = conditional_target x c y z
   | _ -> false
 
+let magnitude (k:int) : nat = if k > 0 then k else -k
+
+// Soundness uses checked identities, not the candidate-generation algorithm.
+[@@"opaque_to_smt"]
+let rec bezout (a:int) (b:nat) : Tot (int & int) (decreases b) =
+  if b = 0 then (1, 0)
+  else (
+    M.lemma_mod_lt a b;
+    let x, y = bezout b (a % b) in
+    (y, x - (a / b) * y))
+
+let predicate_parts (e:expr) : option (expr & expr & int & int) =
+  match A.comparison e with
+  | Some (A.Eq, modulo, target) ->
+    (match parts modulo with
+     | Some (n, d) ->
+       (match A.numeral d, A.numeral target with
+        | Some (k, kd), Some (value, vd) ->
+          if kd = 1 && vd = 1 then Some (n, d, k, value) else None
+        | _, _ -> None)
+     | None -> None)
+  | _ -> None
+
+[@@"opaque_to_smt"]
+let multiplier (n r:expr) : int =
+  match A.linearize 64 n, A.linearize 64 r with
+  | Some p, Some q ->
+    (match R.first_nonzero (P.collect q.P.mono []) with
+     | Some (c, e) ->
+       if c = 0 then 0 else R.coefficient e (P.collect p.P.mono []) / c
+     | None -> if q.P.cst = 0 then 0 else p.P.cst / q.P.cst)
+  | _, _ -> 0
+
+let inverted (a b:expr) : bool =
+  match predicate_parts a, predicate_parts b with
+  | Some (n, d, k, c), Some (r, e, j, t) ->
+    if k = 0 || k <> j || d <> e then false
+    else (
+      let modulus = magnitude k in
+      let u = multiplier n r in
+      let v, _ = bezout u modulus in
+      0 <= c && c < modulus && 0 <= t && t < modulus &&
+      (u * v - 1) % modulus = 0 && (c - u * t) % k = 0 &&
+      multiple n (binary true (literal u) r) d)
+  | _, _ -> false
+
 let forward (a b:expr) : bool =
-  normalize a b || stripped a b || scaled a b || distributed a b
+  normalize a b || stripped a b || scaled a b || distributed a b || inverted a b
 
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&

@@ -676,6 +676,70 @@ let lemma_absolute_cases () : Lemma True =
     not (Z3.Arith.RewriteDispatch.check 8 a b))
     [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
 
+let modular_inverse_pair (variant:nat) : expr & expr =
+  let s = A.int_s in
+  let n = num s in
+  let x, y = atom s "x", atom s "y" in
+  let plus a b = add s [a; b] in
+  let times a b = mul s [a; b] in
+  let k =
+    if variant = 1 then -5 else if variant = 6 then 7
+    else if variant = 7 then 1 else if variant = 8 || variant = 12 then 6
+    else if variant = 17 then 0 else 5 in
+  let u =
+    if variant = 2 then -2 else if variant = 5 then -3
+    else if variant = 6 || variant = 8 then 5
+    else if variant = 7 || variant = 12 then 2
+    else if variant = 15 then 4 else 3 in
+  let operand = if variant = 2 then plus x y else x in
+  let source = times (n u) operand in
+  let source =
+    if variant = 4 then plus source (plus (times (n 5) y) (n 10))
+    else if variant = 10 then plus source (n 3)
+    else if variant = 11 then plus (times (n 3) x) (plus (times (n 8) y) (n 5))
+    else if variant = 28 then times (n u) (atom A.real_s "x")
+    else if variant = 31 then plus source y
+    else source in
+  let target =
+    if variant = 10 then plus x (n 1)
+    else if variant = 11 then plus x y
+    else if variant = 14 then y else operand in
+  let c =
+    if variant = 5 || variant = 8 then 4
+    else if variant = 7 || variant = 9 then 0
+    else if variant = 12 then 2 else if variant = 18 then 5
+    else if variant = 20 then -1 else 1 in
+  let t =
+    if variant = 6 || variant = 13 then 3
+    else if variant = 7 || variant = 9 then 0
+    else if variant = 12 then 1 else if variant = 19 then 7
+    else if variant = 21 then -3 else 2 in
+  let modulo =
+    if variant = 22 then { ID.remainder_decl with interp = None }
+    else if variant = 23 then { ID.remainder_decl with int_params = [1] }
+    else if variant = 24 then { ID.remainder_decl with decl_name = "rem" }
+    else ID.remainder_decl in
+  let eq = R.eq_decl s in
+  let eq =
+    if variant = 25 then { eq with interp = None }
+    else if variant = 26 then { eq with int_params = [1] }
+    else if variant = 27 then { eq with decl_name = "iff" }
+    else eq in
+  let left = App modulo (if variant = 29 then [source] else [source; n k]) in
+  let a = App eq (if variant = 30 then [left; n c; n c] else [left; n c]) in
+  let b = App (R.eq_decl s)
+    [App ID.remainder_decl [target; n (if variant = 16 then 7 else k)]; n t] in
+  if variant = 3 then b, a else a, b
+
+let lemma_modular_inverse_cases () : Lemma True =
+  assert_norm (L.for_all (fun index -> let a, b = modular_inverse_pair index in
+    Z3.Arith.Integer.RewriteModular.check a b) [0; 1; 2; 3; 4; 5]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_inverse_pair index in
+    Z3.Arith.Integer.RewriteModular.check a b) [6; 7; 8; 9; 10; 11]);
+  assert_norm (L.for_all (fun index -> let a, b = modular_inverse_pair index in
+    not (Z3.Arith.Integer.RewriteModular.check a b))
+    [12; 13; 14; 15; 16; 17; 18; 19; 20; 21; 22; 23; 24; 25; 26; 27; 28; 29; 30; 31])
+
 let modulo_range_pair (variant:nat) : expr & expr =
   let n = num A.int_s in
   let x = atom A.int_s "x" in
