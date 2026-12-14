@@ -2738,7 +2738,7 @@ publish a measured coverage gain.
 |---|---|---|
 | C1: Polynomial coercions | Row 203: normalize canonical Int-to-Real embeddings through products using existing typed semantics; preserve factors, declaration identity, parameters and budgets. | Merged focused replay ACCEPT; 215 production dependencies, 18 fixture modules and all 329 runtime controls pass at `ba5c85850`. Whole-matrix measurement pending. |
 | C2: Casts, floor and integrality | Rows 151, 156-161, 201, 204-215: transport `to_int`/`is_int`/`abs` faithfully and prove floor intervals, integer translation and predicate equivalences. The old axiomatic `Z3.Arith.Rewriter.Cast.fsti` is not a soundness foundation. | Floor/`is_int` transport, inhabited primitive models and bounded dispatch verified; rows 205-213 ACCEPT in focused replay. Identity casts, absolute values, predicate bridges and foreign-importer transport remain; see the checkpoint below. |
-| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Standalone sign and polynomial-guard core verified, including its 32-source closure; typed bridge and dispatch remain. No new replay acceptance claim. |
+| C3: Signs and nonlinear bounds | Rows 133-150, including powers and sequence length where needed: justify range/sign facts and zero-product reasoning from primitive models. | Sign core and typed polynomial-bound checker verified, including the 63-source proof/regression closure; kernel dispatch and measured replay remain. No new replay acceptance claim. |
 | C4: Powers and roots | Rows 112-115, 146-148, 216-239: connect existing mathematical power models to faithfully typed AST operations and prove domain/parity side conditions. | Pending. |
 | C5: Advanced division | Remaining rows 166-196: quotient extraction, signed remainder, modular identities/inverses and Real division; retain zero-divisor underspecification. | Pending; row 196 also needs an available native construction fixture. |
 | C6: Algebraic values | Rows 118-119, 162, 197-199, 230, 238-239: transport algebraic representations and supply checked root/ordering evidence before accepting evaluations. | Pending. |
@@ -2865,6 +2865,22 @@ and reject unpaired or negatively weighted factors. The interface and body
 pass fresh SMT at limit 10; the complete 32-source local closure passes in
 an isolated cache with four workers. These are mathematical prerequisites
 for nonlinear bounds, not yet kernel dispatch or new matrix ACCEPTs.
+
+The **C3 typed-bound checkpoint** adds
+`fstar\theories\arith\real\Z3.Arith.Real.RewriteBound.fsti/.fst` and its
+focused regression module. It normalizes both oriented differences of
+canonical Int/Real comparison operands and derives constant truth values
+from the proved nonnegative/strictly-positive polynomial guards. The typed
+bridge uses the existing faithful primitive valuation and comparison
+theorems; it does not assume signs for opaque atoms or weaken declaration
+checks. Each input has a 256-visit budget and normalization depth is 64.
+Strict positivity requires a positive constant term; a bare square is not
+silently treated as positive. Fresh SMT at limit 10 discharges 87 queries,
+slowest 0.09 seconds. The complete 63-source proof/regression closure passes
+with two workers in 396.03 seconds. Computational regressions cover paired
+products, sums, Real strict bounds, sign duals, zero coefficients, odd
+products, wrong truth values and forged metadata. This checkpoint is not
+yet imported by the kernel and makes no new matrix acceptance claim.
 
 Validation for the original measured delivery passes all **155 native suites**, all **193
 production checker dependencies**, all **247 extracted runtime controls**,
