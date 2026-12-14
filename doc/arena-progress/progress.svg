@@ -4,11 +4,11 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">accept-finite-set-fs1-14: 510 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">Scoped finite-set replay 2026-12-14T14:50:21.105159+00:00; other rows retained from 2026-12-14T14:29:16.233338+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">finite-field-ff1-14: 510 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">Producer 2026-12-14T15:15:13.913773+00:00; F* replay 2026-12-14T14:29:16.233338+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 21 (+0/-0) partial | Checker ACCEPT: 510 (+14/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 35 (+14/-0) partial | Checker ACCEPT: 510 (+0/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
@@ -8701,128 +8701,128 @@ Carcara: N/A; Lean: N/A; matching artifact: False</title>
 <circle cx="889.19" cy="507.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="1078"><title>Row 1078: Literal add/multiply/negation modulo `p`
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1295.53 522.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1300.53" cy="527.0" r="1" fill="#fb923c"/>
 <path d="M1295.53 517.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1295.53 517.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1295.53" cy="522.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1292.93" y="519.4" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1079"><title>Row 1079: Add/multiply associative flattening
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1282.93 525.36l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1287.93" cy="530.36" r="1" fill="#fb923c"/>
 <path d="M1282.93 520.86a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1282.93 520.86a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1282.93" cy="525.36" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1280.3300000000002" y="522.76" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1080"><title>Row 1080: Add zero, multiply one; empty/singleton sum/product
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1291.08 515.61l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1296.08" cy="520.61" r="1" fill="#fb923c"/>
 <path d="M1291.08 511.11a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1291.08 511.11a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1291.08" cy="515.61" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1288.48" y="513.01" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1081"><title>Row 1081: Multiply by zero = zero
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1298.91 528.03l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1303.91" cy="533.03" r="1" fill="#fb923c"/>
 <path d="M1298.91 523.53a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1298.91 523.53a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1298.91" cy="528.03" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1296.3100000000002" y="525.43" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1082"><title>Row 1082: `-(-x) = x`
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1273.65 520.5l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1278.65" cy="525.5" r="1" fill="#fb923c"/>
 <path d="M1273.65 516.0a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1273.65 516.0a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1273.65" cy="520.5" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1271.0500000000002" y="517.9" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1083"><title>Row 1083: `-x = (p-1)*x`, symbolic operand
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1305.49 516.89l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1310.49" cy="521.89" r="1" fill="#fb923c"/>
 <path d="M1305.49 512.39a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1305.49 512.39a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1305.49" cy="516.89" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1302.89" y="514.29" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1084"><title>Row 1084: Sort symbolic factors and canonical monomials
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1284.82 532.0l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1289.82" cy="537.0" r="1" fill="#fb923c"/>
 <path d="M1284.82 527.5a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1284.82 527.5a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1284.82" cy="532.0" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1282.22" y="529.4" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1085"><title>Row 1085: `c*x + d*x = (c+d)*x`, including cancellation
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1280.12 512.13l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1285.12" cy="517.13" r="1" fill="#fb923c"/>
 <path d="M1280.12 507.63a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1280.12 507.63a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1280.12" cy="512.13" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1277.52" y="509.53" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1086"><title>Row 1086: Distribute numeral scalars over sums while collecting terms
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1311.43 526.06l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1316.43" cy="531.06" r="1" fill="#fb923c"/>
 <path d="M1311.43 521.56a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1311.43 521.56a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1311.43" cy="526.06" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1308.8300000000002" y="523.4599999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1087"><title>Row 1087: Literal positional bitsum = weighted sum modulo `p`
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1267.7 526.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1272.7" cy="531.77" r="1" fill="#fb923c"/>
 <path d="M1267.7 522.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1267.7 522.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1267.7" cy="526.77" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1265.1000000000001" y="524.17" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1088"><title>Row 1088: Literal field equality
-F*: PARTIAL; producer: none; pending: 1
+F*: PARTIAL; producer: partial; pending: 1
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1300.75 510.09l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1305.75" cy="515.0899999999999" r="1" fill="#fb923c"/>
 <path d="M1300.75 505.59a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1300.75 505.59a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1300.75" cy="510.09" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1298.15" y="507.48999999999995" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1089"><title>Row 1089: Equality normalized by additive cancellation; constant residual decides truth
-F*: PARTIAL; producer: none; pending: 3
+F*: PARTIAL; producer: partial; pending: 3
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1297.94 535.14l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1302.94" cy="540.14" r="1" fill="#fb923c"/>
 <path d="M1297.94 530.64a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1297.94 530.64a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1297.94" cy="535.14" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1295.3400000000001" y="532.54" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1090"><title>Row 1090: `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c`
-F*: PARTIAL; producer: none; pending: 2
+F*: PARTIAL; producer: partial; pending: 2
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1266.06 514.8l5 5" stroke="#94a3b8" stroke-width=".4"/>
 <circle cx="1271.06" cy="519.8" r="1" fill="#fb923c"/>
 <path d="M1266.06 510.29999999999995a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1266.06 510.29999999999995a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1266.06" cy="514.8" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1263.46" y="512.1999999999999" width="5.2" height="5.2" fill="#fb923c" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1091"><title>Row 1091: Orient affine equality around an occurs-safe uninterpreted constant
-F*: ACCEPT; producer: none; pending: 0
+F*: ACCEPT; producer: partial; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <path d="M1318.08 514.3a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M1318.08 514.3a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="1318.08" cy="518.8" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
+<rect x="1315.48" y="516.1999999999999" width="5.2" height="5.2" fill="#34d399" stroke="#fde047" stroke-width="0.8"/>
 </g>
 <g data-row="1092"><title>Row 1092: Remove true arguments and adjust the bound by their coefficients
 F*: PARTIAL; producer: none; pending: 1

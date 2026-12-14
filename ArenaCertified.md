@@ -189,13 +189,13 @@ Nine sequence-helper rows and 4 legacy local-reducer rows exercise the actual na
 | Arrays and array-backed sets | 33 | 33 | 33 | 1 | 32 | 0 | 7.277 |
 | Strings, sequences, regular expressions, and characters | 418 | 418 | 418 | 82 | 336 | 0 | 92.987 |
 | Floating point and rounding modes | 44 | 44 | 44 | 0 | 44 | 0 | 7.855 |
-| Finite sets (not array-backed sets) | 34 | 34 | 34 | 0 | 34 | 0 | 8.090 |
+| Finite sets (not array-backed sets) | 34 | 34 | 34 | 14 | 20 | 0 | 5.621 |
 | Finite fields | 14 | 14 | 14 | 1 | 13 | 0 | 1.908 |
 | Pseudo-Booleans / cardinality constraints | 21 | 21 | 21 | 0 | 21 | 0 | 7.256 |
 | Datatypes | 11 | 11 | 11 | 0 | 11 | 0 | 1.878 |
 | Finite domains and recursive functions | 9 | 9 | 9 | 0 | 9 | 0 | 15.432 |
 | Binders, lambdas, and destructive equality resolution | 13 | 13 | 13 | 0 | 13 | 0 | 2.564 |
-| **Total** | 1145 | 1141 | 1141 | 496 | 645 | 4 | 201.308 |
+| **Total** | 1145 | 1141 | 1141 | 510 | 631 | 4 | 198.839 |
 
 **Known native failures (executed expected-failure tests):**
 
@@ -297,6 +297,8 @@ Checked counts are matching native cases with zero pending semantic leaves. Newl
 | arithmetic-quotient-normalization | 235 | 0 | 0 | 24 | 482 | 5 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 20 (+0/-0) |
 | Seq-10 concat-aware predicates | 235 | 0 | 0 | 24 | 495 | 13 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+1/-0) |
 | arithmetic-guarded-factor-cancellation | 235 | 0 | 0 | 24 | 496 | 1 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+0/-0) |
+| accept-finite-set-fs1-14 | 235 | 0 | 0 | 24 | 510 | 14 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 21 (+0/-0) |
+| finite-field-ff1-14 | 235 | 0 | 0 | 24 | 510 | 0 | 0 | 135 (+0/-0) | 242 (+0/-0) | 1 (+0/-0) | 35 (+14/-0) |
 
 ###### Arithmetic certification by round
 
@@ -372,8 +374,10 @@ Arithmetic counts cover matrix rows 65-286. Historical checked and producer coun
 | arithmetic-quotient-normalization | 118 | 5 | 0 | 103 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | Seq-10 concat-aware predicates | 118 | 0 | 0 | 103 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 | arithmetic-guarded-factor-cancellation | 119 | 1 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| accept-finite-set-fs1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
+| finite-field-ff1-14 | 119 | 0 | 0 | 102 | 1 | 25 (+0/-0) | 0 (+0/-0) |
 
-**Latest round:** Merged Seq-10 retained; row 181 newly ACCEPT after checking the exact nested zero/sign native leaf. 496 total and 119 arithmetic ACCEPTs, no regressions, 965 controls. Split guarded quotient lemmas at limit 10; normal/fresh maxima 0.55/0.66s.
+**Latest round:** Fourteen bounded finite-field producer schemas; primes2/3/5/7,three independent atoms,sixteen-node depth-eight packets. Complete two-source F* closure/Custard extraction and retained provenance pass;112 direct/public applications,56 fallbacks,nine packet controls,both proof modes;affected native integration and13 provenance tests pass. Historical native/Pulse/external replay cells retained; arbitrary-prime signatures remain open.
 
 The modular-linear engine follows the design of [sea-arena-lean's linear procedure](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Lin.lean): normalize ADD/SUB/NEG/NOT and constant-scaled products modulo `2^w`, collect coefficients, and check a zero difference. Nonlinear or unsupported terms remain distinct opaque atoms. The soundness theorem assumes primitive modular operator meanings and typed-value reflection, not the truth of accepted rewrite schemas. Existing word/slice checks remain available. These engines do not implement sea-arena-lean's full AC procedures or its [bit-blast/LRAT fallback](https://github.com/seahorn/sea-arena-lean/blob/main/ArenaReplay/V/Fallback.lean); remaining PARTIAL cases are not claimed certified.
 
@@ -2857,32 +2861,55 @@ measurements.
 
 ### Finite fields
 
-Sources: `src\ast\rewriter\ff_rewriter.h:64-320` and
-`src\ast\arena\ff_rewriter.cpp:8-68`. Arithmetic is modulo the field modulus;
+Sources: `src\ast\rewriter\ff_rewriter.h`,
+`src\ast\arena\ff_rewriter.cpp`, and `src\ast\arena\certified_ff_rewriter.cpp`.
+Arithmetic is modulo the field modulus;
 inverse-based legacy rewrites require a nonzero constant coefficient in a prime field.
 Composite-modulus normalizer fixtures in `Z3.FiniteField.SoundnessTests` are not
 counted as native prime-field instances (`src\ast\ff_decl_plugin.cpp:78-89`).
 Its PAC/unit-ideal fixtures check theory consequences, not the rewrite schemas
 below; neither kind certifies an arena producer.
 
+**FF-1 bounded producer:** all fourteen schemas now have native arena paths and
+partial generated-producer certification. The private
+`Z3.Arena.FiniteField.Rewriter` checker validates a topological packet and proves
+equality for **every** valuation, not a sample: primes 2, 3, 5 and 7, at most
+three independent field atoms, sixteen nodes shared by both endpoints, and depth
+eight. Canonical residues, operator/plugin identity, sort links, Boolean versus
+field results and exact endpoint transport are checked. Composite/other moduli,
+larger signatures and unsupported expressions retain fallback. Nonzero scalar
+inverses are checked with extended GCD; symbolic factors are never cancelled,
+and affine orientation retains its occurs check. General prime-field signatures
+remain an explicit gap, so these rows do not earn unrestricted certification.
+
+The complete two-source producer/test closure passed strict F* verification
+in 19.83 seconds with F* 2026.12.06 and checkout Z3 5.4.2; real Custard extraction
+retains all other producer files and their provenance. The native
+`arena_certified_ff` suite passed 112 direct and canonical public applications
+(all fourteen schemas in four prime fields and both proof modes), 56 fallback
+checks and nine independent packet controls. `arena_theory_plugins`,
+`arena_certified_expansion` and thirteen scoped provenance-harness tests passed.
+This is producer evidence, not a new native-DAG/Pulse or external replay:
+all historical replay cells, receipts and certified-unit-test ticks are retained.
+
 <div class="arena-proof-matrix" style="width: 100%; overflow-x: auto;" role="region" aria-label="Per-rule certification and external proof replay" tabindex="0">
 
 | Rule (with applicability guard) | Legacy | Arena | Certified | Certified unit test | Pulse replay (pending; ms) | Carcara | Carcara ms | sea-arena-lean | sea-arena-lean ms | Z3 Lean | Z3 Lean ms |
 |---|:---:|:---:|:---:|:---:|---:|---|---:|---|---:|---|---:|
-| Literal add/multiply/negation modulo `p` | ✓ | ✓ | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| Add/multiply associative flattening | ✓ | ✓ | — | — | PARTIAL 1; 0.098 | N/A | — | N/A | — | N/A | — |
-| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
-| Multiply by zero = zero | ✓ | ✓ | — | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
-| `-(-x) = x` | ✓ | ✓ | — | — | PARTIAL 1; 0.077 | N/A | — | N/A | — | N/A | — |
-| `-x = (p-1)*x`, symbolic operand | ✓ | — | — | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
-| Sort symbolic factors and canonical monomials | ✓ | — | — | — | PARTIAL 1; 0.089 | N/A | — | N/A | — | N/A | — |
-| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | — | — | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
-| Distribute numeral scalars over sums while collecting terms | ✓ | — | — | — | PARTIAL 1; 0.150 | N/A | — | N/A | — | N/A | — |
-| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | — | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | N/A | — |
-| Literal field equality | ✓ | ✓ | — | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
-| Equality normalized by additive cancellation; constant residual decides truth | ✓ | — | — | — | PARTIAL 3; 0.376 | N/A | — | N/A | — | N/A | — |
-| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | — | — | — | PARTIAL 2; 0.328 | N/A | — | N/A | — | N/A | — |
-| Orient affine equality around an occurs-safe uninterpreted constant | ✓ | — | — | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
+| Literal add/multiply/negation modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
+| Add/multiply associative flattening | ✓ | ✓ | partial | — | PARTIAL 1; 0.098 | N/A | — | N/A | — | N/A | — |
+| Add zero, multiply one; empty/singleton sum/product | ✓ | ✓ | partial | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
+| Multiply by zero = zero | ✓ | ✓ | partial | — | PARTIAL 1; 0.080 | N/A | — | N/A | — | N/A | — |
+| `-(-x) = x` | ✓ | ✓ | partial | — | PARTIAL 1; 0.077 | N/A | — | N/A | — | N/A | — |
+| `-x = (p-1)*x`, symbolic operand | ✓ | ✓ | partial | — | PARTIAL 1; 0.082 | N/A | — | N/A | — | N/A | — |
+| Sort symbolic factors and canonical monomials | ✓ | ✓ | partial | — | PARTIAL 1; 0.089 | N/A | — | N/A | — | N/A | — |
+| `c*x + d*x = (c+d)*x`, including cancellation | ✓ | ✓ | partial | — | PARTIAL 1; 0.121 | N/A | — | N/A | — | N/A | — |
+| Distribute numeral scalars over sums while collecting terms | ✓ | ✓ | partial | — | PARTIAL 1; 0.150 | N/A | — | N/A | — | N/A | — |
+| Literal positional bitsum = weighted sum modulo `p` | ✓ | ✓ | partial | — | PARTIAL 1; 0.097 | N/A | — | N/A | — | N/A | — |
+| Literal field equality | ✓ | ✓ | partial | — | PARTIAL 1; 0.148 | N/A | — | N/A | — | N/A | — |
+| Equality normalized by additive cancellation; constant residual decides truth | ✓ | ✓ | partial | — | PARTIAL 3; 0.376 | N/A | — | N/A | — | N/A | — |
+| `c*t+k = 0` becomes `t = -k/c`, nonzero constant `c` | ✓ | ✓ | partial | — | PARTIAL 2; 0.328 | N/A | — | N/A | — | N/A | — |
+| Orient affine equality around an occurs-safe uninterpreted constant | ✓ | ✓ | partial | ✓ | ACCEPT 0; 0.100 | N/A | — | N/A | — | N/A | — |
 
 </div>
 

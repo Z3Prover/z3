@@ -139,6 +139,15 @@ signatures and selected-field links, and enforce native resource limits in
 field loops. Wrong-constructor accessors and unsafe multi-constructor update
 projections must retain fallback rather than inventing a selector value.
 
+Finite-field-only producer edits use `build_arena_pilot.py --finite-field-only`.
+Its private checker/test closure is two sources; retain all other producers and
+their exact provenance. FF-1 exhaustively checks primes 2/3/5/7 with at most three
+field atoms, sixteen packet nodes and depth eight. These are partial signatures,
+not arbitrary-prime certification. Keep source/target sort and operator links,
+canonical residues, topological/depth guards and unsupported fallback intact.
+Enumerating every valuation is the certificate; do not replace it with samples
+or a fresh satisfiability check, or count this producer evidence as Pulse ACCEPT.
+
 Start with up to four F* workers, bounded by available cores and memory; increase
 only after observing per-worker memory and useful independent ready modules.
 Use `--jobs 1` for startup-saving interface-safe batches on constrained hosts.
