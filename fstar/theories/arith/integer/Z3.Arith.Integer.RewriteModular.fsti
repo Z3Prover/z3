@@ -5,6 +5,7 @@ module A = Z3.Arith.Linear.Syntax
 module AR = Z3.Arith.Soundness
 module D = Z3.Ast.Scope
 module DV = Z3.Arith.Integer.DivisionSoundness
+module I = Z3.Arith.Integer.Semantics
 module L = FStar.List.Tot
 module P = Z3.Arith.Linear.Semantics
 module R = Z3.Arith.Syntax
@@ -74,12 +75,57 @@ let multiple (n r d:expr) : bool =
   get_sort q = A.int_s && D.scoped [] q &&
   AR.arithmetic_equivalent n (witness_rhs r d q)
 
-let forward (a b:expr) : bool =
+let normalize (a b:expr) : bool =
   match parts a, parts b with
   | Some (n, d), Some (r, k) ->
     (n = r && AR.negated_operand d = Some k) ||
     (d = k && multiple n r d)
   | _, _ -> false
+
+let unmod (k:int) (e out:expr) : bool =
+  match e with
+  | App f [x; d] -> f = DV.remainder_decl && x = out && A.numeral d = Some (k, 1)
+  | _ -> false
+
+let binary_strip (n r d:expr) : bool =
+  match A.numeral d, n, r with
+  | Some (k, denominator), App f [a; b], App g [c; e] ->
+    denominator = 1 && k <> 0 &&
+    (I.classify f = I.Calculate A.Add || I.classify f = I.Calculate A.Mul) &&
+    I.classify g = I.classify f &&
+    ((unmod k a c && b = e) || (unmod k b e && a = c))
+  | _, _, _ -> false
+
+let stripped (a b:expr) : bool =
+  match parts a, parts b with
+  | Some (n, d), Some (r, k) -> d = k && binary_strip n r d
+  | _, _ -> false
+
+let scaled (a b:expr) : bool =
+  match a, b with
+  | App f [App g [c; x]; d], App h [k; App i [y; e]] ->
+    f = DV.remainder_decl && i = f &&
+    I.classify g = I.Calculate A.Mul && I.classify h = I.Calculate A.Mul && x = y &&
+    (match A.numeral c, A.numeral k, A.numeral d, A.numeral e with
+     | Some (cv, cd), Some (kv, kd), Some (dv, dd), Some (ev, ed) ->
+       cd = 1 && kd = 1 && dd = 1 && ed = 1 &&
+       cv > 0 && kv = cv && ev <> 0 && dv = cv * ev
+     | _, _, _, _ -> false)
+  | _, _ -> false
+
+let choose (c y z:expr) : expr = App (T.ite_decl A.int_s) [c; y; z]
+
+let conditional_target (x c y z:expr) : expr =
+  choose c (App DV.remainder_decl [x; y]) (App DV.remainder_decl [x; z])
+
+let distributed (a b:expr) : bool =
+  match a with
+  | App f [x; App ite [c; y; z]] ->
+    f = DV.remainder_decl && ite = T.ite_decl A.int_s && b = conditional_target x c y z
+  | _ -> false
+
+let forward (a b:expr) : bool =
+  normalize a b || stripped a b || scaled a b || distributed a b
 
 let check (a b:expr) : bool =
   Some? (expression_budget 256 a) && Some? (expression_budget 256 b) &&

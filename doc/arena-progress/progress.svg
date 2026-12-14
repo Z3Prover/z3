@@ -4,15 +4,15 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif" fill="#e5e7eb">
 <text x="24" y="34" font-size="24">Certified arena proof progress</text>
-<text x="24" y="62" font-size="17">arithmetic-modular-sequence-merged: 474 / 1145 matching rules checked by F*</text>
-<text x="24" y="87" font-size="14">2026-12-14T12:23:45.958518+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
+<text x="24" y="62" font-size="17">arithmetic-modular-congruence: 477 / 1145 matching rules checked by F*</text>
+<text x="24" y="87" font-size="14">2026-12-14T13:00:54.473082+00:00; external rings: snapshot 2026-12-12T02:07:47.385345+00:00</text>
 <text x="24" y="112" font-size="14">Core: green ACCEPT | orange PARTIAL | purple unavailable | red native mismatch/rejection | gray unknown</text>
 <text x="24" y="137" font-size="14">Gold diamond/square: certified/partial producer | left blue arc: Carcara | right violet arc: Lean | gray arcs: stale/missing</text>
-<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+1/-0) full, 20 (+0/-0) partial | Checker ACCEPT: 474 (+11/-0)</text>
+<text x="24" y="158" font-size="14" font-weight="bold" fill="#fde047">Certified implementations: 242 (+0/-0) full, 20 (+0/-0) partial | Checker ACCEPT: 477 (+3/-0)</text>
 <text x="22" y="187" font-size="15">Basic / Boolean</text>
 <text x="22" y="206" font-size="12" fill="#94a3b8">F* 58/64 matching rules checked</text>
 <text x="387" y="187" font-size="15">Arithmetic / polynomial</text>
-<text x="387" y="206" font-size="12" fill="#94a3b8">F* 110/222 matching rules checked</text>
+<text x="387" y="206" font-size="12" fill="#94a3b8">F* 113/222 matching rules checked</text>
 <text x="752" y="187" font-size="15">Bit-vector</text>
 <text x="752" y="206" font-size="12" fill="#94a3b8">F* 235/262 matching rules checked</text>
 <text x="1117" y="187" font-size="15">Arrays and array-backed sets</text>
@@ -1377,22 +1377,18 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="636.62" cy="321.31" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="184"><title>Row 184: Strip nested same-modulus summands/factors under positive numeral modulo when a change is found
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M478.01 314.66l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="483.01" cy="319.66" r="1" fill="#fb923c"/>
 <path d="M478.01 310.16a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M478.01 310.16a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="478.01" cy="314.66" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="478.01" cy="314.66" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="185"><title>Row 185: Same nested stripping for negative numeral modulus
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M604.16 263.77l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="609.16" cy="268.77" r="1" fill="#fb923c"/>
 <path d="M604.16 259.27a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M604.16 259.27a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="604.16" cy="263.77" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="604.16" cy="263.77" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="186"><title>Row 186: Remove summands equal to symbolic modulus or numeral multiples of it
 F*: ACCEPT; producer: none; pending: 0
@@ -1402,13 +1398,11 @@ Carcara: N/A; Lean: N/A; matching artifact: True</title>
 <circle cx="577.29" cy="345.84" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="187"><title>Row 187: `mod(c*x,k)=c*mod(x,k/c)`, positive `c`, positive `k`, and `c` divides `k`
-F*: PARTIAL; producer: none; pending: 1
+F*: ACCEPT; producer: none; pending: 0
 Carcara: N/A; Lean: N/A; matching artifact: True</title>
-<path d="M489.88 275.62l5 5" stroke="#94a3b8" stroke-width=".4"/>
-<circle cx="494.88" cy="280.62" r="1" fill="#fb923c"/>
 <path d="M489.88 271.12a4.5 4.5 0 0 0 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
 <path d="M489.88 271.12a4.5 4.5 0 0 1 0 9" fill="none" stroke="#64748b" stroke-width=".8"/>
-<circle cx="489.88" cy="275.62" r="2.6" fill="#fb923c" stroke="#94a3b8" stroke-width="0.3"/>
+<circle cx="489.88" cy="275.62" r="2.6" fill="#34d399" stroke="#94a3b8" stroke-width="0.3"/>
 </g>
 <g data-row="188"><title>Row 188: `mod(x,-y)=mod(x,y)` when negative modulus is a binary leading-minus-one product
 F*: ACCEPT; producer: none; pending: 0
