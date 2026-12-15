@@ -54,7 +54,7 @@ br_status datatype_rewriter::reduce_eq(node_id lhs, node_id rhs, node_id& result
     if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);
     if (b.a.get_sort(lhs) != b.a.get_sort(rhs) || !is(lhs, OP_DT_CONSTRUCTOR) || !is(rhs, OP_DT_CONSTRUCTOR))
         return BR_FAILED;
-    if (b.a.get_decl(lhs) != b.a.get_decl(rhs)) { result = b.boolean(false); return BR_DONE; }
+    if (b.are_distinct(lhs, rhs)) { result = b.boolean(false); return BR_DONE; }
     vector<node_id> eqs;
     for (unsigned i = 0; i < b.a.num_args(lhs); ++i) {
         if (!b.m.limit().inc()) throw rewriter_exception(Z3_CANCELED_MSG);

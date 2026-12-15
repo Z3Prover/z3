@@ -29,6 +29,7 @@ public:
     struct statistics {
         unsigned phases = 0, substitutions = 0, orientations = 0, trials = 0;
         unsigned cycle_breaks = 0, cost_rejected = 0, dropped = 0;
+        uint64_t atom_use_visits = 0;
     };
     struct pipeline_result {
         rewrite_session::compression_status sharing_completion = rewrite_session::compression_status::complete;

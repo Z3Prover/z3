@@ -12,10 +12,7 @@ lbool array_rewriter::compare_indices(argument_view x, argument_view y, unsigned
     bool unknown = false;
     for (unsigned i = 1; i <= count; ++i) {
         if (b.equal(x[i], y[i])) continue;
-        rational a, c;
-        if ((b.numeral(x[i], a) && b.numeral(y[i], c) && a != c) ||
-            (b.bv_numeral(x[i], a) && b.bv_numeral(y[i], c) && a != c) ||
-            (b.is_true(x[i]) && b.is_false(y[i])) || (b.is_false(x[i]) && b.is_true(y[i])))
+        if (b.are_distinct(x[i], y[i]))
             return l_false;
         unknown = true;
     }

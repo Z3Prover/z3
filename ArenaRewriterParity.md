@@ -302,3 +302,30 @@ Final incremental build and replay passed; the five suites passed again in
 Remaining work is broader branch/option parity, context inference proofs, and
 any unsupported driver/theory signatures identified by further focused probes;
 this is not an exhaustive port of every legacy reducer branch.
+
+### Shared value-distinctness follow-up
+
+On base `0e65dab3e`, `rewrite_builder::are_distinct` now centralizes sufficient
+disequality checks. It handles numeric/Boolean and theory-plugin leaf values,
+different datatype constructors, and recursively distinguishable constructor
+fields, sequence units, finite-set singletons and constant arrays. Traversal
+is iterative, memoizes expanded pairs, honors resource limits and resolves
+current arena representatives. Unknown symbolic pairs return false; ordinary
+uninterpreted functions are not assumed injective. No whole-term AST export
+is needed, and there is no persistent cache to invalidate after rollback.
+
+Array index comparison, basic equality/`distinct`, and datatype equality use
+the helper. New native regressions cover nested/symbolic constructor fields,
+strings and structured values, unknown controls, cancellation and replacement/
+rollback in proof-on/off modes. The two new paired public fixtures are
+`array_select_store_datatype_distinct` and `datatype_distinct_values`; both
+exhibited missing reductions with the previous executable and now match legacy
+output, including disabled select/store expansion.
+
+The existing ARM64 Release `shell test-z3` targets rebuilt with four workers.
+All five shared arena suites passed with two workers in 10.74 s end-to-end
+(10.6 s runner wall time); the final incremental build took 12.33 s.
+All 98 public snapshots matched; after the allocation-light traversal
+refinement, the four distinctness fixtures matched again. These warm timings
+exclude the earlier test-construction compile retry. Generated producers,
+F* contracts and historical certification measurements are unchanged.

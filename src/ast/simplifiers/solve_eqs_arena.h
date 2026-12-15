@@ -35,6 +35,7 @@ public:
         st.update("arena-solve-eqs-cycle-breaks", m_stats.cycle_breaks);
         st.update("arena-solve-eqs-cost-rejected", m_stats.cost_rejected);
         st.update("arena-solve-eqs-dropped", m_stats.dropped);
+        st.update("arena-solve-eqs-atom-use-visits", static_cast<double>(m_stats.atom_use_visits));
         if (m_pipeline) {
             st.update("arena-pipeline.imports", m_imports);
             st.update("arena-pipeline.exports", m_exports);
@@ -183,6 +184,7 @@ public:
         m_stats.cycle_breaks += stats.cycle_breaks;
         m_stats.cost_rejected += stats.cost_rejected;
         m_stats.dropped += stats.dropped;
+        m_stats.atom_use_visits += stats.atom_use_visits;
         if (m_pipeline) {
             m_imports += end - first + context;
             m_exports += output.size() + definitions.size();

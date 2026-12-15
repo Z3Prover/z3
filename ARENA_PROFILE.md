@@ -26,6 +26,67 @@ and C compilation measurements instead of attributing their combined time to
 one component. A cached preparation's saved verification time describes the
 original successful gate, not the current cache lookup.
 
+## Native assertion scans and value distinctness: 2026-12-15
+
+Source base: `0e65dab3e0ac9c8367bde34091a57fa0fac40335`, plus the native
+changes in the commit containing this receipt. Owned scope: equation-engine
+usage indexing/projected-drop filtering and its simplifier statistics,
+`rewrite_builder` value distinctness and the array/basic/datatype clients,
+two native test files, two paired public fixtures, and the existing integration/
+parity/profile reports. No producer, generated artifact, F* source or proof
+contract changed. Historical full-campaign measurements below remain historical.
+
+The existing Windows ARM64 MSVC 14.52.37025 Hostx64/ARM64 CMake/Ninja Release
+configuration was reused. Builds used four workers; native tests used two.
+The recorded phases ran sequentially, not in overlapping worker pools.
+
+| Selected successful warm phase | Seconds | Scope |
+|---|---:|---|
+| Assertion-scan incremental build | 31.16 | `shell test-z3` |
+| Assertion-scan native suites | 11.56 | `arena_rewriter arena_theory_plugins`; runner wall time 11.4 s |
+| Final distinctness incremental build | 12.33 | One changed implementation object and two executable links |
+| Final shared native suites | 10.74 | Five shared arena suites; runner wall time 10.6 s |
+
+```mermaid
+pie showData
+    title Selected warm native phases only - not total development time
+    "Assertion-scan build" : 31.163
+    "Assertion-scan tests" : 11.557
+    "Final distinctness build" : 12.334
+    "Final shared tests" : 10.737
+```
+
+Receipts: `build\section7-validation.timing.json` and
+`build\are-distinct-validation.timing.json`; corresponding command logs are
+under the same build directory. All 14 selected equation snapshots and then
+all 98 public snapshots matched. After the final allocation-light traversal
+refinement, the four distinctness fixtures matched again. Those fixture runs
+were not timed. Three test-construction compile failures, intermediate builds,
+the expected failing complexity regression, and editing time are excluded;
+the table is not a cold-build or end-to-end development measurement.
+
+Implemented improvements:
+
+- Atom-use scans fell from **33,504 to 672 visits** for the focused 32-definition
+  regression, with matching projected costs, outputs and scope behavior.
+  Compound candidates retain structural matching; this is not a whole-solver
+  speedup claim.
+- Per-slot projected-drop masks remove the nested root/definition filtering
+  scan without changing droppability analysis or retained-version pricing.
+- Shared value distinctness uses iterative constructor reasoning and existing
+  theory-plugin leaf checks. The common leaf path uses inline work storage
+  without allocating a pair table or exporting whole terms.
+
+The final incremental build still includes two executable links, while the
+native selection includes proof/model checks and large normalization cases.
+Per-compiler/per-test hotspot timings were not collected; no finer attribution
+is claimed. Reusing the configured tree and avoiding unnecessary header changes
+remain the immediate build-orchestration opportunities. Root ownership and
+dirty-only assertion publication remain a separate lifecycle milestone.
+F* source verification, extraction and checker C compilation are outside this
+native-only cone: there is no measured F* source/runtime hotspot or new F*
+optimization claim in this round, and no reason to weaken or bypass its gates.
+
 ## Completed local validation: 2026-12-15, eighth integration
 
 Validated source: `adeb0e12bef4e3f443fa9ebf9ba4bca007e1c61a`.

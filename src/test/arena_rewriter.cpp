@@ -3572,6 +3572,67 @@ static void arena_bv_equations() {
     }
 }
 
+static void arena_equation_assertion_scans() {
+    using equations = arena::solve_eqs_arena;
+    for (auto mode : {PGM_DISABLED, PGM_ENABLED}) for (bool shared : {false, true}) {
+        ast_manager m(ast_config{mode});
+        reg_decl_plugins(m);
+        bv_util bv(m);
+        sort_ref bv_sort(bv.mk_sort(8), m);
+        func_decl_ref function(m.mk_func_decl(symbol("scan-f"), bv_sort, bv_sort), m);
+        sort* domain[] = {bv_sort, bv_sort, bv_sort, bv_sort};
+        func_decl_ref predicate(m.mk_func_decl(symbol("scan-p"), 4, domain, m.mk_bool_sort()), m);
+        params_ref params;
+        params.set_bool("arena_hash_consing", shared);
+        params.set_bool("arena_solve_eqs_cost", false);
+        equations solver(m, params), expected(m, params);
+        unsigned_vector predicate_slots, unused_slots;
+        expr_ref_vector outputs(m), unused_definitions(m);
+        unsigned const count = 32;
+        solver.push();
+        for (unsigned i = 0; i < count; ++i) {
+            expr_ref x(m.mk_fresh_const("scan-x", bv_sort), m), unused(m.mk_fresh_const("scan-unused", bv_sort), m);
+            expr_ref value(bv.mk_numeral(rational(i + 1), 8), m);
+            expr_ref definition(m.mk_eq(x, value), m), unused_definition(m.mk_eq(unused, value), m);
+            expr_ref fx(m.mk_app(function, x.get()), m), fv(m.mk_app(function, value.get()), m);
+            expr* args[] = {fx, fx, x, x};
+            expr_ref use(m.mk_app(predicate.get(), 4, args), m);
+            expr* result_args[] = {fv, fv, value, value};
+            expr_ref result(m.mk_app(predicate.get(), 4, result_args), m);
+            expr* context_args[] = {unused, unused, unused, unused};
+            expr_ref context(m.mk_app(predicate.get(), 4, context_args), m);
+            solver.assert_expr(definition);
+            predicate_slots.push_back(solver.num_assertions());
+            solver.assert_expr(use);
+            unused_slots.push_back(solver.num_assertions());
+            solver.assert_expr(unused_definition);
+            solver.assert_context(context);
+            expected.assert_expr(result);
+            expected.assert_expr(unused_definition);
+            expected.assert_context(context);
+            outputs.push_back(result);
+            unused_definitions.push_back(unused_definition);
+        }
+        solver.reduce();
+        ENSURE(solver.stats().substitutions == count);
+        for (unsigned i = 0; i < count; ++i) {
+            ENSURE(solver.read(predicate_slots[i]).fml() == outputs[i]);
+            ENSURE(solver.read(unused_slots[i]).fml() == unused_definitions[i]);
+        }
+        ENSURE(solver.measure(true) == expected.measure(false));
+        ENSURE(solver.measure(false).nodes > solver.measure(true).nodes);
+        std::cout << "arena atom-use visits: " << solver.stats().atom_use_visits << "\n";
+        ENSURE(solver.stats().atom_use_visits <= 32 * count);
+        solver.pop();
+        ENSURE(solver.num_assertions() == 0 && solver.arena().check_invariant());
+        expr_ref fresh(m.mk_fresh_const("scan-retry", bv_sort), m), zero(bv.mk_numeral(rational(0), 8), m);
+        expr_ref definition(m.mk_eq(fresh, zero), m);
+        solver.assert_expr(definition);
+        solver.reduce();
+        ENSURE(solver.stats().substitutions == 0 && solver.read(0).fml() == definition);
+    }
+}
+
 static void arena_equation_planning() {
     using equations = arena::solve_eqs_arena;
     using policy = equations::policy;
@@ -5079,6 +5140,7 @@ static void public_parity_rules() {
 }
 
 void tst_arena_rewriter() {
+    arena_equation_assertion_scans();
     xnor_bit_blaster_semantics();
     public_parity_rules();
     theory_equation_parity();
